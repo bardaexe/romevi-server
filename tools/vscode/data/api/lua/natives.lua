@@ -5132,6 +5132,8 @@ function Native_Entity.GET_CARRIABLE_FROM_ENTITY(compound, i1) end
 function Native_Entity.GET_COLLISION_NORMAL_OF_LAST_HIT_FOR_ENTITY(entity) end
 
 ---GET_ENTITY_ALBEDO `0x9EB040991466AE6B`. Name known: vise:named. [Reference](docs/natives/ENTITY.md)
+---
+---`itemset` takes a handle the game gave: any other number is refused.
 ---@param i0 integer int
 ---@param itemset integer int
 ---@param i2 integer int
@@ -5460,6 +5462,8 @@ function Native_Entity.GET_IS_PREDATOR(entity) end
 function Native_Entity.GET_LAST_ENTITY_TO_DAMAGE_ENTITY(entity) end
 
 ---GET_MATCHING_ENTITIES `0xD6BD37C27B33065E`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
+---
+---`volume` takes a handle the game gave: any other number is refused. `itemSet` takes a handle the game gave: any other number is refused.
 ---@param volume integer Volume
 ---@param itemSet integer ItemSet
 ---@param entityType integer int
@@ -6687,6 +6691,8 @@ function Native_Entity._GET_CARRIABLE_ENTITY_LIST_FROM_PED(entity, i1, hash2) en
 function Native_Entity._GET_COLLISION_INTENSITY(entity) end
 
 ---_GET_ENTITIES_IN_VOLUME `0xD0BFF476779E8E5E`. Name known: traced. [Reference](docs/natives/ENTITY.md)
+---
+---`volume` takes a handle the game gave: any other number is refused. `itemSet` takes a handle the game gave: any other number is refused.
 ---@param volume integer Volume
 ---@param itemSet integer ItemSet
 ---@param entityType integer int
@@ -6694,6 +6700,8 @@ function Native_Entity._GET_COLLISION_INTENSITY(entity) end
 function Native_Entity._GET_ENTITIES_IN_VOLUME(volume, itemSet, entityType) end
 
 ---_GET_ENTITIES_NEAR_POINT `0xF9ACE1E1A64A83B4`. Name known: traced. [Reference](docs/natives/ENTITY.md)
+---
+---`itemSet` takes a handle the game gave: any other number is refused.
 ---@param coords Vector3 Vector3
 ---@param radius number float
 ---@param itemSet integer ItemSet
@@ -7011,6 +7019,8 @@ function Native_Entity._GET_LIST_ENTRY_OF_FACTION(faction, index, outEntry) end
 function Native_Entity._GET_LOOTED_FLAGS_OF_COMPOUND(compound) end
 
 ---_GET_MATCHING_ENTITIES_IN_SCRIPT_AREA `0xF264E6DA6193AEFB`. Name known: traced. [Reference](docs/natives/ENTITY.md)
+---
+---`itemSet` takes a handle the game gave: any other number is refused.
 ---@param area integer int
 ---@param itemSet integer int
 ---@param entityType integer int
@@ -7180,6 +7190,8 @@ function Native_Entity._IS_ENTITY_FULLY_LOOTED(entity) end
 function Native_Entity._IS_ENTITY_INSIDE_SCRIPT_AREA(entity, area, inVehicleFilter) end
 
 ---_IS_ENTITY_INSIDE_VOLUME `0x935E617EC43B0E02`. Name known: traced. [Reference](docs/natives/ENTITY.md)
+---
+---`volume` takes a handle the game gave: any other number is refused.
 ---@param entity romevi.native.Entity Entity
 ---@param volume integer int
 ---@param inVehicleFilter integer int
@@ -8795,6 +8807,8 @@ function Native_Fire._IS_ENTITY_CONSUMED_BY_FIRE(entity) end
 function Native_Fire._IS_EXPLOSION_IN_SCRIPT_AREA(explosionType, area) end
 
 ---_IS_EXPLOSION_IN_VOLUME `0x3036EF851DB7DD5B`. Name known: traced. [Reference](docs/natives/FIRE.md)
+---
+---`volume` takes a handle the game gave: any other number is refused.
 ---@param explosionType integer int
 ---@param volume integer Volume
 ---@return boolean # BOOL
@@ -9011,6 +9025,8 @@ function Native_Graphics.DISABLE_VEHICLE_DISTANTLIGHTS(unused0) end
 function Native_Graphics.DOES_LATEST_BRIEF_STRING_EXIST(area) end
 
 ---DOES_PARTICLE_FX_LOOPED_EXIST `0x9E1770D5622A500A`. Name known: traced. [Reference](docs/natives/GRAPHICS.md)
+---
+---`ptfxHandle` takes a handle the game gave: any other number is refused.
 ---@param ptfxHandle integer int
 ---@return boolean # BOOL
 function Native_Graphics.DOES_PARTICLE_FX_LOOPED_EXIST(ptfxHandle) end
@@ -9273,6 +9289,8 @@ function Native_Graphics.REMOVE_DECALS_FROM_VEHICLE(vehicle) end
 function Native_Graphics.REMOVE_DECALS_IN_RANGE(coords, range) end
 
 ---REMOVE_PARTICLE_FX `0x863676D6BA6A670A`. Name known: traced. [Reference](docs/natives/GRAPHICS.md)
+---
+---`ptfxHandle` takes a handle the game gave: any other number is refused.
 ---@param ptfxHandle integer int
 ---@param unused1 boolean BOOL
 function Native_Graphics.REMOVE_PARTICLE_FX(ptfxHandle, unused1) end
@@ -9331,11 +9349,15 @@ function Native_Graphics.SAVE_HIGH_QUALITY_PHOTO(unused) end
 function Native_Graphics.SET_NIGHTVISION(enabled) end
 
 ---SET_PARTICLE_FX_LOOPED_ALPHA `0xDCB08FAB77879189`. Name known: traced. [Reference](docs/natives/GRAPHICS.md)
+---
+---`ptfxHandle` takes a handle the game gave: any other number is refused.
 ---@param ptfxHandle integer int
 ---@param alpha number float
 function Native_Graphics.SET_PARTICLE_FX_LOOPED_ALPHA(ptfxHandle, alpha) end
 
 ---SET_PARTICLE_FX_LOOPED_COLOUR `0x9E39EF33DC678603`. Name known: traced. [Reference](docs/natives/GRAPHICS.md)
+---
+---`ptfxHandle` takes a handle the game gave: any other number is refused.
 ---@param ptfxHandle integer int
 ---@param r number float
 ---@param g number float
@@ -9344,12 +9366,16 @@ function Native_Graphics.SET_PARTICLE_FX_LOOPED_ALPHA(ptfxHandle, alpha) end
 function Native_Graphics.SET_PARTICLE_FX_LOOPED_COLOUR(ptfxHandle, r, g, b, unused4) end
 
 ---SET_PARTICLE_FX_LOOPED_EMITTER_SIZE `0x0D96F281DFAF76C5`. Name known: vise:named. [Reference](docs/natives/GRAPHICS.md)
+---
+---`ptfxHandle` takes a handle the game gave: any other number is refused.
 ---@param ptfxHandle integer int
 ---@param b1 boolean BOOL
 ---@param entity romevi.native.Entity Entity
 function Native_Graphics.SET_PARTICLE_FX_LOOPED_EMITTER_SIZE(ptfxHandle, b1, entity) end
 
 ---SET_PARTICLE_FX_LOOPED_EVOLUTION `0x4F05327FC98B0C76`. Name known: guide-order-conflict. [Reference](docs/natives/GRAPHICS.md)
+---
+---`ptfxHandle` takes a handle the game gave: any other number is refused.
 ---@param ptfxHandle integer int
 ---@param propertyName integer|string Hash
 ---@param amount number float
@@ -9357,17 +9383,23 @@ function Native_Graphics.SET_PARTICLE_FX_LOOPED_EMITTER_SIZE(ptfxHandle, b1, ent
 function Native_Graphics.SET_PARTICLE_FX_LOOPED_EVOLUTION(ptfxHandle, propertyName, amount, noNetwork) end
 
 ---SET_PARTICLE_FX_LOOPED_FAR_CLIP_DIST `0x25F5285564FB2B8E`. Name known: traced. [Reference](docs/natives/GRAPHICS.md)
+---
+---`ptfxHandle` takes a handle the game gave: any other number is refused.
 ---@param ptfxHandle integer int
 ---@param range number float
 function Native_Graphics.SET_PARTICLE_FX_LOOPED_FAR_CLIP_DIST(ptfxHandle, range) end
 
 ---SET_PARTICLE_FX_LOOPED_OFFSETS `0x36B017C42C5B56A0`. Name known: traced. [Reference](docs/natives/GRAPHICS.md)
+---
+---`ptfxHandle` takes a handle the game gave: any other number is refused.
 ---@param ptfxHandle integer int
 ---@param coords Vector3 Vector3
 ---@param rot Vector3 Vector3
 function Native_Graphics.SET_PARTICLE_FX_LOOPED_OFFSETS(ptfxHandle, coords, rot) end
 
 ---SET_PARTICLE_FX_LOOPED_SCALE `0x672F6C48E561E3F2`. Name known: traced. [Reference](docs/natives/GRAPHICS.md)
+---
+---`ptfxHandle` takes a handle the game gave: any other number is refused.
 ---@param ptfxHandle integer int
 ---@param scale number float
 function Native_Graphics.SET_PARTICLE_FX_LOOPED_SCALE(ptfxHandle, scale) end
@@ -9473,6 +9505,8 @@ function Native_Graphics.START_PETROL_TRAIL_DECALS(p0, p1) end
 function Native_Graphics.STOP_BINK_MOVIE(binkMovie) end
 
 ---STOP_PARTICLE_FX_LOOPED `0xF774ECC4DD68F0C5`. Name known: traced. [Reference](docs/natives/GRAPHICS.md)
+---
+---`ptfxHandle` takes a handle the game gave: any other number is refused.
 ---@param ptfxHandle integer int
 ---@param unused1 boolean BOOL
 function Native_Graphics.STOP_PARTICLE_FX_LOOPED(ptfxHandle, unused1) end
@@ -9567,6 +9601,8 @@ function Native_Graphics._ADD_NON_TARGETABLE_ENTITY(entity) end
 function Native_Graphics._ADD_OBJECT_MONITOR(entity, b1, b2) end
 
 ---_ADD_OBJECT_VOLUME_MONITOR `0x3E0305B7E716C140`. Name known: traced. [Reference](docs/natives/GRAPHICS.md)
+---
+---`volume` takes a handle the game gave: any other number is refused.
 ---@param volume integer int
 ---@param b1 boolean BOOL
 ---@param b2 boolean BOOL
@@ -9614,6 +9650,8 @@ function Native_Graphics._ADD_TURF_TASK_PROGRESS(compound, task, i2) end
 function Native_Graphics._ADD_UNIQUE_HASH_OVERRIDE(i0, i1) end
 
 ---_ADD_VEG_MODIFIER_ZONE `0xE17466CC42CCDBD7`. Name known: traced. [Reference](docs/natives/GRAPHICS.md)
+---
+---`volume` takes a handle the game gave: any other number is refused.
 ---@param volume integer Volume
 ---@param modType integer int
 ---@param flags integer int
@@ -10129,6 +10167,8 @@ function Native_Graphics._SET_LIGHTS_INTENSITY_FOR_ENTITY(entity, intensity) end
 function Native_Graphics._SET_LIGHTS_RANGE_FOR_ENTITY(entity, range) end
 
 ---_SET_PARTICLE_FX_LOOPED_INSTANCE_DATA `0xB1E7B22CB8441C23`. Name known: traced. [Reference](docs/natives/GRAPHICS.md)
+---
+---`ptfxHandle` takes a handle the game gave: any other number is refused.
 ---@param ptfxHandle integer int
 ---@param b1 boolean BOOL
 ---@param b2 boolean BOOL
@@ -10947,26 +10987,36 @@ function Native_Hud.TEXT_BLOCK_REQUEST(textBlock) end
 function Native_Hud.TRIGGER_SONAR_BLIP(typeHash, x, y, z) end
 
 ---UI_PROMPT_SET_HOLD_MODE `0x8790E747CED66069`. Name known: vise:named. [Reference](docs/natives/HUD.md)
+---
+---`prompt` takes a handle the game gave: any other number is refused.
 ---@param prompt integer int
 ---@param mode integer int
 function Native_Hud.UI_PROMPT_SET_HOLD_MODE(prompt, mode) end
 
 ---UI_PROMPT_SET_MANUAL_RESOLVED `0xE5F7625EAC31B93F`. Name known: vise:named. [Reference](docs/natives/HUD.md)
+---
+---`prompt` takes a handle the game gave: any other number is refused.
 ---@param prompt integer int
 ---@param toggle boolean BOOL
 function Native_Hud.UI_PROMPT_SET_MANUAL_RESOLVED(prompt, toggle) end
 
 ---UI_PROMPT_SET_STANDARDIZED_HOLD_MODE `0x97EAFF1094810C75`. Name known: vise:named. [Reference](docs/natives/HUD.md)
+---
+---`prompt` takes a handle the game gave: any other number is refused.
 ---@param prompt integer int
 ---@param mode integer int
 function Native_Hud.UI_PROMPT_SET_STANDARDIZED_HOLD_MODE(prompt, mode) end
 
 ---UI_PROMPT_SET_TAG `0xD1E3705136AD7FE8`. Name known: vise:named. [Reference](docs/natives/HUD.md)
+---
+---`prompt` takes a handle the game gave: any other number is refused.
 ---@param prompt integer int
 ---@param tag number|boolean|romevi.native.Handle Any
 function Native_Hud.UI_PROMPT_SET_TAG(prompt, tag) end
 
 ---UI_PROMPT_SET_TEXT `0x62CFE87AB90C8339`. Name known: vise:named. [Reference](docs/natives/HUD.md)
+---
+---`prompt` takes a handle the game gave: any other number is refused.
 ---@param prompt integer int
 ---@param text integer int
 function Native_Hud.UI_PROMPT_SET_TEXT(prompt, text) end
@@ -11018,6 +11068,8 @@ function Native_Hud._CREATE_EMPTY_LOCALIZED_TEXT() end
 function Native_Hud._CREATE_LOCALIZED_TEXT(textBlock, text, any2) end
 
 ---_CREATE_LOCALIZED_TEXT_FROM_INT `0xD6D72999D007EBF0`. Name known: traced. [Reference](docs/natives/HUD.md)
+---
+---`value` takes a handle the game gave: any other number is refused.
 ---@param value integer int
 ---@return number # Any
 function Native_Hud._CREATE_LOCALIZED_TEXT_FROM_INT(value) end
@@ -11484,26 +11536,36 @@ function Native_Hud._UI_PROMPT_ALLOW_PROMPT_TYPE(type, toggle) end
 function Native_Hud._UI_PROMPT_CLEAR_HORIZONTAL_ORIENTATION(id) end
 
 ---_UI_PROMPT_CONTEXT_SET_POINT `0xD3C7B04C517B3A11`. Name known: traced. [Reference](docs/natives/HUD.md)
+---
+---`prompt` takes a handle the game gave: any other number is refused.
 ---@param prompt integer Prompt
 ---@param coords Vector3 Vector3
 function Native_Hud._UI_PROMPT_CONTEXT_SET_POINT(prompt, coords) end
 
 ---_UI_PROMPT_CONTEXT_SET_RADIUS `0x48835B97F38E7FFE`. Name known: traced. [Reference](docs/natives/HUD.md)
+---
+---`prompt` takes a handle the game gave: any other number is refused.
 ---@param prompt integer Prompt
 ---@param radius number float
 function Native_Hud._UI_PROMPT_CONTEXT_SET_RADIUS(prompt, radius) end
 
 ---_UI_PROMPT_CONTEXT_SET_SCRIPT_VOLUME `0x6E28700287481862`. Name known: traced. [Reference](docs/natives/HUD.md)
+---
+---`prompt` takes a handle the game gave: any other number is refused. `volume` takes a handle the game gave: any other number is refused.
 ---@param prompt integer int
 ---@param volume integer int
 function Native_Hud._UI_PROMPT_CONTEXT_SET_SCRIPT_VOLUME(prompt, volume) end
 
 ---_UI_PROMPT_CONTEXT_SET_VOLUME `0x998BDC41B2EF8BF9`. Name known: traced. [Reference](docs/natives/HUD.md)
+---
+---`prompt` takes a handle the game gave: any other number is refused.
 ---@param prompt integer Prompt
 ---@param volume romevi.native.Entity Entity
 function Native_Hud._UI_PROMPT_CONTEXT_SET_VOLUME(prompt, volume) end
 
 ---_UI_PROMPT_DELETE `0xB2EC30A6FF121772`. Name known: traced. [Reference](docs/natives/HUD.md)
+---
+---`prompt` takes a handle the game gave: any other number is refused.
 ---@param prompt integer Prompt
 function Native_Hud._UI_PROMPT_DELETE(prompt) end
 
@@ -11512,26 +11574,36 @@ function Native_Hud._UI_PROMPT_DELETE(prompt) end
 function Native_Hud._UI_PROMPT_GET_ACTIVE_PROMPT_TEXT() end
 
 ---_UI_PROMPT_HAS_HOLD_MODE_COMPLETED `0xBF10F9E81F09A0F9`. Name known: traced. [Reference](docs/natives/HUD.md)
+---
+---`prompt` takes a handle the game gave: any other number is refused.
 ---@param prompt integer Prompt
 ---@return boolean # BOOL
 function Native_Hud._UI_PROMPT_HAS_HOLD_MODE_COMPLETED(prompt) end
 
 ---_UI_PROMPT_IS_ENABLED `0x4A7480D7F2FF1220`. Name known: traced. [Reference](docs/natives/HUD.md)
+---
+---`prompt` takes a handle the game gave: any other number is refused.
 ---@param prompt integer Prompt
 ---@return boolean # BOOL
 function Native_Hud._UI_PROMPT_IS_ENABLED(prompt) end
 
 ---_UI_PROMPT_IS_JUST_PRESSED `0xE2C0533AD878339E`. Name known: traced. [Reference](docs/natives/HUD.md)
+---
+---`prompt` takes a handle the game gave: any other number is refused.
 ---@param prompt integer Prompt
 ---@return boolean # BOOL
 function Native_Hud._UI_PROMPT_IS_JUST_PRESSED(prompt) end
 
 ---_UI_PROMPT_IS_PRESSED `0xFF799680DE19F1DC`. Name known: traced. [Reference](docs/natives/HUD.md)
+---
+---`prompt` takes a handle the game gave: any other number is refused.
 ---@param prompt integer Prompt
 ---@return boolean # BOOL
 function Native_Hud._UI_PROMPT_IS_PRESSED(prompt) end
 
 ---_UI_PROMPT_IS_VALID `0x22EA7656CB8B9604`. Name known: traced. [Reference](docs/natives/HUD.md)
+---
+---`prompt` takes a handle the game gave: any other number is refused.
 ---@param prompt integer Prompt
 ---@return boolean # BOOL
 function Native_Hud._UI_PROMPT_IS_VALID(prompt) end
@@ -11541,54 +11613,72 @@ function Native_Hud._UI_PROMPT_IS_VALID(prompt) end
 function Native_Hud._UI_PROMPT_REGISTER_BEGIN() end
 
 ---_UI_PROMPT_REGISTER_END `0x5DD527460855D969`. Name known: traced. [Reference](docs/natives/HUD.md)
+---
+---`prompt` takes a handle the game gave: any other number is refused.
 ---@param prompt integer Prompt
 function Native_Hud._UI_PROMPT_REGISTER_END(prompt) end
 
 ---_UI_PROMPT_SET_ALLOWED_ACTION `0x7C34F150A9A3E31E`. Name known: traced. [Reference](docs/natives/HUD.md)
+---
+---`prompt` takes a handle the game gave: any other number is refused.
 ---@param prompt integer Prompt
 ---@param action integer|string Hash
 function Native_Hud._UI_PROMPT_SET_ALLOWED_ACTION(prompt, action) end
 
 ---_UI_PROMPT_SET_ATTRIBUTE `0x1D1E7FC0A9F1892A`. Name known: traced. [Reference](docs/natives/HUD.md)
 ---
----A resource may not give `attribute` less than 0 or more than 127: a prompt has 128 attribute bits, and the game changes the one given without checking it.
+---A resource may not give `attribute` less than 0 or more than 127: a prompt has 128 attribute bits, and the game changes the one given without checking it. `prompt` takes a handle the game gave: any other number is refused.
 ---@param prompt integer Prompt
 ---@param attribute integer int
 ---@param enabled boolean BOOL
 function Native_Hud._UI_PROMPT_SET_ATTRIBUTE(prompt, attribute, enabled) end
 
 ---_UI_PROMPT_SET_CONTROL_ACTION `0x6B5F7DA74ACAD48B`. Name known: traced. [Reference](docs/natives/HUD.md)
+---
+---`prompt` takes a handle the game gave: any other number is refused.
 ---@param prompt integer Prompt
 ---@param action integer|string Hash
 ---@return integer # int
 function Native_Hud._UI_PROMPT_SET_CONTROL_ACTION(prompt, action) end
 
 ---_UI_PROMPT_SET_ENABLED `0xC59CF2DE75F04B2F`. Name known: traced. [Reference](docs/natives/HUD.md)
+---
+---`prompt` takes a handle the game gave: any other number is refused.
 ---@param prompt integer Prompt
 ---@param toggle boolean BOOL
 function Native_Hud._UI_PROMPT_SET_ENABLED(prompt, toggle) end
 
 ---_UI_PROMPT_SET_HOLD_AUTO_FILL_MODE `0xC83EBA29C316CD18`. Name known: traced. [Reference](docs/natives/HUD.md)
+---
+---`prompt` takes a handle the game gave: any other number is refused.
 ---@param prompt integer Prompt
 ---@param autoFillTimeMs integer int
 ---@param holdTimeMs integer int
 function Native_Hud._UI_PROMPT_SET_HOLD_AUTO_FILL_MODE(prompt, autoFillTimeMs, holdTimeMs) end
 
 ---_UI_PROMPT_SET_HOLD_INDEFINITELY_MODE `0x14D07D2E15A330B1`. Name known: traced. [Reference](docs/natives/HUD.md)
+---
+---`prompt` takes a handle the game gave: any other number is refused.
 ---@param prompt integer Prompt
 function Native_Hud._UI_PROMPT_SET_HOLD_INDEFINITELY_MODE(prompt) end
 
 ---_UI_PROMPT_SET_MASH_AUTO_FILL_MODE `0x833997FE93C6A782`. Name known: traced. [Reference](docs/natives/HUD.md)
+---
+---`prompt` takes a handle the game gave: any other number is refused.
 ---@param prompt integer Prompt
 ---@param autoFillTimeMs integer int
 ---@param mashes integer int
 function Native_Hud._UI_PROMPT_SET_MASH_AUTO_FILL_MODE(prompt, autoFillTimeMs, mashes) end
 
 ---_UI_PROMPT_SET_MASH_INDEFINITELY_MODE `0xED8D8D8B8499176C`. Name known: traced. [Reference](docs/natives/HUD.md)
+---
+---`prompt` takes a handle the game gave: any other number is refused.
 ---@param prompt integer Prompt
 function Native_Hud._UI_PROMPT_SET_MASH_INDEFINITELY_MODE(prompt) end
 
 ---_UI_PROMPT_SET_MASH_MANUAL_MODE `0x742C3E39CD208D62`. Name known: traced. [Reference](docs/natives/HUD.md)
+---
+---`prompt` takes a handle the game gave: any other number is refused.
 ---@param prompt integer Prompt
 ---@param p1 number float
 ---@param p2 number float
@@ -11597,26 +11687,36 @@ function Native_Hud._UI_PROMPT_SET_MASH_INDEFINITELY_MODE(prompt) end
 function Native_Hud._UI_PROMPT_SET_MASH_MANUAL_MODE(prompt, p1, p2, p3, p4) end
 
 ---_UI_PROMPT_SET_MASH_MANUAL_MODE_DECAY_SPEED `0x80464BCE82C6C3DB`. Name known: traced. [Reference](docs/natives/HUD.md)
+---
+---`prompt` takes a handle the game gave: any other number is refused.
 ---@param prompt integer Prompt
 ---@param speed number float
 function Native_Hud._UI_PROMPT_SET_MASH_MANUAL_MODE_DECAY_SPEED(prompt, speed) end
 
 ---_UI_PROMPT_SET_MASH_MANUAL_MODE_INCREASE_PER_PRESS `0x9FC957AA5F2E2863`. Name known: traced. [Reference](docs/natives/HUD.md)
+---
+---`prompt` takes a handle the game gave: any other number is refused.
 ---@param prompt integer Prompt
 ---@param rate number float
 function Native_Hud._UI_PROMPT_SET_MASH_MANUAL_MODE_INCREASE_PER_PRESS(prompt, rate) end
 
 ---_UI_PROMPT_SET_MASH_MANUAL_MODE_PRESSED_GROWTH_SPEED `0x67A7D3D6A9244D90`. Name known: traced. [Reference](docs/natives/HUD.md)
+---
+---`prompt` takes a handle the game gave: any other number is refused.
 ---@param prompt integer Prompt
 ---@param speed number float
 function Native_Hud._UI_PROMPT_SET_MASH_MANUAL_MODE_PRESSED_GROWTH_SPEED(prompt, speed) end
 
 ---_UI_PROMPT_SET_MASH_MODE `0xF8E3808E209BDC40`. Name known: traced. [Reference](docs/natives/HUD.md)
+---
+---`prompt` takes a handle the game gave: any other number is refused.
 ---@param prompt integer Prompt
 ---@param mashes integer int
 function Native_Hud._UI_PROMPT_SET_MASH_MODE(prompt, mashes) end
 
 ---_UI_PROMPT_SET_MASH_WITH_RESISTANCE_MODE `0xA105860A32E4200E`. Name known: traced. [Reference](docs/natives/HUD.md)
+---
+---`prompt` takes a handle the game gave: any other number is refused.
 ---@param prompt integer Prompt
 ---@param mashes integer int
 ---@param p2 number float
@@ -11624,11 +11724,15 @@ function Native_Hud._UI_PROMPT_SET_MASH_MODE(prompt, mashes) end
 function Native_Hud._UI_PROMPT_SET_MASH_WITH_RESISTANCE_MODE(prompt, mashes, p2, p3) end
 
 ---_UI_PROMPT_SET_PRESSED_TIMED_MODE `0xAE2ABD89EB8C2C50`. Name known: traced. [Reference](docs/natives/HUD.md)
+---
+---`prompt` takes a handle the game gave: any other number is refused.
 ---@param prompt integer Prompt
 ---@param depletionTimeMs integer int
 function Native_Hud._UI_PROMPT_SET_PRESSED_TIMED_MODE(prompt, depletionTimeMs) end
 
 ---_UI_PROMPT_SET_PRIORITY `0x2F2E9D7635DB0AD7`. Name known: traced. [Reference](docs/natives/HUD.md)
+---
+---`prompt` takes a handle the game gave: any other number is refused.
 ---@param prompt integer Prompt
 ---@param priority integer int
 function Native_Hud._UI_PROMPT_SET_PRIORITY(prompt, priority) end
@@ -11638,34 +11742,44 @@ function Native_Hud._UI_PROMPT_SET_PRIORITY(prompt, priority) end
 function Native_Hud._UI_PROMPT_SET_REGISTER_HORIZONTAL_ORIENTATION() end
 
 ---_UI_PROMPT_SET_ROTATE_MODE `0x04C2DA7E85418F6A`. Name known: traced. [Reference](docs/natives/HUD.md)
+---
+---`prompt` takes a handle the game gave: any other number is refused.
 ---@param prompt integer Prompt
 ---@param p1 number float
 ---@param counterclockwise integer int
 function Native_Hud._UI_PROMPT_SET_ROTATE_MODE(prompt, p1, counterclockwise) end
 
 ---_UI_PROMPT_SET_STANDARD_MODE `0x66888BE43399A986`. Name known: traced. [Reference](docs/natives/HUD.md)
+---
+---`prompt` takes a handle the game gave: any other number is refused.
 ---@param prompt integer Prompt
 ---@param releaseMode integer int
 function Native_Hud._UI_PROMPT_SET_STANDARD_MODE(prompt, releaseMode) end
 
 ---_UI_PROMPT_SET_TRANSPORT_MODE `0x38C599AA7891B5CA`. Name known: traced. [Reference](docs/natives/HUD.md)
+---
+---`prompt` takes a handle the game gave: any other number is refused.
 ---@param prompt integer Prompt
 ---@param mode integer int
 function Native_Hud._UI_PROMPT_SET_TRANSPORT_MODE(prompt, mode) end
 
 ---_UI_PROMPT_SET_TYPE `0x6406DC4E0B5A3BAF`. Name known: traced. [Reference](docs/natives/HUD.md)
 ---
----A resource may not give `type` less than 0 or more than 31: a prompt's types are one 32-bit word, and the game sets the bit given without checking it.
+---A resource may not give `type` less than 0 or more than 31: a prompt's types are one 32-bit word, and the game sets the bit given without checking it. `prompt` takes a handle the game gave: any other number is refused.
 ---@param prompt integer Prompt
 ---@param type integer int
 function Native_Hud._UI_PROMPT_SET_TYPE(prompt, type) end
 
 ---_UI_PROMPT_SET_URGENT_PULSING_ENABLED `0xF70580D33A0BD711`. Name known: traced. [Reference](docs/natives/HUD.md)
+---
+---`prompt` takes a handle the game gave: any other number is refused.
 ---@param prompt integer Prompt
 ---@param toggle boolean BOOL
 function Native_Hud._UI_PROMPT_SET_URGENT_PULSING_ENABLED(prompt, toggle) end
 
 ---_UI_PROMPT_SET_VISIBLE `0x021F8A118EDEA533`. Name known: traced. [Reference](docs/natives/HUD.md)
+---
+---`prompt` takes a handle the game gave: any other number is refused.
 ---@param prompt integer Prompt
 ---@param toggle boolean BOOL
 function Native_Hud._UI_PROMPT_SET_VISIBLE(prompt, toggle) end
@@ -11913,6 +12027,8 @@ function Native_Ik._INVERSE_KINEMATICS_SET_DISABLED_FOR_PED(ped, ikIndex, disabl
 local Native_Interior = {}
 
 ---ACTIVATE_INTERIOR_ENTITY_SET `0xEE3128C6E8B2F554`. Name known: traced. [Reference](docs/natives/INTERIOR.md)
+---
+---`interior` takes a handle the game gave: any other number is refused.
 ---@param interior integer Interior
 ---@param entitySetName integer|string Hash
 ---@param p2 integer int
@@ -11935,17 +12051,23 @@ function Native_Interior.ACTIVATE_INTERIOR_ENTITY_SET(interior, entitySetName, p
 function Native_Interior.CLEAR_ROOM_FOR_ENTITY(entity) end
 
 ---DEACTIVATE_INTERIOR_ENTITY_SET `0xF85AE000CC47E5D3`. Name known: traced. [Reference](docs/natives/INTERIOR.md)
+---
+---`interior` takes a handle the game gave: any other number is refused.
 ---@param interior integer Interior
 ---@param entitySetName integer|string Hash
 ---@param p2 boolean BOOL
 function Native_Interior.DEACTIVATE_INTERIOR_ENTITY_SET(interior, entitySetName, p2) end
 
 ---DISABLE_INTERIOR `0x26FA619ECE2C18F9`. Name known: vise:named. [Reference](docs/natives/INTERIOR.md)
+---
+---`interior` takes a handle the game gave: any other number is refused.
 ---@param interior integer int
 ---@param entitySetName integer|string Hash
 function Native_Interior.DISABLE_INTERIOR(interior, entitySetName) end
 
 ---FORCE_ROOM_FOR_ENTITY `0xB36896BA43D65676`. Name known: traced. [Reference](docs/natives/INTERIOR.md)
+---
+---`interior` takes a handle the game gave: any other number is refused.
 ---@param entity romevi.native.Entity Entity
 ---@param interior integer Interior
 ---@param roomHashKey integer|string Hash
@@ -12026,6 +12148,8 @@ function Native_Interior.GET_INTERIOR_FROM_PRIMARY_VIEW() end
 
 ---GET_INTERIOR_LOCATION_AND_NAMEHASH `0xC3D4FD797BAE1782`. Name known: traced. [Reference](docs/natives/INTERIOR.md)
 ---
+---`interior` takes a handle the game gave: any other number is refused.
+---
 ---**Get the location and name hash of an interior**
 ---```lua
 ---local fn = InGameFunction(function()
@@ -12099,12 +12223,16 @@ function Native_Interior.GET_ROOM_KEY_FROM_ENTITY(entity) end
 function Native_Interior.IS_COLLISION_MARKED_OUTSIDE(coords) end
 
 ---IS_INTERIOR_ENTITY_SET_ACTIVE `0xEDA0A7BDCD7EF35D`. Name known: traced. [Reference](docs/natives/INTERIOR.md)
+---
+---`interior` takes a handle the game gave: any other number is refused.
 ---@param interior integer Interior
 ---@param entitySetName integer|string Hash
 ---@return boolean # BOOL
 function Native_Interior.IS_INTERIOR_ENTITY_SET_ACTIVE(interior, entitySetName) end
 
 ---IS_INTERIOR_READY `0x2BA240376BEA9F2D`. Name known: traced. [Reference](docs/natives/INTERIOR.md)
+---
+---`interior` takes a handle the game gave: any other number is refused.
 ---
 ---**Check whether an interior is ready**
 ---```lua
@@ -12129,6 +12257,8 @@ function Native_Interior.IS_INTERIOR_SCENE(ped) end
 
 ---IS_VALID_INTERIOR `0xA6086093FE83E4CE`. Name known: traced. [Reference](docs/natives/INTERIOR.md)
 ---
+---`interior` takes a handle the game gave: any other number is refused.
+---
 ---**Check whether an interior is valid**
 ---```lua
 ---local fn = InGameFunction(function()
@@ -12147,6 +12277,8 @@ function Native_Interior.IS_VALID_INTERIOR(interior) end
 
 ---PIN_INTERIOR_IN_MEMORY `0x4097FE9742C2CC15`. Name known: traced. [Reference](docs/natives/INTERIOR.md)
 ---
+---`interior` takes a handle the game gave: any other number is refused.
+---
 ---**Pin an interior in memory**
 ---```lua
 ---local fn = InGameFunction(function()
@@ -12162,6 +12294,8 @@ function Native_Interior.IS_VALID_INTERIOR(interior) end
 function Native_Interior.PIN_INTERIOR_IN_MEMORY(interior) end
 
 ---RETAIN_ENTITY_IN_INTERIOR `0xA0E940A3A429E98C`. Name known: traced. [Reference](docs/natives/INTERIOR.md)
+---
+---`interior` takes a handle the game gave: any other number is refused.
 ---
 ---**Retain the player's ped in an interior**
 ---```lua
@@ -12179,11 +12313,15 @@ function Native_Interior.PIN_INTERIOR_IN_MEMORY(interior) end
 function Native_Interior.RETAIN_ENTITY_IN_INTERIOR(entity, interior) end
 
 ---SET_INTERIOR_ACTIVE `0x7A3440DE25F038B4`. Name known: vise:named. [Reference](docs/natives/INTERIOR.md)
+---
+---`interior` takes a handle the game gave: any other number is refused.
 ---@param interior integer int
 ---@param entitySetName integer|string Hash
 function Native_Interior.SET_INTERIOR_ACTIVE(interior, entitySetName) end
 
 ---UNPIN_INTERIOR `0x7EB09FAAF802E5F4`. Name known: traced. [Reference](docs/natives/INTERIOR.md)
+---
+---`interior` takes a handle the game gave: any other number is refused.
 ---
 ---**Unpin an interior from memory**
 ---```lua
@@ -12205,12 +12343,16 @@ function Native_Interior.UNPIN_INTERIOR(interior) end
 function Native_Interior._GET_INTERIOR_BY_NAME_HASH(nameHash) end
 
 ---_IS_INTERIOR_ENTITY_SET_DISABLED `0xAB6E5C88EE520CAC`. Name known: traced. [Reference](docs/natives/INTERIOR.md)
+---
+---`interior` takes a handle the game gave: any other number is refused.
 ---@param interior integer int
 ---@param entitySetName integer|string Hash
 ---@return boolean # BOOL
 function Native_Interior._IS_INTERIOR_ENTITY_SET_DISABLED(interior, entitySetName) end
 
 ---_IS_INTERIOR_ENTITY_SET_VALID `0x8EF037D92A900E8F`. Name known: traced. [Reference](docs/natives/INTERIOR.md)
+---
+---`interior` takes a handle the game gave: any other number is refused.
 ---@param interior integer Interior
 ---@param entitySetName integer|string Hash
 ---@return boolean # BOOL
@@ -13036,6 +13178,8 @@ function Native_Itemdatabase.ITEMDATABASE_IS_BUYABLE_AWARD_VALID(award, unused1)
 function Native_Itemdatabase._GET_CONTENT_ITEM_FLAGS(entity) end
 
 ---_GET_INSTANCE_GUID `0xCF9E785D13044A44`. Name known: traced. [Reference](docs/natives/ITEMDATABASE.md)
+---
+---`instance` takes a handle the game gave: any other number is refused.
 ---@param instance integer int
 ---@return romevi.native.Handle? # Entity
 function Native_Itemdatabase._GET_INSTANCE_GUID(instance) end
@@ -13050,26 +13194,36 @@ function Native_Itemdatabase._GET_INSTANCE_GUID_FROM_KEY(key) end
 function Native_Itemdatabase._GET_INSTANCE_ITEMS() end
 
 ---_GET_INSTANCE_ITEM_DATABASE_KEY `0xD5EB6B16E95E5493`. Name known: traced. [Reference](docs/natives/ITEMDATABASE.md)
+---
+---`instance` takes a handle the game gave: any other number is refused.
 ---@param instance integer int
 ---@return integer # int
 function Native_Itemdatabase._GET_INSTANCE_ITEM_DATABASE_KEY(instance) end
 
 ---_GET_INSTANCE_ITEM_HASH `0x15A1B2441A62C3A7`. Name known: traced. [Reference](docs/natives/ITEMDATABASE.md)
+---
+---`instance` takes a handle the game gave: any other number is refused.
 ---@param instance integer int
 ---@return integer # Hash
 function Native_Itemdatabase._GET_INSTANCE_ITEM_HASH(instance) end
 
 ---_GET_INSTANCE_ITEM_HAS_SPAWN_POINT `0xAABEA727DE03C1ED`. Name known: traced. [Reference](docs/natives/ITEMDATABASE.md)
+---
+---`instance` takes a handle the game gave: any other number is refused.
 ---@param instance integer int
 ---@return boolean # BOOL
 function Native_Itemdatabase._GET_INSTANCE_ITEM_HAS_SPAWN_POINT(instance) end
 
 ---_GET_INSTANCE_ITEM_STATUS `0xC61CC6A37AB3C49F`. Name known: traced. [Reference](docs/natives/ITEMDATABASE.md)
+---
+---`instance` takes a handle the game gave: any other number is refused.
 ---@param instance integer int
 ---@return integer # int
 function Native_Itemdatabase._GET_INSTANCE_ITEM_STATUS(instance) end
 
 ---_GET_INSTANCE_ITEM_VISIBLE `0xD9BCAEDBF52DD574`. Name known: traced. [Reference](docs/natives/ITEMDATABASE.md)
+---
+---`instance` takes a handle the game gave: any other number is refused.
 ---@param instance integer int
 ---@return boolean # BOOL
 function Native_Itemdatabase._GET_INSTANCE_ITEM_VISIBLE(instance) end
@@ -13629,6 +13783,8 @@ function Native_Itemset.CREATE_ITEMSET(autoCleanup) end
 
 ---DESTROY_ITEMSET `0xEFAB646D8ED43960`. Name known: traced. [Reference](docs/natives/ITEMSET.md)
 ---
+---`itemset` takes a handle the game gave: any other number is refused.
+---
 ---**Destroy an itemset after printing its size**
 ---```lua
 ---local run = InGameFunction(function()
@@ -13645,17 +13801,23 @@ function Native_Itemset.CREATE_ITEMSET(autoCleanup) end
 function Native_Itemset.DESTROY_ITEMSET(itemset) end
 
 ---GET_INDEXED_ITEM_IN_ITEMSET `0xF05489EDD8A5D1D3`. Name known: traced. [Reference](docs/natives/ITEMSET.md)
+---
+---`itemset` takes a handle the game gave: any other number is refused.
 ---@param index integer int
 ---@param itemset integer ScrHandle
 ---@return integer # ScrHandle
 function Native_Itemset.GET_INDEXED_ITEM_IN_ITEMSET(index, itemset) end
 
 ---GET_ITEMSET_SIZE `0x539FE756AA0D1C8A`. Name known: traced. [Reference](docs/natives/ITEMSET.md)
+---
+---`itemset` takes a handle the game gave: any other number is refused.
 ---@param itemset integer ScrHandle
 ---@return integer # int
 function Native_Itemset.GET_ITEMSET_SIZE(itemset) end
 
 ---IS_ITEMSET_VALID `0xAC10A3892CF89A2E`. Name known: traced. [Reference](docs/natives/ITEMSET.md)
+---
+---`itemset` takes a handle the game gave: any other number is refused.
 ---
 ---**Print whether a new itemset is valid**
 ---```lua
@@ -13674,11 +13836,15 @@ function Native_Itemset.GET_ITEMSET_SIZE(itemset) end
 function Native_Itemset.IS_ITEMSET_VALID(itemset) end
 
 ---REMOVE_FROM_ITEMSET `0x4BD623DB3A455BCD`. Name known: traced. [Reference](docs/natives/ITEMSET.md)
+---
+---`item` takes a handle the game gave: any other number is refused. `itemset` takes a handle the game gave: any other number is refused.
 ---@param item integer ScrHandle
 ---@param itemset integer ScrHandle
 function Native_Itemset.REMOVE_FROM_ITEMSET(item, itemset) end
 
 ---_CLEAR_ITEMSET `0xF6411EB9DF5B40F1`. Name known: traced. [Reference](docs/natives/ITEMSET.md)
+---
+---`itemset` takes a handle the game gave: any other number is refused.
 ---@param itemset integer ItemSet
 function Native_Itemset._CLEAR_ITEMSET(itemset) end
 
@@ -13831,6 +13997,8 @@ function Native_Law._CLEAR_PED_LAW_RECORDS_FOR_FACTION(ped, faction, unused3, un
 function Native_Law._CREATE_GUARD_ZONE_FOR_ENTITY(guardZoneName, coords) end
 
 ---_CREATE_INCIDENT_WITH_PED `0x4E6568CC610F8304`. Name known: traced. [Reference](docs/natives/LAW.md)
+---
+---`itemset` takes a handle the game gave: any other number is refused.
 ---@param ped romevi.native.Entity Ped
 ---@param itemset integer ItemSet
 ---@param i2 integer int
@@ -13838,6 +14006,8 @@ function Native_Law._CREATE_GUARD_ZONE_FOR_ENTITY(guardZoneName, coords) end
 function Native_Law._CREATE_INCIDENT_WITH_PED(ped, itemset, i2) end
 
 ---_CREATE_LAW_DISPATCH_RESPONSE_FOR_COORDS `0x5B81B0768A340DF4`. Name known: traced. [Reference](docs/natives/LAW.md)
+---
+---`i3` takes a handle the game gave: any other number is refused.
 ---@param ped romevi.native.Entity Ped
 ---@param coords Vector3 Vector3
 ---@param i2 integer int
@@ -13875,6 +14045,8 @@ function Native_Law._END_LAW_RESPONSE_FOR_PED(ped) end
 function Native_Law._ESCALATE_INCIDENT_RESPONSE(incidentId, anyIncidentState) end
 
 ---_FORCE_LAW_ON_LOCAL_PLAYER_IMMEDIATELY `0x3C94A39B6A9AEF07`. Name known: traced. [Reference](docs/natives/LAW.md)
+---
+---`itemset` takes a handle the game gave: any other number is refused.
 ---@param entity romevi.native.Entity Entity
 ---@param itemset integer ItemSet
 ---@param hash2 integer|string Hash
@@ -13892,6 +14064,8 @@ function Native_Law._FORGET_PED_MEMORY_OF_ENTITY(entity, targetEntity) end
 function Native_Law._GENERATE_WANTED_INCIDENT_ID(i0) end
 
 ---_GET_ALL_LAW_WITNESSES_OF_PED `0x920EFDFEADD08B9C`. Name known: traced. [Reference](docs/natives/LAW.md)
+---
+---`itemset` takes a handle the game gave: any other number is refused.
 ---@param ped romevi.native.Entity Ped
 ---@param itemset integer int
 function Native_Law._GET_ALL_LAW_WITNESSES_OF_PED(ped, itemset) end
@@ -13952,6 +14126,8 @@ function Native_Law._GET_LAW_ALERT_VEHICLE(ped, faction) end
 function Native_Law._GET_LAW_FACTION_OF_PED(ped) end
 
 ---_GET_LAW_PEDS_IN_SPHERE `0x8B9AAE89F3C6D24C`. Name known: traced. [Reference](docs/natives/LAW.md)
+---
+---`itemset` takes a handle the game gave: any other number is refused.
 ---@param coords Vector3 Vector3
 ---@param radius number float
 ---@param itemset integer ItemSet
@@ -14683,6 +14859,8 @@ function Native_Map._BLIP_ADD_FOR_MAP_AREA_AT_COORDS(blipHash, area, coords, b3,
 function Native_Map._BLIP_ADD_FOR_STYLE(styleHash) end
 
 ---_BLIP_ADD_FOR_VOLUME `0x5CBBC18F5910F3AB`. Name known: traced. [Reference](docs/natives/MAP.md)
+---
+---`volume` takes a handle the game gave: any other number is refused.
 ---@param blipHash integer|string Hash
 ---@param volume integer Volume
 ---@param b2 boolean BOOL
@@ -15582,6 +15760,8 @@ function Native_Misc._ADD_CONTENT_LOCATION_TAG(location, nameHash) end
 function Native_Misc._ADD_CONTENT_TAG(i0, i1, b2) end
 
 ---_ADD_DISPATCH_SPAWN_BLOCKING_AREA `0xF7BDEBD95D2A5D9D`. Name known: traced. [Reference](docs/natives/MISC.md)
+---
+---`volume` takes a handle the game gave: any other number is refused.
 ---@param volume integer Volume
 ---@return integer # int
 function Native_Misc._ADD_DISPATCH_SPAWN_BLOCKING_AREA(volume) end
@@ -15822,6 +16002,8 @@ function Native_Misc._CLEAR_TAG_FLAGS_OF_COMPOUND(compound, tagFlags) end
 function Native_Misc._CLEAR_TERRITORY_PROPERTY_FLAGS(flags) end
 
 ---_CLEAR_VOLUME_AREA `0xC681A377D032AD75`. Name known: guide. [Reference](docs/natives/MISC.md)
+---
+---`volume` takes a handle the game gave: any other number is refused.
 ---@param volume integer Volume
 ---@param flags integer Hash64
 function Native_Misc._CLEAR_VOLUME_AREA(volume, flags) end
@@ -15988,6 +16170,8 @@ function Native_Misc._DELETE_GOAL_CONTEXT_CALLBACKS(goalContext) end
 function Native_Misc._DELETE_SNAPSHOT_OF_COMPOUND(compound, i1) end
 
 ---_DESTROY_OBJECTS_IN_VOLUME `0x7E91805A03AEDDFF`. Name known: traced. [Reference](docs/natives/MISC.md)
+---
+---`volume` takes a handle the game gave: any other number is refused.
 ---@param volume integer int
 function Native_Misc._DESTROY_OBJECTS_IN_VOLUME(volume) end
 
@@ -16018,6 +16202,8 @@ function Native_Misc._DISABLE_PLAYER_CONTROL_OF_ELEVATOR(elevator, toggle) end
 function Native_Misc._DISABLE_SCRIPT_AREA(scriptArea) end
 
 ---_DOES_ITEM_HAVE_VALID_BASE `0x36387E8742391C9B`. Name known: traced. [Reference](docs/natives/MISC.md)
+---
+---`item` takes a handle the game gave: any other number is refused.
 ---@param item integer ScrHandle
 ---@return boolean # BOOL
 function Native_Misc._DOES_ITEM_HAVE_VALID_BASE(item) end
@@ -16582,6 +16768,8 @@ function Native_Misc._GET_DISCOVERABLE_LOCATION_ATTRIBUTE_AS_INT(location, attri
 function Native_Misc._GET_DISCOVERABLE_LOCATION_ATTRIBUTE_HASH(location, attribute) end
 
 ---_GET_DISPATCHED_LAW_PEDS_FOR_PED `0x81699B9B6375D40C`. Name known: traced. [Reference](docs/natives/MISC.md)
+---
+---`itemset` takes a handle the game gave: any other number is refused.
 ---@param ped romevi.native.Entity Ped
 ---@param itemset integer int
 function Native_Misc._GET_DISPATCHED_LAW_PEDS_FOR_PED(ped, itemset) end
@@ -16624,17 +16812,23 @@ function Native_Misc._GET_ELEVATOR_TARGET_FLOOR(elevator) end
 function Native_Misc._GET_ENCLOSING_LOCATION(location) end
 
 ---_GET_ENTITIES_INVOLVED_IN_INCIDENT `0x6EB039853E3CE8B9`. Name known: traced. [Reference](docs/natives/MISC.md)
+---
+---`itemset` takes a handle the game gave: any other number is refused.
 ---@param incidentId integer int
 ---@param itemset integer ItemSet
 function Native_Misc._GET_ENTITIES_INVOLVED_IN_INCIDENT(incidentId, itemset) end
 
 ---_GET_ENTITIES_OF_INTERIOR_ENTITY_SET `0xE981890A1D04A3A6`. Name known: traced. [Reference](docs/natives/MISC.md)
+---
+---`i0` takes a handle the game gave: any other number is refused.
 ---@param i0 integer int
 ---@param entitySetName integer|string Hash
 ---@return number # Any
 function Native_Misc._GET_ENTITIES_OF_INTERIOR_ENTITY_SET(i0, entitySetName) end
 
 ---_GET_ENTITY_FROM_ITEM `0x2B1050F111FB3F50`. Name known: traced. [Reference](docs/natives/MISC.md)
+---
+---`item` takes a handle the game gave: any other number is refused.
 ---@param item integer ScrHandle
 ---@return romevi.native.Handle? # Entity
 function Native_Misc._GET_ENTITY_FROM_ITEM(item) end
@@ -16822,6 +17016,8 @@ function Native_Misc._GET_IDENTIFIERS_OF_KIT_ATTRIBUTE(kitAndEntry, tag, outData
 function Native_Misc._GET_INCLUDED_ITEMS_OF_KIT(kitAndEntry, outItems) end
 
 ---_GET_INSTANCE_ITEM_WITHIN_CONDITIONS `0x898283EB3310D61C`. Name known: traced. [Reference](docs/natives/MISC.md)
+---
+---`instance` takes a handle the game gave: any other number is refused.
 ---@param instance integer int
 ---@return boolean # BOOL
 function Native_Misc._GET_INSTANCE_ITEM_WITHIN_CONDITIONS(instance) end
@@ -16841,6 +17037,8 @@ function Native_Misc._GET_IS_CONTROL_SETTING_ENABLED() end
 function Native_Misc._GET_IS_UNLOCKED_FOR_GUID(entity) end
 
 ---_GET_ITEM_TYPE `0x87206AAC2372D00B`. Name known: traced. [Reference](docs/natives/MISC.md)
+---
+---`handle` takes a handle the game gave: any other number is refused.
 ---@param handle integer ScrHandle
 ---@return integer # Hash
 function Native_Misc._GET_ITEM_TYPE(handle) end
@@ -16923,6 +17121,8 @@ function Native_Misc._GET_LOT_INDEX_OF_ESTATE(estate, b1) end
 function Native_Misc._GET_MAIN_TIME_WARP() end
 
 ---_GET_MANAGED_INSTANCE_HASH `0xC4A38EA3C3ACF553`. Name known: traced. [Reference](docs/natives/MISC.md)
+---
+---`instance` takes a handle the game gave: any other number is refused.
 ---@param instance integer int
 ---@return integer # int
 function Native_Misc._GET_MANAGED_INSTANCE_HASH(instance) end
@@ -17048,6 +17248,8 @@ function Native_Misc._GET_NUM_SOCIAL_MEDIA_ACCOUNTS() end
 function Native_Misc._GET_NUM_SOCIAL_MEDIA_POSTS() end
 
 ---_GET_OBJECT_FROM_INDEXED_ITEM `0xAFE31A23E7FECC6D`. Name known: traced. [Reference](docs/natives/MISC.md)
+---
+---`item` takes a handle the game gave: any other number is refused.
 ---@param item integer ScrHandle
 ---@return romevi.native.Handle? # Object
 function Native_Misc._GET_OBJECT_FROM_INDEXED_ITEM(item) end
@@ -17083,6 +17285,8 @@ function Native_Misc._GET_OVERRIDE_ITEM_ID(item) end
 function Native_Misc._GET_PAUSE_STATE_FLAGS() end
 
 ---_GET_PED_FROM_INDEXED_ITEM `0xBF98232BC004EAAC`. Name known: traced. [Reference](docs/natives/MISC.md)
+---
+---`item` takes a handle the game gave: any other number is refused.
 ---@param item integer ScrHandle
 ---@return romevi.native.Handle? # Ped
 function Native_Misc._GET_PED_FROM_INDEXED_ITEM(item) end
@@ -17093,6 +17297,8 @@ function Native_Misc._GET_PED_FROM_INDEXED_ITEM(item) end
 function Native_Misc._GET_PERLIN_NOISE_3D(coords) end
 
 ---_GET_PERSCHAR_FROM_INDEXED_ITEM `0xBD9503EBA72EEA97`. Name known: traced. [Reference](docs/natives/MISC.md)
+---
+---`item` takes a handle the game gave: any other number is refused.
 ---@param item integer int
 ---@return romevi.native.Handle? # Entity
 function Native_Misc._GET_PERSCHAR_FROM_INDEXED_ITEM(item) end
@@ -17377,6 +17583,8 @@ function Native_Misc._GET_UNITS_OF_COMPOUND(compound) end
 function Native_Misc._GET_UNRESOLVED_TARGET_COUNT_OF_COMPOUND(compound) end
 
 ---_GET_VEHICLE_FROM_INDEXED_ITEM `0xE8C8E64C1A873751`. Name known: traced. [Reference](docs/natives/MISC.md)
+---
+---`item` takes a handle the game gave: any other number is refused.
 ---@param item integer ScrHandle
 ---@return romevi.native.Handle? # Vehicle
 function Native_Misc._GET_VEHICLE_FROM_INDEXED_ITEM(item) end
@@ -20523,6 +20731,8 @@ function Native_Network._NETWORK_SPAWN_CONFIG_ADD_PROPERTY(i0, i1) end
 function Native_Network._NETWORK_SPAWN_CONFIG_ADD_PROPERTY_SCRIPTED(i0, i1, f2) end
 
 ---_NETWORK_SPAWN_CONFIG_ADD_VOLUME `0xE0ACE4E7BFA22104`. Name known: traced. [Reference](docs/natives/NETWORK.md)
+---
+---`volume` takes a handle the game gave: any other number is refused.
 ---@param volume integer int
 ---@param b1 boolean BOOL
 ---@param i2 integer int
@@ -20530,6 +20740,8 @@ function Native_Network._NETWORK_SPAWN_CONFIG_ADD_PROPERTY_SCRIPTED(i0, i1, f2) 
 function Native_Network._NETWORK_SPAWN_CONFIG_ADD_VOLUME(volume, b1, i2, i3) end
 
 ---_NETWORK_SPAWN_CONFIG_ADD_VOLUME_WITH_WEIGHT `0xC40F157BEC0A6D03`. Name known: traced. [Reference](docs/natives/NETWORK.md)
+---
+---`volume` takes a handle the game gave: any other number is refused.
 ---@param volume integer int
 ---@param b1 boolean BOOL
 ---@param weight number float
@@ -20564,6 +20776,8 @@ function Native_Network._NETWORK_SPAWN_CONFIG_SET_HEADING_TOWARDS_COORDS(coords)
 function Native_Network._NETWORK_SPAWN_CONFIG_SET_LEVEL_WATER_DEPTH(waterDepthLevel) end
 
 ---_NETWORK_SPAWN_CONFIG_SET_LIMIT_VOLUME `0x80B8CBB6ACCA7A53`. Name known: traced. [Reference](docs/natives/NETWORK.md)
+---
+---`volume` takes a handle the game gave: any other number is refused.
 ---@param volume integer int
 function Native_Network._NETWORK_SPAWN_CONFIG_SET_LIMIT_VOLUME(volume) end
 
@@ -22398,11 +22612,6 @@ function Native_Path._CLEAR_JUNCTION_OVERRIDE(junction) end
 ---@param search integer int
 function Native_Path._CLEAR_ROAD_SPAWN_SEARCH(search) end
 
----_CREATE_ROAD_SPAWN_SEARCH `0x4194D89441A3EFEF`. Name known: traced. [Reference](docs/natives/PATH.md)
----@param any0 romevi.native.Out|romevi.native.Struct? Any*
----@return integer # Hash
-function Native_Path._CREATE_ROAD_SPAWN_SEARCH(any0) end
-
 ---_GET_CURRENT_LOCAL_PATH_NODE_TYPE `0x9DD1D317E14F1501`. Name known: traced. [Reference](docs/natives/PATH.md)
 ---@param outType romevi.native.Out|romevi.native.Struct? int*
 ---@return boolean # BOOL
@@ -22553,7 +22762,6 @@ function Native_Path._SYNC_SET_JUNCTION_ALL_LIGHTS_RED(junction, durationMs) end
 ---@field _ADD_NAVMESH_BLOCKING_AREA fun(i0: integer, i1: integer)
 ---@field _CLEAR_JUNCTION_OVERRIDE fun(junction: integer)
 ---@field _CLEAR_ROAD_SPAWN_SEARCH fun(search: integer)
----@field _CREATE_ROAD_SPAWN_SEARCH fun(any0: romevi.native.Out|romevi.native.Struct?)
 ---@field _GET_CURRENT_LOCAL_PATH_NODE_TYPE fun(outType: romevi.native.Out|romevi.native.Struct?)
 ---@field _GET_JUNCTION_ENTRANCE_CLOSEST_TO_COORDS fun(junction: integer, coords: Vector3)
 ---@field _GET_JUNCTION_ID_CLOSEST_TO_COORDS fun(coords: Vector3, outJunctionId: romevi.native.Out|romevi.native.Struct?)
@@ -22857,6 +23065,8 @@ function Native_Pathfind.SIMULATED_ROUTE_IS_LOADED(route) end
 function Native_Pathfind.UPDATE_NAVMESH_BLOCKING_OBJECT(blockingObject, coords, vec2, p7, flags) end
 
 ---_ADD_NAVMESH_BLOCKING_VOLUME `0xD0DD7829E638A982`. Name known: traced. [Reference](docs/natives/PATHFIND.md)
+---
+---`volume` takes a handle the game gave: any other number is refused.
 ---@param volume integer Volume
 ---@param flags integer int
 ---@return boolean # BOOL
@@ -23030,6 +23240,8 @@ function Native_Pathfind._NAVMESH_REQUESTED_PATH_WAYPOINTS_TERRAIN(path) end
 function Native_Pathfind._NAVMESH_REQUESTED_PATH_WAYPOINT_BY_INDEX(path, waypointIndex) end
 
 ---_REMOVE_NAVMESH_BLOCKING_VOLUME `0x3846911DD3783C1E`. Name known: traced. [Reference](docs/natives/PATHFIND.md)
+---
+---`volume` takes a handle the game gave: any other number is refused.
 ---@param volume integer Volume
 function Native_Pathfind._REMOVE_NAVMESH_BLOCKING_VOLUME(volume) end
 
@@ -23376,6 +23588,8 @@ function Native_Ped.DROP_AMBIENT_PROP(ped) end
 function Native_Ped.EXPLODE_PED_HEAD(ped, weaponHash) end
 
 ---FIND_ALL_ATTACHED_CARRIABLE_ENTITIES `0xC5BC713F4A53174D`. Name known: traced. [Reference](docs/natives/PED.md)
+---
+---`itemset` takes a handle the game gave: any other number is refused.
 ---@param ped romevi.native.Entity Ped
 ---@param itemset integer ItemSet
 function Native_Ped.FIND_ALL_ATTACHED_CARRIABLE_ENTITIES(ped, itemset) end
@@ -24772,6 +24986,8 @@ function Native_Ped.REMOVE_PED_PREFERRED_COVER_SET(ped) end
 function Native_Ped.REMOVE_RELATIONSHIP_GROUP(groupHash) end
 
 ---REMOVE_SCENARIO_BLOCKING_AREA `0x391D6299CE2E948B`. Name known: traced. [Reference](docs/natives/PED.md)
+---
+---`blockingArea` takes a handle the game gave: any other number is refused.
 ---@param blockingArea integer int
 ---@param unused1 boolean BOOL
 function Native_Ped.REMOVE_SCENARIO_BLOCKING_AREA(blockingArea, unused1) end
@@ -25215,6 +25431,8 @@ function Native_Ped.SET_PED_CONFIG_FLAG(ped, flagId, value) end
 function Native_Ped.SET_PED_DEFENSIVE_AREA_DIRECTION(ped, direction, useSecondaryArea) end
 
 ---SET_PED_DEFENSIVE_AREA_VOLUME `0x7EBB327E03C24663`. Name known: traced. [Reference](docs/natives/PED.md)
+---
+---`volume` takes a handle the game gave: any other number is refused.
 ---@param ped romevi.native.Entity Ped
 ---@param volume integer Volume
 ---@param p2 boolean BOOL
@@ -25399,6 +25617,8 @@ function Native_Ped.SET_PED_MONEY(ped, amount) end
 function Native_Ped.SET_PED_MOVE_RATE_OVERRIDE(ped, value) end
 
 ---SET_PED_OWNS_ANIMAL `0xACC25696A15377DC`. Name known: vise:named. [Reference](docs/natives/PED.md)
+---
+---`volume` takes a handle the game gave: any other number is refused.
 ---@param ped romevi.native.Entity Ped
 ---@param entity romevi.native.Entity Entity
 ---@param volume integer Volume
@@ -25897,6 +26117,8 @@ function Native_Ped._ADD_PED_DRUNKNESS(ped, f1, f2) end
 function Native_Ped._ADD_PED_STAY_OUT_AREA(ped, i1) end
 
 ---_ADD_PED_STAY_OUT_VOLUME `0x84CC840F164E97AD`. Name known: traced. [Reference](docs/natives/PED.md)
+---
+---`volume` takes a handle the game gave: any other number is refused.
 ---@param ped romevi.native.Entity Ped
 ---@param volume integer Volume
 ---@return integer # int
@@ -25918,6 +26140,8 @@ function Native_Ped._ADD_PED_TRAIT(ped, trait) end
 function Native_Ped._ADD_POPULATION_BLOCKING_AREA(areaType, unused08, coordsOrMin, boxMax, radiusAndDuration, areaKey) end
 
 ---_ADD_SCENARIO_BLOCKING_VOLUME `0x1A24ECD6B3C636A5`. Name known: traced. [Reference](docs/natives/PED.md)
+---
+---`volume` takes a handle the game gave: any other number is refused.
 ---@param volume integer Volume
 ---@param unused1 boolean BOOL
 ---@param flag integer int
@@ -25969,6 +26193,8 @@ function Native_Ped._ARE_PED_MELEE_ACTION_DISABLE_FLAGS_SET(ped, ref1) end
 function Native_Ped._ARE_PED_TARGET_ACTION_DISABLE_FLAGS_SET(ped, any1) end
 
 ---_ATTACH_VOLUME_TO_ENTITY `0x7587D23F83FF303B`. Name known: traced. [Reference](docs/natives/PED.md)
+---
+---`volume` takes a handle the game gave: any other number is refused.
 ---@param volume integer Volume
 ---@param entity romevi.native.Entity Entity
 ---@param offset Vector3 Vector3
@@ -26369,6 +26595,8 @@ function Native_Ped._DEACTIVATE_CONTROL_TOGGLE(inputGroup, action) end
 function Native_Ped._DELETE_GRAVITY_WELL(i0, i1) end
 
 ---_DETACH_VOLUME_FROM_ENTITY `0xE41AC3D7E6368A47`. Name known: traced. [Reference](docs/natives/PED.md)
+---
+---`volume` takes a handle the game gave: any other number is refused.
 ---@param volume integer Volume
 ---@param entity romevi.native.Entity Entity
 function Native_Ped._DETACH_VOLUME_FROM_ENTITY(volume, entity) end
@@ -27017,6 +27245,8 @@ function Native_Ped._GET_PED_WETNESS_AMOUNT(ped) end
 function Native_Ped._GET_PED_WETNESS_LEVEL(ped) end
 
 ---_GET_PERSCHARS_IN_ITEMSET `0xDECA532CA1D5FD7E`. Name known: traced. [Reference](docs/natives/PED.md)
+---
+---`itemset` takes a handle the game gave: any other number is refused.
 ---@param itemset integer int
 function Native_Ped._GET_PERSCHARS_IN_ITEMSET(itemset) end
 
@@ -27514,6 +27744,8 @@ function Native_Ped._IS_RELATIONSHIP_GROUP_AFFECTING_WANTED_LEVEL(relationshipGr
 function Native_Ped._IS_RESPONDING_TO_EVENTS(ped) end
 
 ---_IS_SCENARIO_BLOCKING_AREA_VALID `0x144626C96E5A0634`. Name known: traced. [Reference](docs/natives/PED.md)
+---
+---`blockingArea` takes a handle the game gave: any other number is refused.
 ---@param blockingArea integer int
 ---@return boolean # BOOL
 function Native_Ped._IS_SCENARIO_BLOCKING_AREA_VALID(blockingArea) end
@@ -27906,6 +28138,8 @@ function Native_Ped._REMOVE_PED_RESTRICTED_OUTFIT_ITEMS(ped) end
 function Native_Ped._REMOVE_PED_STAY_OUT_AREA(ped, area) end
 
 ---_REMOVE_PED_STAY_OUT_VOLUME `0x2D24BE0AF354BFB3`. Name known: traced. [Reference](docs/natives/PED.md)
+---
+---`volume` takes a handle the game gave: any other number is refused.
 ---@param ped romevi.native.Entity Ped
 ---@param volume integer Volume
 ---@return boolean # BOOL
@@ -30842,6 +31076,8 @@ function Native_Player.GET_MAX_WANTED_LEVEL() end
 function Native_Player.GET_PLAYERS_LAST_VEHICLE() end
 
 ---GET_PLAYER_GROUP `0xCF9B81F4F8A39054`. Name known: vise:named. [Reference](docs/natives/PLAYER.md)
+---
+---`interactionGroup` takes a handle the game gave: any other number is refused.
 ---@param interactionGroup integer int
 ---@return integer # int
 function Native_Player.GET_PLAYER_GROUP(interactionGroup) end
@@ -30968,6 +31204,8 @@ function Native_Player.IS_PLAYER_BEING_ARRESTED(player, atArresting) end
 function Native_Player.IS_PLAYER_BEING_ARRESTED_C7F3() end
 
 ---IS_PLAYER_CONTROL_ON `0xBF3072E0CFFAE89E`. Name known: vise:named. [Reference](docs/natives/PLAYER.md)
+---
+---`player` takes a handle the game gave: any other number is refused.
 ---@param player integer int
 ---@return boolean # BOOL
 function Native_Player.IS_PLAYER_CONTROL_ON(player) end
@@ -31398,6 +31636,8 @@ function Native_Player._ADD_AMBIENT_BLOCKING_SPHERE(coords, radius) end
 function Native_Player._ADD_ENTITY_TO_WORLD_TRIGGER(entity, trigger) end
 
 ---_ADD_INTERACTION_CONTEXT `0x916477ADD9DAFE41`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`interaction` takes a handle the game gave: any other number is refused.
 ---@param interaction integer int
 ---@param context integer|string Hash
 function Native_Player._ADD_INTERACTION_CONTEXT(interaction, context) end
@@ -31413,17 +31653,23 @@ function Native_Player._ADD_INTERACTION_ENTITY_CONTEXT(entity, context) end
 function Native_Player._ADD_INTERACTION_ENTITY_MODEL(model) end
 
 ---_ADD_INTERACTION_GROUP_FLAG `0xCD4EDA6803090AFB`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`interactionGroup` takes a handle the game gave: any other number is refused.
 ---@param interactionGroup integer int
 ---@param flag integer|string Hash
 function Native_Player._ADD_INTERACTION_GROUP_FLAG(interactionGroup, flag) end
 
 ---_ADD_INTERACTION_OPTION `0xA484B343073ABC02`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`interactionGroup` takes a handle the game gave: any other number is refused.
 ---@param interactionGroup integer int
 ---@param option integer|string Hash
 ---@return integer # int
 function Native_Player._ADD_INTERACTION_OPTION(interactionGroup, option) end
 
 ---_ADD_INTERACTION_OPTION_FLAG `0x48226A6B6C29437C`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`interaction` takes a handle the game gave: any other number is refused.
 ---@param interaction integer int
 ---@param flag integer|string Hash
 function Native_Player._ADD_INTERACTION_OPTION_FLAG(interaction, flag) end
@@ -31659,6 +31905,8 @@ function Native_Player._CHANGE_PLAYER_PERSCHAR_ASYNC(perschar, b1, b2, b3, cance
 function Native_Player._CLEAR_ALLOW_PLAYER_ACTION_VERB(verb) end
 
 ---_CLEAR_INTERACTION_FLAG `0x485EF7B40D5F9D9C`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`flag` takes a handle the game gave: any other number is refused.
 ---@param flag integer int
 function Native_Player._CLEAR_INTERACTION_FLAG(flag) end
 
@@ -31669,26 +31917,38 @@ function Native_Player._CLEAR_PLAYER_ACTION_COUNTER() end
 function Native_Player._CLEAR_PLAYER_ACTION_FLAGS() end
 
 ---_CLEAR_PLAYER_ACTION_ICON `0xB9A521A73F697B8F`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`action` takes a handle the game gave: any other number is refused.
 ---@param action integer int
 function Native_Player._CLEAR_PLAYER_ACTION_ICON(action) end
 
 ---_CLEAR_PLAYER_ACTION_LABEL_FOR_HASH `0xEB7B262E17C63AED`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`hash` takes a handle the game gave: any other number is refused.
 ---@param hash integer int
 function Native_Player._CLEAR_PLAYER_ACTION_LABEL_FOR_HASH(hash) end
 
 ---_CLEAR_PLAYER_ACTION_POINT_APPEARANCE `0xF93FE5615A3D1926`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`action` takes a handle the game gave: any other number is refused.
 ---@param action integer int
 function Native_Player._CLEAR_PLAYER_ACTION_POINT_APPEARANCE(action) end
 
 ---_CLEAR_PLAYER_ACTION_POINT_CHARACTER_VOICE `0x6AF9F7BD3763C8DE`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`action` takes a handle the game gave: any other number is refused.
 ---@param action integer int
 function Native_Player._CLEAR_PLAYER_ACTION_POINT_CHARACTER_VOICE(action) end
 
 ---_CLEAR_PLAYER_ACTION_POINT_DIALOGUE_CONTEXT `0xD918A29DFF970F1C`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`action` takes a handle the game gave: any other number is refused.
 ---@param action integer int
 function Native_Player._CLEAR_PLAYER_ACTION_POINT_DIALOGUE_CONTEXT(action) end
 
 ---_CLEAR_PLAYER_ACTION_PROMPT_KEY_COUNT `0xE395CAB147DE2867`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`action` takes a handle the game gave: any other number is refused.
 ---@param action integer int
 function Native_Player._CLEAR_PLAYER_ACTION_PROMPT_KEY_COUNT(action) end
 
@@ -31699,10 +31959,14 @@ function Native_Player._CLEAR_PLAYER_ACTION_PROMPT_KEY_COUNT(action) end
 function Native_Player._CLEAR_PLAYER_ACTION_PROMPT_KIND_BLOCKED(promptKind) end
 
 ---_CLEAR_PLAYER_ACTION_PROMPT_LABEL `0xBF64780B15DB456B`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`action` takes a handle the game gave: any other number is refused.
 ---@param action integer int
 function Native_Player._CLEAR_PLAYER_ACTION_PROMPT_LABEL(action) end
 
 ---_CLEAR_PLAYER_ACTION_PROMPT_LABEL_TEXT `0x9D88EF5E0845B08C`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`action` takes a handle the game gave: any other number is refused.
 ---@param action integer int
 function Native_Player._CLEAR_PLAYER_ACTION_PROMPT_LABEL_TEXT(action) end
 
@@ -31835,6 +32099,8 @@ function Native_Player._GET_DISCOVERABLE_NAME_STRING_FOR_ENTITY(entity, b1) end
 function Native_Player._GET_ENTITY_PROMPT_TARGET_HASH() end
 
 ---_GET_HAS_INTERACTION_BEEN_COMPLETED `0xBBCAC00C33D6CC3C`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`interaction` takes a handle the game gave: any other number is refused.
 ---@param interaction integer int
 ---@return boolean # BOOL
 function Native_Player._GET_HAS_INTERACTION_BEEN_COMPLETED(interaction) end
@@ -31880,11 +32146,15 @@ function Native_Player._GET_LOCAL_PLAYER_AIM_ASSIST_MODE() end
 function Native_Player._GET_LOCAL_PLAYER_AIM_ASSIST_TYPE() end
 
 ---_GET_LOCAL_PLAYER_HOLD_INTERACTION_PROGRESS `0x78981250A8645F75`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`interaction` takes a handle the game gave: any other number is refused.
 ---@param interaction integer int
 ---@return number # float
 function Native_Player._GET_LOCAL_PLAYER_HOLD_INTERACTION_PROGRESS(interaction) end
 
 ---_GET_LOCAL_PLAYER_INPUT_FOR_INTERACTION `0x53D9A003883D029E`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`interaction` takes a handle the game gave: any other number is refused.
 ---@param interaction integer int
 ---@return integer # int
 function Native_Player._GET_LOCAL_PLAYER_INPUT_FOR_INTERACTION(interaction) end
@@ -31915,6 +32185,8 @@ function Native_Player._GET_LOCAL_PLAYER_TARGET_OF_ITEM_INTERACTION(player, outT
 function Native_Player._GET_LOOK_DIRECTION() end
 
 ---_GET_MINIGAME_INTERACTION_PROGRESS `0x1B7E4CAC5E23FB0F`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`interaction` takes a handle the game gave: any other number is refused.
 ---@param interaction integer int
 ---@return number # float
 function Native_Player._GET_MINIGAME_INTERACTION_PROGRESS(interaction) end
@@ -31980,40 +32252,54 @@ function Native_Player._GET_PLAYER_FITNESS_TABLE_ENTRY_BY_LEVELS(i0, i1, i2, out
 function Native_Player._GET_PLAYER_FREE_AIM_CLOSEST_ENTITY(player, entity) end
 
 ---_GET_PLAYER_GROUP_NUM_ACTIONS `0x446DD3A2601305CF`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`group` takes a handle the game gave: any other number is refused.
 ---@param group integer int
 ---@return integer # int
 function Native_Player._GET_PLAYER_GROUP_NUM_ACTIONS(group) end
 
 ---_GET_PLAYER_GROUP_OPTION_BY_NAME `0xE6BEECFBD2FD1986`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`group` takes a handle the game gave: any other number is refused.
 ---@param group integer int
 ---@param nameHash integer|string Hash
 ---@return integer # int
 function Native_Player._GET_PLAYER_GROUP_OPTION_BY_NAME(group, nameHash) end
 
 ---_GET_PLAYER_GROUP_OPTION_BY_VERB `0xBBCCC7479BF59946`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`group` takes a handle the game gave: any other number is refused.
 ---@param group integer int
 ---@param verb integer|string Hash
 ---@return integer # int
 function Native_Player._GET_PLAYER_GROUP_OPTION_BY_VERB(group, verb) end
 
 ---_GET_PLAYER_GROUP_OPTION_FROM_INDEX `0xCA41C9B9C49CCCF3`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`group` takes a handle the game gave: any other number is refused.
 ---@param group integer int
 ---@param index integer int
 ---@return integer # int
 function Native_Player._GET_PLAYER_GROUP_OPTION_FROM_INDEX(group, index) end
 
 ---_GET_PLAYER_HOLD_INPUT_PROGRESS `0xADD262B0CC2E22FE`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`player` takes a handle the game gave: any other number is refused.
 ---@param player integer int
 ---@return number # float
 function Native_Player._GET_PLAYER_HOLD_INPUT_PROGRESS(player) end
 
 ---_GET_PLAYER_HOLD_NAMED_INPUT_PROGRESS `0xEDC25D1410AB9091`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`player` takes a handle the game gave: any other number is refused.
 ---@param player integer int
 ---@param input integer|string Hash
 ---@return number # float
 function Native_Player._GET_PLAYER_HOLD_NAMED_INPUT_PROGRESS(player, input) end
 
 ---_GET_PLAYER_HOLD_PROGRESS `0xBF38FE57EEE3BFBE`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`player` takes a handle the game gave: any other number is refused.
 ---@param player integer int
 ---@return number # float
 function Native_Player._GET_PLAYER_HOLD_PROGRESS(player) end
@@ -32201,18 +32487,26 @@ function Native_Player._GET_TIME_SINCE_PLAYER_RAN_RED_LIGHT(player) end
 function Native_Player._GLOBALLY_BLOCK_INTERACTION_BY_NAME(nameHash) end
 
 ---_GRANT_INTERACTION `0x1E2183CFA8476A5B`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`interaction` takes a handle the game gave: any other number is refused.
 ---@param interaction integer int
 function Native_Player._GRANT_INTERACTION(interaction) end
 
 ---_GRANT_INTERACTION_GROUP `0x2BE0C75F0255927C`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`interactionGroup` takes a handle the game gave: any other number is refused.
 ---@param interactionGroup integer int
 function Native_Player._GRANT_INTERACTION_GROUP(interactionGroup) end
 
 ---_HALT_INTERACTION `0xE269CCAD7058F5EE`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`interaction` takes a handle the game gave: any other number is refused.
 ---@param interaction integer int
 function Native_Player._HALT_INTERACTION(interaction) end
 
 ---_HALT_INTERACTION_GROUP `0xEE180F2C60D99935`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`interactionGroup` takes a handle the game gave: any other number is refused.
 ---@param interactionGroup integer int
 function Native_Player._HALT_INTERACTION_GROUP(interactionGroup) end
 
@@ -32227,6 +32521,8 @@ function Native_Player._HAS_ACTIVE_GLOBAL_INTERACTION() end
 function Native_Player._HAS_ENTITY_OBJECT_JOINT(entity, joint) end
 
 ---_HAS_INTERACTION_TASK_STARTED `0x28C9D763666638E0`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`interaction` takes a handle the game gave: any other number is refused.
 ---@param interaction integer int
 ---@return boolean # BOOL
 function Native_Player._HAS_INTERACTION_TASK_STARTED(interaction) end
@@ -32237,10 +32533,14 @@ function Native_Player._HAS_INTERACTION_TASK_STARTED(interaction) end
 function Native_Player._HAS_PLAYER_STORED_CURRENT_VEHICLE(b0) end
 
 ---_HOLD_INTERACTION `0x5CFF2D77BF7C43F5`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`interaction` takes a handle the game gave: any other number is refused.
 ---@param interaction integer int
 function Native_Player._HOLD_INTERACTION(interaction) end
 
 ---_HOLD_INTERACTION_CLEAR `0xD54B365970D5FA20`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`interaction` takes a handle the game gave: any other number is refused.
 ---@param interaction integer int
 function Native_Player._HOLD_INTERACTION_CLEAR(interaction) end
 
@@ -32249,18 +32549,26 @@ function Native_Player._HOLD_INTERACTION_CLEAR(interaction) end
 function Native_Player._IMPOSE_PLAYER_DOUBLE_RANGE_THIS_FRAME(player) end
 
 ---_INCLUDE_INTERACTION `0x9D6986B2C94D16FD`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`interaction` takes a handle the game gave: any other number is refused.
 ---@param interaction integer int
 function Native_Player._INCLUDE_INTERACTION(interaction) end
 
 ---_INCLUDE_INTERACTION_GROUP `0xD3A9B7AF2AB611C6`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`interactionGroup` takes a handle the game gave: any other number is refused.
 ---@param interactionGroup integer int
 function Native_Player._INCLUDE_INTERACTION_GROUP(interactionGroup) end
 
 ---_INHIBIT_INTERACTION `0x5960D85E51D7D4E1`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`interaction` takes a handle the game gave: any other number is refused.
 ---@param interaction integer int
 function Native_Player._INHIBIT_INTERACTION(interaction) end
 
 ---_INHIBIT_INTERACTION_GROUP `0xE8BB5A4A12A329E1`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`interactionGroup` takes a handle the game gave: any other number is refused.
 ---@param interactionGroup integer int
 function Native_Player._INHIBIT_INTERACTION_GROUP(interactionGroup) end
 
@@ -32309,21 +32617,29 @@ function Native_Player._IS_GROUP_JOINT_LATCHED(entity, joint) end
 function Native_Player._IS_INCLUDED_IN_PED_INTERACTIVE_FOCUS(ped) end
 
 ---_IS_INTERACTION_DISABLED `0x8BA5CC8DCA89ED52`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`interaction` takes a handle the game gave: any other number is refused.
 ---@param interaction integer int
 ---@return boolean # BOOL
 function Native_Player._IS_INTERACTION_DISABLED(interaction) end
 
 ---_IS_INTERACTION_GROUP_VALID `0x930F936E10AE013E`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`interactionGroup` takes a handle the game gave: any other number is refused.
 ---@param interactionGroup integer int
 ---@return boolean # BOOL
 function Native_Player._IS_INTERACTION_GROUP_VALID(interactionGroup) end
 
 ---_IS_INTERACTION_INACTIVE `0x3960C73EA0A64600`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`interaction` takes a handle the game gave: any other number is refused.
 ---@param interaction integer int
 ---@return boolean # BOOL
 function Native_Player._IS_INTERACTION_INACTIVE(interaction) end
 
 ---_IS_INTERACTION_READY `0x127634E91716C1A1`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`interaction` takes a handle the game gave: any other number is refused.
 ---@param interaction integer int
 ---@param b1 boolean BOOL
 ---@return boolean # BOOL
@@ -32687,11 +33003,15 @@ function Native_Player._REGISTER_GENERIC_MODEL_ACTIVE(unused0) end
 function Native_Player._REGISTER_GENERIC_TARGET_FOR_PLAYER(player, entity) end
 
 ---_REGISTER_INTERACTION_CANCELLED_CALLBACK `0x8A98AA610C184525`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`interaction` takes a handle the game gave: any other number is refused.
 ---@param interaction integer int
 ---@param callback romevi.native.Out|romevi.native.Struct? Any*
 function Native_Player._REGISTER_INTERACTION_CANCELLED_CALLBACK(interaction, callback) end
 
 ---_REGISTER_INTERACTION_COMPLETION_CALLBACK `0x3E19E6E89A725429`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`interaction` takes a handle the game gave: any other number is refused.
 ---@param interaction integer int
 ---@param callback romevi.native.Out|romevi.native.Struct? Any*
 function Native_Player._REGISTER_INTERACTION_COMPLETION_CALLBACK(interaction, callback) end
@@ -32702,6 +33022,8 @@ function Native_Player._REGISTER_INTERACTION_COMPLETION_CALLBACK(interaction, ca
 function Native_Player._REGISTER_INTERACTION_DISPLAY_TARGET(unused0, interaction) end
 
 ---_REGISTER_INTERACTION_END_CALLBACK `0x40CFD84F380A3AC0`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`interaction` takes a handle the game gave: any other number is refused.
 ---@param interaction integer int
 ---@param callback romevi.native.Out|romevi.native.Struct? Any*
 function Native_Player._REGISTER_INTERACTION_END_CALLBACK(interaction, callback) end
@@ -32742,21 +33064,29 @@ function Native_Player._REGISTER_INTERACTION_GROUP(nameHash, coords, entity, vec
 function Native_Player._REGISTER_INTERACTION_GROUP_FROM_STRUCT(unused0, unused1, unused2, unused3, unused4, unused5, unused6, unused7, unused8, unused9, unused10, unused11, unused12, unused13, unused14, unused15, unused16, unused17) end
 
 ---_REGISTER_INTERACTION_ON_TRIGGERED `0x19FD7C058006B8CD`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`interaction` takes a handle the game gave: any other number is refused.
 ---@param interaction integer int
 ---@param callback romevi.native.Out|romevi.native.Struct? Any*
 function Native_Player._REGISTER_INTERACTION_ON_TRIGGERED(interaction, callback) end
 
 ---_REGISTER_INTERACTION_ON_USE_BEGIN `0x9F9B421BBF06A4A4`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`interaction` takes a handle the game gave: any other number is refused.
 ---@param interaction integer int
 ---@param callback romevi.native.Out|romevi.native.Struct? Any*
 function Native_Player._REGISTER_INTERACTION_ON_USE_BEGIN(interaction, callback) end
 
 ---_REGISTER_INTERACTION_ON_USE_CHANGED `0x738CECCD5D3E098C`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`interaction` takes a handle the game gave: any other number is refused.
 ---@param interaction integer int
 ---@param callback romevi.native.Out|romevi.native.Struct? Any*
 function Native_Player._REGISTER_INTERACTION_ON_USE_CHANGED(interaction, callback) end
 
 ---_REGISTER_INTERACTION_ON_USE_ENDED `0x5223E33416987939`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`interaction` takes a handle the game gave: any other number is refused.
 ---@param interaction integer int
 ---@param callback romevi.native.Out|romevi.native.Struct? Any*
 function Native_Player._REGISTER_INTERACTION_ON_USE_ENDED(interaction, callback) end
@@ -32839,6 +33169,8 @@ function Native_Player._REMOVE_ALL_AMBIENT_RESTRICTIONS_OF_TYPE_IN_SPHERE(type, 
 function Native_Player._REMOVE_AMBIENT_AREA_SPAWN_RESTRICTION(restriction) end
 
 ---_REMOVE_AMBIENT_PEDS_IN_VOLUME `0x9CDD08BFDE9ED873`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`i5` takes a handle the game gave: any other number is refused.
 ---@param volume integer|string Hash
 ---@param i1 integer int
 ---@param i2 integer int
@@ -32869,6 +33201,8 @@ function Native_Player._REMOVE_PLAYER_DISCOVERABLE_OVERRIDE(player, any1, i2) en
 function Native_Player._REMOVE_PLAYER_DISCOVERABLE_SUPPRESSION(player, any1, i2) end
 
 ---_REMOVE_PLAYER_INTERACTION_CONTEXT `0x19029EC4DFC9512D`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`interaction` takes a handle the game gave: any other number is refused.
 ---@param interaction integer int
 ---@param context integer|string Hash
 function Native_Player._REMOVE_PLAYER_INTERACTION_CONTEXT(interaction, context) end
@@ -32888,16 +33222,22 @@ function Native_Player._REQUEST_ENVIRONMENT_PRESET(preset) end
 function Native_Player._REQUEST_INTERACTION_ENTITY_MODEL_RELEASE(model) end
 
 ---_REQUEST_INTERACTION_GROUP_REMOVE_OPTION `0x3F46B351D9994B21`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`interactionGroup` takes a handle the game gave: any other number is refused.
 ---@param interactionGroup integer int
 ---@param option integer|string Hash
 function Native_Player._REQUEST_INTERACTION_GROUP_REMOVE_OPTION(interactionGroup, option) end
 
 ---_REQUEST_INTERACTION_GROUP_SETTING `0xF0A78BF97A818BD1`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`interactionGroup` takes a handle the game gave: any other number is refused.
 ---@param interactionGroup integer int
 ---@param setting integer|string Hash
 function Native_Player._REQUEST_INTERACTION_GROUP_SETTING(interactionGroup, setting) end
 
 ---_REQUEST_INTERACTION_PRIORITY `0xCFA33217B89C90E4`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`interaction` takes a handle the game gave: any other number is refused.
 ---@param interaction integer int
 ---@param priority integer|string Hash
 function Native_Player._REQUEST_INTERACTION_PRIORITY(interaction, priority) end
@@ -33043,6 +33383,8 @@ function Native_Player._REVOKE_SCRIPT_TAG_ENTRY(i0, i1) end
 function Native_Player._SAVE_GET_PLAYER_RESPAWN_COORDS() end
 
 ---_SETUP_INTERACTION_PARAMETERS `0xF48DDC9DEA4ABEAA`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`interaction` takes a handle the game gave: any other number is refused.
 ---@param interaction integer int
 ---@param parameters romevi.native.Out|romevi.native.Struct? Any*
 function Native_Player._SETUP_INTERACTION_PARAMETERS(interaction, parameters) end
@@ -33242,6 +33584,8 @@ function Native_Player._SET_IDENTITY_DISCOVERY_FEED_ENABLED(toggle) end
 function Native_Player._SET_INTERACTION_AREA_ACTIVE(area, toggle) end
 
 ---_SET_INTERACTION_FLAG `0xEDDAD55304277265`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`flag` takes a handle the game gave: any other number is refused.
 ---@param flag integer int
 function Native_Player._SET_INTERACTION_FLAG(flag) end
 
@@ -33334,16 +33678,22 @@ function Native_Player._SET_PERSCHAR_RELATIONSHIP_SCORE(perschar, score) end
 function Native_Player._SET_PHOTO_MODE_FILTER_SETTINGS(settings, i1) end
 
 ---_SET_PLAYER_ACTION_DISPLAY_INDEX `0xE7AB508CEB716DB9`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`action` takes a handle the game gave: any other number is refused.
 ---@param action integer int
 ---@param index integer int
 function Native_Player._SET_PLAYER_ACTION_DISPLAY_INDEX(action, index) end
 
 ---_SET_PLAYER_ACTION_ICON `0xD05CADA973CF184D`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`action` takes a handle the game gave: any other number is refused.
 ---@param action integer int
 ---@param icon integer|string Hash
 function Native_Player._SET_PLAYER_ACTION_ICON(action, icon) end
 
 ---_SET_PLAYER_ACTION_LABEL_FOR_HASH `0x1932244C80CF42D2`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`hash` takes a handle the game gave: any other number is refused.
 ---@param hash integer int
 ---@param any1 romevi.native.Out|romevi.native.Struct? Any*
 ---@param i2 integer int
@@ -33351,62 +33701,86 @@ function Native_Player._SET_PLAYER_ACTION_ICON(action, icon) end
 function Native_Player._SET_PLAYER_ACTION_LABEL_FOR_HASH(hash, any1, i2, i3) end
 
 ---_SET_PLAYER_ACTION_NO_LONGER_NEEDED `0xF4E59044312A85F6`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`action` takes a handle the game gave: any other number is refused.
 ---@param action integer int
 function Native_Player._SET_PLAYER_ACTION_NO_LONGER_NEEDED(action) end
 
 ---_SET_PLAYER_ACTION_PAUSED `0x15233839FD942F2F`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`action` takes a handle the game gave: any other number is refused.
 ---@param action integer int
 ---@param toggle boolean BOOL
 function Native_Player._SET_PLAYER_ACTION_PAUSED(action, toggle) end
 
 ---_SET_PLAYER_ACTION_POINT_APPEARANCE `0x476D759F624BD885`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`action` takes a handle the game gave: any other number is refused.
 ---@param action integer int
 ---@param appearance integer|string Hash
 function Native_Player._SET_PLAYER_ACTION_POINT_APPEARANCE(action, appearance) end
 
 ---_SET_PLAYER_ACTION_POINT_CHARACTER_VOICE `0xA8EB713BC9EADFD5`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`action` takes a handle the game gave: any other number is refused.
 ---@param action integer int
 ---@param voice integer int
 function Native_Player._SET_PLAYER_ACTION_POINT_CHARACTER_VOICE(action, voice) end
 
 ---_SET_PLAYER_ACTION_POINT_CONTEXT_NAME `0x9D082B7562BFD308`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`action` takes a handle the game gave: any other number is refused.
 ---@param action integer int
 ---@param contextName romevi.native.Out|romevi.native.Struct? Any*
 function Native_Player._SET_PLAYER_ACTION_POINT_CONTEXT_NAME(action, contextName) end
 
 ---_SET_PLAYER_ACTION_POINT_DIALOGUE_CONTEXT `0x095E71ED26659C90`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`action` takes a handle the game gave: any other number is refused.
 ---@param action integer int
 ---@param dialogueContext integer int
 function Native_Player._SET_PLAYER_ACTION_POINT_DIALOGUE_CONTEXT(action, dialogueContext) end
 
 ---_SET_PLAYER_ACTION_PROMPT_HOLD_TIMING `0x500B1E24F3ADC6D1`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`action` takes a handle the game gave: any other number is refused.
 ---@param action integer int
 ---@param i1 integer int
 ---@param holdTimeMs integer int
 function Native_Player._SET_PLAYER_ACTION_PROMPT_HOLD_TIMING(action, i1, holdTimeMs) end
 
 ---_SET_PLAYER_ACTION_PROMPT_INPUT_TIMING `0x5A42A88C8E7AD8BB`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`action` takes a handle the game gave: any other number is refused.
 ---@param action integer int
 ---@param i1 integer int
 ---@param i2 integer int
 function Native_Player._SET_PLAYER_ACTION_PROMPT_INPUT_TIMING(action, i1, i2) end
 
 ---_SET_PLAYER_ACTION_PROMPT_INPUT_WINDOW `0xF634C00BC3BB6355`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`action` takes a handle the game gave: any other number is refused.
 ---@param action integer int
 ---@param windowMs integer int
 function Native_Player._SET_PLAYER_ACTION_PROMPT_INPUT_WINDOW(action, windowMs) end
 
 ---_SET_PLAYER_ACTION_PROMPT_INTERACT_DISTANCE `0xFFF1E79D2F051FFC`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`action` takes a handle the game gave: any other number is refused.
 ---@param action integer int
 ---@param distance number float
 function Native_Player._SET_PLAYER_ACTION_PROMPT_INTERACT_DISTANCE(action, distance) end
 
 ---_SET_PLAYER_ACTION_PROMPT_KEY_COUNT `0x5A8ADE4B0F7A70F5`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`action` takes a handle the game gave: any other number is refused.
 ---@param action integer int
 ---@param count integer int
 function Native_Player._SET_PLAYER_ACTION_PROMPT_KEY_COUNT(action, count) end
 
 ---_SET_PLAYER_ACTION_PROMPT_KEY_MASH_PARAMS `0xD5BE0FA996E3E704`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`action` takes a handle the game gave: any other number is refused.
 ---@param action integer int
 ---@param i1 integer int
 ---@param f2 number float
@@ -33416,6 +33790,8 @@ function Native_Player._SET_PLAYER_ACTION_PROMPT_KEY_COUNT(action, count) end
 function Native_Player._SET_PLAYER_ACTION_PROMPT_KEY_MASH_PARAMS(action, i1, f2, f3, i4, f5) end
 
 ---_SET_PLAYER_ACTION_PROMPT_KEY_RHYTHM_PARAMS `0x8858FA4DABAF01CF`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`action` takes a handle the game gave: any other number is refused.
 ---@param action integer int
 ---@param i1 integer int
 ---@param f2 number float
@@ -33429,36 +33805,50 @@ function Native_Player._SET_PLAYER_ACTION_PROMPT_KEY_RHYTHM_PARAMS(action, i1, f
 function Native_Player._SET_PLAYER_ACTION_PROMPT_KIND_BLOCKED(promptKind) end
 
 ---_SET_PLAYER_ACTION_PROMPT_LABEL `0x6377BDA09140EF83`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`action` takes a handle the game gave: any other number is refused.
 ---@param action integer int
 ---@param label integer int
 function Native_Player._SET_PLAYER_ACTION_PROMPT_LABEL(action, label) end
 
 ---_SET_PLAYER_ACTION_PROMPT_LABEL_TEXT `0xDA932CAEE92F54FB`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`action` takes a handle the game gave: any other number is refused.
 ---@param action integer int
 ---@param text romevi.native.Out|romevi.native.Struct? Any*
 function Native_Player._SET_PLAYER_ACTION_PROMPT_LABEL_TEXT(action, text) end
 
 ---_SET_PLAYER_ACTION_PROMPT_ORDER `0xD4F9C2B334B25C21`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`action` takes a handle the game gave: any other number is refused.
 ---@param action integer int
 ---@param order integer int
 function Native_Player._SET_PLAYER_ACTION_PROMPT_ORDER(action, order) end
 
 ---_SET_PLAYER_ACTION_PROMPT_PROCESS_HASH `0x0F8559501E73048A`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`action` takes a handle the game gave: any other number is refused.
 ---@param action integer int
 ---@param processHash integer int
 function Native_Player._SET_PLAYER_ACTION_PROMPT_PROCESS_HASH(action, processHash) end
 
 ---_SET_PLAYER_ACTION_PROMPT_PROFILE `0xD27A4E61E75152D3`. Name known: vise:proposed. [Reference](docs/natives/PLAYER.md)
+---
+---`action` takes a handle the game gave: any other number is refused.
 ---@param action integer int
 ---@param profile romevi.native.Out|romevi.native.Struct? Any*
 function Native_Player._SET_PLAYER_ACTION_PROMPT_PROFILE(action, profile) end
 
 ---_SET_PLAYER_ACTION_PROMPT_PROGRESS `0x45D685814FA02FEC`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`action` takes a handle the game gave: any other number is refused.
 ---@param action integer int
 ---@param progress number float
 function Native_Player._SET_PLAYER_ACTION_PROMPT_PROGRESS(action, progress) end
 
 ---_SET_PLAYER_ACTION_PROMPT_RADIAL_PROGRESS `0x6835F9ADE2D4DF71`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`action` takes a handle the game gave: any other number is refused.
 ---@param action integer int
 ---@param b1 boolean BOOL
 ---@param f2 number float
@@ -33467,11 +33857,15 @@ function Native_Player._SET_PLAYER_ACTION_PROMPT_PROGRESS(action, progress) end
 function Native_Player._SET_PLAYER_ACTION_PROMPT_RADIAL_PROGRESS(action, b1, f2, b3, f4) end
 
 ---_SET_PLAYER_ACTION_PROMPT_SCALE `0x9716FF6D86EA6F24`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`action` takes a handle the game gave: any other number is refused.
 ---@param action integer int
 ---@param scale number float
 function Native_Player._SET_PLAYER_ACTION_PROMPT_SCALE(action, scale) end
 
 ---_SET_PLAYER_ACTION_PROMPT_SLOT_HASH `0x948B0AEE2B0AB789`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`action` takes a handle the game gave: any other number is refused.
 ---@param action integer int
 ---@param i1 integer int
 ---@param i2 integer int
@@ -34070,6 +34464,8 @@ function Native_Player._UNMARK_ACTIVE_MODEL(model) end
 function Native_Player._UNMARK_ENTITY_AS_PLAYER_TARGET(player, entity) end
 
 ---_UNREGISTER_INTERACTION_CANCEL_CALLBACK `0xC0AA44A215CB8933`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`interaction` takes a handle the game gave: any other number is refused.
 ---@param interaction integer int
 ---@param callback romevi.native.Out|romevi.native.Struct? Any*
 function Native_Player._UNREGISTER_INTERACTION_CANCEL_CALLBACK(interaction, callback) end
@@ -34080,6 +34476,8 @@ function Native_Player._UNREGISTER_INTERACTION_CANCEL_CALLBACK(interaction, call
 function Native_Player._UNREGISTER_INTERACTION_CANDIDATE_ENTITY(entity) end
 
 ---_UNREGISTER_INTERACTION_COMPLETION_CALLBACK `0x1398B9B9FEC0649D`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`interaction` takes a handle the game gave: any other number is refused.
 ---@param interaction integer int
 ---@param callback romevi.native.Out|romevi.native.Struct? Any*
 function Native_Player._UNREGISTER_INTERACTION_COMPLETION_CALLBACK(interaction, callback) end
@@ -34093,21 +34491,29 @@ function Native_Player._UNREGISTER_INTERACTION_DISPLAY_TARGET(interaction) end
 function Native_Player._UNREGISTER_INTERACTION_GROUP(interactionGroup) end
 
 ---_UNREGISTER_INTERACTION_ON_TRIGGERED `0x9AFBCFD872BA77EC`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`interaction` takes a handle the game gave: any other number is refused.
 ---@param interaction integer int
 ---@param callback romevi.native.Out|romevi.native.Struct? Any*
 function Native_Player._UNREGISTER_INTERACTION_ON_TRIGGERED(interaction, callback) end
 
 ---_UNREGISTER_INTERACTION_ON_USE_BEGIN `0x9CC6DDA5C7E2C82E`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`interaction` takes a handle the game gave: any other number is refused.
 ---@param interaction integer int
 ---@param callback romevi.native.Out|romevi.native.Struct? Any*
 function Native_Player._UNREGISTER_INTERACTION_ON_USE_BEGIN(interaction, callback) end
 
 ---_UNREGISTER_INTERACTION_ON_USE_COMPLETED `0x85D46A373AFC11FC`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`interaction` takes a handle the game gave: any other number is refused.
 ---@param interaction integer int
 ---@param callback romevi.native.Out|romevi.native.Struct? Any*
 function Native_Player._UNREGISTER_INTERACTION_ON_USE_COMPLETED(interaction, callback) end
 
 ---_UNREGISTER_INTERACTION_ON_USE_END `0x49C4F0018C4927CC`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---`interaction` takes a handle the game gave: any other number is refused.
 ---@param interaction integer int
 ---@param callback romevi.native.Out|romevi.native.Struct? Any*
 function Native_Player._UNREGISTER_INTERACTION_ON_USE_END(interaction, callback) end
@@ -34787,6 +35193,8 @@ function Native_Population.GET_NUM_MODELS_IN_POPULATION_SET(popSetHash) end
 function Native_Population.GET_PED_MODEL_NAME_IN_POPULATION_SET(popSetHash, index) end
 
 ---_ADD_AMBIENT_AVOIDANCE_RESTRICTION `0x6B1BD1794A92BE59`. Name known: traced. [Reference](docs/natives/POPULATION.md)
+---
+---`volume` takes a handle the game gave: any other number is refused.
 ---@param volume integer Volume
 ---@param includeFlags integer|string Hash
 ---@param excludeFlags integer int
@@ -34930,6 +35338,8 @@ function Native_Population._GET_NUM_VEHICLE_PROP_SETS(vehicle) end
 function Native_Population._GET_PARTNER_PLAYER_CHARACTER_HASH() end
 
 ---_REMOVE_AMBIENT_AVOIDANCE_RESTRICTION `0xF4D6BEFD8B3D4C23`. Name known: traced. [Reference](docs/natives/POPULATION.md)
+---
+---`volume` takes a handle the game gave: any other number is refused.
 ---@param volume integer Volume
 function Native_Population._REMOVE_AMBIENT_AVOIDANCE_RESTRICTION(volume) end
 
@@ -35020,6 +35430,8 @@ function Native_Propset._ARE_VEHICLE_PROP_SETS_LOADED(vehicle) end
 function Native_Propset._DELETE_PROP_SET(propSet, p1, unused3) end
 
 ---_GET_ENTITIES_FROM_PROP_SET `0x9F01F96A8C7D8E49`. Name known: traced. [Reference](docs/natives/PROPSET.md)
+---
+---`itemSet` takes a handle the game gave: any other number is refused.
 ---@param propSet romevi.native.Entity Entity
 ---@param itemSet integer ItemSet
 ---@param model integer Hash64
@@ -35373,6 +35785,8 @@ function Native_Script._DEQUEUE_EVENTS_IN_GROUP(eventGroup, any1, entity) end
 function Native_Script._DEQUEUE_SCRIPT_SIGNAL(signal, i1) end
 
 ---_DESTROY_SCRIPT_INSTANCE `0x527947B6825C609A`. Name known: traced. [Reference](docs/natives/SCRIPT.md)
+---
+---`instance` takes a handle the game gave: any other number is refused.
 ---@param instance integer int
 function Native_Script._DESTROY_SCRIPT_INSTANCE(instance) end
 
@@ -35543,11 +35957,15 @@ function Native_Script._INVOKE_SCRIPT_THREAD_METHOD(i0, i1, any2) end
 function Native_Script._IS_BACKGROUND_SCRIPT(threadId) end
 
 ---_IS_INSTANCE_VALID `0x7C9005E835A5EA6D`. Name known: traced. [Reference](docs/natives/SCRIPT.md)
+---
+---`instance` takes a handle the game gave: any other number is refused.
 ---@param instance integer int
 ---@return boolean # BOOL
 function Native_Script._IS_INSTANCE_VALID(instance) end
 
 ---_IS_SCRIPT_INSTANCE_UNAVAILABLE `0xBF689561B112C108`. Name known: traced. [Reference](docs/natives/SCRIPT.md)
+---
+---`instance` takes a handle the game gave: any other number is refused.
 ---@param instance integer int
 ---@return integer # Hash
 function Native_Script._IS_SCRIPT_INSTANCE_UNAVAILABLE(instance) end
@@ -35607,11 +36025,15 @@ function Native_Script._READ_SCRIPT_COMPONENT_OF_TYPE(any0, any1, i2, entity, un
 function Native_Script._RECORD_INSTANCE_OUTCOME_BY_GUID(entity, outcome) end
 
 ---_RECORD_SCRIPT_INSTANCE_OUTCOME `0xB485741871C710D6`. Name known: traced. [Reference](docs/natives/SCRIPT.md)
+---
+---`instance` takes a handle the game gave: any other number is refused.
 ---@param instance integer int
 ---@param outcome integer int
 function Native_Script._RECORD_SCRIPT_INSTANCE_OUTCOME(instance, outcome) end
 
 ---_REFRESH_SCRIPT_INSTANCE_TIMER `0xC602C2023F669712`. Name known: traced. [Reference](docs/natives/SCRIPT.md)
+---
+---`instance` takes a handle the game gave: any other number is refused.
 ---@param instance integer int
 ---@param b1 boolean BOOL
 function Native_Script._REFRESH_SCRIPT_INSTANCE_TIMER(instance, b1) end
@@ -36907,6 +37329,8 @@ function Native_Script._WORLD_STATE_SET_ACTIVE(worldState, active) end
 local Native_Shapetest = {}
 
 ---GET_SHAPE_TEST_RESULT `0xAEF704E212175383`. Name known: xbox-abi-reviewed. [Reference](docs/natives/SHAPETEST.md)
+---
+---`shapeTestHandle` takes a handle the game gave: any other number is refused.
 ---@param shapeTestHandle integer int
 ---@param outHit romevi.native.Out|romevi.native.Struct? BOOL*
 ---@param outEndCoords romevi.native.Out|romevi.native.Struct? Vector3*
@@ -36917,6 +37341,8 @@ local Native_Shapetest = {}
 function Native_Shapetest.GET_SHAPE_TEST_RESULT(shapeTestHandle, outHit, outEndCoords, outSurfaceNormal, outEntityHit, filterHitEntity) end
 
 ---GET_SHAPE_TEST_RESULT_INCLUDING_MATERIAL `0xCB8BC0376085ADD5`. Name known: traced. [Reference](docs/natives/SHAPETEST.md)
+---
+---`shapeTestHandle` takes a handle the game gave: any other number is refused.
 ---@param shapeTestHandle integer int
 ---@param outHit romevi.native.Out|romevi.native.Struct? BOOL*
 ---@param outEndCoords romevi.native.Out|romevi.native.Struct? Vector3*
@@ -36976,6 +37402,8 @@ function Native_Shapetest.START_SHAPE_TEST_LOS_PROBE(startCoords, endCoords, fla
 function Native_Shapetest.START_SHAPE_TEST_SWEPT_SPHERE(startCoords, endCoords, radius, flags, entity, options) end
 
 ---_SET_SHAPE_TEST_TIMEOUT `0xBFA8E3D1FB55A635`. Name known: traced. [Reference](docs/natives/SHAPETEST.md)
+---
+---`shapeTestHandle` takes a handle the game gave: any other number is refused.
 ---@param shapeTestHandle integer int
 ---@param timeout integer int
 ---@return boolean # BOOL
@@ -38008,6 +38436,8 @@ function Native_Streaming._CLEAR_FORCED_INTERIOR(unused0, unused1) end
 function Native_Streaming._CLEAR_GENERATED_POPULATION_IN_SCRIPT_AREA(area, b1) end
 
 ---_CLEAR_GENERATED_POPULATION_IN_VOLUME `0x0FA73EDF06E56BE5`. Name known: traced. [Reference](docs/natives/STREAMING.md)
+---
+---`volume` takes a handle the game gave: any other number is refused.
 ---@param volume integer int
 ---@param b1 boolean BOOL
 ---@param unused2 boolean BOOL
@@ -38268,6 +38698,8 @@ function Native_Streaming._REQUEST_SCENARIO_TYPE_FOR_PED(ped, scenarioType, i2, 
 function Native_Streaming._RESET_VOLUME_RESTRICTION_FLAG(volume, flag, unused2, b3) end
 
 ---_RESET_VOLUME_RESTRICTION_TYPE `0x1C5FD52FA5B1E5BE`. Name known: traced. [Reference](docs/natives/STREAMING.md)
+---
+---`volume` takes a handle the game gave: any other number is refused.
 ---@param volume integer int
 ---@param type integer int
 ---@param unused2 boolean BOOL
@@ -38535,6 +38967,8 @@ function Native_System._START_NEW_SCRIPT_WITH_DELEGATE(any0, any1) end
 local Native_Task = {}
 
 ---ADD_COVER_POINT `0x8C811EE775562FF5`. Name known: vise:named. [Reference](docs/natives/TASK.md)
+---
+---`coverpoint` takes a handle the game gave: any other number is refused.
 ---@param coverpoint integer ScrHandle
 ---@param coords Vector3 Vector3
 ---@param f2 number float
@@ -38803,6 +39237,8 @@ function Native_Task.GET_PED_WAYPOINT_PROGRESS(ped) end
 function Native_Task.GET_SCENARIO_POINTS_IN_AREA(pos, radius, scenariosInRadius) end
 
 ---GET_SCRIPTED_COVER_POINT_COORDS `0x03D5C17AA6B5EFD7`. Name known: traced. [Reference](docs/natives/TASK.md)
+---
+---`coverpoint` takes a handle the game gave: any other number is refused.
 ---@param coverpoint integer ScrHandle
 ---@return Vector3 # Vector3
 function Native_Task.GET_SCRIPTED_COVER_POINT_COORDS(coverpoint) end
@@ -39094,6 +39530,8 @@ function Native_Task.PED_HAS_USE_SCENARIO_TASK(ped) end
 function Native_Task.PLAY_ENTITY_SCRIPTED_ANIM(entity, args) end
 
 ---REMOVE_COVER_POINT `0xC276E8EA51D7836D`. Name known: traced. [Reference](docs/natives/TASK.md)
+---
+---`coverpoint` takes a handle the game gave: any other number is refused.
 ---@param coverpoint integer ScrHandle
 function Native_Task.REMOVE_COVER_POINT(coverpoint) end
 
@@ -39286,6 +39724,8 @@ function Native_Task.TASK_ACHIEVE_HEADING(ped, heading, timeout) end
 function Native_Task.TASK_ANIMAL_ALERTED(ped, targetPed, p2) end
 
 ---TASK_ANIMAL_UNALERTED `0xA301E31ADE02065D`. Name known: guide-order-conflict. [Reference](docs/natives/TASK.md)
+---
+---`volume` takes a handle the game gave: any other number is refused.
 ---@param ped romevi.native.Entity Ped
 ---@param durationMs integer int
 ---@param volume integer int
@@ -40085,6 +40525,8 @@ function Native_Task.TASK_PLANT_BOMB(ped, coords, flags) end
 function Native_Task.TASK_POLICE(ped, unused2) end
 
 ---TASK_PUT_PED_DIRECTLY_INTO_COVER `0x941E0131BE8DC6C1`. Name known: traced. [Reference](docs/natives/TASK.md)
+---
+---`coverpoint` takes a handle the game gave: any other number is refused.
 ---@param ped romevi.native.Entity Ped
 ---@param coords Vector3 Vector3
 ---@param timeout integer int
@@ -40576,6 +41018,8 @@ function Native_Task.TASK_WANDER_AND_CONVERSE_WITH_PED(ped, conversePed, unused4
 function Native_Task.TASK_WANDER_IN_AREA(ped, coords, radius, p5, p6, p7) end
 
 ---TASK_WANDER_IN_VOLUME `0x884D7BDB6025E978`. Name known: traced. [Reference](docs/natives/TASK.md)
+---
+---`volume` takes a handle the game gave: any other number is refused.
 ---@param ped romevi.native.Entity Ped
 ---@param volume integer Volume
 ---@param p2 number float
@@ -41160,6 +41604,8 @@ function Native_Task._FIND_CLOSEST_VEHICLE_NODE(any0) end
 function Native_Task._FIND_SCENARIO_POINTS_IN_SCRIPT_AREA(area, outPoints, hash2, b3, unused4, unused5, b6) end
 
 ---_FIND_SCENARIO_POINTS_IN_VOLUME `0xD0C86B82471DEC2F`. Name known: traced. [Reference](docs/natives/TASK.md)
+---
+---`volume` takes a handle the game gave: any other number is refused.
 ---@param volume integer int
 ---@param outPoints romevi.native.Out|romevi.native.Struct? Any*
 ---@param hash2 integer|string Hash
@@ -41344,6 +41790,8 @@ function Native_Task._GET_POSITION_ALONG_ROUTE(route, f1, outCoords, any3) end
 function Native_Task._GET_RADAR_BLIPS_BY_CATEGORY(outCategory0, outCategory1, outCategory2, outCategory3, outCategory4, outCategory5, outCategory6, outCategory12) end
 
 ---_GET_SCENARIO_BLOCKING_AREA_VOLUME `0x4BB3B03E90B90753`. Name known: traced. [Reference](docs/natives/TASK.md)
+---
+---`blockingArea` takes a handle the game gave: any other number is refused.
 ---@param blockingArea integer int
 ---@return integer # int
 function Native_Task._GET_SCENARIO_BLOCKING_AREA_VOLUME(blockingArea) end
@@ -41727,6 +42175,8 @@ function Native_Task._REQUEST_TASK_INTERACTION_STATE_TRANSITION(entity, i1, b2) 
 function Native_Task._RESET_SCENARIO_POINTS_IN_SPHERE(coords, radius) end
 
 ---_RESET_SCENARIO_POINTS_IN_VOLUME `0x2E7A623E6370BD5A`. Name known: traced. [Reference](docs/natives/TASK.md)
+---
+---`volume` takes a handle the game gave: any other number is refused.
 ---@param volume integer int
 function Native_Task._RESET_SCENARIO_POINTS_IN_VOLUME(volume) end
 
@@ -42202,6 +42652,8 @@ function Native_Task._TASK_FORCE_SHOOT_AT_COORD_WHILE_AIMING(ped, coords, durati
 function Native_Task._TASK_GO_TO_ENTITY_AND_AIM_AT_HATED_ENTITIES_NEAR_COORD(entity, targetEntity, coords, f3, f4, i5, i6, hash7) end
 
 ---_TASK_GUARD_DEFENSIVE_AREA `0x89453293E0364CC6`. Name known: traced. [Reference](docs/natives/TASK.md)
+---
+---`volume` takes a handle the game gave: any other number is refused.
 ---@param ped romevi.native.Entity Ped
 ---@param volume integer Volume
 ---@param entity romevi.native.Entity Entity
@@ -42321,6 +42773,8 @@ function Native_Task._TASK_PERFORM_SEQUENCE_2(ped, taskSequenceId, p2, p3) end
 function Native_Task._TASK_PLAY_JUMP_VARIANT(entity) end
 
 ---_TASK_PUT_PED_DIRECTLY_INTO_COVER_FROM_COORDS `0x460656842075A7AA`. Name known: traced. [Reference](docs/natives/TASK.md)
+---
+---`coverpoint` takes a handle the game gave: any other number is refused.
 ---@param entity romevi.native.Entity Entity
 ---@param entity2 romevi.native.Entity Entity
 ---@param ped romevi.native.Entity Ped
@@ -47391,6 +47845,8 @@ function Native_Vehicle._SET_AI_PED_TASK_MODE(ped, mode) end
 function Native_Vehicle._SET_ALL_VEHICLE_GENERATORS_ACTIVE_IN_VOLUME(volume, toggle, unused2, b3) end
 
 ---_SET_ALL_VEHICLE_GENERATORS_DISABLED_FOR_VOLUME `0x0F2D2B4ABDB00346`. Name known: traced. [Reference](docs/natives/VEHICLE.md)
+---
+---`volume` takes a handle the game gave: any other number is refused.
 ---@param volume integer Volume
 ---@param b1 boolean BOOL
 ---@param toggle boolean BOOL
@@ -47597,6 +48053,8 @@ function Native_Vehicle._SET_HELI_AVOIDANCE_ENABLED(vehicle, toggle) end
 function Native_Vehicle._SET_HORN_WITH_NO_DRIVER(vehicle, toggle) end
 
 ---_SET_INSTANCE_ATTRIBUTE `0x4234BF4A3F9303AB`. Name known: traced. [Reference](docs/natives/VEHICLE.md)
+---
+---`instance` takes a handle the game gave: any other number is refused.
 ---@param instance integer int
 ---@param attribute integer int
 function Native_Vehicle._SET_INSTANCE_ATTRIBUTE(instance, attribute) end
@@ -47606,20 +48064,35 @@ function Native_Vehicle._SET_INSTANCE_ATTRIBUTE(instance, attribute) end
 function Native_Vehicle._SET_INSTANCE_CALLBACK(callback) end
 
 ---_SET_INSTANCE_ENABLED `0x82C5FC3BCF4C3D2F`. Name known: traced. [Reference](docs/natives/VEHICLE.md)
+---
+---`instance` takes a handle the game gave: any other number is refused.
 ---@param instance integer int
 ---@param toggle boolean BOOL
 function Native_Vehicle._SET_INSTANCE_ENABLED(instance, toggle) end
 
 ---_SET_INSTANCE_INITIALIZED `0x9EBFC4FFDE6EFF9F`. Name known: traced. [Reference](docs/natives/VEHICLE.md)
+---
+---`instance` takes a handle the game gave: any other number is refused.
 ---@param instance integer int
 function Native_Vehicle._SET_INSTANCE_INITIALIZED(instance) end
 
 ---_SET_INSTANCE_OPTION_FLAG `0x76FFD428E41FDC9E`. Name known: traced. [Reference](docs/natives/VEHICLE.md)
+---
+---`instance` takes a handle the game gave: any other number is refused.
 ---@param instance integer int
 ---@param toggle boolean BOOL
 function Native_Vehicle._SET_INSTANCE_OPTION_FLAG(instance, toggle) end
 
+---_SET_INSTANCE_PARENT `0xB720A727ED600671`. Name known: traced. [Reference](docs/natives/VEHICLE.md)
+---
+---`instance` takes a handle the game gave, still in use: any other number is refused. `parent` takes a handle the game gave, still in use: any other number is refused.
+---@param instance integer int
+---@param parent integer int
+function Native_Vehicle._SET_INSTANCE_PARENT(instance, parent) end
+
 ---_SET_INSTANCE_STATE `0xDC187D6CAD049810`. Name known: traced. [Reference](docs/natives/VEHICLE.md)
+---
+---`instance` takes a handle the game gave: any other number is refused.
 ---@param instance integer int
 ---@param state integer int
 function Native_Vehicle._SET_INSTANCE_STATE(instance, state) end
@@ -48965,6 +49438,7 @@ function Native_Vehicle._UPDATE_KEPT_VEHICLE_STATE(vehicle, i1, b2) end
 ---@field _SET_INSTANCE_ENABLED fun(instance: integer, toggle: boolean)
 ---@field _SET_INSTANCE_INITIALIZED fun(instance: integer)
 ---@field _SET_INSTANCE_OPTION_FLAG fun(instance: integer, toggle: boolean)
+---@field _SET_INSTANCE_PARENT fun(instance: integer, parent: integer)
 ---@field _SET_INSTANCE_STATE fun(instance: integer, state: integer)
 ---@field _SET_INTERIOR_DIRT_COLOUR fun(vehicle: romevi.native.Entity, red: integer, green: integer, blue: integer)
 ---@field _SET_INTERIOR_DIRT_LEVEL fun(vehicle: romevi.native.Entity, level: number)
@@ -49118,6 +49592,8 @@ function Native_Volume.CREATE_VOLUME_AGGREGATE() end
 
 ---DELETE_VOLUME `0xA3B9C5ACBC079810`. Name known: traced. [Reference](docs/natives/VOLUME.md)
 ---
+---`volume` takes a handle the game gave: any other number is refused.
+---
 ---**Delete a volume aggregate after creating it**
 ---```lua
 ---local dropVolume = InGameFunction(function()
@@ -49134,6 +49610,8 @@ function Native_Volume.CREATE_VOLUME_AGGREGATE() end
 function Native_Volume.DELETE_VOLUME(volume) end
 
 ---DOES_VOLUME_EXIST `0x124CCD5C6D5872F4`. Name known: traced. [Reference](docs/natives/VOLUME.md)
+---
+---`volume` takes a handle the game gave: any other number is refused.
 ---
 ---**Print whether a new volume aggregate exists**
 ---```lua
@@ -49152,6 +49630,8 @@ function Native_Volume.DELETE_VOLUME(volume) end
 function Native_Volume.DOES_VOLUME_EXIST(volume) end
 
 ---GET_VOLUME_COORDS `0xC59D079908F0FFFE`. Name known: traced. [Reference](docs/natives/VOLUME.md)
+---
+---`volume` takes a handle the game gave: any other number is refused.
 ---
 ---**Print the coordinates of a new volume aggregate**
 ---```lua
@@ -49176,6 +49656,8 @@ function Native_Volume.GET_VOLUME_LOCK_REQUEST_STATUS(volLockRequestId) end
 
 ---GET_VOLUME_ROTATION `0xEB76EEDDE798A436`. Name known: traced. [Reference](docs/natives/VOLUME.md)
 ---
+---`volume` takes a handle the game gave: any other number is refused.
+---
 ---**Print the rotation of a new volume aggregate**
 ---```lua
 ---local showRotation = InGameFunction(function()
@@ -49194,6 +49676,8 @@ function Native_Volume.GET_VOLUME_ROTATION(volume) end
 
 ---GET_VOLUME_SCALE `0xBE922981C1D5DA4D`. Name known: traced. [Reference](docs/natives/VOLUME.md)
 ---
+---`volume` takes a handle the game gave: any other number is refused.
+---
 ---**Print the scale of a new volume aggregate**
 ---```lua
 ---local showScale = InGameFunction(function()
@@ -49211,6 +49695,8 @@ function Native_Volume.GET_VOLUME_ROTATION(volume) end
 function Native_Volume.GET_VOLUME_SCALE(volume) end
 
 ---IS_POINT_IN_VOLUME `0xEF3A3F140DA958AD`. Name known: traced. [Reference](docs/natives/VOLUME.md)
+---
+---`volume` takes a handle the game gave: any other number is refused.
 ---
 ---**Print whether a point is inside a new volume aggregate**
 ---```lua
@@ -49236,6 +49722,8 @@ function Native_Volume.REQUEST_VOLUME_LOCK_WITH_ARGS(args) end
 
 ---SET_VOLUME_COORDS `0x9EA3CC21ABE47A89`. Name known: traced. [Reference](docs/natives/VOLUME.md)
 ---
+---`volume` takes a handle the game gave: any other number is refused.
+---
 ---**Move a new volume aggregate to a point**
 ---```lua
 ---local moveVolume = InGameFunction(function()
@@ -49254,6 +49742,8 @@ function Native_Volume.REQUEST_VOLUME_LOCK_WITH_ARGS(args) end
 function Native_Volume.SET_VOLUME_COORDS(volume, pos) end
 
 ---SET_VOLUME_ROTATION `0xE4A90FBE5F830E4D`. Name known: traced. [Reference](docs/natives/VOLUME.md)
+---
+---`volume` takes a handle the game gave: any other number is refused.
 ---
 ---**Rotate a new volume aggregate**
 ---```lua
@@ -49274,6 +49764,8 @@ function Native_Volume.SET_VOLUME_ROTATION(volume, rot) end
 
 ---SET_VOLUME_SCALE `0x3BF81DC25B916742`. Name known: traced. [Reference](docs/natives/VOLUME.md)
 ---
+---`volume` takes a handle the game gave: any other number is refused.
+---
 ---**Scale a new volume aggregate**
 ---```lua
 ---local sizeVolume = InGameFunction(function()
@@ -49292,10 +49784,14 @@ function Native_Volume.SET_VOLUME_ROTATION(volume, rot) end
 function Native_Volume.SET_VOLUME_SCALE(volume, scale) end
 
 ---_ADD_ACTIVE_PLAYER_VOLUME `0xEAB275276BE6456D`. Name known: traced. [Reference](docs/natives/VOLUME.md)
+---
+---`volume` takes a handle the game gave: any other number is refused.
 ---@param volume integer int
 function Native_Volume._ADD_ACTIVE_PLAYER_VOLUME(volume) end
 
 ---_ADD_BOUNDS_TO_AGGREGATE_VOLUME `0x7D72588C91F2C3C0`. Name known: traced. [Reference](docs/natives/VOLUME.md)
+---
+---`volume` takes a handle the game gave: any other number is refused. `aggregate` takes a handle the game gave: any other number is refused.
 ---@param volume integer Volume
 ---@param aggregate integer Volume
 function Native_Volume._ADD_BOUNDS_TO_AGGREGATE_VOLUME(volume, aggregate) end
@@ -49306,6 +49802,8 @@ function Native_Volume._ADD_BOUNDS_TO_AGGREGATE_VOLUME(volume, aggregate) end
 function Native_Volume._ATTACH_VOLUME_LOCK_TO_ENTITY(volume, entity) end
 
 ---_CLEAR_VOLUME_OWNER_PED `0x45E4187C92A06196`. Name known: traced. [Reference](docs/natives/VOLUME.md)
+---
+---`volume` takes a handle the game gave: any other number is refused.
 ---@param volume integer int
 function Native_Volume._CLEAR_VOLUME_OWNER_PED(volume) end
 
@@ -49361,6 +49859,8 @@ function Native_Volume._DOES_VOLUME_EXIST_IN_AREA(coords, radius, any2) end
 function Native_Volume._DOES_VOLUME_WITH_ARGS_EXIST(args, b1) end
 
 ---_DO_VOLUMES_INTERSECT `0xE5FF2A5FBF08962C`. Name known: traced. [Reference](docs/natives/VOLUME.md)
+---
+---`volume` takes a handle the game gave: any other number is refused. `otherVolume` takes a handle the game gave: any other number is refused.
 ---@param volume integer int
 ---@param otherVolume integer int
 ---@return boolean # BOOL
@@ -49373,6 +49873,8 @@ function Native_Volume._DO_VOLUMES_INTERSECT(volume, otherVolume) end
 function Native_Volume._GET_ALL_MATCHING_VOLUMES(any0, any1) end
 
 ---_GET_VOLUME_BOUNDS `0x0D239F60A8C8E665`. Name known: traced. [Reference](docs/natives/VOLUME.md)
+---
+---`volume` takes a handle the game gave: any other number is refused.
 ---@param volume integer Volume
 ---@param min romevi.native.Out|romevi.native.Struct? Vector3*
 ---@param max romevi.native.Out|romevi.native.Struct? Vector3*
@@ -49389,11 +49891,15 @@ function Native_Volume._GET_VOLUME_LOCK_FROM_REQUEST(request) end
 function Native_Volume._GET_VOLUME_LOCK_REQUEST_FOR_ENTITY(entity) end
 
 ---_GET_VOLUME_PARENT_ENTITY `0xF3A2846480287202`. Name known: traced. [Reference](docs/natives/VOLUME.md)
+---
+---`volume` takes a handle the game gave: any other number is refused.
 ---@param volume integer int
 ---@return romevi.native.Handle? # Entity
 function Native_Volume._GET_VOLUME_PARENT_ENTITY(volume) end
 
 ---_GET_VOLUME_TYPE `0x842F0FB46148CDC9`. Name known: traced. [Reference](docs/natives/VOLUME.md)
+---
+---`volume` takes a handle the game gave: any other number is refused.
 ---@param volume integer int
 ---@return integer # int
 function Native_Volume._GET_VOLUME_TYPE(volume) end
@@ -49429,6 +49935,8 @@ function Native_Volume._REMOVE_CURRENT_PLAYER_VOLUME(volume) end
 function Native_Volume._SET_VOLUME_LOCK_RELEASE_DELAY(volume, delay) end
 
 ---_SET_VOLUME_OWNER_PED `0xAA1583712AD20CFC`. Name known: traced. [Reference](docs/natives/VOLUME.md)
+---
+---`volume` takes a handle the game gave: any other number is refused.
 ---@param volume integer int
 ---@param ped romevi.native.Entity Ped
 ---@param b2 boolean BOOL
@@ -49443,6 +49951,8 @@ function Native_Volume._SET_VOLUME_OWNER_PED(volume, ped, b2) end
 function Native_Volume._SET_VOLUME_RESTRICTION_FLAG(volume, flag, unused2, b3) end
 
 ---_SET_VOLUME_RESTRICTION_TYPE `0x8028CA454FC6BBFA`. Name known: traced. [Reference](docs/natives/VOLUME.md)
+---
+---`volume` takes a handle the game gave: any other number is refused.
 ---@param volume integer int
 ---@param type integer int
 ---@param unused2 boolean BOOL
@@ -49451,6 +49961,8 @@ function Native_Volume._SET_VOLUME_RESTRICTION_FLAG(volume, flag, unused2, b3) e
 function Native_Volume._SET_VOLUME_RESTRICTION_TYPE(volume, type, unused2, b3) end
 
 ---_SUB_VOLUME_SET_ENABLED `0x37B74C570D5DE885`. Name known: traced. [Reference](docs/natives/VOLUME.md)
+---
+---`volume` takes a handle the game gave: any other number is refused.
 ---@param volume integer int
 ---@param b1 boolean BOOL
 ---@param b2 boolean BOOL

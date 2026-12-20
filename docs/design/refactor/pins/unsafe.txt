@@ -548,7 +548,7 @@ romevi-game: SAFETY: what was reserved above.
 romevi-game: SAFETY: writable now, aligned (the caller's promise).
 romevi-game: SAFETY: writable now; see the caller's promise.
 romevi-link: blocks 0, unsafe fn 0, unsafe impl 0
-romevi-natives: blocks 47, unsafe fn 6, unsafe impl 1
+romevi-natives: blocks 48, unsafe fn 6, unsafe impl 1
 romevi-natives: SAFETY: 0 is no object.
 romevi-natives: SAFETY: 0x78 bytes of the call's buffer.
 romevi-natives: SAFETY: 16 bytes of the arena.
@@ -578,6 +578,7 @@ romevi-natives: SAFETY: the block is `len + 1` zeroed bytes of the scratch; the 
 romevi-natives: SAFETY: the block is a header and an in-bounds pointer to a NUL-terminated text.
 romevi-natives: SAFETY: the block is a whole object.
 romevi-natives: SAFETY: the block is a whole object.
+romevi-natives: SAFETY: the buffer is `OUT_BYTES` bytes of the scratch, held by the call, and the dword lies inside it.
 romevi-natives: SAFETY: the buffer is `OUT_BYTES` bytes of the scratch, held by the call.
 romevi-natives: SAFETY: the buffer's header, and the class block it points at, are the call's.
 romevi-natives: SAFETY: the call's buffer: the game writes the GUID there.

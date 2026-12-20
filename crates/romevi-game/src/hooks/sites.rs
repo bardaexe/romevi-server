@@ -138,6 +138,28 @@ pub const COMPONENTS: u64 = 0xABB_F3B0;
 /// `GET_PED_LAST_DAMAGE_BONE`) finds a component reference's instance through it.
 pub const PHYSICS_LEVEL: u64 = 0xABB_F348;
 
+/// The pools whose handles natives take as plain numbers (`crate::script_pools`): the slot
+/// holding each pool's pointer, and the slot size its creator gives the pool constructor
+/// (`+0x1895E90(pool, capacity, slotSize)`, which stores the size at `+0x08`). Each creator asks
+/// the configuration map (`+0x50CEF40`) for the capacity by the name hash noted.
+pub mod script_pools {
+    /// The shared script handle pool (volumes, item sets, prompts, interactions and more): its
+    /// lookup `+0x8BC570` loads the pointer at `+0x8BC578`; made by `+0x5C8FE20` (name hash
+    /// 0x7311A8D7).
+    pub const HANDLES: u64 = 0x98F_84A0;
+    pub const HANDLES_SLOT: u32 = 0x20;
+    /// Script instances: `+0x188FFCA` loads the pointer; made by `+0x5CED560` (0xD7455258).
+    pub const INSTANCES: u64 = 0xA92_2EC8;
+    pub const INSTANCES_SLOT: u32 = 0x60;
+    /// Interiors: `SET_INTERIOR_ACTIVE`'s lookup loads the pointer at `+0x3E936ED`; made by
+    /// `+0x5AD81C0` (0x529485A1).
+    pub const INTERIORS: u64 = 0x9E5_76C8;
+    pub const INTERIORS_SLOT: u32 = 0x150;
+    /// Localized texts: `+0x37597A0` loads the pointer; made by `+0x5B403B0` (0x559D2541).
+    pub const TEXTS: u64 = 0x8FD_CA48;
+    pub const TEXTS_SLOT: u32 = 0x30;
+}
+
 /// Fields of the structures the hooks read, as offsets into them.
 pub mod field {
     /// `DamageInfo`.
@@ -251,6 +273,10 @@ mod tests {
             PED_POOL,
             COMPONENTS + 31 * 0x238,
             PHYSICS_LEVEL,
+            script_pools::HANDLES,
+            script_pools::INSTANCES,
+            script_pools::INTERIORS,
+            script_pools::TEXTS,
         ];
         for target in ALL {
             all.push(target.offset);

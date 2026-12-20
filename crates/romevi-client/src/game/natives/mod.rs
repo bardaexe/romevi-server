@@ -3,8 +3,9 @@
 
 //! Running the game's natives: one call through the game's native lock ([`execute`], [`run`]),
 //! the memory its pointers use, a native that faulted ([`faulted`], [`native_fault`]), the
-//! natives the framework names itself, each found once ([`native!`], [`NamedNative`]), and the
-//! screen fades resources left asked for ([`fades`]).
+//! natives the framework names itself, each found once ([`native!`], [`NamedNative`]), the
+//! screen fades resources left asked for ([`fades`]), and the pool handles a call carries, held
+//! to the game's pools before it runs (`pool_handles`).
 
 mod execute;
 pub(crate) mod fades;
@@ -13,6 +14,7 @@ mod memory;
 mod named;
 #[cfg(test)]
 mod named_tests;
+mod pool_handles;
 
 pub(crate) use execute::{check_lock, execute, run};
 pub(crate) use fault::{described, faulted, native_fault};

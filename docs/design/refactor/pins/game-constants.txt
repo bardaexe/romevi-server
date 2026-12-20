@@ -528,6 +528,13 @@ src/entities/pools.rs: const NO_COLUMN: u8 = 0xFF
 src/entities/pools.rs: const NO_INDEX: u16 = 0xFFFF
 src/entities/pools.rs: const VEHICLE: u64 = 0x08
 src/entities/pools.rs: const SEATS: u64 = 0x84
+src/entities/script_pools.rs: 0xFFFFFF
+src/entities/script_pools.rs: 0xFFFFFF
+src/entities/script_pools.rs: 0x3
+src/entities/script_pools.rs: const LIVE_MASK: u32 = 0xFF_FFFF
+src/entities/script_pools.rs: const MAX_CAPACITY: u32 = 0xFF_FFFF
+src/entities/script_pools.rs: const ALIGNED_4: u64 = 0x3
+src/entities/script_pools.rs: const WORD_BYTES: u64 = 4
 src/entities/spawn/create.rs: 0x381A110
 src/entities/spawn/create.rs: 0x205D410
 src/entities/spawn/create.rs: 0x50C400F33D4A0D55
@@ -2242,6 +2249,14 @@ src/hooks/sites.rs: 0xABBE7C0
 src/hooks/sites.rs: 0xABB6918
 src/hooks/sites.rs: 0xABBF3B0
 src/hooks/sites.rs: 0xABBF348
+src/hooks/sites.rs: 0x98F84A0
+src/hooks/sites.rs: 0x20
+src/hooks/sites.rs: 0xA922EC8
+src/hooks/sites.rs: 0x60
+src/hooks/sites.rs: 0x9E576C8
+src/hooks/sites.rs: 0x150
+src/hooks/sites.rs: 0x8FDCA48
+src/hooks/sites.rs: 0x30
 src/hooks/sites.rs: 0x10
 src/hooks/sites.rs: 0x20
 src/hooks/sites.rs: 0x58
@@ -2300,6 +2315,14 @@ src/hooks/sites.rs: const POOLS: u64 = 0xABB_E7C0
 src/hooks/sites.rs: const PED_POOL: u64 = 0xABB_6918
 src/hooks/sites.rs: const COMPONENTS: u64 = 0xABB_F3B0
 src/hooks/sites.rs: const PHYSICS_LEVEL: u64 = 0xABB_F348
+src/hooks/sites.rs: const HANDLES: u64 = 0x98F_84A0
+src/hooks/sites.rs: const HANDLES_SLOT: u32 = 0x20
+src/hooks/sites.rs: const INSTANCES: u64 = 0xA92_2EC8
+src/hooks/sites.rs: const INSTANCES_SLOT: u32 = 0x60
+src/hooks/sites.rs: const INTERIORS: u64 = 0x9E5_76C8
+src/hooks/sites.rs: const INTERIORS_SLOT: u32 = 0x150
+src/hooks/sites.rs: const TEXTS: u64 = 0x8FD_CA48
+src/hooks/sites.rs: const TEXTS_SLOT: u32 = 0x30
 src/hooks/sites.rs: const FLAGS: u64 = 0x10
 src/hooks/sites.rs: const VICTIM: u64 = 0x20
 src/hooks/sites.rs: const STATE: u64 = 0x58

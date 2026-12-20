@@ -81,9 +81,14 @@ impl Native {
         all_limits().filter(move |limit| limit.native == self.name)
     }
 
-    /// Every limit of this native in sentences, for the reference, or none.
+    /// Every limit of this native in sentences, for the reference, or none: the limits, then
+    /// the pool handles it takes.
     pub fn limit_note(&self) -> Option<String> {
-        let notes: Vec<String> = self.limits().map(|limit| limit.note(self)).collect();
+        let notes: Vec<String> = self
+            .limits()
+            .map(|limit| limit.note(self))
+            .chain(self.pool_notes())
+            .collect();
         (!notes.is_empty()).then(|| notes.join(" "))
     }
 }

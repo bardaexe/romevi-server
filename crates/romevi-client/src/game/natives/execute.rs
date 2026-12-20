@@ -43,14 +43,15 @@ pub(super) fn ending(
     })
 }
 
-/// Lay `args` out for `native` in `scratch`, check the numbers a script gave, and hand the
-/// call to `run` (the game, or a test's stand-in). The scratch is empty again afterwards,
-/// whatever happened.
+/// Lay `args` out for `native` in `scratch`, check the numbers a script gave, hold its pool
+/// handles to their pools (`check`), and hand the call to `run` (the game, or a test's
+/// stand-in). The scratch is empty again afterwards, whatever happened.
 pub(crate) fn execute_in(
     scratch: &mut Scratch,
     resource: &str,
     native: &romevi_natives::Native,
     args: &[Value],
+    check: impl FnOnce(&Call) -> Result<(), String>,
     run: impl FnOnce(&mut Call) -> Result<(), String>,
 ) -> Result<Vec<Value>, Failed> {
     let mut call = match romevi_natives::marshal(native, args, scratch) {
@@ -74,6 +75,7 @@ pub(crate) fn execute_in(
             )));
         }
     }
+    check(&call).map_err(Failed::Refused)?;
     run(&mut call).map_err(Failed::Refused)?;
     Ok(call.results())
 }
@@ -93,7 +95,9 @@ pub(crate) unsafe fn execute(
     let name = running_name(resource);
     let previous = RUNNING.with(|running| running.replace(name));
     let outcome = with_memory(&MEMORY, native, resource, |memory| {
-        execute_in(&mut memory.scratch, resource, native, args, |call| {
+        let pools =
+            |call: &Call| super::pool_handles::check(image, image.base, resource, native, call);
+        execute_in(&mut memory.scratch, resource, native, args, pools, |call| {
             let (cells, count, results) = call.buffers();
             // Named if the native faults (`native_fault`); `native` and `args` outlive the call.
             let outer = CALLING.with(|calling| {
@@ -181,10 +185,17 @@ mod tests {
         let native = find(request).map_err(Failed::Refused)?;
         let mut cells = Vec::new();
         let resource = request.resource.as_deref().unwrap_or(SERVER);
-        execute_in(scratch, resource, native, &request.args, |call| {
-            cells = call.cells().to_vec();
-            Ok(())
-        })?;
+        execute_in(
+            scratch,
+            resource,
+            native,
+            &request.args,
+            |_| Ok(()),
+            |call| {
+                cells = call.cells().to_vec();
+                Ok(())
+            },
+        )?;
         Ok((native, cells))
     }
 
@@ -376,7 +387,14 @@ mod tests {
         let base = |memory: &Mutex<Option<Memory>>| {
             with_memory(memory, native, "hud", |memory| {
                 let asked = request("PRINTSTRING", vec![json!("hello")]);
-                execute_in(&mut memory.scratch, "hud", native, &asked.args, |_| Ok(()))?;
+                execute_in(
+                    &mut memory.scratch,
+                    "hud",
+                    native,
+                    &asked.args,
+                    |_| Ok(()),
+                    |_| Ok(()),
+                )?;
                 Ok(memory._arena.base().as_ptr() as usize)
             })
             .unwrap()

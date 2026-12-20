@@ -150,6 +150,26 @@ impl Call<'_> {
         results
     }
 
+    /// The dword at `offset` of parameter `parameter`'s buffer as the native gets it, if the
+    /// parameter has a buffer in this call.
+    pub(super) fn buffer_dword(&self, parameter: usize, offset: usize) -> Option<u32> {
+        let buffer = self
+            .outs
+            .iter()
+            .flatten()
+            .find(|buffer| buffer.parameter == parameter)?;
+        if offset + size_of::<u32>() > OUT_BYTES {
+            return None;
+        }
+        let mut dword = [0u8; size_of::<u32>()];
+        // SAFETY: the buffer is `OUT_BYTES` bytes of the scratch, held by the call, and the
+        // dword lies inside it.
+        dword.copy_from_slice(unsafe {
+            std::slice::from_raw_parts(buffer.at.as_ptr().add(offset), size_of::<u32>())
+        });
+        Some(u32::from_le_bytes(dword))
+    }
+
     /// A buffer's bytes as they go back: the class header and the pointer fields zeroed.
     fn read_back(&self, buffer: &Buffer) -> [u8; OUT_BYTES] {
         let mut bytes = [0u8; OUT_BYTES];
