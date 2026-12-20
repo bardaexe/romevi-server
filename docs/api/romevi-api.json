@@ -29593,9 +29593,9 @@
   "natives": {
     "source": "crates/romevi-natives/data/natives.tsv",
     "count": 6829,
-    "callable": 6765,
+    "callable": 6726,
     "fully_documented_rule": "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs (named, not refused), and every parameter and the result have a known type (no `Any`) and a real name (not a placeholder such as `p3`, `any0`, `b1` or `entity2`).",
-    "fully_documented": 4078,
+    "fully_documented": 4086,
     "refused_names": [
       {
         "name": "GET_VEHICLE_COLOURS",
@@ -32234,11 +32234,11 @@
         "params": [
           {
             "name": "portal",
-            "type": "int"
+            "type": "Hash"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "settings",
+            "type": "Hash"
           }
         ],
         "returns": "void",
@@ -32749,7 +32749,7 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/AUDIO.md",
         "examples": []
@@ -34508,7 +34508,7 @@
             "type": "Vehicle"
           },
           {
-            "name": "i1",
+            "name": "dataItem",
             "type": "int"
           },
           {
@@ -36609,18 +36609,18 @@
         "params": [
           {
             "name": "portal",
-            "type": "int"
+            "type": "Hash"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "settings",
+            "type": "Hash"
           }
         ],
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/AUDIO.md",
         "examples": []
       },
@@ -39680,7 +39680,7 @@
         "hash": "0x9302CBE369889FFA",
         "params": [
           {
-            "name": "i0",
+            "name": "cam",
             "type": "int"
           }
         ],
@@ -39688,7 +39688,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/CAM.md",
         "examples": []
       },
@@ -44269,7 +44269,7 @@
         "returns": "Hash",
         "confidence": "vise:named",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/DATABINDING.md",
         "examples": []
@@ -44393,7 +44393,7 @@
         "returns": "Hash",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/DATABINDING.md",
         "examples": []
@@ -46463,7 +46463,7 @@
         "hash": "0xCACA84DF879BF2D4",
         "params": [
           {
-            "name": "index",
+            "name": "binkMovie",
             "type": "int"
           }
         ],
@@ -46471,7 +46471,7 @@
         "confidence": "vise:named",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `index` less than -1: the game reads the movie from a table and lets values below -1 through.",
+        "limit": "A resource may not give `binkMovie` less than -1: the game reads the movie from a table and lets values below -1 through.",
         "fully_documented": false,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
@@ -59616,7 +59616,7 @@
         "aliases": [
           "_REQUEST_PROPS_VISIBILITY"
         ],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
@@ -61181,8 +61181,8 @@
         "hash": "0xE2CCA3D98906D13D",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "effect",
+            "type": "Hash"
           },
           {
             "name": "entity",
@@ -61193,7 +61193,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
       },
@@ -65838,7 +65838,7 @@
         "returns": "Any",
         "confidence": "vise:proposed",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -67630,8 +67630,8 @@
         "hash": "0x77105413AE30A73F",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "location",
+            "type": "Hash"
           },
           {
             "name": "i1",
@@ -70454,7 +70454,7 @@
             "type": "Hash"
           },
           {
-            "name": "i2",
+            "name": "slotId",
             "type": "int"
           },
           {
@@ -71704,7 +71704,7 @@
         "hash": "0xCB42F8FF25FC62F2",
         "params": [
           {
-            "name": "i0",
+            "name": "inventoryId",
             "type": "int"
           }
         ],
@@ -71712,7 +71712,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/INVENTORY.md",
         "examples": []
       },
@@ -72057,7 +72057,7 @@
         "returns": "Any",
         "confidence": "vise:proposed",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/INVENTORY.md",
         "examples": []
@@ -72362,7 +72362,7 @@
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "slotId",
             "type": "int"
           },
           {
@@ -72394,7 +72394,7 @@
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "slotId",
             "type": "int"
           },
           {
@@ -73966,7 +73966,7 @@
         "returns": "int",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/ITEMDATABASE.md",
         "examples": []
@@ -74030,7 +74030,7 @@
         "returns": "BOOL",
         "confidence": "guide",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/ITEMDATABASE.md",
         "examples": []
@@ -76456,8 +76456,8 @@
             "type": "Ped"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "kit",
+            "type": "Hash"
           },
           {
             "name": "faction",
@@ -81439,7 +81439,7 @@
             "type": "Entity"
           },
           {
-            "name": "i2",
+            "name": "flag",
             "type": "int"
           }
         ],
@@ -81447,7 +81447,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -81648,7 +81648,7 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -90327,7 +90327,7 @@
             "type": "Hash"
           },
           {
-            "name": "i1",
+            "name": "flag",
             "type": "int"
           }
         ],
@@ -90335,8 +90335,8 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `i1` less than 0 or more than 31: each flag set of a compound is one 32-bit word, and the game changes the bit given without checking it.",
-        "fully_documented": false,
+        "limit": "A resource may not give `flag` less than 0 or more than 31: each flag set of a compound is one 32-bit word, and the game changes the bit given without checking it.",
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -91913,7 +91913,7 @@
             "type": "int"
           },
           {
-            "name": "i2",
+            "name": "area",
             "type": "int"
           },
           {
@@ -92502,7 +92502,7 @@
         "returns": "int",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -94712,7 +94712,7 @@
         "hash": "0x7BF16C28C4E2235D",
         "params": [
           {
-            "name": "i0",
+            "name": "threadId",
             "type": "int"
           },
           {
@@ -96070,7 +96070,7 @@
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -102561,7 +102561,7 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/OBJECT.md",
         "examples": []
@@ -102721,7 +102721,7 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/OBJECT.md",
         "examples": []
@@ -115214,7 +115214,7 @@
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/PED.md",
         "examples": []
@@ -115238,7 +115238,7 @@
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/PED.md",
         "examples": []
@@ -116829,8 +116829,8 @@
         "hash": "0x2871A7B6560A108E",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "populationSet",
+            "type": "Hash"
           },
           {
             "name": "coords",
@@ -116889,7 +116889,7 @@
         "hash": "0xCF902F3C2A90438D",
         "params": [
           {
-            "name": "i0",
+            "name": "dataItem",
             "type": "int"
           },
           {
@@ -123715,7 +123715,7 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/PED.md",
         "examples": []
@@ -123959,7 +123959,7 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/PED.md",
         "examples": []
@@ -127451,7 +127451,7 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/PED.md",
         "examples": []
@@ -130986,7 +130986,7 @@
             "type": "Entity"
           },
           {
-            "name": "i1",
+            "name": "threadId",
             "type": "int"
           },
           {
@@ -136893,7 +136893,7 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -140289,12 +140289,12 @@
             "type": "int"
           },
           {
-            "name": "i3",
-            "type": "int"
+            "name": "populationSet",
+            "type": "Hash"
           },
           {
-            "name": "i4",
-            "type": "int"
+            "name": "secondPopulationSet",
+            "type": "Hash"
           },
           {
             "name": "i5",
@@ -141192,7 +141192,7 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -141562,12 +141562,12 @@
             "type": "int"
           },
           {
-            "name": "i3",
-            "type": "int"
+            "name": "populationSet",
+            "type": "Hash"
           },
           {
-            "name": "i4",
-            "type": "int"
+            "name": "secondPopulationSet",
+            "type": "Hash"
           },
           {
             "name": "f5",
@@ -145096,7 +145096,7 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -146914,12 +146914,12 @@
             "type": "int"
           },
           {
-            "name": "i4",
-            "type": "int"
+            "name": "populationSet",
+            "type": "Hash"
           },
           {
-            "name": "i5",
-            "type": "int"
+            "name": "secondPopulationSet",
+            "type": "Hash"
           },
           {
             "name": "i6",
@@ -147046,11 +147046,11 @@
             "type": "Hash"
           },
           {
-            "name": "p4",
+            "name": "populationSet",
             "type": "Hash"
           },
           {
-            "name": "p5",
+            "name": "secondPopulationSet",
             "type": "Hash"
           },
           {
@@ -149875,7 +149875,7 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/SCRIPT.md",
         "examples": []
@@ -154030,7 +154030,7 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/SCRIPT.md",
         "examples": []
@@ -159294,7 +159294,7 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/STREAMING.md",
         "examples": []
@@ -159342,7 +159342,7 @@
         "returns": "void",
         "confidence": "vise:proposed",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/STREAMING.md",
         "examples": []
@@ -166706,7 +166706,7 @@
             "type": "BOOL"
           },
           {
-            "name": "p6",
+            "name": "scenarioHash",
             "type": "Hash"
           },
           {
@@ -169609,7 +169609,7 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/TASK.md",
         "examples": []
@@ -169633,7 +169633,7 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/TASK.md",
         "examples": []
@@ -169657,7 +169657,7 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/TASK.md",
         "examples": []
@@ -169681,7 +169681,7 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/TASK.md",
         "examples": []
@@ -169937,7 +169937,7 @@
         "hash": "0xA811ABDA63DACBFC",
         "params": [
           {
-            "name": "i0",
+            "name": "animItem",
             "type": "int"
           },
           {
@@ -169981,7 +169981,7 @@
         "hash": "0x80376182069907CD",
         "params": [
           {
-            "name": "i0",
+            "name": "animItem",
             "type": "int"
           },
           {
@@ -172406,7 +172406,7 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/TASK.md",
         "examples": []
@@ -174385,7 +174385,7 @@
             "type": "Vector3"
           },
           {
-            "name": "f3",
+            "name": "targetRadius",
             "type": "float"
           },
           {
@@ -177210,7 +177210,7 @@
         "returns": "Any",
         "confidence": "vise:proposed",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/TXD.md",
         "examples": []
@@ -183070,7 +183070,7 @@
             "type": "Vehicle"
           },
           {
-            "name": "f1",
+            "name": "value",
             "type": "float"
           }
         ],
@@ -186263,7 +186263,7 @@
         "returns": "Hash",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
@@ -186626,8 +186626,8 @@
             "type": "Vehicle"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "flag",
+            "type": "Hash"
           },
           {
             "name": "i2",
@@ -186959,7 +186959,7 @@
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
@@ -186983,7 +186983,7 @@
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
@@ -187065,13 +187065,13 @@
           },
           {
             "name": "tags",
-            "type": "Any"
+            "type": "Any*"
           }
         ],
         "returns": "BOOL",
         "confidence": "vise:proposed",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
@@ -187982,7 +187982,7 @@
           },
           {
             "name": "flag",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
@@ -188005,15 +188005,15 @@
             "type": "Vehicle"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "flag",
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
       },
@@ -188079,7 +188079,7 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
@@ -191920,7 +191920,7 @@
         "hash": "0xBEDBDBFD91A69E2E",
         "params": [
           {
-            "name": "i0",
+            "name": "state",
             "type": "int"
           },
           {
@@ -192968,8 +192968,8 @@
             "type": "Vehicle"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "flag",
+            "type": "Hash"
           },
           {
             "name": "b2",
@@ -196156,7 +196156,7 @@
             "type": "Vehicle"
           },
           {
-            "name": "i1",
+            "name": "state",
             "type": "int"
           },
           {
@@ -196736,7 +196736,7 @@
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/VOLUME.md",
         "examples": []
@@ -197953,8 +197953,8 @@
             "type": "Hash"
           },
           {
-            "name": "hash2",
-            "type": "Hash"
+            "name": "reasonHash",
+            "type": "Hash32"
           },
           {
             "name": "cancelToken",
@@ -198025,7 +198025,7 @@
             "type": "Hash"
           },
           {
-            "name": "p3",
+            "name": "doorId",
             "type": "int"
           }
         ],
@@ -200086,7 +200086,7 @@
         "returns": "int",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/WEAPON.md",
         "examples": []
@@ -200971,15 +200971,15 @@
             "type": "Ped"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "weaponHash",
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/WEAPON.md",
         "examples": []
       },
@@ -201450,7 +201450,7 @@
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/WEAPON.md",
         "examples": []

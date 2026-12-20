@@ -2420,6 +2420,86 @@ with the names other natives' cells have at the same place, all of them and not 
 | `RETURN_TRAIN_INFO_FROM_HANDLE` | `setup` (was `i1`) | `+0x4AA4990` hands the vehicle and cell 1 to `+0x24EF550`, the worker of `_EQUIP_VEHICLE_SETUP_FORCED`/`_IF_VALID` (`setup`) |
 | `_ITEMDATABASE_DOES_ITEM_HAVE_ANY_TAG` | `key:Hash`, `tags:Any*`, `tagCount:int`, `outIndex:int*`, `unused4` (were `i0`, `entity:Entity` over two cells, `tags:Any*`, `unused4`); **refused** | `+0x3E9F2F0`: the item by cell 0 (`+0xB1ED80`); cells 1 and 2 are a script array, its address and count (`[rdi]`, `[rdi+8]`), whose dwords are compared with the item's tags; cell 3 receives the index of the tag found (-1 first). A resource cannot build the array, and the game reads as many elements as the count says: refused, as the other script array natives |
 
+### Batch 46: script array objects refused, audio, population sets, flags and stores
+
+Read statically on build 1.0.2.1; nothing was run in the game (probe
+`natives-probes/49-arrays-audio-population`). The rest of the leads of batch 45's list
+(`weakmatch.py`), each read by hand, and a scan its two vehicle tag natives started.
+
+**Natives that take a script array object (refused).** `_DOES_VEHICLE_HAVE_ALL_TAGS.tags`
+(`+0x5A30550`) and `_DOES_VEHICLE_MODEL_HAVE_ALL_TAGS.tags` (`+0x213D408`) are the script
+machine's array object itself: the item count at `+0x08`, the item size at `+0x10`, the items
+from `+0x28` (the layout of "The script string object" below, and of the attachment list the
+framework builds for `_ADD_WEAPON_OBJECT_COMPONENTS`). The game reads as many items as the count
+says, each as far apart as the item size says, from what the resource gave. Every `Any*` cell
+whose accesses (`anyptr-scan.txt`) are a dword at `+0x08` and reads at `+0x28` was checked with
+the field tracer: in each the count bounds an indexed read of the items (`_SC_INBOX_MARK_MESSAGES`
+by hand: `+0x4C1C3DD` passes `+0x28` and the count to `+0x323EA80`). Of the 40 not yet refused, 39 are
+refused now (test `the_script_array_object_readers_are_refused`), and
+`_DOES_VEHICLE_MODEL_HAVE_ALL_TAGS.tags` is retyped `Any*` (was `Any`): `DATABINDING_ADD_DATA_BOOL_FROM_PATH`, `REQUEST_STREAMED_TEXTURE_DICT`, `_ADD_BLACKBOARD_DATA_ARRAY`, `_ADD_SCRIPT_AREA_LINKS`, `_ARE_PED_MELEE_ACTION_DISABLE_FLAGS_SET`, `_ARE_PED_TARGET_ACTION_DISABLE_FLAGS_SET`, `_BAKE_VEHICLE_SETUP_FROM_DATA`, `_CREATE_LOCALIZED_TEXT_WITH_ARGS`, `_DATABINDING_ADD_DATA_CONTAINER_FROM_PATH_BY_HASH`, `_DOES_VEHICLE_HAVE_ALL_TAGS`, `_DOES_VEHICLE_HAVE_ANY_TAG`, `_DOES_VEHICLE_MODEL_HAVE_ALL_TAGS`, `_DOES_VOLUME_EXIST_IN_AREA`, `_ENABLE_PED_CONVERSE_ALLOWED_AREAS`, `_ENABLE_PED_CONVERSE_ALLOWED_VOLUMES`, `_ENABLE_PED_CONVERSE_BLOCKED_AREAS`, `_ENABLE_PED_CONVERSE_BLOCKED_VOLUMES`, `_GET_MAX_AMMO_IN_CLIP_WITH_COMPONENTS`, `_GET_MOD_ITEMS_FOR_SLOT`, `_GET_PRESET_MODELS_WITH_ALL_TAGS`, `_INVENTORY_LOOKUP_ITEMS_ASYNC`, `_ITEMDATABASE_GET_BUNDLE_ITEM_COUNT`, `_ITEMDATABASE_GET_BUNDLE_ITEM_INFO`, `_LINK_ENTITIES_TO_ROBBERY_SITE`, `_PREFETCH_STREAMING_ASSETS`, `_REGISTER_MODELS_LOADED_CALLBACK`, `_REMOVE_WEAPON_OBJECT_COMPONENTS`, `_REQUEST_PED_ATTACH_SLOT_PROPS_VISIBILITY`, `_REQUEST_TEXTURE_DICTS_ASYNC`, `_RESET_ATTACH_SLOT_PROPS_VISIBILITY`, `_RESET_CARRIABLE_PROPS_VISIBILITY`, `_RESET_SPECIFIC_PERSCHAR_DIRT_ZONES`, `_RESOLVE_OUTFIT_COLLECTION_FROM_PED`, `_SC_INBOX_MARK_MESSAGES`, `_SET_EFFECTS_PREVIEW_FOR_ITEMS`, `_SET_PED_MELEE_ACTION_DISABLE_MASK`, `_SET_VEHICLE_TYPES_SUPPRESSED`, `_TRIGGER_ROBBERY_ALERT_PEDS`, `_TRY_GET_MATCHING_DISPLAY_MEDIA_WITH_FILTER`. `_ADD_WEAPON_OBJECT_COMPONENTS` stays
+callable: the framework names it (its attachment list, `romevi_game` `attachments.rs`) and the
+framework's names must not be refused (client test
+`every_native_the_framework_names_is_found_once_as_the_entry_a_search_gives`). Its handler takes
+at most 0x28 items, but the item size is still the buffer's, so a resource's list can make it
+read up to 0x28 dwords anywhere: **for the coordinator**, a refusal that applies to resources
+only (the framework calls it raw) would close it.
+
+Not done here (a lead): 167 natives reach the script array maker `+0xAEB590` or the array store
+`+0x14A2360` (`reach.py`; the list is in the work log's tools, `sa-writers.txt`). The store itself
+only writes the new array's address into the cell (and marks the heap card when the cell is in
+the script heap), which a plain buffer takes; the risk is in workers that first read the array
+already in the cell (as `_GET_ALL_TYPES_OF_KIT` does) or that find the running program with no
+null check (as `_GET_KIT_ENTRIES_FOR_MODEL` does). Each needs its worker read.
+
+**Names and types.**
+
+| Natives | Parameter | Evidence |
+|---|---|---|
+| `SET_PORTAL_SETTINGS_OVERRIDE`, `_REMOVE_PORTAL_SETTINGS_SPECIFIC_OVERRIDE` | `settings:Hash` (was `i1:int`); `portal` retyped `Hash` | `+0x1DF5350` looks both cells up as audio objects of type `0x96` (`+0x4E7E0F0`, the audio object store by name hash); `+0x4851BD0` looks cell 1 up the same way and uses cell 0 as a hash map key |
+| `_DISABLE_CAM_ATTACHMENT` | `cam` (was `i0`) | `+0x3CE3BD0`: the lookup `+0xA0F4B0` the two `_CAM_ATTACH_TO_ENTITY_*` natives' `cam` reaches, then frees the attachment at `+0xD0` |
+| `_INVENTORY_GET_MISSION_INVENTORY_ID` | `inventoryId` (was `i0`) | `+0x3EA75A0`: -1 unless `+0x4FD5F10` (reached by `_INVENTORY_IS_SCRIPT_INVENTORY_ID.inventoryId`) holds; the cell itself when `+0x13F4AB0` (`_INVENTORY_IS_RESERVED_INVENTORY_ID`) holds |
+| `_ANIMPOSTFX_SET_TARGET_ENTITY` | `effect:Hash` (was `i0:int`) | the effect lookup `+0x28DFCD0`/`+0x28DFD70` of the eight `effect`/`effectName` natives |
+| `_GET_ROLE_ITEMS_IN_INVENTORY`, `_INVENTORY_TRY_GET_ITEMS_BY_PATHSET`, `_INVENTORY_TRY_GET_ITEMS_BY_PATHSET_DEEP` | `slotId` (were `i2`, `i1`, `i1`) | the sorted 32-byte table search `+0x3338D40` (keys compared unsigned) that `_GET_ALL_INVENTORY_ITEMS_FOR_SLOT.slotId` reaches; `_GET_ITEM_ROLE_MAX_LEVEL_COUNT`'s role cell reaches it too, so the name follows the native named for a slot |
+| `_GET_RECOGNITION_VALUE_FOR_PED_KIT` | `kit:Hash` (was `i1:int`) | the kit store lookup `+0x65FB0` (24 kit cells reach it) |
+| `_ADD_CONTENT_COLLECTION_ITEM_FLAG` | `flag` (was `i2`) | `+0x2B356E0`, as `_SIGNAL_CONTENT_COLLECTION_ITEM_WITH_FLAG.flag` |
+| `_IS_STATE_FLAG_OF_COMPOUND_SET` | `flag` (was `i1`; its 0..31 limit of batch 42 is by position and stays) | `+0x2AFA820`, as `_SET_STATE_FLAG_OF_COMPOUND.flag` |
+| `_REGISTER_SCRIPT_AREA_ENTITY_TRIGGER` | `area` (was `i2`) | `+0x3C1DF70` looks cell 2 up in the area store (`+0x13975D0`); cells 0 and 1 are stored at `+4` and `+8` of the trigger's key (after the running script's id at `+0`), the same key `_UNREGISTER_SCRIPT_AREA_ENTITY_TRIGGER_BY_HASH` builds from its cells 0 and 1 (`+0x3C1C310`). So cell 0's name `scriptArea` (here and in that native, `_UNREGISTER_SCRIPT_AREA_ENTITY_TRIGGERS`) is not the area: left until the key is understood |
+| `_TELEMETRY_CREATE_UNIQUE_ID`, `_TRY_TO_CLAIM_PERSCHAR_OWNERSHIP` | `threadId` (were `i0`, `i1`) | `+0x54BFED0` finds the thread by id (`+0x4F61F30`, as `IS_THREAD_ACTIVE.threadId`) and reads its `+0x348` |
+| `_CREATE_PED_VARIANT`, `_CREATE_ASYNC_PED_INSIDE_VEHICLE` | `dataItem` (were `i0`, `i1`) | the data item lookup `+0x1A3430` (batch 44) |
+| `_CREATE_PED_POPULATION_SET` | `populationSet:Hash` (was `i0:int`) | `+0x6DFD70` searches the registry at `+0xA9EC8E0` with `+0x52AFEF0`, the registry `_GET_POPULATION_SET_MODEL_AT_INDEX.populationSet` reaches (`+0x581F030`) |
+| `_REMOVE_AMBIENT_PEDS_IN_VOLUME`, `_SET_AMBIENT_PED_FILTER` (`i3`, `i4`), `ADD_AMBIENT_SPAWN_RESTRICTION` (`i4`, `i5`), `_ADD_AMBIENT_AVOIDANCE_RESTRICTION` (`p4`, `p5`) | `populationSet:Hash`, `secondPopulationSet:Hash` | the first goes to `+0x1742D90`, the second to `+0x1742BA0`: each looks its cell up in the same population set registry (`+0xA9EC8E0`) and fills one of two filters (`+0x1B9E5C0` at `+0x40`, `+0x1F7B6E0` at `+0x58`). What tells the two filters apart is not known: `secondPopulationSet` is a name from the order, not from evidence |
+| `TASK_USE_SCENARIO_POINT` | `scenarioHash` (was `p6`) | the scenario type lookup `+0x3D5620` (`scenarioHash` 3, `scenarioType` 2) |
+| `_TASK_GO_TO_ENTITY_AND_AIM_AT_HATED_ENTITIES_NEAR_COORD` | `targetRadius` (was `f3`) | `xmm3` of the go-to-and-aim builder `+0x4B5B0E0`, `targetRadius` in three natives |
+| `SET_VEHICLE_BRAKE` | `value` (was `f1`) | `xmm1` of `+0x4EC2E30`, the vehicle control input setter of `SET_VEHICLE_STEER_BIAS.value` |
+| `_CLEAR_NAMED_VEHICLE_CONTROL_INPUT`, `_GET_LIGHTS_STATE`, `_SET_LIGHTS_STATE` | `flag:Hash` (were `i1:int`); `_GET_LIGHTS_FLAG.flag` retyped `Hash` | `+0x6BEE0` finds the cell in a swiss table keyed by the value itself (so a name hash) and gives a flag index; `+0x6BD00` refuses an index above 63 |
+| `_SET_DETAILED_STORED_VEHICLE_STATE`, `_UPDATE_KEPT_VEHICLE_STATE` | `state` (were `i0`, `i1`) | `+0x1B67140`, as `_GET_STORED_VEHICLE_STATE_DETAILED.state` |
+| `GIVE_LOADOUT_TO_PED` | `reasonHash:Hash32` (was `hash2:Hash`) | the four places `_GIVE_WEAPON_COLLECTION_TO_PED.reasonHash` reaches (`+0x19B0140`, `+0x4DD290`, `+0x4DD4E0`, `+0x4DD6D0`) |
+| `HAS_VEHICLE_GOT_PROJECTILE_ATTACHED` | `doorId` (was `p3`) | `+0x51F88F0`: the search of the vehicle's 0xC0-byte door entries by `+0x60`, as six `doorId` cells |
+| `_IS_WEAPON_SELECTION_DISABLED_FOR_PED` | `weaponHash:Hash` (was `i1:int`) | the weapon lookup `+0x81790` (44 weapon cells) |
+| `_GET_ANIM_ITEM_CLIP_DATA`, `_GET_ANIM_ITEM_MOTION_CLIP` | `animItem` (were `i0`) | `+0xFF260` is a shared hash lookup, so the name follows the natives' names and `_GET_ANIM_ITEM_TYPE.animItem` |
+| `_SET_WORLD_OBJECTIVE_MARKER` | `location:Hash` (was `i0:int`) | the content location swiss table `+0x2F6A010` (as `_GET_NUM_PERSCHAR_SLOTS_IN_CONTENT_LOCATION.location`) |
+
+Read and left: `_PLAY_VEHICLE_AUDIO_EVENT.i2` (an audio object of type `0xA9`, `+0x4F0F5D`; 0 takes
+the vehicle's own: no named cell of that type), the radio/audio BOOLs (`+0x19770A0`, batch 38),
+`_GET_MESSAGE_FOR_CHARACTER.i0`, `_SET_LENS_MODEL_OF_CAM.i2`, `_HAS_CAM_SCRIPT_RESOURCE.i0`,
+`_SET_WORLD_OBJECTIVE_MARKER.i2`, `KNOCK_OFF_PED_PROP.p3` and the others meeting at `+0x4D9C130`
+(the allocator's free), `_REQUEST_POLICE_SPAWN_AT_COORDS.i2` (`+0xFF260`, shared),
+`_ADD_CHILD_GOAL_CONTEXT.i1` / `_SUBMIT_LOCATION_REQUEST.i0` (callback registration `+0x55DB994`),
+`CLEAR_FLOATING_HELP.i0`, `_REQUEST_SCRIPT_TAG_ENTRY.i1`, the three bullet natives' `p7`,
+`APPLY_PED_BLOOD_DAMAGE_BY_ZONE.p1`, `TASK_REACT.p8`, `TASK_GO_TO_COORD_WHILE_AIMING_AT_ENTITY.i5`
+(`useNavMesh` / `navFlags` both meet there), and the task builder arguments of `+0x526E340`.
+
+**`GET_CAM_SPLINE_NODE_PHASE`.** Its handler (`+0x3C31830`) turns the cell into an id through
+`+0xDC57F0` (-1 or above 7 gives 0, otherwise the dword at `+0xAB42E40 + index*4`, the table of
+eight the Bink natives use), then `+0x3A1B630` finds the movie by that id (`+0x51B60` ->
+`+0x39CCC50`, the 0x940-byte movie records keyed at `+0x4C8`; the Bink natives reach the same
+lookup) and returns `+0x442F530` of it: 0.0 unless the movie's state byte `+0x1C4` is 9 and it
+has at least two frames (`+0x208`), else `(current frame - 1) * 100.0 / (frames - 1)` (the
+current frame from `+0xC06950`; `100.0` at `+0x6159C58`). So it returns how far a Bink movie has
+played, in percent: nothing on the way is a camera or a spline. The name is kept (no evidence of
+the real one); the parameter is renamed `binkMovie` (was `index`), as the other Bink natives'
+(the batch 44 limit is by position and stays).
+
 ## The script string object
 
 Static reading of build 1.0.2.1 (the image, header fields of objects in a memory dump and in the

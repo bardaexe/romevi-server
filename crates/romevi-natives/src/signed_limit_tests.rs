@@ -46,7 +46,7 @@ const HELD: &[(&str, &str, f64)] = &[
     ("DRAW_BINK_MOVIE", "binkMovie", -1.0),
     ("STOP_BINK_MOVIE", "binkMovie", -1.0),
     ("_PAUSE_BINK_MOVIE", "binkMovie", -1.0),
-    ("GET_CAM_SPLINE_NODE_PHASE", "index", -1.0),
+    ("GET_CAM_SPLINE_NODE_PHASE", "binkMovie", -1.0),
 ];
 
 #[test]

@@ -340,6 +340,13 @@ errors you may see:
   `_CLEAR_PED_MELEE_ACTION_DISABLE_FLAGS`, `_CLEAR_PED_TARGET_ACTION_DISABLE_MULTIPLE_FLAGS` and
   `_SET_PED_TARGET_ACTION_DISABLE_MASK` are refused outright: they take every flag of an array
   unchecked. Use the one-flag natives instead.
+- **Lists in the game's own form are refused.** Natives that take a list as the game's script
+  arrays hold it (its length, the size of each item, then the items) read as many items as the
+  list says, so a list made by a resource could send the game anywhere in memory. They are
+  refused, among them the vehicle tag checks (`_DOES_VEHICLE_HAVE_ALL_TAGS`,
+  `_DOES_VEHICLE_HAVE_ANY_TAG`), `_REMOVE_WEAPON_OBJECT_COMPONENTS`, the
+  `_ENABLE_PED_CONVERSE_` area and volume lists and the texture dictionary requests that take a
+  list.
 - **Time never runs slow.** [`SET_TIME_SCALE`](ref:native/SET_TIME_SCALE) with a value below
   `1.0` is refused, with an error naming the native, the value and your resource: every player
   shares one world, and slow motion in one game would slow the cars and people that game runs for

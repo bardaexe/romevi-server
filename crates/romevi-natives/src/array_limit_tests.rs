@@ -41,7 +41,7 @@ const HELD: &[(&str, &str, Option<f64>, Option<f64>)] = &[
     ("_SET_STATE_FLAG_OF_COMPOUND", "flag", Some(0.0), Some(31.0)),
     (
         "_IS_STATE_FLAG_OF_COMPOUND_SET",
-        "i1",
+        "flag",
         Some(0.0),
         Some(31.0),
     ),
@@ -242,6 +242,58 @@ const SCRIPT_ARRAY_READERS: &[&str] = &["_ITEMDATABASE_DOES_ITEM_HAVE_ANY_TAG"];
 #[test]
 fn the_script_array_readers_are_refused() {
     for name in SCRIPT_ARRAY_READERS {
+        assert!(named(name).refusal().is_some(), "{name}");
+    }
+}
+
+/// Natives that take the script machine's array object itself through a pointer (batch 46): the
+/// game reads its item count at `+0x08`, its item size at `+0x10` and the items from `+0x28`,
+/// all of them as the buffer says, so a resource's buffer would choose how far the game reads.
+const SCRIPT_ARRAY_OBJECT_READERS: &[&str] = &[
+    "DATABINDING_ADD_DATA_BOOL_FROM_PATH",
+    "REQUEST_STREAMED_TEXTURE_DICT",
+    "_ADD_BLACKBOARD_DATA_ARRAY",
+    "_ADD_SCRIPT_AREA_LINKS",
+    "_ARE_PED_MELEE_ACTION_DISABLE_FLAGS_SET",
+    "_ARE_PED_TARGET_ACTION_DISABLE_FLAGS_SET",
+    "_BAKE_VEHICLE_SETUP_FROM_DATA",
+    "_CREATE_LOCALIZED_TEXT_WITH_ARGS",
+    "_DATABINDING_ADD_DATA_CONTAINER_FROM_PATH_BY_HASH",
+    "_DOES_VEHICLE_HAVE_ALL_TAGS",
+    "_DOES_VEHICLE_HAVE_ANY_TAG",
+    "_DOES_VEHICLE_MODEL_HAVE_ALL_TAGS",
+    "_DOES_VOLUME_EXIST_IN_AREA",
+    "_ENABLE_PED_CONVERSE_ALLOWED_AREAS",
+    "_ENABLE_PED_CONVERSE_ALLOWED_VOLUMES",
+    "_ENABLE_PED_CONVERSE_BLOCKED_AREAS",
+    "_ENABLE_PED_CONVERSE_BLOCKED_VOLUMES",
+    "_GET_MAX_AMMO_IN_CLIP_WITH_COMPONENTS",
+    "_GET_MOD_ITEMS_FOR_SLOT",
+    "_GET_PRESET_MODELS_WITH_ALL_TAGS",
+    "_INVENTORY_LOOKUP_ITEMS_ASYNC",
+    "_ITEMDATABASE_GET_BUNDLE_ITEM_COUNT",
+    "_ITEMDATABASE_GET_BUNDLE_ITEM_INFO",
+    "_LINK_ENTITIES_TO_ROBBERY_SITE",
+    "_PREFETCH_STREAMING_ASSETS",
+    "_REGISTER_MODELS_LOADED_CALLBACK",
+    "_REMOVE_WEAPON_OBJECT_COMPONENTS",
+    "_REQUEST_PED_ATTACH_SLOT_PROPS_VISIBILITY",
+    "_REQUEST_TEXTURE_DICTS_ASYNC",
+    "_RESET_ATTACH_SLOT_PROPS_VISIBILITY",
+    "_RESET_CARRIABLE_PROPS_VISIBILITY",
+    "_RESET_SPECIFIC_PERSCHAR_DIRT_ZONES",
+    "_RESOLVE_OUTFIT_COLLECTION_FROM_PED",
+    "_SC_INBOX_MARK_MESSAGES",
+    "_SET_EFFECTS_PREVIEW_FOR_ITEMS",
+    "_SET_PED_MELEE_ACTION_DISABLE_MASK",
+    "_SET_VEHICLE_TYPES_SUPPRESSED",
+    "_TRIGGER_ROBBERY_ALERT_PEDS",
+    "_TRY_GET_MATCHING_DISPLAY_MEDIA_WITH_FILTER",
+];
+
+#[test]
+fn the_script_array_object_readers_are_refused() {
+    for name in SCRIPT_ARRAY_OBJECT_READERS {
         assert!(named(name).refusal().is_some(), "{name}");
     }
 }
