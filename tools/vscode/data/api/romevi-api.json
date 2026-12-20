@@ -84675,6 +84675,39 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "outData",
+            "fields": [
+              {
+                "offset": 0,
+                "kind": "vector3",
+                "note": "16 bytes stored at once (aligned)"
+              },
+              {
+                "offset": 16,
+                "kind": "vector3",
+                "note": "16 bytes stored at once (aligned)"
+              },
+              {
+                "offset": 32,
+                "kind": "float"
+              },
+              {
+                "offset": 36,
+                "kind": "int"
+              },
+              {
+                "offset": 40,
+                "kind": "int64"
+              },
+              {
+                "offset": 48,
+                "kind": "int64"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []

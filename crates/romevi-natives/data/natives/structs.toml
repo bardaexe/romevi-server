@@ -174,3 +174,16 @@ fields = [
     { offset = 0x48, kind = "int", note = "one int each from 0x48 to 0x64" },
     { offset = 0x68, kind = "byte", note = "one byte each from 0x68 to 0x6D" },
 ]
+
+# Not a script object: no header, 16-aligned (no layout: the call's plain buffer). Batch 32.
+[[struct]]
+native = "_GET_CURRENT_MISSION_AREA_INFO"
+parameter = "outData"
+fields = [
+    { offset = 0x00, kind = "vector3", note = "16 bytes stored at once (aligned)" },
+    { offset = 0x10, kind = "vector3", note = "16 bytes stored at once (aligned)" },
+    { offset = 0x20, kind = "float" },
+    { offset = 0x24, kind = "int" },
+    { offset = 0x28, kind = "int64" },
+    { offset = 0x30, kind = "int64" },
+]

@@ -511,3 +511,19 @@ fn a_struct_without_a_layout_is_room_the_game_writes() {
     let filled = json!({"struct": {"size": 16, "set": [[0, "int", 1]]}});
     assert!(prepare(label, &[json!("hi"), filled, json!(16)]).is_err());
 }
+
+#[test]
+fn a_struct_the_game_stores_aligned_is_not_placed_as_a_script_object() {
+    // `_GET_CURRENT_MISSION_AREA_INFO` writes `outData` with aligned 16-byte stores at 0 and
+    // 0x10 (natives batch 32): no layout, so the call's plain buffer, 16-aligned and 512 bytes.
+    let area = named("_GET_CURRENT_MISSION_AREA_INFO");
+    let at = index_of(area, "outData");
+    assert!(area.parameters[at].layout.is_none());
+    let mut scratch = Scratch::heap(SCRATCH_BYTES);
+    for value in [json!({"out": 7}), json!({"struct": {"size": 0x38}})] {
+        let wire = prepare(area, &wire_with(area, at, value)).unwrap();
+        let call = marshal(area, &wire, &mut scratch).unwrap();
+        assert_eq!(address(area, &call, at) % 16, 0);
+        assert!(OUT_BYTES >= 0x38);
+    }
+}
