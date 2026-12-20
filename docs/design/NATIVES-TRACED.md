@@ -1019,3 +1019,38 @@ Each handler read again, with the functions its cells reach:
   together. Still open: `GET_MATCHING_ENTITIES` (cells 4-5), `_ITEMDATABASE_GET_BUNDLE_ITEM_INFO`
   (cell 2), `_NETWORK_CAN_USE_ONLINE_PRIVILEGE` (cells 0-1) and
   `GET_NTH_CLOSEST_VEHICLE_NODE_FAVOUR_DIRECTION` (cell 5).
+
+### Batch 16: script references, a time difference, and natives that take a script string
+
+- **Script references**: 36 one-cell `Any` parameters whose handler marks the heap card of the
+  slot holding them (the game's scripts pass the address of a script object there: listeners,
+  callbacks, HUD messages, list menu items, localized text objects) are `Any*`, not 32-bit
+  numbers: the five `_CREATE_BLACKBOARD_*_LISTENER`, the two radio overrides, `_REGISTER_TYPE`,
+  `_CREATE_MARKER`, `_IS_LOCALIZED_TEXT_EMPTY`, the ten `_PLAY_HUD_MESSAGE_*`,
+  `_RECORD_MESSAGE_HISTORY_ENTRY`, `_SET_MISSION_HUD_ITEM_TEXT_STRING`, `_SET_PAUSEMAP_MESSAGE`,
+  `_UPDATE_LIST_MENU_ITEM_LABEL` / `_TEXT`, `_BUILD_DATA_FIELD_ARRAY`, the persistent character's
+  two outfit callbacks, `_ALTER_PLAYER_ACTION_SET_HELP_TEXT` / `_LABEL`, `_UNREGISTER_TRACKED_CLIENT`,
+  `_REGISTER_SAVE_DATA_CALLBACK`, `_EVENTS_UI_NOTIFY_OBJECT_CHANGED`, `UILOG_SET_CACHED_OBJECTIVE`,
+  `_SET_ACTIVITY_CALLBACK`, `_SET_INSTANCE_CALLBACK`.
+- **`_GET_DIFFERENCE_BETWEEN_TIMESTAMPS`**: the two ints are subtracted (absolute value) and the
+  seconds broken into a date by `+0x51ACFB0`; cells 2-7 are six addresses the worker
+  (`+0x13D9CB0`) writes dwords to, the last one the year less 1970 (`outYears:int*`) and the one
+  before it the month less 1. The others stay placeholders (`int*`).
+- **Natives that take a script string object** (an open framework question, nothing changed in
+  the table): 29 handlers read their `const char*` cell as the address of the game's script
+  string object, not of characters: `test byte [s+0x14], 4` chooses between characters kept in
+  the object at `+0x28` and a pointer to them at `+0x28` (`PRINTSTRING` `+0x3CCFDD0`). The
+  framework passes the address of plain characters (`romevi_natives::call`), so for these the
+  game reads a flag from the text's 21st byte and the text from its 41st, or follows a pointer
+  made of text bytes. The 29: `PRINTSTRING`, `VI_CRASH_NOW_STRING` (refused), `_PRINT_LINE`,
+  `GET_MATCHING_ENTITIES`, `_GET_MATCHING_ENTITIES_IN_SCRIPT_AREA`, `START_SCRIPT_FIRE`,
+  `_BUSYSPINNER_SET_TEXT`, `GET_HASH_KEY`, `GET_LENGTH_OF_LITERAL_STRING`,
+  `_GET_ARBITRARY_STRING_HASH`, `_GET_DYNAMIC_HASH_STRING`, `_GET_LEGACY_STRING_HASH`,
+  `_GET_LEGACY_STRING_ID`, `_GET_NONFINAL_HASH_FROM_STRING`, `_GET_SCRIPT_CLASS_NAME_HASH_KEY`,
+  `_GET_SCRIPT_ENUM_VALUE_NAME_HASH_KEY`, `_GET_SCRIPT_EVENT_NAME_HASH_KEY`,
+  `_GET_SCRIPT_FIELD_NAME_HASH_KEY`, `_GET_SCRIPT_HASH_KEY_64`, `_GET_SCRIPT_METHOD_NAME_HASH_KEY`,
+  `_GET_STAT_HASH_KEY`, `_GET_TYPED_HASH_KEY_2`, `_GET_TYPED_HASH_KEY_7`, `_GET_TYPED_HASH_KEY_8`,
+  `NETWORK_HANDLE_FROM_MEMBER_ID`, `NETWORK_HANDLE_FROM_STRING`, `NETWORK_HANDLE_FROM_USER_ID`,
+  `TASK_GO_TO_COORD_ANY_MEANS_EXTRA_PARAMS_WITH_CRUISE_SPEED`, `_TASK_START_SCENARIO_IN_PLACE_2`.
+  Passing them a text needs the framework to build such an object (the layout beyond `+0x14` and
+  `+0x28` is not read here), or the natives refused until it does.

@@ -30468,7 +30468,7 @@
         "params": [
           {
             "name": "any0",
-            "type": "Any"
+            "type": "Any*"
           },
           {
             "name": "any1",
@@ -30492,7 +30492,7 @@
         "params": [
           {
             "name": "any0",
-            "type": "Any"
+            "type": "Any*"
           },
           {
             "name": "any1",
@@ -30516,7 +30516,7 @@
         "params": [
           {
             "name": "any0",
-            "type": "Any"
+            "type": "Any*"
           },
           {
             "name": "any1",
@@ -30540,7 +30540,7 @@
         "params": [
           {
             "name": "any0",
-            "type": "Any"
+            "type": "Any*"
           },
           {
             "name": "any1",
@@ -30564,7 +30564,7 @@
         "params": [
           {
             "name": "any0",
-            "type": "Any"
+            "type": "Any*"
           },
           {
             "name": "any1",
@@ -36110,7 +36110,7 @@
         "params": [
           {
             "name": "any0",
-            "type": "Any"
+            "type": "Any*"
           }
         ],
         "returns": "BOOL",
@@ -36130,7 +36130,7 @@
         "params": [
           {
             "name": "any0",
-            "type": "Any"
+            "type": "Any*"
           }
         ],
         "returns": "BOOL",
@@ -42569,27 +42569,27 @@
           },
           {
             "name": "any2",
-            "type": "Any"
+            "type": "int*"
           },
           {
             "name": "any3",
-            "type": "Any"
+            "type": "int*"
           },
           {
             "name": "any4",
-            "type": "Any"
+            "type": "int*"
           },
           {
             "name": "any5",
-            "type": "Any"
+            "type": "int*"
           },
           {
             "name": "any6",
-            "type": "Any"
+            "type": "int*"
           },
           {
-            "name": "any7",
-            "type": "Any"
+            "name": "outYears",
+            "type": "int*"
           }
         ],
         "returns": "void",
@@ -44570,7 +44570,7 @@
         "params": [
           {
             "name": "type",
-            "type": "Any"
+            "type": "Any*"
           }
         ],
         "returns": "BOOL",
@@ -60936,7 +60936,7 @@
         "params": [
           {
             "name": "any0",
-            "type": "Any"
+            "type": "Any*"
           }
         ],
         "returns": "int",
@@ -65706,7 +65706,7 @@
         "params": [
           {
             "name": "text",
-            "type": "Any"
+            "type": "Any*"
           }
         ],
         "returns": "BOOL",
@@ -65741,7 +65741,7 @@
         "params": [
           {
             "name": "message",
-            "type": "Any"
+            "type": "Any*"
           }
         ],
         "returns": "Hash",
@@ -65761,7 +65761,7 @@
         "params": [
           {
             "name": "message",
-            "type": "Any"
+            "type": "Any*"
           }
         ],
         "returns": "Hash",
@@ -65781,7 +65781,7 @@
         "params": [
           {
             "name": "message",
-            "type": "Any"
+            "type": "Any*"
           }
         ],
         "returns": "Hash",
@@ -65801,7 +65801,7 @@
         "params": [
           {
             "name": "message",
-            "type": "Any"
+            "type": "Any*"
           }
         ],
         "returns": "Hash",
@@ -65821,7 +65821,7 @@
         "params": [
           {
             "name": "message",
-            "type": "Any"
+            "type": "Any*"
           }
         ],
         "returns": "Hash",
@@ -65841,7 +65841,7 @@
         "params": [
           {
             "name": "message",
-            "type": "Any"
+            "type": "Any*"
           }
         ],
         "returns": "Hash",
@@ -65861,7 +65861,7 @@
         "params": [
           {
             "name": "message",
-            "type": "Any"
+            "type": "Any*"
           }
         ],
         "returns": "Hash",
@@ -65881,7 +65881,7 @@
         "params": [
           {
             "name": "message",
-            "type": "Any"
+            "type": "Any*"
           }
         ],
         "returns": "Hash",
@@ -65901,7 +65901,7 @@
         "params": [
           {
             "name": "message",
-            "type": "Any"
+            "type": "Any*"
           }
         ],
         "returns": "Hash",
@@ -65921,7 +65921,7 @@
         "params": [
           {
             "name": "message",
-            "type": "Any"
+            "type": "Any*"
           }
         ],
         "returns": "Hash",
@@ -65941,7 +65941,7 @@
         "params": [
           {
             "name": "message",
-            "type": "Any"
+            "type": "Any*"
           },
           {
             "name": "i1",
@@ -66485,7 +66485,7 @@
         "params": [
           {
             "name": "text",
-            "type": "Any"
+            "type": "Any*"
           }
         ],
         "returns": "void",
@@ -67083,7 +67083,7 @@
         "params": [
           {
             "name": "message",
-            "type": "Any"
+            "type": "Any*"
           }
         ],
         "returns": "void",
@@ -68538,7 +68538,7 @@
         "params": [
           {
             "name": "any0",
-            "type": "Any"
+            "type": "Any*"
           },
           {
             "name": "i1",
@@ -68590,7 +68590,7 @@
         "params": [
           {
             "name": "any0",
-            "type": "Any"
+            "type": "Any*"
           },
           {
             "name": "i1",
@@ -80909,7 +80909,7 @@
         "params": [
           {
             "name": "any0",
-            "type": "Any"
+            "type": "Any*"
           },
           {
             "name": "any1",
@@ -129233,7 +129233,7 @@
         "params": [
           {
             "name": "callback",
-            "type": "Any"
+            "type": "Any*"
           }
         ],
         "returns": "void",
@@ -129253,7 +129253,7 @@
         "params": [
           {
             "name": "callback",
-            "type": "Any"
+            "type": "Any*"
           }
         ],
         "returns": "void",
@@ -133358,7 +133358,7 @@
           },
           {
             "name": "helpText",
-            "type": "Any"
+            "type": "Any*"
           }
         ],
         "returns": "void",
@@ -133398,7 +133398,7 @@
           },
           {
             "name": "label",
-            "type": "Any"
+            "type": "Any*"
           }
         ],
         "returns": "void",
@@ -145065,7 +145065,7 @@
         "params": [
           {
             "name": "any0",
-            "type": "Any"
+            "type": "Any*"
           }
         ],
         "returns": "void",
@@ -148438,7 +148438,7 @@
         "params": [
           {
             "name": "callback",
-            "type": "Any"
+            "type": "Any*"
           },
           {
             "name": "i1",
@@ -175513,7 +175513,7 @@
         "params": [
           {
             "name": "any0",
-            "type": "Any"
+            "type": "Any*"
           }
         ],
         "returns": "void",
@@ -175587,7 +175587,7 @@
         "params": [
           {
             "name": "any0",
-            "type": "Any"
+            "type": "Any*"
           }
         ],
         "returns": "void",
@@ -189202,7 +189202,7 @@
         "params": [
           {
             "name": "callback",
-            "type": "Any"
+            "type": "Any*"
           }
         ],
         "returns": "void",
@@ -190280,7 +190280,7 @@
         "params": [
           {
             "name": "callback",
-            "type": "Any"
+            "type": "Any*"
           }
         ],
         "returns": "void",
