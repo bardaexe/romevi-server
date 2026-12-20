@@ -322,6 +322,36 @@ pub struct NativeParam {
     /// As the table writes it: `Ped`, `BOOL`, `Any*`.
     #[serde(rename = "type")]
     pub kind: String,
+    /// For a pointer whose buffer the table lays out: what to give, in a sentence
+    /// (`romevi_natives::Layout`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub buffer: Option<String>,
+    /// Whether it takes a handle as a GUID's address (a weapon's GUID).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub guid: bool,
+}
+
+/// The fields of a struct one of a native's parameters reads or fills
+/// (`crates/romevi-natives/data/natives/structs.toml`).
+#[derive(Serialize, serde::Deserialize, Clone)]
+pub struct StructFields {
+    pub parameter: String,
+    pub fields: Vec<StructField>,
+}
+
+#[derive(Serialize, serde::Deserialize, Clone)]
+pub struct StructField {
+    /// From the struct's start, the class header included.
+    pub offset: u32,
+    /// `Native.Struct`'s kind, or `pointer` for a field that stays empty.
+    pub kind: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// The class hash this field belongs to, for a native that switches on the class.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub class: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -345,6 +375,9 @@ pub struct Native {
     /// natives that have one (`romevi_natives::LIMITS`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub limit: Option<String>,
+    /// The structs its parameters take, field by field.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub structs: Vec<StructFields>,
     pub fully_documented: bool,
     /// The page of `docs/natives` that lists it.
     pub docs_page: String,

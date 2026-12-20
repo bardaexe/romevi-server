@@ -6,6 +6,19 @@
 # result) on the server. One still to be written is `todo = true` with its title: write its
 # `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
 
+[["ref:native/ATTACH_ENTITY_TO_ENTITY_PHYSICALLY"]]
+title = "Attach the player's ped to their vehicle with physics"
+lua = '''
+Command.Register('attachphys', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    local args = Native.Struct(0x60)
+    args:Set(0x08, 'entity', vehicle)
+    player.Native.Entity.ATTACH_ENTITY_TO_ENTITY_PHYSICALLY(player, args)
+end)
+'''
+
 [["ref:native/CLEAR_ENTITY_LAST_DAMAGE_ENTITY"]]
 title = "Forget what last damaged the player's ped"
 lua = '''

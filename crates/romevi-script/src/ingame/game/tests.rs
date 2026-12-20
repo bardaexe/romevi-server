@@ -45,10 +45,17 @@ impl Game for FakeGame {
             "PLAYER_PED_ID" => vec![json!(format!("{:032X}", 7))],
             "GET_ENTITY_HEALTH" => vec![json!(150)],
             "IS_MODEL_VALID" | "HAS_MODEL_LOADED" => vec![json!(true)],
+            "_GET_PED_EQUIPPED_WEAPON_GUID" => vec![json!(GUID)],
+            "_GET_RANDOM_POINT_NEAR_COORDS" => vec![json!(true), json!({ "struct": POINT })],
             _ => vec![],
         })
     }
 }
+
+/// The weapon GUID `_GET_PED_EQUIPPED_WEAPON_GUID` writes.
+const GUID: &str = "000000000000000A000000000000000B";
+/// The struct `_GET_RANDOM_POINT_NEAR_COORDS` leaves: the point (4, 5, 6) at offset 8.
+const POINT: &str = "0000000000000000000080400000A0400000C0400000000000000000";
 
 /// A server and one player's game, and the turns between them.
 /// Player `id` as the server lists them to the resources.
@@ -871,3 +878,5 @@ fn an_outfit_item_above_2_53_reaches_the_game_unchanged_from_an_in_game_function
 
 #[path = "dui_tests.rs"]
 mod dui_tests;
+#[path = "struct_tests.rs"]
+mod struct_tests;

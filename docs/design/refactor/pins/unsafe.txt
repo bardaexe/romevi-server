@@ -548,25 +548,39 @@ romevi-game: SAFETY: what was reserved above.
 romevi-game: SAFETY: writable now, aligned (the caller's promise).
 romevi-game: SAFETY: writable now; see the caller's promise.
 romevi-link: blocks 0, unsafe fn 0, unsafe impl 0
-romevi-natives: blocks 32, unsafe fn 6, unsafe impl 1
+romevi-natives: blocks 47, unsafe fn 6, unsafe impl 1
 romevi-natives: SAFETY: 0 is no object.
+romevi-natives: SAFETY: 0x78 bytes of the call's buffer.
+romevi-natives: SAFETY: 16 bytes of the arena.
+romevi-natives: SAFETY: 16 bytes of the call's buffer.
+romevi-natives: SAFETY: 16 bytes of the call's buffer; read as the game's GUID reader (`+0x10FF7B0`) does.
+romevi-natives: SAFETY: 3 bytes of the call's 16-byte buffer.
 romevi-natives: SAFETY: 32 bytes of the arena, just handed out.
+romevi-natives: SAFETY: 4-byte fields of the call's buffer.
+romevi-natives: SAFETY: 40 bytes from the placed address are the block's.
 romevi-natives: SAFETY: `args` is `CALL_CELLS` cells of the scratch, and `count` is below that.
 romevi-natives: SAFETY: `b` is 16 bytes of the arena.
 romevi-natives: SAFETY: `cell` is a live object of at least its header and NUL.
+romevi-natives: SAFETY: `residue < ALIGN`, and the block is `bytes + ALIGN` bytes long.
 romevi-natives: SAFETY: `used + size <= capacity`, inside the region the arena was given.
+romevi-natives: SAFETY: an aligned 16-byte field of the call's buffer, checked just above.
+romevi-natives: SAFETY: as above.
 romevi-natives: SAFETY: as above.
 romevi-natives: SAFETY: as above.
 romevi-natives: SAFETY: as above.
 romevi-natives: SAFETY: as above.
 romevi-natives: SAFETY: every call is passed to the system allocator unchanged; only the count is added.
 romevi-natives: SAFETY: the block holds `CALL_CELLS + RESULT_CELLS` cells.
+romevi-natives: SAFETY: the block is `CLASS_BYTES` zeroed bytes of the scratch, held by the call.
+romevi-natives: SAFETY: the block is `OUT_BYTES` zeroed bytes of the scratch, held by the call.
 romevi-natives: SAFETY: the block is `bytes` zeroed bytes of the scratch, held by the call.
 romevi-natives: SAFETY: the block is `len + 1` zeroed bytes of the scratch; the NUL is already there.
 romevi-natives: SAFETY: the block is a header and an in-bounds pointer to a NUL-terminated text.
 romevi-natives: SAFETY: the block is a whole object.
 romevi-natives: SAFETY: the block is a whole object.
-romevi-natives: SAFETY: the buffer is `OUT_CELLS` cells of the scratch, held by the call.
+romevi-natives: SAFETY: the buffer is `OUT_BYTES` bytes of the scratch, held by the call.
+romevi-natives: SAFETY: the buffer's header, and the class block it points at, are the call's.
+romevi-natives: SAFETY: the call's buffer: the game writes the GUID there.
 romevi-natives: SAFETY: the call's result cells, aligned and live.
 romevi-natives: SAFETY: the caller's promise for the region.
 romevi-natives: SAFETY: the caller's promise, passed on.
@@ -579,6 +593,7 @@ romevi-natives: SAFETY: the first `count` of the call's argument cells are writt
 romevi-natives: SAFETY: the first `used` bytes are the arena's.
 romevi-natives: SAFETY: the object's NUL, right after its header.
 romevi-natives: SAFETY: the object's kind word, in its header.
+romevi-natives: SAFETY: the pointer field of the call's buffer.
 romevi-natives: SAFETY: the scratch's memory, given back but still the arena's.
 romevi-natives: SAFETY: the second object, alive with the call.
 romevi-natives: SAFETY: two disjoint, aligned runs of the scratch the call holds for its life.

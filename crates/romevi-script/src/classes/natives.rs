@@ -42,6 +42,8 @@ const LEFT: &str = "the player left";
 /// - `nativeFind(domain, name)`: the native's hash (as a Lua integer) and its name, or nil and
 ///   why there is none (`Native.Ped has no SET_PED_ARMOR. Did you mean SET_PED_ARMOUR?`).
 /// - `nativeDomain(name)`: whether `Native.<name>` is a domain; `noDomain(name)`: why it is not.
+/// - `structGet(hex, size, offset, kind)`: `Native.Struct`'s `Get`, the field read from the
+///   struct's bytes (`romevi_natives::struct_get`), or nil and why not.
 pub(crate) fn common(lua: &mlua::Lua, primitives: &mlua::Table) -> mlua::Result<()> {
     primitives.set(
         "nativeFind",
@@ -59,6 +61,19 @@ pub(crate) fn common(lua: &mlua::Lua, primitives: &mlua::Table) -> mlua::Result<
     primitives.set(
         "noDomain",
         lua.create_function(|_, name: String| Ok(romevi_natives::table().no_domain(&name)))?,
+    )?;
+    primitives.set(
+        "structGet",
+        lua.create_function(
+            |lua, (hex, size, offset, kind): (Option<String>, usize, usize, String)| {
+                Ok(
+                    match romevi_natives::struct_get(hex.as_deref(), size, offset, &kind) {
+                        Ok(value) => (crate::to_lua(lua, &value)?, None),
+                        Err(why) => (Value::Nil, Some(why)),
+                    },
+                )
+            },
+        )?,
     )
 }
 
@@ -272,7 +287,7 @@ mod tests {
     use serde_json::json;
     use std::{collections::BTreeMap, time::Duration};
 
-    fn resource(script: &str) -> CachedResource {
+    pub(super) fn resource(script: &str) -> CachedResource {
         let files = BTreeMap::from([
             ("manifest.lua".to_owned(), b"script 'main.lua'".to_vec()),
             ("main.lua".to_owned(), script.as_bytes().to_vec()),
@@ -288,7 +303,7 @@ mod tests {
 
     /// Player 3 joins: their game is ready for natives, and the running resources are told
     /// they are here (`Player.Get` finds only listed players), as the server does.
-    fn joined(runtime: &mut Runtime) {
+    pub(super) fn joined(runtime: &mut Runtime) {
         runtime.player_joined(3);
         runtime.set_players(&[crate::ScriptPlayer {
             id: 3,
@@ -302,9 +317,9 @@ mod tests {
         }]);
     }
 
-    const PED: &str = "000000000000000A000000000000000B";
+    pub(super) const PED: &str = "000000000000000A000000000000000B";
 
-    fn started(script: &str) -> Runtime {
+    pub(super) fn started(script: &str) -> Runtime {
         let mut runtime = Runtime::new();
         runtime.start(&resource(script)).unwrap();
         runtime
@@ -472,7 +487,7 @@ mod tests {
     }
 
     /// The calls a runtime sent: id, hash, arguments.
-    fn calls(runtime: &mut Runtime) -> Vec<(u64, u64, Vec<serde_json::Value>)> {
+    pub(super) fn calls(runtime: &mut Runtime) -> Vec<(u64, u64, Vec<serde_json::Value>)> {
         runtime
             .drain()
             .into_iter()
@@ -483,7 +498,7 @@ mod tests {
             .collect()
     }
 
-    fn logs(out: &[Outbound]) -> Vec<String> {
+    pub(super) fn logs(out: &[Outbound]) -> Vec<String> {
         out.iter()
             .filter_map(|out| match out {
                 Outbound::Log { message, .. } => Some(message.clone()),
@@ -639,3 +654,7 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "natives/struct_tests.rs"]
+mod struct_tests;

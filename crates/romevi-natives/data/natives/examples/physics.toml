@@ -24,3 +24,17 @@ Command.Register('cgoffset', function(player)
     print(result)
 end)
 '''
+
+[["ref:native/_CONSTRAIN_ENTITY_TO_ENTITY"]]
+title = "Constrain the player's ped to their vehicle"
+lua = '''
+Command.Register('constrain', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    local args = Native.Struct(0x48)
+    args:Set(0x08, 'entity', vehicle)
+    local result = player.Native.Await.Physics._CONSTRAIN_ENTITY_TO_ENTITY(player, args)
+    print(result)
+end)
+'''

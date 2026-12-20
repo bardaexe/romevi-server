@@ -75,6 +75,17 @@ Command.Register('threshold', function(player)
 end)
 '''
 
+[["ref:native/GIVE_PLAYER_RAGDOLL_CONTROL"]]
+title = "Print the position the game wrote for ragdoll control"
+lua = '''
+Command.Register('ragdollctl', function(player)
+    if not player then return end
+    local data = Native.Struct(0x9B)
+    player.Native.Await.Player.GIVE_PLAYER_RAGDOLL_CONTROL(player, data)
+    print(data:Get(0x18, 'vector3'))
+end)
+'''
+
 [["ref:native/IS_PLAYER_TELEPORT_ACTIVE"]]
 title = "Print whether the player's teleport is active"
 lua = '''
@@ -102,6 +113,17 @@ Command.Register('pedhandle', function(player)
     if not player then return end
     local result = player.Native.Await.Player.PLAYER_PED_ID()
     print(result)
+end)
+'''
+
+[["ref:native/REPORT_CRIME"]]
+title = "Report a crime at the position of the player"
+lua = '''
+Command.Register('reportcrime', function(player)
+    if not player then return end
+    local crime = Native.Struct(0xA0)
+    crime:Set(0x18, 'vector3', player:GetPosition())
+    player.Native.Player.REPORT_CRIME(crime)
 end)
 '''
 

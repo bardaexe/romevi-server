@@ -194,8 +194,11 @@ pub mod state;
 /// them by player.
 /// Protocol 24: the order `spawnHeld` ([`order::SpawnHeld`]) tells a game whether a resource
 /// holds its player's spawn, so its loading screen comes down for the resource's screen.
-/// Only a game and a server that are both 24 talk.
-pub const VERSION: &str = "24";
+/// Protocol 25: a native's pointer argument may be a struct (`{"struct": …}`) or a GUID
+/// (`{"guid": …}`), a handle may come as `{"handle": …}`, and a struct comes back as
+/// `{"struct": "<hex>"}` (`romevi_natives`); `Native.Out` takes `guid`.
+/// Only a game and a server that are both 25 talk.
+pub const VERSION: &str = "25";
 pub mod datagram;
 pub mod discovery;
 pub mod features;

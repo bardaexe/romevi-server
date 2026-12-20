@@ -334,6 +334,24 @@ mod tests {
                     json!(false),
                 ],
             ),
+            // A struct with a class block of the call's own, and a GUID.
+            request(
+                "_CREATE_SCRIPT_AREA",
+                vec![
+                    json!(1),
+                    json!({"struct": {"size": 0x70, "class": 0xD6B1_6E1Eu32,
+                        "set": [[8, "vector3", {"x": 1.0, "y": 2.0, "z": 3.0}]]}}),
+                    json!(0),
+                ],
+            ),
+            request(
+                "SET_AMMO_IN_CLIP",
+                vec![
+                    json!(null),
+                    json!({"guid": "000000000000000A000000000000000B"}),
+                    json!(12),
+                ],
+            ),
         ];
         let mut peak = 0;
         for round in 0..100_000 {

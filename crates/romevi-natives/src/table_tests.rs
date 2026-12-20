@@ -200,8 +200,9 @@ fn only_model_keys_take_names() {
 /// The natives whose handlers read a text argument as the game's script string object: every
 /// table handler that tests the object's out-of-line flag and takes its characters (found
 /// mechanically in build 1.0.2.1, docs/design/NATIVES-TRACED.md, "The script string object").
-const SCRIPT_STRING_NATIVES: [u64; 29] = [
+const SCRIPT_STRING_NATIVES: [u64; 30] = [
     0x5B0F_1F5A_271C_2DD5, // PRINTSTRING
+    0x05F3_3D59_1702_14EA, // _STRING_TO_TEXT_LABEL (`+0x3E94F90` reads `text` as one)
     0x2F37_9AA0_F02C_1306, // VI_CRASH_NOW_STRING
     0xAA05_BD7B_CC3E_29C1, // _PRINT_LINE
     0xD6BD_37C2_7B33_065E, // GET_MATCHING_ENTITIES

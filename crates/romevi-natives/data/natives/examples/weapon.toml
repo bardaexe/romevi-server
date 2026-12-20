@@ -173,6 +173,30 @@ Command.Register('dropany', function(player)
 end)
 '''
 
+[["ref:native/SET_AMMO_IN_CLIP"]]
+title = "Set the ammo in the clip of the current weapon"
+lua = '''
+Command.Register('clipammo', function(player)
+    if not player then return end
+    local has, weapon = player.Native.Await.Weapon._GET_CURRENT_PED_WEAPON_GUID(player, Native.Out('guid'))
+    if not has then return end
+    local result = player.Native.Await.Weapon.SET_AMMO_IN_CLIP(player, weapon, 10)
+    print(result)
+end)
+'''
+
+[["ref:native/_CAN_PED_EQUIP_WEAPON_GUID"]]
+title = "Print whether the player's ped can equip the current weapon"
+lua = '''
+Command.Register('canequip', function(player)
+    if not player then return end
+    local has, weapon = player.Native.Await.Weapon._GET_CURRENT_PED_WEAPON_GUID(player, Native.Out('guid'))
+    if not has then return end
+    local result = player.Native.Await.Weapon._CAN_PED_EQUIP_WEAPON_GUID(player, weapon)
+    print(result)
+end)
+'''
+
 [["ref:native/_GET_PED_CURRENT_HELD_WEAPON"]]
 title = "Print the weapon the player's ped holds"
 lua = '''
@@ -180,5 +204,29 @@ Command.Register('held', function(player)
     if not player then return end
     local weapon = player.Native.Await.Weapon._GET_PED_CURRENT_HELD_WEAPON(player)
     print(weapon)
+end)
+'''
+
+[["ref:native/_RELOAD_PED_WEAPON_BY_GUID"]]
+title = "Reload the current weapon of the player's ped"
+lua = '''
+Command.Register('reloadguid', function(player)
+    if not player then return end
+    local has, weapon = player.Native.Await.Weapon._GET_CURRENT_PED_WEAPON_GUID(player, Native.Out('guid'))
+    if not has then return end
+    local result = player.Native.Await.Weapon._RELOAD_PED_WEAPON_BY_GUID(player, weapon)
+    print(result)
+end)
+'''
+
+[["ref:native/_REMOVE_WEAPON_FROM_PED_BY_GUID"]]
+title = "Remove the current weapon from the player's ped"
+lua = '''
+Command.Register('removeguid', function(player)
+    if not player then return end
+    local has, weapon = player.Native.Await.Weapon._GET_CURRENT_PED_WEAPON_GUID(player, Native.Out('guid'))
+    if not has then return end
+    local result = player.Native.Await.Weapon._REMOVE_WEAPON_FROM_PED_BY_GUID(player, weapon, 0)
+    print(result)
 end)
 '''

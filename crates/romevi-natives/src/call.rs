@@ -3,8 +3,11 @@
 
 //! A native's arguments laid out for its handler, and what it gave back.
 
-use super::kinds::{Kind, Native, Parameter};
-use super::prepare::{MAX_TEXT, Out, guid, mistake, model, out, vector, whole};
+use super::buffers::{Buffer, Wanted};
+use super::fill;
+use super::kinds::{Kind, Native, Parameter, Pointee};
+use super::layout::{CLASS_BYTES, OUT_BYTES};
+use super::prepare::{MAX_TEXT, guid, mistake, model, out, vector, whole};
 use super::scratch::{ALIGN, Exhausted, Scratch};
 use super::script_string;
 use serde_json::{Value, json};
@@ -12,9 +15,6 @@ use std::ptr::NonNull;
 
 /// Result cells a call has room for.
 pub const RESULT_CELLS: usize = 16;
-/// Cells in a buffer a native writes into: more than any known native fills.
-pub(super) const OUT_CELLS: usize = 64;
-
 /// Argument cells a call has: more than any native of this build takes. A native that reads
 /// past its own arguments reads zeros.
 pub const CALL_CELLS: usize = 64;
@@ -43,7 +43,8 @@ impl From<String> for Failure {
 
 impl Native {
     /// The most scratch memory a call of this native can take: the cells, every parameter
-    /// that can be a string a string at its longest, every other pointer a buffer.
+    /// that can be a string a string at its longest, every other pointer a buffer at its
+    /// placement (with room to place it) and its class block.
     pub fn scratch_bytes(&self) -> usize {
         let block = |bytes: usize| bytes.max(1).next_multiple_of(ALIGN);
         let text = block(MAX_TEXT + 1);
@@ -54,7 +55,18 @@ impl Native {
                 .map(|parameter| match parameter.kind {
                     Kind::Text => text,
                     Kind::ScriptString => block(script_string::bytes(MAX_TEXT)),
-                    Kind::Pointer(_) => text.max(block(OUT_CELLS * CELL_BYTES)),
+                    Kind::Pointer(_) => match &parameter.layout {
+                        None => text.max(block(OUT_BYTES)),
+                        Some(layout) => {
+                            let placing = if layout.at == 0 { 0 } else { ALIGN };
+                            let class = if layout.class.is_some() {
+                                block(CLASS_BYTES)
+                            } else {
+                                0
+                            };
+                            block(OUT_BYTES) + placing + class
+                        }
+                    },
                     Kind::Int if parameter.written == "Any" => text,
                     _ => 0,
                 })
@@ -75,7 +87,7 @@ pub struct Call<'a> {
     /// A bit per argument cell that holds a number a script gave.
     pub(super) numbers: u64,
     /// The buffers the native writes into, and what was asked of each, in parameter order.
-    pub(super) outs: [Option<(NonNull<u64>, Out)>; MAX_OUTS],
+    pub(super) outs: [Option<Buffer>; MAX_OUTS],
 }
 
 impl Drop for Call<'_> {
@@ -268,19 +280,50 @@ fn push_argument(
             let address = text_address(call, wrong, text, parameter.kind)?;
             call.push(address);
         }
-        Kind::Pointer(declared) => match value {
-            Value::String(text) => {
-                let address = text_address(call, wrong, text, Kind::Text)?;
-                call.push(address);
+        Kind::Pointer(declared) => {
+            let address = pointer_address(call, native, index, parameter, declared, value)?;
+            call.push(address);
+        }
+    }
+    Ok(())
+}
+
+/// The address for pointer argument `index`: its text, or a buffer of the call's for a struct,
+/// a GUID or `Native.Out`.
+fn pointer_address(
+    call: &mut Call<'_>,
+    native: &Native,
+    index: usize,
+    parameter: &Parameter,
+    declared: Pointee,
+    value: &Value,
+) -> Result<u64, Failure> {
+    let wrong = || Failure::Refused(mistake(native, index, "another kind of value"));
+    match value {
+        // A parameter with a layout is a buffer the game places: never a string.
+        Value::String(text) if parameter.layout.is_none() => {
+            text_address(call, wrong, text, Kind::Text)
+        }
+        Value::String(_) => Err(mistake(
+            native,
+            index,
+            "a Native.Struct, Native.Out(kind) or nil, never a string or an address",
+        )
+        .into()),
+        _ => match fill::filled(native, index, value)? {
+            Some(filled) => {
+                let wanted = match filled.size {
+                    0 => Wanted::Guid,
+                    size => Wanted::Struct(size),
+                };
+                call.buffer(index, wanted, Some(&filled))
             }
-            _ => {
+            None => {
                 let wanted = out(value, declared)?.ok_or_else(wrong)?;
-                let address = call.buffer(wanted)?;
-                call.push(address);
+                call.buffer(index, Wanted::Out(wanted), None)
             }
         },
     }
-    Ok(())
 }
 
 /// A text argument in the call's scratch, as `kind` takes it: plain characters

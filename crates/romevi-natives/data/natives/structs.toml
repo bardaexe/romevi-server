@@ -1,0 +1,176 @@
+# The fields of the structs natives read or fill, as their handlers access them on build
+# 1.0.2.1 (docs/design/NATIVES-TRACED.md, batch "native buffers"). Offsets count from the
+# struct's start: the 8-byte class header is at 0, the fields from 8. A field whose meaning the
+# handler does not show has no name: the reference names it by its offset.
+#
+# Each [[struct]] is one parameter; each field: offset, kind (Native.Struct's kinds: int, float,
+# bool, byte, hash, int64, vector3, entity, string, or "pointer" for a field that holds an
+# address and stays empty), and optionally name, class (for a native that switches on the
+# struct's class) and note. `cargo run -p romevi-api` renders them under the native.
+
+[[struct]]
+native = "TASK_FOLLOW_NAV_MESH_TO_COORD"
+parameter = "args"
+fields = [
+    { offset = 0x08, kind = "vector3" },
+    { offset = 0x18, kind = "float" },
+    { offset = 0x1C, kind = "int" },
+    { offset = 0x20, kind = "int", note = "0, or below -1: the task is not given" },
+    { offset = 0x24, kind = "float" },
+    { offset = 0x28, kind = "int", note = "flags" },
+    { offset = 0x2C, kind = "float" },
+    { offset = 0x34, kind = "entity" },
+    { offset = 0x48, kind = "vector3" },
+    { offset = 0x58, kind = "float" },
+    { offset = 0x5C, kind = "entity" },
+    { offset = 0x70, kind = "pointer", note = "a script array the game null-tests" },
+]
+
+[[struct]]
+native = "ATTACH_ENTITY_TO_ENTITY_PHYSICALLY"
+parameter = "p18"
+fields = [
+    { offset = 0x08, kind = "entity" },
+    { offset = 0x18, kind = "vector3" },
+    { offset = 0x28, kind = "vector3" },
+    { offset = 0x38, kind = "vector3" },
+    { offset = 0x48, kind = "int" },
+    { offset = 0x4C, kind = "int" },
+    { offset = 0x50, kind = "int" },
+    { offset = 0x54, kind = "int64", note = "8 bytes read together" },
+    { offset = 0x5C, kind = "float" },
+]
+
+[[struct]]
+native = "_CONSTRAIN_ENTITY_TO_ENTITY"
+parameter = "any1"
+fields = [
+    { offset = 0x08, kind = "entity" },
+    { offset = 0x18, kind = "vector3" },
+    { offset = 0x28, kind = "vector3" },
+    { offset = 0x38, kind = "int" },
+    { offset = 0x3C, kind = "int" },
+    { offset = 0x40, kind = "float" },
+    { offset = 0x44, kind = "float" },
+]
+
+[[struct]]
+native = "_REPORT_PED_CRIME_WITH_ID"
+parameter = "any1"
+fields = [
+    { offset = 0x08, kind = "int", note = "0: nothing is reported" },
+    { offset = 0x0C, kind = "entity" },
+    { offset = 0x1C, kind = "int", note = "0: nothing is reported" },
+    { offset = 0x20, kind = "pointer", note = "a script array the game null-tests" },
+    { offset = 0x28, kind = "vector3" },
+    { offset = 0x38, kind = "float" },
+    { offset = 0x3C, kind = "float" },
+    { offset = 0x40, kind = "byte" },
+    { offset = 0x41, kind = "byte" },
+    { offset = 0x42, kind = "byte" },
+    { offset = 0x4C, kind = "int" },
+]
+
+[[struct]]
+native = "REPORT_CRIME"
+parameter = "ref0"
+fields = [
+    { offset = 0x18, kind = "vector3" },
+    { offset = 0x28, kind = "int" },
+    { offset = 0x2C, kind = "int64", note = "16 bytes read together, to 0x3B" },
+    { offset = 0x3C, kind = "entity" },
+    { offset = 0x4C, kind = "entity" },
+    { offset = 0x5C, kind = "entity" },
+    { offset = 0x6C, kind = "int" },
+    { offset = 0x70, kind = "int" },
+    { offset = 0x74, kind = "int" },
+    { offset = 0x78, kind = "int" },
+    { offset = 0x7C, kind = "byte", note = "a 16-bit word: set it as two bytes" },
+    { offset = 0x8C, kind = "int" },
+    { offset = 0x90, kind = "byte", note = "one byte each from 0x90 to 0x9F" },
+]
+
+[[struct]]
+native = "_MAKE_PED_REPORT_CRIME"
+parameter = "ref1"
+fields = [
+    { offset = 0x18, kind = "vector3" },
+    { offset = 0x28, kind = "int" },
+    { offset = 0x2C, kind = "int64", note = "16 bytes read together, to 0x3B" },
+    { offset = 0x3C, kind = "entity" },
+    { offset = 0x4C, kind = "entity" },
+    { offset = 0x5C, kind = "entity" },
+    { offset = 0x6C, kind = "int" },
+    { offset = 0x70, kind = "int" },
+    { offset = 0x74, kind = "int" },
+    { offset = 0x78, kind = "int" },
+    { offset = 0x7C, kind = "byte", note = "a 16-bit word: set it as two bytes" },
+    { offset = 0x8C, kind = "int" },
+    { offset = 0x90, kind = "byte", note = "one byte each from 0x90 to 0x9F" },
+]
+
+[[struct]]
+native = "_CREATE_SCRIPT_AREA"
+parameter = "shape"
+fields = [
+    { offset = 0x08, kind = "vector3", class = "0xD6B16E1E" },
+    { offset = 0x18, kind = "float", class = "0xD6B16E1E" },
+    { offset = 0x08, kind = "vector3", class = "0x2E7790AD" },
+    { offset = 0x18, kind = "vector3", class = "0x2E7790AD" },
+    { offset = 0x28, kind = "float", class = "0x2E7790AD" },
+    { offset = 0x08, kind = "vector3", class = "0x9227B471" },
+    { offset = 0x18, kind = "vector3", class = "0x9227B471" },
+    { offset = 0x28, kind = "vector3", class = "0x9227B471" },
+    { offset = 0x38, kind = "byte", class = "0x9227B471" },
+    { offset = 0x08, kind = "vector3", class = "0xE62146FC" },
+    { offset = 0x18, kind = "vector3", class = "0xE62146FC" },
+    { offset = 0x28, kind = "float", class = "0xE62146FC" },
+    { offset = 0x08, kind = "int", class = "0xCE2030E3", note = "a handle the game looks up" },
+]
+
+[[struct]]
+native = "_SET_SCRIPT_AREA_SHAPE"
+parameter = "shape"
+fields = [
+    { offset = 0x08, kind = "vector3", class = "0xD6B16E1E" },
+    { offset = 0x18, kind = "float", class = "0xD6B16E1E" },
+    { offset = 0x08, kind = "vector3", class = "0x2E7790AD" },
+    { offset = 0x18, kind = "vector3", class = "0x2E7790AD" },
+    { offset = 0x28, kind = "float", class = "0x2E7790AD" },
+    { offset = 0x08, kind = "vector3", class = "0x9227B471" },
+    { offset = 0x18, kind = "vector3", class = "0x9227B471" },
+    { offset = 0x28, kind = "vector3", class = "0x9227B471" },
+    { offset = 0x38, kind = "byte", class = "0x9227B471" },
+    { offset = 0x08, kind = "vector3", class = "0xE62146FC" },
+    { offset = 0x18, kind = "vector3", class = "0xE62146FC" },
+    { offset = 0x28, kind = "float", class = "0xE62146FC" },
+    { offset = 0x08, kind = "int", class = "0xCE2030E3", note = "a handle the game looks up" },
+]
+
+[[struct]]
+native = "GIVE_PLAYER_RAGDOLL_CONTROL"
+parameter = "outData"
+fields = [
+    { offset = 0x18, kind = "vector3" },
+    { offset = 0x28, kind = "byte", note = "the game writes fields from here to 0x9A, not yet told apart" },
+]
+
+[[struct]]
+native = "_GET_RANDOM_POINT_NEAR_COORDS"
+parameter = "outCoords"
+fields = [
+    { offset = 0x08, kind = "vector3" },
+    { offset = 0x18, kind = "float" },
+]
+
+[[struct]]
+native = "_GET_WANTED_INCIDENT_INFO"
+parameter = "outInfo"
+fields = [
+    { offset = 0x08, kind = "int" },
+    { offset = 0x18, kind = "vector3" },
+    { offset = 0x28, kind = "vector3" },
+    { offset = 0x38, kind = "vector3" },
+    { offset = 0x48, kind = "int", note = "one int each from 0x48 to 0x64" },
+    { offset = 0x68, kind = "byte", note = "one byte each from 0x68 to 0x6D" },
+]

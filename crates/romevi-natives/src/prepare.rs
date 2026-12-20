@@ -3,6 +3,7 @@
 
 //! What a script gives for a native, checked and put in the wire's form.
 
+use super::fill;
 use super::hash::{joaat, model_key};
 use super::kinds::{Kind, Native, Parameter, Pointee};
 use romevi_session::native_args::{player_of, shared_entity};
@@ -81,10 +82,11 @@ pub(super) fn out(value: &Value, declared: Pointee) -> Result<Option<Out>, Strin
             "bool" => Pointee::Bool,
             "float" => Pointee::Float,
             "vector3" => Pointee::Vector,
-            "entity" => Pointee::Guid,
+            // A GUID is kept as an entity is: 16 bytes, a handle.
+            "entity" | "guid" => Pointee::Guid,
             other => {
                 return Err(format!(
-                    "NativeOut('{other}'): int, bool, float, vector3, entity or a number of cells"
+                    "NativeOut('{other}'): int, bool, float, vector3, entity, guid or a number of cells"
                 ));
             }
         }),
@@ -226,24 +228,46 @@ fn checked(
             json!({"x": x, "y": y, "z": z})
         }
         Kind::Text | Kind::ScriptString => text(native, index, value)?,
-        Kind::Pointer(declared) => match &value {
-            Value::String(_) => text(native, index, value)?,
-            _ => {
-                out(&value, declared)?.ok_or_else(|| {
-                    mistake(
-                        native,
-                        index,
-                        "a string or NativeOut(kind), never an address",
-                    )
-                })?;
-                value
-            }
-        },
+        Kind::Pointer(declared) => pointer(native, index, parameter, declared, value)?,
     })
+}
+
+/// A pointer argument: a struct, a GUID or a handle (put in the wire's form), `Native.Out`, nil,
+/// or a string where the native places no buffer.
+fn pointer(
+    native: &Native,
+    index: usize,
+    parameter: &Parameter,
+    declared: Pointee,
+    value: Value,
+) -> Result<Value, String> {
+    if let Some(normalized) = fill::normalize(native, index, &value)? {
+        return Ok(normalized);
+    }
+    if let Value::String(_) = &value
+        && parameter.layout.is_none()
+    {
+        return text(native, index, value);
+    }
+    let expected = if parameter.layout.is_some() {
+        "a Native.Struct, Native.Out(kind) or nil, never a string or an address"
+    } else {
+        "a string, a Native.Struct or Native.Out(kind), never an address"
+    };
+    out(&value, declared)?.ok_or_else(|| mistake(native, index, expected))?;
+    fill::plain_allowed(native, index)?;
+    Ok(value)
 }
 
 /// An entity argument: a shared entity's id, a player, an entity a native gave, or nil.
 fn entity_argument(native: &Native, index: usize, value: Value) -> Result<Value, String> {
+    // A handle as both runtimes send it: its 32 hex digits.
+    let value = match value {
+        Value::Object(mut fields) if fields.len() == 1 && fields.contains_key(fill::HANDLE) => {
+            fields.remove(fill::HANDLE).unwrap_or_default()
+        }
+        value => value,
+    };
     Ok(match shared_entity(&value) {
         // A shared entity, by the server's id: the game has its own entity for it.
         Some(id) => json!({ "entity": id.get() }),

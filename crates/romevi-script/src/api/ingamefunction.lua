@@ -42,6 +42,7 @@ local function outward(value, player, where, depth, seen)
             api.Fail("%s: a %s cannot cross to a player's game; send what you need of it", where, name)
         end
         if api.NativeOut(value) then api.Fail('%s: Native.Out is for natives', where) end
+        if api.NativeStruct(value) then api.Fail('%s: a Native.Struct is for natives', where) end
         if depth > 32 then api.Fail('%s: tables nest more than 32 deep', where) end
         if seen[value] then api.Fail('%s: a table that contains itself cannot cross', where) end
         seen[value] = true

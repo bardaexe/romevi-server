@@ -59,6 +59,17 @@ impl Fixture {
                 local ok, why = pcall(player.Native.Await.Entity.GET_ENTITY_HEALTH, ped)
                 player.Native.Entity.SET_ENTITY_HEALTH(player, why:find('gone') and 7 or 8, nil, false, false)
             end, { restricted = true })
+            -- A struct the game fills, given back in a struct it reads, and a weapon's GUID.
+            Command.Register('buffers', function(_, args)
+                local player = Player.Get(tonumber(args[1]))
+                local point = Native.Struct(0x1C)
+                if player.Native.Await.Misc._GET_RANDOM_POINT_NEAR_COORDS(Vector3(1, 2, 3), point) then
+                    local nav = Native.Struct(0x78):Set(0x08, 'vector3', point:Get(0x08, 'vector3'))
+                    player.Native.Task.TASK_FOLLOW_NAV_MESH_TO_COORD(player, nav:Set(0x18, 'float', 2.0))
+                end
+                local weapon = player.Native.Await.Weapon._GET_PED_EQUIPPED_WEAPON_GUID(player, Native.Out('guid'))
+                player.Native.Weapon.SET_AMMO_IN_CLIP(player, weapon, 12)
+            end, { restricted = true })
             Command.Register('burst', function(_, args)
                 local player = Player.Get(tonumber(args[1]))
                 for i = 1, 300 do
@@ -293,6 +304,55 @@ fn the_scripting_api_sends_natives_from_the_player_and_awaits_their_results() {
     assert_eq!(
         native(&asked[0]).2[..2],
         [json!({ "player": me }), json!(7)]
+    );
+}
+
+#[test]
+fn structs_and_guids_cross_to_the_game_and_back() {
+    let mut fixture = Fixture::start();
+    let mut a = Connection::join(fixture.address, "alice", "").unwrap();
+    let heard_a = a.listen().unwrap();
+    let me = a.player_id.get();
+    let answer = |a: &mut Connection, id, results| {
+        a.push(&ToServer::NativeResult {
+            id,
+            error: None,
+            results,
+        })
+        .unwrap();
+    };
+
+    writeln!(fixture.console, "buffers {me}").unwrap();
+    let asked = packets(&heard_a);
+    let (id, _, args) = native(&asked[0]);
+    assert_eq!(args[1], json!({ "struct": { "size": 0x1C } }));
+    // The point (4, 5, 6) at offset 8, as the game leaves it.
+    let point = "0000000000000000000080400000A0400000C0400000000000000000";
+    answer(&mut a, id, vec![json!(true), json!({ "struct": point })]);
+    let asked = packets(&heard_a);
+    assert_eq!(asked.len(), 2, "{asked:?}");
+    let (_, name, args) = native(&asked[0]);
+    let mut args = args.to_vec();
+    assert_eq!(
+        args[1],
+        json!({ "struct": { "size": 0x78, "set": [
+            [0x08, "vector3", { "x": 4.0, "y": 5.0, "z": 6.0 }],
+            [0x18, "float", 2.0],
+        ] } })
+    );
+    // As the game does: resolve the player to its ped, then lay the call out.
+    romevi_session::native_args::resolve_handles(&mut args, |_| None, |_| Some(7)).unwrap();
+    let nav = romevi_natives::table().find(name).unwrap();
+    let mut scratch = romevi_natives::Scratch::heap(romevi_natives::SCRATCH_BYTES);
+    assert!(romevi_natives::marshal(nav, &args, &mut scratch).is_ok());
+    let (id, _, args) = native(&asked[1]);
+    assert_eq!(args[1], json!({ "out": "guid" }));
+    answer(&mut a, id, vec![json!(PED)]);
+    let asked = packets(&heard_a);
+    let (_, _, args) = native(&asked[0]);
+    assert_eq!(
+        args,
+        [json!({ "player": me }), json!({ "guid": PED }), json!(12)]
     );
 }
 
