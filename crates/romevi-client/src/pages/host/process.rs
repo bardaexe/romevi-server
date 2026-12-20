@@ -277,6 +277,7 @@ impl Nui {
             if let Some(ended) = watch.judged(&host, &now, started) {
                 return ended;
             }
+            crate::pages::stats::host(host.processor_time(), options.limits.processors);
             if let Some(ended) =
                 self.restart_for_pages(&host, &mut output, &mut watch, &now, started)
             {
@@ -463,6 +464,7 @@ fn listen(
                 body,
                 ..
             } => {
+                crate::pages::stats::heard(id);
                 let callback = ToServer::NuiCallback {
                     resource,
                     name,

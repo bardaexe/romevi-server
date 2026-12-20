@@ -157,6 +157,7 @@ fn main() {
     };
     let mut ticked = Instant::now();
     'run: loop {
+        let turn_began = Instant::now();
         phase(Phase::Spin);
         host.servo.spin_event_loop();
         phase(Phase::Serve);
@@ -186,6 +187,9 @@ fn main() {
         phase(Phase::Spin);
         host.servo.spin_event_loop();
         TURNED.store(since_born().max(1), Ordering::Release);
+        if let Some(stats) = host.stats.as_mut() {
+            stats.turned(turn_began.elapsed());
+        }
         phase(Phase::Rest);
         std::thread::sleep(Duration::from_millis(2));
     }

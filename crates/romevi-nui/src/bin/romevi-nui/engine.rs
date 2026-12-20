@@ -152,9 +152,36 @@ pub(super) struct Stats {
     pub(super) read: Duration,
     pub(super) convert: Duration,
     pub(super) write: Duration,
+    /// The longest turn of the main loop.
+    pub(super) longest_turn: Duration,
+    /// When input was handed to the engine and no picture has been handed over since.
+    pub(super) input: Option<Instant>,
+    /// From input to the next picture handed over: how many, in all, and the longest.
+    pub(super) to_picture: (u32, Duration, Duration),
 }
 
 impl Stats {
+    /// A turn of the main loop took `time`.
+    pub(super) fn turned(&mut self, time: Duration) {
+        self.longest_turn = self.longest_turn.max(time);
+    }
+
+    /// Input was handed to the engine at `at`; the first since the last picture is kept.
+    pub(super) fn input(&mut self, at: Instant) {
+        self.input.get_or_insert(at);
+    }
+
+    /// A picture was handed over at `at`: the time since the input before it is counted.
+    pub(super) fn pictured(&mut self, at: Instant) {
+        if let Some(input) = self.input.take() {
+            let waited = at.saturating_duration_since(input);
+            let (count, total, longest) = &mut self.to_picture;
+            *count += 1;
+            *total += waited;
+            *longest = (*longest).max(waited);
+        }
+    }
+
     pub(super) fn note(&mut self) -> Option<String> {
         let since = *self.since.get_or_insert_with(Instant::now);
         if since.elapsed() < Duration::from_secs(5) {
@@ -166,9 +193,29 @@ impl Stats {
         self.label.clone_from(&label);
         let each =
             |total: Duration| total.as_secs_f64() * 1000.0 / f64::from(taken.pictures.max(1));
+        let milliseconds = |time: Duration| time.as_secs_f64() * 1000.0;
+        let (inputs, waited, longest) = taken.to_picture;
+        // The views' pictures get no input: their line says nothing of it.
+        let loop_numbers = if label.is_empty() {
+            format!(
+                "; longest turn of the loop {:.1} ms; input to picture {}",
+                milliseconds(taken.longest_turn),
+                if inputs == 0 {
+                    "-".to_owned()
+                } else {
+                    format!(
+                        "{:.1}/{:.1} ms (average/longest)",
+                        milliseconds(waited) / f64::from(inputs),
+                        milliseconds(longest)
+                    )
+                }
+            )
+        } else {
+            String::new()
+        };
         Some(format!(
             "{label}pictures: {:.1} a second; each: painting {:.1} ms, reading back {:.1} ms, \
-             converting {:.1} ms, handing over {:.1} ms",
+             converting {:.1} ms, handing over {:.1} ms{loop_numbers}",
             f64::from(taken.pictures) / since.elapsed().as_secs_f64(),
             each(taken.paint),
             each(taken.read),

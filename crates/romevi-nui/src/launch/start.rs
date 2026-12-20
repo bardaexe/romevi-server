@@ -19,7 +19,7 @@ use windows::Win32::{
         Threading::{
             ABOVE_NORMAL_PRIORITY_CLASS, CREATE_SUSPENDED, CREATE_UNICODE_ENVIRONMENT,
             CreateProcessAsUserW, CreateProcessW, DETACHED_PROCESS, DeleteProcThreadAttributeList,
-            EXTENDED_STARTUPINFO_PRESENT, GetCurrentProcess, GetExitCodeProcess,
+            EXTENDED_STARTUPINFO_PRESENT, GetCurrentProcess, GetExitCodeProcess, GetProcessTimes,
             InitializeProcThreadAttributeList, LPPROC_THREAD_ATTRIBUTE_LIST, PROCESS_INFORMATION,
             ResumeThread, STARTF_USESTDHANDLES, STARTUPINFOEXW, SetPriorityClass,
             UpdateProcThreadAttribute, WaitForSingleObject,
@@ -128,6 +128,31 @@ impl Host {
         }
         .map_err(|e| error("a view's memory", e))?;
         Ok(theirs.0 as usize as u64)
+    }
+
+    /// The processor time it has used since its start, kernel and user together; `None` when
+    /// Windows does not say.
+    pub fn processor_time(&self) -> Option<std::time::Duration> {
+        /// Windows counts processor time in 100-nanosecond units.
+        const NANOSECONDS_PER_UNIT: u64 = 100;
+        let (mut created, mut exited, mut kernel, mut user) = Default::default();
+        // SAFETY: the process handle is ours; the four times are written for the call.
+        unsafe {
+            GetProcessTimes(
+                handle(&self.process),
+                &mut created,
+                &mut exited,
+                &mut kernel,
+                &mut user,
+            )
+        }
+        .ok()?;
+        let units = |time: windows::Win32::Foundation::FILETIME| {
+            (u64::from(time.dwHighDateTime) << u32::BITS) | u64::from(time.dwLowDateTime)
+        };
+        Some(std::time::Duration::from_nanos(
+            (units(kernel) + units(user)).saturating_mul(NANOSECONDS_PER_UNIT),
+        ))
     }
 
     /// Its exit code once it has ended.

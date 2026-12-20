@@ -221,7 +221,7 @@ fn push_callbacks(connection: &mut Connection) -> Result<(), Error> {
         }
         let id = *id;
         match connection.push(&callback) {
-            Ok(()) => {}
+            Ok(()) => crate::pages::stats::pushed(id),
             Err(Error::Rate) => {
                 crate::pages::host::fail(id, TOO_MANY, "too many callbacks at once")
             }

@@ -337,18 +337,32 @@ pub(super) type Words = Option<(ToHost, Option<Vec<u8>>)>;
 /// The game's words that came since the last look, handed to the host. `false` when the game
 /// said to quit or is gone.
 pub(super) fn take(host: &mut Host, messages: &mpsc::Receiver<Words>) -> bool {
+    // Whether input was handed over, for the time from input to picture.
+    let mut input = false;
     loop {
         match messages.try_recv() {
             Ok(Some((ToHost::File { id, size }, bytes))) => {
                 host.file(id, if size.is_some() { bytes } else { None });
             }
             Ok(Some((message, _))) => {
+                input |= matches!(
+                    message,
+                    ToHost::MouseMove { .. }
+                        | ToHost::MouseButton { .. }
+                        | ToHost::Wheel { .. }
+                        | ToHost::Key { .. }
+                );
                 if !host.handle(message) {
                     return false;
                 }
             }
             Ok(None) | Err(mpsc::TryRecvError::Disconnected) => return false,
-            Err(mpsc::TryRecvError::Empty) => return true,
+            Err(mpsc::TryRecvError::Empty) => {
+                if let Some(stats) = host.stats.as_mut().filter(|_| input) {
+                    stats.input(Instant::now());
+                }
+                return true;
+            }
         }
     }
 }

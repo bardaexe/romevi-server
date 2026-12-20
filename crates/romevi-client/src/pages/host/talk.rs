@@ -125,6 +125,7 @@ pub fn deliver(packet: ToClient) -> bool {
             });
         }
         ToClient::NuiReply { id, status, body } => {
+            crate::pages::stats::answered(id);
             nui.send(ToHost::Reply { id, status, body });
         }
         _ => return false,

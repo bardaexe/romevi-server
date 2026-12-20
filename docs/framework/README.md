@@ -872,10 +872,30 @@ written, and a new picture painted, read back and handed to the game when the en
 then the game's words that came meanwhile are handed over and the engine runs once more before
 the 2 ms pause, so a click that came during a paint reaches its page in the same turn.
 `ROMEVI_NUI_STATS=1` makes it log, every 5 seconds, the pictures a second and where their time
-went (painting, reading back, handing over). `cargo run -p romevi-nui --example drive` drives
+went (painting, reading back, handing over), the longest turn of its main loop, and the time
+from input handed to the engine to the next picture handed over (average and longest), as
+`page: pictures: ...` lines in `framework.log`. The same switch has the game count its side
+(`pages/stats.rs`; nothing is counted without it) and log every 5 seconds a line
+`pages (NUI) numbers: ...`: the game's input polls and presents a second, the pictures put
+into its frames a second with the time of each upload (average/longest), the copies lost (the
+host wrote over a picture while it was copied), the pages' callbacks with the time from the
+page's call to the server and to its answer, and the processors' worth the host used of what
+its cap allows. What to change when one of these numbers is high:
+
+| Number | Then |
+|---|---|
+| host "reading back" over 6 ms a picture on average | Read through a pixel buffer object in `Canvas::read_direct` (`canvas.rs`): ask this turn, map the next. |
+| host "longest turn" over 50 ms while processors used is under half the allowed | The engine itself stalls: profile the host. |
+| host processors used within 10 % of allowed | A page uses its whole share: name the page (the host's per-page script threads) before changing the cap. |
+| polls a second under 45 and the pointer feels late | A pointer thread in the framework (`pages/host/input.rs`): while a page has the mouse, sample position and buttons every 8 ms, through the same `Polled` state. |
+| uploads longest over 4 ms, or copies lost over 2 a second | Look at the upload on the present path (`compose/upload.rs`) first; changed-area pictures only after that. |
+| callbacks "answered" over 60 ms on a local server | The server's script is slow for that callback: a resource matter. |
+ `cargo run -p romevi-nui --example drive` drives
 it without the game; `--load 7` keeps 7 threads busy beside it, above normal (as a game that
 fills the processor raises its own; `--load-priority highest` puts them at the host's own
-level), and `--priority normal` starts it the old way, for comparison. On an 8-thread PC, 7
+level), and `--priority normal` starts it the old way, for comparison. `--latency <n>` presses
+the left button n times at a point of the page and prints the median and longest time until a
+picture changed there (`examples/pages/work/` flips its colour on every press). On an 8-thread PC, 7
 busy threads at the host's level leave it about 19 pictures a second and a loop that never
 waits more than a fraction of a second; at normal priority it says nothing for 17 seconds and
 then makes a picture every few seconds. 8 threads spinning on all 8 cores above normal no
