@@ -2497,6 +2497,37 @@ played, in percent: nothing on the way is a camera or a spline. The name is kept
 the real one); the parameter is renamed `binkMovie` (was `index`), as the other Bink natives'
 (the batch 44 limit is by position and stays).
 
+### Batch 47: pool handles renamed, a script area worker, a conversation lookup
+
+Read statically on build 1.0.2.1; nothing was run in the game (probe
+`natives-probes/50-pool-handle-names`). The pool handle work ("Pool handles" below) listed
+parameters whose names hide that they are handles; with its table (`tools/natives/pools.tsv`) on
+main they are renamed here, in the table and in `pools.tsv` alike. Each name follows the typed
+lookup the handle reaches (the last call of its `pools.tsv` evidence) and the names the other
+parameters reaching it carry.
+
+| Natives | Parameter | Evidence |
+|---|---|---|
+| `IS_PLAYER_CONTROL_ON`, `_GET_PLAYER_HOLD_INPUT_PROGRESS`, `_GET_PLAYER_HOLD_PROGRESS`, `_GET_PLAYER_HOLD_NAMED_INPUT_PROGRESS` (were `player`), `_SET_INTERACTION_FLAG`, `_CLEAR_INTERACTION_FLAG` (were `flag`) | `interaction` | the typed lookup `+0x9E4C35` of the shared handle pool (30 `interaction` and 24 `action` cells reach it); the framework calls `IS_PLAYER_CONTROL_ON` with its own interaction handles (`romevi-client` `gameui`) |
+| `_SET_PLAYER_ACTION_LABEL_FOR_HASH`, `_CLEAR_PLAYER_ACTION_LABEL_FOR_HASH` | `action` (was `hash`) | the same lookup `+0x9E4C35`; the name follows the natives' `ACTION` |
+| `_GET_PLAYER_GROUP_NUM_ACTIONS`, `_GET_PLAYER_GROUP_OPTION_BY_NAME`, `_GET_PLAYER_GROUP_OPTION_BY_VERB`, `_GET_PLAYER_GROUP_OPTION_FROM_INDEX` | `interactionGroup` (was `group`) | the typed lookup `+0xFE7235` (10 `interactionGroup` cells) |
+| `_CREATE_LAW_DISPATCH_RESPONSE_FOR_COORDS` | `itemSet` (was `i3`) | the item set lookup `+0x8BC530` |
+| `_REMOVE_AMBIENT_PEDS_IN_VOLUME` | `otherVolume` (was `i5`) | the volume lookup `+0x15A98F0`; what tells it from cell 0 (`volume:Hash`, not a pool handle) is not read: the name only says it is a second volume |
+| `_GET_ENTITIES_OF_INTERIOR_ENTITY_SET` | `interior` (was `i0`) | the interior pool, read inline at `+0x3EB2683` |
+| `_CREATE_LOCALIZED_TEXT_FROM_INT` | `text` (was `value`) | the localized text pool lookup `+0x37597A0`: the cell is a text handle, not a number to show |
+| `GET_ENTITY_ALBEDO` | `area`, `itemSet`, `entityType` (were `i0`, `itemset`, `i2`) | its worker `+0x5BA7A20` calls `+0x1DB0860`, the worker of `_GET_MATCHING_ENTITIES_IN_SCRIPT_AREA`, with the same three cells, the flags 1, no model key and a fixed text (`+0x678D1BB`); it returns the same count. Nothing reads an albedo: the name does not fit the handler, but is kept (no evidence of the real one) |
+| `_SET_VOLUME_RESTRICTION_FLAG`, `_RESET_VOLUME_RESTRICTION_FLAG` | `area` (was `volume`) | the cell goes to the script area store `+0x4F1F810` (48 `area` cells reach it), not to a volume |
+
+**`_CREATE_NEW_SCRIPTED_CONVERSATION_WITH_HASH`** (the pool work's lead: `+0x182A1D0`, a 17-bit
+slot of the pool at `+0x9EDDC80`, read with no capacity check). The handler (`+0x4C0C4B0`) finds
+the conversation root by cell 0 (`+0x2AA5B70`, a map of the conversation manager), returns false
+when it is not found, and otherwise either takes an existing conversation of that root
+(`+0x2AA6C00`) or makes one (`+0x2AA6350` with cell 1). No path from the handler to `+0x182A1D0`
+was found within eight calls and jumps (direct calls and jumps only): the step the pool work saw
+is likely a virtual call. Not settled: what value reaches the lookup. Neither cell is used as a
+slot before the root is found in the game's own map, so a resource cannot choose the slot
+directly through cell 0; cell 1's way into `+0x2AA6350` is not read. Left callable; open.
+
 ## Pool handles
 
 Static reading of build 1.0.2.1 (the pool scan of 2026-12-20). Not yet confirmed in the game:

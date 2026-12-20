@@ -46553,15 +46553,15 @@
         "hash": "0x9EB040991466AE6B",
         "params": [
           {
-            "name": "i0",
+            "name": "area",
             "type": "int"
           },
           {
-            "name": "itemset",
+            "name": "itemSet",
             "type": "int"
           },
           {
-            "name": "i2",
+            "name": "entityType",
             "type": "int"
           }
         ],
@@ -46569,7 +46569,7 @@
         "confidence": "vise:named",
         "aliases": [],
         "refused": null,
-        "limit": "`itemset` takes a handle the game gave: any other number is refused.",
+        "limit": "`itemSet` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
@@ -65796,7 +65796,7 @@
         "hash": "0xD6D72999D007EBF0",
         "params": [
           {
-            "name": "value",
+            "name": "text",
             "type": "int"
           }
         ],
@@ -65804,7 +65804,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "`value` takes a handle the game gave: any other number is refused.",
+        "limit": "`text` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -75672,7 +75672,7 @@
             "type": "int"
           },
           {
-            "name": "i3",
+            "name": "itemSet",
             "type": "int"
           },
           {
@@ -75692,7 +75692,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "`i3` takes a handle the game gave: any other number is refused.",
+        "limit": "`itemSet` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/LAW.md",
         "examples": []
@@ -86193,7 +86193,7 @@
         "hash": "0xE981890A1D04A3A6",
         "params": [
           {
-            "name": "i0",
+            "name": "interior",
             "type": "int"
           },
           {
@@ -86205,7 +86205,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "`i0` takes a handle the game gave: any other number is refused.",
+        "limit": "`interior` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -132669,7 +132669,7 @@
         "hash": "0xBF3072E0CFFAE89E",
         "params": [
           {
-            "name": "player",
+            "name": "interaction",
             "type": "int"
           }
         ],
@@ -132677,7 +132677,7 @@
         "confidence": "vise:named",
         "aliases": [],
         "refused": null,
-        "limit": "`player` takes a handle the game gave: any other number is refused.",
+        "limit": "`interaction` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -135388,7 +135388,7 @@
         "hash": "0x485EF7B40D5F9D9C",
         "params": [
           {
-            "name": "flag",
+            "name": "interaction",
             "type": "int"
           }
         ],
@@ -135396,7 +135396,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "`flag` takes a handle the game gave: any other number is refused.",
+        "limit": "`interaction` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -135460,7 +135460,7 @@
         "hash": "0xEB7B262E17C63AED",
         "params": [
           {
-            "name": "hash",
+            "name": "action",
             "type": "int"
           }
         ],
@@ -135468,7 +135468,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "`hash` takes a handle the game gave: any other number is refused.",
+        "limit": "`action` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -136777,7 +136777,7 @@
         "hash": "0x446DD3A2601305CF",
         "params": [
           {
-            "name": "group",
+            "name": "interactionGroup",
             "type": "int"
           }
         ],
@@ -136785,7 +136785,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "`group` takes a handle the game gave: any other number is refused.",
+        "limit": "`interactionGroup` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -136798,7 +136798,7 @@
         "hash": "0xE6BEECFBD2FD1986",
         "params": [
           {
-            "name": "group",
+            "name": "interactionGroup",
             "type": "int"
           },
           {
@@ -136810,7 +136810,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "`group` takes a handle the game gave: any other number is refused.",
+        "limit": "`interactionGroup` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -136823,7 +136823,7 @@
         "hash": "0xBBCCC7479BF59946",
         "params": [
           {
-            "name": "group",
+            "name": "interactionGroup",
             "type": "int"
           },
           {
@@ -136835,7 +136835,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "`group` takes a handle the game gave: any other number is refused.",
+        "limit": "`interactionGroup` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -136848,7 +136848,7 @@
         "hash": "0xCA41C9B9C49CCCF3",
         "params": [
           {
-            "name": "group",
+            "name": "interactionGroup",
             "type": "int"
           },
           {
@@ -136860,7 +136860,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "`group` takes a handle the game gave: any other number is refused.",
+        "limit": "`interactionGroup` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -136873,7 +136873,7 @@
         "hash": "0xADD262B0CC2E22FE",
         "params": [
           {
-            "name": "player",
+            "name": "interaction",
             "type": "int"
           }
         ],
@@ -136881,7 +136881,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "`player` takes a handle the game gave: any other number is refused.",
+        "limit": "`interaction` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -136894,7 +136894,7 @@
         "hash": "0xEDC25D1410AB9091",
         "params": [
           {
-            "name": "player",
+            "name": "interaction",
             "type": "int"
           },
           {
@@ -136906,7 +136906,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "`player` takes a handle the game gave: any other number is refused.",
+        "limit": "`interaction` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -136919,7 +136919,7 @@
         "hash": "0xBF38FE57EEE3BFBE",
         "params": [
           {
-            "name": "player",
+            "name": "interaction",
             "type": "int"
           }
         ],
@@ -136927,7 +136927,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "`player` takes a handle the game gave: any other number is refused.",
+        "limit": "`interaction` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -140465,7 +140465,7 @@
             "type": "Hash"
           },
           {
-            "name": "i5",
+            "name": "otherVolume",
             "type": "int"
           }
         ],
@@ -140473,7 +140473,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "`i5` takes a handle the game gave: any other number is refused.",
+        "limit": "`otherVolume` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -142507,7 +142507,7 @@
         "hash": "0xEDDAD55304277265",
         "params": [
           {
-            "name": "flag",
+            "name": "interaction",
             "type": "int"
           }
         ],
@@ -142515,7 +142515,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "`flag` takes a handle the game gave: any other number is refused.",
+        "limit": "`interaction` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -143298,7 +143298,7 @@
         "hash": "0x1932244C80CF42D2",
         "params": [
           {
-            "name": "hash",
+            "name": "action",
             "type": "int"
           },
           {
@@ -143318,7 +143318,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "`hash` takes a handle the game gave: any other number is refused.",
+        "limit": "`action` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -159808,7 +159808,7 @@
         "hash": "0xE1B0BCC79A07F917",
         "params": [
           {
-            "name": "volume",
+            "name": "area",
             "type": "int"
           },
           {
@@ -197351,7 +197351,7 @@
         "hash": "0x6879640220779097",
         "params": [
           {
-            "name": "volume",
+            "name": "area",
             "type": "int"
           },
           {

@@ -5115,12 +5115,12 @@ function Native_Entity.GET_COLLISION_NORMAL_OF_LAST_HIT_FOR_ENTITY(entity) end
 
 ---GET_ENTITY_ALBEDO `0x9EB040991466AE6B`. Name known: vise:named. [Reference](docs/natives/ENTITY.md)
 ---
----`itemset` takes a handle the game gave: any other number is refused.
----@param i0 integer int
----@param itemset integer int
----@param i2 integer int
+---`itemSet` takes a handle the game gave: any other number is refused.
+---@param area integer int
+---@param itemSet integer int
+---@param entityType integer int
 ---@return integer # int
-function Native_Entity.GET_ENTITY_ALBEDO(i0, itemset, i2) end
+function Native_Entity.GET_ENTITY_ALBEDO(area, itemSet, entityType) end
 
 ---GET_ENTITY_ALPHA `0xB050D415E44AFE9D`. Name known: traced. [Reference](docs/natives/ENTITY.md)
 ---
@@ -7952,7 +7952,7 @@ function Native_Entity._WAS_ENTITY_OWNED_BY_ENTITY(entity, owner) end
 ---@field GET_CARRIABLE_ENTITY_STATE fun(entity: romevi.native.Entity)
 ---@field GET_CARRIABLE_FROM_ENTITY fun(compound: integer|string, i1: integer)
 ---@field GET_COLLISION_NORMAL_OF_LAST_HIT_FOR_ENTITY fun(entity: romevi.native.Entity)
----@field GET_ENTITY_ALBEDO fun(i0: integer, itemset: integer, i2: integer)
+---@field GET_ENTITY_ALBEDO fun(area: integer, itemSet: integer, entityType: integer)
 ---@field GET_ENTITY_ALPHA fun(entity: romevi.native.Entity)
 ---@field GET_ENTITY_ANIM_CURRENT_TIME fun(entity: romevi.native.Entity, animDict: integer|string, animName: integer|string)
 ---@field GET_ENTITY_ATTACHED_TO fun(entity: romevi.native.Entity)
@@ -11069,10 +11069,10 @@ function Native_Hud._CREATE_LOCALIZED_TEXT(textBlock, text, any2) end
 
 ---_CREATE_LOCALIZED_TEXT_FROM_INT `0xD6D72999D007EBF0`. Name known: traced. [Reference](docs/natives/HUD.md)
 ---
----`value` takes a handle the game gave: any other number is refused.
----@param value integer int
+---`text` takes a handle the game gave: any other number is refused.
+---@param text integer int
 ---@return number # Any
-function Native_Hud._CREATE_LOCALIZED_TEXT_FROM_INT(value) end
+function Native_Hud._CREATE_LOCALIZED_TEXT_FROM_INT(text) end
 
 ---_CREATE_LOCALIZED_TEXT_FROM_LABEL_WITH_ARG `0x6A8A4B809BEC56D9`. Name known: vise:proposed. [Reference](docs/natives/HUD.md)
 ---@param label integer int
@@ -11838,7 +11838,7 @@ function Native_Hud._UPDATE_LIST_MENU_ITEM_TEXT(any0, i1) end
 ---@field _CREATE_COPY_OF_LOCALIZED_TEXT fun(text: romevi.native.Out|romevi.native.Struct?)
 ---@field _CREATE_EMPTY_LOCALIZED_TEXT fun()
 ---@field _CREATE_LOCALIZED_TEXT fun(textBlock: integer, text: integer, any2: number|boolean|romevi.native.Handle)
----@field _CREATE_LOCALIZED_TEXT_FROM_INT fun(value: integer)
+---@field _CREATE_LOCALIZED_TEXT_FROM_INT fun(text: integer)
 ---@field _CREATE_LOCALIZED_TEXT_FROM_LABEL_WITH_ARG fun(label: integer, i1: integer, arg: number|boolean|romevi.native.Handle)
 ---@field _DISABLE_PENDING_ITEMS_THIS_FRAME fun()
 ---@field _DUPLICATE_MESSAGES_TO_HISTORY fun()
@@ -13965,16 +13965,16 @@ function Native_Law._CREATE_INCIDENT_WITH_PED(ped, itemset, i2) end
 
 ---_CREATE_LAW_DISPATCH_RESPONSE_FOR_COORDS `0x5B81B0768A340DF4`. Name known: traced. [Reference](docs/natives/LAW.md)
 ---
----`i3` takes a handle the game gave: any other number is refused.
+---`itemSet` takes a handle the game gave: any other number is refused.
 ---@param ped romevi.native.Entity Ped
 ---@param coords Vector3 Vector3
 ---@param i2 integer int
----@param i3 integer int
+---@param itemSet integer int
 ---@param dispatchResponseHash integer|string Hash
 ---@param faction integer int
 ---@param b6 boolean BOOL
 ---@return integer # int
-function Native_Law._CREATE_LAW_DISPATCH_RESPONSE_FOR_COORDS(ped, coords, i2, i3, dispatchResponseHash, faction, b6) end
+function Native_Law._CREATE_LAW_DISPATCH_RESPONSE_FOR_COORDS(ped, coords, i2, itemSet, dispatchResponseHash, faction, b6) end
 
 ---_DISABLE_INCIDENTS_THIS_FRAME `0x6BB683296837DCDB`. Name known: traced. [Reference](docs/natives/LAW.md)
 function Native_Law._DISABLE_INCIDENTS_THIS_FRAME() end
@@ -14613,7 +14613,7 @@ function Native_Law._UNREGISTER_LAW_RECORD_UPDATE_CALLBACK(callback) end
 ---@field _CLEAR_PED_LAW_RECORDS_FOR_FACTION fun(ped: romevi.native.Entity, faction: integer, unused3: boolean, unused4: boolean)
 ---@field _CREATE_GUARD_ZONE_FOR_ENTITY fun(guardZoneName: integer|string, coords: Vector3)
 ---@field _CREATE_INCIDENT_WITH_PED fun(ped: romevi.native.Entity, itemset: integer, i2: integer)
----@field _CREATE_LAW_DISPATCH_RESPONSE_FOR_COORDS fun(ped: romevi.native.Entity, coords: Vector3, i2: integer, i3: integer, dispatchResponseHash: integer|string, faction: integer, b6: boolean)
+---@field _CREATE_LAW_DISPATCH_RESPONSE_FOR_COORDS fun(ped: romevi.native.Entity, coords: Vector3, i2: integer, itemSet: integer, dispatchResponseHash: integer|string, faction: integer, b6: boolean)
 ---@field _DISABLE_INCIDENTS_THIS_FRAME fun()
 ---@field _DISCARD_CRIMES_OF_PED fun(ped: romevi.native.Entity)
 ---@field _DOES_FACTION_EXIST fun(faction: integer)
@@ -16773,11 +16773,11 @@ function Native_Misc._GET_ENTITIES_INVOLVED_IN_INCIDENT(incidentId, itemset) end
 
 ---_GET_ENTITIES_OF_INTERIOR_ENTITY_SET `0xE981890A1D04A3A6`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---
----`i0` takes a handle the game gave: any other number is refused.
----@param i0 integer int
+---`interior` takes a handle the game gave: any other number is refused.
+---@param interior integer int
 ---@param entitySetName integer|string Hash
 ---@return number # Any
-function Native_Misc._GET_ENTITIES_OF_INTERIOR_ENTITY_SET(i0, entitySetName) end
+function Native_Misc._GET_ENTITIES_OF_INTERIOR_ENTITY_SET(interior, entitySetName) end
 
 ---_GET_ENTITY_FROM_ITEM `0x2B1050F111FB3F50`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---
@@ -19561,7 +19561,7 @@ function Native_Misc._ZERO_CONTENT_COLLECTION_ITEM_FLAGS(collection) end
 ---@field _GET_ELEVATOR_TARGET_FLOOR fun(elevator: integer)
 ---@field _GET_ENCLOSING_LOCATION fun(location: integer)
 ---@field _GET_ENTITIES_INVOLVED_IN_INCIDENT fun(incidentId: integer, itemset: integer)
----@field _GET_ENTITIES_OF_INTERIOR_ENTITY_SET fun(i0: integer, entitySetName: integer|string)
+---@field _GET_ENTITIES_OF_INTERIOR_ENTITY_SET fun(interior: integer, entitySetName: integer|string)
 ---@field _GET_ENTITY_FROM_ITEM fun(item: integer)
 ---@field _GET_ENTRY_OF_LOCATION_AT_INDEX fun(location: integer, index: integer)
 ---@field _GET_EQUIPPED_ITEM_KIT_DATA_FOR_OUTFIT_COLLECTION fun(collection: integer, outData: romevi.native.Out|romevi.native.Struct?)
@@ -31105,10 +31105,10 @@ function Native_Player.IS_PLAYER_BEING_ARRESTED_C7F3() end
 
 ---IS_PLAYER_CONTROL_ON `0xBF3072E0CFFAE89E`. Name known: vise:named. [Reference](docs/natives/PLAYER.md)
 ---
----`player` takes a handle the game gave: any other number is refused.
----@param player integer int
+---`interaction` takes a handle the game gave: any other number is refused.
+---@param interaction integer int
 ---@return boolean # BOOL
-function Native_Player.IS_PLAYER_CONTROL_ON(player) end
+function Native_Player.IS_PLAYER_CONTROL_ON(interaction) end
 
 ---IS_PLAYER_DEAD `0x98670C68D163C034`. Name known: traced. [Reference](docs/natives/PLAYER.md)
 ---@param player integer int
@@ -31806,9 +31806,9 @@ function Native_Player._CLEAR_ALLOW_PLAYER_ACTION_VERB(verb) end
 
 ---_CLEAR_INTERACTION_FLAG `0x485EF7B40D5F9D9C`. Name known: traced. [Reference](docs/natives/PLAYER.md)
 ---
----`flag` takes a handle the game gave: any other number is refused.
----@param flag integer int
-function Native_Player._CLEAR_INTERACTION_FLAG(flag) end
+---`interaction` takes a handle the game gave: any other number is refused.
+---@param interaction integer int
+function Native_Player._CLEAR_INTERACTION_FLAG(interaction) end
 
 ---_CLEAR_PLAYER_ACTION_COUNTER `0xEE562930C77C6B6D`. Name known: traced. [Reference](docs/natives/PLAYER.md)
 function Native_Player._CLEAR_PLAYER_ACTION_COUNTER() end
@@ -31824,9 +31824,9 @@ function Native_Player._CLEAR_PLAYER_ACTION_ICON(action) end
 
 ---_CLEAR_PLAYER_ACTION_LABEL_FOR_HASH `0xEB7B262E17C63AED`. Name known: traced. [Reference](docs/natives/PLAYER.md)
 ---
----`hash` takes a handle the game gave: any other number is refused.
----@param hash integer int
-function Native_Player._CLEAR_PLAYER_ACTION_LABEL_FOR_HASH(hash) end
+---`action` takes a handle the game gave: any other number is refused.
+---@param action integer int
+function Native_Player._CLEAR_PLAYER_ACTION_LABEL_FOR_HASH(action) end
 
 ---_CLEAR_PLAYER_ACTION_POINT_APPEARANCE `0xF93FE5615A3D1926`. Name known: traced. [Reference](docs/natives/PLAYER.md)
 ---
@@ -32155,56 +32155,56 @@ function Native_Player._GET_PLAYER_FREE_AIM_CLOSEST_ENTITY(player, entity) end
 
 ---_GET_PLAYER_GROUP_NUM_ACTIONS `0x446DD3A2601305CF`. Name known: traced. [Reference](docs/natives/PLAYER.md)
 ---
----`group` takes a handle the game gave: any other number is refused.
----@param group integer int
+---`interactionGroup` takes a handle the game gave: any other number is refused.
+---@param interactionGroup integer int
 ---@return integer # int
-function Native_Player._GET_PLAYER_GROUP_NUM_ACTIONS(group) end
+function Native_Player._GET_PLAYER_GROUP_NUM_ACTIONS(interactionGroup) end
 
 ---_GET_PLAYER_GROUP_OPTION_BY_NAME `0xE6BEECFBD2FD1986`. Name known: traced. [Reference](docs/natives/PLAYER.md)
 ---
----`group` takes a handle the game gave: any other number is refused.
----@param group integer int
+---`interactionGroup` takes a handle the game gave: any other number is refused.
+---@param interactionGroup integer int
 ---@param nameHash integer|string Hash
 ---@return integer # int
-function Native_Player._GET_PLAYER_GROUP_OPTION_BY_NAME(group, nameHash) end
+function Native_Player._GET_PLAYER_GROUP_OPTION_BY_NAME(interactionGroup, nameHash) end
 
 ---_GET_PLAYER_GROUP_OPTION_BY_VERB `0xBBCCC7479BF59946`. Name known: traced. [Reference](docs/natives/PLAYER.md)
 ---
----`group` takes a handle the game gave: any other number is refused.
----@param group integer int
+---`interactionGroup` takes a handle the game gave: any other number is refused.
+---@param interactionGroup integer int
 ---@param verb integer|string Hash
 ---@return integer # int
-function Native_Player._GET_PLAYER_GROUP_OPTION_BY_VERB(group, verb) end
+function Native_Player._GET_PLAYER_GROUP_OPTION_BY_VERB(interactionGroup, verb) end
 
 ---_GET_PLAYER_GROUP_OPTION_FROM_INDEX `0xCA41C9B9C49CCCF3`. Name known: traced. [Reference](docs/natives/PLAYER.md)
 ---
----`group` takes a handle the game gave: any other number is refused.
----@param group integer int
+---`interactionGroup` takes a handle the game gave: any other number is refused.
+---@param interactionGroup integer int
 ---@param index integer int
 ---@return integer # int
-function Native_Player._GET_PLAYER_GROUP_OPTION_FROM_INDEX(group, index) end
+function Native_Player._GET_PLAYER_GROUP_OPTION_FROM_INDEX(interactionGroup, index) end
 
 ---_GET_PLAYER_HOLD_INPUT_PROGRESS `0xADD262B0CC2E22FE`. Name known: traced. [Reference](docs/natives/PLAYER.md)
 ---
----`player` takes a handle the game gave: any other number is refused.
----@param player integer int
+---`interaction` takes a handle the game gave: any other number is refused.
+---@param interaction integer int
 ---@return number # float
-function Native_Player._GET_PLAYER_HOLD_INPUT_PROGRESS(player) end
+function Native_Player._GET_PLAYER_HOLD_INPUT_PROGRESS(interaction) end
 
 ---_GET_PLAYER_HOLD_NAMED_INPUT_PROGRESS `0xEDC25D1410AB9091`. Name known: traced. [Reference](docs/natives/PLAYER.md)
 ---
----`player` takes a handle the game gave: any other number is refused.
----@param player integer int
+---`interaction` takes a handle the game gave: any other number is refused.
+---@param interaction integer int
 ---@param input integer|string Hash
 ---@return number # float
-function Native_Player._GET_PLAYER_HOLD_NAMED_INPUT_PROGRESS(player, input) end
+function Native_Player._GET_PLAYER_HOLD_NAMED_INPUT_PROGRESS(interaction, input) end
 
 ---_GET_PLAYER_HOLD_PROGRESS `0xBF38FE57EEE3BFBE`. Name known: traced. [Reference](docs/natives/PLAYER.md)
 ---
----`player` takes a handle the game gave: any other number is refused.
----@param player integer int
+---`interaction` takes a handle the game gave: any other number is refused.
+---@param interaction integer int
 ---@return number # float
-function Native_Player._GET_PLAYER_HOLD_PROGRESS(player) end
+function Native_Player._GET_PLAYER_HOLD_PROGRESS(interaction) end
 
 ---_GET_PLAYER_IDEAL_AIM_TARGET_BONE `0x71A21D7AE3FF7F6C`. Name known: traced. [Reference](docs/natives/PLAYER.md)
 ---@param player integer int
@@ -33067,14 +33067,14 @@ function Native_Player._REMOVE_AMBIENT_AREA_SPAWN_RESTRICTION(restriction) end
 
 ---_REMOVE_AMBIENT_PEDS_IN_VOLUME `0x9CDD08BFDE9ED873`. Name known: traced. [Reference](docs/natives/PLAYER.md)
 ---
----`i5` takes a handle the game gave: any other number is refused.
+---`otherVolume` takes a handle the game gave: any other number is refused.
 ---@param volume integer|string Hash
 ---@param i1 integer int
 ---@param i2 integer int
 ---@param populationSet integer|string Hash
 ---@param secondPopulationSet integer|string Hash
----@param i5 integer int
-function Native_Player._REMOVE_AMBIENT_PEDS_IN_VOLUME(volume, i1, i2, populationSet, secondPopulationSet, i5) end
+---@param otherVolume integer int
+function Native_Player._REMOVE_AMBIENT_PEDS_IN_VOLUME(volume, i1, i2, populationSet, secondPopulationSet, otherVolume) end
 
 ---_REMOVE_AMBIENT_PED_FILTER `0xCEB595D07A05F84F`. Name known: traced. [Reference](docs/natives/PLAYER.md)
 function Native_Player._REMOVE_AMBIENT_PED_FILTER() end
@@ -33479,9 +33479,9 @@ function Native_Player._SET_INTERACTION_AREA_ACTIVE(area, toggle) end
 
 ---_SET_INTERACTION_FLAG `0xEDDAD55304277265`. Name known: traced. [Reference](docs/natives/PLAYER.md)
 ---
----`flag` takes a handle the game gave: any other number is refused.
----@param flag integer int
-function Native_Player._SET_INTERACTION_FLAG(flag) end
+---`interaction` takes a handle the game gave: any other number is refused.
+---@param interaction integer int
+function Native_Player._SET_INTERACTION_FLAG(interaction) end
 
 ---_SET_IS_ACTION_MODE_FORCED_FOR_PLAYER `0x34F56E76DC3AA7C8`. Name known: traced. [Reference](docs/natives/PLAYER.md)
 ---@param toggle boolean BOOL
@@ -33587,12 +33587,12 @@ function Native_Player._SET_PLAYER_ACTION_ICON(action, icon) end
 
 ---_SET_PLAYER_ACTION_LABEL_FOR_HASH `0x1932244C80CF42D2`. Name known: traced. [Reference](docs/natives/PLAYER.md)
 ---
----`hash` takes a handle the game gave: any other number is refused.
----@param hash integer int
+---`action` takes a handle the game gave: any other number is refused.
+---@param action integer int
 ---@param any1 romevi.native.Out|romevi.native.Struct? Any*
 ---@param i2 integer int
 ---@param i3 integer int
-function Native_Player._SET_PLAYER_ACTION_LABEL_FOR_HASH(hash, any1, i2, i3) end
+function Native_Player._SET_PLAYER_ACTION_LABEL_FOR_HASH(action, any1, i2, i3) end
 
 ---_SET_PLAYER_ACTION_NO_LONGER_NEEDED `0xF4E59044312A85F6`. Name known: traced. [Reference](docs/natives/PLAYER.md)
 ---
@@ -34476,7 +34476,7 @@ function Native_Player._UPDATE_PLAYER_INTERACTIVE_FOCUS_PRESET_WITH_HEADING(play
 ---@field GIVE_PLAYER_RAGDOLL_CONTROL fun(player: romevi.native.Entity, outData: romevi.native.Struct|romevi.native.Out?)
 ---@field IS_PLAYER_BEING_ARRESTED fun(player: romevi.native.Entity, atArresting: boolean)
 ---@field IS_PLAYER_BEING_ARRESTED_C7F3 fun()
----@field IS_PLAYER_CONTROL_ON fun(player: integer)
+---@field IS_PLAYER_CONTROL_ON fun(interaction: integer)
 ---@field IS_PLAYER_DEAD fun(player: integer)
 ---@field IS_PLAYER_FREE_AIMING fun(player: integer)
 ---@field IS_PLAYER_FREE_AIMING_AT_ENTITY fun(player: integer, entity: romevi.native.Entity)
@@ -34567,11 +34567,11 @@ function Native_Player._UPDATE_PLAYER_INTERACTIVE_FOCUS_PRESET_WITH_HEADING(play
 ---@field _BLOCK_PLAYER_ACTIVITY_FLAGS fun(flags: integer)
 ---@field _CHANGE_PLAYER_PERSCHAR_ASYNC fun(perschar: integer|string, b1: boolean, b2: boolean, b3: boolean, cancelToken: number|boolean|romevi.native.Handle, taskTypeToken: integer)
 ---@field _CLEAR_ALLOW_PLAYER_ACTION_VERB fun(verb: integer|string)
----@field _CLEAR_INTERACTION_FLAG fun(flag: integer)
+---@field _CLEAR_INTERACTION_FLAG fun(interaction: integer)
 ---@field _CLEAR_PLAYER_ACTION_COUNTER fun()
 ---@field _CLEAR_PLAYER_ACTION_FLAGS fun()
 ---@field _CLEAR_PLAYER_ACTION_ICON fun(action: integer)
----@field _CLEAR_PLAYER_ACTION_LABEL_FOR_HASH fun(hash: integer)
+---@field _CLEAR_PLAYER_ACTION_LABEL_FOR_HASH fun(action: integer)
 ---@field _CLEAR_PLAYER_ACTION_POINT_APPEARANCE fun(action: integer)
 ---@field _CLEAR_PLAYER_ACTION_POINT_CHARACTER_VOICE fun(action: integer)
 ---@field _CLEAR_PLAYER_ACTION_POINT_DIALOGUE_CONTEXT fun(action: integer)
@@ -34632,13 +34632,13 @@ function Native_Player._UPDATE_PLAYER_INTERACTIVE_FOCUS_PRESET_WITH_HEADING(play
 ---@field _GET_PLAYER_FITNESS_TABLE_ENTRY_BY_ID fun(i0: integer, i1: integer, outEntry: romevi.native.Out|romevi.native.Struct?)
 ---@field _GET_PLAYER_FITNESS_TABLE_ENTRY_BY_LEVELS fun(i0: integer, i1: integer, i2: integer, outEntry: romevi.native.Out|romevi.native.Struct?)
 ---@field _GET_PLAYER_FREE_AIM_CLOSEST_ENTITY fun(player: integer, entity: romevi.native.Out|romevi.native.Struct?)
----@field _GET_PLAYER_GROUP_NUM_ACTIONS fun(group: integer)
----@field _GET_PLAYER_GROUP_OPTION_BY_NAME fun(group: integer, nameHash: integer|string)
----@field _GET_PLAYER_GROUP_OPTION_BY_VERB fun(group: integer, verb: integer|string)
----@field _GET_PLAYER_GROUP_OPTION_FROM_INDEX fun(group: integer, index: integer)
----@field _GET_PLAYER_HOLD_INPUT_PROGRESS fun(player: integer)
----@field _GET_PLAYER_HOLD_NAMED_INPUT_PROGRESS fun(player: integer, input: integer|string)
----@field _GET_PLAYER_HOLD_PROGRESS fun(player: integer)
+---@field _GET_PLAYER_GROUP_NUM_ACTIONS fun(interactionGroup: integer)
+---@field _GET_PLAYER_GROUP_OPTION_BY_NAME fun(interactionGroup: integer, nameHash: integer|string)
+---@field _GET_PLAYER_GROUP_OPTION_BY_VERB fun(interactionGroup: integer, verb: integer|string)
+---@field _GET_PLAYER_GROUP_OPTION_FROM_INDEX fun(interactionGroup: integer, index: integer)
+---@field _GET_PLAYER_HOLD_INPUT_PROGRESS fun(interaction: integer)
+---@field _GET_PLAYER_HOLD_NAMED_INPUT_PROGRESS fun(interaction: integer, input: integer|string)
+---@field _GET_PLAYER_HOLD_PROGRESS fun(interaction: integer)
 ---@field _GET_PLAYER_IDEAL_AIM_TARGET_BONE fun(player: integer, outBone: romevi.native.Out|romevi.native.Struct?)
 ---@field _GET_PLAYER_ID_FROM_PED fun(ped: romevi.native.Entity)
 ---@field _GET_PLAYER_ID_FROM_PLAYER_CHARACTER_HASH fun(characterHash: integer)
@@ -34795,7 +34795,7 @@ function Native_Player._UPDATE_PLAYER_INTERACTIVE_FOCUS_PRESET_WITH_HEADING(play
 ---@field _REMOVE_ALL_AMBIENT_NEARBY_BLOCKING_SPHERES fun(coords: Vector3, radius: number)
 ---@field _REMOVE_ALL_AMBIENT_RESTRICTIONS_OF_TYPE_IN_SPHERE fun(type: integer, coords: Vector3, radius: number)
 ---@field _REMOVE_AMBIENT_AREA_SPAWN_RESTRICTION fun(restriction: integer)
----@field _REMOVE_AMBIENT_PEDS_IN_VOLUME fun(volume: integer|string, i1: integer, i2: integer, populationSet: integer|string, secondPopulationSet: integer|string, i5: integer)
+---@field _REMOVE_AMBIENT_PEDS_IN_VOLUME fun(volume: integer|string, i1: integer, i2: integer, populationSet: integer|string, secondPopulationSet: integer|string, otherVolume: integer)
 ---@field _REMOVE_AMBIENT_PED_FILTER fun()
 ---@field _REMOVE_ENTITY_FROM_WORLD_TRIGGER fun(entity: romevi.native.Entity, trigger: integer)
 ---@field _REMOVE_PLAYER_DISCOVERABLE_OVERRIDE fun(player: integer, any1: number|boolean|romevi.native.Handle, i2: integer)
@@ -34874,7 +34874,7 @@ function Native_Player._UPDATE_PLAYER_INTERACTIVE_FOCUS_PRESET_WITH_HEADING(play
 ---@field _SET_IDENTITY_DISCOVERY_BLOCKED fun(toggle: boolean)
 ---@field _SET_IDENTITY_DISCOVERY_FEED_ENABLED fun(toggle: boolean)
 ---@field _SET_INTERACTION_AREA_ACTIVE fun(area: integer, toggle: boolean)
----@field _SET_INTERACTION_FLAG fun(flag: integer)
+---@field _SET_INTERACTION_FLAG fun(interaction: integer)
 ---@field _SET_IS_ACTION_MODE_FORCED_FOR_PLAYER fun(toggle: boolean)
 ---@field _SET_IS_POSITIONED_LIGHT_EDITING_ACTIVE fun(toggle: boolean)
 ---@field _SET_IS_SWITCH_PARTNER_ACTIVE fun(toggle: boolean)
@@ -34896,7 +34896,7 @@ function Native_Player._UPDATE_PLAYER_INTERACTIVE_FOCUS_PRESET_WITH_HEADING(play
 ---@field _SET_PHOTO_MODE_FILTER_SETTINGS fun(settings: romevi.native.Out|romevi.native.Struct?, i1: integer)
 ---@field _SET_PLAYER_ACTION_DISPLAY_INDEX fun(action: integer, index: integer)
 ---@field _SET_PLAYER_ACTION_ICON fun(action: integer, icon: integer|string)
----@field _SET_PLAYER_ACTION_LABEL_FOR_HASH fun(hash: integer, any1: romevi.native.Out|romevi.native.Struct?, i2: integer, i3: integer)
+---@field _SET_PLAYER_ACTION_LABEL_FOR_HASH fun(action: integer, any1: romevi.native.Out|romevi.native.Struct?, i2: integer, i3: integer)
 ---@field _SET_PLAYER_ACTION_NO_LONGER_NEEDED fun(action: integer)
 ---@field _SET_PLAYER_ACTION_PAUSED fun(action: integer, toggle: boolean)
 ---@field _SET_PLAYER_ACTION_POINT_APPEARANCE fun(action: integer, appearance: integer|string)
@@ -38560,12 +38560,12 @@ function Native_Streaming._REQUEST_NAMED_PTFX_ASSET_ASYNC(assetName, cancelToken
 function Native_Streaming._REQUEST_SCENARIO_TYPE_FOR_PED(ped, scenarioType, i2, i3) end
 
 ---_RESET_VOLUME_RESTRICTION_FLAG `0xE1B0BCC79A07F917`. Name known: traced. [Reference](docs/natives/STREAMING.md)
----@param volume integer int
+---@param area integer int
 ---@param flag integer int
 ---@param unused2 boolean BOOL
 ---@param b3 boolean BOOL
 ---@return integer # Hash
-function Native_Streaming._RESET_VOLUME_RESTRICTION_FLAG(volume, flag, unused2, b3) end
+function Native_Streaming._RESET_VOLUME_RESTRICTION_FLAG(area, flag, unused2, b3) end
 
 ---_RESET_VOLUME_RESTRICTION_TYPE `0x1C5FD52FA5B1E5BE`. Name known: traced. [Reference](docs/natives/STREAMING.md)
 ---
@@ -38784,7 +38784,7 @@ function Native_Streaming._UPDATE_SCRIPTED_STREAMING_FRUSTUM(b0, b1, vec2, vec3,
 ---@field _REQUEST_MODEL_ASYNC fun(modelKey: integer|string, cancelToken: number|boolean|romevi.native.Handle, taskTypeToken: integer)
 ---@field _REQUEST_NAMED_PTFX_ASSET_ASYNC fun(assetName: integer|string, cancelToken: number|boolean|romevi.native.Handle, taskTypeToken: integer)
 ---@field _REQUEST_SCENARIO_TYPE_FOR_PED fun(ped: romevi.native.Entity, scenarioType: integer|string, i2: integer, i3: integer)
----@field _RESET_VOLUME_RESTRICTION_FLAG fun(volume: integer, flag: integer, unused2: boolean, b3: boolean)
+---@field _RESET_VOLUME_RESTRICTION_FLAG fun(area: integer, flag: integer, unused2: boolean, b3: boolean)
 ---@field _RESET_VOLUME_RESTRICTION_TYPE fun(volume: integer, type: integer, unused2: boolean, b3: boolean)
 ---@field _SETUP_STREAMING_FOCUS fun(coords: Vector3, i1: integer)
 ---@field _SET_ASSET_GROUP_GAMEPLAY_ENABLED fun(toggle: boolean)
@@ -49734,12 +49734,12 @@ function Native_Volume._SET_VOLUME_LOCK_RELEASE_DELAY(volume, delay) end
 function Native_Volume._SET_VOLUME_OWNER_PED(volume, ped, b2) end
 
 ---_SET_VOLUME_RESTRICTION_FLAG `0x6879640220779097`. Name known: traced. [Reference](docs/natives/VOLUME.md)
----@param volume integer int
+---@param area integer int
 ---@param flag integer int
 ---@param unused2 boolean BOOL
 ---@param b3 boolean BOOL
 ---@return integer # Hash
-function Native_Volume._SET_VOLUME_RESTRICTION_FLAG(volume, flag, unused2, b3) end
+function Native_Volume._SET_VOLUME_RESTRICTION_FLAG(area, flag, unused2, b3) end
 
 ---_SET_VOLUME_RESTRICTION_TYPE `0x8028CA454FC6BBFA`. Name known: traced. [Reference](docs/natives/VOLUME.md)
 ---
@@ -49801,7 +49801,7 @@ function Native_Volume._TRY_ACQUIRE_VOLUME_LOCK(args) end
 ---@field _REMOVE_CURRENT_PLAYER_VOLUME fun(volume: integer)
 ---@field _SET_VOLUME_LOCK_RELEASE_DELAY fun(volume: integer, delay: integer)
 ---@field _SET_VOLUME_OWNER_PED fun(volume: integer, ped: romevi.native.Entity, b2: boolean)
----@field _SET_VOLUME_RESTRICTION_FLAG fun(volume: integer, flag: integer, unused2: boolean, b3: boolean)
+---@field _SET_VOLUME_RESTRICTION_FLAG fun(area: integer, flag: integer, unused2: boolean, b3: boolean)
 ---@field _SET_VOLUME_RESTRICTION_TYPE fun(volume: integer, type: integer, unused2: boolean, b3: boolean)
 ---@field _SUB_VOLUME_SET_ENABLED fun(volume: integer, b1: boolean, b2: boolean)
 ---@field _TRY_ACQUIRE_VOLUME_LOCK fun(args: romevi.native.Out|romevi.native.Struct?)

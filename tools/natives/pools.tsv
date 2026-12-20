@@ -21,7 +21,7 @@
 15233839FD942F2F	action	handles	scan	_SET_PLAYER_ACTION_PAUSED: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 450732A>5E53AE7>9E4C35
 15A1B2441A62C3A7	instance	instances	scan	_GET_INSTANCE_ITEM_HASH: slot read at +0x4AB1FF0 with no compare against the capacity (pool +0xA922EC8); calls 4A83593
 19029EC4DFC9512D	interaction	handles	scan	_REMOVE_PLAYER_INTERACTION_CONTEXT: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 4505746>45131B7>FE7235
-1932244C80CF42D2	hash	handles	scan	_SET_PLAYER_ACTION_LABEL_FOR_HASH: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 450727F>45118C6>9E4C35
+1932244C80CF42D2	action	handles	scan	_SET_PLAYER_ACTION_LABEL_FOR_HASH: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 450727F>45118C6>9E4C35
 19FD7C058006B8CD	interaction	handles	scan	_REGISTER_INTERACTION_ON_TRIGGERED: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 4504ECF>1834AEA>9E4C35
 1A24ECD6B3C636A5	volume	handles	scan	_ADD_SCENARIO_BLOCKING_VOLUME: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 445CA56>5B6678C>15A98F5
 1B7E4CAC5E23FB0F	interaction	handles	scan	_GET_MINIGAME_INTERACTION_PROGRESS: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 4500653>4516E25>9E4C35
@@ -54,13 +54,13 @@
 4097FE9742C2CC15	interior	interiors	scan	PIN_INTERIOR_IN_MEMORY: slot read at +0x29EA3F4 with no compare against the capacity (pool +0x9E576C8); calls 3E8E9A3>3E9A27B
 40CFD84F380A3AC0	interaction	handles	scan	_REGISTER_INTERACTION_END_CALLBACK: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 4504D2F>45146EA>9E4C35
 4234BF4A3F9303AB	instance	instances	scan	_SET_INSTANCE_ATTRIBUTE: slot read at +0x4AA1B50 with no compare against the capacity (pool +0xA922EC8); calls 4A8FDA6
-446DD3A2601305CF	group	handles	scan	_GET_PLAYER_GROUP_NUM_ACTIONS: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 4500E73>45171F4>FE7235
+446DD3A2601305CF	interactionGroup	handles	scan	_GET_PLAYER_GROUP_NUM_ACTIONS: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 4500E73>45171F4>FE7235
 45D685814FA02FEC	action	handles	scan	_SET_PLAYER_ACTION_PROMPT_PROGRESS: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 45079D8>4511130>9E4C35
 45E4187C92A06196	volume	handles	scan	_CLEAR_VOLUME_OWNER_PED: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 4A7FE23>4ABB684>E49DB3>15A98F5
 460656842075A7AA	coverpoint	handles	scan	_TASK_PUT_PED_DIRECTLY_INTO_COVER_FROM_COORDS: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 44C7CB7>44E0401>44E0210>29E1180>29E1195
 476D759F624BD885	action	handles	scan	_SET_PLAYER_ACTION_POINT_APPEARANCE: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 4507376>4511828>FE7235
 48226A6B6C29437C	interaction	handles	scan	_ADD_INTERACTION_OPTION_FLAG: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 44FBF96>451CEF7>9E4C35
-485EF7B40D5F9D9C	flag	handles	scan	_CLEAR_INTERACTION_FLAG: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 44FD1A3>451BB04>9E4C35
+485EF7B40D5F9D9C	interaction	handles	scan	_CLEAR_INTERACTION_FLAG: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 44FD1A3>451BB04>9E4C35
 48835B97F38E7FFE	prompt	handles	scan	_UI_PROMPT_CONTEXT_SET_RADIUS: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 450AE08>450CBEE>29E8D35
 49C4F0018C4927CC	interaction	handles	scan	_UNREGISTER_INTERACTION_ON_USE_END: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 450A91F>450D188>9E4C35
 4A7480D7F2FF1220	prompt	handles	scan	_UI_PROMPT_IS_ENABLED: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 450B0C3>450C944>29E8D35
@@ -77,7 +77,7 @@
 5960D85E51D7D4E1	interaction	handles	scan	_INHIBIT_INTERACTION: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 45029F3>20F4AA4>9E4C35
 5A42A88C8E7AD8BB	action	handles	scan	_SET_PLAYER_ACTION_PROMPT_INPUT_TIMING: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 450757A>451158C>9E4C35
 5A8ADE4B0F7A70F5	action	handles	scan	_SET_PLAYER_ACTION_PROMPT_KEY_COUNT: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 4507666>4511498>9E4C35
-5B81B0768A340DF4	i3	handles	scan	_CREATE_LAW_DISPATCH_RESPONSE_FOR_COORDS: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 3E83A07>3EB6766>3EB6864>8BC520>8BC535
+5B81B0768A340DF4	itemSet	handles	scan	_CREATE_LAW_DISPATCH_RESPONSE_FOR_COORDS: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 3E83A07>3EB6766>3EB6864>8BC520>8BC535
 5CBBC18F5910F3AB	volume	handles	scan	_BLIP_ADD_FOR_VOLUME: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 44BC2BE>5B1D711>15A98F5
 5CFF2D77BF7C43F5	interaction	handles	scan	_HOLD_INTERACTION: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 4502863>5E53E14>9E4C35
 5DD527460855D969	prompt	handles	scan	_UI_PROMPT_REGISTER_END: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 450AEF3>450CB54>29E8D35
@@ -139,14 +139,14 @@
 998BDC41B2EF8BF9	prompt	handles	scan	_UI_PROMPT_CONTEXT_SET_VOLUME: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 450AD51>450CC5A>29E8D35
 9AFBCFD872BA77EC	interaction	handles	scan	_UNREGISTER_INTERACTION_ON_TRIGGERED: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 450A7FF>199BF38>9E4C35
 9CC6DDA5C7E2C82E	interaction	handles	scan	_UNREGISTER_INTERACTION_ON_USE_BEGIN: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 450A85F>5B058F8>9E4C35
-9CDD08BFDE9ED873	i5	handles	scan	_REMOVE_AMBIENT_PEDS_IN_VOLUME: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 45055D0>4513419>15A98F5
+9CDD08BFDE9ED873	otherVolume	handles	scan	_REMOVE_AMBIENT_PEDS_IN_VOLUME: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 45055D0>4513419>15A98F5
 9D082B7562BFD308	action	handles	scan	_SET_PLAYER_ACTION_POINT_CONTEXT_NAME: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 4507477>45116DC>FE7235
 9D6986B2C94D16FD	interaction	handles	scan	_INCLUDE_INTERACTION: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 4502953>5E53DF4>9E4C35
 9D88EF5E0845B08C	action	handles	scan	_CLEAR_PLAYER_ACTION_PROMPT_LABEL_TEXT: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 44FD473>451B944>9E4C35
 9E1770D5622A500A	ptfxHandle	handles	scan	DOES_PARTICLE_FX_LOOPED_EXIST: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 3C07833>3C34F20>2985470>2985484
 9E39EF33DC678603	ptfxHandle	handles	scan	SET_PARTICLE_FX_LOOPED_COLOUR: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 3C180A2>3C21A5F>29855A8>2985517>2985360>2985375
 9EA3CC21ABE47A89	volume	handles	scan	SET_VOLUME_COORDS: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 4A95101>5E8B318>E49DB3>15A98F5
-9EB040991466AE6B	itemset	handles	hand	GET_ENTITY_ALBEDO: +0x3C09747 edx = [args + 8] > +0x5BA7A20 > +0x1DB0860 (the worker of _GET_MATCHING_ENTITIES_IN_SCRIPT_AREA, flags 1) > +0x1DB08C8 call +0x8BC530; `i0` is the script area, map-gated
+9EB040991466AE6B	itemSet	handles	hand	GET_ENTITY_ALBEDO: +0x3C09747 edx = [args + 8] > +0x5BA7A20 > +0x1DB0860 (the worker of _GET_MATCHING_ENTITIES_IN_SCRIPT_AREA, flags 1) > +0x1DB08C8 call +0x8BC530; `i0` is the script area, map-gated
 9EBFC4FFDE6EFF9F	instance	instances	scan	_SET_INSTANCE_INITIALIZED: slot read at +0x18A2D40 with no compare against the capacity (pool +0xA922EC8); calls 4A8FEF3
 9F01F96A8C7D8E49	itemSet	handles	scan	_GET_ENTITIES_FROM_PROP_SET: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 44FF1A9>4518954>8BC535
 9F9B421BBF06A4A4	interaction	handles	scan	_REGISTER_INTERACTION_ON_USE_BEGIN: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 4504F2F>4513D6A>9E4C35
@@ -163,7 +163,7 @@ AABEA727DE03C1ED	instance	instances	scan	_GET_INSTANCE_ITEM_HAS_SPAWN_POINT: slo
 AB6E5C88EE520CAC	interior	interiors	scan	_IS_INTERIOR_ENTITY_SET_DISABLED: slot read at +0x3E939F3 with no compare against the capacity (pool +0x9E576C8); calls 3E93596
 AC10A3892CF89A2E	itemset	handles	scan	IS_ITEMSET_VALID: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 3E8BED3>20A0A64>8BC520>8BC535
 ACC25696A15377DC	volume	handles	kind	SET_PED_OWNS_ANIMAL: typed Volume, the handle DOES_VOLUME_EXIST is scanned with
-ADD262B0CC2E22FE	player	handles	scan	_GET_PLAYER_HOLD_INPUT_PROGRESS: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 4501063>4517067>9E4C35
+ADD262B0CC2E22FE	interaction	handles	scan	_GET_PLAYER_HOLD_INPUT_PROGRESS: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 4501063>4517067>9E4C35
 AE2ABD89EB8C2C50	prompt	handles	scan	_UI_PROMPT_SET_PRESSED_TIMED_MODE: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 450BD96>450C3A7>29E8D35
 AEF704E212175383	shapeTestHandle	handles	scan	GET_SHAPE_TEST_RESULT: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 445F3D1>1ABA1D4>1ABA2A8>1ABA325
 AFE31A23E7FECC6D	item	handles	scan	_GET_OBJECT_FROM_INDEXED_ITEM: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 3E86AFC>3EB0AF6>29E6155
@@ -175,12 +175,12 @@ B720A727ED600671	instance	instances!	hand	_SET_INSTANCE_PARENT: +0x4AA1AD0 copie
 B720A727ED600671	parent	instances!	hand	_SET_INSTANCE_PARENT: +0x4AA1AD0 copies [slots + (parent>>8)*size + 4] to [slots + (instance>>8)*size + 0x1C] with no check of either handle
 B9A521A73F697B8F	action	handles	scan	_CLEAR_PLAYER_ACTION_ICON: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 44FD243>451BAA4>9E4C35
 BBCAC00C33D6CC3C	interaction	handles	scan	_GET_HAS_INTERACTION_BEEN_COMPLETED: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 44FF763>4517E24>9E4C35
-BBCCC7479BF59946	group	handles	scan	_GET_PLAYER_GROUP_OPTION_BY_VERB: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 4500F36>45171B8>FE7235
+BBCCC7479BF59946	interactionGroup	handles	scan	_GET_PLAYER_GROUP_OPTION_BY_VERB: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 4500F36>45171B8>FE7235
 BD9503EBA72EEA97	item	handles	scan	_GET_PERSCHAR_FROM_INDEXED_ITEM: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 3E86CBC>3EB0765>266D675
 BE922981C1D5DA4D	volume	handles	scan	GET_VOLUME_SCALE: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 4A8789C>213C34B>E49DB3>15A98F5
 BF10F9E81F09A0F9	prompt	handles	scan	_UI_PROMPT_HAS_HOLD_MODE_COMPLETED: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 450AFA3>450CA85>29E8D35
-BF3072E0CFFAE89E	player	handles	scan	IS_PLAYER_CONTROL_ON: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 4503023>9E4C14>9E4C35
-BF38FE57EEE3BFBE	player	handles	scan	_GET_PLAYER_HOLD_PROGRESS: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 4501123>4516DD7>9E4C35
+BF3072E0CFFAE89E	interaction	handles	scan	IS_PLAYER_CONTROL_ON: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 4503023>9E4C14>9E4C35
+BF38FE57EEE3BFBE	interaction	handles	scan	_GET_PLAYER_HOLD_PROGRESS: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 4501123>4516DD7>9E4C35
 BF64780B15DB456B	action	handles	scan	_CLEAR_PLAYER_ACTION_PROMPT_LABEL: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 44FD4C3>451B914>9E4C35
 BF689561B112C108	instance	instances	scan	_IS_SCRIPT_INSTANCE_UNAVAILABLE: slot read at +0x213BEE4 with no compare against the capacity (pool +0xA922EC8); calls 4A89683
 BF98232BC004EAAC	item	handles	scan	_GET_PED_FROM_INDEXED_ITEM: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 3E86C5C>3EB07C6>3EB0835
@@ -197,7 +197,7 @@ C602C2023F669712	instance	instances	scan	_REFRESH_SCRIPT_INSTANCE_TIMER: slot re
 C61CC6A37AB3C49F	instance	instances	scan	_GET_INSTANCE_ITEM_STATUS: slot read at +0x4AB1FB0 with no compare against the capacity (pool +0xA922EC8); calls 4A835D3
 C681A377D032AD75	volume	handles	scan	_CLEAR_VOLUME_AREA: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 3E833D7>3EB8598>15A98F5
 C83EBA29C316CD18	prompt	handles	scan	_UI_PROMPT_SET_HOLD_AUTO_FILL_MODE: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 450B95A>450C73B>29E8D35
-CA41C9B9C49CCCF3	group	handles	scan	_GET_PLAYER_GROUP_OPTION_FROM_INDEX: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 4500F96>4517127>FE7235
+CA41C9B9C49CCCF3	interactionGroup	handles	scan	_GET_PLAYER_GROUP_OPTION_FROM_INDEX: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 4500F96>4517127>FE7235
 CB8BC0376085ADD5	shapeTestHandle	handles	scan	GET_SHAPE_TEST_RESULT_INCLUDING_MATERIAL: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 445F35A>4483164>1ABA2A8>1ABA325
 CD4EDA6803090AFB	interactionGroup	handles	scan	_ADD_INTERACTION_GROUP_FLAG: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 44FBF46>451CF37>FE7235
 CF9B81F4F8A39054	interactionGroup	handles	scan	GET_PLAYER_GROUP: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 4500FFC>45170FA>FE7235
@@ -218,7 +218,7 @@ D5BE0FA996E3E704	action	handles	scan	_SET_PLAYER_ACTION_PROMPT_KEY_MASH_PARAMS: 
 D5EB6B16E95E5493	instance	instances	scan	_GET_INSTANCE_ITEM_DATABASE_KEY: slot read at +0x4AB21A2 with no compare against the capacity (pool +0xA922EC8); calls 4A8350C
 D6BD37C27B33065E	itemSet	handles	hand	GET_MATCHING_ENTITIES: +0x3C0B993 edx = [args + 8] > +0x5B81734 ebp > +0x5B81777 ecx > +0x5B81779 call +0x8BC530 (the item set lookup: +0x8BC570, then type 0x129A1749)
 D6BD37C27B33065E	volume	handles	hand	GET_MATCHING_ENTITIES: +0x3C0B991 ecx = [args] > +0x5B81748 call +0x15A98F0 (the volume lookup: +0x8BC570, then type 0x2A72C62B) with ecx unchanged, when p3 has bit 0; the cell is the handle
-D6D72999D007EBF0	value	texts	scan	_CREATE_LOCALIZED_TEXT_FROM_INT: slot read at +0x37597C7 with no compare against the capacity (pool +0x8FDCA48); calls 375889C>37596AE>3759747>3759776
+D6D72999D007EBF0	text	texts	scan	_CREATE_LOCALIZED_TEXT_FROM_INT: slot read at +0x37597C7 with no compare against the capacity (pool +0x8FDCA48); calls 375889C>37596AE>3759747>3759776
 D918A29DFF970F1C	action	handles	scan	_CLEAR_PLAYER_ACTION_POINT_DIALOGUE_CONTEXT: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 44FD383>451B9E4>FE7235
 D9BCAEDBF52DD574	instance	instances	scan	_GET_INSTANCE_ITEM_VISIBLE: slot read at +0x4AB1F70 with no compare against the capacity (pool +0xA922EC8); calls 4A83623
 DA932CAEE92F54FB	action	handles	scan	_SET_PLAYER_ACTION_PROMPT_LABEL_TEXT: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 4507837>45112D9>20F48DC>9E4C35
@@ -235,18 +235,18 @@ E4A90FBE5F830E4D	volume	handles	scan	SET_VOLUME_ROTATION: slot read at +0x8BC588
 E5F7625EAC31B93F	prompt	handles	scan	UI_PROMPT_SET_MANUAL_RESOLVED: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 450BA4A>450C697>29E8D35
 E5FF2A5FBF08962C	otherVolume	handles	scan	_DO_VOLUMES_INTERSECT: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 4A80C46>4AB6972>E49DB3>15A98F5
 E5FF2A5FBF08962C	volume	handles	scan	_DO_VOLUMES_INTERSECT: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 4A80C46>4AB6968>E49DB3>15A98F5
-E6BEECFBD2FD1986	group	handles	scan	_GET_PLAYER_GROUP_OPTION_BY_NAME: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 4500ED6>186DB98>FE7235
+E6BEECFBD2FD1986	interactionGroup	handles	scan	_GET_PLAYER_GROUP_OPTION_BY_NAME: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 4500ED6>186DB98>FE7235
 E7AB508CEB716DB9	action	handles	scan	_SET_PLAYER_ACTION_DISPLAY_INDEX: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 4507176>581D197>9E4C35
 E8BB5A4A12A329E1	interactionGroup	handles	scan	_INHIBIT_INTERACTION_GROUP: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 45029A3>20F4AC4>FE7235
 E8C8E64C1A873751	item	handles	scan	_GET_VEHICLE_FROM_INDEXED_ITEM: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 3E8812C>3EAF4F6>29E0CB5
-E981890A1D04A3A6	i0	interiors	scan	_GET_ENTITIES_OF_INTERIOR_ENTITY_SET: slot read at +0x3EB2683 with no compare against the capacity (pool +0x9E576C8); calls 3E85446
+E981890A1D04A3A6	interior	interiors	scan	_GET_ENTITIES_OF_INTERIOR_ENTITY_SET: slot read at +0x3EB2683 with no compare against the capacity (pool +0x9E576C8); calls 3E85446
 EAB275276BE6456D	volume	handles	scan	_ADD_ACTIVE_PLAYER_VOLUME: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 4A7E243>4ABE138>E49DB3>15A98F5
 EB76EEDDE798A436	volume	handles	scan	GET_VOLUME_ROTATION: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 4A8783C>4AAA093>E49DB3>15A98F5
-EB7B262E17C63AED	hash	handles	scan	_CLEAR_PLAYER_ACTION_LABEL_FOR_HASH: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 44FD293>451BA74>9E4C35
+EB7B262E17C63AED	action	handles	scan	_CLEAR_PLAYER_ACTION_LABEL_FOR_HASH: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 44FD293>451BA74>9E4C35
 ED8D8D8B8499176C	prompt	handles	scan	_UI_PROMPT_SET_MASH_INDEFINITELY_MODE: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 450BAE3>450C634>29E8D35
 EDA0A7BDCD7EF35D	interior	interiors	scan	IS_INTERIOR_ENTITY_SET_ACTIVE: slot read at +0x3E93AD3 with no compare against the capacity (pool +0x9E576C8); calls 3E93536
-EDC25D1410AB9091	player	handles	scan	_GET_PLAYER_HOLD_NAMED_INPUT_PROGRESS: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 45010C6>4516FBB>9E4C35
-EDDAD55304277265	flag	handles	scan	_SET_INTERACTION_FLAG: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 45063C3>4512934>9E4C35
+EDC25D1410AB9091	interaction	handles	scan	_GET_PLAYER_HOLD_NAMED_INPUT_PROGRESS: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 45010C6>4516FBB>9E4C35
+EDDAD55304277265	interaction	handles	scan	_SET_INTERACTION_FLAG: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 45063C3>4512934>9E4C35
 EE180F2C60D99935	interactionGroup	handles	scan	_HALT_INTERACTION_GROUP: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 45025A3>5E53E54>FE7235
 EE3128C6E8B2F554	interior	interiors	scan	ACTIVATE_INTERIOR_ENTITY_SET: slot read at +0x3EB97DB with no compare against the capacity (pool +0x9E576C8); calls 3E82472
 EF3A3F140DA958AD	volume	handles	scan	IS_POINT_IN_VOLUME: slot read at +0x8BC588 with no compare against the capacity (pool +0x98F84A0); calls 4A89561>E49D78>E49DB3>15A98F5

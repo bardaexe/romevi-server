@@ -649,7 +649,7 @@ B7E09B7422A029FE		traced
 D8FBD72A131C3CB4		traced		ped:Ped,toggle:BOOL	
 9CA6B8E35DD3B90E		traced		ped:Ped	
 9DB8A12CF2B48817		traced		guardZoneName:Hash,coords:Vector3	
-5B81B0768A340DF4		traced		ped:Ped,coords:Vector3,i2:int,i3:int,dispatchResponseHash:Hash,faction:int,b6:BOOL	
+5B81B0768A340DF4		traced		ped:Ped,coords:Vector3,i2:int,itemSet:int,dispatchResponseHash:Hash,faction:int,b6:BOOL	
 B59B3DEC8EFBB72B		traced		ped:Ped,toggle:BOOL	
 3C94A39B6A9AEF07		traced		entity:Entity,itemset:ItemSet,hash2:Hash	
 EBE3619BEB718537		traced		player:Ped,faction:int,anyIncidentState:BOOL	
@@ -1814,7 +1814,7 @@ B996FBF1B9CC5802				cam:int
 CACA84DF879BF2D4				binkMovie:int	
 480B3D4C08C4EA8E				compound:Hash,i1:int	
 C4BEC4FE44FB40C6				entity:Entity	
-9EB040991466AE6B				i0:int,itemset:int,i2:int	
+9EB040991466AE6B				area:int,itemSet:int,entityType:int	
 2EDAE1E0ED4ED0A7				entity:Entity,x:Vector3*,y:float*,z:float*,w:float*	
 9749C5EA51F1FB46				entity:Entity	
 5B4D4934A2E49B9E					
@@ -2029,7 +2029,7 @@ A165B007F6008060				player:int
 3D2CC1941DB023F0				player:int	
 9C3A7C8B37E7C516					
 C7F3EAEFAB7558ED					
-BF3072E0CFFAE89E				player:int	
+BF3072E0CFFAE89E				interaction:int	
 A490FD69BDBE9F54				player:int	
 BD224F14ACBC17C1					
 BE0F39BFDF49C015					
@@ -3075,7 +3075,7 @@ B34477990F300C57		traced		text:int
 21A883569B05C95E		traced		text:int	
 BAD6704308D2C74C		traced			
 F6A70862450D627C		traced			
-D6D72999D007EBF0		traced		value:int	
+D6D72999D007EBF0		traced		text:int	
 AEB8E37D5C576D96		traced			
 105C32C8D8DF39C0		traced			
 5448A7292CE1DA13		traced			
@@ -3538,7 +3538,7 @@ D4D69ABE605E6C2A		traced		location:int,attribute:int
 D14839772D837F40		traced		elevator:int	
 AB054F7E44472D20		traced		location:int	
 6EB039853E3CE8B9		traced		incidentId:int,itemset:ItemSet	
-E981890A1D04A3A6		traced		i0:int,entitySetName:Hash	
+E981890A1D04A3A6		traced		interior:int,entitySetName:Hash	
 FA14CE15C4BEBA70		traced		location:int,index:int	
 F58B6C49DED21EFB		traced		collection:int,outData:Any*	
 21657BA953693A3B		traced		ped:Ped	
@@ -4706,11 +4706,11 @@ B2320252A44A6C95		traced		player:int,coords:Vector3,i2:int,vec3:Vector3,entity:E
 CE3B788D5B3C6F40		traced		player:int	
 CB97AF87361838B0		traced		flags:int	
 110A18B434463D0D		traced		verb:Hash	
-485EF7B40D5F9D9C		traced		flag:int	
+485EF7B40D5F9D9C		traced		interaction:int	
 EE562930C77C6B6D		traced			
 FCD4AB663A57F260		traced			
 B9A521A73F697B8F		traced		action:int	
-EB7B262E17C63AED		traced		hash:int	
+EB7B262E17C63AED		traced		action:int	
 F93FE5615A3D1926		traced		action:int	
 6AF9F7BD3763C8DE		traced		action:int	
 D918A29DFF970F1C		traced		action:int	
@@ -4765,13 +4765,13 @@ B845C964C7984C2E		traced		player:int,outInfo:Any*
 A55825FFCF7E16EF		traced		outSettings:Any*	
 27BFC989DE9F7B5B		traced		i0:int,i1:int,outEntry:Any*	
 2F989D7004B07C3F		traced		i0:int,i1:int,i2:int,outEntry:Any*	
-446DD3A2601305CF		traced		group:int	
-E6BEECFBD2FD1986		traced		group:int,nameHash:Hash	
-BBCCC7479BF59946		traced		group:int,verb:Hash	
-CA41C9B9C49CCCF3		traced		group:int,index:int	
-ADD262B0CC2E22FE		traced		player:int	
-EDC25D1410AB9091		traced		player:int,input:Hash	
-BF38FE57EEE3BFBE		traced		player:int	
+446DD3A2601305CF		traced		interactionGroup:int	
+E6BEECFBD2FD1986		traced		interactionGroup:int,nameHash:Hash	
+BBCCC7479BF59946		traced		interactionGroup:int,verb:Hash	
+CA41C9B9C49CCCF3		traced		interactionGroup:int,index:int	
+ADD262B0CC2E22FE		traced		interaction:int	
+EDC25D1410AB9091		traced		interaction:int,input:Hash	
+BF38FE57EEE3BFBE		traced		interaction:int	
 71A21D7AE3FF7F6C		traced		player:int,outBone:int*	
 2169896E21509C68		traced		ped:Ped	
 0CDE8ACB5D22736D		traced		characterHash:int	
@@ -4920,7 +4920,7 @@ C450180DA3DD9F1F		traced
 0BEF45D465F8523F		traced		coords:Vector3,radius:float	
 58ECF63BF0556EC8		traced		type:int,coords:Vector3,radius:float	
 33E6427C2AD626D6		traced		restriction:int	
-9CDD08BFDE9ED873		traced		volume:Hash,i1:int,i2:int,populationSet:Hash,secondPopulationSet:Hash,i5:int	
+9CDD08BFDE9ED873		traced		volume:Hash,i1:int,i2:int,populationSet:Hash,secondPopulationSet:Hash,otherVolume:int	
 CEB595D07A05F84F		traced			
 EA6D46237CA963C7		traced		entity:Entity,trigger:int	
 19029EC4DFC9512D		traced		interaction:int,context:Hash	
@@ -4991,7 +4991,7 @@ DDB8A43E03C55389		traced		reason:int
 E51744387071BD00		traced		toggle:BOOL	
 A9E47CBABF8E33DD		traced		toggle:BOOL	
 8D5494F147225499		traced		area:int,toggle:BOOL	
-EDDAD55304277265		traced		flag:int	
+EDDAD55304277265		traced		interaction:int	
 34F56E76DC3AA7C8		traced		toggle:BOOL	
 6FA839AEDCE7E1F0		traced		toggle:BOOL	
 9A6A856B3A41D3AB		traced		toggle:BOOL	
@@ -5023,7 +5023,7 @@ ABFD1F427D5D3214		traced		characterHash:int
 E7F3E8D743D569FC		traced		settings:Any*,i1:int	
 E7AB508CEB716DB9		traced		action:int,index:int	
 D05CADA973CF184D		traced		action:int,icon:Hash	
-1932244C80CF42D2		traced		hash:int,any1:Any*,i2:int,i3:int	
+1932244C80CF42D2		traced		action:int,any1:Any*,i2:int,i3:int	
 F4E59044312A85F6		traced		action:int	
 15233839FD942F2F		traced		action:int,toggle:BOOL	
 476D759F624BD885		traced		action:int,appearance:Hash	
@@ -5486,7 +5486,7 @@ B2880CF59A968B44		traced		any0:Any*	deny
 4D28C916FF0C513B		traced		streamingGroup:int	
 EC8FD993D6AB21EF		traced			
 1E5C6769E414BD3C		traced		ped:Ped,scenarioType:Hash,i2:int,i3:int	
-E1B0BCC79A07F917		traced		volume:int,flag:int,unused2:BOOL,b3:BOOL	
+E1B0BCC79A07F917		traced		area:int,flag:int,unused2:BOOL,b3:BOOL	
 1C5FD52FA5B1E5BE		traced		volume:int,type:int,unused2:BOOL,b3:BOOL	
 F1D3C794F879B039		traced		coords:Vector3,i1:int	
 576D3C5F2CD8CAE0		traced		toggle:BOOL	
@@ -6141,7 +6141,7 @@ FF3177629E5EACA0		traced
 BB479BFA6AEB504A		traced		volume:int	
 D9EA41BA8BC5573A		traced		volume:int,delay:int	
 AA1583712AD20CFC		traced		volume:int,ped:Ped,b2:BOOL	
-6879640220779097		traced		volume:int,flag:int,unused2:BOOL,b3:BOOL	
+6879640220779097		traced		area:int,flag:int,unused2:BOOL,b3:BOOL	
 8028CA454FC6BBFA		traced		volume:int,type:int,unused2:BOOL,b3:BOOL	
 37B74C570D5DE885		traced		volume:int,b1:BOOL,b2:BOOL	
 CC7409CF0061A380		traced		args:Any*	
