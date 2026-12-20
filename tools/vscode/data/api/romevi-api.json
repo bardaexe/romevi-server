@@ -29552,7 +29552,7 @@
     "count": 6829,
     "callable": 6813,
     "fully_documented_rule": "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs (named, not refused), and every parameter and the result have a known type (no `Any`) and a real name (not a placeholder such as `p3`, `any0`, `b1` or `entity2`).",
-    "fully_documented": 3704,
+    "fully_documented": 3701,
     "refused_names": [
       {
         "name": "GET_VEHICLE_COLOURS",
@@ -54134,12 +54134,12 @@
             "type": "Hash"
           },
           {
-            "name": "f1",
-            "type": "float"
+            "name": "floats1",
+            "type": "Hash64"
           },
           {
-            "name": "f2",
-            "type": "float"
+            "name": "floats2",
+            "type": "Hash64"
           },
           {
             "name": "f3",
@@ -59244,7 +59244,7 @@
         "params": [
           {
             "name": "vegModifierHandle",
-            "type": "int"
+            "type": "int*"
           },
           {
             "name": "p1",
@@ -70001,16 +70001,28 @@
             "type": "int"
           },
           {
-            "name": "entity",
-            "type": "Entity"
+            "name": "ref1",
+            "type": "Any*"
           },
           {
-            "name": "entity2",
-            "type": "Entity"
+            "name": "ref2",
+            "type": "Any*"
           },
           {
-            "name": "entity3",
-            "type": "Entity"
+            "name": "ref3",
+            "type": "Any*"
+          },
+          {
+            "name": "ref4",
+            "type": "Any*"
+          },
+          {
+            "name": "ref5",
+            "type": "Any*"
+          },
+          {
+            "name": "ref6",
+            "type": "Any*"
           }
         ],
         "returns": "int",
@@ -71223,8 +71235,12 @@
         "hash": "0xE34EDF9C15A49831",
         "params": [
           {
-            "name": "entity",
-            "type": "Entity"
+            "name": "ref0",
+            "type": "Any*"
+          },
+          {
+            "name": "ref1",
+            "type": "Any*"
           }
         ],
         "returns": "int",
@@ -71683,8 +71699,8 @@
             "type": "Any*"
           },
           {
-            "name": "mirrorTransactions",
-            "type": "BOOL"
+            "name": "ref2",
+            "type": "Any*"
           }
         ],
         "returns": "BOOL",
@@ -77484,7 +77500,7 @@
         "params": [
           {
             "name": "minimapProp",
-            "type": "Hash"
+            "type": "Hash64"
           },
           {
             "name": "x",
@@ -78099,7 +78115,7 @@
         "params": [
           {
             "name": "minimapProp",
-            "type": "Hash"
+            "type": "Hash64"
           }
         ],
         "returns": "void",
@@ -88226,8 +88242,8 @@
             "type": "float"
           },
           {
-            "name": "f3",
-            "type": "float"
+            "name": "floats3",
+            "type": "Hash64"
           },
           {
             "name": "ped",
@@ -91984,8 +92000,8 @@
             "type": "int"
           },
           {
-            "name": "f2",
-            "type": "float"
+            "name": "positionXY",
+            "type": "Hash64"
           }
         ],
         "returns": "void",
@@ -92032,8 +92048,8 @@
             "type": "int"
           },
           {
-            "name": "f1",
-            "type": "float"
+            "name": "offsetXY",
+            "type": "Hash64"
           }
         ],
         "returns": "void",
@@ -98389,8 +98405,8 @@
             "type": "float"
           },
           {
-            "name": "hash",
-            "type": "Hash"
+            "name": "modelKey",
+            "type": "Hash64"
           },
           {
             "name": "p5",
@@ -126090,7 +126106,7 @@
           },
           {
             "name": "timer",
-            "type": "float"
+            "type": "Hash64"
           },
           {
             "name": "hash2",
@@ -130863,8 +130879,8 @@
             "type": "Ped"
           },
           {
-            "name": "toggle",
-            "type": "BOOL"
+            "name": "outData",
+            "type": "Any*"
           }
         ],
         "returns": "void",
@@ -131264,15 +131280,15 @@
         "hash": "0xF787567009FC7988",
         "params": [
           {
-            "name": "wantedLvlThresh",
-            "type": "int"
+            "name": "ref0",
+            "type": "Any*"
           }
         ],
         "returns": "void",
         "confidence": "corroborated",
         "aliases": [],
         "refused": null,
-        "fully_documented": true,
+        "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -153425,11 +153441,11 @@
         "hash": "0xCD98285EC4AEF8CA",
         "params": [
           {
-            "name": "value",
-            "type": "BOOL"
+            "name": "statId",
+            "type": "Any*"
           },
           {
-            "name": "p2",
+            "name": "value",
             "type": "BOOL"
           }
         ],
@@ -161182,7 +161198,7 @@
           },
           {
             "name": "animScene",
-            "type": "AnimScene"
+            "type": "Any*"
           }
         ],
         "returns": "Any",
@@ -161657,22 +161673,17 @@
             "type": "Ped"
           },
           {
-            "name": "targetHeading",
-            "type": "float"
+            "name": "args",
+            "type": "Any*"
           }
         ],
         "returns": "void",
         "confidence": "corroborated",
         "aliases": [],
         "refused": null,
-        "fully_documented": true,
+        "fully_documented": false,
         "docs_page": "docs/natives/TASK.md",
-        "examples": [
-          {
-            "title": "Send the player along the nav mesh facing north",
-            "lua": "Player.OnSpawned(function(player)\n    player.Native.Task.TASK_FOLLOW_NAV_MESH_TO_COORD(player, 0.0)\nend)\n"
-          }
-        ]
+        "examples": []
       },
       {
         "id": "ref:native/TASK_FOLLOW_PAVEMENT_TO_COORD",
@@ -163641,15 +163652,15 @@
         "hash": "0x789001C6E3932EB5",
         "params": [
           {
-            "name": "aiCombatFlags",
-            "type": "int"
+            "name": "args",
+            "type": "Any*"
           }
         ],
         "returns": "void",
         "confidence": "corroborated",
         "aliases": [],
         "refused": null,
-        "fully_documented": true,
+        "fully_documented": false,
         "docs_page": "docs/natives/TASK.md",
         "examples": []
       },
@@ -169683,8 +169694,8 @@
             "type": "Vector3"
           },
           {
-            "name": "f1",
-            "type": "float"
+            "name": "floats1",
+            "type": "Hash64"
           },
           {
             "name": "i2",
@@ -170281,8 +170292,8 @@
             "type": "int"
           },
           {
-            "name": "instantly",
-            "type": "BOOL"
+            "name": "bait",
+            "type": "Hash64"
           }
         ],
         "returns": "BOOL",
@@ -195050,8 +195061,8 @@
         "hash": "0x0FFFC09603F21411",
         "params": [
           {
-            "name": "f0",
-            "type": "float"
+            "name": "coordsXY",
+            "type": "Hash64"
           }
         ],
         "returns": "void",
@@ -196149,8 +196160,8 @@
             "type": "Ped"
           },
           {
-            "name": "weaponHash",
-            "type": "Hash"
+            "name": "weaponGuid",
+            "type": "InventoryGuid*"
           },
           {
             "name": "ammo",
@@ -196163,12 +196174,7 @@
         "refused": null,
         "fully_documented": true,
         "docs_page": "docs/natives/WEAPON.md",
-        "examples": [
-          {
-            "title": "Fill the player's clip with 12 rounds",
-            "lua": "Command.Register('fillclip', function(player)\n    if not player then return end\n    player.Native.Weapon.SET_AMMO_IN_CLIP(player, 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT', 12)\nend)\n"
-          }
-        ]
+        "examples": []
       },
       {
         "id": "ref:native/SET_CURRENT_PED_VEHICLE_WEAPON",

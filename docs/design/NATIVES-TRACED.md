@@ -976,3 +976,46 @@ scripts store references there). Typed so: `coords`, `entity`, `vec3`, `flags30A
   states are is not known (the scripts give 0 and 1).
 - `_PIN_MAP_ENTITY_BY_GUID`: unchanged (the second 16 bytes are copied beside the entity into a
   pin record, `+0x29EA310` -> `+0x2762EE0`; nothing shows what they are).
+
+### Batch 15: rows whose types disagreed with their handlers
+
+Each handler read again, with the functions its cells reach:
+
+- **Two floats in one cell**: `_SET_ANIMPOSTFX_TRANSITION_PARAMS` (cells 1 and 2),
+  `_HIT_POOL_CUE_BALL` (cell 3), `_SET_POOL_BALL_POSITION` (cell 2), `_SET_POOL_CUE_STRIKE_OFFSET`
+  (cell 1), `_SET_WATER_GRID_CENTRE_COORDS` (cell 0), `_OPEN_LIST_MENU_AT_COORDS` (cell 2) and
+  `_SET_PED_MELEE_ATTACK_TIMER` (cell 2) read the cell with `vmovsd` and spread it as x, y
+  (`vshufps … 4`): a pair of floats, x in the low half. The table has no two-float type, so they
+  are `Hash64` (`floats1`, `positionXY`, `offsetXY`, `coordsXY`, `timer`): a float cell would
+  leave y at 0.
+- **64-bit values**: `_ADD_PROP_TO_MINIMAP` / `_REMOVE_PROP_FROM_MINIMAP` compare their first cell
+  whole with the minimap's entries and use it as a hash-map key (`+0x1B63720`, `+0x1B628E0`):
+  `minimapProp:Hash64`. `DOES_OBJECT_OF_TYPE_EXIST_AT_COORDS` hands its fourth cell to the model
+  lookup `+0xBF810` (through `+0x26720A0`): `modelKey:Hash64`. `_SET_FISHING_BAIT`'s last cell is
+  compared whole with the 64-bit values the fishing state keeps (`+0x2555040`, its `+0x40`):
+  `bait:Hash64` (was `instantly:BOOL`).
+- **Addresses**: `REMOVE_VEG_MODIFIER_SPHERE` reads the handle through its first cell and writes
+  it back (`vegModifierHandle:int*`). `STAT_ID_SET_BOOL`'s first cell is the stat id's address
+  (three dwords read, as the other `STAT_ID_*` natives' `statId:Any*`), then `value:BOOL`.
+  `REPORT_CRIME` and `TASK_PUT_PED_DIRECTLY_INTO_MELEE` take one cell, the address of a block the
+  worker reads at many offsets (`ref0:Any*`, `args:Any*`). `TASK_FOLLOW_NAV_MESH_TO_COORD` and
+  `TASK_ENTER_ANIM_SCENE` take the ped and the address of a script object (the handler marks its
+  heap card, as `PLAY_ENTITY_SCRIPTED_ANIM` does): `args:Any*` (the nav mesh block: `+0x08` a
+  position, `+0x18` a float, `+0x20` a dword that must be -1 or more and not 0, `+0x2C` a float,
+  `+0x70` an address) and `animScene:Any*`. `GIVE_PLAYER_RAGDOLL_CONTROL`'s second cell is an
+  address the worker (`+0x3EAEF00`) fills from the ped's witness record (`outData:Any*`; what it
+  does fits its other name, `_GET_WITNESS_INFO_FOR_PED`). The inventory listener natives take
+  script references (heap cards marked): `_INVENTORY_LISTENER_CREATE` two, `_INVENTORY_CHANGE_LISTENER_CREATE`
+  six after the inventory id; `_INVENTORY_USE_MISSION_INVENTORY`'s last two cells are addresses
+  read through (`ref1`, `ref2:Any*`).
+- **`SET_AMMO_IN_CLIP`**: the second cell is the address of a weapon's 16-byte inventory GUID,
+  read as `_REMOVE_WEAPON_FROM_PED_BY_GUID` reads its `weaponGuid` (`+0x50E1440`, `+0x10FF7B0`):
+  `weaponGuid:InventoryGuid*`, not a weapon hash. A resource cannot pass a GUID into a native yet
+  (a `*` parameter takes a text or an out buffer), so its example was removed, as was
+  `TASK_FOLLOW_NAV_MESH_TO_COORD`'s (it passed a float where the game reads an address).
+- Read and left: `_STATSTRACKER_LOG_VEHICLE(_ITEMS)`, `_LOAD_GUID_ASSET` and
+  `_REMOVE_LOADED_GUID_ASSET` take the address of 16 bytes (`Any*` is right);
+  `GET_SHAPE_TEST_RESULT_INCLUDING_MATERIAL`'s last two cells are its two out-addresses handed on
+  together. Still open: `GET_MATCHING_ENTITIES` (cells 4-5), `_ITEMDATABASE_GET_BUNDLE_ITEM_INFO`
+  (cell 2), `_NETWORK_CAN_USE_ONLINE_PRIVILEGE` (cells 0-1) and
+  `GET_NTH_CLOSEST_VEHICLE_NODE_FAVOUR_DIRECTION` (cell 5).

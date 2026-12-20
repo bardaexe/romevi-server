@@ -6266,7 +6266,7 @@ BD5AB7AE2F0DABE6				any0:Any*,any1:Any,i2:int
 EE98B7EB81B808CC				modelHash:Hash64,tags:Any	
 4F7A7C3A9D5F296E				any0:Any*,any1:Any	
 369B62E9F091CA37				unused0:int,unused1:int,unused2:int,unused3:int,unused4:int,unused5:int,unused6:int,unused7:int,unused8:int,unused9:int,unused10:int,unused11:int,unused12:int,unused13:int,unused14:int,unused15:int,unused16:int,unused17:int,any18:Any,i19:int	
-51E810D95B44FFF6				effect:Hash,f1:float,f2:float,f3:float	
+51E810D95B44FFF6				effect:Hash,floats1:Hash64,floats2:Hash64,f3:float	
 C42E612F78EF8E8D		traced		context:Any*,params:Any*,paramCount:int	
 25AB2756110D7FD8		traced		context:Any*,params:Any*,paramCount:int	
 C66E5C39D8F38065				vehicle:Vehicle,i1:int,i2:int,b3:BOOL,b4:BOOL,b5:BOOL,any6:Any,i7:int	
@@ -6278,14 +6278,14 @@ D03378EF82AED379				entity:Entity,flags:Any
 0E710EB3F36CCAC4				entity:Entity,owner:Any	
 700BCB9543335057				ped:Ped,otherPed:Ped,any2:Any,ref3:Any*,b4:BOOL	
 C98DB4FF5D1D01DF				entity:Entity,visualState:Any,b2:BOOL	
-F1FDDA92A0A0FE0D				inventoryId:int,entity:Entity,entity2:Entity,entity3:Entity	
-E34EDF9C15A49831				entity:Entity	
+F1FDDA92A0A0FE0D				inventoryId:int,ref1:Any*,ref2:Any*,ref3:Any*,ref4:Any*,ref5:Any*,ref6:Any*	
+E34EDF9C15A49831				ref0:Any*,ref1:Any*	
 B508B6766FBBCC27				entity:Entity,any1:Any,outData:Any*	
 E217F6D11336F48E				any0:Any,any1:Any,entity:Entity,any3:Any	
 1AF16A33F5E8CA9A				any0:Any,entity:Entity,entity2:Entity	
 1A48DC6DBBEB4543				any0:Any,ped:Ped,coords:Vector3,f3:float,i4:int,b5:BOOL,b6:BOOL,any7:Any	
 69AA41189543AF68				ped:Ped,any1:Any,b2:BOOL	
-18CF65CAE4C1D544				i0:int,heading:float,f2:float,f3:float,ped:Ped	
+18CF65CAE4C1D544				i0:int,heading:float,f2:float,floats3:Hash64,ped:Ped	
 65F45909812A5248				locationSlot:Any,entity:Entity	
 9904591EFCC89B2E				entity:Entity,any1:Any	
 B58652BD3DB0AEAE		traced		rotation:Vector3,translation:Vector3,scale:Vector3,rotation2:Vector3,translation2:Vector3,scale2:Vector3	
@@ -6304,7 +6304,7 @@ FCE6DF4CC56FA9C8				object:Object,f1:float
 30F42CC01F24E325				ped:Ped,any1:Any	
 06CF752F2E7B4B9C				ped:Ped,state:Any,duration:int	
 C9B528B5CB1222A6				ped:Ped,targets:Any	
-D97D0242193AB931				ped:Ped,timer:float,hash2:Hash	
+D97D0242193AB931				ped:Ped,timer:Hash64,hash2:Hash	
 6938061DC7C7076C				entity:Entity,any1:Any,i2:int	
 772D41C89A888352				entity:Entity,i1:int,any2:Any	
 DC34AEAED0861330				entity:Entity,key:Any	
@@ -6521,7 +6521,7 @@ A60E381EC1A27E66				guid:Any*,key:Any
 7C6958A17E7DE0FA				assetName:Hash,any1:Any,i2:int	
 7719EC1FF42C12B8				iplKey:Any	
 996762451A138FFA				route:int,f1:float,outCoords:Any*,any3:Any	
-99E3B31A96BBCDB7				coords:Vector3,f1:float,i2:int	
+99E3B31A96BBCDB7				coords:Vector3,floats1:Hash64,i2:int	
 CBEFB608075B7A5B				textureDict:Any	
 E8AC2129CAFCF569				request:Any,i1:int	
 5884F8A080EB112A				request:Any,i1:int	
@@ -6549,3 +6549,19 @@ E88BDD93351703EB				model:Any
 5860304CCB943C5F				callback:Any	
 5E25DF8A99A4AFA9		traced		pickupDefinitionKey:Hash,unused08:Any,coords:Vector3,i20:int,unused28:Any,rotation:Vector3,rotationOrderAndFlags44:Hash64,key48:Hash64,value50AndFloat54:Hash64,value58AndFlags5C:Hash64,flags60:Hash64,unused68:Any,cancelToken:Any,taskTypeToken:int	
 2B0F9CBA8D1367CD		traced		coords:Vector3,entity:Entity,vec3:Vector3,flags30AndValue34:Hash64,b7:BOOL,value40And44:Hash64,value48And4C:Hash64,ref50:Any*,i58:int,ref60:Any*,i68:int,ref70:Any*,i78:int,ref80:Any*,ref88:Any*,ref90:Any*,ref98:Any*,refA0:Any*,iA8:int	
+FC04985D630E7C93				vegModifierHandle:int*,p1:BOOL	
+439300A7595560A9				enable:BOOL,ref1:Any*,ref2:Any*	
+57744004EC6DEFA2				minimapProp:Hash64,x:float,y:float,i3:int,p4:int	
+5DD14C111FA80156				minimapProp:Hash64	
+70B8F3167CBC667E				i0:int,i1:int,positionXY:Hash64	
+FBEE0B72DA4A38F0				i0:int,offsetXY:Hash64	
+0FFFC09603F21411				coordsXY:Hash64	
+C10B2518DEDEC47C				player:Ped,outData:Any*	
+F787567009FC7988				ref0:Any*	
+CD98285EC4AEF8CA				statId:Any*,value:BOOL	
+F9BD99BB3DCD64FD				ped:Ped,animScene:Any*	
+B1BB46ECEA2C5862				ped:Ped,args:Any*	
+789001C6E3932EB5				args:Any*	
+9C1989D664F3805F				ped:Ped,withoutBuoy:int,bait:Hash64	
+29A34B68232D56CB				ped:Ped,weaponGuid:InventoryGuid*,ammo:int	
+0BE8DEC0405B71D0				coords:Vector3,radius:float,modelKey:Hash64,p5:BOOL	

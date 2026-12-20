@@ -173,15 +173,6 @@ Command.Register('dropany', function(player)
 end)
 '''
 
-[["ref:native/SET_AMMO_IN_CLIP"]]
-title = "Fill the player's clip with 12 rounds"
-lua = '''
-Command.Register('fillclip', function(player)
-    if not player then return end
-    player.Native.Weapon.SET_AMMO_IN_CLIP(player, 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT', 12)
-end)
-'''
-
 [["ref:native/_GET_PED_CURRENT_HELD_WEAPON"]]
 title = "Print the weapon the player's ped holds"
 lua = '''

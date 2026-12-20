@@ -24,14 +24,6 @@ Player.OnSpawned(function(player)
 end)
 '''
 
-[["ref:native/TASK_FOLLOW_NAV_MESH_TO_COORD"]]
-title = "Send the player along the nav mesh facing north"
-lua = '''
-Player.OnSpawned(function(player)
-    player.Native.Task.TASK_FOLLOW_NAV_MESH_TO_COORD(player, 0.0)
-end)
-'''
-
 [["ref:native/TASK_GO_TO_ENTITY"]]
 title = "Make a guard walk to the player"
 lua = '''
