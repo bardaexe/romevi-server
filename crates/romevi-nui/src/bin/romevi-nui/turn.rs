@@ -15,7 +15,7 @@ use servo::{
 };
 use std::{
     fs::File,
-    io::BufReader,
+    io::{BufReader, Write},
     sync::{
         Mutex, OnceLock, PoisonError, TryLockError,
         atomic::{AtomicU64, AtomicUsize, Ordering},
@@ -296,6 +296,38 @@ impl Host {
         }
         self.canvas.publish(&self.delegate, self.stats.as_mut());
     }
+}
+
+/// What the loop has to tell the game, its notes among it, written to the game. `false` when
+/// the game is gone.
+pub(super) fn tell(host: &mut Host) -> bool {
+    if let Some(note) = host.stats.as_mut().and_then(Stats::note) {
+        host.delegate.note(note);
+    }
+    let mut notes: Vec<String> = host.delegate.log.borrow_mut().drain(..).collect();
+    notes.extend(host.views.notes());
+    host.outbox
+        .extend(notes.into_iter().map(|text| FromHost::Log { text }));
+    #[cfg(feature = "media")]
+    host.outbox.extend(
+        romevi_nui::h264::notes()
+            .into_iter()
+            .map(|text| FromHost::Log { text }),
+    );
+    let outbox = std::mem::take(&mut host.outbox);
+    if !outbox.is_empty() {
+        let Some(output) = OUTPUT.get() else {
+            return false;
+        };
+        let mut output = output.lock().unwrap_or_else(PoisonError::into_inner);
+        for message in outbox {
+            if ipc::write(&mut *output, &message).is_err() {
+                return false;
+            }
+        }
+        let _ = output.flush();
+    }
+    true
 }
 
 /// The game's words as the reading thread hands them over (a file's bytes with its line);
