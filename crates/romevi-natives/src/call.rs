@@ -3,7 +3,7 @@
 
 //! A native's arguments laid out for its handler, and what it gave back.
 
-use super::kinds::{Kind, Native, Parameter, Pointee};
+use super::kinds::{Kind, Native, Parameter};
 use super::prepare::{MAX_TEXT, Out, guid, mistake, model, out, vector, whole};
 use super::scratch::{ALIGN, Exhausted, Scratch};
 use super::script_string;
@@ -13,7 +13,7 @@ use std::ptr::NonNull;
 /// Result cells a call has room for.
 pub const RESULT_CELLS: usize = 16;
 /// Cells in a buffer a native writes into: more than any known native fills.
-const OUT_CELLS: usize = 64;
+pub(super) const OUT_CELLS: usize = 64;
 
 /// Argument cells a call has: more than any native of this build takes. A native that reads
 /// past its own arguments reads zeros.
@@ -21,7 +21,7 @@ pub const CALL_CELLS: usize = 64;
 /// Buffers one call can have: more than any native has pointer parameters.
 pub(super) const MAX_OUTS: usize = 8;
 /// The bytes of one cell: a 64-bit word.
-const CELL_BYTES: usize = size_of::<u64>();
+pub(super) const CELL_BYTES: usize = size_of::<u64>();
 
 /// Why a call could not be laid out.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
@@ -65,17 +65,17 @@ impl Native {
 /// A native's arguments laid out for its handler, with the memory its pointers point into, all
 /// in the call's [`Scratch`]. Dropping the call gives that memory back, wiped.
 pub struct Call<'a> {
-    native: &'a Native,
-    scratch: &'a mut Scratch,
+    pub(super) native: &'a Native,
+    pub(super) scratch: &'a mut Scratch,
     /// [`CALL_CELLS`] argument cells, then [`RESULT_CELLS`] result cells.
-    args: NonNull<u64>,
-    results: NonNull<u64>,
+    pub(super) args: NonNull<u64>,
+    pub(super) results: NonNull<u64>,
     /// The argument cells filled.
-    count: usize,
+    pub(super) count: usize,
     /// A bit per argument cell that holds a number a script gave.
-    numbers: u64,
+    pub(super) numbers: u64,
     /// The buffers the native writes into, and what was asked of each, in parameter order.
-    outs: [Option<(NonNull<u64>, Out)>; MAX_OUTS],
+    pub(super) outs: [Option<(NonNull<u64>, Out)>; MAX_OUTS],
 }
 
 impl Drop for Call<'_> {
@@ -129,18 +129,6 @@ impl Call<'_> {
         Ok(block.as_ptr() as u64)
     }
 
-    /// A zeroed buffer for the native to write into: its address.
-    fn buffer(&mut self, wanted: Out) -> Result<u64, Failure> {
-        let block = self.scratch.take(OUT_CELLS * CELL_BYTES)?.cast::<u64>();
-        let free = self
-            .outs
-            .iter_mut()
-            .find(|out| out.is_none())
-            .ok_or_else(|| format!("{} has more buffers than a call has", self.native.name))?;
-        *free = Some((block, wanted));
-        Ok(block.as_ptr() as u64)
-    }
-
     /// The argument cells, in order.
     pub fn cells(&self) -> &[u64] {
         // SAFETY: the first `count` of the call's argument cells are written.
@@ -176,41 +164,6 @@ impl Call<'_> {
                 &mut *self.results.as_ptr().cast::<[u64; RESULT_CELLS]>(),
             )
         }
-    }
-
-    /// What the call gave: the native's result (none for `void`; several for a native that
-    /// returns more than one vector), then each buffer it wrote into, in parameter order.
-    pub fn results(&self) -> Vec<Value> {
-        // SAFETY: the call's result cells, aligned and live.
-        let cells = unsafe { &*self.results.as_ptr().cast::<[u64; RESULT_CELLS]>() };
-        let mut results = Vec::new();
-        if let Some(kind) = self.native.result {
-            let each = kind.cells();
-            if self.native.result_cells == each {
-                results.push(read(kind, cells));
-            } else {
-                // `Vector3/4` is two vectors; `Any[3]` three whole numbers.
-                for chunk in cells[..self.native.result_cells].chunks_exact(each) {
-                    results.push(read(kind, chunk));
-                }
-            }
-        }
-        for (buffer, wanted) in self.outs.iter().flatten() {
-            // SAFETY: the buffer is `OUT_CELLS` cells of the scratch, held by the call.
-            let buffer = unsafe { std::slice::from_raw_parts(buffer.as_ptr(), OUT_CELLS) };
-            let cells = [buffer[0], buffer[1]];
-            results.push(match wanted {
-                Out::Kind(Pointee::Int | Pointee::Unknown) => read(Kind::Int32, &cells),
-                Out::Kind(Pointee::Bool) => read(Kind::Bool, &cells),
-                Out::Kind(Pointee::Float) => read(Kind::Float, &cells),
-                Out::Kind(Pointee::Guid) => read(Kind::Guid, &cells),
-                Out::Kind(Pointee::Vector) => read(Kind::Vector, &cells),
-                Out::Cells(count) => {
-                    Value::Array(buffer[..*count].iter().map(|c| json!(*c as i64)).collect())
-                }
-            });
-        }
-        results
     }
 }
 
@@ -353,7 +306,7 @@ fn fits(text: &str) -> bool {
     text.len() <= MAX_TEXT && !text.contains('\0')
 }
 
-fn read(kind: Kind, cells: &[u64]) -> Value {
+pub(super) fn read(kind: Kind, cells: &[u64]) -> Value {
     match kind {
         Kind::Int32 => json!(cells[0] as u32 as i32),
         Kind::Hash => json!(cells[0] as u32),
