@@ -24,6 +24,20 @@ Player.OnSpawned(function(player)
 end)
 '''
 
+[["ref:native/TASK_FOLLOW_NAV_MESH_TO_COORD"]]
+title = "Walk the player 10 meters ahead"
+lua = '''
+Command.Register('walkahead', function(player)
+    if not player then return end
+    local pos = player:GetPosition()
+    local args = Native.Struct(0x78)
+    args:Set(0x08, 'vector3', Vector3(pos.x + 10.0, pos.y, pos.z))
+    args:Set(0x18, 'float', 1.0)
+    args:Set(0x20, 'int', -1)
+    player.Native.Task.TASK_FOLLOW_NAV_MESH_TO_COORD(player, args)
+end)
+'''
+
 [["ref:native/TASK_GO_TO_ENTITY"]]
 title = "Make a guard walk to the player"
 lua = '''

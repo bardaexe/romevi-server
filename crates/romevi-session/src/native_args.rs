@@ -42,30 +42,66 @@ pub fn resolve_entities(
 
 /// In a game: turn the shared entities (`{"entity": id}`) and the players (`{"player": id}`) a
 /// server's call names into the game's own entities for them: `local` finds a shared entity's,
-/// `ped` a player's ped (their own in their own game, the one shown for them in another). A
-/// call naming one the game does not have is refused.
+/// `ped` a player's ped (their own in their own game, the one shown for them in another). They
+/// are found as arguments, as a GUID argument's value (`{"guid": …}`), and as the values of a
+/// struct's entity fields (`{"struct": {"set": [[offset, "entity", …], …]}}`). A call naming one
+/// the game does not have is refused.
 pub fn resolve_handles(
     args: &mut [Value],
     local: impl Fn(crate::entity::EntityId) -> Option<u128>,
     ped: impl Fn(u64) -> Option<u128>,
 ) -> Result<(), String> {
     for arg in args {
-        if let Value::Object(fields) = arg
-            && fields.len() == 1
-            && fields.contains_key("entity")
-        {
-            let id = shared_entity(arg).ok_or("not a shared entity's id")?;
-            let guid =
-                local(id).ok_or_else(|| format!("shared entity {id} is not in this game"))?;
-            *arg = json!(format!("{guid:032X}"));
-        } else if let Value::Object(fields) = arg
-            && fields.len() == 1
-            && fields.contains_key(PLAYER)
-        {
-            let id = player_of(arg).ok_or("not a player's id")?;
-            let guid = ped(id).ok_or_else(|| format!("player {id} is not in this game"))?;
-            *arg = json!(format!("{guid:032X}"));
+        resolve_one(arg, &local, &ped)?;
+        let Value::Object(fields) = arg else {
+            continue;
+        };
+        if fields.len() != 1 {
+            continue;
         }
+        if let Some(guid) = fields.get_mut(GUID) {
+            resolve_one(guid, &local, &ped)?;
+        } else if let Some(Value::Array(set)) =
+            fields.get_mut(STRUCT).and_then(|spec| spec.get_mut("set"))
+        {
+            for field in set {
+                if let Some([_, kind, value]) = field.as_array_mut().map(Vec::as_mut_slice)
+                    && kind == ENTITY_FIELD
+                {
+                    resolve_one(value, &local, &ped)?;
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The wire's keys of a GUID argument and a struct argument, and a struct's entity field kind
+/// (`romevi_natives` writes them).
+const GUID: &str = "guid";
+const STRUCT: &str = "struct";
+const ENTITY_FIELD: &str = "entity";
+
+/// One `{"entity": id}` or `{"player": id}` turned into the game's entity for it, in place.
+fn resolve_one(
+    value: &mut Value,
+    local: &impl Fn(crate::entity::EntityId) -> Option<u128>,
+    ped: &impl Fn(u64) -> Option<u128>,
+) -> Result<(), String> {
+    let Value::Object(fields) = value else {
+        return Ok(());
+    };
+    if fields.len() != 1 {
+        return Ok(());
+    }
+    if fields.contains_key("entity") {
+        let id = shared_entity(value).ok_or("not a shared entity's id")?;
+        let guid = local(id).ok_or_else(|| format!("shared entity {id} is not in this game"))?;
+        *value = json!(format!("{guid:032X}"));
+    } else if fields.contains_key(PLAYER) {
+        let id = player_of(value).ok_or("not a player's id")?;
+        let guid = ped(id).ok_or_else(|| format!("player {id} is not in this game"))?;
+        *value = json!(format!("{guid:032X}"));
     }
     Ok(())
 }
@@ -133,5 +169,50 @@ pub fn resolve_arguments(
     }
     for arg in args {
         one(arg, local, ped, 0);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn entities_inside_a_guid_and_a_struct_are_resolved() {
+        let id = u64::from(crate::entity::ENTITY_BASE) + 7;
+        let local =
+            |entity: crate::entity::EntityId| (u64::from(entity.get()) == id).then_some(0xA1);
+        let ped = |player: u64| (player == 4).then_some(0xB2_u128);
+        let mut args = vec![
+            json!({ "guid": { "player": 4 } }),
+            json!({ "struct": { "size": 32, "set": [
+                [8, "entity", { "entity": id }],
+                [24, "int", { "player": 4 }],
+                [0, "entity", "000000000000000000000000000000CD"],
+            ] } }),
+        ];
+        resolve_handles(&mut args, local, ped).unwrap();
+        assert_eq!(args[0], json!({ "guid": format!("{:032X}", 0xB2) }));
+        let set = &args[1]["struct"]["set"];
+        assert_eq!(set[0][2], json!(format!("{:032X}", 0xA1)));
+        // Only entity fields are entities.
+        assert_eq!(set[1][2], json!({ "player": 4 }));
+        assert_eq!(set[2][2], json!("000000000000000000000000000000CD"));
+    }
+
+    #[test]
+    fn an_entity_the_game_lacks_refuses_the_call() {
+        let mut guid = vec![json!({ "guid": { "player": 5 } })];
+        assert_eq!(
+            resolve_handles(&mut guid, |_| None, |_| None).unwrap_err(),
+            "player 5 is not in this game"
+        );
+        let id = u64::from(crate::entity::ENTITY_BASE) + 9;
+        let mut field =
+            vec![json!({ "struct": { "size": 16, "set": [[0, "entity", { "entity": id }]] } })];
+        assert!(
+            resolve_handles(&mut field, |_| None, |_| None)
+                .unwrap_err()
+                .contains("is not in this game")
+        );
     }
 }

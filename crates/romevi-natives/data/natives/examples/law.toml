@@ -25,3 +25,41 @@ Command.Register('wantedscore', function(player)
     print(result)
 end)
 '''
+
+[["ref:native/_GET_WANTED_INCIDENT_INFO"]]
+title = "Print the position of wanted incident 1"
+lua = '''
+Command.Register('incidentinfo', function(player)
+    if not player then return end
+    local info = Native.Struct(0x6E)
+    local found = player.Native.Await.Law._GET_WANTED_INCIDENT_INFO(1, info, false)
+    if not found then return end
+    print(info:Get(0x08, 'int'), info:Get(0x18, 'vector3'))
+end)
+'''
+
+[["ref:native/_MAKE_PED_REPORT_CRIME"]]
+title = "Make the player's ped report a crime at their position"
+lua = '''
+Command.Register('reportnow', function(player)
+    if not player then return end
+    local crime = Native.Struct(0xA0)
+    crime:Set(0x18, 'vector3', player:GetPosition())
+    local result = player.Native.Await.Law._MAKE_PED_REPORT_CRIME(player, crime)
+    print(result)
+end)
+'''
+
+[["ref:native/_REPORT_PED_CRIME_WITH_ID"]]
+title = "Report a crime for the player's ped by id"
+lua = '''
+Command.Register('reportid', function(player)
+    if not player then return end
+    -- The fields of this struct are unknown: the two ints are only set to nonzero values.
+    local crime = Native.Struct(0x50)
+    crime:Set(0x08, 'int', 1)
+    crime:Set(0x1C, 'int', 1)
+    local result = player.Native.Await.Law._REPORT_PED_CRIME_WITH_ID(player, crime, 1)
+    print(result)
+end)
+'''

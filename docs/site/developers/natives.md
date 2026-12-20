@@ -61,10 +61,14 @@ front always tells them apart.
   name stops working, and the release notes list it; the old name stays findable in search.
 - A native's older names (aliases) are for search only. They cannot be called.
 - A native without a name cannot be called (none today: the last were given names that say what
-  they do, and their reference entries say `traced-descriptive`). Twelve are refused: the two that
-  crash the game on purpose, `_REMOVE_CONFLICTING_OUTFIT_COLLECTION_ITEMS`, which takes a script
-  array that a script cannot give, and nine outfit natives that wait for a game script's answer,
-  which a resource cannot give either.
+  they do, and their reference entries say `traced-descriptive`). 39 are refused: the two that
+  crash the game on purpose; three that take a script array, which a script cannot give
+  (`_REMOVE_CONFLICTING_OUTFIT_COLLECTION_ITEMS`, `_GET_ALL_TYPES_OF_KIT`,
+  `_GET_INCLUDED_KITS_FOR_MODEL`); eleven outfit and kit natives that need a game script's own
+  data; and 23 that read through an address stored inside what they are given (the
+  `_ANIMSCRIPT_` setters, ten `_PLAY_HUD_MESSAGE_` natives, `_MODIFY_MARKER`,
+  `START_NEW_SCRIPT_WITH_NAME_HASH` and a few others), which a resource cannot give either. Each
+  one's reference entry says it is refused.
 - A name that is built at run time is indexed, and what that gives is called as usual:
   `Native.Ped[name]` in an in-game function, `player.Native.Ped[name]` on the server.
 - A wrong name is an error that helps: `Native.Ped has no SET_PED_ARMOR. Did you mean
@@ -97,17 +101,33 @@ By the type the reference gives each parameter:
 | `Entity`, `Ped`, `Vehicle`, `Object`, `Pickup` | A handle of that game, or an API object: a `Player`, `Ped`, `Vehicle`, `Object` or `Pickup`. | A handle of that game. |
 | `Cam`, `Blip`, `Volume`, `Prompt`, `Interior`, `ScrHandle` and the game's other handles | What an earlier native returned. | The handle. |
 | `Any` | A number, a boolean or a handle. | A number. |
-| A pointer (`int*`, `Vector3*`, `Any*`...) | `Native.Out(kind)`. | What the native wrote, after its own result. |
+| A pointer (`int*`, `Vector3*`, `Any*`...) | `Native.Out(kind)`, a [`Native.Struct`](#structs), or a handle where the native takes a GUID's address (`InventoryGuid*`). | What the native wrote, after its own result; a struct comes back filled. |
 | `void` | | Nothing. |
 
 Text is handed to the game in the form the game's own scripts use, so
 `Native.Misc.GET_HASH_KEY('adder')` works as written. A string given for an `Any` or a pointer
-parameter is handed over as plain characters.
+parameter is handed over as plain characters, except where the native's reference says the
+parameter takes a struct or a GUID: there a string is refused.
 
 **Handles.** What a native returns for an entity is that game's own handle for it: an opaque value
 that means something only in that one player's game, and only while the entity lives. It can be
 given back to natives of the same game. It is not an API object, it is not an id, and it is not
 valid in another player's game. A handle compares with `==` and works as a table key.
+
+**GUIDs.** Some natives name a weapon (or another inventory item) by its 16-byte GUID, and take
+its address: the parameter's type is `InventoryGuid*`. A GUID is a handle too: get it with
+`Native.Out('guid')` from a native that writes one, and give that handle to a native that reads
+one. Like any handle it means something only in the game it came from.
+
+```lua
+Command.Register('fillclip', function(player)
+    if not player then return end
+    local has, weapon = player.Native.Await.Weapon._GET_CURRENT_PED_WEAPON_GUID(player, Native.Out('guid'))
+    if has then
+        player.Native.Weapon.SET_AMMO_IN_CLIP(player, weapon, 12)
+    end
+end)
+```
 
 **API objects as arguments.** A [`Vehicle`](ref:class/Vehicle), [`Ped`](ref:class/Ped),
 [`Object`](ref:class/Object) or [`Pickup`](ref:class/Pickup) given to a native arrives as that
@@ -118,7 +138,7 @@ the sending form drops it with a line in the game's debug log, the awaiting form
 
 **[`Native.Out(kind?)`](ref:function/Native.Out)** stands in for a parameter the native writes
 into. `kind` is `'int'` (the default), `'float'`, `'bool'`, `'vector3'`, `'entity'` (a handle
-comes back), or a number of 8-byte cells from 1 to 32 (a list of whole numbers comes back). What
+comes back), `'guid'` (a handle too, for a GUID), or a number of 8-byte cells from 1 to 32 (a list of whole numbers comes back). What
 was written comes back after the native's own result, in the order of the parameters.
 
 ```lua
@@ -131,6 +151,57 @@ end)
 
 This makes a group in one game only; for groups every game shares, use
 [`RelationshipGroup`](ref:class/RelationshipGroup).
+
+## Structs
+
+Some natives take a struct: a block of fields they read, or fill. The game's script structs
+start with an 8-byte header at offset 0 (the struct's class) and have their fields from offset
+8; vectors take 16 bytes. **[`Native.Struct(size, class?)`](ref:function/Native.Struct)** makes
+one, `size` bytes long with the header, 1 to 512. Give it in place of the parameter.
+
+- `struct:Set(offset, kind, value)` sets a field and returns the struct, so sets chain.
+- `struct:Get(offset, kind)` reads one: as you set it, or as the game left it after an awaited
+  call (and after any call in an in-game function). Before that it is zero.
+- `struct.Size` is its size.
+- The kinds: `'int'`, `'float'`, `'bool'` (4 bytes each), `'byte'`, `'hash'` (4 bytes; a name
+  or a number), `'int64'`, `'vector3'` (12 bytes, a `Vector3`), `'entity'` (16 bytes: a handle
+  or an API object in, a handle out) and `'string'` (the text and a zero byte).
+
+An awaited call updates the struct it was given, and also returns it in the parameter's place
+among the results. The sending form leaves it as it was.
+
+```lua
+Command.Register('wander', function(player)
+    if not player then return end
+    local point = Native.Struct(0x1C)
+    if not player.Native.Await.Misc._GET_RANDOM_POINT_NEAR_COORDS(player:GetPosition(), point) then
+        return
+    end
+    local walk = Native.Struct(0x78)
+    walk:Set(0x08, 'vector3', point:Get(0x08, 'vector3'))
+    walk:Set(0x18, 'float', 1.0)
+    walk:Set(0x20, 'int', -1)
+    player.Native.Task.TASK_FOLLOW_NAV_MESH_TO_COORD(player, walk)
+end)
+```
+
+**What the reference says.** For each parameter that takes a struct, the native's reference
+entry says what to give: a struct the native reads and how many bytes of it you may fill, a
+struct the game only writes (give an empty one and read it), the fields that hold an address
+and stay empty, and the classes the native takes. Where the fields are known, a table under the
+native lists their offsets and kinds; a field whose meaning nobody has found yet is named by its
+offset.
+
+**Classes.** A few natives look at a struct's class. Where the native only checks the struct's
+size, the call makes the class: give no class. Where it picks what to do by the class (the
+script areas: a sphere, a box and so on), give one of the classes its reference lists:
+`Native.Struct(0x70, 0xD6B16E1E)`. Any other class is refused before the call.
+
+**What is checked.** A struct is checked against the native's layout before it is sent and again
+in the game: no field past the struct's size, nothing filled where the game does not read, no
+address-holding field filled, the class one of the listed ones. A mistake raises, naming the
+native and the parameter. The game places the struct where its own structs live, so it reads it
+as it reads a script's.
 
 **Checked before sending.** Arguments are checked against the native's signature before anything
 runs or is sent: a wrong count or a wrong type is a mistake in the script and raises at once, on
@@ -168,7 +239,7 @@ Command.Register('cleanall', function()
 end)
 ```
 
-- On the server the global `Native` has only `Native.Out`. `Native.Ped.NAME(...)` there is an
+- On the server the global `Native` has only `Native.Out` and `Native.Struct`. `Native.Ped.NAME(...)` there is an
   error that says what to write: `natives run in a player's game: use player.Native.Ped.NAME(...),
   or call it inside an in-game function`.
 - There are two forms and not one because they cost differently and fail differently, and
@@ -178,7 +249,9 @@ end)
 
 Inside an [in-game function](in-game-functions.md) `Native.<Domain>.<NAME>(...)` calls the game
 directly, in the frame, and returns the result. Nothing is sent and nothing waits. API objects
-passed as the function's arguments have already arrived as handles. `Native.Out` works the same.
+passed as the function's arguments have already arrived as handles. `Native.Out` and
+`Native.Struct` work the same; a struct cannot be returned or sent to the server: send what you
+read of it with `Get`.
 
 ```lua
 local showHealth = InGameFunction(function()
@@ -249,7 +322,13 @@ errors you may see:
 - **A number that points into memory in use is refused**, with an error naming the native, the
   parameter and your resource. The game keeps the memory a 32-bit number could reach empty, so a
   number cannot be aimed at memory.
-- **Pointers.** Where a native takes a pointer, give `Native.Out(kind)`. Never a number.
+- **Pointers.** Where a native takes a pointer, give `Native.Out(kind)`, a `Native.Struct` or,
+  for a GUID, its handle. Never a number. A field of a struct that holds an address stays
+  empty: a struct cannot carry an address either, and what comes back never shows one.
+- **A size is held to the buffer.** Where a native writes as many bytes as a size argument
+  says, the size is limited to what the call gives it:
+  [`_STRING_TO_TEXT_LABEL`](ref:native/_STRING_TO_TEXT_LABEL)'s `bufferSize` is 1 to 512, and
+  anything else is refused naming the native and the value.
 - **Time never runs slow.** [`SET_TIME_SCALE`](ref:native/SET_TIME_SCALE) with a value below
   `1.0` is refused, with an error naming the native, the value and your resource: every player
   shares one world, and slow motion in one game would slow the cars and people that game runs for

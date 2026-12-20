@@ -14,7 +14,7 @@ this file for where each input comes from and under which licence.
 
 One row a native, tab separated:
 
-    hash  rva  namespace  name  confidence  return  parameters  aliases  flags
+    hash  rva  namespace  name  confidence  return  parameters  aliases  flags  layout
 
 - hash: the native's 64-bit id; rva: its handler's offset in the game image (build 1.0.2.1).
 - name: the best name known, `_0x<hash>` when nobody has named it. A leading `_` marks a name
@@ -26,6 +26,9 @@ One row a native, tab separated:
 - aliases: other names for the same native, separated by commas.
 - flags: `deny` for a native that must never be called (it crashes the game, writes through
   a pointer it is not given, or takes what a script cannot give, such as a script array).
+- layout: how pointer parameters' buffers are laid out, from layouts.tsv beside this file:
+  `parameter=token,token` entries separated by `;` (tokens: `at8`, `in<hex>`, `ptr<hex>`,
+  `size<hex>`, `class<hash>|<hash>`; crates/romevi-natives/src/layout.rs says what each means).
 
 The sources are corrected by CORRECTIONS below, where this build's handlers were read and found
 to take something else.
@@ -242,6 +245,7 @@ def correct(natives):
 # hash, then the name, confidence, return, parameters and flags as the table writes them. An
 # empty field keeps what the sources say; `-` in flags clears a `deny`. Applied after CORRECTIONS.
 TRACED = Path(__file__).resolve().parent / "traced.tsv"
+COLUMNS = "# hash\trva\tnamespace\tname\tconfidence\treturn\tparameters\taliases\tflags\tlayout"
 TRACED_FIELDS = ("name", "confidence", "returns", "parameters", "flags")
 
 
@@ -260,6 +264,50 @@ def load_traced():
             sys.exit(f"traced.tsv: 0x{key:016X} is there twice")
         rows[key] = dict(zip(TRACED_FIELDS, fields[1:]))
     return rows
+
+
+# Buffer layouts of pointer parameters (docs/design/NATIVES-TRACED.md, batch "native buffers"):
+# hash, parameter, layout, by (`audit` or `hand`), evidence. Applied after traced.tsv.
+LAYOUTS = Path(__file__).resolve().parent / "layouts.tsv"
+LAYOUT_FIELDS = ("hash", "parameter", "layout", "by", "evidence")
+LAYOUT_TOKEN = re.compile(r"^(at(0|8)|in[0-9a-f]+|ptr[0-9a-f]+|size[0-9a-f]+|class[0-9A-F]{8}(\|[0-9A-F]{8})*)$")
+
+
+def is_pointer(kind):
+    return kind.endswith("*") and kind != "const char*"
+
+
+def apply_layouts(natives):
+    """Give pointer parameters their layouts; a row naming a parameter the native lacks, or one
+    that is not a pointer, stops the run."""
+    for native in natives.values():
+        native["layouts"] = {}
+    if not LAYOUTS.exists():
+        return
+    for line in LAYOUTS.read_text(encoding="utf-8").splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        fields = dict(zip(LAYOUT_FIELDS, line.split("\t")))
+        if len(line.split("\t")) != len(LAYOUT_FIELDS) or fields["by"] not in ("audit", "hand"):
+            sys.exit(f"layouts.tsv: {line}: {len(LAYOUT_FIELDS)} columns, `by` audit or hand")
+        native = natives.get(int(fields["hash"], 16))
+        if native is None:
+            sys.exit(f"layouts.tsv: {fields['hash']} is not in the table")
+        kinds = dict(native["parameters"])
+        if fields["parameter"] not in kinds:
+            sys.exit(f"layouts.tsv: {native['name']} takes no `{fields['parameter']}`")
+        if not is_pointer(kinds[fields["parameter"]]):
+            sys.exit(f"layouts.tsv: {native['name']}.{fields['parameter']} is not a pointer")
+        if any(not LAYOUT_TOKEN.match(token) for token in fields["layout"].split(",")):
+            sys.exit(f"layouts.tsv: {native['name']}.{fields['parameter']}: `{fields['layout']}`")
+        if native["layouts"].setdefault(fields["parameter"], fields["layout"]) != fields["layout"]:
+            sys.exit(f"layouts.tsv: {native['name']}.{fields['parameter']} is there twice")
+
+
+def layout_column(native):
+    return ";".join(
+        f"{name}={native['layouts'][name]}" for name, _ in native["parameters"] if name in native.get("layouts", {})
+    )
 
 
 def parse_parameters(text):
@@ -307,7 +355,7 @@ def read_table(path):
             continue
         if not line:
             continue
-        h, rva, namespace, name, confidence, returns, parameters, aliases, flags = line.split("\t")
+        h, rva, namespace, name, confidence, returns, parameters, aliases, flags = line.split("\t")[:9]
         natives[int(h, 16)] = {
             "hash": int(h, 16),
             "rva": int(rva, 16),
@@ -344,6 +392,8 @@ def table_only(out, docs):
             if match.group(2) in by_name:
                 refused.append((match.group(1), by_name[match.group(2)]))
     apply_traced(natives)
+    apply_layouts(natives)
+    header = [line for line in header if not line.startswith("# hash\t")] + [COLUMNS]
     rows = sorted(natives.values(), key=lambda n: (n["namespace"], n["name"]))
     write_table(out, header, rows)
     write_docs(docs, rows, refused)
@@ -365,6 +415,7 @@ def write_table(out, header, rows):
                     ",".join(f"{name}:{kind}" for name, kind in n["parameters"]),
                     ",".join(n["aliases"]),
                     "deny" if n["deny"] else "",
+                    layout_column(n),
                 ]
             )
         )
@@ -491,6 +542,7 @@ def main():
             native["name"] = f"_0x{native['hash']:016X}"
         native["namespace"] = native["namespace"] or "UNSORTED"
     apply_traced(natives)
+    apply_layouts(natives)
 
     rows = sorted(natives.values(), key=lambda n: (n["namespace"], n["name"]))
     header = [
@@ -498,7 +550,7 @@ def main():
         f"# Game build {BUILD}. Sources and licences: tools/natives/NOTICE.md.",
     ]
     header += [f"# {note}" for note in args.note]
-    header.append("# hash\trva\tnamespace\tname\tconfidence\treturn\tparameters\taliases\tflags")
+    header.append(COLUMNS)
     write_table(args.out, header, rows)
 
     write_docs(args.docs, rows, refused)

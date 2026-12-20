@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "24",
+  "protocol": "25",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -28,7 +28,7 @@
     "convars": 85,
     "globals": 2,
     "manifest": 12,
-    "members": 603,
+    "members": 604,
     "natives": 6829,
     "page": 4,
     "principals": 7,
@@ -7874,7 +7874,7 @@
       "extends": null,
       "global": true,
       "summary": "The game's own functions, by domain: `Native.<Domain>.<NAME>(...)`.",
-      "description": "A native is one of the game's script functions, called by the game's name for it in one of 58\ndomains: `Native.Ped.SET_PED_ARMOUR`, `Native.Entity.GET_ENTITY_COORDS`. A domain is one of the\ngame's namespaces, its first letter upper case and the rest lower case. Only a native's one\ncurrent name can be called; a wrong name raises an error that names the closest one, or the\ndomain the native is in.\n\nInside an in-game function `Native.<Domain>.<NAME>(...)` runs in that game, in the frame, and\nreturns the result. On the server the global `Native` has only `Native.Out`: a native runs in one\nplayer's game, so it hangs off the player, as `player.Native.<Domain>.<NAME>(...)`.\n\nArguments are checked against the native's signature before anything runs or is sent: a wrong\ncount or type raises. A number or a boolean is given as itself; a hash as the number or the name\nit is the hash of; a model key as the number or the model's name; a position as a `Vector3`. For\nan entity, give a handle a native of the same game returned, or an API object: a `Vehicle`, `Ped`,\n`Object` or `Pickup` is that game's entity for the shared one, and a `Player` is that player's ped\nin that game. A native returns numbers, booleans, a `Vector3` for a position, and a handle for an\nentity: the game's own value for it, which means something only in that game while the entity\nlives, and which can be given back to that game's natives.",
+      "description": "A native is one of the game's script functions, called by the game's name for it in one of 58\ndomains: `Native.Ped.SET_PED_ARMOUR`, `Native.Entity.GET_ENTITY_COORDS`. A domain is one of the\ngame's namespaces, its first letter upper case and the rest lower case. Only a native's one\ncurrent name can be called; a wrong name raises an error that names the closest one, or the\ndomain the native is in.\n\nInside an in-game function `Native.<Domain>.<NAME>(...)` runs in that game, in the frame, and\nreturns the result. On the server the global `Native` has only `Native.Out`: a native runs in one\nplayer's game, so it hangs off the player, as `player.Native.<Domain>.<NAME>(...)`; `Native.Out`\nand `Native.Struct` are on the global `Native` on both sides.\n\nArguments are checked against the native's signature before anything runs or is sent: a wrong\ncount or type raises. A number or a boolean is given as itself; a hash as the number or the name\nit is the hash of; a model key as the number or the model's name; a position as a `Vector3`. For\nan entity, give a handle a native of the same game returned, or an API object: a `Vehicle`, `Ped`,\n`Object` or `Pickup` is that game's entity for the shared one, and a `Player` is that player's ped\nin that game. A native returns numbers, booleans, a `Vector3` for a position, and a handle for an\nentity or another 16-byte value of the game (a weapon's GUID): the game's own value for it, which\nmeans something only in that game while the entity lives, and which can be given back to that\ngame's natives. A native that takes a weapon's GUID takes the handle `Native.Out('guid')` gave.\n\nA pointer parameter takes `Native.Out(kind)` for room the native writes into, or a\n`Native.Struct` for a struct it reads or fills. The reference says, for each parameter with a\nlaid-out buffer, what to give and how far a struct may be filled.",
       "call": null,
       "operators": [],
       "properties": [],
@@ -7887,11 +7887,11 @@
             "ingame"
           ],
           "summary": "Room for a native to write into, given in place of a parameter it fills.",
-          "description": "What the native wrote comes back after its own result, in the order of the parameters. `kind` is\n`'int'` (the default), `'float'`, `'bool'`, `'vector3'`, `'entity'` (a handle comes back), or a\nnumber of 8-byte cells from 1 to 32 (a list of whole numbers comes back).",
+          "description": "What the native wrote comes back after its own result, in the order of the parameters. `kind` is\n`'int'` (the default), `'float'`, `'bool'`, `'vector3'`, `'entity'` (a handle comes back),\n`'guid'` (the same: a handle, for a weapon's GUID), or a number of 8-byte cells from 1 to 32 (a\nlist of whole numbers comes back).",
           "params": [
             {
               "name": "kind",
-              "type": "'int'|'float'|'bool'|'vector3'|'entity'|integer",
+              "type": "'int'|'float'|'bool'|'vector3'|'entity'|'guid'|integer",
               "optional": true,
               "variadic": false,
               "doc": "What the native writes; 'int' when left out."
@@ -7911,6 +7911,49 @@
             {
               "title": "Read the weapon a player holds into an out argument",
               "lua": "local readWeapon = InGameFunction(function()\n    local ped = Native.Player.PLAYER_PED_ID()\n    local ok, weapon = Native.Weapon.GET_CURRENT_PED_WEAPON(ped, Native.Out('int'), 1, false)\n    return weapon\nend)\n\nPlayer.OnSpawned(function(player)\n    print(player.Name, 'holds weapon', readWeapon:Run(player):Await())\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/natives.api.toml"
+        },
+        {
+          "id": "ref:function/Native.Struct",
+          "name": "Struct",
+          "sides": [
+            "server",
+            "ingame"
+          ],
+          "summary": "A struct for a native to read or fill, given in place of a pointer parameter.",
+          "description": "The game's script structs start with an 8-byte header (offset 0) and have their fields from\noffset 8; the call places the struct where the game expects it and makes the header the native\nreads. `size` is the struct's size in bytes, header included, 1 to 512. `class` is a class's\nhash (a number, or the name it is the hash of), only for a native whose reference lists the\nclasses it takes.\n\n`struct:Set(offset, kind, value)` sets a field and returns the struct; `struct:Get(offset, kind)`\nreads one: as set, or as the game left it after an awaited call (zero before one). `struct.Size`\nis its size. The kinds are `'int'`, `'float'`, `'bool'` (4 bytes each), `'byte'`, `'hash'` (4\nbytes; a name or a number), `'int64'`, `'vector3'` (12 bytes, a `Vector3`), `'entity'` (16\nbytes; a handle or an API object, a handle back) and `'string'` (the text and a zero byte).\n\nAn awaited call (and any call in an in-game function) updates the struct with what the game left\nin it, and also returns it in the parameter's place among the results. A struct can be filled only\nas far as the reference says for that parameter, never in a field that holds an address, and\nnot at all where the game only writes it.",
+          "params": [
+            {
+              "name": "size",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The struct's size in bytes, its header included: 1 to 512."
+            },
+            {
+              "name": "class",
+              "type": "integer|string",
+              "optional": true,
+              "variadic": false,
+              "doc": "The class the native asks for, by hash or name."
+            }
+          ],
+          "returns": [
+            {
+              "type": "romevi.native.Struct",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Find a point near a player and walk their ped to it",
+              "lua": "Command.Register('wander', function(player)\n    local point = Native.Struct(0x1C)\n    if not player.Native.Await.Misc._GET_RANDOM_POINT_NEAR_COORDS(player:GetPosition(), point) then\n        return\n    end\n    local walk = Native.Struct(0x78)\n    walk:Set(0x08, 'vector3', point:Get(0x08, 'vector3'))\n    walk:Set(0x18, 'float', 1.0)\n    player.Native.Task.TASK_FOLLOW_NAV_MESH_TO_COORD(player, walk)\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/natives.api.toml"
@@ -29550,7 +29593,7 @@
   "natives": {
     "source": "crates/romevi-natives/data/natives.tsv",
     "count": 6829,
-    "callable": 6802,
+    "callable": 6790,
     "fully_documented_rule": "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs (named, not refused), and every parameter and the result have a known type (no `Any`) and a real name (not a placeholder such as `p3`, `any0`, `b1` or `entity2`).",
     "fully_documented": 3894,
     "refused_names": [
@@ -30130,7 +30173,7 @@
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/ANIMSCRIPT.md",
         "examples": []
@@ -30294,7 +30337,7 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/ANIMSCRIPT.md",
         "examples": []
@@ -30322,7 +30365,7 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/ANIMSCRIPT.md",
         "examples": []
@@ -30350,7 +30393,7 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/ANIMSCRIPT.md",
         "examples": []
@@ -30378,7 +30421,7 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/ANIMSCRIPT.md",
         "examples": []
@@ -30406,7 +30449,7 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/ANIMSCRIPT.md",
         "examples": []
@@ -30434,7 +30477,7 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/ANIMSCRIPT.md",
         "examples": []
@@ -30650,7 +30693,7 @@
         "returns": "void",
         "confidence": "vise:proposed",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/ANIMSCRIPT.md",
         "examples": []
@@ -44772,7 +44815,7 @@
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/DATAFILE.md",
         "examples": []
@@ -45928,16 +45971,66 @@
           },
           {
             "name": "p18",
-            "type": "Any*"
+            "type": "Any*",
+            "buffer": "A struct the native reads: fill up to 0x60 bytes with `Native.Struct`. The native checks its class (size 0x60): the call makes it, give no class."
           }
         ],
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": "crash",
+        "refused": null,
+        "structs": [
+          {
+            "parameter": "p18",
+            "fields": [
+              {
+                "offset": 8,
+                "kind": "entity"
+              },
+              {
+                "offset": 24,
+                "kind": "vector3"
+              },
+              {
+                "offset": 40,
+                "kind": "vector3"
+              },
+              {
+                "offset": 56,
+                "kind": "vector3"
+              },
+              {
+                "offset": 72,
+                "kind": "int"
+              },
+              {
+                "offset": 76,
+                "kind": "int"
+              },
+              {
+                "offset": 80,
+                "kind": "int"
+              },
+              {
+                "offset": 84,
+                "kind": "int64",
+                "note": "8 bytes read together"
+              },
+              {
+                "offset": 92,
+                "kind": "float"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/ENTITY.md",
-        "examples": []
+        "examples": [
+          {
+            "title": "Attach the player's ped to their vehicle with physics",
+            "lua": "Command.Register('attachphys', function(player)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if not vehicle then return end\n    local args = Native.Struct(0x60)\n    args:Set(0x08, 'entity', vehicle)\n    player.Native.Entity.ATTACH_ENTITY_TO_ENTITY_PHYSICALLY(player, args)\nend)\n"
+          }
+        ]
       },
       {
         "id": "ref:native/CLEAR_ENTITY_LAST_DAMAGE_ENTITY",
@@ -62011,7 +62104,7 @@
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
@@ -65743,7 +65836,7 @@
         "returns": "Hash",
         "confidence": "vise:proposed",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -65763,7 +65856,7 @@
         "returns": "Hash",
         "confidence": "vise:proposed",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -65783,7 +65876,7 @@
         "returns": "Hash",
         "confidence": "vise:proposed",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -65803,7 +65896,7 @@
         "returns": "Hash",
         "confidence": "vise:proposed",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -65823,7 +65916,7 @@
         "returns": "Hash",
         "confidence": "vise:proposed",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -65843,7 +65936,7 @@
         "returns": "Hash",
         "confidence": "vise:proposed",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -65863,7 +65956,7 @@
         "returns": "Hash",
         "confidence": "vise:proposed",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -65883,7 +65976,7 @@
         "returns": "Hash",
         "confidence": "vise:proposed",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -65903,7 +65996,7 @@
         "returns": "Hash",
         "confidence": "vise:proposed",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -65923,7 +66016,7 @@
         "returns": "Hash",
         "confidence": "vise:proposed",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -71474,7 +71567,7 @@
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/INVENTORY.md",
         "examples": []
@@ -75837,7 +75930,8 @@
           },
           {
             "name": "outInfo",
-            "type": "Any"
+            "type": "Any*",
+            "buffer": "A struct the game writes: give `Native.Struct(size)` and read it with `Get`."
           },
           {
             "name": "anyIncidentState",
@@ -75848,9 +75942,47 @@
         "confidence": "vise:proposed",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "outInfo",
+            "fields": [
+              {
+                "offset": 8,
+                "kind": "int"
+              },
+              {
+                "offset": 24,
+                "kind": "vector3"
+              },
+              {
+                "offset": 40,
+                "kind": "vector3"
+              },
+              {
+                "offset": 56,
+                "kind": "vector3"
+              },
+              {
+                "offset": 72,
+                "kind": "int",
+                "note": "one int each from 0x48 to 0x64"
+              },
+              {
+                "offset": 104,
+                "kind": "byte",
+                "note": "one byte each from 0x68 to 0x6D"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/LAW.md",
-        "examples": []
+        "examples": [
+          {
+            "title": "Print the position of wanted incident 1",
+            "lua": "Command.Register('incidentinfo', function(player)\n    if not player then return end\n    local info = Native.Struct(0x6E)\n    local found = player.Native.Await.Law._GET_WANTED_INCIDENT_INFO(1, info, false)\n    if not found then return end\n    print(info:Get(0x08, 'int'), info:Get(0x18, 'vector3'))\nend)\n"
+          }
+        ]
       },
       {
         "id": "ref:native/_GET_WANTED_INCIDENT_RADIUS",
@@ -76509,16 +76641,84 @@
           },
           {
             "name": "ref1",
-            "type": "Any*"
+            "type": "Any*",
+            "buffer": "A struct the native reads: fill up to 0xA0 bytes with `Native.Struct`."
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
-        "refused": "crash",
+        "refused": null,
+        "structs": [
+          {
+            "parameter": "ref1",
+            "fields": [
+              {
+                "offset": 24,
+                "kind": "vector3"
+              },
+              {
+                "offset": 40,
+                "kind": "int"
+              },
+              {
+                "offset": 44,
+                "kind": "int64",
+                "note": "16 bytes read together, to 0x3B"
+              },
+              {
+                "offset": 60,
+                "kind": "entity"
+              },
+              {
+                "offset": 76,
+                "kind": "entity"
+              },
+              {
+                "offset": 92,
+                "kind": "entity"
+              },
+              {
+                "offset": 108,
+                "kind": "int"
+              },
+              {
+                "offset": 112,
+                "kind": "int"
+              },
+              {
+                "offset": 116,
+                "kind": "int"
+              },
+              {
+                "offset": 120,
+                "kind": "int"
+              },
+              {
+                "offset": 124,
+                "kind": "byte",
+                "note": "a 16-bit word: set it as two bytes"
+              },
+              {
+                "offset": 140,
+                "kind": "int"
+              },
+              {
+                "offset": 144,
+                "kind": "byte",
+                "note": "one byte each from 0x90 to 0x9F"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/LAW.md",
-        "examples": []
+        "examples": [
+          {
+            "title": "Make the player's ped report a crime at their position",
+            "lua": "Command.Register('reportnow', function(player)\n    if not player then return end\n    local crime = Native.Struct(0xA0)\n    crime:Set(0x18, 'vector3', player:GetPosition())\n    local result = player.Native.Await.Law._MAKE_PED_REPORT_CRIME(player, crime)\n    print(result)\nend)\n"
+          }
+        ]
       },
       {
         "id": "ref:native/_REGISTER_LAW_RECORD_CALLBACK",
@@ -76597,7 +76797,8 @@
           },
           {
             "name": "any1",
-            "type": "Any*"
+            "type": "Any*",
+            "buffer": "A struct the native reads: fill up to 0x50 bytes with `Native.Struct`. The field at 0x20 holds an address and stays empty."
           },
           {
             "name": "any2",
@@ -76607,10 +76808,69 @@
         "returns": "Any",
         "confidence": "vise:proposed",
         "aliases": [],
-        "refused": "crash",
+        "refused": null,
+        "structs": [
+          {
+            "parameter": "any1",
+            "fields": [
+              {
+                "offset": 8,
+                "kind": "int",
+                "note": "0: nothing is reported"
+              },
+              {
+                "offset": 12,
+                "kind": "entity"
+              },
+              {
+                "offset": 28,
+                "kind": "int",
+                "note": "0: nothing is reported"
+              },
+              {
+                "offset": 32,
+                "kind": "pointer",
+                "note": "a script array the game null-tests"
+              },
+              {
+                "offset": 40,
+                "kind": "vector3"
+              },
+              {
+                "offset": 56,
+                "kind": "float"
+              },
+              {
+                "offset": 60,
+                "kind": "float"
+              },
+              {
+                "offset": 64,
+                "kind": "byte"
+              },
+              {
+                "offset": 65,
+                "kind": "byte"
+              },
+              {
+                "offset": 66,
+                "kind": "byte"
+              },
+              {
+                "offset": 76,
+                "kind": "int"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/LAW.md",
-        "examples": []
+        "examples": [
+          {
+            "title": "Report a crime for the player's ped by id",
+            "lua": "Command.Register('reportid', function(player)\n    if not player then return end\n    -- The fields of this struct are unknown: the two ints are only set to nonzero values.\n    local crime = Native.Struct(0x50)\n    crime:Set(0x08, 'int', 1)\n    crime:Set(0x1C, 'int', 1)\n    local result = player.Native.Await.Law._REPORT_PED_CRIME_WITH_ID(player, crime, 1)\n    print(result)\nend)\n"
+          }
+        ]
       },
       {
         "id": "ref:native/_RESET_ENTITY_LAW_RECORD_TIMERS_FOR_FACTION",
@@ -82127,7 +82387,8 @@
           },
           {
             "name": "shape",
-            "type": "Any*"
+            "type": "Any*",
+            "buffer": "A struct the native reads: fill up to 0x70 bytes with `Native.Struct`. It needs a class, one of 0xD6B16E1E, 0x2E7790AD, 0x9227B471, 0xE62146FC, 0xCE2030E3, 0xED547FD8: `Native.Struct(size, class)`."
           },
           {
             "name": "unused2",
@@ -82137,10 +82398,88 @@
         "returns": "Hash",
         "confidence": "traced",
         "aliases": [],
-        "refused": "crash",
+        "refused": null,
+        "structs": [
+          {
+            "parameter": "shape",
+            "fields": [
+              {
+                "offset": 8,
+                "kind": "vector3",
+                "class": "0xD6B16E1E"
+              },
+              {
+                "offset": 24,
+                "kind": "float",
+                "class": "0xD6B16E1E"
+              },
+              {
+                "offset": 8,
+                "kind": "vector3",
+                "class": "0x2E7790AD"
+              },
+              {
+                "offset": 24,
+                "kind": "vector3",
+                "class": "0x2E7790AD"
+              },
+              {
+                "offset": 40,
+                "kind": "float",
+                "class": "0x2E7790AD"
+              },
+              {
+                "offset": 8,
+                "kind": "vector3",
+                "class": "0x9227B471"
+              },
+              {
+                "offset": 24,
+                "kind": "vector3",
+                "class": "0x9227B471"
+              },
+              {
+                "offset": 40,
+                "kind": "vector3",
+                "class": "0x9227B471"
+              },
+              {
+                "offset": 56,
+                "kind": "byte",
+                "class": "0x9227B471"
+              },
+              {
+                "offset": 8,
+                "kind": "vector3",
+                "class": "0xE62146FC"
+              },
+              {
+                "offset": 24,
+                "kind": "vector3",
+                "class": "0xE62146FC"
+              },
+              {
+                "offset": 40,
+                "kind": "float",
+                "class": "0xE62146FC"
+              },
+              {
+                "offset": 8,
+                "kind": "int",
+                "class": "0xCE2030E3",
+                "note": "a handle the game looks up"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
-        "examples": []
+        "examples": [
+          {
+            "title": "Create a script area around the player",
+            "lua": "Command.Register('makearea', function(player)\n    if not player then return end\n    local pos = player:GetPosition()\n    local shape = Native.Struct(0x70, 0xD6B16E1E)\n    shape:Set(0x08, 'vector3', pos)\n    shape:Set(0x18, 'float', 25.0)\n    local result = player.Native.Await.Misc._CREATE_SCRIPT_AREA(0, shape, 0)\n    print(result)\nend)\n"
+          }
+        ]
       },
       {
         "id": "ref:native/_CREATE_SNAPSHOT_OF_COMPOUND",
@@ -84336,6 +84675,39 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "outData",
+            "fields": [
+              {
+                "offset": 0,
+                "kind": "vector3",
+                "note": "16 bytes stored at once (aligned)"
+              },
+              {
+                "offset": 16,
+                "kind": "vector3",
+                "note": "16 bytes stored at once (aligned)"
+              },
+              {
+                "offset": 32,
+                "kind": "float"
+              },
+              {
+                "offset": 36,
+                "kind": "int"
+              },
+              {
+                "offset": 40,
+                "kind": "int64"
+              },
+              {
+                "offset": 48,
+                "kind": "int64"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -87082,16 +87454,37 @@
           },
           {
             "name": "outCoords",
-            "type": "Any*"
+            "type": "Any*",
+            "buffer": "A struct the game writes: give `Native.Struct(size)` and read it with `Get`."
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
-        "refused": "crash",
+        "refused": null,
+        "structs": [
+          {
+            "parameter": "outCoords",
+            "fields": [
+              {
+                "offset": 8,
+                "kind": "vector3"
+              },
+              {
+                "offset": 24,
+                "kind": "float"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
-        "examples": []
+        "examples": [
+          {
+            "title": "Print a random point near the player",
+            "lua": "Command.Register('randompoint', function(player)\n    if not player then return end\n    local out = Native.Struct(0x1C)\n    local ok = player.Native.Await.Misc._GET_RANDOM_POINT_NEAR_COORDS(player:GetPosition(), out)\n    if not ok then return end\n    print(out:Get(0x08, 'vector3'))\nend)\n"
+          }
+        ]
       },
       {
         "id": "ref:native/_GET_REAL_ESTATE_ACTIVATION_HASHES",
@@ -92405,16 +92798,95 @@
           },
           {
             "name": "shape",
-            "type": "Any*"
+            "type": "Any*",
+            "buffer": "A struct the native reads: fill up to 0x70 bytes with `Native.Struct`. It needs a class, one of 0xD6B16E1E, 0x2E7790AD, 0x9227B471, 0xE62146FC, 0xCE2030E3, 0xED547FD8: `Native.Struct(size, class)`."
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
-        "refused": "crash",
+        "refused": null,
+        "structs": [
+          {
+            "parameter": "shape",
+            "fields": [
+              {
+                "offset": 8,
+                "kind": "vector3",
+                "class": "0xD6B16E1E"
+              },
+              {
+                "offset": 24,
+                "kind": "float",
+                "class": "0xD6B16E1E"
+              },
+              {
+                "offset": 8,
+                "kind": "vector3",
+                "class": "0x2E7790AD"
+              },
+              {
+                "offset": 24,
+                "kind": "vector3",
+                "class": "0x2E7790AD"
+              },
+              {
+                "offset": 40,
+                "kind": "float",
+                "class": "0x2E7790AD"
+              },
+              {
+                "offset": 8,
+                "kind": "vector3",
+                "class": "0x9227B471"
+              },
+              {
+                "offset": 24,
+                "kind": "vector3",
+                "class": "0x9227B471"
+              },
+              {
+                "offset": 40,
+                "kind": "vector3",
+                "class": "0x9227B471"
+              },
+              {
+                "offset": 56,
+                "kind": "byte",
+                "class": "0x9227B471"
+              },
+              {
+                "offset": 8,
+                "kind": "vector3",
+                "class": "0xE62146FC"
+              },
+              {
+                "offset": 24,
+                "kind": "vector3",
+                "class": "0xE62146FC"
+              },
+              {
+                "offset": 40,
+                "kind": "float",
+                "class": "0xE62146FC"
+              },
+              {
+                "offset": 8,
+                "kind": "int",
+                "class": "0xCE2030E3",
+                "note": "a handle the game looks up"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
-        "examples": []
+        "examples": [
+          {
+            "title": "Create a script area and make it larger",
+            "lua": "Command.Register('reshapearea', function(player)\n    if not player then return end\n    local pos = player:GetPosition()\n    local shape = Native.Struct(0x70, 0xD6B16E1E)\n    shape:Set(0x08, 'vector3', pos)\n    shape:Set(0x18, 'float', 25.0)\n    local area = player.Native.Await.Misc._CREATE_SCRIPT_AREA(0, shape, 0)\n    shape:Set(0x18, 'float', 50.0)\n    local result = player.Native.Await.Misc._SET_SCRIPT_AREA_SHAPE(area, shape)\n    print(result)\nend)\n"
+          }
+        ]
       },
       {
         "id": "ref:native/_SET_STATE_FLAG_OF_CONTENT_LOCATION",
@@ -93163,7 +93635,7 @@
         "params": [
           {
             "name": "text",
-            "type": "Any*"
+            "type": "ScriptString"
           },
           {
             "name": "outText",
@@ -93177,10 +93649,16 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": "crash",
+        "refused": null,
+        "limit": "A resource may not give `bufferSize` less than 1 or more than 512: the game writes that many bytes into the buffer it is given.",
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
-        "examples": []
+        "examples": [
+          {
+            "title": "Copy a string into a text label",
+            "lua": "Command.Register('textlabel', function(player)\n    if not player then return end\n    local out = Native.Struct(16)\n    player.Native.Await.Misc._STRING_TO_TEXT_LABEL('hello', out, 16)\n    print(out:Get(0, 'string'))\nend)\n"
+          }
+        ]
       },
       {
         "id": "ref:native/_SUBMIT_LOCATION_REQUEST",
@@ -129839,16 +130317,57 @@
           },
           {
             "name": "any1",
-            "type": "Any*"
+            "type": "Any*",
+            "buffer": "A struct the native reads: fill up to 0x48 bytes with `Native.Struct`. The native checks its class (size 0x40): the call makes it, give no class."
           }
         ],
         "returns": "int",
         "confidence": "traced",
         "aliases": [],
-        "refused": "crash",
+        "refused": null,
+        "structs": [
+          {
+            "parameter": "any1",
+            "fields": [
+              {
+                "offset": 8,
+                "kind": "entity"
+              },
+              {
+                "offset": 24,
+                "kind": "vector3"
+              },
+              {
+                "offset": 40,
+                "kind": "vector3"
+              },
+              {
+                "offset": 56,
+                "kind": "int"
+              },
+              {
+                "offset": 60,
+                "kind": "int"
+              },
+              {
+                "offset": 64,
+                "kind": "float"
+              },
+              {
+                "offset": 68,
+                "kind": "float"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/PHYSICS.md",
-        "examples": []
+        "examples": [
+          {
+            "title": "Constrain the player's ped to their vehicle",
+            "lua": "Command.Register('constrain', function(player)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if not vehicle then return end\n    local args = Native.Struct(0x48)\n    args:Set(0x08, 'entity', vehicle)\n    local result = player.Native.Await.Physics._CONSTRAIN_ENTITY_TO_ENTITY(player, args)\n    print(result)\nend)\n"
+          }
+        ]
       },
       {
         "id": "ref:native/_GET_MATERIAL_ID_FROM_BOUND_HANDLE",
@@ -130908,7 +131427,8 @@
           },
           {
             "name": "outData",
-            "type": "Any*"
+            "type": "Any*",
+            "buffer": "A struct the game writes: give `Native.Struct(size)` and read it with `Get`."
           }
         ],
         "returns": "void",
@@ -130916,10 +131436,31 @@
         "aliases": [
           "_GET_WITNESS_INFO_FOR_PED"
         ],
-        "refused": "crash",
+        "refused": null,
+        "structs": [
+          {
+            "parameter": "outData",
+            "fields": [
+              {
+                "offset": 24,
+                "kind": "vector3"
+              },
+              {
+                "offset": 40,
+                "kind": "byte",
+                "note": "the game writes fields from here to 0x9A, not yet told apart"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
-        "examples": []
+        "examples": [
+          {
+            "title": "Print the position the game wrote for ragdoll control",
+            "lua": "Command.Register('ragdollctl', function(player)\n    if not player then return end\n    local data = Native.Struct(0x9B)\n    player.Native.Await.Player.GIVE_PLAYER_RAGDOLL_CONTROL(player, data)\n    print(data:Get(0x18, 'vector3'))\nend)\n"
+          }
+        ]
       },
       {
         "id": "ref:native/IS_PLAYER_BEING_ARRESTED",
@@ -131309,16 +131850,84 @@
         "params": [
           {
             "name": "ref0",
-            "type": "Any*"
+            "type": "Any*",
+            "buffer": "A struct the native reads: fill up to 0xA0 bytes with `Native.Struct`."
           }
         ],
         "returns": "void",
         "confidence": "corroborated",
         "aliases": [],
-        "refused": "crash",
+        "refused": null,
+        "structs": [
+          {
+            "parameter": "ref0",
+            "fields": [
+              {
+                "offset": 24,
+                "kind": "vector3"
+              },
+              {
+                "offset": 40,
+                "kind": "int"
+              },
+              {
+                "offset": 44,
+                "kind": "int64",
+                "note": "16 bytes read together, to 0x3B"
+              },
+              {
+                "offset": 60,
+                "kind": "entity"
+              },
+              {
+                "offset": 76,
+                "kind": "entity"
+              },
+              {
+                "offset": 92,
+                "kind": "entity"
+              },
+              {
+                "offset": 108,
+                "kind": "int"
+              },
+              {
+                "offset": 112,
+                "kind": "int"
+              },
+              {
+                "offset": 116,
+                "kind": "int"
+              },
+              {
+                "offset": 120,
+                "kind": "int"
+              },
+              {
+                "offset": 124,
+                "kind": "byte",
+                "note": "a 16-bit word: set it as two bytes"
+              },
+              {
+                "offset": 140,
+                "kind": "int"
+              },
+              {
+                "offset": 144,
+                "kind": "byte",
+                "note": "one byte each from 0x90 to 0x9F"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
-        "examples": []
+        "examples": [
+          {
+            "title": "Report a crime at the position of the player",
+            "lua": "Command.Register('reportcrime', function(player)\n    if not player then return end\n    local crime = Native.Struct(0xA0)\n    crime:Set(0x18, 'vector3', player:GetPosition())\n    player.Native.Player.REPORT_CRIME(crime)\nend)\n"
+          }
+        ]
       },
       {
         "id": "ref:native/REPORT_POLICE_SPOTTED_PLAYER",
@@ -158411,7 +159020,7 @@
         "returns": "Hash",
         "confidence": "xbox-abi-reviewed",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/SYSTEM.md",
         "examples": []
@@ -161682,16 +162291,80 @@
           },
           {
             "name": "args",
-            "type": "Any*"
+            "type": "Any*",
+            "buffer": "A struct the native reads: fill up to 0x78 bytes with `Native.Struct`. The field at 0x70 holds an address and stays empty."
           }
         ],
         "returns": "void",
         "confidence": "corroborated",
         "aliases": [],
-        "refused": "crash",
+        "refused": null,
+        "structs": [
+          {
+            "parameter": "args",
+            "fields": [
+              {
+                "offset": 8,
+                "kind": "vector3"
+              },
+              {
+                "offset": 24,
+                "kind": "float"
+              },
+              {
+                "offset": 28,
+                "kind": "int"
+              },
+              {
+                "offset": 32,
+                "kind": "int",
+                "note": "0, or below -1: the task is not given"
+              },
+              {
+                "offset": 36,
+                "kind": "float"
+              },
+              {
+                "offset": 40,
+                "kind": "int",
+                "note": "flags"
+              },
+              {
+                "offset": 44,
+                "kind": "float"
+              },
+              {
+                "offset": 52,
+                "kind": "entity"
+              },
+              {
+                "offset": 72,
+                "kind": "vector3"
+              },
+              {
+                "offset": 88,
+                "kind": "float"
+              },
+              {
+                "offset": 92,
+                "kind": "entity"
+              },
+              {
+                "offset": 112,
+                "kind": "pointer",
+                "note": "a script array the game null-tests"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/TASK.md",
-        "examples": []
+        "examples": [
+          {
+            "title": "Walk the player 10 meters ahead",
+            "lua": "Command.Register('walkahead', function(player)\n    if not player then return end\n    local pos = player:GetPosition()\n    local args = Native.Struct(0x78)\n    args:Set(0x08, 'vector3', Vector3(pos.x + 10.0, pos.y, pos.z))\n    args:Set(0x18, 'float', 1.0)\n    args:Set(0x20, 'int', -1)\n    player.Native.Task.TASK_FOLLOW_NAV_MESH_TO_COORD(player, args)\nend)\n"
+          }
+        ]
       },
       {
         "id": "ref:native/TASK_FOLLOW_PAVEMENT_TO_COORD",
@@ -196145,7 +196818,9 @@
           },
           {
             "name": "weaponGuid",
-            "type": "InventoryGuid*"
+            "type": "InventoryGuid*",
+            "buffer": "A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).",
+            "guid": true
           },
           {
             "name": "ammo",
@@ -196158,7 +196833,12 @@
         "refused": null,
         "fully_documented": true,
         "docs_page": "docs/natives/WEAPON.md",
-        "examples": []
+        "examples": [
+          {
+            "title": "Set the ammo in the clip of the current weapon",
+            "lua": "Command.Register('clipammo', function(player)\n    if not player then return end\n    local has, weapon = player.Native.Await.Weapon._GET_CURRENT_PED_WEAPON_GUID(player, Native.Out('guid'))\n    if not has then return end\n    local result = player.Native.Await.Weapon.SET_AMMO_IN_CLIP(player, weapon, 10)\n    print(result)\nend)\n"
+          }
+        ]
       },
       {
         "id": "ref:native/SET_CURRENT_PED_VEHICLE_WEAPON",
@@ -196840,7 +197520,9 @@
           },
           {
             "name": "guid",
-            "type": "Any"
+            "type": "InventoryGuid*",
+            "buffer": "A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).",
+            "guid": true
           }
         ],
         "returns": "BOOL",
@@ -196849,7 +197531,12 @@
         "refused": null,
         "fully_documented": false,
         "docs_page": "docs/natives/WEAPON.md",
-        "examples": []
+        "examples": [
+          {
+            "title": "Print whether the player's ped can equip the current weapon",
+            "lua": "Command.Register('canequip', function(player)\n    if not player then return end\n    local has, weapon = player.Native.Await.Weapon._GET_CURRENT_PED_WEAPON_GUID(player, Native.Out('guid'))\n    if not has then return end\n    local result = player.Native.Await.Weapon._CAN_PED_EQUIP_WEAPON_GUID(player, weapon)\n    print(result)\nend)\n"
+          }
+        ]
       },
       {
         "id": "ref:native/_CAN_WEAPON_GUID_ACCEPT_COMPONENT",
@@ -197763,7 +198450,7 @@
           },
           {
             "name": "outGuid",
-            "type": "Any"
+            "type": "InventoryGuid*"
           }
         ],
         "returns": "void",
@@ -198833,7 +199520,9 @@
           },
           {
             "name": "guid",
-            "type": "Any"
+            "type": "InventoryGuid*",
+            "buffer": "A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).",
+            "guid": true
           }
         ],
         "returns": "BOOL",
@@ -198842,7 +199531,12 @@
         "refused": null,
         "fully_documented": false,
         "docs_page": "docs/natives/WEAPON.md",
-        "examples": []
+        "examples": [
+          {
+            "title": "Reload the current weapon of the player's ped",
+            "lua": "Command.Register('reloadguid', function(player)\n    if not player then return end\n    local has, weapon = player.Native.Await.Weapon._GET_CURRENT_PED_WEAPON_GUID(player, Native.Out('guid'))\n    if not has then return end\n    local result = player.Native.Await.Weapon._RELOAD_PED_WEAPON_BY_GUID(player, weapon)\n    print(result)\nend)\n"
+          }
+        ]
       },
       {
         "id": "ref:native/_REMOVE_ALL_PED_AMMO",
@@ -198953,7 +199647,9 @@
           },
           {
             "name": "weaponGuid",
-            "type": "InventoryGuid*"
+            "type": "InventoryGuid*",
+            "buffer": "A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).",
+            "guid": true
           },
           {
             "name": "removeReason",
@@ -198966,7 +199662,12 @@
         "refused": null,
         "fully_documented": true,
         "docs_page": "docs/natives/WEAPON.md",
-        "examples": []
+        "examples": [
+          {
+            "title": "Remove the current weapon from the player's ped",
+            "lua": "Command.Register('removeguid', function(player)\n    if not player then return end\n    local has, weapon = player.Native.Await.Weapon._GET_CURRENT_PED_WEAPON_GUID(player, Native.Out('guid'))\n    if not has then return end\n    local result = player.Native.Await.Weapon._REMOVE_WEAPON_FROM_PED_BY_GUID(player, weapon, 0)\n    print(result)\nend)\n"
+          }
+        ]
       },
       {
         "id": "ref:native/_REMOVE_WEAPON_OBJECT_COMPONENT",
@@ -199171,7 +199872,7 @@
         "returns": "BOOL",
         "confidence": "vise:proposed",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/WEAPON.md",
         "examples": []

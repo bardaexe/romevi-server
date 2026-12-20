@@ -5,6 +5,7 @@
 
 use super::call::RESULT_CELLS;
 use super::kinds::{Kind, Native, Parameter};
+use super::layout::parse_column;
 use super::search::squash;
 use std::{collections::HashMap, sync::LazyLock};
 
@@ -58,9 +59,10 @@ fn read_line(line: &'static str, bad: &dyn Fn(&str) -> String) -> Result<Native,
         parameters,
         aliases,
         flags,
+        layouts,
     ] = fields[..]
     else {
-        return Err(bad("nine columns are expected"));
+        return Err(bad("ten columns are expected"));
     };
     let hash = u64::from_str_radix(hash, 16).map_err(|_| bad("the hash"))?;
     let offset = u64::from_str_radix(offset, 16).map_err(|_| bad("the handler"))?;
@@ -73,10 +75,13 @@ fn read_line(line: &'static str, bad: &dyn Fn(&str) -> String) -> Result<Native,
                 name,
                 written,
                 kind: Kind::of(written),
+                layout: None,
             })
         })
-        .collect::<Option<Vec<_>>>()
+        .collect::<Option<Vec<Parameter>>>()
         .ok_or_else(|| bad("a parameter"))?;
+    let mut parameters = parameters;
+    give_layouts(&mut parameters, layouts, bad)?;
     let (kind, cells) = match returns.split_once('/') {
         Some((kind, cells)) => (kind, Some(cells.parse().map_err(|_| bad("the result"))?)),
         None => (returns, None),
@@ -100,6 +105,32 @@ fn read_line(line: &'static str, bad: &dyn Fn(&str) -> String) -> Result<Native,
         aliases,
         denied: flags == "deny",
     })
+}
+
+/// The layout column's entries given to their parameters: a name the native lacks, a parameter
+/// that is not a pointer, or one named twice is refused.
+fn give_layouts(
+    parameters: &mut [Parameter],
+    column: &str,
+    bad: &dyn Fn(&str) -> String,
+) -> Result<(), String> {
+    for (name, layout) in parse_column(column).map_err(|why| bad(&format!("the layout: {why}")))? {
+        let parameter = parameters
+            .iter_mut()
+            .find(|parameter| parameter.name == name)
+            .ok_or_else(|| {
+                bad(&format!(
+                    "the layout names `{name}`, which it does not take"
+                ))
+            })?;
+        if !matches!(parameter.kind, Kind::Pointer(_)) {
+            return Err(bad(&format!("the layout of `{name}`: not a pointer")));
+        }
+        if parameter.layout.replace(layout).is_some() {
+            return Err(bad(&format!("the layout names `{name}` twice")));
+        }
+    }
+    Ok(())
 }
 
 pub(super) static SOURCE: &str = include_str!("../data/natives.tsv");

@@ -192,7 +192,7 @@ impl<'a, 'r> Check<'a, 'r> {
             return;
         }
         if let Some(class) = class {
-            if class == "Native" && name != "Out" {
+            if class == "Native" && name != "Out" && name != "Struct" {
                 self.native_global(at);
                 return;
             }

@@ -179,7 +179,9 @@ pub fn fault_checked(
 /// Only on the game's script thread, inside the framework's script scope, with the cells this
 /// native expects; `args` and `results` are aligned to 16 bytes, and every pointer among the
 /// cells points to memory that lives through the call and is large enough for what the native
-/// reads or writes there.
+/// reads or writes there, placed where the native expects it (a script object's address is 8
+/// past a 16-byte boundary, since the game loads its vectors with aligned instructions), with
+/// the class header the native reads at offset 0 when it reads one.
 pub unsafe fn invoke(
     image: &Image,
     id: u64,

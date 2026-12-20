@@ -6,7 +6,8 @@
 -- (their own files, which the server runs too). It runs in each resource's Lua state in a
 -- player's game, after class.lua and those files; classes/ingamefunction.rs (`load_game`) runs it.
 --
--- The game's primitives (ingame/game.rs): nativeInvoke(hash, ...) -> true, results... or
+-- The game's primitives (ingame/game.rs): structGet(hex, size, offset, kind) -> value or nil,
+-- why (Native.Struct's Get); nativeInvoke(hash, ...) -> true, results... or
 -- false, why; keyCode(key) -> code or nil, why; keyState(which, code); report(data) -> boolean;
 -- currentTask(); onMessage(task, fn); nuiSend(data); nuiFocus(focus, cursor);
 -- nuiCallback(name, fn). The runner calls P.inward and P.outward on what crosses (5.4), and
@@ -20,6 +21,7 @@ local pack, unpack, mathtype = table.pack, table.unpack, math.type
 local HANDLE = { __name = 'handle' }
 local guids = setmetatable({}, { __mode = 'k' })   -- handle -> guid
 local byGuid = setmetatable({}, { __mode = 'v' })  -- guid -> handle
+local structs = setmetatable({}, { __mode = 'k' }) -- Native.Struct -> its state (below)
 HANDLE.__tostring = function(handle) return 'Handle ' .. guids[handle] end
 HANDLE.__index = function()
     api.Fail("a handle is the game's own value for an entity: give it to a native")
@@ -64,6 +66,9 @@ local function outward(value, where, depth, seen)
         if guids[value] then
             api.Fail("%s: a handle means nothing outside this game; send what you need of it, such as a position", where)
         end
+        if structs[value] then
+            api.Fail('%s: a Native.Struct is for natives; send what you need of it with Get', where)
+        end
         local name = api.ClassOf(value)
         if name then
             local convert = api.ToJson[name]
@@ -94,15 +99,99 @@ function P.sending(value, where) return outward(value, where, 0, {}) end
 
 local OUT = { __name = 'Native.Out' }
 OUT.__tostring = function(out) return ("Native.Out('%s')"):format(tostring(out[1])) end
-local KINDS = { int = true, float = true, bool = true, vector3 = true, entity = true }
+local KINDS = { int = true, float = true, bool = true, vector3 = true, entity = true, guid = true }
 local outs = setmetatable({}, { __mode = 'k' })
+
+-- Structs (Native.Struct): a struct's size, class, the bytes the game left in it (hex) and the
+-- fields set since, in order. Packing and reading are the natives table's (P.structGet, and the
+-- call's own checks), as on the server.
+local STRUCT = { __name = 'Native.Struct' }
+local MAX_STRUCT = 512
+local WIDTHS = { int = 4, float = 4, bool = 4, byte = 1, hash = 4, int64 = 8, vector3 = 12, entity = 16 }
+
+local function fieldOf(where, struct, offset, kind)
+    local found = structs[struct]
+    if not found then api.Fail('%s: call it with a colon: struct:%s(...)', where, where:match('%w+$')) end
+    if mathtype(offset) ~= 'integer' or offset < 0 or offset >= found.size then
+        api.Fail('%s: argument 1 (offset) must be a whole number from 0 to %d, not %s', where,
+            found.size - 1, tostring(offset))
+    end
+    if not (WIDTHS[kind] or kind == 'string') then
+        api.Fail("%s: argument 2 (kind) must be 'int', 'float', 'bool', 'byte', 'hash', 'int64', 'vector3', 'entity' or 'string', not %s",
+            where, tostring(kind))
+    end
+    return found
+end
+
+local function settable(kind, value)
+    if kind == 'int' or kind == 'byte' or kind == 'int64' then return mathtype(value) == 'integer' end
+    if kind == 'float' then return type(value) == 'number' end
+    if kind == 'bool' then return type(value) == 'boolean' end
+    if kind == 'hash' then return mathtype(value) == 'integer' or type(value) == 'string' end
+    if kind == 'vector3' then return api.Is(value, 'Vector3') end
+    if kind == 'string' then return type(value) == 'string' end
+    return value == nil or guids[value] ~= nil
+end
+
+function STRUCT.Set(struct, offset, kind, value)
+    local found = fieldOf('Native.Struct.Set', struct, offset, kind)
+    if not settable(kind, value) then
+        api.Fail('Native.Struct.Set: argument 3 (value) is not a %s field\'s value: %s', kind, tostring(value))
+    end
+    local width = WIDTHS[kind] or #value + 1
+    if offset + width > found.size then
+        api.Fail('Native.Struct.Set: a %d-byte %s at %d is past the struct\'s %d bytes', width, kind,
+            offset, found.size)
+    end
+    found.set[#found.set + 1] = { offset = offset, kind = kind, value = value }
+    return struct
+end
+
+function STRUCT.Get(struct, offset, kind)
+    local found = fieldOf('Native.Struct.Get', struct, offset, kind)
+    for i = #found.set, 1, -1 do
+        local field = found.set[i]
+        if field.offset == offset and field.kind == kind then return field.value end
+    end
+    local value, why = P.structGet(found.bytes, found.size, offset, kind)
+    if why then api.Fail('Native.Struct.Get: %s', why) end
+    if kind == 'entity' then return value and handle(value) or nil end
+    if kind == 'vector3' then return api.Vector(3, value.x, value.y, value.z) end
+    return value
+end
+
+STRUCT.__index = function(struct, key)
+    if key == 'Size' then return structs[struct].size end
+    if key == 'Set' or key == 'Get' then return STRUCT[key] end
+    api.Fail("Native.Struct has no '%s'", tostring(key))
+end
+STRUCT.__newindex = function() api.Fail('Native.Struct is changed with Set') end
+STRUCT.__tostring = function(struct) return ('Native.Struct(%d)'):format(structs[struct].size) end
+
+local function structWire(found)
+    local set
+    for i = 1, #found.set do
+        local field = found.set[i]
+        local value = field.value
+        if field.kind == 'entity' then
+            value = value == nil and false or { handle = guids[value] }
+        elseif field.kind == 'vector3' then
+            value = { x = value.x, y = value.y, z = value.z }
+        end
+        set = set or {}
+        set[i] = { field.offset, field.kind, value }
+    end
+    return { struct = { size = found.size, class = found.class, bytes = found.bytes, set = set } }
+end
 
 local function argument(value, where, index)
     if type(value) ~= 'table' then return value end
     local kind = outs[value]
     if kind then return { out = kind } end
+    local found = structs[value]
+    if found then return structWire(found) end
     local guid = guids[value]
-    if guid then return guid end
+    if guid then return { handle = guid } end
     if api.Is(value, 'Vector3') or api.Is(value, 'Vector4') then
         return { x = value.x, y = value.y, z = value.z }
     end
@@ -111,8 +200,15 @@ local function argument(value, where, index)
     return value
 end
 
-local function result(value)
+-- A result as a script sees it; `given` is the structs the call was given, in order.
+local function result(value, given)
     if type(value) == 'string' then return handle(value) end
+    if type(value) == 'table' and type(value.struct) == 'string' and given[1] then
+        local struct = table.remove(given, 1)
+        local found = structs[struct]
+        found.bytes, found.set = value.struct, {}
+        return struct
+    end
     if type(value) == 'table' and type(value.x) == 'number' and type(value.y) == 'number'
         and type(value.z) == 'number' then
         return api.Vector(3, value.x, value.y, value.z)
@@ -123,10 +219,14 @@ end
 local function call(hash, where, ...)
     local n = select('#', ...)
     local args = { ... }
-    for i = 1, n do args[i] = argument(args[i], where, i) end
+    local given = {}
+    for i = 1, n do
+        if structs[args[i]] then given[#given + 1] = args[i] end
+        args[i] = argument(args[i], where, i)
+    end
     local answer = pack(P.nativeInvoke(hash, unpack(args, 1, n)))
     if not answer[1] then api.Fail('%s', answer[2]) end
-    for i = 2, answer.n do answer[i] = result(answer[i]) end
+    for i = 2, answer.n do answer[i] = result(answer[i], given) end
     return unpack(answer, 2, answer.n)
 end
 
@@ -163,7 +263,7 @@ end
 
 local Native = api.Group('Native', {
     missing = function(key)
-        if type(key) ~= 'string' or key:lower() == 'out' then return nil end
+        if type(key) ~= 'string' or key:lower() == 'out' or key:lower() == 'struct' then return nil end
         if P.nativeDomain(key) then return domain(key) end
         api.Fail('%s', P.noDomain(key))
     end,
@@ -173,11 +273,24 @@ Native:Function('Out', function(kind)
     if kind == nil then kind = 'int' end
     if mathtype(kind) == 'float' and kind == math.floor(kind) then kind = math.tointeger(kind) end
     if not (KINDS[kind] or (mathtype(kind) == 'integer' and kind >= 1 and kind <= 32)) then
-        api.Fail("Native.Out: argument 1 (kind) must be 'int', 'float', 'bool', 'vector3', 'entity' or a number of cells from 1 to 32, not %s", tostring(kind))
+        api.Fail("Native.Out: argument 1 (kind) must be 'int', 'float', 'bool', 'vector3', 'entity', 'guid' or a number of cells from 1 to 32, not %s", tostring(kind))
     end
     local out = setmetatable({ kind }, OUT)
     outs[out] = kind
     return out
+end)
+
+Native:Function('Struct', function(size, class)
+    if mathtype(size) ~= 'integer' or size < 1 or size > MAX_STRUCT then
+        api.Fail('Native.Struct: argument 1 (size) must be a whole number from 1 to %d, not %s',
+            MAX_STRUCT, tostring(size))
+    end
+    if class ~= nil and mathtype(class) ~= 'integer' and type(class) ~= 'string' then
+        api.Fail('Native.Struct: argument 2 (class) must be a hash or a name, not %s', tostring(class))
+    end
+    local struct = setmetatable({}, STRUCT)
+    structs[struct] = { size = size, class = class, set = {} }
+    return struct
 end)
 
 -- Thread, Timer, Resource ------------------------------------------------------------------

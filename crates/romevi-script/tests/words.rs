@@ -765,7 +765,7 @@ fn check_lua(api: &Api, code: &str) -> Vec<String> {
             } else if head == "Native" {
                 if punct(tokens.get(index + 1), ".") {
                     match name(tokens.get(index + 2)) {
-                        Some("Out") => {}
+                        Some("Out" | "Struct") => {}
                         Some(_) if side == Side::Server => problems.push(
                             "`Native.<Domain>` runs only in an in-game function; on the server \
                              it is `player.Native.<Domain>`"

@@ -38,6 +38,21 @@ Player.OnSpawned(function(player)
 end)
 '''
 
+[["ref:function/Native.Struct"]]
+title = "Find a point near a player and walk their ped to it"
+lua = '''
+Command.Register('wander', function(player)
+    local point = Native.Struct(0x1C)
+    if not player.Native.Await.Misc._GET_RANDOM_POINT_NEAR_COORDS(player:GetPosition(), point) then
+        return
+    end
+    local walk = Native.Struct(0x78)
+    walk:Set(0x08, 'vector3', point:Get(0x08, 'vector3'))
+    walk:Set(0x18, 'float', 1.0)
+    player.Native.Task.TASK_FOLLOW_NAV_MESH_TO_COORD(player, walk)
+end)
+'''
+
 [["ref:property/Player.Native"]]
 title = "Set a player's armour and read their health in their game"
 lua = '''

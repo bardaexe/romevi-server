@@ -1,0 +1,529 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! Pointer parameters with a layout: placement, structs a resource fills, class headers,
+//! GUIDs, and what comes back. Stand-in handlers read the buffers the way the game's do.
+
+use super::structs::to_hex;
+use super::*;
+use serde_json::{Value, json};
+
+/// The layouts of the table (`tools/natives/layouts.tsv`), as the layout audit and the hand
+/// reading found them (docs/design/NATIVES-TRACED.md, batch "native buffers"). A new row
+/// fails this list, so that it is looked at.
+const LAYOUTS: [(&str, &str, &str); 15] = [
+    ("TASK_FOLLOW_NAV_MESH_TO_COORD", "args", "at8,in78,ptr70"),
+    (
+        "ATTACH_ENTITY_TO_ENTITY_PHYSICALLY",
+        "p18",
+        "at8,in60,size60",
+    ),
+    ("_CONSTRAIN_ENTITY_TO_ENTITY", "any1", "at8,in48,size40"),
+    ("_REPORT_PED_CRIME_WITH_ID", "any1", "at8,in50,ptr20"),
+    ("REPORT_CRIME", "ref0", "at8,ina0"),
+    ("_MAKE_PED_REPORT_CRIME", "ref1", "at8,ina0"),
+    (
+        "_CREATE_SCRIPT_AREA",
+        "shape",
+        "at8,in70,classD6B16E1E|2E7790AD|9227B471|E62146FC|CE2030E3|ED547FD8",
+    ),
+    (
+        "_SET_SCRIPT_AREA_SHAPE",
+        "shape",
+        "at8,in70,classD6B16E1E|2E7790AD|9227B471|E62146FC|CE2030E3|ED547FD8",
+    ),
+    ("GIVE_PLAYER_RAGDOLL_CONTROL", "outData", "at8"),
+    ("_GET_RANDOM_POINT_NEAR_COORDS", "outCoords", "at8"),
+    ("_GET_WANTED_INCIDENT_INFO", "outInfo", "at8"),
+    ("SET_AMMO_IN_CLIP", "weaponGuid", "in10"),
+    ("_CAN_PED_EQUIP_WEAPON_GUID", "guid", "in10"),
+    ("_RELOAD_PED_WEAPON_BY_GUID", "guid", "in10"),
+    // Found by the audit beyond the plan's list: the same GUID reader (`+0x10FF7B0`).
+    ("_REMOVE_WEAPON_FROM_PED_BY_GUID", "weaponGuid", "in10"),
+];
+
+const SPHERE: u32 = 0xD6B1_6E1E;
+const GUID: &str = "000000000000000A000000000000000B";
+
+fn named(name: &str) -> &'static Native {
+    table().find(name).unwrap_or_else(|| panic!("{name}"))
+}
+
+/// The wire for `native`, every argument plain but parameter `at`, which is `value`.
+fn wire_with(native: &Native, at: usize, value: Value) -> Vec<Value> {
+    native
+        .parameters
+        .iter()
+        .enumerate()
+        .map(|(index, parameter)| match parameter.kind {
+            _ if index == at => value.clone(),
+            Kind::Guid | Kind::Pointer(_) => Value::Null,
+            Kind::Vector => json!({"x": 0, "y": 0, "z": 0}),
+            Kind::Bool => json!(false),
+            Kind::Text | Kind::ScriptString => json!(""),
+            _ => json!(1),
+        })
+        .collect()
+}
+
+fn index_of(native: &Native, parameter: &str) -> usize {
+    native
+        .parameters
+        .iter()
+        .position(|p| p.name == parameter)
+        .unwrap()
+}
+
+/// The address the call gave parameter `at` (its one cell).
+fn address(native: &Native, call: &Call, at: usize) -> u64 {
+    let cell: usize = native.parameters[..at].iter().map(|p| p.kind.cells()).sum();
+    call.cells()[cell]
+}
+
+/// Both ends refuse `value` for `parameter` of `name`, naming the native and the parameter.
+fn refused_on_both_ends(name: &str, parameter: &str, value: Value, why: &str) {
+    let native = named(name);
+    let at = index_of(native, parameter);
+    let given = wire_with(native, at, value);
+    let error = prepare(native, &given).unwrap_err();
+    assert!(
+        error.contains(name) && error.contains(parameter) && error.contains(why),
+        "{name}: {error}"
+    );
+    let mut scratch = Scratch::heap(SCRATCH_BYTES);
+    let error = marshal(native, &given, &mut scratch)
+        .err()
+        .unwrap()
+        .to_string();
+    assert!(
+        error.contains(name) && error.contains(parameter) && error.contains(why),
+        "{name} in the game: {error}"
+    );
+}
+
+#[test]
+fn the_table_s_layouts_are_exactly_the_audited_ones() {
+    let mut found = Vec::new();
+    for native in table().all() {
+        for parameter in &native.parameters {
+            if let Some(layout) = &parameter.layout {
+                found.push((native.name, parameter.name));
+                assert!(layout.fill <= OUT_BYTES, "{}", native.name);
+                assert!(
+                    native.refusal().is_none(),
+                    "{}: a refused native has no layout",
+                    native.name
+                );
+            }
+        }
+    }
+    assert_eq!(found.len(), LAYOUTS.len(), "{found:?}");
+    for (name, parameter, tokens) in LAYOUTS {
+        let native = named(name);
+        let layout = native.parameters[index_of(native, parameter)]
+            .layout
+            .as_ref()
+            .unwrap_or_else(|| panic!("{name}.{parameter}"));
+        assert_eq!(*layout, super::layout::parse(tokens).unwrap(), "{name}");
+    }
+}
+
+#[test]
+fn every_buffer_is_placed_as_its_layout_says() {
+    let mut scratch = Scratch::heap(SCRATCH_BYTES);
+    for native in table().all().iter().filter(|n| n.refusal().is_none()) {
+        for (at, parameter) in native.parameters.iter().enumerate() {
+            if !matches!(parameter.kind, Kind::Pointer(_)) {
+                continue;
+            }
+            let value = match parameter.layout.as_ref().and_then(|l| l.class.as_ref()) {
+                Some(Class::Hashes(hashes)) => json!({"struct": {"size": 8, "class": hashes[0]}}),
+                _ => Value::Null,
+            };
+            let wire = prepare(native, &wire_with(native, at, value)).unwrap();
+            let call = marshal(native, &wire, &mut scratch).unwrap();
+            let residue = parameter.layout.as_ref().map_or(0, |l| l.at);
+            assert_eq!(
+                address(native, &call, at) % 16,
+                residue as u64,
+                "{} {}",
+                native.name,
+                parameter.name
+            );
+        }
+    }
+}
+
+#[cfg(target_arch = "x86_64")]
+#[test]
+fn the_nav_mesh_struct_s_vectors_are_aligned_for_the_game_s_loads() {
+    use std::arch::x86_64::{_mm_load_ps, _mm_storeu_ps};
+    let native = named("TASK_FOLLOW_NAV_MESH_TO_COORD");
+    let at = index_of(native, "args");
+    let nav = json!({"struct": {"size": 0x78, "set": [
+        [0x08, "vector3", {"x": 1.0, "y": 2.0, "z": 3.0}],
+        [0x18, "float", 2.0],
+        [0x20, "int", -1],
+        [0x48, "vector3", {"x": 4.0, "y": 5.0, "z": 6.0}],
+    ]}});
+    let wire = prepare_exact(native, &wire_with(native, at, nav)).unwrap();
+    let mut scratch = Scratch::heap(SCRATCH_BYTES);
+    let call = marshal(native, &wire, &mut scratch).unwrap();
+    let args = address(native, &call, at);
+    // The worker `+0x56DCF50` reads both vectors with `vmovaps`: 16-byte aligned or it faults.
+    for (offset, expected) in [(0x08, [1.0, 2.0, 3.0]), (0x48, [4.0, 5.0, 6.0])] {
+        let field = (args + offset) as *const f32;
+        assert_eq!(field as usize % 16, 0, "{offset:#x}");
+        let mut read = [0f32; 4];
+        // SAFETY: an aligned 16-byte field of the call's buffer, checked just above.
+        unsafe { _mm_storeu_ps(read.as_mut_ptr(), _mm_load_ps(field)) };
+        assert_eq!(read[..3], expected);
+    }
+    // SAFETY: 4-byte fields of the call's buffer.
+    unsafe {
+        assert_eq!(((args + 0x18) as *const f32).read(), 2.0);
+        assert_eq!(((args + 0x20) as *const i32).read(), -1);
+    }
+}
+
+#[test]
+fn a_class_the_native_checks_is_made_by_the_call() {
+    // `cmp word [class+0x70], 0x60`, the class read through offset 0 with no null test.
+    let attach = named("ATTACH_ENTITY_TO_ENTITY_PHYSICALLY");
+    let at = index_of(attach, "p18");
+    let mut scratch = Scratch::heap(SCRATCH_BYTES);
+    for value in [
+        Value::Null,
+        json!({"out": 4}),
+        json!({"struct": {"size": 0x60}}),
+    ] {
+        let wire = prepare(attach, &wire_with(attach, at, value)).unwrap();
+        let call = marshal(attach, &wire, &mut scratch).unwrap();
+        let object = address(attach, &call, at);
+        // SAFETY: the buffer's header, and the class block it points at, are the call's.
+        let size = unsafe {
+            let class = (object as *const u64).read();
+            assert_ne!(class, 0, "the header is a class block");
+            ((class as usize + CLASS_SIZE_AT) as *const u16).read()
+        };
+        assert_eq!(size, 0x60);
+    }
+    // The script areas switch on the class's name hash.
+    let area = named("_CREATE_SCRIPT_AREA");
+    let at = index_of(area, "shape");
+    let sphere = json!({"struct": {"size": 0x20, "class": SPHERE, "set": [
+        [0x08, "vector3", {"x": 1.0, "y": 2.0, "z": 3.0}], [0x18, "float", 5.0]]}});
+    let wire = prepare(area, &wire_with(area, at, sphere)).unwrap();
+    let call = marshal(area, &wire, &mut scratch).unwrap();
+    let object = address(area, &call, at);
+    // SAFETY: as above.
+    let hash = unsafe {
+        let class = (object as *const u64).read();
+        ((class as usize + CLASS_HASH_AT) as *const u32).read()
+    };
+    assert_eq!(hash, SPHERE);
+    // A class named by its name is hashed on the server.
+    let named = json!({"struct": {"size": 8, "class": "sphere"}});
+    let wire = prepare(area, &wire_with(area, at, named));
+    assert!(
+        wire.unwrap_err().contains("the class is one of"),
+        "not one of the hashes it takes"
+    );
+}
+
+#[test]
+fn a_struct_is_checked_against_its_layout_on_both_ends() {
+    let nav = "TASK_FOLLOW_NAV_MESH_TO_COORD";
+    let set = |fields: Value| json!({"struct": {"size": 0x78, "set": fields}});
+    refused_on_both_ends(
+        nav,
+        "args",
+        set(json!([[0x76, "int", 1]])),
+        "past the struct",
+    );
+    refused_on_both_ends(
+        nav,
+        "args",
+        json!({"struct": {"size": 0x100, "set": [[0x80, "int", 1]]}}),
+        "first 0x78 bytes",
+    );
+    refused_on_both_ends(nav, "args", json!({"struct": {"size": 0}}), "1 to 512");
+    refused_on_both_ends(nav, "args", json!({"struct": {"size": 513}}), "1 to 512");
+    // The pointer field at 0x70: by a 64-bit number, by two ints, by bytes.
+    refused_on_both_ends(
+        nav,
+        "args",
+        set(json!([[0x70, "int64", 1]])),
+        "pointer field",
+    );
+    refused_on_both_ends(
+        nav,
+        "args",
+        set(json!([[0x70, "int", 0], [0x74, "int", 1]])),
+        "pointer field",
+    );
+    let mut bytes = vec![0u8; 0x78];
+    bytes[0x71] = 1;
+    refused_on_both_ends(
+        nav,
+        "args",
+        json!({"struct": {"size": 0x78, "bytes": to_hex(&bytes)}}),
+        "pointer field",
+    );
+    // Zero there is fine.
+    let native = named(nav);
+    let at = index_of(native, "args");
+    assert!(
+        prepare(
+            native,
+            &wire_with(native, at, set(json!([[0x70, "int64", 0]])))
+        )
+        .is_ok()
+    );
+    // A struct the game only writes takes nothing.
+    refused_on_both_ends(
+        "_GET_RANDOM_POINT_NEAR_COORDS",
+        "outCoords",
+        json!({"struct": {"size": 0x1C, "set": [[0x08, "float", 1.0]]}}),
+        "only writes",
+    );
+    // Classes.
+    let area = "_CREATE_SCRIPT_AREA";
+    refused_on_both_ends(
+        area,
+        "shape",
+        json!({"struct": {"size": 8, "class": 0x149E_6988u32}}),
+        "one of",
+    );
+    refused_on_both_ends(
+        area,
+        "shape",
+        json!({"struct": {"size": 8}}),
+        "needs a class",
+    );
+    refused_on_both_ends(area, "shape", Value::Null, "class");
+    refused_on_both_ends(
+        "ATTACH_ENTITY_TO_ENTITY_PHYSICALLY",
+        "p18",
+        json!({"struct": {"size": 0x60, "class": SPHERE}}),
+        "takes no class",
+    );
+    // The header is the call's: a resource cannot put an address there.
+    refused_on_both_ends(
+        "ATTACH_ENTITY_TO_ENTITY_PHYSICALLY",
+        "p18",
+        json!({"struct": {"size": 0x60, "set": [[0, "int64", 0x7FF6_0000_0000u64]]}}),
+        "class header",
+    );
+    // A GUID only where the game reads one; a string never where a buffer is placed.
+    refused_on_both_ends(
+        "_GET_RANDOM_POINT_NEAR_COORDS",
+        "outCoords",
+        json!({"guid": GUID}),
+        "no GUID",
+    );
+    refused_on_both_ends(nav, "args", json!("text"), "never a string");
+}
+
+#[test]
+fn what_comes_back_holds_no_address_and_goes_round_again() {
+    let native = named("TASK_FOLLOW_NAV_MESH_TO_COORD");
+    let at = index_of(native, "args");
+    let first =
+        json!({"struct": {"size": 0x78, "set": [[0x18, "float", 2.0], [0x5C, "entity", GUID]]}});
+    let wire = prepare(native, &wire_with(native, at, first)).unwrap();
+    let mut scratch = Scratch::heap(SCRATCH_BYTES);
+    let call = marshal(native, &wire, &mut scratch).unwrap();
+    let args = address(native, &call, at);
+    // The game writes an address into the pointer field (as a native that allocates would).
+    // SAFETY: the pointer field of the call's buffer.
+    unsafe { ((args + 0x70) as *mut u64).write(args) };
+    let results = call.results();
+    drop(call);
+    let Some(Value::String(hex)) = results.last().and_then(|r| r.get("struct")) else {
+        panic!("{results:?}");
+    };
+    let bytes = structs::from_hex(hex).unwrap();
+    assert_eq!(bytes.len(), 0x78);
+    assert!(
+        bytes[0x70..0x78].iter().all(|b| *b == 0),
+        "the pointer field is wiped"
+    );
+    assert_eq!(
+        struct_get(Some(hex), 0x78, 0x18, "float").unwrap(),
+        json!(2.0)
+    );
+    assert_eq!(
+        struct_get(Some(hex), 0x78, 0x5C, "entity").unwrap(),
+        json!(GUID)
+    );
+    // Given back as it came: the second call has the same bytes.
+    let again = json!({"struct": {"size": 0x78, "bytes": hex}});
+    let wire = prepare(native, &wire_with(native, at, again)).unwrap();
+    let call = marshal(native, &wire, &mut scratch).unwrap();
+    let args = address(native, &call, at);
+    // SAFETY: 0x78 bytes of the call's buffer.
+    let laid = unsafe { std::slice::from_raw_parts(args as *const u8, 0x78) };
+    assert_eq!(laid, &bytes[..]);
+    // A class header goes back as zeros.
+    drop(call);
+    let attach = named("ATTACH_ENTITY_TO_ENTITY_PHYSICALLY");
+    let at = index_of(attach, "p18");
+    let wire = prepare(
+        attach,
+        &wire_with(attach, at, json!({"struct": {"size": 0x60}})),
+    )
+    .unwrap();
+    let call = marshal(attach, &wire, &mut scratch).unwrap();
+    let results = call.results();
+    let hex = results[0]["struct"].as_str().unwrap();
+    assert!(structs::from_hex(hex).unwrap()[..8].iter().all(|b| *b == 0));
+}
+
+#[test]
+fn a_guid_goes_in_as_sixteen_bytes_and_out_as_a_handle() {
+    let ammo = named("SET_AMMO_IN_CLIP");
+    let at = index_of(ammo, "weaponGuid");
+    // A handle as both runtimes send it.
+    let wire = prepare_exact(ammo, &[Value::Null, json!({"handle": GUID}), json!(12)]).unwrap();
+    assert_eq!(wire[at], json!({"guid": GUID}));
+    let mut scratch = Scratch::heap(SCRATCH_BYTES);
+    let call = marshal(ammo, &wire, &mut scratch).unwrap();
+    let guid = address(ammo, &call, at);
+    // SAFETY: 16 bytes of the call's buffer; read as the game's GUID reader (`+0x10FF7B0`) does.
+    let read = unsafe { std::slice::from_raw_parts(guid as *const u8, 16) };
+    assert_eq!(read[..8], 0xBu64.to_le_bytes());
+    assert_eq!(read[8..], 0xAu64.to_le_bytes());
+    assert_eq!(
+        call.results(),
+        [json!(false)],
+        "its result only: a GUID gives nothing back"
+    );
+    drop(call);
+    // An API object stays for the game to resolve; untouched, it never reaches the native.
+    let wire = prepare_exact(ammo, &[Value::Null, json!({"player": 4}), json!(12)]).unwrap();
+    assert_eq!(wire[at], json!({"guid": {"player": 4}}));
+    assert!(marshal(ammo, &wire, &mut scratch).is_err());
+    // A handle where no GUID is read, and a GUID for another parameter, are mistakes.
+    assert!(
+        prepare_exact(
+            ammo,
+            &[
+                Value::Null,
+                json!({"handle": GUID}),
+                json!({"handle": GUID})
+            ]
+        )
+        .is_err()
+    );
+    // Out('guid') is Out('entity').
+    let source = named("_GET_PED_EQUIPPED_WEAPON_GUID");
+    let mut cells = Vec::new();
+    for kind in ["guid", "entity"] {
+        let wire = prepare_exact(source, &[Value::Null, json!({"out": kind})]).unwrap();
+        let call = marshal(source, &wire, &mut scratch).unwrap();
+        let out = address(source, &call, 1);
+        // SAFETY: the call's buffer: the game writes the GUID there.
+        unsafe { (out as *mut u128).write_unaligned(0xA_u128 << 64 | 0xB) };
+        cells.push(call.results());
+    }
+    assert_eq!(cells[0], cells[1]);
+    assert_eq!(cells[0], [json!(GUID)]);
+    // An entity parameter takes a handle as its hex.
+    let health = named("SET_ENTITY_HEALTH");
+    let wire = prepare(health, &[json!({"handle": GUID}), json!(100)]).unwrap();
+    assert_eq!(wire[0], json!(GUID));
+}
+
+#[test]
+fn hashes_and_handles_in_a_struct_are_put_in_the_wire_s_form() {
+    let native = named("_REPORT_PED_CRIME_WITH_ID");
+    let at = index_of(native, "any1");
+    let value = json!({"struct": {"size": 0x50, "set": [
+        [0x08, "hash", "crime"],
+        [0x0C, "entity", {"handle": GUID}],
+        [0x30, "entity", {"player": 3}],
+    ]}});
+    let wire = prepare(native, &wire_with(native, at, value)).unwrap();
+    let set = &wire[at]["struct"]["set"];
+    assert_eq!(set[0][2], json!(joaat("crime")));
+    assert_eq!(set[1][2], json!(GUID));
+    assert_eq!(set[2][2], json!({"player": 3}));
+    // In the game, after resolution, the entity is its bytes.
+    let mut resolved = wire.clone();
+    romevi_session::native_args::resolve_handles(&mut resolved, |_| None, |_| Some(0xC)).unwrap();
+    assert_eq!(
+        resolved[at]["struct"]["set"][2][2],
+        json!(format!("{:032X}", 0xC))
+    );
+    let mut scratch = Scratch::heap(SCRATCH_BYTES);
+    let call = marshal(native, &resolved, &mut scratch).unwrap();
+    let object = address(native, &call, at);
+    // SAFETY: 16 bytes of the call's buffer.
+    assert_eq!(
+        unsafe { ((object + 0x30) as *const u64).read_unaligned() },
+        0xC
+    );
+}
+
+#[test]
+fn the_layout_column_names_pointer_parameters_the_native_takes() {
+    let line = |layout: &str| {
+        format!(
+            "94CF96E6CE45C1FD\t4BF4810\tMISC\tSOME_NATIVE\ttraced\tvoid\tcount:int,data:Any*\t\t\t{layout}\n"
+        )
+    };
+    let parse = |layout: &str| super::table::Table::parse(Box::leak(line(layout).into_boxed_str()));
+    let table = parse("data=at8,in20").unwrap();
+    let layout = table.all()[0].parameters[1].layout.clone().unwrap();
+    assert_eq!((layout.at, layout.fill), (8, 0x20));
+    for (bad, why) in [
+        ("other=at8", "does not take"),
+        ("count=at8", "not a pointer"),
+        ("data=at8;data=in8", "twice"),
+        ("data=at4", "0 or 8"),
+        ("data", "parameter=tokens"),
+    ] {
+        let error = parse(bad).err().unwrap_or_else(|| panic!("{bad}"));
+        assert!(error.contains(why), "{bad}: {error}");
+    }
+}
+
+#[test]
+fn a_struct_without_a_layout_is_room_the_game_writes() {
+    // `_STRING_TO_TEXT_LABEL` writes its text into `outText`: an empty struct gives the room and
+    // brings the text back.
+    let label = named("_STRING_TO_TEXT_LABEL");
+    let wire = prepare(
+        label,
+        &[json!("hi"), json!({"struct": {"size": 16}}), json!(16)],
+    )
+    .unwrap();
+    let mut scratch = Scratch::heap(SCRATCH_BYTES);
+    let call = marshal(label, &wire, &mut scratch).unwrap();
+    let out = address(label, &call, 1);
+    // SAFETY: 3 bytes of the call's 16-byte buffer.
+    unsafe { std::ptr::copy_nonoverlapping(c"hi".as_ptr().cast::<u8>(), out as *mut u8, 3) };
+    let results = call.results();
+    let hex = results[0]["struct"].as_str().unwrap();
+    assert_eq!(struct_get(Some(hex), 16, 0, "string").unwrap(), json!("hi"));
+    // Nothing may be filled where the table names no layout.
+    let filled = json!({"struct": {"size": 16, "set": [[0, "int", 1]]}});
+    assert!(prepare(label, &[json!("hi"), filled, json!(16)]).is_err());
+}
+
+#[test]
+fn a_struct_the_game_stores_aligned_is_not_placed_as_a_script_object() {
+    // `_GET_CURRENT_MISSION_AREA_INFO` writes `outData` with aligned 16-byte stores at 0 and
+    // 0x10 (natives batch 32): no layout, so the call's plain buffer, 16-aligned and 512 bytes.
+    let area = named("_GET_CURRENT_MISSION_AREA_INFO");
+    let at = index_of(area, "outData");
+    assert!(area.parameters[at].layout.is_none());
+    let mut scratch = Scratch::heap(SCRATCH_BYTES);
+    for value in [json!({"out": 7}), json!({"struct": {"size": 0x38}})] {
+        let wire = prepare(area, &wire_with(area, at, value)).unwrap();
+        let call = marshal(area, &wire, &mut scratch).unwrap();
+        assert_eq!(address(area, &call, at) % 16, 0);
+        assert!(OUT_BYTES >= 0x38);
+    }
+}

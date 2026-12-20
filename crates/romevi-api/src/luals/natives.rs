@@ -24,7 +24,9 @@ pub(super) fn new_param_type(param: &crate::model::NativeParam) -> &'static str 
         "Vector3" => "Vector3",
         "Entity" | "Ped" | "Vehicle" | "Object" | "Pickup" => "romevi.native.Entity",
         "Any" => "number|boolean|romevi.native.Handle",
-        other if other.ends_with('*') => "romevi.native.Out",
+        _ if param.guid => "romevi.native.Entity",
+        _ if param.buffer.is_some() => "romevi.native.Struct|romevi.native.Out?",
+        other if other.ends_with('*') => "romevi.native.Out|romevi.native.Struct?",
         other => lua_type(other),
     }
 }
@@ -52,7 +54,22 @@ pub(super) fn domains(out: &mut String, api: &Api) {
          ---What a native takes for an entity: a handle of that game, or an API object (a player is their ped).\n\
          ---@alias romevi.native.Entity romevi.native.Handle|Player|Ped|Vehicle|Object|Pickup\n\n\
          ---Room for a native to write into: `Native.Out(kind)`. What it wrote comes back after the native's result.\n\
-         ---@class romevi.native.Out\n\n",
+         ---@class romevi.native.Out\n\n\
+         ---A struct for a native to read or fill: `Native.Struct(size, class)`.\n\
+         ---@class romevi.native.Struct\n\
+         ---@field Size integer The struct's size in bytes, its 8-byte header included.\n\
+         local Struct = {}\n\n\
+         ---Set a field: offset from the struct's start, kind, value. Returns the struct.\n\
+         ---@param offset integer\n\
+         ---@param kind 'int'|'float'|'bool'|'byte'|'hash'|'int64'|'vector3'|'entity'|'string'\n\
+         ---@param value any\n\
+         ---@return romevi.native.Struct\n\
+         function Struct:Set(offset, kind, value) end\n\n\
+         ---A field's value: as set, or as the game left it after an awaited call.\n\
+         ---@param offset integer\n\
+         ---@param kind 'int'|'float'|'bool'|'byte'|'hash'|'int64'|'vector3'|'entity'|'string'\n\
+         ---@return any\n\
+         function Struct:Get(offset, kind) end\n\n",
     );
     let callable: Vec<&Native> = api
         .natives
@@ -85,6 +102,11 @@ fn domain_classes(out: &mut String, domain: &str, callable: &[&Native]) {
         );
         if let Some(limit) = &native.limit {
             let _ = writeln!(out, "---\n---{}", one_line(limit));
+        }
+        for param in &native.params {
+            if let Some(buffer) = &param.buffer {
+                let _ = writeln!(out, "---\n---`{}`: {}", param.name, one_line(buffer));
+            }
         }
         for example in &native.examples {
             let _ = writeln!(out, "---\n---**{}**\n---```lua", one_line(&example.title));
@@ -172,8 +194,13 @@ mod tests {
         let param = |kind: &str| crate::model::NativeParam {
             name: "text".into(),
             kind: kind.into(),
+            buffer: None,
+            guid: false,
         };
         assert_eq!(new_param_type(&param("ScriptString")), "string");
-        assert_eq!(new_param_type(&param("Any*")), "romevi.native.Out");
+        assert_eq!(
+            new_param_type(&param("Any*")),
+            "romevi.native.Out|romevi.native.Struct?"
+        );
     }
 }

@@ -113,6 +113,22 @@ impl Scratch {
         Ok(block)
     }
 
+    /// `bytes` zeroed bytes whose address is `residue` past an [`ALIGN`] boundary (a script
+    /// object's placement), until the next [`Scratch::reset`]. A residue takes [`ALIGN`] more.
+    pub(crate) fn take_at(
+        &mut self,
+        bytes: usize,
+        residue: usize,
+    ) -> Result<NonNull<u8>, Exhausted> {
+        assert!(residue < ALIGN, "a residue is below the alignment");
+        if residue == 0 {
+            return self.take(bytes);
+        }
+        let block = self.take(bytes + ALIGN)?;
+        // SAFETY: `residue < ALIGN`, and the block is `bytes + ALIGN` bytes long.
+        Ok(unsafe { block.add(residue) })
+    }
+
     /// Give everything back, wiped: what one call was handed, the next does not see.
     pub fn reset(&mut self) {
         // SAFETY: the first `used` bytes are the arena's.
@@ -170,5 +186,30 @@ mod tests {
         assert!(bytes.iter().all(|byte| *byte == 0));
         assert!(scratch.take(80).is_ok());
         assert!(scratch.take(1).is_err());
+    }
+
+    #[test]
+    fn a_block_at_a_residue_is_placed_zeroed_and_given_back() {
+        let mut scratch = Scratch::heap(256);
+        let first = scratch.take(16).unwrap();
+        // SAFETY: 16 bytes of the arena.
+        unsafe { first.as_ptr().write_bytes(0xAA, 16) };
+        let placed = scratch.take_at(40, 8).unwrap();
+        assert_eq!(placed.as_ptr() as usize % ALIGN, 8);
+        assert_eq!(scratch.used(), 16 + (40 + ALIGN).next_multiple_of(ALIGN));
+        // SAFETY: 40 bytes from the placed address are the block's.
+        let bytes = unsafe { std::slice::from_raw_parts(placed.as_ptr(), 40) };
+        assert!(bytes.iter().all(|byte| *byte == 0));
+        let aligned = scratch.take_at(16, 0).unwrap();
+        assert_eq!(aligned.as_ptr() as usize % ALIGN, 0);
+        scratch.reset();
+        assert_eq!(scratch.used(), 0);
+        assert_eq!(scratch.take(16).unwrap(), first);
+        assert!(scratch.take_at(256, 8).is_err());
+        assert_eq!(
+            scratch.used(),
+            16,
+            "a refused take leaves the arena as it was"
+        );
     }
 }

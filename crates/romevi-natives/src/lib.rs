@@ -22,10 +22,13 @@
 //! | `Vector3` | `{"x":…,"y":…,"z":…}` |
 //! | `const char*` | a string |
 //! | `ScriptString` | a string (the game gets it as its script string object, [`Call`]) |
-//! | any other pointer | a string, or `{"out":"int"}`: room for the native to write into |
+//! | any other pointer | a string (not where the parameter has a layout), or `{"out":"int"}`: room for the native to write into; or `{"struct": {"size": n, "class": hash?, "bytes": "<hex>"?, "set": [[offset, kind, value], …]?}}`: a struct the resource fills where the layout lets it ([`Layout`]), given back as `{"struct": "<hex>"}`; or `{"guid": "<32 hex digits>" \| {"entity": id} \| {"player": id}}`: 16 bytes the native reads, where the layout says it reads a GUID |
+//! | a handle a script gives (`{"handle": "<32 hex digits>"}`) | its hex for an entity parameter, `{"guid": …}` for a pointer one |
 //!
 //! The server never sends an address. A pointer parameter is only ever a string or a buffer
-//! the game makes itself, in the call's own memory ([`Scratch`]); a number a script gives for
+//! the game makes itself, in the call's own memory ([`Scratch`]), placed as its layout says;
+//! pointer fields inside a buffer are always zero, and a class header the native reads is a
+//! block the game makes, its address wiped from what goes back. A number a script gives for
 //! a one-cell `int`, `Any` or handle is cut to 32 bits, and the game keeps the memory below
 //! 4 GiB empty and refuses a number that points into what is there anyway
 //! ([`Call::numbers`]). Only model keys (`Hash64`) and entity references keep all their bits.
@@ -33,24 +36,35 @@ mod scratch;
 
 pub use scratch::{ALIGN, Exhausted, SCRATCH_BYTES, Scratch};
 
+mod buffers;
+#[cfg(test)]
+mod buffers_tests;
 mod call;
 #[cfg(test)]
 mod call_tests;
+mod fill;
 mod hash;
 mod kinds;
+mod layout;
 mod limits;
 mod prepare;
 mod script_string;
 #[cfg(test)]
 mod script_string_tests;
 mod search;
+mod structs;
 mod table;
 #[cfg(test)]
 mod table_tests;
 
 pub use call::{CALL_CELLS, Call, Failure, RESULT_CELLS, marshal};
+pub use fill::{GUID, HANDLE, STRUCT};
 pub use hash::{joaat, model_key};
 pub use kinds::{Kind, Native, Parameter, Pointee};
+pub use layout::{
+    CLASS_BYTES, CLASS_HASH_AT, CLASS_SIZE_AT, Class, HEADER_BYTES, Layout, OUT_BYTES,
+};
 pub use limits::{LIMITS, Limit, NORMAL_SPEED};
 pub use prepare::{MAX_TEXT, model, prepare, prepare_exact};
+pub use structs::{FIELDS, Field, GUID_BYTES, get as struct_get};
 pub use table::{Domain, Table, domain_name, load, table};

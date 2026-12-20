@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The game's natives, from `crates/romevi-natives/data/natives.tsv` as the runtime reads it.
-use crate::model::{Native, NativeParam, Natives, RefusedName};
+use crate::model::{Native, NativeParam, Natives, RefusedName, StructFields};
+use romevi_natives::{Class, GUID_BYTES, Kind, Layout, Parameter};
 use std::path::Path;
 
 pub const FULLY_DOCUMENTED_RULE: &str = "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs \
@@ -57,6 +58,7 @@ pub fn fully_documented(native: &romevi_natives::Native) -> bool {
 
 pub fn read(root: &Path) -> anyhow::Result<Natives> {
     let table = romevi_natives::table();
+    let mut structs = read_structs(root)?;
     let entries: Vec<Native> = table
         .all()
         .iter()
@@ -80,6 +82,8 @@ pub fn read(root: &Path) -> anyhow::Result<Natives> {
                     .map(|p| NativeParam {
                         name: p.name.to_owned(),
                         kind: p.written.to_owned(),
+                        buffer: p.layout.as_ref().map(|layout| buffer(p, layout)),
+                        guid: takes_guid(p),
                     })
                     .collect(),
                 returns: native.returns.to_owned(),
@@ -88,11 +92,15 @@ pub fn read(root: &Path) -> anyhow::Result<Natives> {
                 fully_documented: fully_documented(native),
                 refused,
                 limit: native.limit().map(|limit| limit.note(native)),
+                structs: structs.remove(native.name).unwrap_or_default(),
                 docs_page: format!("docs/natives/{}.md", native.namespace),
                 examples: Vec::new(),
             }
         })
         .collect();
+    if let Some(name) = structs.keys().next() {
+        anyhow::bail!("{STRUCTS}: {name} is not a native of the table");
+    }
     Ok(Natives {
         source: "crates/romevi-natives/data/natives.tsv",
         count: entries.len(),
@@ -102,6 +110,97 @@ pub fn read(root: &Path) -> anyhow::Result<Natives> {
         refused_names: refused_names(root)?,
         entries,
     })
+}
+
+/// The struct fields the reference shows under a native.
+const STRUCTS: &str = "crates/romevi-natives/data/natives/structs.toml";
+
+#[derive(serde::Deserialize)]
+struct StructsFile {
+    #[serde(rename = "struct")]
+    structs: Vec<StructEntry>,
+}
+
+#[derive(serde::Deserialize)]
+struct StructEntry {
+    native: String,
+    #[serde(flatten)]
+    fields: StructFields,
+}
+
+/// `structs.toml`, by native; a parameter the native does not take is an error.
+fn read_structs(
+    root: &Path,
+) -> anyhow::Result<std::collections::BTreeMap<String, Vec<StructFields>>> {
+    let file: StructsFile = toml::from_str(&std::fs::read_to_string(root.join(STRUCTS))?)?;
+    let table = romevi_natives::table();
+    let mut by_native = std::collections::BTreeMap::<String, Vec<StructFields>>::new();
+    for entry in file.structs {
+        let native = table
+            .find(&entry.native)
+            .ok_or_else(|| anyhow::anyhow!("{STRUCTS}: no native {}", entry.native))?;
+        if !native
+            .parameters
+            .iter()
+            .any(|p| p.name == entry.fields.parameter && matches!(p.kind, Kind::Pointer(_)))
+        {
+            anyhow::bail!(
+                "{STRUCTS}: {} takes no pointer {}",
+                entry.native,
+                entry.fields.parameter
+            );
+        }
+        by_native
+            .entry(entry.native)
+            .or_default()
+            .push(entry.fields);
+    }
+    Ok(by_native)
+}
+
+/// Whether a pointer parameter takes a handle as a GUID's address.
+fn takes_guid(parameter: &Parameter) -> bool {
+    parameter
+        .layout
+        .as_ref()
+        .is_some_and(|layout| layout.fill >= GUID_BYTES && layout.class.is_none())
+        && parameter.written.starts_with("InventoryGuid")
+}
+
+/// A laid-out pointer parameter's line in the reference: what to give it.
+fn buffer(parameter: &Parameter, layout: &Layout) -> String {
+    if takes_guid(parameter) {
+        return "A GUID the native reads: give the handle a native gave for it \
+                (`Native.Out('guid')`)."
+            .to_owned();
+    }
+    let mut line = if layout.fill == 0 {
+        "A struct the game writes: give `Native.Struct(size)` and read it with `Get`.".to_owned()
+    } else {
+        format!(
+            "A struct the native reads: fill up to {:#X} bytes with `Native.Struct`.",
+            layout.fill
+        )
+    };
+    for pointer in &layout.pointers {
+        line.push_str(&format!(
+            " The field at {pointer:#X} holds an address and stays empty."
+        ));
+    }
+    match &layout.class {
+        Some(Class::Size(size)) => line.push_str(&format!(
+            " The native checks its class (size {size:#X}): the call makes it, give no class."
+        )),
+        Some(Class::Hashes(hashes)) => {
+            let names: Vec<String> = hashes.iter().map(|hash| format!("{hash:#010X}")).collect();
+            line.push_str(&format!(
+                " It needs a class, one of {}: `Native.Struct(size, class)`.",
+                names.join(", ")
+            ));
+        }
+        None => {}
+    }
+    line
 }
 
 /// "Earlier names that are refused", from the natives reference `tools/natives/generate.py`

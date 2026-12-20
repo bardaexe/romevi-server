@@ -3,6 +3,8 @@
 
 //! What a native takes and gives: the kinds of its parameters and its result.
 
+use super::layout::Layout;
+
 /// What a parameter or a result is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -82,6 +84,8 @@ pub struct Parameter {
     /// The type as the table writes it (`Ped`, `Any*`, …).
     pub written: &'static str,
     pub kind: Kind,
+    /// How its buffer is laid out, for a pointer the table gives a layout ([`Layout`]).
+    pub layout: Option<Layout>,
 }
 
 impl Parameter {

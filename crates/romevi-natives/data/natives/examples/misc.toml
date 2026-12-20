@@ -255,6 +255,20 @@ Player.OnSpawned(function(player)
 end)
 '''
 
+[["ref:native/_CREATE_SCRIPT_AREA"]]
+title = "Create a script area around the player"
+lua = '''
+Command.Register('makearea', function(player)
+    if not player then return end
+    local pos = player:GetPosition()
+    local shape = Native.Struct(0x70, 0xD6B16E1E)
+    shape:Set(0x08, 'vector3', pos)
+    shape:Set(0x18, 'float', 25.0)
+    local result = player.Native.Await.Misc._CREATE_SCRIPT_AREA(0, shape, 0)
+    print(result)
+end)
+'''
+
 [["ref:native/_GET_KIT_CATEGORY"]]
 title = "Print a wardrobe piece's category: a tattoo's zone, hair, a shirt's kind"
 lua = '''
@@ -265,5 +279,44 @@ Command.Register('kitcategory', function(player, args)
     local piece = tonumber(args[1]) or args[1]
     local category = player.Native.Await.Misc._GET_KIT_CATEGORY(piece)
     print(('%s: category 0x%08X'):format(args[1], category))
+end)
+'''
+
+[["ref:native/_GET_RANDOM_POINT_NEAR_COORDS"]]
+title = "Print a random point near the player"
+lua = '''
+Command.Register('randompoint', function(player)
+    if not player then return end
+    local out = Native.Struct(0x1C)
+    local ok = player.Native.Await.Misc._GET_RANDOM_POINT_NEAR_COORDS(player:GetPosition(), out)
+    if not ok then return end
+    print(out:Get(0x08, 'vector3'))
+end)
+'''
+
+[["ref:native/_SET_SCRIPT_AREA_SHAPE"]]
+title = "Create a script area and make it larger"
+lua = '''
+Command.Register('reshapearea', function(player)
+    if not player then return end
+    local pos = player:GetPosition()
+    local shape = Native.Struct(0x70, 0xD6B16E1E)
+    shape:Set(0x08, 'vector3', pos)
+    shape:Set(0x18, 'float', 25.0)
+    local area = player.Native.Await.Misc._CREATE_SCRIPT_AREA(0, shape, 0)
+    shape:Set(0x18, 'float', 50.0)
+    local result = player.Native.Await.Misc._SET_SCRIPT_AREA_SHAPE(area, shape)
+    print(result)
+end)
+'''
+
+[["ref:native/_STRING_TO_TEXT_LABEL"]]
+title = "Copy a string into a text label"
+lua = '''
+Command.Register('textlabel', function(player)
+    if not player then return end
+    local out = Native.Struct(16)
+    player.Native.Await.Misc._STRING_TO_TEXT_LABEL('hello', out, 16)
+    print(out:Get(0, 'string'))
 end)
 '''

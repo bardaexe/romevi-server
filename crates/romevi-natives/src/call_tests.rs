@@ -370,7 +370,7 @@ fn only_natives_registered_under_a_name_run() {
     // refuses it.
     assert!(table().all().iter().all(Native::named));
     let unnamed_table = super::table::Table::parse(
-        "94CF96E6CE45C1FD\t4BF4810\tAUDIO\t_0x94CF96E6CE45C1FD\tunnamed\tint\t\t\t\n",
+        "94CF96E6CE45C1FD\t4BF4810\tAUDIO\t_0x94CF96E6CE45C1FD\tunnamed\tint\t\t\t\t\n",
     )
     .unwrap();
     let mut scratch = Scratch::heap(SCRATCH_BYTES);
@@ -560,7 +560,15 @@ fn every_native_can_be_laid_out_with_plain_values() {
                 Kind::Guid => json!("00000000000000010000000000000002"),
                 Kind::Vector => json!({"x": 1, "y": 2, "z": 3}),
                 Kind::Text | Kind::ScriptString => json!("text"),
-                Kind::Pointer(_) => Value::Null,
+                Kind::Pointer(_) => {
+                    match p.layout.as_ref().and_then(|layout| layout.class.as_ref()) {
+                        // The script areas: a struct naming one of the classes they take.
+                        Some(Class::Hashes(hashes)) => {
+                            json!({"struct": {"size": 8, "class": hashes[0]}})
+                        }
+                        _ => Value::Null,
+                    }
+                }
             })
             .collect();
         let wire = prepare(native, &given).unwrap_or_else(|e| panic!("{e}"));

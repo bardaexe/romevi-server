@@ -25,6 +25,7 @@ fn synthetic(parameters: &[(&'static str, &'static str)]) -> Native {
                 name,
                 written,
                 kind: Kind::of(written),
+                layout: None,
             })
             .collect(),
         returns: "void",
