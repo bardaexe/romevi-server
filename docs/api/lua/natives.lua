@@ -7470,27 +7470,27 @@ function Native_Entity._SET_ALL_ENTITY_INTERACTION_FLAGS(entity0, any1) end
 function Native_Entity._SET_ALL_ENTITY_LOOT_FLAGS(entity0, i1) end
 
 ---_SET_ANIMPOSTFX_ATTACH_VOLUME `0xBA6669384FF81113`. Name known: traced. [Reference](docs/natives/ENTITY.md)
----@param i0 integer int
+---@param effect integer|string Hash
 ---@param i1 integer int
 ---@param i2 integer int
-function Native_Entity._SET_ANIMPOSTFX_ATTACH_VOLUME(i0, i1, i2) end
+function Native_Entity._SET_ANIMPOSTFX_ATTACH_VOLUME(effect, i1, i2) end
 
 ---_SET_ANIMPOSTFX_POSITION `0x8D49840EF45D8215`. Name known: traced. [Reference](docs/natives/ENTITY.md)
----@param i0 integer int
+---@param effect integer|string Hash
 ---@param vec1 Vector3 Vector3
 ---@param f2 number float
 ---@param b3 boolean BOOL
 ---@param b4 boolean BOOL
 ---@param b5 boolean BOOL
 ---@param b6 boolean BOOL
-function Native_Entity._SET_ANIMPOSTFX_POSITION(i0, vec1, f2, b3, b4, b5, b6) end
+function Native_Entity._SET_ANIMPOSTFX_POSITION(effect, vec1, f2, b3, b4, b5, b6) end
 
 ---_SET_ANIMPOSTFX_TRANSITION_PARAMS `0x51E810D95B44FFF6`. Name known: vise:proposed. [Reference](docs/natives/ENTITY.md)
----@param i0 integer int
+---@param effect integer|string Hash
 ---@param f1 number float
 ---@param f2 number float
 ---@param f3 number float
-function Native_Entity._SET_ANIMPOSTFX_TRANSITION_PARAMS(i0, f1, f2, f3) end
+function Native_Entity._SET_ANIMPOSTFX_TRANSITION_PARAMS(effect, f1, f2, f3) end
 
 ---_SET_ATMOSPHERE_TIMECYCLE_PARAM `0x547E6D1C1BBD6D88`. Name known: traced. [Reference](docs/natives/ENTITY.md)
 ---@param i0 integer int
@@ -8277,9 +8277,9 @@ function Native_Entity._WAS_ENTITY_OWNED_BY_ENTITY(entity0, entity1) end
 ---@field _SET_ALL_ENTITY_CARRYING_FLAGS fun(entity0: romevi.native.Entity, any1: number|boolean|romevi.native.Handle)
 ---@field _SET_ALL_ENTITY_INTERACTION_FLAGS fun(entity0: romevi.native.Entity, any1: integer)
 ---@field _SET_ALL_ENTITY_LOOT_FLAGS fun(entity0: romevi.native.Entity, i1: integer)
----@field _SET_ANIMPOSTFX_ATTACH_VOLUME fun(i0: integer, i1: integer, i2: integer)
----@field _SET_ANIMPOSTFX_POSITION fun(i0: integer, vec1: Vector3, f2: number, b3: boolean, b4: boolean, b5: boolean, b6: boolean)
----@field _SET_ANIMPOSTFX_TRANSITION_PARAMS fun(i0: integer, f1: number, f2: number, f3: number)
+---@field _SET_ANIMPOSTFX_ATTACH_VOLUME fun(effect: integer|string, i1: integer, i2: integer)
+---@field _SET_ANIMPOSTFX_POSITION fun(effect: integer|string, vec1: Vector3, f2: number, b3: boolean, b4: boolean, b5: boolean, b6: boolean)
+---@field _SET_ANIMPOSTFX_TRANSITION_PARAMS fun(effect: integer|string, f1: number, f2: number, f3: number)
 ---@field _SET_ATMOSPHERE_TIMECYCLE_PARAM fun(i0: integer, i1: integer, f2: number)
 ---@field _SET_ATTRIBUTE_FLAG_OF_COMPOUND fun(i0: integer, i1: integer, b2: boolean)
 ---@field _SET_BEING_TOWED fun(entity0: romevi.native.Entity, b1: boolean)
@@ -10003,9 +10003,9 @@ function Native_Graphics._OVERRIDE_PROP_VISIBILITY_GROUP_ITEM(hash0, hash1, b2) 
 function Native_Graphics._PAUSE_BINK_MOVIE(i0) end
 
 ---_PLAY_ANIMPOSTFX_STACKHASH_TIMED `0x5EB9148687FC9B77`. Name known: traced. [Reference](docs/natives/GRAPHICS.md)
----@param i0 integer int
+---@param effect integer|string Hash
 ---@param i1 integer int
-function Native_Graphics._PLAY_ANIMPOSTFX_STACKHASH_TIMED(i0, i1) end
+function Native_Graphics._PLAY_ANIMPOSTFX_STACKHASH_TIMED(effect, i1) end
 
 ---_PREPARE_MOVIE_GROUP `0x67F1BF9C5E9C0AA1`. Name known: traced. [Reference](docs/natives/GRAPHICS.md)
 ---@param i0 integer int
@@ -10022,8 +10022,8 @@ function Native_Graphics._PREPARE_MOVIE_GROUP(i0) end
 function Native_Graphics._QUEUE_BINK_MOVIE_DISPLAY_MEDIA(i0, i1, i2, f3, f4, b5) end
 
 ---_RELEASE_ANIMPOSTFX_STACKHASH `0xDF7A164CC7262AF0`. Name known: traced. [Reference](docs/natives/GRAPHICS.md)
----@param i0 integer int
-function Native_Graphics._RELEASE_ANIMPOSTFX_STACKHASH(i0) end
+---@param effect integer|string Hash
+function Native_Graphics._RELEASE_ANIMPOSTFX_STACKHASH(effect) end
 
 ---_REMOVE_DYNAMIC_TRACKING_TRAIL `0x10487757FAA18802`. Name known: traced. [Reference](docs/natives/GRAPHICS.md)
 ---@param i0 integer int
@@ -10685,10 +10685,10 @@ function Native_Graphics._UPDATE_VISUAL_STATE_ON_ENTITY(entity0, any1, b2) end
 ---@field _OVERRIDE_PROP_VISIBILITY_GROUP fun(hash0: integer|string, b1: boolean)
 ---@field _OVERRIDE_PROP_VISIBILITY_GROUP_ITEM fun(hash0: integer|string, hash1: integer|string, b2: boolean)
 ---@field _PAUSE_BINK_MOVIE fun(i0: integer)
----@field _PLAY_ANIMPOSTFX_STACKHASH_TIMED fun(i0: integer, i1: integer)
+---@field _PLAY_ANIMPOSTFX_STACKHASH_TIMED fun(effect: integer|string, i1: integer)
 ---@field _PREPARE_MOVIE_GROUP fun(i0: integer)
 ---@field _QUEUE_BINK_MOVIE_DISPLAY_MEDIA fun(i0: integer, i1: integer, i2: integer, f3: number, f4: number, b5: boolean)
----@field _RELEASE_ANIMPOSTFX_STACKHASH fun(i0: integer)
+---@field _RELEASE_ANIMPOSTFX_STACKHASH fun(effect: integer|string)
 ---@field _REMOVE_DYNAMIC_TRACKING_TRAIL fun(i0: integer)
 ---@field _REMOVE_ENTITY_FROM_ENTITY_MASK fun(entity: romevi.native.Entity)
 ---@field _REMOVE_MARKER fun(i0: integer)
@@ -16625,9 +16625,9 @@ function Native_Misc._GET_EVASION_STATE_FOR_PED(ped0, i1, b2) end
 
 ---_GET_EXPANDED_KIT_HASHES `0x8A7A172421D89484`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---@param i0 integer int
----@param i1 integer int
+---@param kit integer|string Hash
 ---@return number # Any
-function Native_Misc._GET_EXPANDED_KIT_HASHES(i0, i1) end
+function Native_Misc._GET_EXPANDED_KIT_HASHES(i0, kit) end
 
 ---_GET_FORCED_WEATHER `0x0A2C87B322A9F541`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---@param weather romevi.native.Out Hash*
@@ -19320,7 +19320,7 @@ function Native_Misc._ZERO_CONTENT_COLLECTION_ITEM_FLAGS(i0) end
 ---@field _GET_EQUIPPED_ITEM_KIT_DATA_FOR_PED fun(ped0: romevi.native.Entity)
 ---@field _GET_EQUIPPED_OUTFIT_FOR_PED fun(ped0: romevi.native.Entity)
 ---@field _GET_EVASION_STATE_FOR_PED fun(ped0: romevi.native.Entity, i1: integer, b2: boolean)
----@field _GET_EXPANDED_KIT_HASHES fun(i0: integer, i1: integer)
+---@field _GET_EXPANDED_KIT_HASHES fun(i0: integer, kit: integer|string)
 ---@field _GET_FORCED_WEATHER fun(weather: romevi.native.Out, p1: romevi.native.Out)
 ---@field _GET_GAME_BUILD_TYPE fun()
 ---@field _GET_GAME_TIMER_NON_SCALED_CLIPPED fun()
@@ -26111,9 +26111,9 @@ function Native_Ped._CLEAR_PED_WEAR_DECALS_BY_ZONE(ped0, i1) end
 function Native_Ped._CLEAR_PENDING_OBJECT_STATE(object0) end
 
 ---_CLEAR_PERSCHAR_OUTFIT `0x2D409706ACA59955`. Name known: traced. [Reference](docs/natives/PED.md)
----@param i0 integer int
+---@param perschar integer|string Hash
 ---@param i1 integer int
-function Native_Ped._CLEAR_PERSCHAR_OUTFIT(i0, i1) end
+function Native_Ped._CLEAR_PERSCHAR_OUTFIT(perschar, i1) end
 
 ---_CLEAR_PLAYER_FACIAL_MOOD `0xCFD4D778F92C407C`. Name known: traced. [Reference](docs/natives/PED.md)
 ---@param ped0 romevi.native.Entity Ped
@@ -26921,9 +26921,9 @@ function Native_Ped._GET_PERSCHAR_DISPLAY_NAME(hash0) end
 function Native_Ped._GET_PERSCHAR_LAST_HEADING(entity0) end
 
 ---_GET_PERSCHAR_LOCALIZED_NAME `0x3879AA499D7513C7`. Name known: traced. [Reference](docs/natives/PED.md)
----@param i0 integer int
+---@param perschar integer|string Hash
 ---@return number # Any
-function Native_Ped._GET_PERSCHAR_LOCALIZED_NAME(i0) end
+function Native_Ped._GET_PERSCHAR_LOCALIZED_NAME(perschar) end
 
 ---_GET_PERSCHAR_NAME `0x45651669594B90BA`. Name known: vise:proposed. [Reference](docs/natives/PED.md)
 ---@param i0 integer|string Hash
@@ -26941,9 +26941,9 @@ function Native_Ped._GET_PERSCHAR_POSITION(entity0) end
 function Native_Ped._GET_PERSCHAR_SCHEDULE(i0) end
 
 ---_GET_PERSCHAR_TYPE `0x383FE10E9DA2DA5C`. Name known: traced. [Reference](docs/natives/PED.md)
----@param i0 integer int
+---@param perschar integer|string Hash
 ---@return integer # int
-function Native_Ped._GET_PERSCHAR_TYPE(i0) end
+function Native_Ped._GET_PERSCHAR_TYPE(perschar) end
 
 ---_GET_PERSCHAR_VEHICLE `0x082EBA7007218EAB`. Name known: traced. [Reference](docs/natives/PED.md)
 ---@param entity0 romevi.native.Entity Entity
@@ -27116,9 +27116,9 @@ function Native_Ped._IS_ALERTED(ped0) end
 function Native_Ped._IS_ALIVE_PERSISTENT_CHARACTER(hash0) end
 
 ---_IS_ALLOWED_PERSISTENT_CHARACTER `0xDC5C6EEADB8B5D41`. Name known: traced. [Reference](docs/natives/PED.md)
----@param i0 integer int
+---@param perschar integer|string Hash
 ---@return boolean # BOOL
-function Native_Ped._IS_ALLOWED_PERSISTENT_CHARACTER(i0) end
+function Native_Ped._IS_ALLOWED_PERSISTENT_CHARACTER(perschar) end
 
 ---_IS_AMBIENT_CHARACTER_SPAWNED `0x388DC74CB5038D77`. Name known: traced. [Reference](docs/natives/PED.md)
 ---@param entity0 romevi.native.Entity Entity
@@ -28821,8 +28821,8 @@ function Native_Ped._SET_PERSCHAR_MODEL(hash0, modelKey) end
 function Native_Ped._SET_PERSCHAR_PERMANENTLY_DEAD(entity0) end
 
 ---_SET_PERSCHAR_PERMANENTLY_DEAD_BY_HASH `0x4B39FA852F2923A8`. Name known: traced. [Reference](docs/natives/PED.md)
----@param i0 integer int
-function Native_Ped._SET_PERSCHAR_PERMANENTLY_DEAD_BY_HASH(i0) end
+---@param perschar integer|string Hash
+function Native_Ped._SET_PERSCHAR_PERMANENTLY_DEAD_BY_HASH(perschar) end
 
 ---_SET_PERSCHAR_POSITION `0x15D53BB6A6385290`. Name known: traced. [Reference](docs/natives/PED.md)
 ---@param entity0 romevi.native.Entity Entity
@@ -28830,9 +28830,9 @@ function Native_Ped._SET_PERSCHAR_PERMANENTLY_DEAD_BY_HASH(i0) end
 function Native_Ped._SET_PERSCHAR_POSITION(entity0, vec1) end
 
 ---_SET_PERSCHAR_SCRIPT_SCHEDULE_SET `0x6878AF0098D7DBAE`. Name known: traced. [Reference](docs/natives/PED.md)
----@param i0 integer int
+---@param perschar integer|string Hash
 ---@param i1 integer int
-function Native_Ped._SET_PERSCHAR_SCRIPT_SCHEDULE_SET(i0, i1) end
+function Native_Ped._SET_PERSCHAR_SCRIPT_SCHEDULE_SET(perschar, i1) end
 
 ---_SET_PERSCHAR_VEHICLE `0xF390851D9963DA7B`. Name known: traced. [Reference](docs/natives/PED.md)
 ---@param entity0 romevi.native.Entity Entity
@@ -28840,9 +28840,9 @@ function Native_Ped._SET_PERSCHAR_SCRIPT_SCHEDULE_SET(i0, i1) end
 function Native_Ped._SET_PERSCHAR_VEHICLE(entity0, vehicle1) end
 
 ---_SET_PERSCHAR_VEHICLE_MODEL `0xB8BE88D853EF6F30`. Name known: traced. [Reference](docs/natives/PED.md)
----@param i0 integer int
+---@param perschar integer|string Hash
 ---@param modelKey integer|string Hash64
-function Native_Ped._SET_PERSCHAR_VEHICLE_MODEL(i0, modelKey) end
+function Native_Ped._SET_PERSCHAR_VEHICLE_MODEL(perschar, modelKey) end
 
 ---_SET_PLAYER_FACIAL_MOOD `0x59791CA11BEAE9E6`. Name known: traced. [Reference](docs/natives/PED.md)
 ---@param ped0 romevi.native.Entity Ped
@@ -29462,7 +29462,7 @@ function Native_Ped._WAS_PED_ALLOCATED_AS_AMBIENT(ped0) end
 ---@field _CLEAR_PED_WALK_STYLE fun(ped0: romevi.native.Entity)
 ---@field _CLEAR_PED_WEAR_DECALS_BY_ZONE fun(ped0: romevi.native.Entity, i1: integer)
 ---@field _CLEAR_PENDING_OBJECT_STATE fun(object0: romevi.native.Entity)
----@field _CLEAR_PERSCHAR_OUTFIT fun(i0: integer, i1: integer)
+---@field _CLEAR_PERSCHAR_OUTFIT fun(perschar: integer|string, i1: integer)
 ---@field _CLEAR_PLAYER_FACIAL_MOOD fun(ped0: romevi.native.Entity)
 ---@field _CLEAR_POP_CLOCK_TIME_OVERRIDE fun()
 ---@field _CLEAR_SAVED_STAT_CAPS_FOR_PED fun(ped0: romevi.native.Entity)
@@ -29600,11 +29600,11 @@ function Native_Ped._WAS_PED_ALLOCATED_AS_AMBIENT(ped0) end
 ---@field _GET_PERSCHARS_IN_ITEMSET fun(i0: integer)
 ---@field _GET_PERSCHAR_DISPLAY_NAME fun(hash0: integer|string)
 ---@field _GET_PERSCHAR_LAST_HEADING fun(entity0: romevi.native.Entity)
----@field _GET_PERSCHAR_LOCALIZED_NAME fun(i0: integer)
+---@field _GET_PERSCHAR_LOCALIZED_NAME fun(perschar: integer|string)
 ---@field _GET_PERSCHAR_NAME fun(i0: integer|string)
 ---@field _GET_PERSCHAR_POSITION fun(entity0: romevi.native.Entity)
 ---@field _GET_PERSCHAR_SCHEDULE fun(i0: integer|string)
----@field _GET_PERSCHAR_TYPE fun(i0: integer)
+---@field _GET_PERSCHAR_TYPE fun(perschar: integer|string)
 ---@field _GET_PERSCHAR_VEHICLE fun(entity0: romevi.native.Entity)
 ---@field _GET_POINT_FOR_PED_ITEM_INTERACTION fun(ped0: romevi.native.Entity, ref1: romevi.native.Out, b2: boolean)
 ---@field _GET_POSITION_IN_FRONT_OF_PED fun(ped0: romevi.native.Entity, f1: number)
@@ -29636,7 +29636,7 @@ function Native_Ped._WAS_PED_ALLOCATED_AS_AMBIENT(ped0) end
 ---@field _IS_AI_GROUP_SECTION_COMPLETE fun(entity0: romevi.native.Entity, i1: integer)
 ---@field _IS_ALERTED fun(ped0: romevi.native.Entity)
 ---@field _IS_ALIVE_PERSISTENT_CHARACTER fun(hash0: integer|string)
----@field _IS_ALLOWED_PERSISTENT_CHARACTER fun(i0: integer)
+---@field _IS_ALLOWED_PERSISTENT_CHARACTER fun(perschar: integer|string)
 ---@field _IS_AMBIENT_CHARACTER_SPAWNED fun(entity0: romevi.native.Entity)
 ---@field _IS_ANIMAL_SKINNED fun(ped: romevi.native.Entity)
 ---@field _IS_COMBAT_GOAL_VALID fun(i0: integer)
@@ -29960,11 +29960,11 @@ function Native_Ped._WAS_PED_ALLOCATED_AS_AMBIENT(ped0) end
 ---@field _SET_PERSCHAR_DEAD fun(entity0: romevi.native.Entity)
 ---@field _SET_PERSCHAR_MODEL fun(hash0: integer|string, modelKey: integer|string)
 ---@field _SET_PERSCHAR_PERMANENTLY_DEAD fun(entity0: romevi.native.Entity)
----@field _SET_PERSCHAR_PERMANENTLY_DEAD_BY_HASH fun(i0: integer)
+---@field _SET_PERSCHAR_PERMANENTLY_DEAD_BY_HASH fun(perschar: integer|string)
 ---@field _SET_PERSCHAR_POSITION fun(entity0: romevi.native.Entity, vec1: Vector3)
----@field _SET_PERSCHAR_SCRIPT_SCHEDULE_SET fun(i0: integer, i1: integer)
+---@field _SET_PERSCHAR_SCRIPT_SCHEDULE_SET fun(perschar: integer|string, i1: integer)
 ---@field _SET_PERSCHAR_VEHICLE fun(entity0: romevi.native.Entity, vehicle1: romevi.native.Entity)
----@field _SET_PERSCHAR_VEHICLE_MODEL fun(i0: integer, modelKey: integer|string)
+---@field _SET_PERSCHAR_VEHICLE_MODEL fun(perschar: integer|string, modelKey: integer|string)
 ---@field _SET_PLAYER_FACIAL_MOOD fun(ped0: romevi.native.Entity, i1: integer, i2: integer)
 ---@field _SET_PLAYER_GREET_DISABLED_FOR_PED fun(ped: romevi.native.Entity, i1: integer, duration: integer)
 ---@field _SET_POP_CLOCK_TIME_OVERRIDE fun(i0: integer, i1: integer, i2: integer)
@@ -30179,9 +30179,9 @@ function Native_Perschar._GET_SCHEDULE_ENTRY_IS_SCENARIO_OF_PERSCHAR(entity0, i1
 function Native_Perschar._GET_SCHEDULE_ENTRY_POSITION_OF_PERSCHAR(entity0, i1) end
 
 ---_IS_ENABLED_PERSISTENT_CHARACTER `0x948B09AA2AC2853C`. Name known: traced. [Reference](docs/natives/PERSCHAR.md)
----@param i0 integer int
+---@param perschar integer|string Hash
 ---@return boolean # BOOL
-function Native_Perschar._IS_ENABLED_PERSISTENT_CHARACTER(i0) end
+function Native_Perschar._IS_ENABLED_PERSISTENT_CHARACTER(perschar) end
 
 ---_IS_PERSCHAR_TIMESTAMP_VALID `0x7A514E53A338357C`. Name known: traced. [Reference](docs/natives/PERSCHAR.md)
 ---@param i0 integer int
@@ -30196,9 +30196,9 @@ function Native_Perschar._IS_PERSCHAR_TIMESTAMP_VALID(i0, ref1, ref2) end
 function Native_Perschar._IS_PERSISTENT_CHARACTER_DEAD(persChar) end
 
 ---_IS_PERSISTENT_CHARACTER_ENTITY_READY `0xCD0642905E055F22`. Name known: traced. [Reference](docs/natives/PERSCHAR.md)
----@param i0 integer int
+---@param perschar integer|string Hash
 ---@return boolean # BOOL
-function Native_Perschar._IS_PERSISTENT_CHARACTER_ENTITY_READY(i0) end
+function Native_Perschar._IS_PERSISTENT_CHARACTER_ENTITY_READY(perschar) end
 
 ---_IS_PERSISTENT_CHARACTER_PERMANENTLY_DEAD `0x39740738427EBD93`. Name known: traced. [Reference](docs/natives/PERSCHAR.md)
 ---@param entity0 romevi.native.Entity Entity
@@ -30206,9 +30206,9 @@ function Native_Perschar._IS_PERSISTENT_CHARACTER_ENTITY_READY(i0) end
 function Native_Perschar._IS_PERSISTENT_CHARACTER_PERMANENTLY_DEAD(entity0) end
 
 ---_IS_PERSISTENT_CHARACTER_PERMANENTLY_DEAD_BY_HASH `0x16DF3E8BC4D96160`. Name known: traced. [Reference](docs/natives/PERSCHAR.md)
----@param i0 integer int
+---@param perschar integer|string Hash
 ---@return boolean # BOOL
-function Native_Perschar._IS_PERSISTENT_CHARACTER_PERMANENTLY_DEAD_BY_HASH(i0) end
+function Native_Perschar._IS_PERSISTENT_CHARACTER_PERMANENTLY_DEAD_BY_HASH(perschar) end
 
 ---_IS_PERSISTENT_CHARACTER_VALID `0x6ECCAA0C7FF20C03`. Name known: traced. [Reference](docs/natives/PERSCHAR.md)
 ---@param persChar romevi.native.Entity Entity
@@ -30318,10 +30318,10 @@ function Native_Perschar._SET_PERSCHAR_OUTFIT(characterKey, outfitKey) end
 function Native_Perschar._SET_PERSCHAR_SCHEDULE(persCharHash, schedule) end
 
 ---_SHOULD_PERSCHAR_USE_SCHEDULE `0x1EACA8EBBB21066A`. Name known: traced. [Reference](docs/natives/PERSCHAR.md)
----@param i0 integer int
+---@param perschar integer|string Hash
 ---@param i1 integer int
 ---@return boolean # BOOL
-function Native_Perschar._SHOULD_PERSCHAR_USE_SCHEDULE(i0, i1) end
+function Native_Perschar._SHOULD_PERSCHAR_USE_SCHEDULE(perschar, i1) end
 
 ---_TRIGGER_PERSCHAR_MAKEUP_DEGRADATION `0xB21EAEECFFE1B337`. Name known: traced. [Reference](docs/natives/PERSCHAR.md)
 ---@param i0 integer int
@@ -30372,12 +30372,12 @@ function Native_Perschar._UPDATE_PERSCHAR_FROM_PED(entity0) end
 ---@field _GET_SCHEDULE_CURRENT_ENTRY_OF_PERSCHAR fun(entity0: romevi.native.Entity)
 ---@field _GET_SCHEDULE_ENTRY_IS_SCENARIO_OF_PERSCHAR fun(entity0: romevi.native.Entity, i1: integer)
 ---@field _GET_SCHEDULE_ENTRY_POSITION_OF_PERSCHAR fun(entity0: romevi.native.Entity, i1: integer)
----@field _IS_ENABLED_PERSISTENT_CHARACTER fun(i0: integer)
+---@field _IS_ENABLED_PERSISTENT_CHARACTER fun(perschar: integer|string)
 ---@field _IS_PERSCHAR_TIMESTAMP_VALID fun(i0: integer, ref1: romevi.native.Out, ref2: romevi.native.Out)
 ---@field _IS_PERSISTENT_CHARACTER_DEAD fun(persChar: romevi.native.Entity)
----@field _IS_PERSISTENT_CHARACTER_ENTITY_READY fun(i0: integer)
+---@field _IS_PERSISTENT_CHARACTER_ENTITY_READY fun(perschar: integer|string)
 ---@field _IS_PERSISTENT_CHARACTER_PERMANENTLY_DEAD fun(entity0: romevi.native.Entity)
----@field _IS_PERSISTENT_CHARACTER_PERMANENTLY_DEAD_BY_HASH fun(i0: integer)
+---@field _IS_PERSISTENT_CHARACTER_PERMANENTLY_DEAD_BY_HASH fun(perschar: integer|string)
 ---@field _IS_PERSISTENT_CHARACTER_VALID fun(persChar: romevi.native.Entity)
 ---@field _OVERRIDE_PERSCHAR_AMBIENT_CONTROL fun(entity0: romevi.native.Entity)
 ---@field _PAUSE_ALL_PERSCHAR_SPAWNING fun()
@@ -30400,7 +30400,7 @@ function Native_Perschar._UPDATE_PERSCHAR_FROM_PED(entity0) end
 ---@field _SET_PERSCHAR_DIRT_ZONE_LEVEL fun(i0: integer, hash1: integer|string, f2: number)
 ---@field _SET_PERSCHAR_OUTFIT fun(characterKey: integer|string, outfitKey: integer|string)
 ---@field _SET_PERSCHAR_SCHEDULE fun(persCharHash: integer|string, schedule: integer)
----@field _SHOULD_PERSCHAR_USE_SCHEDULE fun(i0: integer, i1: integer)
+---@field _SHOULD_PERSCHAR_USE_SCHEDULE fun(perschar: integer|string, i1: integer)
 ---@field _TRIGGER_PERSCHAR_MAKEUP_DEGRADATION fun(i0: integer, i1: integer)
 ---@field _TRY_TO_CLAIM_PERSCHAR_OWNERSHIP fun(entity0: romevi.native.Entity, i1: integer, i2: integer)
 ---@field _UPDATE_PERSCHAR_FROM_PED fun(entity0: romevi.native.Entity)
@@ -49490,9 +49490,9 @@ function Native_Water._SET_WATER_GRID_CENTRE_ENTITY(entity0) end
 local Native_Weapon = {}
 
 ---CAN_USE_WEAPON_ON_PARACHUTE `0xA8D6909BDF987ECD`. Name known: vise:named. [Reference](docs/natives/WEAPON.md)
----@param i0 integer int
+---@param weapon integer|string Hash
 ---@return boolean # BOOL
-function Native_Weapon.CAN_USE_WEAPON_ON_PARACHUTE(i0) end
+function Native_Weapon.CAN_USE_WEAPON_ON_PARACHUTE(weapon) end
 
 ---CLEAR_PED_LAST_WEAPON_DAMAGE `0x39A0971BF78270B4`. Name known: traced. [Reference](docs/natives/WEAPON.md)
 ---
@@ -50188,9 +50188,9 @@ function Native_Weapon._GET_CURRENT_PED_WEAPON_AMMO_TYPE(ped, weaponObject) end
 function Native_Weapon._GET_CURRENT_PED_WEAPON_GUID(ped0, any1) end
 
 ---_GET_DEFAULT_AMMO_ITEM_FOR_WEAPON `0x2E5B68EBD9A750A6`. Name known: traced. [Reference](docs/natives/WEAPON.md)
----@param i0 integer int
+---@param weapon integer|string Hash
 ---@return integer # Hash
-function Native_Weapon._GET_DEFAULT_AMMO_ITEM_FOR_WEAPON(i0) end
+function Native_Weapon._GET_DEFAULT_AMMO_ITEM_FOR_WEAPON(weapon) end
 
 ---_GET_DEFAULT_AMMO_LIST_FOR_INVENTORY_ITEM `0x9149E478C9BDF1F4`. Name known: traced. [Reference](docs/natives/WEAPON.md)
 ---@param i0 integer int
@@ -50241,10 +50241,10 @@ function Native_Weapon._GET_MAX_AMMO_IN_CLIP_BY_ITEM(ped0, i1) end
 function Native_Weapon._GET_MAX_AMMO_IN_CLIP_FOR_ITEM(i0, ref1) end
 
 ---_GET_MAX_AMMO_IN_CLIP_WITH_COMPONENTS `0xFE41ADD8B7FECF66`. Name known: traced. [Reference](docs/natives/WEAPON.md)
----@param i0 integer int
+---@param weapon integer|string Hash
 ---@param any1 romevi.native.Out Any*
 ---@return integer # int
-function Native_Weapon._GET_MAX_AMMO_IN_CLIP_WITH_COMPONENTS(i0, any1) end
+function Native_Weapon._GET_MAX_AMMO_IN_CLIP_WITH_COMPONENTS(weapon, any1) end
 
 ---_GET_MODIFICATIONS_OF_WEAPON_ITEM `0xEA6BBD45D8A1E164`. Name known: traced. [Reference](docs/natives/WEAPON.md)
 ---@param i0 integer int
@@ -50368,24 +50368,24 @@ function Native_Weapon._IS_PED_CURRENT_WEAPON_HOLSTERED(ped) end
 function Native_Weapon._IS_PED_HOLDING_WEAPON_AT_ATTACH_POINT(ped0, i1) end
 
 ---_IS_WEAPON_A_FISHING_ROD `0x1BBEF7CF5A536B85`. Name known: traced. [Reference](docs/natives/WEAPON.md)
----@param i0 integer int
+---@param weapon integer|string Hash
 ---@return boolean # BOOL
-function Native_Weapon._IS_WEAPON_A_FISHING_ROD(i0) end
+function Native_Weapon._IS_WEAPON_A_FISHING_ROD(weapon) end
 
 ---_IS_WEAPON_A_LONGARM `0xDCA728E5A6798C28`. Name known: traced. [Reference](docs/natives/WEAPON.md)
----@param i0 integer int
+---@param weapon integer|string Hash
 ---@return boolean # BOOL
-function Native_Weapon._IS_WEAPON_A_LONGARM(i0) end
+function Native_Weapon._IS_WEAPON_A_LONGARM(weapon) end
 
 ---_IS_WEAPON_A_SHORTARM `0x0F57373710CB6546`. Name known: traced. [Reference](docs/natives/WEAPON.md)
----@param i0 integer int
+---@param weapon integer|string Hash
 ---@return boolean # BOOL
-function Native_Weapon._IS_WEAPON_A_SHORTARM(i0) end
+function Native_Weapon._IS_WEAPON_A_SHORTARM(weapon) end
 
 ---_IS_WEAPON_A_TOOL `0xB83C8C83636098C5`. Name known: traced. [Reference](docs/natives/WEAPON.md)
----@param i0 integer int
+---@param weapon integer|string Hash
 ---@return boolean # BOOL
-function Native_Weapon._IS_WEAPON_A_TOOL(i0) end
+function Native_Weapon._IS_WEAPON_A_TOOL(weapon) end
 
 ---_IS_WEAPON_BINOCULARS `0x895EAD2037ACDCF1`. Name known: traced. [Reference](docs/natives/WEAPON.md)
 ---@param weaponHash integer|string Hash
@@ -50393,24 +50393,24 @@ function Native_Weapon._IS_WEAPON_A_TOOL(i0) end
 function Native_Weapon._IS_WEAPON_BINOCULARS(weaponHash) end
 
 ---_IS_WEAPON_CAMERA `0x23E46AC6F4B2895F`. Name known: traced. [Reference](docs/natives/WEAPON.md)
----@param i0 integer int
+---@param weapon integer|string Hash
 ---@return boolean # BOOL
-function Native_Weapon._IS_WEAPON_CAMERA(i0) end
+function Native_Weapon._IS_WEAPON_CAMERA(weapon) end
 
 ---_IS_WEAPON_CONCEALABLE `0x86E1DE5EAF482B6F`. Name known: traced. [Reference](docs/natives/WEAPON.md)
----@param i0 integer int
+---@param weapon integer|string Hash
 ---@return boolean # BOOL
-function Native_Weapon._IS_WEAPON_CONCEALABLE(i0) end
+function Native_Weapon._IS_WEAPON_CONCEALABLE(weapon) end
 
 ---_IS_WEAPON_FIRE_TYPE_PROJECTILE `0x0D4F891477B49152`. Name known: traced. [Reference](docs/natives/WEAPON.md)
----@param i0 integer int
+---@param weapon integer|string Hash
 ---@return boolean # BOOL
-function Native_Weapon._IS_WEAPON_FIRE_TYPE_PROJECTILE(i0) end
+function Native_Weapon._IS_WEAPON_FIRE_TYPE_PROJECTILE(weapon) end
 
 ---_IS_WEAPON_HEAVY `0xC0BFA362BBC41735`. Name known: traced. [Reference](docs/natives/WEAPON.md)
----@param i0 integer int
+---@param weapon integer|string Hash
 ---@return boolean # BOOL
-function Native_Weapon._IS_WEAPON_HEAVY(i0) end
+function Native_Weapon._IS_WEAPON_HEAVY(weapon) end
 
 ---_IS_WEAPON_KIT `0x57AB07049545284F`. Name known: traced. [Reference](docs/natives/WEAPON.md)
 ---@param weaponHash integer|string Hash
@@ -50428,9 +50428,9 @@ function Native_Weapon._IS_WEAPON_KIT_2(weaponHash) end
 function Native_Weapon._IS_WEAPON_KNIFE(weaponHash) end
 
 ---_IS_WEAPON_LAUNCHER `0xC6F47CEF4B193234`. Name known: traced. [Reference](docs/natives/WEAPON.md)
----@param i0 integer int
+---@param weapon integer|string Hash
 ---@return boolean # BOOL
-function Native_Weapon._IS_WEAPON_LAUNCHER(i0) end
+function Native_Weapon._IS_WEAPON_LAUNCHER(weapon) end
 
 ---_IS_WEAPON_MOD_ON_WEAPON_OBJECT `0x0BBE7D0D80981DB3`. Name known: traced. [Reference](docs/natives/WEAPON.md)
 ---@param object0 romevi.native.Entity Object
@@ -50439,19 +50439,19 @@ function Native_Weapon._IS_WEAPON_LAUNCHER(i0) end
 function Native_Weapon._IS_WEAPON_MOD_ON_WEAPON_OBJECT(object0, i1) end
 
 ---_IS_WEAPON_MOLOTOV `0x62B352DAB29E44CC`. Name known: traced. [Reference](docs/natives/WEAPON.md)
----@param i0 integer int
+---@param weapon integer|string Hash
 ---@return boolean # BOOL
-function Native_Weapon._IS_WEAPON_MOLOTOV(i0) end
+function Native_Weapon._IS_WEAPON_MOLOTOV(weapon) end
 
 ---_IS_WEAPON_NON_PROJECTILE `0xFE84299D7CB33EB1`. Name known: traced. [Reference](docs/natives/WEAPON.md)
----@param i0 integer int
+---@param weapon integer|string Hash
 ---@return boolean # BOOL
-function Native_Weapon._IS_WEAPON_NON_PROJECTILE(i0) end
+function Native_Weapon._IS_WEAPON_NON_PROJECTILE(weapon) end
 
 ---_IS_WEAPON_NON_THROWN `0xD1DAA875D0BA4118`. Name known: traced. [Reference](docs/natives/WEAPON.md)
----@param i0 integer int
+---@param weapon integer|string Hash
 ---@return boolean # BOOL
-function Native_Weapon._IS_WEAPON_NON_THROWN(i0) end
+function Native_Weapon._IS_WEAPON_NON_THROWN(weapon) end
 
 ---_IS_WEAPON_ONE_HANDED `0x478505F826AA011B`. Name known: traced. [Reference](docs/natives/WEAPON.md)
 ---@param weaponHash integer|string Hash
@@ -50475,24 +50475,24 @@ function Native_Weapon._IS_WEAPON_SILENT(weaponHash) end
 function Native_Weapon._IS_WEAPON_SNIPER(weaponHash) end
 
 ---_IS_WEAPON_SPECIAL `0x265C17461535BA26`. Name known: traced. [Reference](docs/natives/WEAPON.md)
----@param i0 integer int
+---@param weapon integer|string Hash
 ---@return boolean # BOOL
-function Native_Weapon._IS_WEAPON_SPECIAL(i0) end
+function Native_Weapon._IS_WEAPON_SPECIAL(weapon) end
 
 ---_IS_WEAPON_SUBLETHAL `0xC76FC0DF746C020C`. Name known: traced. [Reference](docs/natives/WEAPON.md)
----@param i0 integer int
+---@param weapon integer|string Hash
 ---@return boolean # BOOL
-function Native_Weapon._IS_WEAPON_SUBLETHAL(i0) end
+function Native_Weapon._IS_WEAPON_SUBLETHAL(weapon) end
 
 ---_IS_WEAPON_S_M_G `0xA3A19F618E10F58D`. Name known: traced. [Reference](docs/natives/WEAPON.md)
----@param i0 integer int
+---@param weapon integer|string Hash
 ---@return boolean # BOOL
-function Native_Weapon._IS_WEAPON_S_M_G(i0) end
+function Native_Weapon._IS_WEAPON_S_M_G(weapon) end
 
 ---_IS_WEAPON_TASER `0xDC355DE13BB7DFB8`. Name known: traced. [Reference](docs/natives/WEAPON.md)
----@param i0 integer int
+---@param weapon integer|string Hash
 ---@return boolean # BOOL
-function Native_Weapon._IS_WEAPON_TASER(i0) end
+function Native_Weapon._IS_WEAPON_TASER(weapon) end
 
 ---_IS_WEAPON_THROWABLE `0xED257DEECF183E94`. Name known: traced. [Reference](docs/natives/WEAPON.md)
 ---@param weaponHash integer|string Hash
@@ -50624,9 +50624,9 @@ function Native_Weapon._SET_PED_WEAPON_ATTACH_POINT_VISIBILITY(ped, attachPoint,
 function Native_Weapon._SHIFT_WEAPON_OBJECT_TO_PROJECTILE(object0) end
 
 ---_SHOULD_WEAPON_HIDE_AMMO_DISPLAY `0x9AC287AEF48E7994`. Name known: traced. [Reference](docs/natives/WEAPON.md)
----@param i0 integer int
+---@param weapon integer|string Hash
 ---@return boolean # BOOL
-function Native_Weapon._SHOULD_WEAPON_HIDE_AMMO_DISPLAY(i0) end
+function Native_Weapon._SHOULD_WEAPON_HIDE_AMMO_DISPLAY(weapon) end
 
 ---_TOGGLE_PED_WEAPON_BY_GUID `0xD323463F4E179BC7`. Name known: traced. [Reference](docs/natives/WEAPON.md)
 ---@param ped0 romevi.native.Entity Ped
@@ -50635,7 +50635,7 @@ function Native_Weapon._TOGGLE_PED_WEAPON_BY_GUID(ped0, any1) end
 
 ---WEAPON natives sent to a player's game: nothing comes back.
 ---@class romevi.native.send.Weapon
----@field CAN_USE_WEAPON_ON_PARACHUTE fun(i0: integer)
+---@field CAN_USE_WEAPON_ON_PARACHUTE fun(weapon: integer|string)
 ---@field CLEAR_PED_LAST_WEAPON_DAMAGE fun(ped: romevi.native.Entity)
 ---@field EXPLODE_PROJECTILES fun(ped0: romevi.native.Entity, hash1: integer|string)
 ---@field GET_BEST_PED_SHORTARM_GUID fun(ped: romevi.native.Entity, outGUID: romevi.native.Out, p2: boolean, p3: boolean)
@@ -50720,7 +50720,7 @@ function Native_Weapon._TOGGLE_PED_WEAPON_BY_GUID(ped0, any1) end
 ---@field _GET_CURRENT_AMMO_TYPE_OF_WEAPON_OBJECT_INDEX fun(object0: romevi.native.Entity)
 ---@field _GET_CURRENT_PED_WEAPON_AMMO_TYPE fun(ped: romevi.native.Entity, weaponObject: romevi.native.Entity)
 ---@field _GET_CURRENT_PED_WEAPON_GUID fun(ped0: romevi.native.Entity, any1: romevi.native.Out)
----@field _GET_DEFAULT_AMMO_ITEM_FOR_WEAPON fun(i0: integer)
+---@field _GET_DEFAULT_AMMO_ITEM_FOR_WEAPON fun(weapon: integer|string)
 ---@field _GET_DEFAULT_AMMO_LIST_FOR_INVENTORY_ITEM fun(i0: integer, any1: romevi.native.Out, any2: romevi.native.Out)
 ---@field _GET_DEFAULT_AMMO_LIST_FOR_WEAPON_OBJECT fun(object0: romevi.native.Entity, any1: romevi.native.Out)
 ---@field _GET_DEFAULT_AMMO_SLOT_FLAGS_FOR_WEAPON fun(i0: integer, any1: romevi.native.Out)
@@ -50729,7 +50729,7 @@ function Native_Weapon._TOGGLE_PED_WEAPON_BY_GUID(ped0, any1) end
 ---@field _GET_MAX_AMMO_IN_CLIP_BY_GUID fun(i0: integer, any1: romevi.native.Out)
 ---@field _GET_MAX_AMMO_IN_CLIP_BY_ITEM fun(ped0: romevi.native.Entity, i1: integer)
 ---@field _GET_MAX_AMMO_IN_CLIP_FOR_ITEM fun(i0: integer, ref1: romevi.native.Out)
----@field _GET_MAX_AMMO_IN_CLIP_WITH_COMPONENTS fun(i0: integer, any1: romevi.native.Out)
+---@field _GET_MAX_AMMO_IN_CLIP_WITH_COMPONENTS fun(weapon: integer|string, any1: romevi.native.Out)
 ---@field _GET_MODIFICATIONS_OF_WEAPON_ITEM fun(i0: integer, ref1: romevi.native.Out)
 ---@field _GET_MODIFIER_KEYS_OF_OBJECT fun(object0: romevi.native.Entity, ref1: romevi.native.Out)
 ---@field _GET_PED_CURRENT_HELD_WEAPON fun(ped: romevi.native.Entity)
@@ -50750,31 +50750,31 @@ function Native_Weapon._TOGGLE_PED_WEAPON_BY_GUID(ped0, any1) end
 ---@field _IS_FLASHLIGHT_ON_WEAPON_OBJECT fun(object0: romevi.native.Entity)
 ---@field _IS_PED_CURRENT_WEAPON_HOLSTERED fun(ped: romevi.native.Entity)
 ---@field _IS_PED_HOLDING_WEAPON_AT_ATTACH_POINT fun(ped0: romevi.native.Entity, i1: integer)
----@field _IS_WEAPON_A_FISHING_ROD fun(i0: integer)
----@field _IS_WEAPON_A_LONGARM fun(i0: integer)
----@field _IS_WEAPON_A_SHORTARM fun(i0: integer)
----@field _IS_WEAPON_A_TOOL fun(i0: integer)
+---@field _IS_WEAPON_A_FISHING_ROD fun(weapon: integer|string)
+---@field _IS_WEAPON_A_LONGARM fun(weapon: integer|string)
+---@field _IS_WEAPON_A_SHORTARM fun(weapon: integer|string)
+---@field _IS_WEAPON_A_TOOL fun(weapon: integer|string)
 ---@field _IS_WEAPON_BINOCULARS fun(weaponHash: integer|string)
----@field _IS_WEAPON_CAMERA fun(i0: integer)
----@field _IS_WEAPON_CONCEALABLE fun(i0: integer)
----@field _IS_WEAPON_FIRE_TYPE_PROJECTILE fun(i0: integer)
----@field _IS_WEAPON_HEAVY fun(i0: integer)
+---@field _IS_WEAPON_CAMERA fun(weapon: integer|string)
+---@field _IS_WEAPON_CONCEALABLE fun(weapon: integer|string)
+---@field _IS_WEAPON_FIRE_TYPE_PROJECTILE fun(weapon: integer|string)
+---@field _IS_WEAPON_HEAVY fun(weapon: integer|string)
 ---@field _IS_WEAPON_KIT fun(weaponHash: integer|string)
 ---@field _IS_WEAPON_KIT_2 fun(weaponHash: integer|string)
 ---@field _IS_WEAPON_KNIFE fun(weaponHash: integer|string)
----@field _IS_WEAPON_LAUNCHER fun(i0: integer)
+---@field _IS_WEAPON_LAUNCHER fun(weapon: integer|string)
 ---@field _IS_WEAPON_MOD_ON_WEAPON_OBJECT fun(object0: romevi.native.Entity, i1: integer)
----@field _IS_WEAPON_MOLOTOV fun(i0: integer)
----@field _IS_WEAPON_NON_PROJECTILE fun(i0: integer)
----@field _IS_WEAPON_NON_THROWN fun(i0: integer)
+---@field _IS_WEAPON_MOLOTOV fun(weapon: integer|string)
+---@field _IS_WEAPON_NON_PROJECTILE fun(weapon: integer|string)
+---@field _IS_WEAPON_NON_THROWN fun(weapon: integer|string)
 ---@field _IS_WEAPON_ONE_HANDED fun(weaponHash: integer|string)
 ---@field _IS_WEAPON_SELECTION_DISABLED_FOR_PED fun(ped0: romevi.native.Entity, i1: integer)
 ---@field _IS_WEAPON_SILENT fun(weaponHash: integer|string)
 ---@field _IS_WEAPON_SNIPER fun(weaponHash: integer|string)
----@field _IS_WEAPON_SPECIAL fun(i0: integer)
----@field _IS_WEAPON_SUBLETHAL fun(i0: integer)
----@field _IS_WEAPON_S_M_G fun(i0: integer)
----@field _IS_WEAPON_TASER fun(i0: integer)
+---@field _IS_WEAPON_SPECIAL fun(weapon: integer|string)
+---@field _IS_WEAPON_SUBLETHAL fun(weapon: integer|string)
+---@field _IS_WEAPON_S_M_G fun(weapon: integer|string)
+---@field _IS_WEAPON_TASER fun(weapon: integer|string)
 ---@field _IS_WEAPON_THROWABLE fun(weaponHash: integer|string)
 ---@field _IS_WEAPON_TWO_HANDED fun(weaponHash: integer|string)
 ---@field _LOWER_PED_WEAPON fun(ped0: romevi.native.Entity)
@@ -50798,7 +50798,7 @@ function Native_Weapon._TOGGLE_PED_WEAPON_BY_GUID(ped0, any1) end
 ---@field _SET_PED_DEFAULT_WEAPON_STATE fun(ped0: romevi.native.Entity)
 ---@field _SET_PED_WEAPON_ATTACH_POINT_VISIBILITY fun(ped: romevi.native.Entity, attachPoint: integer, visible: boolean)
 ---@field _SHIFT_WEAPON_OBJECT_TO_PROJECTILE fun(object0: romevi.native.Entity)
----@field _SHOULD_WEAPON_HIDE_AMMO_DISPLAY fun(i0: integer)
+---@field _SHOULD_WEAPON_HIDE_AMMO_DISPLAY fun(weapon: integer|string)
 ---@field _TOGGLE_PED_WEAPON_BY_GUID fun(ped0: romevi.native.Entity, any1: romevi.native.Out)
 
 ---Every native, by domain: in an in-game function they run in that game, now.

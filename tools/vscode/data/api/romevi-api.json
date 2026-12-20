@@ -29498,7 +29498,7 @@
     "count": 6829,
     "callable": 6813,
     "fully_documented_rule": "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs (named, not refused), and every parameter and the result have a known type (no `Any`) and a real name (not a placeholder such as `p3`, `any0`, `b1` or `entity2`).",
-    "fully_documented": 1583,
+    "fully_documented": 1609,
     "refused_names": [
       {
         "name": "GET_VEHICLE_COLOURS",
@@ -53996,8 +53996,8 @@
         "hash": "0xBA6669384FF81113",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "effect",
+            "type": "Hash"
           },
           {
             "name": "i1",
@@ -54024,8 +54024,8 @@
         "hash": "0x8D49840EF45D8215",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "effect",
+            "type": "Hash"
           },
           {
             "name": "vec1",
@@ -54068,8 +54068,8 @@
         "hash": "0x51E810D95B44FFF6",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "effect",
+            "type": "Hash"
           },
           {
             "name": "f1",
@@ -62058,8 +62058,8 @@
         "hash": "0x5EB9148687FC9B77",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "effect",
+            "type": "Hash"
           },
           {
             "name": "i1",
@@ -62144,8 +62144,8 @@
         "hash": "0xDF7A164CC7262AF0",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "effect",
+            "type": "Hash"
           }
         ],
         "returns": "void",
@@ -62154,7 +62154,7 @@
           "_RELEASE_POSTFX"
         ],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
       },
@@ -85036,8 +85036,8 @@
             "type": "int"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "kit",
+            "type": "Hash"
           }
         ],
         "returns": "Any",
@@ -115085,8 +115085,8 @@
         "hash": "0x2D409706ACA59955",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "perschar",
+            "type": "Hash"
           },
           {
             "name": "i1",
@@ -118388,8 +118388,8 @@
         "hash": "0x3879AA499D7513C7",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "perschar",
+            "type": "Hash"
           }
         ],
         "returns": "Any",
@@ -118468,15 +118468,15 @@
         "hash": "0x383FE10E9DA2DA5C",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "perschar",
+            "type": "Hash"
           }
         ],
         "returns": "int",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
         "examples": []
       },
@@ -119183,15 +119183,15 @@
         "hash": "0xDC5C6EEADB8B5D41",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "perschar",
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
         "examples": []
       },
@@ -126929,15 +126929,15 @@
         "hash": "0x4B39FA852F2923A8",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "perschar",
+            "type": "Hash"
           }
         ],
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
         "examples": []
       },
@@ -126973,8 +126973,8 @@
         "hash": "0x6878AF0098D7DBAE",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "perschar",
+            "type": "Hash"
           },
           {
             "name": "i1",
@@ -127021,8 +127021,8 @@
         "hash": "0xB8BE88D853EF6F30",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "perschar",
+            "type": "Hash"
           },
           {
             "name": "modelKey",
@@ -127033,7 +127033,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
         "examples": []
       },
@@ -128907,15 +128907,15 @@
         "hash": "0x948B09AA2AC2853C",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "perschar",
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PERSCHAR.md",
         "examples": []
       },
@@ -128975,15 +128975,15 @@
         "hash": "0xCD0642905E055F22",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "perschar",
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PERSCHAR.md",
         "examples": []
       },
@@ -129017,8 +129017,8 @@
         "hash": "0x16DF3E8BC4D96160",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "perschar",
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
@@ -129027,7 +129027,7 @@
           "_IS_PERSISTENT_CHARACTER_INFO_SPAWNED"
         ],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PERSCHAR.md",
         "examples": []
       },
@@ -129530,8 +129530,8 @@
         "hash": "0x1EACA8EBBB21066A",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "perschar",
+            "type": "Hash"
           },
           {
             "name": "i1",
@@ -138942,8 +138942,8 @@
             "type": "int"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "kit",
+            "type": "Hash"
           },
           {
             "name": "i2",
@@ -195160,8 +195160,8 @@
         "hash": "0xA8D6909BDF987ECD",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "weapon",
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
@@ -197527,15 +197527,15 @@
         "hash": "0x2E5B68EBD9A750A6",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "weapon",
+            "type": "Hash"
           }
         ],
         "returns": "Hash",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/WEAPON.md",
         "examples": []
       },
@@ -197739,8 +197739,8 @@
         "hash": "0xFE41ADD8B7FECF66",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "weapon",
+            "type": "Hash"
           },
           {
             "name": "any1",
@@ -198256,15 +198256,15 @@
         "hash": "0x1BBEF7CF5A536B85",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "weapon",
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/WEAPON.md",
         "examples": []
       },
@@ -198276,15 +198276,15 @@
         "hash": "0xDCA728E5A6798C28",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "weapon",
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/WEAPON.md",
         "examples": []
       },
@@ -198296,15 +198296,15 @@
         "hash": "0x0F57373710CB6546",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "weapon",
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/WEAPON.md",
         "examples": []
       },
@@ -198316,15 +198316,15 @@
         "hash": "0xB83C8C83636098C5",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "weapon",
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/WEAPON.md",
         "examples": []
       },
@@ -198356,15 +198356,15 @@
         "hash": "0x23E46AC6F4B2895F",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "weapon",
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/WEAPON.md",
         "examples": []
       },
@@ -198376,15 +198376,15 @@
         "hash": "0x86E1DE5EAF482B6F",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "weapon",
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/WEAPON.md",
         "examples": []
       },
@@ -198396,15 +198396,15 @@
         "hash": "0x0D4F891477B49152",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "weapon",
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/WEAPON.md",
         "examples": []
       },
@@ -198416,15 +198416,15 @@
         "hash": "0xC0BFA362BBC41735",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "weapon",
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/WEAPON.md",
         "examples": []
       },
@@ -198500,15 +198500,15 @@
         "hash": "0xC6F47CEF4B193234",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "weapon",
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/WEAPON.md",
         "examples": []
       },
@@ -198544,15 +198544,15 @@
         "hash": "0x62B352DAB29E44CC",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "weapon",
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/WEAPON.md",
         "examples": []
       },
@@ -198564,15 +198564,15 @@
         "hash": "0xFE84299D7CB33EB1",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "weapon",
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/WEAPON.md",
         "examples": []
       },
@@ -198584,15 +198584,15 @@
         "hash": "0xD1DAA875D0BA4118",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "weapon",
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/WEAPON.md",
         "examples": []
       },
@@ -198688,15 +198688,15 @@
         "hash": "0x265C17461535BA26",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "weapon",
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/WEAPON.md",
         "examples": []
       },
@@ -198708,15 +198708,15 @@
         "hash": "0xC76FC0DF746C020C",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "weapon",
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/WEAPON.md",
         "examples": []
       },
@@ -198728,15 +198728,15 @@
         "hash": "0xA3A19F618E10F58D",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "weapon",
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/WEAPON.md",
         "examples": []
       },
@@ -198748,15 +198748,15 @@
         "hash": "0xDC355DE13BB7DFB8",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "weapon",
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/WEAPON.md",
         "examples": []
       },
@@ -199334,15 +199334,15 @@
         "hash": "0x9AC287AEF48E7994",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "weapon",
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/WEAPON.md",
         "examples": []
       },

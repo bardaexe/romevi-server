@@ -676,3 +676,25 @@ number the framework checks against memory. The rest of each such row is fixed a
 rows, among them pointers sized by their accesses, unread cells named, and the door handles
 `_GET_DOOR_IS_FLAG_SET` and others hand to the door lookup further down. Those rows keep their
 group.
+
+### Batch 7: placeholder ints that reach a hash lookup
+
+The sweep followed every 4-byte argument three calls down and noted the functions it reaches.
+Where a placeholder `int` reaches the same lookup as parameters already known to be hashes, and
+only that kind of lookup, it is a `Hash` named for the lookup: 38 parameters.
+
+- `weapon`: the weapon-info lookup `+0x81790` (and `+0x11FFE60`, `+0xFA3040`), which 20 known
+  weapon hashes reach: `CAN_USE_WEAPON_ON_PARACHUTE`, `_GET_DEFAULT_AMMO_ITEM_FOR_WEAPON`,
+  `_GET_MAX_AMMO_IN_CLIP_WITH_COMPONENTS`, `_SHOULD_WEAPON_HIDE_AMMO_DISPLAY` and the
+  `_IS_WEAPON_*` tests.
+- `perschar`: the persistent-character lookup `+0x4FCD1C0` (16 known hashes): the `_PERSCHAR_*`
+  and `_PERSISTENT_CHARACTER_*` natives that take one (not the two `_INDEXED_` ones, whose first
+  argument may be an index).
+- `kit`: the kit lookups `+0x3E24460` / `+0x65FB0` that `_GET_KIT_TYPE`'s and
+  `_IS_KIT_MANAGED`'s kits reach: `_GET_EXPANDED_KIT_HASHES`'s and
+  `_REQUEST_OUTFIT_FOR_BODY_TYPE_FROM_KIT`'s second.
+- `effect`: the screen-effect lookups `+0x28DFD70` / `+0x28DFCD0`, for the `ANIMPOSTFX` natives
+  only (a toggle reaches the same function elsewhere).
+
+Lookups that player indexes or toggles reach as well (`+0x1B36C20`, `+0xFE7230`) prove nothing
+and were left.
