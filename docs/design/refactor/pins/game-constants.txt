@@ -1010,6 +1010,39 @@ src/guards/title.rs: 0xFF
 src/guards/title.rs: 0x83
 src/guards/title.rs: 0xF8
 src/guards/title.rs: 0x75
+src/guards/title.rs: 0xF97642
+src/guards/title.rs: 0x3D
+src/guards/title.rs: 0xFE
+src/guards/title.rs: 0xFF
+src/guards/title.rs: 0x0F
+src/guards/title.rs: 0x84
+src/guards/title.rs: 0xBB
+src/guards/title.rs: 0x48
+src/guards/title.rs: 0x8B
+src/guards/title.rs: 0x5A
+src/guards/title.rs: 0x28
+src/guards/title.rs: 0xF9771F
+src/guards/title.rs: 0x31
+src/guards/title.rs: 0xDB
+src/guards/title.rs: 0xEB
+src/guards/title.rs: 0xD6
+src/guards/title.rs: 0x26
+src/guards/title.rs: 0x48
+src/guards/title.rs: 0x89
+src/guards/title.rs: 0xD8
+src/guards/title.rs: 0x48
+src/guards/title.rs: 0x83
+src/guards/title.rs: 0xC4
+src/guards/title.rs: 0x20
+src/guards/title.rs: 0x5B
+src/guards/title.rs: 0x5F
+src/guards/title.rs: 0x5E
+src/guards/title.rs: 0x41
+src/guards/title.rs: 0x5E
+src/guards/title.rs: 0x41
+src/guards/title.rs: 0x5F
+src/guards/title.rs: 0xC3
+src/guards/title.rs: 0x75
 src/guards/title.rs: const AT: usize = 0x1EC_8C2F
 src/guards/title.rs: const LEN: usize = 24
 src/guards/title.rs: const FINISHED: usize = 0x1EC_8C47
@@ -1022,6 +1055,11 @@ src/guards/title.rs: const NO_CLONE: usize = 0x19E_34C3
 src/guards/title.rs: const DISPATCH: usize = 0x19E_34D2
 src/guards/title.rs: const CLONE_PROLOGUE_LEN: usize = 6
 src/guards/title.rs: const CLONE_ALLOCATES: usize = 0x19E_353E
+src/guards/title.rs: const COMPONENT_AT: usize = 0xF9_7642
+src/guards/title.rs: const COMPONENT_COMPARE_LEN: usize = 5
+src/guards/title.rs: const COMPONENT_TAKE_FROM: usize = 11
+src/guards/title.rs: const COMPONENT_NONE: usize = 0xF9_771F
+src/guards/title.rs: const COMPONENT_RETURN_BEFORE: usize = 0x26
 src/guards/update.rs: 0x1537542
 src/guards/update.rs: 0xC5
 src/guards/update.rs: 0xFA
