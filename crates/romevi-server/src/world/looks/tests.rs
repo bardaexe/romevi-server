@@ -144,6 +144,32 @@ fn a_resource_s_order_not_answered_in_time_times_out() {
 }
 
 #[test]
+fn an_order_not_made_while_a_newer_one_of_its_kind_waits_is_replaced() {
+    let (mut looks, now) = (Looks::default(), start());
+    let replaced =
+        |settled: Option<Settled>| settled.expect("answered").outcome == Outcome::Replaced;
+    let (first, _) = looks.preview(1, "wardrobe", Some(&look()), [0.0; 3], 0.0, now);
+    let (second, _) = looks.preview(1, "wardrobe", Some(&look()), [0.0; 3], 0.0, now);
+    // A look of player 1 and a preview of player 2 replace no preview of player 1.
+    let (skin, _) = looks.become_look(1, look(), now);
+    let (other, _) = looks.preview(2, "wardrobe", Some(&look()), [0.0; 3], 0.0, now);
+    assert!(replaced(looks.answered(1, first, false, vec![])));
+    assert!(
+        !replaced(looks.answered(1, second, false, vec![])),
+        "the newest preview not made is a failure"
+    );
+    assert!(!replaced(looks.answered(1, skin, false, vec![])));
+    assert!(!replaced(looks.answered(2, other, false, vec![])));
+    // Made is never replaced, and a newer look replaces an older one too.
+    let (made, _) = looks.preview(1, "wardrobe", Some(&look()), [0.0; 3], 0.0, now);
+    looks.preview(1, "wardrobe", None, [0.0; 3], 0.0, now);
+    assert!(!replaced(looks.answered(1, made, true, vec![])));
+    let (old, _) = looks.become_look(1, look(), now);
+    looks.clear(1, now + Duration::from_secs(1));
+    assert!(replaced(looks.answered(1, old, false, vec![])));
+}
+
+#[test]
 fn a_preview_of_nothing_removes_the_person_shown() {
     let (mut looks, now) = (Looks::default(), start());
     let (_, order) = looks.preview(1, "wardrobe", None, [0.0; 3], 0.0, now);

@@ -355,6 +355,7 @@
 ---What a player's game made of a skin.
 ---@class SkinResult
 ---@field made boolean Whether the person stands made (false: the game could not make the model, or a newer skin replaced this one first).
+---@field replaced boolean True when it was not made because a newer skin of the same kind (`SetSkin` and `ClearSkin`, or `PreviewSkin`) was asked for before it was carried out: not a failure.
 ---@field missing integer[] The pieces the game refused; the person is made without them.
 
 ---What `Streets.OnProposed` hands over about one proposal.

@@ -62,6 +62,9 @@ struct Pending {
 pub(crate) enum Outcome {
     /// The game answered: made (with the pieces it refused) or not.
     Answered { made: bool, missing: Vec<u32> },
+    /// The game answered not made while a newer order of the same kind to that player waits:
+    /// replaced before it was carried out, not a failure.
+    Replaced,
     /// No answer in [`ANSWER_WITHIN`] (or, for [`Asked::Join`], [`JOIN_WAIT`]).
     TimedOut,
     /// The player left, or their game reconnected (the game that would answer is gone).

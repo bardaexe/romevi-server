@@ -775,7 +775,7 @@ end)
 local lookWaiting = {}   -- token -> promise, this resource's
 local lookListening = false
 
-local function lookSettled(token, made, missing, why)
+local function lookSettled(token, made, missing, why, replaced)
     local promise = lookWaiting[token]
     if promise == nil then return end
     lookWaiting[token] = nil
@@ -784,7 +784,7 @@ local function lookSettled(token, made, missing, why)
         if why == 'gone' then api.Data(promise).handled = true end
         api.Reject(promise, why)
     else
-        api.Resolve(promise, { made = made, missing = missing or {} })
+        api.Resolve(promise, { made = made, missing = missing or {}, replaced = replaced == true })
     end
 end
 
