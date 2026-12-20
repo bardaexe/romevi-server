@@ -51220,7 +51220,7 @@
           },
           {
             "name": "flags",
-            "type": "Any"
+            "type": "Hash64"
           }
         ],
         "returns": "BOOL",
@@ -53971,7 +53971,7 @@
           },
           {
             "name": "flags",
-            "type": "Any"
+            "type": "Hash64"
           }
         ],
         "returns": "void",
@@ -100345,7 +100345,7 @@
           },
           {
             "name": "flag",
-            "type": "Any"
+            "type": "Hash64"
           }
         ],
         "returns": "BOOL",
@@ -171703,8 +171703,8 @@
             "type": "int"
           },
           {
-            "name": "any3",
-            "type": "Any"
+            "name": "fleeFlags",
+            "type": "Hash64"
           },
           {
             "name": "f4",
@@ -171796,7 +171796,7 @@
           },
           {
             "name": "fleeFlags",
-            "type": "Any"
+            "type": "Hash64"
           },
           {
             "name": "f4",
@@ -199092,8 +199092,8 @@
             "type": "Entity"
           },
           {
-            "name": "any2",
-            "type": "Any"
+            "name": "storage",
+            "type": "Any*"
           }
         ],
         "returns": "BOOL",

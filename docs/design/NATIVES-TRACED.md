@@ -1205,3 +1205,22 @@ each reaches (the analyzer's `deeper` record), and each group's function read on
   location's slot count. `Hash64`, given packed (`location | slot << 32`).
 - Not concluded: `_EVICT_IPL_HASH` / `_UNLOAD_IPL_HASH` (`+0x23D72A0` only stores the cell),
   `_TEXTURE_REQUEST_ASYNC`'s first two cells (stored in the task at `+0x14C`/`+0x154`).
+
+### Batch 20: 64-bit flag masks read past the entity lookup
+
+The Any-left grouping names the first function a cell reaches; for these the cell only rides
+along through the entity lookup (`+0x7BA630`) or a task builder, and is used later:
+
+- `_GET_ENTITY_ITEM_HAS_FLAGS` (`+0x2084D30`: `andn` of the entity's flags with the cell, the low
+  60 bits tested) and `_SET_ALL_ENTITY_CARRYING_FLAGS` (`+0x3C28920`: the cell cut to its low bits
+  with `bzhi` and compared with the stored qword): `flags:Hash64`.
+- `_GET_DOOR_IS_FLAG_SET` (`+0x3CE2990` -> `+0x30AA960`): the cell is compared whole with
+  single-bit 64-bit constants (`+0x30AA6B0` maps each to a bit index below 29): `flag:Hash64`.
+- `_TASK_FLEE_PED_ADVANCED` / `_TASK_FLEE_COORD_ADVANCED`: the qword cell 5 goes to the flee task
+  builder (`+0x5B4DBC0`), which tests and shifts it as a 64-bit mask (`bt`, `shl …, 0x1E`,
+  `andn`): `fleeFlags:Hash64` (the coord variant's `any3` had no name).
+- `_SET_ENTITY_WEAPON_STORAGE`'s third cell is an address the game reads through (`+0x44EF440`:
+  tested for null, then `+0x8`, `+0x10` and entries from `+0x28`): `storage:Any*`.
+- Read, nothing to change: `UI_PROMPT_SET_TAG.tag` and `_SET_PLAYER_ACTION_PROMPT_PROFILE.profile`
+  (the first function they reach only looks the prompt or action up; the cell is used later and
+  was not followed).

@@ -6240,7 +6240,7 @@ AC4B7EBCA298778F				any0:Any,any1:int*,any2:Any,any3:Any*
 E469432E8083F500				gamerHandle:Any*,outName:Any*	
 3F5312683BF8A426				gamerHandle:Any*,outData:Any*	
 DD0A6164C4CC9BD9				unused0:int,unused1:int,unused2:int,any3:Any,i4:int	
-582304C39FD40485				door:Hash64,flag:Any	
+582304C39FD40485				door:Hash64,flag:Hash64	
 DDEDEFC91E014B73				coords:Vector3,heading:float,outCoords:Any*,any3:Any	
 A0F855F83DB2884B				coords:Vector3,radius:float,unused3:BOOL,b3:BOOL,unused5:BOOL,any5:Any,outCoords:Any*	
 84FAC91ED5FE7B56		traced		modelKey:Hash64,coords:Vector3,heading:float,b3:BOOL,b4:BOOL,b5:BOOL,unused7:int,any8:Any,i9:int,b10:BOOL,entity:Entity,taskTypeToken:int	
@@ -6272,9 +6272,9 @@ C42E612F78EF8E8D		traced		context:Any*,params:Any*,paramCount:int
 C66E5C39D8F38065				vehicle:Vehicle,i1:int,i2:int,b3:BOOL,b4:BOOL,b5:BOOL,cancelToken:Any,taskTypeToken:int	
 7DDC3C721FC840F9				entity:Entity,otherEntity:Entity,thisFrameOnly:BOOL	
 27306B56B7FA2D4E				entity:Entity,boneIndex:int	
-06E02A93249AE9DD				entity:Entity,flags:Any	
+06E02A93249AE9DD				entity:Entity,flags:Hash64	
 F73E2ACAF9E7A743				entity:Entity,any1:Any,i2:int	
-D03378EF82AED379				entity:Entity,flags:Any	
+D03378EF82AED379				entity:Entity,flags:Hash64	
 0E710EB3F36CCAC4				entity:Entity,owner:Any	
 700BCB9543335057				ped:Ped,otherPed:Ped,any2:Any,ref3:Any*,b4:BOOL	
 C98DB4FF5D1D01DF				entity:Entity,visualState:Any,b2:BOOL	
@@ -6318,9 +6318,9 @@ C4D79D4D2E1E1788				entity:Entity,i1:int,any2:Any
 11DECFABEA00D8D0				entity:Entity,ped:Ped,i00:int,flags08:Hash64,floats10:Hash64,floats18:Hash64,vector20:Vector3	
 CC398F7355E68EE2				entity:Entity,ped:Ped,routeHashAndMode:Hash64,unused08:Any,coords:Vector3,waypointRecordingAnd24:Hash64,value28AndFloat2C:Hash64,flag30AndValue34:Hash64,flags38:Hash64,float40AndEntity44:Hash64,entity48:Hash64,entity50:Hash64,unused58:Any,vector60:Vector3,f70:float,unused78:Any,b18:BOOL,f19:float,f20:float,angle:float,f22:float,f23:float	
 62B93B18D3732493				ped:Ped,any1:Any,b2:BOOL,b3:BOOL	
-E66892DEEDA3D25F				entity:Entity,coords:Vector3,duration:int,any3:Any,f4:float,i5:int,entity2:Entity	
+E66892DEEDA3D25F				entity:Entity,coords:Vector3,duration:int,fleeFlags:Hash64,f4:float,i5:int,entity2:Entity	
 1DA56D83E2C2BCFF				entity:Entity,coords:Vector3,duration:int,viaCoords:Vector3,any4:Any,f5:float,i6:int,entity2:Entity	
-EEA36FAE7FABEB0A				entity:Entity,targetEntity:Entity,i2:int,fleeFlags:Any,f4:float,i5:int,entity3:Entity	
+EEA36FAE7FABEB0A				entity:Entity,targetEntity:Entity,i2:int,fleeFlags:Hash64,f4:float,i5:int,entity3:Entity	
 6387B378476E7A0A				entity:Entity,targetEntity:Entity,i2:int,viaCoords:Vector3,any4:Any,f5:float,i6:int,entity3:Entity	
 C16F576B054990AC		traced		entity:Entity,ped:Ped,routeHashAndMode:Hash64,unused08:Any,coords:Vector3,waypointRecordingAnd24:Hash64,value28AndFloat2C:Hash64,flag30AndValue34:Hash64,flags38:Hash64,float40AndEntity44:Hash64,entity48:Hash64,entity50:Hash64,unused58:Any,vector60:Vector3,f70:float,unused78:Any,floats00And04:Hash64,angle08AndFloat0C:Hash64,float10AndFlag14:Hash64	
 593B20376E51EA4A		traced		entity:Entity,ped:Ped,routeHashAndMode:Hash64,unused08:Any,coords:Vector3,waypointRecordingAnd24:Hash64,value28AndFloat2C:Hash64,flag30AndValue34:Hash64,flags38:Hash64,float40AndEntity44:Hash64,entity48:Hash64,entity50:Hash64,unused58:Any,vector60:Vector3,f70:float,unused78:Any,floats00And04:Hash64,angle08AndFloat0C:Hash64,float10AndFlag14:Hash64,speedSettings:Any*	
@@ -6346,7 +6346,7 @@ CAC8B3FE410DB19E				ped:Ped,hash1:Hash,hash2:Hash,cancelToken:Any,taskTypeToken:
 080ED752EDC9FB6E				ped:Ped,guid:Any	
 4507AB24F1A1BD0E				ped:Ped,outGuid:Any	
 BAC7810A17F0FD26				ped:Ped,guid:Any	
-FC28595CA0088AF6				entity:Entity,entity2:Entity,any2:Any	
+FC28595CA0088AF6				entity:Entity,entity2:Entity,storage:Any*	
 E964952958DEF7B3		traced	Any	modelKey:Hash64,populationSet:Hash,hashList:Any*,values18And1C:Hash64,coords:Vector3,heading:float,flags38:Hash64,flags40:Hash64,flags48:Hash64,f50:float,unused58:Any,cancelToken:Any,taskTypeToken:int	
 B15D6906AA057EBD		traced		actionIdAndEntity:Hash64,actionEntity:Hash64,actionEntityEnd:Hash64,unused3:int,actionCoords:Vector3	
 AE27153E35C785F7		traced		actionIdAndEntity:Hash64,actionEntity:Hash64,actionEntityEnd:Hash64,unused3:int,actionCoords:Vector3	
