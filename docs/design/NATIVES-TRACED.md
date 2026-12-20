@@ -1054,3 +1054,55 @@ Each handler read again, with the functions its cells reach:
   `TASK_GO_TO_COORD_ANY_MEANS_EXTRA_PARAMS_WITH_CRUISE_SPEED`, `_TASK_START_SCENARIO_IN_PLACE_2`.
   Passing them a text needs the framework to build such an object (the layout beyond `+0x14` and
   `+0x28` is not read here), or the natives refused until it does.
+
+### Batch 17: the last mismatches and the argument blocks
+
+Each handler read with the functions its cells reach. Where a block cell holds fields the code
+reads as separate 32-bit or 8-bit values, it is a `Hash64` named after its offset in the block
+(`fields28`, `value40AndFloat44`): the cell's 64 bits go to the game whole, as the game's scripts
+lay them out. Where a block field could not be tied to a meaning, the name only gives its offset.
+
+**The four open mismatches (batch 15):**
+- `GET_MATCHING_ENTITIES`: cell 4 is compared whole with the 64-bit model key of each entity's
+  model (`+0x5B81710`: `[entity+0x20]` -> `+0x4E929D0(dword [+0x5C])` -> `[+0x60]`, the value
+  `GET_ENTITY_MODEL` returns through `+0xC51630`); 0 matches any model. It is a model key
+  (`Hash64`), not a 32-bit `Hash`. Cell 3 is a flag word (bit 0: use the entity set, bit 1:
+  filter by `+0x30`), cell 2 the entity type (1-3, through a table of three type masks). The
+  row is **not changed**: the native is one of the 29 that read a script string (batch 16), and
+  its row waits for that work; that work should also make cell 4 `modelKey:Hash64`.
+- `_ITEMDATABASE_GET_BUNDLE_ITEM_INFO`: cell 2 is the address of a script array the worker
+  (`+0x3E9C100`) resizes (`+0x14A2360`) and fills with 16-byte entries (a 64-bit key, a byte, a
+  dword per item of the bundle): `outItems:Any*` (was `index:int`). Cell 1 is an optional address
+  of a script array of keys the items are matched against (`+0x3E9C3D0`). Cell 3 is not read:
+  `unused3`.
+- `_NETWORK_CAN_USE_ONLINE_PRIVILEGE`: cell 0 is not read (`unused0`); cell 1 is the address of
+  16 bytes (dwords at `+0x00` and `+0x08` compared, `+0x220DC80`); cell 2 a mode (0 or 1).
+- `GET_NTH_CLOSEST_VEHICLE_NODE_FAVOUR_DIRECTION`: cell 5 is the address the found node's position
+  is written to (16 bytes, `+0x18101B0`: `vmovaps [rbx], xmm0`), cell 6 the address its heading is
+  written to (a float), cell 7 the optional address of a node filter block (`+0x1A2E970` reads a
+  position, a float, two 64-bit masks and flag bytes from it), cell 8 the search flags (`bt` 8 and
+  9, `| 0x300`). So `outPosition:Vector3*`, `outHeading:float*`, `nodeFilter:Any*`, `nodeFlags:int`
+  (were `nodetype:int`, `p10:Entity`, `p11:int`), as `GET_CLOSEST_VEHICLE_NODE_WITH_HEADING`.
+
+**Argument blocks:**
+
+| Native | Block | Read by | Fields |
+|---|---|---|---|
+| `_ADD_POPULATION_BLOCKING_AREA` | 64 bytes, cells 0-7 | `+0x5C202A0` | `+0x00` the area type: 8 and the jump table's 0, 2, 3, 10, 11 block without an area; 4/6/12 a sphere (`+0x10` its centre, `+0x30` its radius, both must not be 0); 5/7/13 a box (`+0x10` and `+0x20` its corners: the area keeps a min/max pair, `+0x2866810`); 1, 9 and above 13 a key at `+0x38`, looked up in a hash set (`+0x2864C80`). `+0x34` a duration in seconds (times 1000, added to the game time; 0 = no end). Returns the area's index, -1 when none is free |
+| `TASK_ENTER_COVER` | 128 bytes, cells 0-15 | `+0x4BFC4A0`, `+0x4BFC5D0`, `+0x4BFC730` | `+0x00` the ped; `+0x10` a ped (`+0x526E340`) or `+0x20` a vehicle (`+0xD35050`) to take cover from, else the position at `+0x50`; `+0x30` a cover point id (0 = none, `+0x29E1180`), `+0x34` to the task's `+0x304` (scripts: 1, 2); `+0x38` a time in ms (times 0.001; -1 = no limit, 0 refuses the task), `+0x3C`, `+0x3E` flag bytes; `+0x44` a float (-1 = unset), `+0x48` a float to the task's `+0x1E8`; `+0x60` the cover position (task `+0x200`, `+0x220`); `+0x70` a dword (1 = another mode), `+0x75` ... `+0x7A` flag bytes |
+| `_NETWORK_RESURRECT_LOCAL_PLAYER_2` | 96 bytes, cells 0-11 | `+0x4C1DB30` | `+0x00` the position, `+0x10` a second vector (copied beside it), `+0x20` a heading in radians (brought into -pi..pi), `+0x24` flags (bit 0 set by the game), `+0x28` an entity (16 bytes, `+0x350170`), `+0x38` a dword (> 0 sets a flag), `+0x3C` a vehicle (16 bytes, unaligned, `+0xD35050`), `+0x4C` a dword, `+0x50` a qword and `+0x58`, `+0x59` two bytes, copied into the request (`+0x2940880`) |
+| `_TAG_ACQUIRE_PED_ASYNC`, `_TAG_ACQUIRE_VEHICLE_ASYNC` | 48 bytes, cells 0-5, then the cancel token and the task type's token | `+0x447A390`, `+0x44795E0` -> `+0x2A00040` | `+0x00` the scope and `+0x04` the name, the two hashes `_TAG_GET_PED_DATA` takes (the same lookup `+0x29F3BE0`); `+0x08` not read; `+0x10` the position (w set by the game); `+0x20` a rotation (only z used) |
+| `TASK_FOLLOW_PAVEMENT_TO_COORD` | 32 bytes, cells 2-5 | `+0x44E80A0` | `+0x00` the target position, `+0x10` a float (to `+0x1A846F0` with 0.5), `+0x14` a time in ms (-1 = none, 0 refuses), `+0x18`, `+0x1C` two floats |
+| `TASK_FOLLOW_POINT_ROUTE` | 48 bytes, cells 4-9 (after the ped and the ped to follow, `+0x526E340`, 0 = none) | `+0x44E8010` -> `+0x44D4B10` | `+0x00` a dword (to `+0x4B34870`), `+0x08` a 64-bit flag word (bit 1 added by the game; scripts: bit 8), `+0x10` ... `+0x1C` four floats (scripts: 1.5, 0, 2.0, 1.0) to the task's `+0x5AC` ... `+0x60C`, `+0x20` a vector (task `+0x630` when flags `0x70` are set) |
+| `TASK_FOLLOW_WAYPOINT_RECORDING_ADVANCED` | 96 bytes, cells 2-13 | `+0x4A9A220` -> `+0x4B52D10` | dwords at `+0x00` ... `+0x0C`, four bytes at `+0x10`, a dword at `+0x14`, floats at `+0x18`, `+0x2C`/`+0x30`, `+0x34` (>= 0: a time, as above), `+0x3C`, `+0x50`; an entity at `+0x1C` (16 bytes, unaligned, `+0x7BA630`); a byte at `+0x38`; a vector at `+0x40`; `+0x58` not read |
+| `_TASK_VEHICLE_FOLLOW_WAYPOINT_RECORDING_ADVANCED` | 96 bytes, cells 4-15 | `+0x59B17D0` -> `+0x1CA47E0` | dwords or floats at every 4 bytes from `+0x00` to `+0x5C` except `+0x10`, `+0x1C`, `+0x38`, `+0x50`; bytes at `+0x18`, `+0x19`, `+0x50` |
+| `_GET_RADAR_BLIPS_BY_CATEGORY` | eight cells | `+0x44F5130` | each the address of a script array the blips of one category are written to (`+0x226C9C0` with categories 0-6 and 12, resized by `+0x14A2360`) |
+| `_ADD_VEHICLE_CONTROL_INPUT_MODIFIER` | 52 bytes, cells 2-8 | `+0x3808500` -> `+0x38085A0` | `+0x00` the modifier's id (not 0; one already added with that id is ignored), then dwords and floats copied to the vehicle's list (72-byte entries), `+0x30` a byte |
+| `_SET_RUBBER_BANDING_PARAMS` | 96 bytes, cells 2-13 | `+0x4AA03C0` -> `+0x2E506E0` | copied whole to the vehicle's record (`+0x2C` of a 0x88-byte entry); scripts set `+0x00` and `+0x14` to 1 and `+0x18` ... `+0x24` to the floats -15, 20, 30, 7. Returns FALSE when the vehicle has no record |
+
+Also: `_PLAY_AMBIENT_SPEECH_WITH_PARAMS`'s first cell is the address of a script object (its heap
+card is marked): `speechParams:Any*`. `_ITEMDATABASE_CREATE_ITEM_COLLECTION`'s first 48 bytes are
+a filter copied whole (`+0x3E9F480`; the game's script fills it with dwords), cells 6-7 nine
+BOOL bytes folded into a flag mask (`flags30`, `flag38`), cell 8 the address the collection's
+size is written to. `TASK_GO_STRAIGHT_TO_COORD` and `VI_GIVE_ITEM_TO_PED_ASYNC` keep their
+batch 2 and 9 rows.

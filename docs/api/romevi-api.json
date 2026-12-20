@@ -29552,7 +29552,7 @@
     "count": 6829,
     "callable": 6813,
     "fully_documented_rule": "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs (named, not refused), and every parameter and the result have a known type (no `Any`) and a real name (not a placeholder such as `p3`, `any0`, `b1` or `entity2`).",
-    "fully_documented": 3701,
+    "fully_documented": 3702,
     "refused_names": [
       {
         "name": "GET_VEHICLE_COLOURS",
@@ -29568,68 +29568,48 @@
         "hash": "0x5192505EB68D5FDD",
         "params": [
           {
-            "name": "any0",
-            "type": "Any"
-          },
-          {
-            "name": "any1",
-            "type": "Any"
-          },
-          {
-            "name": "any2",
-            "type": "Any"
-          },
-          {
-            "name": "any3",
-            "type": "Any"
-          },
-          {
-            "name": "ref4",
-            "type": "Any*"
-          },
-          {
-            "name": "any5",
-            "type": "Any"
-          },
-          {
-            "name": "any6",
-            "type": "Any"
-          },
-          {
-            "name": "any7",
-            "type": "Any"
-          },
-          {
-            "name": "ref8",
-            "type": "Any*"
-          },
-          {
-            "name": "any9",
-            "type": "Any"
-          },
-          {
-            "name": "any10",
-            "type": "Any"
-          },
-          {
-            "name": "any11",
-            "type": "Any"
-          },
-          {
-            "name": "ref12",
-            "type": "Any*"
-          },
-          {
-            "name": "any13",
-            "type": "Any"
-          },
-          {
-            "name": "any14",
-            "type": "Any"
-          },
-          {
             "name": "ped",
-            "type": "Any"
+            "type": "Ped"
+          },
+          {
+            "name": "threatPed",
+            "type": "Ped"
+          },
+          {
+            "name": "threatVehicle",
+            "type": "Vehicle"
+          },
+          {
+            "name": "coverPointAnd34",
+            "type": "Hash64"
+          },
+          {
+            "name": "durationMsAndFlags3C",
+            "type": "Hash64"
+          },
+          {
+            "name": "value40AndFloat44",
+            "type": "Hash64"
+          },
+          {
+            "name": "f48",
+            "type": "float"
+          },
+          {
+            "name": "threatCoords",
+            "type": "Vector3"
+          },
+          {
+            "name": "coverCoords",
+            "type": "Vector3"
+          },
+          {
+            "name": "value70AndFlags74",
+            "type": "Hash64"
+          },
+          {
+            "name": "flags78",
+            "type": "Hash64"
           }
         ],
         "returns": "void",
@@ -35923,8 +35903,8 @@
         "hash": "0xEF211A4EE7D4075D",
         "params": [
           {
-            "name": "any0",
-            "type": "Any"
+            "name": "speechParams",
+            "type": "Any*"
           },
           {
             "name": "b1",
@@ -72474,36 +72454,36 @@
         "hash": "0x65186BF78E105866",
         "params": [
           {
-            "name": "any0",
-            "type": "Any"
+            "name": "filter00",
+            "type": "Hash64"
           },
           {
-            "name": "any1",
-            "type": "Any"
+            "name": "filter08",
+            "type": "Hash64"
           },
           {
-            "name": "data",
-            "type": "Any*"
+            "name": "filter10",
+            "type": "Hash64"
           },
           {
-            "name": "any3",
-            "type": "Any"
+            "name": "filter18",
+            "type": "Hash64"
           },
           {
-            "name": "any4",
-            "type": "Any"
+            "name": "filter20",
+            "type": "Hash64"
           },
           {
-            "name": "any5",
-            "type": "Any"
+            "name": "filter28",
+            "type": "Hash64"
           },
           {
-            "name": "any6",
-            "type": "Any"
+            "name": "flags30",
+            "type": "Hash64"
           },
           {
-            "name": "i7",
-            "type": "int"
+            "name": "flag38",
+            "type": "BOOL"
           },
           {
             "name": "size",
@@ -73252,11 +73232,11 @@
             "type": "Any*"
           },
           {
-            "name": "index",
-            "type": "int"
+            "name": "outItems",
+            "type": "Any*"
           },
           {
-            "name": "i3",
+            "name": "unused3",
             "type": "int"
           }
         ],
@@ -97191,7 +97171,7 @@
         "hash": "0x5FC24D5E36ADEC2C",
         "params": [
           {
-            "name": "b0",
+            "name": "unused0",
             "type": "BOOL"
           },
           {
@@ -97354,52 +97334,40 @@
         "hash": "0x38A1A230BEAB4827",
         "params": [
           {
-            "name": "any0",
-            "type": "Any"
+            "name": "coords",
+            "type": "Vector3"
           },
           {
-            "name": "any1",
-            "type": "Any"
+            "name": "vector10",
+            "type": "Vector3"
           },
           {
-            "name": "any2",
-            "type": "Any"
+            "name": "headingAndFlags24",
+            "type": "Hash64"
           },
           {
-            "name": "any3",
-            "type": "Any"
+            "name": "entity",
+            "type": "Entity"
           },
           {
-            "name": "ref4",
-            "type": "Any*"
+            "name": "value38AndVehicle3C",
+            "type": "Hash64"
           },
           {
-            "name": "any5",
-            "type": "Any"
+            "name": "vehicle40",
+            "type": "Hash64"
           },
           {
-            "name": "any6",
-            "type": "Any"
+            "name": "vehicle48AndValue4C",
+            "type": "Hash64"
           },
           {
-            "name": "any7",
-            "type": "Any"
+            "name": "value50",
+            "type": "Hash64"
           },
           {
-            "name": "args",
-            "type": "Any*"
-          },
-          {
-            "name": "any9",
-            "type": "Any"
-          },
-          {
-            "name": "any10",
-            "type": "Any"
-          },
-          {
-            "name": "any11",
-            "type": "Any"
+            "name": "flags58",
+            "type": "Hash64"
           }
         ],
         "returns": "void",
@@ -104356,15 +104324,19 @@
             "type": "int"
           },
           {
-            "name": "nodetype",
-            "type": "int"
+            "name": "outPosition",
+            "type": "Vector3*"
           },
           {
-            "name": "p10",
-            "type": "Entity"
+            "name": "outHeading",
+            "type": "float*"
           },
           {
-            "name": "p11",
+            "name": "nodeFilter",
+            "type": "Any*"
+          },
+          {
+            "name": "nodeFlags",
             "type": "int"
           }
         ],
@@ -113697,36 +113669,28 @@
         "hash": "0xA9B6118CA4C44E16",
         "params": [
           {
-            "name": "any0",
+            "name": "areaType",
+            "type": "int"
+          },
+          {
+            "name": "unused08",
             "type": "Any"
           },
           {
-            "name": "any1",
-            "type": "Any"
+            "name": "coordsOrMin",
+            "type": "Vector3"
           },
           {
-            "name": "any2",
-            "type": "Any"
+            "name": "boxMax",
+            "type": "Vector3"
           },
           {
-            "name": "any3",
-            "type": "Any"
+            "name": "radiusAndDuration",
+            "type": "Hash64"
           },
           {
-            "name": "any4",
-            "type": "Any"
-          },
-          {
-            "name": "any5",
-            "type": "Any"
-          },
-          {
-            "name": "any6",
-            "type": "Any"
-          },
-          {
-            "name": "any7",
-            "type": "Any"
+            "name": "areaKey",
+            "type": "Hash"
           }
         ],
         "returns": "int",
@@ -149367,35 +149331,27 @@
         "hash": "0xDE519674CF96B70D",
         "params": [
           {
-            "name": "any0",
+            "name": "scopeAndName",
+            "type": "Hash64"
+          },
+          {
+            "name": "unused08",
             "type": "Any"
           },
           {
-            "name": "any1",
+            "name": "coords",
+            "type": "Vector3"
+          },
+          {
+            "name": "rotation",
+            "type": "Vector3"
+          },
+          {
+            "name": "cancelToken",
             "type": "Any"
           },
           {
-            "name": "ref2",
-            "type": "Any*"
-          },
-          {
-            "name": "any3",
-            "type": "Any"
-          },
-          {
-            "name": "any4",
-            "type": "Any"
-          },
-          {
-            "name": "any5",
-            "type": "Any"
-          },
-          {
-            "name": "any6",
-            "type": "Any"
-          },
-          {
-            "name": "i7",
+            "name": "taskTypeToken",
             "type": "int"
           }
         ],
@@ -149415,35 +149371,27 @@
         "hash": "0xBAE974AEF471004C",
         "params": [
           {
-            "name": "any0",
+            "name": "scopeAndName",
+            "type": "Hash64"
+          },
+          {
+            "name": "unused08",
             "type": "Any"
           },
           {
-            "name": "any1",
+            "name": "coords",
+            "type": "Vector3"
+          },
+          {
+            "name": "rotation",
+            "type": "Vector3"
+          },
+          {
+            "name": "cancelToken",
             "type": "Any"
           },
           {
-            "name": "ref2",
-            "type": "Any*"
-          },
-          {
-            "name": "any3",
-            "type": "Any"
-          },
-          {
-            "name": "any4",
-            "type": "Any"
-          },
-          {
-            "name": "any5",
-            "type": "Any"
-          },
-          {
-            "name": "any6",
-            "type": "Any"
-          },
-          {
-            "name": "i7",
+            "name": "taskTypeToken",
             "type": "int"
           }
         ],
@@ -161697,27 +161645,23 @@
             "type": "Ped"
           },
           {
-            "name": "any1",
-            "type": "Any"
+            "name": "coords",
+            "type": "Vector3"
           },
           {
-            "name": "any2",
-            "type": "Any"
+            "name": "speedAndTimeoutMs",
+            "type": "Hash64"
           },
           {
-            "name": "any3",
-            "type": "Any"
-          },
-          {
-            "name": "args",
-            "type": "Any*"
+            "name": "floats18And1C",
+            "type": "Hash64"
           }
         ],
         "returns": "void",
         "confidence": "corroborated",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/TASK.md",
         "examples": []
       },
@@ -161737,28 +161681,24 @@
             "type": "Ped"
           },
           {
-            "name": "p1",
-            "type": "Any"
+            "name": "i00",
+            "type": "int"
           },
           {
-            "name": "p2",
-            "type": "Any"
+            "name": "flags08",
+            "type": "Hash64"
           },
           {
-            "name": "ref4",
-            "type": "Any*"
+            "name": "floats10",
+            "type": "Hash64"
           },
           {
-            "name": "p3",
-            "type": "Any"
+            "name": "floats18",
+            "type": "Hash64"
           },
           {
-            "name": "p4",
-            "type": "Any"
-          },
-          {
-            "name": "p5",
-            "type": "Any"
+            "name": "vector20",
+            "type": "Vector3"
           }
         ],
         "returns": "void",
@@ -161843,51 +161783,47 @@
             "type": "Ped"
           },
           {
-            "name": "any1",
-            "type": "Any"
+            "name": "fields00",
+            "type": "Hash64"
           },
           {
-            "name": "any2",
-            "type": "Any"
+            "name": "fields08",
+            "type": "Hash64"
           },
           {
-            "name": "any3",
-            "type": "Any"
+            "name": "flags10And14",
+            "type": "Hash64"
           },
           {
-            "name": "any4",
-            "type": "Any"
+            "name": "float18AndEntity1C",
+            "type": "Hash64"
           },
           {
-            "name": "ref5",
-            "type": "Any*"
+            "name": "entity20",
+            "type": "Hash64"
           },
           {
-            "name": "any6",
-            "type": "Any"
+            "name": "entity28AndFloat2C",
+            "type": "Hash64"
           },
           {
-            "name": "any7",
-            "type": "Any"
+            "name": "floats30",
+            "type": "Hash64"
           },
           {
-            "name": "any8",
-            "type": "Any"
+            "name": "flag38AndFloat3C",
+            "type": "Hash64"
           },
           {
-            "name": "ref9",
-            "type": "Any*"
+            "name": "vector40",
+            "type": "Vector3"
           },
           {
-            "name": "any10",
-            "type": "Any"
+            "name": "f50",
+            "type": "float"
           },
           {
-            "name": "any11",
-            "type": "Any"
-          },
-          {
-            "name": "p1",
+            "name": "unused58",
             "type": "Any"
           }
         ],
@@ -168338,36 +168274,36 @@
         "hash": "0x85C1827BF34DD7A0",
         "params": [
           {
-            "name": "ref0",
+            "name": "outCategory0",
             "type": "Any*"
           },
           {
-            "name": "ref1",
+            "name": "outCategory1",
             "type": "Any*"
           },
           {
-            "name": "ref2",
+            "name": "outCategory2",
             "type": "Any*"
           },
           {
-            "name": "ref3",
+            "name": "outCategory3",
             "type": "Any*"
           },
           {
-            "name": "ref4",
+            "name": "outCategory4",
             "type": "Any*"
           },
           {
-            "name": "any5",
-            "type": "Any"
+            "name": "outCategory5",
+            "type": "Any*"
           },
           {
-            "name": "any6",
-            "type": "Any"
+            "name": "outCategory6",
+            "type": "Any*"
           },
           {
-            "name": "any7",
-            "type": "Any"
+            "name": "outCategory12",
+            "type": "Any*"
           }
         ],
         "returns": "void",
@@ -173375,52 +173311,52 @@
             "type": "Entity"
           },
           {
-            "name": "any2",
-            "type": "Any"
+            "name": "fields00",
+            "type": "Hash64"
           },
           {
-            "name": "any3",
-            "type": "Any"
+            "name": "fields08",
+            "type": "Hash64"
           },
           {
-            "name": "any4",
-            "type": "Any"
+            "name": "fields10",
+            "type": "Hash64"
           },
           {
-            "name": "any5",
-            "type": "Any"
+            "name": "flags18",
+            "type": "Hash64"
           },
           {
-            "name": "ref6",
-            "type": "Any*"
+            "name": "fields20",
+            "type": "Hash64"
           },
           {
-            "name": "any7",
-            "type": "Any"
+            "name": "fields28",
+            "type": "Hash64"
           },
           {
-            "name": "any8",
-            "type": "Any"
+            "name": "fields30",
+            "type": "Hash64"
           },
           {
-            "name": "any9",
-            "type": "Any"
+            "name": "fields38",
+            "type": "Hash64"
           },
           {
-            "name": "ref10",
-            "type": "Any*"
+            "name": "fields40",
+            "type": "Hash64"
           },
           {
-            "name": "any11",
-            "type": "Any"
+            "name": "fields48",
+            "type": "Hash64"
           },
           {
-            "name": "any12",
-            "type": "Any"
+            "name": "fields50",
+            "type": "Hash64"
           },
           {
-            "name": "any13",
-            "type": "Any"
+            "name": "fields58",
+            "type": "Hash64"
           }
         ],
         "returns": "void",
@@ -183623,32 +183559,32 @@
             "type": "Vehicle"
           },
           {
-            "name": "any1",
-            "type": "Any"
+            "name": "modifierIdAnd04",
+            "type": "Hash64"
           },
           {
-            "name": "any2",
-            "type": "Any"
+            "name": "fields08",
+            "type": "Hash64"
           },
           {
-            "name": "any3",
-            "type": "Any"
+            "name": "fields10",
+            "type": "Hash64"
           },
           {
-            "name": "any4",
-            "type": "Any"
+            "name": "fields18",
+            "type": "Hash64"
           },
           {
-            "name": "any5",
-            "type": "Any"
+            "name": "fields20",
+            "type": "Hash64"
           },
           {
-            "name": "any6",
-            "type": "Any"
+            "name": "fields28",
+            "type": "Hash64"
           },
           {
-            "name": "any7",
-            "type": "Any"
+            "name": "flag30",
+            "type": "BOOL"
           }
         ],
         "returns": "void",
@@ -191027,52 +190963,52 @@
             "type": "Vehicle"
           },
           {
-            "name": "any1",
-            "type": "Any"
+            "name": "flags00",
+            "type": "Hash64"
           },
           {
-            "name": "any2",
-            "type": "Any"
+            "name": "fields08",
+            "type": "Hash64"
           },
           {
-            "name": "any3",
-            "type": "Any"
+            "name": "flag14",
+            "type": "Hash64"
           },
           {
-            "name": "any4",
-            "type": "Any"
+            "name": "floats18",
+            "type": "Hash64"
           },
           {
-            "name": "ref5",
-            "type": "Any*"
+            "name": "floats20",
+            "type": "Hash64"
           },
           {
-            "name": "any6",
-            "type": "Any"
+            "name": "fields28",
+            "type": "Hash64"
           },
           {
-            "name": "any7",
-            "type": "Any"
+            "name": "fields30",
+            "type": "Hash64"
           },
           {
-            "name": "any8",
-            "type": "Any"
+            "name": "fields38",
+            "type": "Hash64"
           },
           {
-            "name": "ref9",
-            "type": "Any*"
+            "name": "fields40",
+            "type": "Hash64"
           },
           {
-            "name": "any10",
-            "type": "Any"
+            "name": "fields48",
+            "type": "Hash64"
           },
           {
-            "name": "any11",
-            "type": "Any"
+            "name": "fields50",
+            "type": "Hash64"
           },
           {
-            "name": "any12",
-            "type": "Any"
+            "name": "fields58",
+            "type": "Hash64"
           }
         ],
         "returns": "BOOL",
