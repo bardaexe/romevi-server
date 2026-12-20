@@ -578,3 +578,65 @@ fields = [
     { offset = 0x50, kind = "int64", note = "0x50 to 0x5F: the item's GUID in the game's own form, used when 0x48 is empty" },
     { offset = 0x58, kind = "int64" },
 ]
+
+# Batch 40. CAN_START_ITEM_INTERACTION's worker (+0x44F7E60) reads these into a request it only
+# queries (+0x24AF720). It writes one field back: 0x04, when the script left it 0, from the
+# value looked up by 0x00 (+0x24B7390).
+[[struct]]
+native = "CAN_START_ITEM_INTERACTION"
+parameter = "ref1"
+fields = [
+    { offset = 0x00, kind = "int", note = "looked up when 0x04 is 0" },
+    { offset = 0x04, kind = "int", note = "0: the game fills it from 0x00" },
+    { offset = 0x0C, kind = "int", note = "not 0: used in place of the ped's lookup" },
+    { offset = 0x34, kind = "int" },
+    { offset = 0x3E, kind = "byte" },
+    { offset = 0x3F, kind = "byte" },
+    { offset = 0x40, kind = "byte" },
+    { offset = 0x41, kind = "byte" },
+]
+
+# Batch 40. _ROPE_ADD_ATTACHMENT's worker (+0x4480F40) reads groups of a flag byte (1: the
+# value is given) and a value; the float values are passed as their bits (+0x43A42A0).
+[[struct]]
+native = "_ROPE_ADD_ATTACHMENT"
+parameter = "attachment"
+fields = [
+    { offset = 0x00, kind = "byte", note = "1: 0x04 is given" },
+    { offset = 0x04, kind = "int" },
+    { offset = 0x08, kind = "byte", note = "1 or 2: how 0x04 is used" },
+    { offset = 0x0C, kind = "int" },
+    { offset = 0x10, kind = "byte", note = "1: 0x0C to 0x20 are given" },
+    { offset = 0x14, kind = "int" },
+    { offset = 0x18, kind = "byte", note = "1 or 2, when 0x1C is 3" },
+    { offset = 0x1C, kind = "byte", note = "1, 2 or 3: which of 0x0C and 0x14 is used" },
+    { offset = 0x20, kind = "int", note = "2 bytes read" },
+    { offset = 0x28, kind = "int", note = "the low 15 bits are used" },
+    { offset = 0x2C, kind = "byte", note = "1: 0x30 is given" },
+    { offset = 0x30, kind = "float" },
+    { offset = 0x34, kind = "byte", note = "1: 0x38 is given" },
+    { offset = 0x38, kind = "float" },
+    { offset = 0x3C, kind = "byte", note = "1: 0x40 to 0x54 are given" },
+    { offset = 0x40, kind = "float" },
+    { offset = 0x44, kind = "float" },
+    { offset = 0x48, kind = "float" },
+    { offset = 0x4C, kind = "byte", note = "1: 0x4D is given" },
+    { offset = 0x4D, kind = "byte", note = "bit 0 used" },
+    { offset = 0x4E, kind = "byte", note = "1: 0x4F is given" },
+    { offset = 0x4F, kind = "byte", note = "bit 0 used" },
+    { offset = 0x50, kind = "byte" },
+    { offset = 0x54, kind = "byte" },
+    { offset = 0x58, kind = "int" },
+    { offset = 0x5C, kind = "byte", note = "1: 0x58 to 0x78 are given" },
+    { offset = 0x68, kind = "byte" },
+    { offset = 0x6C, kind = "int", note = "2 bytes read" },
+    { offset = 0x78, kind = "byte", note = "1 to 4" },
+    { offset = 0x80, kind = "entity" },
+    { offset = 0x90, kind = "int", note = "needed (not 0) when 0xD1 is 1" },
+    { offset = 0xA0, kind = "byte", note = "1: 0xB0 is given" },
+    { offset = 0xB0, kind = "vector3" },
+    { offset = 0xC0, kind = "vector3" },
+    { offset = 0xD0, kind = "byte", note = "1: attach to the entity at 0x80" },
+    { offset = 0xD1, kind = "byte" },
+    { offset = 0xD2, kind = "byte" },
+]

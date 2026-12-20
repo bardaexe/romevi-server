@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Each index limit held: its native, parameter and bounds as read from the game's code
 //! (`docs/design/NATIVES-TRACED.md`, batch 39), refused one past each end, kept at each end,
 //! on the server and again in the game.

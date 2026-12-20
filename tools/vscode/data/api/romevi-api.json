@@ -29595,7 +29595,7 @@
     "count": 6829,
     "callable": 6787,
     "fully_documented_rule": "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs (named, not refused), and every parameter and the result have a known type (no `Any`) and a real name (not a placeholder such as `p3`, `any0`, `b1` or `entity2`).",
-    "fully_documented": 4013,
+    "fully_documented": 4022,
     "refused_names": [
       {
         "name": "GET_VEHICLE_COLOURS",
@@ -37960,7 +37960,7 @@
             "type": "Hash32"
           },
           {
-            "name": "p1",
+            "name": "active",
             "type": "BOOL"
           }
         ],
@@ -37996,7 +37996,7 @@
             "type": "float"
           },
           {
-            "name": "p8",
+            "name": "active",
             "type": "BOOL"
           },
           {
@@ -38008,7 +38008,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/CAM.md",
         "examples": []
       },
@@ -118680,7 +118680,7 @@
             "type": "Ped"
           },
           {
-            "name": "b1",
+            "name": "useSecondaryArea",
             "type": "BOOL"
           }
         ],
@@ -118688,7 +118688,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
         "examples": []
       },
@@ -118704,7 +118704,7 @@
             "type": "Ped"
           },
           {
-            "name": "p1",
+            "name": "useSecondaryArea",
             "type": "BOOL"
           }
         ],
@@ -118712,7 +118712,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
         "examples": []
       },
@@ -131261,7 +131261,8 @@
           },
           {
             "name": "attachment",
-            "type": "Any*"
+            "type": "Any*",
+            "buffer": "A struct the native reads: fill up to 0xD8 bytes with `Native.Struct`."
           },
           {
             "name": "outKey",
@@ -131272,6 +131273,181 @@
         "confidence": "vise:proposed",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "attachment",
+            "fields": [
+              {
+                "offset": 0,
+                "kind": "byte",
+                "note": "1: 0x04 is given"
+              },
+              {
+                "offset": 4,
+                "kind": "int"
+              },
+              {
+                "offset": 8,
+                "kind": "byte",
+                "note": "1 or 2: how 0x04 is used"
+              },
+              {
+                "offset": 12,
+                "kind": "int"
+              },
+              {
+                "offset": 16,
+                "kind": "byte",
+                "note": "1: 0x0C to 0x20 are given"
+              },
+              {
+                "offset": 20,
+                "kind": "int"
+              },
+              {
+                "offset": 24,
+                "kind": "byte",
+                "note": "1 or 2, when 0x1C is 3"
+              },
+              {
+                "offset": 28,
+                "kind": "byte",
+                "note": "1, 2 or 3: which of 0x0C and 0x14 is used"
+              },
+              {
+                "offset": 32,
+                "kind": "int",
+                "note": "2 bytes read"
+              },
+              {
+                "offset": 40,
+                "kind": "int",
+                "note": "the low 15 bits are used"
+              },
+              {
+                "offset": 44,
+                "kind": "byte",
+                "note": "1: 0x30 is given"
+              },
+              {
+                "offset": 48,
+                "kind": "float"
+              },
+              {
+                "offset": 52,
+                "kind": "byte",
+                "note": "1: 0x38 is given"
+              },
+              {
+                "offset": 56,
+                "kind": "float"
+              },
+              {
+                "offset": 60,
+                "kind": "byte",
+                "note": "1: 0x40 to 0x54 are given"
+              },
+              {
+                "offset": 64,
+                "kind": "float"
+              },
+              {
+                "offset": 68,
+                "kind": "float"
+              },
+              {
+                "offset": 72,
+                "kind": "float"
+              },
+              {
+                "offset": 76,
+                "kind": "byte",
+                "note": "1: 0x4D is given"
+              },
+              {
+                "offset": 77,
+                "kind": "byte",
+                "note": "bit 0 used"
+              },
+              {
+                "offset": 78,
+                "kind": "byte",
+                "note": "1: 0x4F is given"
+              },
+              {
+                "offset": 79,
+                "kind": "byte",
+                "note": "bit 0 used"
+              },
+              {
+                "offset": 80,
+                "kind": "byte"
+              },
+              {
+                "offset": 84,
+                "kind": "byte"
+              },
+              {
+                "offset": 88,
+                "kind": "int"
+              },
+              {
+                "offset": 92,
+                "kind": "byte",
+                "note": "1: 0x58 to 0x78 are given"
+              },
+              {
+                "offset": 104,
+                "kind": "byte"
+              },
+              {
+                "offset": 108,
+                "kind": "int",
+                "note": "2 bytes read"
+              },
+              {
+                "offset": 120,
+                "kind": "byte",
+                "note": "1 to 4"
+              },
+              {
+                "offset": 128,
+                "kind": "entity"
+              },
+              {
+                "offset": 144,
+                "kind": "int",
+                "note": "needed (not 0) when 0xD1 is 1"
+              },
+              {
+                "offset": 160,
+                "kind": "byte",
+                "note": "1: 0xB0 is given"
+              },
+              {
+                "offset": 176,
+                "kind": "vector3"
+              },
+              {
+                "offset": 192,
+                "kind": "vector3"
+              },
+              {
+                "offset": 208,
+                "kind": "byte",
+                "note": "1: attach to the entity at 0x80"
+              },
+              {
+                "offset": 209,
+                "kind": "byte"
+              },
+              {
+                "offset": 210,
+                "kind": "byte"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/PHYSICS.md",
         "examples": []
@@ -134399,8 +134575,8 @@
             "type": "int"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "temperamentEvent",
+            "type": "Hash"
           },
           {
             "name": "delta",
@@ -134411,7 +134587,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -134427,8 +134603,8 @@
             "type": "int"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "temperamentEvent",
+            "type": "Hash"
           },
           {
             "name": "entity",
@@ -134439,7 +134615,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -143960,7 +144136,7 @@
             "type": "int"
           },
           {
-            "name": "f2",
+            "name": "fraction",
             "type": "float"
           }
         ],
@@ -143969,7 +144145,7 @@
         "aliases": [],
         "refused": null,
         "limit": "A resource may not give `slot` less than 0 or more than 1: a ped has two special ability slots, and the game calls the ability it finds in the one given without checking it.",
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -143989,8 +144165,8 @@
             "type": "int"
           },
           {
-            "name": "any2",
-            "type": "Any"
+            "name": "params",
+            "type": "Any*"
           }
         ],
         "returns": "void",
@@ -144087,11 +144263,11 @@
             "type": "int"
           },
           {
-            "name": "status",
-            "type": "Hash"
+            "name": "durationMs",
+            "type": "int"
           },
           {
-            "name": "i2",
+            "name": "status",
             "type": "int"
           }
         ],
@@ -144099,7 +144275,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -157459,7 +157635,7 @@
             "type": "float"
           },
           {
-            "name": "p7",
+            "name": "flags",
             "type": "int"
           }
         ],
@@ -157469,7 +157645,7 @@
           "LOAD_SCENE_START"
         ],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/STREAMING.md",
         "examples": []
       },
@@ -157489,7 +157665,7 @@
             "type": "float"
           },
           {
-            "name": "p4",
+            "name": "flags",
             "type": "int"
           }
         ],
@@ -159998,7 +160174,7 @@
             "type": "Ped"
           },
           {
-            "name": "p2",
+            "name": "durationSeconds",
             "type": "float"
           }
         ],
@@ -160047,13 +160223,56 @@
           },
           {
             "name": "ref1",
-            "type": "Any*"
+            "type": "Any*",
+            "buffer": "A struct the native reads: fill up to 0x48 bytes with `Native.Struct`."
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "ref1",
+            "fields": [
+              {
+                "offset": 0,
+                "kind": "int",
+                "note": "looked up when 0x04 is 0"
+              },
+              {
+                "offset": 4,
+                "kind": "int",
+                "note": "0: the game fills it from 0x00"
+              },
+              {
+                "offset": 12,
+                "kind": "int",
+                "note": "not 0: used in place of the ped's lookup"
+              },
+              {
+                "offset": 52,
+                "kind": "int"
+              },
+              {
+                "offset": 62,
+                "kind": "byte"
+              },
+              {
+                "offset": 63,
+                "kind": "byte"
+              },
+              {
+                "offset": 64,
+                "kind": "byte"
+              },
+              {
+                "offset": 65,
+                "kind": "byte"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/TASK.md",
         "examples": []
@@ -168197,7 +168416,7 @@
             "type": "Vector3"
           },
           {
-            "name": "p4",
+            "name": "durationSeconds",
             "type": "float"
           }
         ],
@@ -168205,7 +168424,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/TASK.md",
         "examples": []
       },

@@ -65,3 +65,5 @@ D7510256C5C1AE15	guid	in10	audit	10FF7B0 10FF7B6 10FF7B9 10FF7C8
 26DCE7A7FFB4EFE4	inData	in10	audit	10FF7B0 10FF7B6 10FF7B9 10FF7C8
 D323463F4E179BC7	guid	in10	audit	10FF7B0 10FF7B6 10FF7B9 10FF7C8
 ABA16E88DDC31078	args	in60,ptr48	hand	+0x44EC7D0 (+0x44EC8F0): +0x48 a script GUID's address, followed (+0x10FF7B0) only when not 0 (kept zero), else the 16 bytes at +0x50; +0x18 16 bytes copied as a value; other fields ints, floats, bytes
+09D93418D2E643B2	ref1	in48	hand	+0x44F7E60: reads +0x0/+0x4/+0xC/+0x34 dwords and +0x3E-+0x41 bytes into a request (+0x24AF720, read only); writes +0x4 back only when the script left it 0 (looked up from +0x0, +0x24B7390, a binary search); no field followed
+F5DC24FD0C884394	attachment	ind8	hand	+0x4480F40 with +0x4480AF0 (+0x24) and +0x4480C70 (+0x80): flag bytes, dwords, floats passed as dword bits (+0x43A42A0), a 16-byte entity handle at +0x80 (+0x350170), vectors at +0xB0/+0xC0 (vmovaps, 16-aligned at0); +0x78 switch bounded 1..4 (+0x447F6FC); no field followed; read only

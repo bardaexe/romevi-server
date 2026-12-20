@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Indexes a native hands to the game unchecked: a slot, a flag or a table entry that the game
 //! uses to reach into a fixed array or bit set of its own with no compare before it. A value past
 //! the end would make the game write, read or call through memory the resource chooses, so each

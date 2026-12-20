@@ -2145,6 +2145,47 @@ the bit sets with the script array's elements). The tyre natives index their bon
 byte (`movzx sil`): at most 1 KiB into `.rdata`, never past it. For the coordinator: a per-element
 limit for script arrays would let the three refused natives back.
 
+### Batch 40: durations, flags, camera activation, two more structs
+
+Read statically on build 1.0.2.1; nothing was run in the game (probe
+`natives-probes/42-durations-flags-structs`). The game timer is the dword `0xABBEF40`
+(`GET_GAME_TIMER` returns it through `+0x5F2EF0`).
+
+| Natives | Parameter | Evidence |
+|---|---|---|
+| `_ADD_STORY_CHARACTER_TEMPERAMENT_DELTA`, `_ADD_STORY_CHARACTER_TEMPERAMENT_EVENT` | `temperamentEvent:Hash` (was `i1:int`) | `+0x2848630` searches the character's inner swiss table by it; the fallback entry is keyed `0xE4DF46D5` (the name hash of "default"); `+0x2848910` also builds a stat key from `"temperament"`'s hash and it (`+0x51CCEB0`); 0 returns early (`+0x451CE1A`) |
+| `_SET_PLAYER_STATUS_TIMER` | `durationMs:int` (was `status:Hash`), `status:int` (was `i2`) | `+0x45101D0` stores `(cell 1 + game timer) << 32 \| cell 2` in one qword (`+0x67B3E0`); scripts pass 6000 and 3,600,000 in cell 1, 0 and 2 in cell 2 |
+| `CREATE_CAMERA`, `CREATE_CAMERA_WITH_PARAMS` | `active` (were `p1`, `p8`) | both reach `+0x5A733A0`, which calls `+0x5A73410` with the new camera when the BOOL is set: the worker `SET_CAM_ACTIVE` and `SET_CAM_ACTIVE_WITH_INTERP` reach |
+| `ADD_FLEE_TARGET_PED`, `_ADD_FLEE_TARGET_COORDS` | `durationSeconds` (were `p2`, `p4`) | `+0xD17C50`: `float * 1000.0` (`0x6159C28`) plus the game timer is the target's expiry when the float is above 0, else none; scripts pass -1.0 |
+| `NEW_LOAD_SCENE_START`, `NEW_LOAD_SCENE_START_SPHERE` | `flags` (were `p7`, `p4`) | through `+0x1DB28E0` to `+0x2761060`, stored in the dword the scene code tests bit-wise (`+0x12AAFD4` `test 8`, `+0x12AB49A` `and 1`); scripts pass 0, 1 and 6 |
+| `_SET_PLAYER_SPECIAL_ABILITY_METER` | `fraction` (was `f2`) | `+0x282FC10` clamps it to 0..1.0 (`0x5FC6ED8`) and multiplies it by the ability's maximum before setting the meter |
+| `_SET_PLAYER_SPECIAL_ABILITY_PARAMS` | `params:Any*` (was `any2:Any`) | the cell is an address: `+0x282FB90` reads three floats at 0, 4 and 8 through it (each used when not below 0). As `Any` a number was followed as an address; now the call gives a buffer (zeroed: no field layout, the floats start at offset 0 where a struct's header is) |
+| `_GET_PED_DEFENSIVE_VOLUME`, `_GET_PED_DEFENSIVE_SCRIPT_AREA` | `useSecondaryArea` (were `p1`, `b1`) | `+0x3CE1B90` / `+0x3CE1BE0` pick `+0x1B78` (the secondary area) or `+0x1B90` by it, as batch 32's eight natives |
+
+**Structs** (`structs.toml`, layouts by hand):
+
+- `CAN_START_ITEM_INTERACTION.ref1`, `in48`. The worker `+0x44F7E60` reads dwords at `0x0`, `0x4`,
+  `0xC`, `0x34` and bytes `0x3E`-`0x41` into a request it only queries (`+0x24AF720`). Its one
+  write: `0x4`, when the script left it 0, gets the value found for `0x0` (`+0x24B7390`, a binary
+  search). No field is followed. The audit's "in48 but one write" is this; the write is a plain
+  int, read back with the struct.
+- `_ROPE_ADD_ATTACHMENT.attachment`, `ind8`. `+0x4480F40`, `+0x4480AF0` (from `0x24`) and
+  `+0x4480C70` (from `0x80`) read groups of a flag byte (1: given) and a value: dwords, floats
+  passed as their bits (`+0x43A42A0`), a 16-byte entity handle at `0x80` (`+0x350170`), vectors at
+  `0xB0`/`0xC0` (`vmovaps`, so the buffer stays on a 16-byte boundary), and a kind byte at `0x78`
+  bounded 1..4 before its jump table (`+0x447F6FC`). Nothing is written or followed. Fields are
+  not named: no named native builds the struct. `outKey` stays (byte 1, two dwords written).
+
+Read and left: the volume restriction natives' `b3` (copied to the request's `+0x3D`, then to the
+restriction record's `+0xAB`; no reader found), `_SET_ALL_VEHICLE_GENERATORS_ACTIVE_IN_VOLUME.b3`
+(when disabling, generators with bit 26 set are skipped unless it is set, and `+0x919E0` with it
+set also acts on the generator's spawned vehicle through `+0x5445330`; not enough for a name),
+`_TAG_ARE_*_REQUESTS_COMPLETE`'s BOOL (`+0x2A1CB20`: set, it counts requests in states 0 and 4 as
+complete; what the states are is not known), `_TEXTURE_REQUEST_HAS_*.i1` (only tested for 0: 0
+returns TRUE), the shark circle natives' `f3` (task `+0x2F4`; no reader in the task's class found),
+the three `_SET_PLAYER_*_BOOST_ACTIVE` BOOLs (`b2` is broadcast to listeners through `+0x58FB060`,
+which were not found).
+
 ## The script string object
 
 Static reading of build 1.0.2.1 (the image, header fields of objects in a memory dump and in the
