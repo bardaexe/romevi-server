@@ -1505,6 +1505,70 @@ a buffer the framework makes):
 layer's 512-byte buffer. No access of any other pointer parameter reached past 512 bytes at a
 fixed offset.
 
+### Batch 27: the follow walks past early returns; the other setters' BOOL
+
+The access follow of batch 26 now goes on past a `ret` that has more of the function after it
+(code reached by a jump) and keeps the address through the epilogue's `pop`s. Batch 25's 96
+still fit. Two more natives fault on any buffer and carry `deny`: `_MAKE_PED_REPORT_CRIME` (the
+same reader as `REPORT_CRIME`, `vmovaps` at 24, `+0x5BB2ED8`) and `_CONSTRAIN_ENTITY_TO_ENTITY`
+(`+0x3C35CF0` reads a pointer from offset 0 of `any1` and dereferences it, then `vmovaps` at 24
+and 40). `_GET_ENTITY_COLLIDING_ENTITY.ref1` is `outEntity:Entity*`: cleared with one 16-byte
+store, filled by the reference copy `+0x2A6520` (four dwords, 0 to 12); its `ref2` gets an 8-byte
+value of the collision record (`[[record +0x20] +0x60]`) and stays `Any*`.
+
+The setters with a BOOL placeholder that batch 25 left (three or more parameters, and the
+two-parameter ones it did not take) were read. Named where the BOOL is the state the setter
+changes:
+
+| Native | Now | Evidence |
+|---|---|---|
+| `_SET_MAP_LOCATION_FLAG_OF_COMPOUND` | `flagIndex:int, toggle:BOOL` | `+0x2AFA960`: bit `flagIndex` of the compound's bit set (`[+0x20 + (index >> 5) * 4]`) cleared with `btr`, then set when the BOOL is true |
+| `_SET_LOCAL_PLAYER_STATE_FLAGS` | `flags:int, toggle:BOOL` | `+0x4512270`: the byte at `+0x27F8` gets `flags` or-ed in when true, and-ed out (`not`/`and`) when false |
+| `_SET_SUPPRESSED_ESTATE_FLAGS` | `flags:int, toggle:BOOL` | `+0x2B23B80`: `flags & 3` or-ed into the global word when true, `andn` out when false |
+| `_SET_SAVED_BITS_OF_COMPOUND` | `toggle:BOOL` | `+0x2AFB280`: the compound's `+0x60` becomes `-toggle` (all bits set or none) |
+| `_SET_ALLOW_WEAPON_FOR_PED` | `toggle:BOOL` | `+0x4AA4200`: true removes `weaponHash` from the ped's hash set at `+0x1458`, false inserts it |
+| `ALLOW_MOTION_BLUR_DECAY` | `toggle:BOOL` | `+0x3CEAFE0`: bit 2 of the camera's byte `+0x29C` set to it |
+| `SET_OBJECT_SPEED_BOOST_AMOUNT` | `toggle:BOOL` | `+0x4118960` → `+0x12B3C60` with flag index 11: true makes the object's extension if needed and sets the flag, false clears it |
+
+Read and left (the BOOL modifies the change; what it does is not shown): `SET_CAM_COORD` (bit 2 of
+the camera's `+0xC4` after the move), `SET_CAM_ROT` (bit 3 of the same byte),
+`SET_ENTITY_ROTATION` and `_SET_ENTITY_ROTATION_PARALLEL_TO_LINE` (the fifth argument of the
+entity's matrix setter, vtable `+0x170`), `SET_CLOCK_TIME` (chooses between two paths of
+`+0x3CDE5E0`), `_SET_TENSION_OVERRIDE` (byte `+0x180` beside the clamped tension at `+0x17C`),
+`_SET_ELEVATOR_FLOOR_OVERRIDE` (byte `+0xA8` beside the floor at `+0xA4`), `_SET_WANTED_AREA_RADIUS`
+and `_SET_WANTED_ESCAPE_TIME` (a branch after the incident lookup), `_SET_TIME_OF_LAST_ARREST_OR_DEATH`
+(picks which of two globals gets the time; which one is which is not shown),
+`SET_VEHICLE_LIGHT_MULTIPLIER` (bit 1 of the vehicle's byte `+0x63`), `_SET_PAUSEMAP_COORDS_WITH_RADIUS`
+(byte `+0x485` of the map state), `_SET_MODEL_EXTENSION_HASH` (a branch in `+0x1CB3070`); and the
+two-parameter setters batch 25 left. Not followed far enough to say:
+`_SET_ENTITY_INTERACTION_VARIANT`, `SET_BLIP_SPRITE`, `_SET_ENTITY_BINK_MOVIE_AUDIO`, `_SET_ENTITY_THREAT_TIER`,
+`_SET_VOLUME_RENDER_SETTINGS`, `SET_PED_AS_GROUP_LEADER`, `SET_PED_CAPSULE`,
+`SET_PED_DEFENSIVE_AREA_DIRECTION`, `_SET_EFFECT_LEVEL_FOR_PED`, `_SET_PED_MODE_TYPE`,
+`_SET_ACTIVE_PERSCHAR_OUTFIT_HASH`, `SET_PLAYER_MODEL`, `SET_ANIM_RATE`,
+`_SET_DESIRED_ITEM_INTERACTION_MODE`, `SET_PICKUP_ROPE_LENGTH_FOR_CARGOBOB`,
+`SET_PLANE_TURBULENCE_MULTIPLIER`, `SET_VEHICLE_FORWARD_SPEED`, `_SET_FORCED_FACING_ANGLE`,
+`_SET_VOLUME_OWNER_PED`.
+
+`Any*` cells whose only access is one 8-byte store at offset 0 (`anyptr_scan.py`) stay `Any*`:
+the call layer has no 64-bit pointee, and `Any*` with a cell count gives the whole word back.
+Among them `_PARSEDDATA_TRY_GET_INT64.outValue`, the `..._GET_DATA_ANY` outs,
+`_GET_PLAYER_PERSCHAR_INCLUDED_KIT.ref1`-`ref3` and `_IS_PERSCHAR_TIMESTAMP_VALID.ref1`/`ref2`
+(64-bit values from `+0x27C8B10` / `+0x27C8A10`, and a 32-bit time minus one of them), and
+`_GET_NORMALIZED_SCREEN_SIZE_OF_ENTITY.outSize` (two floats in one `vmovsd`). The others of that
+list are script arrays: the count word at 0, the items after it.
+
+LAW: the wanted-incident lookup `+0x52FB8A0` (incident id in `ecx`, a BOOL in `dl`) checks the
+id against the incident pool and, when the BOOL is false, returns nothing for an incident whose
+state check says so (the incident's virtual `+0x80`; its default tests bit 1 of `+0xB244`). With
+the BOOL true the incident is returned whatever that check says. Eight natives hand their third
+cell to it unchanged (`setne` into the worker's argument, then `mov edx` before the call), so it
+is `anyIncidentState` in all of them: `IS_LAW_INCIDENT_ACTIVE`, `_GET_CRIME_DISPATCH_TYPE_FOR_PLAYER`
+(`+0x3EB2E10`), `_GET_WANTED_INCIDENT_FOR_PED` (`+0x20A16F0`), `_IS_WANTED_BY_FACTION`
+(`+0x3E9F8F0`), `_IS_WANTED_BY_FACTION_TYPE` (`+0x3E9F920`), and through `+0x135A840`
+`_GET_LAW_PED_THAT_LAST_SAW_PED`, `_GET_TIME_SINCE_LAST_SEEN_BY_LAW` and
+`_HAS_PLAYER_BEEN_FOUND_BY_LAW_ACTIVE_SEARCH`. What the state bit means (an incident that has
+ended, or one not yet active) is not shown, so the name says only what the BOOL does.
+
 ## The script string object
 
 Static reading of build 1.0.2.1 (the image, header fields of objects in a memory dump and in the

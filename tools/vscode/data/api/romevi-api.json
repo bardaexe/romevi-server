@@ -29550,9 +29550,9 @@
   "natives": {
     "source": "crates/romevi-natives/data/natives.tsv",
     "count": 6829,
-    "callable": 6804,
+    "callable": 6802,
     "fully_documented_rule": "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs (named, not refused), and every parameter and the result have a known type (no `Any`) and a real name (not a placeholder such as `p3`, `any0`, `b1` or `entity2`).",
-    "fully_documented": 3821,
+    "fully_documented": 3833,
     "refused_names": [
       {
         "name": "GET_VEHICLE_COLOURS",
@@ -37824,7 +37824,7 @@
             "type": "Cam"
           },
           {
-            "name": "p1",
+            "name": "toggle",
             "type": "BOOL"
           }
         ],
@@ -37832,7 +37832,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/CAM.md",
         "examples": []
       },
@@ -51073,8 +51073,8 @@
             "type": "Entity"
           },
           {
-            "name": "ref1",
-            "type": "Any*"
+            "name": "outEntity",
+            "type": "Entity*"
           },
           {
             "name": "ref2",
@@ -63080,7 +63080,7 @@
             "type": "Hash"
           },
           {
-            "name": "b1",
+            "name": "toggle",
             "type": "BOOL"
           }
         ],
@@ -63088,7 +63088,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
       },
@@ -74314,7 +74314,7 @@
             "type": "int"
           },
           {
-            "name": "b2",
+            "name": "anyIncidentState",
             "type": "BOOL"
           }
         ],
@@ -75084,7 +75084,7 @@
             "type": "int"
           },
           {
-            "name": "b2",
+            "name": "anyIncidentState",
             "type": "BOOL"
           }
         ],
@@ -75332,7 +75332,7 @@
             "type": "int"
           },
           {
-            "name": "b2",
+            "name": "anyIncidentState",
             "type": "BOOL"
           }
         ],
@@ -75340,7 +75340,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/LAW.md",
         "examples": []
       },
@@ -75784,7 +75784,7 @@
             "type": "int"
           },
           {
-            "name": "b2",
+            "name": "anyIncidentState",
             "type": "BOOL"
           }
         ],
@@ -75792,7 +75792,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/LAW.md",
         "examples": []
       },
@@ -75812,7 +75812,7 @@
             "type": "int"
           },
           {
-            "name": "b2",
+            "name": "anyIncidentState",
             "type": "BOOL"
           }
         ],
@@ -75820,7 +75820,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/LAW.md",
         "examples": []
       },
@@ -76188,7 +76188,7 @@
             "type": "int"
           },
           {
-            "name": "b2",
+            "name": "anyIncidentState",
             "type": "BOOL"
           }
         ],
@@ -76198,7 +76198,7 @@
           "_HAS_BULLET_IMPACTED_FOUND_BY_LAW"
         ],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/LAW.md",
         "examples": []
       },
@@ -76456,7 +76456,7 @@
             "type": "int"
           },
           {
-            "name": "b2",
+            "name": "anyIncidentState",
             "type": "BOOL"
           }
         ],
@@ -76464,7 +76464,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/LAW.md",
         "examples": []
       },
@@ -76484,7 +76484,7 @@
             "type": "int"
           },
           {
-            "name": "b2",
+            "name": "anyIncidentState",
             "type": "BOOL"
           }
         ],
@@ -76492,7 +76492,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/LAW.md",
         "examples": []
       },
@@ -76515,7 +76515,7 @@
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/LAW.md",
         "examples": []
@@ -91937,11 +91937,11 @@
             "type": "Hash"
           },
           {
-            "name": "i1",
+            "name": "flagIndex",
             "type": "int"
           },
           {
-            "name": "b2",
+            "name": "toggle",
             "type": "BOOL"
           }
         ],
@@ -91949,7 +91949,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -92448,11 +92448,11 @@
         "hash": "0xC5445812B8BAA3E4",
         "params": [
           {
-            "name": "i0",
+            "name": "flags",
             "type": "int"
           },
           {
-            "name": "b1",
+            "name": "toggle",
             "type": "BOOL"
           }
         ],
@@ -92460,7 +92460,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -99247,7 +99247,7 @@
             "type": "Object"
           },
           {
-            "name": "p1",
+            "name": "toggle",
             "type": "BOOL"
           }
         ],
@@ -129845,7 +129845,7 @@
         "returns": "int",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/PHYSICS.md",
         "examples": []
@@ -141069,11 +141069,11 @@
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "flags",
             "type": "int"
           },
           {
-            "name": "b2",
+            "name": "toggle",
             "type": "BOOL"
           }
         ],
@@ -141081,7 +141081,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -199032,7 +199032,7 @@
             "type": "Hash"
           },
           {
-            "name": "b2",
+            "name": "toggle",
             "type": "BOOL"
           }
         ],
@@ -199040,7 +199040,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/WEAPON.md",
         "examples": []
       },
