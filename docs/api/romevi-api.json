@@ -107873,6 +107873,7 @@
         "confidence": "corroborated",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may give it only the player's own person: the game faults when asked about anyone else.",
         "fully_documented": false,
         "docs_page": "docs/natives/PED.md",
         "examples": []
@@ -108620,6 +108621,7 @@
         "confidence": "corroborated",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may give it only the player's own person: the game faults when asked about anyone else.",
         "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
         "examples": [

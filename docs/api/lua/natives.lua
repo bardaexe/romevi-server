@@ -23790,6 +23790,8 @@ function Native_Ped.GET_SEAT_PED_IS_TRYING_TO_ENTER(ped) end
 function Native_Ped.GET_SEAT_PED_IS_USING(ped) end
 
 ---GET_VEHICLE_PED_IS_ENTERING `0x27C85A0306D96E51`. Name known: corroborated. [Reference](docs/natives/PED.md)
+---
+---A resource may give it only the player's own person: the game faults when asked about anyone else.
 ---@param ped romevi.native.Entity Ped
 ---@param b1 boolean BOOL
 ---@return romevi.native.Handle? # Vehicle
@@ -24097,6 +24099,8 @@ function Native_Ped.IS_PED_FLEEING(ped) end
 function Native_Ped.IS_PED_GESTURING(ped0) end
 
 ---IS_PED_GETTING_INTO_A_VEHICLE `0xA8DDB87144F9D4D4`. Name known: corroborated. [Reference](docs/natives/PED.md)
+---
+---A resource may give it only the player's own person: the game faults when asked about anyone else.
 ---
 ---**Print whether the player's ped is getting into a vehicle**
 ---```lua

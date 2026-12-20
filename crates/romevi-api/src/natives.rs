@@ -87,7 +87,10 @@ pub fn read(root: &Path) -> anyhow::Result<Natives> {
                 aliases: native.aliases.iter().map(|a| (*a).to_owned()).collect(),
                 fully_documented: fully_documented(native),
                 refused,
-                limit: native.limit().map(|limit| limit.note(native)),
+                limit: native
+                    .limit()
+                    .map(|limit| limit.note(native))
+                    .or_else(|| native.own_ped_note()),
                 docs_page: format!("docs/natives/{}.md", native.namespace),
                 examples: Vec::new(),
             }

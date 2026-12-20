@@ -341,8 +341,9 @@ pub struct Native {
     pub aliases: Vec<String>,
     /// Why it never runs (`crash`: it crashes the game; `unnamed`), or none.
     pub refused: Option<String>,
-    /// The least value a resource may give one of its parameters, in a sentence, for the few
-    /// natives that have one (`romevi_natives::LIMITS`).
+    /// What a resource may give it, in a sentence, for the few natives that have a rule: the
+    /// least value of one parameter (`romevi_natives::LIMITS`), or only the player's own person
+    /// (`romevi_natives::OWN_PED_ONLY`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub limit: Option<String>,
     pub fully_documented: bool,
