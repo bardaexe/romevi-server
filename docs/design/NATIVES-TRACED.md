@@ -826,3 +826,57 @@ checked by the vehicle creation's position check `+0x4AB8720`), `+0x20` and `+0x
   `_ANIMSCRIPT_SET_VECTOR_PARAMS` / `_VECTOR2_PARAMS` copy cells 1-2 as a script array view (a
   pointer to entries, `+0x08` their count; each entry a vector with two bytes after it,
   `+0x4E58610` / `+0x3182B00`): `params:Any*`, `paramCount:int`, not an entity.
+
+### Batch 13: shared fields, the compound map, flag masks
+
+New evidence, read statically from the handlers and the functions they call (a symbolic read
+that follows each argument cell up to five calls deep and records where it is stored, what a
+getter's result is loaded from, what the cell is compared or tested with, and the constants a
+float is scaled by; functions that are byte-identical copies are treated as one):
+
+- **Stored in the same field as a named parameter, or the field a getter returns**:
+  `POINT_CAM_AT_ENTITY`'s BOOL goes to the camera's `+0x358`, as `ATTACH_CAM_TO_ENTITY`'s
+  `isRelative`; `SHAKE_SCRIPT_GLOBAL`'s float to the shake's `+0x30`, as
+  `SHAKE_GAMEPLAY_CAM`'s `intensity`; `_HIT_POOL_CUE_BALL`'s first float to the pool game's
+  `+0xBD0A4`, as `_SET_POOL_CUE_HEADING`'s `heading`; `FORCE_PED_AI_AND_ANIMATION_UPDATE`'s
+  second BOOL sets the same bit (`0x10` at `+0xE60` of the ped's component) as
+  `FORCE_PED_MOTION_STATE`'s `forceAIPreCameraUpdate`; `_SET_STORY_CHARACTER_TEMPERAMENT_CONDITION`
+  stores where `_GET_STORY_CHARACTER_TEMPERAMENT_CONDITION` reads (`condition`);
+  `_SET_ESCALATION_TIME` / `_CHARACTERS` / `_AREA` store at `+0x04` / `+0x08` (a byte the getter
+  returns as a BOOL: `toggle:BOOL`) / `+0x0C` of the entry the `_GET_ESCALATION_*` getters look
+  up with their `escalation` (the same lookup: `escalation`, `area`); the junction natives'
+  last int goes where `_STOP_ROAD_TRAFFIC_AT_JUNCTION_FOR_TIME`'s `durationMs` does, and their
+  first int is the same lookup's `junction`; `TASK_GO_TO_COORD_WHILE_AIMING_AT_ENTITY` and
+  `TASK_GO_TO_ENTITY_WHILE_AIMING_AT_ENTITY` store their first float at the task's `+0x214`, as the
+  two named `WHILE_AIMING` natives' `targetRadius` (same task, same cell layout: `slowDistance`,
+  `instantBlendToAim`, `firingPattern` after it; the int between them stays: the named siblings
+  disagree, `navFlags` / `useNavMesh`); `_TASK_VEHICLE_TEMP_ACTION_ADVANCED`'s int goes to the
+  task's `+0x124`, as `TASK_VEHICLE_TEMP_ACTION`'s `time`; `_CLEAR_HANDOFF_PARKED_VEHICLE`'s
+  first int is looked up as `_GET_LOT_INDEX_OF_ESTATE`'s `estate`; the two
+  `_GET_WANTED_INCIDENT_*_RADIUS` natives look their int up as `GET_WANTED_LEVEL_THRESHOLD`'s
+  `wantedLevel`; `_BLIP_ADD_FOR_MAP_AREA(_AT_COORDS)` store their first cell at the blip's
+  `+0x88`, as `BLIP_ADD_FOR_RADIUS`'s `blipHash` (`Hash`).
+- **Milliseconds**: `TASK_ANIMAL_UNALERTED`, `_TASK_BOARD_VEHICLE` and `_TASK_DISEMBARK_VEHICLE`
+  convert their first int to float and multiply it by 0.001 (`durationMs`).
+- **The compound map**: `+0x2ACE490` (find) and `+0x2AF9690` (find or add) look up one map (its
+  count at `+0x7BD1C78`) whose key is split into its low 7 bits and the rest, the way the
+  game's maps keyed by name hashes are; the game's scripts give that key only hash constants
+  (`_IS_STATE_FLAG_OF_COMPOUND_SET` 34 calls, `_GET_TOTAL_OF_TERRITORY_STAT`,
+  `_SET_TOTAL_OF_TERRITORY_STAT`). Every `int` cell that reaches it as the key is `Hash`: the
+  compound natives' `compound` (40 natives), the `_TERRITORY_STAT` and `_TURF_TASK` natives'
+  first cell (`compound:Hash`) and `_ADJUST_COMPOUND_SNAPSHOT_FLAGS`'s. `CLEAR_TV_CHANNEL_PLAYLIST`
+  and `GET_CARRIABLE_FROM_ENTITY` also hand their first cell to this map: typed `Hash`, their
+  names (`vise:named`) do not fit what the handler does and are kept as they are. Maps of the same
+  kind with small keys exist (wanted levels, players), so this kind of lookup alone does not make a
+  cell a hash; only maps whose keys the scripts give as hashes were taken.
+- **Flags**: 13 `int` cells tested against two or more bit masks (scripts give combinations such as
+  7, 72, 2112, 48) are `flags` (`categoryMask` in the two `_DOES_WEAPON_ITEM*_HAVE_ANY_CATEGORY`).
+- **Handle types**: `GET_CAM_FAR_CLIP`, `_CLEAR_CAM_DOF_PARAMS` and `_SET_SCRIPTED_CAM_FLAG` look
+  their first cell up with the camera lookup (`+0x5855030`) the `Cam` natives use: `cam:Cam`.
+  `SET_BLIP_SCALE_2D`, `_SET_BLIP_NAME_TO_PED_NAME` (`+0x15446D0`), `_SET_VERTICAL_INDICATOR_ON_BLIP`
+  and `_SET_MISSION_HUD_OFFSET_FOR_BLIP` (the handle pool lookup `+0x548F2D0` with type `0x10`)
+  look theirs up as the `Blip` natives do: `blip:Blip`. `GET_CAM_SPLINE_NODE_INDEX` /
+  `_PHASE` do not use the camera lookup (a table of eight ids; an index -1..7): left `int`.
+- Read and not changed: `SET_PLAYER_ANGRY`'s second cell is refused when 7 or more (an enum, not a
+  BOOL; it stays `toggle:int`, scripts give 0 and 1); `_PIN_MAP_ENTITY_BY_GUID`'s second cell is
+  16 bytes handed to the pin lookup with the entity (left `Vector3`: no 16-byte id type).

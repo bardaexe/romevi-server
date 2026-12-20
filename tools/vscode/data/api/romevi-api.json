@@ -29552,7 +29552,7 @@
     "count": 6829,
     "callable": 6813,
     "fully_documented_rule": "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs (named, not refused), and every parameter and the result have a known type (no `Any`) and a real name (not a placeholder such as `p3`, `any0`, `b1` or `entity2`).",
-    "fully_documented": 3693,
+    "fully_documented": 3704,
     "refused_names": [
       {
         "name": "GET_VEHICLE_COLOURS",
@@ -38103,7 +38103,7 @@
         "params": [
           {
             "name": "cam",
-            "type": "int"
+            "type": "Cam"
           }
         ],
         "returns": "float",
@@ -38851,7 +38851,7 @@
             "type": "Vector3"
           },
           {
-            "name": "p5",
+            "name": "isRelative",
             "type": "BOOL"
           }
         ],
@@ -38859,7 +38859,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/CAM.md",
         "examples": []
       },
@@ -39380,7 +39380,7 @@
             "type": "int"
           },
           {
-            "name": "f1",
+            "name": "intensity",
             "type": "float"
           }
         ],
@@ -41272,7 +41272,7 @@
         "params": [
           {
             "name": "cam",
-            "type": "int"
+            "type": "Cam"
           }
         ],
         "returns": "void",
@@ -41801,7 +41801,7 @@
         "params": [
           {
             "name": "cam",
-            "type": "int"
+            "type": "Cam"
           },
           {
             "name": "flag",
@@ -46372,7 +46372,7 @@
         "params": [
           {
             "name": "i0",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "i1",
@@ -49991,7 +49991,7 @@
         "params": [
           {
             "name": "compound",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
@@ -52213,7 +52213,7 @@
         "params": [
           {
             "name": "compound",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
@@ -52244,7 +52244,7 @@
             "type": "int"
           },
           {
-            "name": "i3",
+            "name": "flags",
             "type": "int"
           },
           {
@@ -52745,7 +52745,7 @@
         "hash": "0x059C049A71EF20F0",
         "params": [
           {
-            "name": "i0",
+            "name": "flags",
             "type": "int"
           },
           {
@@ -52761,7 +52761,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -54191,7 +54191,7 @@
         "params": [
           {
             "name": "compound",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "flag",
@@ -55656,7 +55656,7 @@
             "type": "BOOL"
           },
           {
-            "name": "i2",
+            "name": "flags",
             "type": "int"
           }
         ],
@@ -55664,7 +55664,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -58202,7 +58202,7 @@
         "params": [
           {
             "name": "tvChannel",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "void",
@@ -60467,8 +60467,8 @@
         "hash": "0x581750061E0C2116",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "compound",
+            "type": "Hash"
           },
           {
             "name": "i1",
@@ -60491,8 +60491,8 @@
         "hash": "0x2193BF6A96393F03",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "compound",
+            "type": "Hash"
           },
           {
             "name": "i1",
@@ -61819,7 +61819,7 @@
         "params": [
           {
             "name": "compound",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "index",
@@ -62618,7 +62618,7 @@
         "params": [
           {
             "name": "compound",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "i1",
@@ -63033,7 +63033,7 @@
         "params": [
           {
             "name": "compound",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "time",
@@ -63081,7 +63081,7 @@
         "params": [
           {
             "name": "compound",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "b1",
@@ -63105,7 +63105,7 @@
         "params": [
           {
             "name": "compound",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "bit",
@@ -63129,7 +63129,7 @@
         "params": [
           {
             "name": "compound",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "time",
@@ -63239,7 +63239,7 @@
         "params": [
           {
             "name": "compound",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "bit",
@@ -63423,7 +63423,7 @@
         "params": [
           {
             "name": "compound",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "flag",
@@ -63475,7 +63475,7 @@
         "params": [
           {
             "name": "compound",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "flags",
@@ -63525,7 +63525,7 @@
         "params": [
           {
             "name": "compound",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "task",
@@ -63552,8 +63552,8 @@
         "hash": "0x7DFC3475D2052D4E",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "compound",
+            "type": "Hash"
           },
           {
             "name": "i1",
@@ -63581,7 +63581,7 @@
         "params": [
           {
             "name": "compound",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "phase",
@@ -64768,7 +64768,7 @@
         "params": [
           {
             "name": "blip",
-            "type": "int"
+            "type": "Blip"
           },
           {
             "name": "scaleX",
@@ -66111,7 +66111,7 @@
         "params": [
           {
             "name": "blip",
-            "type": "int"
+            "type": "Blip"
           },
           {
             "name": "unused1",
@@ -66665,7 +66665,7 @@
         "params": [
           {
             "name": "blip",
-            "type": "int"
+            "type": "Blip"
           },
           {
             "name": "offset",
@@ -67143,7 +67143,7 @@
         "params": [
           {
             "name": "blip",
-            "type": "int"
+            "type": "Blip"
           },
           {
             "name": "toggle",
@@ -75864,7 +75864,7 @@
         "hash": "0xCBFBC5628262AF10",
         "params": [
           {
-            "name": "i0",
+            "name": "wantedLevel",
             "type": "int"
           },
           {
@@ -75916,7 +75916,7 @@
         "hash": "0x920A74A242761CEA",
         "params": [
           {
-            "name": "i0",
+            "name": "wantedLevel",
             "type": "int"
           },
           {
@@ -76384,7 +76384,7 @@
             "type": "Ped"
           },
           {
-            "name": "i1",
+            "name": "flags",
             "type": "int"
           }
         ],
@@ -76392,7 +76392,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/LAW.md",
         "examples": []
       },
@@ -76412,7 +76412,7 @@
             "type": "int"
           },
           {
-            "name": "i2",
+            "name": "flags",
             "type": "int"
           }
         ],
@@ -76706,11 +76706,11 @@
         "hash": "0xAD448C4FA59E71C8",
         "params": [
           {
-            "name": "i0",
+            "name": "escalation",
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "area",
             "type": "int"
           }
         ],
@@ -76718,7 +76718,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/LAW.md",
         "examples": []
       },
@@ -76730,19 +76730,19 @@
         "hash": "0xFC0CDB7461436D3E",
         "params": [
           {
-            "name": "i0",
+            "name": "escalation",
             "type": "int"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "toggle",
+            "type": "BOOL"
           }
         ],
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/LAW.md",
         "examples": []
       },
@@ -76754,7 +76754,7 @@
         "hash": "0x4390F967CB756C77",
         "params": [
           {
-            "name": "i0",
+            "name": "escalation",
             "type": "int"
           },
           {
@@ -76766,7 +76766,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/LAW.md",
         "examples": []
       },
@@ -77543,7 +77543,7 @@
         "hash": "0xBC36B10812F5D5B8",
         "params": [
           {
-            "name": "hash0",
+            "name": "blipHash",
             "type": "Hash"
           },
           {
@@ -77575,8 +77575,8 @@
         "hash": "0xD25677C4A0CFEB4F",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "blipHash",
+            "type": "Hash"
           },
           {
             "name": "i1",
@@ -80668,8 +80668,8 @@
         "hash": "0x1790CCB4DF2EC0CF",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "compound",
+            "type": "Hash"
           },
           {
             "name": "i1",
@@ -80945,7 +80945,7 @@
         "params": [
           {
             "name": "compound",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "coords",
@@ -81110,7 +81110,7 @@
         "params": [
           {
             "name": "compound",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "void",
@@ -81411,7 +81411,7 @@
         "params": [
           {
             "name": "compound",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "void",
@@ -81503,7 +81503,7 @@
         "params": [
           {
             "name": "compound",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "tagFlags",
@@ -81632,7 +81632,7 @@
         "params": [
           {
             "name": "compound",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "slot",
@@ -81901,7 +81901,7 @@
         "params": [
           {
             "name": "compound",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "task",
@@ -82678,7 +82678,7 @@
         "params": [
           {
             "name": "compound",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "slot",
@@ -84138,7 +84138,7 @@
         "params": [
           {
             "name": "compound",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "Hash",
@@ -84325,7 +84325,7 @@
         "params": [
           {
             "name": "compound",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "Hash",
@@ -86414,7 +86414,7 @@
         "params": [
           {
             "name": "compound",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "int",
@@ -86956,7 +86956,7 @@
         "params": [
           {
             "name": "compound",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "outData",
@@ -87149,7 +87149,7 @@
         "params": [
           {
             "name": "compound",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "int",
@@ -87169,7 +87169,7 @@
         "params": [
           {
             "name": "compound",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "int",
@@ -87752,7 +87752,7 @@
         "hash": "0xE7175C2A1C48FDFE",
         "params": [
           {
-            "name": "i0",
+            "name": "compound",
             "type": "Hash"
           },
           {
@@ -87897,7 +87897,7 @@
         "params": [
           {
             "name": "compound",
-            "type": "int"
+            "type": "Hash"
           }
         ],
         "returns": "Hash",
@@ -88218,7 +88218,7 @@
             "type": "int"
           },
           {
-            "name": "f1",
+            "name": "heading",
             "type": "float"
           },
           {
@@ -89130,7 +89130,7 @@
         "params": [
           {
             "name": "compound",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "i1",
@@ -89178,7 +89178,7 @@
         "params": [
           {
             "name": "compound",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "task",
@@ -89202,7 +89202,7 @@
         "params": [
           {
             "name": "compound",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "task",
@@ -89226,7 +89226,7 @@
         "params": [
           {
             "name": "compound",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "task",
@@ -89250,7 +89250,7 @@
         "params": [
           {
             "name": "compound",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "task",
@@ -89298,7 +89298,7 @@
         "params": [
           {
             "name": "compound",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "i1",
@@ -89824,7 +89824,7 @@
         "params": [
           {
             "name": "compound",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "task",
@@ -91192,7 +91192,7 @@
         "params": [
           {
             "name": "compound",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "i1",
@@ -91550,7 +91550,7 @@
         "params": [
           {
             "name": "compound",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "i1",
@@ -91866,7 +91866,7 @@
         "params": [
           {
             "name": "compound",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "flags",
@@ -91890,7 +91890,7 @@
         "params": [
           {
             "name": "compound",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "i1",
@@ -92541,7 +92541,7 @@
         "params": [
           {
             "name": "compound",
-            "type": "int"
+            "type": "Hash"
           },
           {
             "name": "i1",
@@ -106609,7 +106609,7 @@
             "type": "BOOL"
           },
           {
-            "name": "p2",
+            "name": "forceAIPreCameraUpdate",
             "type": "BOOL"
           }
         ],
@@ -109304,7 +109304,7 @@
             "type": "Ped"
           },
           {
-            "name": "p1",
+            "name": "flags",
             "type": "int"
           },
           {
@@ -121364,7 +121364,7 @@
             "type": "float"
           },
           {
-            "name": "i3",
+            "name": "flags",
             "type": "int"
           },
           {
@@ -143153,7 +143153,7 @@
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "condition",
             "type": "int"
           }
         ],
@@ -143161,7 +143161,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -157026,7 +157026,7 @@
         "hash": "0x96C24F740576EE02",
         "params": [
           {
-            "name": "i0",
+            "name": "estate",
             "type": "int"
           },
           {
@@ -160565,7 +160565,7 @@
             "type": "Ped"
           },
           {
-            "name": "p1",
+            "name": "durationMs",
             "type": "int"
           },
           {
@@ -162476,11 +162476,11 @@
             "type": "Entity"
           },
           {
-            "name": "f3",
+            "name": "targetRadius",
             "type": "float"
           },
           {
-            "name": "f4",
+            "name": "slowDistance",
             "type": "float"
           },
           {
@@ -162488,11 +162488,11 @@
             "type": "int"
           },
           {
-            "name": "i6",
+            "name": "instantBlendToAim",
             "type": "int"
           },
           {
-            "name": "hash7",
+            "name": "firingPattern",
             "type": "Hash"
           },
           {
@@ -162617,11 +162617,11 @@
             "type": "Entity"
           },
           {
-            "name": "f3",
+            "name": "targetRadius",
             "type": "float"
           },
           {
-            "name": "f4",
+            "name": "slowDistance",
             "type": "float"
           },
           {
@@ -162629,11 +162629,11 @@
             "type": "int"
           },
           {
-            "name": "i6",
+            "name": "instantBlendToAim",
             "type": "int"
           },
           {
-            "name": "hash7",
+            "name": "firingPattern",
             "type": "Hash"
           }
         ],
@@ -162904,7 +162904,7 @@
             "type": "int"
           },
           {
-            "name": "p5",
+            "name": "flags",
             "type": "int"
           }
         ],
@@ -162912,7 +162912,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/TASK.md",
         "examples": []
       },
@@ -167310,7 +167310,7 @@
         "hash": "0xC8F712EF944356CC",
         "params": [
           {
-            "name": "i0",
+            "name": "junction",
             "type": "int"
           },
           {
@@ -167318,7 +167318,7 @@
             "type": "Vector3"
           },
           {
-            "name": "i2",
+            "name": "durationMs",
             "type": "int"
           }
         ],
@@ -167326,7 +167326,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/TASK.md",
         "examples": []
       },
@@ -167358,7 +167358,7 @@
         "hash": "0x257073C642C90323",
         "params": [
           {
-            "name": "i0",
+            "name": "junction",
             "type": "int"
           },
           {
@@ -167366,7 +167366,7 @@
             "type": "Vector3"
           },
           {
-            "name": "i2",
+            "name": "durationMs",
             "type": "int"
           }
         ],
@@ -167374,7 +167374,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/TASK.md",
         "examples": []
       },
@@ -171491,7 +171491,7 @@
             "type": "Vehicle"
           },
           {
-            "name": "p2",
+            "name": "durationMs",
             "type": "int"
           },
           {
@@ -171630,7 +171630,7 @@
             "type": "Vehicle"
           },
           {
-            "name": "p2",
+            "name": "durationMs",
             "type": "int"
           },
           {
@@ -174110,7 +174110,7 @@
             "type": "int"
           },
           {
-            "name": "i3",
+            "name": "time",
             "type": "int"
           },
           {
@@ -179205,7 +179205,7 @@
             "type": "int"
           },
           {
-            "name": "i2",
+            "name": "flags",
             "type": "int"
           }
         ],
@@ -184915,7 +184915,7 @@
             "type": "int"
           },
           {
-            "name": "i3",
+            "name": "flags",
             "type": "int"
           }
         ],
@@ -184947,7 +184947,7 @@
             "type": "int"
           },
           {
-            "name": "i3",
+            "name": "flags",
             "type": "int"
           }
         ],
@@ -197029,7 +197029,7 @@
             "type": "Any*"
           },
           {
-            "name": "i2",
+            "name": "categoryMask",
             "type": "int"
           }
         ],
@@ -197057,7 +197057,7 @@
             "type": "Any*"
           },
           {
-            "name": "i2",
+            "name": "categoryMask",
             "type": "int"
           }
         ],
