@@ -1302,7 +1302,43 @@ constants and masks it is tested against.
 - Read, not taken (the evidence names a cell the native already names, or the place is not
   specific): `_GET_GROUND_Z_AND_MATERIAL_FOR_3D_COORD.i2`, `_COUNT_PEDS_IN_COMBAT_WITH_TARGET_OF_FACTION.i1`,
   `_ADD_TO_SECONDS_SINCE_BASE_YEAR.i1`, `_GET_DEFAULT_OUTFIT_COLLECTION_FOR_PERSCHAR.i1`;
-  `_CREATE_PED_OUTFIT` / `_CREATE_PED_VARIANT` keep their rows (batch 19).
+  `_CREATE_PED_OUTFIT` / `_CREATE_PED_VARIANT` keep their rows (batch 19). Batch 23 settles
+  `_COUNT_PEDS_IN_COMBAT_WITH_TARGET_OF_FACTION` and `_ADD_TO_SECONDS_SINCE_BASE_YEAR`.
+
+### Batch 23: the scripts' own variables, and the date workers
+
+95 parameters in 67 natives.
+
+- **Script data flow, run again on the current table.** A placeholder whose script variable is
+  also handed, at other call sites, to named parameters that agree (at least two uses and four
+  in five of them) takes that name when the types agree: conversation and scripted speech ids,
+  `itemset`, `faction` for the law recognition natives, content `location`s, ambient spawn
+  `spawnGroup` / `entry`, elevator `floor`s (`_MOVE_STORED_CHARACTER_ITEM`'s two slots are
+  `fromSlot`, `toSlot`), faction `compound`s, `scriptArea`, door `ratio`s,
+  `CLEAR_PED_TASKS`'s `resetCrouch` and others (57 rows). Where the types disagreed the handler
+  was read instead: `_GET_DOOR_ENTITY_HEALTH`'s cell goes to the door request lookup
+  (`door:Hash64`), `SET_PED_OWNS_ANIMAL`'s third is a `volume:Volume`, `_IS_STORED_ROUTE_TO_BLIP`'s
+  second a `blip:Blip`, `_EQUIP_VEHICLE_SETUP_IF_VALID`'s third the `presetHash`.
+- **The date workers.** `_TRANSLATE_SECONDS_SINCE_BASE_YEAR` (`+0x13D9CB0`) fills a date
+  (`+0x51ACFB0`) and copies its fields out in order: second `+0x18`, minute `+0x14`, hour `+0x10`,
+  day `+4` (less one), month `+8`, year `+0xC` (less 1970). `_GET_DIFFERENCE_BETWEEN_TIMESTAMPS`
+  and `_GET_DIFFERENCE_BETWEEN_NOW_AND_TIMESTAMP` hand the same six addresses on in the same order
+  (`outSeconds` … `outYears`). `_ADD_TO_SECONDS_SINCE_BASE_YEAR` (`+0x208E0D0`) adds its cells to
+  the date read from its first cell's address (`timestamp:int*`): seconds, minutes, hours as the
+  time adder's last three (`+0x51AD0E0`), then days `+4`, months `+8`, years `+0xC`, and writes
+  the timestamp back; `_SUBTRACT_FROM_SECONDS_SINCE_BASE_YEAR` (`+0x5DAD050`) is the same with the
+  values negated.
+- **One name on the wrong cell.** `_COUNT_PEDS_IN_COMBAT_WITH_TARGET_OF_FACTION`'s second int is
+  the one looked up as a faction (`+0xC5F790`); the third, named `faction` before, is or'd with
+  `0x200000` and handed on as search flags (`flags:int`).
+- Propagation names from batch 22's matching after these: `_GET_ENTITY_INTERACTION_ACTIVE.slot`,
+  `_ADD_CONTENT_LOCATION_TAG.nameHash`, `_SET_POOL_AIMING_ENABLED.table`, `_TAG_GET_TRANSFORM.nameHash`.
+- Not taken: `_GET_GROUND_Z_AND_MATERIAL_FOR_3D_COORD`'s two ints both reach the same flag tests
+  (`+0x56C3510`), so which one is `flags` stays open; `_GET_DEFAULT_OUTFIT_COLLECTION_FOR_PERSCHAR`'s
+  two ints are compared alike; `_ITEMDATABASE_GET_FITS_SLOT_INFO.i3`; and the flow names of
+  `_GET_COP_POPULATION_SET_FOR_JURISDICTION`, `_GET_DIFFERENCE_BETWEEN_TIMES`,
+  `_ADD_CHILD_GOAL_CONTEXT`, `_ADD_RELATIONSHIP_SCRIPT_EVENT`, `_REMOVE_INVENTORY_GUID_FOR_MOVE`,
+  where the agreeing uses were few and the native's subject differs.
 
 ## The script string object
 

@@ -1474,10 +1474,10 @@ function Native_Audio._GET_ENTITY_TUNED_RADIO_STATION(entity) end
 function Native_Audio._GET_LAST_PLAYED_SPEECH_FOR_PED(ped) end
 
 ---_GET_LISTENER_PED_IN_SCRIPTED_CONVERSATION `0x9170E0AFEAD12E4A`. Name known: traced. [Reference](docs/natives/AUDIO.md)
----@param i0 integer int
+---@param conversationId integer int
 ---@param slotId integer int
 ---@return romevi.native.Handle? # Entity
-function Native_Audio._GET_LISTENER_PED_IN_SCRIPTED_CONVERSATION(i0, slotId) end
+function Native_Audio._GET_LISTENER_PED_IN_SCRIPTED_CONVERSATION(conversationId, slotId) end
 
 ---_GET_LOCAL_PLAYER_RADIO_IS_ON `0x5B3F2FC4B516FABC`. Name known: traced. [Reference](docs/natives/AUDIO.md)
 ---@return boolean # BOOL
@@ -1552,9 +1552,9 @@ function Native_Audio._GET_SPEAKER_PED_IN_SCRIPTED_CONVERSATION(conversationId, 
 function Native_Audio._GET_SPEAKER_VOICE_IN_SCRIPTED_CONVERSATION(conversationId, entryIndex) end
 
 ---_GET_SPEECH_RESULT_OF_SCRIPTED_PED_AMBIENT_SPEECH `0xEB2F15F6F8C0A648`. Name known: traced. [Reference](docs/natives/AUDIO.md)
----@param i0 integer int
+---@param scriptedSpeech integer int
 ---@return integer # int
-function Native_Audio._GET_SPEECH_RESULT_OF_SCRIPTED_PED_AMBIENT_SPEECH(i0) end
+function Native_Audio._GET_SPEECH_RESULT_OF_SCRIPTED_PED_AMBIENT_SPEECH(scriptedSpeech) end
 
 ---_GET_STATUS_OF_SCRIPTED_PED_AMBIENT_SPEECH `0x9818AC1135F0161E`. Name known: traced. [Reference](docs/natives/AUDIO.md)
 ---@param scriptedSpeech integer int
@@ -2015,8 +2015,8 @@ function Native_Audio._STOP_AUDIO_SCENE_BY_HASH(sceneHash) end
 function Native_Audio._STOP_PLAYING_SPEECH_WITH_CONTEXT_HASH(contextHash) end
 
 ---_STOP_SCRIPTED_PED_AMBIENT_SPEECH `0x70D3D70B236C0F6B`. Name known: traced. [Reference](docs/natives/AUDIO.md)
----@param i0 integer int
-function Native_Audio._STOP_SCRIPTED_PED_AMBIENT_SPEECH(i0) end
+---@param scriptedSpeech integer int
+function Native_Audio._STOP_SCRIPTED_PED_AMBIENT_SPEECH(scriptedSpeech) end
 
 ---_TRIGGER_MUSIC_EVENT_WITH_HASH `0x4B2BD70BFA29E6A0`. Name known: traced. [Reference](docs/natives/AUDIO.md)
 ---@param eventName integer|string Hash
@@ -2292,7 +2292,7 @@ function Native_Audio._UNREGISTER_TIMED_AUDIO_SCENE(audioScene) end
 ---@field _GET_ENTITY_RADIO_STATION fun(entity: romevi.native.Entity)
 ---@field _GET_ENTITY_TUNED_RADIO_STATION fun(entity: romevi.native.Entity)
 ---@field _GET_LAST_PLAYED_SPEECH_FOR_PED fun(ped: romevi.native.Entity)
----@field _GET_LISTENER_PED_IN_SCRIPTED_CONVERSATION fun(i0: integer, slotId: integer)
+---@field _GET_LISTENER_PED_IN_SCRIPTED_CONVERSATION fun(conversationId: integer, slotId: integer)
 ---@field _GET_LOCAL_PLAYER_RADIO_IS_ON fun()
 ---@field _GET_PED_FLAG_FOR_ITEM_INTERACTION fun(item: integer, any1: number|boolean|romevi.native.Handle)
 ---@field _GET_PED_OWNING_AI_GROUP fun(ped: romevi.native.Entity)
@@ -2307,7 +2307,7 @@ function Native_Audio._UNREGISTER_TIMED_AUDIO_SCENE(audioScene) end
 ---@field _GET_SCRIPTED_CONVERSATION_TIME_TO_LINE_END fun(conversationId: integer, entryIndex: integer)
 ---@field _GET_SPEAKER_PED_IN_SCRIPTED_CONVERSATION fun(conversationId: integer, slotId: integer)
 ---@field _GET_SPEAKER_VOICE_IN_SCRIPTED_CONVERSATION fun(conversationId: integer, entryIndex: integer)
----@field _GET_SPEECH_RESULT_OF_SCRIPTED_PED_AMBIENT_SPEECH fun(i0: integer)
+---@field _GET_SPEECH_RESULT_OF_SCRIPTED_PED_AMBIENT_SPEECH fun(scriptedSpeech: integer)
 ---@field _GET_STATUS_OF_SCRIPTED_PED_AMBIENT_SPEECH fun(scriptedSpeech: integer)
 ---@field _GET_VEHICLE_RADIO_STATION_INDEX fun(vehicle: romevi.native.Entity)
 ---@field _IS_ANIM_SCENE_REGISTERED fun(animScene: integer)
@@ -2397,7 +2397,7 @@ function Native_Audio._UNREGISTER_TIMED_AUDIO_SCENE(audioScene) end
 ---@field _STOP_ALL_SCRIPTED_CONVERSIONS fun(p0: boolean, p1: boolean, p2: boolean)
 ---@field _STOP_AUDIO_SCENE_BY_HASH fun(sceneHash: integer)
 ---@field _STOP_PLAYING_SPEECH_WITH_CONTEXT_HASH fun(contextHash: integer)
----@field _STOP_SCRIPTED_PED_AMBIENT_SPEECH fun(i0: integer)
+---@field _STOP_SCRIPTED_PED_AMBIENT_SPEECH fun(scriptedSpeech: integer)
 ---@field _TRIGGER_MUSIC_EVENT_WITH_HASH fun(eventName: integer|string)
 ---@field _TRIGGER_VEHICLE_ITEM_EVENT fun(vehicle: romevi.native.Entity, i1: integer)
 ---@field _TRY_GET_BLACKBOARD_BOOL fun(i0: integer, i1: integer, outValue: romevi.native.Out)
@@ -3022,9 +3022,9 @@ function Native_Cam._CUT_GAMEPLAY_CAM_TO_RELATIVE_HEADING_AND_PITCH(heading, pit
 ---_DEFER_SET_VEHICLE_ON_GROUND_PROPERLY `0xC4E16243430F7907`. Name known: traced. [Reference](docs/natives/CAM.md)
 ---@param entity romevi.native.Entity Entity
 ---@param b1 boolean BOOL
----@param i2 integer int
+---@param itemset integer int
 ---@param b3 boolean BOOL
-function Native_Cam._DEFER_SET_VEHICLE_ON_GROUND_PROPERLY(entity, b1, i2, b3) end
+function Native_Cam._DEFER_SET_VEHICLE_ON_GROUND_PROPERLY(entity, b1, itemset, b3) end
 
 ---_DISABLE_CAM_ATTACHMENT `0x9302CBE369889FFA`. Name known: traced. [Reference](docs/natives/CAM.md)
 ---@param i0 integer int
@@ -3445,7 +3445,7 @@ function Native_Cam._UNLOAD_CAMERA_DATA_DICT(cameraDictionary) end
 ---@field _CREATE_COMBAT_GROUP fun(any0: romevi.native.Out)
 ---@field _CREATE_SCRIPT_DATA_MANAGER fun()
 ---@field _CUT_GAMEPLAY_CAM_TO_RELATIVE_HEADING_AND_PITCH fun(heading: number, pitch: number)
----@field _DEFER_SET_VEHICLE_ON_GROUND_PROPERLY fun(entity: romevi.native.Entity, b1: boolean, i2: integer, b3: boolean)
+---@field _DEFER_SET_VEHICLE_ON_GROUND_PROPERLY fun(entity: romevi.native.Entity, b1: boolean, itemset: integer, b3: boolean)
 ---@field _DISABLE_CAM_ATTACHMENT fun(i0: integer)
 ---@field _GET_MESSAGE_FOR_CHARACTER fun(i0: integer, characterSlot: integer, i2: integer)
 ---@field _GET_OBJECT_FROM_DOOR_HASH fun(doorHash: integer|string)
@@ -3953,14 +3953,14 @@ function Native_Clock.VI_GET_CLOCK_EPOCH_SECONDS() end
 function Native_Clock.VI_RESET_MILLISECONDS_PER_GAME_MINUTE() end
 
 ---_ADD_TO_SECONDS_SINCE_BASE_YEAR `0x78887E27C51AC622`. Name known: traced. [Reference](docs/natives/CLOCK.md)
----@param seconds romevi.native.Out Any*
----@param i1 integer int
+---@param timestamp romevi.native.Out int*
+---@param seconds integer int
 ---@param minutes integer int
 ---@param hours integer int
----@param i4 integer int
----@param i5 integer int
----@param i6 integer int
-function Native_Clock._ADD_TO_SECONDS_SINCE_BASE_YEAR(seconds, i1, minutes, hours, i4, i5, i6) end
+---@param days integer int
+---@param months integer int
+---@param years integer int
+function Native_Clock._ADD_TO_SECONDS_SINCE_BASE_YEAR(timestamp, seconds, minutes, hours, days, months, years) end
 
 ---_ADD_VALUE_TO_TRACKED_ACTIVITY `0x61BC3587F75FBDFC`. Name known: traced. [Reference](docs/natives/CLOCK.md)
 ---@param i0 integer int
@@ -3988,12 +3988,13 @@ function Native_Clock._GET_DAY_OF_MONTH_FROM_SECONDS(seconds) end
 
 ---_GET_DIFFERENCE_BETWEEN_NOW_AND_TIMESTAMP `0xB900CCD4D815908B`. Name known: traced. [Reference](docs/natives/CLOCK.md)
 ---@param timestamp integer int
----@param any1 romevi.native.Out int*
----@param ref2 romevi.native.Out Any*
----@param ref3 romevi.native.Out Any*
----@param entity romevi.native.Entity Entity
----@param ref5 romevi.native.Out Any*
-function Native_Clock._GET_DIFFERENCE_BETWEEN_NOW_AND_TIMESTAMP(timestamp, any1, ref2, ref3, entity, ref5) end
+---@param outSeconds romevi.native.Out int*
+---@param outMinutes romevi.native.Out int*
+---@param outHours romevi.native.Out int*
+---@param outDays romevi.native.Out int*
+---@param outMonths romevi.native.Out int*
+---@param outYears romevi.native.Out int*
+function Native_Clock._GET_DIFFERENCE_BETWEEN_NOW_AND_TIMESTAMP(timestamp, outSeconds, outMinutes, outHours, outDays, outMonths, outYears) end
 
 ---_GET_DIFFERENCE_BETWEEN_TIMES `0xCBC750F428797FB8`. Name known: traced. [Reference](docs/natives/CLOCK.md)
 ---@param i0 integer int
@@ -4005,15 +4006,15 @@ function Native_Clock._GET_DIFFERENCE_BETWEEN_NOW_AND_TIMESTAMP(timestamp, any1,
 function Native_Clock._GET_DIFFERENCE_BETWEEN_TIMES(i0, i1, ref2, ref3, entity, ref5) end
 
 ---_GET_DIFFERENCE_BETWEEN_TIMESTAMPS `0x96963E57B68D659A`. Name known: vise:proposed. [Reference](docs/natives/CLOCK.md)
----@param i0 integer int
----@param i1 integer int
----@param any2 romevi.native.Out int*
----@param any3 romevi.native.Out int*
----@param any4 romevi.native.Out int*
----@param any5 romevi.native.Out int*
----@param any6 romevi.native.Out int*
+---@param timestampA integer int
+---@param timestampB integer int
+---@param outSeconds romevi.native.Out int*
+---@param outMinutes romevi.native.Out int*
+---@param outHours romevi.native.Out int*
+---@param outDays romevi.native.Out int*
+---@param outMonths romevi.native.Out int*
 ---@param outYears romevi.native.Out int*
-function Native_Clock._GET_DIFFERENCE_BETWEEN_TIMESTAMPS(i0, i1, any2, any3, any4, any5, any6, outYears) end
+function Native_Clock._GET_DIFFERENCE_BETWEEN_TIMESTAMPS(timestampA, timestampB, outSeconds, outMinutes, outHours, outDays, outMonths, outYears) end
 
 ---_GET_HOURS_FROM_SECONDS `0xBF3452B158BC08F6`. Name known: traced. [Reference](docs/natives/CLOCK.md)
 ---@param seconds integer int
@@ -4089,14 +4090,14 @@ function Native_Clock._SET_SECONDS_OF_SECONDS_SINCE_BASE_YEAR(timestamp, seconds
 function Native_Clock._SET_YEAR_OF_SECONDS_SINCE_BASE_YEAR(timestamp, year) end
 
 ---_SUBTRACT_FROM_SECONDS_SINCE_BASE_YEAR `0xE464B64A5E486E31`. Name known: traced. [Reference](docs/natives/CLOCK.md)
----@param timestamp romevi.native.Out Any*
----@param i1 integer int
+---@param timestamp romevi.native.Out int*
+---@param seconds integer int
 ---@param minutes integer int
----@param i3 integer int
----@param i4 integer int
----@param i5 integer int
----@param i6 integer int
-function Native_Clock._SUBTRACT_FROM_SECONDS_SINCE_BASE_YEAR(timestamp, i1, minutes, i3, i4, i5, i6) end
+---@param hours integer int
+---@param days integer int
+---@param months integer int
+---@param years integer int
+function Native_Clock._SUBTRACT_FROM_SECONDS_SINCE_BASE_YEAR(timestamp, seconds, minutes, hours, days, months, years) end
 
 ---_SUBTRACT_SECONDS_FROM_SECONDS_SINCE_BASE_YEAR `0x14C14198DE653C4E`. Name known: traced. [Reference](docs/natives/CLOCK.md)
 ---@param timestamp romevi.native.Out Any*
@@ -4105,12 +4106,13 @@ function Native_Clock._SUBTRACT_SECONDS_FROM_SECONDS_SINCE_BASE_YEAR(timestamp, 
 
 ---_TRANSLATE_SECONDS_SINCE_BASE_YEAR `0xB0C7B08B39252AA9`. Name known: traced. [Reference](docs/natives/CLOCK.md)
 ---@param timestamp integer int
----@param ref1 romevi.native.Out Any*
----@param ref2 romevi.native.Out Any*
----@param ref3 romevi.native.Out Any*
----@param entity romevi.native.Entity Entity
----@param ref5 romevi.native.Out Any*
-function Native_Clock._TRANSLATE_SECONDS_SINCE_BASE_YEAR(timestamp, ref1, ref2, ref3, entity, ref5) end
+---@param outSecond romevi.native.Out int*
+---@param outMinute romevi.native.Out int*
+---@param outHour romevi.native.Out int*
+---@param outDay romevi.native.Out int*
+---@param outMonth romevi.native.Out int*
+---@param outYear romevi.native.Out int*
+function Native_Clock._TRANSLATE_SECONDS_SINCE_BASE_YEAR(timestamp, outSecond, outMinute, outHour, outDay, outMonth, outYear) end
 
 ---CLOCK natives sent to a player's game: nothing comes back.
 ---@class romevi.native.send.Clock
@@ -4130,14 +4132,14 @@ function Native_Clock._TRANSLATE_SECONDS_SINCE_BASE_YEAR(timestamp, ref1, ref2, 
 ---@field SET_CLOCK_TIME fun(hour: integer, minute: integer, second: integer, b3: boolean)
 ---@field VI_GET_CLOCK_EPOCH_SECONDS fun()
 ---@field VI_RESET_MILLISECONDS_PER_GAME_MINUTE fun()
----@field _ADD_TO_SECONDS_SINCE_BASE_YEAR fun(seconds: romevi.native.Out, i1: integer, minutes: integer, hours: integer, i4: integer, i5: integer, i6: integer)
+---@field _ADD_TO_SECONDS_SINCE_BASE_YEAR fun(timestamp: romevi.native.Out, seconds: integer, minutes: integer, hours: integer, days: integer, months: integer, years: integer)
 ---@field _ADD_VALUE_TO_TRACKED_ACTIVITY fun(i0: integer, value: integer)
 ---@field _CONVERT_DAY_FRACTION_TO_TIME fun(dayFraction: number, outHours: romevi.native.Out, outMinutes: romevi.native.Out, outSeconds: romevi.native.Out)
 ---@field _CONVERT_TIME_TO_DAY_FRACTION fun(hours: integer, minutes: integer, seconds: integer)
 ---@field _GET_DAY_OF_MONTH_FROM_SECONDS fun(seconds: integer)
----@field _GET_DIFFERENCE_BETWEEN_NOW_AND_TIMESTAMP fun(timestamp: integer, any1: romevi.native.Out, ref2: romevi.native.Out, ref3: romevi.native.Out, entity: romevi.native.Entity, ref5: romevi.native.Out)
+---@field _GET_DIFFERENCE_BETWEEN_NOW_AND_TIMESTAMP fun(timestamp: integer, outSeconds: romevi.native.Out, outMinutes: romevi.native.Out, outHours: romevi.native.Out, outDays: romevi.native.Out, outMonths: romevi.native.Out, outYears: romevi.native.Out)
 ---@field _GET_DIFFERENCE_BETWEEN_TIMES fun(i0: integer, i1: integer, ref2: romevi.native.Out, ref3: romevi.native.Out, entity: romevi.native.Entity, ref5: romevi.native.Out)
----@field _GET_DIFFERENCE_BETWEEN_TIMESTAMPS fun(i0: integer, i1: integer, any2: romevi.native.Out, any3: romevi.native.Out, any4: romevi.native.Out, any5: romevi.native.Out, any6: romevi.native.Out, outYears: romevi.native.Out)
+---@field _GET_DIFFERENCE_BETWEEN_TIMESTAMPS fun(timestampA: integer, timestampB: integer, outSeconds: romevi.native.Out, outMinutes: romevi.native.Out, outHours: romevi.native.Out, outDays: romevi.native.Out, outMonths: romevi.native.Out, outYears: romevi.native.Out)
 ---@field _GET_HOURS_FROM_SECONDS fun(seconds: integer)
 ---@field _GET_MINUTES_FROM_SECONDS fun(seconds: integer)
 ---@field _GET_MONTH_FROM_SECONDS fun(seconds: integer)
@@ -4152,9 +4154,9 @@ function Native_Clock._TRANSLATE_SECONDS_SINCE_BASE_YEAR(timestamp, ref1, ref2, 
 ---@field _SET_MONTH_OF_SECONDS_SINCE_BASE_YEAR fun(timestamp: romevi.native.Out, month: integer)
 ---@field _SET_SECONDS_OF_SECONDS_SINCE_BASE_YEAR fun(timestamp: romevi.native.Out, seconds: integer)
 ---@field _SET_YEAR_OF_SECONDS_SINCE_BASE_YEAR fun(timestamp: romevi.native.Out, year: integer)
----@field _SUBTRACT_FROM_SECONDS_SINCE_BASE_YEAR fun(timestamp: romevi.native.Out, i1: integer, minutes: integer, i3: integer, i4: integer, i5: integer, i6: integer)
+---@field _SUBTRACT_FROM_SECONDS_SINCE_BASE_YEAR fun(timestamp: romevi.native.Out, seconds: integer, minutes: integer, hours: integer, days: integer, months: integer, years: integer)
 ---@field _SUBTRACT_SECONDS_FROM_SECONDS_SINCE_BASE_YEAR fun(timestamp: romevi.native.Out, seconds: integer)
----@field _TRANSLATE_SECONDS_SINCE_BASE_YEAR fun(timestamp: integer, ref1: romevi.native.Out, ref2: romevi.native.Out, ref3: romevi.native.Out, entity: romevi.native.Entity, ref5: romevi.native.Out)
+---@field _TRANSLATE_SECONDS_SINCE_BASE_YEAR fun(timestamp: integer, outSecond: romevi.native.Out, outMinute: romevi.native.Out, outHour: romevi.native.Out, outDay: romevi.native.Out, outMonth: romevi.native.Out, outYear: romevi.native.Out)
 
 ---The game's natives of its COLLECTABLE namespace.
 ---@class romevi.native.domain.Collectable
@@ -4641,18 +4643,18 @@ function Native_Datafile._PARSEDDATA_DOES_FILE_EXIST(file) end
 function Native_Datafile._PARSEDDATA_FIND_CHILD(i0, i1, ref2, i3) end
 
 ---_PARSEDDATA_GET_NUM_CHILDREN `0xAE6A18549414E972`. Name known: traced. [Reference](docs/natives/DATAFILE.md)
----@param p0 integer int
+---@param fileHandle integer int
 ---@param p1 integer int
 ---@return integer # int
-function Native_Datafile._PARSEDDATA_GET_NUM_CHILDREN(p0, p1) end
+function Native_Datafile._PARSEDDATA_GET_NUM_CHILDREN(fileHandle, p1) end
 
 ---_PARSEDDATA_GET_SUBNODES `0x27562CE5E8973564`. Name known: traced. [Reference](docs/natives/DATAFILE.md)
----@param i0 integer int
+---@param fileHandle integer int
 ---@param i1 integer int
 ---@param any2 romevi.native.Out Any*
 ---@param ref3 romevi.native.Out Any*
 ---@return boolean # BOOL
-function Native_Datafile._PARSEDDATA_GET_SUBNODES(i0, i1, any2, ref3) end
+function Native_Datafile._PARSEDDATA_GET_SUBNODES(fileHandle, i1, any2, ref3) end
 
 ---_PARSEDDATA_LOAD_FILE_HASH `0xA0EA9D0D2682726F`. Name known: traced. [Reference](docs/natives/DATAFILE.md)
 ---@param fileHash integer|string Hash
@@ -4740,8 +4742,8 @@ function Native_Datafile._PARSEDDATA_UNLOAD_FILE(fileHandle) end
 ---@field _PARSEDDATA_CLOSE_FILE fun(file: integer)
 ---@field _PARSEDDATA_DOES_FILE_EXIST fun(file: integer)
 ---@field _PARSEDDATA_FIND_CHILD fun(i0: integer, i1: integer, ref2: romevi.native.Out, i3: integer)
----@field _PARSEDDATA_GET_NUM_CHILDREN fun(p0: integer, p1: integer)
----@field _PARSEDDATA_GET_SUBNODES fun(i0: integer, i1: integer, any2: romevi.native.Out, ref3: romevi.native.Out)
+---@field _PARSEDDATA_GET_NUM_CHILDREN fun(fileHandle: integer, p1: integer)
+---@field _PARSEDDATA_GET_SUBNODES fun(fileHandle: integer, i1: integer, any2: romevi.native.Out, ref3: romevi.native.Out)
 ---@field _PARSEDDATA_LOAD_FILE_HASH fun(fileHash: integer|string)
 ---@field _PARSEDDATA_REQUEST_FILE_ASYNC fun(i0: integer, any1: number|boolean|romevi.native.Handle, i2: integer)
 ---@field _PARSEDDATA_TRY_GET_ANY fun(i0: integer, i1: integer, outValue: romevi.native.Out, i3: integer)
@@ -5164,10 +5166,10 @@ function Native_Entity.GET_COLLISION_NORMAL_OF_LAST_HIT_FOR_ENTITY(entity) end
 
 ---GET_ENTITY_ALBEDO `0x9EB040991466AE6B`. Name known: vise:named. [Reference](docs/natives/ENTITY.md)
 ---@param i0 integer int
----@param i1 integer int
+---@param itemset integer int
 ---@param i2 integer int
 ---@return integer # int
-function Native_Entity.GET_ENTITY_ALBEDO(i0, i1, i2) end
+function Native_Entity.GET_ENTITY_ALBEDO(i0, itemset, i2) end
 
 ---GET_ENTITY_ALPHA `0xB050D415E44AFE9D`. Name known: traced. [Reference](docs/natives/ENTITY.md)
 ---
@@ -6789,9 +6791,9 @@ function Native_Entity._GET_ENTITY_INTERACTING_ENTITY(entity) end
 
 ---_GET_ENTITY_INTERACTION_ACTIVE `0xBA0B3E22173F9FD0`. Name known: traced. [Reference](docs/natives/ENTITY.md)
 ---@param entity romevi.native.Entity Entity
----@param i1 integer int
+---@param slot integer int
 ---@return boolean # BOOL
-function Native_Entity._GET_ENTITY_INTERACTION_ACTIVE(entity, i1) end
+function Native_Entity._GET_ENTITY_INTERACTION_ACTIVE(entity, slot) end
 
 ---_GET_ENTITY_INTERACTION_ENABLED `0x84E5854E21FEB0E7`. Name known: traced. [Reference](docs/natives/ENTITY.md)
 ---@param entity romevi.native.Entity Entity
@@ -7668,10 +7670,10 @@ function Native_Entity._SET_ENTITY_INTERACTION_DETACH_MODE(entity, mode) end
 
 ---_SET_ENTITY_INTERACTION_ENABLED `0x7B6D151AC33AA2EA`. Name known: traced. [Reference](docs/natives/ENTITY.md)
 ---@param entity romevi.native.Entity Entity
----@param i1 integer int
+---@param slot integer int
 ---@param toggle boolean BOOL
 ---@param b3 boolean BOOL
-function Native_Entity._SET_ENTITY_INTERACTION_ENABLED(entity, i1, toggle, b3) end
+function Native_Entity._SET_ENTITY_INTERACTION_ENABLED(entity, slot, toggle, b3) end
 
 ---_SET_ENTITY_INTERACTION_END_ANIM `0x8414D42F14B206A7`. Name known: traced. [Reference](docs/natives/ENTITY.md)
 ---@param entity romevi.native.Entity Entity
@@ -7969,7 +7971,7 @@ function Native_Entity._WAS_ENTITY_OWNED_BY_ENTITY(entity, owner) end
 ---@field GET_CARRIABLE_ENTITY_STATE fun(entity: romevi.native.Entity)
 ---@field GET_CARRIABLE_FROM_ENTITY fun(compound: integer|string, i1: integer)
 ---@field GET_COLLISION_NORMAL_OF_LAST_HIT_FOR_ENTITY fun(entity: romevi.native.Entity)
----@field GET_ENTITY_ALBEDO fun(i0: integer, i1: integer, i2: integer)
+---@field GET_ENTITY_ALBEDO fun(i0: integer, itemset: integer, i2: integer)
 ---@field GET_ENTITY_ALPHA fun(entity: romevi.native.Entity)
 ---@field GET_ENTITY_ANIM_CURRENT_TIME fun(entity: romevi.native.Entity, animDict: integer|string, animName: integer|string)
 ---@field GET_ENTITY_ATTACHED_TO fun(entity: romevi.native.Entity)
@@ -8153,7 +8155,7 @@ function Native_Entity._WAS_ENTITY_OWNED_BY_ENTITY(entity, owner) end
 ---@field _GET_ENTITY_FACTION fun(entity: romevi.native.Entity)
 ---@field _GET_ENTITY_FORWARD_VECTOR_YX fun(entity: romevi.native.Entity)
 ---@field _GET_ENTITY_INTERACTING_ENTITY fun(entity: romevi.native.Entity)
----@field _GET_ENTITY_INTERACTION_ACTIVE fun(entity: romevi.native.Entity, i1: integer)
+---@field _GET_ENTITY_INTERACTION_ACTIVE fun(entity: romevi.native.Entity, slot: integer)
 ---@field _GET_ENTITY_INTERACTION_ENABLED fun(entity: romevi.native.Entity, i1: integer)
 ---@field _GET_ENTITY_ITEM_HAS_FLAGS fun(entity: romevi.native.Entity, flags: integer)
 ---@field _GET_ENTITY_LABEL_HASH fun(entity: romevi.native.Entity)
@@ -8307,7 +8309,7 @@ function Native_Entity._WAS_ENTITY_OWNED_BY_ENTITY(entity, owner) end
 ---@field _SET_ENTITY_INTERACTION_BLIP fun(entity: romevi.native.Entity, blip: integer)
 ---@field _SET_ENTITY_INTERACTION_CONTEXT fun(entity: romevi.native.Entity, context: integer)
 ---@field _SET_ENTITY_INTERACTION_DETACH_MODE fun(entity: romevi.native.Entity, mode: integer)
----@field _SET_ENTITY_INTERACTION_ENABLED fun(entity: romevi.native.Entity, i1: integer, toggle: boolean, b3: boolean)
+---@field _SET_ENTITY_INTERACTION_ENABLED fun(entity: romevi.native.Entity, slot: integer, toggle: boolean, b3: boolean)
 ---@field _SET_ENTITY_INTERACTION_END_ANIM fun(entity: romevi.native.Entity, i1: integer, animation: integer|string)
 ---@field _SET_ENTITY_INTERACTION_ENFORCED fun(entity: romevi.native.Entity, i1: integer, toggle: boolean)
 ---@field _SET_ENTITY_INTERACTION_ENTITY fun(entity: romevi.native.Entity, interactionEntity: romevi.native.Entity)
@@ -9124,9 +9126,9 @@ function Native_Graphics.END_PETROL_TRAIL_DECALS() end
 function Native_Graphics.FORCE_EXPOSURE_READBACK(toggle) end
 
 ---FORCE_PARTICLE_FX_IN_VEHICLE_INTERIOR `0xD156EE4F49B5BE78`. Name known: vise:named. [Reference](docs/natives/GRAPHICS.md)
----@param i0 integer int
+---@param incidentId integer int
 ---@param b1 boolean BOOL
-function Native_Graphics.FORCE_PARTICLE_FX_IN_VEHICLE_INTERIOR(i0, b1) end
+function Native_Graphics.FORCE_PARTICLE_FX_IN_VEHICLE_INTERIOR(incidentId, b1) end
 
 ---FREE_MEMORY_FOR_HIGH_QUALITY_PHOTO `0xC690FFD52BAAB827`. Name known: traced. [Reference](docs/natives/GRAPHICS.md)
 ---
@@ -10541,7 +10543,7 @@ function Native_Graphics._UPDATE_VISUAL_STATE_ON_ENTITY(entity, visualState, b2)
 ---@field ENABLE_PROCOBJ_CREATION fun()
 ---@field END_PETROL_TRAIL_DECALS fun()
 ---@field FORCE_EXPOSURE_READBACK fun(toggle: integer)
----@field FORCE_PARTICLE_FX_IN_VEHICLE_INTERIOR fun(i0: integer, b1: boolean)
+---@field FORCE_PARTICLE_FX_IN_VEHICLE_INTERIOR fun(incidentId: integer, b1: boolean)
 ---@field FREE_MEMORY_FOR_HIGH_QUALITY_PHOTO fun()
 ---@field GET_ACTUAL_SCREEN_RESOLUTION fun(x: romevi.native.Out, y: romevi.native.Out)
 ---@field GET_MAX_NUMBER_OF_LOCAL_PHOTOS fun()
@@ -12394,11 +12396,11 @@ function Native_Inventory._CHECK_MISSION_INVENTORY_ACTIVE(b0) end
 function Native_Inventory._GET_ALL_INVENTORY_ITEMS_FOR_SLOT(inventoryId, eInventoryItem, slotId, i3, any4) end
 
 ---_GET_DEFAULT_ITEM_SLOT_INFO `0xA827E8BD9BAD4E2C`. Name known: traced. [Reference](docs/natives/INVENTORY.md)
----@param i0 integer int
+---@param key integer|string Hash
 ---@param item integer|string Hash
 ---@param unused2 integer|string Hash
 ---@return integer # Hash
-function Native_Inventory._GET_DEFAULT_ITEM_SLOT_INFO(i0, item, unused2) end
+function Native_Inventory._GET_DEFAULT_ITEM_SLOT_INFO(key, item, unused2) end
 
 ---_GET_ITEM_ROLE_MAX_LEVEL_COUNT `0xF130826A5222E183`. Name known: traced. [Reference](docs/natives/INVENTORY.md)
 ---@param i0 integer int
@@ -12612,9 +12614,9 @@ function Native_Inventory._INVENTORY_GET_INVENTORY_IS_VALID(inventoryId) end
 
 ---_INVENTORY_GET_INVENTORY_ITEM_CATEGORY `0x370F26D5ED02CF31`. Name known: traced. [Reference](docs/natives/INVENTORY.md)
 ---@param i0 integer int
----@param i1 integer int
+---@param instance integer int
 ---@return integer # int
-function Native_Inventory._INVENTORY_GET_INVENTORY_ITEM_CATEGORY(i0, i1) end
+function Native_Inventory._INVENTORY_GET_INVENTORY_ITEM_CATEGORY(i0, instance) end
 
 ---_INVENTORY_GET_INVENTORY_ITEM_CHILD `0xD4C7C4BB3265B7A0`. Name known: traced. [Reference](docs/natives/INVENTORY.md)
 ---@param inventoryId integer int
@@ -12702,17 +12704,17 @@ function Native_Inventory._INVENTORY_GET_MISSION_INVENTORY_OF_CHARACTER(characte
 function Native_Inventory._INVENTORY_IS_INVENTORY_ROOT_GUID(inventoryId, guid) end
 
 ---_INVENTORY_IS_ITEM_BUNDLE_ITEM_COUNT `0xE041D5177BD5F2F5`. Name known: traced. [Reference](docs/natives/INVENTORY.md)
----@param i0 integer int
+---@param inventoryId integer int
 ---@param i1 integer int
 ---@return integer # int
-function Native_Inventory._INVENTORY_IS_ITEM_BUNDLE_ITEM_COUNT(i0, i1) end
+function Native_Inventory._INVENTORY_IS_ITEM_BUNDLE_ITEM_COUNT(inventoryId, i1) end
 
 ---_INVENTORY_IS_ITEM_BUNDLE_ITEM_ID_AT_INDEX `0x223487AAD381956F`. Name known: traced. [Reference](docs/natives/INVENTORY.md)
----@param i0 integer int
+---@param inventoryId integer int
 ---@param i1 integer int
 ---@param index integer int
 ---@return integer # int
-function Native_Inventory._INVENTORY_IS_ITEM_BUNDLE_ITEM_ID_AT_INDEX(i0, i1, index) end
+function Native_Inventory._INVENTORY_IS_ITEM_BUNDLE_ITEM_ID_AT_INDEX(inventoryId, i1, index) end
 
 ---_INVENTORY_IS_ITEM_KIT_ENTRY_AT_INDEX `0x0B88DA9E042A8057`. Name known: traced. [Reference](docs/natives/INVENTORY.md)
 ---@param i0 integer int
@@ -12935,7 +12937,7 @@ function Native_Inventory._SET_ITEM_PROMPT_INFO_REQUEST(entity, p0) end
 ---@field _APPLY_INVENTORY_UPDATES fun()
 ---@field _CHECK_MISSION_INVENTORY_ACTIVE fun(b0: boolean)
 ---@field _GET_ALL_INVENTORY_ITEMS_FOR_SLOT fun(inventoryId: integer, eInventoryItem: integer|string, slotId: integer, i3: integer, any4: number|boolean|romevi.native.Handle)
----@field _GET_DEFAULT_ITEM_SLOT_INFO fun(i0: integer, item: integer|string, unused2: integer|string)
+---@field _GET_DEFAULT_ITEM_SLOT_INFO fun(key: integer|string, item: integer|string, unused2: integer|string)
 ---@field _GET_ITEM_ROLE_MAX_LEVEL_COUNT fun(i0: integer, inventoryId: integer, eRoleMaxLevel: integer|string)
 ---@field _GET_ITEM_SLOT_MAX_COUNT fun(i0: integer, provision: integer|string, slotId: integer|string)
 ---@field _GET_MODIFIER_KEYS_OF_WEAPON fun(i0: integer, any1: romevi.native.Out, ref2: romevi.native.Out)
@@ -12971,7 +12973,7 @@ function Native_Inventory._SET_ITEM_PROMPT_INFO_REQUEST(entity, p0) end
 ---@field _INVENTORY_GET_INVENTORY_ID_FROM_PED fun(ped: romevi.native.Entity)
 ---@field _INVENTORY_GET_INVENTORY_ID_FROM_VEHICLE fun(vehicle: romevi.native.Entity)
 ---@field _INVENTORY_GET_INVENTORY_IS_VALID fun(inventoryId: integer)
----@field _INVENTORY_GET_INVENTORY_ITEM_CATEGORY fun(i0: integer, i1: integer)
+---@field _INVENTORY_GET_INVENTORY_ITEM_CATEGORY fun(i0: integer, instance: integer)
 ---@field _INVENTORY_GET_INVENTORY_ITEM_CHILD fun(inventoryId: integer, parentGuid: romevi.native.Out, childIndex: integer, outInventoryItem: romevi.native.Out)
 ---@field _INVENTORY_GET_INVENTORY_ITEM_COMPATIBLE_SLOTS fun(item: integer|string, outSlotIds: romevi.native.Out, maxResults: integer)
 ---@field _INVENTORY_GET_INVENTORY_ITEM_COUNT_WITH_GUID fun(inventoryId: integer, guid: romevi.native.Out, p2: boolean)
@@ -12985,8 +12987,8 @@ function Native_Inventory._SET_ITEM_PROMPT_INFO_REQUEST(entity, p0) end
 ---@field _INVENTORY_GET_MISSION_INVENTORY_ID fun(i0: integer)
 ---@field _INVENTORY_GET_MISSION_INVENTORY_OF_CHARACTER fun(character: integer|string)
 ---@field _INVENTORY_IS_INVENTORY_ROOT_GUID fun(inventoryId: integer, guid: romevi.native.Out)
----@field _INVENTORY_IS_ITEM_BUNDLE_ITEM_COUNT fun(i0: integer, i1: integer)
----@field _INVENTORY_IS_ITEM_BUNDLE_ITEM_ID_AT_INDEX fun(i0: integer, i1: integer, index: integer)
+---@field _INVENTORY_IS_ITEM_BUNDLE_ITEM_COUNT fun(inventoryId: integer, i1: integer)
+---@field _INVENTORY_IS_ITEM_BUNDLE_ITEM_ID_AT_INDEX fun(inventoryId: integer, i1: integer, index: integer)
 ---@field _INVENTORY_IS_ITEM_KIT_ENTRY_AT_INDEX fun(i0: integer, instance: integer, index: integer, ref3: romevi.native.Out, entity: romevi.native.Entity)
 ---@field _INVENTORY_IS_MISSION_INVENTORY_ID_VALID fun(inventoryId: integer)
 ---@field _INVENTORY_IS_RESERVED_INVENTORY_ID fun(inventoryId: integer)
@@ -13482,10 +13484,10 @@ function Native_Itemdatabase._ITEMDATABASE_GET_ITEM_SUBSETS(i0, any1, unused2) e
 function Native_Itemdatabase._ITEMDATABASE_GET_ITEM_SUBSET_ENTRIES(i0, any1, i2) end
 
 ---_ITEMDATABASE_GET_ITEM_TINT_INDEX `0x0EDEAC7A7A8ED961`. Name known: traced. [Reference](docs/natives/ITEMDATABASE.md)
----@param i0 integer int
+---@param tint integer|string Hash
 ---@param i1 integer int
 ---@return integer # int
-function Native_Itemdatabase._ITEMDATABASE_GET_ITEM_TINT_INDEX(i0, i1) end
+function Native_Itemdatabase._ITEMDATABASE_GET_ITEM_TINT_INDEX(tint, i1) end
 
 ---_ITEMDATABASE_GET_PRIORITY_ACCESS_AWARD `0xB3F7481910DAB0E5`. Name known: traced. [Reference](docs/natives/ITEMDATABASE.md)
 ---@param award integer|string Hash
@@ -13634,7 +13636,7 @@ function Native_Itemdatabase._ITEMDATABASE_RELEASE_ITEM_COLLECTION(collectionId)
 ---@field _ITEMDATABASE_GET_ITEM_SOURCE_RULES fun(i0: integer, outData: romevi.native.Out, unused2: integer)
 ---@field _ITEMDATABASE_GET_ITEM_SUBSETS fun(i0: integer, any1: number|boolean|romevi.native.Handle, unused2: integer)
 ---@field _ITEMDATABASE_GET_ITEM_SUBSET_ENTRIES fun(i0: integer, any1: number|boolean|romevi.native.Handle, i2: integer)
----@field _ITEMDATABASE_GET_ITEM_TINT_INDEX fun(i0: integer, i1: integer)
+---@field _ITEMDATABASE_GET_ITEM_TINT_INDEX fun(tint: integer|string, i1: integer)
 ---@field _ITEMDATABASE_GET_PRIORITY_ACCESS_AWARD fun(award: integer|string, unused1: integer)
 ---@field _ITEMDATABASE_IS_AWARD_DISABLED fun(award: integer|string, i1: integer)
 ---@field _ITEMDATABASE_IS_BUNDLE_VALID fun(bundle: integer|string, mode: integer)
@@ -13781,9 +13783,9 @@ function Native_Law._ABSOLVE_PED_CRIMES(entity, i1, entity2) end
 
 ---_ABSOLVE_PED_FROM_WITNESSES `0x18C604751D80CE34`. Name known: traced. [Reference](docs/natives/LAW.md)
 ---@param ped romevi.native.Entity Ped
----@param i1 integer int
+---@param faction integer int
 ---@param b2 boolean BOOL
-function Native_Law._ABSOLVE_PED_FROM_WITNESSES(ped, i1, b2) end
+function Native_Law._ABSOLVE_PED_FROM_WITNESSES(ped, faction, b2) end
 
 ---_ABSOLVE_PED_RECOGNITION `0x765EEACC6CBCDD50`. Name known: traced. [Reference](docs/natives/LAW.md)
 ---@param entity romevi.native.Entity Entity
@@ -13923,8 +13925,8 @@ function Native_Law._GENERATE_WANTED_INCIDENT_ID(i0) end
 
 ---_GET_ALL_LAW_WITNESSES_OF_PED `0x920EFDFEADD08B9C`. Name known: traced. [Reference](docs/natives/LAW.md)
 ---@param ped romevi.native.Entity Ped
----@param i1 integer int
-function Native_Law._GET_ALL_LAW_WITNESSES_OF_PED(ped, i1) end
+---@param itemset integer int
+function Native_Law._GET_ALL_LAW_WITNESSES_OF_PED(ped, itemset) end
 
 ---_GET_CRIME_DISPATCH_TYPE_FOR_PLAYER `0xEBE3619BEB718537`. Name known: traced. [Reference](docs/natives/LAW.md)
 ---@param player romevi.native.Entity Ped
@@ -14028,54 +14030,54 @@ function Native_Law._GET_PED_CRIMES_FOR_FACTION(entity, faction, entity2, outDat
 ---_GET_RECOGNITION_BY_LAW_OF_PED_WITH_OUTFIT `0x10C356DB91BC37FE`. Name known: traced. [Reference](docs/natives/LAW.md)
 ---@param ped romevi.native.Entity Ped
 ---@param i1 integer int
----@param i2 integer int
+---@param faction integer int
 ---@param b3 boolean BOOL
 ---@param unused5 boolean BOOL
 ---@param b5 boolean BOOL
 ---@param b6 boolean BOOL
 ---@return integer # Hash
-function Native_Law._GET_RECOGNITION_BY_LAW_OF_PED_WITH_OUTFIT(ped, i1, i2, b3, unused5, b5, b6) end
+function Native_Law._GET_RECOGNITION_BY_LAW_OF_PED_WITH_OUTFIT(ped, i1, faction, b3, unused5, b5, b6) end
 
 ---_GET_RECOGNITION_STATE_FOR_PED_APPEARANCE `0x13862361F7FDA81F`. Name known: traced. [Reference](docs/natives/LAW.md)
 ---@param ped romevi.native.Entity Ped
----@param i1 integer int
+---@param faction integer int
 ---@param b2 boolean BOOL
 ---@param unused4 boolean BOOL
 ---@param b4 boolean BOOL
 ---@param b5 boolean BOOL
 ---@return integer # Hash
-function Native_Law._GET_RECOGNITION_STATE_FOR_PED_APPEARANCE(ped, i1, b2, unused4, b4, b5) end
+function Native_Law._GET_RECOGNITION_STATE_FOR_PED_APPEARANCE(ped, faction, b2, unused4, b4, b5) end
 
 ---_GET_RECOGNITION_STATE_FOR_PED_IDENTITY `0xB436A07F7A99227E`. Name known: traced. [Reference](docs/natives/LAW.md)
 ---@param ped romevi.native.Entity Ped
----@param i1 integer int
+---@param faction integer int
 ---@param b2 boolean BOOL
 ---@param unused4 boolean BOOL
 ---@param b4 boolean BOOL
 ---@param b5 boolean BOOL
 ---@return integer # Hash
-function Native_Law._GET_RECOGNITION_STATE_FOR_PED_IDENTITY(ped, i1, b2, unused4, b4, b5) end
+function Native_Law._GET_RECOGNITION_STATE_FOR_PED_IDENTITY(ped, faction, b2, unused4, b4, b5) end
 
 ---_GET_RECOGNITION_STATE_FOR_PED_VEHICLE `0x030E16E5AB6D70F9`. Name known: traced. [Reference](docs/natives/LAW.md)
 ---@param ped romevi.native.Entity Ped
----@param i1 integer int
+---@param faction integer int
 ---@param b2 boolean BOOL
 ---@param unused4 boolean BOOL
 ---@param b4 boolean BOOL
 ---@param b5 boolean BOOL
 ---@return integer # Hash
-function Native_Law._GET_RECOGNITION_STATE_FOR_PED_VEHICLE(ped, i1, b2, unused4, b4, b5) end
+function Native_Law._GET_RECOGNITION_STATE_FOR_PED_VEHICLE(ped, faction, b2, unused4, b4, b5) end
 
 ---_GET_RECOGNITION_STATE_FOR_PED_WITH_OUTFIT_BY_LAW `0x6D33F1CC8C1FB6A6`. Name known: traced. [Reference](docs/natives/LAW.md)
 ---@param ped romevi.native.Entity Ped
----@param i1 integer int
----@param i2 integer int
+---@param collection integer int
+---@param faction integer int
 ---@param b3 boolean BOOL
 ---@param unused5 integer int
 ---@param b5 boolean BOOL
 ---@param b6 boolean BOOL
 ---@return integer # Hash
-function Native_Law._GET_RECOGNITION_STATE_FOR_PED_WITH_OUTFIT_BY_LAW(ped, i1, i2, b3, unused5, b5, b6) end
+function Native_Law._GET_RECOGNITION_STATE_FOR_PED_WITH_OUTFIT_BY_LAW(ped, collection, faction, b3, unused5, b5, b6) end
 
 ---_GET_RECOGNITION_VALUE_FOR_PED_KIT `0xC89881405AB31556`. Name known: traced. [Reference](docs/natives/LAW.md)
 ---@param ped romevi.native.Entity Ped
@@ -14453,7 +14455,7 @@ function Native_Law._UNREGISTER_LAW_RECORD_UPDATE_CALLBACK(callback) end
 ---@field NUM_CRIMES_SUPPRESSED fun(player: romevi.native.Entity, crimeType: integer|string)
 ---@field _ABSOLVE_PED_BY_FACTION fun(entity: romevi.native.Entity, faction: integer, b2: boolean)
 ---@field _ABSOLVE_PED_CRIMES fun(entity: romevi.native.Entity, i1: integer, entity2: romevi.native.Entity)
----@field _ABSOLVE_PED_FROM_WITNESSES fun(ped: romevi.native.Entity, i1: integer, b2: boolean)
+---@field _ABSOLVE_PED_FROM_WITNESSES fun(ped: romevi.native.Entity, faction: integer, b2: boolean)
 ---@field _ABSOLVE_PED_RECOGNITION fun(entity: romevi.native.Entity, i1: integer, entity2: romevi.native.Entity)
 ---@field _APPLY_APPEARANCE_HEAT fun(i0: integer, i1: integer, b2: boolean)
 ---@field _ARE_ANY_LAW_PEDS_AWARE_OF_PED fun(ped: romevi.native.Entity)
@@ -14478,7 +14480,7 @@ function Native_Law._UNREGISTER_LAW_RECORD_UPDATE_CALLBACK(callback) end
 ---@field _FORCE_LAW_ON_LOCAL_PLAYER_IMMEDIATELY fun(entity: romevi.native.Entity, itemset: integer, hash2: integer|string)
 ---@field _FORGET_PED_MEMORY_OF_ENTITY fun(entity: romevi.native.Entity, targetEntity: romevi.native.Entity)
 ---@field _GENERATE_WANTED_INCIDENT_ID fun(i0: integer)
----@field _GET_ALL_LAW_WITNESSES_OF_PED fun(ped: romevi.native.Entity, i1: integer)
+---@field _GET_ALL_LAW_WITNESSES_OF_PED fun(ped: romevi.native.Entity, itemset: integer)
 ---@field _GET_CRIME_DISPATCH_TYPE_FOR_PLAYER fun(player: romevi.native.Entity, i1: integer, b2: boolean)
 ---@field _GET_CRIME_SEVERITY fun(crimeType: integer|string, entity: romevi.native.Entity, entity2: romevi.native.Entity, entity3: romevi.native.Entity)
 ---@field _GET_IS_PED_SPOTTED_BY_LAW fun(ped: romevi.native.Entity, faction: integer)
@@ -14494,11 +14496,11 @@ function Native_Law._UNREGISTER_LAW_RECORD_UPDATE_CALLBACK(callback) end
 ---@field _GET_PED_CRIMES_BY_FACTION_TYPE fun(entity: romevi.native.Entity, factionType: integer, entity2: romevi.native.Entity, outData: romevi.native.Out)
 ---@field _GET_PED_CRIMES_ENTRY fun(entity: romevi.native.Entity, any1: number|boolean|romevi.native.Handle, outData: romevi.native.Out)
 ---@field _GET_PED_CRIMES_FOR_FACTION fun(entity: romevi.native.Entity, faction: integer, entity2: romevi.native.Entity, outData: romevi.native.Out)
----@field _GET_RECOGNITION_BY_LAW_OF_PED_WITH_OUTFIT fun(ped: romevi.native.Entity, i1: integer, i2: integer, b3: boolean, unused5: boolean, b5: boolean, b6: boolean)
----@field _GET_RECOGNITION_STATE_FOR_PED_APPEARANCE fun(ped: romevi.native.Entity, i1: integer, b2: boolean, unused4: boolean, b4: boolean, b5: boolean)
----@field _GET_RECOGNITION_STATE_FOR_PED_IDENTITY fun(ped: romevi.native.Entity, i1: integer, b2: boolean, unused4: boolean, b4: boolean, b5: boolean)
----@field _GET_RECOGNITION_STATE_FOR_PED_VEHICLE fun(ped: romevi.native.Entity, i1: integer, b2: boolean, unused4: boolean, b4: boolean, b5: boolean)
----@field _GET_RECOGNITION_STATE_FOR_PED_WITH_OUTFIT_BY_LAW fun(ped: romevi.native.Entity, i1: integer, i2: integer, b3: boolean, unused5: integer, b5: boolean, b6: boolean)
+---@field _GET_RECOGNITION_BY_LAW_OF_PED_WITH_OUTFIT fun(ped: romevi.native.Entity, i1: integer, faction: integer, b3: boolean, unused5: boolean, b5: boolean, b6: boolean)
+---@field _GET_RECOGNITION_STATE_FOR_PED_APPEARANCE fun(ped: romevi.native.Entity, faction: integer, b2: boolean, unused4: boolean, b4: boolean, b5: boolean)
+---@field _GET_RECOGNITION_STATE_FOR_PED_IDENTITY fun(ped: romevi.native.Entity, faction: integer, b2: boolean, unused4: boolean, b4: boolean, b5: boolean)
+---@field _GET_RECOGNITION_STATE_FOR_PED_VEHICLE fun(ped: romevi.native.Entity, faction: integer, b2: boolean, unused4: boolean, b4: boolean, b5: boolean)
+---@field _GET_RECOGNITION_STATE_FOR_PED_WITH_OUTFIT_BY_LAW fun(ped: romevi.native.Entity, collection: integer, faction: integer, b3: boolean, unused5: integer, b5: boolean, b6: boolean)
 ---@field _GET_RECOGNITION_VALUE_FOR_PED_KIT fun(ped: romevi.native.Entity, i1: integer, i2: integer, b3: boolean, unused5: boolean, b5: boolean, b6: boolean)
 ---@field _GET_RESPONSE_POSITION_OF_INCIDENT fun(incidentId: integer, outCoords: romevi.native.Out, b2: boolean)
 ---@field _GET_THREAT_STATE_OF_PED fun(ped: romevi.native.Entity)
@@ -15556,10 +15558,10 @@ function Native_Misc._ADD_CHILD_GOAL_CONTEXT(i0, i1, i2) end
 function Native_Misc._ADD_CONTENT_COLLECTION_ITEM_FLAG(collection, entity, i2) end
 
 ---_ADD_CONTENT_LOCATION_TAG `0x415DC3BF59158479`. Name known: traced. [Reference](docs/natives/MISC.md)
----@param i0 integer int
----@param i1 integer int
+---@param location integer int
+---@param nameHash integer int
 ---@return boolean # BOOL
-function Native_Misc._ADD_CONTENT_LOCATION_TAG(i0, i1) end
+function Native_Misc._ADD_CONTENT_LOCATION_TAG(location, nameHash) end
 
 ---_ADD_CONTENT_TAG `0x5DCA159AAD62EEAB`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---@param i0 integer int
@@ -15768,8 +15770,8 @@ function Native_Misc._CLEAR_SCRIPT_AREA_EVENT_TRIGGER(scriptArea, i1) end
 
 ---_CLEAR_SCRIPT_AREA_OF_ENTITIES `0xF9E01EE54ADFE622`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---@param scriptArea integer int
----@param any1 integer Hash64
-function Native_Misc._CLEAR_SCRIPT_AREA_OF_ENTITIES(scriptArea, any1) end
+---@param flags integer Hash64
+function Native_Misc._CLEAR_SCRIPT_AREA_OF_ENTITIES(scriptArea, flags) end
 
 ---_CLEAR_SCRIPT_CONTROL_OF_ELEVATOR `0x56A85F0636EC3719`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---@param elevator integer int
@@ -15810,8 +15812,8 @@ function Native_Misc._CLEAR_VOLUME_AREA(volume, flags) end
 
 ---_CLEAR_VOLUME_AREA_WITH_FLAGS `0xCE775B6F898FBB90`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---@param i0 integer int
----@param any1 integer Hash64
-function Native_Misc._CLEAR_VOLUME_AREA_WITH_FLAGS(i0, any1) end
+---@param flags integer Hash64
+function Native_Misc._CLEAR_VOLUME_AREA_WITH_FLAGS(i0, flags) end
 
 ---_CLEAR_WIND_DIRECTION `0xA117AF47CF2C2E11`. Name known: traced. [Reference](docs/natives/MISC.md)
 function Native_Misc._CLEAR_WIND_DIRECTION() end
@@ -16304,10 +16306,10 @@ function Native_Misc._GET_AREA_DATA_VECTOR(area, key, outValue) end
 function Native_Misc._GET_ARE_LAW_IGNORING_PED_APPEARANCE(ped) end
 
 ---_GET_ASSIGNED_LOCATION_SLOT_ID `0x8292BC7DDD7DFB5C`. Name known: traced. [Reference](docs/natives/MISC.md)
----@param i0 integer int
+---@param location integer int
 ---@param i1 integer int
 ---@return integer # int
-function Native_Misc._GET_ASSIGNED_LOCATION_SLOT_ID(i0, i1) end
+function Native_Misc._GET_ASSIGNED_LOCATION_SLOT_ID(location, i1) end
 
 ---_GET_ASSOCIATED_SOCIAL_MEDIA_ACCOUNTS `0xB7C49838D170D6A7`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---@param i0 integer int
@@ -16539,8 +16541,8 @@ function Native_Misc._GET_DISCOVERABLE_LOCATION_ATTRIBUTE_HASH(location, attribu
 
 ---_GET_DISPATCHED_LAW_PEDS_FOR_PED `0x81699B9B6375D40C`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---@param ped romevi.native.Entity Ped
----@param i1 integer int
-function Native_Misc._GET_DISPATCHED_LAW_PEDS_FOR_PED(ped, i1) end
+---@param itemset integer int
+function Native_Misc._GET_DISPATCHED_LAW_PEDS_FOR_PED(ped, itemset) end
 
 ---_GET_DYNAMIC_HASH_STRING `0x953E3D745EBD5F97`. Name known: vise:proposed. [Reference](docs/natives/MISC.md)
 ---@param string string ScriptString
@@ -17069,9 +17071,9 @@ function Native_Misc._GET_PLAYER_CHARACTER_SWAP_ACTIVE() end
 function Native_Misc._GET_PLAYER_PERSCHAR_DIRT_INFO_FOR_ZONE(i0, zone, outData) end
 
 ---_GET_PLAYER_PERSCHAR_DIRT_INTENSITY `0xD3772573BB676DDD`. Name known: traced. [Reference](docs/natives/MISC.md)
----@param i0 integer int
+---@param perschar integer int
 ---@return number # float
-function Native_Misc._GET_PLAYER_PERSCHAR_DIRT_INTENSITY(i0) end
+function Native_Misc._GET_PLAYER_PERSCHAR_DIRT_INTENSITY(perschar) end
 
 ---_GET_PLAYER_PERSCHAR_INCLUDED_KIT `0xB6A912351184D06A`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---@param hash0 integer|string Hash
@@ -17237,9 +17239,9 @@ function Native_Misc._GET_SCRIPT_METHOD_NAME_HASH_KEY(string) end
 function Native_Misc._GET_SCRIPT_TIME_SCALE() end
 
 ---_GET_SET_LOCATION_HASHES `0x5B18E7A46F12F62E`. Name known: traced. [Reference](docs/natives/MISC.md)
----@param i0 integer int
+---@param group integer int
 ---@return number # Any
-function Native_Misc._GET_SET_LOCATION_HASHES(i0) end
+function Native_Misc._GET_SET_LOCATION_HASHES(group) end
 
 ---_GET_SHOULD_APPLY_PROFILE_SETTING `0x2AF962D0FF6A627F`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---@return boolean # BOOL
@@ -17716,11 +17718,11 @@ function Native_Misc._LINE_INTERSECTS_BOX(vec0, vec1, vec2, vec3, vec4, entity, 
 ---@param vec4 Vector3 Vector3
 ---@param vec5 Vector3 Vector3
 ---@param entity romevi.native.Entity Entity
----@param ref7 romevi.native.Out Any*
+---@param outResult romevi.native.Out Any*
 ---@param b8 boolean BOOL
 ---@param rotationOrder integer int
 ---@return boolean # BOOL
-function Native_Misc._LINE_INTERSECTS_CAPSULE(vec0, vec1, f2, f3, vec4, vec5, entity, ref7, b8, rotationOrder) end
+function Native_Misc._LINE_INTERSECTS_CAPSULE(vec0, vec1, f2, f3, vec4, vec5, entity, outResult, b8, rotationOrder) end
 
 ---_LINE_INTERSECTS_TRIANGLE `0x2021112D62335EEF`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---@param vec0 Vector3 Vector3
@@ -17793,10 +17795,10 @@ function Native_Misc._MARK_TASK_OF_COMPOUND_SEEN(compound, task) end
 
 ---_MOVE_STORED_CHARACTER_ITEM `0xD6D2DC0371BFC197`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---@param i0 integer int
----@param i1 integer int
----@param i2 integer int
+---@param fromSlot integer int
+---@param toSlot integer int
 ---@return boolean # BOOL
-function Native_Misc._MOVE_STORED_CHARACTER_ITEM(i0, i1, i2) end
+function Native_Misc._MOVE_STORED_CHARACTER_ITEM(i0, fromSlot, toSlot) end
 
 ---_NOTIFY_PLAYER_EQUIPMENT_TELEMETRY `0xECA8AB6AC51AEF1F`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---@param entity romevi.native.Entity Entity
@@ -17968,9 +17970,9 @@ function Native_Misc._QUEUE_SAVEGAME_OPERATION(p0) end
 ---_READ_COMPOUND_EVENT_TIME `0xE96C16314B175F9B`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---@param i0 integer int
 ---@param i1 integer int
----@param i2 integer int
+---@param task integer int
 ---@return integer # int
-function Native_Misc._READ_COMPOUND_EVENT_TIME(i0, i1, i2) end
+function Native_Misc._READ_COMPOUND_EVENT_TIME(i0, i1, task) end
 
 ---_RECORD_OUTCOME_FOR_COOLDOWN `0xDC95BE71AF6F1D75`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---@param i0 integer int
@@ -18004,11 +18006,11 @@ function Native_Misc._REGISTER_SCRIPT_AREA_ENTITY_TRIGGER(scriptArea, i1, i2, en
 ---@param scriptArea integer int
 ---@param entity romevi.native.Entity Entity
 ---@param f2 number float
----@param i3 integer int
+---@param nameHash integer int
 ---@param f4 number float
 ---@param f5 number float
 ---@param f6 number float
-function Native_Misc._REGISTER_SCRIPT_AREA_EVENT_TRIGGER_FOR_ENTITY(scriptArea, entity, f2, i3, f4, f5, f6) end
+function Native_Misc._REGISTER_SCRIPT_AREA_EVENT_TRIGGER_FOR_ENTITY(scriptArea, entity, f2, nameHash, f4, f5, f6) end
 
 ---_REGISTER_SCRIPT_AREA_EVENT_TRIGGER_FOR_ENTITY_TAG `0x9347F6ECD4C10884`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---@param scriptArea integer int
@@ -18028,9 +18030,9 @@ function Native_Misc._REGISTER_SCRIPT_COMPOUND_FOR_FACTION(compound, faction) en
 ---_REGISTER_STORED_CHARACTER_ITEM_IN_SLOT `0x0FE70805F79483CA`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---@param i0 integer int
 ---@param i1 integer int
----@param i2 integer int
+---@param slot integer int
 ---@return boolean # BOOL
-function Native_Misc._REGISTER_STORED_CHARACTER_ITEM_IN_SLOT(i0, i1, i2) end
+function Native_Misc._REGISTER_STORED_CHARACTER_ITEM_IN_SLOT(i0, i1, slot) end
 
 ---_RELEASE_ENVIRONMENT_PRESET `0x3CFD57A79D6877CE`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---@param preset integer int
@@ -18263,9 +18265,9 @@ function Native_Misc._SET_MISC_GLOBAL_SWITCH(value) end
 function Native_Misc._SET_PED_TRANSITION_DEEPLINK_CONSUMED() end
 
 ---_SET_POOL_AIMING_ENABLED `0x29D7CBBB791D763F`. Name known: traced. [Reference](docs/natives/MISC.md)
----@param i0 integer int
+---@param table integer int
 ---@param enabled boolean BOOL
-function Native_Misc._SET_POOL_AIMING_ENABLED(i0, enabled) end
+function Native_Misc._SET_POOL_AIMING_ENABLED(table, enabled) end
 
 ---_SET_POOL_BALL_POSITION `0x70B8F3167CBC667E`. Name known: vise:proposed. [Reference](docs/natives/MISC.md)
 ---@param i0 integer int
@@ -18274,9 +18276,9 @@ function Native_Misc._SET_POOL_AIMING_ENABLED(i0, enabled) end
 function Native_Misc._SET_POOL_BALL_POSITION(i0, i1, positionXY) end
 
 ---_SET_POOL_CUE_HEADING `0x412FBFBBAD843E28`. Name known: traced. [Reference](docs/natives/MISC.md)
----@param i0 integer int
+---@param table integer int
 ---@param heading number float
-function Native_Misc._SET_POOL_CUE_HEADING(i0, heading) end
+function Native_Misc._SET_POOL_CUE_HEADING(table, heading) end
 
 ---_SET_POOL_CUE_STRIKE_OFFSET `0xFBEE0B72DA4A38F0`. Name known: vise:proposed. [Reference](docs/natives/MISC.md)
 ---@param i0 integer int
@@ -18473,9 +18475,9 @@ function Native_Misc._SET_WEATHER_SEASON_WITH_DAY(season, day) end
 function Native_Misc._SET_WEATHER_TYPE_FROZEN(toggle) end
 
 ---_SET_WORLD_HASH_REMAP `0xEDE645B8F66C2A6D`. Name known: traced. [Reference](docs/natives/MISC.md)
----@param i0 integer int
+---@param location integer int
 ---@param i1 integer int
-function Native_Misc._SET_WORLD_HASH_REMAP(i0, i1) end
+function Native_Misc._SET_WORLD_HASH_REMAP(location, i1) end
 
 ---_SHOULD_USE_24_HOUR_CLOCK `0xCBA0BB22FE8830DF`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---@return boolean # BOOL
@@ -18555,10 +18557,10 @@ function Native_Misc._SYNC_GET_DATA_BLOCK(i0, i1, outData) end
 function Native_Misc._SYNC_GET_DATA_BOUNDS(estate, outMin, outMax) end
 
 ---_SYNC_GET_DATA_BY_HASH `0x9C2D28FB1F9C1F71`. Name known: traced. [Reference](docs/natives/MISC.md)
----@param i0 integer int
+---@param tag integer int
 ---@param outData romevi.native.Out Any*
 ---@return boolean # BOOL
-function Native_Misc._SYNC_GET_DATA_BY_HASH(i0, outData) end
+function Native_Misc._SYNC_GET_DATA_BY_HASH(tag, outData) end
 
 ---_SYNC_GET_DATA_FOR_MODEL `0xDBE365C142E3A6C4`. Name known: vise:proposed. [Reference](docs/natives/MISC.md)
 ---@param estate integer int
@@ -19124,7 +19126,7 @@ function Native_Misc._ZERO_CONTENT_COLLECTION_ITEM_FLAGS(collection) end
 ---@field _ACTIVATE_SCRIPT_AREA fun(scriptArea: integer)
 ---@field _ADD_CHILD_GOAL_CONTEXT fun(i0: integer|string, i1: integer|string, i2: integer)
 ---@field _ADD_CONTENT_COLLECTION_ITEM_FLAG fun(collection: integer, entity: romevi.native.Entity, i2: integer)
----@field _ADD_CONTENT_LOCATION_TAG fun(i0: integer, i1: integer)
+---@field _ADD_CONTENT_LOCATION_TAG fun(location: integer, nameHash: integer)
 ---@field _ADD_CONTENT_TAG fun(i0: integer, i1: integer, b2: boolean)
 ---@field _ADD_DISPATCH_SPAWN_BLOCKING_AREA fun(volume: integer)
 ---@field _ADD_FORCED_EVENT_AT_COORDS fun(i0: integer, i1: integer, f2: number, coords: Vector3, i4: integer, i5: integer, i6: integer, i7: integer, i8: integer, i9: integer)
@@ -19163,7 +19165,7 @@ function Native_Misc._ZERO_CONTENT_COLLECTION_ITEM_FLAGS(collection) end
 ---@field _CLEAR_PUDDLE_LEVEL_OVERRIDE fun()
 ---@field _CLEAR_RETALIATION_FOR_FACTION fun(faction: integer)
 ---@field _CLEAR_SCRIPT_AREA_EVENT_TRIGGER fun(scriptArea: integer, i1: integer)
----@field _CLEAR_SCRIPT_AREA_OF_ENTITIES fun(scriptArea: integer, any1: integer)
+---@field _CLEAR_SCRIPT_AREA_OF_ENTITIES fun(scriptArea: integer, flags: integer)
 ---@field _CLEAR_SCRIPT_CONTROL_OF_ELEVATOR fun(elevator: integer)
 ---@field _CLEAR_SPAWN_POSITIONS_OF_COMPOUND fun(compound: integer|string)
 ---@field _CLEAR_STATE_FLAG_OF_CONTENT_LOCATION fun(location: integer, stateFlag: integer)
@@ -19172,7 +19174,7 @@ function Native_Misc._ZERO_CONTENT_COLLECTION_ITEM_FLAGS(collection) end
 ---@field _CLEAR_TAG_FLAGS_OF_COMPOUND fun(compound: integer|string, tagFlags: integer)
 ---@field _CLEAR_TERRITORY_PROPERTY_FLAGS fun(flags: integer)
 ---@field _CLEAR_VOLUME_AREA fun(volume: integer, flags: integer)
----@field _CLEAR_VOLUME_AREA_WITH_FLAGS fun(i0: integer, any1: integer)
+---@field _CLEAR_VOLUME_AREA_WITH_FLAGS fun(i0: integer, flags: integer)
 ---@field _CLEAR_WIND_DIRECTION fun()
 ---@field _CLEAR_WORLD_HASH_REMAP fun(i0: integer)
 ---@field _COMMIT_COMPOUND_SLOT_DATA fun(compound: integer|string, slot: integer, data: romevi.native.Out)
@@ -19256,7 +19258,7 @@ function Native_Misc._ZERO_CONTENT_COLLECTION_ITEM_FLAGS(collection) end
 ---@field _GET_AREA_DATA_STRUCT_FROM_ARRAY fun(area: integer, key: integer, index: integer, outValue: romevi.native.Out)
 ---@field _GET_AREA_DATA_VECTOR fun(area: integer, key: integer, outValue: romevi.native.Out)
 ---@field _GET_ARE_LAW_IGNORING_PED_APPEARANCE fun(ped: romevi.native.Entity)
----@field _GET_ASSIGNED_LOCATION_SLOT_ID fun(i0: integer, i1: integer)
+---@field _GET_ASSIGNED_LOCATION_SLOT_ID fun(location: integer, i1: integer)
 ---@field _GET_ASSOCIATED_SOCIAL_MEDIA_ACCOUNTS fun(i0: integer)
 ---@field _GET_ASSOCIATED_SOCIAL_MEDIA_POSTS fun(i0: integer)
 ---@field _GET_ASSOCIATED_SOCIAL_MEDIA_TAGS fun(i0: integer)
@@ -19299,7 +19301,7 @@ function Native_Misc._ZERO_CONTENT_COLLECTION_ITEM_FLAGS(collection) end
 ---@field _GET_DISCOVERABLE_LOCATION_ANCHOR_COORDS fun(location: integer)
 ---@field _GET_DISCOVERABLE_LOCATION_ATTRIBUTE_AS_INT fun(location: integer, attribute: integer)
 ---@field _GET_DISCOVERABLE_LOCATION_ATTRIBUTE_HASH fun(location: integer, attribute: integer)
----@field _GET_DISPATCHED_LAW_PEDS_FOR_PED fun(ped: romevi.native.Entity, i1: integer)
+---@field _GET_DISPATCHED_LAW_PEDS_FOR_PED fun(ped: romevi.native.Entity, itemset: integer)
 ---@field _GET_DYNAMIC_HASH_STRING fun(string: string)
 ---@field _GET_ELEMENTS_OF_OUTFIT fun(outfit: integer, any1: number|boolean|romevi.native.Handle, i2: integer)
 ---@field _GET_ELEMENT_ENTITY_OF_LOCATION fun(location: integer)
@@ -19394,7 +19396,7 @@ function Native_Misc._ZERO_CONTENT_COLLECTION_ITEM_FLAGS(collection) end
 ---@field _GET_PERSCHAR_OF_CONTENT_LOCATION_SLOT fun(locationSlot: integer)
 ---@field _GET_PLAYER_CHARACTER_SWAP_ACTIVE fun()
 ---@field _GET_PLAYER_PERSCHAR_DIRT_INFO_FOR_ZONE fun(i0: integer, zone: integer, outData: romevi.native.Out)
----@field _GET_PLAYER_PERSCHAR_DIRT_INTENSITY fun(i0: integer)
+---@field _GET_PLAYER_PERSCHAR_DIRT_INTENSITY fun(perschar: integer)
 ---@field _GET_PLAYER_PERSCHAR_INCLUDED_KIT fun(hash0: integer|string, ref1: romevi.native.Out, ref2: romevi.native.Out, ref3: romevi.native.Out)
 ---@field _GET_POCKET_POSITION_ON_POOL_TABLE fun(table: integer, pocket: integer, outCoords: romevi.native.Out)
 ---@field _GET_PROGRESS_DATA_OF_COMPOUND fun(compound: integer|string, outData: romevi.native.Out)
@@ -19426,7 +19428,7 @@ function Native_Misc._ZERO_CONTENT_COLLECTION_ITEM_FLAGS(collection) end
 ---@field _GET_SCRIPT_HASH_KEY_64 fun(string: string)
 ---@field _GET_SCRIPT_METHOD_NAME_HASH_KEY fun(string: string)
 ---@field _GET_SCRIPT_TIME_SCALE fun()
----@field _GET_SET_LOCATION_HASHES fun(i0: integer)
+---@field _GET_SET_LOCATION_HASHES fun(group: integer)
 ---@field _GET_SHOULD_APPLY_PROFILE_SETTING fun()
 ---@field _GET_SLOTTED_CHARACTER_ITEM fun(i0: integer, slot: integer)
 ---@field _GET_SLOTTED_CHARACTER_ITEM_INDEX fun(i0: integer, slot: integer)
@@ -19510,7 +19512,7 @@ function Native_Misc._ZERO_CONTENT_COLLECTION_ITEM_FLAGS(collection) end
 ---@field _IS_WEATHER_TYPE_OVERRIDDEN fun()
 ---@field _LAUNCH_GAME_MODE fun(i0: integer)
 ---@field _LINE_INTERSECTS_BOX fun(vec0: Vector3, vec1: Vector3, vec2: Vector3, vec3: Vector3, vec4: Vector3, entity: romevi.native.Entity, outResult: romevi.native.Out, b7: boolean, rotationOrder: integer)
----@field _LINE_INTERSECTS_CAPSULE fun(vec0: Vector3, vec1: Vector3, f2: number, f3: number, vec4: Vector3, vec5: Vector3, entity: romevi.native.Entity, ref7: romevi.native.Out, b8: boolean, rotationOrder: integer)
+---@field _LINE_INTERSECTS_CAPSULE fun(vec0: Vector3, vec1: Vector3, f2: number, f3: number, vec4: Vector3, vec5: Vector3, entity: romevi.native.Entity, outResult: romevi.native.Out, b8: boolean, rotationOrder: integer)
 ---@field _LINE_INTERSECTS_TRIANGLE fun(vec0: Vector3, vec1: Vector3, vec2: Vector3, vec3: Vector3, vec4: Vector3, entity: romevi.native.Entity, b6: boolean, b7: boolean)
 ---@field _LOG2 fun(value: number)
 ---@field _LOG_CAMERA_ACTION fun(data: romevi.native.Out)
@@ -19526,7 +19528,7 @@ function Native_Misc._ZERO_CONTENT_COLLECTION_ITEM_FLAGS(collection) end
 ---@field _MARK_GAME_MODE_COMPLETE fun()
 ---@field _MARK_GAME_MODE_FOR_EXIT fun()
 ---@field _MARK_TASK_OF_COMPOUND_SEEN fun(compound: integer|string, task: integer)
----@field _MOVE_STORED_CHARACTER_ITEM fun(i0: integer, i1: integer, i2: integer)
+---@field _MOVE_STORED_CHARACTER_ITEM fun(i0: integer, fromSlot: integer, toSlot: integer)
 ---@field _NOTIFY_PLAYER_EQUIPMENT_TELEMETRY fun(entity: romevi.native.Entity)
 ---@field _NOTIFY_TASK_OF_COMPOUND_FAILED fun(compound: integer, task: integer)
 ---@field _ON_SHOP_MENU_TOGGLED fun(toggle: boolean)
@@ -19556,16 +19558,16 @@ function Native_Misc._ZERO_CONTENT_COLLECTION_ITEM_FLAGS(collection) end
 ---@field _QUATERNION_TO_EULER_YXZ fun(quaternion: Vector3)
 ---@field _QUERY_SCRIPT_AREAS_OF_TYPE_NEAR_COORDS fun(coords: Vector3, radius: number, type: integer, outAreas: romevi.native.Out)
 ---@field _QUEUE_SAVEGAME_OPERATION fun(p0: integer)
----@field _READ_COMPOUND_EVENT_TIME fun(i0: integer, i1: integer, i2: integer)
+---@field _READ_COMPOUND_EVENT_TIME fun(i0: integer, i1: integer, task: integer)
 ---@field _RECORD_OUTCOME_FOR_COOLDOWN fun(i0: integer, i1: integer)
 ---@field _REENABLE_SCRIPT_AREA fun(scriptArea: integer)
 ---@field _REGISTER_GOAL_CONTEXT_CALLBACKS fun(goalContext: integer, any1: romevi.native.Out, any2: number|boolean|romevi.native.Handle)
 ---@field _REGISTER_SCRIPT_AREA fun(scriptArea: integer)
 ---@field _REGISTER_SCRIPT_AREA_ENTITY_TRIGGER fun(scriptArea: integer, i1: integer, i2: integer, entity: romevi.native.Entity, i4: integer)
----@field _REGISTER_SCRIPT_AREA_EVENT_TRIGGER_FOR_ENTITY fun(scriptArea: integer, entity: romevi.native.Entity, f2: number, i3: integer, f4: number, f5: number, f6: number)
+---@field _REGISTER_SCRIPT_AREA_EVENT_TRIGGER_FOR_ENTITY fun(scriptArea: integer, entity: romevi.native.Entity, f2: number, nameHash: integer, f4: number, f5: number, f6: number)
 ---@field _REGISTER_SCRIPT_AREA_EVENT_TRIGGER_FOR_ENTITY_TAG fun(scriptArea: integer, i1: integer, f2: number, nameHash: integer|string, f4: number, f5: number, f6: number)
 ---@field _REGISTER_SCRIPT_COMPOUND_FOR_FACTION fun(compound: integer, faction: integer)
----@field _REGISTER_STORED_CHARACTER_ITEM_IN_SLOT fun(i0: integer, i1: integer, i2: integer)
+---@field _REGISTER_STORED_CHARACTER_ITEM_IN_SLOT fun(i0: integer, i1: integer, slot: integer)
 ---@field _RELEASE_ENVIRONMENT_PRESET fun(preset: integer)
 ---@field _RELEASE_ITEM_ASSET fun(i0: integer)
 ---@field _RELEASE_OUTFIT_COLLECTION fun(collection: integer)
@@ -19611,9 +19613,9 @@ function Native_Misc._ZERO_CONTENT_COLLECTION_ITEM_FLAGS(collection) end
 ---@field _SET_MAP_LOCATION_FLAG_OF_COMPOUND fun(compound: integer|string, i1: integer, b2: boolean)
 ---@field _SET_MISC_GLOBAL_SWITCH fun(value: boolean)
 ---@field _SET_PED_TRANSITION_DEEPLINK_CONSUMED fun()
----@field _SET_POOL_AIMING_ENABLED fun(i0: integer, enabled: boolean)
+---@field _SET_POOL_AIMING_ENABLED fun(table: integer, enabled: boolean)
 ---@field _SET_POOL_BALL_POSITION fun(i0: integer, i1: integer, positionXY: integer)
----@field _SET_POOL_CUE_HEADING fun(i0: integer, heading: number)
+---@field _SET_POOL_CUE_HEADING fun(table: integer, heading: number)
 ---@field _SET_POOL_CUE_STRIKE_OFFSET fun(i0: integer, offsetXY: integer)
 ---@field _SET_POOL_TABLE_BALL_OBJECT fun(object: romevi.native.Entity, i1: integer, i2: integer)
 ---@field _SET_POOL_TABLE_CUE_ACTIVE fun(table: integer, b1: boolean)
@@ -19654,7 +19656,7 @@ function Native_Misc._ZERO_CONTENT_COLLECTION_ITEM_FLAGS(collection) end
 ---@field _SET_WEATHER_SEASON_DAY fun(day: integer)
 ---@field _SET_WEATHER_SEASON_WITH_DAY fun(season: integer, day: integer)
 ---@field _SET_WEATHER_TYPE_FROZEN fun(toggle: boolean)
----@field _SET_WORLD_HASH_REMAP fun(i0: integer, i1: integer)
+---@field _SET_WORLD_HASH_REMAP fun(location: integer, i1: integer)
 ---@field _SHOULD_USE_24_HOUR_CLOCK fun()
 ---@field _SHOULD_USE_METRIC_MEASUREMENTS_2 fun()
 ---@field _SHOULD_USE_METRIC_TEMPERATURE fun()
@@ -19670,7 +19672,7 @@ function Native_Misc._ZERO_CONTENT_COLLECTION_ITEM_FLAGS(collection) end
 ---@field _SYNC_GET_DATA_BEST_MATCH fun(any0: number|boolean|romevi.native.Handle, any1: romevi.native.Out, any2: number|boolean|romevi.native.Handle, any3: romevi.native.Out)
 ---@field _SYNC_GET_DATA_BLOCK fun(i0: integer, i1: integer, outData: romevi.native.Out)
 ---@field _SYNC_GET_DATA_BOUNDS fun(estate: integer, outMin: romevi.native.Out, outMax: romevi.native.Out)
----@field _SYNC_GET_DATA_BY_HASH fun(i0: integer, outData: romevi.native.Out)
+---@field _SYNC_GET_DATA_BY_HASH fun(tag: integer, outData: romevi.native.Out)
 ---@field _SYNC_GET_DATA_FOR_MODEL fun(estate: integer, model: integer, outData: romevi.native.Out)
 ---@field _TELEMETRY_CHANGE_OUTFIT fun(entity: romevi.native.Entity)
 ---@field _TELEMETRY_CHAPTER_COMPLETE fun(chapter: integer)
@@ -21281,9 +21283,9 @@ function Native_Object._GET_DOORS_IN_GROUP(group) end
 function Native_Object._GET_DOOR_ENTITY_GROUP(door) end
 
 ---_GET_DOOR_ENTITY_HEALTH `0x1A2EA62463046E17`. Name known: traced. [Reference](docs/natives/OBJECT.md)
----@param ref0 romevi.native.Out Any*
+---@param door integer Hash64
 ---@return number # float
-function Native_Object._GET_DOOR_ENTITY_HEALTH(ref0) end
+function Native_Object._GET_DOOR_ENTITY_HEALTH(door) end
 
 ---_GET_DOOR_FROM_ENTITY `0x00D31BCE46639701`. Name known: traced. [Reference](docs/natives/OBJECT.md)
 ---
@@ -21680,17 +21682,17 @@ function Native_Object._SET_DOOR_RATIO_AWAY_FROM_POSITION(door, f1, b2, vec3, i4
 
 ---_SET_DOOR_RATIO_CLOCKWISE `0x74747C1F19CCFE39`. Name known: traced. [Reference](docs/natives/OBJECT.md)
 ---@param door integer Hash64
----@param f1 number float
+---@param ratio number float
 ---@param b2 boolean BOOL
 ---@param i3 integer int
-function Native_Object._SET_DOOR_RATIO_CLOCKWISE(door, f1, b2, i3) end
+function Native_Object._SET_DOOR_RATIO_CLOCKWISE(door, ratio, b2, i3) end
 
 ---_SET_DOOR_RATIO_COUNTERCLOCKWISE `0x63A4C87D28A78ABD`. Name known: traced. [Reference](docs/natives/OBJECT.md)
 ---@param door integer Hash64
----@param f1 number float
+---@param ratio number float
 ---@param b2 boolean BOOL
 ---@param i3 integer int
-function Native_Object._SET_DOOR_RATIO_COUNTERCLOCKWISE(door, f1, b2, i3) end
+function Native_Object._SET_DOOR_RATIO_COUNTERCLOCKWISE(door, ratio, b2, i3) end
 
 ---_SET_DOOR_RATIO_TOWARDS_POSITION `0x5FADB2F0AE3EEE7D`. Name known: traced. [Reference](docs/natives/OBJECT.md)
 ---@param door integer Hash64
@@ -21963,7 +21965,7 @@ function Native_Object._UPDATE_FISHING_ROD_FISH_STRENGTH(entity, strength) end
 ---@field _GET_DEFAULT_DOOR_AUTOMATIC_DISTANCE fun(i0: integer)
 ---@field _GET_DOORS_IN_GROUP fun(group: integer)
 ---@field _GET_DOOR_ENTITY_GROUP fun(door: integer)
----@field _GET_DOOR_ENTITY_HEALTH fun(ref0: romevi.native.Out)
+---@field _GET_DOOR_ENTITY_HEALTH fun(door: integer)
 ---@field _GET_DOOR_FROM_ENTITY fun(object: romevi.native.Entity)
 ---@field _GET_DOOR_FROM_HASH fun(doorHash: integer|string)
 ---@field _GET_DOOR_IS_FLAG_SET fun(door: integer, flag: integer)
@@ -22029,8 +22031,8 @@ function Native_Object._UPDATE_FISHING_ROD_FISH_STRENGTH(entity, strength) end
 ---@field _SET_DOOR_LOCK_STATE fun(door: integer, lockState: integer)
 ---@field _SET_DOOR_OPEN_RATIO fun(door: integer, ratio: number, b2: boolean, i3: integer)
 ---@field _SET_DOOR_RATIO_AWAY_FROM_POSITION fun(door: integer, f1: number, b2: boolean, vec3: Vector3, i4: integer)
----@field _SET_DOOR_RATIO_CLOCKWISE fun(door: integer, f1: number, b2: boolean, i3: integer)
----@field _SET_DOOR_RATIO_COUNTERCLOCKWISE fun(door: integer, f1: number, b2: boolean, i3: integer)
+---@field _SET_DOOR_RATIO_CLOCKWISE fun(door: integer, ratio: number, b2: boolean, i3: integer)
+---@field _SET_DOOR_RATIO_COUNTERCLOCKWISE fun(door: integer, ratio: number, b2: boolean, i3: integer)
 ---@field _SET_DOOR_RATIO_TOWARDS_POSITION fun(door: integer, f1: number, b2: boolean, vec3: Vector3, i4: integer)
 ---@field _SET_ENABLE_EXTRA_OBJECT_FLAGS fun(b0: boolean)
 ---@field _SET_ENTITY_CARRIABLE_FLAG fun(entity: romevi.native.Entity, toggle: boolean)
@@ -22751,19 +22753,19 @@ function Native_Pathfind._ADD_NAVMESH_BLOCKING_VOLUME(volume, flags) end
 
 ---_FACTION_COMPOUND_METRIC_COMPLETED `0xEA14A239DDF47B1B`. Name known: traced. [Reference](docs/natives/PATHFIND.md)
 ---@param i0 integer int
----@param i1 integer int
-function Native_Pathfind._FACTION_COMPOUND_METRIC_COMPLETED(i0, i1) end
+---@param compound integer int
+function Native_Pathfind._FACTION_COMPOUND_METRIC_COMPLETED(i0, compound) end
 
 ---_FACTION_COMPOUND_METRIC_PROGRESS `0x95A9533DC8877A64`. Name known: traced. [Reference](docs/natives/PATHFIND.md)
 ---@param i0 integer int
----@param i1 integer int
-function Native_Pathfind._FACTION_COMPOUND_METRIC_PROGRESS(i0, i1) end
+---@param compound integer int
+function Native_Pathfind._FACTION_COMPOUND_METRIC_PROGRESS(i0, compound) end
 
 ---_FACTION_COMPOUND_METRIC_TARGET `0x84A07D673D6789C5`. Name known: traced. [Reference](docs/natives/PATHFIND.md)
 ---@param i0 integer int
----@param i1 integer int
+---@param compound integer int
 ---@param i2 integer int
-function Native_Pathfind._FACTION_COMPOUND_METRIC_TARGET(i0, i1, i2) end
+function Native_Pathfind._FACTION_COMPOUND_METRIC_TARGET(i0, compound, i2) end
 
 ---_GET_ALL_ESTATES `0xB735284B7A23BA3C`. Name known: traced. [Reference](docs/natives/PATHFIND.md)
 ---@param i0 integer int
@@ -22970,9 +22972,9 @@ function Native_Pathfind._SIMULATED_ROUTE_EXISTS(route) end
 ---@field SIMULATED_ROUTE_IS_LOADED fun(route: integer)
 ---@field UPDATE_NAVMESH_BLOCKING_OBJECT fun(blockingObject: integer, coords: Vector3, vec2: Vector3, p7: number, flags: integer)
 ---@field _ADD_NAVMESH_BLOCKING_VOLUME fun(volume: integer, flags: integer)
----@field _FACTION_COMPOUND_METRIC_COMPLETED fun(i0: integer, i1: integer)
----@field _FACTION_COMPOUND_METRIC_PROGRESS fun(i0: integer, i1: integer)
----@field _FACTION_COMPOUND_METRIC_TARGET fun(i0: integer, i1: integer, i2: integer)
+---@field _FACTION_COMPOUND_METRIC_COMPLETED fun(i0: integer, compound: integer)
+---@field _FACTION_COMPOUND_METRIC_PROGRESS fun(i0: integer, compound: integer)
+---@field _FACTION_COMPOUND_METRIC_TARGET fun(i0: integer, compound: integer, i2: integer)
 ---@field _GET_ALL_ESTATES fun(i0: integer, b1: boolean)
 ---@field _GET_ALL_OWNED_ESTATE_ITEMS fun()
 ---@field _GET_ATTACHED_ENTITY_ID_OF_SCENARIO_POINT fun(entity: romevi.native.Entity)
@@ -25284,8 +25286,8 @@ function Native_Ped.SET_PED_MOVE_RATE_OVERRIDE(ped, value) end
 ---SET_PED_OWNS_ANIMAL `0xACC25696A15377DC`. Name known: vise:named. [Reference](docs/natives/PED.md)
 ---@param ped romevi.native.Entity Ped
 ---@param entity romevi.native.Entity Entity
----@param i2 integer int
-function Native_Ped.SET_PED_OWNS_ANIMAL(ped, entity, i2) end
+---@param volume integer Volume
+function Native_Ped.SET_PED_OWNS_ANIMAL(ped, entity, volume) end
 
 ---SET_PED_PATH_CLIMB_COST_MODIFIER `0x6D678B0C53CF4581`. Name known: vise:named. [Reference](docs/natives/PED.md)
 ---@param ped romevi.native.Entity Ped
@@ -26151,10 +26153,10 @@ function Native_Ped._COMPUTE_PED_MOVE_BLEND_RATIO_FOR_MAX_SPEED(ped, maxMoveBlen
 
 ---_COUNT_PEDS_IN_COMBAT_WITH_TARGET_OF_FACTION `0x70B3CB8CB7AB82B1`. Name known: traced. [Reference](docs/natives/PED.md)
 ---@param ped romevi.native.Entity Ped
----@param i1 integer int
----@param faction integer|string Hash
+---@param faction integer int
+---@param flags integer int
 ---@return integer # int
-function Native_Ped._COUNT_PEDS_IN_COMBAT_WITH_TARGET_OF_FACTION(ped, i1, faction) end
+function Native_Ped._COUNT_PEDS_IN_COMBAT_WITH_TARGET_OF_FACTION(ped, faction, flags) end
 
 ---_COUNT_RELATIONSHIP_GROUP_MEMBERS_IN_AREA `0x620D66EB6419777A`. Name known: traced. [Reference](docs/natives/PED.md)
 ---@param relationshipGroup integer int
@@ -29334,7 +29336,7 @@ function Native_Ped._WAS_PED_ALLOCATED_AS_AMBIENT(ped) end
 ---@field SET_PED_MIN_MOVE_BLEND_RATIO fun(ped: romevi.native.Entity, ratio: number)
 ---@field SET_PED_MONEY fun(ped: romevi.native.Entity, amount: integer)
 ---@field SET_PED_MOVE_RATE_OVERRIDE fun(ped: romevi.native.Entity, value: number)
----@field SET_PED_OWNS_ANIMAL fun(ped: romevi.native.Entity, entity: romevi.native.Entity, i2: integer)
+---@field SET_PED_OWNS_ANIMAL fun(ped: romevi.native.Entity, entity: romevi.native.Entity, volume: integer)
 ---@field SET_PED_PATH_CLIMB_COST_MODIFIER fun(ped: romevi.native.Entity, unused2: number)
 ---@field SET_PED_PLAYS_HEAD_ON_HORN_ANIM_WHEN_DIES_IN_VEHICLE fun(ped: romevi.native.Entity, toggle: boolean)
 ---@field SET_PED_RELATIONSHIP_GROUP_DEFAULT_HASH fun(ped: romevi.native.Entity, hash: integer|string)
@@ -29458,7 +29460,7 @@ function Native_Ped._WAS_PED_ALLOCATED_AS_AMBIENT(ped) end
 ---@field _CLONE_PED_ALT_ASYNC fun(ped: romevi.native.Entity, b1: boolean, b2: boolean, unused4: boolean, b4: boolean, cancelToken: number|boolean|romevi.native.Handle, taskTypeToken: integer)
 ---@field _CLONE_PED_ASYNC fun(ped: romevi.native.Entity, b1: boolean, b2: boolean, unused4: integer, b4: boolean, cancelToken: number|boolean|romevi.native.Handle, taskTypeToken: integer)
 ---@field _COMPUTE_PED_MOVE_BLEND_RATIO_FOR_MAX_SPEED fun(ped: romevi.native.Entity, maxMoveBlendRatio: number)
----@field _COUNT_PEDS_IN_COMBAT_WITH_TARGET_OF_FACTION fun(ped: romevi.native.Entity, i1: integer, faction: integer|string)
+---@field _COUNT_PEDS_IN_COMBAT_WITH_TARGET_OF_FACTION fun(ped: romevi.native.Entity, faction: integer, flags: integer)
 ---@field _COUNT_RELATIONSHIP_GROUP_MEMBERS_IN_AREA fun(relationshipGroup: integer, coords: Vector3, radius: number, b3: boolean)
 ---@field _COUNT_RELATIONSHIP_GROUP_MEMBERS_IN_COMBAT_IN_AREA fun(relationshipGroup: integer, coords: Vector3, radius: number, b3: boolean)
 ---@field _CREATE_PED_GROUP_WITH_FORMATION fun(ref0: romevi.native.Out, formation: integer)
@@ -32228,11 +32230,11 @@ function Native_Player._IS_PROTAGONIST_RELATIONSHIP_VALUE_MAXED() end
 
 ---_IS_STORED_ROUTE_TO_BLIP `0x8F65275C99A73674`. Name known: traced. [Reference](docs/natives/PLAYER.md)
 ---@param i0 integer int
----@param i1 integer int
+---@param blip integer Blip
 ---@param b2 boolean BOOL
 ---@param b3 boolean BOOL
 ---@return boolean # BOOL
-function Native_Player._IS_STORED_ROUTE_TO_BLIP(i0, i1, b2, b3) end
+function Native_Player._IS_STORED_ROUTE_TO_BLIP(i0, blip, b2, b3) end
 
 ---_IS_STORED_ROUTE_TO_COORD `0x78E472443269B83F`. Name known: traced. [Reference](docs/natives/PLAYER.md)
 ---@param i0 integer int
@@ -34316,7 +34318,7 @@ function Native_Player._UPDATE_PLAYER_INTERACTIVE_FOCUS_PRESET_WITH_HEADING(play
 ---@field _IS_PROTAGONIST_RELATIONSHIP_LEVEL_MIN fun()
 ---@field _IS_PROTAGONIST_RELATIONSHIP_LEVEL_SUPPRESSED fun()
 ---@field _IS_PROTAGONIST_RELATIONSHIP_VALUE_MAXED fun()
----@field _IS_STORED_ROUTE_TO_BLIP fun(i0: integer, i1: integer, b2: boolean, b3: boolean)
+---@field _IS_STORED_ROUTE_TO_BLIP fun(i0: integer, blip: integer, b2: boolean, b3: boolean)
 ---@field _IS_STORED_ROUTE_TO_COORD fun(i0: integer, coords: Vector3, b2: boolean, b3: boolean)
 ---@field _IS_STORY_CHARACTER_TEMPERAMENT_HIGH fun(storyCharacter: integer|string)
 ---@field _IS_STORY_CHARACTER_TEMPERAMENT_LOW fun(storyCharacter: integer|string)
@@ -34762,16 +34764,16 @@ function Native_Population._FIND_AMBIENT_SPAWN_GROUP_AT_COORDS(coords, b1) end
 
 ---_FIND_AMBIENT_SPAWN_GROUP_ENTRY_AT_COORDS `0xA329CEFA3BB3FA7B`. Name known: traced. [Reference](docs/natives/POPULATION.md)
 ---@param coords Vector3 Vector3
----@param i1 integer int
----@param i2 integer int
+---@param spawnGroup integer int
+---@param entry integer int
 ---@return integer # int
-function Native_Population._FIND_AMBIENT_SPAWN_GROUP_ENTRY_AT_COORDS(coords, i1, i2) end
+function Native_Population._FIND_AMBIENT_SPAWN_GROUP_ENTRY_AT_COORDS(coords, spawnGroup, entry) end
 
 ---_FIND_AMBIENT_SPAWN_GROUP_ITEM_AT_COORDS `0xA3C873D702F76FFD`. Name known: traced. [Reference](docs/natives/POPULATION.md)
 ---@param coords Vector3 Vector3
----@param i1 integer int
+---@param spawnGroup integer int
 ---@return integer # int
-function Native_Population._FIND_AMBIENT_SPAWN_GROUP_ITEM_AT_COORDS(coords, i1) end
+function Native_Population._FIND_AMBIENT_SPAWN_GROUP_ITEM_AT_COORDS(coords, spawnGroup) end
 
 ---_FIND_AMBIENT_SPAWN_GROUP_OF_VEHICLE `0xEAF13A1328424614`. Name known: traced. [Reference](docs/natives/POPULATION.md)
 ---@param vehicle romevi.native.Entity Vehicle
@@ -34892,8 +34894,8 @@ function Native_Population._SET_PED_SHOULD_IGNORE_AVOIDANCE_VOLUMES(ped, p1) end
 ---@field _ENABLE_AMBIENT_POPULATION_TYPE fun(toggle: boolean, type: integer)
 ---@field _ENABLE_POPULATION_SPAWN_POINT_AT_COORDS fun(coords: Vector3, toggle: boolean)
 ---@field _FIND_AMBIENT_SPAWN_GROUP_AT_COORDS fun(coords: Vector3, b1: boolean)
----@field _FIND_AMBIENT_SPAWN_GROUP_ENTRY_AT_COORDS fun(coords: Vector3, i1: integer, i2: integer)
----@field _FIND_AMBIENT_SPAWN_GROUP_ITEM_AT_COORDS fun(coords: Vector3, i1: integer)
+---@field _FIND_AMBIENT_SPAWN_GROUP_ENTRY_AT_COORDS fun(coords: Vector3, spawnGroup: integer, entry: integer)
+---@field _FIND_AMBIENT_SPAWN_GROUP_ITEM_AT_COORDS fun(coords: Vector3, spawnGroup: integer)
 ---@field _FIND_AMBIENT_SPAWN_GROUP_OF_VEHICLE fun(vehicle: romevi.native.Entity, outSpawnGroup: romevi.native.Out)
 ---@field _FIND_CLOSEST_AMBIENT_SPAWN_GROUP fun(coords: Vector3, radius: number, b2: boolean)
 ---@field _FORCE_POPULATION_REFRESH fun(i0: integer)
@@ -34945,9 +34947,9 @@ function Native_Propset._GET_ENTITIES_FROM_PROP_SET(propSet, itemSet, model, p3,
 
 ---_GET_VEHICLE_PROP_SET `0x9FD7FC1A31D53290`. Name known: traced. [Reference](docs/natives/PROPSET.md)
 ---@param vehicle romevi.native.Entity Vehicle
----@param i1 integer int
+---@param scope integer int
 ---@return romevi.native.Handle? # Entity
-function Native_Propset._GET_VEHICLE_PROP_SET(vehicle, i1) end
+function Native_Propset._GET_VEHICLE_PROP_SET(vehicle, scope) end
 
 ---_HAS_PROP_SET_LOADED_2 `0xB29582692F6F5410`. Name known: traced. [Reference](docs/natives/PROPSET.md)
 ---@param hash integer|string Hash
@@ -34965,7 +34967,7 @@ function Native_Propset._REQUEST_PROP_SET_2(hash) end
 ---@field _ARE_VEHICLE_PROP_SETS_LOADED fun(vehicle: romevi.native.Entity)
 ---@field _DELETE_PROP_SET fun(propSet: romevi.native.Entity, p1: boolean, unused3: boolean)
 ---@field _GET_ENTITIES_FROM_PROP_SET fun(propSet: romevi.native.Entity, itemSet: integer, model: integer, p3: boolean, p4: boolean)
----@field _GET_VEHICLE_PROP_SET fun(vehicle: romevi.native.Entity, i1: integer)
+---@field _GET_VEHICLE_PROP_SET fun(vehicle: romevi.native.Entity, scope: integer)
 ---@field _HAS_PROP_SET_LOADED_2 fun(hash: integer|string)
 ---@field _REQUEST_PROP_SET_2 fun(hash: integer|string)
 
@@ -35302,8 +35304,8 @@ function Native_Script._EVICT_IPL_HASH(ipl) end
 
 ---_FACTION_COMPOUND_METRIC_RESET `0xA1CFFEF1A3F42846`. Name known: traced. [Reference](docs/natives/SCRIPT.md)
 ---@param faction integer int
----@param i1 integer int
-function Native_Script._FACTION_COMPOUND_METRIC_RESET(faction, i1) end
+---@param compound integer int
+function Native_Script._FACTION_COMPOUND_METRIC_RESET(faction, compound) end
 
 ---_FIND_SCRIPT_HANDLER `0xCF43114C7FD28FEB`. Name known: traced. [Reference](docs/natives/SCRIPT.md)
 ---@param i0 integer int
@@ -35662,9 +35664,9 @@ function Native_Script._SET_PROGRAM_GUID_FOR_THREAD(thread, entity, i2) end
 function Native_Script._SET_ROBBERY_CONFIG_OVERRIDES(i0, ref1) end
 
 ---_SET_ROBBERY_FLAGS `0xABADDE9E489FCD2A`. Name known: traced. [Reference](docs/natives/SCRIPT.md)
----@param i0 integer int
+---@param siteHash integer|string Hash
 ---@param any1 integer Hash64
-function Native_Script._SET_ROBBERY_FLAGS(i0, any1) end
+function Native_Script._SET_ROBBERY_FLAGS(siteHash, any1) end
 
 ---_SET_ROBBERY_PED_RESPONSE `0xD5E67457C2683A11`. Name known: traced. [Reference](docs/natives/SCRIPT.md)
 ---@param ped romevi.native.Entity Ped
@@ -36242,12 +36244,12 @@ function Native_Script._TAG_GET_TAG_HASHES_OF_ENTITY(entity, tagHash) end
 function Native_Script._TAG_GET_TRAIN(tagHash) end
 
 ---_TAG_GET_TRANSFORM `0x530F84B8F3334ACC`. Name known: vise:proposed. [Reference](docs/natives/SCRIPT.md)
----@param i0 integer int
+---@param nameHash integer int
 ---@param i1 integer int
 ---@param any2 number|boolean|romevi.native.Handle Any
 ---@param any3 number|boolean|romevi.native.Handle Any
 ---@return boolean # BOOL
-function Native_Script._TAG_GET_TRANSFORM(i0, i1, any2, any3) end
+function Native_Script._TAG_GET_TRANSFORM(nameHash, i1, any2, any3) end
 
 ---_TAG_GET_VEHICLE_DATA `0x6D35B9EE98B2FDA3`. Name known: traced. [Reference](docs/natives/SCRIPT.md)
 ---@param tagHash integer|string Hash
@@ -36398,12 +36400,12 @@ function Native_Script._TAG_SET_TRANSFORM(tagHash, transformHash) end
 function Native_Script._TAG_SET_VOLUME(tagHash, volumeHash) end
 
 ---_TAG_TRY_GET_TRANSFORM `0x425D8DB2F85D0FDD`. Name known: vise:proposed. [Reference](docs/natives/SCRIPT.md)
----@param i0 integer int
+---@param nameHash integer|string Hash
 ---@param i1 integer int
 ---@param any2 number|boolean|romevi.native.Handle Any
 ---@param any3 number|boolean|romevi.native.Handle Any
 ---@return boolean # BOOL
-function Native_Script._TAG_TRY_GET_TRANSFORM(i0, i1, any2, any3) end
+function Native_Script._TAG_TRY_GET_TRANSFORM(nameHash, i1, any2, any3) end
 
 ---_TAG_UNREGISTER_SCOPE_LOADED_CALLBACK `0x52BD1C5D435AEB45`. Name known: traced. [Reference](docs/natives/SCRIPT.md)
 function Native_Script._TAG_UNREGISTER_SCOPE_LOADED_CALLBACK() end
@@ -36604,7 +36606,7 @@ function Native_Script._WORLD_STATE_SET_ACTIVE(worldState, active) end
 ---@field _DESTROY_SCRIPT_INSTANCE fun(instance: integer)
 ---@field _DOES_TRACKED_CALLBACK_HAVE_REFS fun(callback: integer)
 ---@field _EVICT_IPL_HASH fun(ipl: number|boolean|romevi.native.Handle)
----@field _FACTION_COMPOUND_METRIC_RESET fun(faction: integer, i1: integer)
+---@field _FACTION_COMPOUND_METRIC_RESET fun(faction: integer, compound: integer)
 ---@field _FIND_SCRIPT_HANDLER fun(i0: integer, any1: romevi.native.Out)
 ---@field _FIND_SCRIPT_HANDLER_THREAD fun(i0: integer)
 ---@field _FIND_SCRIPT_HANDLER_THREADS fun(i0: integer, i1: integer, entity: romevi.native.Entity, any3: number|boolean|romevi.native.Handle)
@@ -36668,7 +36670,7 @@ function Native_Script._WORLD_STATE_SET_ACTIVE(worldState, active) end
 ---@field _SET_PED_ROBBERY_ITEM_TASK fun(entity: romevi.native.Entity, siteHash: integer|string, i2: integer, i3: integer, entity2: romevi.native.Entity)
 ---@field _SET_PROGRAM_GUID_FOR_THREAD fun(thread: integer, entity: romevi.native.Entity, i2: integer)
 ---@field _SET_ROBBERY_CONFIG_OVERRIDES fun(i0: integer, ref1: romevi.native.Out)
----@field _SET_ROBBERY_FLAGS fun(i0: integer, any1: integer)
+---@field _SET_ROBBERY_FLAGS fun(siteHash: integer|string, any1: integer)
 ---@field _SET_ROBBERY_PED_RESPONSE fun(ped: romevi.native.Entity, response: integer)
 ---@field _SET_ROBBERY_SAFE_STATE fun(object: romevi.native.Entity, state: integer|string)
 ---@field _SET_ROBBERY_SITE_STATE fun(robberySite: integer|string, state: integer)
@@ -36763,7 +36765,7 @@ function Native_Script._WORLD_STATE_SET_ACTIVE(worldState, active) end
 ---@field _TAG_GET_TAG_HASHES fun(nameHash: integer|string, tagHash: integer|string)
 ---@field _TAG_GET_TAG_HASHES_OF_ENTITY fun(entity: romevi.native.Entity, tagHash: integer|string)
 ---@field _TAG_GET_TRAIN fun(tagHash: integer|string)
----@field _TAG_GET_TRANSFORM fun(i0: integer, i1: integer, any2: number|boolean|romevi.native.Handle, any3: number|boolean|romevi.native.Handle)
+---@field _TAG_GET_TRANSFORM fun(nameHash: integer, i1: integer, any2: number|boolean|romevi.native.Handle, any3: number|boolean|romevi.native.Handle)
 ---@field _TAG_GET_VEHICLE_DATA fun(tagHash: integer|string, dataHash: integer|string, outData: romevi.native.Out)
 ---@field _TAG_GET_VOLUME_DATA fun(tagHash: integer|string, dataHash: integer|string, outData: romevi.native.Out)
 ---@field _TAG_GET_WEAPON_PICKUP fun(tagHash: integer|string)
@@ -36791,7 +36793,7 @@ function Native_Script._WORLD_STATE_SET_ACTIVE(worldState, active) end
 ---@field _TAG_SET_SCOPE_PED_STATE fun(scope: integer, pedState: integer)
 ---@field _TAG_SET_TRANSFORM fun(tagHash: integer|string, transformHash: integer|string)
 ---@field _TAG_SET_VOLUME fun(tagHash: integer|string, volumeHash: integer|string)
----@field _TAG_TRY_GET_TRANSFORM fun(i0: integer, i1: integer, any2: number|boolean|romevi.native.Handle, any3: number|boolean|romevi.native.Handle)
+---@field _TAG_TRY_GET_TRANSFORM fun(nameHash: integer|string, i1: integer, any2: number|boolean|romevi.native.Handle, any3: number|boolean|romevi.native.Handle)
 ---@field _TAG_UNREGISTER_SCOPE_LOADED_CALLBACK fun()
 ---@field _TAG_UNREGISTER_SCOPE_SPAWNED_CALLBACK fun()
 ---@field _TAG_UPDATE_SCOPE fun(scopeHash: integer|string, nameHash: integer|string, i2: integer)
@@ -37054,9 +37056,9 @@ function Native_Stats._CHAL_DISABLE_GOAL(challengeHash, goalHash, toggle) end
 
 ---_GET_PACKED_STAT_TYPE_3_CODE `0x2942C9D941FA1070`. Name known: traced. [Reference](docs/natives/STATS.md)
 ---@param i0 integer int
----@param i1 integer int
+---@param characterSlot integer int
 ---@return integer # int
-function Native_Stats._GET_PACKED_STAT_TYPE_3_CODE(i0, i1) end
+function Native_Stats._GET_PACKED_STAT_TYPE_3_CODE(i0, characterSlot) end
 
 ---_IS_STAT_TRACKING_ENABLED `0x189AD3A2FDAB671C`. Name known: traced. [Reference](docs/natives/STATS.md)
 ---@return boolean # BOOL
@@ -37459,7 +37461,7 @@ function Native_Stats._STOP_STAT_TRACKING() end
 ---@field _CHAL_BLOCK_PROGRESS fun(toggle: boolean)
 ---@field _CHAL_DISABLE_ALL_GOALS fun(toggle: boolean)
 ---@field _CHAL_DISABLE_GOAL fun(challengeHash: integer|string, goalHash: integer|string, toggle: boolean)
----@field _GET_PACKED_STAT_TYPE_3_CODE fun(i0: integer, i1: integer)
+---@field _GET_PACKED_STAT_TYPE_3_CODE fun(i0: integer, characterSlot: integer)
 ---@field _IS_STAT_TRACKING_ENABLED fun()
 ---@field _PASS_STAT_EVENT fun()
 ---@field _SET_FACTION_TELEMETRY_EVENT fun(event: integer)
@@ -38498,9 +38500,9 @@ function Native_Task.CLEAR_PED_SECONDARY_TASK(ped) end
 
 ---CLEAR_PED_TASKS `0xE9500D321E10C3ED`. Name known: traced. [Reference](docs/natives/TASK.md)
 ---@param ped romevi.native.Entity Ped
----@param p1 boolean BOOL
+---@param resetCrouch boolean BOOL
 ---@param unused3 boolean BOOL
-function Native_Task.CLEAR_PED_TASKS(ped, p1, unused3) end
+function Native_Task.CLEAR_PED_TASKS(ped, resetCrouch, unused3) end
 
 ---CLEAR_PED_TASKS_IMMEDIATELY `0x834CDF67555CB075`. Name known: traced. [Reference](docs/natives/TASK.md)
 ---@param ped romevi.native.Entity Ped
@@ -41018,15 +41020,15 @@ function Native_Task._EXTEND_VEHICLE_TASK_TIMEOUT(vehicle, timeout) end
 
 ---_FACTION_COMPOUND_METRIC_EVENT `0x56AB15273612967B`. Name known: traced. [Reference](docs/natives/TASK.md)
 ---@param i0 integer int
----@param i1 integer int
+---@param compound integer int
 ---@param i2 integer int
-function Native_Task._FACTION_COMPOUND_METRIC_EVENT(i0, i1, i2) end
+function Native_Task._FACTION_COMPOUND_METRIC_EVENT(i0, compound, i2) end
 
 ---_FACTION_COMPOUND_METRIC_UPDATE `0xEC879BE0CF4540DF`. Name known: traced. [Reference](docs/natives/TASK.md)
 ---@param i0 integer int
----@param i1 integer int
+---@param compound integer int
 ---@param i2 integer int
-function Native_Task._FACTION_COMPOUND_METRIC_UPDATE(i0, i1, i2) end
+function Native_Task._FACTION_COMPOUND_METRIC_UPDATE(i0, compound, i2) end
 
 ---_FENCE_STOLEN_VEHICLES_METRIC `0xD718021CFCC036E7`. Name known: traced. [Reference](docs/natives/TASK.md)
 ---@param unused0 integer int
@@ -42552,10 +42554,10 @@ function Native_Task._TASK_VEHICLE_TEMP_ACTION_FOR_VEHICLE(entity, action, durat
 ---@param entity romevi.native.Entity Entity
 ---@param ref1 romevi.native.Out Any*
 ---@param i2 integer int
----@param any3 romevi.native.Out Any*
+---@param inData romevi.native.Out Any*
 ---@param any4 romevi.native.Out Any*
 ---@return boolean # BOOL
-function Native_Task._TASK_VEHICLE_TRANSFER_INVENTORY_ITEM(entity, ref1, i2, any3, any4) end
+function Native_Task._TASK_VEHICLE_TRANSFER_INVENTORY_ITEM(entity, ref1, i2, inData, any4) end
 
 ---_TASK_VEHICLE_WANDER `0x1F53806E0A62C08E`. Name known: traced. [Reference](docs/natives/TASK.md)
 ---@param vehicle romevi.native.Entity Vehicle
@@ -42689,7 +42691,7 @@ function Native_Task._WAYPOINT_RECORDING_SET_TASK_FLAG(ped, toggle) end
 ---@field ASSISTED_MOVEMENT_SET_ROUTE_PROPERTIES fun(route: integer, props: integer)
 ---@field CAN_START_ITEM_INTERACTION fun(ped: romevi.native.Entity, ref1: romevi.native.Out)
 ---@field CLEAR_PED_SECONDARY_TASK fun(ped: romevi.native.Entity)
----@field CLEAR_PED_TASKS fun(ped: romevi.native.Entity, p1: boolean, unused3: boolean)
+---@field CLEAR_PED_TASKS fun(ped: romevi.native.Entity, resetCrouch: boolean, unused3: boolean)
 ---@field CLEAR_PED_TASKS_IMMEDIATELY fun(ped: romevi.native.Entity, p1: boolean, resetCrouch: boolean)
 ---@field CLEAR_SEQUENCE_TASK fun(taskSequenceId: romevi.native.Out)
 ---@field CLOSE_SEQUENCE_TASK fun(taskSequenceId: integer)
@@ -42965,8 +42967,8 @@ function Native_Task._WAYPOINT_RECORDING_SET_TASK_FLAG(ped, toggle) end
 ---@field _ENABLE_PED_CONVERSE_BLOCKED_VOLUMES fun(ped: romevi.native.Entity, volumes: romevi.native.Out)
 ---@field _ENABLE_STAT_TRACKING fun()
 ---@field _EXTEND_VEHICLE_TASK_TIMEOUT fun(vehicle: romevi.native.Entity, timeout: integer)
----@field _FACTION_COMPOUND_METRIC_EVENT fun(i0: integer, i1: integer, i2: integer)
----@field _FACTION_COMPOUND_METRIC_UPDATE fun(i0: integer, i1: integer, i2: integer)
+---@field _FACTION_COMPOUND_METRIC_EVENT fun(i0: integer, compound: integer, i2: integer)
+---@field _FACTION_COMPOUND_METRIC_UPDATE fun(i0: integer, compound: integer, i2: integer)
 ---@field _FENCE_STOLEN_VEHICLES_METRIC fun(unused0: integer)
 ---@field _FIND_CLOSEST_POINT_ON_ROAD fun(any0: romevi.native.Out)
 ---@field _FIND_CLOSEST_VEHICLE_NODE fun(any0: romevi.native.Out)
@@ -43196,7 +43198,7 @@ function Native_Task._WAYPOINT_RECORDING_SET_TASK_FLAG(ped, toggle) end
 ---@field _TASK_VEHICLE_STORAGE_INTERACTION fun(entity: romevi.native.Entity, any1: romevi.native.Out)
 ---@field _TASK_VEHICLE_TEMP_ACTION_ADVANCED fun(entity: romevi.native.Entity, entity2: romevi.native.Entity, action: integer, time: integer, b4: boolean, b5: boolean)
 ---@field _TASK_VEHICLE_TEMP_ACTION_FOR_VEHICLE fun(entity: romevi.native.Entity, action: integer, duration: integer)
----@field _TASK_VEHICLE_TRANSFER_INVENTORY_ITEM fun(entity: romevi.native.Entity, ref1: romevi.native.Out, i2: integer, any3: romevi.native.Out, any4: romevi.native.Out)
+---@field _TASK_VEHICLE_TRANSFER_INVENTORY_ITEM fun(entity: romevi.native.Entity, ref1: romevi.native.Out, i2: integer, inData: romevi.native.Out, any4: romevi.native.Out)
 ---@field _TASK_VEHICLE_WANDER fun(vehicle: romevi.native.Entity, drivingStyle: integer|string)
 ---@field _TASK_WALL_RAPPEL_GET_STATE fun(ped: romevi.native.Entity)
 ---@field _TASK_WANDER_IN_SCRIPT_AREA fun(entity: romevi.native.Entity, area: integer, f2: number, f3: number, b4: boolean)
@@ -46210,10 +46212,10 @@ function Native_Vehicle._EQUIP_VEHICLE_SETUP_FORCED(vehicle, i1, i2, flags) end
 ---_EQUIP_VEHICLE_SETUP_IF_VALID `0x0C9944B00BBAAA5B`. Name known: traced. [Reference](docs/natives/VEHICLE.md)
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param i1 integer int
----@param i2 integer int
+---@param presetHash integer|string Hash
 ---@param flags integer int
 ---@return boolean # BOOL
-function Native_Vehicle._EQUIP_VEHICLE_SETUP_IF_VALID(vehicle, i1, i2, flags) end
+function Native_Vehicle._EQUIP_VEHICLE_SETUP_IF_VALID(vehicle, i1, presetHash, flags) end
 
 ---_FIND_VEHICLE_PART `0x282FA1C2890CEA5F`. Name known: traced. [Reference](docs/natives/VEHICLE.md)
 ---@param vehicle romevi.native.Entity Vehicle
@@ -46405,8 +46407,8 @@ function Native_Vehicle._GET_MODEL_LENGTH_CLASS(modelKey) end
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param slot integer int
 ---@param any2 romevi.native.Out Any*
----@param ref3 romevi.native.Out Any*
-function Native_Vehicle._GET_MOD_ITEMS_FOR_SLOT(vehicle, slot, any2, ref3) end
+---@param outItems romevi.native.Out Any*
+function Native_Vehicle._GET_MOD_ITEMS_FOR_SLOT(vehicle, slot, any2, outItems) end
 
 ---_GET_MOD_ITEMS_IN_SLOT_ON_VEHICLE `0xE51D7285C47A12D1`. Name known: traced. [Reference](docs/natives/VEHICLE.md)
 ---@param vehicle romevi.native.Entity Vehicle
@@ -47967,9 +47969,9 @@ function Native_Vehicle._SET_VEHICLE_PART_GROUP_DAMAGE(entity, group, damage, b3
 ---@param group integer|string Hash
 ---@param state integer|string Hash
 ---@param b3 boolean BOOL
----@param entity2 romevi.native.Entity Entity
+---@param entityKilledBy romevi.native.Entity Entity
 ---@param i5 integer int
-function Native_Vehicle._SET_VEHICLE_PART_GROUP_DAMAGE_STATE(entity, group, state, b3, entity2, i5) end
+function Native_Vehicle._SET_VEHICLE_PART_GROUP_DAMAGE_STATE(entity, group, state, b3, entityKilledBy, i5) end
 
 ---_SET_VEHICLE_PART_MAX_DAMAGE `0xE328B8CEB1FC19FA`. Name known: traced. [Reference](docs/natives/VEHICLE.md)
 ---@param vehicle romevi.native.Entity Vehicle
@@ -48577,7 +48579,7 @@ function Native_Vehicle._UPDATE_KEPT_VEHICLE_STATE(vehicle, i1, b2) end
 ---@field _ENABLE_VEHICLE_GADGET_FLAG fun(vehicle: romevi.native.Entity, flag: integer, toggle: boolean)
 ---@field _ENABLE_VEHICLE_PART_BREAKING fun(vehicle: romevi.native.Entity, i1: integer)
 ---@field _EQUIP_VEHICLE_SETUP_FORCED fun(vehicle: romevi.native.Entity, i1: integer, i2: integer, flags: integer)
----@field _EQUIP_VEHICLE_SETUP_IF_VALID fun(vehicle: romevi.native.Entity, i1: integer, i2: integer, flags: integer)
+---@field _EQUIP_VEHICLE_SETUP_IF_VALID fun(vehicle: romevi.native.Entity, i1: integer, presetHash: integer|string, flags: integer)
 ---@field _FIND_VEHICLE_PART fun(vehicle: romevi.native.Entity, part: integer, outPart: romevi.native.Out)
 ---@field _FLAG_VEHICLE_FOR_DELETION fun(ref0: romevi.native.Out)
 ---@field _FORCE_VEHICLE_DOORS_CLOSED fun(vehicle: romevi.native.Entity)
@@ -48613,7 +48615,7 @@ function Native_Vehicle._UPDATE_KEPT_VEHICLE_STATE(vehicle, i1, b2) end
 ---@field _GET_LIGHTS_STATE fun(vehicle: romevi.native.Entity, i1: integer)
 ---@field _GET_METRO_TRAIN_PROXIMITY_STATE fun()
 ---@field _GET_MODEL_LENGTH_CLASS fun(modelKey: integer|string)
----@field _GET_MOD_ITEMS_FOR_SLOT fun(vehicle: romevi.native.Entity, slot: integer, any2: romevi.native.Out, ref3: romevi.native.Out)
+---@field _GET_MOD_ITEMS_FOR_SLOT fun(vehicle: romevi.native.Entity, slot: integer, any2: romevi.native.Out, outItems: romevi.native.Out)
 ---@field _GET_MOD_ITEMS_IN_SLOT_ON_VEHICLE fun(vehicle: romevi.native.Entity, slot: integer, outItems: romevi.native.Out)
 ---@field _GET_MOD_ITEMS_ON_VEHICLE fun(vehicle: romevi.native.Entity, outItems: romevi.native.Out)
 ---@field _GET_MOD_ITEM_LINKED_ITEMS fun(item: integer, outItems: romevi.native.Out)
@@ -48901,7 +48903,7 @@ function Native_Vehicle._UPDATE_KEPT_VEHICLE_STATE(vehicle, i1, b2) end
 ---@field _SET_VEHICLE_PART_DAMAGE fun(entity: romevi.native.Entity, part: integer, damage: number, b3: boolean, b4: boolean, entity2: romevi.native.Entity, i6: integer)
 ---@field _SET_VEHICLE_PART_DAMAGE_STATE fun(entity: romevi.native.Entity, part: integer, state: integer|string, b3: boolean, entity2: romevi.native.Entity, i5: integer)
 ---@field _SET_VEHICLE_PART_GROUP_DAMAGE fun(entity: romevi.native.Entity, group: integer|string, damage: number, b3: boolean, b4: boolean, entity2: romevi.native.Entity, i6: integer)
----@field _SET_VEHICLE_PART_GROUP_DAMAGE_STATE fun(entity: romevi.native.Entity, group: integer|string, state: integer|string, b3: boolean, entity2: romevi.native.Entity, i5: integer)
+---@field _SET_VEHICLE_PART_GROUP_DAMAGE_STATE fun(entity: romevi.native.Entity, group: integer|string, state: integer|string, b3: boolean, entityKilledBy: romevi.native.Entity, i5: integer)
 ---@field _SET_VEHICLE_PART_MAX_DAMAGE fun(vehicle: romevi.native.Entity, part: integer, maxDamage: number)
 ---@field _SET_VEHICLE_PART_PARAMETER fun(vehicle: romevi.native.Entity, part: integer|string, parameter: integer|string, value: romevi.native.Out)
 ---@field _SET_VEHICLE_PICKUP_ARM_LOCKED fun(vehicle: romevi.native.Entity, toggle: boolean)
