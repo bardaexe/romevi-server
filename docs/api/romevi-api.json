@@ -29203,7 +29203,7 @@
   "natives": {
     "source": "crates/romevi-natives/data/natives.tsv",
     "count": 6829,
-    "callable": 6809,
+    "callable": 6817,
     "fully_documented_rule": "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs (named, not refused), and every parameter and the result have a known type (no `Any`) and a real name (not a placeholder such as `p3`, `any0`, `b1` or `entity2`).",
     "fully_documented": 830,
     "refused_names": [
@@ -32319,41 +32319,6 @@
         "examples": []
       },
       {
-        "id": "ref:native/_0x94CF96E6CE45C1FD",
-        "name": "_0x94CF96E6CE45C1FD",
-        "namespace": "AUDIO",
-        "domain": "Audio",
-        "hash": "0x94CF96E6CE45C1FD",
-        "params": [],
-        "returns": "int",
-        "confidence": "unnamed",
-        "aliases": [],
-        "refused": "unnamed",
-        "fully_documented": false,
-        "docs_page": "docs/natives/AUDIO.md",
-        "examples": []
-      },
-      {
-        "id": "ref:native/_0xBE5C23272279A9D1",
-        "name": "_0xBE5C23272279A9D1",
-        "namespace": "AUDIO",
-        "domain": "Audio",
-        "hash": "0xBE5C23272279A9D1",
-        "params": [
-          {
-            "name": "i0",
-            "type": "int"
-          }
-        ],
-        "returns": "BOOL",
-        "confidence": "unnamed",
-        "aliases": [],
-        "refused": "unnamed",
-        "fully_documented": false,
-        "docs_page": "docs/natives/AUDIO.md",
-        "examples": []
-      },
-      {
         "id": "ref:native/_ADD_BLACKBOARD_BOOL",
         "name": "_ADD_BLACKBOARD_BOOL",
         "namespace": "AUDIO",
@@ -34503,6 +34468,21 @@
         "examples": []
       },
       {
+        "id": "ref:native/_GET_ACTIVE_RADIO_GENRE",
+        "name": "_GET_ACTIVE_RADIO_GENRE",
+        "namespace": "AUDIO",
+        "domain": "Audio",
+        "hash": "0x94CF96E6CE45C1FD",
+        "params": [],
+        "returns": "Hash",
+        "confidence": "traced-descriptive",
+        "aliases": [],
+        "refused": null,
+        "fully_documented": false,
+        "docs_page": "docs/natives/AUDIO.md",
+        "examples": []
+      },
+      {
         "id": "ref:native/_GET_CURRENT_TRACK_DURATION",
         "name": "_GET_CURRENT_TRACK_DURATION",
         "namespace": "AUDIO",
@@ -35211,6 +35191,26 @@
         "params": [],
         "returns": "BOOL",
         "confidence": "vise:proposed",
+        "aliases": [],
+        "refused": null,
+        "fully_documented": false,
+        "docs_page": "docs/natives/AUDIO.md",
+        "examples": []
+      },
+      {
+        "id": "ref:native/_IS_DISPLAY_MEDIA_FLAG_SET",
+        "name": "_IS_DISPLAY_MEDIA_FLAG_SET",
+        "namespace": "AUDIO",
+        "domain": "Audio",
+        "hash": "0xBE5C23272279A9D1",
+        "params": [
+          {
+            "name": "media",
+            "type": "Hash"
+          }
+        ],
+        "returns": "BOOL",
+        "confidence": "traced-descriptive",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -79980,26 +79980,6 @@
         "examples": []
       },
       {
-        "id": "ref:native/_0x37A6A63FE57FA549",
-        "name": "_0x37A6A63FE57FA549",
-        "namespace": "MISC",
-        "domain": "Misc",
-        "hash": "0x37A6A63FE57FA549",
-        "params": [
-          {
-            "name": "b0",
-            "type": "BOOL"
-          }
-        ],
-        "returns": "void",
-        "confidence": "unnamed",
-        "aliases": [],
-        "refused": "unnamed",
-        "fully_documented": false,
-        "docs_page": "docs/natives/MISC.md",
-        "examples": []
-      },
-      {
         "id": "ref:native/_ACTIVATE_SCRIPT_AREA",
         "name": "_ACTIVATE_SCRIPT_AREA",
         "namespace": "MISC",
@@ -82442,7 +82422,7 @@
         "hash": "0xA490361132B4E30A",
         "params": [
           {
-            "name": "i0",
+            "name": "collection",
             "type": "int"
           },
           {
@@ -82458,18 +82438,18 @@
             "type": "BOOL"
           },
           {
-            "name": "any4",
+            "name": "wait",
             "type": "Any"
           },
           {
-            "name": "i5",
+            "name": "waitSlot",
             "type": "int"
           }
         ],
         "returns": "Any",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -91575,6 +91555,26 @@
         "examples": []
       },
       {
+        "id": "ref:native/_SET_MISC_GLOBAL_SWITCH",
+        "name": "_SET_MISC_GLOBAL_SWITCH",
+        "namespace": "MISC",
+        "domain": "Misc",
+        "hash": "0x37A6A63FE57FA549",
+        "params": [
+          {
+            "name": "value",
+            "type": "BOOL"
+          }
+        ],
+        "returns": "void",
+        "confidence": "traced-descriptive",
+        "aliases": [],
+        "refused": null,
+        "fully_documented": false,
+        "docs_page": "docs/natives/MISC.md",
+        "examples": []
+      },
+      {
         "id": "ref:native/_SET_PED_TRANSITION_DEEPLINK_CONSUMED",
         "name": "_SET_PED_TRANSITION_DEEPLINK_CONSUMED",
         "namespace": "MISC",
@@ -99109,30 +99109,6 @@
         "examples": []
       },
       {
-        "id": "ref:native/_0x72B6A7519D066200",
-        "name": "_0x72B6A7519D066200",
-        "namespace": "OBJECT",
-        "domain": "Object",
-        "hash": "0x72B6A7519D066200",
-        "params": [
-          {
-            "name": "entity0",
-            "type": "Entity"
-          },
-          {
-            "name": "b1",
-            "type": "BOOL"
-          }
-        ],
-        "returns": "void",
-        "confidence": "unnamed",
-        "aliases": [],
-        "refused": "unnamed",
-        "fully_documented": false,
-        "docs_page": "docs/natives/OBJECT.md",
-        "examples": []
-      },
-      {
         "id": "ref:native/_ACTIVATE_OBJECT_BUOYANCY",
         "name": "_ACTIVATE_OBJECT_BUOYANCY",
         "namespace": "OBJECT",
@@ -102245,6 +102221,30 @@
         ],
         "returns": "void",
         "confidence": "vise:proposed",
+        "aliases": [],
+        "refused": null,
+        "fully_documented": false,
+        "docs_page": "docs/natives/OBJECT.md",
+        "examples": []
+      },
+      {
+        "id": "ref:native/_SET_PICKUP_FLAG_46",
+        "name": "_SET_PICKUP_FLAG_46",
+        "namespace": "OBJECT",
+        "domain": "Object",
+        "hash": "0x72B6A7519D066200",
+        "params": [
+          {
+            "name": "pickup",
+            "type": "Entity"
+          },
+          {
+            "name": "value",
+            "type": "BOOL"
+          }
+        ],
+        "returns": "void",
+        "confidence": "traced-descriptive",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -113187,26 +113187,6 @@
         ]
       },
       {
-        "id": "ref:native/_0xD694CD2B5ED980B4",
-        "name": "_0xD694CD2B5ED980B4",
-        "namespace": "PED",
-        "domain": "Ped",
-        "hash": "0xD694CD2B5ED980B4",
-        "params": [
-          {
-            "name": "ped0",
-            "type": "Ped"
-          }
-        ],
-        "returns": "int",
-        "confidence": "unnamed",
-        "aliases": [],
-        "refused": "unnamed",
-        "fully_documented": false,
-        "docs_page": "docs/natives/PED.md",
-        "examples": []
-      },
-      {
         "id": "ref:native/_ADD_ALWAYS_TRACKED_PED",
         "name": "_ADD_ALWAYS_TRACKED_PED",
         "namespace": "PED",
@@ -117981,6 +117961,26 @@
         ],
         "returns": "int",
         "confidence": "vise:proposed",
+        "aliases": [],
+        "refused": null,
+        "fully_documented": false,
+        "docs_page": "docs/natives/PED.md",
+        "examples": []
+      },
+      {
+        "id": "ref:native/_GET_PED_VALUE_ALWAYS_ZERO",
+        "name": "_GET_PED_VALUE_ALWAYS_ZERO",
+        "namespace": "PED",
+        "domain": "Ped",
+        "hash": "0xD694CD2B5ED980B4",
+        "params": [
+          {
+            "name": "ped",
+            "type": "Ped"
+          }
+        ],
+        "returns": "int",
+        "confidence": "traced-descriptive",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -132031,62 +132031,6 @@
         "examples": []
       },
       {
-        "id": "ref:native/_0xB916583434FD0762",
-        "name": "_0xB916583434FD0762",
-        "namespace": "PLAYER",
-        "domain": "Player",
-        "hash": "0xB916583434FD0762",
-        "params": [
-          {
-            "name": "i0",
-            "type": "int"
-          },
-          {
-            "name": "f1",
-            "type": "float"
-          }
-        ],
-        "returns": "void",
-        "confidence": "unnamed",
-        "aliases": [],
-        "refused": "unnamed",
-        "fully_documented": false,
-        "docs_page": "docs/natives/PLAYER.md",
-        "examples": []
-      },
-      {
-        "id": "ref:native/_0xF4F8302A9720DDC6",
-        "name": "_0xF4F8302A9720DDC6",
-        "namespace": "PLAYER",
-        "domain": "Player",
-        "hash": "0xF4F8302A9720DDC6",
-        "params": [
-          {
-            "name": "i0",
-            "type": "int"
-          },
-          {
-            "name": "ped1",
-            "type": "Ped"
-          },
-          {
-            "name": "b2",
-            "type": "BOOL"
-          },
-          {
-            "name": "b3",
-            "type": "BOOL"
-          }
-        ],
-        "returns": "void",
-        "confidence": "unnamed",
-        "aliases": [],
-        "refused": "unnamed",
-        "fully_documented": false,
-        "docs_page": "docs/natives/PLAYER.md",
-        "examples": []
-      },
-      {
         "id": "ref:native/_ADD_AMBIENT_BLOCKING_SPHERE",
         "name": "_ADD_AMBIENT_BLOCKING_SPHERE",
         "namespace": "PLAYER",
@@ -138717,18 +138661,18 @@
             "type": "BOOL"
           },
           {
-            "name": "any4",
+            "name": "wait",
             "type": "Any"
           },
           {
-            "name": "i5",
+            "name": "waitSlot",
             "type": "int"
           }
         ],
         "returns": "Any",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -138853,18 +138797,18 @@
             "type": "BOOL"
           },
           {
-            "name": "any3",
+            "name": "wait",
             "type": "Any"
           },
           {
-            "name": "i4",
+            "name": "waitSlot",
             "type": "int"
           }
         ],
         "returns": "Any",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -141083,6 +141027,38 @@
         "examples": []
       },
       {
+        "id": "ref:native/_SET_PED_TAGGED_SCRIPT_OPTIONS",
+        "name": "_SET_PED_TAGGED_SCRIPT_OPTIONS",
+        "namespace": "PLAYER",
+        "domain": "Player",
+        "hash": "0xF4F8302A9720DDC6",
+        "params": [
+          {
+            "name": "id",
+            "type": "int"
+          },
+          {
+            "name": "ped",
+            "type": "Ped"
+          },
+          {
+            "name": "option1",
+            "type": "BOOL"
+          },
+          {
+            "name": "option2",
+            "type": "BOOL"
+          }
+        ],
+        "returns": "void",
+        "confidence": "traced-descriptive",
+        "aliases": [],
+        "refused": null,
+        "fully_documented": false,
+        "docs_page": "docs/natives/PLAYER.md",
+        "examples": []
+      },
+      {
         "id": "ref:native/_SET_PERSCHAR_RELATIONSHIP_SCORE",
         "name": "_SET_PERSCHAR_RELATIONSHIP_SCORE",
         "namespace": "PLAYER",
@@ -142093,6 +142069,30 @@
         ],
         "returns": "void",
         "confidence": "vise:proposed",
+        "aliases": [],
+        "refused": null,
+        "fully_documented": false,
+        "docs_page": "docs/natives/PLAYER.md",
+        "examples": []
+      },
+      {
+        "id": "ref:native/_SET_PLAYER_INFO_FLOAT",
+        "name": "_SET_PLAYER_INFO_FLOAT",
+        "namespace": "PLAYER",
+        "domain": "Player",
+        "hash": "0xB916583434FD0762",
+        "params": [
+          {
+            "name": "player",
+            "type": "int"
+          },
+          {
+            "name": "value",
+            "type": "float"
+          }
+        ],
+        "returns": "void",
+        "confidence": "traced-descriptive",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -156308,21 +156308,6 @@
         "examples": []
       },
       {
-        "id": "ref:native/_0x0027EED4D15D9B32",
-        "name": "_0x0027EED4D15D9B32",
-        "namespace": "STREAMING",
-        "domain": "Streaming",
-        "hash": "0x0027EED4D15D9B32",
-        "params": [],
-        "returns": "void",
-        "confidence": "unnamed",
-        "aliases": [],
-        "refused": "unnamed",
-        "fully_documented": false,
-        "docs_page": "docs/natives/STREAMING.md",
-        "examples": []
-      },
-      {
         "id": "ref:native/_CLAIM_FORCED_EVENT_PROP",
         "name": "_CLAIM_FORCED_EVENT_PROP",
         "namespace": "STREAMING",
@@ -157380,6 +157365,21 @@
         ],
         "returns": "BOOL",
         "confidence": "vise:proposed",
+        "aliases": [],
+        "refused": null,
+        "fully_documented": false,
+        "docs_page": "docs/natives/STREAMING.md",
+        "examples": []
+      },
+      {
+        "id": "ref:native/_RELEASE_THIS_SCRIPT_STREAMING_STATE",
+        "name": "_RELEASE_THIS_SCRIPT_STREAMING_STATE",
+        "namespace": "STREAMING",
+        "domain": "Streaming",
+        "hash": "0x0027EED4D15D9B32",
+        "params": [],
+        "returns": "void",
+        "confidence": "traced-descriptive",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -165971,26 +165971,6 @@
         "examples": []
       },
       {
-        "id": "ref:native/_0x6C140CF048131153",
-        "name": "_0x6C140CF048131153",
-        "namespace": "TASK",
-        "domain": "Task",
-        "hash": "0x6C140CF048131153",
-        "params": [
-          {
-            "name": "vehicle0",
-            "type": "Vehicle"
-          }
-        ],
-        "returns": "void",
-        "confidence": "unnamed",
-        "aliases": [],
-        "refused": "unnamed",
-        "fully_documented": false,
-        "docs_page": "docs/natives/TASK.md",
-        "examples": []
-      },
-      {
         "id": "ref:native/_ADD_FLEE_TARGET_COORDS",
         "name": "_ADD_FLEE_TARGET_COORDS",
         "namespace": "TASK",
@@ -169754,6 +169734,26 @@
         ],
         "returns": "void",
         "confidence": "vise:proposed",
+        "aliases": [],
+        "refused": null,
+        "fully_documented": false,
+        "docs_page": "docs/natives/TASK.md",
+        "examples": []
+      },
+      {
+        "id": "ref:native/_RESET_VEHICLE_TASK_COMPONENT",
+        "name": "_RESET_VEHICLE_TASK_COMPONENT",
+        "namespace": "TASK",
+        "domain": "Task",
+        "hash": "0x6C140CF048131153",
+        "params": [
+          {
+            "name": "vehicle",
+            "type": "Vehicle"
+          }
+        ],
+        "returns": "void",
+        "confidence": "traced-descriptive",
         "aliases": [],
         "refused": null,
         "fully_documented": false,
@@ -183304,54 +183304,6 @@
         "examples": []
       },
       {
-        "id": "ref:native/_0x7DC679BC88D6D0F1",
-        "name": "_0x7DC679BC88D6D0F1",
-        "namespace": "VEHICLE",
-        "domain": "Vehicle",
-        "hash": "0x7DC679BC88D6D0F1",
-        "params": [
-          {
-            "name": "vehicle0",
-            "type": "Vehicle"
-          },
-          {
-            "name": "b1",
-            "type": "BOOL"
-          }
-        ],
-        "returns": "void",
-        "confidence": "unnamed",
-        "aliases": [],
-        "refused": "unnamed",
-        "fully_documented": false,
-        "docs_page": "docs/natives/VEHICLE.md",
-        "examples": []
-      },
-      {
-        "id": "ref:native/_0xA6EC0A6FABFA920B",
-        "name": "_0xA6EC0A6FABFA920B",
-        "namespace": "VEHICLE",
-        "domain": "Vehicle",
-        "hash": "0xA6EC0A6FABFA920B",
-        "params": [
-          {
-            "name": "vehicle0",
-            "type": "Vehicle"
-          },
-          {
-            "name": "b1",
-            "type": "BOOL"
-          }
-        ],
-        "returns": "void",
-        "confidence": "unnamed",
-        "aliases": [],
-        "refused": "unnamed",
-        "fully_documented": false,
-        "docs_page": "docs/natives/VEHICLE.md",
-        "examples": []
-      },
-      {
         "id": "ref:native/_ACTIVATE_VEHICLE_FLAG_OVERRIDE",
         "name": "_ACTIVATE_VEHICLE_FLAG_OVERRIDE",
         "namespace": "VEHICLE",
@@ -191664,6 +191616,30 @@
         "examples": []
       },
       {
+        "id": "ref:native/_SET_VEHICLE_CONTROL_INPUT_FLAG",
+        "name": "_SET_VEHICLE_CONTROL_INPUT_FLAG",
+        "namespace": "VEHICLE",
+        "domain": "Vehicle",
+        "hash": "0x7DC679BC88D6D0F1",
+        "params": [
+          {
+            "name": "vehicle",
+            "type": "Vehicle"
+          },
+          {
+            "name": "value",
+            "type": "BOOL"
+          }
+        ],
+        "returns": "void",
+        "confidence": "traced-descriptive",
+        "aliases": [],
+        "refused": null,
+        "fully_documented": false,
+        "docs_page": "docs/natives/VEHICLE.md",
+        "examples": []
+      },
+      {
         "id": "ref:native/_SET_VEHICLE_CONTROL_INPUT_FLOAT",
         "name": "_SET_VEHICLE_CONTROL_INPUT_FLOAT",
         "namespace": "VEHICLE",
@@ -192565,6 +192541,30 @@
         ],
         "returns": "void",
         "confidence": "vise:proposed",
+        "aliases": [],
+        "refused": null,
+        "fully_documented": false,
+        "docs_page": "docs/natives/VEHICLE.md",
+        "examples": []
+      },
+      {
+        "id": "ref:native/_SET_VEHICLE_PICK_UP_ROPE_FLAG",
+        "name": "_SET_VEHICLE_PICK_UP_ROPE_FLAG",
+        "namespace": "VEHICLE",
+        "domain": "Vehicle",
+        "hash": "0xA6EC0A6FABFA920B",
+        "params": [
+          {
+            "name": "vehicle",
+            "type": "Vehicle"
+          },
+          {
+            "name": "value",
+            "type": "BOOL"
+          }
+        ],
+        "returns": "void",
+        "confidence": "traced-descriptive",
         "aliases": [],
         "refused": null,
         "fully_documented": false,

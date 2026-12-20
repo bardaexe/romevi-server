@@ -60,9 +60,11 @@ front always tells them apart.
   yet (4,926 of them today). The underscore is part of the name. When a name is proven, the old
   name stops working, and the release notes list it; the old name stays findable in search.
 - A native's older names (aliases) are for search only. They cannot be called.
-- A native without a name cannot be called (11 today), and neither can three others: the two
-  that crash the game on purpose, and `_REMOVE_CONFLICTING_OUTFIT_COLLECTION_ITEMS`, which takes
-  a script array that a script cannot give.
+- A native without a name cannot be called (none today: the last were given names that say what
+  they do, and their reference entries say `traced-descriptive`). Twelve are refused: the two that
+  crash the game on purpose, `_REMOVE_CONFLICTING_OUTFIT_COLLECTION_ITEMS`, which takes a script
+  array that a script cannot give, and nine outfit natives that wait for a game script's answer,
+  which a resource cannot give either.
 - A name that is built at run time is indexed, and what that gives is called as usual:
   `Native.Ped[name]` in an in-game function, `player.Native.Ped[name]` on the server.
 - A wrong name is an error that helps: `Native.Ped has no SET_PED_ARMOR. Did you mean

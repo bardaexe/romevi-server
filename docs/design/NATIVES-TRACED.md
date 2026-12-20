@@ -14,9 +14,13 @@ which vicehook made objects and gave weapons in the game. [What the game must
 confirm](#what-the-game-must-confirm) lists what is left.
 
 **Regenerating the table.** `tools/natives/generate.py` rebuilds `natives.tsv` from its
-sources and would drop these fixes. Give the fixes to the sources first, or apply them again
-after regenerating. The docs under `docs/natives/` were regenerated from the edited table with
-`generate.write_docs`.
+sources, then applies its `CORRECTIONS` and `tools/natives/traced.tsv`: one row a native whose
+handler was read (its name, confidence, result, parameters and flags; an empty field keeps the
+sources'). `python tools/natives/generate.py --table-only` applies `traced.tsv` to the table as
+it is and rewrites `docs/natives/`, for when the sources are not at hand. A row's confidence
+`traced` means its cells were read in the handler (the name stays the sources'; a leading `_`
+still marks it unproven); `traced-descriptive` means the native had no name and the name given
+says what the handler was seen doing, nothing more.
 
 ## How a handler reads its cells
 
@@ -441,3 +445,32 @@ were not read again.
   whether `_REMOVE_OUTFIT_KIT_FROM_PED` takes a piece off the player's own person and whether the
   next skin puts it back; `_IS_PED_WEARING_ITEM_IN_CATEGORY` for a category the person wears and
   one they do not; what `CLEAR_PED_DECORATIONS` takes off a tattooed skin.
+
+## The unnamed natives
+
+The table's last 11 natives without a name (2026-12-20). No string, script name or earlier
+title proves a name for any of them, so each has a descriptive one (`traced-descriptive`) that
+says what its handler does. Their cells were already typed right; the names of the parameters
+are new. None of it has run in the game yet.
+
+| Native | Handler | What it does | Signature now |
+|---|---|---|---|
+| `0x94CF96E6CE45C1FD` | `+0x4BF4810` -> `+0x4C07F70` | an object from a global (`+0x4FD4560`), its radio component (`+0x1C0`) asked for its genre by `+0x245C070` (the function `_GET_ENTITY_RADIO_GENRE` uses); `0x52286504` when there is none | `Hash _GET_ACTIVE_RADIO_GENRE()` |
+| `0xBE5C23272279A9D1` | `+0x4BF5660` -> `+0x2F050F0` | the dword looked up in a hash map of 16-byte entries (the lookup `_TRY_GET_MATCHING_DISPLAY_MEDIA_WITH_FILTER` also reaches); the entry's record `+0x18`, a byte; false when not found | `BOOL _IS_DISPLAY_MEDIA_FLAG_SET(Hash media)` |
+| `0x37A6A63FE57FA549` | `+0x3E90DF0` -> `+0x3E95DE0` | a BOOL (`setne`) stored in one global byte when it differs; what reads the byte was not traced | `void _SET_MISC_GLOBAL_SWITCH(BOOL value)` |
+| `0x72B6A7519D066200` | `+0x4C17870` -> `+0x4C191D0` | the entity as a pickup (`+0x58979E0`, else the object `+0x59AC220`), then bit 46 of the pickup's flags set or cleared by `+0x1B6FBE0`, the setter of `BLOCK_PICKUP_FROM_PLAYER_COLLECTION` (bit 43), `SET_PICKUP_HIDDEN_WHEN_UNCOLLECTABLE` (22), `_SET_ENTITY_FLAG_PICKUP_PLACED` (56) and `_SET_ENTITY_PICKUP_REGISTERED` (20) | `void _SET_PICKUP_FLAG_46(Entity pickup, BOOL value)` |
+| `0xD694CD2B5ED980B4` | `+0x4BD0190` | resolves the ped (`+0x526E340`) and writes 0 to the result whatever it finds | `int _GET_PED_VALUE_ALWAYS_ZERO(Ped ped)` |
+| `0xB916583434FD0762` | `+0x4509060` -> `+0x450F890` | cell 0 read as a byte, the player (`+0x4B0330`: 0 the local player); when its ped passes `+0x4E52850`, the float goes to `+0xCA4` of the record at the player's `+0x10A8` | `void _SET_PLAYER_INFO_FLOAT(int player, float value)` |
+| `0xF4F8302A9720DDC6` | `+0x445C5A0` -> `+0x4488250` | the ped resolved; a record `{0xE7A8CDF1, byte, byte}` of the two BOOLs (the tag the no-collision list's entries carry) handed with the dword and the ped to `+0x2DE6450` | `void _SET_PED_TAGGED_SCRIPT_OPTIONS(int id, Ped ped, BOOL option1, BOOL option2)` |
+| `0x0027EED4D15D9B32` | `+0x44608F0` -> `+0x44821C0` -> `+0x2761320` | the calling script thread's id (`+0x4F61E80`); when a global flag's bit 3 is set and the global owner id is that thread's, a global dword is set to 0 | `void _RELEASE_THIS_SCRIPT_STREAMING_STATE()` |
+| `0x6C140CF048131153` | `+0x44BD890` -> `+0x5E53820` | the vehicle (`+0xD35050`), its task component (`+0x4FE39F0`, the one the drive-task natives use), handed to `+0x3797B0` | `void _RESET_VEHICLE_TASK_COMPONENT(Vehicle vehicle)` |
+| `0x7DC679BC88D6D0F1` | `+0x4A920F0` -> `+0x4A9ED50` -> `+0x3D1F540` | the vehicle's control-input component (`+0x4EC2D10`, the one `_SET_VEHICLE_CONTROL_INPUT_ENABLED` uses): bit 1 of `+0xFC` set to the BOOL; when true, `+0x5299B00(component, 0)` | `void _SET_VEHICLE_CONTROL_INPUT_FLAG(Vehicle vehicle, BOOL value)` |
+| `0xA6EC0A6FABFA920B` | `+0x4A91910` -> `+0x4A9F800` -> `+0x389DD90` | the vehicle's pick-up rope component (`+0x4E4F2E0`, the cargobob and tow truck natives'): when it holds a rope (`+0xD8`) and bit 2 of `+0x121` is set, the BOOL to the rope's `+0x286` | `void _SET_VEHICLE_PICK_UP_ROPE_FLAG(Vehicle vehicle, BOOL value)` |
+
+Three more natives take a game script's wait (the last two cells, as the six of
+[Appearance](#appearance)) and are refused: `_FILL_OUTFIT_COLLECTION_WITH_FILTER_ASYNC`
+`0xA490361132B4E30A` (`+0x3E841C0` -> `+0x3EB4230`), `_REQUEST_OUTFIT_FOR_BODY_TYPE_FROM_KIT`
+`0x3917CCB414B4228D` (`+0x3E8F500` -> `+0x3E99700`) and `_REQUEST_OUTFIT_HASH_FOR_BODY_TYPE`
+`0xAC4EF8F92E5C040C` (`+0x3E8F6B0` -> `+0x3E97F80`). They were found by reading every handler
+and the functions it calls three levels down for the wait (`+0x1C17700`, `+0x5DC2E70`); the
+search finds the six refused before and no others.

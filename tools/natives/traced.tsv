@@ -1,0 +1,16 @@
+# Natives whose handlers were read in this build (docs/design/NATIVES-TRACED.md). Read by generate.py.
+# hash	name	confidence	return	parameters	flags
+94CF96E6CE45C1FD	_GET_ACTIVE_RADIO_GENRE	traced-descriptive	Hash		
+BE5C23272279A9D1	_IS_DISPLAY_MEDIA_FLAG_SET	traced-descriptive		media:Hash	
+37A6A63FE57FA549	_SET_MISC_GLOBAL_SWITCH	traced-descriptive		value:BOOL	
+72B6A7519D066200	_SET_PICKUP_FLAG_46	traced-descriptive		pickup:Entity,value:BOOL	
+D694CD2B5ED980B4	_GET_PED_VALUE_ALWAYS_ZERO	traced-descriptive		ped:Ped	
+B916583434FD0762	_SET_PLAYER_INFO_FLOAT	traced-descriptive		player:int,value:float	
+F4F8302A9720DDC6	_SET_PED_TAGGED_SCRIPT_OPTIONS	traced-descriptive		id:int,ped:Ped,option1:BOOL,option2:BOOL	
+0027EED4D15D9B32	_RELEASE_THIS_SCRIPT_STREAMING_STATE	traced-descriptive			
+6C140CF048131153	_RESET_VEHICLE_TASK_COMPONENT	traced-descriptive		vehicle:Vehicle	
+7DC679BC88D6D0F1	_SET_VEHICLE_CONTROL_INPUT_FLAG	traced-descriptive		vehicle:Vehicle,value:BOOL	
+A6EC0A6FABFA920B	_SET_VEHICLE_PICK_UP_ROPE_FLAG	traced-descriptive		vehicle:Vehicle,value:BOOL	
+A490361132B4E30A		traced		collection:int,any1:Any,any2:Any,b3:BOOL,wait:Any,waitSlot:int	deny
+3917CCB414B4228D		traced		i0:int,i1:int,i2:int,b3:BOOL,wait:Any,waitSlot:int	deny
+AC4EF8F92E5C040C		traced		i0:int,i1:int,b2:BOOL,wait:Any,waitSlot:int	deny

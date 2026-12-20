@@ -208,6 +208,90 @@ def correct(natives):
             native["deny"] = True
 
 
+# Natives whose handlers were read in this build, one row each (docs/design/NATIVES-TRACED.md):
+# hash, then the name, confidence, return, parameters and flags as the table writes them. An
+# empty field keeps what the sources say; `-` in flags clears a `deny`. Applied after CORRECTIONS.
+TRACED = Path(__file__).resolve().parent / "traced.tsv"
+TRACED_FIELDS = ("name", "confidence", "returns", "parameters", "flags")
+
+
+def load_traced():
+    rows = {}
+    if not TRACED.exists():
+        return rows
+    for line in TRACED.read_text(encoding="utf-8").splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        fields = line.split("\t")
+        if len(fields) != 1 + len(TRACED_FIELDS):
+            sys.exit(f"traced.tsv: {fields[0]}: {1 + len(TRACED_FIELDS)} columns are expected")
+        key = int(fields[0], 16)
+        if key in rows:
+            sys.exit(f"traced.tsv: 0x{key:016X} is there twice")
+        rows[key] = dict(zip(TRACED_FIELDS, fields[1:]))
+    return rows
+
+
+def parse_parameters(text):
+    return [tuple(p.split(":", 1)) for p in text.split(",") if p]
+
+
+def apply_traced(natives):
+    """Give the read handlers' names, confidences, results, parameters and flags to the table."""
+    for key, row in load_traced().items():
+        native = natives.get(key)
+        if native is None:
+            sys.exit(f"traced.tsv: 0x{key:016X} is not in the table")
+        if row["parameters"]:
+            new = parse_parameters(row["parameters"])
+            if sum(cells(kind) for _, kind in new) != sum(cells(kind) for _, kind in native["parameters"]):
+                sys.exit(f"traced.tsv: {native['name']}: the parameters do not add up to its argument cells")
+            native["parameters"] = new
+        if row["name"]:
+            if not NAME.match(row["name"]):
+                sys.exit(f"traced.tsv: {row['name']}: not a native's name")
+            native["name"] = row["name"]
+        if row["confidence"]:
+            native["confidence"] = row["confidence"]
+        if row["returns"]:
+            native["returns"] = row["returns"]
+        if row["flags"] == "deny":
+            native["deny"] = True
+        elif row["flags"] == "-":
+            native["deny"] = False
+    taken = {}
+    for native in natives.values():
+        for name in [native["name"]] + native["aliases"]:
+            if UNNAMED.match(name):
+                continue
+            if taken.setdefault(squash(name), native["hash"]) != native["hash"]:
+                sys.exit(f"{name}: two natives would answer to this name")
+
+
+def read_table(path):
+    """The table as written, for --table-only: its header lines and its natives."""
+    header, natives = [], {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.startswith("#"):
+            header.append(line)
+            continue
+        if not line:
+            continue
+        h, rva, namespace, name, confidence, returns, parameters, aliases, flags = line.split("\t")
+        natives[int(h, 16)] = {
+            "hash": int(h, 16),
+            "rva": int(rva, 16),
+            "namespace": namespace,
+            "name": name,
+            "confidence": confidence,
+            "returns": returns,
+            "parameters": parse_parameters(parameters),
+            "aliases": [a for a in aliases.split(",") if a],
+            "deny": flags == "deny",
+        }
+    return header, natives
+
+
 def squash(name):
     """How names are compared: SET_ENTITY_HEALTH, SetEntityHealth and _SET_ENTITY_HEALTH are one."""
     return name.replace("_", "").upper()
@@ -218,15 +302,62 @@ def clean(name, index):
     return name or f"arg{index}"
 
 
+def table_only(out, docs):
+    """Apply traced.tsv to the table as it is (its sources not at hand), and rewrite the docs."""
+    header, natives = read_table(out)
+    # The refused earlier names, as the last full generation listed them.
+    by_name = {n["name"]: n for n in natives.values()}
+    refused = []
+    index = docs / "README.md"
+    if index.exists():
+        for match in re.finditer(r"^- `([A-Z0-9_]+)`: is `([A-Za-z0-9_]+)`$", index.read_text(encoding="utf-8"), re.M):
+            if match.group(2) in by_name:
+                refused.append((match.group(1), by_name[match.group(2)]))
+    apply_traced(natives)
+    rows = sorted(natives.values(), key=lambda n: (n["namespace"], n["name"]))
+    write_table(out, header, rows)
+    write_docs(docs, rows, refused)
+    print(f"{len(rows)} natives, {len(load_traced())} traced rows applied")
+
+
+def write_table(out, header, rows):
+    lines = list(header)
+    for n in rows:
+        lines.append(
+            "\t".join(
+                [
+                    f"{n['hash']:016X}",
+                    f"{n['rva']:X}",
+                    n["namespace"],
+                    n["name"],
+                    n["confidence"],
+                    n["returns"],
+                    ",".join(f"{name}:{kind}" for name, kind in n["parameters"]),
+                    ",".join(n["aliases"]),
+                    "deny" if n["deny"] else "",
+                ]
+            )
+        )
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--nova", required=True, type=Path)
+    parser.add_argument("--table-only", action="store_true",
+                        help="apply traced.tsv to the table as written, without the sources")
+    parser.add_argument("--nova", type=Path)
     parser.add_argument("--vise", type=Path)
     parser.add_argument("--hashdb", type=Path)
     parser.add_argument("--note", action="append", default=[], help="a `source=revision` line for the header")
     parser.add_argument("--out", type=Path, default=ROOT / "crates/romevi-natives/data/natives.tsv")
     parser.add_argument("--docs", type=Path, default=ROOT / "docs/natives")
     args = parser.parse_args()
+    if args.table_only:
+        table_only(args.out, args.docs)
+        return
+    if args.nova is None:
+        parser.error("--nova is required (or --table-only)")
 
     bindings = json.loads((args.nova / "assets/natives/1794606036.json").read_text(encoding="utf-8"))["natives"]
     reviewed = [
@@ -329,32 +460,16 @@ def main():
         if native["confidence"] == "unnamed":
             native["name"] = f"_0x{native['hash']:016X}"
         native["namespace"] = native["namespace"] or "UNSORTED"
+    apply_traced(natives)
 
     rows = sorted(natives.values(), key=lambda n: (n["namespace"], n["name"]))
-    lines = [
+    header = [
         "# ROME VI native table. Generated by tools/natives/generate.py: do not edit.",
         f"# Game build {BUILD}. Sources and licences: tools/natives/NOTICE.md.",
     ]
-    lines += [f"# {note}" for note in args.note]
-    lines.append("# hash\trva\tnamespace\tname\tconfidence\treturn\tparameters\taliases\tflags")
-    for n in rows:
-        lines.append(
-            "\t".join(
-                [
-                    f"{n['hash']:016X}",
-                    f"{n['rva']:X}",
-                    n["namespace"],
-                    n["name"],
-                    n["confidence"],
-                    n["returns"],
-                    ",".join(f"{name}:{kind}" for name, kind in n["parameters"]),
-                    ",".join(n["aliases"]),
-                    "deny" if n["deny"] else "",
-                ]
-            )
-        )
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+    header += [f"# {note}" for note in args.note]
+    header.append("# hash\trva\tnamespace\tname\tconfidence\treturn\tparameters\taliases\tflags")
+    write_table(args.out, header, rows)
 
     write_docs(args.docs, rows, refused)
     named = sum(1 for n in rows if not UNNAMED.match(n["name"]))
