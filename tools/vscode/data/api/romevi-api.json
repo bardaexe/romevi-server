@@ -23,18 +23,18 @@
   },
   "counts": {
     "aces": 34,
-    "classes": 58,
+    "classes": 59,
     "commands": 37,
     "convars": 85,
     "globals": 2,
     "manifest": 12,
-    "members": 598,
+    "members": 602,
     "natives": 6829,
     "page": 4,
     "principals": 7,
     "reasons": 19,
     "settings": 115,
-    "shapes": 55
+    "shapes": 58
   },
   "classes": [
     {
@@ -21551,6 +21551,188 @@
       "defined_in": "crates/romevi-script/src/api/voice.api.toml"
     },
     {
+      "id": "ref:class/Wardrobe",
+      "name": "Wardrobe",
+      "kind": "group",
+      "sides": [
+        "server"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "What a ped model can wear, by category, and the game's outfits for it.",
+      "description": "The server carries a table of every ped model's wardrobe, made from the game catalog: each\ncategory a model has pieces in, its pieces, and the outfits the game has for it. A clothing menu\nbuilds itself from it: the categories are its rows, a category's pieces its choices, and an index\nmeans the same piece until the server is updated. Every function answers at once, the same for\nevery player, with nobody online.\n\nA model is a name or its 64-bit key, a category a word (`'hair'`, `'tshirts'`) or its 32-bit hash,\na piece a name or its 32-bit hash; results are numbers. A person (a model whose wardrobe holds a\nperson's body) also lists, in the categories of styles (hair, facial hair, eyebrows, their\ncolours, make-up, tattoos, piercings, grills and nails), the styles other people wear, after its\nown pieces. The table refuses nothing: `player:SetSkin` and `player:PreviewSkin` take any piece,\nand a piece the game does not put on comes back in `missing`.",
+      "call": null,
+      "operators": [],
+      "properties": [],
+      "functions": [
+        {
+          "id": "ref:function/Wardrobe.GetCategories",
+          "name": "GetCategories",
+          "sides": [
+            "server"
+          ],
+          "summary": "The categories a model has pieces in, with how many.",
+          "description": "In a fixed order: by group (`face`, `hair`, `makeup`, `tattoo`, `clothing`, `jewellery`,\n`other`), then by word, then by hash. A category known by its hash only has no `name`.",
+          "params": [
+            {
+              "name": "model",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "A model's name or its 64-bit key (`player:GetSkin().model`)."
+            }
+          ],
+          "returns": [
+            {
+              "type": "WardrobeCategory[]",
+              "doc": "An empty list for a model the table does not have."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print the categories of a model, with how many pieces each has",
+              "lua": "for _, category in ipairs(Wardrobe.GetCategories(0xF696E2E66386F821)) do\n    print(category.group, category.name or string.format('0x%08X', category.category),\n        category.count, category.own)\nend\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/wardrobe.api.toml"
+        },
+        {
+          "id": "ref:function/Wardrobe.GetPieces",
+          "name": "GetPieces",
+          "sides": [
+            "server"
+          ],
+          "summary": "The pieces of one category a model can wear.",
+          "description": "The model's own first, then, in a category of styles and for a person, every other style of the\ncategory. Each once, in a fixed order (pieces with a known name by name, then by key), so\n`pieces[index]` is the same piece every time. The count is the category's `count` in\n`Wardrobe.GetCategories`.",
+          "params": [
+            {
+              "name": "model",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "A model's name or its 64-bit key."
+            },
+            {
+              "name": "category",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "A category's word (`'hair'`) or its 32-bit hash."
+            },
+            {
+              "name": "options",
+              "type": "WardrobePieceOptions?",
+              "optional": false,
+              "variadic": false,
+              "doc": "`own = true`: the model's own pieces only."
+            }
+          ],
+          "returns": [
+            {
+              "type": "integer[]",
+              "doc": "Piece hashes; an empty list for an unknown model or category."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print how many hair styles a model has, and the first",
+              "lua": "local hair = Wardrobe.GetPieces(0xF696E2E66386F821, 'hair')\nlocal own = Wardrobe.GetPieces(0xF696E2E66386F821, 'hair', { own = true })\nprint(#hair .. ' hair styles, ' .. #own .. ' of them the model\\'s own')\nif hair[1] then print(string.format('the first: 0x%08X', hair[1])) end\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/wardrobe.api.toml"
+        },
+        {
+          "id": "ref:function/Wardrobe.GetOutfits",
+          "name": "GetOutfits",
+          "sides": [
+            "server"
+          ],
+          "summary": "The outfits the game has for a model: whole sets of pieces to start a skin from.",
+          "description": "In the game's order. A model and an outfit's pieces are a whole skin:\n`{ model = model, pieces = Wardrobe.GetOutfits(model)[1].pieces }`.",
+          "params": [
+            {
+              "name": "model",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "A model's name or its 64-bit key."
+            }
+          ],
+          "returns": [
+            {
+              "type": "WardrobeOutfit[]",
+              "doc": "An empty list for a model the table does not have."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Dress a player in their model's first outfit",
+              "lua": "Command.Register('outfit', function(player)\n    local skin = player:GetSkin()\n    if not skin then return end\n    local outfit = Wardrobe.GetOutfits(skin.model)[1]\n    if outfit then player:SetSkin({ model = skin.model, pieces = outfit.pieces }) end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/wardrobe.api.toml"
+        },
+        {
+          "id": "ref:function/Wardrobe.GetCategory",
+          "name": "GetCategory",
+          "sides": [
+            "server"
+          ],
+          "summary": "The category of a piece.",
+          "description": "What a menu uses to find the piece of a skin that a newly picked one replaces: in every category\nbut the tattoo ones (`several`), a new piece takes the place of the one worn.",
+          "params": [
+            {
+              "name": "piece",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "A piece's name or its 32-bit hash."
+            }
+          ],
+          "returns": [
+            {
+              "type": "integer?",
+              "doc": "The category's hash; nil for a piece the table does not have."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print the category of each piece a player wears",
+              "lua": "Command.Register('pieces', function(player)\n    local skin = player:GetSkin()\n    if not skin then return end\n    for _, piece in ipairs(skin.pieces) do\n        local category = Wardrobe.GetCategory(piece)\n        print(string.format('0x%08X', piece), category and string.format('0x%08X', category) or 'unknown')\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/wardrobe.api.toml"
+        }
+      ],
+      "methods": [],
+      "hooks": [],
+      "since": null,
+      "see": [],
+      "examples": [
+        {
+          "title": "Dress a player in a random hair of their model",
+          "lua": "Command.Register('randomhair', function(player)\n    local skin = player:GetSkin()\n    if not skin then return end\n    local hair = Wardrobe.GetPieces(skin.model, 'hair')\n    if #hair == 0 then return end\n    local pieces = {}\n    for _, piece in ipairs(skin.pieces) do\n        if Wardrobe.GetCategory(piece) ~= Hash.Of('hair') then pieces[#pieces + 1] = piece end\n    end\n    pieces[#pieces + 1] = hair[math.random(#hair)]\n    player:SetSkin({ model = skin.model, pieces = pieces })\nend)\n"
+        }
+      ],
+      "defined_in": "crates/romevi-script/src/api/wardrobe.api.toml"
+    },
+    {
       "id": "ref:class/Weapon",
       "name": "Weapon",
       "kind": "class",
@@ -24243,6 +24425,111 @@
       "since": null,
       "see": [],
       "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+    },
+    {
+      "id": "ref:shape/WardrobeCategory",
+      "name": "WardrobeCategory",
+      "summary": "One category of a model's wardrobe, as `Wardrobe.GetCategories` gives it.",
+      "description": "",
+      "fields": [
+        {
+          "name": "category",
+          "type": "integer",
+          "optional": false,
+          "doc": "The category's hash."
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "optional": true,
+          "doc": "Its word (`'hair'`, `'tshirts'`); nil for a category known by its hash only."
+        },
+        {
+          "name": "group",
+          "type": "string",
+          "optional": false,
+          "doc": "`face`, `hair`, `makeup`, `tattoo`, `clothing`, `jewellery` or `other`."
+        },
+        {
+          "name": "zone",
+          "type": "string",
+          "optional": true,
+          "doc": "A tattoo category's body zone (`'Left arm'`)."
+        },
+        {
+          "name": "count",
+          "type": "integer",
+          "optional": false,
+          "doc": "How many pieces `Wardrobe.GetPieces` gives."
+        },
+        {
+          "name": "own",
+          "type": "integer",
+          "optional": false,
+          "doc": "How many of them are the model's own."
+        },
+        {
+          "name": "everyBody",
+          "type": "boolean",
+          "optional": false,
+          "doc": "A category of styles: the pieces of other people are listed too, for a person."
+        },
+        {
+          "name": "several",
+          "type": "boolean",
+          "optional": false,
+          "doc": "A person wears several pieces of it at once (the tattoo categories); in every other category a new piece replaces the one worn."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/wardrobe.api.toml"
+    },
+    {
+      "id": "ref:shape/WardrobeOutfit",
+      "name": "WardrobeOutfit",
+      "summary": "One of the game's outfits for a model, as `Wardrobe.GetOutfits` gives it.",
+      "description": "",
+      "fields": [
+        {
+          "name": "name",
+          "type": "integer",
+          "optional": false,
+          "doc": "The outfit's name hash."
+        },
+        {
+          "name": "picked",
+          "type": "boolean",
+          "optional": false,
+          "doc": "The game may dress a ped of the model in it by itself."
+        },
+        {
+          "name": "pieces",
+          "type": "integer[]",
+          "optional": false,
+          "doc": "Its pieces in the game's order, each once: with the model, a whole skin."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/wardrobe.api.toml"
+    },
+    {
+      "id": "ref:shape/WardrobePieceOptions",
+      "name": "WardrobePieceOptions",
+      "summary": "The options of `Wardrobe.GetPieces`.",
+      "description": "",
+      "fields": [
+        {
+          "name": "own",
+          "type": "boolean",
+          "optional": true,
+          "doc": "The model's own pieces only, without the styles of other people."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/wardrobe.api.toml"
     },
     {
       "id": "ref:shape/WorldExplosion",
@@ -29209,9 +29496,9 @@
   "natives": {
     "source": "crates/romevi-natives/data/natives.tsv",
     "count": 6829,
-    "callable": 6809,
+    "callable": 6805,
     "fully_documented_rule": "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs (named, not refused), and every parameter and the result have a known type (no `Any`) and a real name (not a placeholder such as `p3`, `any0`, `b1` or `entity2`).",
-    "fully_documented": 830,
+    "fully_documented": 832,
     "refused_names": [
       {
         "name": "GET_VEHICLE_COLOURS",
@@ -70564,28 +70851,28 @@
         "hash": "0x0328E842CB0780BF",
         "params": [
           {
-            "name": "i0",
+            "name": "inventory",
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "instance",
             "type": "int"
           },
           {
-            "name": "i2",
+            "name": "index",
             "type": "int"
           },
           {
-            "name": "ref3",
+            "name": "record",
             "type": "Any*"
           }
         ],
         "returns": "BOOL",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [
           "INVENTORY_REMOVE_INVENTORY_ITEM_WITH_ITEMID"
         ],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/INVENTORY.md",
         "examples": []
@@ -83160,18 +83447,18 @@
         "hash": "0x1BA1123A4512B84D",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "kit",
+            "type": "Hash"
           },
           {
-            "name": "ref1",
+            "name": "array",
             "type": "Any*"
           }
         ],
         "returns": "BOOL",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -85375,22 +85662,22 @@
         "hash": "0x417DA746507A12C5",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "kit",
+            "type": "Hash"
           },
           {
-            "name": "any1",
-            "type": "Any"
+            "name": "modelKey",
+            "type": "Hash64"
           },
           {
-            "name": "ref2",
+            "name": "array",
             "type": "Any*"
           }
         ],
         "returns": "BOOL",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -85525,14 +85812,14 @@
         "hash": "0xE8BF3A800EA89901",
         "params": [
           {
-            "name": "any0",
-            "type": "Any"
+            "name": "modelKey",
+            "type": "Hash64"
           }
         ],
         "returns": "Any",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -85573,15 +85860,15 @@
         "hash": "0x8AF34C79C135154E",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "kit",
+            "type": "Hash"
           }
         ],
-        "returns": "int",
-        "confidence": "vise:proposed",
+        "returns": "Hash",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -88506,15 +88793,15 @@
         "hash": "0xF56CB563EE229030",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "kit",
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
-        "confidence": "vise:proposed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },

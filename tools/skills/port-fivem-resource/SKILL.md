@@ -212,7 +212,12 @@ hashes; no drawables, textures, props, head blends, overlays or colour indexes)
 
 | FiveM | ROME VI |
 | --- | --- |
-| `SetPedComponentVariation`, `SetPedPropIndex`, `ClearPedProp`, their getters and counts | `player:SetSkin({ model = ..., pieces = { ... } })`: clothes, hats, glasses, watches are pieces (`get_catalog` peds' wardrobes, `clothing`) |
+| `SetPedComponentVariation`, `SetPedPropIndex`, `ClearPedProp` | `player:SetSkin({ model = ..., pieces = { ... } })`: clothes, hats, glasses, watches are pieces (`get_catalog` peds' wardrobes, `clothing`) |
+| `GetNumberOfPedDrawableVariations`, `GetNumberOfPedPropDrawableVariations` | `#Wardrobe.GetPieces(model, category)` or the `count` of `Wardrobe.GetCategories(model)`: a component or prop slot is a category, a drawable a piece (`Wardrobe.GetPieces(model, category)[index]`) |
+| `GetNumberOfPedTextureVariations`, `GetNumberOfPedPropTextureVariations` | none: another colour of a shop garment is another piece of the same category |
+| `GetPedDrawableVariation`, `GetPedPropIndex` | the piece of `player:GetSkin().pieces` whose `Wardrobe.GetCategory(piece)` is that category |
+| a menu looping over components 0-11 and props 0-7 | a loop over `Wardrobe.GetCategories(model)`; never a hardcoded list of pieces |
+| `GetNumHairColors`, `GetNumMakeupColors`, head overlay counts | `#Wardrobe.GetPieces(model, 'haircolor')`, and the make-up and tattoo categories |
 | `SetPedHeadBlendData`, `SetPedFaceFeature` | none: a face is a head piece with its eyes, teeth and eye caps, and a skin piece |
 | `SetPedHeadOverlay`, `SetPedHairColor`, `SetPedEyeColor`, their colours and counts | a piece of each category (beard, eyebrows, make-up) and a colour piece beside it (`haircolor`, `beardcolor`, `browscolor`); another eyes piece; `get_catalog` kind `styles` |
 | `AddPedDecorationFromHashes`, `ClearPedDecorations` | a tattoo piece in the skin's `pieces` (its category is its body zone); off: a skin without it |

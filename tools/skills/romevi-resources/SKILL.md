@@ -126,6 +126,7 @@ If the MCP is not connected, ask the user to add it
 - `Timer` (class): `Timer.After(ms, fn)`, `Timer.Every(ms, fn)`, `Timer.Now()` (also in a game); `Cancel`, `IsActive`.
 - `Vector2`, `Vector3`, `Vector4` (values, also in a game): `Vector3(x, y, z)`; `.x`, `.y`, `.z`, `.w`; `Length`, `Normalized`, `Distance`, `Dot`, `Cross` (`Vector3`), `ToVector2`, `ToVector3` (`Vector4`), `Unpack`; `+`, `-`, `*`, `/`, `==`.
 - `Vehicle` (class, an `Entity`): a shared vehicle. `Vehicle.Create(model, position, heading?)`, `Vehicle.Get`, `Vehicle.All`; engine and body health, engine on, locked, `Destroy`, `IsDestroyed`, `GetOccupant(seat)`; hooks `Vehicle.OnProposed` (asks), `Vehicle.OnEntering` (asks), `Vehicle.OnEntered`, `Vehicle.OnLeft`, `Vehicle.OnPedLeft`, `Vehicle.OnDestroyed`.
+- `Wardrobe` (group): what a ped model can wear, from the server's own table; build clothing menus from it, never from a hardcoded list. `Wardrobe.GetCategories(model)` (`category`, `name`, `group`, `zone`, `count`, `own`, `everyBody`, `several`), `Wardrobe.GetPieces(model, category, { own = true }?)`, `Wardrobe.GetOutfits(model)` (`name`, `picked`, `pieces`), `Wardrobe.GetCategory(piece)`.
 - `World` (group): explosions, projectiles and fire. `CreateExplosion`, `StartFire`, `SetExplosionAllowed`, `SetExplosionDamage`, `SetProjectileAllowed`, `SetFireAllowed`, `AddNoBlastZone`, `RemoveNoBlastZone`; hooks `World.OnExplosion`, `World.OnProjectile`, `World.OnFire`.
 - `print(...)` and `require(name)`: Lua's own, the only lower-case globals besides Lua's library.
 <!-- classes:end -->

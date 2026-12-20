@@ -17,7 +17,7 @@ use crate::store::scripts::query;
 use std::sync::{Arc, Mutex};
 
 /// Configures every resource the runtime starts: with a server, the entity classes' and the
-/// routing buckets' primitives; always the storage and database primitives.
+/// routing buckets' primitives; always the storage, wardrobe and database primitives.
 pub(in crate::resources) fn install(
     runtime: &mut Runtime,
     db: Arc<Mutex<Connection>>,
@@ -29,6 +29,7 @@ pub(in crate::resources) fn install(
             super::bucket::primitives(lua, world)?;
         }
         primitives(name, lua, &db)?;
+        super::wardrobe::primitives(lua)?;
         super::database::primitives(lua, &db)
     });
 }

@@ -1,0 +1,100 @@
+[[class]]
+name = "Wardrobe"
+kind = "group"
+summary = "What a ped model can wear, by category, and the game's outfits for it."
+description = """
+The server carries a table of every ped model's wardrobe, made from the game catalog: each
+category a model has pieces in, its pieces, and the outfits the game has for it. A clothing menu
+builds itself from it: the categories are its rows, a category's pieces its choices, and an index
+means the same piece until the server is updated. Every function answers at once, the same for
+every player, with nobody online.
+
+A model is a name or its 64-bit key, a category a word (`'hair'`, `'tshirts'`) or its 32-bit hash,
+a piece a name or its 32-bit hash; results are numbers. A person (a model whose wardrobe holds a
+person's body) also lists, in the categories of styles (hair, facial hair, eyebrows, their
+colours, make-up, tattoos, piercings, grills and nails), the styles other people wear, after its
+own pieces. The table refuses nothing: `player:SetSkin` and `player:PreviewSkin` take any piece,
+and a piece the game does not put on comes back in `missing`.
+"""
+
+[[class.function]]
+name = "GetCategories"
+summary = "The categories a model has pieces in, with how many."
+description = """
+In a fixed order: by group (`face`, `hair`, `makeup`, `tattoo`, `clothing`, `jewellery`,
+`other`), then by word, then by hash. A category known by its hash only has no `name`.
+"""
+params = [
+  { name = "model", type = "string|integer", doc = "A model's name or its 64-bit key (`player:GetSkin().model`)." },
+]
+returns = [{ type = "WardrobeCategory[]", doc = "An empty list for a model the table does not have." }]
+
+[[class.function]]
+name = "GetPieces"
+summary = "The pieces of one category a model can wear."
+description = """
+The model's own first, then, in a category of styles and for a person, every other style of the
+category. Each once, in a fixed order (pieces with a known name by name, then by key), so
+`pieces[index]` is the same piece every time. The count is the category's `count` in
+`Wardrobe.GetCategories`.
+"""
+params = [
+  { name = "model", type = "string|integer", doc = "A model's name or its 64-bit key." },
+  { name = "category", type = "string|integer", doc = "A category's word (`'hair'`) or its 32-bit hash." },
+  { name = "options", type = "WardrobePieceOptions?", doc = "`own = true`: the model's own pieces only." },
+]
+returns = [{ type = "integer[]", doc = "Piece hashes; an empty list for an unknown model or category." }]
+
+[[class.function]]
+name = "GetOutfits"
+summary = "The outfits the game has for a model: whole sets of pieces to start a skin from."
+description = """
+In the game's order. A model and an outfit's pieces are a whole skin:
+`{ model = model, pieces = Wardrobe.GetOutfits(model)[1].pieces }`.
+"""
+params = [
+  { name = "model", type = "string|integer", doc = "A model's name or its 64-bit key." },
+]
+returns = [{ type = "WardrobeOutfit[]", doc = "An empty list for a model the table does not have." }]
+
+[[class.function]]
+name = "GetCategory"
+summary = "The category of a piece."
+description = """
+What a menu uses to find the piece of a skin that a newly picked one replaces: in every category
+but the tattoo ones (`several`), a new piece takes the place of the one worn.
+"""
+params = [
+  { name = "piece", type = "string|integer", doc = "A piece's name or its 32-bit hash." },
+]
+returns = [{ type = "integer?", doc = "The category's hash; nil for a piece the table does not have." }]
+
+[[shape]]
+name = "WardrobeCategory"
+summary = "One category of a model's wardrobe, as `Wardrobe.GetCategories` gives it."
+fields = [
+  { name = "category", type = "integer", doc = "The category's hash." },
+  { name = "name", type = "string", optional = true, doc = "Its word (`'hair'`, `'tshirts'`); nil for a category known by its hash only." },
+  { name = "group", type = "string", doc = "`face`, `hair`, `makeup`, `tattoo`, `clothing`, `jewellery` or `other`." },
+  { name = "zone", type = "string", optional = true, doc = "A tattoo category's body zone (`'Left arm'`)." },
+  { name = "count", type = "integer", doc = "How many pieces `Wardrobe.GetPieces` gives." },
+  { name = "own", type = "integer", doc = "How many of them are the model's own." },
+  { name = "everyBody", type = "boolean", doc = "A category of styles: the pieces of other people are listed too, for a person." },
+  { name = "several", type = "boolean", doc = "A person wears several pieces of it at once (the tattoo categories); in every other category a new piece replaces the one worn." },
+]
+
+[[shape]]
+name = "WardrobeOutfit"
+summary = "One of the game's outfits for a model, as `Wardrobe.GetOutfits` gives it."
+fields = [
+  { name = "name", type = "integer", doc = "The outfit's name hash." },
+  { name = "picked", type = "boolean", doc = "The game may dress a ped of the model in it by itself." },
+  { name = "pieces", type = "integer[]", doc = "Its pieces in the game's order, each once: with the model, a whole skin." },
+]
+
+[[shape]]
+name = "WardrobePieceOptions"
+summary = "The options of `Wardrobe.GetPieces`."
+fields = [
+  { name = "own", type = "boolean", optional = true, doc = "The model's own pieces only, without the styles of other people." },
+]

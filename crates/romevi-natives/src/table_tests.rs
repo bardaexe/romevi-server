@@ -204,7 +204,9 @@ fn only_model_keys_take_names() {
             models += usize::from(parameter.takes_model());
         }
     }
-    assert_eq!(models, 17);
+    // Two of them are refused kit listings (`_GET_KIT_ENTRIES_FOR_MODEL`,
+    // `_GET_INCLUDED_KITS_FOR_MODEL`).
+    assert_eq!(models, 19);
 }
 
 /// The arguments of a call in an example, from just after its `(`: each a literal as JSON,
