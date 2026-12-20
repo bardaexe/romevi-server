@@ -275,7 +275,8 @@ Players run a **game build** from one of two channels in the launcher:
 | Release | Everyone: the tested build |
 | Dev | Developers: accounts with the developer role |
 
-Game builds are numbered too ("Build 12" on the Downloads page).
+Game builds have versions such as 0.1.32; a higher one is newer, and a build keeps its version
+when it goes from Dev to Release.
 
 ## Which games can join which servers
 

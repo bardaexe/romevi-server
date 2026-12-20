@@ -28,7 +28,7 @@ A channel's page has one main button:
 - **Update** when a newer build of that channel is out;
 - **Play** when it is ready.
 
-Builds are numbered ("Build 42"). The launcher checks each download before it installs it.
+Each build has a version, such as 0.1.32. The launcher checks each download before it installs it.
 
 The **⋮** menu beside the button has:
 
