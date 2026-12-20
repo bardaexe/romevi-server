@@ -1,17 +1,36 @@
 ---
-title: Moving to protocol 24
-description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23 and 24, and what stays the same.
+title: Moving to protocol 25
+description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24 and 25, and what stays the same.
 audience: developers
 order: 26
 section: Moving over
 ---
 
-# Moving to protocol 24
+# Moving to protocol 25
 
-This build of ROME VI speaks protocol 24. **Your manifests do not change, and your Lua changes
+This build of ROME VI speaks protocol 25. **Your manifests do not change, and your Lua changes
 only if it uses safe zones, a player's look or a vehicle's look** (see
 [Safe zones are gone](#safe-zones-are-gone), [Looks are now skins](#looks-are-now-skins) and
 [A vehicle's look is now its parts](#a-vehicles-look-is-now-its-parts)).
+
+## What protocol 25 adds
+
+Structs and GUIDs for natives. A native that takes a struct gets a
+[`Native.Struct`](ref:function/Native.Struct), placed where the game places its own; a native
+that takes a weapon's GUID gets the handle [`Native.Out('guid')`](ref:function/Native.Out) gave.
+Natives that were refused only because a script could not give them that now run, and natives
+that end the game when handed an empty buffer are now refused. Nothing renamed; nothing you
+have stops working unless it called one of the natives now refused.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`Native.Struct`](ref:function/Native.Struct) | New: a struct to fill with `Set` and read with `Get`; an awaited call updates it | Use it where a native's reference says a parameter takes a struct ([Structs](natives.md#structs)) |
+| [`Native.Out`](ref:function/Native.Out) | The kind `'guid'`: a handle for a weapon's GUID | Give the handle to a native whose parameter is `InventoryGuid*` |
+| Now callable | `TASK_FOLLOW_NAV_MESH_TO_COORD`, `ATTACH_ENTITY_TO_ENTITY_PHYSICALLY`, `_CONSTRAIN_ENTITY_TO_ENTITY`, `_REPORT_PED_CRIME_WITH_ID`, `REPORT_CRIME`, `_MAKE_PED_REPORT_CRIME`, `_CREATE_SCRIPT_AREA`, `_SET_SCRIPT_AREA_SHAPE`, `GIVE_PLAYER_RAGDOLL_CONTROL`, `_GET_RANDOM_POINT_NEAR_COORDS`, `_STRING_TO_TEXT_LABEL` | Give them a `Native.Struct` as their reference says |
+| Retyped parameters | `_GET_WANTED_INCIDENT_INFO`'s `outInfo` (was `Any`, now a struct); `_CAN_PED_EQUIP_WEAPON_GUID`'s and `_RELOAD_PED_WEAPON_BY_GUID`'s `guid` and `_GET_PED_EQUIPPED_WEAPON_GUID`'s `outGuid` (were `Any`, now `InventoryGuid*`); `_STRING_TO_TEXT_LABEL`'s `text` (now a string) | A number there was never valid (it ended the game); give a struct or a GUID's handle |
+| Limits | `_STRING_TO_TEXT_LABEL`'s `bufferSize` is 1 to 512 | Nothing, unless you gave more |
+| Now refused | 23 natives that read through an address stored in what they are given: the `_ANIMSCRIPT_` setters and `_ANIMSCRIPT_APPLY_ENTITY_ANIM_PARAM`, ten `_PLAY_HUD_MESSAGE_` natives, `_MODIFY_MARKER`, `_EVALUATE_NODE_TRANSFORMS`, `_PARSEDDATA_GET_SUBNODES`, `_INVENTORY_SET_TRANSACTION_ITEM_COLLECTION_INFO`, `START_NEW_SCRIPT_WITH_NAME_HASH`, `_SET_ENTITY_WEAPON_STORAGE` | They ended the game when called from a resource; remove the calls |
+| Protocol | 24 | 25. Players need a game build of protocol 25 |
 
 ## What protocol 24 adds
 

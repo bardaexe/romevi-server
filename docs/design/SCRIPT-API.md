@@ -1769,7 +1769,7 @@ By the type the table gives each parameter:
 | `Entity`, `Ped`, `Vehicle`, `Object`, `Pickup` | A handle of that game, or an API object: a `Player`, `Ped`, `Vehicle`, `Object` or `Pickup`. | A handle of that game. |
 | `Cam`, `Blip`, `Volume`, `Prompt`, `Interior`, `ScrHandle` and the game's other handles | What an earlier native returned. | The handle. |
 | `Any` | A number, a boolean or a handle. | A number. |
-| A pointer (`int*`, `Vector3*`, `Any*`...) | `Native.Out(kind)`. | What the native wrote, after its own result. |
+| A pointer (`int*`, `Vector3*`, `Any*`...) | `Native.Out(kind)`, a `Native.Struct`, or a handle where the native takes a GUID's address (`InventoryGuid*`). | What the native wrote, after its own result; a struct is updated in place and returned in its parameter's place. |
 | `void` | | Nothing. |
 
 **Handles.** What a native returns for an entity is that game's own handle for it: an opaque value
@@ -1784,8 +1784,25 @@ players. If the game does not have the thing (out of range, another bucket), the
 the sending form drops it with a line in the debug log, the awaiting form raises.
 
 **`Native.Out(kind?)`** stands in for a parameter the native writes into. `kind` is `'int'` (the
-default), `'float'`, `'bool'`, `'vector3'`, `'entity'`, or a number of 8-byte cells. What was
-written comes back after the native's own result, in the order of the parameters.
+default), `'float'`, `'bool'`, `'vector3'`, `'entity'`, `'guid'` (a handle, as `'entity'`), or a
+number of 8-byte cells. What was written comes back after the native's own result, in the order
+of the parameters.
+
+**`Native.Struct(size, class?)`** is a struct a native reads or fills: `size` bytes (1 to 512)
+with the game's 8-byte header at offset 0 and the fields from 8. `struct:Set(offset, kind,
+value)` (returns the struct), `struct:Get(offset, kind)`, `struct.Size`; kinds `int`, `float`,
+`bool`, `byte`, `hash`, `int64`, `vector3`, `entity`, `string`. `class` (a hash or a name) only
+where the native switches on the class. The natives table gives each laid-out pointer parameter
+its layout (placement 8 past a 16-byte boundary, how many bytes a resource may fill, pointer
+fields that stay zero, the class the call makes or the classes it takes); both ends check a
+struct against it. Packing and reading are the natives crate's (`romevi_natives::structs`),
+reached through the primitive `structGet` and the wire builder, so both runtimes share them.
+On the wire a struct is `{"struct": {"size", "class"?, "bytes"?, "set": [[offset, kind,
+value]...]}}` and comes back as `{"struct": "<hex>"}`; an awaited call updates the Lua object.
+
+**Handles on the wire.** Both runtimes send a handle as `{"handle": "<hex>"}`: for an entity
+parameter it becomes the plain hex, for a GUID pointer `{"guid": "<hex>"}`; an API object for a
+GUID pointer becomes `{"guid": {"entity"|"player": id}}`, resolved in the game. Protocol 25.
 
 Arguments are checked against the native's signature before anything is sent: a wrong count or
 type is a mistake and raises at once, on the server too.
@@ -1808,7 +1825,7 @@ local health = player.Native.Await.Entity.GET_ENTITY_HEALTH(player)
   there. If the player left, the waiting thread ends quietly (1.8).
 - A resource has at most 512 calls waiting for an answer and 1024 queued; one more raises.
 - There is no call for everyone. Loop: `for _, player in ipairs(Player.All()) do ... end`.
-- On the server the global `Native` has only `Native.Out`. `Native.Ped.NAME(...)` there is an error
+- On the server the global `Native` has only `Native.Out` and `Native.Struct`. `Native.Ped.NAME(...)` there is an error
   that says what to write: `natives run in a player's game: use player.Native.Ped.NAME(...), or
   call it inside an in-game function`.
 - Two forms and not one because they cost differently and fail differently, and because a call
@@ -1869,7 +1886,7 @@ Inside an in-game function the globals are these, and nothing else:
 
 | Name | What |
 | --- | --- |
-| `Native` | Every native, called directly (4.6), and `Native.Out`. |
+| `Native` | Every native, called directly (4.6), `Native.Out` and `Native.Struct`. |
 | `Thread.Wait(ms?)` | Pauses the run; 0 waits one frame. |
 | `Timer.Now()` | The game's timer, in milliseconds. |
 | `Key.IsDown(key)`, `Key.WasPressed(key)`, `Key.WasReleased(key)` | The keyboard and mouse (3.28). |

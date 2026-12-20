@@ -1651,6 +1651,66 @@ could not follow were traced again with `booltrace.py`; the BOOLs of `SET_VEHICL
 (`+0x1E38C0`: picks a 0 or a constant passed to `+0x1E4C00`, and skips a later check) and
 `SET_BLIP_SPRITE` (byte `+0x14` of the blip's sprite record, `+0xC1BA00`) still show no meaning.
 
+### Batch "native buffers": structs, placement, sized writes, GUIDs
+
+Read statically on build 1.0.2.1 with a layout audit (each pointer parameter's accesses through
+the handler and its callees, each qword loaded through it followed one level further); nothing
+here was run in the game.
+
+**Script structs are objects.** The struct a script passes has an 8-byte header (its class) at
+offset 0 and its fields from 8, and its address is 8 past a 16-byte boundary, so its vectors at
+8, 0x18, 0x28... are 16-aligned and read with `vmovaps` (`TASK_FOLLOW_NAV_MESH_TO_COORD`'s worker
+`+0x56DCF50`: vectors at `+8` and `+0x48`). The table's tenth column, `layout`
+(`tools/natives/layouts.tsv`), records this per parameter: `at8` the placement, `in<hex>` how
+many bytes a resource may fill, `ptr<hex>` an 8-byte field holding an address (kept zero),
+`size<hex>` a class whose instance size the native checks (`ATTACH_ENTITY_TO_ENTITY_PHYSICALLY`
+`+0x5DAB377`: `cmp word [class+0x70], 0x60`; `_CONSTRAIN_ENTITY_TO_ENTITY` `+0x3C35CFA`: `0x40`),
+`class<hash>|...` the class name hashes a native switches on (`_CREATE_SCRIPT_AREA` and
+`_SET_SCRIPT_AREA_SHAPE`, `+0x3C1C5D0`: `[class+0x18]`; `0x149E6988`, a script array, is left
+out). The call layer places such a buffer, makes the class block, and checks what a resource
+fills on both ends.
+
+| Native (parameter) | Layout | Fields (offsets from the struct's start) |
+|---|---|---|
+| `TASK_FOLLOW_NAV_MESH_TO_COORD` (`args`) | `at8,in78,ptr70` | vector `8`; float `0x18`; int `0x1C`, `0x20` (0 or below -1: nothing); float `0x24`; flags `0x28`; float `0x2C`; entity `0x34`; vector `0x48`; float `0x58`; entity `0x5C`; script array `0x70` (null-tested) |
+| `ATTACH_ENTITY_TO_ENTITY_PHYSICALLY` (`p18`) | `at8,in60,size60` | entity `8`; vectors `0x18`, `0x28`, `0x38`; ints `0x48`-`0x50`; 8 bytes `0x54`; float `0x5C` |
+| `_CONSTRAIN_ENTITY_TO_ENTITY` (`any1`) | `at8,in48,size40` | entity `8`; vectors `0x18`, `0x28`; ints `0x38`, `0x3C`; floats `0x40`, `0x44` |
+| `_REPORT_PED_CRIME_WITH_ID` (`any1`) | `at8,in50,ptr20` | int `8` (0: nothing), entity `0xC`, int `0x1C` (0: nothing), script array `0x20` (null-tested), vector `0x28`, floats `0x38`, `0x3C`, bytes `0x40`-`0x42`, int `0x4C` |
+| `REPORT_CRIME` (`ref0`), `_MAKE_PED_REPORT_CRIME` (`ref1`) | `at8,ina0` | vector `0x18`; int `0x28`; 16 bytes `0x2C`; entities `0x3C`, `0x4C`, `0x5C`; ints `0x6C`-`0x78`; word `0x7C`; int `0x8C`; bytes `0x90`-`0x9F` |
+| `_CREATE_SCRIPT_AREA`, `_SET_SCRIPT_AREA_SHAPE` (`shape`) | `at8,in70,classD6B16E1E\|2E7790AD\|9227B471\|E62146FC\|CE2030E3\|ED547FD8` | by class (see `structs.toml`) |
+| `GIVE_PLAYER_RAGDOLL_CONTROL` (`outData`) | `at8` | written: vector `0x18`, fields `0x28`-`0x9A` |
+| `_GET_RANDOM_POINT_NEAR_COORDS` (`outCoords`) | `at8` | written: vector `8`, float `0x18` |
+| `_GET_WANTED_INCIDENT_INFO` (`outInfo`, retyped `Any*`) | `at8` | written: int `8`; vectors `0x18`, `0x28`, `0x38`; ints `0x48`-`0x64`; bytes `0x68`-`0x6D` |
+| `SET_AMMO_IN_CLIP`, `_CAN_PED_EQUIP_WEAPON_GUID`, `_RELOAD_PED_WEAPON_BY_GUID`, `_REMOVE_WEAPON_FROM_PED_BY_GUID` (the GUID) | `in10` | a weapon GUID, 16 bytes read as four dwords (`+0x10FF7B0`) |
+
+`_RELOAD_PED_WEAPON_BY_GUID` (`+0x4AA5530`) is `SET_AMMO_IN_CLIP`'s worker with the amount
+25,000. `_CAN_PED_EQUIP_WEAPON_GUID` and `_RELOAD_PED_WEAPON_BY_GUID` take `guid:InventoryGuid*`,
+`_GET_PED_EQUIPPED_WEAPON_GUID` `outGuid:InventoryGuid*` (it writes one, `+0x213C840`).
+`_REMOVE_WEAPON_FROM_PED_BY_GUID` was found by the audit beyond the first list (the same GUID
+reader).
+
+**`_STRING_TO_TEXT_LABEL`** (`+0x3E94F90`): `text` is a script string object (`test byte
+[rcx+0x14], 4`, characters at `+0x28`, no null test), so `ScriptString`; it copies
+`min(length, bufferSize - 1)` bytes into `outText` and a NUL; with `bufferSize` 0 the count is
+-1. `bufferSize` is limited to 1..512, the call's buffer.
+
+**Refused: reads through a stored address.** A zeroed buffer is dereferenced with no test, in
+the handler or a callee: the six `_ANIMSCRIPT_SET_*` (`context`: `[[[context]]+0x28]`),
+`_ANIMSCRIPT_APPLY_ENTITY_ANIM_PARAM` (callee `mov rax,[r9]`), `_EVALUATE_NODE_TRANSFORMS`,
+`_PARSEDDATA_GET_SUBNODES` (a script array, `[arr+0x20]+0x6C`), `_MODIFY_MARKER`
+(`[[params]+0x10]`), ten `_PLAY_HUD_MESSAGE_` natives (`00`-`04`, `06`-`08`, `11`, `12`: callee
+`mov r9,[r8+0x20]`), `_INVENTORY_SET_TRANSACTION_ITEM_COLLECTION_INFO` (`cmp [[info]+0x10]`),
+`START_NEW_SCRIPT_WITH_NAME_HASH` (`test byte [[boxedArguments]+0x6C]`) and
+`_SET_ENTITY_WEAPON_STORAGE` (the first array element dereferenced untested).
+
+Read and left callable: the other seven `_ANIMSCRIPT_GET_*`/`IS_*` (their callee null-tests the
+loaded value); `_GET_AREA_DATA_CUSTOM_STRUCT`, `_GET_AREA_DATA_STRUCT_FROM_ARRAY`,
+`_GET_FIXTURE_ROBBERY_INFO` and `_SET_FIXTURE_ROBBERY_INFO` read their struct's class name hash
+as the script areas do; their branches are not read yet, so they get no layout. The audit could
+not settle `_LOG_EVENT_END`, `_START_PLAYER_MULTI_SWITCH`, `TASK_CONFRONT`,
+`_DELETE_SCENARIO_POINT` and `_REQUEST_TEXTURE_DICTS_ASYNC` (a callee it did not follow); they
+stay as they were.
+
 ## The script string object
 
 Static reading of build 1.0.2.1 (the image, header fields of objects in a memory dump and in the
