@@ -192,8 +192,10 @@ pub mod state;
 /// Protocol 23: a look carries the colour key of each piece not worn in its normal colour
 /// ([`Look`]'s `variants`): the orders `look` and `lookPreview` have `variants`, and `looks` has
 /// them by player.
-/// Only a game and a server that are both 23 talk.
-pub const VERSION: &str = "23";
+/// Protocol 24: the order `spawnHeld` ([`order::SpawnHeld`]) tells a game whether a resource
+/// holds its player's spawn, so its loading screen comes down for the resource's screen.
+/// Only a game and a server that are both 24 talk.
+pub const VERSION: &str = "24";
 pub mod datagram;
 pub mod discovery;
 pub mod features;

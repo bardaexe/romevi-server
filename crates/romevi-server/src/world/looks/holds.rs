@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The spawn hold: the resources holding a player's spawn, and the spawns that may go.
+use std::collections::BTreeSet;
+
 use super::{Asked, Looks};
 
 impl Looks {
@@ -52,5 +54,24 @@ impl Looks {
             .into_iter()
             .filter(|player| !self.spawn_waits(*player))
             .collect()
+    }
+
+    /// The players whose held state changed since their game was last told, and whether their
+    /// spawn is held now: each change once. Two resources holding tell once; a game that
+    /// reconnected (or a player who left) is forgotten, so it is told again.
+    pub(crate) fn take_hold_changes(&mut self) -> Vec<(u64, bool)> {
+        let held: BTreeSet<u64> = self.holds.iter().map(|(player, _)| *player).collect();
+        let mut changes: Vec<(u64, bool)> = held
+            .difference(&self.told_held)
+            .map(|player| (*player, true))
+            .collect();
+        changes.extend(
+            self.told_held
+                .difference(&held)
+                .map(|player| (*player, false)),
+        );
+        self.told_held = held;
+        changes.sort_unstable();
+        changes
     }
 }
