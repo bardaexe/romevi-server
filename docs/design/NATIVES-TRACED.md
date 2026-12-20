@@ -1432,6 +1432,34 @@ constants and masks it is tested against.
   (a script object handed on by address), `_FIND_CLOSEST_LOCATION_OF_TYPE_WITH_FLAGS.i3` (a dword,
   not the entity the flow suggested).
 
+### Batch 25: addresses the game writes one value through; state setters' BOOL
+
+An `Any*` parameter whose every use in the handler (and the workers it is handed to) is a store
+at offset 0 of one width, with no other field touched, is an address the game writes one value
+through: a dword stored by `mov` is `int*`, a byte `BOOL*`, a 16-byte `vmovups`/`vmovaps` pair
+`Vector3*` (scratch out-buffers are 16-byte aligned), and the one whose store is an entity handle
+`Entity*`. Found with the deeper data flow (`handlers-deep.jsonl`), a sample read again by hand; a
+row whose name says remove or delete, whose stores land in a script object (`GUID` values,
+focus info, item interaction data, `_INVENTORY_TRANSFER_ITEM`) or whose single store was a
+float or an 8-byte value was left. Names were kept; only the types changed.
+
+- `int*` (64): `_CONVERT_DAY_FRACTION_TO_TIME.outMinutes`, `_CONVERT_DAY_FRACTION_TO_TIME.outSeconds`, `_SET_ENCODED_DATE_TIME.ref0`, `_COLLECTABLE_CATEGORY_GET_DATA_ARRAY_SIZE.outData`, `_COLLECTABLE_CATEGORY_GET_DATA_HASH.outData`, `_COLLECTABLE_CATEGORY_GET_DATA_HASH_ARRAY_ELEMENT.outData`, `_COLLECTABLE_CATEGORY_GET_DATA_INT.outData`, `_COLLECTABLE_CATEGORY_GET_DATA_STRING.outData`, `_COLLECTABLE_GET_DATA_ARRAY_SIZE.outData`, `_COLLECTABLE_GET_DATA_HASH.outData`, `_COLLECTABLE_GET_DATA_HASH_AT_INDEX.outData`, `_COLLECTABLE_GET_DATA_INT.outData`, `_COLLECTABLE_GET_DATA_STRING.outData`, `_PARSEDDATA_FIND_CHILD.ref2`, `_PARSEDDATA_TRY_GET_HASH.outValue`, `_GET_HELD_ITEM_USES.outUses`, `_GET_INFO_FOR_ITEM_ON_ENTITY.ref1`, `_GET_LAST_AMOUNT_OF_DAMAGE_FROM_ENTITY.ref2`, `_GET_HOOKED_FISH_STATE.outState`, `_GET_AREA_DATA_INT.outValue`, `_GET_CURRENT_GAME_CONFIG_ID.outConfigId`, `_GET_CURRENT_GAME_MODE_HASH.outHash`, `_GET_CURRENT_GAME_MODE_VARIANT.outVariant`, `_GET_DEEPLINK_CONTEXT.outContext`, `_GET_DEEPLINK_CONTEXT.ref1`, `_GET_GARMENT_CATEGORY_AND_CONFLICTS.outCategory`, `_IS_OBJECT_GUID_CONDITION_MET_WITH_REASON.outReason`, `_TRACK_GET_NUM_ROUTES.outCount`, `_TRACK_GET_PRIORITY_OF_ROUTE.outPriority`, `_TRACK_GET_ROUTE_AT_INDEX.outRoute`, `_TRACK_GET_ROUTE_PRIORITY_AT_INDEX.outPriority`, `_TRY_GET_LOCATION_ENTRY_COUNT.outCount`, `_TRY_GET_LOCATION_NAME_HASH.outNameHash`, `_TRY_GET_SPAWN_POINT_FOR_GUID.ref2`, `_TRY_GET_SPAWN_POINT_FOR_GUID.ref4`, `_NETWORK_CAN_ACCESS_AREA.ref1`, `_NETWORK_IS_SIGNED_IN_FOR_ACCESS_AREA.ref1`, `_GET_CURRENT_LOCAL_PATH_NODE_TYPE.outType`, `_GET_JUNCTION_ID_CLOSEST_TO_COORDS.outJunctionId`, `_GET_VEHICLE_NODE_TYPE.outType`, `GET_GROUP_SIZE.p1`, `_GET_OWNING_THREAD_OF_PERSCHAR.ref1`, `_GET_PLAYER_IDEAL_AIM_TARGET_BONE.outBone`, `_TRY_GET_INSTANCE_ATTRIBUTE_HASH.outValue`, `_TRY_GET_INSTANCE_ATTRIBUTE_INT.outValue`, `_TRY_GET_LOCATION_ATTRIBUTE_HASH.outValue`, `_TRY_GET_LOCATION_ATTRIBUTE_INT.outValue`, `_TRY_GET_LOCATION_LINK_FROM_AT_INDEX.outLink`, `_TRY_GET_LOCATION_LINK_TO_AT_INDEX.outLink`, `_TRY_GET_LOCATION_TRAIT_AT_INDEX.outTrait`, `_TRY_GET_LOCATION_VALUE_AT_INDEX.outValue`, `_TRY_GET_LOCATION_VALUE_PAIR_FIRST.outValue`, `_TRY_GET_LOCATION_VALUE_PAIR_SECOND.outValue`, `_FIND_AMBIENT_SPAWN_GROUP_OF_VEHICLE.outSpawnGroup`, `_SAVEGAME_IS_RESTORE_PENDING.ref0`, `_SAVEGAME_IS_RESTORE_PENDING.ref1`, `_SYNC_GET_SCRIPT_INSTANCE_ID.outInstanceId`, `_TRY_BEGIN_SCRIPT_INSTANCE_FOR_GUID.ref1`, `_ASSISTED_MOVEMENT_GET_ROUTE_PROGRESS.ref0`, `_GET_ANIM_ITEM_MOTION_CLIP.ref1`, `_GET_ANIM_ITEM_MOTION_CLIP.ref2`, `IS_VEHICLE_WHEEL_DESTROYED.ref1`, `_FIND_VEHICLE_PART.outPart`, `_PICK_VEHICLE_MODEL_FROM_POPULATION_SET.ref2`.
+- `BOOL*` (17): `_GET_TRANSPORT_ACCESS_FOR_SEAT.any2`, `_GET_TRANSPORT_ACCESS_FOR_SEAT.any3`, `_COLLECTABLE_CATEGORY_GET_DATA_BOOL.outData`, `_COLLECTABLE_GET_DATA_BOOL.outData`, `_PARSEDDATA_TRY_GET_BOOL.outValue`, `_GET_AREA_DATA_BOOL.outValue`, `_GET_DEEPLINK_ARG_BOOL.outValue`, `_GET_MESSAGE_THREAD_DATA.outData`, `_STRING_TO_TEXT_LABEL.ref1`, `_TRY_GET_LOCATION_ENTRIES.outEntries`, `_GET_OWNING_THREAD_OF_PERSCHAR.ref2`, `_TRY_GET_INSTANCE_ATTRIBUTE_BOOL.outValue`, `_TRY_GET_LOCATION_ATTRIBUTE_BOOL.outValue`, `_TRY_GET_LOCATION_TAG_FLAG.outFlag`, `_IS_ROUTE_VEHICLE_GOING_WRONG_WAY.any1`, `_IS_ROUTE_VEHICLE_GOING_WRONG_WAY.any2`, `_CAN_ENABLE_PED_WEAPON_GUID.ref2`.
+- `Vector3*` (16): `_COLLECTABLE_CATEGORY_GET_DATA_VECTOR.outData`, `_COLLECTABLE_GET_DATA_VECTOR.outData`, `_GET_ENTITY_LOCAL_BOUNDING_BOX.outMin`, `_GET_ENTITY_LOCAL_BOUNDING_BOX.outMax`, `_GET_AREA_DATA_VECTOR.outValue`, `_GET_BOUNDING_BOX_OF_SCRIPT_AREA.outMin`, `_GET_BOUNDING_BOX_OF_SCRIPT_AREA.outMax`, `_GET_POCKET_POSITION_ON_POOL_TABLE.outCoords`, `_GET_RANDOM_POINT_NEAR_COORDS.outCoords`, `_TRY_GET_SPAWN_POINT_FOR_GUID.ref3`, `_GET_POINT_OF_ROUTE_IN_GPS_SLOT.any2`, `_GET_POINT_FOR_PED_ITEM_INTERACTION.outPoint`, `_TRY_GET_INSTANCE_ATTRIBUTE_VECTOR.outValue`, `_TRY_GET_LOCATION_ATTRIBUTE_VECTOR.outValue`, `_GET_POSITION_ALONG_ROUTE.outCoords`, `_GET_SCENARIO_OVERRIDE_ROTATION.outRotation`.
+- `Entity*` (1): `IS_PED_EVASIVE_DIVING.evadingEntity`.
+
+- **State setters' BOOL** (`b1` → `toggle`, 14): `_SET_ACTIVE_CONTENT_LOCATION`,
+  `_SET_DISCOVERED_CONTENT_LOCATION`, `_SET_HIDDEN_CONTENT_LOCATION`, `_SET_INACTIVE_CONTENT_LOCATION`,
+  `_SET_UNAVAILABLE_CONTENT_LOCATION`, `_SET_HELD_LOCATION_CATEGORY`,
+  `_SET_ELEVATOR_INTERACTABLE_WHILE_DISABLED`, `_SET_ELEVATOR_USED_BY_SCRIPT`,
+  `_SET_POOL_TABLE_CUE_ACTIVE`, `_SET_USE_DISPATCH_RESPONSE`, `_SET_WANTED_ACTION_INHIBITED_BY_SCRIPT`,
+  `_SET_WANTED_ACTIVE_PURSUIT`, `_SET_WANTED_ALERT_SUPPRESSION_BLOCKED`,
+  `_SET_WANTED_DISPATCH_RESPONSE_FLAG`. Each handler takes the cell as `setne dl` and hands it to
+  the one worker as the state's new value (the wanted workers `and`/`or` it into the incident's
+  flags; the content location workers branch on it to add or remove). Two-parameter setters whose
+  BOOL is not the state (`_SET_CLOCK_TIME_FROM_DAY_FRACTION`, the multipliers, the targeting mode,
+  `SET_ANIMAL_MOOD`) were left.
+
 ## The script string object
 
 Static reading of build 1.0.2.1 (the image, header fields of objects in a memory dump and in the

@@ -29552,7 +29552,7 @@
     "count": 6829,
     "callable": 6813,
     "fully_documented_rule": "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs (named, not refused), and every parameter and the result have a known type (no `Any`) and a real name (not a placeholder such as `p3`, `any0`, `b1` or `entity2`).",
-    "fully_documented": 3774,
+    "fully_documented": 3822,
     "refused_names": [
       {
         "name": "GET_VEHICLE_COLOURS",
@@ -29878,11 +29878,11 @@
           },
           {
             "name": "any2",
-            "type": "Any*"
+            "type": "BOOL*"
           },
           {
             "name": "any3",
-            "type": "Any*"
+            "type": "BOOL*"
           }
         ],
         "returns": "void",
@@ -40566,7 +40566,7 @@
             "type": "int"
           },
           {
-            "name": "b1",
+            "name": "toggle",
             "type": "BOOL"
           }
         ],
@@ -40574,7 +40574,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/CAM.md",
         "examples": []
       },
@@ -42393,11 +42393,11 @@
           },
           {
             "name": "outMinutes",
-            "type": "Any*"
+            "type": "int*"
           },
           {
             "name": "outSeconds",
-            "type": "Any*"
+            "type": "int*"
           }
         ],
         "returns": "void",
@@ -42744,7 +42744,7 @@
         "params": [
           {
             "name": "ref0",
-            "type": "Any*"
+            "type": "int*"
           },
           {
             "name": "i1",
@@ -43132,7 +43132,7 @@
           },
           {
             "name": "outData",
-            "type": "Any*"
+            "type": "int*"
           }
         ],
         "returns": "BOOL",
@@ -43164,7 +43164,7 @@
           },
           {
             "name": "outData",
-            "type": "Any*"
+            "type": "BOOL*"
           }
         ],
         "returns": "BOOL",
@@ -43228,7 +43228,7 @@
           },
           {
             "name": "outData",
-            "type": "Any*"
+            "type": "int*"
           }
         ],
         "returns": "BOOL",
@@ -43264,7 +43264,7 @@
           },
           {
             "name": "outData",
-            "type": "Any*"
+            "type": "int*"
           }
         ],
         "returns": "BOOL",
@@ -43296,7 +43296,7 @@
           },
           {
             "name": "outData",
-            "type": "Any*"
+            "type": "int*"
           }
         ],
         "returns": "BOOL",
@@ -43328,7 +43328,7 @@
           },
           {
             "name": "outData",
-            "type": "Any*"
+            "type": "int*"
           }
         ],
         "returns": "BOOL",
@@ -43360,7 +43360,7 @@
           },
           {
             "name": "outData",
-            "type": "Any*"
+            "type": "Vector3*"
           }
         ],
         "returns": "BOOL",
@@ -43622,7 +43622,7 @@
           },
           {
             "name": "outData",
-            "type": "Any*"
+            "type": "int*"
           }
         ],
         "returns": "BOOL",
@@ -43650,7 +43650,7 @@
           },
           {
             "name": "outData",
-            "type": "Any*"
+            "type": "BOOL*"
           }
         ],
         "returns": "BOOL",
@@ -43734,7 +43734,7 @@
           },
           {
             "name": "outData",
-            "type": "Any*"
+            "type": "int*"
           }
         ],
         "returns": "BOOL",
@@ -43766,7 +43766,7 @@
           },
           {
             "name": "outData",
-            "type": "Any*"
+            "type": "int*"
           }
         ],
         "returns": "BOOL",
@@ -43794,7 +43794,7 @@
           },
           {
             "name": "outData",
-            "type": "Any*"
+            "type": "int*"
           }
         ],
         "returns": "BOOL",
@@ -43822,7 +43822,7 @@
           },
           {
             "name": "outData",
-            "type": "Any*"
+            "type": "int*"
           }
         ],
         "returns": "BOOL",
@@ -43850,7 +43850,7 @@
           },
           {
             "name": "outData",
-            "type": "Any*"
+            "type": "Vector3*"
           }
         ],
         "returns": "BOOL",
@@ -44706,7 +44706,7 @@
           },
           {
             "name": "ref2",
-            "type": "Any*"
+            "type": "int*"
           },
           {
             "name": "i3",
@@ -44874,7 +44874,7 @@
           },
           {
             "name": "outValue",
-            "type": "Any*"
+            "type": "BOOL*"
           },
           {
             "name": "i3",
@@ -44970,7 +44970,7 @@
           },
           {
             "name": "outValue",
-            "type": "Any*"
+            "type": "int*"
           },
           {
             "name": "i3",
@@ -51280,18 +51280,18 @@
           },
           {
             "name": "outMin",
-            "type": "Any*"
+            "type": "Vector3*"
           },
           {
             "name": "outMax",
-            "type": "Any*"
+            "type": "Vector3*"
           }
         ],
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -51585,14 +51585,14 @@
           },
           {
             "name": "outUses",
-            "type": "Any*"
+            "type": "int*"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -51653,7 +51653,7 @@
           },
           {
             "name": "ref1",
-            "type": "Any*"
+            "type": "int*"
           },
           {
             "name": "any2",
@@ -51941,7 +51941,7 @@
           },
           {
             "name": "ref2",
-            "type": "Any*"
+            "type": "int*"
           }
         ],
         "returns": "float",
@@ -65558,14 +65558,14 @@
           },
           {
             "name": "outState",
-            "type": "Any*"
+            "type": "int*"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
       },
@@ -83634,14 +83634,14 @@
           },
           {
             "name": "outValue",
-            "type": "Any*"
+            "type": "BOOL*"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -83718,14 +83718,14 @@
           },
           {
             "name": "outValue",
-            "type": "Any*"
+            "type": "int*"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -83778,14 +83778,14 @@
           },
           {
             "name": "outValue",
-            "type": "Any*"
+            "type": "Vector3*"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -84022,18 +84022,18 @@
           },
           {
             "name": "outMin",
-            "type": "Any*"
+            "type": "Vector3*"
           },
           {
             "name": "outMax",
-            "type": "Any*"
+            "type": "Vector3*"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -84246,14 +84246,14 @@
         "params": [
           {
             "name": "outConfigId",
-            "type": "Any*"
+            "type": "int*"
           }
         ],
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -84266,14 +84266,14 @@
         "params": [
           {
             "name": "outHash",
-            "type": "Any*"
+            "type": "int*"
           }
         ],
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -84301,14 +84301,14 @@
         "params": [
           {
             "name": "outVariant",
-            "type": "Any*"
+            "type": "int*"
           }
         ],
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -84433,14 +84433,14 @@
           },
           {
             "name": "outValue",
-            "type": "Any*"
+            "type": "BOOL*"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -84525,11 +84525,11 @@
         "params": [
           {
             "name": "outContext",
-            "type": "Any*"
+            "type": "int*"
           },
           {
             "name": "ref1",
-            "type": "Any*"
+            "type": "int*"
           }
         ],
         "returns": "BOOL",
@@ -85203,7 +85203,7 @@
           },
           {
             "name": "outCategory",
-            "type": "Any*"
+            "type": "int*"
           },
           {
             "name": "outConflicts",
@@ -86186,7 +86186,7 @@
           },
           {
             "name": "outData",
-            "type": "Any*"
+            "type": "BOOL*"
           }
         ],
         "returns": "Any",
@@ -86964,14 +86964,14 @@
           },
           {
             "name": "outCoords",
-            "type": "Any*"
+            "type": "Vector3*"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -87082,14 +87082,14 @@
           },
           {
             "name": "outCoords",
-            "type": "Any*"
+            "type": "Vector3*"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -88979,7 +88979,7 @@
           },
           {
             "name": "outReason",
-            "type": "Any*"
+            "type": "int*"
           }
         ],
         "returns": "BOOL",
@@ -91693,7 +91693,7 @@
             "type": "int"
           },
           {
-            "name": "b1",
+            "name": "toggle",
             "type": "BOOL"
           }
         ],
@@ -91701,7 +91701,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -91745,7 +91745,7 @@
             "type": "int"
           },
           {
-            "name": "b1",
+            "name": "toggle",
             "type": "BOOL"
           }
         ],
@@ -91753,7 +91753,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -91793,7 +91793,7 @@
             "type": "int"
           },
           {
-            "name": "b1",
+            "name": "toggle",
             "type": "BOOL"
           }
         ],
@@ -91801,7 +91801,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -91841,7 +91841,7 @@
             "type": "int"
           },
           {
-            "name": "b1",
+            "name": "toggle",
             "type": "BOOL"
           }
         ],
@@ -91849,7 +91849,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -91865,7 +91865,7 @@
             "type": "int"
           },
           {
-            "name": "b1",
+            "name": "toggle",
             "type": "BOOL"
           }
         ],
@@ -91873,7 +91873,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -91889,7 +91889,7 @@
             "type": "int"
           },
           {
-            "name": "b1",
+            "name": "toggle",
             "type": "BOOL"
           }
         ],
@@ -91897,7 +91897,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -92128,7 +92128,7 @@
             "type": "int"
           },
           {
-            "name": "b1",
+            "name": "toggle",
             "type": "BOOL"
           }
         ],
@@ -92136,7 +92136,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -92520,7 +92520,7 @@
             "type": "int"
           },
           {
-            "name": "b1",
+            "name": "toggle",
             "type": "BOOL"
           }
         ],
@@ -92528,7 +92528,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -92544,7 +92544,7 @@
             "type": "int"
           },
           {
-            "name": "b1",
+            "name": "toggle",
             "type": "BOOL"
           }
         ],
@@ -92552,7 +92552,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -92612,7 +92612,7 @@
             "type": "Ped"
           },
           {
-            "name": "b1",
+            "name": "toggle",
             "type": "BOOL"
           }
         ],
@@ -92620,7 +92620,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -92636,7 +92636,7 @@
             "type": "int"
           },
           {
-            "name": "b1",
+            "name": "toggle",
             "type": "BOOL"
           }
         ],
@@ -92644,7 +92644,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -92706,7 +92706,7 @@
             "type": "int"
           },
           {
-            "name": "b1",
+            "name": "toggle",
             "type": "BOOL"
           }
         ],
@@ -92716,7 +92716,7 @@
           "_SET_WANTED_SUPPRESSION_BLOCKED"
         ],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -92784,7 +92784,7 @@
             "type": "int"
           },
           {
-            "name": "b1",
+            "name": "toggle",
             "type": "BOOL"
           }
         ],
@@ -92792,7 +92792,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -93167,7 +93167,7 @@
           },
           {
             "name": "ref1",
-            "type": "Any*"
+            "type": "BOOL*"
           },
           {
             "name": "i2",
@@ -94041,14 +94041,14 @@
           },
           {
             "name": "outCount",
-            "type": "Any*"
+            "type": "int*"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -94069,14 +94069,14 @@
           },
           {
             "name": "outPriority",
-            "type": "Any*"
+            "type": "int*"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -94097,14 +94097,14 @@
           },
           {
             "name": "outRoute",
-            "type": "Any*"
+            "type": "int*"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -94125,14 +94125,14 @@
           },
           {
             "name": "outPriority",
-            "type": "Any*"
+            "type": "int*"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -94613,14 +94613,14 @@
           },
           {
             "name": "outEntries",
-            "type": "Any*"
+            "type": "BOOL*"
           }
         ],
         "returns": "Entity",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -94637,14 +94637,14 @@
           },
           {
             "name": "outCount",
-            "type": "Any*"
+            "type": "int*"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -94685,14 +94685,14 @@
           },
           {
             "name": "outNameHash",
-            "type": "Any*"
+            "type": "int*"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -94865,15 +94865,15 @@
           },
           {
             "name": "ref2",
-            "type": "Any*"
+            "type": "int*"
           },
           {
             "name": "ref3",
-            "type": "Any*"
+            "type": "Vector3*"
           },
           {
             "name": "ref4",
-            "type": "Any*"
+            "type": "int*"
           }
         ],
         "returns": "BOOL",
@@ -97204,7 +97204,7 @@
           },
           {
             "name": "ref1",
-            "type": "Any*"
+            "type": "int*"
           }
         ],
         "returns": "BOOL",
@@ -97367,7 +97367,7 @@
           },
           {
             "name": "ref1",
-            "type": "Any*"
+            "type": "int*"
           }
         ],
         "returns": "BOOL",
@@ -103473,14 +103473,14 @@
         "params": [
           {
             "name": "outType",
-            "type": "Any*"
+            "type": "int*"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PATH.md",
         "examples": []
       },
@@ -103521,14 +103521,14 @@
           },
           {
             "name": "outJunctionId",
-            "type": "Any*"
+            "type": "int*"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PATH.md",
         "examples": []
       },
@@ -103569,7 +103569,7 @@
           },
           {
             "name": "any2",
-            "type": "Any*"
+            "type": "Vector3*"
           }
         ],
         "returns": "BOOL",
@@ -103777,14 +103777,14 @@
           },
           {
             "name": "outType",
-            "type": "Any*"
+            "type": "int*"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PATH.md",
         "examples": []
       },
@@ -106844,7 +106844,7 @@
           },
           {
             "name": "p1",
-            "type": "Any*"
+            "type": "int*"
           },
           {
             "name": "sizeInMembers",
@@ -108506,14 +108506,14 @@
           },
           {
             "name": "evadingEntity",
-            "type": "Any*"
+            "type": "Entity*"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
         "examples": []
       },
@@ -117137,11 +117137,11 @@
           },
           {
             "name": "ref1",
-            "type": "Any*"
+            "type": "int*"
           },
           {
             "name": "ref2",
-            "type": "Any*"
+            "type": "BOOL*"
           }
         ],
         "returns": "BOOL",
@@ -118579,7 +118579,7 @@
           },
           {
             "name": "outPoint",
-            "type": "Any*"
+            "type": "Vector3*"
           },
           {
             "name": "b2",
@@ -135141,14 +135141,14 @@
           },
           {
             "name": "outBone",
-            "type": "Any*"
+            "type": "int*"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -143702,7 +143702,7 @@
           },
           {
             "name": "outValue",
-            "type": "Any*"
+            "type": "BOOL*"
           }
         ],
         "returns": "BOOL",
@@ -143798,7 +143798,7 @@
           },
           {
             "name": "outValue",
-            "type": "Any*"
+            "type": "int*"
           }
         ],
         "returns": "BOOL",
@@ -143830,7 +143830,7 @@
           },
           {
             "name": "outValue",
-            "type": "Any*"
+            "type": "int*"
           }
         ],
         "returns": "BOOL",
@@ -143862,7 +143862,7 @@
           },
           {
             "name": "outValue",
-            "type": "Any*"
+            "type": "Vector3*"
           }
         ],
         "returns": "BOOL",
@@ -143918,7 +143918,7 @@
           },
           {
             "name": "outValue",
-            "type": "Any*"
+            "type": "BOOL*"
           }
         ],
         "returns": "BOOL",
@@ -144002,7 +144002,7 @@
           },
           {
             "name": "outValue",
-            "type": "Any*"
+            "type": "int*"
           }
         ],
         "returns": "BOOL",
@@ -144030,7 +144030,7 @@
           },
           {
             "name": "outValue",
-            "type": "Any*"
+            "type": "int*"
           }
         ],
         "returns": "BOOL",
@@ -144086,7 +144086,7 @@
           },
           {
             "name": "outValue",
-            "type": "Any*"
+            "type": "Vector3*"
           }
         ],
         "returns": "BOOL",
@@ -144218,7 +144218,7 @@
           },
           {
             "name": "outLink",
-            "type": "Any*"
+            "type": "int*"
           }
         ],
         "returns": "BOOL",
@@ -144250,7 +144250,7 @@
           },
           {
             "name": "outLink",
-            "type": "Any*"
+            "type": "int*"
           }
         ],
         "returns": "BOOL",
@@ -144322,14 +144322,14 @@
           },
           {
             "name": "outFlag",
-            "type": "Any*"
+            "type": "BOOL*"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -144398,14 +144398,14 @@
           },
           {
             "name": "outTrait",
-            "type": "Any*"
+            "type": "int*"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -144426,14 +144426,14 @@
           },
           {
             "name": "outValue",
-            "type": "Any*"
+            "type": "int*"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -144478,14 +144478,14 @@
           },
           {
             "name": "outValue",
-            "type": "Any*"
+            "type": "int*"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -144506,14 +144506,14 @@
           },
           {
             "name": "outValue",
-            "type": "Any*"
+            "type": "int*"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -145735,14 +145735,14 @@
           },
           {
             "name": "outSpawnGroup",
-            "type": "Any*"
+            "type": "int*"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/POPULATION.md",
         "examples": []
       },
@@ -148734,11 +148734,11 @@
         "params": [
           {
             "name": "ref0",
-            "type": "Any*"
+            "type": "int*"
           },
           {
             "name": "ref1",
-            "type": "Any*"
+            "type": "int*"
           }
         ],
         "returns": "BOOL",
@@ -149356,14 +149356,14 @@
         "params": [
           {
             "name": "outInstanceId",
-            "type": "Any*"
+            "type": "int*"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/SCRIPT.md",
         "examples": []
       },
@@ -152476,7 +152476,7 @@
           },
           {
             "name": "ref1",
-            "type": "Any*"
+            "type": "int*"
           },
           {
             "name": "any2",
@@ -166257,7 +166257,7 @@
         "params": [
           {
             "name": "ref0",
-            "type": "Any*"
+            "type": "int*"
           }
         ],
         "returns": "int",
@@ -167745,11 +167745,11 @@
           },
           {
             "name": "ref1",
-            "type": "Any*"
+            "type": "int*"
           },
           {
             "name": "ref2",
-            "type": "Any*"
+            "type": "int*"
           }
         ],
         "returns": "BOOL",
@@ -168311,7 +168311,7 @@
           },
           {
             "name": "outCoords",
-            "type": "Any*"
+            "type": "Vector3*"
           },
           {
             "name": "any3",
@@ -168427,14 +168427,14 @@
           },
           {
             "name": "outRotation",
-            "type": "Any*"
+            "type": "Vector3*"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/TASK.md",
         "examples": []
       },
@@ -178772,7 +178772,7 @@
           },
           {
             "name": "ref1",
-            "type": "Any*"
+            "type": "int*"
           }
         ],
         "returns": "BOOL",
@@ -184915,14 +184915,14 @@
           },
           {
             "name": "outPart",
-            "type": "Any*"
+            "type": "int*"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
       },
@@ -187918,11 +187918,11 @@
           },
           {
             "name": "any1",
-            "type": "Any*"
+            "type": "BOOL*"
           },
           {
             "name": "any2",
-            "type": "Any*"
+            "type": "BOOL*"
           }
         ],
         "returns": "BOOL",
@@ -188556,7 +188556,7 @@
           },
           {
             "name": "ref2",
-            "type": "Any*"
+            "type": "int*"
           }
         ],
         "returns": "void",
@@ -196792,7 +196792,7 @@
           },
           {
             "name": "ref2",
-            "type": "Any*"
+            "type": "BOOL*"
           }
         ],
         "returns": "BOOL",
