@@ -35,6 +35,8 @@ ensure chat                        # start a resource
 - A value out of its range **stops the server at start**, naming the line and what the
   setting takes, for example `hit_rewind_ms must be a whole number, 0 to 1000 milliseconds`.
   On the console the same mistake is refused and the old value stays.
+- `set` may be left out before one of the server's own settings: `sv_upnp on` is read as
+  `set sv_upnp on`. Variables for your resources still need `set`.
 - An unknown command stops the server with `unsupported directive; see server.cfg.example`.
 - `unset <name>` on the console puts a setting back to its default.
 

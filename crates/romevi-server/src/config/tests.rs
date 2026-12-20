@@ -127,6 +127,21 @@ fn resources_start_in_the_order_first_named() {
 }
 
 #[test]
+fn a_setting_written_without_set_is_read_as_a_set_line() {
+    let mut bare = Settings::default();
+    run(&mut bare, "sv_upnp on").unwrap();
+    let mut with_set = Settings::default();
+    run(&mut with_set, "set sv_upnp on").unwrap();
+    assert_eq!(bare.convars, with_set.convars);
+    assert_eq!(bare.convars, [("sv_upnp".to_owned(), "on".to_owned())]);
+    // Its value is checked as on a set line, and it takes exactly one.
+    assert!(!fails("sv_upnp sometimes").is_empty());
+    assert!(fails("sv_upnp").contains("sv_upnp takes one value: `set sv_upnp <value>`"));
+    // A name that is no setting stays unsupported.
+    assert!(fails("sv_lan 1").contains("unsupported directive"));
+}
+
+#[test]
 fn set_lines_store_variables_and_check_the_servers_own_settings() {
     let mut settings = Settings::default();
     run(&mut settings, "set mysql_connection_string secret").unwrap();
