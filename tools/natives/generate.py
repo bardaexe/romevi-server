@@ -179,6 +179,36 @@ CORRECTIONS = {
     # _SET_SHOW_MINIMAP_OVERRIDE (`@44C3CF0` -> `@44ED850`): one BOOL, stored as a byte at `+0x488`
     # of what `@178A960` returns. Whether true shows or hides needs the game.
     0xA1EA197B49682366: {"parameters": [("value", "BOOL")]},
+    # Kit listings (docs/design/NATIVES-TRACED.md, "Appearance"); `traced` applied by hand. The
+    # four refused below make or fill an array of the game's script machine (`@AEB590`), which a
+    # resource cannot read; the first two also read the running program (`@4F61F00`,
+    # `@4F61F30`) and its type table at `+0x248` with no null check, which faults with no game
+    # script behind the call.
+    # _GET_KIT_ENTRIES_FOR_MODEL (`@3E86340` -> `@3EB1030`): cell 0 the whole 64-bit model key;
+    # returns a new script array of the model's outfits.
+    0xE8BF3A800EA89901: {"parameters": [("modelKey", "Hash64")], "deny": True},
+    # _GET_INCLUDED_KITS_FOR_MODEL (`@3E85BC0` -> `@3EB15A0`): a dword kit, a whole cell looked
+    # up with it (`@DDDF80`, assumed the model), and a pointer that gets a script array.
+    0x417DA746507A12C5: {
+        "parameters": [("kit", "Hash"), ("modelKey", "Hash64"), ("array", "Any*")],
+        "deny": True,
+    },
+    # _GET_ALL_TYPES_OF_KIT (`@3E84A90` -> `@3EB3320`): a dword kit and a pointer to a script
+    # array it appends to (`[[pointer]+8]` read at once).
+    0x1BA1123A4512B84D: {"parameters": [("kit", "Hash"), ("array", "Any*")], "deny": True},
+    # _INVENTORY_GET_KIT_ITEM_DATA_AT_INDEX (`@3E8A7C0` -> `@3EA7890`): an inventory, an item
+    # instance in it and an index, then a record of at least 0x48 bytes written through the
+    # script machine's handle copy (`@1079700`).
+    0x0328E842CB0780BF: {
+        "parameters": [("inventory", "int"), ("instance", "int"), ("index", "int"), ("record", "Any*")],
+        "deny": True,
+    },
+    # _GET_KIT_TYPE (`@3E863F0` -> `@3EB0F30` -> `@3E4B130`): a dword kit; 0 for kit 0 or a kit
+    # not in store 0, else the first of the kit's types.
+    0x8AF34C79C135154E: {"parameters": [("kit", "Hash")], "returns": "Hash"},
+    # _IS_KIT_MANAGED (`@3E8BF10` -> `@3EA04C0`): a dword kit; false for kit 0 or a kit not in
+    # store 0, else a yes or no of the kit's category (`[kit+0x18]` given to `@11D6060`).
+    0xF56CB563EE229030: {"parameters": [("kit", "Hash")]},
     # Not corrected, as this table has no way to: _FORCE_APPLY_OUTFIT_FROM_COLLECTION_TO_PED
     # (`@3E84630` -> `@3EB3960` -> `@2772770`) does not dress the ped. It only reads the ped and
     # completes the collection for it (base outfits filled in, conflicts resolved); the proposed

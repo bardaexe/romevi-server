@@ -1,132 +1,207 @@
 -- Copyright (c) 2026 ROME VI and the ROME VI contributors.
 -- SPDX-License-Identifier: MIT
 
--- /model <name>     become a ped model, as the game makes it (no pieces of your own)
--- /wear <piece>     put a piece of the model's wardrobe on (its name, or its hash as 0x...)
--- /takeoff <piece>  take it off again
--- /tattoo <piece>   a tattoo is a piece like any other: its category is its body zone
--- /tryon <piece>    see yourself with the piece, beside you, without changing anything
--- /tryon            take the try-on away
--- /plain            back to the game's own character; the kept skin goes
+-- A clothing menu by chat commands that hardcodes nothing: every category, piece and outfit
+-- comes from the server's wardrobe lists (Wardrobe). Each player works on a draft, shown as a
+-- preview person beside them, until they save it.
 --
--- The guide's two street bodies are the models 0xF696E2E66386F821 and 0xF78BB15D0A04C78B: a
--- whole person of one of them needs a head with its eyes, teeth, eye caps, upper and lower body
--- and skin, then clothes. A piece the model cannot wear comes back in `missing`.
+-- /model <name>             start a draft of a ped model, in its first outfit
+-- /outfit <n>               start the draft again from the model's outfit n
+-- /categories [page]        the model's categories: number, name (or hash), group, count
+-- /next <category>          the next piece of a category, shown on the preview
+-- /prev <category>          the piece before
+-- /pick <category> <index>  piece number <index> of a category
+-- /none <category>          no piece of the category
+-- /save                     become the draft (a change of your own person waits 8 seconds)
+-- /cancel                   the preview goes; the draft is dropped
+-- /plain                    back to the game's own character; the kept skin goes
+--
+-- A category is its number in /categories, its name (hair, tshirts) or its hash (0x...).
 
 -- Two changes of a player's own person are at least this far apart in their game.
 local BETWEEN_CHANGES_MS = 8000
--- Where the try-on person stands: this far to the player's side, facing them.
-local TRY_ON_SIDE = 1.5
+-- Where the preview person stands: this far to the player's side, facing them.
+local PREVIEW_SIDE = 1.5
 local FACING_BACK = 180
+-- How many categories /categories shows at a time.
+local PAGE_ROWS = 8
 
--- Each player's time of their last change (Timer.Now()).
-local changed = {}
+-- Each player's draft skin, the piece index they are at in each category, and the time of
+-- their last change (Timer.Now()).
+local drafts, indexes, changed = {}, {}, {}
 
--- A piece as the player typed it, as its hash: `0x...` as it is, a name hashed.
-local function piece(text)
-    if not text then return nil end
-    return tonumber(text) or Hash.Of(text)
-end
+local function say(player, text, ...) player:Notify(text:format(...)) end
 
--- A piece of a skin as its hash (a skin may hold names or hashes).
-local function hash_of(worn)
-    return math.type(worn) == 'integer' and worn or Hash.Of(worn)
-end
+local function hex(hash) return ('0x%08X'):format(hash) end
 
--- The time left before a new change is made, in milliseconds; 0 when it can be made now.
-local function wait_left(player)
-    local last = changed[player.Id]
-    if not last then return 0 end
-    return math.max(0, BETWEEN_CHANGES_MS - (Timer.Now() - last))
-end
+local function label(category) return category.name or hex(category.category) end
 
+-- Says what of a result the player should know: a person not made, the pieces not put on.
 local function report(player, result)
     if not result.made then
-        player:Notify('Your game could not make that person')
+        if not result.replaced then say(player, 'Your game could not make that person') end
         return
     end
     if #result.missing > 0 then
         local refused = {}
-        for _, hash in ipairs(result.missing) do refused[#refused + 1] = ('0x%08X'):format(hash) end
-        player:Notify('Not for this model: ' .. table.concat(refused, ', '))
+        for _, hash in ipairs(result.missing) do refused[#refused + 1] = hex(hash) end
+        say(player, 'Not put on: %s', table.concat(refused, ', '))
     end
 end
 
--- Makes `player` the person `skin`, unless their last change was too recent.
-local function change(player, skin)
-    local left = wait_left(player)
-    if left > 0 then
-        player:Notify(('Wait %d more seconds'):format(math.ceil(left / 1000)))
-        return
-    end
-    changed[player.Id] = Timer.Now()
-    player:SetSkin(skin):Then(function(result) report(player, result) end, function(why)
-        print(('wardrobe: no skin for %s (%s)'):format(player.Name, why))
-    end)
+-- Shows `player` their draft beside them.
+local function show(player)
+    local draft, at = drafts[player.Id], player:GetPosition()
+    if not draft or not at then return end
+    player:PreviewSkin(draft, Vector3(at.x + PREVIEW_SIDE, at.y, at.z), FACING_BACK)
+        :Then(function(result) report(player, result) end, function() end)
 end
 
--- The player's skin with `wanted` added, or nil when they have no skin of their own yet.
-local function with_piece(player, wanted)
-    local skin = player:GetSkin()
-    if not skin then
-        player:Notify('Pick a model first: /model <name>')
-        return nil
+-- A new draft: `model` in its outfit `number`, or the model alone when it has none.
+local function start(player, model, number)
+    local outfit = Wardrobe.GetOutfits(model)[number]
+    drafts[player.Id] = { model = model, pieces = outfit and outfit.pieces or {} }
+    indexes[player.Id] = {}
+    show(player)
+end
+
+-- The player's draft, or nil (said) when they have none.
+local function draft_of(player)
+    local draft = drafts[player.Id]
+    if not draft then
+        local skin = player:GetSkin()
+        if not skin then
+            say(player, 'Start a draft first: /model <name>')
+            return nil
+        end
+        draft = { model = skin.model, pieces = skin.pieces or {} }
+        drafts[player.Id], indexes[player.Id] = draft, {}
     end
+    return draft
+end
+
+-- The category the player named, of the draft's model, or nil (said).
+local function category_of(player, draft, text)
+    if not text then return nil end
+    local categories = Wardrobe.GetCategories(draft.model)
+    local number = tonumber(text)
+    local wanted = number or Hash.Of(text)
+    for row, category in ipairs(categories) do
+        if row == number or category.category == wanted then return category end
+    end
+    say(player, 'This model has no category %s: /categories', text)
+end
+
+-- The draft without its piece of `category` (all of them kept where a person wears several),
+-- and with `picked`, when given.
+local function with(draft, category, picked)
     local pieces = {}
-    for _, worn in ipairs(skin.pieces or {}) do
-        if hash_of(worn) ~= wanted then pieces[#pieces + 1] = worn end
+    for _, piece in ipairs(draft.pieces) do
+        if category.several or Wardrobe.GetCategory(piece) ~= category.category then
+            pieces[#pieces + 1] = piece
+        end
     end
-    pieces[#pieces + 1] = wanted
-    return { model = skin.model, pieces = pieces }
+    if picked then pieces[#pieces + 1] = picked end
+    return { model = draft.model, pieces = pieces }
+end
+
+-- Puts piece number `index` of `category` on the draft (0: none), and shows it.
+local function choose(player, draft, category, index)
+    local pieces = Wardrobe.GetPieces(draft.model, category.category)
+    index = index % (#pieces + 1)
+    indexes[player.Id][category.category] = index
+    drafts[player.Id] = with(draft, category, pieces[index])
+    say(player, '%s: %d of %d%s', label(category), index, #pieces, index == 0 and ' (none)' or '')
+    show(player)
+end
+
+local function step(by)
+    return function(player, args)
+        local draft = player and draft_of(player)
+        local category = draft and category_of(player, draft, args[1])
+        if not category then return end
+        choose(player, draft, category, (indexes[player.Id][category.category] or 0) + by)
+    end
 end
 
 Command.Register('model', function(player, args)
     if not player or not args[1] then return end
-    change(player, { model = args[1] })
-end, { help = 'Become a ped model: /model <name>' })
+    start(player, args[1], 1)
+end, { help = 'Start a draft of a ped model: /model <name>' })
 
-local function wear(player, args)
-    local wanted = piece(args[1])
-    if not player or not wanted then return end
-    local skin = with_piece(player, wanted)
-    if skin then change(player, skin) end
-end
-
-Command.Register('wear', wear, { help = 'Put a piece on: /wear <piece>' })
-Command.Register('tattoo', wear, { help = 'Put a tattoo on: /tattoo <piece>' })
-
-Command.Register('takeoff', function(player, args)
-    local unwanted = piece(args[1])
-    if not player or not unwanted then return end
-    local skin = player:GetSkin()
-    if not skin then return end
-    local pieces = {}
-    for _, worn in ipairs(skin.pieces or {}) do
-        if hash_of(worn) ~= unwanted then pieces[#pieces + 1] = worn end
-    end
-    change(player, { model = skin.model, pieces = pieces })
-end, { help = 'Take a piece off: /takeoff <piece>' })
-
-Command.Register('tryon', function(player, args)
-    if not player then return end
-    local wanted = piece(args[1])
-    if not wanted then
-        player:PreviewSkin(nil)
+Command.Register('outfit', function(player, args)
+    local draft = player and draft_of(player)
+    local number = tonumber(args[1] or '')
+    if not draft or not number then return end
+    local count = #Wardrobe.GetOutfits(draft.model)
+    if number < 1 or number > count then
+        say(player, 'This model has %d outfits', count)
         return
     end
-    local skin = with_piece(player, wanted)
-    local at = player:GetPosition()
-    if not skin or not at then return end
-    player:PreviewSkin(skin, Vector3(at.x + TRY_ON_SIDE, at.y, at.z), FACING_BACK)
-        :Then(function(result) report(player, result) end, function() end)
-end, { help = 'Try a piece on beside you: /tryon <piece>; /tryon alone takes it away' })
+    start(player, draft.model, number)
+end, { help = "Start again from one of the model's outfits: /outfit <n>" })
+
+Command.Register('categories', function(player, args)
+    local draft = player and draft_of(player)
+    if not draft then return end
+    local categories = Wardrobe.GetCategories(draft.model)
+    local page = math.max(1, tonumber(args[1] or '') or 1)
+    local first = (page - 1) * PAGE_ROWS + 1
+    local rows = {}
+    for row = first, math.min(first + PAGE_ROWS - 1, #categories) do
+        local category = categories[row]
+        rows[#rows + 1] = ('%d %s (%s, %d)'):format(row, label(category), category.group, category.count)
+    end
+    say(player, 'Page %d of %d: %s', page, math.ceil(#categories / PAGE_ROWS),
+        #rows > 0 and table.concat(rows, '; ') or 'nothing')
+end, { help = "The model's categories: /categories [page]" })
+
+Command.Register('next', step(1), { help = 'The next piece of a category: /next <category>' })
+Command.Register('prev', step(-1), { help = 'The piece before: /prev <category>' })
+
+Command.Register('pick', function(player, args)
+    local draft = player and draft_of(player)
+    local category = draft and category_of(player, draft, args[1])
+    local index = tonumber(args[2] or '')
+    if not category or not index then return end
+    choose(player, draft, category, index)
+end, { help = 'Piece number <index> of a category: /pick <category> <index>' })
+
+Command.Register('none', function(player, args)
+    local draft = player and draft_of(player)
+    local category = draft and category_of(player, draft, args[1])
+    if not category then return end
+    choose(player, draft, category, 0)
+end, { help = 'No piece of a category: /none <category>' })
+
+Command.Register('save', function(player)
+    local draft = player and draft_of(player)
+    if not draft then return end
+    local last = changed[player.Id]
+    if last and Timer.Now() - last < BETWEEN_CHANGES_MS then
+        say(player, 'Wait %d more seconds', math.ceil((BETWEEN_CHANGES_MS - (Timer.Now() - last)) / 1000))
+        return
+    end
+    changed[player.Id] = Timer.Now()
+    player:SetSkin(draft):Then(function(result) report(player, result) end, function(why)
+        print(('wardrobe: no skin for %s (%s)'):format(player.Name, why))
+    end)
+end, { help = 'Become the draft' })
+
+Command.Register('cancel', function(player)
+    if not player then return end
+    drafts[player.Id], indexes[player.Id] = nil, nil
+    player:PreviewSkin(nil)
+end, { help = 'Drop the draft and its preview' })
 
 Command.Register('plain', function(player)
     if not player then return end
+    drafts[player.Id], indexes[player.Id] = nil, nil
     changed[player.Id] = Timer.Now()
+    player:PreviewSkin(nil)
     player:ClearSkin()
 end, { help = "Back to the game's own character" })
 
 Player.OnLeft(function(player)
-    changed[player.Id] = nil
+    drafts[player.Id], indexes[player.Id], changed[player.Id] = nil, nil, nil
 end)

@@ -223,7 +223,7 @@ fn a_script_s_numbers_are_32_bits_and_model_keys_64() {
         .count();
     // Every whole 64-bit cell the handlers read as a value (docs/design/NATIVES-TRACED.md):
     // model keys, doors' handles, outfit items and requests, and other 64-bit values.
-    assert_eq!(keyed, 86);
+    assert_eq!(keyed, 87);
     // GET_ENTITY_MODEL gives a key back whole, for the next native.
     let get = table.find("GET_ENTITY_MODEL").unwrap();
     let mut call = marshal(get, &[Value::Null], &mut scratch).unwrap();

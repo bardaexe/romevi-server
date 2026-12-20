@@ -41,7 +41,7 @@ AC4EF8F92E5C040C		traced		i0:int,i1:int,b2:BOOL,wait:Any,waitSlot:int	deny
 385DDBAAFFBA5AB1		traced		vehicle:Vehicle,modelKey:Hash64	
 3E120E8B03F73707		traced			
 3E3C457F9E0D201B		traced		i0:int,i1:int,modelKey:Hash64	
-417DA746507A12C5		traced		i0:int,modelKey:Hash64,ref2:Any*	
+417DA746507A12C5		traced		kit:Hash,modelKey:Hash64,array:Any*	deny
 4292902F92D3BE57		traced			
 42E65B68B32C7387		traced		inOutEntity:Entity*	
 45F06CF45EEF51DA		traced			

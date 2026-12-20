@@ -262,6 +262,23 @@ has every argument and result.
 | `GetRelationshipBetweenGroups`, `ClearRelationshipBetweenGroups` | `group:GetFeeling(other)`, `group:ClearFeeling(other)` | |
 | `SetPedRelationshipGroupHash`, `GetPedRelationshipGroupHash` | `ped:SetGroup(group)`, `ped:GetGroup()` | |
 
+### Appearance
+
+GTA VI dresses a person as a model wearing pieces of its wardrobe (32-bit hashes): no drawables,
+textures, props, head blends, overlays or colour indexes. A player's look is their skin.
+
+| FiveM | ROME VI |
+|---|---|
+| `SetPedComponentVariation`, `SetPedPropIndex`, `ClearPedProp`, `SetPlayerModel` | `player:SetSkin({ model = ..., pieces = { ... } })` |
+| `GetNumberOfPedDrawableVariations`, `GetNumberOfPedPropDrawableVariations` | `#Wardrobe.GetPieces(model, category)`, or the `count` of `Wardrobe.GetCategories(model)`: a component or prop slot is a category, a drawable a piece |
+| `GetNumberOfPedTextureVariations`, `GetNumberOfPedPropTextureVariations` | none: another colour of a shop garment is another piece of the same category |
+| `GetPedDrawableVariation`, `GetPedPropIndex` | the piece of `player:GetSkin().pieces` whose `Wardrobe.GetCategory(piece)` is that category |
+| a menu that loops over components 0 to 11 and props 0 to 7 | a loop over `Wardrobe.GetCategories(model)` |
+| `GetNumHairColors`, `GetNumMakeupColors`, the head overlay counts | `#Wardrobe.GetPieces(model, 'haircolor')`, and the make-up and tattoo categories |
+| `SetPedHeadOverlay`, `SetPedHairColor`, `SetPedEyeColor` | a piece of each category, and a colour piece beside hair, beard or eyebrows |
+| `AddPedDecorationFromHashes`, `ClearPedDecorations` | a tattoo piece in the skin's `pieces`; off: a skin without it |
+| a clothing shop's try-on | `player:PreviewSkin(skin, position, heading)` |
+
 ### Objects, pickups and doors
 
 | FiveM | ROME VI | Note |

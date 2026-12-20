@@ -12686,14 +12686,6 @@ function Native_Inventory._INVENTORY_GET_ITEM_FROM_COLLECTION_INDEX(collectionId
 ---@return boolean # BOOL
 function Native_Inventory._INVENTORY_GET_ITEM_IS_NEW(i0, any1) end
 
----_INVENTORY_GET_KIT_ITEM_DATA_AT_INDEX `0x0328E842CB0780BF`. Name known: vise:proposed. [Reference](docs/natives/INVENTORY.md)
----@param i0 integer int
----@param i1 integer int
----@param i2 integer int
----@param ref3 romevi.native.Out Any*
----@return boolean # BOOL
-function Native_Inventory._INVENTORY_GET_KIT_ITEM_DATA_AT_INDEX(i0, i1, i2, ref3) end
-
 ---_INVENTORY_GET_MISSION_INVENTORY_ID `0xCB42F8FF25FC62F2`. Name known: vise:proposed. [Reference](docs/natives/INVENTORY.md)
 ---@param i0 integer int
 ---@return integer # int
@@ -12989,7 +12981,6 @@ function Native_Inventory._SET_ITEM_PROMPT_INFO_REQUEST(entity0, p0) end
 ---@field _INVENTORY_GET_IS_ITEM_TAGGED fun(i0: integer, i1: integer, hash2: integer|string)
 ---@field _INVENTORY_GET_ITEM_FROM_COLLECTION_INDEX fun(collectionId: integer, itemIndex: integer, itemData: romevi.native.Out)
 ---@field _INVENTORY_GET_ITEM_IS_NEW fun(i0: integer, any1: number|boolean|romevi.native.Handle)
----@field _INVENTORY_GET_KIT_ITEM_DATA_AT_INDEX fun(i0: integer, i1: integer, i2: integer, ref3: romevi.native.Out)
 ---@field _INVENTORY_GET_MISSION_INVENTORY_ID fun(i0: integer)
 ---@field _INVENTORY_GET_MISSION_INVENTORY_OF_CHARACTER fun(hash0: integer|string)
 ---@field _INVENTORY_IS_INVENTORY_ROOT_GUID fun(i0: integer, any1: number|boolean|romevi.native.Handle)
@@ -16241,12 +16232,6 @@ function Native_Misc._GET_ALL_LOCATION_ASSETS() end
 ---@return integer # Hash
 function Native_Misc._GET_ALL_RESPAWN_ANIM_SCENES_FOR_TYPE(i0, ref1) end
 
----_GET_ALL_TYPES_OF_KIT `0x1BA1123A4512B84D`. Name known: vise:proposed. [Reference](docs/natives/MISC.md)
----@param i0 integer int
----@param ref1 romevi.native.Out Any*
----@return boolean # BOOL
-function Native_Misc._GET_ALL_TYPES_OF_KIT(i0, ref1) end
-
 ---_GET_ALL_VALUES_FOR_PLAYER_CHARACTER_CATEGORY `0x2A61DAEA1893CA35`. Name known: vise:proposed. [Reference](docs/natives/MISC.md)
 ---@param i0 integer int
 ---@param i1 integer int
@@ -16790,13 +16775,6 @@ function Native_Misc._GET_IDENTIFIERS_OF_KIT_ATTRIBUTE(any0, i1, ref2) end
 ---@return boolean # BOOL
 function Native_Misc._GET_INCLUDED_ITEMS_OF_KIT(any0, ref1) end
 
----_GET_INCLUDED_KITS_FOR_MODEL `0x417DA746507A12C5`. Name known: traced. [Reference](docs/natives/MISC.md)
----@param i0 integer int
----@param modelKey integer|string Hash64
----@param ref2 romevi.native.Out Any*
----@return boolean # BOOL
-function Native_Misc._GET_INCLUDED_KITS_FOR_MODEL(i0, modelKey, ref2) end
-
 ---_GET_INSTANCE_ITEM_WITHIN_CONDITIONS `0x898283EB3310D61C`. Name known: vise:proposed. [Reference](docs/natives/MISC.md)
 ---@param i0 integer int
 ---@return boolean # BOOL
@@ -16838,11 +16816,6 @@ function Native_Misc._GET_ITEM_TYPE(handle) end
 ---@return integer # Hash
 function Native_Misc._GET_KIT_CATEGORY(kit) end
 
----_GET_KIT_ENTRIES_FOR_MODEL `0xE8BF3A800EA89901`. Name known: vise:proposed. [Reference](docs/natives/MISC.md)
----@param any0 number|boolean|romevi.native.Handle Any
----@return number # Any
-function Native_Misc._GET_KIT_ENTRIES_FOR_MODEL(any0) end
-
 ---_GET_KIT_PROPERTY_VALUES `0xE5F387B05E55867B`. Name known: vise:proposed. [Reference](docs/natives/MISC.md)
 ---@param i0 integer int
 ---@param i1 integer int
@@ -16850,10 +16823,10 @@ function Native_Misc._GET_KIT_ENTRIES_FOR_MODEL(any0) end
 ---@return boolean # BOOL
 function Native_Misc._GET_KIT_PROPERTY_VALUES(i0, i1, ref2) end
 
----_GET_KIT_TYPE `0x8AF34C79C135154E`. Name known: vise:proposed. [Reference](docs/natives/MISC.md)
----@param i0 integer int
----@return integer # int
-function Native_Misc._GET_KIT_TYPE(i0) end
+---_GET_KIT_TYPE `0x8AF34C79C135154E`. Name known: traced. [Reference](docs/natives/MISC.md)
+---@param kit integer|string Hash
+---@return integer # Hash
+function Native_Misc._GET_KIT_TYPE(kit) end
 
 ---_GET_LEGACY_STRING_HASH `0xB328887994A50698`. Name known: vise:proposed. [Reference](docs/natives/MISC.md)
 ---@param str0 romevi.native.Out const char*
@@ -17576,10 +17549,10 @@ function Native_Misc._IS_FRONTEND_FADING() end
 ---@return boolean # BOOL
 function Native_Misc._IS_GAME_MODE_CONFIG_FLAG_SET(i0) end
 
----_IS_KIT_MANAGED `0xF56CB563EE229030`. Name known: vise:proposed. [Reference](docs/natives/MISC.md)
----@param i0 integer int
+---_IS_KIT_MANAGED `0xF56CB563EE229030`. Name known: traced. [Reference](docs/natives/MISC.md)
+---@param kit integer|string Hash
 ---@return boolean # BOOL
-function Native_Misc._IS_KIT_MANAGED(i0) end
+function Native_Misc._IS_KIT_MANAGED(kit) end
 
 ---_IS_KNOWN_FACTION `0xFB1B5082EDF64AA7`. Name known: vise:proposed. [Reference](docs/natives/MISC.md)
 ---@param i0 integer int
@@ -19277,7 +19250,6 @@ function Native_Misc._ZERO_CONTENT_COLLECTION_ITEM_FLAGS(i0) end
 ---@field _GET_ACTIVE_STARTUP_MODE fun()
 ---@field _GET_ALL_LOCATION_ASSETS fun()
 ---@field _GET_ALL_RESPAWN_ANIM_SCENES_FOR_TYPE fun(i0: integer, ref1: romevi.native.Out)
----@field _GET_ALL_TYPES_OF_KIT fun(i0: integer, ref1: romevi.native.Out)
 ---@field _GET_ALL_VALUES_FOR_PLAYER_CHARACTER_CATEGORY fun(i0: integer, i1: integer, ref2: romevi.native.Out)
 ---@field _GET_APPEARANCE_OF_OUTFIT_COLLECTION fun(collection: integer)
 ---@field _GET_ARBITRARY_STRING_HASH fun(str0: romevi.native.Out)
@@ -19374,16 +19346,14 @@ function Native_Misc._ZERO_CONTENT_COLLECTION_ITEM_FLAGS(i0) end
 ---@field _GET_HIDDEN_FLAG_OF_LOCATION fun(i0: integer)
 ---@field _GET_IDENTIFIERS_OF_KIT_ATTRIBUTE fun(any0: number|boolean|romevi.native.Handle, i1: integer, ref2: romevi.native.Out)
 ---@field _GET_INCLUDED_ITEMS_OF_KIT fun(any0: number|boolean|romevi.native.Handle, ref1: romevi.native.Out)
----@field _GET_INCLUDED_KITS_FOR_MODEL fun(i0: integer, modelKey: integer|string, ref2: romevi.native.Out)
 ---@field _GET_INSTANCE_ITEM_WITHIN_CONDITIONS fun(i0: integer)
 ---@field _GET_IS_BLOCKED_FOR_GUID fun(entity0: romevi.native.Entity)
 ---@field _GET_IS_CONTROL_SETTING_ENABLED fun()
 ---@field _GET_IS_UNLOCKED_FOR_GUID fun(entity0: romevi.native.Entity)
 ---@field _GET_ITEM_TYPE fun(handle: integer)
 ---@field _GET_KIT_CATEGORY fun(kit: integer|string)
----@field _GET_KIT_ENTRIES_FOR_MODEL fun(any0: number|boolean|romevi.native.Handle)
 ---@field _GET_KIT_PROPERTY_VALUES fun(i0: integer, i1: integer, ref2: romevi.native.Out)
----@field _GET_KIT_TYPE fun(i0: integer)
+---@field _GET_KIT_TYPE fun(kit: integer|string)
 ---@field _GET_LEGACY_STRING_HASH fun(str0: romevi.native.Out)
 ---@field _GET_LEGACY_STRING_ID fun(str0: romevi.native.Out)
 ---@field _GET_LINKED_ITEMS fun(i0: integer)
@@ -19517,7 +19487,7 @@ function Native_Misc._ZERO_CONTENT_COLLECTION_ITEM_FLAGS(i0) end
 ---@field _IS_FIRST_GAME_SESSION fun()
 ---@field _IS_FRONTEND_FADING fun()
 ---@field _IS_GAME_MODE_CONFIG_FLAG_SET fun(i0: integer)
----@field _IS_KIT_MANAGED fun(i0: integer)
+---@field _IS_KIT_MANAGED fun(kit: integer|string)
 ---@field _IS_KNOWN_FACTION fun(i0: integer)
 ---@field _IS_LOCAL_PLAYER_IN_ANY_COMPOUND fun()
 ---@field _IS_NAMED_ITEM_AT_LOCATION fun(i0: integer, i1: integer)

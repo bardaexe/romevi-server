@@ -194,7 +194,7 @@ fn only_model_keys_take_names() {
             models += usize::from(parameter.takes_model());
         }
     }
-    assert_eq!(models, 53);
+    assert_eq!(models, 54);
 }
 
 /// The arguments of a call in an example, from just after its `(`: each a literal as JSON,

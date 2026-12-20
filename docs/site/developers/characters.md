@@ -1,6 +1,6 @@
 ---
 title: Characters and clothing
-description: How GTA VI makes a person (a model and wardrobe pieces), players' skins kept by each server for each account, finding pieces in the catalog, tattoos, hair and make-up, the natives for appearance, the spawn hold and the preview person.
+description: How GTA VI makes a person (a model and wardrobe pieces), players' skins kept by each server for each account, finding pieces in the catalog, listing what a model can wear for a clothing menu, tattoos, hair and make-up, the natives for appearance, the spawn hold and the preview person.
 audience: developers
 order: 17
 section: The shared world
@@ -109,6 +109,70 @@ is a person with only a hat.
 The two street bodies these pages use are the models `0xF696E2E66386F821` (a man) and
 `0xF78BB15D0A04C78B` (a woman).
 
+## Listing what a person can wear
+
+A clothing menu builds itself from the server: the [`Wardrobe`](ref:class/Wardrobe) group lists
+what a model can wear, by category, and the outfits the game has for it. Nothing needs to be
+written into your resource: the server carries a table of every ped model's wardrobe, made from
+the same data as the catalog, and answers at once, the same for every player, with nobody online.
+
+| Function | Returns | What it does |
+| --- | --- | --- |
+| [`Wardrobe.GetCategories(model)`](ref:function/Wardrobe.GetCategories) | `WardrobeCategory[]` | The categories a model has pieces in, with how many: the menu's rows. |
+| [`Wardrobe.GetPieces(model, category, options?)`](ref:function/Wardrobe.GetPieces) | `integer[]` | The pieces of one category the model can wear: a row's choices. |
+| [`Wardrobe.GetOutfits(model)`](ref:function/Wardrobe.GetOutfits) | `WardrobeOutfit[]` | The game's outfits for the model: whole skins to start from. |
+| [`Wardrobe.GetCategory(piece)`](ref:function/Wardrobe.GetCategory) | `integer?` | The category of a piece, or nil for a piece the table does not have. |
+
+A model is a name or its 64-bit key, a category a word (`'hair'`, `'tshirts'`) or its hash, a
+piece a name or its hash; what comes back are numbers.
+
+- A [`WardrobeCategory`](ref:shape/WardrobeCategory) has the category's hash (`category`), its
+  word where one is known (`name`; many categories are known by their hash only), its `group`
+  (`face`, `hair`, `makeup`, `tattoo`, `clothing`, `jewellery` or `other`, the order they are
+  listed in), a tattoo category's body `zone`, `count` (how many pieces `GetPieces` gives),
+  `own` (how many of them are the model's own), `everyBody` and `several`.
+- A [`WardrobeOutfit`](ref:shape/WardrobeOutfit) has its name hash, `picked` (the game may dress
+  a ped of the model in it by itself) and `pieces`: with the model, a whole skin.
+- **`everyBody`**: a category of styles (hair, facial hair, eyebrows, their colours, make-up,
+  tattoos, piercings, grills, nails). For a model that is a person, its pieces list the styles
+  other people wear too, after the model's own. `GetPieces(model, category, { own = true })`
+  gives the model's own only. An animal lists its own pieces only.
+- **`several`**: a person wears several pieces of the category at once (the tattoo zones). In
+  every other category a new piece replaces the one worn.
+- The order is fixed (named pieces by name, then by hash), so `pieces[index]` is the same piece
+  every time, until the server is updated. "None" is a skin without a piece of the category.
+- The model's own pieces always go on. A style of other people goes on when the game has it or
+  can bring it in (see [Every style on every body](#every-style-on-every-body)); else it comes
+  back in `missing`. The list refuses nothing: `SetSkin` and `PreviewSkin` take any piece.
+- A shop garment in another colour is another piece of the same category. Colours of the other
+  pieces come later.
+- The catalog's [peds](/catalog/peds) show the same wardrobes, with names and pictures.
+
+```lua
+local model = 0xF696E2E66386F821
+local categories = Wardrobe.GetCategories(model)  -- the menu's rows, with counts
+local hair = Wardrobe.GetPieces(model, 'hair')    -- #hair choices; hair[index] is the piece
+
+-- Put piece `picked` on: it replaces the piece of the same category, except where a person
+-- wears several (tattoos).
+local function with(skin, picked, category)
+    local pieces = {}
+    for _, piece in ipairs(skin.pieces or {}) do
+        if category.several or Wardrobe.GetCategory(piece) ~= category.category then
+            pieces[#pieces + 1] = piece
+        end
+    end
+    pieces[#pieces + 1] = picked
+    return { model = skin.model, pieces = pieces }
+end
+
+-- A whole person to start from: the model's first outfit.
+local start = { model = model, pieces = Wardrobe.GetOutfits(model)[1].pieces }
+```
+
+A hair colour, a beard colour and an eyebrow colour are categories of their own (`haircolor`,
+`beardcolor`, `browscolor`), listed like any other.
+
 ## Tattoos
 
 A tattoo is a piece like a shirt. Its category is its body zone: the face, the forehead, the
@@ -163,6 +227,13 @@ GTA VI has no natives for clothes by number, head blends, face features, overlay
 or eye colours: a person is a model and pieces, and pieces go on through a skin. What the game
 does have reads a person or takes a piece off. A native changes the game it runs in only: what
 everyone sees, and what is kept, is the skin.
+
+The game's own kit listing natives (`_GET_KIT_ENTRIES_FOR_MODEL`, `_GET_INCLUDED_KITS_FOR_MODEL`,
+`_GET_ALL_TYPES_OF_KIT`, `_INVENTORY_GET_KIT_ITEM_DATA_AT_INDEX`) hand over arrays that only the
+game's own scripts can read, and some crash the game when a resource calls them: they are
+refused. [`Wardrobe`](#listing-what-a-person-can-wear) lists a model's wardrobe instead.
+`_GET_KIT_TYPE(piece)` and `_IS_KIT_MANAGED(piece)` read one piece and are safe; what their
+answers mean is not yet confirmed in the game.
 
 | Native | What it does |
 | --- | --- |
@@ -245,7 +316,13 @@ function](in-game-functions.md) before you rely on it.
 
 ## A worked example
 
-The example resource `wardrobe`, in the server package's example resources, makes skins by chat
-commands: `/model <name>`, `/wear <piece>`, `/takeoff <piece>`, `/tattoo <piece>`, `/tryon
-<piece>` (a preview beside the player) and `/plain` (back to the game's own character). It keeps
-the time of each player's last change, so it can say when the 8 seconds have not passed.
+The example resource `wardrobe`, in the server package's example resources, is a clothing menu
+by chat commands that names no piece and no category: everything comes from `Wardrobe`.
+`/model <name>` starts a draft of a model in its first outfit, `/outfit <n>` starts again from
+another of its outfits, `/categories [page]` lists the model's categories (number, name or hash,
+group, count), `/next <category>` and `/prev <category>` step through a category's pieces,
+`/pick <category> <index>` takes one by number and `/none <category>` none, each shown on a
+preview person beside the player. `/save` makes the draft their skin (it says when the 8 seconds
+have not passed), `/cancel` drops the draft and the preview, and `/plain` goes back to the game's
+own character. It keeps each player's draft and the index they are at in each category, and says
+which pieces came back in `missing`.

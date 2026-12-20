@@ -264,6 +264,20 @@ the wardrobe, for example) by adding to `romevi_session::Look` and these steps, 
   `data/vehicle-upgrades.tsv` (model, slot, family, level, part; built by the docs' catalog
   script from the game catalog, read once with `include_str!`) through `classes/vehicle.rs`
   (`vehicleUpgrades`). No wire change.
+- **Wardrobes.** `Wardrobe.GetCategories`, `GetPieces`, `GetOutfits` and `GetCategory` (a
+  server-only group) read `romevi-server`'s `data/wardrobes.txt`: every ped model's pieces by
+  category, which models are people, which categories are of styles (`e`, listed for every
+  person) and of several pieces (`s`, the tattoo categories), and the game's outfits as positions
+  in a model's wardrobe. romevi-docs' `scripts/catalog-wardrobe-table.py` makes it from the local
+  game catalog (keys and category words only; about 6.9 MB, so the server binary grows by that
+  much; nothing of ExtendedShops' tables is read to make it). `resources/api/wardrobe/table.rs`
+  reads it once with `include_str!` and a `LazyLock` and panics with the first bad line (a test
+  reads it whole); `resources/api/wardrobe.rs` lists from it. It is in the server crate, not in
+  `romevi-script`, so the in-game Lua DLL does not carry it. The table lists and never refuses:
+  `SetSkin` and `PreviewSkin` check shape only and the game's `missing` says what did not go on.
+  A test compares it with the framework's every-style table (read at test time, never copied)
+  and counts the styles neither of the item database nor in that table (`STYLES_NOT_BROUGHT`,
+  which only shrinks). No wire change.
 - **Weapon attachments (protocol 21).** `romevi_session::weapon_attachments` (`check`: at most
   40, none 0, none twice). The resources host keeps them with the player's kit
   (`resources/api/player/attachments.rs`) and tells every game in the world `weaponAttachments`
