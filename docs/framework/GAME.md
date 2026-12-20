@@ -96,7 +96,10 @@ game's own way:
    All take no arguments except native 80 (one). The old framework called their handlers directly
    at `+0x4501320` (39), `+0x3CD2F10` (91), `+0x3CCE040` (79), `+0x3CD48C0` (78), `+0x4503310` (80)
    and `+0x445FE00` (90).
-2. **Settled** once ready for 2 seconds without a break; from then on it stays settled.
+2. **Settled** 500 ms after the game asked to take its loading screen down (the join hold holds
+   the screen and notes the ask: `docs/design/GAME-HOOKS.md` section 8), so the opening
+   mission's cutscene never plays; or else, when the screen could not be held or the ask never
+   came, once ready for 2 seconds without a break. From then on it stays settled.
 3. **Plan**, every frame once settled, inside the framework's scope: read the game's script
    threads (its id -> thread table: size at `+0x98C1840`, `{u32 id, u32, u64 thread}` entries at
    `+0x98C1848`) and take those with an id, other than the framework's, whose state is 1 or 2:

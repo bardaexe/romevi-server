@@ -1,8 +1,9 @@
 # Game hooks: damage, explosions, projectiles, fire
 
 What the game executable does when something is hurt, explodes, is launched or burns, where the
-framework hooks it, and what is proven so far. One more hook lives beside them, free roam's
-refusal of later script starts (`hooks/starts.rs`, section 6). Code:
+framework hooks it, and what is proven so far. Two more hooks live beside them: free roam's
+refusal of later script starts (`hooks/starts.rs`, section 6) and the join's held loading screen
+(`hooks/loading.rs`, section 8). Code:
 `crates/romevi-game/src/hooks/` (addresses in `sites.rs`, decoding in `decode.rs`, the policy in
 `policy.rs`) and `crates/romevi-client/src/combat/hits.rs` (the fight's use of them).
 
@@ -220,6 +221,7 @@ natives by handler, so `natives.tsv`'s `+0x4C15360` is correct and stays; GAME-N
 | `drain() -> (Vec<Event>, dropped)` | What was observed: `Damage { damage, decision }` (`decision.claim`: the local player hurt someone else), `Explosion` and `Fire` (each with `ordered`: made inside `ordered`), `Projectile`, `Shot`. At most 1024 wait. |
 | `entity_address(&Image, value: u128)` | A script entity value to the entity's address, through the game's own lookup (`+0x7BA630`, used by `GET_ENTITY_HEALTH`); main thread only. |
 | `starts::install(&Image) -> i32` | Free roam's, not the policy's: installed on its own during attach, whatever the `ROMEVI_GAME_HOOKS` switch says. Replaces the one call to the start-by-name worker (`+0x3DDF4AB` → `+0x3DDF4F0`, `E8 40 00 00 00`; checked before the runtime is asked, -1 when the bytes differ). Once free roam has begun (`story::begun`), a start of any script but `story000` (`0x5B5EEFFE`) answers 0, "no thread". `starts::refused()` gives each refused hash once, `refused_count()` counts them all. See `docs/framework/GAME.md`, "Free roam". |
+| `loading::install(&Image) -> i32` | The join's, not the policy's: installed during attach unless `ROMEVI_JOIN_HOLD=0`. Replaces the two calls that take the loading screen down (section 8); both or neither. `held()`, `asked()`, `release()`. |
 
 Decisions, in order:
 
@@ -294,3 +296,45 @@ Where things happen:
    (`p4`, the sound set, `p7`, `p8`) and `START_ENTITY_FIRE` (intensity, bone, flags), which
    the client fills with 1, "", 1, 0 and 1, 0, 0. And this build's explosion type numbers, which
    the server's table takes as the previous game's.
+
+## 8. The join's loading screen
+
+The game's own loading screen is held from attach until the framework's join hold
+(`crates/romevi-client/src/frame/join_hold/`) takes it down: once the story is ended, the
+player's look is made and the join spawn has landed (or a resource holds the spawn), or 60 s
+(`JOIN_HOLD_LIMIT`) after the game asked. Free roam ends the story 500 ms after that ask
+(`story::AFTER_LOADING`): the opening mission has its world up by then and its cutscene has only
+just begun, so it never plays. Asked to exit *before* it takes the loading screen down, the
+mission leaves the screen up for good and the world never comes up, so the ask is the earliest
+safe moment.
+
+| What | Where (offset from the image base) | Notes |
+|---|---|---|
+| `SHUTDOWN_LOADING_SCREEN` `0x7779252003E86281` | handler `+0x4462B40`; it calls `+0x5A36890` at **`+0x4462B5A`** (`E8 31 3D 5D 01`), a jump to the worker `+0x1CD70A0` | The worker is one-shot: it returns if byte `+0x7453F08` is set, else sets `+0x7453F08` and `+0x7453F09` and takes the screen down |
+| The first fade in | the fade helper `+0x2B1CBB0` (`cl` = 1 out, 0 in; reached from `+0x2B1C950` and `+0x2B1C9C0`) calls the worker at **`+0x2B1CCF2`** (`E8 A9 A3 1B FF`) on the first fade in (one-shot byte `+0x7BD5688`) | The only other caller of the worker in the image |
+| `GET_IS_LOADING_SCREEN_ACTIVE` `0x6F9A64F38E2B40A7` | handler `+0x3CCE040` -> `+0x1F6A7C0` -> `+0x4F862D0`: dword `+0x7453ED0` != 0 | About 220 callers in the engine read the same test |
+| `SET_NO_LOADING_SCREEN` | handler `+0x4460930` -> byte `+0x9DF78A8` | Not used |
+
+So the screen comes down only when a script calls `SHUTDOWN_LOADING_SCREEN` or the first fade in
+runs. While held, both calls are swallowed (answering 0) and the ask noted; released, the
+framework runs `SHUTDOWN_LOADING_SCREEN`, which passes the gate to the worker. The replacements
+pass the caller's four argument registers on and give back `rax`. Without the gate (another
+build) the game takes the screen down itself; the join hold then reads
+`GET_IS_LOADING_SCREEN_ACTIVE` going from up to down as the ask, and only hides the framework's
+UI until then.
+
+The join spawn is placed under the held screen and held there (`FREEZE_ENTITY_POSITION`,
+`REQUEST_COLLISION_AT_COORD`) until `HAS_COLLISION_LOADED_AROUND_ENTITY` reads true for 500 ms or
+5 s pass (`world/spawn/arrival.rs`); a first spawn after the screen is down (a held spawn, a
+reconnect) does the same under the framework's own fade (`_INITIATE_SCREEN_FADE_OUT`, owner
+`romevi_join_arrival`, kind 21). The spawn's answer goes to the server once the player sees the
+world. `framework.log` has `join: the loading screen comes down ... after the game asked (look
+..., spawn ..., landing ...)`, a WARN naming what was awaited when the limit ended it, and whether
+`_IS_CUTSCENE_PLAYING` read true then (logged only: its meaning is traced but not checked).
+
+What the game must confirm: that a ped can be made and dressed, the player placed and the ground
+loaded while the loading screen is held (the opening mission does the same under it, so it is
+likely; the limit brings the screen down all the same and the WARN names the step that stalled);
+that the half second after the ask ends the opening mission before any of its cutscene shows
+(up to half a second of its sound may play under the screen); and that no story script takes the
+screen down by another way than the two calls.
