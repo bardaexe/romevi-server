@@ -47619,11 +47619,6 @@ function Native_Vehicle._SET_INSTANCE_INITIALIZED(instance) end
 ---@param toggle boolean BOOL
 function Native_Vehicle._SET_INSTANCE_OPTION_FLAG(instance, toggle) end
 
----_SET_INSTANCE_PARENT `0xB720A727ED600671`. Name known: traced. [Reference](docs/natives/VEHICLE.md)
----@param instance integer int
----@param parent integer int
-function Native_Vehicle._SET_INSTANCE_PARENT(instance, parent) end
-
 ---_SET_INSTANCE_STATE `0xDC187D6CAD049810`. Name known: traced. [Reference](docs/natives/VEHICLE.md)
 ---@param instance integer int
 ---@param state integer int
@@ -48970,7 +48965,6 @@ function Native_Vehicle._UPDATE_KEPT_VEHICLE_STATE(vehicle, i1, b2) end
 ---@field _SET_INSTANCE_ENABLED fun(instance: integer, toggle: boolean)
 ---@field _SET_INSTANCE_INITIALIZED fun(instance: integer)
 ---@field _SET_INSTANCE_OPTION_FLAG fun(instance: integer, toggle: boolean)
----@field _SET_INSTANCE_PARENT fun(instance: integer, parent: integer)
 ---@field _SET_INSTANCE_STATE fun(instance: integer, state: integer)
 ---@field _SET_INTERIOR_DIRT_COLOUR fun(vehicle: romevi.native.Entity, red: integer, green: integer, blue: integer)
 ---@field _SET_INTERIOR_DIRT_LEVEL fun(vehicle: romevi.native.Entity, level: number)

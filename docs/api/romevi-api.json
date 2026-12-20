@@ -29593,9 +29593,9 @@
   "natives": {
     "source": "crates/romevi-natives/data/natives.tsv",
     "count": 6829,
-    "callable": 6766,
+    "callable": 6765,
     "fully_documented_rule": "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs (named, not refused), and every parameter and the result have a known type (no `Any`) and a real name (not a placeholder such as `p3`, `any0`, `b1` or `entity2`).",
-    "fully_documented": 4066,
+    "fully_documented": 4065,
     "refused_names": [
       {
         "name": "GET_VEHICLE_COLOURS",
@@ -192697,8 +192697,8 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "crash",
+        "fully_documented": false,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
       },

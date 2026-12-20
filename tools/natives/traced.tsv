@@ -6012,7 +6012,7 @@ FED1D54B28B0B6C3		traced		vehicle:Vehicle,toggle:BOOL
 82C5FC3BCF4C3D2F		traced		instance:int,toggle:BOOL	
 9EBFC4FFDE6EFF9F		traced		instance:int	
 76FFD428E41FDC9E		traced		instance:int,toggle:BOOL	
-B720A727ED600671		traced		instance:int,parent:int	
+B720A727ED600671		traced		instance:int,parent:int	deny
 DC187D6CAD049810		traced		instance:int,state:int	
 F572D40E6E37C972		traced		vehicle:Vehicle,red:int,green:int,blue:int	
 5575CDEB38C8B5A0		traced		vehicle:Vehicle,level:float	

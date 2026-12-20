@@ -61,14 +61,18 @@ front always tells them apart.
   name stops working, and the release notes list it; the old name stays findable in search.
 - A native's older names (aliases) are for search only. They cannot be called.
 - A native without a name cannot be called (none today: the last were given names that say what
-  they do, and their reference entries say `traced-descriptive`). 39 are refused: the two that
+  they do, and their reference entries say `traced-descriptive`). 64 are refused: the two that
   crash the game on purpose; three that take a script array, which a script cannot give
   (`_REMOVE_CONFLICTING_OUTFIT_COLLECTION_ITEMS`, `_GET_ALL_TYPES_OF_KIT`,
   `_GET_INCLUDED_KITS_FOR_MODEL`); eleven outfit and kit natives that need a game script's own
-  data; and 23 that read through an address stored inside what they are given (the
+  data; 23 that read through an address stored inside what they are given (the
   `_ANIMSCRIPT_` setters, ten `_PLAY_HUD_MESSAGE_` natives, `_MODIFY_MARKER`,
-  `START_NEW_SCRIPT_WITH_NAME_HASH` and a few others), which a resource cannot give either. Each
-  one's reference entry says it is refused.
+  `START_NEW_SCRIPT_WITH_NAME_HASH` and a few others), which a resource cannot give either; 24
+  that write at an index into a list whose length the game only knows while it runs (the
+  managed light setters, `SET_ANIM_FILTER`, `_CLEAR_AMBIENT_SPAWN_GROUP_ENTRY` and the three
+  natives that clear several flags at once); and `_SET_INSTANCE_PARENT`, which copies between
+  two script instances without checking either handle. Each one's reference entry says it is
+  refused.
 - A name that is built at run time is indexed, and what that gives is called as usual:
   `Native.Ped[name]` in an in-game function, `player.Native.Ped[name]` on the server.
 - A wrong name is an error that helps: `Native.Ped has no SET_PED_ARMOR. Did you mean
