@@ -137,6 +137,10 @@ fn a_setting_written_without_set_is_read_as_a_set_line() {
     // Its value is checked as on a set line, and it takes exactly one.
     assert!(!fails("sv_upnp sometimes").is_empty());
     assert!(fails("sv_upnp").contains("sv_upnp takes one value: `set sv_upnp <value>`"));
+    // A retired setting is skipped without `set` too, as with it.
+    let mut retired = Settings::default();
+    run(&mut retired, "character_creator off").unwrap();
+    assert!(retired.convars.is_empty());
     // A name that is no setting stays unsupported.
     assert!(fails("sv_lan 1").contains("unsupported directive"));
 }

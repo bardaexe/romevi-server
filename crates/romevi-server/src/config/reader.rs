@@ -38,11 +38,13 @@ impl Settings {
         if let Some(command) = registry.server_cfg_command(name) {
             return self.command(registry, root, command.name, args, stack);
         }
-        // A setting written without `set` (`sv_upnp on`) is read as `set sv_upnp on`.
-        match (registry.setting(name), &args[1..]) {
-            (Some(_), [value]) => self.setting(registry, name, value),
-            (Some(_), _) => bail!("{name} takes one value: `set {name} <value>`"),
-            (None, _) => bail!("unsupported directive; see server.cfg.example"),
+        // A setting written without `set` (`sv_upnp on`) is read as `set sv_upnp on`; a retired
+        // one is skipped as it is after `set`.
+        let known = registry.setting(name).is_some() || retired::setting(name).is_some();
+        match (known, &args[1..]) {
+            (true, [value]) => self.setting(registry, name, value),
+            (true, _) => bail!("{name} takes one value: `set {name} <value>`"),
+            (false, _) => bail!("unsupported directive; see server.cfg.example"),
         }
     }
 
