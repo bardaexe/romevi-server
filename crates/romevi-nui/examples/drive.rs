@@ -11,6 +11,7 @@
 //!     [--message '{"action":"open"}']... [--focus] [--click 640,360] [--type hello]
 //!     [--audio 0.5,false] [--pause 2] [--sessions] [--unload] [--processors 2]
 //!     [--early '{"action":"open"}']... [--load 8] [--load-priority highest] [--priority normal]
+//!     [--latency 20]
 //! ```
 //!
 //! Callbacks the page makes are printed and answered `{"ok":true}`. `--site` lets the page
@@ -28,6 +29,12 @@
 //! instead of above normal (the game's way), for comparison. At the end the example says when
 //! the host first spoke and first finished a turn of its loop, the longest gap between two of
 //! its "alive" words, and the longest its loop went without a turn (as the host said it).
+//!
+//! `--latency <n>`, after the wait: n times, the left button is pressed and let go at a point
+//! of the page (half its width, two thirds of its height), and the time is taken from the press
+//! until a new picture whose pixel at that point differs from before; the median and the longest
+//! are printed. The "work" page (`examples/pages/work/`) flips its colour there on every press.
+//! A picture is copied to look at its pixel, which adds a few milliseconds to each.
 use romevi_nui::{
     ipc::{self, FromHost, ToHost},
     launch::{self, Limits, Options, Priority},
@@ -144,6 +151,100 @@ fn png(width: u32, height: u32, bgra: &[u8]) -> Vec<u8> {
     out
 }
 
+/// How long `--latency` waits for a changed picture before it counts a press as lost.
+const LATENCY_TIMEOUT: Duration = Duration::from_secs(2);
+/// How long `--latency` lets the page settle between two presses.
+const LATENCY_SETTLE: Duration = Duration::from_millis(150);
+
+/// The colour of the pixel at `(x, y)` of the newest picture, its sequence, if it can be read.
+fn pixel(picture: &Shared, buffer: &mut [u8], (x, y): (u32, u32)) -> Option<([u8; 4], u64)> {
+    let read = picture.read(buffer)?;
+    let at = (y.min(read.height - 1) as usize * read.width as usize
+        + x.min(read.width - 1) as usize)
+        * 4;
+    Some((buffer.get(at..at + 4)?.try_into().ok()?, read.sequence))
+}
+
+/// `--latency`: `count` presses at `point`, each timed until a picture changed there. Callbacks
+/// the page makes meanwhile are answered; its other words are left.
+fn latency(
+    picture: &Shared,
+    output: &mut std::fs::File,
+    hearing: &std::sync::mpsc::Receiver<(Instant, FromHost)>,
+    count: usize,
+    point: (u32, u32),
+) -> (Vec<Duration>, usize) {
+    let mut buffer = vec![0u8; 3840 * 2160 * 4];
+    let say = |output: &mut std::fs::File, message: ToHost| ipc::write(output, &message).unwrap();
+    let answer = |output: &mut std::fs::File| {
+        while let Ok((_, message)) = hearing.try_recv() {
+            if let FromHost::Callback { id, .. } = message {
+                say(
+                    output,
+                    ToHost::Reply {
+                        id,
+                        status: 200,
+                        body: serde_json::json!({"ok": true}),
+                    },
+                );
+            }
+        }
+    };
+    say(
+        output,
+        ToHost::MouseMove {
+            x: point.0 as f32,
+            y: point.1 as f32,
+        },
+    );
+    let (mut times, mut lost) = (Vec::new(), 0);
+    for _ in 0..count {
+        std::thread::sleep(LATENCY_SETTLE);
+        answer(output);
+        let Some((before, mut last)) = pixel(picture, &mut buffer, point) else {
+            lost += 1;
+            continue;
+        };
+        let pressed = Instant::now();
+        say(
+            output,
+            ToHost::MouseButton {
+                button: 0,
+                down: true,
+            },
+        );
+        let changed = loop {
+            if pressed.elapsed() > LATENCY_TIMEOUT {
+                break None;
+            }
+            answer(output);
+            if let Some(peek) = picture.peek()
+                && peek.sequence != last
+                && let Some((now, sequence)) = pixel(picture, &mut buffer, point)
+            {
+                last = sequence;
+                if now != before {
+                    break Some(pressed.elapsed());
+                }
+            }
+            std::thread::sleep(Duration::from_millis(1));
+        };
+        say(
+            output,
+            ToHost::MouseButton {
+                button: 0,
+                down: false,
+            },
+        );
+        match changed {
+            Some(time) => times.push(time),
+            None => lost += 1,
+        }
+    }
+    times.sort();
+    (times, lost)
+}
+
 /// What the example does, in order.
 enum Step {
     Say(ToHost),
@@ -225,6 +326,7 @@ fn main() {
     let mut early = Vec::new();
     let (mut busy, mut priority) = (0usize, Priority::AboveNormal);
     let mut busy_priority = THREAD_PRIORITY_ABOVE_NORMAL;
+    let mut presses = 0usize;
     // What happens, in the order given, a moment apart.
     let mut steps: Vec<Step> = Vec::new();
     let mut options = options.iter();
@@ -246,6 +348,11 @@ fn main() {
             }
             "--site" => sites.push(value()),
             "--load" => busy = value().parse().expect("--load takes a number of threads"),
+            "--latency" => {
+                presses = value()
+                    .parse()
+                    .expect("--latency takes a number of presses")
+            }
             "--load-priority" => {
                 busy_priority = match value().as_str() {
                     "above" => THREAD_PRIORITY_ABOVE_NORMAL,
@@ -514,6 +621,21 @@ fn main() {
         }
         std::thread::sleep(Duration::from_millis(1));
     }
+    // The rates are of the wait, not of the presses after it.
+    let counted = counted.map(|at| at.elapsed());
+    if presses > 0 {
+        let point = (size.0 / 2, size.1 * 2 / 3);
+        let (times, lost) = latency(&picture, &mut output, &hearing, presses, point);
+        let median = times.get(times.len() / 2).copied().unwrap_or_default();
+        println!(
+            "latency: {} presses at {},{}: press to changed picture median {median:?}, longest \
+             {:?}, {lost} without a change within {LATENCY_TIMEOUT:?}",
+            times.len() + lost,
+            point.0,
+            point.1,
+            times.last().copied().unwrap_or_default(),
+        );
+    }
     let mut buffer = vec![0u8; 3840 * 2160 * 4];
     let read = (0..50).find_map(|_| {
         std::thread::sleep(Duration::from_millis(10));
@@ -531,7 +653,7 @@ fn main() {
                 .unwrap()
                 .write_all(&png(read.width, read.height, &buffer[..length]))
                 .unwrap();
-            let rate = counted.map_or(0.0, |at| pictures as f64 / at.elapsed().as_secs_f64());
+            let rate = counted.map_or(0.0, |time| pictures as f64 / time.as_secs_f64());
             println!(
                 "picture {}x{} visible={} transparent={clear} opaque={solid} pictures={pictures} \
                  ({rate:.1} a second; longest wait {longest:?}, {long} over 50 ms); a game at 40 \
@@ -539,7 +661,7 @@ fn main() {
                 read.width,
                 read.height,
                 read.visible,
-                taken as f64 / counted.map_or(1.0, |at| at.elapsed().as_secs_f64()),
+                taken as f64 / counted.map_or(1.0, |time| time.as_secs_f64()),
             );
         }
         None => println!("no picture"),

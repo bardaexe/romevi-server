@@ -231,6 +231,7 @@ pub unsafe fn keys_for_functions(input: *const Input, taken: u32) -> Option<Held
 /// `input` is valid for the call and `input.keys` points to `input.count` values.
 pub unsafe fn input(input: *const Input) -> u32 {
     let Some(nui) = nui() else { return 0 };
+    crate::pages::stats::polled();
     if input.is_null() {
         return 0;
     }

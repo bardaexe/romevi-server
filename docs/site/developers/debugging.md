@@ -211,6 +211,15 @@ Each game writes `framework.log`, in the game build's folder under `framework\ho
   read from its memory for the shared streets, and `census check:` lines comparing that reading
   with what the game's natives say. A line that says `DISAGREE`, `MISSES` or `not trusted` is
   worth reporting.
+- when a page feels slow, start the game with the environment variable `ROMEVI_NUI_STATS=1`
+  (on Windows: `setx ROMEVI_NUI_STATS 1` in a terminal, then start the launcher again; `setx
+  ROMEVI_NUI_STATS 0` turns it off). Every five seconds a `page: pictures:` line says how many pictures a second the pages made,
+  where each one's time went, the longest turn of the page program's loop and how long input
+  took to show, and a `pages (NUI) numbers:` line says how often the game read input and
+  presented frames, how long putting each picture into a frame took, how long the pages'
+  callbacks took to reach the server and to be answered, and how much processor time the page
+  program used of what it may use. A callback that takes long to be answered on a server on
+  the same PC is usually its handler's own work.
 
 An in-game function's failure is also printed on the server console with your file and line, and
 rejects its task, so you rarely need the player's log for that.

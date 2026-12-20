@@ -67,6 +67,9 @@ pub const KEY_PROMPTS: &str = "ROMEVI_KEY_PROMPTS";
 /// `1` logs the keys in-game functions see and the reports they send ([`keys_log`]).
 pub const KEYS_LOG: &str = "ROMEVI_KEYS_LOG";
 
+/// `1` has the pages count and log their numbers, the host's and the game's ([`pages_stats`]).
+pub const PAGES_STATS: &str = "ROMEVI_NUI_STATS";
+
 /// `1` puts the copies of other games' vehicles in place each frame, as before they were pushed
 /// by velocity ([`vehicle_placement`]): for comparing the two in the game.
 pub const VEHICLE_PLACEMENT: &str = "ROMEVI_VEHICLE_PLACEMENT";
@@ -215,6 +218,14 @@ pub fn guests() -> bool {
 pub fn keys_log() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| switch(KEYS_LOG))
+}
+
+/// Whether the pages' numbers are on (`ROMEVI_NUI_STATS=1`): the host logs its pictures and
+/// where their time goes, and the game its polls, presents, uploads, callbacks and the host's
+/// processor time, every 5 seconds. Read once.
+pub fn pages_stats() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| switch(PAGES_STATS))
 }
 
 /// Whether the copies of other games' vehicles are put in place each frame

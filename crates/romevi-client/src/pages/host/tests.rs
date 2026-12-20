@@ -16,7 +16,7 @@ use super::builtin::{Builtin, remove_builtin};
 use super::focus::{focused, picture, release_focus, released};
 use super::input::{ESCAPE, EscapeHold, Input, Polled, changes, kept_from_game};
 use super::process::Out;
-use super::talk::{callbacks, pages, unload};
+use super::talk::{Waiting, callbacks, callbacks_waiting, pages, unload};
 use super::watchdog::{
     ARRIVAL_WAIT, Arrivals, Backoff, Failure, Health, Heard, SETTLE, SETTLE_MOST, STARTING, judge,
     rest, restart_for_network, settle, settle_on,
@@ -195,9 +195,30 @@ fn without_a_host_nothing_is_shown_and_nothing_breaks() {
     assert_eq!(unsafe { super::input(&poll_input) }, 0);
     assert!(picture().is_none() && !focused());
     assert!(callbacks().is_empty() && pages().is_empty() && released().is_empty());
+    assert!(!callbacks_waiting());
     release_focus();
     unload("hud");
     remove_builtin("__romevi-profile");
+}
+
+#[test]
+fn callbacks_waiting_go_up_when_heard_and_down_when_taken() {
+    let waiting = Waiting::default();
+    assert!(!waiting.any());
+    for _ in 0..3 {
+        waiting.heard();
+    }
+    assert!(waiting.any());
+    // Taken a few at a time, as the session takes them.
+    waiting.taken(2);
+    assert!(waiting.any());
+    waiting.taken(1);
+    assert!(!waiting.any());
+    // More taken than counted (none can be): it stays at nothing.
+    waiting.taken(4);
+    assert!(!waiting.any());
+    waiting.heard();
+    assert!(waiting.any());
 }
 
 #[test]

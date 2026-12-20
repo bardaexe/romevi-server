@@ -418,6 +418,7 @@ pub(super) fn supervise(
     outbox: &mpsc::Receiver<Out>,
     called: &mpsc::Sender<ToServer>,
 ) {
+    super::process::raise_this_thread("the thread that talks to the host");
     // `NUI` is set when `launch` returns, a moment after this thread starts.
     let nui = loop {
         if let Some(nui) = nui() {
