@@ -1460,6 +1460,51 @@ float or an 8-byte value was left. Names were kept; only the types changed.
   BOOL is not the state (`_SET_CLOCK_TIME_FROM_DAY_FRACTION`, the multipliers, the targeting mode,
   `SET_ANIMAL_MOOD`) were left.
 
+### Batch 26: batch 25's typed addresses checked access by access; aligned stores into struct addresses
+
+Batch 25 typed 98 `Any*` cells from a sample read by hand. Each was checked again mechanically:
+the cell is followed from the handler's load of it through register copies, stack spills and
+reloads, offsets added to it (`lea`, `add`), the four argument registers and stack arguments of
+every call, six calls deep, and every access through it is recorded with its width, its offset
+from the address and the instruction. The type fits when every access lies inside the type's
+bytes: `int*`/`BOOL*` 4, `Vector3*` and the entity types 16 (the table's vector is x, y, z as
+three floats from offset 0; an entity is the 16-byte reference). A copy into memory other than the
+stack, an indexed access, an indirect call or jump with the address live, or a call left at the
+depth limit leaves the cell unproven.
+
+- 96 fit: the 64 `int*` are one dword store at offset 0 (some written on two paths), the 16
+  `BOOL*` one byte store at 0, the 15 `Vector3*` one 16-byte store at 0, and
+  `IS_PED_EVASIVE_DIVING.evadingEntity` is cleared with one 16-byte store and filled by the copy of
+  a 16-byte reference (four dwords) at 0 to 12.
+- `_GET_RANDOM_POINT_NEAR_COORDS.outCoords` does not: the worker `+0x3C1BBF0` writes a 16-byte
+  `vmovaps` at offset 8 and a float at 24 (28 bytes, nothing at 0); back to `Any*`.
+- `_STRING_TO_TEXT_LABEL.ref1` does not: `+0x3E94F90` copies the script string `text` (the
+  object's `+0x14` flag, characters at `+0x28`) into it with the length capped at the third cell
+  minus one (`+0x5F407F0` the length, `+0x5F40560` the copy) and ends it with a NUL at that index.
+  It is a character buffer of `bufferSize` bytes: `text:Any*, outText:Any*, bufferSize:int`.
+
+Every pointer parameter of the table was then checked for an aligned 16-byte access (`vmovaps`,
+`vmovdqa`) at an offset that is not a multiple of 16. The call layer's buffers start on a 16-byte
+boundary, so such an access faults: the game expects a struct of the script heap whose first field
+sits 8 bytes off that boundary (`TASK_FOLLOW_NAV_MESH_TO_COORD` checks its address against the
+script heap's range and marks its card). These natives now carry `deny` (none can be called with
+a buffer the framework makes):
+
+| Native | Parameter | Aligned accesses (offset) |
+|---|---|---|
+| `ATTACH_ENTITY_TO_ENTITY_PHYSICALLY` | `p18` | reads at 24, 40, 56 (`+0x5DAB3EA`, `+0x5DAB60E`, `+0x5DAB626`) |
+| `_REPORT_PED_CRIME_WITH_ID` | `any1` | 40 (`+0x3C1B9EB`) |
+| `_CREATE_SCRIPT_AREA`, `_SET_SCRIPT_AREA_SHAPE` | `shape` | 8, 24, 88 (`+0x3C1C640`, `+0x1DDD8DD`, `+0x3C1C728`) |
+| `GIVE_PLAYER_RAGDOLL_CONTROL` | `outData` | write at 24 (`+0x301448E`) |
+| `REPORT_CRIME` | `ref0` | 24 (`+0x5BB2ED8`) |
+| `TASK_FOLLOW_NAV_MESH_TO_COORD` | `args` | 8, 72 (`+0x56DD013`, `+0x56DD0DE`) |
+| `_GET_RANDOM_POINT_NEAR_COORDS` | `outCoords` | write at 8 (`+0x3C1BDD2`) |
+
+`_STRING_TO_TEXT_LABEL` is `deny` too: it writes as many bytes as the script's `bufferSize` asks
+(up to the source's length, which a text argument puts at up to 4,096 bytes), past the call
+layer's 512-byte buffer. No access of any other pointer parameter reached past 512 bytes at a
+fixed offset.
+
 ## The script string object
 
 Static reading of build 1.0.2.1 (the image, header fields of objects in a memory dump and in the

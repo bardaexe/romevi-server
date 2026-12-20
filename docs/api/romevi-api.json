@@ -29550,9 +29550,9 @@
   "natives": {
     "source": "crates/romevi-natives/data/natives.tsv",
     "count": 6829,
-    "callable": 6813,
+    "callable": 6804,
     "fully_documented_rule": "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs (named, not refused), and every parameter and the result have a known type (no `Any`) and a real name (not a placeholder such as `p3`, `any0`, `b1` or `entity2`).",
-    "fully_documented": 3822,
+    "fully_documented": 3821,
     "refused_names": [
       {
         "name": "GET_VEHICLE_COLOURS",
@@ -45934,7 +45934,7 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
@@ -76607,7 +76607,7 @@
         "returns": "Any",
         "confidence": "vise:proposed",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/LAW.md",
         "examples": []
@@ -82137,7 +82137,7 @@
         "returns": "Hash",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -87082,14 +87082,14 @@
           },
           {
             "name": "outCoords",
-            "type": "Vector3*"
+            "type": "Any*"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "crash",
+        "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -92411,7 +92411,7 @@
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -93162,22 +93162,22 @@
         "hash": "0x05F33D59170214EA",
         "params": [
           {
-            "name": "any0",
+            "name": "text",
             "type": "Any*"
           },
           {
-            "name": "ref1",
-            "type": "BOOL*"
+            "name": "outText",
+            "type": "Any*"
           },
           {
-            "name": "i2",
+            "name": "bufferSize",
             "type": "int"
           }
         ],
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -130916,7 +130916,7 @@
         "aliases": [
           "_GET_WITNESS_INFO_FOR_PED"
         ],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -131315,7 +131315,7 @@
         "returns": "void",
         "confidence": "corroborated",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -161688,7 +161688,7 @@
         "returns": "void",
         "confidence": "corroborated",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/TASK.md",
         "examples": []
