@@ -1340,6 +1340,98 @@ constants and masks it is tested against.
   `_ADD_CHILD_GOAL_CONTEXT`, `_ADD_RELATIONSHIP_SCRIPT_EVENT`, `_REMOVE_INVENTORY_GUID_FOR_MOVE`,
   where the agreeing uses were few and the native's subject differs.
 
+### Batch 24: two cells taken for one, names that disagreed, the flow's type rows
+
+54 rows.
+
+- **Two cells that were one 16-byte parameter.** A handler that loads two cells with one 16-byte
+  move and stores them as the callee's two stack arguments (no address taken) hands over two
+  separate values; the table had typed such a pair as one `entity:Entity` (a placeholder name the
+  counts did not see), so the framework would have handed a ROME VI entity handle where the game
+  writes through an address. A scan of every handler for the pattern (`guidstack.py`) found 15;
+  each was read:
+  - `_GET_GROUND_Z_AND_MATERIAL_FOR_3D_COORD` (`+0x3EB1B70`): both ints go through the script
+    flag converter `+0x56C3510`; the first is the probe's include mask (`desc+0x470`, tested
+    against each object's type flags `+0x411B60`, and its bit 31 adds a water test), the second
+    goes to `desc+0x480`, which `+0xFECCE` tests against the object's flags to **skip** it:
+    `excludeFlags`. Out cells: the ground height (`outGroundZ:float*`, the probe's hit z), the
+    hit material's name hash (`+0x4FC21D0` finishes a joaat: `outMaterialHash:Hash*`), and the
+    hit's flags back in script form (`+0x4488530`, the converter's inverse; `0x80` when water is
+    higher: `outHitFlags:int*`).
+  - `_GET_DIFFERENCE_BETWEEN_TIMES` (`+0x3CE2C10`): `|a - b|` in seconds, then divided by 60,
+    3600, 86400 and 31536000 into five addresses: `timestampA`, `timestampB`, `outSeconds`,
+    `outMinutes`, `outHours`, `outDays`, `outYears`.
+  - `_DOES_RAY_INTERSECT_SPHERE` (`+0x3EB6110`): ray `origin` + t `direction` against a sphere
+    (`centre`, `radius`); writes the hit position (origin + t·direction), the unit vector from the
+    centre to it, and t: `outHitPosition:Vector3*`, `outHitNormal:Vector3*`, `outDistance:float*`.
+  - `_LINE_INTERSECTS_TRIANGLE` (`+0x3E9A780`), `_LINE_INTERSECTS_BOX` (`+0x3E9AAB0`, six calls of
+    the same face test) and `_LINE_INTERSECTS_CAPSULE` (`+0x3E9A8D0`): the line's two ends are the
+    two vectors before the outs (`lineStart`, `lineEnd`; the triangle's three corners are
+    `vertexA..C`); the outs are the hit position (start + t·(end − start)), for box and capsule a
+    second vector (the face axis of the box face hit; the capsule test's own vector out), and the
+    distance along the line: `outHitPosition`, `outHitNormal`, `outDistance`.
+  - `_GET_WEATHER_FORECAST` (`+0x3EAEF80`): `+0x2370E40` gives two weather indices and a blend;
+    the two weather types' hashes (table stride 0x38) go to the first two outs (the scripts hand
+    the first to the weather name natives: `outWeatherType`, `outNextWeatherType`), the blend to
+    `outBlend:float*`, and two floats computed per weather (`+0x4344310`) to the two cells that
+    were `entity`: `ref4:float*`, `ref5:float*`.
+  - `GET_CLOSEST_ROAD` (`+0x4485E80`): two vectors (`p6`, `p7`: `p7` was `Any*`, too small for
+    the 16-byte store), two ints from bytes `+0x1A`/`+0x1B` of the link found and a float from
+    `+0xC`: `p8:int*`, `p9:int*`, `p10:float*`.
+  - `GET_POSIX_TIME`: six addresses handed to one virtual call; the last two are `ref4:int*`,
+    `ref5:int*` like the first four (the order of the fields is not shown by the image: the
+    names of the first four are kept).
+  - `HAS_BULLET_IMPACTED_IN_BOX` (`+0x4C08520`): four int outs (three start at -1, one at 0);
+    `_INVENTORY_IS_ITEM_KIT_ENTRY_AT_INDEX` (`+0x3EA7230`): the 12-byte entry's three dwords;
+    `_GET_ANIM_ITEM_CLIP_DATA` (`+0x584C1B0`): two dwords, three floats, one int (the cell named
+    `outCoords` gets a float); `_TRY_GET_MATCHING_DISPLAY_MEDIA_WITH_FILTER` (`+0x3E94670`): a
+    third array like the first two and an out block written at `+0x18..+0x24` (`Any*`).
+  - `VI_CREATE_PED_ASYNC` and `_CREATE_PED_OUTFIT` (both into `+0x115B2F0`): the last three cells
+    are a qword, the cancel token (`+0x192D3C0(&cell, taskTypeToken)`) and the task-type token:
+    `any11`/`any10`, `cancelToken:Any`, `taskTypeToken:int`.
+- **A packed block.** `_SET_NITROUS_AI_ENABLED` copies 28 bytes from its fourth cell into the
+  vehicle's component (`+0x4AA0F70`, `+0x5DC`): the cells are `values18And1C:Hash64`,
+  `values20And24:Hash64`, `values28And2C:Hash64`, `value30:int` (was `entity2:Entity`).
+- **The 18 "conflict" rows** (two names reached the same place), each handler read:
+  - `_COPY_OUTFIT_COLLECTION_TO_PERSCHAR_OUTFIT` had its first two names swapped: the first cell
+    is compared with the persistent character table (stride 0x948) and the second refused at
+    `0xFFFF` as a collection handle (`+0x27C4BB0`): `perschar:Hash, collection:int, outfit:Hash`.
+  - `_RESET_STORED_PERSCHAR_OUTFIT` and `_GET_DEFAULT_OUTFIT_COLLECTION_FOR_PERSCHAR` share
+    `+0x27C3000`, which writes the last **active condition** of the player model's list
+    (`+0xFCE80` is `_CONDITION_IS_ACTIVE`'s worker; fallback `0xE4DF46D5`) to the third cell:
+    `outCondition:Hash*` (the default collection's cell had been named `outCollection`; the
+    collection is the return). The second int is the outfit `+0x27C4BB0` takes: `outfit:Hash`.
+  - `_GET_HANDLE_OF_PERSCHAR_OUTFIT.outfit` (`+0x1143180`, checked by the outfit test
+    `+0x2778150`), `_DOES_PERSCHAR_MATCH_OUTFIT_CONDITION` (`perschar` by the lookup
+    `+0x5168730`, `condition` searched in the condition table), `_GET_PLAYER_PERSCHAR_INCLUDED_KIT`
+    (`perschar`, the cell `+0x27C2F60` takes), `_REQUEST_OUTFIT_HASH_FOR_BODY_TYPE.kit` (checked
+    by `+0x1A67880`, the kit test `_DOES_KIT_EXIST` uses), `_GET_RECOGNITION_BY_LAW_OF_PED_WITH_OUTFIT.collection`
+    (refused at `0xFFFF`, handed to `+0x30212C0`), `SHAKE_SCRIPT_GLOBAL.shakeName`
+    (`+0x4166C40`'s name, as `SHAKE_GAMEPLAY_CAM`), `_UNLINK_TRACKED_VEHICLE_TYPE.trackedType`
+    (searched by `+0x3B2BE40`, the register native's list), `_CLAIM_FORCED_EVENT_PERSCHAR.model`
+    (put into the map `HAS_COLLISION_FOR_MODEL_LOADED` reads, `+0x2DE6770`),
+    `_COLLECTABLE_GET_CATEGORY_NAME.category` (the `_COLLECTABLE_CATEGORY_GET_DATA_*` lookup
+    `+0x2F654A0`), `_HAS_NAMED_VEHICLE_CONTROL_INPUT.group` (the same part-group list as
+    `_ARE_ALL_VEHICLE_PARTS_INTACT_IN_GROUP`), `_REGISTER_INTERACTION_DISPLAY_TARGET.interaction`
+    (`+0x2822BF0`, as the unregister native).
+  - The route-node natives: `_GET_ROUTE_NODE_LINK_ENTRY_COUNT`/`_VALUES` and
+    `_TRY_GET_LOCATION_VALUE_SUBENTRY_KEY` search the same two-level table (`+0x2B325D0`: a node
+    key, then a link key); the second key is `link`, the third cell an `index` checked against the
+    entry's count. `_TRY_GET_LOCATION_VALUE_SUBENTRY_KEY`'s second cell, named `routeNode` before,
+    is that `link`; its out is one dword (`outKey:int*`).
+  - Not taken: `_UNLOAD_PED_ITEM_INTERACTION.i1` and `_HAS_WEAPON_ASSETS_LOADED_FOR_PED.i1` are
+    keys of generic hash maps (`+0x504440`) of the ped's inventory component; the category name
+    came only from the shared map search.
+- **The flow's type rows**, handlers read: `GET_MAX_AMMO_BY_TYPE` writes the maximum into its
+  second cell (`outMaxAmmo:int*`, the scripts hand it on as `SET_PED_AMMO_BY_TYPE`'s count);
+  `_TRY_GET_STATE_FOR_GUID` writes a dword and two bytes (`outLocation:int*`, the scripts' location
+  variable; `ref2`/`ref3` `BOOL*`); `_GET_POSITION_BY_SIDE_OF_ROAD_USING_HEADING` writes a 16-byte
+  position and a float (`outCoords:Vector3*`, `outHeading:float*`). Left: the BOOLs of
+  `_SET_HIDDEN_CONTENT_LOCATION`, `_REMOVE_FOLLOWER_FROM_PED`, `_ACTIVATE_VEHICLE_FLAG_OVERRIDE` and
+  `PAUSE_SCRIPTED_CONVERSATION` (each is tested as a BOOL), `_INVENTORY_CREATE_ITEM_COLLECTION_BY_REQUEST.ref1`
+  (a script object handed on by address), `_FIND_CLOSEST_LOCATION_OF_TYPE_WITH_FLAGS.i3` (a dword,
+  not the entity the flow suggested).
+
 ## The script string object
 
 Static reading of build 1.0.2.1 (the image, header fields of objects in a memory dump and in the

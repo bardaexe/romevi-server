@@ -29552,7 +29552,7 @@
     "count": 6829,
     "callable": 6813,
     "fully_documented_rule": "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs (named, not refused), and every parameter and the result have a known type (no `Any`) and a real name (not a placeholder such as `p3`, `any0`, `b1` or `entity2`).",
-    "fully_documented": 3762,
+    "fully_documented": 3774,
     "refused_names": [
       {
         "name": "GET_VEHICLE_COLOURS",
@@ -39356,8 +39356,8 @@
         "hash": "0x3AE90DD31506F196",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "shakeName",
+            "type": "Hash"
           },
           {
             "name": "intensity",
@@ -42164,15 +42164,19 @@
             "type": "int*"
           },
           {
-            "name": "entity",
-            "type": "Entity"
+            "name": "ref4",
+            "type": "int*"
+          },
+          {
+            "name": "ref5",
+            "type": "int*"
           }
         ],
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": true,
+        "fully_documented": false,
         "docs_page": "docs/natives/CLOCK.md",
         "examples": []
       },
@@ -42504,35 +42508,39 @@
         "hash": "0xCBC750F428797FB8",
         "params": [
           {
-            "name": "i0",
+            "name": "timestampA",
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "timestampB",
             "type": "int"
           },
           {
-            "name": "ref2",
-            "type": "Any*"
+            "name": "outSeconds",
+            "type": "int*"
           },
           {
-            "name": "ref3",
-            "type": "Any*"
+            "name": "outMinutes",
+            "type": "int*"
           },
           {
-            "name": "entity",
-            "type": "Entity"
+            "name": "outHours",
+            "type": "int*"
           },
           {
-            "name": "ref5",
-            "type": "Any*"
+            "name": "outDays",
+            "type": "int*"
+          },
+          {
+            "name": "outYears",
+            "type": "int*"
           }
         ],
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/CLOCK.md",
         "examples": []
       },
@@ -43553,7 +43561,7 @@
         "hash": "0xF137BF05682CC249",
         "params": [
           {
-            "name": "i0",
+            "name": "category",
             "type": "int"
           },
           {
@@ -71076,11 +71084,15 @@
           },
           {
             "name": "ref3",
-            "type": "Any*"
+            "type": "int*"
           },
           {
-            "name": "entity",
-            "type": "Entity"
+            "name": "ref4",
+            "type": "int*"
+          },
+          {
+            "name": "ref5",
+            "type": "int*"
           }
         ],
         "returns": "BOOL",
@@ -75468,7 +75480,7 @@
             "type": "Ped"
           },
           {
-            "name": "i1",
+            "name": "collection",
             "type": "int"
           },
           {
@@ -79281,15 +79293,19 @@
           },
           {
             "name": "ref3",
-            "type": "Any*"
+            "type": "int*"
           },
           {
-            "name": "entity2",
-            "type": "Entity"
+            "name": "ref4",
+            "type": "int*"
           },
           {
             "name": "ref5",
-            "type": "Any*"
+            "type": "int*"
+          },
+          {
+            "name": "ref6",
+            "type": "int*"
           }
         ],
         "returns": "BOOL",
@@ -81991,11 +82007,11 @@
         "hash": "0xFE3B247C095DE5E5",
         "params": [
           {
-            "name": "collection",
-            "type": "int"
+            "name": "perschar",
+            "type": "Hash"
           },
           {
-            "name": "perschar",
+            "name": "collection",
             "type": "int"
           },
           {
@@ -82402,15 +82418,15 @@
         "hash": "0x76517B4F83CD27C4",
         "params": [
           {
-            "name": "vec0",
+            "name": "origin",
             "type": "Vector3"
           },
           {
-            "name": "vec1",
+            "name": "direction",
             "type": "Vector3"
           },
           {
-            "name": "vec2",
+            "name": "centre",
             "type": "Vector3"
           },
           {
@@ -82418,19 +82434,23 @@
             "type": "float"
           },
           {
-            "name": "entity",
-            "type": "Entity"
+            "name": "outHitPosition",
+            "type": "Vector3*"
           },
           {
-            "name": "outResult",
-            "type": "Any*"
+            "name": "outHitNormal",
+            "type": "Vector3*"
+          },
+          {
+            "name": "outDistance",
+            "type": "float*"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -84529,22 +84549,22 @@
         "params": [
           {
             "name": "perschar",
-            "type": "int"
+            "type": "Hash"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "outfit",
+            "type": "Hash"
           },
           {
-            "name": "outCollection",
-            "type": "Any*"
+            "name": "outCondition",
+            "type": "Hash*"
           }
         ],
         "returns": "int",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -85504,23 +85524,27 @@
             "type": "int"
           },
           {
-            "name": "i2",
+            "name": "excludeFlags",
             "type": "int"
           },
           {
-            "name": "outMaterialHash",
-            "type": "Vector3*"
+            "name": "outGroundZ",
+            "type": "float*"
           },
           {
-            "name": "entity",
-            "type": "Entity"
+            "name": "outMaterialHash",
+            "type": "Hash*"
+          },
+          {
+            "name": "outHitFlags",
+            "type": "int*"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -85576,7 +85600,7 @@
             "type": "Hash"
           },
           {
-            "name": "i1",
+            "name": "outfit",
             "type": "Hash"
           }
         ],
@@ -86899,7 +86923,7 @@
         "hash": "0xB6A912351184D06A",
         "params": [
           {
-            "name": "hash0",
+            "name": "perschar",
             "type": "Hash"
           },
           {
@@ -87944,23 +87968,27 @@
             "type": "float"
           },
           {
-            "name": "ref1",
-            "type": "Any*"
+            "name": "outWeatherType",
+            "type": "int*"
           },
           {
-            "name": "ref2",
-            "type": "Any*"
+            "name": "outNextWeatherType",
+            "type": "int*"
           },
           {
-            "name": "outVec3",
-            "type": "Vector3*"
+            "name": "outBlend",
+            "type": "float*"
           },
           {
-            "name": "entity",
-            "type": "Entity"
+            "name": "ref4",
+            "type": "float*"
           },
           {
-            "name": "b5",
+            "name": "ref5",
+            "type": "float*"
+          },
+          {
+            "name": "b6",
             "type": "BOOL"
           }
         ],
@@ -89429,23 +89457,27 @@
             "type": "Vector3"
           },
           {
-            "name": "vec3",
+            "name": "lineStart",
             "type": "Vector3"
           },
           {
-            "name": "vec4",
+            "name": "lineEnd",
             "type": "Vector3"
           },
           {
-            "name": "entity",
-            "type": "Entity"
+            "name": "outHitPosition",
+            "type": "Vector3*"
           },
           {
-            "name": "outResult",
-            "type": "Any*"
+            "name": "outHitNormal",
+            "type": "Vector3*"
           },
           {
-            "name": "b7",
+            "name": "outDistance",
+            "type": "float*"
+          },
+          {
+            "name": "b8",
             "type": "BOOL"
           },
           {
@@ -89485,23 +89517,27 @@
             "type": "float"
           },
           {
-            "name": "vec4",
+            "name": "lineStart",
             "type": "Vector3"
           },
           {
-            "name": "vec5",
+            "name": "lineEnd",
             "type": "Vector3"
           },
           {
-            "name": "entity",
-            "type": "Entity"
+            "name": "outHitPosition",
+            "type": "Vector3*"
           },
           {
-            "name": "outResult",
-            "type": "Any*"
+            "name": "outHitNormal",
+            "type": "Vector3*"
           },
           {
-            "name": "b8",
+            "name": "outDistance",
+            "type": "float*"
+          },
+          {
+            "name": "b9",
             "type": "BOOL"
           },
           {
@@ -89525,35 +89561,39 @@
         "hash": "0x2021112D62335EEF",
         "params": [
           {
-            "name": "vec0",
+            "name": "vertexA",
             "type": "Vector3"
           },
           {
-            "name": "vec1",
+            "name": "vertexB",
             "type": "Vector3"
           },
           {
-            "name": "vec2",
+            "name": "vertexC",
             "type": "Vector3"
           },
           {
-            "name": "vec3",
+            "name": "lineStart",
             "type": "Vector3"
           },
           {
-            "name": "vec4",
+            "name": "lineEnd",
             "type": "Vector3"
           },
           {
-            "name": "entity",
-            "type": "Entity"
+            "name": "outHitPosition",
+            "type": "Vector3*"
           },
           {
-            "name": "b6",
-            "type": "BOOL"
+            "name": "outDistance",
+            "type": "float*"
           },
           {
             "name": "b7",
+            "type": "BOOL"
+          },
+          {
+            "name": "b8",
             "type": "BOOL"
           }
         ],
@@ -94760,11 +94800,15 @@
             "type": "int"
           },
           {
-            "name": "entity",
-            "type": "Entity"
+            "name": "any5",
+            "type": "Any*"
           },
           {
-            "name": "b6",
+            "name": "any6",
+            "type": "Any*"
+          },
+          {
+            "name": "b7",
             "type": "BOOL"
           }
         ],
@@ -94852,16 +94896,16 @@
             "type": "Entity"
           },
           {
-            "name": "ref1",
-            "type": "Any*"
+            "name": "outLocation",
+            "type": "int*"
           },
           {
             "name": "ref2",
-            "type": "Any*"
+            "type": "BOOL*"
           },
           {
             "name": "ref3",
-            "type": "Any*"
+            "type": "BOOL*"
           }
         ],
         "returns": "BOOL",
@@ -103553,11 +103597,11 @@
           },
           {
             "name": "outCoords",
-            "type": "Any*"
+            "type": "Vector3*"
           },
           {
-            "name": "any3",
-            "type": "Any"
+            "name": "outHeading",
+            "type": "float*"
           }
         ],
         "returns": "BOOL",
@@ -104209,18 +104253,22 @@
           },
           {
             "name": "p7",
-            "type": "Any*"
+            "type": "Vector3*"
           },
           {
             "name": "p8",
-            "type": "Any*"
+            "type": "int*"
           },
           {
-            "name": "entity",
-            "type": "Entity"
+            "name": "p9",
+            "type": "int*"
           },
           {
-            "name": "unused9",
+            "name": "p10",
+            "type": "float*"
+          },
+          {
+            "name": "unused11",
             "type": "BOOL"
           }
         ],
@@ -113240,8 +113288,12 @@
             "type": "BOOL"
           },
           {
-            "name": "entity",
-            "type": "Entity"
+            "name": "any11",
+            "type": "Any"
+          },
+          {
+            "name": "cancelToken",
+            "type": "Any"
           },
           {
             "name": "taskTypeToken",
@@ -115482,11 +115534,15 @@
             "type": "BOOL"
           },
           {
-            "name": "entity",
-            "type": "Entity"
+            "name": "any10",
+            "type": "Any"
           },
           {
-            "name": "i10",
+            "name": "cancelToken",
+            "type": "Any"
+          },
+          {
+            "name": "taskTypeToken",
             "type": "int"
           }
         ],
@@ -128367,8 +128423,8 @@
         "hash": "0xE57D5A7C8314EA1C",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "model",
+            "type": "Hash"
           },
           {
             "name": "entity",
@@ -128491,19 +128547,19 @@
         "hash": "0x99AD1AF85893C271",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "perschar",
+            "type": "Hash"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "condition",
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PERSCHAR.md",
         "examples": []
       },
@@ -135376,7 +135432,7 @@
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "link",
             "type": "int"
           }
         ],
@@ -135384,7 +135440,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -135400,11 +135456,11 @@
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "link",
             "type": "int"
           },
           {
-            "name": "i2",
+            "name": "index",
             "type": "int"
           }
         ],
@@ -135412,7 +135468,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -137946,7 +138002,7 @@
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "interaction",
             "type": "int"
           }
         ],
@@ -137954,7 +138010,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -139032,8 +139088,8 @@
             "type": "int"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "kit",
+            "type": "Hash"
           },
           {
             "name": "b2",
@@ -139515,22 +139571,22 @@
         "params": [
           {
             "name": "perschar",
-            "type": "int"
-          },
-          {
-            "name": "hash1",
             "type": "Hash"
           },
           {
-            "name": "ref2",
-            "type": "Any*"
+            "name": "outfit",
+            "type": "Hash"
+          },
+          {
+            "name": "outCondition",
+            "type": "Hash*"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -144473,23 +144529,23 @@
             "type": "int"
           },
           {
-            "name": "routeNode",
+            "name": "link",
             "type": "int"
           },
           {
-            "name": "i2",
+            "name": "index",
             "type": "int"
           },
           {
             "name": "outKey",
-            "type": "Any*"
+            "type": "int*"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -167645,23 +167701,27 @@
           },
           {
             "name": "ref1",
-            "type": "Any*"
+            "type": "int*"
           },
           {
             "name": "ref2",
-            "type": "Any*"
+            "type": "int*"
           },
           {
-            "name": "outCoords",
-            "type": "Vector3*"
+            "name": "ref3",
+            "type": "float*"
           },
           {
-            "name": "entity",
-            "type": "Entity"
+            "name": "ref4",
+            "type": "float*"
           },
           {
             "name": "ref5",
-            "type": "Any*"
+            "type": "float*"
+          },
+          {
+            "name": "ref6",
+            "type": "int*"
           }
         ],
         "returns": "BOOL",
@@ -187303,7 +187363,7 @@
             "type": "Vehicle"
           },
           {
-            "name": "i1",
+            "name": "group",
             "type": "int"
           }
         ],
@@ -187311,7 +187371,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
       },
@@ -190763,15 +190823,19 @@
             "type": "BOOL"
           },
           {
-            "name": "entity2",
-            "type": "Entity"
+            "name": "values18And1C",
+            "type": "Hash64"
           },
           {
-            "name": "unused5",
-            "type": "int"
+            "name": "values20And24",
+            "type": "Hash64"
           },
           {
-            "name": "unused6",
+            "name": "values28And2C",
+            "type": "Hash64"
+          },
+          {
+            "name": "value30",
             "type": "int"
           }
         ],
@@ -190779,7 +190843,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
       },
@@ -193648,7 +193712,7 @@
         "hash": "0x9B1C7A04C6E4296C",
         "params": [
           {
-            "name": "i0",
+            "name": "trackedType",
             "type": "int"
           }
         ],
@@ -193656,7 +193720,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
       },
@@ -195272,8 +195336,8 @@
             "type": "Ped"
           },
           {
-            "name": "ref1",
-            "type": "Any*"
+            "name": "outMaxAmmo",
+            "type": "int*"
           },
           {
             "name": "i2",
