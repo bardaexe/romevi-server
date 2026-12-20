@@ -1210,7 +1210,99 @@ along through the entity lookup (`+0x7BA630`) or a task builder, and is used lat
   tested for null, then `+0x8`, `+0x10` and entries from `+0x28`): `storage:Any*`.
 - Read, nothing to change: `UI_PROMPT_SET_TAG.tag` and `_SET_PLAYER_ACTION_PROMPT_PROFILE.profile`
   (the first function they reach only looks the prompt or action up; the cell is used later and
-  was not followed).
+  was not followed; batch 21 follows them).
+
+### Batch 21: cells followed past the lookup, by hand
+
+- `UI_PROMPT_SET_TAG.tag`: after the prompt lookup (`+0x29E8D30`) the worker hands the cell to
+  `+0x508DB0`, which compares it whole with the prompt's `+0xBD0`, stores it there and marks the
+  prompt changed (`+0x124` bit 1). Nothing else in the game was seen reading `+0xBD0`, and the one
+  call site in the game's scripts passes a 64-bit field it first checks against 0: a value or a
+  reference, not proven which. **Left `Any`.**
+- `_SET_PLAYER_ACTION_PROMPT_PROFILE.profile`: refused when 0; stored at `+0x08` of a deferred
+  command (vtable `0x6625A80`, applied by `+0x36CC560` to `+0x40` of the action's component). The
+  game's scripts box a 64-bit hash constant in a script value and pass its address (12 call
+  sites): `profile:Any*`.
+- `_GET_INCLUDED_ITEMS_OF_KIT` and `_GET_IDENTIFIERS_OF_KIT_ATTRIBUTE`: the first cell is refused
+  unless both halves are non-zero; the low dword is the kit, looked up in item store 0
+  (`+0x65FB0` -> `+0x3E24460`), the high dword is searched for among the kit's 0xB8-byte entries
+  (`+0x3E49430`, the kit's parent at `+0x04` searched next). The script builds the cell with two
+  dword stores: `kitAndEntry:Hash64` (`kit | entry << 32`).
+- 64-bit item keys searched whole: `_GET_OVERRIDE_ITEM_ID` (`+0x24BCCA0` -> `+0xFF550`, a binary
+  search of 16-byte key/record pairs; the result is the record's `+0xB0`, or 0 when it is the key
+  itself): `item:Hash64`, returns `Hash64`. `_CAN_PED_PICK_UP_ITEM` (`+0xA35100`, the same kind
+  of search) and `_NETWORK_SPAWN_CONFIG_SET_UNIT_SIZE_FROM_ITEM` (`+0x3243BD0`: `cmp qword
+  [record+0x20]`, the field batch 18's item records are keyed by; the unit size is the record's
+  model bounds): `item:Hash64`.
+- Ropes: `_ROPE_ADD_ATTACHMENT`'s second cell is the address of the attachment's description
+  (`attachment:Any*`); its third is an address the worker (`+0x4480F40`) writes the new
+  attachment's key to: a byte 1 at `+0x00`, the id at `+0x04`, its kind at `+0x08`
+  (`outKey:Any*`). `_ROPE_RELEASE_ATTACHMENT_BY_KEY` reads that same 12-byte key through its cell
+  (`+0x447FB00`: `+0x00` set, `+0x04` the id, `+0x08` the kind 1 or 2): `key:Any*`.
+  `_ROPE_GET_ENTITY_ROPES` / `_ROPE_GET_WORLD_ROPES` fill a script array through their last cell
+  (`+0x447FC70`, resized by `+0x14A2360`): `outRopes:Any*`. `_ROPE_SET_LENGTH` / `_ROPE_BREAK`'s
+  address cells are another block (an anchor: `+0x00` a dword, `+0x04` a set byte, `+0x10` its
+  kind 1-3, `+0x20` a selector 1-4): names left.
+- `_TASK_FLEE_PED_ADVANCED.i2` and `_TASK_FLEE_COORD_ADVANCED.duration` go to the flee task builder
+  (`+0x5B4DBC0`) in the stack slot where `TASK_FLEE_PED` / `TASK_FLEE_COORD` put their `fleeType`
+  (`[rsp+0x20]`): `fleeType:int`. Their float and int after `fleeFlags` take the place of the
+  -1.0 and -1 the plain natives pass (names left).
+- Left: `_EVICT_IPL_HASH` / `_UNLOAD_IPL_HASH` (only stored), `_TEXTURE_REQUEST_ASYNC`'s first
+  two cells (stored in the task).
+
+### Batch 22: every cell followed several calls deep
+
+A new reading follows every argument cell, 32-bit ones too, from the handler through the
+functions it reaches, five calls deep: kept in callee-saved registers across lookups, through
+stack arguments, and into leaf functions with code after their first `ret`. A register only
+counts as handed on when the callee reads it. For each cell it records the functions and
+registers it reaches past the first one, the fields it is stored to and compared with, and the
+constants and masks it is tested against.
+
+- **Names from shared functions.** A placeholder that reaches, past the first function, the
+  same function and register (or the same field store or compare) as a named parameter of
+  another native, where no more than eight to sixteen natives reach that place and every named
+  parameter there has the same name, took that name (and `Hash` where those parameters are
+  `Hash`): 143 parameters, repeated until no new names came. Examples: `_TASK_VEHICLE_DRIVE_TO_COORD_2`'s
+  cells reach `TASK_VEHICLE_DRIVE_TO_COORD`'s task builder in the same stack slots
+  (`drivingStyle`, `drivingMode`, `stopRange`, `straightLineDist`); the law natives' second cell
+  reaches `_IS_WANTED_BY_FACTION`'s faction lookup (`faction`); `_SET_ENCODED_DATE_TIME`'s cells reach
+  `SET_CLOCK_DATE`'s date setter (`day`, `month`, `year`); the robbery natives reach
+  `_TRIGGER_ROBBERY_ITEM_EVENT_WITH_ENTITY`'s site lookup (`siteHash`); the sprite natives reach
+  `DRAW_BINK_MOVIE`'s draw call in the same stack slots (`height`, `rotation`, `r`, `g`, `b`, `a`);
+  the estate natives reach `_GET_ESTATE_GUID`'s lookup (`estate`). `SET_ANIM_RATE`'s first cell
+  reaches the ambient emitter lookup (`emitter`): the native sits among the audio handlers and its
+  name does not fit what it does. Not taken: places where the named parameters disagree, and
+  matches whose name the native already gives another cell (below).
+- **Names given to the wrong cell.** `_UNLOCK_IS_NEW`, `_UNLOCK_IS_LOOTABLE`,
+  `_ITEMDATABASE_GET_AWARD_ITEM_COUNT`, `_ITEMDATABASE_GET_AWARD_UNLOCK_FLAG_COUNT`,
+  `_ITEMDATABASE_GET_PRIORITY_ACCESS_AWARD` and `ITEMDATABASE_IS_BUYABLE_AWARD_VALID`: the worker
+  reads only the first cell, which goes where `UNLOCK_IS_UNLOCKED`'s `unlockHash` and the award
+  natives' `award` go; the second cell is never read. So the first is `unlockHash` / `award` and the
+  second `unused1`. The two count natives return a 16-bit count (`movzx … word`): `int`, not `Hash`.
+- **Cells nothing reads** (`unusedN`, 28): the handler hands the cell to its worker in a register that
+  neither the worker nor anything it hands the register on to reads (read conservatively: the
+  whole function, calls not clearing it), and the handler does nothing else with it; or the handler
+  does not read the cell at all. Most are the last int of the item database natives (22, among
+  them `_ITEMDATABASE_GET_BUNDLE_ITEM_COUNT`, `_ITEMDATABASE_GET_ITEM_SUBSETS`,
+  `_ITEMDATABASE_LOCALIZATION_GET_VALUE`), and `_UNLOCK_SET_NEW`'s third,
+  `_SET_ATMOSPHERE_TIMECYCLE_PARAM`'s second, `REMOVE_VEHICLE_CREW_EMBLEM`'s and
+  `_GET_DEFAULT_ITEM_SLOT_INFO`'s int, `_TELEMETRY_FAST_TRAVEL`'s first, `_REMOVE_PED_WEAPONS_OF_TYPE`'s
+  last.
+- **Types from the same places.** `ADD_COVER_POINT`'s first cell and
+  `_TASK_PUT_PED_DIRECTLY_INTO_COVER_FROM_COORDS`'s `p14` reach the scripted cover point lookup
+  (`+0x29E1180`): `coverpoint:ScrHandle`. Four law natives' item set cells reach the item set
+  lookup (`+0x8BC520`): `itemset:ItemSet`. `_REMOVE_MAP_ENTITY_EXTENSION` hands its qword where
+  `_SET_TRACKABLE_MAP_ENTITY_GROUP_ENABLED`'s `group` goes (`group:Hash64`);
+  `_DOOR_SYSTEM_CLEAR_FORCED_OPEN_PLAYER` hands its cell, never read through, to the door request
+  lookup the other door natives' `door:Hash64` reach. `_GET_RANDOM_WATER_NODE`'s `any5` is
+  `GET_RANDOM_VEHICLE_NODE`'s `outPosition:Vector3*` in the same call; `_DRAW_SCRIPT_SPRITE_WITH_UV`'s
+  first cell goes where `_IS_TEXTURE_IN_DICT`'s `textureName:Any*` goes; `_REGISTER_TYPE_FIELD`'s
+  third reaches the script array notifier `+0x133BDA0` (`array:Any*`).
+- Read, not taken (the evidence names a cell the native already names, or the place is not
+  specific): `_GET_GROUND_Z_AND_MATERIAL_FOR_3D_COORD.i2`, `_COUNT_PEDS_IN_COMBAT_WITH_TARGET_OF_FACTION.i1`,
+  `_ADD_TO_SECONDS_SINCE_BASE_YEAR.i1`, `_GET_DEFAULT_OUTFIT_COLLECTION_FOR_PERSCHAR.i1`;
+  `_CREATE_PED_OUTFIT` / `_CREATE_PED_VARIANT` keep their rows (batch 19).
 
 ## The script string object
 
