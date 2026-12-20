@@ -3432,8 +3432,8 @@ B82973D8CEC7B558		traced		handle:int
 8358A8449AB90357		traced		outConditions:Any*	
 CF7B019CE3A92DC9		traced		handle:int,outData:Any*	
 D0D3FDB70A5FEE95		traced		condition:Hash	
-18F2B7D8F3B285A6		traced		i0:int,i1:int,multiplier:float	
-161F03958F48C2E0		traced			
+18F2B7D8F3B285A6		traced		cooldown:int,condition:int,multiplier:float	
+161F03958F48C2E0		traced		cooldown:int,outcome:int,i2:int,i3:int,i4:int	
 62DA3479F92C2A34		traced			
 468C4356AD8674E6		traced		compound:Hash,task:int	
 5A927AB28C7653A7		traced			
@@ -3590,8 +3590,8 @@ B92F90AC7F21B6AD		traced		ball:int,i1:int
 3A0AF4C29C855645		traced		compound:Hash	
 90B4E77CC07D8C75		traced		location:int	
 6CD3654A4EA32D06		traced		ped:Ped	
-9385820775FF5704		traced		location:int,i1:int	
-E0746C9CC3C338A1		traced		location:int,i1:int	
+9385820775FF5704		traced		location:int,linkType:int	
+E0746C9CC3C338A1		traced		location:int,linkType:int	
 11B15EEA1371A386		traced		location:int	
 62AEE2205EAFFC15		traced		location:int	
 04B1499DB603A82E		traced		location:int	
@@ -3731,23 +3731,23 @@ ECA8AB6AC51AEF1F		traced		entity:Entity
 9A57564FCCB72942		traced		operation:int	
 067CE418333A1B8A		traced		operation:int,i1:int	
 505C1435D0F8B556		traced			
-53DA6DDBC0DADAA4		traced			
+53DA6DDBC0DADAA4		traced		vectorA:Vector3,vectorB:Vector3	
 D428C97CC219B340		traced		quaternion:Vector3	
 83BA93D87006F38E		traced		axis:Vector3,angle:float	
 5E0BCBEB228DF00B		traced		euler:Vector3	
 81850B13F1D13E85		traced		euler:Vector3	
 C8A929793818F6BF		traced		quaternion:Vector3,vector:Vector3	
-61E0D6465AD78AFB		traced		entity:Entity,entity2:Entity,i2:int,i3:int,entity3:Entity	
-7640533B8ABF1655		traced		entity:Entity,vec1:Vector3,entity2:Entity,i3:int,i4:int,i5:int	
-E3C343F66DED7D96		traced			
-AE4D2A87E110B846		traced			
+61E0D6465AD78AFB		traced	Vector3	target:Vector3,position:Vector3,forwardAxis:int,upAxis:int,upPoint:Vector3	
+7640533B8ABF1655		traced		target:Vector3,quaternion:Vector3,position:Vector3,forwardAxis:int,quaternionAxis:int,upAxis:int	
+E3C343F66DED7D96		traced		quaternionA:Vector3,quaternionB:Vector3	
+AE4D2A87E110B846		traced		fraction:float,from:Vector3,to:Vector3	
 EF69383F9A5F5FEC		traced		quaternion:Vector3,vector:Vector3	
-94B7B94C14707DBF		traced			
+94B7B94C14707DBF		traced		fraction:float,from:Vector3,to:Vector3	
 B228F1A9A107367F		traced		quaternion:Vector3	
 75D7EF05B2C9D30B		traced		quaternion:Vector3	
 099EECD180E7F9E9		traced		coords:Vector3,radius:float,type:int,outAreas:Any*	
 E96C16314B175F9B		traced		i0:int,i1:int,task:int	
-DC95BE71AF6F1D75		traced			
+DC95BE71AF6F1D75		traced		cooldown:int,outcome:int	
 6C8431D01F4F5EDA		traced		scriptArea:int	
 22AC0B6AFDE085CC		traced		scriptArea:int	
 3416604EA3AAF407		traced		scriptArea:int,i1:int,i2:int,entity:Entity,i4:int	
@@ -3785,7 +3785,7 @@ C5C952003FAF24C7		traced		entity:Entity,blocked:BOOL
 2F4A88ADBC88B9E7		traced		estate:int,guid:Any*	
 31786E57AA97969D		traced		compound:Hash,i1:int,i2:int	
 33F3AD9A608AC56E		traced		location:int,state:int	
-558F3B7015323155		traced			
+558F3B7015323155		traced		cooldown:int,expiryTime:int	
 3018DD44F15019DC		traced		goalContext:int	
 480014E54CD33903		traced		location:int,toggle:BOOL	
 CAD100DE1C1D6C98		traced		elevator:int,floor:int,b2:BOOL	
@@ -3878,15 +3878,15 @@ CF75935A65004674		traced		track:int,outCount:int*
 8C17104C8C667C32		traced		track:int,route:int,outPriority:int*	
 EC73002D7CE1E4F7		traced		track:int,index:int,outRoute:int*	
 8C3B1C2AAB1A95DF		traced		track:int,index:int,outPriority:int*	
-7E150FA21ADC5E1F		traced		vec0:Vector3,entity:Entity	
-D48FDE10275D4C71		traced			
-C6DF776D9053B4A3		traced			
-16DA34BADFD445EB		traced			
-74B68D0A64C21EB3		traced			
+7E150FA21ADC5E1F		traced		rotation:Vector3,translation:Vector3	
+D48FDE10275D4C71		traced		rotation:Vector3,translation:Vector3,rotation2:Vector3,translation2:Vector3	
+C6DF776D9053B4A3		traced		rotation:Vector3,translation:Vector3,rotation2:Vector3,translation2:Vector3	
+16DA34BADFD445EB		traced		rotation:Vector3,translation:Vector3,point:Vector3	
+74B68D0A64C21EB3		traced		rotation:Vector3,translation:Vector3,point:Vector3	
 3F78690E9BF05522		traced			
 AF373E716D510F6C		traced		i0:int,entity:Entity	
 264BF4E193553E32		traced		entity:Entity,i1:int,b2:BOOL,ref3:Any*	
-F26BBB12D65832CF		traced		i0:int,outExpiryTime:Any*	
+F26BBB12D65832CF		traced		cooldown:int,outExpiryTime:Any*	
 A438C806B972B667		traced		i0:int,outTags:Any*	
 2F6D5909FD4B7B21		traced		entity:Entity,outPriority:Any*	
 21B255C247FD2A6A		traced		entity:Entity,outHandle:Any*	
@@ -3902,7 +3902,7 @@ BDC5878F83A3A124		traced		entity:Entity,i1:int,ref2:int*,ref3:Vector3*,ref4:int*
 0D46664DF32F38CB		traced		entity:Entity,outLocation:int*,ref2:BOOL*,ref3:BOOL*	
 05A39E4AC2EB3F37		traced			
 34F5EF7DD059B814		traced			
-F99B968CFED35C94		traced		i0:int,durationMs:int	
+F99B968CFED35C94		traced		cooldown:int,durationMs:int	
 9DBD999782D7B7F1		traced		i0:int,entity:Entity	
 5DE8427DFFAFF878		traced			
 AE2AA13AB3174218		traced			
@@ -3912,12 +3912,12 @@ C8A7A7186CBCDE09		traced		scriptArea:int
 52A5345C81531C7F		traced		scriptArea:int	
 7BC0BE6506CAE7AA		traced		scriptArea:int,entity:Entity	
 24043B60EEECCDDF		traced		scriptArea:int	
-1D0555307B605F8A		traced		vec0:Vector3,vec1:Vector3,tolerance:float	
-7C8AC0F560017D7F		traced			
-06F98A13115019C0		traced			
-4449261FC4102397		traced			
-ABF30063C8C9F685		traced			
-41BD4E31917C5AEF		traced			
+1D0555307B605F8A		traced		vectorA:Vector3,vectorB:Vector3,tolerance:float	
+7C8AC0F560017D7F		traced		vectorA:Vector3,vectorB:Vector3	
+06F98A13115019C0		traced		vectorA:Vector3,vectorB:Vector3	
+4449261FC4102397		traced		from:Vector3,to:Vector3	
+ABF30063C8C9F685		traced		vectorA:Vector3,vectorB:Vector3	
+41BD4E31917C5AEF		traced		fraction:float,from:Vector3,to:Vector3	
 25FF7C675A285834		traced		vector:Vector3	
 8EB367D7044B2F79		traced			
 90F8BA5B0E2D4FCE		traced		angle:float	
@@ -5096,26 +5096,26 @@ E0D1FF3D2AB4AA5C		traced		entity:Entity,joint:int,ratio:float
 C6BE24CDE9C138D4		traced		state:int	
 644F42ECD6C19481		traced		toggle:BOOL	
 16C336425232BA14		traced		any0:Any*	
-484BDE13288DF543		traced		instance:int,i1:int,i2:int,outValue:Any*	
-6A6B0A7AC35D2D29		traced		instance:int,i1:int,i2:int,outValue:BOOL*	
-2082B2A2816D154D		traced		instance:int,i1:int,i2:int,outValue:Vector3*	
-D4A05A2A942363DA		traced		instance:int,i1:int,i2:int,outValue:Any*	
-BECF73D91A46571D		traced		instance:int,i1:int,i2:int,outValue:int*	
-EDA1A08A5A88D791		traced		instance:int,i1:int,i2:int,outValue:int*	
-7C8D371B53AD0347		traced		instance:int,i1:int,i2:int,outValue:Vector3*	
-6537F43C1BA186C5		traced		location:int,i1:int,outValue:Any*	
+484BDE13288DF543		traced		location:int,instance:int,attribute:int,outValue:Any*	
+6A6B0A7AC35D2D29		traced		location:int,instance:int,attribute:int,outValue:BOOL*	
+2082B2A2816D154D		traced		location:int,instance:int,attribute:int,outValue:Vector3*	
+D4A05A2A942363DA		traced		location:int,instance:int,attribute:int,outValue:Any*	
+BECF73D91A46571D		traced		location:int,instance:int,attribute:int,outValue:int*	
+EDA1A08A5A88D791		traced		location:int,instance:int,attribute:int,outValue:int*	
+7C8D371B53AD0347		traced		location:int,instance:int,attribute:int,outValue:Vector3*	
+6537F43C1BA186C5		traced		location:int,attribute:int,outValue:Any*	
 B0376315DFDECD2D		traced		location:int,attribute:int,outValue:BOOL*	
 3485F4AEA9569DED		traced		location:int,attribute:int,outValue:Vector3*	
-E039897F40DCC014		traced		location:int,i1:int,outValue:Any*	
+E039897F40DCC014		traced		location:int,attribute:int,outValue:Any*	
 838FC95D5910AAFA		traced		location:int,attribute:int,outValue:int*	
 C6396759E4A85D45		traced		location:int,attribute:int,outValue:int*	
-4E2819059500D803		traced		location:int,i1:int,outValue:Any*	
+4E2819059500D803		traced		location:int,attribute:int,outValue:Any*	
 BB8624235B4B2E37		traced		location:int,attribute:int,outValue:Vector3*	
 8C7E3B143C915291		traced			
 382E44B1F99F91B5		traced		location:int,outCategory:Any*	
 4DE9EE52F9F0508C		traced		location:int,outFlags:Any*	
-45E7400267E0181B		traced		location:int,i1:int,i2:int,outLink:int*	
-65C66DBA6C3C6A4B		traced		location:int,i1:int,i2:int,outLink:int*	
+45E7400267E0181B		traced		location:int,linkType:int,index:int,outLink:int*	
+65C66DBA6C3C6A4B		traced		location:int,linkType:int,index:int,outLink:int*	
 5200D00C0C67AB21		traced		location:int	
 A879DC766CAD02DF		traced		location:int,index:int,outSublocation:Any*	
 6AB115D955C103DB		traced		location:int,outFlag:BOOL*	
@@ -5514,7 +5514,7 @@ B0584804833510A0		traced
 99B14885FE70BBDB		traced		speedScale:float	
 0BA06E2224DE73DF		traced			
 51410BD04F41FE3C		traced		entity:Entity,doorHash:Hash,i2:int	
-028F05B3DB4CB0FA		traced			
+028F05B3DB4CB0FA		traced		unused0:int,requestId:int	
 E0B32438927A18FF		traced		ped:Ped	
 A3AE83F2BD1CAD11		traced		ped:Ped	
 E4F44DDCE5829C34		traced		ped:Ped	
@@ -5577,7 +5577,7 @@ D3F95347D3DD9734		traced		menuItem:int
 8E62ADF720093A6E		traced		ped:Ped,b1:BOOL	
 5680856F01EE7C7F		traced		ped:Ped,outData:Any*	
 7B1CA18912F391E0		traced		ped:Ped	
-333B03B7D4BE2E66		traced			
+333B03B7D4BE2E66		traced		messageType:int,requestId:int	
 5EBD4F93250CD485		traced		entity:Entity	
 D74DEAB640ACE9DC		traced		entity:Entity	
 20B4D7A044EE231D		traced		ped:Ped	

@@ -15862,18 +15862,18 @@ function Native_Misc._CONDITION_GET_DATA(handle, outData) end
 function Native_Misc._CONDITION_IS_ACTIVE(condition) end
 
 ---_CONFIGURE_COOLDOWN_CONDITION_MULTIPLIER `0x18F2B7D8F3B285A6`. Name known: traced. [Reference](docs/natives/MISC.md)
----@param i0 integer int
----@param i1 integer int
+---@param cooldown integer int
+---@param condition integer int
 ---@param multiplier number float
-function Native_Misc._CONFIGURE_COOLDOWN_CONDITION_MULTIPLIER(i0, i1, multiplier) end
+function Native_Misc._CONFIGURE_COOLDOWN_CONDITION_MULTIPLIER(cooldown, condition, multiplier) end
 
 ---_CONFIGURE_COOLDOWN_OUTCOME_DURATION `0x161F03958F48C2E0`. Name known: traced. [Reference](docs/natives/MISC.md)
----@param i0 integer int
----@param i1 integer int
+---@param cooldown integer int
+---@param outcome integer int
 ---@param i2 integer int
 ---@param i3 integer int
 ---@param i4 integer int
-function Native_Misc._CONFIGURE_COOLDOWN_OUTCOME_DURATION(i0, i1, i2, i3, i4) end
+function Native_Misc._CONFIGURE_COOLDOWN_OUTCOME_DURATION(cooldown, outcome, i2, i3, i4) end
 
 ---_CONFIGURE_INSTANCE_OUTCOME `0x62DA3479F92C2A34`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---@param i0 integer int
@@ -16986,15 +16986,15 @@ function Native_Misc._GET_NUM_LAW_PURSUERS(ped) end
 
 ---_GET_NUM_LOCATION_LINKS_FROM `0x9385820775FF5704`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---@param location integer int
----@param i1 integer int
+---@param linkType integer int
 ---@return integer # int
-function Native_Misc._GET_NUM_LOCATION_LINKS_FROM(location, i1) end
+function Native_Misc._GET_NUM_LOCATION_LINKS_FROM(location, linkType) end
 
 ---_GET_NUM_LOCATION_LINKS_TO `0xE0746C9CC3C338A1`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---@param location integer int
----@param i1 integer int
+---@param linkType integer int
 ---@return integer # int
-function Native_Misc._GET_NUM_LOCATION_LINKS_TO(location, i1) end
+function Native_Misc._GET_NUM_LOCATION_LINKS_TO(location, linkType) end
 
 ---_GET_NUM_LOCATION_TAG_VALUES `0x11B15EEA1371A386`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---@param location integer int
@@ -17899,10 +17899,10 @@ function Native_Misc._PLM_QUEUE_SAVEGAME_OPERATION_WITH_PARAM(operation, i1) end
 function Native_Misc._PROCESS_GAME_MODE_REQUEST(i0, i1) end
 
 ---_QUATERNION_BETWEEN_VECTORS `0x53DA6DDBC0DADAA4`. Name known: traced. [Reference](docs/natives/MISC.md)
----@param vec0 Vector3 Vector3
----@param vec1 Vector3 Vector3
+---@param vectorA Vector3 Vector3
+---@param vectorB Vector3 Vector3
 ---@return Vector3 # Vector3
-function Native_Misc._QUATERNION_BETWEEN_VECTORS(vec0, vec1) end
+function Native_Misc._QUATERNION_BETWEEN_VECTORS(vectorA, vectorB) end
 
 ---_QUATERNION_CONJUGATE `0xD428C97CC219B340`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---@param quaternion Vector3 Vector3
@@ -17932,36 +17932,40 @@ function Native_Misc._QUATERNION_FROM_EULER_YXZ(euler) end
 function Native_Misc._QUATERNION_INVERSE_ROTATE_VECTOR(quaternion, vector) end
 
 ---_QUATERNION_LOOK_AT `0x61E0D6465AD78AFB`. Name known: traced. [Reference](docs/natives/MISC.md)
----@param entity romevi.native.Entity Entity
----@param entity2 romevi.native.Entity Entity
----@param i2 integer int
----@param i3 integer int
----@param entity3 romevi.native.Entity Entity
----@return romevi.native.Handle? # Entity
-function Native_Misc._QUATERNION_LOOK_AT(entity, entity2, i2, i3, entity3) end
+---
+---A resource may not give `forwardAxis` less than 0 or more than 5: the game reads the axis from a table of six without checking it. A resource may not give `upAxis` less than 0 or more than 5: the game reads the axis from a table of six without checking it.
+---@param target Vector3 Vector3
+---@param position Vector3 Vector3
+---@param forwardAxis integer int
+---@param upAxis integer int
+---@param upPoint Vector3 Vector3
+---@return Vector3 # Vector3
+function Native_Misc._QUATERNION_LOOK_AT(target, position, forwardAxis, upAxis, upPoint) end
 
 ---_QUATERNION_LOOK_AT_UP_FROM_QUATERNION `0x7640533B8ABF1655`. Name known: traced. [Reference](docs/natives/MISC.md)
----@param entity romevi.native.Entity Entity
----@param vec1 Vector3 Vector3
----@param entity2 romevi.native.Entity Entity
----@param i3 integer int
----@param i4 integer int
----@param i5 integer int
+---
+---A resource may not give `forwardAxis` less than 0 or more than 5: the game reads the axis from a table of six without checking it. A resource may not give `quaternionAxis` less than 0 or more than 5: the game reads the axis from a table of six without checking it. A resource may not give `upAxis` less than 0 or more than 5: the game reads the axis from a table of six without checking it.
+---@param target Vector3 Vector3
+---@param quaternion Vector3 Vector3
+---@param position Vector3 Vector3
+---@param forwardAxis integer int
+---@param quaternionAxis integer int
+---@param upAxis integer int
 ---@return Vector3 # Vector3
-function Native_Misc._QUATERNION_LOOK_AT_UP_FROM_QUATERNION(entity, vec1, entity2, i3, i4, i5) end
+function Native_Misc._QUATERNION_LOOK_AT_UP_FROM_QUATERNION(target, quaternion, position, forwardAxis, quaternionAxis, upAxis) end
 
 ---_QUATERNION_MULTIPLY `0xE3C343F66DED7D96`. Name known: traced. [Reference](docs/natives/MISC.md)
----@param vec0 Vector3 Vector3
----@param vec1 Vector3 Vector3
+---@param quaternionA Vector3 Vector3
+---@param quaternionB Vector3 Vector3
 ---@return Vector3 # Vector3
-function Native_Misc._QUATERNION_MULTIPLY(vec0, vec1) end
+function Native_Misc._QUATERNION_MULTIPLY(quaternionA, quaternionB) end
 
 ---_QUATERNION_NLERP_NEAR `0xAE4D2A87E110B846`. Name known: traced. [Reference](docs/natives/MISC.md)
----@param f0 number float
----@param vec1 Vector3 Vector3
----@param vec2 Vector3 Vector3
+---@param fraction number float
+---@param from Vector3 Vector3
+---@param to Vector3 Vector3
 ---@return Vector3 # Vector3
-function Native_Misc._QUATERNION_NLERP_NEAR(f0, vec1, vec2) end
+function Native_Misc._QUATERNION_NLERP_NEAR(fraction, from, to) end
 
 ---_QUATERNION_ROTATE_VECTOR `0xEF69383F9A5F5FEC`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---@param quaternion Vector3 Vector3
@@ -17970,11 +17974,11 @@ function Native_Misc._QUATERNION_NLERP_NEAR(f0, vec1, vec2) end
 function Native_Misc._QUATERNION_ROTATE_VECTOR(quaternion, vector) end
 
 ---_QUATERNION_SLERP_NEAR `0x94B7B94C14707DBF`. Name known: traced. [Reference](docs/natives/MISC.md)
----@param f0 number float
----@param vec1 Vector3 Vector3
----@param vec2 Vector3 Vector3
+---@param fraction number float
+---@param from Vector3 Vector3
+---@param to Vector3 Vector3
 ---@return Vector3 # Vector3
-function Native_Misc._QUATERNION_SLERP_NEAR(f0, vec1, vec2) end
+function Native_Misc._QUATERNION_SLERP_NEAR(fraction, from, to) end
 
 ---_QUATERNION_TO_EULER `0xB228F1A9A107367F`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---@param quaternion Vector3 Vector3
@@ -18007,9 +18011,9 @@ function Native_Misc._QUEUE_SAVEGAME_OPERATION(operation) end
 function Native_Misc._READ_COMPOUND_EVENT_TIME(i0, i1, task) end
 
 ---_RECORD_OUTCOME_FOR_COOLDOWN `0xDC95BE71AF6F1D75`. Name known: traced. [Reference](docs/natives/MISC.md)
----@param i0 integer int
----@param i1 integer int
-function Native_Misc._RECORD_OUTCOME_FOR_COOLDOWN(i0, i1) end
+---@param cooldown integer int
+---@param outcome integer int
+function Native_Misc._RECORD_OUTCOME_FOR_COOLDOWN(cooldown, outcome) end
 
 ---_REENABLE_SCRIPT_AREA `0x6C8431D01F4F5EDA`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---@param scriptArea integer int
@@ -18224,9 +18228,9 @@ function Native_Misc._SET_CHARACTER_LEVEL_OF_COMPOUND(compound, i1, i2) end
 function Native_Misc._SET_CONTENT_LOCATION_DEFAULT_STATE(location, state) end
 
 ---_SET_COOLDOWN_EXPIRY_TIME `0x558F3B7015323155`. Name known: traced. [Reference](docs/natives/MISC.md)
----@param i0 integer int
----@param i1 integer int
-function Native_Misc._SET_COOLDOWN_EXPIRY_TIME(i0, i1) end
+---@param cooldown integer int
+---@param expiryTime integer int
+function Native_Misc._SET_COOLDOWN_EXPIRY_TIME(cooldown, expiryTime) end
 
 ---_SET_CURRENT_GOAL_CONTEXT `0x3018DD44F15019DC`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---@param goalContext integer int
@@ -18794,40 +18798,40 @@ function Native_Misc._TRACK_GET_ROUTE_AT_INDEX(track, index, outRoute) end
 function Native_Misc._TRACK_GET_ROUTE_PRIORITY_AT_INDEX(track, index, outPriority) end
 
 ---_TRANSFORM_INVERT `0x7E150FA21ADC5E1F`. Name known: traced. [Reference](docs/natives/MISC.md)
----@param vec0 Vector3 Vector3
----@param entity romevi.native.Entity Entity
+---@param rotation Vector3 Vector3
+---@param translation Vector3 Vector3
 ---@return Vector3 # Vector3/4
-function Native_Misc._TRANSFORM_INVERT(vec0, entity) end
+function Native_Misc._TRANSFORM_INVERT(rotation, translation) end
 
 ---_TRANSFORM_MULTIPLY `0xD48FDE10275D4C71`. Name known: traced. [Reference](docs/natives/MISC.md)
----@param vec0 Vector3 Vector3
----@param vec1 Vector3 Vector3
----@param vec2 Vector3 Vector3
----@param vec3 Vector3 Vector3
+---@param rotation Vector3 Vector3
+---@param translation Vector3 Vector3
+---@param rotation2 Vector3 Vector3
+---@param translation2 Vector3 Vector3
 ---@return Vector3 # Vector3/4
-function Native_Misc._TRANSFORM_MULTIPLY(vec0, vec1, vec2, vec3) end
+function Native_Misc._TRANSFORM_MULTIPLY(rotation, translation, rotation2, translation2) end
 
 ---_TRANSFORM_MULTIPLY_INVERSE `0xC6DF776D9053B4A3`. Name known: traced. [Reference](docs/natives/MISC.md)
----@param vec0 Vector3 Vector3
----@param vec1 Vector3 Vector3
----@param vec2 Vector3 Vector3
----@param vec3 Vector3 Vector3
+---@param rotation Vector3 Vector3
+---@param translation Vector3 Vector3
+---@param rotation2 Vector3 Vector3
+---@param translation2 Vector3 Vector3
 ---@return Vector3 # Vector3/4
-function Native_Misc._TRANSFORM_MULTIPLY_INVERSE(vec0, vec1, vec2, vec3) end
+function Native_Misc._TRANSFORM_MULTIPLY_INVERSE(rotation, translation, rotation2, translation2) end
 
 ---_TRANSFORM_POINT `0x16DA34BADFD445EB`. Name known: traced. [Reference](docs/natives/MISC.md)
----@param vec0 Vector3 Vector3
----@param vec1 Vector3 Vector3
----@param vec2 Vector3 Vector3
+---@param rotation Vector3 Vector3
+---@param translation Vector3 Vector3
+---@param point Vector3 Vector3
 ---@return Vector3 # Vector3
-function Native_Misc._TRANSFORM_POINT(vec0, vec1, vec2) end
+function Native_Misc._TRANSFORM_POINT(rotation, translation, point) end
 
 ---_TRANSFORM_POINT_INVERSE `0x74B68D0A64C21EB3`. Name known: traced. [Reference](docs/natives/MISC.md)
----@param vec0 Vector3 Vector3
----@param vec1 Vector3 Vector3
----@param vec2 Vector3 Vector3
+---@param rotation Vector3 Vector3
+---@param translation Vector3 Vector3
+---@param point Vector3 Vector3
 ---@return Vector3 # Vector3
-function Native_Misc._TRANSFORM_POINT_INVERSE(vec0, vec1, vec2) end
+function Native_Misc._TRANSFORM_POINT_INVERSE(rotation, translation, point) end
 
 ---_TRANSFORM_WITH_SCALE_MULTIPLY `0xB58652BD3DB0AEAE`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---@param rotation Vector3 Vector3
@@ -18868,10 +18872,10 @@ function Native_Misc._TRY_APPLY_LOCATION_GROUP(i0, entity) end
 function Native_Misc._TRY_CHECK_VOLUME_LOCKS_FOR_GUID(entity, i1, b2, ref3) end
 
 ---_TRY_GET_COOLDOWN_EXPIRY_TIME `0xF26BBB12D65832CF`. Name known: traced. [Reference](docs/natives/MISC.md)
----@param i0 integer int
+---@param cooldown integer int
 ---@param outExpiryTime romevi.native.Out|romevi.native.Struct? Any*
 ---@return boolean # BOOL
-function Native_Misc._TRY_GET_COOLDOWN_EXPIRY_TIME(i0, outExpiryTime) end
+function Native_Misc._TRY_GET_COOLDOWN_EXPIRY_TIME(cooldown, outExpiryTime) end
 
 ---_TRY_GET_DISPLAY_MEDIA_INFO `0xE7A071149A73631C`. Name known: vise:proposed. [Reference](docs/natives/MISC.md)
 ---@param i0 integer int
@@ -19000,10 +19004,10 @@ function Native_Misc._TRY_REMOVE_LOCATION_STATUS(i0, i1) end
 function Native_Misc._TRY_SET_ACTIVE_LOCATION_SET(i0) end
 
 ---_TRY_START_COOLDOWN `0xF99B968CFED35C94`. Name known: traced. [Reference](docs/natives/MISC.md)
----@param i0 integer int
+---@param cooldown integer int
 ---@param durationMs integer int
 ---@return boolean # BOOL
-function Native_Misc._TRY_START_COOLDOWN(i0, durationMs) end
+function Native_Misc._TRY_START_COOLDOWN(cooldown, durationMs) end
 
 ---_UNAPPLY_LOCATION_GROUP `0x9DBD999782D7B7F1`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---@param i0 integer int
@@ -19047,42 +19051,42 @@ function Native_Misc._UNREGISTER_SCRIPT_AREA_EVENT_TRIGGER_FOR_ENTITY(scriptArea
 function Native_Misc._UNTRACK_SCRIPT_AREA(scriptArea) end
 
 ---_VECTOR_ALMOST_EQUAL `0x1D0555307B605F8A`. Name known: traced. [Reference](docs/natives/MISC.md)
----@param vec0 Vector3 Vector3
----@param vec1 Vector3 Vector3
+---@param vectorA Vector3 Vector3
+---@param vectorB Vector3 Vector3
 ---@param tolerance number float
 ---@return boolean # BOOL
-function Native_Misc._VECTOR_ALMOST_EQUAL(vec0, vec1, tolerance) end
+function Native_Misc._VECTOR_ALMOST_EQUAL(vectorA, vectorB, tolerance) end
 
 ---_VECTOR_ANGLE `0x7C8AC0F560017D7F`. Name known: traced. [Reference](docs/natives/MISC.md)
----@param vec0 Vector3 Vector3
----@param vec1 Vector3 Vector3
+---@param vectorA Vector3 Vector3
+---@param vectorB Vector3 Vector3
 ---@return number # float
-function Native_Misc._VECTOR_ANGLE(vec0, vec1) end
+function Native_Misc._VECTOR_ANGLE(vectorA, vectorB) end
 
 ---_VECTOR_CROSS `0x06F98A13115019C0`. Name known: traced. [Reference](docs/natives/MISC.md)
----@param vec0 Vector3 Vector3
----@param vec1 Vector3 Vector3
+---@param vectorA Vector3 Vector3
+---@param vectorB Vector3 Vector3
 ---@return Vector3 # Vector3
-function Native_Misc._VECTOR_CROSS(vec0, vec1) end
+function Native_Misc._VECTOR_CROSS(vectorA, vectorB) end
 
 ---_VECTOR_DISTANCE `0x4449261FC4102397`. Name known: traced. [Reference](docs/natives/MISC.md)
----@param vec0 Vector3 Vector3
----@param vec1 Vector3 Vector3
+---@param from Vector3 Vector3
+---@param to Vector3 Vector3
 ---@return number # float
-function Native_Misc._VECTOR_DISTANCE(vec0, vec1) end
+function Native_Misc._VECTOR_DISTANCE(from, to) end
 
 ---_VECTOR_DOT `0xABF30063C8C9F685`. Name known: traced. [Reference](docs/natives/MISC.md)
----@param vec0 Vector3 Vector3
----@param vec1 Vector3 Vector3
+---@param vectorA Vector3 Vector3
+---@param vectorB Vector3 Vector3
 ---@return number # float
-function Native_Misc._VECTOR_DOT(vec0, vec1) end
+function Native_Misc._VECTOR_DOT(vectorA, vectorB) end
 
 ---_VECTOR_LERP `0x41BD4E31917C5AEF`. Name known: traced. [Reference](docs/natives/MISC.md)
----@param f0 number float
----@param vec1 Vector3 Vector3
----@param vec2 Vector3 Vector3
+---@param fraction number float
+---@param from Vector3 Vector3
+---@param to Vector3 Vector3
 ---@return Vector3 # Vector3
-function Native_Misc._VECTOR_LERP(f0, vec1, vec2) end
+function Native_Misc._VECTOR_LERP(fraction, from, to) end
 
 ---_VECTOR_NORMALIZE `0x25FF7C675A285834`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---@param vector Vector3 Vector3
@@ -19247,8 +19251,8 @@ function Native_Misc._ZERO_CONTENT_COLLECTION_ITEM_FLAGS(collection) end
 ---@field _CONDITION_GET_ALL_ACTIVE fun(outConditions: romevi.native.Out|romevi.native.Struct?)
 ---@field _CONDITION_GET_DATA fun(handle: integer, outData: romevi.native.Out|romevi.native.Struct?)
 ---@field _CONDITION_IS_ACTIVE fun(condition: integer|string)
----@field _CONFIGURE_COOLDOWN_CONDITION_MULTIPLIER fun(i0: integer, i1: integer, multiplier: number)
----@field _CONFIGURE_COOLDOWN_OUTCOME_DURATION fun(i0: integer, i1: integer, i2: integer, i3: integer, i4: integer)
+---@field _CONFIGURE_COOLDOWN_CONDITION_MULTIPLIER fun(cooldown: integer, condition: integer, multiplier: number)
+---@field _CONFIGURE_COOLDOWN_OUTCOME_DURATION fun(cooldown: integer, outcome: integer, i2: integer, i3: integer, i4: integer)
 ---@field _CONFIGURE_INSTANCE_OUTCOME fun(i0: integer, i1: integer, i2: integer, i3: integer, i4: integer)
 ---@field _CONFIRM_TASK_OF_COMPOUND fun(compound: integer|string, task: integer)
 ---@field _CONTINUE_STORY_MODE fun()
@@ -19438,8 +19442,8 @@ function Native_Misc._ZERO_CONTENT_COLLECTION_ITEM_FLAGS(collection) end
 ---@field _GET_NUMBER_OF_ENTITY_SPAWN_POSITIONS_OF_COMPOUND fun(compound: integer|string)
 ---@field _GET_NUM_CONTENT_LOCATION_TAGS fun(location: integer)
 ---@field _GET_NUM_LAW_PURSUERS fun(ped: romevi.native.Entity)
----@field _GET_NUM_LOCATION_LINKS_FROM fun(location: integer, i1: integer)
----@field _GET_NUM_LOCATION_LINKS_TO fun(location: integer, i1: integer)
+---@field _GET_NUM_LOCATION_LINKS_FROM fun(location: integer, linkType: integer)
+---@field _GET_NUM_LOCATION_LINKS_TO fun(location: integer, linkType: integer)
 ---@field _GET_NUM_LOCATION_TAG_VALUES fun(location: integer)
 ---@field _GET_NUM_LOCATION_TRAITS fun(location: integer)
 ---@field _GET_NUM_PERSCHAR_SLOTS_IN_CONTENT_LOCATION fun(location: integer)
@@ -19604,24 +19608,24 @@ function Native_Misc._ZERO_CONTENT_COLLECTION_ITEM_FLAGS(collection) end
 ---@field _PLM_QUEUE_SAVEGAME_DELETE fun(operation: integer)
 ---@field _PLM_QUEUE_SAVEGAME_OPERATION_WITH_PARAM fun(operation: integer, i1: integer)
 ---@field _PROCESS_GAME_MODE_REQUEST fun(i0: integer, i1: integer)
----@field _QUATERNION_BETWEEN_VECTORS fun(vec0: Vector3, vec1: Vector3)
+---@field _QUATERNION_BETWEEN_VECTORS fun(vectorA: Vector3, vectorB: Vector3)
 ---@field _QUATERNION_CONJUGATE fun(quaternion: Vector3)
 ---@field _QUATERNION_FROM_AXIS_ANGLE fun(axis: Vector3, angle: number)
 ---@field _QUATERNION_FROM_EULER fun(euler: Vector3)
 ---@field _QUATERNION_FROM_EULER_YXZ fun(euler: Vector3)
 ---@field _QUATERNION_INVERSE_ROTATE_VECTOR fun(quaternion: Vector3, vector: Vector3)
----@field _QUATERNION_LOOK_AT fun(entity: romevi.native.Entity, entity2: romevi.native.Entity, i2: integer, i3: integer, entity3: romevi.native.Entity)
----@field _QUATERNION_LOOK_AT_UP_FROM_QUATERNION fun(entity: romevi.native.Entity, vec1: Vector3, entity2: romevi.native.Entity, i3: integer, i4: integer, i5: integer)
----@field _QUATERNION_MULTIPLY fun(vec0: Vector3, vec1: Vector3)
----@field _QUATERNION_NLERP_NEAR fun(f0: number, vec1: Vector3, vec2: Vector3)
+---@field _QUATERNION_LOOK_AT fun(target: Vector3, position: Vector3, forwardAxis: integer, upAxis: integer, upPoint: Vector3)
+---@field _QUATERNION_LOOK_AT_UP_FROM_QUATERNION fun(target: Vector3, quaternion: Vector3, position: Vector3, forwardAxis: integer, quaternionAxis: integer, upAxis: integer)
+---@field _QUATERNION_MULTIPLY fun(quaternionA: Vector3, quaternionB: Vector3)
+---@field _QUATERNION_NLERP_NEAR fun(fraction: number, from: Vector3, to: Vector3)
 ---@field _QUATERNION_ROTATE_VECTOR fun(quaternion: Vector3, vector: Vector3)
----@field _QUATERNION_SLERP_NEAR fun(f0: number, vec1: Vector3, vec2: Vector3)
+---@field _QUATERNION_SLERP_NEAR fun(fraction: number, from: Vector3, to: Vector3)
 ---@field _QUATERNION_TO_EULER fun(quaternion: Vector3)
 ---@field _QUATERNION_TO_EULER_YXZ fun(quaternion: Vector3)
 ---@field _QUERY_SCRIPT_AREAS_OF_TYPE_NEAR_COORDS fun(coords: Vector3, radius: number, type: integer, outAreas: romevi.native.Out|romevi.native.Struct?)
 ---@field _QUEUE_SAVEGAME_OPERATION fun(operation: integer)
 ---@field _READ_COMPOUND_EVENT_TIME fun(i0: integer, i1: integer, task: integer)
----@field _RECORD_OUTCOME_FOR_COOLDOWN fun(i0: integer, i1: integer)
+---@field _RECORD_OUTCOME_FOR_COOLDOWN fun(cooldown: integer, outcome: integer)
 ---@field _REENABLE_SCRIPT_AREA fun(scriptArea: integer)
 ---@field _REGISTER_GOAL_CONTEXT_CALLBACKS fun(goalContext: integer, any1: romevi.native.Out|romevi.native.Struct?, any2: number|boolean|romevi.native.Handle)
 ---@field _REGISTER_SCRIPT_AREA fun(scriptArea: integer)
@@ -19660,7 +19664,7 @@ function Native_Misc._ZERO_CONTENT_COLLECTION_ITEM_FLAGS(collection) end
 ---@field _SET_CACHED_ESTATE_GUID fun(estate: integer, guid: romevi.native.Out|romevi.native.Struct?)
 ---@field _SET_CHARACTER_LEVEL_OF_COMPOUND fun(compound: integer|string, i1: integer, i2: integer)
 ---@field _SET_CONTENT_LOCATION_DEFAULT_STATE fun(location: integer, state: integer)
----@field _SET_COOLDOWN_EXPIRY_TIME fun(i0: integer, i1: integer)
+---@field _SET_COOLDOWN_EXPIRY_TIME fun(cooldown: integer, expiryTime: integer)
 ---@field _SET_CURRENT_GOAL_CONTEXT fun(goalContext: integer)
 ---@field _SET_DISCOVERED_CONTENT_LOCATION fun(location: integer, toggle: boolean)
 ---@field _SET_ELEVATOR_FLOOR_OVERRIDE fun(elevator: integer, floor: integer, b2: boolean)
@@ -19768,17 +19772,17 @@ function Native_Misc._ZERO_CONTENT_COLLECTION_ITEM_FLAGS(collection) end
 ---@field _TRACK_GET_PRIORITY_OF_ROUTE fun(track: integer, route: integer, outPriority: romevi.native.Out|romevi.native.Struct?)
 ---@field _TRACK_GET_ROUTE_AT_INDEX fun(track: integer, index: integer, outRoute: romevi.native.Out|romevi.native.Struct?)
 ---@field _TRACK_GET_ROUTE_PRIORITY_AT_INDEX fun(track: integer, index: integer, outPriority: romevi.native.Out|romevi.native.Struct?)
----@field _TRANSFORM_INVERT fun(vec0: Vector3, entity: romevi.native.Entity)
----@field _TRANSFORM_MULTIPLY fun(vec0: Vector3, vec1: Vector3, vec2: Vector3, vec3: Vector3)
----@field _TRANSFORM_MULTIPLY_INVERSE fun(vec0: Vector3, vec1: Vector3, vec2: Vector3, vec3: Vector3)
----@field _TRANSFORM_POINT fun(vec0: Vector3, vec1: Vector3, vec2: Vector3)
----@field _TRANSFORM_POINT_INVERSE fun(vec0: Vector3, vec1: Vector3, vec2: Vector3)
+---@field _TRANSFORM_INVERT fun(rotation: Vector3, translation: Vector3)
+---@field _TRANSFORM_MULTIPLY fun(rotation: Vector3, translation: Vector3, rotation2: Vector3, translation2: Vector3)
+---@field _TRANSFORM_MULTIPLY_INVERSE fun(rotation: Vector3, translation: Vector3, rotation2: Vector3, translation2: Vector3)
+---@field _TRANSFORM_POINT fun(rotation: Vector3, translation: Vector3, point: Vector3)
+---@field _TRANSFORM_POINT_INVERSE fun(rotation: Vector3, translation: Vector3, point: Vector3)
 ---@field _TRANSFORM_WITH_SCALE_MULTIPLY fun(rotation: Vector3, translation: Vector3, scale: Vector3, rotation2: Vector3, translation2: Vector3, scale2: Vector3)
 ---@field _TRANSFORM_WITH_SCALE_POINT fun(rotation: Vector3, translation: Vector3, scale: Vector3, point: Vector3)
 ---@field _TRY_ADD_LOCATION_STATUS fun(ref0: romevi.native.Out|romevi.native.Struct?, i1: integer)
 ---@field _TRY_APPLY_LOCATION_GROUP fun(i0: integer, entity: romevi.native.Entity)
 ---@field _TRY_CHECK_VOLUME_LOCKS_FOR_GUID fun(entity: romevi.native.Entity, i1: integer, b2: boolean, ref3: romevi.native.Out|romevi.native.Struct?)
----@field _TRY_GET_COOLDOWN_EXPIRY_TIME fun(i0: integer, outExpiryTime: romevi.native.Out|romevi.native.Struct?)
+---@field _TRY_GET_COOLDOWN_EXPIRY_TIME fun(cooldown: integer, outExpiryTime: romevi.native.Out|romevi.native.Struct?)
 ---@field _TRY_GET_DISPLAY_MEDIA_INFO fun(i0: integer, outInfo: number|boolean|romevi.native.Handle)
 ---@field _TRY_GET_DISPLAY_MEDIA_TAGS fun(i0: integer, outTags: romevi.native.Out|romevi.native.Struct?)
 ---@field _TRY_GET_GUID_PRIORITY fun(entity: romevi.native.Entity, outPriority: romevi.native.Out|romevi.native.Struct?)
@@ -19798,7 +19802,7 @@ function Native_Misc._ZERO_CONTENT_COLLECTION_ITEM_FLAGS(collection) end
 ---@field _TRY_GET_STATE_FOR_GUID fun(entity: romevi.native.Entity, outLocation: romevi.native.Out|romevi.native.Struct?, ref2: romevi.native.Out|romevi.native.Struct?, ref3: romevi.native.Out|romevi.native.Struct?)
 ---@field _TRY_REMOVE_LOCATION_STATUS fun(i0: integer, i1: integer)
 ---@field _TRY_SET_ACTIVE_LOCATION_SET fun(i0: integer)
----@field _TRY_START_COOLDOWN fun(i0: integer, durationMs: integer)
+---@field _TRY_START_COOLDOWN fun(cooldown: integer, durationMs: integer)
 ---@field _UNAPPLY_LOCATION_GROUP fun(i0: integer, entity: romevi.native.Entity)
 ---@field _UNLOCK_TIME_SCALE fun()
 ---@field _UNMARK_CONTENT_LOCATION_GROUP_FLAG fun(i0: integer, i1: integer)
@@ -19808,12 +19812,12 @@ function Native_Misc._ZERO_CONTENT_COLLECTION_ITEM_FLAGS(collection) end
 ---@field _UNREGISTER_SCRIPT_AREA_EVENT_TRIGGER_FOR_ENTITIES fun(scriptArea: integer)
 ---@field _UNREGISTER_SCRIPT_AREA_EVENT_TRIGGER_FOR_ENTITY fun(scriptArea: integer, entity: romevi.native.Entity)
 ---@field _UNTRACK_SCRIPT_AREA fun(scriptArea: integer)
----@field _VECTOR_ALMOST_EQUAL fun(vec0: Vector3, vec1: Vector3, tolerance: number)
----@field _VECTOR_ANGLE fun(vec0: Vector3, vec1: Vector3)
----@field _VECTOR_CROSS fun(vec0: Vector3, vec1: Vector3)
----@field _VECTOR_DISTANCE fun(vec0: Vector3, vec1: Vector3)
----@field _VECTOR_DOT fun(vec0: Vector3, vec1: Vector3)
----@field _VECTOR_LERP fun(f0: number, vec1: Vector3, vec2: Vector3)
+---@field _VECTOR_ALMOST_EQUAL fun(vectorA: Vector3, vectorB: Vector3, tolerance: number)
+---@field _VECTOR_ANGLE fun(vectorA: Vector3, vectorB: Vector3)
+---@field _VECTOR_CROSS fun(vectorA: Vector3, vectorB: Vector3)
+---@field _VECTOR_DISTANCE fun(from: Vector3, to: Vector3)
+---@field _VECTOR_DOT fun(vectorA: Vector3, vectorB: Vector3)
+---@field _VECTOR_LERP fun(fraction: number, from: Vector3, to: Vector3)
 ---@field _VECTOR_NORMALIZE fun(vector: Vector3)
 ---@field _WITHDRAW_LOCATION_REQUEST fun(i0: integer)
 ---@field _WRAP_ANGLE_RADIANS fun(angle: number)
@@ -33826,67 +33830,67 @@ function Native_Player._TRIGGER_PLAYER_STORED_VEHICLE_REQUEST(any0) end
 function Native_Player._TRY_GET_DATA_FOR_LOCATION(location, outData) end
 
 ---_TRY_GET_INSTANCE_ATTRIBUTE_BITSET `0x484BDE13288DF543`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---@param location integer int
 ---@param instance integer int
----@param i1 integer int
----@param i2 integer int
+---@param attribute integer int
 ---@param outValue romevi.native.Out|romevi.native.Struct? Any*
 ---@return boolean # BOOL
-function Native_Player._TRY_GET_INSTANCE_ATTRIBUTE_BITSET(instance, i1, i2, outValue) end
+function Native_Player._TRY_GET_INSTANCE_ATTRIBUTE_BITSET(location, instance, attribute, outValue) end
 
 ---_TRY_GET_INSTANCE_ATTRIBUTE_BOOL `0x6A6B0A7AC35D2D29`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---@param location integer int
 ---@param instance integer int
----@param i1 integer int
----@param i2 integer int
+---@param attribute integer int
 ---@param outValue romevi.native.Out|romevi.native.Struct? BOOL*
 ---@return boolean # BOOL
-function Native_Player._TRY_GET_INSTANCE_ATTRIBUTE_BOOL(instance, i1, i2, outValue) end
+function Native_Player._TRY_GET_INSTANCE_ATTRIBUTE_BOOL(location, instance, attribute, outValue) end
 
 ---_TRY_GET_INSTANCE_ATTRIBUTE_FLOAT `0x2082B2A2816D154D`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---@param location integer int
 ---@param instance integer int
----@param i1 integer int
----@param i2 integer int
+---@param attribute integer int
 ---@param outValue romevi.native.Out|romevi.native.Struct? Vector3*
 ---@return boolean # BOOL
-function Native_Player._TRY_GET_INSTANCE_ATTRIBUTE_FLOAT(instance, i1, i2, outValue) end
+function Native_Player._TRY_GET_INSTANCE_ATTRIBUTE_FLOAT(location, instance, attribute, outValue) end
 
 ---_TRY_GET_INSTANCE_ATTRIBUTE_GUID `0xD4A05A2A942363DA`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---@param location integer int
 ---@param instance integer int
----@param i1 integer int
----@param i2 integer int
+---@param attribute integer int
 ---@param outValue romevi.native.Out|romevi.native.Struct? Any*
 ---@return boolean # BOOL
-function Native_Player._TRY_GET_INSTANCE_ATTRIBUTE_GUID(instance, i1, i2, outValue) end
+function Native_Player._TRY_GET_INSTANCE_ATTRIBUTE_GUID(location, instance, attribute, outValue) end
 
 ---_TRY_GET_INSTANCE_ATTRIBUTE_HASH `0xBECF73D91A46571D`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---@param location integer int
 ---@param instance integer int
----@param i1 integer int
----@param i2 integer int
+---@param attribute integer int
 ---@param outValue romevi.native.Out|romevi.native.Struct? int*
 ---@return boolean # BOOL
-function Native_Player._TRY_GET_INSTANCE_ATTRIBUTE_HASH(instance, i1, i2, outValue) end
+function Native_Player._TRY_GET_INSTANCE_ATTRIBUTE_HASH(location, instance, attribute, outValue) end
 
 ---_TRY_GET_INSTANCE_ATTRIBUTE_INT `0xEDA1A08A5A88D791`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---@param location integer int
 ---@param instance integer int
----@param i1 integer int
----@param i2 integer int
+---@param attribute integer int
 ---@param outValue romevi.native.Out|romevi.native.Struct? int*
 ---@return boolean # BOOL
-function Native_Player._TRY_GET_INSTANCE_ATTRIBUTE_INT(instance, i1, i2, outValue) end
+function Native_Player._TRY_GET_INSTANCE_ATTRIBUTE_INT(location, instance, attribute, outValue) end
 
 ---_TRY_GET_INSTANCE_ATTRIBUTE_VECTOR `0x7C8D371B53AD0347`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---@param location integer int
 ---@param instance integer int
----@param i1 integer int
----@param i2 integer int
+---@param attribute integer int
 ---@param outValue romevi.native.Out|romevi.native.Struct? Vector3*
 ---@return boolean # BOOL
-function Native_Player._TRY_GET_INSTANCE_ATTRIBUTE_VECTOR(instance, i1, i2, outValue) end
+function Native_Player._TRY_GET_INSTANCE_ATTRIBUTE_VECTOR(location, instance, attribute, outValue) end
 
 ---_TRY_GET_LOCATION_ATTRIBUTE_BITSET `0x6537F43C1BA186C5`. Name known: traced. [Reference](docs/natives/PLAYER.md)
 ---@param location integer int
----@param i1 integer int
+---@param attribute integer int
 ---@param outValue romevi.native.Out|romevi.native.Struct? Any*
 ---@return boolean # BOOL
-function Native_Player._TRY_GET_LOCATION_ATTRIBUTE_BITSET(location, i1, outValue) end
+function Native_Player._TRY_GET_LOCATION_ATTRIBUTE_BITSET(location, attribute, outValue) end
 
 ---_TRY_GET_LOCATION_ATTRIBUTE_BOOL `0xB0376315DFDECD2D`. Name known: traced. [Reference](docs/natives/PLAYER.md)
 ---@param location integer int
@@ -33904,10 +33908,10 @@ function Native_Player._TRY_GET_LOCATION_ATTRIBUTE_FLOAT(location, attribute, ou
 
 ---_TRY_GET_LOCATION_ATTRIBUTE_GUID `0xE039897F40DCC014`. Name known: traced. [Reference](docs/natives/PLAYER.md)
 ---@param location integer int
----@param i1 integer int
+---@param attribute integer int
 ---@param outValue romevi.native.Out|romevi.native.Struct? Any*
 ---@return boolean # BOOL
-function Native_Player._TRY_GET_LOCATION_ATTRIBUTE_GUID(location, i1, outValue) end
+function Native_Player._TRY_GET_LOCATION_ATTRIBUTE_GUID(location, attribute, outValue) end
 
 ---_TRY_GET_LOCATION_ATTRIBUTE_HASH `0x838FC95D5910AAFA`. Name known: traced. [Reference](docs/natives/PLAYER.md)
 ---@param location integer int
@@ -33925,10 +33929,10 @@ function Native_Player._TRY_GET_LOCATION_ATTRIBUTE_INT(location, attribute, outV
 
 ---_TRY_GET_LOCATION_ATTRIBUTE_STRING `0x4E2819059500D803`. Name known: traced. [Reference](docs/natives/PLAYER.md)
 ---@param location integer int
----@param i1 integer int
+---@param attribute integer int
 ---@param outValue romevi.native.Out|romevi.native.Struct? Any*
 ---@return boolean # BOOL
-function Native_Player._TRY_GET_LOCATION_ATTRIBUTE_STRING(location, i1, outValue) end
+function Native_Player._TRY_GET_LOCATION_ATTRIBUTE_STRING(location, attribute, outValue) end
 
 ---_TRY_GET_LOCATION_ATTRIBUTE_VECTOR `0xBB8624235B4B2E37`. Name known: traced. [Reference](docs/natives/PLAYER.md)
 ---@param location integer int
@@ -33964,19 +33968,19 @@ function Native_Player._TRY_GET_LOCATION_FLAGS(location, outFlags) end
 
 ---_TRY_GET_LOCATION_LINK_FROM_AT_INDEX `0x45E7400267E0181B`. Name known: traced. [Reference](docs/natives/PLAYER.md)
 ---@param location integer int
----@param i1 integer int
----@param i2 integer int
+---@param linkType integer int
+---@param index integer int
 ---@param outLink romevi.native.Out|romevi.native.Struct? int*
 ---@return boolean # BOOL
-function Native_Player._TRY_GET_LOCATION_LINK_FROM_AT_INDEX(location, i1, i2, outLink) end
+function Native_Player._TRY_GET_LOCATION_LINK_FROM_AT_INDEX(location, linkType, index, outLink) end
 
 ---_TRY_GET_LOCATION_LINK_TO_AT_INDEX `0x65C66DBA6C3C6A4B`. Name known: traced. [Reference](docs/natives/PLAYER.md)
 ---@param location integer int
----@param i1 integer int
----@param i2 integer int
+---@param linkType integer int
+---@param index integer int
 ---@param outLink romevi.native.Out|romevi.native.Struct? int*
 ---@return boolean # BOOL
-function Native_Player._TRY_GET_LOCATION_LINK_TO_AT_INDEX(location, i1, i2, outLink) end
+function Native_Player._TRY_GET_LOCATION_LINK_TO_AT_INDEX(location, linkType, index, outLink) end
 
 ---_TRY_GET_LOCATION_NUM_SUBLOCATIONS `0x5200D00C0C67AB21`. Name known: traced. [Reference](docs/natives/PLAYER.md)
 ---@param location integer int
@@ -34747,27 +34751,27 @@ function Native_Player._UPDATE_PLAYER_INTERACTIVE_FOCUS_PRESET_WITH_HEADING(play
 ---@field _TOGGLE_GAME_MODE_STATE fun(toggle: boolean)
 ---@field _TRIGGER_PLAYER_STORED_VEHICLE_REQUEST fun(any0: romevi.native.Out|romevi.native.Struct?)
 ---@field _TRY_GET_DATA_FOR_LOCATION fun(location: integer, outData: number|boolean|romevi.native.Handle)
----@field _TRY_GET_INSTANCE_ATTRIBUTE_BITSET fun(instance: integer, i1: integer, i2: integer, outValue: romevi.native.Out|romevi.native.Struct?)
----@field _TRY_GET_INSTANCE_ATTRIBUTE_BOOL fun(instance: integer, i1: integer, i2: integer, outValue: romevi.native.Out|romevi.native.Struct?)
----@field _TRY_GET_INSTANCE_ATTRIBUTE_FLOAT fun(instance: integer, i1: integer, i2: integer, outValue: romevi.native.Out|romevi.native.Struct?)
----@field _TRY_GET_INSTANCE_ATTRIBUTE_GUID fun(instance: integer, i1: integer, i2: integer, outValue: romevi.native.Out|romevi.native.Struct?)
----@field _TRY_GET_INSTANCE_ATTRIBUTE_HASH fun(instance: integer, i1: integer, i2: integer, outValue: romevi.native.Out|romevi.native.Struct?)
----@field _TRY_GET_INSTANCE_ATTRIBUTE_INT fun(instance: integer, i1: integer, i2: integer, outValue: romevi.native.Out|romevi.native.Struct?)
----@field _TRY_GET_INSTANCE_ATTRIBUTE_VECTOR fun(instance: integer, i1: integer, i2: integer, outValue: romevi.native.Out|romevi.native.Struct?)
----@field _TRY_GET_LOCATION_ATTRIBUTE_BITSET fun(location: integer, i1: integer, outValue: romevi.native.Out|romevi.native.Struct?)
+---@field _TRY_GET_INSTANCE_ATTRIBUTE_BITSET fun(location: integer, instance: integer, attribute: integer, outValue: romevi.native.Out|romevi.native.Struct?)
+---@field _TRY_GET_INSTANCE_ATTRIBUTE_BOOL fun(location: integer, instance: integer, attribute: integer, outValue: romevi.native.Out|romevi.native.Struct?)
+---@field _TRY_GET_INSTANCE_ATTRIBUTE_FLOAT fun(location: integer, instance: integer, attribute: integer, outValue: romevi.native.Out|romevi.native.Struct?)
+---@field _TRY_GET_INSTANCE_ATTRIBUTE_GUID fun(location: integer, instance: integer, attribute: integer, outValue: romevi.native.Out|romevi.native.Struct?)
+---@field _TRY_GET_INSTANCE_ATTRIBUTE_HASH fun(location: integer, instance: integer, attribute: integer, outValue: romevi.native.Out|romevi.native.Struct?)
+---@field _TRY_GET_INSTANCE_ATTRIBUTE_INT fun(location: integer, instance: integer, attribute: integer, outValue: romevi.native.Out|romevi.native.Struct?)
+---@field _TRY_GET_INSTANCE_ATTRIBUTE_VECTOR fun(location: integer, instance: integer, attribute: integer, outValue: romevi.native.Out|romevi.native.Struct?)
+---@field _TRY_GET_LOCATION_ATTRIBUTE_BITSET fun(location: integer, attribute: integer, outValue: romevi.native.Out|romevi.native.Struct?)
 ---@field _TRY_GET_LOCATION_ATTRIBUTE_BOOL fun(location: integer, attribute: integer, outValue: romevi.native.Out|romevi.native.Struct?)
 ---@field _TRY_GET_LOCATION_ATTRIBUTE_FLOAT fun(location: integer, attribute: integer, outValue: romevi.native.Out|romevi.native.Struct?)
----@field _TRY_GET_LOCATION_ATTRIBUTE_GUID fun(location: integer, i1: integer, outValue: romevi.native.Out|romevi.native.Struct?)
+---@field _TRY_GET_LOCATION_ATTRIBUTE_GUID fun(location: integer, attribute: integer, outValue: romevi.native.Out|romevi.native.Struct?)
 ---@field _TRY_GET_LOCATION_ATTRIBUTE_HASH fun(location: integer, attribute: integer, outValue: romevi.native.Out|romevi.native.Struct?)
 ---@field _TRY_GET_LOCATION_ATTRIBUTE_INT fun(location: integer, attribute: integer, outValue: romevi.native.Out|romevi.native.Struct?)
----@field _TRY_GET_LOCATION_ATTRIBUTE_STRING fun(location: integer, i1: integer, outValue: romevi.native.Out|romevi.native.Struct?)
+---@field _TRY_GET_LOCATION_ATTRIBUTE_STRING fun(location: integer, attribute: integer, outValue: romevi.native.Out|romevi.native.Struct?)
 ---@field _TRY_GET_LOCATION_ATTRIBUTE_VECTOR fun(location: integer, attribute: integer, outValue: romevi.native.Out|romevi.native.Struct?)
 ---@field _TRY_GET_LOCATION_AT_INDEX fun(index: integer, location: romevi.native.Out|romevi.native.Struct?)
 ---@field _TRY_GET_LOCATION_CATEGORY fun(location: integer, outCategory: romevi.native.Out|romevi.native.Struct?)
 ---@field _TRY_GET_LOCATION_DISPLAY_INFO fun(location: integer, i1: integer, outInfo: number|boolean|romevi.native.Handle)
 ---@field _TRY_GET_LOCATION_FLAGS fun(location: integer, outFlags: romevi.native.Out|romevi.native.Struct?)
----@field _TRY_GET_LOCATION_LINK_FROM_AT_INDEX fun(location: integer, i1: integer, i2: integer, outLink: romevi.native.Out|romevi.native.Struct?)
----@field _TRY_GET_LOCATION_LINK_TO_AT_INDEX fun(location: integer, i1: integer, i2: integer, outLink: romevi.native.Out|romevi.native.Struct?)
+---@field _TRY_GET_LOCATION_LINK_FROM_AT_INDEX fun(location: integer, linkType: integer, index: integer, outLink: romevi.native.Out|romevi.native.Struct?)
+---@field _TRY_GET_LOCATION_LINK_TO_AT_INDEX fun(location: integer, linkType: integer, index: integer, outLink: romevi.native.Out|romevi.native.Struct?)
 ---@field _TRY_GET_LOCATION_NUM_SUBLOCATIONS fun(location: integer)
 ---@field _TRY_GET_LOCATION_SUBLOCATION_AT_INDEX fun(location: integer, index: integer, outSublocation: romevi.native.Out|romevi.native.Struct?)
 ---@field _TRY_GET_LOCATION_TAG_FLAG fun(location: integer, outFlag: romevi.native.Out|romevi.native.Struct?)
@@ -40952,9 +40956,9 @@ function Native_Task._ASSISTED_MOVEMENT_SET_STRENGTH(f0, f1) end
 function Native_Task._BREACH_DOOR(entity, doorHash, i2) end
 
 ---_CLEAR_MESSAGE_REQUEST `0x028F05B3DB4CB0FA`. Name known: traced. [Reference](docs/natives/TASK.md)
----@param i0 integer int
----@param i1 integer int
-function Native_Task._CLEAR_MESSAGE_REQUEST(i0, i1) end
+---@param unused0 integer int
+---@param requestId integer int
+function Native_Task._CLEAR_MESSAGE_REQUEST(unused0, requestId) end
 
 ---_CLEAR_PED_DESIRED_MOVE_BLEND_RATIO `0xE0B32438927A18FF`. Name known: traced. [Reference](docs/natives/TASK.md)
 ---@param ped romevi.native.Entity Ped
@@ -41362,10 +41366,12 @@ function Native_Task._GET_ITEM_INTERACTION_TARGET_DATA(ped, outData) end
 function Native_Task._GET_LOOK_AT_STATE(ped) end
 
 ---_GET_MESSAGE_REQUEST_STATUS `0x333B03B7D4BE2E66`. Name known: traced. [Reference](docs/natives/TASK.md)
----@param i0 integer int
----@param i1 integer int
+---
+---A resource may not give `messageType` less than 0 or more than 13: the game keeps 14 HUD message types, and reads the one given without checking it.
+---@param messageType integer int
+---@param requestId integer int
 ---@return integer # Hash
-function Native_Task._GET_MESSAGE_REQUEST_STATUS(i0, i1) end
+function Native_Task._GET_MESSAGE_REQUEST_STATUS(messageType, requestId) end
 
 ---_GET_OBJECT_ITEM_HASH `0x5EBD4F93250CD485`. Name known: traced. [Reference](docs/natives/TASK.md)
 ---@param entity romevi.native.Entity Entity
@@ -43116,7 +43122,7 @@ function Native_Task._WAYPOINT_RECORDING_SET_TASK_FLAG(ped, toggle) end
 ---@field _ASSISTED_MOVEMENT_SET_SPEED_SCALE fun(speedScale: number)
 ---@field _ASSISTED_MOVEMENT_SET_STRENGTH fun(f0: number, f1: number)
 ---@field _BREACH_DOOR fun(entity: romevi.native.Entity, doorHash: integer|string, i2: integer)
----@field _CLEAR_MESSAGE_REQUEST fun(i0: integer, i1: integer)
+---@field _CLEAR_MESSAGE_REQUEST fun(unused0: integer, requestId: integer)
 ---@field _CLEAR_PED_DESIRED_MOVE_BLEND_RATIO fun(ped: romevi.native.Entity)
 ---@field _CLEAR_PED_MOVE_TARGET fun(ped: romevi.native.Entity)
 ---@field _CLEAR_PED_REACTION_TASK fun(ped: romevi.native.Entity)
@@ -43186,7 +43192,7 @@ function Native_Task._WAYPOINT_RECORDING_SET_TASK_FLAG(ped, toggle) end
 ---@field _GET_ITEM_INTERACTION_ITEM_COUNT fun(ped: romevi.native.Entity, b1: boolean)
 ---@field _GET_ITEM_INTERACTION_TARGET_DATA fun(ped: romevi.native.Entity, outData: romevi.native.Out|romevi.native.Struct?)
 ---@field _GET_LOOK_AT_STATE fun(ped: romevi.native.Entity)
----@field _GET_MESSAGE_REQUEST_STATUS fun(i0: integer, i1: integer)
+---@field _GET_MESSAGE_REQUEST_STATUS fun(messageType: integer, requestId: integer)
 ---@field _GET_OBJECT_ITEM_HASH fun(entity: romevi.native.Entity)
 ---@field _GET_OBJECT_ITEM_ID fun(entity: romevi.native.Entity)
 ---@field _GET_PED_ARREST_TARGET fun(ped: romevi.native.Entity)

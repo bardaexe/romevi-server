@@ -108,6 +108,19 @@ const ATTACH: &str = "the game's check of the attach point wraps past 63, and th
 const NO_MOVIE: f64 = -1.0;
 const BINK: &str = "the game reads the movie from a table and lets values below -1 through";
 
+/// HUD message types: the message store (`+0x1390610`) keeps two dword arrays per type, at
+/// `+0x250` and `+0x288`, and `+0x1390620` reads both at the type given with no check. The
+/// first array ends where the second begins: 14 types (the `_PLAY_HUD_MESSAGE_NN` natives use
+/// 0 to 12).
+const MESSAGE_TYPES: f64 = 14.0;
+const MESSAGE: &str = "the game keeps 14 HUD message types, and reads the one given without \
+                       checking it";
+
+/// Axes of the look-at natives: `+0x540E340` and `+0x540E410` read a 16-byte vector from the
+/// six-entry table at `+0x6727B70` (+X, +Y, +Z, -X, -Y, -Z) at the byte given, with no check.
+const AXES: f64 = 6.0;
+const AXIS: &str = "the game reads the axis from a table of six without checking it";
+
 /// Every index limit.
 pub const INDEX_LIMITS: &[Limit] = &[
     index("IS_SPECIAL_ABILITY_ACTIVE", 1, ABILITY_SLOTS, ABILITY),
@@ -300,4 +313,10 @@ pub const INDEX_LIMITS: &[Limit] = &[
         maximum: None,
         why: BINK,
     },
+    index("_GET_MESSAGE_REQUEST_STATUS", 0, MESSAGE_TYPES, MESSAGE),
+    index("_QUATERNION_LOOK_AT", 2, AXES, AXIS),
+    index("_QUATERNION_LOOK_AT", 3, AXES, AXIS),
+    index("_QUATERNION_LOOK_AT_UP_FROM_QUATERNION", 3, AXES, AXIS),
+    index("_QUATERNION_LOOK_AT_UP_FROM_QUATERNION", 4, AXES, AXIS),
+    index("_QUATERNION_LOOK_AT_UP_FROM_QUATERNION", 5, AXES, AXIS),
 ];

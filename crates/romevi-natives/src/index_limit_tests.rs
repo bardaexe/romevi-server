@@ -280,6 +280,32 @@ const HELD: &[(&str, &str, Option<f64>, Option<f64>)] = &[
         None,
     ),
     ("_UPDATE_BINK_MOVIE_ON_MODEL", "binkMovie", Some(-1.0), None),
+    (
+        "_GET_MESSAGE_REQUEST_STATUS",
+        "messageType",
+        Some(0.0),
+        Some(13.0),
+    ),
+    ("_QUATERNION_LOOK_AT", "forwardAxis", Some(0.0), Some(5.0)),
+    ("_QUATERNION_LOOK_AT", "upAxis", Some(0.0), Some(5.0)),
+    (
+        "_QUATERNION_LOOK_AT_UP_FROM_QUATERNION",
+        "forwardAxis",
+        Some(0.0),
+        Some(5.0),
+    ),
+    (
+        "_QUATERNION_LOOK_AT_UP_FROM_QUATERNION",
+        "quaternionAxis",
+        Some(0.0),
+        Some(5.0),
+    ),
+    (
+        "_QUATERNION_LOOK_AT_UP_FROM_QUATERNION",
+        "upAxis",
+        Some(0.0),
+        Some(5.0),
+    ),
 ];
 
 /// Natives that change a ped's flag sets from a script array whose every element is used as an

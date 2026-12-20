@@ -2186,6 +2186,44 @@ returns TRUE), the shark circle natives' `f3` (task `+0x2F4`; no reader in the t
 the three `_SET_PLAYER_*_BOOST_ACTIVE` BOOLs (`b2` is broadcast to listeners through `+0x58FB060`,
 which were not found).
 
+### Batch 41: vector math, attributes, cooldowns, HUD message requests, six index limits
+
+Read statically on build 1.0.2.1; nothing was run in the game (probe
+`natives-probes/43-math-attributes-cooldowns`). Rows with one or two placeholders left first.
+
+| Natives | Parameter | Evidence |
+|---|---|---|
+| `_VECTOR_DOT`, `_VECTOR_CROSS`, `_VECTOR_ANGLE`, `_VECTOR_ALMOST_EQUAL` | `vectorA`, `vectorB` | dot `+0x55DB620` (`mulps`, `haddps` of xyz), cross `+0x4D03BA0` (a.yzx*b.zxy - a.zxy*b.yzx, cell 0 first), angle `+0x4D03C40`, equal within `tolerance` per axis `+0x55DB5F0` |
+| `_VECTOR_DISTANCE` | `from`, `to` | `+0x55DB640`: length of the difference |
+| `_VECTOR_LERP`, `_QUATERNION_NLERP_NEAR`, `_QUATERNION_SLERP_NEAR` | `fraction`, `from`, `to` | `+0x55DB5D0`: `from + fraction * (to - from)`; the nlerp (`+0x4D037C0`) does the same after flipping `to` to `from`'s side, then normalizes |
+| `_QUATERNION_MULTIPLY` | `quaternionA`, `quaternionB` | `+0x55DB340`, cell 0 broadcast per component (Hamilton product, cell 0 on the left) |
+| `_QUATERNION_BETWEEN_VECTORS` | `vectorA`, `vectorB` | `+0x55DB3B0` normalizes both cells; which one the rotation starts from was not read to the end, so no `from`/`to` |
+| the six `_TRANSFORM_*` natives | `rotation`, `translation` (`rotation2`, `translation2`, `point`); `_TRANSFORM_INVERT`'s second cell `translation:Vector3` (was `entity:Entity`, same 16 bytes) | the transform is a quaternion (its `w` at `+0xC` is read) and a translation: `+0x4D031D0` returns `translation + rotate(point)`, `+0x4D03080` `rotate⁻¹(point - translation)`, `+0x4D03230` `t1 + rotate(q1, t2)`, as `_TRANSFORM_WITH_SCALE_*` name theirs |
+| `_QUATERNION_LOOK_AT` | `target:Vector3`, `position:Vector3`, `forwardAxis`, `upAxis`, `upPoint:Vector3` (were three `Entity` and two ints); returns `Vector3` (was `Entity`, same 16 bytes) | `+0x2155720`: the up direction is `normalize(upPoint - position)`; `+0x540E410` aims `normalize(target - position)` along the table axis at `forwardAxis` and the up direction along the one at `upAxis`. The axes are bytes into the six-vector table `+0x6727B70` (+X, +Y, +Z, -X, -Y, -Z) |
+| `_QUATERNION_LOOK_AT_UP_FROM_QUATERNION` | `target:Vector3`, `quaternion`, `position:Vector3`, `forwardAxis`, `quaternionAxis`, `upAxis` | `+0x540E340`: the up direction is the table axis at `quaternionAxis` rotated by `quaternion` (its `w` read), then the same `+0x540E410` |
+| the three `_TRY_GET_LOCATION_ATTRIBUTE_*` left (`BITSET`, `GUID`, `STRING`) | `attribute` | the same two-level search as batch 38's five: the outer sorted table by cell 1 (`+0x450EA7C` ...), the inner by `location` |
+| the seven `_TRY_GET_INSTANCE_ATTRIBUTE_*` | `location`, `instance`, `attribute` (were `instance`, `i1`, `i2`) | `+0x450EC40` and siblings: the outer table by cell 2, the inner by a 64-bit key, cell 0 high and cell 1 (sign-extended) low, in the same store (`+0x19F8490`) whose location natives key the inner table by `location` alone; the same shape as batch 38's global settings natives |
+| `_GET_NUM_LOCATION_LINKS_FROM`/`_TO`, `_TRY_GET_LOCATION_LINK_FROM`/`_TO_AT_INDEX` | `linkType`, `index` | `+0x2B31B90`: the location's entry (hash search), then its sorted 40-byte groups searched by cell 1; a group holds a count (`+4`) and a dword array (`+8`); the index is checked against the count unsigned (`+0x450DDCE`) |
+| the seven cooldown natives (`_TRY_START_COOLDOWN`, `_SET_`/`_TRY_GET_COOLDOWN_EXPIRY_TIME`, `_RECORD_OUTCOME_FOR_COOLDOWN`, `_CONFIGURE_COOLDOWN_*`) | `cooldown`; `expiryTime`, `outcome`, `condition` | one cooldown store: expiry table `0xA922ED8`, configuration table `0xA922F08`, both keyed by cell 0. `_TRY_START_COOLDOWN` passes game time + `durationMs` (`+0x4A98F98`) where `_SET_COOLDOWN_EXPIRY_TIME` passes its cell 1. The configuration holds a map keyed by the outcome (16-byte records, three dwords `_CONFIGURE_COOLDOWN_OUTCOME_DURATION` fills, `+0x4ABACEB`) that `_RECORD_OUTCOME_FOR_COOLDOWN` looks up by its cell 1 (`+0x2B27317`), and a list of (condition, multiplier) pairs (`+0x4ABB583`) |
+| `_GET_MESSAGE_REQUEST_STATUS`, `_CLEAR_MESSAGE_REQUEST` | `messageType`, `requestId`; `_CLEAR_MESSAGE_REQUEST`'s cell 0 `unused0` | the HUD message store (`+0x1390610`): `_PLAY_HUD_MESSAGE_NN` give the message type NN (`+0x44F23BB` sets 12) and return the id `+0x1CA1D0D` hands out. The status (`+0x1390620`) compares the id with two per-type dwords at `+0x250`/`+0x288` (6, 4 or 0). The clear queues command 2 with both cells, and the queue's case 2 (`+0x225BFEF`) passes only cell 1 to `+0x225C1B0`, which removes the message whose id matches |
+
+**Limits added** (`limits/indexes.rs`): `_GET_MESSAGE_REQUEST_STATUS.messageType` 0..13 (the
+per-type array at `+0x250` ends where the one at `+0x288` begins; read with `movsxd` and no
+check); `_QUATERNION_LOOK_AT.forwardAxis`/`upAxis` and
+`_QUATERNION_LOOK_AT_UP_FROM_QUATERNION.forwardAxis`/`quaternionAxis`/`upAxis` 0..5 (the six-entry
+axis table, indexed by the byte with no check).
+
+Read and left: `IS_PED_IN_GROUP.b1` and `_IS_PED_LEADING_ANY_GROUP.b1` (when the ped is in no ped
+group, set, they also test a second kind of group through `+0x4F92F10`/`+0x4F93220`, a pool handle
+with 179 callers; what that group is was not found), `_REMOVE_MEMBER_FROM_AI_GROUPS.b1` (reaches
+`+0x1A987A0`'s BOOL, which releases the follower's `+0x1720` resource at once; also
+`_REMOVE_FOLLOWER_FROM_PED`'s, left in batch 24), the waypoint shooting/aiming natives' BOOL and
+float (task `+0x320`, passed to `+0x4B4A1F0` with the ped, and `+0x304`, compared with `+0xD4` in
+`+0x4B49FF0`; neither named by a reader), `_CONFIGURE_COOLDOWN_OUTCOME_DURATION`'s three dwords
+(picked by a selector 0..2 that `_RECORD_OUTCOME_FOR_COOLDOWN` sets to 1; what the three are is
+not known), `_TRY_GET_RESTRICTION_EXPIRY_TIME.i1` (a byte folded into the key `(cell 0 << 16) +
+byte + 0x200`, `+0x2B2F65B`), the tracked subscription/callback natives (deep queues, not read).
+
 ## The script string object
 
 Static reading of build 1.0.2.1 (the image, header fields of objects in a memory dump and in the

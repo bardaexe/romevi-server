@@ -29595,7 +29595,7 @@
     "count": 6829,
     "callable": 6787,
     "fully_documented_rule": "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs (named, not refused), and every parameter and the result have a known type (no `Any`) and a real name (not a placeholder such as `p3`, `any0`, `b1` or `entity2`).",
-    "fully_documented": 4022,
+    "fully_documented": 4054,
     "refused_names": [
       {
         "name": "GET_VEHICLE_COLOURS",
@@ -82814,11 +82814,11 @@
         "hash": "0x18F2B7D8F3B285A6",
         "params": [
           {
-            "name": "i0",
+            "name": "cooldown",
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "condition",
             "type": "int"
           },
           {
@@ -82830,7 +82830,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -82842,11 +82842,11 @@
         "hash": "0x161F03958F48C2E0",
         "params": [
           {
-            "name": "i0",
+            "name": "cooldown",
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "outcome",
             "type": "int"
           },
           {
@@ -87611,7 +87611,7 @@
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "linkType",
             "type": "int"
           }
         ],
@@ -87619,7 +87619,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -87635,7 +87635,7 @@
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "linkType",
             "type": "int"
           }
         ],
@@ -87643,7 +87643,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -91340,11 +91340,11 @@
         "hash": "0x53DA6DDBC0DADAA4",
         "params": [
           {
-            "name": "vec0",
+            "name": "vectorA",
             "type": "Vector3"
           },
           {
-            "name": "vec1",
+            "name": "vectorB",
             "type": "Vector3"
           }
         ],
@@ -91352,7 +91352,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -91472,31 +91472,32 @@
         "hash": "0x61E0D6465AD78AFB",
         "params": [
           {
-            "name": "entity",
-            "type": "Entity"
+            "name": "target",
+            "type": "Vector3"
           },
           {
-            "name": "entity2",
-            "type": "Entity"
+            "name": "position",
+            "type": "Vector3"
           },
           {
-            "name": "i2",
+            "name": "forwardAxis",
             "type": "int"
           },
           {
-            "name": "i3",
+            "name": "upAxis",
             "type": "int"
           },
           {
-            "name": "entity3",
-            "type": "Entity"
+            "name": "upPoint",
+            "type": "Vector3"
           }
         ],
-        "returns": "Entity",
+        "returns": "Vector3",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "limit": "A resource may not give `forwardAxis` less than 0 or more than 5: the game reads the axis from a table of six without checking it. A resource may not give `upAxis` less than 0 or more than 5: the game reads the axis from a table of six without checking it.",
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -91508,27 +91509,27 @@
         "hash": "0x7640533B8ABF1655",
         "params": [
           {
-            "name": "entity",
-            "type": "Entity"
-          },
-          {
-            "name": "vec1",
+            "name": "target",
             "type": "Vector3"
           },
           {
-            "name": "entity2",
-            "type": "Entity"
+            "name": "quaternion",
+            "type": "Vector3"
           },
           {
-            "name": "i3",
+            "name": "position",
+            "type": "Vector3"
+          },
+          {
+            "name": "forwardAxis",
             "type": "int"
           },
           {
-            "name": "i4",
+            "name": "quaternionAxis",
             "type": "int"
           },
           {
-            "name": "i5",
+            "name": "upAxis",
             "type": "int"
           }
         ],
@@ -91536,7 +91537,8 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "limit": "A resource may not give `forwardAxis` less than 0 or more than 5: the game reads the axis from a table of six without checking it. A resource may not give `quaternionAxis` less than 0 or more than 5: the game reads the axis from a table of six without checking it. A resource may not give `upAxis` less than 0 or more than 5: the game reads the axis from a table of six without checking it.",
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -91548,11 +91550,11 @@
         "hash": "0xE3C343F66DED7D96",
         "params": [
           {
-            "name": "vec0",
+            "name": "quaternionA",
             "type": "Vector3"
           },
           {
-            "name": "vec1",
+            "name": "quaternionB",
             "type": "Vector3"
           }
         ],
@@ -91560,7 +91562,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -91572,15 +91574,15 @@
         "hash": "0xAE4D2A87E110B846",
         "params": [
           {
-            "name": "f0",
+            "name": "fraction",
             "type": "float"
           },
           {
-            "name": "vec1",
+            "name": "from",
             "type": "Vector3"
           },
           {
-            "name": "vec2",
+            "name": "to",
             "type": "Vector3"
           }
         ],
@@ -91588,7 +91590,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -91624,15 +91626,15 @@
         "hash": "0x94B7B94C14707DBF",
         "params": [
           {
-            "name": "f0",
+            "name": "fraction",
             "type": "float"
           },
           {
-            "name": "vec1",
+            "name": "from",
             "type": "Vector3"
           },
           {
-            "name": "vec2",
+            "name": "to",
             "type": "Vector3"
           }
         ],
@@ -91640,7 +91642,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -91774,11 +91776,11 @@
         "hash": "0xDC95BE71AF6F1D75",
         "params": [
           {
-            "name": "i0",
+            "name": "cooldown",
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "outcome",
             "type": "int"
           }
         ],
@@ -91786,7 +91788,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -92772,11 +92774,11 @@
         "hash": "0x558F3B7015323155",
         "params": [
           {
-            "name": "i0",
+            "name": "cooldown",
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "expiryTime",
             "type": "int"
           }
         ],
@@ -92784,7 +92786,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -95356,19 +95358,19 @@
         "hash": "0x7E150FA21ADC5E1F",
         "params": [
           {
-            "name": "vec0",
+            "name": "rotation",
             "type": "Vector3"
           },
           {
-            "name": "entity",
-            "type": "Entity"
+            "name": "translation",
+            "type": "Vector3"
           }
         ],
         "returns": "Vector3/4",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -95380,19 +95382,19 @@
         "hash": "0xD48FDE10275D4C71",
         "params": [
           {
-            "name": "vec0",
+            "name": "rotation",
             "type": "Vector3"
           },
           {
-            "name": "vec1",
+            "name": "translation",
             "type": "Vector3"
           },
           {
-            "name": "vec2",
+            "name": "rotation2",
             "type": "Vector3"
           },
           {
-            "name": "vec3",
+            "name": "translation2",
             "type": "Vector3"
           }
         ],
@@ -95400,7 +95402,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -95412,19 +95414,19 @@
         "hash": "0xC6DF776D9053B4A3",
         "params": [
           {
-            "name": "vec0",
+            "name": "rotation",
             "type": "Vector3"
           },
           {
-            "name": "vec1",
+            "name": "translation",
             "type": "Vector3"
           },
           {
-            "name": "vec2",
+            "name": "rotation2",
             "type": "Vector3"
           },
           {
-            "name": "vec3",
+            "name": "translation2",
             "type": "Vector3"
           }
         ],
@@ -95432,7 +95434,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -95444,15 +95446,15 @@
         "hash": "0x16DA34BADFD445EB",
         "params": [
           {
-            "name": "vec0",
+            "name": "rotation",
             "type": "Vector3"
           },
           {
-            "name": "vec1",
+            "name": "translation",
             "type": "Vector3"
           },
           {
-            "name": "vec2",
+            "name": "point",
             "type": "Vector3"
           }
         ],
@@ -95460,7 +95462,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -95472,15 +95474,15 @@
         "hash": "0x74B68D0A64C21EB3",
         "params": [
           {
-            "name": "vec0",
+            "name": "rotation",
             "type": "Vector3"
           },
           {
-            "name": "vec1",
+            "name": "translation",
             "type": "Vector3"
           },
           {
-            "name": "vec2",
+            "name": "point",
             "type": "Vector3"
           }
         ],
@@ -95488,7 +95490,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -95652,7 +95654,7 @@
         "hash": "0xF26BBB12D65832CF",
         "params": [
           {
-            "name": "i0",
+            "name": "cooldown",
             "type": "int"
           },
           {
@@ -96180,7 +96182,7 @@
         "hash": "0xF99B968CFED35C94",
         "params": [
           {
-            "name": "i0",
+            "name": "cooldown",
             "type": "int"
           },
           {
@@ -96192,7 +96194,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -96395,11 +96397,11 @@
         "hash": "0x1D0555307B605F8A",
         "params": [
           {
-            "name": "vec0",
+            "name": "vectorA",
             "type": "Vector3"
           },
           {
-            "name": "vec1",
+            "name": "vectorB",
             "type": "Vector3"
           },
           {
@@ -96411,7 +96413,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -96423,11 +96425,11 @@
         "hash": "0x7C8AC0F560017D7F",
         "params": [
           {
-            "name": "vec0",
+            "name": "vectorA",
             "type": "Vector3"
           },
           {
-            "name": "vec1",
+            "name": "vectorB",
             "type": "Vector3"
           }
         ],
@@ -96435,7 +96437,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -96447,11 +96449,11 @@
         "hash": "0x06F98A13115019C0",
         "params": [
           {
-            "name": "vec0",
+            "name": "vectorA",
             "type": "Vector3"
           },
           {
-            "name": "vec1",
+            "name": "vectorB",
             "type": "Vector3"
           }
         ],
@@ -96459,7 +96461,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -96471,11 +96473,11 @@
         "hash": "0x4449261FC4102397",
         "params": [
           {
-            "name": "vec0",
+            "name": "from",
             "type": "Vector3"
           },
           {
-            "name": "vec1",
+            "name": "to",
             "type": "Vector3"
           }
         ],
@@ -96483,7 +96485,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -96495,11 +96497,11 @@
         "hash": "0xABF30063C8C9F685",
         "params": [
           {
-            "name": "vec0",
+            "name": "vectorA",
             "type": "Vector3"
           },
           {
-            "name": "vec1",
+            "name": "vectorB",
             "type": "Vector3"
           }
         ],
@@ -96507,7 +96509,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -96519,15 +96521,15 @@
         "hash": "0x41BD4E31917C5AEF",
         "params": [
           {
-            "name": "f0",
+            "name": "fraction",
             "type": "float"
           },
           {
-            "name": "vec1",
+            "name": "from",
             "type": "Vector3"
           },
           {
-            "name": "vec2",
+            "name": "to",
             "type": "Vector3"
           }
         ],
@@ -96535,7 +96537,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -145265,15 +145267,15 @@
         "hash": "0x484BDE13288DF543",
         "params": [
           {
+            "name": "location",
+            "type": "int"
+          },
+          {
             "name": "instance",
             "type": "int"
           },
           {
-            "name": "i1",
-            "type": "int"
-          },
-          {
-            "name": "i2",
+            "name": "attribute",
             "type": "int"
           },
           {
@@ -145297,15 +145299,15 @@
         "hash": "0x6A6B0A7AC35D2D29",
         "params": [
           {
+            "name": "location",
+            "type": "int"
+          },
+          {
             "name": "instance",
             "type": "int"
           },
           {
-            "name": "i1",
-            "type": "int"
-          },
-          {
-            "name": "i2",
+            "name": "attribute",
             "type": "int"
           },
           {
@@ -145317,7 +145319,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -145329,15 +145331,15 @@
         "hash": "0x2082B2A2816D154D",
         "params": [
           {
+            "name": "location",
+            "type": "int"
+          },
+          {
             "name": "instance",
             "type": "int"
           },
           {
-            "name": "i1",
-            "type": "int"
-          },
-          {
-            "name": "i2",
+            "name": "attribute",
             "type": "int"
           },
           {
@@ -145349,7 +145351,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -145361,15 +145363,15 @@
         "hash": "0xD4A05A2A942363DA",
         "params": [
           {
+            "name": "location",
+            "type": "int"
+          },
+          {
             "name": "instance",
             "type": "int"
           },
           {
-            "name": "i1",
-            "type": "int"
-          },
-          {
-            "name": "i2",
+            "name": "attribute",
             "type": "int"
           },
           {
@@ -145393,15 +145395,15 @@
         "hash": "0xBECF73D91A46571D",
         "params": [
           {
+            "name": "location",
+            "type": "int"
+          },
+          {
             "name": "instance",
             "type": "int"
           },
           {
-            "name": "i1",
-            "type": "int"
-          },
-          {
-            "name": "i2",
+            "name": "attribute",
             "type": "int"
           },
           {
@@ -145413,7 +145415,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -145425,15 +145427,15 @@
         "hash": "0xEDA1A08A5A88D791",
         "params": [
           {
+            "name": "location",
+            "type": "int"
+          },
+          {
             "name": "instance",
             "type": "int"
           },
           {
-            "name": "i1",
-            "type": "int"
-          },
-          {
-            "name": "i2",
+            "name": "attribute",
             "type": "int"
           },
           {
@@ -145445,7 +145447,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -145457,15 +145459,15 @@
         "hash": "0x7C8D371B53AD0347",
         "params": [
           {
+            "name": "location",
+            "type": "int"
+          },
+          {
             "name": "instance",
             "type": "int"
           },
           {
-            "name": "i1",
-            "type": "int"
-          },
-          {
-            "name": "i2",
+            "name": "attribute",
             "type": "int"
           },
           {
@@ -145477,7 +145479,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -145493,7 +145495,7 @@
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "attribute",
             "type": "int"
           },
           {
@@ -145577,7 +145579,7 @@
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "attribute",
             "type": "int"
           },
           {
@@ -145661,7 +145663,7 @@
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "attribute",
             "type": "int"
           },
           {
@@ -145817,11 +145819,11 @@
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "linkType",
             "type": "int"
           },
           {
-            "name": "i2",
+            "name": "index",
             "type": "int"
           },
           {
@@ -145833,7 +145835,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -145849,11 +145851,11 @@
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "linkType",
             "type": "int"
           },
           {
-            "name": "i2",
+            "name": "index",
             "type": "int"
           },
           {
@@ -145865,7 +145867,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -168601,11 +168603,11 @@
         "hash": "0x028F05B3DB4CB0FA",
         "params": [
           {
-            "name": "i0",
+            "name": "unused0",
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "requestId",
             "type": "int"
           }
         ],
@@ -168615,7 +168617,7 @@
           "SET_BLIP_PRIORITY"
         ],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/TASK.md",
         "examples": []
       },
@@ -170352,11 +170354,11 @@
         "hash": "0x333B03B7D4BE2E66",
         "params": [
           {
-            "name": "i0",
+            "name": "messageType",
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "requestId",
             "type": "int"
           }
         ],
@@ -170364,7 +170366,8 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "limit": "A resource may not give `messageType` less than 0 or more than 13: the game keeps 14 HUD message types, and reads the one given without checking it.",
+        "fully_documented": true,
         "docs_page": "docs/natives/TASK.md",
         "examples": []
       },
