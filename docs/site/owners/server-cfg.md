@@ -109,11 +109,28 @@ set sv_upnp on
 
 **Your home network.** Launchers on the same PC or the same home network find the server by
 themselves: they ask on UDP ports 46070 to 46077 (the server answers on the first one free, so
-several servers can run on one PC), and the server answers only questions from home addresses
-(`127.x`, `10.x`, `172.16-31.x`, `192.168.x`, link-local). The answer names the server's port
-and key; a player's game still checks the key when it joins. Your system firewall must let UDP
-46070 in for players on other PCs of your network (the firewall's prompt on the server's first
-start covers it when you allow the program).
+several servers can run on one PC), and the server answers only questions from this network:
+home addresses (`127.x`, `10.x`, `172.16-31.x`, `192.168.x`, link-local) and addresses on the
+network of one of the server PC's own network adapters (a virtual network's included, see
+below). The answer goes only to the PC that asked. It names the server's port and key; a
+player's game still checks the key when it joins. Your system firewall must let UDP 46070 in for
+players on other PCs of your network (the firewall's prompt on the server's first start covers
+it when you allow the program).
+
+**Virtual networks (Radmin VPN, Hamachi, ZeroTier, Tailscale).** A friend in the same virtual
+network as your server's PC finds the server under **On this network** too, as if you were in
+the same house: the virtual network's adapter is one of your PC's networks, so its addresses
+(such as Radmin VPN's `26.x.x.x` or Hamachi's `25.x.x.x`) count as this network on both sides.
+No port forwarding is needed. On the server's PC:
+
+- Listen on every address, not only this PC: `endpoint_add_udp "0.0.0.0:46060"`.
+- Let the system firewall take UDP 46060 (the game port) and UDP 46070 to 46077 (the
+  launchers' questions) in on the virtual network's adapter too. Windows often files a VPN
+  adapter under "Public networks": allow the server program there, or add rules for those
+  ports.
+- Keep the virtual network connected while players join. The launcher finds servers by a
+  broadcast on each network; networks that carry no broadcasts (Tailscale, for one) do not show
+  the server in the list.
 
 **UPnP.** With `sv_upnp on` the server asks your router to forward its UDP port, for an hour at a
 time, renewed while it runs and taken back when it stops. When another PC already has that port,

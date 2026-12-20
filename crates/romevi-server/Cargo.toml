@@ -46,6 +46,9 @@ base64 = "0.22"
 ureq = "3"
 zip = { version = "2", default-features = false, features = ["deflate"] }
 ctrlc = { version = "3", features = ["termination"] }
+# The networks of this machine's interfaces: launchers on a virtual network (Radmin VPN, Hamachi,
+# ZeroTier, Tailscale) are answered like the home network.
+if-addrs = "0.16"
 # 0.50 or later: before it, two or more log lines arriving at once while the prompt was above
 # the bottom row re-anchored the prompt with a screen of newlines, blanking the console
 # (reedline #1005, fixed by #1139).
