@@ -1,6 +1,6 @@
 romevi-abi: blocks 0, unsafe fn 10, unsafe impl 0
 romevi-api: blocks 0, unsafe fn 0, unsafe impl 0
-romevi-client: blocks 179, unsafe fn 50, unsafe impl 5
+romevi-client: blocks 184, unsafe fn 52, unsafe impl 5
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: XInputGetState's documented signature.
 romevi-client: SAFETY: `CALLING` is set only by `execute`, around the call this fault ends, whose frame (the native and the arguments) is still on the stack below this one.
@@ -24,9 +24,11 @@ romevi-client: SAFETY: a borrowed pointer; the barrier never releases it.
 romevi-client: SAFETY: a message-only window of the system's static class, ours for the thread's life.
 romevi-client: SAFETY: a slot of our own heap; the back buffer is live.
 romevi-client: SAFETY: a slot of our own heap; the caller's contract for `target`.
+romevi-client: SAFETY: a struct of the right size and version; hidden, nothing of it is read.
 romevi-client: SAFETY: an open list on `device`, live objects, the back buffer in the render-target state the contract promises; what the list reads is kept until it has run.
 romevi-client: SAFETY: an open list; our texture rests readable by pixel shaders (a new one is a copy destination) and holds the footprint; the buffer is kept until the list ran.
 romevi-client: SAFETY: as above, and `pipeline` is one of ours for the target's format.
+romevi-client: SAFETY: as above.
 romevi-client: SAFETY: as above.
 romevi-client: SAFETY: as above.
 romevi-client: SAFETY: as above.
@@ -143,6 +145,9 @@ romevi-client: SAFETY: the caller's promise.
 romevi-client: SAFETY: the caller's promise.
 romevi-client: SAFETY: the caller's promise.
 romevi-client: SAFETY: the caller's promise.
+romevi-client: SAFETY: the caller's promise.
+romevi-client: SAFETY: the caller's promise.
+romevi-client: SAFETY: the caller's promise.
 romevi-client: SAFETY: the caller's promise; `guid` is this game's player's ped.
 romevi-client: SAFETY: the caller's promise; the font is made and deleted here.
 romevi-client: SAFETY: the description points at live data through the call.
@@ -180,7 +185,7 @@ romevi-client: SAFETY: valid pointers for the call.
 romevi-client: SAFETY: with no buffer the call gives the size.
 romevi-client: SAFETY: with no list the call only counts.
 romevi-client: SAFETY: with no list the call only counts.
-romevi-game: blocks 422, unsafe fn 199, unsafe impl 0
+romevi-game: blocks 425, unsafe fn 200, unsafe impl 0
 romevi-game: SAFETY: 32 bytes of committed memory the game may write (checked above), a part's words in the kit store; written on the script thread, under the native lock.
 romevi-game: SAFETY: TARGET is the scheduler's post-step in the supported build; it takes one u32.
 romevi-game: SAFETY: `F` is a function pointer (the caller's promise), the size of a usize.
@@ -228,6 +233,7 @@ romevi-game: SAFETY: an all-integer struct, zeroed.
 romevi-game: SAFETY: an all-integer struct, zeroed; its size set as the call asks.
 romevi-game: SAFETY: an entry found with the lock held, 16 bytes readable.
 romevi-game: SAFETY: as above, inside the ring.
+romevi-game: SAFETY: as above.
 romevi-game: SAFETY: as above.
 romevi-game: SAFETY: as above.
 romevi-game: SAFETY: as above.
@@ -319,6 +325,7 @@ romevi-game: SAFETY: set before the entry was patched; the trampoline does what 
 romevi-game: SAFETY: set before the jump to this function was written; the function's ABI.
 romevi-game: SAFETY: set to a function of this ABI before the jump was written.
 romevi-game: SAFETY: set to the game's lookup (`fn(u32) -> u64`) before the call was replaced.
+romevi-game: SAFETY: set to the game's target before the call was replaced (or a test's function); it gets the caller's own registers.
 romevi-game: SAFETY: set to the game's worker before the call was replaced; it gets the caller's own registers.
 romevi-game: SAFETY: set to the title's peek before the call was pointed here.
 romevi-game: SAFETY: that function.
@@ -475,6 +482,7 @@ romevi-game: SAFETY: the record's time, which the game reads right after this.
 romevi-game: SAFETY: the record's type, ours to change before the script reads it.
 romevi-game: SAFETY: the reservation `arena` made, released whole.
 romevi-game: SAFETY: the ring the hook wrote above.
+romevi-game: SAFETY: the runtime checks each call at its site goes to its target; the replacements take the targets' registers and give their result, or 0 when swallowed (the callers ignore it).
 romevi-game: SAFETY: the runtime checks the call at SITE goes to TARGET before patching it.
 romevi-game: SAFETY: the runtime checks the call at `site` goes to the target; each replacement has the target's arguments and result and calls it unless the policy blocks.
 romevi-game: SAFETY: the runtime checks the call at the site goes to the lookup; the replacement takes the lookup's argument and gives its result, or the blank component where it gives none.

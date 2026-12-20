@@ -57,6 +57,22 @@ fn a_frame_the_runtime_does_not_describe_fully_is_left_alone() {
     assert!(!drawn_lately());
 }
 
+#[test]
+fn nothing_is_drawn_while_the_join_hides_the_ui() {
+    crate::platform::join::set_loading(true);
+    let frames = super::draw::frames();
+    // SAFETY: a struct of the right size and version; hidden, nothing of it is read.
+    unsafe {
+        let mut described = std::mem::zeroed::<Present>();
+        described.size = std::mem::size_of::<Present>() as u32;
+        described.version = VERSION;
+        assert!(!present(&described));
+    }
+    assert!(super::draw::frames() > frames, "the frame is still counted");
+    assert!(!drawn_lately());
+    crate::platform::join::set_loading(false);
+}
+
 /// The pages' picture blended over a frame on Direct3D 12's software device (WARP), read
 /// back: premultiplied alpha over what the game drew, and nothing when nothing shows.
 #[test]

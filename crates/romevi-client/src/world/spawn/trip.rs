@@ -130,6 +130,20 @@ impl Trip {
         (trip, steps)
     }
 
+    /// A spawn's arrival at `to`: the body held and put there, its ground loading; it lands
+    /// (let go) once the ground around it reads as loaded, or at [`LAND_LIMIT`].
+    pub(super) fn arrive(to: [f32; 3], now: Instant) -> (Self, Vec<Step>) {
+        let trip = Self {
+            to,
+            height: to[2],
+            stage: Stage::Landing,
+            since: now,
+            loaded_since: None,
+        };
+        let steps = vec![Step::Freeze(true), Step::Place(to), Step::Collision(to)];
+        (trip, steps)
+    }
+
     /// What the game has to say for the next [`Trip::step`].
     pub(super) fn asks(&self) -> Asks {
         match self.stage {

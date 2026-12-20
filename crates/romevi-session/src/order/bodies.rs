@@ -43,6 +43,14 @@ pub struct Spawned {
     pub token: String,
 }
 
+/// Whether a resource holds this player's spawn (protocol 24): sent when it changes. While held,
+/// the game takes its loading screen down without waiting for the spawn, so the resource's screen
+/// is seen; the spawn that follows arrives under a fade.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SpawnHeld {
+    pub held: bool,
+}
+
 /// A resource moved the player to `position`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Teleport {

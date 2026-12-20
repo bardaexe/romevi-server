@@ -62,6 +62,7 @@ pub(crate) fn orders() -> Vec<Order> {
         Order::SpawnTaken(order::SpawnTaken {
             token: "ab".repeat(16),
         }),
+        Order::SpawnHeld(order::SpawnHeld { held: true }),
         Order::Teleport(order::Teleport {
             position: [4.0, 5.5, 6.0],
         }),

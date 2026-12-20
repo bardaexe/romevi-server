@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "23",
+  "protocol": "24",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -13213,7 +13213,7 @@
             "server"
           ],
           "summary": "Orders their game to put them in the world here.",
-          "description": "`Player.OnSpawned` follows when their game has done it and others see them. It also brings a\ndead player back. A spawn ordered before their game reached the server's world waits until then.",
+          "description": "`Player.OnSpawned` follows when their game has done it and others see them. It also brings a\ndead player back. A spawn ordered before their game reached the server's world waits until then.\nThe first spawn after joining is done when the player sees the world: their game holds them there\nuntil the ground is loaded, then takes its loading screen down (or, after a held spawn or a\nreconnect, lifts a short black fade).",
           "params": [
             {
               "name": "position",
@@ -14905,7 +14905,7 @@
             "server"
           ],
           "summary": "Holds their spawn while this resource needs it, or lets go.",
-          "description": "While any resource holds a player, a spawn ordered for them (`player:Spawn`) waits, and goes out\nonce every resource let go: a screen of its own before the player enters the world. A hold goes\nby itself when the resource stops, when the player leaves and when their game reconnects.",
+          "description": "While any resource holds a player, a spawn ordered for them (`player:Spawn`) waits, and goes out\nonce every resource let go: a screen of its own before the player enters the world. A hold goes\nby itself when the resource stops, when the player leaves and when their game reconnects. Their\ngame is told: a joining player's loading screen comes down for the resource's screen instead of\nwaiting for the spawn, and the spawn after it arrives under a short black fade.",
           "params": [
             {
               "name": "held",
@@ -15549,7 +15549,7 @@
           ],
           "asks": false,
           "summary": "A player's game reached the server's world.",
-          "description": "They are hidden until a resource spawns them (`player:Spawn`). Heard again when their game reconnects. Not heard for the players already here when a resource starts: its top level finds those with `Player.All()`.",
+          "description": "They are hidden until a resource spawns them (`player:Spawn`); their game keeps its loading screen up until then, unless a resource holds their spawn (`player:SetSpawnHold`). Heard again when their game reconnects. Not heard for the players already here when a resource starts: its top level finds those with `Player.All()`.",
           "since": null,
           "see": [],
           "examples": [

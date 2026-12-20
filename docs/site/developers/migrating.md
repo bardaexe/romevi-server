@@ -1,17 +1,30 @@
 ---
-title: Moving to protocol 23
-description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22 and 23, and what stays the same.
+title: Moving to protocol 24
+description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23 and 24, and what stays the same.
 audience: developers
 order: 26
 section: Moving over
 ---
 
-# Moving to protocol 23
+# Moving to protocol 24
 
-This build of ROME VI speaks protocol 23. **Your manifests do not change, and your Lua changes
+This build of ROME VI speaks protocol 24. **Your manifests do not change, and your Lua changes
 only if it uses safe zones, a player's look or a vehicle's look** (see
 [Safe zones are gone](#safe-zones-are-gone), [Looks are now skins](#looks-are-now-skins) and
 [A vehicle's look is now its parts](#a-vehicles-look-is-now-its-parts)).
+
+## What protocol 24 adds
+
+The joining player's loading screen. A joining player's game keeps its loading screen up until
+they stand at their spawn, with no cutscene of the game's story and no page over it. Nothing you
+have stops working, but two things now happen later than before:
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`player:Spawn`](ref:method/Player:Spawn), [`Player.OnSpawned`](ref:hook/Player.OnSpawned) | The first spawn after joining is confirmed (and `Player.OnSpawned` heard) when the player sees the world: once they were held at the spawn until the ground is loaded and the loading screen is down (before, at once when placed). A first spawn after a held spawn or a reconnect arrives under a short black fade and is confirmed when it lifts | Nothing; what you do on spawn (a notice, a weapon) now happens in view |
+| Pages, menus and notices | Not drawn, and given no keys or mouse, while the joining player's loading screen is up; they load and get their messages meanwhile | Nothing ([Pages](pages.md#the-page-side)) |
+| [`player:SetSpawnHold`](ref:method/Player:SetSpawnHold) | The player's game is told; the loading screen comes down for your screen instead of waiting for the spawn | Nothing ([A screen before the spawn](characters.md#a-screen-before-the-spawn)) |
+| Protocol | 23 | 24. Players need a game build of protocol 24 |
 
 ## What protocol 23 adds
 

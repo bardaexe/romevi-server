@@ -38,9 +38,10 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     let ride = reading.as_ref().and_then(|reading| reading.ride.as_ref());
     crate::prompts::ride(&game, ride);
     session.publish(reading.as_ref().and_then(crate::game::local::transform));
-    free_roam(&game, verified, owner, session);
+    let isolated = free_roam(&game, verified, owner, session);
     // SAFETY: as above.
     unsafe { crate::world::tick(image, &view, reading.as_ref()) };
+    super::join_hold::tick(&game, isolated);
     crate::world::environment(&game);
     crate::world::places::tick(&game, view.in_world);
     crate::world::systems::tick(&game, view.in_world);
@@ -74,8 +75,7 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     crate::world::plates::tick(&game, shown, reading.as_ref(), &view.others);
     crate::world::indoors::tick(&game, view.in_world, reading.as_ref());
     // Resources' interactions, menus and notices, then their apps in the game's own phone.
-    crate::gameui::tick(&game, me.is_some(), view.in_world, reading.as_ref());
-    crate::world::phone::tick(&game, me.is_some(), reading.as_ref());
+    resources_ui(&game, me.is_some(), view.in_world, reading.as_ref());
     // The camera the pages in the world are drawn from.
     crate::pages::dui::tick(&game);
     // The local player's shots and hits, and the server's fight orders: health, deaths.
@@ -87,6 +87,19 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
         crate::combat::blasts::tick(&game, me);
     });
     crate::frame::telemetry::frame(session, reading.as_ref());
+}
+
+/// Resources' interactions, menus and notices, then their apps in the game's own phone. `online`:
+/// the player has a seat; none of it opens under the join's loading screen.
+fn resources_ui(
+    game: &Game,
+    online: bool,
+    in_world: bool,
+    reading: Option<&crate::game::local::Reading>,
+) {
+    let online = online && !crate::platform::join::hides_ui();
+    crate::gameui::tick(game, online, in_world, reading);
+    crate::world::phone::tick(game, online, reading);
 }
 
 /// Voice: where the listener and the other players are, for its mix, and its sign over the

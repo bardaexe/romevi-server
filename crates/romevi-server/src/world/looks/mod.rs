@@ -14,7 +14,9 @@
 //!   [`JOIN_WAIT`] passed, so nobody sees the game's own character first.
 //! - **The spawn hold.** A resource may hold a player's spawn (its own screen before the
 //!   spawn): while any resource holds, a spawn ordered for the player waits. A hold goes when
-//!   its resource lets go or stops, and when the player leaves or their game reconnects.
+//!   its resource lets go or stops, and when the player leaves or their game reconnects. The
+//!   player's game is told when its spawn becomes held and when it is let go (`spawnHeld`), so
+//!   its loading screen comes down for the resource's screen.
 //!
 //! Pure rules: the time is an argument, the host (`resources::host`) carries them out and the
 //! hub keeps the looks of accounts (`app::looks`).
@@ -95,6 +97,8 @@ pub(crate) struct Looks {
     released: BTreeSet<u64>,
     /// The resource whose person each player is shown ([`Looks::preview`]).
     previews: BTreeMap<u64, String>,
+    /// The players whose game was last told that their spawn is held ([`Looks::take_hold_changes`]).
+    told_held: BTreeSet<u64>,
 }
 
 impl Looks {

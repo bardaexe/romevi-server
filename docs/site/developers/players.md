@@ -70,14 +70,20 @@ end)
 
 1. The player picks your server in the launcher and presses Join. The launcher signs them in and
    starts the game.
-2. Once the player is in control in their game, ROME VI asks the game's missions to leave, the
-   way the game itself does, and ends any that are still there 10 seconds later. From then on the
+2. The game's loading screen stays up. Half a second after the game has its world up (it asks to
+   take the loading screen down), ROME VI asks the game's missions to leave, the way the game
+   itself does, so its opening cutscene never plays, and ends any that are still there 10
+   seconds later. From then on the
    game may start no mission or other script of its story: **the game's own story never runs on
    a server.** The story's main script stays, because it runs the pause menu and the map, so both
    open as usual. Only then does the game tell the server it has reached free roam.
 3. Resources hear [`Player.OnJoining`](ref:hook/Player.OnJoining): the player's game reached the
    server's world.
 4. The player is **hidden** from everyone until a resource spawns them.
+5. The player's game keeps its loading screen up until they stand at that spawn as their skin,
+   with the ground around them loaded (up to a minute on a slow PC), and shows no page until
+   then. A resource that holds the spawn ([`player:SetSpawnHold`](ref:method/Player:SetSpawnHold))
+   gets the loading screen taken down at once for its own screen instead.
 
 A game that has not reached free roam within 5 minutes of joining is removed and its slot freed.
 The player is told `Your game did not leave the story for free roam. Restart it from the launcher.`
@@ -126,6 +132,12 @@ end)
   or the web. A spawn ordered before their game reached free roam waits: the server sends it once
   the game is there. The console shows `spawn ordered at x, y, z · sent once in free roam`, then
   `spawned at x, y, z` when the game confirms. A later spawn replaces one that waits.
+- **The first spawn after joining is confirmed when the player sees the world**: their game holds
+  them at the spawn until the ground around them is loaded, then takes its loading screen down
+  and confirms. So `Player.OnSpawned` and whatever your resource does then (a notice, a weapon)
+  happen in view. A first spawn after a held spawn, or after the game
+  reconnected, arrives under a short black fade the same way. Later spawns (respawns) are
+  placed and confirmed at once.
 - The game confirms the spawn with the spawn's one-time token. Only then is the player shown to
   everyone, and resources hear [`Player.OnSpawned`](ref:hook/Player.OnSpawned). A wrong, old or
   reused token is refused.

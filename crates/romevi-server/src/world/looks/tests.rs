@@ -232,6 +232,49 @@ fn a_reconnect_ends_what_the_old_game_was_to_answer_and_keeps_the_look() {
 }
 
 #[test]
+fn a_held_spawn_is_told_once_and_its_release_once() {
+    let mut looks = Looks::default();
+    assert!(
+        looks.take_hold_changes().is_empty(),
+        "nothing held, nothing told"
+    );
+    looks.hold(1, "wardrobe", true);
+    assert_eq!(looks.take_hold_changes(), vec![(1, true)]);
+    assert!(looks.take_hold_changes().is_empty(), "told once");
+    looks.hold(1, "wardrobe", false);
+    assert_eq!(looks.take_hold_changes(), vec![(1, false)]);
+    assert!(looks.take_hold_changes().is_empty(), "let go told once");
+}
+
+#[test]
+fn two_resources_holding_tell_once() {
+    let mut looks = Looks::default();
+    looks.hold(1, "wardrobe", true);
+    looks.hold(1, "intro", true);
+    assert_eq!(looks.take_hold_changes(), vec![(1, true)]);
+    looks.hold(1, "wardrobe", false);
+    assert!(looks.take_hold_changes().is_empty(), "intro still holds");
+    looks.stopped("intro");
+    assert_eq!(looks.take_hold_changes(), vec![(1, false)]);
+}
+
+#[test]
+fn a_reconnected_game_is_told_again() {
+    let mut looks = Looks::default();
+    looks.hold(1, "wardrobe", true);
+    looks.hold(2, "wardrobe", true);
+    assert_eq!(looks.take_hold_changes(), vec![(1, true), (2, true)]);
+    looks.reconnected(1);
+    looks.left(2);
+    assert!(
+        looks.take_hold_changes().is_empty(),
+        "the new game and the gone player hear nothing"
+    );
+    looks.hold(1, "wardrobe", true);
+    assert_eq!(looks.take_hold_changes(), vec![(1, true)], "told again");
+}
+
+#[test]
 fn a_game_names_at_most_a_look_s_pieces_as_missing() {
     let (mut looks, now) = (Looks::default(), start());
     let (token, _) = looks.become_look(1, look(), now);

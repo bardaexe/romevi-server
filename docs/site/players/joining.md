@@ -30,9 +30,14 @@ Click a server's name to open its page: its description, **Players**, **24-hour 
    own textures, props or vehicles first has them downloaded ("Downloading the server's
    assets", with a bar), as your **Server assets** setting allows ([Settings](settings.md#storage)).
    The next time, only what changed is downloaded.
-3. The game loads as usual. Once you are in control, ROME VI ends the game's story (its
-   missions leave, and no new ones start) and the server puts you in its world. The pause menu
-   and the map work as usual.
+3. The game loads as usual, and its loading screen stays up until you stand where the server
+   puts you, as your character: ROME VI ends the game's story under it (its opening cutscene
+   never plays, its missions leave and no new ones start), makes your character and waits for
+   the ground around you. On a slow PC this can take up to a minute after the game itself has
+   loaded. The server's screens and pages appear once the loading screen is gone. A server whose
+   own screen comes before your spawn (choosing a character, for example) shows it as soon as
+   the loading screen goes; after it, the screen turns black for a moment and you stand at your
+   spawn. The pause menu and the map work as usual.
 
 **Keep the launcher open.** It holds your connection to ROME VI. Closing it leaves the server.
 

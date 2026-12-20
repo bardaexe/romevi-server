@@ -14,8 +14,11 @@
 //! 1. **Ready:** the player is really in control: the game's own position for the player (native
 //!    91) is within [`READY_DISTANCE`] of the pose in memory, natives 78 and 80 (for the player
 //!    index native 39 gives) say yes, natives 79 and 90 say no.
-//! 2. **Settled:** ready for [`SETTLE`] without a break. From then on it stays settled, and
-//!    [`begun`] is true.
+//! 2. **Settled:** [`AFTER_LOADING`] after the game asked to take its loading screen down (the
+//!    framework holds the screen and notes the ask), or else ready for [`SETTLE`] without a break.
+//!    From then on it stays settled, and [`begun`] is true. The first way ends the opening mission
+//!    as its cutscene has only just begun, under the held loading screen; the second is the
+//!    fallback when the screen could not be held or the ask never came.
 //! 3. **Plan**, every frame once settled, over the threads that are alive (state 1 or 2):
 //!    - **keep** `story000`, Photo Mode, the framework's own thread and every animation script
 //!      thread (the other kind, [`script::Kind::Animation`]); they are never touched;
@@ -36,6 +39,10 @@ use crate::script::{self, Kind, OWNED_PRIORITY};
 
 /// How long the player must have been in control before the story is ended.
 pub const SETTLE: Duration = Duration::from_secs(2);
+/// How long after the game asked to take its loading screen down the story is ended. The opening
+/// mission has set the world up when it asks; its cutscene has only just begun. Asked to leave
+/// before it asks, the mission leaves the loading screen up and the world never comes up.
+pub const AFTER_LOADING: Duration = Duration::from_millis(500);
 /// How far the game's idea of the player's position may be from the pose in memory.
 pub const READY_DISTANCE: f32 = 50.0;
 /// Plans in a row that find no script to ask or end before the story counts as isolated.
@@ -214,9 +221,15 @@ impl Isolation {
         self.clean >= CLEAN_PASSES
     }
 
-    /// Note this frame's readiness; true when the story should be kept out.
-    pub fn settle(&mut self, ready: bool, now: Instant) -> bool {
+    /// Note this frame's readiness and when the game asked to take its loading screen down
+    /// (`world_up_since`); true when the story should be kept out.
+    pub fn settle(&mut self, ready: bool, world_up_since: Option<Instant>, now: Instant) -> bool {
         if self.settled {
+            return true;
+        }
+        if world_up_since.is_some_and(|since| now.saturating_duration_since(since) >= AFTER_LOADING)
+        {
+            self.settled = true;
             return true;
         }
         match (ready, self.ready_since) {
@@ -322,8 +335,9 @@ pub unsafe fn readiness(image: &Image) -> Readiness {
     }
 }
 
-/// One frame of free roam: wait for the player, then ask the story's scripts to leave and end
-/// the ones that stay.
+/// One frame of free roam: wait for the world to be up (`world_up_since`: when the game asked to
+/// take its loading screen down) or the player, then ask the story's scripts to leave and end the
+/// ones that stay.
 ///
 /// # Safety
 /// Inside the framework's script scope (from `Owner::tick` of thread `owner`), on the game's main
@@ -333,6 +347,7 @@ pub unsafe fn tick(
     verified: Verified,
     owner: u32,
     isolation: &mut Isolation,
+    world_up_since: Option<Instant>,
     now: Instant,
 ) -> Result<Pass, Error> {
     if !verified.all(&REQUIRED) {
@@ -345,7 +360,7 @@ pub unsafe fn tick(
         ));
     }
     let ready = isolation.settled() || unsafe { readiness(image) }.ready();
-    if !isolation.settle(ready, now) {
+    if !isolation.settle(ready, world_up_since, now) {
         return Ok(Pass::default());
     }
     BEGUN.store(true, Ordering::Release);
@@ -474,15 +489,35 @@ mod tests {
     fn begins_only_after_settling_and_then_for_good() {
         let start = Instant::now();
         let mut isolation = Isolation::default();
-        assert!(!isolation.settle(true, start));
-        assert!(!isolation.settle(true, start + Duration::from_secs(1)));
+        assert!(!isolation.settle(true, None, start));
+        assert!(!isolation.settle(true, None, start + Duration::from_secs(1)));
         // A break starts the wait again.
-        assert!(!isolation.settle(false, start + Duration::from_millis(1500)));
-        assert!(!isolation.settle(true, start + Duration::from_secs(2)));
-        assert!(!isolation.settle(true, start + Duration::from_millis(3900)));
-        assert!(isolation.settle(true, start + Duration::from_secs(4)));
+        assert!(!isolation.settle(false, None, start + Duration::from_millis(1500)));
+        assert!(!isolation.settle(true, None, start + Duration::from_secs(2)));
+        assert!(!isolation.settle(true, None, start + Duration::from_millis(3900)));
+        assert!(isolation.settle(true, None, start + Duration::from_secs(4)));
         // Settled stays settled, even when the checks would say otherwise.
-        assert!(isolation.settle(false, start + Duration::from_secs(5)));
+        assert!(isolation.settle(false, None, start + Duration::from_secs(5)));
+    }
+
+    #[test]
+    fn settles_half_a_second_after_the_game_asked_without_readiness() {
+        let asked = Instant::now();
+        let mut isolation = Isolation::default();
+        assert!(!isolation.settle(false, Some(asked), asked));
+        assert!(!isolation.settle(false, Some(asked), asked + Duration::from_millis(499)));
+        assert!(isolation.settle(false, Some(asked), asked + AFTER_LOADING));
+        // Settled stays settled.
+        assert!(isolation.settle(false, None, asked + Duration::from_secs(1)));
+    }
+
+    #[test]
+    fn readiness_alone_still_settles_after_its_time() {
+        let start = Instant::now();
+        let mut isolation = Isolation::default();
+        assert!(!isolation.settle(true, None, start));
+        assert!(!isolation.settle(true, None, start + AFTER_LOADING));
+        assert!(isolation.settle(true, None, start + SETTLE));
     }
 
     #[test]

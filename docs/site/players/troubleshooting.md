@@ -94,6 +94,18 @@ turn the VPN off. When only one server fails, its owner has not opened its port;
 If you are dropped as soon as you close the launcher: that is expected. **The launcher must stay
 open** while you play online.
 
+## The loading screen stays long after joining
+
+When you join, the game's loading screen stays up until you stand at your spawn as your
+character, with the ground around you loaded: up to a minute after the game itself has loaded on
+a slow PC. ROME VI takes it down after a minute whatever is still missing.
+
+If it stays about a minute on **every** join, the server never puts you at a spawn, or your game
+cannot finish something under the loading screen. Open `framework.log` ([Logs](#logs)) and look
+for the line that starts with `join: the loading screen comes down`: a warning there names what
+was still awaited (the story, your character, the spawn, or the ground). Send that line to the
+server's staff.
+
 ## On Linux
 
 ROME VI's builds are Windows programs. The launcher starts them through Proton or Wine.
