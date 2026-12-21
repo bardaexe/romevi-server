@@ -326,8 +326,12 @@ and turning each saved look into a skin: a model and a list of pieces.
 Time and weather are each bucket's, kept by the server and sent to its players' games:
 [`bucket:SetWeather('CLEAR')`](ref:method/Bucket:SetWeather),
 [`bucket:SetTime(hour, minute)`](ref:method/Bucket:SetTime),
-[`bucket:SetTimeFrozen(frozen)`](ref:method/Bucket:SetTimeFrozen). A resource that synced the
-weather and the time to every game becomes those three calls. A bucket nobody is in closes after
+[`bucket:SetTimeFrozen(frozen)`](ref:method/Bucket:SetTimeFrozen), and
+[`bucket:SetTimeSpeed(speed)`](ref:method/Bucket:SetTimeSpeed) for a script that set how long a
+game minute lasts. A resource that synced the weather and the time to every game becomes those
+calls on `Bucket.Get(0)`, the main world, which the server's owner allows with
+[`set resources_set_weather_time on`](ref:setting/resources_set_weather_time) (without it, the
+main world keeps the server's clock and weather, and the calls raise). A bucket nobody is in closes after
 a while, and its entities are deleted; [`Bucket.OnClosed`](ref:hook/Bucket.OnClosed) says when.
 See [Routing buckets](routing-buckets.md).
 
