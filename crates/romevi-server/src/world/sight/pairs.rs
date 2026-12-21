@@ -24,6 +24,9 @@ use super::{Marks, Reason, STILL, Scene, Settings, Subject};
 const SHOWN_AGAIN: (u32, u32) = (2, 3);
 /// The share of the look-ahead after which a hidden pair is checked again: a third.
 const HIDDEN_AGAIN: u32 = 3;
+/// The epoch of a pair no rays judged yet: no scene has it, so its rays run as soon as a cheap
+/// test stops showing it.
+const UNJUDGED: u64 = u64::MAX;
 
 /// A target as a view hands it over.
 #[derive(Clone, Copy, Debug)]
@@ -138,9 +141,16 @@ impl Pairs {
             Mark::None if distance(eye.at, target.body.at) <= lens.settings.near => Reason::Near,
             Mark::None => return None,
         };
-        if let Some(pair) = self.pairs.get_mut(&target.subject) {
-            pair.clear_at = Some(now);
-        }
+        // In sight now: the hold runs on after the test stops showing it, rays or not.
+        let pair = self.pairs.entry(target.subject).or_insert(Pair {
+            reason: Reason::Hidden,
+            clear_at: None,
+            due: now,
+            eye_at: eye.at,
+            target_at: target.body.at,
+            epoch: UNJUDGED,
+        });
+        pair.clear_at = Some(now);
         Some(reason)
     }
 
@@ -227,7 +237,10 @@ impl Pairs {
     /// look-ahead (or never judged) is shown.
     fn unreached(&self, subject: Subject, settings: &Settings, now: Instant) -> Reason {
         match self.pairs.get(&subject) {
-            Some(pair) if now.saturating_duration_since(pair.due) <= settings.lookahead => {
+            Some(pair)
+                if pair.epoch != UNJUDGED
+                    && now.saturating_duration_since(pair.due) <= settings.lookahead =>
+            {
                 current(pair, settings, now)
             }
             _ => Reason::Overdue,

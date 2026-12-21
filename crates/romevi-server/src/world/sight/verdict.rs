@@ -28,8 +28,6 @@ pub(crate) enum Reason {
     Coupled,
     /// Within `visibility_near`.
     Near,
-    /// It makes a sound the viewer hears.
-    Loud,
     /// Last in sight less than `visibility_hold_ms` ago.
     Held,
     /// A ray from the eye reaches it now.
@@ -61,7 +59,6 @@ impl Reason {
             Self::Marked => "marked",
             Self::Coupled => "coupled",
             Self::Near => "near",
-            Self::Loud => "loud",
             Self::Held => "held",
             Self::ClearNow => "clear now",
             Self::ClearAround => "clear around",

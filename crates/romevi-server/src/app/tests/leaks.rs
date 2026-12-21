@@ -278,9 +278,7 @@ fn traces(received: &Received, hidden: PlayerId, (from, to): (f32, f32)) -> Vec<
         let named = match reveals(order) {
             Reveal::Nothing => false,
             Reveal::Ids(ids) => ids.contains(&hidden.get()),
-            Reveal::Place { ids, at } => {
-                ids.contains(&hidden.get()) || at.into_iter().any(|at| near(at))
-            }
+            Reveal::Place { ids, at } => ids.contains(&hidden.get()) || at.into_iter().any(&near),
         };
         if named {
             found.push(format!("an order {order:?}"));

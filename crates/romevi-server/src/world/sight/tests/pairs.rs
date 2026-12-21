@@ -197,6 +197,25 @@ fn the_hold_keeps_what_was_seen_then_lets_it_go() {
 }
 
 #[test]
+fn a_target_near_the_viewer_is_held_after_it_walks_behind_the_wall() {
+    let scene = scene(&[wall(10.0, (-20.0, 20.0))]);
+    let settings = bare();
+    let start = Instant::now();
+    let viewer = eye([9.0, 0.0, 0.0]);
+    let mut pairs = Pairs::default();
+    let at = |ms| start + Duration::from_millis(ms);
+    let view = |pairs: &mut Pairs, target, ms| {
+        judge_one(pairs, (&viewer, target), (&scene, &settings), at(ms))
+    };
+    // Within the near bubble, though behind the wall: shown without a ray.
+    assert_eq!(view(&mut pairs, person([12.0, 0.0, 0.0]), 0), Reason::Near);
+    // Out of it and behind the wall: held for the hold, then hidden.
+    let away = person([30.0, 0.0, 0.0]);
+    assert_eq!(view(&mut pairs, away, 100), Reason::Held);
+    assert_eq!(view(&mut pairs, away, 1600), Reason::Hidden);
+}
+
+#[test]
 fn near_and_marked_beat_cover_and_never_shown_beats_them() {
     let scene = scene(&[wall(2.5, (-20.0, 20.0))]);
     let settings = Settings::default();

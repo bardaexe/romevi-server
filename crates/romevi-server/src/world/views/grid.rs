@@ -65,10 +65,4 @@ impl PlayerGrid {
         near.sort();
         near
     }
-
-    /// How many players are filed.
-    #[cfg(test)]
-    pub(crate) fn len(&self) -> usize {
-        self.filed.len()
-    }
 }

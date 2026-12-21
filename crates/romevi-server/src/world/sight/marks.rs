@@ -54,6 +54,7 @@ fn hold<K: Ord>(holds: &mut BTreeMap<K, Holders>, key: K, resource: &str, held: 
 
 impl Marks {
     /// Nothing is marked.
+    #[cfg(test)]
     pub(crate) fn is_empty(&self) -> bool {
         self.always.is_empty() && self.shown_to.is_empty() && self.sees_all.is_empty()
     }

@@ -61,6 +61,7 @@ impl Scene {
     }
 
     /// How many boxes it has.
+    #[cfg(test)]
     pub(crate) fn boxes(&self) -> usize {
         self.boxes.len()
     }
