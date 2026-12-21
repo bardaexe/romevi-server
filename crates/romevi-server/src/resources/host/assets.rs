@@ -11,10 +11,14 @@ use crate::resources::assets::problems::mebibytes;
 use crate::resources::assets::scan::Scan;
 use crate::resources::assets::{Published, Rules};
 use crate::resources::catalog::{self, Bundle};
+use romevi_session::assets::name::stem;
 use romevi_session::assets::state::Report;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use std::time::Instant;
+
+/// The extension of a streamed texture.
+const TEXTURE_EXTENSION: &str = "dds";
 
 impl Host {
     /// What the owner allows of streamed assets now.
@@ -139,8 +143,35 @@ impl Host {
             if let Ok(mut states) = shared.asset_states.lock() {
                 states.reset();
             }
+            // The world is told only of a change: most publishes change no texture.
+            let textures = self.streamed_textures();
+            if textures != self.textures_told {
+                let (names, listed) = textures.clone();
+                shared.dispatch(shared.world(|world| world.textures.streamed(names, &listed)));
+                self.textures_told = textures;
+            }
         }
         self.assets_published = Some(key);
+    }
+
+    /// The names of the textures (`.dds`) the running resources stream, and each one a
+    /// manifest's `replace` lists, with its resource.
+    fn streamed_textures(&self) -> (BTreeSet<String>, Vec<(String, String)>) {
+        let mut names = BTreeSet::new();
+        let mut listed = Vec::new();
+        for bundle in self.running_bundles() {
+            for scanned in &bundle.streamed {
+                if scanned.file.extension() != TEXTURE_EXTENSION {
+                    continue;
+                }
+                let name = stem(scanned.file.leaf());
+                if scanned.file.replace {
+                    listed.push((bundle.info.name.clone(), name.clone()));
+                }
+                names.insert(name);
+            }
+        }
+        (names, listed)
     }
 
     /// `source`'s game says where it is with the assets: kept for `Assets.GetState`, and the

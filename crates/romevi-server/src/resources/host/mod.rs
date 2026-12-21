@@ -75,6 +75,8 @@ pub(super) struct Host {
     hashes: crate::resources::assets::hash_cache::HashCache,
     /// The running resources with assets, by version, as last published.
     assets_published: Option<Vec<String>>,
+    /// The streamed textures and the `replace` listings the world was last told of.
+    textures_told: (std::collections::BTreeSet<String>, Vec<(String, String)>),
     /// Per player: the connection its push stream was opened on, and the stream.
     pub listeners: BTreeMap<u64, (u64, mpsc::Sender<Outgoing>)>,
     in_world: std::collections::BTreeSet<u64>,

@@ -27,6 +27,7 @@ pub(super) mod relationshipgroup;
 pub(super) mod server;
 pub(super) mod storage;
 pub(super) mod streets;
+pub(super) mod textures;
 pub(super) mod vehicle;
 pub(super) mod voice;
 pub(super) mod wardrobe;

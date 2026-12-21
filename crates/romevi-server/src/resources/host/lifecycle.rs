@@ -83,6 +83,7 @@ impl Host {
                 database.parent().unwrap_or(std::path::Path::new(".")),
             ),
             assets_published: None,
+            textures_told: Default::default(),
             listeners: BTreeMap::new(),
             in_world: std::collections::BTreeSet::new(),
             book,

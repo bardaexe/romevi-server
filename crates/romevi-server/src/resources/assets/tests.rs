@@ -321,3 +321,73 @@ fn a_patch_writes_a_new_file_and_never_the_source() {
     );
     assert!(patch_file(&source, &source, &edits).is_err());
 }
+
+/// A DDS file: `width` x `height` of the legacy code `four_cc` (block compressed), `levels`
+/// levels, `element` bytes a 4 x 4 block.
+fn dds_file(width: u32, height: u32, four_cc: &[u8; 4], element: u64, levels: u32) -> Vec<u8> {
+    let mut bytes = vec![0u8; 128];
+    for (at, value) in [
+        (0, u32::from_le_bytes(*b"DDS ")),
+        (4, 124),
+        (12, height),
+        (16, width),
+        (28, levels),
+        (84, u32::from_le_bytes(*four_cc)),
+    ] {
+        bytes[at..at + 4].copy_from_slice(&value.to_le_bytes());
+    }
+    let data: u64 = (0..levels)
+        .map(|level| {
+            let along = |side: u32| u64::from((side >> level).max(1).div_ceil(4));
+            along(width) * along(height) * element
+        })
+        .sum();
+    bytes.resize(128 + data as usize, 7);
+    bytes
+}
+
+#[test]
+fn a_streamed_texture_is_checked_whole_and_its_shape_is_told() {
+    let root = folder("dds");
+    write(&root, "manifest.lua", b"replace { 'road_sign_a.dds' }");
+    write(
+        &root,
+        "stream/ad_summer.dds",
+        &dds_file(64, 64, b"DXT1", 8, 1),
+    );
+    write(
+        &root,
+        "stream/road_sign_a.dds",
+        &dds_file(256, 256, b"DXT5", 16, 1),
+    );
+    let manifest = "replace { 'road_sign_a.dds' }";
+    let files = scan(&root, manifest, Rules::default()).unwrap();
+    assert_eq!(files.len(), 2);
+    assert!(
+        files
+            .iter()
+            .all(|scanned| scanned.file.kind == Kind::Texture)
+    );
+    assert!(files[1].file.replace && !files[0].file.replace);
+    let text = super::tools::check_resource(&root).unwrap();
+    assert!(
+        text.contains("64 x 64 BC1, 1 level, small texture"),
+        "{text}"
+    );
+    assert!(
+        text.contains("256 x 256 BC3, 1 level, small texture"),
+        "{text}"
+    );
+    write(&root, "stream/big.dds", &dds_file(512, 512, b"DXT5", 16, 8));
+    let refused = scan(&root, manifest, Rules::default())
+        .unwrap_err()
+        .to_string();
+    assert!(refused.contains("stream/big.dds"), "{refused}");
+    assert!(refused.ends_with("save it without mip levels"), "{refused}");
+    fs::write(root.join("stream/big.dds"), b"DDS not really").unwrap();
+    let refused = scan(&root, manifest, Rules::default())
+        .unwrap_err()
+        .to_string();
+    assert!(refused.contains("not a DDS file"), "{refused}");
+    fs::remove_dir_all(&root).unwrap();
+}

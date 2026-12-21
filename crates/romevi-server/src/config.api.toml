@@ -830,10 +830,10 @@ see = ["ref:class/Assets", "ref:manifest/data_files", "ref:setting/assets_replac
 
 [[setting]]
 name = "assets_replace"
-summary = "Whether a resource may replace the game's own assets (its manifest's `replace` list)."
-description = "Off: a resource that lists `replace` does not start. Its own new assets still stream."
+summary = "Whether a resource may replace the game's own assets (its manifest's `replace` list, and `Textures.Replace`)."
+description = "Off: a resource that lists `replace` does not start, and `Textures.Replace` returns false. Its own new assets still stream."
 example = "on"
-see = ["ref:manifest/replace", "ref:setting/assets"]
+see = ["ref:manifest/replace", "ref:setting/assets", "ref:class/Textures"]
 
 [[setting]]
 name = "assets_max_file_mb"
