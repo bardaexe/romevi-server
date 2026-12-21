@@ -561,7 +561,7 @@ fn samples() -> Vec<(Order, Event)> {
             Order::SpawnHeld(SpawnHeld { held: true }),
             old(SPAWN_HELD, vec![json!({"held": true})]),
         ),
-        // New in protocol 26: no event carried it before; the sample's event is its fields.
+        // New in protocol 27: no event carried it before; the sample's event is its fields.
         (
             Order::AttributeRanks(AttributeRanks {
                 ranks: vec![(30, 80), (31, 0)],

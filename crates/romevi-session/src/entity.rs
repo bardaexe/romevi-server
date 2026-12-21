@@ -345,7 +345,7 @@ impl ObjectDetail {
 }
 
 /// What the server decided of a vehicle besides its seats: the station its radio plays
-/// ([`crate::radio`], protocol 20) and its [`vehicle_flag`]s (protocol 26). A vehicle with nothing
+/// ([`crate::radio`], protocol 20) and its [`vehicle_flag`]s (protocol 27). A vehicle with nothing
 /// decided has [`Detail::None`], which views carry as a radio of [`crate::radio::UNKNOWN`] and no
 /// flags.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

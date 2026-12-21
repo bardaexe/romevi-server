@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The player as a spectator (`Order::Spectate`, protocol 26): a resource on the server makes
+//! The player as a spectator (`Order::Spectate`, protocol 27): a resource on the server makes
 //! them watch a place, another player or a shared entity. Each order is the whole answer.
 //!
 //! While spectating, each frame:

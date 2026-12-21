@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Who carries whom (`Order::Carries`, protocol 26): the server keeps every carry and says the
+//! Who carries whom (`Order::Carries`, protocol 27): the server keeps every carry and says the
 //! whole list whenever it changes and when the push stream opens. Each frame this game shows
 //! every pair whose two bodies it has: the carried body (the player's own ped, or a stand-in) is
 //! given to the game's own carry on the carrier's (`TASK_CARRIABLE`), so the game hangs it on

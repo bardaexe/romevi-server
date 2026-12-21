@@ -725,7 +725,7 @@ A player connected to the server. Server scripts only.
 | `Player.GetByAccount(account)` | `Player?` | The connected player of this portal account. **New.** |
 | `Player.All()` | `Player[]` | Every player in the server's world, by id. |
 | `Player.Count()` | `integer` | How many there are. **New.** |
-| `Player.GetArrivals()` | `Arrival[]` | Everyone connecting now, while resources decide on them, oldest first (3.1.4). **New (protocol 29).** |
+| `Player.GetArrivals()` | `Arrival[]` | Everyone connecting now, while resources decide on them, oldest first (3.1.4). **New (protocol 27).** |
 | `Player.GetMoney(account)` | `{ cash, bank }?` | The balances of a portal account, connected or not; nil when the server never saw it. **New.** |
 | `Player.SetMoney(account, cash, bank)` | `boolean, reason?` | Sets both for a portal account, connected or not. `invalid`, `limit`. **New.** |
 
@@ -744,7 +744,7 @@ A player connected to the server. Server scripts only.
 | `player:GetIdentifiers()` | `string[]` | Their identifiers, the account first. Put `identifier.` in front of one to name the player in an ACE. |
 | `player:IsAdmin()` | `boolean` | Whether they are in `group.admin`. |
 | `player:IsAllowed(object)` | `boolean` | Whether they are allowed an ACE object (`'command.kick'`). |
-| `player:Kick(reason)` | `boolean` | Disconnects them; the text is shown to them ("You were removed from this server: <reason>", protocol 29). |
+| `player:Kick(reason)` | `boolean` | Disconnects them; the text is shown to them ("You were removed from this server: <reason>", protocol 27). |
 | `player:RunCommand(line)` | `boolean` | Runs a command line as this player, with their permissions. |
 | `player:Spawn(position, heading?)` | `boolean` | Orders their game to put them in the world there. `Player.OnSpawned` follows when the game has. Also brings a dead player back. A `Vector4` gives the heading. |
 | `player:Despawn()` | `boolean` | Takes them out of the world; they stay connected, hidden. |
@@ -764,7 +764,7 @@ A player connected to the server. Server scripts only.
 | `player:SetWeaponAttachments(attachments)` | `boolean, reason?` | Replaces the attachments on the server's weapon; every game puts them on. `unarmed`. **New (protocol 21).** |
 | `player:GetWeaponAttachments()` | `integer[]` | Their hashes, in the order given. **New (protocol 21).** |
 | `player:GetWeapon()` | `integer?` | The hash of the weapon the server gave, or nil. **New.** |
-| `player:SetAttributeRank(attribute, rank)` | `boolean, reason?` | Sets one of their character's attribute ranks (the game's number for the stat, 0 to 40; a rank 0 to 100). Kept by this server for their portal account (never shared with other servers) and put on their character at once, at each join, spawn and skin, until the game reads it back (up to 10 seconds). Which number is which stat is not yet checked in the game. Out of range raises. `gone`. **New (protocol 26).** |
+| `player:SetAttributeRank(attribute, rank)` | `boolean, reason?` | Sets one of their character's attribute ranks (the game's number for the stat, 0 to 40; a rank 0 to 100). Kept by this server for their portal account (never shared with other servers) and put on their character at once, at each join, spawn and skin, until the game reads it back (up to 10 seconds). Which number is which stat is not yet checked in the game. Out of range raises. `gone`. **New (protocol 27).** |
 | `player:GetAttributeRank(attribute)` | `integer?` | The rank this server keeps for it; nil for the game's own. **New.** |
 | `player:ClearAttributeRank(attribute)` | `boolean, reason?` | Forgets the kept rank; their game gives the attribute back its own rank. `gone`. **New.** |
 | `player:SetSkin(skin)` | `Promise` | Makes them a person of a model and its wardrobe's pieces (`variants`: a piece's colour key, protocol 23), in their game and for everyone; kept by this server for their portal account once made (never on the portal, never shared with other servers), and made again at their next join before the spawn. Resolves with `{made, missing}`; `gone`, `timeout`. **New (protocol 20).** |
@@ -777,11 +777,11 @@ A player connected to the server. Server scripts only.
 | `player:HasCollisionWith(other)` | `boolean` | False while any resource makes them pass, by pair or by `SetCollidesWithPlayers`. **New.** |
 | `player:SetCollidesWithPlayers(collides)` | `boolean` | `false`: they pass through every other player, later joiners too; `true` lets go. Held per resource. **New** (protocol 21). |
 | `player:HasCollisionWithPlayers()` | `boolean` | False while any resource makes them pass through every player. **New.** |
-| `player:Spectate(target, look?)` | `boolean, reason?` | Their game watches a place (looking at `look`), another player or a shared entity from a camera the server places, their body parked; their view follows the feed and no rule picks their game for a place. Held by one resource; goes with it. `gone`, `not-spawned`, `bucket`, `not-yours`, `refused`. **New** (protocol 26). |
-| `player:StopSpectating()` | `boolean, reason?` | Their camera and body back. `gone`, `not-yours`. **New** (protocol 26). |
+| `player:Spectate(target, look?)` | `boolean, reason?` | Their game watches a place (looking at `look`), another player or a shared entity from a camera the server places, their body parked; their view follows the feed and no rule picks their game for a place. Held by one resource; goes with it. `gone`, `not-spawned`, `bucket`, `not-yours`, `refused`. **New** (protocol 27). |
+| `player:StopSpectating()` | `boolean, reason?` | Their camera and body back. `gone`, `not-yours`. **New** (protocol 27). |
 | `player:IsSpectating()` | `boolean` | Whether a resource made them a spectator. **New.** |
 | `player:GetTeam()` | `string?` | Their team. **New.** |
-| `player:Carry(other)` | `boolean, reason?` | They pick `other` up with the game's own carry, seen in every game; the server checks (both in the world, alive, on foot, one bucket, within 3 m, neither in a carry) and ends it on a drop, the resource's stop, a death, a leave, a vehicle, a bucket change, a teleport or 10 m apart. `gone`, `not-spawned`, `dead`, `in-vehicle`, `bucket`, `too-far`, `taken`. **New** (protocol 26). |
+| `player:Carry(other)` | `boolean, reason?` | They pick `other` up with the game's own carry, seen in every game; the server checks (both in the world, alive, on foot, one bucket, within 3 m, neither in a carry) and ends it on a drop, the resource's stop, a death, a leave, a vehicle, a bucket change, a teleport or 10 m apart. `gone`, `not-spawned`, `dead`, `in-vehicle`, `bucket`, `too-far`, `taken`. **New** (protocol 27). |
 | `player:Drop()` | `boolean` | Ends the carry they are in, either side. **New.** |
 | `player:GetCarrier()`, `player:GetCarried()` | `Player?` | Who carries them, whom they carry. **New.** |
 | `player:GetCash()`, `player:GetBank()` | `integer` | Their cash and bank balance, as the server keeps them per portal account (3.1.2). **New.** |
@@ -808,8 +808,8 @@ entity argument, as a ped's target, as an argument of an in-game function. There
 
 | Hook | Handler | When |
 | --- | --- | --- |
-| `Player.OnConnecting(fn)` | `fn(arrival)` | **Asks.** Their game asked to join and passed the server's own checks; they have no seat yet (3.1.4). **New (protocol 29).** |
-| `Player.OnConnectingEnded(fn)` | `fn(arrival, outcome)` | A wait a resource held or refused ended: `'joined'` (just before `OnJoining`), `'refused'` or `'left'`. **New (protocol 29).** |
+| `Player.OnConnecting(fn)` | `fn(arrival)` | **Asks.** Their game asked to join and passed the server's own checks; they have no seat yet (3.1.4). **New (protocol 27).** |
+| `Player.OnConnectingEnded(fn)` | `fn(arrival, outcome)` | A wait a resource held or refused ended: `'joined'` (just before `OnJoining`), `'refused'` or `'left'`. **New (protocol 27).** |
 | `Player.OnJoining(fn)` | `fn(player)` | Their game reached the server's world. They are hidden until a resource spawns them. |
 | `Player.OnLeft(fn)` | `fn(player, reason)` | They are gone. `reason` is `'disconnected'`, `'reconnected'` or `'kicked'`. The object's properties still read. |
 | `Player.OnSpawned(fn)` | `fn(player)` | Their game confirmed a spawn: they are in the world and others see them. |
@@ -866,7 +866,7 @@ Nothing is sent to games: a resource sends what a page should show.
 #### 3.1.4 Arrivals
 
 A player while they connect, before their seat: an `Arrival` (no global name, like `Handler`),
-handed to `Player.OnConnecting`. **New (protocol 29).** A held arrival has no player id, takes no
+handed to `Player.OnConnecting`. **New (protocol 27).** A held arrival has no player id, takes no
 slot of `sv_maxclients`, is not in `Player.All()` and not in the roster: queues exist because a
 server is full, so a held player must not need a seat.
 
@@ -977,7 +977,7 @@ it.
 | `vehicle:GetRadioStation()` | `integer\|'off'\|'server'\|nil` | The station its radio plays; nil when nothing is known. |
 | `vehicle:SetRadioStation(station)` | `boolean, reason?` | Tunes it for every game near: a station's name or hash, `'off'`, `'server'` (the server's own station), or nil. |
 | `vehicle:IsEmergency()` | `boolean` | Whether traffic gives way to it. |
-| `vehicle:SetEmergency(on)` | `boolean, reason?` | Makes it an emergency vehicle: every game's traffic pulls over for it as for a car with its siren on, kept by the server (in its detail, protocol 26) for late joiners and new copies. **New.** |
+| `vehicle:SetEmergency(on)` | `boolean, reason?` | Makes it an emergency vehicle: every game's traffic pulls over for it as for a car with its siren on, kept by the server (in its detail, protocol 27) for late joiners and new copies. **New.** |
 | `vehicle:Destroy()` | `boolean` | Wrecks it; it stays in the world as a wreck. |
 | `vehicle:IsDestroyed()` | `boolean` | Whether it is a wreck. |
 | `vehicle:GetOccupant(seat)` | `Player\|Ped\|nil` | Who sits in a seat. |

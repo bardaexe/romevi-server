@@ -97,14 +97,14 @@ pub struct Armour {
     pub amount: i64,
 }
 
-/// How many character attributes the game has, numbered from 0 (protocol 26). Seen in the game's
+/// How many character attributes the game has, numbered from 0 (protocol 27). Seen in the game's
 /// character attribute data, not yet checked in the game.
 pub const ATTRIBUTES: u8 = 41;
 /// The highest rank of a character attribute; the lowest is 0. As the game's attribute data has
 /// it, not yet checked in the game.
 pub const MAX_ATTRIBUTE_RANK: u8 = 100;
 
-/// Every attribute rank the server keeps for the player on this server (protocol 26): an
+/// Every attribute rank the server keeps for the player on this server (protocol 27): an
 /// attribute's number ([`ATTRIBUTES`]) and its rank (0 to [`MAX_ATTRIBUTE_RANK`]), by attribute.
 /// The game puts them on the player's character and back to its default each attribute it set
 /// that the list no longer has. Sent when a resource changes one, at a join, after each spawn and
@@ -145,7 +145,7 @@ impl Cause {
 
 /// `target`'s health is now `health` (the game's units); `dead` when it died. `target` is a
 /// player's id or a shared ped's entity id. Its armour is the server's too: `armour` is what it
-/// is now (protocol 26).
+/// is now (protocol 27).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Damage {
     pub target: u64,
@@ -203,7 +203,7 @@ pub struct InteriorSet {
 
 /// A map part of the game's own world (its 64-bit key) is shown or hidden as a resource asked;
 /// `shown` none: no running resource holds it any more, and each game gives it back to what it
-/// was before the server first changed it. Sent to every game in the world (protocol 26).
+/// was before the server first changed it. Sent to every game in the world (protocol 27).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MapPart {
     pub part: u64,
@@ -212,7 +212,7 @@ pub struct MapPart {
 
 /// One of the game's own scenery objects, named by its model's 64-bit key and its place (whole
 /// centimetres, in metres), is hidden as a resource asked, or given back (`hidden` false): sent
-/// to every game in the world (protocol 26).
+/// to every game in the world (protocol 27).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SceneryHide {
     pub model: u64,
@@ -416,7 +416,7 @@ pub struct PassThrough {
     pub players: Vec<u64>,
 }
 
-/// The phone these players take out (protocol 26): `(player, model)`, the model one of
+/// The phone these players take out (protocol 27): `(player, model)`, the model one of
 /// [`crate::phone::MODELS`]; model 0: the game picks the phone again. A game gives its own
 /// player the phone of its own entry, and the copies of the others theirs.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -446,7 +446,7 @@ pub struct WeaponAttachments {
     pub players: Vec<(u64, u32, Vec<u32>)>,
 }
 
-/// Who carries whom (protocol 26): `(carrier, carried)`, player ids, for every carry the server
+/// Who carries whom (protocol 27): `(carrier, carried)`, player ids, for every carry the server
 /// keeps. Each order is the whole list and replaces the one before; an empty list: nobody
 /// carries anybody. A game shows each pair whose two players it has (its own player among
 /// them) and lets go of a pair no longer listed.

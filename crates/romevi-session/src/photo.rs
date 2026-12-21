@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Photos of a player's game (protocol 26): a resource asks for one (`player:TakePhoto`), only
+//! Photos of a player's game (protocol 27): a resource asks for one (`player:TakePhoto`), only
 //! of a player who shares `screenshots` with the server, and gets the game's frame as a PNG.
 //!
 //! The server orders it ([`Ask`], the order `photo`); the game takes the frame as the game drew

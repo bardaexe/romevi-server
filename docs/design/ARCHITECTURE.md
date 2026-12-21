@@ -315,7 +315,7 @@ the wardrobe, for example) by adding to `romevi_session::Look` and these steps, 
   made a frame) and the 16 nearest markers within 75 m (`markers.rs`, made with
   `_CREATE_MARKER` from an object built in `game.rs`).
 
-## Sits (protocol 26)
+## Sits (protocol 27)
 
 - `romevi_session::sit` (`Sit`: the scenario's type or 0, the seat's place, a heading of
   `0..360`; `check` the shape, `holds_at` within 2 m). The game (`world/sitting/`, `watch.rs`

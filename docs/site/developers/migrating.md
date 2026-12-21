@@ -1,19 +1,25 @@
 ---
-title: Moving to protocol 26
-description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25 and 26, and what stays the same.
+title: Moving to protocol 27
+description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25, 26 and 27, and what stays the same.
 audience: developers
 order: 26
 section: Moving over
 ---
 
-# Moving to protocol 26
+# Moving to protocol 27
 
-This build of ROME VI speaks protocol 26. **Your manifests do not change, and your Lua changes
+This build of ROME VI speaks protocol 27. **Your manifests do not change, and your Lua changes
 only if it uses safe zones, a player's look or a vehicle's look** (see
 [Safe zones are gone](#safe-zones-are-gone), [Looks are now skins](#looks-are-now-skins) and
 [A vehicle's look is now its parts](#a-vehicles-look-is-now-its-parts)).
 
 ## What protocol 27 adds
+
+Protocol 27 brings more of what every game shows under the server: armour, attribute ranks,
+carries, spectators, seats, phones, emergency vehicles, the game's own money and its map parts
+and scenery objects, photos of a player's game, and players held while they join. Almost all of
+it is new; the changes to what you have are armour, which now takes part of each hit, and a
+kick, which now shows the player its reason. Nothing renamed.
 
 ### Armour
 
@@ -67,7 +73,7 @@ Spectators kept by the server. Nothing you have stops working.
 | --- | --- | --- |
 | [`player:Spectate`](ref:method/Player:Spectate), [`StopSpectating`](ref:method/Player:StopSpectating), [`IsSpectating`](ref:method/Player:IsSpectating) | A player's game watches a place, another player or an entity from a camera the server places, while their body stays parked; what they are sent follows the camera, and nothing near their body is put on their game | Use them instead of a camera of your own in the player's game ([Spectating](players.md#spectating)) |
 
-### Other players see you sit
+### Seated players
 
 Players who sit are seen sitting. A player's game tells the server when they settle on a seat of
 the game's (a bench, a chair) and when they get up, and every other game sits that player's
@@ -103,6 +109,31 @@ working: without a handler of `Player.OnConnecting`, players join as before.
 | [`'full'`](ref:reason/full) | A new reason word, from `arrival:Hold` and `arrival:Allow` | Nothing |
 | [`player:Kick`](ref:method/Player:Kick) | The player is shown the reason: `You were removed from this server: <reason>` (before, a general sentence) | Check that your kick reasons read well to the player |
 | `set sv_connecting_max` | New setting: the most players held at once, 128 when not set | Nothing, unless your queue holds more |
+
+### The game's own money
+
+A player's game shows the server's cash and bank as its own money: its HUD, its cash machines
+and its shops read what the server keeps. What the game changes by itself (a cash machine,
+money it hands out or takes) is reported to the server, which takes it or gives the game its
+balance back. Nothing renamed; nothing you have stops working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`player:SetCash`](ref:method/Player:SetCash), [`player:SetBank`](ref:method/Player:SetBank) | The player's game shows the new balance as its own money | Nothing |
+| [`Player.OnMoneyChanging`](ref:hook/Player.OnMoneyChanging) | Now asked whenever the player's game changes their money by itself; return `false` to refuse it | Refuse what your server's economy does not allow |
+
+### Phone models
+
+| Where | What is new | What you do |
+| --- | --- | --- |
+| [`phone:SetModel`](ref:method/PlayerPhone:SetModel), [`phone:GetModel`](ref:method/PlayerPhone:GetModel), [`Phone.GetModels`](ref:function/Phone.GetModels) | The phone a player takes out, kept by the server and seen by every player | Nothing, unless you want one ([Which phone the player holds](phone.md#which-phone-the-player-holds)) |
+
+### Map parts and scenery objects
+
+| Where | What is new | What you do |
+| --- | --- | --- |
+| [`Map.SetPartShown`](ref:function/Map.SetPartShown), [`Map.ResetPart`](ref:function/Map.ResetPart), [`Map.GetPartShown`](ref:function/Map.GetPartShown) | Shows or hides one of the game's map parts for every player, given back when the resource stops | Nothing |
+| [`Map.HideObject`](ref:function/Map.HideObject), [`Map.ShowObject`](ref:function/Map.ShowObject), [`Map.IsObjectHidden`](ref:function/Map.IsObjectHidden) | Hides one of the game's own scenery objects for every player, given back when the resource stops | Nothing |
 
 ## What protocol 26 adds
 

@@ -226,8 +226,8 @@ pub mod state;
 /// ([`Held`], again every [`HELD_EVERY`]) before `JOINED`, and refuses with
 /// `ERROR refused <text>`; a kick carries its reason (`ERROR kicked <text>`, and the connection's
 /// close reason `kicked <text>`). Texts travel escaped ([`text`]).
-/// Only a game and a server that are both 26 talk.
-pub const VERSION: &str = "26";
+/// Only a game and a server that are both 27 talk.
+pub const VERSION: &str = "27";
 pub mod datagram;
 pub mod discovery;
 pub mod features;

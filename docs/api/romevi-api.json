@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "26",
+  "protocol": "27",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -23,18 +23,18 @@
   },
   "counts": {
     "aces": 34,
-    "classes": 59,
+    "classes": 61,
     "commands": 37,
-    "convars": 86,
+    "convars": 115,
     "globals": 2,
     "manifest": 12,
-    "members": 612,
+    "members": 659,
     "natives": 6829,
     "page": 4,
     "principals": 7,
-    "reasons": 19,
-    "settings": 116,
-    "shapes": 59
+    "reasons": 21,
+    "settings": 145,
+    "shapes": 61
   },
   "classes": [
     {
@@ -542,6 +542,323 @@
         }
       ],
       "defined_in": "crates/romevi-script/src/api/area.api.toml"
+    },
+    {
+      "id": "ref:class/Arrival",
+      "name": "Arrival",
+      "kind": "class",
+      "sides": [
+        "server"
+      ],
+      "extends": null,
+      "global": false,
+      "summary": "A player while they connect, before they have a seat.",
+      "description": "Handed to `Player.OnConnecting` and `Player.OnConnectingEnded`, and listed by\n`Player.GetArrivals()`. An arrival has no player id yet, takes no slot of `sv_maxclients` and is\nnot in `Player.All()`: a resource can hold it as long as it likes (a check, a queue), and the\nplayer's game shows the resource's words over its loading screen meanwhile.\n\nHolds are per resource: the player is let in once no resource holds them and none refused. A\nresource that stops lets go of its holds. `tostring(arrival)` is `Arrival 12 (Ana)`. One object\nper arrival, usable as a table key; across resources it arrives as the other resource's object\nfor the same arrival. It does not cross to an in-game function or a native.",
+      "call": null,
+      "operators": [],
+      "properties": [
+        {
+          "id": "ref:property/Arrival.Name",
+          "name": "Name",
+          "type": "string",
+          "sides": [
+            "server"
+          ],
+          "summary": "The name they will have.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Log the name of everyone who connects",
+              "lua": "Player.OnConnecting(function(arrival)\n    print('Connecting:', arrival.Name)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/arrival.api.toml"
+        },
+        {
+          "id": "ref:property/Arrival.Account",
+          "name": "Account",
+          "type": "string?",
+          "sides": [
+            "server"
+          ],
+          "summary": "Their portal account (`account:...`); nil without one.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Let in only players signed in with a portal account",
+              "lua": "Player.OnConnecting(function(arrival)\n    if not arrival.Account then\n        return arrival:Refuse('Sign in with a portal account to play here.')\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/arrival.api.toml"
+        }
+      ],
+      "functions": [],
+      "methods": [
+        {
+          "id": "ref:method/Arrival:GetIdentifiers",
+          "name": "GetIdentifiers",
+          "sides": [
+            "server"
+          ],
+          "summary": "Their identifiers, the account first, as `player:GetIdentifiers()` lists them.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "string[]",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print every identifier of a connecting player",
+              "lua": "Player.OnConnecting(function(arrival)\n    for _, identifier in ipairs(arrival:GetIdentifiers()) do\n        print(arrival.Name, identifier)\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/arrival.api.toml"
+        },
+        {
+          "id": "ref:method/Arrival:IsWaiting",
+          "name": "IsWaiting",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether they still wait: true until they are let in, refused or gone.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Count how many players still wait",
+              "lua": "Command.Register('waiting', function()\n    local count = 0\n    for _, arrival in ipairs(Player.GetArrivals()) do\n        if arrival:IsWaiting() then count = count + 1 end\n    end\n    print('Waiting:', count)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/arrival.api.toml"
+        },
+        {
+          "id": "ref:method/Arrival:Hold",
+          "name": "Hold",
+          "sides": [
+            "server"
+          ],
+          "summary": "This resource holds them: they are not let in until it allows.",
+          "description": "Only inside this resource's `Player.OnConnecting` handler, before it first waits; anywhere else\nit raises (by then they may be in). What several holders show is the message and bar of the\nresource that set one last. `full` when the server already holds `sv_connecting_max` arrivals\n(0 turns holding off): they are then decided by refusals alone.",
+          "params": [
+            {
+              "name": "message",
+              "type": "string",
+              "optional": true,
+              "variadic": false,
+              "doc": "What they are shown, 1 to 128 bytes; without it the game's own words."
+            },
+            {
+              "name": "progress",
+              "type": "number",
+              "optional": true,
+              "variadic": false,
+              "doc": "A bar, 0 to 1; nil for none."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "full",
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:method/Arrival:Allow",
+            "ref:hook/Player.OnConnecting"
+          ],
+          "examples": [
+            {
+              "title": "Hold every player for five seconds with a bar",
+              "lua": "Player.OnConnecting(function(arrival)\n    if not arrival:Hold('Getting things ready...', 0) then return end\n    for step = 1, 5 do\n        Thread.Wait(1000)\n        if not arrival:IsWaiting() then return end\n        arrival:SetMessage('Getting things ready...', step / 5)\n    end\n    arrival:Allow()\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/arrival.api.toml"
+        },
+        {
+          "id": "ref:method/Arrival:SetMessage",
+          "name": "SetMessage",
+          "sides": [
+            "server"
+          ],
+          "summary": "Changes what this resource shows them.",
+          "description": "Raises when this resource does not hold them. Their game is told at most four times a second;\nthe latest wins.",
+          "params": [
+            {
+              "name": "message",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "1 to 128 bytes."
+            },
+            {
+              "name": "progress",
+              "type": "number",
+              "optional": true,
+              "variadic": false,
+              "doc": "A bar, 0 to 1; nil for none."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Show a held player their place in the queue",
+              "lua": "local queue = {}\n\nPlayer.OnConnecting(function(arrival)\n    if arrival:Hold('Joining the queue...') then queue[#queue + 1] = arrival end\nend)\n\nTimer.Every(2000, function()\n    for position, arrival in ipairs(queue) do\n        arrival:SetMessage(('Position %d of %d'):format(position, #queue))\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/arrival.api.toml"
+        },
+        {
+          "id": "ref:method/Arrival:Allow",
+          "name": "Allow",
+          "sides": [
+            "server"
+          ],
+          "summary": "This resource lets go: when it held them last, they take a seat now.",
+          "description": "`full` when the server has no free seat (`sv_maxclients`): the hold stays, so call it again when\none frees (`Player.OnLeft`).",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "full",
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Let held players in as seats free up",
+              "lua": "local queue = {}\n\nPlayer.OnConnecting(function(arrival)\n    if arrival:Hold('Waiting for a free seat...') then queue[#queue + 1] = arrival end\nend)\n\nTimer.Every(1000, function()\n    while queue[1] do\n        local arrival = queue[1]\n        local ok, why = arrival:Allow()\n        if not ok and why == 'full' then return end\n        table.remove(queue, 1)\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/arrival.api.toml"
+        },
+        {
+          "id": "ref:method/Arrival:Refuse",
+          "name": "Refuse",
+          "sides": [
+            "server"
+          ],
+          "summary": "They are not let in.",
+          "description": "Any resource may refuse a waiting arrival, holding them or not. The launcher shows the message;\nwithout one, the game's own words.",
+          "params": [
+            {
+              "name": "message",
+              "type": "string",
+              "optional": true,
+              "variadic": false,
+              "doc": "Up to 256 bytes."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when they no longer wait."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Let in only the accounts on a whitelist",
+              "lua": "local whitelist = {\n    ['account:3f2a-77'] = true,\n}\n\nPlayer.OnConnecting(function(arrival)\n    if not whitelist[arrival.Account] then\n        return arrival:Refuse('This server is whitelisted.')\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/arrival.api.toml"
+        },
+        {
+          "id": "ref:method/Arrival:GetPlayer",
+          "name": "GetPlayer",
+          "sides": [
+            "server"
+          ],
+          "summary": "The player they became.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Player?",
+              "doc": "Nil before they are let in, and when they were refused or left."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Greet a held player once they are in",
+              "lua": "Player.OnConnectingEnded(function(arrival, outcome)\n    local player = arrival:GetPlayer()\n    if outcome == 'joined' and player then\n        print('Welcome in,', player.Name)\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/arrival.api.toml"
+        }
+      ],
+      "hooks": [],
+      "since": null,
+      "see": [],
+      "examples": [
+        {
+          "title": "Turn away players on a ban list kept in the database",
+          "lua": "Database.Execute('CREATE TABLE IF NOT EXISTS demo_bans (account TEXT PRIMARY KEY, reason TEXT)')\n\nPlayer.OnConnecting(function(arrival)\n    if not arrival.Account then return end\n    arrival:Hold('Checking your account...')\n    local reason = Database.Scalar('SELECT reason FROM demo_bans WHERE account = ?', { arrival.Account })\n    if reason then\n        arrival:Refuse('Banned: ' .. reason)\n    else\n        arrival:Allow()\n    end\nend)\n"
+        }
+      ],
+      "defined_in": "crates/romevi-script/src/api/arrival.api.toml"
     },
     {
       "id": "ref:class/Assets",
@@ -2232,13 +2549,117 @@
           "defined_in": "crates/romevi-script/src/api/bucket.api.toml"
         },
         {
+          "id": "ref:method/Bucket:SetGameSystem",
+          "name": "SetGameSystem",
+          "sides": [
+            "server"
+          ],
+          "summary": "Turns one game system or place type on or off in every game of this bucket.",
+          "description": "`name` is the server setting's name, as for `player:SetGameSystem`: a game system (`phone`,\n`weapon_wheel`, `personal_vehicles`, ...) or a place type (`atms`, `gun_shops`, ...). What you set\nwins over what the owner set in server.cfg for every player in the bucket, now and whoever comes\nin later; a player's own rule (`player:SetGameSystem`) wins over it. `nil` takes this resource's\nrule back. Their games are told at once, and a player who leaves the bucket is told what holds\nwhere they go.\n\nThe rule is this resource's: when another resource sets the same name here, the later call wins,\nand when one takes its rule back or stops, the other's counts again. Every rule a resource set\ngoes when it stops; a bucket's go when it closes. Setting one opens the bucket, as its other\nsettings do. A name that is neither is a mistake in the script: the call raises an error that\nnames the closest one.",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "The setting's name, such as `phone` or `atms`."
+            },
+            {
+              "name": "enabled",
+              "type": "boolean",
+              "optional": true,
+              "variadic": false,
+              "doc": "On or off; nil takes this resource's rule back."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "True."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "No phone and no weapon wheel in a match's bucket",
+              "lua": "Command.Register('match', function(player)\n    if not player then return end\n    local bucket = Bucket.Get(100)\n    bucket:SetGameSystem('phone', false)\n    bucket:SetGameSystem('weapon_wheel', false)\n    player:SetBucket(bucket)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/bucket.api.toml"
+        },
+        {
+          "id": "ref:method/Bucket:IsGameSystemEnabled",
+          "name": "IsGameSystemEnabled",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a game system or place type is on in this bucket's games.",
+          "description": "What a game in the bucket is told when its player has no rule of their own: the latest resource's rule for the bucket, else the owner's setting. An unknown name raises an error, as for `SetGameSystem`.",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "The setting's name, such as `phone` or `atms`."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say whether bucket 100 has the phone",
+              "lua": "Command.Register('matchphone', function()\n    print('Phone in bucket 100:', Bucket.Get(100):IsGameSystemEnabled('phone'))\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/bucket.api.toml"
+        },
+        {
+          "id": "ref:method/Bucket:GetGameSystems",
+          "name": "GetGameSystems",
+          "sides": [
+            "server"
+          ],
+          "summary": "Every game system and place type with what this bucket's games are told.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "table<string, boolean>",
+              "doc": "On or off by setting name, as `IsGameSystemEnabled` gives each."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print every game system that is off in a bucket",
+              "lua": "Command.Register('bucketsystems', function(_, args)\n    local bucket = Bucket.Get(tonumber(args[1]) or 0)\n    for name, on in pairs(bucket:GetGameSystems()) do\n        if not on then print(tostring(bucket), name, 'off') end\n    end\nend, { params = { { name = 'bucket', type = 'integer' } } })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/bucket.api.toml"
+        },
+        {
           "id": "ref:method/Bucket:Close",
           "name": "Close",
           "sides": [
             "server"
           ],
           "summary": "Moves its players to bucket 0, removes its entities and forgets its settings.",
-          "description": "Its players leave the vehicles they sit in and are in bucket 0 at once. Its vehicles, peds and\nobjects leave the world. Its population, lockdown, time and weather are forgotten: if it opens\nagain, it starts anew. `Bucket.OnClosed` follows. Not bucket 0, which never closes: it raises.",
+          "description": "Its players leave the vehicles they sit in and are in bucket 0 at once. Its vehicles, peds and\nobjects leave the world. Its population, lockdown, time, weather and game systems are forgotten: if it opens\nagain, it starts anew. `Bucket.OnClosed` follows. Not bucket 0, which never closes: it raises.",
           "params": [],
           "returns": [
             {
@@ -3461,6 +3882,103 @@
               "title": "Show the game's timer on a sign, updated every second",
               "lua": "local showClock = InGameFunction(function()\n    local clock = Dui.Create('ui/clock.html', { width = 512, height = 256 })\n    clock:AddQuad('clock', { position = Vector3(-990.0, -2700.0, 22.0), width = 2.0, height = 1.0 })\n    while true do\n        clock:Send({ seconds = Timer.Now() // 1000 })\n        Thread.Wait(1000)\n    end\nend)\n\nPlayer.OnSpawned(function(player)\n    showClock:Run(player)\nend)\n",
               "page": "Nui.onMessage(function(data) {\n    document.body.textContent = data.seconds + ' s'\n})\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/dui.api.toml"
+        },
+        {
+          "id": "ref:method/Dui:SetOnPhone",
+          "name": "SetOnPhone",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Shows the DUI on the game phone's own screen from the next time the phone comes out, or gives the screen back.",
+          "description": "The DUI must be 512 by 1024 pixels (`Dui.Create(page, { width = 512, height = 1024 })`): the\nphone's screen is twice as tall as it is wide, and the page fills it on every phone. While it is\non, the phone the player takes out shows the page in place of the game's own screen, and opening\nan app on the hidden phone opens nothing. The page cannot be clicked: the in-game function passes\nthe keys on to it with `dui:Send` (`Key.WasPressed`). One DUI is on the phone at a time: another\nof the same resource replaces it, while another resource's raises. `false`, deleting the DUI or the\nend of its run gives the screen back from the next time the phone comes out. Raises when the DUI\nwas deleted or is another size. The phone's screen needs checking in the game.",
+          "params": [
+            {
+              "name": "on",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": "True: on the phone's screen; false: off it."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "True."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Show a page on the phone's screen and pass the phone's keys on to it",
+              "lua": "local phoneScreen = InGameFunction(function()\n    local screen = Dui.Create('ui/phone.html', { width = 512, height = 1024 })\n    screen:SetOnPhone(true)\n    while true do\n        for _, key in ipairs({ 'UP', 'DOWN', 'LEFT', 'RIGHT', 'RETURN', 'BACK' }) do\n            if Key.WasPressed(key) then\n                screen:Send({ key = key })\n            end\n        end\n        Thread.Wait(0)\n    end\nend)\n\nPlayer.OnSpawned(function(player)\n    phoneScreen:Run(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/dui.api.toml"
+        },
+        {
+          "id": "ref:method/Dui:SetPhoneApp",
+          "name": "SetPhoneApp",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Keeps one stock app of the phone selected under the DUI on the phone's screen, for the player to open with `dui:OpenPhoneApp`.",
+          "description": "Only while this DUI is on the phone's screen (`dui:SetOnPhone(true)`). The hidden home screen\nunder the page keeps `app` selected, so the stock app opens there, in the game, when the player\npresses Enter after `dui:OpenPhoneApp`; until then it does not open. The stock camera under a\ncamera app of the resource's, say: the page shows its own buttons, and the player's Enter opens\nthe camera. `nil` keeps none. It goes when the DUI leaves the phone's screen. The stock app's\nopening is heard on the server as `Phone.OnAppOpened` with its word. Raises when the DUI\nwas deleted or is not on the phone's screen, or `app` is not a stock app. Needs checking in the\ngame.",
+          "params": [
+            {
+              "name": "app",
+              "type": "('messages'|'vehicles'|'taxi'|'contacts'|'camera'|'payments'|'fitness'|'gallery'|'photos'|'news'|'weather'|'realestate'|'video'|'settings')?",
+              "optional": false,
+              "variadic": false,
+              "doc": "ROME VI's word for a stock app, or nil for none."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "True."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Keep the stock camera under a camera app on the phone's screen",
+              "lua": "local cameraApp = InGameFunction(function()\n    local screen = Dui.Create('ui/camera.html', { width = 512, height = 1024 })\n    screen:SetOnPhone(true)\n    screen:SetPhoneApp('camera')\n    while true do\n        -- The page says \"E for the camera\": the player's Enter after it opens the game's camera.\n        if Key.WasPressed('E') then\n            screen:OpenPhoneApp()\n        end\n        Thread.Wait(0)\n    end\nend)\n\nPlayer.OnSpawned(function(player)\n    cameraApp:Run(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/dui.api.toml"
+        },
+        {
+          "id": "ref:method/Dui:OpenPhoneApp",
+          "name": "OpenPhoneApp",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Lets the player's next Enter open the stock app `dui:SetPhoneApp` keeps under the phone's screen.",
+          "description": "Once: the next launch the player makes on the hidden home screen opens the kept app. While it is\nopen, nothing of the phone is held back, so the stock app works as usual; when it goes back to\nits home screen, or the phone is put away, the phone is held under the page again. Raises when\nthe DUI was deleted or is not on the phone's screen. Needs checking in the game.",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "True."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Let the player open the stock camera from a page on the phone's screen",
+              "lua": "local cameraButton = InGameFunction(function()\n    local screen = Dui.Create('ui/camera.html', { width = 512, height = 1024 })\n    screen:SetOnPhone(true)\n    screen:SetPhoneApp('camera')\n    screen:Send({ hint = 'Press Enter for the camera' })\n    screen:OpenPhoneApp()\n    Thread.Wait(60000)\nend)\n\nPlayer.OnSpawned(function(player)\n    cameraButton:Run(player)\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/ingame/dui.api.toml"
@@ -4708,6 +5226,216 @@
         }
       ],
       "defined_in": "crates/romevi-script/src/api/fight.api.toml"
+    },
+    {
+      "id": "ref:class/Files",
+      "name": "Files",
+      "kind": "group",
+      "sides": [
+        "server"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "A resource's own files on the server: maps, saved layouts and other documents.",
+      "description": "Each resource has its own folder of files in the server's data folder (`db/files/<resource>/`),\napart from the resource's own folder: an update of the resource never touches them, and two\nresources can use the same name without meeting. Every call returns at once, with its result.\n\nA **name** is relative, with `/` between folders: `race/airport.json`. It has 1 to 4 parts, each 1\nto 64 of the letters A to Z and a to z, the digits, `.`, `_` and `-`, not starting or ending with\na dot. `..`, a name that starts with `/`, a drive (`C:`), `\\` and the names Windows keeps for\ndevices (`con`, `nul`, `com1`, `lpt1` with any extension) are refused. Folders are made by a\nwrite and removed when their last file is.\n\nA write is whole or not at all: the new text goes to a file beside the old one first, which then\ntakes its place, so a server that stops half way leaves the old file as it was.\n\nThe server's owner sets the limits (`files_max_file_mb`, 4 MiB by default and at most 8,\n`files_max_resource_mb`, 256 MiB, and `files_max_count`, 1000 files). A bad name, a write past a\nlimit, or an error of the disk raises, saying why; `pcall` catches it.\n\nFor small values under keys use `Storage`; for rows and anything to search, `Database`. To read\nthe files a resource ships with, `Resource.LoadFile`.",
+      "call": null,
+      "operators": [],
+      "properties": [],
+      "functions": [
+        {
+          "id": "ref:function/Files.Write",
+          "name": "Write",
+          "sides": [
+            "server"
+          ],
+          "summary": "Saves text as a file, replacing what it held.",
+          "description": "Any Lua string: JSON, plain text or bytes. The folders of the name are made. A write that would\ntake the resource past its total or its number of files raises and changes nothing; replacing a\nfile counts only its new size.",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "The file's name, such as `race/airport.json`."
+            },
+            {
+              "name": "text",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "What the file holds; up to `files_max_file_mb`."
+            }
+          ],
+          "returns": [],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Keep a log of the day's joins",
+              "lua": "Player.OnJoining(function(player)\n    local name = 'joins/' .. os.date('%Y-%m-%d') .. '.txt'\n    local before = Files.Read(name) or ''\n    Files.Write(name, before .. player.Name .. '\\n')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/files.api.toml"
+        },
+        {
+          "id": "ref:function/Files.Read",
+          "name": "Read",
+          "sides": [
+            "server"
+          ],
+          "summary": "What a file holds; nil when there is no such file.",
+          "description": "A file larger than `files_max_file_mb` (one the owner put there) raises.",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "The file's name."
+            }
+          ],
+          "returns": [
+            {
+              "type": "string?",
+              "doc": "The file's text, byte for byte."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print a saved message of the day",
+              "lua": "Command.Register('motd', function()\n    print(Files.Read('motd.txt') or 'No message saved yet')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/files.api.toml"
+        },
+        {
+          "id": "ref:function/Files.Exists",
+          "name": "Exists",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a file of this name is kept.",
+          "description": "A folder is not a file: `Files.Exists('race')` is false even when `race/airport.json` is kept.",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "The file's name."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Write the default settings once",
+              "lua": "if not Files.Exists('settings.json') then\n    Files.Write('settings.json', Json.Encode({ rounds = 5, time = 300 }))\nend\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/files.api.toml"
+        },
+        {
+          "id": "ref:function/Files.Delete",
+          "name": "Delete",
+          "sides": [
+            "server"
+          ],
+          "summary": "Removes a file; whether there was one.",
+          "description": "The folders it leaves empty go with it. A folder is not removed by its name.",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "The file's name."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when there was no such file."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Remove a saved track by its name",
+              "lua": "Command.Register('deltrack', function(player, args)\n    local removed = Files.Delete('races/' .. args[1] .. '.json')\n    print(removed and 'Removed' or 'No such track')\nend, { params = { { name = 'track', type = 'string' } } })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/files.api.toml"
+        },
+        {
+          "id": "ref:function/Files.List",
+          "name": "List",
+          "sides": [
+            "server"
+          ],
+          "summary": "The files kept, in a folder and the folders inside it, by name.",
+          "description": "Each name is whole (`race/airport.json`, also when listing `race`), as `Files.Read` takes it. A\nfolder that is not there lists nothing.",
+          "params": [
+            {
+              "name": "folder",
+              "type": "string",
+              "optional": true,
+              "variadic": false,
+              "doc": "A folder's name; every file of the resource when left out."
+            }
+          ],
+          "returns": [
+            {
+              "type": "FilesEntry[]",
+              "doc": "An empty list when there are none."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "List the saved tracks and their sizes",
+              "lua": "Command.Register('tracks', function()\n    for _, file in ipairs(Files.List('races')) do\n        print(file.name, file.size .. ' bytes')\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/files.api.toml"
+        }
+      ],
+      "methods": [],
+      "hooks": [],
+      "since": null,
+      "see": [
+        "ref:class/Storage",
+        "ref:class/Database",
+        "ref:function/Resource.LoadFile",
+        "ref:setting/files_max_file_mb"
+      ],
+      "examples": [
+        {
+          "title": "Save a race track as a file and load it back at start",
+          "lua": "local function save(track)\n    Files.Write('races/' .. track.name .. '.json', Json.Encode(track))\nend\n\nlocal function load(name)\n    local text = Files.Read('races/' .. name .. '.json')\n    return text and Json.Decode(text)\nend\n\nsave({ name = 'airport', laps = 3, checkpoints = { { x = 10, y = 20, z = 5 } } })\nprint('Laps:', load('airport').laps)\n"
+        }
+      ],
+      "defined_in": "crates/romevi-script/src/api/files.api.toml"
     },
     {
       "id": "ref:class/Handler",
@@ -6471,8 +7199,8 @@
       ],
       "extends": null,
       "global": true,
-      "summary": "Placements from the resource's map files: props the server puts in the world for every player.",
-      "description": "A map file is a Lua file the manifest lists under `maps`. It returns a list of placements, and\nnothing else runs in it (no API, no globals):\n\n```lua\n-- maps/garage.lua\nreturn {\n    { model = 'prop_toolchest_01', position = { x = 120.0, y = -45.5, z = 30.2 }, heading = 90.0 },\n    { model = 'garage_shelf', position = { 122.0, -45.5, 30.2 }, frozen = false },\n}\n```\n\nEach placement is `model` (a name or 64-bit key, stock or streamed), `position` (a `Vector3`, or\n`{ x, y, z }`), `heading` (degrees, 0 when left out) and `frozen` (true when left out: nobody's\ngame simulates it and it stays exactly there). Every placement becomes an `Object` of this\nresource and counts toward its entity limit (`resource_entity_limit`). The maps the manifest lists\nload before the resource's scripts run; their objects go when the resource stops, or with\n`Map.Unload`. A map file has at most 1024 placements.",
+      "summary": "Placements from the resource's map files, and the game's own map parts and scenery objects, shown or hidden for every player.",
+      "description": "A map file is a Lua file the manifest lists under `maps`. It returns a list of placements, and\nnothing else runs in it (no API, no globals):\n\n```lua\n-- maps/garage.lua\nreturn {\n    { model = 'prop_toolchest_01', position = { x = 120.0, y = -45.5, z = 30.2 }, heading = 90.0 },\n    { model = 'garage_shelf', position = { 122.0, -45.5, 30.2 }, frozen = false },\n}\n```\n\nEach placement is `model` (a name or 64-bit key, stock or streamed), `position` (a `Vector3`, or\n`{ x, y, z }`), `heading` (degrees, 0 when left out) and `frozen` (true when left out: nobody's\ngame simulates it and it stays exactly there). Every placement becomes an `Object` of this\nresource and counts toward its entity limit (`resource_entity_limit`). The maps the manifest lists\nload before the resource's scripts run; their objects go when the resource stops, or with\n`Map.Unload`. A map file has at most 1024 placements.\n\nThe game's own world can be changed too. A map part is one of the named sections the game ships\nand shows or keeps hidden (a building in its other state, a closed road, an interior's shell):\n`Map.SetPartShown` shows or hides one. A scenery object is one the game places itself (a bench,\na lamp post), named by its model and its place: `Map.HideObject` hides one. The server keeps what\neach resource holds and every game in the world applies it, a game whose player enters the world\nlater too. When several resources change the same thing, the latest is what players see. What a\nresource holds is given back when it stops, or when its start fails: a map part no running\nresource holds goes back to what each game had before the server first changed it, and a hidden\nobject shows again. They are the same in every routing bucket.",
       "call": null,
       "operators": [],
       "properties": [],
@@ -6640,6 +7368,256 @@
             {
               "title": "Unfreeze every prop of the resource's maps",
               "lua": "for _, name in ipairs(Map.List()) do\n    for _, object in ipairs(Map.GetObjects(name)) do\n        object:SetFrozen(false)\n    end\nend\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/map.api.toml"
+        },
+        {
+          "id": "ref:function/Map.SetPartShown",
+          "name": "SetPartShown",
+          "sides": [
+            "server"
+          ],
+          "summary": "Shows or hides one of the game's map parts for every player.",
+          "description": "The latest resource to change a part is what players see. At most 1024 parts for all resources\ntogether; one more is refused with `'limit'`.",
+          "params": [
+            {
+              "name": "part",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The part's name in the game (1 to 128 bytes), or its 64-bit key."
+            },
+            {
+              "name": "shown",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "limit"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Show a map part with a command (placeholder name)",
+              "lua": "Command.Register('part_on', function()\n    local ok, why = Map.SetPartShown('your_map_part', true)\n    if not ok then return 'Not now: ' .. why end\n    return 'The part shows for everyone'\nend, { restricted = true })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/map.api.toml"
+        },
+        {
+          "id": "ref:function/Map.ResetPart",
+          "name": "ResetPart",
+          "sides": [
+            "server"
+          ],
+          "summary": "Lets go of a map part this resource changed; false when it had not changed it.",
+          "description": "The resource that changed the part before it is in charge again. When none is left, each game\nputs the part back as it was before the server first changed it.",
+          "params": [
+            {
+              "name": "part",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The part's name in the game, or its 64-bit key."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Give a map part back to the game with a command (placeholder name)",
+              "lua": "Map.SetPartShown('your_map_part', false)\n\nCommand.Register('part_reset', function()\n    if Map.ResetPart('your_map_part') then\n        return 'The part is the game\\'s again'\n    end\n    return 'This resource did not change it'\nend, { restricted = true })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/map.api.toml"
+        },
+        {
+          "id": "ref:function/Map.GetPartShown",
+          "name": "GetPartShown",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a map part is shown as resources hold it; nil when no running resource holds it.",
+          "description": "",
+          "params": [
+            {
+              "name": "part",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The part's name in the game, or its 64-bit key."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean?",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say whether a map part is shown (placeholder name)",
+              "lua": "Command.Register('part', function()\n    local shown = Map.GetPartShown('your_map_part')\n    if shown == nil then return 'No resource holds it' end\n    return shown and 'Shown' or 'Hidden'\nend, { restricted = true })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/map.api.toml"
+        },
+        {
+          "id": "ref:function/Map.HideObject",
+          "name": "HideObject",
+          "sides": [
+            "server"
+          ],
+          "summary": "Hides one of the game's own scenery objects for every player.",
+          "description": "The object is the one of this model whose origin is at this place, to the centimetre: where the\ngame puts the model, not a point on its surface. Objects a resource or a map file made are never\ntaken. A player's game hides it while they are within 500 m of it. At most 1024 hidden objects for\nall resources together; one more is refused with `'limit'`.",
+          "params": [
+            {
+              "name": "model",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The model's name or its 64-bit key."
+            },
+            {
+              "name": "position",
+              "type": "Vector3",
+              "optional": false,
+              "variadic": false,
+              "doc": "The object's origin, on the map."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "limit"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Take a rope barrier the game placed away for everyone",
+              "lua": "local barrier = Vector3(-990.0, -2700.0, 20.0)\nlocal ok, why = Map.HideObject('prop_am_barrier_rope_01c', barrier)\nif not ok then\n    print('Not hidden: ' .. why)\nend\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/map.api.toml"
+        },
+        {
+          "id": "ref:function/Map.ShowObject",
+          "name": "ShowObject",
+          "sides": [
+            "server"
+          ],
+          "summary": "Shows a scenery object this resource hid; false when it had not hidden it.",
+          "description": "It stays hidden while another running resource hides it too.",
+          "params": [
+            {
+              "name": "model",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The model's name or its 64-bit key."
+            },
+            {
+              "name": "position",
+              "type": "Vector3",
+              "optional": false,
+              "variadic": false,
+              "doc": "The object's origin."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Put a hidden rope barrier back with a command",
+              "lua": "local barrier = Vector3(-990.0, -2700.0, 20.0)\nMap.HideObject('prop_am_barrier_rope_01c', barrier)\n\nCommand.Register('barrier_back', function()\n    Map.ShowObject('prop_am_barrier_rope_01c', barrier)\n    return 'The barrier is back'\nend, { restricted = true })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/map.api.toml"
+        },
+        {
+          "id": "ref:function/Map.IsObjectHidden",
+          "name": "IsObjectHidden",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a running resource hides this scenery object.",
+          "description": "",
+          "params": [
+            {
+              "name": "model",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The model's name or its 64-bit key."
+            },
+            {
+              "name": "position",
+              "type": "Vector3",
+              "optional": false,
+              "variadic": false,
+              "doc": "The object's origin."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say whether a rope barrier is hidden",
+              "lua": "local barrier = Vector3(-990.0, -2700.0, 20.0)\nMap.HideObject('prop_am_barrier_rope_01c', barrier)\nprint(Map.IsObjectHidden('prop_am_barrier_rope_01c', barrier))\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/map.api.toml"
@@ -10431,7 +11409,35 @@
       "call": null,
       "operators": [],
       "properties": [],
-      "functions": [],
+      "functions": [
+        {
+          "id": "ref:function/Phone.GetModels",
+          "name": "GetModels",
+          "sides": [
+            "server"
+          ],
+          "summary": "The phones the game gives players, by their model keys: what `phone:SetModel` takes.",
+          "description": "Five phones, the same list on every server of this game build. In this order they look blue-grey,\nblack with a home button, all screen with a camera hole, black and silver, and long and thin (the\nlooks still need checking in the game).",
+          "params": [],
+          "returns": [
+            {
+              "type": "integer[]",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "List the game's phones",
+              "lua": "for i, model in ipairs(Phone.GetModels()) do\n    print(i, string.format('0x%016x', model))\nend\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/phone.api.toml"
+        }
+      ],
       "methods": [],
       "hooks": [
         {
@@ -13199,6 +14205,35 @@
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
         },
         {
+          "id": "ref:function/Player.GetArrivals",
+          "name": "GetArrivals",
+          "sides": [
+            "server"
+          ],
+          "summary": "Everyone connecting now, while resources decide on them, oldest first.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Arrival[]",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:hook/Player.OnConnecting"
+          ],
+          "examples": [
+            {
+              "title": "List everyone connecting now",
+              "lua": "Command.Register('arrivals', function()\n    for _, arrival in ipairs(Player.GetArrivals()) do\n        print(tostring(arrival), arrival:IsWaiting())\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
           "id": "ref:function/Player.GetMoney",
           "name": "GetMoney",
           "sides": [
@@ -13475,7 +14510,7 @@
               "type": "string",
               "optional": true,
               "variadic": false,
-              "doc": "Shown to them; up to 256 bytes."
+              "doc": "Shown to them (\"You were removed from this server: ...\"); up to 256 bytes."
             }
           ],
           "returns": [
@@ -14516,6 +15551,250 @@
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
         },
         {
+          "id": "ref:method/Player:Carry",
+          "name": "Carry",
+          "sides": [
+            "server"
+          ],
+          "summary": "Picks another player up and carries them, seen by every player.",
+          "description": "The server checks and keeps the carry: both players are in the world and alive, on foot, in the\nsame routing bucket and within 3 m of each other, and neither already carries someone or is\ncarried. Every game that sees them shows it with the game's own carry, players who come near\nlater and games that join later too; the carried player's own game shows them carried.\n\nThe carry holds until a resource drops it (`player:Drop`), this resource stops, either player\ndies, leaves, gets in a vehicle, moves to another routing bucket or is teleported, or the two end\nup more than 10 m apart. `Player.OnCarried` and `Player.OnCarryEnded` are heard. Raises for the\nplayer themselves.",
+          "params": [
+            {
+              "name": "player",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The player to pick up."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "not-spawned",
+            "dead",
+            "in-vehicle",
+            "bucket",
+            "too-far",
+            "taken"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:method/Player:Drop",
+            "ref:hook/Player.OnCarried"
+          ],
+          "examples": [
+            {
+              "title": "Carry a wounded teammate with a command",
+              "lua": "Command.Register('carry', function(player, args)\n    local other = Player.Get(args[1])\n    if not other then return end\n    local ok, why = player:Carry(other)\n    if not ok then print(player.Name, 'cannot carry', other.Name, why) end\nend, { params = { { name = 'player', type = 'integer' } } })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:Drop",
+          "name": "Drop",
+          "sides": [
+            "server"
+          ],
+          "summary": "Ends the carry they are in: the carrier puts the carried player down.",
+          "description": "Works on either player of the carry. `Player.OnCarryEnded` follows with `'dropped'`.",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when they carry nobody and nobody carries them."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Put down whoever you carry",
+              "lua": "Command.Register('putdown', function(player)\n    if not player:Drop() then print(player.Name, 'carries nobody') end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:GetCarrier",
+          "name": "GetCarrier",
+          "sides": [
+            "server"
+          ],
+          "summary": "The player who carries them.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Player?",
+              "doc": "Nil when nobody carries them."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Tell a carried player who carries them",
+              "lua": "Command.Register('carrier', function(player)\n    local carrier = player:GetCarrier()\n    print(player.Name, 'is carried by', carrier and carrier.Name or 'nobody')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:GetCarried",
+          "name": "GetCarried",
+          "sides": [
+            "server"
+          ],
+          "summary": "The player they carry.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Player?",
+              "doc": "Nil when they carry nobody."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print whom a player carries",
+              "lua": "Command.Register('carried', function(player)\n    local carried = player:GetCarried()\n    print(player.Name, 'carries', carried and carried.Name or 'nobody')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:Spectate",
+          "name": "Spectate",
+          "sides": [
+            "server"
+          ],
+          "summary": "Makes them a spectator: their game watches a place, a player or an entity from a camera the server places.",
+          "description": "Their body stays parked where it is, hidden, frozen and out of harm; it keeps their place\n(`GetPosition` reads it). Their game's camera is put at `target`, looking at `look` (level and\nto the north without one), or follows another player or a shared entity from behind and above\nonce its game has made it. What their game is sent of the world follows the camera: the players\nand entities near it, not near their body. Call it again to move the feed; nothing of theirs\nmoves with it.\n\nWhile they spectate, nobody is shown their body, they neither shoot nor are shot, and the\nserver picks no other game near them for anything: their game simulates no shared vehicle,\nped or object (what it did goes to the next nearest game), populates no street and has no\nproposal, seat or pickup taken. They leave their vehicle when they start.\n\nThe resource that made them a spectator holds them: another one is refused (`not-yours`) until\nit lets go (`StopSpectating`) or stops. A feed whose player left or whose entity went stays\nwhere it last was. A game that reconnects is no spectator any more: spectate them again in\n`Player.OnSpawned`.",
+          "params": [
+            {
+              "name": "target",
+              "type": "Player|Entity|Vector3",
+              "optional": false,
+              "variadic": false,
+              "doc": "Another player to follow, a shared vehicle, ped or object to follow, or the place to watch from."
+            },
+            {
+              "name": "look",
+              "type": "Vector3",
+              "optional": true,
+              "variadic": false,
+              "doc": "What the camera looks at, with a place only."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "not-spawned",
+            "bucket",
+            "not-yours",
+            "refused"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Let a dead player watch their killer until they respawn",
+              "lua": "Player.OnDied(function(player, death)\n    if Player.Is(death.killer) then\n        player:Spectate(death.killer)\n    end\nend)\n\nPlayer.OnSpawned(function(player)\n    player:StopSpectating()\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:StopSpectating",
+          "name": "StopSpectating",
+          "sides": [
+            "server"
+          ],
+          "summary": "Gives them their camera and body back.",
+          "description": "Their game shows them again, where their body was parked. True also when they were no spectator; `not-yours` while another resource holds them.",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "not-yours"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Watch the airport from above, and come back with a command",
+              "lua": "Command.Register('overview', function(player)\n    player:Spectate(Vector3(-990.0, -2700.0, 45.0), Vector3(-985.0, -2690.0, 20.0))\nend)\n\nCommand.Register('back', function(player)\n    player:StopSpectating()\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:IsSpectating",
+          "name": "IsSpectating",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a resource made them a spectator.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Keep spectators out of a race's start list",
+              "lua": "Command.Register('racers', function()\n    for _, player in ipairs(Player.All()) do\n        if not player:IsSpectating() then print(player.Name) end\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
           "id": "ref:method/Player:SetOnFire",
           "name": "SetOnFire",
           "sides": [
@@ -14565,7 +15844,7 @@
             "server"
           ],
           "summary": "Turns one game system or place type on or off in this player's game only.",
-          "description": "`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,\n`character_wheel`, `emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,\n`police`, `robberies`, `money_hud`, `stamina`, `name_plates`) or a place type (`atms`, `gun_shops`, `banks`, ...). What you\nset here wins over what the owner set in server.cfg, for this player alone; `nil` gives it back\nto the owner's setting. Their game is told at once.\n\nA name that is neither is a mistake in the script: the call raises an error that names the\nclosest one. A system the game cannot turn on yet (`robberies`, the place types whose places\nare not open yet) takes the value and changes nothing in the game until it can.\n\nWhat a player was set keeps while their game reconnects and goes when they leave. It belongs to\nno resource: the last call wins, and a resource that stops does not undo it.",
+          "description": "`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,\n`character_wheel`, `emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,\n`police`, `robberies`, `money_hud`, `stamina`, `name_plates`, `rentals`, `trunk_loot`,\n`personal_vehicles`, `combat_roll`, the prompts such as `trunk_prompt`) or a place type\n(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.cfg and over their\nbucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this resource's rule back.\nTheir game is told at once.\n\nA name that is neither is a mistake in the script: the call raises an error that names the\nclosest one. A system the game cannot turn on yet (`robberies`, the place types whose places\nare not open yet) takes the value and changes nothing in the game until it can.\n\nThe rule is this resource's: when another resource sets the same name for this player, the later\ncall wins, and when one takes its rule back or stops, the other's counts again. It keeps while\ntheir game reconnects and goes when they leave or the resource stops.",
           "params": [
             {
               "name": "name",
@@ -14579,7 +15858,7 @@
               "type": "boolean",
               "optional": true,
               "variadic": false,
-              "doc": "On or off; nil for the owner's setting."
+              "doc": "On or off; nil takes this resource's rule back."
             }
           ],
           "returns": [
@@ -14613,7 +15892,7 @@
             "server"
           ],
           "summary": "Whether a game system or place type is on in this player's game.",
-          "description": "What their game is told now: what a resource set for them with `player:SetGameSystem`, else the owner's setting. An unknown name raises an error, as for `SetGameSystem`.",
+          "description": "What their game is told now: the latest resource's rule for them (`player:SetGameSystem`), else the latest for their bucket (`bucket:SetGameSystem`), else the owner's setting. An unknown name raises an error, as for `SetGameSystem`.",
           "params": [
             {
               "name": "name",
@@ -15457,6 +16736,133 @@
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
         },
         {
+          "id": "ref:method/Player:SetAttributeRank",
+          "name": "SetAttributeRank",
+          "sides": [
+            "server"
+          ],
+          "summary": "Sets one of their character's attribute ranks; the server keeps it for this server only.",
+          "description": "An attribute is the game's number for one of the character's stats, 0 to 40, and its rank is 0 to\n100. The server keeps the rank under their portal account in its own world file\n(`db/world.sqlite`), so a player has other ranks on each server, and gives it back when they join\nagain. A player without an account has it for this visit only.\n\nTheir game is told at once, and again when they join, after each spawn it confirms and after a\nskin is made; it puts the rank on their character, trying again for up to 10 seconds until the\ngame reads it back. Attributes no resource set keep the game's own ranks.\n\nWhich number is which stat is the game's, and is not yet checked in the game: its character data\nsuggests 30 is the most health, 31 the most stamina and 33 the most focus. What a rank changes in\nplay, and whether the game's own scripts set one back, is not yet checked either.\n\nA number that is not whole or out of range raises, as it does when the server's database fails.",
+          "params": [
+            {
+              "name": "attribute",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The game's number for the attribute, 0 to 40."
+            },
+            {
+              "name": "rank",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "0 to 100."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:method/Player:GetAttributeRank",
+            "ref:method/Player:ClearAttributeRank"
+          ],
+          "examples": [
+            {
+              "title": "Give a player who finishes a training more stamina on this server",
+              "lua": "-- 31 looks like the most stamina in the game's data; not yet checked in the game.\nlocal STAMINA = 31\n\nCommand.Register('trained', function(player)\n    if not player then return end\n    -- From the rank this server set before; the first training sets 60.\n    local rank = player:GetAttributeRank(STAMINA)\n    player:SetAttributeRank(STAMINA, rank and math.min(rank + 10, 100) or 60)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:GetAttributeRank",
+          "name": "GetAttributeRank",
+          "sides": [
+            "server"
+          ],
+          "summary": "The rank this server keeps for one of their character's attributes; nil when it keeps none.",
+          "description": "What a resource set with `player:SetAttributeRank`, on this server. Nil means their character has\nthe game's own rank, which the server does not read. Nil once they left.",
+          "params": [
+            {
+              "name": "attribute",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The game's number for the attribute, 0 to 40."
+            }
+          ],
+          "returns": [
+            {
+              "type": "integer?",
+              "doc": "0 to 100."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print the stamina rank this server keeps for a player",
+              "lua": "Command.Register('stamina', function(player)\n    if not player then return end\n    print(player.Name, 'has', player:GetAttributeRank(31) or 'the game\\'s own', 'stamina rank')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:ClearAttributeRank",
+          "name": "ClearAttributeRank",
+          "sides": [
+            "server"
+          ],
+          "summary": "Gives one of their character's attributes back to the game's own rank.",
+          "description": "The server forgets the rank it kept for their account on this server, and their game puts the\nattribute back to the game's default at once. An attribute with no kept rank is left as it is.",
+          "params": [
+            {
+              "name": "attribute",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The game's number for the attribute, 0 to 40."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Give a player's stamina back to the game's own",
+              "lua": "Command.Register('untrain', function(player)\n    if not player then return end\n    player:ClearAttributeRank(31)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
           "id": "ref:method/Player:PlayAnimation",
           "name": "PlayAnimation",
           "sides": [
@@ -15818,17 +17224,55 @@
           "defined_in": "crates/romevi-script/src/api/notice.api.toml"
         },
         {
+          "id": "ref:method/Player:TakePhoto",
+          "name": "TakePhoto",
+          "sides": [
+            "server"
+          ],
+          "summary": "A photo of the player's game, as a PNG; only while the player shares screenshots with this server.",
+          "description": "`screenshots` is a permission of the player's ROME VI profile, decided like the profile's other\nfields: every call asks the player's decision first, as `player:GetProfile('screenshots')` does.\nA player who has not decided yet is asked in their launcher and in their game (two minutes to\nanswer); a player who refuses, or has no ROME VI account, gets no photo taken.\n\nOnce it is shared, the player's game takes the frame as the game drew it, before any page or menu\nof the server's or of ROME VI's is drawn on it, scaled down to at most `width` pixels wide. The\npromise resolves with a `Photo`. It rejects with why: `the player does not share screenshots with\nthis server`, the portal could not be reached, the game could not read its frame (an HDR\npicture), or the game did not send the photo within 30 seconds.\n\nThe photo is personal data: what is on the player's screen. Keep it only as long as your server\nneeds it.",
+          "params": [
+            {
+              "name": "width",
+              "type": "integer?",
+              "optional": false,
+              "variadic": false,
+              "doc": "The widest the photo is, 64 to 1280 pixels; 640 when left out. A wider frame is scaled down to fit."
+            }
+          ],
+          "returns": [
+            {
+              "type": "Promise",
+              "doc": "Resolves with a `Photo`."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:method/Player:GetProfile",
+            "ref:shape/Photo"
+          ],
+          "examples": [
+            {
+              "title": "Take a small photo of a player's game for a report",
+              "lua": "Command.Register('photo', function(_, args)\n    local player = Player.Get(args[1])\n    if not player then return 'No such player' end\n    local ok, photo = pcall(function() return player:TakePhoto(320):Await() end)\n    if not ok then return 'No photo of ' .. player.Name .. ': ' .. tostring(photo) end\n    return ('A photo of %s: %d by %d, %d bytes'):format(player.Name, photo.width, photo.height, #photo.png)\nend, { restricted = true, params = { { name = 'id', type = 'integer' } } })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/photo.api.toml"
+        },
+        {
           "id": "ref:method/Player:GetProfile",
           "name": "GetProfile",
           "sides": [
             "server"
           ],
           "summary": "Asks the portal for some fields of the player's ROME VI profile; the player decides what this server gets.",
-          "description": "The fields are `avatar` (an `https://` address of their picture), `username`, `nickname`, `email`\nand `about`. The values come from the ROME VI portal, never from the player's PC. The player\ndecides field by field for this server: a field they have not decided yet is asked in their\nlauncher and in their game, at most once per field in a play session, and they have two minutes\nto answer; a field they do not answer is refused. A shared field they left empty is `''`, and\n`email` is shared only while it is verified on the portal.\n\nThe promise resolves with a `Profile`. A player without a ROME VI account, or a server without a\nlicense, gets every field refused at once. The promise rejects only when the portal cannot be\nreached. A name that is not a field is an error in the script.",
+          "description": "The fields are `avatar` (an `https://` address of their picture), `username`, `nickname`, `email`\nand `about`, and the permission `screenshots` (shared, it is `''`: `player:TakePhoto` may take\nphotos of the player's game). The values come from the ROME VI portal, never from the player's\nPC.\n\nEvery server gets a player's `avatar`, `username` and `nickname`: the player cannot refuse them,\nand they are answered at once. A player who chose no nickname, or has no picture, has `''`.\n\nThe player decides the other fields for this server: a field they have not decided yet is asked\nin their launcher and in their game, at most once per field in a play session, and they have two\nminutes to answer; a field they do not answer is refused. A shared field they left empty is `''`,\nand `email` is shared only while it is verified on the portal.\n\nThe promise resolves with a `Profile`. A player without a ROME VI account, or a server without a\nlicense, gets every field refused at once. The promise rejects only when the portal cannot be\nreached. A name that is not a field is an error in the script.",
           "params": [
             {
               "name": "fields",
-              "type": "('avatar'|'username'|'nickname'|'email'|'about')[]",
+              "type": "('avatar'|'username'|'nickname'|'email'|'about'|'screenshots')[]",
               "optional": false,
               "variadic": false,
               "doc": "The fields wanted; one name alone is taken too."
@@ -15856,6 +17300,74 @@
         }
       ],
       "hooks": [
+        {
+          "id": "ref:hook/Player.OnConnecting",
+          "name": "OnConnecting",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "arrival",
+              "type": "Arrival",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": true,
+          "summary": "A player's game asked to join and passed the server's own checks.",
+          "description": "Asks: returning `false` or `Event.Cancel()` before the first wait refuses them with the game's\nown words (`arrival:Refuse` gives yours). A handler that neither holds (`arrival:Hold`) nor\nrefuses before it first waits has allowed. The server's own checks come first: the key, the\nsign-in, the server's bans and the launcher. Heard again when a game whose seat was lost joins\nanew; not when it takes its seat back. Without a handler, players join as before.",
+          "since": null,
+          "see": [
+            "ref:class/Arrival",
+            "ref:hook/Player.OnConnectingEnded"
+          ],
+          "examples": [
+            {
+              "title": "Refuse players whose name is taken by a moderator",
+              "lua": "local reserved = { Admin = true, Moderator = true }\n\nPlayer.OnConnecting(function(arrival)\n    if reserved[arrival.Name] then\n        return arrival:Refuse('That name is reserved.')\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:hook/Player.OnConnectingEnded",
+          "name": "OnConnectingEnded",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "arrival",
+              "type": "Arrival",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "outcome",
+              "type": "'joined'|'refused'|'left'",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": false,
+          "summary": "A wait a resource held or refused is over.",
+          "description": "`'joined'` is heard just before `Player.OnJoining` (`arrival:GetPlayer()` gives the player),\n`'refused'` when a resource refused them, `'left'` when their game went away while held. Not\nheard for an arrival nobody held or refused.",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Log how each held wait ended",
+              "lua": "Player.OnConnectingEnded(function(arrival, outcome)\n    print(arrival.Name, 'connecting ended:', outcome)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
         {
           "id": "ref:hook/Player.OnJoining",
           "name": "OnJoining",
@@ -16018,6 +17530,85 @@
             {
               "title": "Respawn a player a few seconds after they die",
               "lua": "Player.OnDied(function(player, death)\n    Timer.After(5000, function()\n        player:Spawn(Vector3(-990.0, -2700.0, 20.0), 90.0)\n    end)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:hook/Player.OnCarried",
+          "name": "OnCarried",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "carrier",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "carried",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": false,
+          "summary": "A player picked another up (`player:Carry`).",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Announce a carry",
+              "lua": "Player.OnCarried(function(carrier, carried)\n    print(carrier.Name, 'picked up', carried.Name)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:hook/Player.OnCarryEnded",
+          "name": "OnCarryEnded",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "carrier",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "carried",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "reason",
+              "type": "'dropped'|'stopped'|'died'|'left'|'in-vehicle'|'bucket'|'teleported'|'too-far'",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": false,
+          "summary": "A carry ended.",
+          "description": "Heard also when either player left: their object's `Id`, `Name` and `Account` still read.",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Log why a carry ended",
+              "lua": "Player.OnCarryEnded(function(carrier, carried, reason)\n    print(carrier.Name, 'no longer carries', carried.Name, '(' .. reason .. ')')\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
@@ -16675,6 +18266,74 @@
             {
               "title": "Grey out the taxi app",
               "lua": "Player.OnSpawned(function(player)\n    player.Phone:SetAppEnabled('taxi', false)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/phone.api.toml"
+        },
+        {
+          "id": "ref:method/PlayerPhone:SetModel",
+          "name": "SetModel",
+          "sides": [
+            "server"
+          ],
+          "summary": "The phone this player takes out, kept by the server and shown to everyone; nil lets the game pick again.",
+          "description": "Without it, the game gives the player one of its phones and may pick another each time it comes\nout. With it, the player's game always gives them this one, and every other player sees the same\nphone in their hand. The server keeps it while the player is here; it goes back to the game's pick\nwhen this resource stops or another resource sets another. Raises when the model is not one of\n`Phone.GetModels()`.",
+          "params": [
+            {
+              "name": "model",
+              "type": "integer",
+              "optional": true,
+              "variadic": false,
+              "doc": "One of `Phone.GetModels()`."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Give every player the same phone when they spawn",
+              "lua": "local SILVER = Phone.GetModels()[4]\n\nPlayer.OnSpawned(function(player)\n    player.Phone:SetModel(SILVER)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/phone.api.toml"
+        },
+        {
+          "id": "ref:method/PlayerPhone:GetModel",
+          "name": "GetModel",
+          "sides": [
+            "server"
+          ],
+          "summary": "The phone the server keeps for this player; nil when the game picks it.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "integer?",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Tell a player whether the server keeps their phone",
+              "lua": "Command.Register('myphone', function(player)\n    if not player then return end\n    local model = player.Phone:GetModel()\n    player:Notify(model and string.format('Your phone: 0x%016x', model) or 'The game picks your phone.')\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/phone.api.toml"
@@ -20492,6 +22151,74 @@
           "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
         },
         {
+          "id": "ref:method/Vehicle:IsEmergency",
+          "name": "IsEmergency",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether it is an emergency vehicle, that traffic gives way to.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say whether the car you sit in is an emergency vehicle",
+              "lua": "Command.Register('isemergency', function(player)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if not vehicle then return end\n    player:Notify('Emergency: ' .. tostring(vehicle:IsEmergency()))\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:SetEmergency",
+          "name": "SetEmergency",
+          "sides": [
+            "server"
+          ],
+          "summary": "Makes it an emergency vehicle, that traffic gives way to, or an ordinary one.",
+          "description": "In every player's game, the game's own traffic pulls over or stops for an emergency vehicle as it\ndoes for a car with its siren on, whether or not its siren sounds: give it lights and a siren\nyourself if you want them seen and heard. The server keeps it: players who join later, a vehicle\nmade again in a player's game and one that changes hands keep giving way, until `false` or the\nvehicle is gone. Its radio, siren and lights stay as they are.",
+          "params": [
+            {
+              "name": "on",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Make traffic give way to the car you sit in, or stop",
+              "lua": "Command.Register('emergency', function(player)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if not vehicle then return end\n    vehicle:SetEmergency(not vehicle:IsEmergency())\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
           "id": "ref:method/Vehicle:Destroy",
           "name": "Destroy",
           "sides": [
@@ -23529,6 +25256,29 @@
       "defined_in": "crates/romevi-script/src/api/world.api.toml"
     },
     {
+      "id": "ref:shape/FilesEntry",
+      "name": "FilesEntry",
+      "summary": "One file of `Files.List`.",
+      "description": "",
+      "fields": [
+        {
+          "name": "name",
+          "type": "string",
+          "optional": false,
+          "doc": "Its whole name."
+        },
+        {
+          "name": "size",
+          "type": "integer",
+          "optional": false,
+          "doc": "Its size in bytes."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/files.api.toml"
+    },
+    {
       "id": "ref:shape/HttpRequestOptions",
       "name": "HttpRequestOptions",
       "summary": "What `Http.Request` sends.",
@@ -24381,6 +26131,35 @@
       "defined_in": "crates/romevi-script/src/api/phoneparts.api.toml"
     },
     {
+      "id": "ref:shape/Photo",
+      "name": "Photo",
+      "summary": "What `player:TakePhoto` gets: the photo's size and its PNG file.",
+      "description": "",
+      "fields": [
+        {
+          "name": "width",
+          "type": "integer",
+          "optional": false,
+          "doc": "Its width in pixels."
+        },
+        {
+          "name": "height",
+          "type": "integer",
+          "optional": false,
+          "doc": "Its height in pixels."
+        },
+        {
+          "name": "png",
+          "type": "string",
+          "optional": false,
+          "doc": "The PNG file's bytes, at most 4 MiB."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/photo.api.toml"
+    },
+    {
       "id": "ref:shape/PlayerAnimationOptions",
       "name": "PlayerAnimationOptions",
       "summary": "What `player:PlayAnimation` takes.",
@@ -25125,9 +26904,21 @@
       "defined_in": "crates/romevi-script/src/api/class.api.toml"
     },
     {
+      "id": "ref:reason/full",
+      "name": "full",
+      "summary": "The server has no room: no free seat (`sv_maxclients`), or as many players held while they connect as `sv_connecting_max` allows.",
+      "defined_in": "crates/romevi-script/src/api/class.api.toml"
+    },
+    {
       "id": "ref:reason/gone",
       "name": "gone",
       "summary": "The object no longer exists: the player left, or the entity was deleted.",
+      "defined_in": "crates/romevi-script/src/api/class.api.toml"
+    },
+    {
+      "id": "ref:reason/in-vehicle",
+      "name": "in-vehicle",
+      "summary": "The player sits in a vehicle.",
       "defined_in": "crates/romevi-script/src/api/class.api.toml"
     },
     {
@@ -27008,6 +28799,23 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/clone_key_prompt",
+      "name": "clone_key_prompt",
+      "summary": "The game's own prompt for cloning a key, in every player's game. Off: the game's action behind it is switched off.",
+      "description": "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set clone_key_prompt \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/clothing_shops",
       "name": "clothing_shops",
       "summary": "Clothing stores in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update.",
@@ -27056,6 +28864,26 @@
       "status": "active",
       "example": "set collectibles \"off\"",
       "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/combat_roll",
+      "name": "combat_roll",
+      "summary": "A dodge roll the game itself does not have. Off by default. On: a player who presses Jump while aiming rolls the way they move (or face), their aim kept, and the other players see them tumble.",
+      "description": "The roll is a short glide of about a second. It stops at walls, glass, cars and people, at a step higher than 0.45 m, a drop deeper than 0.7 m and wherever the ground is not known, and a hit ends it. It needs `body_poses` on (the default): the tumble is the player's own pose, which the others see with the rest of it. A player's game learns its character's bones first, so Jump stays a jump for a few seconds after they join or change their look.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "off",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set combat_roll \"on\"",
+      "see": [
+        "ref:setting/body_poses",
+        "ref:method/Player:SetGameSystem"
+      ],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
@@ -27124,6 +28952,79 @@
       "status": "active",
       "example": "set emote_wheel \"off\"",
       "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/files_max_count",
+      "name": "files_max_count",
+      "summary": "The most files one resource may keep with `Files`.",
+      "description": "1 to 10000: each write counts the resource's files.",
+      "type": "whole",
+      "takes": "a whole number from 1 to 10000 files",
+      "range": {
+        "min": 1.0,
+        "max": 10000.0,
+        "unit": "files"
+      },
+      "default": "1000",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set files_max_count \"1000\"",
+      "see": [
+        "ref:class/Files",
+        "ref:setting/files_max_resource_mb"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/files_max_file_mb",
+      "name": "files_max_file_mb",
+      "summary": "The largest file a resource may keep with `Files`, in MiB.",
+      "description": "1 to 8: a file is read whole into the resource's scripts, which have 16 MiB of memory.",
+      "type": "whole",
+      "takes": "a whole number from 1 to 8 MiB",
+      "range": {
+        "min": 1.0,
+        "max": 8.0,
+        "unit": "MiB"
+      },
+      "default": "4",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set files_max_file_mb \"4\"",
+      "see": [
+        "ref:class/Files",
+        "ref:setting/files_max_resource_mb",
+        "ref:setting/files_max_count"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/files_max_resource_mb",
+      "name": "files_max_resource_mb",
+      "summary": "The most one resource may keep with `Files`, every file together, in MiB.",
+      "description": "A write that would go over it raises in the resource's script and changes nothing.",
+      "type": "whole",
+      "takes": "a whole number from 1 to 65536 MiB",
+      "range": {
+        "min": 1.0,
+        "max": 65536.0,
+        "unit": "MiB"
+      },
+      "default": "256",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set files_max_resource_mb \"256\"",
+      "see": [
+        "ref:class/Files",
+        "ref:setting/files_max_file_mb"
+      ],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
@@ -27212,6 +29113,40 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/hail_prompt",
+      "name": "hail_prompt",
+      "summary": "The game's own prompt for hailing someone, in every player's game. Off: the game's action behind it is switched off.",
+      "description": "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set hail_prompt \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/hand_over_weapon_prompt",
+      "name": "hand_over_weapon_prompt",
+      "summary": "The game's own prompt for handing a weapon over, in every player's game. Off: the game's action behind it is switched off.",
+      "description": "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set hand_over_weapon_prompt \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/hit_rewind_ms",
       "name": "hit_rewind_ms",
       "summary": "How far back a shot is judged against where its target was, in milliseconds, so a shooter on a slow connection is not punished within that.",
@@ -27229,6 +29164,23 @@
       "convar": true,
       "status": "active",
       "example": "set hit_rewind_ms \"200\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/hold_hands_prompt",
+      "name": "hold_hands_prompt",
+      "summary": "The game's own prompt for holding hands, in every player's game. Off: the game's action behind it is switched off.",
+      "description": "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set hold_hands_prompt \"off\"",
       "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
@@ -27330,6 +29282,23 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/lift_prompt",
+      "name": "lift_prompt",
+      "summary": "The game's own prompt for lifting someone, in every player's game. Off: the game's action behind it is switched off.",
+      "description": "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set lift_prompt \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/liquor_stores",
       "name": "liquor_stores",
       "summary": "Liquor stores in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update.",
@@ -27343,6 +29312,23 @@
       "convar": true,
       "status": "active",
       "example": "set liquor_stores \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/loot_prompt",
+      "name": "loot_prompt",
+      "summary": "The game's own prompt for looting, in every player's game. Off: the game's action behind it is switched off.",
+      "description": "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set loot_prompt \"off\"",
       "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
@@ -27517,6 +29503,23 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/order_food_prompt",
+      "name": "order_food_prompt",
+      "summary": "The game's own prompt for ordering food, in every player's game. Off: the game's action behind it is switched off.",
+      "description": "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set order_food_prompt \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/pawn_shops",
       "name": "pawn_shops",
       "summary": "Pawn shops in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update.",
@@ -27568,6 +29571,23 @@
       "convar": true,
       "status": "active",
       "example": "set ped_dead_remove_seconds \"60\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/personal_vehicles",
+      "name": "personal_vehicles",
+      "summary": "The game's own personal vehicles in every player's game. Off: the game holds its personal-vehicle system, as it holds the cash machines when `atms` is off.",
+      "description": "What holding it takes away in free roam needs checking in the game. The game's own prompts to call, find and tow one and a trunk's loadout are switches of their own: `vehicle_call_prompt` and `trunk_prompt`.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set personal_vehicles \"off\"",
       "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
@@ -27889,6 +29909,57 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/photo_studio_prompt",
+      "name": "photo_studio_prompt",
+      "summary": "The game's own prompt for the photo studio, in every player's game. Off: the game's action behind it is switched off.",
+      "description": "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set photo_studio_prompt \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/pick_lock_prompt",
+      "name": "pick_lock_prompt",
+      "summary": "The game's own prompt for picking a lock, in every player's game. Off: the game's action behind it is switched off.",
+      "description": "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set pick_lock_prompt \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/pickup_prompt",
+      "name": "pickup_prompt",
+      "summary": "The game's own prompt for picking things up, in every player's game. Off: the game's action behind it is switched off.",
+      "description": "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set pickup_prompt \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/police",
       "name": "police",
       "summary": "The game's wanted level and police chases. Off (the default): no player is ever wanted. On: each player's game runs its own police, which is not shared with the other players.",
@@ -28059,6 +30130,23 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/rentals",
+      "name": "rentals",
+      "summary": "The game's own scooter rentals in every player's game. Off: each game keeps the game's rentals held, so their icons leave the map and the game's cash is not spent on them.",
+      "description": "The game's story holds the rentals and free roam never releases them, so on (the default) each game releases them as it releases the other places. Off, each game holds them itself as well. Whether a held rental only loses its icon or also cannot be used needs checking in the game.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set rentals \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/require_launcher",
       "name": "require_launcher",
       "summary": "No longer a setting: the server stops at start if server.cfg has it.",
@@ -28173,6 +30261,57 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/restrain_prompt",
+      "name": "restrain_prompt",
+      "summary": "The game's own prompt for restraining someone, in every player's game. Off: the game's action behind it is switched off.",
+      "description": "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set restrain_prompt \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/revive_prompt",
+      "name": "revive_prompt",
+      "summary": "The game's own prompt for reviving someone, in every player's game. Off: the game's action behind it is switched off.",
+      "description": "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set revive_prompt \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/rob_prompt",
+      "name": "rob_prompt",
+      "summary": "The game's own prompt for robbing someone, in every player's game. Off: the game's action behind it is switched off.",
+      "description": "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set rob_prompt \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/robberies",
       "name": "robberies",
       "summary": "The game's own robberies (cash machines, stores, armored cars and the like) in every player's game. Off by default. Not yet active: it takes effect when the game's robberies can run on a server in a later update.",
@@ -28244,6 +30383,40 @@
       "convar": false,
       "status": "refused",
       "example": "set script_database \"db/framework.sqlite\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/seat_rest_prompt",
+      "name": "seat_rest_prompt",
+      "summary": "The game's own prompt for resting on a bench or a seat, in every player's game. Off: the game's action behind it is switched off.",
+      "description": "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set seat_rest_prompt \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/security_system_prompt",
+      "name": "security_system_prompt",
+      "summary": "The game's own prompt for a security system, in every player's game. Off: the game's action behind it is switched off.",
+      "description": "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set security_system_prompt \"off\"",
       "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
@@ -28425,6 +30598,23 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/surrender_prompt",
+      "name": "surrender_prompt",
+      "summary": "The game's own prompt for surrendering, in every player's game. Off: the game's action behind it is switched off.",
+      "description": "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set surrender_prompt \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/sv_autoupdate",
       "name": "sv_autoupdate",
       "summary": "Whether the server installs newer builds of its channel by itself.",
@@ -28477,6 +30667,27 @@
       "convar": false,
       "status": "ignored",
       "example": "set sv_banner \"banner.png\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/sv_connecting_max",
+      "name": "sv_connecting_max",
+      "summary": "The most players resources may hold while they connect (a check, a queue).",
+      "description": "A player a resource holds (`arrival:Hold`) takes no slot of `sv_maxclients`, so a queue can hold\nmore players than the server has slots. One more than this is not held (`Hold` answers\n`false, 'full'`) and is decided by refusals alone. 0 turns holding off.",
+      "type": "whole",
+      "takes": "a whole number from 0 to 2048",
+      "range": {
+        "min": 0.0,
+        "max": 2048.0,
+        "unit": null
+      },
+      "default": "128",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set sv_connecting_max \"200\"",
       "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
@@ -28606,6 +30817,23 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/talk_prompt",
+      "name": "talk_prompt",
+      "summary": "The game's own prompt for talking to someone, in every player's game. Off: the game's action behind it is switched off.",
+      "description": "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set talk_prompt \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/tattoo_shops",
       "name": "tattoo_shops",
       "summary": "Tattoo parlours in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update.",
@@ -28640,6 +30868,57 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/tip_prompt",
+      "name": "tip_prompt",
+      "summary": "The game's own prompt for tipping, in every player's game. Off: the game's action behind it is switched off.",
+      "description": "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set tip_prompt \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/trunk_loot",
+      "name": "trunk_loot",
+      "summary": "The items the game stocks in cars' trunks in every player's game. Off: each car's stock trunk items are taken away, so players cannot pick up the game's own goods outside your server's economy.",
+      "description": "Each game empties every car it has, a few at a time, and keeps doing so as new cars appear. A trunk still opens and its prompt still shows. Emptying a car is for good: turned on again, the cars already emptied stay empty, and cars the game makes afterwards are stocked as usual.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set trunk_loot \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/trunk_prompt",
+      "name": "trunk_prompt",
+      "summary": "The game's own prompt for a trunk's loadout, its long guns and its storage, and stowing, removing and clearing what is in it, in every player's game. Off: the game's action behind it is switched off.",
+      "description": "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set trunk_prompt \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/vehicle_abandon_seconds",
       "name": "vehicle_abandon_seconds",
       "summary": "How long a vehicle nobody sits in, with no player within 300 m, stays before it leaves the world; 0 for ever.",
@@ -28660,6 +30939,23 @@
       "see": [
         "ref:method/Entity:SetLifetime"
       ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/vehicle_call_prompt",
+      "name": "vehicle_call_prompt",
+      "summary": "The game's own prompt for calling, finding and towing a personal vehicle, in every player's game. Off: the game's action behind it is switched off.",
+      "description": "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set vehicle_call_prompt \"off\"",
+      "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
@@ -28693,6 +30989,23 @@
       "convar": false,
       "status": "active",
       "example": "set voice_radius \"30\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/wasted_screen",
+      "name": "wasted_screen",
+      "summary": "The game's own Wasted screen in every player's game: its text and its red screen while the player is dead. Off: neither is shown, for a server with its own downed and respawn screens.",
+      "description": "While it is hidden the game's whole HUD phase is skipped, so the minimap, the wheels and the pause menu are not drawn either until the player lives again; the death sound and the camera stay. Not checked in the game yet.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set wasted_screen \"off\"",
       "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
@@ -28943,6 +31256,14 @@
       "setting": "ref:setting/character_wheel"
     },
     {
+      "id": "ref:convar/clone_key_prompt",
+      "name": "clone_key_prompt",
+      "summary": "The game's own prompt for cloning a key, in every player's game. Off: the game's action behind it is switched off.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/clone_key_prompt"
+    },
+    {
       "id": "ref:convar/clothing_shops",
       "name": "clothing_shops",
       "summary": "Clothing stores in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update.",
@@ -28967,6 +31288,14 @@
       "setting": "ref:setting/collectibles"
     },
     {
+      "id": "ref:convar/combat_roll",
+      "name": "combat_roll",
+      "summary": "A dodge roll the game itself does not have. Off by default. On: a player who presses Jump while aiming rolls the way they move (or face), their aim kept, and the other players see them tumble.",
+      "type": "switch",
+      "default": "off",
+      "setting": "ref:setting/combat_roll"
+    },
+    {
       "id": "ref:convar/convenience_stores",
       "name": "convenience_stores",
       "summary": "Convenience stores in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update.",
@@ -28981,6 +31310,30 @@
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/emote_wheel"
+    },
+    {
+      "id": "ref:convar/files_max_count",
+      "name": "files_max_count",
+      "summary": "The most files one resource may keep with `Files`.",
+      "type": "whole",
+      "default": "1000",
+      "setting": "ref:setting/files_max_count"
+    },
+    {
+      "id": "ref:convar/files_max_file_mb",
+      "name": "files_max_file_mb",
+      "summary": "The largest file a resource may keep with `Files`, in MiB.",
+      "type": "whole",
+      "default": "4",
+      "setting": "ref:setting/files_max_file_mb"
+    },
+    {
+      "id": "ref:convar/files_max_resource_mb",
+      "name": "files_max_resource_mb",
+      "summary": "The most one resource may keep with `Files`, every file together, in MiB.",
+      "type": "whole",
+      "default": "256",
+      "setting": "ref:setting/files_max_resource_mb"
     },
     {
       "id": "ref:convar/garages",
@@ -29007,12 +31360,36 @@
       "setting": "ref:setting/gun_shops"
     },
     {
+      "id": "ref:convar/hail_prompt",
+      "name": "hail_prompt",
+      "summary": "The game's own prompt for hailing someone, in every player's game. Off: the game's action behind it is switched off.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/hail_prompt"
+    },
+    {
+      "id": "ref:convar/hand_over_weapon_prompt",
+      "name": "hand_over_weapon_prompt",
+      "summary": "The game's own prompt for handing a weapon over, in every player's game. Off: the game's action behind it is switched off.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/hand_over_weapon_prompt"
+    },
+    {
       "id": "ref:convar/hit_rewind_ms",
       "name": "hit_rewind_ms",
       "summary": "How far back a shot is judged against where its target was, in milliseconds, so a shooter on a slow connection is not punished within that.",
       "type": "whole",
       "default": "200",
       "setting": "ref:setting/hit_rewind_ms"
+    },
+    {
+      "id": "ref:convar/hold_hands_prompt",
+      "name": "hold_hands_prompt",
+      "summary": "The game's own prompt for holding hands, in every player's game. Off: the game's action behind it is switched off.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/hold_hands_prompt"
     },
     {
       "id": "ref:convar/interaction_limit",
@@ -29039,12 +31416,28 @@
       "setting": "ref:setting/jewelry_stores"
     },
     {
+      "id": "ref:convar/lift_prompt",
+      "name": "lift_prompt",
+      "summary": "The game's own prompt for lifting someone, in every player's game. Off: the game's action behind it is switched off.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/lift_prompt"
+    },
+    {
       "id": "ref:convar/liquor_stores",
       "name": "liquor_stores",
       "summary": "Liquor stores in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update.",
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/liquor_stores"
+    },
+    {
+      "id": "ref:convar/loot_prompt",
+      "name": "loot_prompt",
+      "summary": "The game's own prompt for looting, in every player's game. Off: the game's action behind it is switched off.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/loot_prompt"
     },
     {
       "id": "ref:convar/map_idle_entry",
@@ -29111,6 +31504,14 @@
       "setting": "ref:setting/name_plates"
     },
     {
+      "id": "ref:convar/order_food_prompt",
+      "name": "order_food_prompt",
+      "summary": "The game's own prompt for ordering food, in every player's game. Off: the game's action behind it is switched off.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/order_food_prompt"
+    },
+    {
       "id": "ref:convar/pawn_shops",
       "name": "pawn_shops",
       "summary": "Pawn shops in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update.",
@@ -29133,6 +31534,14 @@
       "type": "whole",
       "default": "60",
       "setting": "ref:setting/ped_dead_remove_seconds"
+    },
+    {
+      "id": "ref:convar/personal_vehicles",
+      "name": "personal_vehicles",
+      "summary": "The game's own personal vehicles in every player's game. Off: the game holds its personal-vehicle system, as it holds the cash machines when `atms` is off.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/personal_vehicles"
     },
     {
       "id": "ref:convar/phone",
@@ -29271,6 +31680,30 @@
       "setting": "ref:setting/photo_ops"
     },
     {
+      "id": "ref:convar/photo_studio_prompt",
+      "name": "photo_studio_prompt",
+      "summary": "The game's own prompt for the photo studio, in every player's game. Off: the game's action behind it is switched off.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/photo_studio_prompt"
+    },
+    {
+      "id": "ref:convar/pick_lock_prompt",
+      "name": "pick_lock_prompt",
+      "summary": "The game's own prompt for picking a lock, in every player's game. Off: the game's action behind it is switched off.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/pick_lock_prompt"
+    },
+    {
+      "id": "ref:convar/pickup_prompt",
+      "name": "pickup_prompt",
+      "summary": "The game's own prompt for picking things up, in every player's game. Off: the game's action behind it is switched off.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/pickup_prompt"
+    },
+    {
       "id": "ref:convar/police",
       "name": "police",
       "summary": "The game's wanted level and police chases. Off (the default): no player is ever wanted. On: each player's game runs its own police, which is not shared with the other players.",
@@ -29327,6 +31760,14 @@
       "setting": "ref:setting/real_estate"
     },
     {
+      "id": "ref:convar/rentals",
+      "name": "rentals",
+      "summary": "The game's own scooter rentals in every player's game. Off: each game keeps the game's rentals held, so their icons leave the map and the game's cash is not spent on them.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/rentals"
+    },
+    {
       "id": "ref:convar/resource_entity_limit",
       "name": "resource_entity_limit",
       "summary": "How many vehicles, peds and objects one resource may have at once.",
@@ -29359,6 +31800,30 @@
       "setting": "ref:setting/restaurants"
     },
     {
+      "id": "ref:convar/restrain_prompt",
+      "name": "restrain_prompt",
+      "summary": "The game's own prompt for restraining someone, in every player's game. Off: the game's action behind it is switched off.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/restrain_prompt"
+    },
+    {
+      "id": "ref:convar/revive_prompt",
+      "name": "revive_prompt",
+      "summary": "The game's own prompt for reviving someone, in every player's game. Off: the game's action behind it is switched off.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/revive_prompt"
+    },
+    {
+      "id": "ref:convar/rob_prompt",
+      "name": "rob_prompt",
+      "summary": "The game's own prompt for robbing someone, in every player's game. Off: the game's action behind it is switched off.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/rob_prompt"
+    },
+    {
       "id": "ref:convar/robberies",
       "name": "robberies",
       "summary": "The game's own robberies (cash machines, stores, armored cars and the like) in every player's game. Off by default. Not yet active: it takes effect when the game's robberies can run on a server in a later update.",
@@ -29381,6 +31846,22 @@
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/safehouses"
+    },
+    {
+      "id": "ref:convar/seat_rest_prompt",
+      "name": "seat_rest_prompt",
+      "summary": "The game's own prompt for resting on a bench or a seat, in every player's game. Off: the game's action behind it is switched off.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/seat_rest_prompt"
+    },
+    {
+      "id": "ref:convar/security_system_prompt",
+      "name": "security_system_prompt",
+      "summary": "The game's own prompt for a security system, in every player's game. Off: the game's action behind it is switched off.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/security_system_prompt"
     },
     {
       "id": "ref:convar/stamina",
@@ -29447,6 +31928,30 @@
       "setting": "ref:setting/stunt_jumps"
     },
     {
+      "id": "ref:convar/surrender_prompt",
+      "name": "surrender_prompt",
+      "summary": "The game's own prompt for surrendering, in every player's game. Off: the game's action behind it is switched off.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/surrender_prompt"
+    },
+    {
+      "id": "ref:convar/sv_connecting_max",
+      "name": "sv_connecting_max",
+      "summary": "The most players resources may hold while they connect (a check, a queue).",
+      "type": "whole",
+      "default": "128",
+      "setting": "ref:setting/sv_connecting_max"
+    },
+    {
+      "id": "ref:convar/talk_prompt",
+      "name": "talk_prompt",
+      "summary": "The game's own prompt for talking to someone, in every player's game. Off: the game's action behind it is switched off.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/talk_prompt"
+    },
+    {
       "id": "ref:convar/tattoo_shops",
       "name": "tattoo_shops",
       "summary": "Tattoo parlours in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update.",
@@ -29463,12 +31968,52 @@
       "setting": "ref:setting/telemetry"
     },
     {
+      "id": "ref:convar/tip_prompt",
+      "name": "tip_prompt",
+      "summary": "The game's own prompt for tipping, in every player's game. Off: the game's action behind it is switched off.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/tip_prompt"
+    },
+    {
+      "id": "ref:convar/trunk_loot",
+      "name": "trunk_loot",
+      "summary": "The items the game stocks in cars' trunks in every player's game. Off: each car's stock trunk items are taken away, so players cannot pick up the game's own goods outside your server's economy.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/trunk_loot"
+    },
+    {
+      "id": "ref:convar/trunk_prompt",
+      "name": "trunk_prompt",
+      "summary": "The game's own prompt for a trunk's loadout, its long guns and its storage, and stowing, removing and clearing what is in it, in every player's game. Off: the game's action behind it is switched off.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/trunk_prompt"
+    },
+    {
       "id": "ref:convar/vehicle_abandon_seconds",
       "name": "vehicle_abandon_seconds",
       "summary": "How long a vehicle nobody sits in, with no player within 300 m, stays before it leaves the world; 0 for ever.",
       "type": "whole",
       "default": "600",
       "setting": "ref:setting/vehicle_abandon_seconds"
+    },
+    {
+      "id": "ref:convar/vehicle_call_prompt",
+      "name": "vehicle_call_prompt",
+      "summary": "The game's own prompt for calling, finding and towing a personal vehicle, in every player's game. Off: the game's action behind it is switched off.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/vehicle_call_prompt"
+    },
+    {
+      "id": "ref:convar/wasted_screen",
+      "name": "wasted_screen",
+      "summary": "The game's own Wasted screen in every player's game: its text and its red screen while the player is dead. Off: neither is shown, for a server with its own downed and respawn screens.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/wasted_screen"
     },
     {
       "id": "ref:convar/weapon_wheel",
@@ -109713,6 +112258,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may give it only the player's own person: the game faults when asked about anyone else.",
         "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
         "examples": []
@@ -110460,6 +113006,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may give it only the player's own person: the game faults when asked about anyone else.",
         "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
         "examples": [

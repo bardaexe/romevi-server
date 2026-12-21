@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! A player's sit (protocol 26): the seat the game has them in, a bench or a chair, or another
+//! A player's sit (protocol 27): the seat the game has them in, a bench or a chair, or another
 //! of the game's scenario points (a rail they lean on), so the other games sit their stand-in
 //! there too instead of floating it over the seat with the body pose alone.
 //!

@@ -266,7 +266,7 @@ of it goes through the game's script events.
 
 The join is ROME VI's own too, on the control stream: the game writes `JOIN <version> guest
 <name> <key> [ticket] [lease]`; the server answers `JOINED <id> <token>` or `ERROR <word> [text]`.
-Since protocol 29, while a resource holds the join (`Player.OnConnecting`), the server writes
+Since protocol 27, while a resource holds the join (`Player.OnConnecting`), the server writes
 `HELD <progress> <message>` lines first (progress in thousandths, or `-` for no bar; the
 message percent-escaped to the line's end) when the hold begins, when what it shows changes, and
 every 5 s unchanged, which keeps the stream alive and tells the server when the game left. A

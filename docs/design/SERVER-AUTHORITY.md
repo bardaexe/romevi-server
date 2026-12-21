@@ -149,7 +149,7 @@ this build).
    applies the resources' rules: **weapon damage and friendly fire** can be set by resources
    (safe zones were part of phase 1 and were later removed). The game never names an amount.
 4. The server lowers the armour and health it holds (the armour takes the hit first, until it
-   is empty: protocol 26) and orders the victim's game to apply both. At zero health it
+   is empty: protocol 27) and orders the victim's game to apply both. At zero health it
    declares the death, orders it, and tells resources who killed whom with what.
 5. Coming back is `SpawnPlayer` only, which already needs the game's one-time token.
 
