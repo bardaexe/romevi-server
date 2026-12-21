@@ -6,7 +6,10 @@ use std::time::{Duration, Instant};
 use romevi_session::entity::{Kind, status};
 
 use super::cover::{COPY_WAIT, Cleared, Clearing, Lane, Wait, covered, wait};
-use super::ghosts::{GHOST_FOR, GHOST_GAP, GHOST_SPEED, Watch, moving};
+use super::ghosts::{
+    Around, GHOST_FOR, GHOST_GAP, GHOST_SPEED, KEEP_CLEAR, Kept, Watch, anyone_boarding, kept,
+    moving,
+};
 
 const SIZE: f32 = 128.0;
 
@@ -75,7 +78,7 @@ fn only_a_real_speed_above_the_threshold_is_moving() {
 }
 
 /// Each `look`, one second apart from `from` to `to` (seconds after `start`): `cars` seen empty
-/// and moving near the player; what went as cars that drive themselves.
+/// and moving near the player; what went as cars that drive themselves, each deleted at once.
 fn looks(watch: &mut Watch, start: Instant, (from, to): (u64, u64), cars: &[u32]) -> Vec<u32> {
     (from..=to)
         .flat_map(|second| {
@@ -83,10 +86,101 @@ fn looks(watch: &mut Watch, start: Instant, (from, to): (u64, u64), cars: &[u32]
             for car in cars {
                 watch.empty_and_moving(*car, u128::from(*car), now);
             }
-            watch.ghosts(now)
+            let due = watch.ghosts(now);
+            for (handle, _) in &due {
+                watch.calm(*handle);
+            }
+            due
         })
         .map(|(handle, _)| handle)
         .collect()
+}
+
+/// A due car not dealt with stays due, the longest first; one deleted or kept starts again.
+#[test]
+fn a_due_car_not_dealt_with_stays_due_the_longest_first() {
+    let start = Instant::now();
+    let at = |second: u64| start + Duration::from_secs(second);
+    let mut watch = Watch::default();
+    let seen = |watch: &mut Watch, second: u64, cars: &[u32]| {
+        for car in cars {
+            watch.empty_and_moving(*car, u128::from(*car), at(second));
+        }
+        watch
+            .ghosts(at(second))
+            .into_iter()
+            .map(|(handle, _)| handle)
+            .collect::<Vec<u32>>()
+    };
+    for second in 0..2 {
+        assert!(seen(&mut watch, second, &[2]).is_empty());
+    }
+    for second in 2..6 {
+        assert!(seen(&mut watch, second, &[1, 2]).is_empty());
+    }
+    assert_eq!(seen(&mut watch, 6, &[1, 2]), [2]);
+    assert_eq!(
+        seen(&mut watch, 7, &[1, 2]),
+        [2],
+        "not dealt with: still due"
+    );
+    assert_eq!(seen(&mut watch, 8, &[1, 2]), [2, 1], "car 2 is due longest");
+    watch.calm(2);
+    assert_eq!(seen(&mut watch, 9, &[1, 2]), [1], "car 2 starts again");
+}
+
+/// Nothing holding on to a car: every read said so.
+fn clear() -> Around {
+    Around {
+        car: Some(true),
+        attached: Some(false),
+        towing: Some(false),
+        boarding: Some(false),
+        nearest_person: Some(f32::INFINITY),
+    }
+}
+
+/// One read changed from [`clear`].
+type Change = fn(&mut Around);
+
+/// Only a plain car nothing holds on to goes; a failed read keeps it.
+#[test]
+fn only_a_car_nothing_holds_on_to_is_deleted() {
+    assert_eq!(kept(&clear()), None);
+    let near = Around {
+        nearest_person: Some(KEEP_CLEAR + 0.5),
+        ..clear()
+    };
+    assert_eq!(kept(&near), None);
+    let cases: [(Change, Kept); 12] = [
+        (|a| a.car = None, Kept::NotACar),
+        (|a| a.car = Some(false), Kept::NotACar),
+        (|a| a.attached = None, Kept::Attached),
+        (|a| a.attached = Some(true), Kept::Attached),
+        (|a| a.towing = None, Kept::Towing),
+        (|a| a.towing = Some(true), Kept::Towing),
+        (|a| a.boarding = None, Kept::Boarding),
+        (|a| a.boarding = Some(true), Kept::Boarding),
+        (|a| a.nearest_person = None, Kept::PersonNear),
+        (|a| a.nearest_person = Some(KEEP_CLEAR), Kept::PersonNear),
+        (|a| a.nearest_person = Some(1.0), Kept::PersonNear),
+        (|a| a.nearest_person = Some(f32::NAN), Kept::PersonNear),
+    ];
+    for (change, why) in cases {
+        let mut around = clear();
+        change(&mut around);
+        assert_eq!(kept(&around), Some(why));
+    }
+}
+
+/// Anyone getting into anything near keeps the car; one failed read leaves it unread.
+#[test]
+fn anyone_boarding_anything_near_keeps_the_car() {
+    assert_eq!(anyone_boarding([]), Some(false));
+    assert_eq!(anyone_boarding([Some(false), Some(false)]), Some(false));
+    assert_eq!(anyone_boarding([Some(false), Some(true)]), Some(true));
+    assert_eq!(anyone_boarding([Some(false), None]), None);
+    assert_eq!(anyone_boarding([None, Some(true)]), None);
 }
 
 /// A car empty and moving near the player for GHOST_FOR in a row goes, once; one that stops, or

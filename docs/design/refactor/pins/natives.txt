@@ -162,6 +162,9 @@ src/world/streets/answers.rs::dealt: HAS_ENTITY_BEEN_DAMAGED_BY_ENTITY/4
 src/world/streets/appearance.rs::appearance: _GET_EQUIPPED_OUTFIT_FOR_PED GET_VEHICLE_DIRT_LEVEL
 src/world/streets/appearance.rs::put_on: _SET_PRESET_OUTFIT_FOR_PED/2 SET_VEHICLE_DIRT_LEVEL/2
 src/world/streets/deletions.rs::check_deletions: SET_ENTITY_AS_MISSION_ENTITY/3
+src/world/streets/holding.rs::is_a_car: GET_ENTITY_MODEL IS_THIS_MODEL_A_CAR/1
+src/world/streets/holding.rs::attached_to: GET_ENTITY_ATTACHED_TO
+src/world/streets/holding.rs::people_near: IS_PED_GETTING_INTO_A_VEHICLE/1
 src/world/streets/look.rs::value: IS_ENTITY_A_MISSION_ENTITY IS_PED_A_PLAYER
 src/world/streets/look.rs::occupants: GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS GET_PED_IN_VEHICLE_SEAT/2 IS_ENTITY_A_MISSION_ENTITY/1 IS_PED_A_PLAYER/1
 src/world/streets/look.rs::empty_and_moving: GET_ENTITY_SPEED

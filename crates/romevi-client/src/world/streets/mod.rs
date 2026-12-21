@@ -26,18 +26,25 @@
 //!   and the street does not empty while they come.
 //! - **Cars that drive themselves.** A car nobody sits in that moves is the game's traffic before
 //!   it got a driver: never proposed (the server refuses it as driverless), and deleted when it
-//!   stays so near the player ([`ghosts`]).
-//! - **Deleting.** A deletion is checked at the next census a second on: one still there is made
+//!   stays so near the player ([`ghosts`]): only a plain car nothing hangs on or hangs on, with
+//!   nobody close and nobody near getting into a vehicle ([`holding`]); one held is let be.
+//! - **Deleting.** No car is deleted where it is found to go: every one (an empty bucket's, a
+//!   double, a refusal, one accepted and never listed, a car that drives itself) is queued with
+//!   its people ([`leaving`]). It goes once it hangs on nothing, nothing hangs on it and nobody
+//!   near gets into a vehicle (and, for its first [`leaving::CLEAR_WAIT`], nobody is close), at
+//!   most [`leaving::LEAVING_PER_LOOK`] cars a look; one held stays queued (the game crashed when
+//!   a car was deleted while someone near was getting in). A pedestrian on foot goes at once.
+//!   A deletion is checked at the next census a second on: one still there is made
 //!   the framework's (`SET_ENTITY_AS_MISSION_ENTITY`) and deleted again; one still there after
 //!   that is left alone, and counted in the log. Nothing within [`tick::MAKING_REACH`] of a stand-in
 //!   or copy being made is dealt with (the game may have its entity before it is the
 //!   framework's), and a deletion that is the framework's own by its check is dropped.
 //! - **Answers.** The order `streetAnswer`: an accepted one becomes the copy of the shared entity
 //!   once the views list it (`vehicles::adopt`, `peds::adopt`), and from then on it is like any
-//!   copy. One refused by a resource (`SetStreetModelAllowed`, `romevi:streetEntity`) is deleted;
-//!   one refused as a double, as not this game's or over the limits is deleted once a copy stands
-//!   for it, as above (its people with a car); one refused for another reason stays this game's
-//!   own, and is not proposed again for a while. One the census no longer finds is forgotten.
+//!   copy. One refused by a resource (`SetStreetModelAllowed`, `romevi:streetEntity`) goes at
+//!   once (a car once nothing holds on to it); one refused as a double, as not this game's or
+//!   over the limits goes once a copy stands for it, as above (its people with a car); one
+//!   refused for another reason stays this game's own, and is not proposed again for a while. One the census no longer finds is forgotten.
 //! - **Lost copies.** A copy this game simulates that the game removed, or could not make, is
 //!   made again, and the server is told (`entity.lost`, `crate::game::making::lost`): another
 //!   game takes it over.
@@ -71,6 +78,8 @@ mod appearance;
 mod cover;
 mod deletions;
 mod ghosts;
+mod holding;
+mod leaving;
 mod look;
 mod orders;
 mod state;
@@ -78,6 +87,8 @@ mod tick;
 
 #[cfg(test)]
 mod cover_tests;
+#[cfg(test)]
+mod leaving_tests;
 #[cfg(test)]
 mod tests;
 
