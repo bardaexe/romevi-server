@@ -28,7 +28,7 @@
     "convars": 85,
     "globals": 2,
     "manifest": 12,
-    "members": 604,
+    "members": 605,
     "natives": 6829,
     "page": 4,
     "principals": 7,
@@ -17205,6 +17205,36 @@
             {
               "title": "Call an export of a resource named bank",
               "lua": "Command.Register('total', function()\n    local bank = Resource.Import('bank')\n    print(bank.add(2, 3))\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/resource.api.toml"
+        },
+        {
+          "id": "ref:function/Resource.GetCaller",
+          "name": "GetCaller",
+          "sides": [
+            "server"
+          ],
+          "summary": "The resource whose call or event the running thread runs for.",
+          "description": "In an export: the resource that called it (this resource's own name when it called its own\nexport through `Resource.Import`). In a handler of a resource's own event (`Event.On`): the\nresource that emitted it. In a function another resource passed and now calls back: the\nresource that calls it. Nil everywhere else: a hook of the server, a command, a timer, the top\nlevel.\n\nIt holds for the whole thread, after waits too. A thread made from there (`Thread.Create`, a\ntimer) has none: read it first and keep it.",
+          "params": [],
+          "returns": [
+            {
+              "type": "string?",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:function/Resource.Export",
+            "ref:function/Event.Emit"
+          ],
+          "examples": [
+            {
+              "title": "Let only one resource call an export",
+              "lua": "Resource.Export('payOut', function(account, amount)\n    if Resource.GetCaller() ~= 'jobs' then\n        error('payOut is for the jobs resource only', 2)\n    end\n    print('Paying', amount, 'to', account)\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/resource.api.toml"

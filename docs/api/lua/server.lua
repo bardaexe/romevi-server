@@ -7985,6 +7985,31 @@ function Resource.Export(name, fn) end
 ---@return table<string, function>
 function Resource.Import(resource) end
 
+---The resource whose call or event the running thread runs for.
+---
+---In an export: the resource that called it (this resource's own name when it called its own
+---export through `Resource.Import`). In a handler of a resource's own event (`Event.On`): the
+---resource that emitted it. In a function another resource passed and now calls back: the
+---resource that calls it. Nil everywhere else: a hook of the server, a command, a timer, the top
+---level.
+---
+---It holds for the whole thread, after waits too. A thread made from there (`Thread.Create`, a
+---timer) has none: read it first and keep it.
+---
+---**Let only one resource call an export**
+---```lua
+---Resource.Export('payOut', function(account, amount)
+---    if Resource.GetCaller() ~= 'jobs' then
+---        error('payOut is for the jobs resource only', 2)
+---    end
+---    print('Paying', amount, 'to', account)
+---end)
+---```
+---
+---See: ref:function/Resource.Export, ref:function/Event.Emit
+---@return string?
+function Resource.GetCaller() end
+
 ---Whether this resource (`resource.<name>`) is allowed an ACE object.
 ---
 ---**Print whether this resource may run the kick command**

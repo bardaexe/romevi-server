@@ -77,3 +77,14 @@ Command.Register('whoami', function()
     print('This resource is', Resource.Name)
 end)
 '''
+
+[["ref:function/Resource.GetCaller"]]
+title = "Let only one resource call an export"
+lua = '''
+Resource.Export('payOut', function(account, amount)
+    if Resource.GetCaller() ~= 'jobs' then
+        error('payOut is for the jobs resource only', 2)
+    end
+    print('Paying', amount, 'to', account)
+end)
+'''
