@@ -203,6 +203,8 @@ pub mod state;
 /// carries the armour left after the hit ([`order::Damage`]'s `armour`), and the game sets it.
 /// Protocol 27: a vehicle's detail carries a byte of flags after its radio
 /// ([`entity::vehicle_flag`]: an emergency vehicle that traffic gives way to).
+/// Protocol 27: the order `attributeRanks` ([`order::AttributeRanks`]) gives a game the
+/// character attribute ranks the server keeps for its player.
 /// Only a game and a server that are both 26 talk.
 pub const VERSION: &str = "26";
 pub mod datagram;

@@ -781,6 +781,38 @@ Player.OnSpawned(function(player)
 end)
 '''
 
+[["ref:method/Player:SetAttributeRank"]]
+title = "Give a player who finishes a training more stamina on this server"
+lua = '''
+-- 31 looks like the most stamina in the game's data; not yet checked in the game.
+local STAMINA = 31
+
+Command.Register('trained', function(player)
+    if not player then return end
+    -- From the rank this server set before; the first training sets 60.
+    local rank = player:GetAttributeRank(STAMINA)
+    player:SetAttributeRank(STAMINA, rank and math.min(rank + 10, 100) or 60)
+end)
+'''
+
+[["ref:method/Player:GetAttributeRank"]]
+title = "Print the stamina rank this server keeps for a player"
+lua = '''
+Command.Register('stamina', function(player)
+    if not player then return end
+    print(player.Name, 'has', player:GetAttributeRank(31) or 'the game\'s own', 'stamina rank')
+end)
+'''
+
+[["ref:method/Player:ClearAttributeRank"]]
+title = "Give a player's stamina back to the game's own"
+lua = '''
+Command.Register('untrain', function(player)
+    if not player then return end
+    player:ClearAttributeRank(31)
+end)
+'''
+
 [["ref:hook/Player.OnDataChanged"]]
 title = "Tell a player's page when their job changes"
 lua = '''

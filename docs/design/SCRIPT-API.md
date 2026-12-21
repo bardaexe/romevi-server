@@ -761,6 +761,9 @@ A player connected to the server. Server scripts only.
 | `player:SetWeaponAttachments(attachments)` | `boolean, reason?` | Replaces the attachments on the server's weapon; every game puts them on. `unarmed`. **New (protocol 21).** |
 | `player:GetWeaponAttachments()` | `integer[]` | Their hashes, in the order given. **New (protocol 21).** |
 | `player:GetWeapon()` | `integer?` | The hash of the weapon the server gave, or nil. **New.** |
+| `player:SetAttributeRank(attribute, rank)` | `boolean, reason?` | Sets one of their character's attribute ranks (the game's number for the stat, 0 to 40; a rank 0 to 100). Kept by this server for their portal account (never shared with other servers) and put on their character at once, at each join, spawn and skin, until the game reads it back (up to 10 seconds). Which number is which stat is not yet checked in the game. Out of range raises. `gone`. **New (protocol 26).** |
+| `player:GetAttributeRank(attribute)` | `integer?` | The rank this server keeps for it; nil for the game's own. **New.** |
+| `player:ClearAttributeRank(attribute)` | `boolean, reason?` | Forgets the kept rank; their game gives the attribute back its own rank. `gone`. **New.** |
 | `player:SetSkin(skin)` | `Promise` | Makes them a person of a model and its wardrobe's pieces (`variants`: a piece's colour key, protocol 23), in their game and for everyone; kept by this server for their portal account once made (never on the portal, never shared with other servers), and made again at their next join before the spawn. Resolves with `{made, missing}`; `gone`, `timeout`. **New (protocol 20).** |
 | `player:GetSkin()` | `Skin?` | The skin they have, or nil for the story character. **New.** |
 | `player:ClearSkin()` | `Promise` | Back to the story character; the kept skin is removed. **New.** |
