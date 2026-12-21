@@ -232,7 +232,18 @@ A resource creates a ped or an object on the server; it gets an id; the server a
 nearest player's game to simulate it (an object without physics needs nobody) and relays its
 state. Its health is the server's. Doors and gates are a state the server holds and sends to
 games in range. A pickup goes to the first player whose game reports taking it, and the
-server removes it for all. Map props (lamp posts, fences) are not shared.
+server removes it for all. Map props (lamp posts, fences) are not shared as entities.
+
+Objects of the map that players break or loot (a display case, a till) are shared as a state
+only: a game reports an object near its player that turned broken or looted, named by its model
+and its place; the server holds it per routing bucket (until `map_object_reset_seconds`, a
+resource's reset or a restart), tells the games within 150 m and every game that comes that
+near later, and each game gives its own copy the state with the game's natives. The order
+carries the state only, never a place: what moved stays where each game's physics left it. The
+game that reported is answered with what the server then holds; until that answer comes (at
+most 10 s), an order that lacks what its player just did was decided before the report, and it
+may add to the object but never puts it back under the player's eyes. Resources set,
+read and reset that state and hear each change (`World.OnMapObjectChanged`).
 
 ### 3.9 Clock and weather
 

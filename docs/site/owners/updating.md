@@ -138,7 +138,13 @@ nothing.
 
 ## What changed in this build
 
-This build speaks **protocol 21**. It adds blips' own names and colours on the map, and players
+This build speaks **protocol 40**. It shares the map's broken and looted objects: a display
+case a player smashes or a till they empty is broken and empty in every game near it, and a
+player who comes later finds it so. The server holds them for
+[`map_object_reset_seconds`](server-cfg.md#vehicles-and-entities) (30 minutes unless you set
+it), then they are whole again.
+
+Protocol 21 adds blips' own names and colours on the map, and players
 passing through each other where a resource says so. Protocol 20, the build before, adds the game
 systems to what the server tells every game:
 the phone, the weapon, emote and character wheels, the stunt jumps, the collectibles' and photo
@@ -175,8 +181,8 @@ not held up behind a lost packet; and resources can give players voice ranges an
 ([Voice](../developers/voice.md)). `set voice_radius` works as before and is the range of every
 player a resource gave none.
 
-Players need a game build made for protocol 21: a game of
-protocol 20 cannot join this server, and a protocol 21 game cannot join an older server. See
+Players need a game build made for protocol 40: a game of
+an older protocol cannot join this server, and a protocol 40 game cannot join an older server. See
 [Which games can join which servers](#which-games-can-join-which-servers).
 
 New for testing: a **development server** (`set development_mode on`) that runs on your own PC
@@ -194,7 +200,7 @@ Your files keep working:
   `set master_directory`, `sv_description` and the others): see
   [Lines that are gone](server-cfg.md#lines-that-are-gone).
 - Resources need no change: their Lua and their `manifest.lua` work as they are. Their
-  authors find the details in [Moving to protocol 21](../developers/migrating.md).
+  authors find the details in [Moving to protocol 40](../developers/migrating.md).
 - No database needs a reset.
 
 What changed for you is on the console. `server.cfg` and the console now share one list of
@@ -281,9 +287,9 @@ when it goes from Dev to Release.
 ## Which games can join which servers
 
 A game and a server talk only when both speak the same **protocol**: the version of the
-conversation between them. This server build speaks protocol 21, so it needs a game build of
-protocol 21 as well: protocol 20 games cannot join it, nor can this build's games join a protocol
-20 server. A game of another protocol, older or newer, is refused when it joins, and the player
+conversation between them. This server build speaks protocol 40, so it needs a game build of
+protocol 40 as well: games of an older protocol cannot join it, nor can this build's games join
+an older server. A game of another protocol, older or newer, is refused when it joins, and the player
 is told the protocol does not match.
 
 In practice:

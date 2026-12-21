@@ -1100,7 +1100,7 @@ The rules of fights: the server decides what every hit does.
 
 ### 3.11 `World`
 
-Explosions, projectiles and fire.
+Explosions, projectiles and fire; the map's broken and looted objects.
 
 | Function | Returns | Meaning |
 | --- | --- | --- |
@@ -1112,12 +1112,16 @@ Explosions, projectiles and fire.
 | `World.SetFireAllowed(allowed)` | `boolean` | Whether players' games may start fires. |
 | `World.AddNoBlastZone(name, position, radius)` | `boolean` | A sphere where no explosion or fire is taken. |
 | `World.RemoveNoBlastZone(name)` | `boolean` | Removes it. |
+| `World.GetMapObjects(position, radius, options?)` | `MapObject[]` | The map's objects the server holds as broken or looted within `radius` (up to 500 m), nearest first. `MapObject = { model, position, broken, looted }`; `options = { bucket }`. |
+| `World.SetMapObject(model, position, state, options?)` | `boolean` | Gives one object of the map `state = { broken, looted }` in every game near it; both false puts it back. |
+| `World.ResetMapObjects(position?, radius?, options?)` | `integer` | Puts back the held objects within a radius, or all of the bucket; how many. |
 
 | Hook | Handler | When |
 | --- | --- | --- |
 | `World.OnExplosion(fn)` | `fn(explosion)` | The server took an explosion. `explosion = { type, position, scale, owner, weapon, projectile, vehicle, reporter }`: `owner` the player blamed, `reporter` the player whose game reported it (nil when a resource made it), `projectile` true for a launch's detonation. |
 | `World.OnProjectile(fn)` | `fn(player, projectile)` | A player launched a rocket or threw a grenade. `projectile = { id, weapon, position, velocity }`. |
 | `World.OnFire(fn)` | `fn(fire)` | The server took a fire. `fire = { position, owner, player, vehicle, weapon, reporter }`: `player` the player set alight, nil for a fire on the ground. |
+| `World.OnMapObjectChanged(fn)` | `fn(object, player)` | An object of the map turned broken or looted, or was put back (both false). `object = { model, position, broken, looted, bucket }`; `player` the one whose game reported it, nil for a resource's call, a reset or the timer. |
 
 ### 3.12 `Streets`
 

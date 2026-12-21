@@ -1,17 +1,30 @@
 ---
-title: Moving to protocol 25
-description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24 and 25, and what stays the same.
+title: Moving to protocol 40
+description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25 and 40, and what stays the same.
 audience: developers
 order: 26
 section: Moving over
 ---
 
-# Moving to protocol 25
+# Moving to protocol 40
 
-This build of ROME VI speaks protocol 25. **Your manifests do not change, and your Lua changes
+This build of ROME VI speaks protocol 40. **Your manifests do not change, and your Lua changes
 only if it uses safe zones, a player's look or a vehicle's look** (see
 [Safe zones are gone](#safe-zones-are-gone), [Looks are now skins](#looks-are-now-skins) and
 [A vehicle's look is now its parts](#a-vehicles-look-is-now-its-parts)).
+
+## What protocol 40 adds
+
+The map's broken and looted objects. A display case a player smashes, or a till they empty, is
+broken and empty in every game near it, and a player who comes later finds it so. Resources read,
+set and put back those objects, and hear each change. Nothing you have stops working.
+
+| Where | What is new | What you do |
+| --- | --- | --- |
+| [`World.GetMapObjects`](ref:function/World.GetMapObjects), [`World.SetMapObject`](ref:function/World.SetMapObject), [`World.ResetMapObjects`](ref:function/World.ResetMapObjects) | New: the objects of the map the server holds as broken or looted, by bucket | Use them for robberies and the like ([Broken and looted map objects](map-objects.md)) |
+| [`World.OnMapObjectChanged`](ref:hook/World.OnMapObjectChanged) | New: heard for each change, with the player who made it | Pay or punish there |
+| `server.cfg` | [`map_object_reset_seconds`](ref:setting/map_object_reset_seconds): how long an object stays broken or looted | Nothing, unless 30 minutes does not suit you |
+| Protocol | 25 | 40. Players need a game build of protocol 40 |
 
 ## What protocol 25 adds
 

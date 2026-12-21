@@ -307,6 +307,18 @@ the wardrobe, for example) by adding to `romevi_session::Look` and these steps, 
   `Marker.OnEntered`/`OnLeft`. The game (`world/marks/`) keeps blips (`blips.rs`, at most 16
   made a frame) and the 16 nearest markers within 75 m (`markers.rs`, made with
   `_CREATE_MARKER` from an object built in `game.rs`).
+- **Broken and looted map objects (protocol 40).** `romevi_session::map_object` (`MapObject`:
+  model, position, state bits `BROKEN`/`LOOTED`; the packet `map.object`, the order
+  `mapObjects`). The server holds them per bucket in `world/objects/map.rs` (`MapObjects`: held
+  objects, who was told what, each player's report allowance); `world/rules/map_objects.rs`
+  takes a report, a resource's set or reset, and the upkeep from `take_sync` (expiry by
+  `map_object_reset_seconds`, games told as they come within 150 m). `romevi_game::map_objects`
+  reads the object pool (entry 4) without calling the game (`pools::each_live`): each live
+  object's place, archetype and the broken and looted bits. The game (`world/map_objects/`:
+  `orders.rs`, `watch.rs` pure behind the `Scene` trait, `game.rs`) looks every half second
+  within 25 m at the end of the objects' frame step, reports gained bits, and gives what the
+  server holds with `_DAMAGE_OBJECT_FRAGMENT_BY_INDEX`, `BREAK_ENTITY_GLASS`,
+  `_SET_ENTITY_FULLY_LOOTED` (state 0: `FIX_OBJECT_FRAGMENT` and un-looting).
 
 ## Sizes
 

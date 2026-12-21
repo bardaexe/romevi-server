@@ -226,6 +226,9 @@ Command.Register('barrier', function(player)
 end)
 ```
 
+The map's own objects (a display case, a till) are not `Object`s: what players break or loot of
+them is shared on its own, see [Broken and looted map objects](map-objects.md).
+
 ## Pickups
 
 A [`Pickup`](ref:class/Pickup) is an object a player takes by walking into it. What it gives is
