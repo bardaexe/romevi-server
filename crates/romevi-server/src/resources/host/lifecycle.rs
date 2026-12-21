@@ -97,6 +97,7 @@ impl Host {
             marks_maintained: None,
             phones,
             connections: BTreeMap::new(),
+            photos: BTreeMap::new(),
             answers: BTreeMap::new(),
             script_time: Default::default(),
             #[cfg(test)]

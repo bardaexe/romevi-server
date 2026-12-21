@@ -222,6 +222,12 @@ pub enum ToServer {
     /// `money_from_game`) and answers with the order `money`, made or refused.
     #[serde(rename = "money.moved")]
     MoneyMoved { cash: i64, bank: i64 },
+    /// A part of a photo the server asked for (`photo`, [`crate::photo`]), in order.
+    #[serde(rename = "photo.part")]
+    PhotoPart(crate::photo::Part),
+    /// The game could not take a photo the server asked for.
+    #[serde(rename = "photo.failed")]
+    PhotoFailed(crate::photo::Failed),
 }
 
 /// The most ambient entities one `street.propose` carries.

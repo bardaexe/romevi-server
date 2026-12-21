@@ -317,6 +317,12 @@
 ---@field title string Who it is with, 1 to 120 bytes.
 ---@field unread? integer Messages not read yet.
 
+---What `player:TakePhoto` gets: the photo's size and its PNG file.
+---@class Photo
+---@field width integer Its width in pixels.
+---@field height integer Its height in pixels.
+---@field png string The PNG file's bytes, at most 4 MiB.
+
 ---What `player:PlayAnimation` takes.
 ---@class PlayerAnimationOptions
 ---@field loop? boolean Repeat until stopped. False if left out.
@@ -548,6 +554,99 @@ function Dui_methods:AddQuad(name, options) end
 ---@param data any What to send.
 ---@return boolean # True.
 function Dui_methods:Send(data) end
+
+---Shows the DUI on the game phone's own screen from the next time the phone comes out, or gives the screen back.
+---
+---The DUI must be 512 by 1024 pixels (`Dui.Create(page, { width = 512, height = 1024 })`): the
+---phone's screen is twice as tall as it is wide, and the page fills it on every phone. While it is
+---on, the phone the player takes out shows the page in place of the game's own screen, and opening
+---an app on the hidden phone opens nothing. The page cannot be clicked: the in-game function passes
+---the keys on to it with `dui:Send` (`Key.WasPressed`). One DUI is on the phone at a time: another
+---of the same resource replaces it, while another resource's raises. `false`, deleting the DUI or the
+---end of its run gives the screen back from the next time the phone comes out. Raises when the DUI
+---was deleted or is another size. The phone's screen needs checking in the game.
+---
+---**Show a page on the phone's screen and pass the phone's keys on to it**
+---```lua
+---local phoneScreen = InGameFunction(function()
+---    local screen = Dui.Create('ui/phone.html', { width = 512, height = 1024 })
+---    screen:SetOnPhone(true)
+---    while true do
+---        for _, key in ipairs({ 'UP', 'DOWN', 'LEFT', 'RIGHT', 'RETURN', 'BACK' }) do
+---            if Key.WasPressed(key) then
+---                screen:Send({ key = key })
+---            end
+---        end
+---        Thread.Wait(0)
+---    end
+---end)
+---
+---Player.OnSpawned(function(player)
+---    phoneScreen:Run(player)
+---end)
+---```
+---@param on boolean True: on the phone's screen; false: off it.
+---@return boolean # True.
+function Dui_methods:SetOnPhone(on) end
+
+---Keeps one stock app of the phone selected under the DUI on the phone's screen, for the player to open with `dui:OpenPhoneApp`.
+---
+---Only while this DUI is on the phone's screen (`dui:SetOnPhone(true)`). The hidden home screen
+---under the page keeps `app` selected, so the stock app opens there, in the game, when the player
+---presses Enter after `dui:OpenPhoneApp`; until then it does not open. The stock camera under a
+---camera app of the resource's, say: the page shows its own buttons, and the player's Enter opens
+---the camera. `nil` keeps none. It goes when the DUI leaves the phone's screen. The stock app's
+---opening is heard on the server as `Phone.OnAppOpened` with its word. Raises when the DUI
+---was deleted or is not on the phone's screen, or `app` is not a stock app. Needs checking in the
+---game.
+---
+---**Keep the stock camera under a camera app on the phone's screen**
+---```lua
+---local cameraApp = InGameFunction(function()
+---    local screen = Dui.Create('ui/camera.html', { width = 512, height = 1024 })
+---    screen:SetOnPhone(true)
+---    screen:SetPhoneApp('camera')
+---    while true do
+---        -- The page says "E for the camera": the player's Enter after it opens the game's camera.
+---        if Key.WasPressed('E') then
+---            screen:OpenPhoneApp()
+---        end
+---        Thread.Wait(0)
+---    end
+---end)
+---
+---Player.OnSpawned(function(player)
+---    cameraApp:Run(player)
+---end)
+---```
+---@param app ('messages'|'vehicles'|'taxi'|'contacts'|'camera'|'payments'|'fitness'|'gallery'|'photos'|'news'|'weather'|'realestate'|'video'|'settings')? ROME VI's word for a stock app, or nil for none.
+---@return boolean # True.
+function Dui_methods:SetPhoneApp(app) end
+
+---Lets the player's next Enter open the stock app `dui:SetPhoneApp` keeps under the phone's screen.
+---
+---Once: the next launch the player makes on the hidden home screen opens the kept app. While it is
+---open, nothing of the phone is held back, so the stock app works as usual; when it goes back to
+---its home screen, or the phone is put away, the phone is held under the page again. Raises when
+---the DUI was deleted or is not on the phone's screen. Needs checking in the game.
+---
+---**Let the player open the stock camera from a page on the phone's screen**
+---```lua
+---local cameraButton = InGameFunction(function()
+---    local screen = Dui.Create('ui/camera.html', { width = 512, height = 1024 })
+---    screen:SetOnPhone(true)
+---    screen:SetPhoneApp('camera')
+---    screen:Send({ hint = 'Press Enter for the camera' })
+---    screen:OpenPhoneApp()
+---    Thread.Wait(60000)
+---end)
+---
+---Player.OnSpawned(function(player)
+---    cameraButton:Run(player)
+---end)
+---```
+---@return boolean # True.
+function Dui_methods:OpenPhoneApp() end
 
 ---Removes the DUI from the world and unloads its page.
 ---

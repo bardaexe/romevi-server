@@ -10,13 +10,15 @@
 //! one a frame, so no frame is long. Once a session the game says what its phone can do
 //! (`phone.support`); it reports how the player holds the phone when that changes
 //! (`phone.state`) and what they did in it (`phone.event`). The phone the server keeps for the
-//! player (`phoneModels`) is pinned in the game ([`model`]).
+//! player (`phoneModels`) is pinned in the game ([`model`]). While a resource's page is on the
+//! phone's screen (`crate::platform::phone_screen`) every app of the phone under it is taken.
 
 mod convert;
 mod diagnostic;
 pub(crate) mod model;
 #[cfg(test)]
 mod tests;
+mod under_page;
 
 use std::collections::VecDeque;
 use std::sync::Mutex;
@@ -120,6 +122,9 @@ pub(crate) fn tick(game: &Game, online: bool, reading: Option<&Reading>) {
         (None, true) => Some(Setup::default()),
         (None, false) => None,
     };
+    // A resource's page on the phone's screen: the stock phone under it opens nothing, but the
+    // stock app the page keeps there once the page lets it.
+    let wanted = under_page::held(wanted);
     if wanted.is_some() && wanted != state.applied {
         let setup = wanted.unwrap_or_default();
         let game_setup = convert::setup(&setup, diagnostic::on());

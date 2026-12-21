@@ -78,6 +78,17 @@ Nothing in the script API changed; nothing you have stops working.
 | --- | --- | --- |
 | Players' games | A sitting player's stand-in sits on their seat instead of floating over it | Nothing |
 
+### Photos and profile names
+
+Photos of a player's game, and the names every server gets. Nothing renamed; nothing you have
+stops working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`player:TakePhoto`](ref:method/Player:TakePhoto) | New: a photo of the player's game as a PNG, only while they share `screenshots` with your server | Use it where your server needs to see a player's screen ([Photos of the player's game](player-profiles.md#photos-of-the-players-game)) |
+| [`player:GetProfile`](ref:method/Player:GetProfile) | The field `screenshots`: the permission `player:TakePhoto` needs | Ask it when you want to know the player's decision without taking a photo |
+| [`player:GetProfile`](ref:method/Player:GetProfile) | `avatar`, `username` and `nickname` are always shared: a player can no longer refuse them | Nothing; code that handled their refusal still works, it is no longer needed |
+
 ## What protocol 26 adds
 
 The main world's weather and time, when the server's owner allows it. With

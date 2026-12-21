@@ -12,6 +12,7 @@ pub(crate) mod dui;
 pub(crate) mod files;
 pub mod host;
 pub(crate) mod notice;
+pub(crate) mod photo;
 pub(crate) mod profile_prompt;
 pub(crate) mod radio;
 pub(crate) mod stats;

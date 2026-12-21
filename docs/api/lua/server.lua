@@ -317,6 +317,12 @@
 ---@field title string Who it is with, 1 to 120 bytes.
 ---@field unread? integer Messages not read yet.
 
+---What `player:TakePhoto` gets: the photo's size and its PNG file.
+---@class Photo
+---@field width integer Its width in pixels.
+---@field height integer Its height in pixels.
+---@field png string The PNG file's bytes, at most 4 MiB.
+
 ---What `player:PlayAnimation` takes.
 ---@class PlayerAnimationOptions
 ---@field loop? boolean Repeat until stopped. False if left out.
@@ -7754,14 +7760,52 @@ function Player_methods:ClearNotices(kind) end
 ---@return reason?
 function Player_methods:SetObjective(text) end
 
+---A photo of the player's game, as a PNG; only while the player shares screenshots with this server.
+---
+---`screenshots` is a permission of the player's ROME VI profile, decided like the profile's other
+---fields: every call asks the player's decision first, as `player:GetProfile('screenshots')` does.
+---A player who has not decided yet is asked in their launcher and in their game (two minutes to
+---answer); a player who refuses, or has no ROME VI account, gets no photo taken.
+---
+---Once it is shared, the player's game takes the frame as the game drew it, before any page or menu
+---of the server's or of ROME VI's is drawn on it, scaled down to at most `width` pixels wide. The
+---promise resolves with a `Photo`. It rejects with why: `the player does not share screenshots with
+---this server`, the portal could not be reached, the game could not read its frame (an HDR
+---picture), or the game did not send the photo within 30 seconds.
+---
+---The photo is personal data: what is on the player's screen. Keep it only as long as your server
+---needs it.
+---
+---**Take a small photo of a player's game for a report**
+---```lua
+---Command.Register('photo', function(_, args)
+---    local player = Player.Get(args[1])
+---    if not player then return 'No such player' end
+---    local ok, photo = pcall(function() return player:TakePhoto(320):Await() end)
+---    if not ok then return 'No photo of ' .. player.Name .. ': ' .. tostring(photo) end
+---    return ('A photo of %s: %d by %d, %d bytes'):format(player.Name, photo.width, photo.height, #photo.png)
+---end, { restricted = true, params = { { name = 'id', type = 'integer' } } })
+---```
+---
+---See: ref:method/Player:GetProfile, ref:shape/Photo
+---@param width integer? The widest the photo is, 64 to 1280 pixels; 640 when left out. A wider frame is scaled down to fit.
+---@return Promise # Resolves with a `Photo`.
+function Player_methods:TakePhoto(width) end
+
 ---Asks the portal for some fields of the player's ROME VI profile; the player decides what this server gets.
 ---
 ---The fields are `avatar` (an `https://` address of their picture), `username`, `nickname`, `email`
----and `about`. The values come from the ROME VI portal, never from the player's PC. The player
----decides field by field for this server: a field they have not decided yet is asked in their
----launcher and in their game, at most once per field in a play session, and they have two minutes
----to answer; a field they do not answer is refused. A shared field they left empty is `''`, and
----`email` is shared only while it is verified on the portal.
+---and `about`, and the permission `screenshots` (shared, it is `''`: `player:TakePhoto` may take
+---photos of the player's game). The values come from the ROME VI portal, never from the player's
+---PC.
+---
+---Every server gets a player's `avatar`, `username` and `nickname`: the player cannot refuse them,
+---and they are answered at once. A player who chose no nickname, or has no picture, has `''`.
+---
+---The player decides the other fields for this server: a field they have not decided yet is asked
+---in their launcher and in their game, at most once per field in a play session, and they have two
+---minutes to answer; a field they do not answer is refused. A shared field they left empty is `''`,
+---and `email` is shared only while it is verified on the portal.
 ---
 ---The promise resolves with a `Profile`. A player without a ROME VI account, or a server without a
 ---license, gets every field refused at once. The promise rejects only when the portal cannot be
@@ -7776,7 +7820,7 @@ function Player_methods:SetObjective(text) end
 ---```
 ---
 ---See: ref:shape/Profile
----@param fields ('avatar'|'username'|'nickname'|'email'|'about')[] The fields wanted; one name alone is taken too.
+---@param fields ('avatar'|'username'|'nickname'|'email'|'about'|'screenshots')[] The fields wanted; one name alone is taken too.
 ---@return Promise # Resolves with a `Profile`.
 function Player_methods:GetProfile(fields) end
 

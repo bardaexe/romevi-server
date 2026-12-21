@@ -219,6 +219,8 @@ pub mod state;
 /// Protocol 27: the orders `mapPart` ([`order::MapPart`]) and `sceneryHide`
 /// ([`order::SceneryHide`]) tell every game the map parts of the game's own world and the
 /// scenery objects resources show or hide, and when one is given back to the game's own.
+/// Protocol 27: photos of a player's game (`crate::photo`): the order `photo`, and the game's
+/// `photo.part` and `photo.failed`.
 /// Only a game and a server that are both 26 talk.
 pub const VERSION: &str = "26";
 pub mod datagram;
@@ -237,6 +239,7 @@ pub mod weapon_attachments;
 pub use order::Order;
 pub mod packet;
 pub mod phone;
+pub mod photo;
 pub mod push;
 pub mod radio;
 pub mod sit;

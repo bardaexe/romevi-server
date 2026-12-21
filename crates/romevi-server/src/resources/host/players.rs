@@ -65,6 +65,7 @@ impl Host {
             self.pushes.remove(&id);
             self.entries.remove(id);
             self.connections.remove(&id);
+            self.photos.remove(&id);
             self.listeners.remove(&id);
             self.in_world.remove(&id);
         }

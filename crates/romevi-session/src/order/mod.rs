@@ -148,4 +148,6 @@ pub enum Order {
     /// resource changes it, when its last holder stops, and each hidden one when the player
     /// spawns.
     SceneryHide(SceneryHide),
+    /// Take a photo of the game's frame and send it back (protocol 27, [`crate::photo`]).
+    Photo(crate::photo::Ask),
 }

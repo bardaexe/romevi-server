@@ -61,24 +61,26 @@ pub unsafe fn present(present: *const Present) -> bool {
     let (Some(hand_over), false) = (present.keep, unusable(present)) else {
         return false;
     };
+    let keep = |object: *mut c_void| {
+        // SAFETY: the runtime takes its own reference to a live object of ours.
+        unsafe { hand_over(present.keep_context, object) };
+    };
+    // A photo for the server first, of the frame as the game drew it.
+    // SAFETY: the caller's contract; nothing is drawn into the back buffer yet.
+    unsafe { super::photo::frame(present, &keep) };
     let picture = crate::pages::host::picture();
     let notice = crate::pages::notice::notice(std::time::Instant::now());
     let plates = crate::platform::plates::current();
     let duis = crate::pages::dui::drawn(present.width, present.height);
     let badge = crate::pages::voice_badge::current();
+    let phone = crate::pages::dui::on_phone();
     let nothing = picture.is_none() && notice.is_none() && duis.is_empty() && plates.is_empty();
-    if nothing && badge.is_none() {
+    if nothing && badge.is_none() && phone.is_none() {
+        super::phone_screen::off();
         return false;
     }
-    // SAFETY: live COM objects the runtime lends for the call; borrowed, not released.
-    let (device, list, target) = unsafe {
-        (
-            ID3D12Device::from_raw_borrowed(&present.device),
-            ID3D12GraphicsCommandList::from_raw_borrowed(&present.list),
-            ID3D12Resource::from_raw_borrowed(&present.target),
-        )
-    };
-    let (Some(device), Some(list), Some(target)) = (device, list, target) else {
+    // SAFETY: the caller's contract.
+    let Some((device, list, target)) = (unsafe { lent(present) }) else {
         return false;
     };
     let mut slot = COMPOSE.lock().unwrap_or_else(|e| e.into_inner());
@@ -88,10 +90,8 @@ pub unsafe fn present(present: *const Present) -> bool {
     let Some(compose) = slot.as_mut() else {
         return false;
     };
-    let keep = |object: *mut c_void| {
-        // SAFETY: the runtime takes its own reference to a live object of ours.
-        unsafe { hand_over(present.keep_context, object) };
-    };
+    // SAFETY: an open list on `device`; what it reads is kept until it has run.
+    unsafe { super::phone_screen::frame(device, list, phone.as_deref(), &keep) };
     // The pages in the world first: the pages over the screen stay on top of them.
     // SAFETY: as below.
     let mut drawn = unsafe { compose.draw_quads(device, list, target, present, &duis, &keep) };
@@ -115,6 +115,23 @@ pub unsafe fn present(present: *const Present) -> bool {
     // SAFETY: as above; the framework's own signs, over the pages.
     drawn |= unsafe { compose.draw_signs(device, list, target, present, (notice, badge), &keep) };
     drawn
+}
+
+/// The device, its open list and the back buffer the runtime lends for the call.
+///
+/// # Safety
+/// `present` holds live COM objects, as `romevi_present_v1` says.
+pub(super) unsafe fn lent(
+    present: &Present,
+) -> Option<(&ID3D12Device, &ID3D12GraphicsCommandList, &ID3D12Resource)> {
+    // SAFETY: live COM objects the runtime lends for the call; borrowed, not released.
+    unsafe {
+        Some((
+            ID3D12Device::from_raw_borrowed(&present.device)?,
+            ID3D12GraphicsCommandList::from_raw_borrowed(&present.list)?,
+            ID3D12Resource::from_raw_borrowed(&present.target)?,
+        ))
+    }
 }
 
 impl Compose {

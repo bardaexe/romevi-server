@@ -253,12 +253,19 @@ impl Hub {
             })
             .unwrap_or_default();
         let prompt = lease.is_some_and(|token| self.launchers.prompts(&token));
+        // The names every server gets, from the player's join ticket.
+        let known = account
+            .as_deref()
+            .and_then(|account| self.accounts.get()?.names.of(account))
+            .map(|proved| proved.values(&fields))
+            .unwrap_or_default();
         self.profiles.ask(profiles::Call {
             player,
             id,
             fields,
             account,
             prompt,
+            known,
         });
     }
 

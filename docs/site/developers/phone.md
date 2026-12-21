@@ -142,6 +142,16 @@ later too. [`phone:GetModel()`](ref:method/PlayerPhone:GetModel) says which one 
 resource that set it stops, the player's phone goes back to the game's pick; a resource that sets
 another replaces it.
 
+## A page on the phone's screen
+
+A resource can show one of its pages on the phone's own screen in place of the game's: an
+in-game function makes a page in the world of 512 by 1024 pixels and puts it on the phone with
+`dui:SetOnPhone(true)`. While it is there, the phone under it opens none of its apps, and the
+in-game function passes the phone's keys on to the page. The page can keep one stock app ready
+under it, such as the camera, that the player's next Enter opens once the page lets it
+(`dui:SetPhoneApp`, `dui:OpenPhoneApp`). The section "On the phone's screen" of
+[Pages in the world](world-pages.md) shows how.
+
 ## When the phone cannot
 
 [`phone:CanAddApps()`](ref:method/PlayerPhone:CanAddApps) says whether a player's phone takes a

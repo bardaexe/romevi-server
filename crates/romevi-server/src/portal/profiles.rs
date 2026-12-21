@@ -78,6 +78,9 @@ pub(crate) struct Call {
     pub account: Option<String>,
     /// The player's launcher shows prompts (it said so on its lease).
     pub prompt: bool,
+    /// The values of fields the server already holds (the names a join ticket proved, which
+    /// every server gets): these fields are never asked of the portal.
+    pub known: Map<String, Value>,
 }
 
 /// The answer to a call: the fields shared, with their values. Every other field it asked for
@@ -106,6 +109,8 @@ struct Book {
     /// Answers for the resources.
     done: Vec<Answer>,
     polled: Option<Instant>,
+    /// The values a call's answer gets beside the portal's, by player and call id.
+    known: BTreeMap<(u64, u64), Map<String, Value>>,
 }
 
 /// The calls and their answers. The resource host hands calls in ([`Broker::ask`]) and takes
@@ -117,17 +122,27 @@ pub(crate) struct Broker {
     online: AtomicBool,
 }
 
-/// The shared fields of a portal answer: strings only, nothing else.
+/// The permission among the fields: shared, its value is `''` (the portal may answer `true`).
+const SCREENSHOTS: &str = "screenshots";
+
+/// The shared fields of a portal answer: strings only (a permission granted as `true` is `''`),
+/// nothing else.
 fn shared(value: &Value) -> Map<String, Value> {
     value
         .as_object()
         .map(|profile| {
             profile
                 .iter()
-                .filter(|(field, value)| {
-                    romevi_script::profiles::FIELDS.contains(&field.as_str()) && value.is_string()
+                .filter_map(|(field, value)| {
+                    let value = match value {
+                        Value::Bool(true) if field == SCREENSHOTS => Value::String(String::new()),
+                        Value::String(_) => value.clone(),
+                        _ => return None,
+                    };
+                    romevi_script::profiles::FIELDS
+                        .contains(&field.as_str())
+                        .then(|| (field.clone(), value))
                 })
-                .map(|(field, value)| (field.clone(), value.clone()))
                 .collect()
         })
         .unwrap_or_default()
@@ -174,18 +189,25 @@ impl Broker {
         self.online.store(true, Ordering::Release);
     }
 
-    /// A script's call. Answered at once (everything refused) when nothing can be asked.
-    pub(crate) fn ask(&self, call: Call) {
+    /// A script's call. Answered at once (with what the server holds, every other field
+    /// refused) when nothing is left to ask or nothing can be asked.
+    pub(crate) fn ask(&self, mut call: Call) {
         let Ok(mut book) = self.book.lock() else {
             return;
         };
-        if !self.online.load(Ordering::Acquire) || call.account.is_none() {
+        let known = std::mem::take(&mut call.known);
+        call.fields.retain(|field| !known.contains_key(field));
+        let answered_here = |book: &mut Book, call: &Call, known: Map<String, Value>| {
             book.done.push(Answer {
                 player: call.player,
                 id: call.id,
-                profile: Map::new(),
+                profile: known,
                 unreachable: None,
             });
+        };
+        if call.fields.is_empty() || !self.online.load(Ordering::Acquire) || call.account.is_none()
+        {
+            answered_here(&mut book, &call, known);
             return;
         }
         if book.queued.len() >= QUEUED {
@@ -194,23 +216,29 @@ impl Broker {
                 "too many profile requests wait for the portal; one for player {} is refused",
                 call.player
             );
-            book.done.push(Answer {
-                player: call.player,
-                id: call.id,
-                profile: Map::new(),
-                unreachable: None,
-            });
+            answered_here(&mut book, &call, known);
             return;
+        }
+        if !known.is_empty() {
+            book.known.insert((call.player, call.id), known);
         }
         book.queued.push_back(call);
     }
 
     /// The answers ready for the scripts.
     pub(crate) fn take_done(&self) -> Vec<Answer> {
-        self.book
-            .lock()
-            .map(|mut book| std::mem::take(&mut book.done))
-            .unwrap_or_default()
+        let Ok(mut book) = self.book.lock() else {
+            return Vec::new();
+        };
+        let mut done = std::mem::take(&mut book.done);
+        for answer in &mut done {
+            if let Some(known) = book.known.remove(&(answer.player, answer.id))
+                && answer.unreachable.is_none()
+            {
+                answer.profile.extend(known);
+            }
+        }
+        done
     }
 
     /// The portal's requests the player is being asked about now, for their launcher.
@@ -445,6 +473,7 @@ mod tests {
             fields: fields.iter().map(|f| (*f).to_owned()).collect(),
             account: Some(format!("0193b7d2-0000-7000-8000-00000000000{player}")),
             prompt: true,
+            known: Map::new(),
         }
     }
 
@@ -617,5 +646,32 @@ mod tests {
         assert!(broker.take_done().is_empty());
         broker.step(&portal, start + ANSWER_WITHIN + GRACE);
         assert_eq!(broker.take_done(), [answer(1, 1, json!({}))]);
+    }
+
+    #[test]
+    fn the_names_every_server_gets_are_answered_without_the_portal() {
+        let broker = Broker::default();
+        broker.go_online();
+        let portal = Fake::default();
+        let known = json!({ "username": "autumn", "nickname": "Autumn Leaf" });
+        let with_known = |id: u64, fields: &[&str]| Call {
+            known: known.as_object().unwrap().clone(),
+            ..call(1, id, fields)
+        };
+        // Only the proved names asked for: answered at once, the portal never asked.
+        broker.ask(with_known(1, &["username", "nickname"]));
+        assert_eq!(broker.take_done(), [answer(1, 1, known.clone())]);
+        assert!(portal.asked.lock().unwrap().is_empty());
+        // With a field the player decides: only that one goes to the portal, and the answer
+        // carries both.
+        portal.asks.lock().unwrap().push_back(Ok(
+            json!({ "profile": { "email": "a@b.c" }, "refused": [], "request": null }),
+        ));
+        broker.ask(with_known(2, &["username", "email"]));
+        broker.step(&portal, Instant::now());
+        assert_eq!(portal.asked.lock().unwrap()[0].1, ["email"]);
+        let done = broker.take_done();
+        assert_eq!(done[0].profile["username"], "autumn");
+        assert_eq!(done[0].profile["email"], "a@b.c");
     }
 }

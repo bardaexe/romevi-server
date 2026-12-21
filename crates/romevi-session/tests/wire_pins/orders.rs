@@ -100,6 +100,7 @@ pub(crate) fn orders() -> Vec<Order> {
             at: [-990.25, -2700.0, 20.5],
             hidden: true,
         }),
+        Order::Photo(romevi_session::photo::Ask { id: 7, width: 640 }),
         Order::Teleport(order::Teleport {
             position: [4.0, 5.5, 6.0],
         }),
