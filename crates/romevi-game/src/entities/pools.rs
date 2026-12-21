@@ -438,7 +438,7 @@ pub(crate) mod tests {
     const SEAT_STORES: u64 = 0x62_0000;
 
     /// A pool header at `pool` for `CAPACITY` slots at `entities`, words at `words`.
-    fn header(m: &mut Blocks, pool: u64, entities: u64, words: u64, used: u32) {
+    pub(crate) fn header(m: &mut Blocks, pool: u64, entities: u64, words: u64, used: u32) {
         m.block(pool, 0x40);
         m.put(pool, &entities.to_le_bytes());
         m.put(pool + 0x08, &(STRIDE as u32).to_le_bytes());

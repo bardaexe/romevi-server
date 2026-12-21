@@ -436,6 +436,22 @@ src/clock/slow_time.rs: const KEEP: usize = 0x800
 src/clock/slow_time.rs: const APART: Duration = Duration::from_secs(1)
 src/clock/slow_time.rs: const HEAD_LEN: usize = HEAD_OPCODES.len() + 8
 src/clock/slow_time.rs: const PAGE_SIZE: usize = 4096
+src/entities/map_objects.rs: 0xB0
+src/entities/map_objects.rs: 0xEE
+src/entities/map_objects.rs: 0x20
+src/entities/map_objects.rs: 0x60
+src/entities/map_objects.rs: 0x4C1EBAC
+src/entities/map_objects.rs: 0x3C2C6F9
+src/entities/map_objects.rs: 0xC5166F
+src/entities/map_objects.rs: const OBJECT: u8 = 4
+src/entities/map_objects.rs: const BROKEN_WORD: u64 = 0xB0
+src/entities/map_objects.rs: const LOOTED_BYTE: u64 = 0xEE
+src/entities/map_objects.rs: const ARCHETYPE: u64 = 0x20
+src/entities/map_objects.rs: const MODEL_KEY: u64 = 0x60
+src/entities/map_objects.rs: const BROKEN_BIT: u32 = 2
+src/entities/map_objects.rs: const LOOTED_BIT: u8 = 1
+src/entities/map_objects.rs: const BROKEN: u8 = 1
+src/entities/map_objects.rs: const LOOTED: u8 = 2
 src/entities/player.rs: 0xAB56E38
 src/entities/player.rs: const LOCAL_PLAYER: u64 = 0xAB5_6E38
 src/entities/player.rs: const POSE: u64 = 48
@@ -2245,6 +2261,7 @@ src/hooks/sites.rs: 0x4C79687
 src/hooks/sites.rs: 0x7BA630
 src/hooks/sites.rs: 0x1FBBAC0
 src/hooks/sites.rs: 0x2A6520
+src/hooks/sites.rs: 0x2A6520
 src/hooks/sites.rs: 0xABBE7C0
 src/hooks/sites.rs: 0xABB6918
 src/hooks/sites.rs: 0xABBF3B0
@@ -2311,6 +2328,7 @@ src/hooks/sites.rs: const SHOT: Target = Target { name: "weapon fire", offset: 0
 src/hooks/sites.rs: const ENTITY_FROM_VALUE: u64 = 0x7B_A630
 src/hooks/sites.rs: const VEHICLE_VALUE: u64 = 0x1FB_BAC0
 src/hooks/sites.rs: const PED_VALUE: u64 = 0x2A_6520
+src/hooks/sites.rs: const OBJECT_VALUE: u64 = 0x2A_6520
 src/hooks/sites.rs: const POOLS: u64 = 0xABB_E7C0
 src/hooks/sites.rs: const PED_POOL: u64 = 0xABB_6918
 src/hooks/sites.rs: const COMPONENTS: u64 = 0xABB_F3B0
