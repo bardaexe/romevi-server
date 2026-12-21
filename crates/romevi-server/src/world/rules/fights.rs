@@ -196,13 +196,14 @@ impl<L: Sight> World<L> {
     }
 
     /// Whether player `id` is in the fight's world: seated, the current world loaded and, where
-    /// the server spawns, spawned.
+    /// the server spawns, spawned. A spectator neither shoots nor is shot.
     fn fighting(&self, id: PlayerId, requires_spawn: bool) -> bool {
-        self.seats.get(&id).is_some_and(|seat| {
-            seat.left.is_none()
-                && seat.loaded == Some(self.world_epoch)
-                && (!requires_spawn || seat.spawned)
-        })
+        !self.spectating(id)
+            && self.seats.get(&id).is_some_and(|seat| {
+                seat.left.is_none()
+                    && seat.loaded == Some(self.world_epoch)
+                    && (!requires_spawn || seat.spawned)
+            })
     }
 
     /// One side of a fight in routing bucket `bucket`: a shared ped by its entity id, or a

@@ -20,11 +20,11 @@ mod tests;
 
 pub use crate::radio::Station;
 pub use bodies::{
-    ATTRIBUTES, Animation, Appearances, Armour, AttributeRanks, Become, BlastRefused, Carries, Cause,
-    Claim, Damage, Explosion, Fire, FlightRecord, GiveWeapon, InteriorSet, LookPreview, Looks,
-    MAX_ATTRIBUTE_RANK, PassThrough, Pickup, Projectile, Proposal, Refused, Relationships, Seat,
-    SeatOrder, Spawn, SpawnHeld, SpawnTaken, Spawned, StreetAnswer, Streets, Teleport,
-    VehicleLooks, WeaponAttachments,
+    ATTRIBUTES, Animation, Appearances, Armour, AttributeRanks, Become, BlastRefused, Carries,
+    Cause, Claim, Damage, Explosion, Fire, FlightRecord, GiveWeapon, InteriorSet, LookPreview,
+    Looks, MAX_ATTRIBUTE_RANK, PassThrough, Pickup, Projectile, Proposal, Refused, Relationships,
+    Seat, SeatOrder, Spawn, SpawnHeld, SpawnTaken, Spawned, Spectate, StreetAnswer, Streets,
+    Teleport, VehicleLooks, WeaponAttachments,
 };
 pub use marks::{BlipDrop, BlipMove, BlipPut, MarkerDrop, MarkerPut, MarksClear};
 pub use names::*;
@@ -128,4 +128,6 @@ pub enum Order {
     AttributeRanks(AttributeRanks),
     /// Who carries whom (protocol 27): when the push stream opens and when it changes.
     Carries(Carries),
+    /// A resource made the player a spectator, moved their feed, or let them go (protocol 27).
+    Spectate(Spectate),
 }

@@ -206,6 +206,7 @@ has every argument and result.
 | `TaskLeaveVehicle` on a player's ped | [`player:LeaveVehicle()`](ref:method/Player:LeaveVehicle) | |
 | `GetPlayerRoutingBucket`, `SetPlayerRoutingBucket` | [`player:GetBucket()`](ref:method/Player:GetBucket), [`player:SetBucket(bucket)`](ref:method/Player:SetBucket) | A `Bucket`, or its number. |
 | `SetLocalPlayerAsGhost`, `SetEntityNoCollisionEntity` between players | [`player:SetCollidesWithPlayers(false)`](ref:method/Player:SetCollidesWithPlayers), [`player:SetCollidesWith(other, false)`](ref:method/Player:SetCollidesWith) | Kept by the server and shown in every game; the nine nearest players at a time. Damage is a `Fight` rule. |
+| `NetworkSetInSpectatorMode`, a scripted camera that follows another player | [`player:Spectate(target, look?)`](ref:method/Player:Spectate), [`player:StopSpectating()`](ref:method/Player:StopSpectating) | Kept by the server: the camera follows a player, an entity or sits at a place, the body stays parked, and what the spectator's game is sent follows the camera. |
 | `DoScreenFadeOut`, `DoScreenFadeIn` | [`_INITIATE_SCREEN_FADE_OUT`](ref:native/_INITIATE_SCREEN_FADE_OUT) and [`_REVOKE_SCREEN_FADE_OUT`](ref:native/_REVOKE_SCREEN_FADE_OUT) in an in-game function | A request with an owner of your choosing; revoke it with the same owner. |
 
 ### Commands and keys

@@ -207,6 +207,8 @@ pub mod state;
 /// character attribute ranks the server keeps for its player.
 /// Protocol 27: the order `carries` ([`order::Carries`]) tells every game who carries whom, as
 /// the server keeps it.
+/// Protocol 27: the order `spectate` ([`order::Spectate`]) makes a game's player a spectator of a
+/// place, a player or a shared entity, moves the feed, or lets them go.
 /// Only a game and a server that are both 26 talk.
 pub const VERSION: &str = "26";
 pub mod datagram;

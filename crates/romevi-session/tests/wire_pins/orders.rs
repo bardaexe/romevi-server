@@ -67,6 +67,13 @@ pub(crate) fn orders() -> Vec<Order> {
         Order::Carries(order::Carries {
             pairs: vec![(2, 5)],
         }),
+        Order::Spectate(order::Spectate {
+            on: true,
+            at: [10.0, -20.5, 31.0],
+            look: None,
+            player: 3,
+            entity: 0,
+        }),
         Order::Teleport(order::Teleport {
             position: [4.0, 5.5, 6.0],
         }),

@@ -578,11 +578,27 @@ fn samples() -> Vec<(Order, Event)> {
                 vec![json!({"pairs": [[2u64, 5u64], [7u64, 3u64]]})],
             ),
         ),
+        // New in protocol 27: no event carried it before; the sample's event is its fields.
+        (
+            Order::Spectate(Spectate {
+                on: true,
+                at: [10.0, -20.5, 31.0],
+                look: Some([12.0, -18.0, 30.0]),
+                player: 0,
+                entity: 0,
+            }),
+            old(
+                SPECTATE,
+                vec![
+                    json!({"on": true, "at": [10.0, -20.5, 31.0], "look": [12.0, -18.0, 30.0], "player": 0u64, "entity": 0u32}),
+                ],
+            ),
+        ),
     ]
 }
 
 /// How many variants [`Order`] has.
-const VARIANTS: usize = 42;
+const VARIANTS: usize = 43;
 
 /// Every variant once: a new one does not compile until it has a sample above.
 fn covered(order: &Order) -> usize {
@@ -629,6 +645,7 @@ fn covered(order: &Order) -> usize {
         Order::SpawnHeld(_) => 39,
         Order::AttributeRanks(_) => 40,
         Order::Carries(_) => 41,
+        Order::Spectate(_) => 42,
     }
 }
 

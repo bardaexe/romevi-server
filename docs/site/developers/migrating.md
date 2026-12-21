@@ -59,6 +59,14 @@ and every game shows it. Nothing renamed; nothing you have stops working.
 | [`Player.OnCarried`](ref:hook/Player.OnCarried), [`Player.OnCarryEnded`](ref:hook/Player.OnCarryEnded) | New hooks: a carry started, a carry ended and why | Nothing |
 | [`'in-vehicle'`](ref:reason/in-vehicle) | A new reason: the player sits in a vehicle | Nothing |
 
+### Spectating
+
+Spectators kept by the server. Nothing you have stops working.
+
+| Where | What is new | What you do |
+| --- | --- | --- |
+| [`player:Spectate`](ref:method/Player:Spectate), [`StopSpectating`](ref:method/Player:StopSpectating), [`IsSpectating`](ref:method/Player:IsSpectating) | A player's game watches a place, another player or an entity from a camera the server places, while their body stays parked; what they are sent follows the camera, and nothing near their body is put on their game | Use them instead of a camera of your own in the player's game ([Spectating](players.md#spectating)) |
+
 ## What protocol 26 adds
 
 The main world's weather and time, when the server's owner allows it. With

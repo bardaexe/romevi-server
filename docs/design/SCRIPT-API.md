@@ -775,6 +775,9 @@ A player connected to the server. Server scripts only.
 | `player:HasCollisionWith(other)` | `boolean` | False while any resource makes them pass, by pair or by `SetCollidesWithPlayers`. **New.** |
 | `player:SetCollidesWithPlayers(collides)` | `boolean` | `false`: they pass through every other player, later joiners too; `true` lets go. Held per resource. **New** (protocol 21). |
 | `player:HasCollisionWithPlayers()` | `boolean` | False while any resource makes them pass through every player. **New.** |
+| `player:Spectate(target, look?)` | `boolean, reason?` | Their game watches a place (looking at `look`), another player or a shared entity from a camera the server places, their body parked; their view follows the feed and no rule picks their game for a place. Held by one resource; goes with it. `gone`, `not-spawned`, `bucket`, `not-yours`, `refused`. **New** (protocol 26). |
+| `player:StopSpectating()` | `boolean, reason?` | Their camera and body back. `gone`, `not-yours`. **New** (protocol 26). |
+| `player:IsSpectating()` | `boolean` | Whether a resource made them a spectator. **New.** |
 | `player:GetTeam()` | `string?` | Their team. **New.** |
 | `player:Carry(other)` | `boolean, reason?` | They pick `other` up with the game's own carry, seen in every game; the server checks (both in the world, alive, on foot, one bucket, within 3 m, neither in a carry) and ends it on a drop, the resource's stop, a death, a leave, a vehicle, a bucket change, a teleport or 10 m apart. `gone`, `not-spawned`, `dead`, `in-vehicle`, `bucket`, `too-far`, `taken`. **New** (protocol 26). |
 | `player:Drop()` | `boolean` | Ends the carry they are in, either side. **New.** |

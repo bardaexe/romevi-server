@@ -1,6 +1,6 @@
 romevi-abi: blocks 0, unsafe fn 10, unsafe impl 0
 romevi-api: blocks 0, unsafe fn 0, unsafe impl 0
-romevi-client: blocks 187, unsafe fn 52, unsafe impl 5
+romevi-client: blocks 188, unsafe fn 52, unsafe impl 5
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: XInputGetState's documented signature.
 romevi-client: SAFETY: `CALLING` is set only by `execute`, around the call this fault ends, whose frame (the native and the arguments) is still on the stack below this one.
@@ -18,6 +18,7 @@ romevi-client: SAFETY: `new`'s promise for the thread and scope; the caller's fo
 romevi-client: SAFETY: `new`'s promise.
 romevi-client: SAFETY: a HID device's info, as its type says.
 romevi-client: SAFETY: a NUL-terminated path; the library stays loaded for the process.
+romevi-client: SAFETY: a `Game` exists only inside the framework's script scope on the main thread.
 romevi-client: SAFETY: a borrowed pointer the description never releases.
 romevi-client: SAFETY: a borrowed pointer the location never releases.
 romevi-client: SAFETY: a borrowed pointer; the barrier never releases it.
@@ -188,7 +189,7 @@ romevi-client: SAFETY: valid pointers for the call.
 romevi-client: SAFETY: with no buffer the call gives the size.
 romevi-client: SAFETY: with no list the call only counts.
 romevi-client: SAFETY: with no list the call only counts.
-romevi-game: blocks 432, unsafe fn 201, unsafe impl 0
+romevi-game: blocks 434, unsafe fn 202, unsafe impl 0
 romevi-game: SAFETY: 32 bytes of committed memory the game may write (checked above), a part's words in the kit store; written on the script thread, under the native lock.
 romevi-game: SAFETY: TARGET is the scheduler's post-step in the supported build; it takes one u32.
 romevi-game: SAFETY: `F` is a function pointer (the caller's promise), the size of a usize.
@@ -212,6 +213,7 @@ romevi-game: SAFETY: `writes` gets a live u64.
 romevi-game: SAFETY: `writes` gets a live, aligned u64.
 romevi-game: SAFETY: a byte of the hook's page, which stays; the hook only reads it.
 romevi-game: SAFETY: a byte of the hooks' page, which stays; they only read it.
+romevi-game: SAFETY: a byte of the title's writable data, checked writable and read just above; the game's main thread is the one that tests it.
 romevi-game: SAFETY: a definition keeps its key.
 romevi-game: SAFETY: a field of a VM object read just before, on the script's thread.
 romevi-game: SAFETY: a fresh allocation at a free address, or null.
@@ -237,6 +239,7 @@ romevi-game: SAFETY: an all-integer struct, zeroed.
 romevi-game: SAFETY: an all-integer struct, zeroed; its size set as the call asks.
 romevi-game: SAFETY: an entry found with the lock held, 16 bytes readable.
 romevi-game: SAFETY: as above, inside the ring.
+romevi-game: SAFETY: as above.
 romevi-game: SAFETY: as above.
 romevi-game: SAFETY: as above.
 romevi-game: SAFETY: as above.

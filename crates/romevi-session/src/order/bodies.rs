@@ -51,6 +51,25 @@ pub struct SpawnHeld {
     pub held: bool,
 }
 
+/// A resource made this game's player a spectator, moved their feed, or let them go (protocol
+/// 26). While `on`, the game parks its player's body where it is (hidden, frozen, out of harm)
+/// and shows the world from a camera of its own: from `at` looking at `look` (level and north
+/// without one), or following `player` or the shared `entity` (0: none) once its copy is in the
+/// game, from `at` until then. Each order is the whole answer: it replaces the one before. Off,
+/// the camera and the body are the player's again.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Spectate {
+    pub on: bool,
+    #[serde(default)]
+    pub at: [f32; 3],
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub look: Option<[f32; 3]>,
+    #[serde(default)]
+    pub player: u64,
+    #[serde(default)]
+    pub entity: u32,
+}
+
 /// A resource moved the player to `position`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Teleport {

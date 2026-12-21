@@ -14,6 +14,9 @@ mod lost;
 mod objects;
 pub(crate) mod peds;
 mod seats;
+mod spectators;
+#[cfg(test)]
+mod spectators_tests;
 pub(crate) mod streets;
 pub(crate) mod systems;
 mod vehicles;

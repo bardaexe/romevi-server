@@ -10,6 +10,7 @@
 
 pub mod blip;
 pub mod callhook;
+pub mod camera;
 pub mod clock;
 pub mod entities;
 pub mod every_style;

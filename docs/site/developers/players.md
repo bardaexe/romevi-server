@@ -1,6 +1,7 @@
 ---
 title: Players
 description: The Player class in full. Finding players, joining, spawning, health, armour and weapons, attribute ranks, money, teams, vehicles, permissions and leaving.
+description: The Player class in full. Finding players, joining, spawning, health, armour and weapons, money, teams, spectating, vehicles, permissions and leaving.
 audience: developers
 order: 16
 section: The shared world
@@ -466,6 +467,60 @@ The carry is started by a resource. A carry a player starts with the game's own 
 their own game for now: the others do not see it.
 
 This is built on the server and in the game client, and **not tried in the game yet**.
+
+## Spectating
+
+[`player:Spectate(target, look?)`](ref:method/Player:Spectate) makes a player a spectator: their
+game watches the world from a camera the server places, and their own body stays where it was.
+[`player:StopSpectating()`](ref:method/Player:StopSpectating) gives them their camera and body
+back, and [`player:IsSpectating()`](ref:method/Player:IsSpectating) reads it.
+
+| `target` | The camera |
+| --- | --- |
+| A position ([`Vector3`](ref:class/Vector3)) | At that place, looking at `look` (level and to the north without one). |
+| Another [`Player`](ref:class/Player) | Behind and above them, pointed at them, wherever they go. |
+| A shared vehicle, ped or object | Behind and above it, pointed at it. |
+
+Call `Spectate` again to move the feed: from one racer to the next, or from a place to a
+player. Nothing of the spectator's moves with it.
+
+- **Their body** is parked: hidden, frozen and out of harm, out of their vehicle, and shown to
+  nobody. [`player:GetPosition()`](ref:method/Player:GetPosition) still reads where it is, and
+  `StopSpectating` puts them back there.
+- **What their game is sent** follows the camera: the players, vehicles, peds and objects near
+  the feed, not near their body, and their game loads the world around the camera.
+- **Nothing is put on their game.** While they spectate, their game simulates no shared vehicle,
+  ped or object (what it simulated goes to the next nearest player's game, and so does a ped
+  their game let go), fills no street with pedestrians and traffic, and has no car it brings in,
+  seat or pickup taken. They neither shoot nor are shot.
+- **One resource holds a spectator**: another one is answered [`'not-yours'`](ref:reason/not-yours)
+  until the first lets go or stops. A resource that stops lets its spectators go.
+- `Spectate` returns `true`, or `false` and a reason: [`'not-spawned'`](ref:reason/not-spawned),
+  [`'gone'`](ref:reason/gone) (they or the player or entity to follow left),
+  [`'bucket'`](ref:reason/bucket) (what to follow is in another routing bucket) or
+  [`'refused'`](ref:reason/refused) (the player to follow is a spectator). Spectating themselves
+  raises.
+- A feed whose player left or whose entity went stays where it last was. A player whose game
+  reconnects is no spectator any more: spectate them again in
+  [`Player.OnSpawned`](ref:hook/Player.OnSpawned).
+
+A dead player watches their killer until they are spawned again:
+
+```lua
+Player.OnDied(function(player, death)
+    if Player.Is(death.killer) then
+        player:Spectate(death.killer)
+    end
+end)
+
+Player.OnSpawned(function(player)
+    player:StopSpectating()
+end)
+```
+
+The spectator's game keeps its own controls and HUD: hide or disable what you do not want with
+[natives](natives.md) in their game. This is built on the server and in the game client, and
+**not tried in the game yet**.
 
 ## Vehicles
 

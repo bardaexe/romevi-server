@@ -90,9 +90,11 @@ pub const SPAWN_HELD: &str = "spawnHeld";
 pub const ATTRIBUTE_RANKS: &str = "attributeRanks";
 /// [`Order::Carries`]'s name.
 pub const CARRIES: &str = "carries";
+/// [`Order::Spectate`]'s name.
+pub const SPECTATE: &str = "spectate";
 
 /// Every order's name, in the order of [`Order`]'s variants.
-pub const NAMES: [&str; 41] = [
+pub const NAMES: [&str; 43] = [
     WORLD,
     FEATURES,
     SPAWN,
@@ -135,6 +137,7 @@ pub const NAMES: [&str; 41] = [
     SPAWN_HELD,
     ATTRIBUTE_RANKS,
     CARRIES,
+    SPECTATE,
 ];
 
 impl Order {
@@ -183,6 +186,7 @@ impl Order {
             Self::SpawnHeld(_) => SPAWN_HELD,
             Self::AttributeRanks(_) => ATTRIBUTE_RANKS,
             Self::Carries(_) => CARRIES,
+            Self::Spectate(_) => SPECTATE,
         }
     }
 }
