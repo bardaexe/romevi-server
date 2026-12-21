@@ -136,6 +136,38 @@ PhoneScreen:RunForAll()
 The page hears each key in its `Nui.onMessage` handler. The page on the phone's screen is new
 and still needs checking in the game.
 
+### A stock app under the page
+
+The page can keep one of the phone's stock apps ready under it, such as the game's camera, for
+a camera app that shows its own buttons:
+
+- [`dui:SetPhoneApp('camera')`](ref:method/Dui:SetPhoneApp) keeps that app selected on the
+  hidden home screen. It still does not open on its own.
+- [`dui:OpenPhoneApp()`](ref:method/Dui:OpenPhoneApp) lets the player's next Enter open it. While
+  it is open the phone works as usual; when it goes back to its home screen, or the phone is put
+  away, the phone is held under the page again, and the next opening needs `dui:OpenPhoneApp`
+  again.
+- Both need the DUI on the phone's screen; the kept app goes when the DUI leaves it. The server
+  hears the app open as `Phone.OnAppOpened` with its word (`'camera'`).
+
+```lua
+local CameraApp = InGameFunction(function()
+    local screen = Dui.Create('ui/camera.html', { width = 512, height = 1024 })
+    screen:SetOnPhone(true)
+    screen:SetPhoneApp('camera')
+    while true do
+        if Key.WasPressed('E') then
+            screen:OpenPhoneApp()
+        end
+        Thread.Wait(0)
+    end
+end)
+
+CameraApp:RunForAll()
+```
+
+The stock app under the page is new and still needs checking in the game.
+
 ## The page side
 
 A page drawn into the world has the same `Nui` object as the page over the screen

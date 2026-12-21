@@ -117,6 +117,17 @@ impl Duis {
         Ok(())
     }
 
+    /// Why `resource`'s DUI `id` cannot change what is under the phone's screen: it was deleted,
+    /// or is not on the phone's screen.
+    pub(super) fn holds_phone(&mut self, resource: &str, id: u32) -> Result<(), String> {
+        self.owned(resource, id)
+            .ok_or_else(|| "this DUI was deleted".to_owned())?;
+        match self.on_phone == Some(id) {
+            true => Ok(()),
+            false => Err("this DUI is not on the phone's screen (dui:SetOnPhone(true))".to_owned()),
+        }
+    }
+
     /// Run `task` of `resource` ended (or every run of it, with `None`): its DUIs go.
     pub(super) fn end(&mut self, resource: &str, task: Option<u64>) -> Vec<u32> {
         let gone: Vec<u32> = self
@@ -136,7 +147,7 @@ impl Duis {
 }
 
 /// Add `page` to what the resource says this frame, within [`MAX_PAGES`].
-fn say(shared: &Mutex<Shared>, page: Page) -> mlua::Result<()> {
+pub(super) fn say(shared: &Mutex<Shared>, page: Page) -> mlua::Result<()> {
     let mut shared = locked(shared)?;
     if shared.pages.len() >= MAX_PAGES {
         return Err(mlua::Error::runtime(
@@ -307,7 +318,8 @@ fn install_phone(
                 .map_err(|why| mlua::Error::runtime(format!("dui:SetOnPhone: {why}")))?;
             say(&out, Page::DuiPhone { id, on })
         })?,
-    )
+    )?;
+    super::dui_phone::install(lua, primitives, shared, duis, name)
 }
 
 #[cfg(test)]

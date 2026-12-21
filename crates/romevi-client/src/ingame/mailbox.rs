@@ -283,8 +283,10 @@ pub(crate) fn said(packets: Vec<ToServer>, pages: Vec<Page>) {
                 crate::pages::dui::delete(id);
                 continue;
             }
-            Page::DuiPhone { id, on } => {
-                crate::pages::dui::phone(id, on);
+            page @ (Page::DuiPhone { .. }
+            | Page::DuiPhoneApp { .. }
+            | Page::DuiPhoneOpen { .. }) => {
+                crate::pages::dui::phone_page(page);
                 continue;
             }
         };

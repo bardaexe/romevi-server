@@ -20,6 +20,8 @@ pub(crate) fn page_name(page: &Page) -> &'static str {
         Page::DuiMessage { .. } => "dui_message",
         Page::DuiDelete { .. } => "dui_delete",
         Page::DuiPhone { .. } => "dui_phone",
+        Page::DuiPhoneApp { .. } => "dui_phone_app",
+        Page::DuiPhoneOpen { .. } => "dui_phone_open",
     }
 }
 
@@ -74,5 +76,10 @@ pub(crate) fn pages() -> Vec<Page> {
         },
         Page::DuiDelete { id: 3 },
         Page::DuiPhone { id: 3, on: true },
+        Page::DuiPhoneApp {
+            id: 3,
+            app: Some("camera".into()),
+        },
+        Page::DuiPhoneOpen { id: 3 },
     ]
 }

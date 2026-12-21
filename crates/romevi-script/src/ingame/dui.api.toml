@@ -107,6 +107,35 @@ params = [{ name = "on", type = "boolean", doc = "True: on the phone's screen; f
 returns = [{ type = "boolean", doc = "True." }]
 
 [[class.method]]
+name = "SetPhoneApp"
+side = "ingame"
+summary = "Keeps one stock app of the phone selected under the DUI on the phone's screen, for the player to open with `dui:OpenPhoneApp`."
+description = """
+Only while this DUI is on the phone's screen (`dui:SetOnPhone(true)`). The hidden home screen
+under the page keeps `app` selected, so the stock app opens there, in the game, when the player
+presses Enter after `dui:OpenPhoneApp`; until then it does not open. The stock camera under a
+camera app of the resource's, say: the page shows its own buttons, and the player's Enter opens
+the camera. `nil` keeps none. It goes when the DUI leaves the phone's screen. The stock app's
+opening is heard on the server as `Phone.OnAppOpened` with its word. Raises when the DUI
+was deleted or is not on the phone's screen, or `app` is not a stock app. Needs checking in the
+game.
+"""
+params = [{ name = "app", type = "('messages'|'vehicles'|'taxi'|'contacts'|'camera'|'payments'|'fitness'|'gallery'|'photos'|'news'|'weather'|'realestate'|'video'|'settings')?", doc = "ROME VI's word for a stock app, or nil for none." }]
+returns = [{ type = "boolean", doc = "True." }]
+
+[[class.method]]
+name = "OpenPhoneApp"
+side = "ingame"
+summary = "Lets the player's next Enter open the stock app `dui:SetPhoneApp` keeps under the phone's screen."
+description = """
+Once: the next launch the player makes on the hidden home screen opens the kept app. While it is
+open, nothing of the phone is held back, so the stock app works as usual; when it goes back to
+its home screen, or the phone is put away, the phone is held under the page again. Raises when
+the DUI was deleted or is not on the phone's screen. Needs checking in the game.
+"""
+returns = [{ type = "boolean", doc = "True." }]
+
+[[class.method]]
 name = "Delete"
 side = "ingame"
 summary = "Removes the DUI from the world and unloads its page."

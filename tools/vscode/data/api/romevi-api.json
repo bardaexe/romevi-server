@@ -28,7 +28,7 @@
     "convars": 85,
     "globals": 2,
     "manifest": 12,
-    "members": 606,
+    "members": 608,
     "natives": 6829,
     "page": 4,
     "principals": 7,
@@ -3407,6 +3407,68 @@
             {
               "title": "Show a page on the phone's screen and pass the phone's keys on to it",
               "lua": "local phoneScreen = InGameFunction(function()\n    local screen = Dui.Create('ui/phone.html', { width = 512, height = 1024 })\n    screen:SetOnPhone(true)\n    while true do\n        for _, key in ipairs({ 'UP', 'DOWN', 'LEFT', 'RIGHT', 'RETURN', 'BACK' }) do\n            if Key.WasPressed(key) then\n                screen:Send({ key = key })\n            end\n        end\n        Thread.Wait(0)\n    end\nend)\n\nPlayer.OnSpawned(function(player)\n    phoneScreen:Run(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/dui.api.toml"
+        },
+        {
+          "id": "ref:method/Dui:SetPhoneApp",
+          "name": "SetPhoneApp",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Keeps one stock app of the phone selected under the DUI on the phone's screen, for the player to open with `dui:OpenPhoneApp`.",
+          "description": "Only while this DUI is on the phone's screen (`dui:SetOnPhone(true)`). The hidden home screen\nunder the page keeps `app` selected, so the stock app opens there, in the game, when the player\npresses Enter after `dui:OpenPhoneApp`; until then it does not open. The stock camera under a\ncamera app of the resource's, say: the page shows its own buttons, and the player's Enter opens\nthe camera. `nil` keeps none. It goes when the DUI leaves the phone's screen. The stock app's\nopening is heard on the server as `Phone.OnAppOpened` with its word. Raises when the DUI\nwas deleted or is not on the phone's screen, or `app` is not a stock app. Needs checking in the\ngame.",
+          "params": [
+            {
+              "name": "app",
+              "type": "('messages'|'vehicles'|'taxi'|'contacts'|'camera'|'payments'|'fitness'|'gallery'|'photos'|'news'|'weather'|'realestate'|'video'|'settings')?",
+              "optional": false,
+              "variadic": false,
+              "doc": "ROME VI's word for a stock app, or nil for none."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "True."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Keep the stock camera under a camera app on the phone's screen",
+              "lua": "local cameraApp = InGameFunction(function()\n    local screen = Dui.Create('ui/camera.html', { width = 512, height = 1024 })\n    screen:SetOnPhone(true)\n    screen:SetPhoneApp('camera')\n    while true do\n        -- The page says \"E for the camera\": the player's Enter after it opens the game's camera.\n        if Key.WasPressed('E') then\n            screen:OpenPhoneApp()\n        end\n        Thread.Wait(0)\n    end\nend)\n\nPlayer.OnSpawned(function(player)\n    cameraApp:Run(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/dui.api.toml"
+        },
+        {
+          "id": "ref:method/Dui:OpenPhoneApp",
+          "name": "OpenPhoneApp",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Lets the player's next Enter open the stock app `dui:SetPhoneApp` keeps under the phone's screen.",
+          "description": "Once: the next launch the player makes on the hidden home screen opens the kept app. While it is\nopen, nothing of the phone is held back, so the stock app works as usual; when it goes back to\nits home screen, or the phone is put away, the phone is held under the page again. Raises when\nthe DUI was deleted or is not on the phone's screen. Needs checking in the game.",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "True."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Let the player open the stock camera from a page on the phone's screen",
+              "lua": "local cameraButton = InGameFunction(function()\n    local screen = Dui.Create('ui/camera.html', { width = 512, height = 1024 })\n    screen:SetOnPhone(true)\n    screen:SetPhoneApp('camera')\n    screen:Send({ hint = 'Press Enter for the camera' })\n    screen:OpenPhoneApp()\n    Thread.Wait(60000)\nend)\n\nPlayer.OnSpawned(function(player)\n    cameraButton:Run(player)\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/ingame/dui.api.toml"

@@ -136,7 +136,7 @@ fn the_phone_under_a_page_opens_none_of_its_apps() {
         hidden: vec!["news".into()],
         ..Setup::default()
     };
-    let held = convert::under_page(&setup);
+    let held = convert::under_page(&setup, None);
     assert_eq!(
         held.apps[0].screen,
         Screen::None,
@@ -150,4 +150,8 @@ fn the_phone_under_a_page_opens_none_of_its_apps() {
         "a hidden app stays hidden"
     );
     assert!(game::STOCK_APPS.len() == wire::STOCK_APPS.len());
+    // The app the page keeps under it is not taken: its launch may open it.
+    let kept = convert::under_page(&setup, Some("camera"));
+    assert_eq!(kept.taken.len(), wire::STOCK_APPS.len() - 2);
+    assert!(!kept.taken.contains(&"camera".to_owned()));
 }

@@ -16,6 +16,7 @@ mod convert;
 mod diagnostic;
 #[cfg(test)]
 mod tests;
+mod under_page;
 
 use std::collections::VecDeque;
 use std::sync::Mutex;
@@ -119,14 +120,9 @@ pub(crate) fn tick(game: &Game, online: bool, reading: Option<&Reading>) {
         (None, true) => Some(Setup::default()),
         (None, false) => None,
     };
-    // A resource's page on the phone's screen: the stock phone under it opens nothing.
-    let wanted = wanted.map(|setup| {
-        if crate::platform::phone_screen::page() {
-            convert::under_page(&setup)
-        } else {
-            setup
-        }
-    });
+    // A resource's page on the phone's screen: the stock phone under it opens nothing, but the
+    // stock app the page keeps there once the page lets it.
+    let wanted = under_page::held(wanted);
     if wanted.is_some() && wanted != state.applied {
         let setup = wanted.unwrap_or_default();
         let game_setup = convert::setup(&setup, diagnostic::on());

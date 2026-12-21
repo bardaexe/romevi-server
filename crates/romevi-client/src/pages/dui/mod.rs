@@ -23,7 +23,7 @@ mod camera;
 mod phone;
 pub(crate) mod space;
 
-pub(crate) use phone::{on_phone, phone};
+pub(crate) use phone::{on_phone, phone_page};
 
 /// A DUI's shared memory: the host writes its picture, the drawing thread reads it.
 pub(crate) struct Memory(pub(crate) Shared);

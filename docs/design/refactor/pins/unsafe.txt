@@ -215,7 +215,7 @@ romevi-client: SAFETY: valid pointers for the call.
 romevi-client: SAFETY: with no buffer the call gives the size.
 romevi-client: SAFETY: with no list the call only counts.
 romevi-client: SAFETY: with no list the call only counts.
-romevi-game: blocks 425, unsafe fn 200, unsafe impl 0
+romevi-game: blocks 426, unsafe fn 200, unsafe impl 0
 romevi-game: SAFETY: 32 bytes of committed memory the game may write (checked above), a part's words in the kit store; written on the script thread, under the native lock.
 romevi-game: SAFETY: TARGET is the scheduler's post-step in the supported build; it takes one u32.
 romevi-game: SAFETY: `F` is a function pointer (the caller's promise), the size of a usize.
@@ -506,6 +506,7 @@ romevi-game: SAFETY: the pose data the game composes `skeleton` from on this thr
 romevi-game: SAFETY: the record the peek reported filled.
 romevi-game: SAFETY: the record's fields, ours to read.
 romevi-game: SAFETY: the record's first word is its definition.
+romevi-game: SAFETY: the record's index and hash, ours to change before the script reads them.
 romevi-game: SAFETY: the record's index, ours to change before the script reads it.
 romevi-game: SAFETY: the record's length.
 romevi-game: SAFETY: the record's time, which the game reads right after this.

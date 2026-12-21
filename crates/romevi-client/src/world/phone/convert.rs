@@ -103,9 +103,10 @@ pub(super) fn setup(setup: &Setup, contacts_open: bool) -> game::Setup {
 }
 
 /// The stock phone under a page on its screen (`dui:SetOnPhone`): every stock app the setup
-/// does not hide is taken and the resources' apps open nothing, so an app the player cannot see
-/// does not open. What the player does in it is still reported.
-pub(super) fn under_page(setup: &Setup) -> Setup {
+/// does not hide is taken, but the one the page keeps there (`kept`, `dui:SetPhoneApp`), and the
+/// resources' apps open nothing, so an app the player cannot see does not open. What the player
+/// does in it is still reported.
+pub(super) fn under_page(setup: &Setup, kept: Option<&str>) -> Setup {
     let mut held = setup.clone();
     for app in &mut held.apps {
         app.screen = Screen::None;
@@ -113,6 +114,7 @@ pub(super) fn under_page(setup: &Setup) -> Setup {
     held.taken = STOCK_WORDS
         .iter()
         .filter(|word| !setup.hidden.iter().any(|hidden| hidden == *word))
+        .filter(|word| Some(**word) != kept)
         .map(|word| (*word).to_owned())
         .collect();
     held
