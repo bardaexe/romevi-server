@@ -676,6 +676,16 @@ function Native_Audio.PLAY_PAIN(ped, painId, p2, p3, isNetwork) end
 function Native_Audio.PLAY_PED_AMBIENT_SPEECH_NATIVE(speaker, params) end
 
 ---PLAY_SOUND `0x2DD645A598C57886`. Name known: traced. [Reference](docs/natives/AUDIO.md)
+---
+---**Make the player's ped react to a sound at a place**
+---```lua
+----- PLAY_SOUND plays nothing: the ped reacts as if it heard a sound at the position.
+---Command.Register('hearsound', function(player)
+---    if not player then return end
+---    local position = player:GetPosition()
+---    player.Native.Audio.PLAY_SOUND(player, Vector3(position.x + 5.0, position.y, position.z), false, false)
+---end)
+---```
 ---@param ped romevi.native.Entity Ped
 ---@param coords Vector3 Vector3
 ---@param unused4 boolean BOOL
@@ -1188,54 +1198,54 @@ function Native_Audio._AUDIO_SOUNDBANK_SOUND_STOP(soundbank, sound) end
 function Native_Audio._AUDIO_SOUND_SET_CLEANUP(soundSet) end
 
 ---_AUDIO_SOUND_SET_CREATE `0x4B41572D497CC750`. Name known: traced. [Reference](docs/natives/AUDIO.md)
----@param i0 integer int
+---@param soundSetName integer|string Hash
 ---@return integer # int
-function Native_Audio._AUDIO_SOUND_SET_CREATE(i0) end
+function Native_Audio._AUDIO_SOUND_SET_CREATE(soundSetName) end
 
 ---_AUDIO_SOUND_SET_SOUND_CHANGE_SOUND `0x753E0E179AB2FF0F`. Name known: traced. [Reference](docs/natives/AUDIO.md)
----@param soundSet integer int
+---@param sound integer int
 ---@param i1 integer int
-function Native_Audio._AUDIO_SOUND_SET_SOUND_CHANGE_SOUND(soundSet, i1) end
+function Native_Audio._AUDIO_SOUND_SET_SOUND_CHANGE_SOUND(sound, i1) end
 
 ---_AUDIO_SOUND_SET_SOUND_CLEANUP `0xEA1371159A8FA03D`. Name known: traced. [Reference](docs/natives/AUDIO.md)
----@param soundSet integer int
-function Native_Audio._AUDIO_SOUND_SET_SOUND_CLEANUP(soundSet) end
+---@param sound integer int
+function Native_Audio._AUDIO_SOUND_SET_SOUND_CLEANUP(sound) end
 
 ---_AUDIO_SOUND_SET_SOUND_CREATE `0x89D2DB8B713E6164`. Name known: traced. [Reference](docs/natives/AUDIO.md)
 ---@param soundSet integer int
----@param i1 integer int
+---@param soundName integer|string Hash
 ---@return integer # int
-function Native_Audio._AUDIO_SOUND_SET_SOUND_CREATE(soundSet, i1) end
+function Native_Audio._AUDIO_SOUND_SET_SOUND_CREATE(soundSet, soundName) end
 
 ---_AUDIO_SOUND_SET_SOUND_PLAY_FRONTEND `0x313C58355FADCAEA`. Name known: traced. [Reference](docs/natives/AUDIO.md)
----@param soundSet integer int
-function Native_Audio._AUDIO_SOUND_SET_SOUND_PLAY_FRONTEND(soundSet) end
+---@param sound integer int
+function Native_Audio._AUDIO_SOUND_SET_SOUND_PLAY_FRONTEND(sound) end
 
 ---_AUDIO_SOUND_SET_SOUND_SET_ENTITY `0x5B7B50A4B51DBB0F`. Name known: traced. [Reference](docs/natives/AUDIO.md)
----@param soundSet integer int
+---@param sound integer int
 ---@param entity romevi.native.Entity Entity
-function Native_Audio._AUDIO_SOUND_SET_SOUND_SET_ENTITY(soundSet, entity) end
+function Native_Audio._AUDIO_SOUND_SET_SOUND_SET_ENTITY(sound, entity) end
 
 ---_AUDIO_SOUND_SET_SOUND_SET_TRACKED_ENTITY `0x76135DBC8D4B5FD5`. Name known: traced. [Reference](docs/natives/AUDIO.md)
----@param soundSet integer int
+---@param sound integer int
 ---@param entity romevi.native.Entity Entity
-function Native_Audio._AUDIO_SOUND_SET_SOUND_SET_TRACKED_ENTITY(soundSet, entity) end
+function Native_Audio._AUDIO_SOUND_SET_SOUND_SET_TRACKED_ENTITY(sound, entity) end
 
 ---_AUDIO_SOUND_SET_SOUND_SET_VARIABLE_FLOAT `0x6DFA31CE5F28660F`. Name known: traced. [Reference](docs/natives/AUDIO.md)
----@param soundSet integer int
+---@param sound integer int
 ---@param variable integer int
 ---@param value number float
-function Native_Audio._AUDIO_SOUND_SET_SOUND_SET_VARIABLE_FLOAT(soundSet, variable, value) end
+function Native_Audio._AUDIO_SOUND_SET_SOUND_SET_VARIABLE_FLOAT(sound, variable, value) end
 
 ---_AUDIO_SOUND_SET_SOUND_SET_VARIABLE_INT `0xEDE015BFB4DBF0BE`. Name known: traced. [Reference](docs/natives/AUDIO.md)
----@param soundSet integer int
+---@param sound integer int
 ---@param variable integer int
 ---@param value integer int
-function Native_Audio._AUDIO_SOUND_SET_SOUND_SET_VARIABLE_INT(soundSet, variable, value) end
+function Native_Audio._AUDIO_SOUND_SET_SOUND_SET_VARIABLE_INT(sound, variable, value) end
 
 ---_AUDIO_SOUND_SET_SOUND_STOP `0x536AF9217F976D97`. Name known: traced. [Reference](docs/natives/AUDIO.md)
----@param soundSet integer int
-function Native_Audio._AUDIO_SOUND_SET_SOUND_STOP(soundSet) end
+---@param sound integer int
+function Native_Audio._AUDIO_SOUND_SET_SOUND_STOP(sound) end
 
 ---_CALL_AUDIO_MANAGER_REQUEST `0x6ECB2086C9366752`. Name known: traced. [Reference](docs/natives/AUDIO.md)
 function Native_Audio._CALL_AUDIO_MANAGER_REQUEST() end
@@ -2198,16 +2208,16 @@ function Native_Audio._UNREGISTER_TIMED_AUDIO_SCENE(audioScene) end
 ---@field _AUDIO_SOUNDBANK_SOUND_SET_VARIABLE_INT fun(sound: integer, variable: integer, value: integer)
 ---@field _AUDIO_SOUNDBANK_SOUND_STOP fun(soundbank: integer, sound: integer)
 ---@field _AUDIO_SOUND_SET_CLEANUP fun(soundSet: integer)
----@field _AUDIO_SOUND_SET_CREATE fun(i0: integer)
----@field _AUDIO_SOUND_SET_SOUND_CHANGE_SOUND fun(soundSet: integer, i1: integer)
----@field _AUDIO_SOUND_SET_SOUND_CLEANUP fun(soundSet: integer)
----@field _AUDIO_SOUND_SET_SOUND_CREATE fun(soundSet: integer, i1: integer)
----@field _AUDIO_SOUND_SET_SOUND_PLAY_FRONTEND fun(soundSet: integer)
----@field _AUDIO_SOUND_SET_SOUND_SET_ENTITY fun(soundSet: integer, entity: romevi.native.Entity)
----@field _AUDIO_SOUND_SET_SOUND_SET_TRACKED_ENTITY fun(soundSet: integer, entity: romevi.native.Entity)
----@field _AUDIO_SOUND_SET_SOUND_SET_VARIABLE_FLOAT fun(soundSet: integer, variable: integer, value: number)
----@field _AUDIO_SOUND_SET_SOUND_SET_VARIABLE_INT fun(soundSet: integer, variable: integer, value: integer)
----@field _AUDIO_SOUND_SET_SOUND_STOP fun(soundSet: integer)
+---@field _AUDIO_SOUND_SET_CREATE fun(soundSetName: integer|string)
+---@field _AUDIO_SOUND_SET_SOUND_CHANGE_SOUND fun(sound: integer, i1: integer)
+---@field _AUDIO_SOUND_SET_SOUND_CLEANUP fun(sound: integer)
+---@field _AUDIO_SOUND_SET_SOUND_CREATE fun(soundSet: integer, soundName: integer|string)
+---@field _AUDIO_SOUND_SET_SOUND_PLAY_FRONTEND fun(sound: integer)
+---@field _AUDIO_SOUND_SET_SOUND_SET_ENTITY fun(sound: integer, entity: romevi.native.Entity)
+---@field _AUDIO_SOUND_SET_SOUND_SET_TRACKED_ENTITY fun(sound: integer, entity: romevi.native.Entity)
+---@field _AUDIO_SOUND_SET_SOUND_SET_VARIABLE_FLOAT fun(sound: integer, variable: integer, value: number)
+---@field _AUDIO_SOUND_SET_SOUND_SET_VARIABLE_INT fun(sound: integer, variable: integer, value: integer)
+---@field _AUDIO_SOUND_SET_SOUND_STOP fun(sound: integer)
 ---@field _CALL_AUDIO_MANAGER_REQUEST fun()
 ---@field _CAN_CREATE_ANIM_SCENE fun(i0: integer)
 ---@field _CHANGE_AMBIENT_EMITTER_RADIO_STATION fun(emitter: integer, radioStation: integer, b2: boolean)
@@ -2413,12 +2423,47 @@ function Native_Cam.ATTACH_CAM_TO_ENTITY(cam, entity, offset, isRelative) end
 function Native_Cam.ATTACH_CAM_TO_PED_BONE(cam, ped, boneIndex, coords, heading) end
 
 ---CREATE_CAMERA `0x15B993B9A8320786`. Name known: xbox-abi-reviewed. [Reference](docs/natives/CAM.md)
+---
+---**Make a camera in the player's game and take it down again**
+---```lua
+----- 0x019286A9 is the camera type the game's own scripts give every camera they make.
+---local make = InGameFunction(function()
+---    local cam = Native.Cam.CREATE_CAMERA(0x019286A9, false)
+---    print('camera', cam)
+---    Native.Cam.DESTROY_CAM(cam, false)
+---end)
+---
+---Command.Register('makecam', function(player)
+---    if not player then return end
+---    make:Run(player)
+---end)
+---```
 ---@param cameraTypeHash integer|string Hash32
 ---@param active boolean BOOL
 ---@return integer # Cam
 function Native_Cam.CREATE_CAMERA(cameraTypeHash, active) end
 
 ---CREATE_CAMERA_WITH_PARAMS `0xD81D29F467466460`. Name known: traced. [Reference](docs/natives/CAM.md)
+---
+---**Show the player's game through a camera above them for five seconds**
+---```lua
+----- 0x019286A9 is the camera type the game's own scripts give every camera they make.
+---local look = InGameFunction(function()
+---    local ped = Native.Player.PLAYER_PED_ID()
+---    local at = Native.Entity.GET_ENTITY_COORDS(ped, true)
+---    local cam = Native.Cam.CREATE_CAMERA_WITH_PARAMS(0x019286A9, Vector3(at.x, at.y, at.z + 10.0),
+---        Vector3(-60.0, 0.0, 0.0), 45.0, true, 2)
+---    Native.Cam.RENDER_SCRIPT_CAMS(true, false, 0, true, false, 0)
+---    Thread.Wait(5000)
+---    Native.Cam.RENDER_SCRIPT_CAMS(false, false, 0, true, false, 0)
+---    Native.Cam.DESTROY_CAM(cam, false)
+---end)
+---
+---Command.Register('lookdown', function(player)
+---    if not player then return end
+---    look:Run(player)
+---end)
+---```
 ---@param camHash integer|string Hash
 ---@param pos Vector3 Vector3
 ---@param rot Vector3 Vector3
@@ -18753,10 +18798,21 @@ function Native_Misc._TELEMETRY_TRACKED_ACTIVITY_STOP(entity) end
 function Native_Misc._TELEMETRY_TRACKED_ACTIVITY_SWITCH(entity, any1) end
 
 ---_TEXT_LABEL_TO_STRING `0x1DB1E7D1420C2FDB`. Name known: traced. [Reference](docs/natives/MISC.md)
----@param ref0 romevi.native.Out|romevi.native.Struct? Any*
+---
+---**Turn characters into a script string in the player's game**
+---```lua
+----- It only copies the characters into a script string of the game (it does not look the text up
+----- in the game's text table); a resource gets true when the game made one.
+---Command.Register('labeltostring', function(player)
+---    if not player then return end
+---    local made = player.Native.Await.Misc._TEXT_LABEL_TO_STRING('hello', 0)
+---    print('made', made)
+---end)
+---```
+---@param text romevi.native.Out|romevi.native.Struct? const char*
 ---@param unused1 integer int
----@return number # Any
-function Native_Misc._TEXT_LABEL_TO_STRING(ref0, unused1) end
+---@return string # ScriptString
+function Native_Misc._TEXT_LABEL_TO_STRING(text, unused1) end
 
 ---_TRACK_GET_IS_LOOPED `0xC678A20EF67E4205`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---@param track integer int
@@ -19726,7 +19782,7 @@ function Native_Misc._ZERO_CONTENT_COLLECTION_ITEM_FLAGS(collection) end
 ---@field _TELEMETRY_TRACKED_ACTIVITY_SET_CHECKPOINT fun(entity: romevi.native.Entity, i1: integer)
 ---@field _TELEMETRY_TRACKED_ACTIVITY_STOP fun(entity: romevi.native.Entity)
 ---@field _TELEMETRY_TRACKED_ACTIVITY_SWITCH fun(entity: romevi.native.Entity, any1: number|boolean|romevi.native.Handle)
----@field _TEXT_LABEL_TO_STRING fun(ref0: romevi.native.Out|romevi.native.Struct?, unused1: integer)
+---@field _TEXT_LABEL_TO_STRING fun(text: romevi.native.Out|romevi.native.Struct?, unused1: integer)
 ---@field _TRACK_GET_IS_LOOPED fun(track: integer)
 ---@field _TRACK_GET_NUM_ROUTES fun(track: integer, outCount: romevi.native.Out|romevi.native.Struct?)
 ---@field _TRACK_GET_PRIORITY_OF_ROUTE fun(track: integer, route: integer, outPriority: romevi.native.Out|romevi.native.Struct?)
@@ -41940,8 +41996,8 @@ function Native_Task._SET_PED_SIDE_AIM_DIRECTION(ped, direction) end
 function Native_Task._SET_PED_VEHICLE_CHASE_IDEAL_PURSUIT_DISTANCE(ped, distance) end
 
 ---_SET_RADAR_CONFIG_TYPE `0x6E0415B22141DB98`. Name known: traced. [Reference](docs/natives/TASK.md)
----@param type integer int
-function Native_Task._SET_RADAR_CONFIG_TYPE(type) end
+---@param configType integer|string Hash
+function Native_Task._SET_RADAR_CONFIG_TYPE(configType) end
 
 ---_SET_SCENARIO_GROUP_ENABLED_HASH `0x9154773266DA1224`. Name known: traced. [Reference](docs/natives/TASK.md)
 ---@param scenarioGroup integer|string Hash
@@ -43245,7 +43301,7 @@ function Native_Task._WAYPOINT_RECORDING_SET_TASK_FLAG(ped, toggle) end
 ---@field _SET_PED_PLAYER_CHANGE_LOCK fun(toggle: boolean)
 ---@field _SET_PED_SIDE_AIM_DIRECTION fun(ped: romevi.native.Entity, direction: integer)
 ---@field _SET_PED_VEHICLE_CHASE_IDEAL_PURSUIT_DISTANCE fun(ped: romevi.native.Entity, distance: number)
----@field _SET_RADAR_CONFIG_TYPE fun(type: integer)
+---@field _SET_RADAR_CONFIG_TYPE fun(configType: integer|string)
 ---@field _SET_SCENARIO_GROUP_ENABLED_HASH fun(scenarioGroup: integer|string, toggle: boolean)
 ---@field _SET_SCENARIO_POINT_ACTIVE fun(scenarioPoint: romevi.native.Entity, active: boolean)
 ---@field _SET_SCENARIO_POINT_ALLOW_ATTRACTION fun(scenarioPoint: romevi.native.Entity, toggle: boolean)
@@ -44065,14 +44121,29 @@ function Native_Vehicle.GET_VEHICLE_BODY_HEALTH(vehicle) end
 ---@return integer # Hash
 function Native_Vehicle.GET_VEHICLE_CAUSE_OF_DESTRUCTION(vehicle) end
 
----GET_VEHICLE_CLASS `0xB9A1D69F41F0839E`. Name known: vise:named. [Reference](docs/natives/VEHICLE.md)
+---GET_VEHICLE_CLASS `0xB9A1D69F41F0839E`. Name known: traced. [Reference](docs/natives/VEHICLE.md)
+---
+---**Print the class of the player's vehicle**
+---```lua
+----- A number of the game's own list: 0 compact, 1 sedan, 2 SUV, 3 coupe, 4 muscle,
+----- 5 sports classic, 6 sports, 7 super, 8 motorcycle, 9 off-road, 10 industrial, 11 utility,
+----- 12 van, 13 cycle, 14 boat, 15 helicopter, 16 plane, 17 service, 18 emergency, 19 military,
+----- 20 commercial, 21 rail, 22 buggy, 23 cart, 24 chuckwagon, 25 stagecoach, 26 weaponized,
+----- 27 armored, 28 industrial vehicle. 0 also when there is no vehicle.
+---Command.Register('vehicleclass', function(player)
+---    if not player then return end
+---    local vehicle = player.Native.Await.Ped.GET_VEHICLE_PED_IS_USING(player, false)
+---    local class = player.Native.Await.Vehicle.GET_VEHICLE_CLASS(vehicle)
+---    print('vehicle class', class)
+---end)
+---```
 ---@param vehicle romevi.native.Entity Vehicle
----@return integer # Hash
+---@return integer # int
 function Native_Vehicle.GET_VEHICLE_CLASS(vehicle) end
 
 ---GET_VEHICLE_CLASS_FROM_NAME `0x295D8BE7A3545C70`. Name known: traced. [Reference](docs/natives/VEHICLE.md)
 ---@param modelKey integer|string Hash64
----@return integer # Hash
+---@return integer # int
 function Native_Vehicle.GET_VEHICLE_CLASS_FROM_NAME(modelKey) end
 
 ---GET_VEHICLE_DIRT_LEVEL `0x08DEC77710F86AAA`. Name known: vise:named. [Reference](docs/natives/VEHICLE.md)
@@ -49631,12 +49702,15 @@ function Native_Weapon.GET_PED_WEAPON_GUID_AT_ATTACH_POINT(ped, outGuid, attachP
 
 ---GET_WEAPONTYPE_GROUP `0xAE6600DA1235EB35`. Name known: traced. [Reference](docs/natives/WEAPON.md)
 ---
----**Print the group of a weapon**
+---**Check whether a weapon is a pistol by its group**
 ---```lua
+----- A group is the hash of GROUP_<NAME>: GROUP_UNARMED, GROUP_MELEE, GROUP_PISTOL, GROUP_REVOLVER,
+----- GROUP_RIFLE, GROUP_SHOTGUN, GROUP_SNIPER, GROUP_SMG, GROUP_MG, GROUP_LAUNCHER, GROUP_HEAVY,
+----- GROUP_THROWN, GROUP_STUNGUN, GROUP_HELD, and a few whose names are not known. 0: no weapon.
 ---Command.Register('typegroup', function(player)
 ---    if not player then return end
 ---    local group = player.Native.Await.Weapon.GET_WEAPONTYPE_GROUP('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')
----    print(group)
+---    print('a pistol:', group == Hash.Of('GROUP_PISTOL'))
 ---end)
 ---```
 ---@param weaponHash integer|string Hash

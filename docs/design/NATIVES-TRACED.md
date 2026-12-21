@@ -762,7 +762,7 @@ What the ports of other platforms' resources looked for, and what this build has
 | Network id of an entity | none: `NETWORK_HAS_CONTROL_OF_NETWORK_ID`, `NETWORK_REQUEST_CONTROL_OF_NETWORK_ID`, `SET_NETWORK_ID_EXISTS_ON_ALL_MACHINES` and `_NETWORK_GET_PLAYER_OWNER_OF_NETWORK_ID` read none of their cells in this build |
 | Plate text | none found: no native reaches a plate text. `_RESET_VEHICLE_NUMBER_PLATE_TEXT` reaches the vehicle's look component (`+0x3D45840`, the same code as `SET_VEHICLE_MOD_KIT` and `VI_SET_VEHICLE_LOOK_PRESET`), which formats a number and applies a look again |
 | Hiding the radar or HUD parts | none found by name or reach; the framework takes HUD parts off through the HUD manager's rules (`romevi_game::hud`) |
-| A frontend sound | the audio asset and sound-set natives (`_AUDIO_SOUND_SET_CREATE`, `_AUDIO_SOUND_SET_SOUND_CREATE`, `_AUDIO_SOUND_SET_SOUND_PLAY_FRONTEND`) take handles of script objects the game's scripts make; not usable from a resource yet |
+| A frontend sound | the sound-set natives: `_AUDIO_SOUND_SET_CREATE(soundSetName)` gives a set slot, `_AUDIO_SOUND_SET_SOUND_CREATE(soundSet, soundName)` a sound slot, `_AUDIO_SOUND_SET_SOUND_PLAY_FRONTEND(sound)` plays it (batch 51). Each first records the running game script as the owner; whether a resource's call plays is not known yet (no sound set or sound names are known either) |
 
 ### Batch 10: the player action block
 
@@ -2679,6 +2679,78 @@ the cell for `_GET_SCRIPT_TYPE_FROM_ID.scriptId`, `_GET_ALL_ENTITIES_WITH_TAG.an
 `_INVENTORY_TRANSFER_ITEM.any3` and `_REPORT_PED_CRIME_WITH_ID.any2` go past the depth or into a
 kept copy: not settled.
 
+### Batch 51: text for pointer parameters, the Qbox rows
+
+Read statically on build 1.0.2.1; nothing was run in the game (probe `natives-probes/54-text-and-sounds`).
+
+**Which pointer cells the game reads as text.** Until now the call layer handed a string given for a
+pointer parameter without a layout (`Any*`, `int*`, ...) over as its characters, so a native that
+reads a field of its buffer as an address read one made of letters. Every `Any*` (757) and
+one-cell `Any` (207) cell of the table, refused natives included, was followed from the handler's
+load 6 to 8 calls deep (the layout audit's tracer) three ways:
+
+1. accesses through the cell: a byte read at offset 0 with the pointer walked or indexed (a C
+   string reader), and the script string idiom (`test byte [p+0x14], 4`). 7 allowed cells read a
+   byte at 0; each is a field of a struct read beside others (`_ROPE_*` attachment and key blocks,
+   `_INVENTORY_USE_MISSION_INVENTORY.ref1`, `_SET_PLAYER_LEAD_AND_CONVERSE_TARGET.ref2`, the two
+   `_TRY_GET_LOCATION_*FLAGS` outputs), none walks it. The idiom only in `_PARSEDDATA_GET_SUBNODES`
+   (refused: a script array);
+2. the cell handed to a function a `ScriptString` handler hands its characters to (the 29
+   handlers' first callees): 4 hits, all output buffers in the second argument
+   (`_STRING_TO_TEXT_LABEL.outText`, the three `NETWORK_HANDLE_FROM_*` handles);
+3. the cell handed to an imported C library function (a one-`jmp [rip]` thunk, the import's name
+   from the image's import table): `strlen` gets **`_TEXT_LABEL_TO_STRING`'s cell 0** (and the
+   characters of the two script string natives that copy text); every other hit is `memcpy`
+   into or out of a struct or an output buffer. `_STRING_TO_TEXT_LABEL.outText` is the `memcpy`
+   destination (`+0x3E94F90`: `strlen` of the script string's characters, the length cut to
+   `bufferSize - 1`, `memcpy`, a NUL): written only.
+
+The tracer cannot see through `strlen` itself (an import whose body dispatches on the CPU with an
+indirect jump), which is why the first way missed `_TEXT_LABEL_TO_STRING`; the third way is the
+one that finds a C string reader.
+
+| Native | Change | Evidence |
+|---|---|---|
+| `_TEXT_LABEL_TO_STRING` (`+0x3E928F0`) | `ref0:Any*` -> `text:const char*`; returns `ScriptString` (was `Any`) | the handler hands cell 0 to `+0x3E94D90`: 0 stays 0, else `strlen` (`+0x5F407F0`, the import) and the script string constructor `+0x6B19E0(chars, len, 0)`; the object's address is the result. Cell 1 is not read (`unused1`). The name `text` is inferred; it does no text table lookup |
+
+Decision (coordinator's, 2026-12-21): a string for any pointer parameter is refused, in `prepare`
+(the server) and in `marshal` (the game), with "a Native.Struct, Native.Out(kind) or nil, never a
+string or an address". Text goes to `ScriptString` (the script string object) and `const char*`
+(the characters and a NUL, at most 4,096 bytes, no NUL inside, in the call's scratch). One-cell
+`Any` cells keep taking a string (none is read as text either: see the open list below).
+
+What depended on it: nothing. The framework's calls give no string to a pointer (its pointer
+arguments are structs, `Native.Out` or raw cells it lays out itself); no example, guide or API
+file does. The call scratch shrank with it: a pointer without a layout no longer needs room for a
+4,096-byte text, so the largest call is 29,424 bytes (`VI_GIVE_ITEM_TO_PED_ASYNC`: seven one-cell
+`Any` cells that may each be a text) and `SCRATCH_BYTES` went from 64 KiB to 32 KiB (the test
+keeps it at most twice the largest call).
+
+Found on the way, for the coordinator: the framework's objective line (`romevi-client`
+`gameui/mod.rs`, `UILOG_SET_CACHED_OBJECTIVE`) passes the localized text `_CREATE_LOCALIZED_TEXT`
+returned as a number to `any0:Any*` (typed `Any*` in batch 16: the handler keeps it as a script
+reference). A pointer parameter takes no number, so the call is refused since batch 16; the
+framework's raw path (`Game::raw`) would carry it.
+
+**The Qbox rows** (`plans/QBOX-NATIVES-GAPS.md`, the Qbox natives research; its evidence, checked
+here where said):
+
+| Native | Change | Evidence |
+|---|---|---|
+| `GET_VEHICLE_CLASS` | returns `int` (was `Hash`); confidence `traced` | worker `+0x4AAC1F0`: `byte [model info + 0x3DA] & 0x1F`, 0 for an invalid vehicle; the game's scripts compare the result with 1 to 29 (the game's `eVehicleClass`: 13 cycles, 14 boats, 15 helicopters, 16 planes, 8 motorcycles; not GTA V's numbers) |
+| `GET_VEHICLE_CLASS_FROM_NAME` | returns `int` (was `Hash`) | worker `+0x4AAC230`: the model lookup `+0xBF810`, then the same byte |
+| `_SET_RADAR_CONFIG_TYPE` | `type:int` -> `configType:Hash` | read here: `+0x22DDD10` binary-searches the value in the minimap manager's table (`+0x48`, count u16 `+0x50`, 72-byte entries keyed by a dword); the scripts pass `0xEEC15169`, `0x94EA8DB1`, `0xE85AA1B0`, `0x2A281ECB` |
+| `_AUDIO_SOUND_SET_CREATE` | `i0:int` -> `soundSetName:Hash`; returns the set's slot | read here: `+0x4C0F6E0` compares the value with the hash of each of 4 set slots, else takes a free one (-1 when none) |
+| `_AUDIO_SOUND_SET_SOUND_CREATE` | `i1:int` -> `soundName:Hash`; returns the sound's slot | read here: `+0x4C0F600` bounds `soundSet` by 4 (`cmp edi, 4`) and hands the value to `+0x48634D0`, which compares it with the dword at `+0x10` of each 128-byte sound slot |
+| `_AUDIO_SOUND_SET_SOUND_PLAY_FRONTEND`, `_SOUND_STOP`, `_SOUND_CLEANUP`, `_SOUND_SET_ENTITY`, `_SOUND_SET_TRACKED_ENTITY`, `_SOUND_SET_VARIABLE_FLOAT`, `_SOUND_SET_VARIABLE_INT`, `_SOUND_CHANGE_SOUND` | `soundSet:int` -> `sound:int` (8 natives: the slot `_SOUND_CREATE` returned) | read here: each worker (`+0x4C0F5C0`, `+0x4C0F430`, `+0x4C0F650`, `+0x4C0F570`, `+0x4C0F520`, `+0x4C0F4C0`, `+0x4C0F470`, `+0x4C0F690`) does `shl rax, 7` and `cmp reg, 0x10`: a table of 16 sound slots of 128 bytes, not the 4 set slots; an index of 16 or more picks a spare slot (`cmovb`), so no limit is needed. `_AUDIO_SOUND_SET_CLEANUP` keeps `soundSet` (`cmp esi, 3`). `_SOUND_CHANGE_SOUND.i1` is stored at the slot's `+0x7C`, not where the sound's hash is (`+0x10`): left |
+| `PLAY_SOUND` | none (name kept, it comes from the sources) | the handler reads cells 0-1 (ped), 2-3 (position) and 5; the worker `+0x44F22A0` resolves the ped and gives it an event at the position (kind `0x17BEF`, times 1500 and 3000, `+0x3F7E30`): **the ped reacts to a sound at a position; it plays nothing**. Its example says so |
+| `CREATE_CAMERA`, `CREATE_CAMERA_WITH_PARAMS` | none (examples) | every camera the game's scripts create uses the type `0x019286A9` (179 calls where the constant shows) |
+| `GET_WEAPONTYPE_GROUP` | none (example) | the group hashes the `IS_WEAPON_*` handlers compare with (`GROUP_PISTOL` `0x18D5FA97`, `GROUP_MELEE` `0xD49321D4`, ...): the hash of `GROUP_<NAME>` |
+
+The descriptions of `PLAY_SOUND`, the camera creators, `GET_VEHICLE_CLASS`, the sound-set natives,
+`GET_WEAPONTYPE_GROUP` and `_TEXT_LABEL_TO_STRING` are in their examples (the reference shows them
+under the native).
+
 ## Pool handles
 
 Static reading of build 1.0.2.1 (the pool scan of 2026-12-20). Not yet confirmed in the game:
@@ -2859,7 +2931,8 @@ are handed (`PLAY_PED_AMBIENT_SPEECH_NATIVE` and its three siblings, `TASK_ENTER
 `TASK_EXIT_TRANSPORT`, `TASK_ENTER_VEHICLE`, `_SERIALIZE_SCRIPT_OBJECT`,
 `_SETUP_INTERACTION_PARAMETERS`): those are `Any*` argument blocks, not text parameters. A new
 `const char*` row needs its handler read first: in this build a text parameter is a `ScriptString`
-unless its handler takes characters, and none does. Repeat the scan on a new build.
+unless its handler takes characters, and one does: `_TEXT_LABEL_TO_STRING` (batch 51, a table test
+keeps that list too). Repeat the scan on a new build.
 
 **What ROME VI hands over.** The call layer (`romevi_natives`, `script_string.rs`) builds the
 object in the call's scratch: count, capacity, element size 1, flags 0, kind word 9, the
@@ -2880,8 +2953,9 @@ most 4096 bytes, no NUL).
 | `REQUEST_STREAMED_TEXTURE_DICT` (`+0x3C11A90`) | Read as a script array object: count at `+8`, element size at `+0x10`, 16-byte elements from `+0x28` (`+0x3C29170`) | `textureDict:Any*` |
 | `_DATABINDING_ADD_DATA_CONTAINER_FROM_PATH_BY_HASH` (`+0x44BBE70`) | Read as a script array of 32-bit hashes: count at `+8`, element size at `+0x10`, a dword per element from `+0x28`, zeros skipped (`+0x44F9330`) | `path:Any*` |
 
-Strings given for `Any` and for pointer parameters stay plain characters: nothing was found that
-reads those as string objects.
+Strings given for `Any` stay plain characters: nothing was found that reads those as string
+objects. Strings given for pointer parameters are refused since batch 51: none of them is read as
+text.
 
 **Two notes on the hash natives.** `GET_HASH_KEY`'s worker (`+0x4FC2180`) picks a hash function
 by kind from a table (kind 0). `GET_LENGTH_OF_LITERAL_STRING`'s worker is the same dispatcher as

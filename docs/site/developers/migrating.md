@@ -30,6 +30,7 @@ have stops working unless it called one of the natives now refused.
 | Retyped parameters | `_GET_WANTED_INCIDENT_INFO`'s `outInfo` (was `Any`, now a struct); `_CAN_PED_EQUIP_WEAPON_GUID`'s and `_RELOAD_PED_WEAPON_BY_GUID`'s `guid` and `_GET_PED_EQUIPPED_WEAPON_GUID`'s `outGuid` (were `Any`, now `InventoryGuid*`); `_STRING_TO_TEXT_LABEL`'s `text` (now a string) | A number there was never valid (it ended the game); give a struct or a GUID's handle |
 | Limits | `_STRING_TO_TEXT_LABEL`'s `bufferSize` is 1 to 512 | Nothing, unless you gave more |
 | Now refused | 23 natives that read through an address stored in what they are given: the `_ANIMSCRIPT_` setters and `_ANIMSCRIPT_APPLY_ENTITY_ANIM_PARAM`, ten `_PLAY_HUD_MESSAGE_` natives, `_MODIFY_MARKER`, `_EVALUATE_NODE_TRANSFORMS`, `_PARSEDDATA_GET_SUBNODES`, `_INVENTORY_SET_TRANSACTION_ITEM_COLLECTION_INFO`, `START_NEW_SCRIPT_WITH_NAME_HASH`, `_SET_ENTITY_WEAPON_STORAGE` | They ended the game when called from a resource; remove the calls |
+| Strings for pointers | A string given for a pointer parameter (`Any*`, `int*` and the others) is refused: no native reads its pointer as text, so the game read the letters as a struct's fields | Give a `Native.Struct` or `Native.Out(kind)`; text goes only to `ScriptString` and `const char*` parameters ([Arguments and results](natives.md#arguments-and-results)) |
 | Protocol | 24 | 25. Players need a game build of protocol 25 |
 
 ## What protocol 24 adds

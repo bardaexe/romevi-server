@@ -32,7 +32,7 @@ AC4EF8F92E5C040C		traced		bodyType:int,kit:Hash,b2:BOOL,wait:Any,waitSlot:int	de
 1CCF9BB8A9653CFA		traced		vehicle:Vehicle,doorId:int	
 21468974D51C1437		traced		entity:Entity,modelKey:Hash64	
 292E82253C0F6216		traced			
-295D8BE7A3545C70		traced		modelKey:Hash64	
+295D8BE7A3545C70		traced	int	modelKey:Hash64	
 29C0E72B968EA831		traced		ped:Ped,damageAmount:int,p2:int,entity:Entity,p3:BOOL,weaponType:Hash	
 2DD645A598C57886		traced		ped:Ped,coords:Vector3,unused4:BOOL,b3:BOOL	
 2DFE46C8D8A0DAA1		traced		player:int	
@@ -2179,7 +2179,7 @@ ED2A9000E44053EB
 D4D958DC886674C1				vehicle:Vehicle,joint:int	
 A6C187F86AE53D5F					
 0B586D9EFBE0BE69				vehicle:Vehicle	
-B9A1D69F41F0839E				vehicle:Vehicle	
+B9A1D69F41F0839E		traced	int	vehicle:Vehicle	
 08DEC77710F86AAA				vehicle:Vehicle	
 BE533EC3A71E2B6E					
 C69FD0AC27EBDCDC					
@@ -2382,16 +2382,16 @@ EF0DACEE0FEC2E10		traced		sound:int,variable:int,value:float
 EBD41FA0EF27A74F		traced		sound:int,variable:int,value:int	
 39C7B1995522E6E6		traced		soundbank:int,sound:int	
 DD9CFCED8AC3AD81		traced		soundSet:int	
-4B41572D497CC750		traced			
-753E0E179AB2FF0F		traced		soundSet:int,i1:int	
-EA1371159A8FA03D		traced		soundSet:int	
-89D2DB8B713E6164		traced		soundSet:int,i1:int	
-313C58355FADCAEA		traced		soundSet:int	
-5B7B50A4B51DBB0F		traced		soundSet:int,entity:Entity	
-76135DBC8D4B5FD5		traced		soundSet:int,entity:Entity	
-6DFA31CE5F28660F		traced		soundSet:int,variable:int,value:float	
-EDE015BFB4DBF0BE		traced		soundSet:int,variable:int,value:int	
-536AF9217F976D97		traced		soundSet:int	
+4B41572D497CC750		traced		soundSetName:Hash	
+753E0E179AB2FF0F		traced		sound:int,i1:int	
+EA1371159A8FA03D		traced		sound:int	
+89D2DB8B713E6164		traced		soundSet:int,soundName:Hash	
+313C58355FADCAEA		traced		sound:int	
+5B7B50A4B51DBB0F		traced		sound:int,entity:Entity	
+76135DBC8D4B5FD5		traced		sound:int,entity:Entity	
+6DFA31CE5F28660F		traced		sound:int,variable:int,value:float	
+EDE015BFB4DBF0BE		traced		sound:int,variable:int,value:int	
+536AF9217F976D97		traced		sound:int	
 6ECB2086C9366752		traced			
 EE566962A01B2640		traced			
 F5FA75CD1DB37E7D		traced		emitter:int,radioStation:int,b2:BOOL	
@@ -3872,7 +3872,7 @@ C6FD3C19A4EC27C8		traced		entity:Entity
 EF80ED90D5803629		traced		entity:Entity	
 2976017DD7C00020		traced		entity:Entity,i1:int	
 807374B2B1D90EDE		traced		entity:Entity	
-1DB1E7D1420C2FDB		traced		ref0:Any*,unused1:int	
+1DB1E7D1420C2FDB		traced	ScriptString	text:const char*,unused1:int	
 C678A20EF67E4205		traced		track:int	
 CF75935A65004674		traced		track:int,outCount:int*	
 8C17104C8C667C32		traced		track:int,route:int,outPriority:int*	
@@ -5663,7 +5663,7 @@ E9ED1A8859FB5412		traced		entity:Entity
 ACD35AD2F75B0765		traced		toggle:BOOL	
 C86FEA3B3089418C		traced		ped:Ped,direction:int	
 D62F05CC9AB7E9A5		traced		ped:Ped,distance:float	
-6E0415B22141DB98		traced		type:int	
+6E0415B22141DB98		traced		configType:Hash	
 553C103F196025BF		traced		scenarioPoint:Entity,toggle:BOOL	
 43E850F1523BAFEF		traced		scenarioPoint:Entity,toggle:BOOL	
 9AC9E12458B86049		traced		scenarioPoint:Entity,toggle:BOOL	

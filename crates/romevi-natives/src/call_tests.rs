@@ -318,6 +318,79 @@ fn hashes_strings_and_pointers_never_carry_an_address() {
 }
 
 #[test]
+fn a_string_for_a_pointer_parameter_is_refused_on_both_ends() {
+    // No pointer parameter is read as characters: a string's bytes would be read as the
+    // buffer's fields, and a field the game follows as an address would be made of text.
+    let mut scratch = Scratch::heap(SCRATCH_BYTES);
+    let mut pointers = 0;
+    for native in table().all().iter().filter(|n| n.refusal().is_none()) {
+        for (index, parameter) in native.parameters.iter().enumerate() {
+            if !matches!(parameter.kind, Kind::Pointer(_)) {
+                continue;
+            }
+            pointers += 1;
+            let mut given: Vec<Value> = native
+                .parameters
+                .iter()
+                .map(|p| match p.kind {
+                    Kind::Text | Kind::ScriptString => json!(""),
+                    Kind::Vector => json!({"x": 0.0, "y": 0.0, "z": 0.0}),
+                    Kind::Guid | Kind::Pointer(_) => Value::Null,
+                    Kind::Bool => json!(false),
+                    _ => json!(0),
+                })
+                .collect();
+            given[index] = json!("text");
+            let refused = prepare(native, &given).expect_err(native.name);
+            assert!(refused.contains("never a string"), "{refused}");
+            let mut wire = prepare(native, &given[..index]).unwrap_or_default();
+            if wire.len() != native.parameters.len() {
+                continue;
+            }
+            wire[index] = json!("text");
+            assert!(
+                marshal(native, &wire, &mut scratch).is_err(),
+                "{}: {}",
+                native.name,
+                parameter.name
+            );
+        }
+    }
+    assert!(pointers > 500, "{pointers} pointer parameters");
+    assert_eq!(scratch.used(), 0);
+}
+
+#[test]
+fn a_c_string_parameter_gets_the_characters_and_a_nul() {
+    // `_TEXT_LABEL_TO_STRING` measures its cell with the C library's `strlen` and copies that
+    // many bytes into a script string (image `+0x3E94D90`): plain characters, not an object.
+    let mut scratch = Scratch::heap(SCRATCH_BYTES);
+    let label = table().find("_TEXT_LABEL_TO_STRING").unwrap();
+    assert_eq!(label.parameters[0].kind, Kind::Text);
+    let wire = prepare(label, &[json!("hello")]).unwrap();
+    let call = marshal(label, &wire, &mut scratch).unwrap();
+    // SAFETY: the cell is the address of the call's own NUL-terminated copy.
+    let text =
+        unsafe { std::ffi::CStr::from_ptr(call.cells()[0] as usize as *const std::ffi::c_char) };
+    assert_eq!(text.to_bytes(), b"hello");
+    assert!(
+        call.numbers().all(|(index, _)| index != 0),
+        "an address of the call's own"
+    );
+    drop(call);
+    let longest = "x".repeat(MAX_TEXT);
+    assert!(prepare(label, &[json!(longest)]).is_ok());
+    let too_long = json!("x".repeat(MAX_TEXT + 1));
+    assert!(prepare(label, std::slice::from_ref(&too_long)).is_err());
+    assert!(marshal(label, &[too_long, json!(0)], &mut scratch).is_err());
+    assert!(prepare(label, &[json!("a\0b")]).is_err());
+    assert!(marshal(label, &[json!("a\0b"), json!(0)], &mut scratch).is_err());
+    assert!(prepare(label, &[json!(0x7FF0_0000_0000u64)]).is_err());
+    assert!(marshal(label, &[json!(0x7FF0_0000_0000u64), json!(0)], &mut scratch).is_err());
+    assert_eq!(scratch.used(), 0);
+}
+
+#[test]
 fn results_come_back_typed() {
     let table = table();
     let mut scratch = Scratch::heap(SCRATCH_BYTES);
@@ -583,8 +656,8 @@ fn every_native_can_be_laid_out_with_plain_values() {
 
 #[test]
 fn the_largest_call_any_native_allows_fits_the_scratch() {
-    // Every string at 4096 bytes, every pointer a string or a buffer: the scratch is never
-    // too small for a call the checks let through.
+    // Every string at 4096 bytes, every pointer a buffer: the scratch is never too small for a
+    // call the checks let through (a string for a pointer is refused).
     let mut scratch = Scratch::heap(SCRATCH_BYTES);
     let long = "x".repeat(MAX_TEXT);
     let mut largest = (0, "");
@@ -607,7 +680,7 @@ fn the_largest_call_any_native_allows_fits_the_scratch() {
                 .map(|p| match p.kind {
                     Kind::Text | Kind::ScriptString => json!(long),
                     Kind::Pointer(_) if buffers => json!({"out": 32}),
-                    Kind::Pointer(_) => json!(long),
+                    Kind::Pointer(_) => Value::Null,
                     Kind::Int if p.written == "Any" => json!(long),
                     Kind::Guid | Kind::Vector => Value::Null,
                     _ => json!(0),

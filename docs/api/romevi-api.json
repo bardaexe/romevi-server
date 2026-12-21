@@ -29595,7 +29595,7 @@
     "count": 6829,
     "callable": 6663,
     "fully_documented_rule": "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs (named, not refused), and every parameter and the result have a known type (no `Any`) and a real name (not a placeholder such as `p3`, `any0`, `b1` or `entity2`).",
-    "fully_documented": 4091,
+    "fully_documented": 4095,
     "refused_names": [
       {
         "name": "GET_VEHICLE_COLOURS",
@@ -31863,7 +31863,12 @@
         "refused": null,
         "fully_documented": false,
         "docs_page": "docs/natives/AUDIO.md",
-        "examples": []
+        "examples": [
+          {
+            "title": "Make the player's ped react to a sound at a place",
+            "lua": "-- PLAY_SOUND plays nothing: the ped reacts as if it heard a sound at the position.\nCommand.Register('hearsound', function(player)\n    if not player then return end\n    local position = player:GetPosition()\n    player.Native.Audio.PLAY_SOUND(player, Vector3(position.x + 5.0, position.y, position.z), false, false)\nend)\n"
+          }
+        ]
       },
       {
         "id": "ref:native/PREPARE_MUSIC_EVENT",
@@ -34030,15 +34035,15 @@
         "hash": "0x4B41572D497CC750",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "soundSetName",
+            "type": "Hash"
           }
         ],
         "returns": "int",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/AUDIO.md",
         "examples": []
       },
@@ -34050,7 +34055,7 @@
         "hash": "0x753E0E179AB2FF0F",
         "params": [
           {
-            "name": "soundSet",
+            "name": "sound",
             "type": "int"
           },
           {
@@ -34074,7 +34079,7 @@
         "hash": "0xEA1371159A8FA03D",
         "params": [
           {
-            "name": "soundSet",
+            "name": "sound",
             "type": "int"
           }
         ],
@@ -34098,15 +34103,15 @@
             "type": "int"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "soundName",
+            "type": "Hash"
           }
         ],
         "returns": "int",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/AUDIO.md",
         "examples": []
       },
@@ -34118,7 +34123,7 @@
         "hash": "0x313C58355FADCAEA",
         "params": [
           {
-            "name": "soundSet",
+            "name": "sound",
             "type": "int"
           }
         ],
@@ -34138,7 +34143,7 @@
         "hash": "0x5B7B50A4B51DBB0F",
         "params": [
           {
-            "name": "soundSet",
+            "name": "sound",
             "type": "int"
           },
           {
@@ -34162,7 +34167,7 @@
         "hash": "0x76135DBC8D4B5FD5",
         "params": [
           {
-            "name": "soundSet",
+            "name": "sound",
             "type": "int"
           },
           {
@@ -34186,7 +34191,7 @@
         "hash": "0x6DFA31CE5F28660F",
         "params": [
           {
-            "name": "soundSet",
+            "name": "sound",
             "type": "int"
           },
           {
@@ -34214,7 +34219,7 @@
         "hash": "0xEDE015BFB4DBF0BE",
         "params": [
           {
-            "name": "soundSet",
+            "name": "sound",
             "type": "int"
           },
           {
@@ -34242,7 +34247,7 @@
         "hash": "0x536AF9217F976D97",
         "params": [
           {
-            "name": "soundSet",
+            "name": "sound",
             "type": "int"
           }
         ],
@@ -37971,7 +37976,12 @@
         "refused": null,
         "fully_documented": false,
         "docs_page": "docs/natives/CAM.md",
-        "examples": []
+        "examples": [
+          {
+            "title": "Make a camera in the player's game and take it down again",
+            "lua": "-- 0x019286A9 is the camera type the game's own scripts give every camera they make.\nlocal make = InGameFunction(function()\n    local cam = Native.Cam.CREATE_CAMERA(0x019286A9, false)\n    print('camera', cam)\n    Native.Cam.DESTROY_CAM(cam, false)\nend)\n\nCommand.Register('makecam', function(player)\n    if not player then return end\n    make:Run(player)\nend)\n"
+          }
+        ]
       },
       {
         "id": "ref:native/CREATE_CAMERA_WITH_PARAMS",
@@ -38011,7 +38021,12 @@
         "refused": null,
         "fully_documented": true,
         "docs_page": "docs/natives/CAM.md",
-        "examples": []
+        "examples": [
+          {
+            "title": "Show the player's game through a camera above them for five seconds",
+            "lua": "-- 0x019286A9 is the camera type the game's own scripts give every camera they make.\nlocal look = InGameFunction(function()\n    local ped = Native.Player.PLAYER_PED_ID()\n    local at = Native.Entity.GET_ENTITY_COORDS(ped, true)\n    local cam = Native.Cam.CREATE_CAMERA_WITH_PARAMS(0x019286A9, Vector3(at.x, at.y, at.z + 10.0),\n        Vector3(-60.0, 0.0, 0.0), 45.0, true, 2)\n    Native.Cam.RENDER_SCRIPT_CAMS(true, false, 0, true, false, 0)\n    Thread.Wait(5000)\n    Native.Cam.RENDER_SCRIPT_CAMS(false, false, 0, true, false, 0)\n    Native.Cam.DESTROY_CAM(cam, false)\nend)\n\nCommand.Register('lookdown', function(player)\n    if not player then return end\n    look:Run(player)\nend)\n"
+          }
+        ]
       },
       {
         "id": "ref:native/DESTROY_CAM",
@@ -95349,21 +95364,26 @@
         "hash": "0x1DB1E7D1420C2FDB",
         "params": [
           {
-            "name": "ref0",
-            "type": "Any*"
+            "name": "text",
+            "type": "const char*"
           },
           {
             "name": "unused1",
             "type": "int"
           }
         ],
-        "returns": "Any",
+        "returns": "ScriptString",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
-        "examples": []
+        "examples": [
+          {
+            "title": "Turn characters into a script string in the player's game",
+            "lua": "-- It only copies the characters into a script string of the game (it does not look the text up\n-- in the game's text table); a resource gets true when the game made one.\nCommand.Register('labeltostring', function(player)\n    if not player then return end\n    local made = player.Native.Await.Misc._TEXT_LABEL_TO_STRING('hello', 0)\n    print('made', made)\nend)\n"
+          }
+        ]
       },
       {
         "id": "ref:native/_TRACK_GET_IS_LOOPED",
@@ -173343,8 +173363,8 @@
         "hash": "0x6E0415B22141DB98",
         "params": [
           {
-            "name": "type",
-            "type": "int"
+            "name": "configType",
+            "type": "Hash"
           }
         ],
         "returns": "void",
@@ -179810,13 +179830,18 @@
             "type": "Vehicle"
           }
         ],
-        "returns": "Hash",
-        "confidence": "vise:named",
+        "returns": "int",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
-        "examples": []
+        "examples": [
+          {
+            "title": "Print the class of the player's vehicle",
+            "lua": "-- A number of the game's own list: 0 compact, 1 sedan, 2 SUV, 3 coupe, 4 muscle,\n-- 5 sports classic, 6 sports, 7 super, 8 motorcycle, 9 off-road, 10 industrial, 11 utility,\n-- 12 van, 13 cycle, 14 boat, 15 helicopter, 16 plane, 17 service, 18 emergency, 19 military,\n-- 20 commercial, 21 rail, 22 buggy, 23 cart, 24 chuckwagon, 25 stagecoach, 26 weaponized,\n-- 27 armored, 28 industrial vehicle. 0 also when there is no vehicle.\nCommand.Register('vehicleclass', function(player)\n    if not player then return end\n    local vehicle = player.Native.Await.Ped.GET_VEHICLE_PED_IS_USING(player, false)\n    local class = player.Native.Await.Vehicle.GET_VEHICLE_CLASS(vehicle)\n    print('vehicle class', class)\nend)\n"
+          }
+        ]
       },
       {
         "id": "ref:native/GET_VEHICLE_CLASS_FROM_NAME",
@@ -179830,7 +179855,7 @@
             "type": "Hash64"
           }
         ],
-        "returns": "Hash",
+        "returns": "int",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
@@ -198139,8 +198164,8 @@
         "docs_page": "docs/natives/WEAPON.md",
         "examples": [
           {
-            "title": "Print the group of a weapon",
-            "lua": "Command.Register('typegroup', function(player)\n    if not player then return end\n    local group = player.Native.Await.Weapon.GET_WEAPONTYPE_GROUP('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')\n    print(group)\nend)\n"
+            "title": "Check whether a weapon is a pistol by its group",
+            "lua": "-- A group is the hash of GROUP_<NAME>: GROUP_UNARMED, GROUP_MELEE, GROUP_PISTOL, GROUP_REVOLVER,\n-- GROUP_RIFLE, GROUP_SHOTGUN, GROUP_SNIPER, GROUP_SMG, GROUP_MG, GROUP_LAUNCHER, GROUP_HEAVY,\n-- GROUP_THROWN, GROUP_STUNGUN, GROUP_HELD, and a few whose names are not known. 0: no weapon.\nCommand.Register('typegroup', function(player)\n    if not player then return end\n    local group = player.Native.Await.Weapon.GET_WEAPONTYPE_GROUP('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')\n    print('a pistol:', group == Hash.Of('GROUP_PISTOL'))\nend)\n"
           }
         ]
       },
