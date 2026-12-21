@@ -7187,11 +7187,15 @@ function Player_methods:SetObjective(text) end
 ---Asks the portal for some fields of the player's ROME VI profile; the player decides what this server gets.
 ---
 ---The fields are `avatar` (an `https://` address of their picture), `username`, `nickname`, `email`
----and `about`. The values come from the ROME VI portal, never from the player's PC. The player
----decides field by field for this server: a field they have not decided yet is asked in their
----launcher and in their game, at most once per field in a play session, and they have two minutes
----to answer; a field they do not answer is refused. A shared field they left empty is `''`, and
----`email` is shared only while it is verified on the portal.
+---and `about`. The values come from the ROME VI portal, never from the player's PC.
+---
+---Every server gets a player's `avatar`, `username` and `nickname`: the player cannot refuse them,
+---and they are answered at once. A player who chose no nickname, or has no picture, has `''`.
+---
+---The player decides the other fields for this server: a field they have not decided yet is asked
+---in their launcher and in their game, at most once per field in a play session, and they have two
+---minutes to answer; a field they do not answer is refused. A shared field they left empty is `''`,
+---and `email` is shared only while it is verified on the portal.
 ---
 ---The promise resolves with a `Profile`. A player without a ROME VI account, or a server without a
 ---license, gets every field refused at once. The promise rejects only when the portal cannot be

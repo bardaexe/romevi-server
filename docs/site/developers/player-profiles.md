@@ -1,6 +1,6 @@
 ---
 title: Player profiles
-description: Ask for a player's ROME VI nickname, picture or email with player:GetProfile; the player decides what your server gets.
+description: Ask for a player's ROME VI nickname, picture or email with player:GetProfile; every server gets the names, and the player decides the rest.
 audience: developers
 order: 18
 section: The shared world
@@ -10,9 +10,9 @@ section: The shared world
 
 Every ROME VI player has a profile on the portal: a picture, a username, a nickname, an email
 address and a few words about themselves. Your server can ask for some of it with
-[`player:GetProfile(fields)`](ref:method/Player:GetProfile). **The player decides**, field by
-field and server by server, and the values always come from the portal, never from the player's
-PC.
+[`player:GetProfile(fields)`](ref:method/Player:GetProfile). Every server gets the player's
+picture, username and nickname; for everything else **the player decides**, field by field and
+server by server. The values always come from the portal, never from the player's PC.
 
 ## Asking
 
@@ -57,14 +57,17 @@ end)
 
 ## The fields
 
-| Field | What you get |
-| --- | --- |
-| `avatar` | An `https://` address of their picture on the portal, or `''` |
-| `username` | Their portal username (unique, lower case) |
-| `nickname` | The name they chose to be called |
-| `email` | Their email address, only while it is verified on the portal |
-| `about` | What they wrote about themselves |
+| Field | What you get | Who decides |
+| --- | --- | --- |
+| `avatar` | An `https://` address of their picture on the portal, or `''` | Always shared |
+| `username` | Their portal username (unique, lower case) | Always shared |
+| `nickname` | The name they chose to be called, or `''` | Always shared |
+| `email` | Their email address, only while it is verified on the portal | The player |
+| `about` | What they wrote about themselves | The player |
 
+- **Always shared** fields are never refused for a player with a ROME VI account: the player is
+  not asked, and the username and nickname are answered at once, from what the portal proved
+  when the player joined.
 - A field the player shares but left empty is `''` (no picture, nothing about themselves).
 - A name that is not one of these fields is an error in your script.
 
@@ -80,11 +83,12 @@ is in `refused`.
 
 ## What the player sees
 
-The first time your server asks for a field, the player decides. They see the same question in
+The first time your server asks for a field the player decides, they see the same question in
 two places at once, and answering either settles both:
 
 - **In the game**, over the picture: your server's name as the portal lists it, a box for each
   field you asked for, **Share** and **Don't share**, and **Don't ask again for this server**.
+  A field every server gets is listed as **Always shared**, without a box.
   The email address carries a warning: with it, your server's owner can reach the player outside
   the game.
 - **In the launcher**, which comes to the front with the same question.
@@ -99,7 +103,8 @@ and a half minutes in every case.
 ## What is asked, and when
 
 - A decision is kept per player, per server, per field. Once the player shared a field, every
-  later call gets it at once, without asking.
+  later call gets it at once, without asking. The always shared fields need no decision: a
+  refusal a player made before they were always shared no longer counts.
 - A field the player refused can be asked again **at most once per play session** (each time
   their launcher joins your server). Asking twice in a session answers from the decision, at once.
 - After **Don't ask again for this server**, the fields they did not share are refused at once
