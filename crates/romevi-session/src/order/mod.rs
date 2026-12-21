@@ -20,10 +20,11 @@ mod tests;
 
 pub use crate::radio::Station;
 pub use bodies::{
-    Animation, Appearances, Armour, Become, BlastRefused, Cause, Claim, Damage, Explosion, Fire,
-    FlightRecord, GiveWeapon, InteriorSet, LookPreview, Looks, PassThrough, Pickup, Projectile,
-    Proposal, Refused, Relationships, Seat, SeatOrder, Spawn, SpawnHeld, SpawnTaken, Spawned,
-    StreetAnswer, Streets, Teleport, VehicleLooks, WeaponAttachments,
+    ATTRIBUTES, Animation, Appearances, Armour, AttributeRanks, Become, BlastRefused, Cause, Claim,
+    Damage, Explosion, Fire, FlightRecord, GiveWeapon, InteriorSet, LookPreview, Looks,
+    MAX_ATTRIBUTE_RANK, PassThrough, Pickup, Projectile, Proposal, Refused, Relationships, Seat,
+    SeatOrder, Spawn, SpawnHeld, SpawnTaken, Spawned, StreetAnswer, Streets, Teleport,
+    VehicleLooks, WeaponAttachments,
 };
 pub use marks::{BlipDrop, BlipMove, BlipPut, MarkerDrop, MarkerPut, MarksClear};
 pub use names::*;
@@ -122,4 +123,7 @@ pub enum Order {
     WeaponAttachments(WeaponAttachments),
     /// Whether a resource holds this player's spawn (protocol 24): when it changes.
     SpawnHeld(SpawnHeld),
+    /// The player's character attribute ranks the server keeps (protocol 26): at a join, after
+    /// each spawn and skin, and when a resource changes one.
+    AttributeRanks(AttributeRanks),
 }

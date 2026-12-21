@@ -69,6 +69,34 @@ pub struct Armour {
     pub amount: i64,
 }
 
+/// How many character attributes the game has, numbered from 0 (protocol 26). Seen in the game's
+/// character attribute data, not yet checked in the game.
+pub const ATTRIBUTES: u8 = 41;
+/// The highest rank of a character attribute; the lowest is 0. As the game's attribute data has
+/// it, not yet checked in the game.
+pub const MAX_ATTRIBUTE_RANK: u8 = 100;
+
+/// Every attribute rank the server keeps for the player on this server (protocol 26): an
+/// attribute's number ([`ATTRIBUTES`]) and its rank (0 to [`MAX_ATTRIBUTE_RANK`]), by attribute.
+/// The game puts them on the player's character and back to its default each attribute it set
+/// that the list no longer has. Sent when a resource changes one, at a join, after each spawn and
+/// after a skin is made.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AttributeRanks {
+    pub ranks: Vec<(u8, u8)>,
+}
+
+impl AttributeRanks {
+    /// The ranks with every pair out of range left out.
+    pub fn checked(&self) -> Vec<(u8, u8)> {
+        self.ranks
+            .iter()
+            .copied()
+            .filter(|(attribute, rank)| *attribute < ATTRIBUTES && *rank <= MAX_ATTRIBUTE_RANK)
+            .collect()
+    }
+}
+
 /// What hurt a player when no hit did.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
