@@ -110,7 +110,7 @@ pub(in crate::resources) struct Book {
     /// Players a removal (kick, ban) was ordered for: they leave as `'kicked'`.
     kicked: BTreeSet<u64>,
     /// The players' shared data (`player:SetData`).
-    data: crate::resources::data_shelf::Shelf,
+    data: crate::resources::data_shelf::Shelf<u64>,
     /// Players whose game said it is ending itself (`game.ended`): they leave as `'crashed'`.
     ended: BTreeSet<u64>,
     /// Who each player is drawn as, the look orders waiting for answers and the spawn holds.

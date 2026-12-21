@@ -10,10 +10,36 @@
 //! (`crate::store::player_data`) and comes back when they join again, one set without `persist`
 //! is forgotten there. Values are JSON text, as the Lua side encodes them.
 use super::{Players, book};
-use crate::resources::data_shelf::{Changed, Setting};
+use crate::resources::data_shelf::{Changed, Saving, Setting, decoded};
+use crate::store::player_data::Store;
 use romevi_script::{Runtime, mlua};
-use serde_json::{Value, json};
+use serde_json::json;
 use std::sync::{Arc, Weak};
+
+/// The players' store at one moment: where their persisted entries are saved.
+pub(in crate::resources) struct Saved<'a> {
+    pub store: &'a Store,
+    /// The wall clock's Unix seconds, as the store keeps them.
+    pub now: i64,
+}
+
+impl Saving for Saved<'_> {
+    fn save(&self, account: &str, key: &str, value: Option<&str>) -> Result<(), String> {
+        match value {
+            Some(value) => self.store.save(account, key, value, self.now),
+            None => self.store.remove(account, key),
+        }
+        .map_err(|error| error.to_string())
+    }
+}
+
+/// The server's store, now, when there is a server.
+fn saved(hub: Option<&crate::app::Hub>) -> Option<Saved<'_>> {
+    hub.map(|hub| Saved {
+        store: hub.player_data(),
+        now: wall_clock(),
+    })
+}
 
 /// Player `id` (of `account`) joined: their persisted entries are read from the server's
 /// store before any resource hears them join.
@@ -37,28 +63,23 @@ pub(in crate::resources) fn joined(
 }
 
 /// The changes not yet told, oldest first.
-pub(in crate::resources) fn changes(players: &Players) -> Vec<Changed> {
-    std::mem::take(&mut book(players).data.changes)
+pub(in crate::resources) fn changes(players: &Players) -> Vec<Changed<u64>> {
+    book(players).data.take_changes()
 }
 
 /// `Player.OnDataChanged` for one change.
-pub(in crate::resources) fn changed(runtime: &mut Runtime, change: &Changed) {
-    let parse = |text: &Option<String>| {
-        text.as_deref()
-            .and_then(|text| serde_json::from_str::<Value>(text).ok())
-            .unwrap_or(Value::Null)
-    };
+pub(in crate::resources) fn changed(runtime: &mut Runtime, change: &Changed<u64>) {
     let table = json!({
         "key": change.key,
-        "value": parse(&change.value),
-        "old": parse(&change.old),
+        "value": decoded(change.value.as_deref()),
+        "old": decoded(change.old.as_deref()),
         "persisted": change.persisted,
         "resource": change.resource,
     });
     super::hook(
         runtime,
         "Player.OnDataChanged",
-        &[json!(change.player), table],
+        &[json!(change.holder), table],
     );
 }
 
@@ -79,15 +100,17 @@ pub(super) fn primitives(
         lua.create_function(
             move |_, (id, key, value, persist): (i64, String, Option<String>, bool)| {
                 let setting = Setting {
-                    player: super::player_id(id),
+                    holder: super::player_id(id),
                     key: &key,
                     value,
                     persist,
                     resource: &resource,
                 };
                 let hub = hub.as_ref().and_then(Weak::upgrade);
-                let store = hub.as_deref().map(crate::app::Hub::player_data);
-                let done = book(&shelf).data.set(setting, store, wall_clock());
+                let saved = saved(hub.as_deref());
+                let done = book(&shelf)
+                    .data
+                    .set(setting, saved.as_ref().map(|saved| saved as &dyn Saving));
                 Ok(answer(done))
             },
         )?,
@@ -97,11 +120,12 @@ pub(super) fn primitives(
         "clearPlayerData",
         lua.create_function(move |_, id: i64| {
             let hub = hub.as_ref().and_then(Weak::upgrade);
-            let store = hub.as_deref().map(crate::app::Hub::player_data);
-            let done =
-                book(&shelf)
-                    .data
-                    .clear(super::player_id(id), &resource, store, wall_clock());
+            let saved = saved(hub.as_deref());
+            let done = book(&shelf).data.clear(
+                super::player_id(id),
+                &resource,
+                saved.as_ref().map(|saved| saved as &dyn Saving),
+            );
             Ok(answer(done))
         })?,
     )?;
@@ -127,11 +151,11 @@ fn reading(lua: &mlua::Lua, primitives: &mlua::Table, players: &Players) -> mlua
         "allPlayerData",
         lua.create_function(move |lua, id: i64| {
             let book = book(&shelf);
-            let Some(holder) = book.data.players.get(&super::player_id(id)) else {
+            let Some(entries) = book.data.entries(super::player_id(id)) else {
                 return Ok(None);
             };
             let table = lua.create_table()?;
-            for (key, entry) in &holder.entries {
+            for (key, entry) in entries {
                 table.set(key.as_str(), entry.value.as_str())?;
             }
             Ok(Some(table))
