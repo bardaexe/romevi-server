@@ -562,7 +562,7 @@ player blamed for the damage. It returns `false` and [`'not-spawned'`](ref:reaso
   ROME VI profile, which the player decides to share or not: [Player profiles](player-profiles.md).
 - [`player:SetGameSystem(name, enabled?)`](ref:method/Player:SetGameSystem) turns a part of the
   game (the phone, a wheel, the police, a kind of place's icons) on or off in their game alone:
-  [Game systems per player](game-systems.md).
+  [Game systems per player and bucket](game-systems.md).
 
 A `Player` is also accepted wherever an entity of their game is wanted: as a native's ped or
 entity argument, as a ped's target, as an argument of an in-game function. There is no separate

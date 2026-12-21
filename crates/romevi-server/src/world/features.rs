@@ -14,6 +14,8 @@
 //! a new one changes no schema: a game ignores a name it does not know, takes a place type that
 //! is missing as off and a game system that is missing as its default.
 
+pub(crate) mod rules;
+
 use crate::config::{Setting, Takes, Value};
 use romevi_session::Order;
 use std::collections::BTreeMap;

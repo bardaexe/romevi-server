@@ -14,6 +14,7 @@ mod objects;
 pub(crate) mod peds;
 mod seats;
 pub(crate) mod streets;
+pub(crate) mod systems;
 mod vehicles;
 
 pub(crate) use happenings::told;

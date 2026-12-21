@@ -756,6 +756,132 @@ description = "Each game empties every car it has, a few at a time, and keeps do
 example = "off"
 
 [[setting]]
+name = "personal_vehicles"
+summary = "The game's own personal vehicles in every player's game. Off: the game holds its personal-vehicle system, as it holds the cash machines when `atms` is off."
+description = "What holding it takes away in free roam needs checking in the game. The game's own prompts to call, find and tow one and a trunk's loadout are switches of their own: `vehicle_call_prompt` and `trunk_prompt`."
+example = "off"
+
+[[setting]]
+name = "vehicle_call_prompt"
+summary = "The game's own prompt for calling, finding and towing a personal vehicle, in every player's game. Off: the game's action behind it is switched off."
+description = "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing."
+example = "off"
+
+[[setting]]
+name = "trunk_prompt"
+summary = "The game's own prompt for a trunk's loadout, its long guns and its storage, and stowing, removing and clearing what is in it, in every player's game. Off: the game's action behind it is switched off."
+description = "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing."
+example = "off"
+
+[[setting]]
+name = "rob_prompt"
+summary = "The game's own prompt for robbing someone, in every player's game. Off: the game's action behind it is switched off."
+description = "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing."
+example = "off"
+
+[[setting]]
+name = "loot_prompt"
+summary = "The game's own prompt for looting, in every player's game. Off: the game's action behind it is switched off."
+description = "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing."
+example = "off"
+
+[[setting]]
+name = "pickup_prompt"
+summary = "The game's own prompt for picking things up, in every player's game. Off: the game's action behind it is switched off."
+description = "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing."
+example = "off"
+
+[[setting]]
+name = "seat_rest_prompt"
+summary = "The game's own prompt for resting on a bench or a seat, in every player's game. Off: the game's action behind it is switched off."
+description = "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing."
+example = "off"
+
+[[setting]]
+name = "order_food_prompt"
+summary = "The game's own prompt for ordering food, in every player's game. Off: the game's action behind it is switched off."
+description = "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing."
+example = "off"
+
+[[setting]]
+name = "tip_prompt"
+summary = "The game's own prompt for tipping, in every player's game. Off: the game's action behind it is switched off."
+description = "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing."
+example = "off"
+
+[[setting]]
+name = "lift_prompt"
+summary = "The game's own prompt for lifting someone, in every player's game. Off: the game's action behind it is switched off."
+description = "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing."
+example = "off"
+
+[[setting]]
+name = "hold_hands_prompt"
+summary = "The game's own prompt for holding hands, in every player's game. Off: the game's action behind it is switched off."
+description = "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing."
+example = "off"
+
+[[setting]]
+name = "restrain_prompt"
+summary = "The game's own prompt for restraining someone, in every player's game. Off: the game's action behind it is switched off."
+description = "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing."
+example = "off"
+
+[[setting]]
+name = "talk_prompt"
+summary = "The game's own prompt for talking to someone, in every player's game. Off: the game's action behind it is switched off."
+description = "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing."
+example = "off"
+
+[[setting]]
+name = "hail_prompt"
+summary = "The game's own prompt for hailing someone, in every player's game. Off: the game's action behind it is switched off."
+description = "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing."
+example = "off"
+
+[[setting]]
+name = "pick_lock_prompt"
+summary = "The game's own prompt for picking a lock, in every player's game. Off: the game's action behind it is switched off."
+description = "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing."
+example = "off"
+
+[[setting]]
+name = "clone_key_prompt"
+summary = "The game's own prompt for cloning a key, in every player's game. Off: the game's action behind it is switched off."
+description = "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing."
+example = "off"
+
+[[setting]]
+name = "revive_prompt"
+summary = "The game's own prompt for reviving someone, in every player's game. Off: the game's action behind it is switched off."
+description = "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing."
+example = "off"
+
+[[setting]]
+name = "surrender_prompt"
+summary = "The game's own prompt for surrendering, in every player's game. Off: the game's action behind it is switched off."
+description = "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing."
+example = "off"
+
+[[setting]]
+name = "hand_over_weapon_prompt"
+summary = "The game's own prompt for handing a weapon over, in every player's game. Off: the game's action behind it is switched off."
+description = "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing."
+example = "off"
+
+[[setting]]
+name = "photo_studio_prompt"
+summary = "The game's own prompt for the photo studio, in every player's game. Off: the game's action behind it is switched off."
+description = "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing."
+example = "off"
+
+[[setting]]
+name = "security_system_prompt"
+summary = "The game's own prompt for a security system, in every player's game. Off: the game's action behind it is switched off."
+description = "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing."
+example = "off"
+
+[[setting]]
 name = "radio_station_url"
 summary = "The server's own radio station: the `https://` address of a stream on the web. Cars a resource tunes to it play it instead of the game's radio, for everyone in them and around them. Unset, or not an `https://` address on a host name: no station on the air."
 description = "Each player's game fetches the stream itself, so it must be reachable from the internet, at most 512 characters. A change reaches every game within a few seconds."

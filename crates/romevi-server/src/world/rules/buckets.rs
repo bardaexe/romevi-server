@@ -17,6 +17,7 @@ use crate::world::World;
 use crate::world::buckets::{self, MAIN_IS_SERVERS, MainSky};
 use crate::world::decisions::Decisions;
 use crate::world::entities::{Happening, Refusal, Removal};
+use crate::world::features::rules::Scope;
 use crate::world::routing::{Lockdown, Place, Routing, Sky};
 use crate::world::rules::told;
 use crate::world::vehicles::seat_order;
@@ -316,7 +317,7 @@ impl<L> World<L> {
     }
 
     /// Close `bucket`: its players to bucket 0, its entities out of the world, its settings
-    /// forgotten, and resources told (`routingBucketClosed`) when it was open. The players
+    /// and game-system rules forgotten, and resources told (`routingBucketClosed`) when it was open. The players
     /// moved.
     pub(crate) fn close_bucket(
         &mut self,
@@ -339,6 +340,7 @@ impl<L> World<L> {
             happenings.extend(self.entities.take_out(id, Removal::BucketClosed));
         }
         told(happenings, decisions);
+        self.system_rules.forget(Scope::Bucket(bucket));
         if self.entities.routing.close(bucket)
             && let Ok(event) = Event::new(buckets::CLOSED, vec![json!(bucket)])
         {

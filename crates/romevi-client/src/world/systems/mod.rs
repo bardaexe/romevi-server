@@ -14,9 +14,11 @@
 //!   the stamina bar; the focus bar is always hidden.
 //! - **Trunks** ([`trunks`]): `trunk_loot` off empties the stock items of every car's trunk in
 //!   the game, a census of its vehicles at a time ([`census`]).
+//! - **The game's prompts** ([`prompts`]): `vehicle_call_prompt`, `trunk_prompt` and the others
+//!   off switch the game's own player actions they name off, once a second.
 //!
-//! The map categories some systems govern (`collectibles`, `photo_ops`, the stunt jumps' icons,
-//! `rentals`) are held by the places' own step (`crate::world::places`). `police` is carried out with the
+//! The map categories some systems govern (`collectibles`, `photo_ops`, `personal_vehicles`, the
+//! stunt jumps' icons, `rentals`) are held by the places' own step (`crate::world::places`). `police` is carried out with the
 //! wanted level in the world's settings; `robberies` is not yet active. Until the server's
 //! features arrive, nothing here changes the game.
 
@@ -24,6 +26,7 @@ mod body;
 mod controls;
 mod hud;
 mod law;
+mod prompts;
 mod trunks;
 
 #[cfg(test)]
@@ -48,6 +51,7 @@ pub(crate) fn tick(game: &Game, free_roam: bool) {
     law::tick(game, &features, now);
     body::tick(game, &features);
     hud::tick(game, &features, now);
+    prompts::tick(game, &features, now);
 }
 
 /// After each census of the game's population (`population`, when one was taken this frame), in

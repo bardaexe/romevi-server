@@ -86,10 +86,13 @@ impl<L> World<L> {
         true
     }
 
-    /// Free `id`'s seat: the seat, its routing bucket and its place on the roster.
+    /// Free `id`'s seat: the seat, its routing bucket, the game-system rules resources set for
+    /// them and their place on the roster.
     pub(crate) fn remove(&mut self, id: PlayerId) {
         self.seats.remove(&id);
         self.entities.routing.forget(id);
+        self.system_rules
+            .forget(crate::world::features::rules::Scope::Player(id));
         if self.players.remove(&id).is_some() {
             self.roster_changed();
         }

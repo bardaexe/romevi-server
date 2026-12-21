@@ -391,8 +391,9 @@ model), and never during the moment a hit is shown on it: the flinch is the game
 
 Parts of the game every player has, each a switch like the places'. Defaults keep the game as
 players know it, except the story's character wheel. A resource can turn any of them (and any
-kind of place) on or off for one player alone with `player:SetGameSystem`; what it sets wins over
-your switch for that player.
+kind of place) on or off for one player with `player:SetGameSystem`, or for one routing bucket
+with `bucket:SetGameSystem`; what it sets wins over your switch there until the resource takes it
+back or stops.
 
 | Command | What off does | Default | Console |
 | --- | --- | --- | --- |
@@ -412,12 +413,31 @@ your switch for that player.
 | [`set rentals on\|off`](ref:setting/rentals) | The game's scooter rentals stay held, like a kind of place whose switch is off: their icons leave the map | on | live |
 | [`set trunk_loot on\|off`](ref:setting/trunk_loot) | The items the game stocks in cars' trunks are taken away, so players cannot pick up the game's goods outside your economy. The trunk still opens. A car emptied stays empty when you turn it on again | on | live |
 | [`set name_plates on\|off`](ref:setting/name_plates) | Other players' names over their heads: the four nearest within 50 m that the player can see. Off: no names | on | live |
+| [`set personal_vehicles on\|off`](ref:setting/personal_vehicles) | The game's own personal-vehicle system is held, as the cash machines are with `atms` off. Not checked in the game yet | on | live |
 
 ```cfg
 # No phone and no weapon wheel; the stunt jumps' icons gone.
 set phone off
 set weapon_wheel off
 set stunt_jumps off
+```
+
+The game's own prompts for its player actions are switches too, each on by default; off switches
+the prompt and its action off in every player's game. A prompt you never turn off is never
+touched. **Not checked in the game yet:** which value of the game's switch means off is not known
+for certain: if a prompt still shows while off, a later build fixes the switch.
+
+| Command | The game's prompt for | Default | Console |
+| --- | --- | --- | --- |
+| [`set vehicle_call_prompt on\|off`](ref:setting/vehicle_call_prompt) | Calling, finding and towing a personal vehicle | on | live |
+| [`set trunk_prompt on\|off`](ref:setting/trunk_prompt) | A trunk's loadout, its long guns and its storage | on | live |
+| `rob_prompt`, `loot_prompt`, `pickup_prompt`, `seat_rest_prompt`, `order_food_prompt`, `tip_prompt`, `lift_prompt`, `hold_hands_prompt`, `restrain_prompt`, `talk_prompt`, `hail_prompt`, `pick_lock_prompt`, `clone_key_prompt`, `revive_prompt`, `surrender_prompt`, `hand_over_weapon_prompt`, `photo_studio_prompt`, `security_system_prompt` | Robbing, looting, picking up, resting on a seat, ordering food, tipping, lifting, holding hands, restraining, talking, hailing, picking a lock, cloning a key, reviving, surrendering, handing a weapon over, the photo studio, a security system | on | live |
+
+```cfg
+# No personal vehicles of the game's own: the system, the call and the trunk.
+set personal_vehicles off
+set vehicle_call_prompt off
+set trunk_prompt off
 ```
 
 The phone's stock apps have switches of their own; off hides an app (a resource can still show,

@@ -124,7 +124,7 @@ phone in the player's hand when they are on foot.
 
 [`phone:CanAddApps()`](ref:method/PlayerPhone:CanAddApps) says whether a player's phone takes a
 resource's apps: `false, 'off'` while the `phone` game system is off for them (see
-[Game systems per player](game-systems.md)), `false, 'unsupported'` when their game's build does
+[Game systems per player and bucket](game-systems.md)), `false, 'unsupported'` when their game's build does
 not have what the phone needs. Then the phone is the game's own, and the methods answer the same
 words. What a resource asked for stays, and shows again when the phone is on.
 

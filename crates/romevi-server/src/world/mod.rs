@@ -83,6 +83,8 @@ pub(crate) struct World<L> {
     pub(crate) relations: peds::Relations,
     /// The looks resources gave shared vehicles.
     pub(crate) vehicle_looks: vehicles::looks::Looks,
+    /// The place types and game systems resources set for routing buckets and players.
+    pub(crate) system_rules: features::rules::Rules,
     /// The models resources keep out of the streets, and which resources keep each out.
     pub(crate) street_models: BTreeMap<u64, BTreeSet<String>>,
     /// The earliest time a seat can be due to be freed (its grace over, or its wait for free
@@ -110,6 +112,7 @@ impl<L> World<L> {
             blasts: blasts::Book::default(),
             relations: peds::Relations::default(),
             vehicle_looks: vehicles::looks::Looks::default(),
+            system_rules: features::rules::Rules::default(),
             street_models: BTreeMap::new(),
             next_expiry: None,
             #[cfg(test)]

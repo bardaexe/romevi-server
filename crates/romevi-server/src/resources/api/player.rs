@@ -316,7 +316,7 @@ fn primitives(
     money::money(lua, &primitives, world.as_ref())?;
     data::primitives(name, lua, &primitives, players, world.as_ref())?;
     attributes::primitives(lua, &primitives, players, world.as_ref())?;
-    systems::systems(lua, &primitives, world.as_ref())?;
+    systems::systems(name, lua, &primitives, world.as_ref())?;
     look::looks(name, lua, &primitives, players)?;
     let server = world.clone();
     primitives.set(
