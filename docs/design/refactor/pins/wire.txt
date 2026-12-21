@@ -24,7 +24,7 @@ packet.to_client.order.spawnHeld	{"t":"order","order":"spawnHeld","held":true}
 packet.to_client.order.teleport	{"t":"order","order":"teleport","position":[4.0,5.5,6.0]}
 packet.to_client.order.giveWeapon	{"t":"order","order":"giveWeapon","weapon":453432689}
 packet.to_client.order.armour	{"t":"order","order":"armour","amount":100}
-packet.to_client.order.damage	{"t":"order","order":"damage","target":2,"attacker":1,"weapon":453432689,"damage":25.5,"health":150.0,"dead":false,"bone":31086,"cause":"fire"}
+packet.to_client.order.damage	{"t":"order","order":"damage","target":2,"attacker":1,"weapon":453432689,"damage":25.5,"health":150.0,"dead":false,"bone":31086,"cause":"fire","armour":30.0}
 packet.to_client.order.refused	{"t":"order","order":"refused","target":2,"code":4}
 packet.to_client.order.explosion	{"t":"order","order":"explosion","kind":4,"at":[1.0,2.0,3.0],"scale":1.0,"owner":2,"weapon":7,"projectile":9,"vehicle":0}
 packet.to_client.order.projectile	{"t":"order","order":"projectile","id":3,"owner":2,"weapon":7,"at":[0.0,0.0,1.0],"velocity":[40.0,0.0,0.0]}

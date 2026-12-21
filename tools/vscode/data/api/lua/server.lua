@@ -241,12 +241,14 @@
 ---@field bone integer The killing blow's bone tag; 0 unknown.
 ---@field part? 'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot' The killing blow's body part; nil when unknown.
 
----A hit that lowered a ped's health.
+---A hit that lowered a ped's armour or health.
 ---@class PedHit
 ---@field attacker? Player|Ped The player or ped who hit it, or nil. A player who has left the server since is still named, as a player who left: their properties still read, their methods find nothing.
 ---@field weapon integer The weapon's hash.
----@field damage number The health it took.
+---@field damage number The health it took: what the armour did not take.
 ---@field health number The health left.
+---@field armourDamage number The armour it took; 0 when the ped had none.
+---@field armour number The armour left; 0 when the hit kills.
 ---@field bone integer The game's tag of the bone hit (a hash of the bone's name); 0 unknown.
 ---@field part? 'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot' The body part of that bone; nil when unknown.
 
@@ -336,8 +338,10 @@
 ---@class PlayerHit
 ---@field attacker? Player|Ped The player or the ped who hit them; nil for nobody (a fall, a fire nobody started). An attacker who has left the server since is still named, as a player who left: their properties still read, their methods find nothing.
 ---@field weapon integer The weapon's 32-bit hash; 0 for none.
----@field damage number The health taken, in the game's units.
+---@field damage number The health taken, in the game's units: what the armour did not take.
 ---@field health number Their health after it, if it stands.
+---@field armourDamage number The armour taken, in the game's units; 0 when they had none.
+---@field armour number Their armour after it, if it stands; 0 when it kills.
 ---@field bone integer The game's tag of the bone hit (the hash of the bone's name: `SKEL_Head` is `0x34C53E77`); 0 when unknown, and for explosions and fire.
 ---@field part? 'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot' The body part of that bone; nil when unknown.
 ---@field cause? 'explosion'|'fire' Nil for a hit; otherwise what hurt them.
@@ -4560,7 +4564,7 @@ function Ped_methods:GetMaxHealth() end
 ---@return reason?
 function Ped_methods:SetMaxHealth(max) end
 
----Its armour.
+---Its armour, as the server keeps it: hits take it first, and a death takes it.
 ---
 ---**Print a new ped's armour**
 ---```lua
@@ -4572,7 +4576,7 @@ function Ped_methods:SetMaxHealth(max) end
 ---@return number?
 function Ped_methods:GetArmour() end
 
----Sets its armour.
+---Sets its armour: the server's, which every game that shows the ped is set to.
 ---
 ---**Give a new ped full armour**
 ---```lua
@@ -5019,7 +5023,7 @@ function Ped.Get(id) end
 ---@return Ped[]
 function Ped.All() end
 
----The server lowered a ped's health.
+---The server lowered a ped's armour or health.
 ---
 ---**Print each hit that lowers a ped's health**
 ---```lua
@@ -6534,9 +6538,9 @@ function Player_methods:SetHealth(health) end
 ---@return boolean # False before their game reported, and once they left.
 function Player_methods:IsDead() end
 
----Their armour, as resources set it.
+---Their armour, in the game's units, as the server keeps it.
 ---
----0 until a resource sets it, and again after they die.
+---0 until a resource sets it, and again after they die. The server's damage lowers it: a hit, an explosion or a fire takes the armour first, until it is empty, and the rest comes off their health.
 ---
 ---**Print the player's armour**
 ---```lua
@@ -6545,13 +6549,15 @@ function Player_methods:IsDead() end
 ---    print(player.Name, 'has', player:GetArmour(), 'armour')
 ---end)
 ---```
----@return number
+---@return number # 0 once they left.
 function Player_methods:GetArmour() end
 
 ---Sets their armour; the server keeps it and their game applies it.
 ---
----Their game is ordered at once, and again after each spawn it confirms. A death takes the armour:
----it is 0 afterwards until a resource sets it again.
+---The server keeps their armour as it keeps their health: their game is ordered at once, and again
+---after each spawn it confirms, and every hit the server deals takes the armour first, until it is
+---empty, before their health. A death takes the armour: it is 0 afterwards until a resource sets it
+---again.
 ---
 ---**Give every player who spawns full armour**
 ---```lua
@@ -7540,10 +7546,11 @@ function Player.OnSpawned(fn) end
 
 ---A player is about to be hurt.
 ---
----Asked before the server lowers their health, for every hit, explosion and fire. Return `false`,
----or call `Event.Cancel()`, to refuse it: their health stays, and no game shows the damage. One
----refusal is enough; every handler still runs. A handler that waits before it answers has allowed.
----`hit.health` is what their health will be if the hit stands.
+---Asked before the server lowers their armour and health, for every hit, explosion and fire. Return
+---`false`, or call `Event.Cancel()`, to refuse it: their armour and health stay, and no game shows the
+---damage. One refusal is enough; every handler still runs. A handler that waits before it answers
+---has allowed. The armour takes the damage first, until it is empty, and the rest comes off their
+---health: `hit.armour` and `hit.health` are what they will be if the hit stands.
 ---
 ---**Print each hit a player takes**
 ---```lua

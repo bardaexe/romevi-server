@@ -193,7 +193,18 @@ impl Host {
             token: prepared.token().to_owned(),
         });
         self.enqueue(source, taken);
+        // The armour is the server's: their game is given it again.
+        if let Some(armour) = self.spawn_armour(source) {
+            self.enqueue(source, armour);
+        }
         self.lifecycle(&event, source);
+    }
+
+    /// The order that gives player `id`'s game their armour again after a spawn, from the
+    /// world; none without a world or armour.
+    fn spawn_armour(&self, id: u64) -> Option<Order> {
+        let shared = self.world.as_ref().and_then(std::sync::Weak::upgrade)?;
+        shared.world(|world| world.spawn_armour(romevi_session::PlayerId::new(id)))
     }
 
     /// Whether a resource hears the streets' proposals.

@@ -9237,7 +9237,7 @@
           "sides": [
             "server"
           ],
-          "summary": "Its armour.",
+          "summary": "Its armour, as the server keeps it: hits take it first, and a death takes it.",
           "description": "",
           "params": [],
           "returns": [
@@ -9264,7 +9264,7 @@
           "sides": [
             "server"
           ],
-          "summary": "Sets its armour.",
+          "summary": "Sets its armour: the server's, which every game that shows the ped is set to.",
           "description": "",
           "params": [
             {
@@ -10245,7 +10245,7 @@
             }
           ],
           "asks": false,
-          "summary": "The server lowered a ped's health.",
+          "summary": "The server lowered a ped's armour or health.",
           "description": "",
           "since": null,
           "see": [],
@@ -14079,13 +14079,13 @@
           "sides": [
             "server"
           ],
-          "summary": "Their armour, as resources set it.",
-          "description": "0 until a resource sets it, and again after they die.",
+          "summary": "Their armour, in the game's units, as the server keeps it.",
+          "description": "0 until a resource sets it, and again after they die. The server's damage lowers it: a hit, an explosion or a fire takes the armour first, until it is empty, and the rest comes off their health.",
           "params": [],
           "returns": [
             {
               "type": "number",
-              "doc": ""
+              "doc": "0 once they left."
             }
           ],
           "reasons": [],
@@ -14107,7 +14107,7 @@
             "server"
           ],
           "summary": "Sets their armour; the server keeps it and their game applies it.",
-          "description": "Their game is ordered at once, and again after each spawn it confirms. A death takes the armour:\nit is 0 afterwards until a resource sets it again.",
+          "description": "The server keeps their armour as it keeps their health: their game is ordered at once, and again\nafter each spawn it confirms, and every hit the server deals takes the armour first, until it is\nempty, before their health. A death takes the armour: it is 0 afterwards until a resource sets it\nagain.",
           "params": [
             {
               "name": "armour",
@@ -15975,7 +15975,7 @@
           ],
           "asks": true,
           "summary": "A player is about to be hurt.",
-          "description": "Asked before the server lowers their health, for every hit, explosion and fire. Return `false`,\nor call `Event.Cancel()`, to refuse it: their health stays, and no game shows the damage. One\nrefusal is enough; every handler still runs. A handler that waits before it answers has allowed.\n`hit.health` is what their health will be if the hit stands.",
+          "description": "Asked before the server lowers their armour and health, for every hit, explosion and fire. Return\n`false`, or call `Event.Cancel()`, to refuse it: their armour and health stay, and no game shows the\ndamage. One refusal is enough; every handler still runs. A handler that waits before it answers\nhas allowed. The armour takes the damage first, until it is empty, and the rest comes off their\nhealth: `hit.armour` and `hit.health` are what they will be if the hit stands.",
           "since": null,
           "see": [],
           "examples": [
@@ -24040,7 +24040,7 @@
     {
       "id": "ref:shape/PedHit",
       "name": "PedHit",
-      "summary": "A hit that lowered a ped's health.",
+      "summary": "A hit that lowered a ped's armour or health.",
       "description": "",
       "fields": [
         {
@@ -24059,13 +24059,25 @@
           "name": "damage",
           "type": "number",
           "optional": false,
-          "doc": "The health it took."
+          "doc": "The health it took: what the armour did not take."
         },
         {
           "name": "health",
           "type": "number",
           "optional": false,
           "doc": "The health left."
+        },
+        {
+          "name": "armourDamage",
+          "type": "number",
+          "optional": false,
+          "doc": "The armour it took; 0 when the ped had none."
+        },
+        {
+          "name": "armour",
+          "type": "number",
+          "optional": false,
+          "doc": "The armour left; 0 when the hit kills."
         },
         {
           "name": "bone",
@@ -24507,13 +24519,25 @@
           "name": "damage",
           "type": "number",
           "optional": false,
-          "doc": "The health taken, in the game's units."
+          "doc": "The health taken, in the game's units: what the armour did not take."
         },
         {
           "name": "health",
           "type": "number",
           "optional": false,
           "doc": "Their health after it, if it stands."
+        },
+        {
+          "name": "armourDamage",
+          "type": "number",
+          "optional": false,
+          "doc": "The armour taken, in the game's units; 0 when they had none."
+        },
+        {
+          "name": "armour",
+          "type": "number",
+          "optional": false,
+          "doc": "Their armour after it, if it stands; 0 when it kills."
         },
         {
           "name": "bone",

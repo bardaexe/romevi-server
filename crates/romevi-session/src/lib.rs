@@ -199,6 +199,8 @@ pub mod state;
 /// `{"struct": "<hex>"}` (`romevi_natives`); `Native.Out` takes `guid`.
 /// Protocol 26: the order `world` carries the clock's speed ([`shared_world::Environment`]'s
 /// `speed`, absent when it is 30), and bucket 0's sky may be a resource's.
+/// Protocol 27: a player's armour is the server's, as their health is: the order `damage`
+/// carries the armour left after the hit ([`order::Damage`]'s `armour`), and the game sets it.
 /// Only a game and a server that are both 26 talk.
 pub const VERSION: &str = "26";
 pub mod datagram;

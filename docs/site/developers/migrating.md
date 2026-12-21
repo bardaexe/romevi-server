@@ -13,6 +13,22 @@ only if it uses safe zones, a player's look or a vehicle's look** (see
 [Safe zones are gone](#safe-zones-are-gone), [Looks are now skins](#looks-are-now-skins) and
 [A vehicle's look is now its parts](#a-vehicles-look-is-now-its-parts)).
 
+## What protocol 27 adds
+
+### Armour
+
+A player's armour is the server's, as their health is, and so is a shared ped's. Every hit,
+explosion and fire the server deals takes the armour first, until it is empty, and the rest comes
+off the health; the games are set to the server's armour after each hit. Nothing renamed; nothing
+you have stops working, but an armoured player or ped now loses less health to the same hit.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`player:GetArmour`](ref:method/Player:GetArmour) | The armour the server keeps: hits lower it (before, what a resource set, until a death) | Nothing |
+| [`Player.OnDamaged`](ref:hook/Player.OnDamaged) | [`PlayerHit`](ref:shape/PlayerHit) has `armourDamage` and `armour`; `damage` is the health taken, what the armour did not take | Read `armour` and `armourDamage` where you show or log damage ([Damage and deaths](fights.md#damage-and-deaths)) |
+| [`ped:GetArmour`](ref:method/Ped:GetArmour) | Hits lower it, and a death takes it (before, hits left it alone) | Nothing |
+| [`Ped.OnDamaged`](ref:hook/Ped.OnDamaged) | [`PedHit`](ref:shape/PedHit) has `armourDamage` and `armour`; `damage` is the health taken | Read them where you show or log a ped's damage |
+
 ## What protocol 26 adds
 
 The main world's weather and time, when the server's owner allows it. With

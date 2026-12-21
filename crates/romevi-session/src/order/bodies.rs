@@ -88,14 +88,16 @@ impl Cause {
 }
 
 /// `target`'s health is now `health` (the game's units); `dead` when it died. `target` is a
-/// player's id or a shared ped's entity id.
+/// player's id or a shared ped's entity id. Its armour is the server's too: `armour` is what it
+/// is now (protocol 26).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Damage {
     pub target: u64,
     /// The player (or ped) blamed; 0 for none.
     pub attacker: u64,
     pub weapon: u32,
-    /// What was taken; 0 when a resource set the health.
+    /// What was taken, from the armour and the health together; 0 when a resource set the
+    /// health.
     pub damage: f32,
     pub health: f32,
     pub dead: bool,
@@ -104,6 +106,10 @@ pub struct Damage {
     /// An explosion's or a fire's damage; none for a hit.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cause: Option<Cause>,
+    /// The target's armour now (a player's or a shared ped's), the game's units; none from a
+    /// server that sends none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub armour: Option<f32>,
 }
 
 /// Player `player`'s ped plays `clip` (none: the script's animation stops), as a resource asked:

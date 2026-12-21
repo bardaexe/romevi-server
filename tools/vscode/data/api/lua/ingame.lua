@@ -241,12 +241,14 @@
 ---@field bone integer The killing blow's bone tag; 0 unknown.
 ---@field part? 'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot' The killing blow's body part; nil when unknown.
 
----A hit that lowered a ped's health.
+---A hit that lowered a ped's armour or health.
 ---@class PedHit
 ---@field attacker? Player|Ped The player or ped who hit it, or nil. A player who has left the server since is still named, as a player who left: their properties still read, their methods find nothing.
 ---@field weapon integer The weapon's hash.
----@field damage number The health it took.
+---@field damage number The health it took: what the armour did not take.
 ---@field health number The health left.
+---@field armourDamage number The armour it took; 0 when the ped had none.
+---@field armour number The armour left; 0 when the hit kills.
 ---@field bone integer The game's tag of the bone hit (a hash of the bone's name); 0 unknown.
 ---@field part? 'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot' The body part of that bone; nil when unknown.
 
@@ -336,8 +338,10 @@
 ---@class PlayerHit
 ---@field attacker? Player|Ped The player or the ped who hit them; nil for nobody (a fall, a fire nobody started). An attacker who has left the server since is still named, as a player who left: their properties still read, their methods find nothing.
 ---@field weapon integer The weapon's 32-bit hash; 0 for none.
----@field damage number The health taken, in the game's units.
+---@field damage number The health taken, in the game's units: what the armour did not take.
 ---@field health number Their health after it, if it stands.
+---@field armourDamage number The armour taken, in the game's units; 0 when they had none.
+---@field armour number Their armour after it, if it stands; 0 when it kills.
 ---@field bone integer The game's tag of the bone hit (the hash of the bone's name: `SKEL_Head` is `0x34C53E77`); 0 when unknown, and for explosions and fire.
 ---@field part? 'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot' The body part of that bone; nil when unknown.
 ---@field cause? 'explosion'|'fire' Nil for a hit; otherwise what hurt them.

@@ -207,13 +207,15 @@ rise by at most 5 points a second, so a game cannot heal itself at once. How hit
 
 ## Armour and the weapon
 
-The server keeps a kit for each player: their armour and **one weapon**, as a ped has. Both are
-ordered to the player's game at once, and again after every spawn the game confirms.
+The server keeps each player's armour and **one weapon**, as a ped has. Both are ordered to the
+player's game at once, and again after every spawn the game confirms. The armour is the server's
+as the health is: every hit the server deals takes the armour first, until it is empty, and the
+rest comes off the health (see [Fights and damage](fights.md#armour)).
 
 | Method | Returns |
 | --- | --- |
 | [`player:SetArmour(armour)`](ref:method/Player:SetArmour) | Sets their armour, 0 to 100, rounded to a whole number. `true`, or `false` and [`'dead'`](ref:reason/dead) or [`'gone'`](ref:reason/gone). |
-| [`player:GetArmour()`](ref:method/Player:GetArmour) | Their armour as resources set it: 0 until one does. |
+| [`player:GetArmour()`](ref:method/Player:GetArmour) | Their armour as the server keeps it: 0 until a resource sets it, lowered by every hit that reaches it. |
 | [`player:GiveWeapon(weapon, options?)`](ref:method/Player:GiveWeapon) | Puts this weapon in their hands, by its `WEAPONSPEC_` name or its 32-bit hash, or a weapon of your own ([`Weapon.Define`](ref:function/Weapon.Define), see [Fights](fights.md#your-own-weapons)). `options.attachments` is a list of attachments to put on it (see below). Another call replaces both. `true`, or `false` and [`'dead'`](ref:reason/dead) or [`'gone'`](ref:reason/gone). |
 | [`player:GetWeapon()`](ref:method/Player:GetWeapon) | The 32-bit hash of the weapon the server gave (the `Weapon` when it is one of your own), or nil. |
 | [`player:RemoveWeapon()`](ref:method/Player:RemoveWeapon) | Makes the server forget the weapon it gave, and its attachments. |

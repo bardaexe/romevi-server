@@ -118,9 +118,16 @@ pub(crate) fn adopt(game: &Game, id: EntityId, guid: u128, model: u64) -> bool {
     adopted
 }
 
-/// A server damage order for ped `id`: its health here, and at 0 its death (run inside
-/// `hooks::ordered`, by `crate::combat::fight`).
-pub(crate) fn damaged(game: &Game, id: EntityId, health: f32, dead: bool, killer: &Value) {
+/// A server damage order for ped `id`: its health here, its armour the server's (on every copy:
+/// the server keeps it, and this build has no native that reads it), and at 0 its death (run
+/// inside `hooks::ordered`, by `crate::combat::fight`).
+pub(crate) fn damaged(
+    game: &Game,
+    id: EntityId,
+    (health, armour): (f32, Option<f32>),
+    dead: bool,
+    killer: &Value,
+) {
     let Ok(mut peds) = PEDS.lock() else { return };
     let Some(copy) = peds.copies.get_mut(&id) else {
         return;
@@ -132,16 +139,24 @@ pub(crate) fn damaged(game: &Game, id: EntityId, health: f32, dead: bool, killer
             copy.dead = true;
             kill(game, &ped, killer);
         }
-    } else if copy.simulating == Some(true) {
+        return;
+    }
+    if copy.simulating == Some(true) {
         game.run(
             native!("SET_ENTITY_HEALTH"),
             &[
-                ped,
+                ped.clone(),
                 json!(health.round() as i64),
                 killer.clone(),
                 json!(false),
                 json!(false),
             ],
+        );
+    }
+    if let Some(armour) = armour {
+        game.run(
+            native!("SET_PED_ARMOUR"),
+            &[ped, json!((armour.round() as i64).max(0))],
         );
     }
 }

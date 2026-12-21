@@ -8,12 +8,16 @@
 //!
 //! - **What the server keeps of a player for scripts** ([`Book`]): whether they are spawned
 //!   (their game confirmed a spawn, until they are despawned, spawned again or their game
-//!   reconnects), their team, and the weapon and armour resources gave them. The weapon and the
-//!   armour are ordered to the player's game at once (`Order::GiveWeapon`, `Order::Armour`) and
-//!   again after each spawn it confirms, so a game that reconnected or respawned has them. A
-//!   death takes the armour; the weapon stays until a resource takes it. A player who left is
-//!   kept a while by name and account (`departed.rs`), so a hit or a death reported after its
-//!   player left still names them.
+//!   reconnects), their team, and the weapon resources gave them. The weapon is ordered to the
+//!   player's game at once (`Order::GiveWeapon`) and again after each spawn it confirms, so a
+//!   game that reconnected or respawned has it; it stays until a resource takes it. A player who
+//!   left is kept a while by name and account (`departed.rs`), so a hit or a death reported after
+//!   its player left still names them.
+//! - **Health and armour** are the world's, as the fight referee keeps them
+//!   (`crate::world::fights::Standing`): `setPlayerHealth`, `playerArmour` and
+//!   `setPlayerArmour` ask the world ([`set_health`], [`set_armour`]). The world orders the
+//!   armour to the player's game (`Order::Armour`), and again after each spawn it confirms
+//!   (`Host::entered`); damage lowers it and a death takes it.
 //! - **The primitives** the class files build on, added to each server resource's `P`
 //!   ([`install`]).
 //! - **The hooks** ([`fire`], [`street`]): what the server tells resources as the old events is
@@ -22,7 +26,7 @@
 use crate::world::blasts::orders::{EXPLOSION, FIRE, PROJECTILE};
 use crate::world::fights::orders::PLAYER_DIED;
 use romevi_script::{Runtime, ScriptPlayer, mlua};
-use romevi_session::order::{Armour, GiveWeapon, Order};
+use romevi_session::order::{GiveWeapon, Order};
 use romevi_session::resource::Event;
 use serde_json::{Value, json};
 use std::{
@@ -35,6 +39,17 @@ use std::{
 fn set_health(shared: &crate::app::Hub, player: u64, health: f32) -> (bool, Option<&'static str>) {
     let player = romevi_session::PlayerId::new(player);
     let made = shared.decide(|world| world.set_player_health(player, health, Instant::now()));
+    refused_as(made)
+}
+
+/// `setPlayerArmour` carried out: whether the armour was set, or why not (`gone`, `dead`).
+fn set_armour(shared: &crate::app::Hub, player: u64, armour: f32) -> (bool, Option<&'static str>) {
+    let player = romevi_session::PlayerId::new(player);
+    refused_as(shared.decide(|world| world.set_player_armour(player, armour)))
+}
+
+/// A world's answer to a resource's health or armour, as the script hears it.
+fn refused_as(made: Result<(), &'static str>) -> (bool, Option<&'static str>) {
     match made {
         Ok(()) => (true, None),
         Err("no such player") => (false, Some("gone")),
@@ -87,16 +102,12 @@ mod tests;
 
 /// The most orders kept for the host to queue: a game that stopped taking them loses the oldest.
 const MAX_KEPT_ORDERS: usize = 1024;
-/// The most armour a resource sets.
-const MAX_ARMOUR: i64 = 100;
-
-/// A player's weapon, its attachments and armour, as resources gave them.
+/// A player's weapon and its attachments, as resources gave them.
 #[derive(Clone, Debug, Default, PartialEq)]
 struct Kit {
     weapon: Option<u32>,
     /// The attachments on the weapon (`attachments.rs`); empty without a weapon.
     attachments: Vec<u32>,
-    armour: i64,
 }
 
 /// What the server keeps of the players for the scripting API.
@@ -141,15 +152,10 @@ impl Book {
         self.orders.push((player, order));
     }
 
-    /// The orders that give player `id`'s game what it should have.
+    /// The order that gives player `id`'s game the weapon it should have.
     fn kit_orders(&mut self, id: u64) {
-        let kit = self.kits.get(&id).cloned().unwrap_or_default();
-        if let Some(weapon) = kit.weapon {
+        if let Some(weapon) = self.kits.get(&id).and_then(|kit| kit.weapon) {
             self.order(id, Order::GiveWeapon(GiveWeapon { weapon }));
-        }
-        if kit.armour > 0 {
-            let amount = kit.armour;
-            self.order(id, Order::Armour(Armour { amount }));
         }
     }
 }
@@ -201,7 +207,7 @@ pub(in crate::resources) fn despawned(players: &Players, id: u64) {
 }
 
 /// Player `id`'s game confirmed a spawn: they are in the world, and their game is given their
-/// weapon and armour again.
+/// weapon again (their armour is the world's: `Host::entered`).
 pub(in crate::resources) fn spawned(players: &Players, id: u64) {
     let mut book = book(players);
     book.stop_animation(id);
@@ -292,6 +298,7 @@ fn primitives(
     let primitives = romevi_script::primitives(lua)?;
     team_primitives(name, lua, &primitives, players)?;
     kit_primitives(lua, &primitives, players)?;
+    armour_primitives(lua, &primitives, world)?;
     attachments::primitives(lua, &primitives, players)?;
     animation::primitives(name, lua, &primitives, players)?;
     interiors::primitives(name, lua, &primitives, players)?;
@@ -370,8 +377,7 @@ fn team_primitives(
     Ok(())
 }
 
-/// The armour the server gives a player, and what it gave (the weapon's primitives are
-/// `attachments.rs`).
+/// The weapon the server gave a player (the weapon's other primitives are `attachments.rs`).
 fn kit_primitives(
     lua: &mlua::Lua,
     primitives: &mlua::Table,
@@ -381,23 +387,39 @@ fn kit_primitives(
     primitives.set(
         "playerKit",
         lua.create_function(move |_, player: i64| {
-            let kit = book(&book_of)
+            Ok(book(&book_of)
                 .kits
                 .get(&player_id(player))
-                .map(|kit| (kit.weapon, kit.armour))
-                .unwrap_or_default();
-            Ok(kit)
+                .and_then(|kit| kit.weapon))
         })?,
     )?;
-    let book_of = Arc::clone(players);
+    Ok(())
+}
+
+/// A player's armour, as the world keeps it: read (nil for a player the world does not have),
+/// and set.
+fn armour_primitives(
+    lua: &mlua::Lua,
+    primitives: &mlua::Table,
+    world: Option<&Weak<crate::app::Hub>>,
+) -> mlua::Result<()> {
+    let hub = world.cloned();
+    primitives.set(
+        "playerArmour",
+        lua.create_function(move |_, player: i64| {
+            let player = romevi_session::PlayerId::new(player_id(player));
+            let shared = hub.as_ref().and_then(Weak::upgrade);
+            Ok(shared.and_then(|shared| shared.world(|world| world.player_armour(player))))
+        })?,
+    )?;
+    let hub = world.cloned();
     primitives.set(
         "setPlayerArmour",
-        lua.create_function(move |_, (player, armour): (i64, i64)| {
-            let (player, armour) = (player_id(player), armour.clamp(0, MAX_ARMOUR));
-            let mut book = book(&book_of);
-            book.kits.entry(player).or_default().armour = armour;
-            book.order(player, Order::Armour(Armour { amount: armour }));
-            Ok(())
+        lua.create_function(move |_, (player, armour): (i64, f32)| {
+            let Some(shared) = hub.as_ref().and_then(Weak::upgrade) else {
+                return Ok((false, Some("gone")));
+            };
+            Ok(set_armour(&shared, player_id(player), armour))
         })?,
     )?;
     Ok(())
@@ -510,12 +532,7 @@ pub(in crate::resources) fn fire(
             hook(runtime, "Player.OnSpawned", &[json!(source)]);
         }
         PLAYER_DIED => {
-            let mut book = book(players);
-            if let Some(kit) = book.kits.get_mut(&source) {
-                kit.armour = 0;
-            }
-            book.stop_animation(source);
-            drop(book);
+            book(players).stop_animation(source);
             hook(runtime, "Player.OnDied", &[json!(source), first]);
         }
         EXPLOSION => {

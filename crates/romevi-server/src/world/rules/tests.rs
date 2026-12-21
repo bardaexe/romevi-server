@@ -116,6 +116,76 @@ fn fights_a_resource_s_health_of_zero_kills_and_is_ordered_and_told() {
 }
 
 #[test]
+fn fights_a_player_s_armour_is_the_server_s_and_takes_a_blow_first() {
+    use crate::world::decisions::Harm;
+    use romevi_session::Order;
+    use romevi_session::order::{Armour, Damage};
+    let now = Instant::now();
+    let mut world = world(&[(1, [0.0; 3]), (2, [1.0, 0.0, 0.0])], now);
+    let (victim, attacker) = (PlayerId::new(1), PlayerId::new(2));
+    // Set by a resource: kept, and ordered to their game alone, in whole units.
+    let decisions = world.set_player_armour(victim, 49.6).unwrap();
+    assert_eq!(world.player_armour(victim), Some(49.6));
+    assert_eq!(
+        decisions.orders,
+        [(victim, Order::Armour(Armour { amount: 50 }))]
+    );
+    assert!(world.set_player_armour(PlayerId::new(3), 10.0).is_err());
+    assert_eq!(world.player_armour(PlayerId::new(3)), None);
+    // A hit of 20 points of a 200 bar is 40: the armour takes 40 of its 49.6.
+    let harm = Harm {
+        victim,
+        attacker: Some(attacker.get()),
+        killer: Some(attacker),
+        weapon: 7,
+        points: 20.0,
+        bone: 0,
+        cause: None,
+        other: attacker,
+    };
+    let (_, asked) = world.harm_asked(&harm).unwrap();
+    assert_eq!(
+        (&asked["damage"], &asked["health"], &asked["armourDamage"]),
+        (
+            &serde_json::json!(0.0),
+            &serde_json::json!(200.0),
+            &serde_json::json!(40.0)
+        )
+    );
+    let decisions = world.harm(&harm, now);
+    let damage = |decisions: &Decisions| match &decisions.orders[0].1 {
+        Order::Damage(damage) => damage.clone(),
+        other => panic!("{other:?}"),
+    };
+    let Damage {
+        damage: taken,
+        health,
+        armour,
+        dead,
+        ..
+    } = damage(&decisions);
+    assert_eq!((taken, health, dead), (40.0, 200.0, false));
+    assert!((armour.unwrap() - 9.6).abs() < 1e-4, "{armour:?}");
+    // The next takes the rest of the armour, then health.
+    let decisions = world.harm(&harm, now);
+    let dealt = damage(&decisions);
+    assert_eq!(dealt.armour, Some(0.0));
+    assert!((dealt.health - 169.6).abs() < 1e-3, "{}", dealt.health);
+    // A spawn gives their game the armour again only while they have some.
+    assert_eq!(world.spawn_armour(victim), None);
+    world.set_player_armour(victim, 30.0).unwrap();
+    assert_eq!(
+        world.spawn_armour(victim),
+        Some(Order::Armour(Armour { amount: 30 }))
+    );
+    // A resource's health of 0 kills, and the order says the armour went with the life.
+    let decisions = world.set_player_health(victim, 0.0, now).unwrap();
+    assert_eq!(damage(&decisions).armour, Some(0.0));
+    assert_eq!(world.player_armour(victim), Some(0.0));
+    assert!(world.set_player_armour(victim, 10.0).is_err(), "the dead");
+}
+
+#[test]
 fn fights_a_shot_is_the_seat_holder_s_and_without_a_hit_decides_nothing() {
     let now = Instant::now();
     let mut world = world(&[(1, [0.0; 3])], now);
@@ -263,6 +333,78 @@ fn peds_made_within_the_resource_s_limits_and_groups_go_to_every_game() {
     // The same group again changes nothing.
     let (_, decisions) = world.add_group("ballas").unwrap();
     assert!(decisions.everyone.is_empty());
+}
+
+#[test]
+fn peds_a_ped_s_armour_takes_a_blow_first_and_is_ordered_and_told() {
+    use crate::world::peds::Blow;
+    use romevi_session::Order;
+    let now = Instant::now();
+    let mut world = world(&[(1, [0.0; 3])], now);
+    let (ped, _) = world
+        .create_ped("gang", MODEL, ([0.0; 3], 0.0), LIMITS)
+        .unwrap();
+    world.set_ped_armour(ped, 50.0).unwrap();
+    // 20 points of its 200 bar is 40: all of it on the armour.
+    let blow = Blow {
+        attacker: 1,
+        claimant: PlayerId::new(1),
+        weapon: 7,
+        points: 20.0,
+        bone: 0,
+    };
+    let hurt = |world: &mut World<()>, points: f32| {
+        let mut decisions = Decisions::default();
+        world.hurt_ped(ped, Blow { points, ..blow }, now, &mut decisions);
+        let Order::Damage(damage) = decisions.orders[0].1.clone() else {
+            panic!("{:?}", decisions.orders);
+        };
+        (damage, decisions.resources)
+    };
+    let (damage, told) = hurt(&mut world, 20.0);
+    assert_eq!(
+        (damage.damage, damage.health, damage.armour, damage.dead),
+        (40.0, 200.0, Some(10.0), false)
+    );
+    let hit = &told[0].1.args[0];
+    assert_eq!(told[0].1.name, "romevi:pedDamaged");
+    assert_eq!(
+        (
+            &hit["damage"],
+            &hit["armourDamage"],
+            &hit["armour"],
+            &hit["health"]
+        ),
+        (
+            &serde_json::json!(0.0),
+            &serde_json::json!(40.0),
+            &serde_json::json!(10.0),
+            &serde_json::json!(200.0)
+        )
+    );
+    // The server keeps what is left.
+    assert_eq!(world.entities.get(ped).unwrap().armour(), 10.0);
+    // The armour empties, and the rest comes off the health.
+    let (damage, _) = hurt(&mut world, 20.0);
+    assert_eq!(
+        (damage.health, damage.armour, damage.dead),
+        (170.0, Some(0.0), false)
+    );
+    assert_eq!(world.entities.get(ped).unwrap().health().0, 170.0);
+    // A killing blow takes the armour, whatever was left.
+    world.set_ped_armour(ped, 80.0).unwrap();
+    let (damage, told) = hurt(&mut world, 200.0);
+    assert_eq!(
+        (damage.health, damage.armour, damage.dead),
+        (0.0, Some(0.0), true)
+    );
+    assert_eq!(told[1].1.name, "romevi:pedDied");
+    assert_eq!(world.entities.get(ped).unwrap().armour(), 0.0);
+    // A resource's health of 0 takes it too.
+    world.set_ped_health(ped, 100.0).unwrap();
+    world.set_ped_armour(ped, 30.0).unwrap();
+    world.set_ped_health(ped, 0.0).unwrap();
+    assert_eq!(world.entities.get(ped).unwrap().armour(), 0.0);
 }
 
 #[test]
