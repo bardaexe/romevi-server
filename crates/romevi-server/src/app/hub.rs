@@ -72,6 +72,9 @@ pub(crate) struct Hub {
     pub(crate) links: Mutex<Links>,
     /// Streams being served now.
     pub(crate) stream_workers: AtomicUsize,
+    /// The players connecting while resources decide (`app::arrivals`). Taken before the
+    /// world's lock when both are, never under it.
+    pub(crate) arrivals: Mutex<crate::app::arrivals::Desk>,
     /// The world and its seats, under the server's one lock ([`Hub::world`]). While it is held
     /// a thread may take a seat's viewer lock, the links', the launchers' or the removals' lock,
     /// and read the convars or the permissions; never the other way round. The push streams'
@@ -358,7 +361,8 @@ impl Hub {
                 FREE_ROAM_WITHIN.as_secs() / SECONDS_PER_MINUTE,
                 id.get()
             );
-            self.removals.remove(connection, moderation::Removal::Story);
+            self.removals
+                .remove(connection, moderation::Removal::Story, None);
             self.hang_up(connection, Close::Story);
             lobby.remove(id);
         }

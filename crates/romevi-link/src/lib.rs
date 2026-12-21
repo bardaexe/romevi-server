@@ -29,7 +29,7 @@ mod push;
 mod stream;
 
 pub use connect::connect;
-pub use connection::{Connection, VoiceLane};
+pub use connection::{Connection, Joining, VoiceLane};
 pub use files::FilesLink;
 pub use inspect::inspect;
 pub use punch::{Introducer, Punch};

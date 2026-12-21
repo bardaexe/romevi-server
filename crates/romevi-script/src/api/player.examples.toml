@@ -955,3 +955,33 @@ Nui.OnCallback('ok', function(player)
     return true
 end)
 '''
+
+[["ref:function/Player.GetArrivals"]]
+title = "List everyone connecting now"
+lua = '''
+Command.Register('arrivals', function()
+    for _, arrival in ipairs(Player.GetArrivals()) do
+        print(tostring(arrival), arrival:IsWaiting())
+    end
+end)
+'''
+
+[["ref:hook/Player.OnConnecting"]]
+title = "Refuse players whose name is taken by a moderator"
+lua = '''
+local reserved = { Admin = true, Moderator = true }
+
+Player.OnConnecting(function(arrival)
+    if reserved[arrival.Name] then
+        return arrival:Refuse('That name is reserved.')
+    end
+end)
+'''
+
+[["ref:hook/Player.OnConnectingEnded"]]
+title = "Log how each held wait ended"
+lua = '''
+Player.OnConnectingEnded(function(arrival, outcome)
+    print(arrival.Name, 'connecting ended:', outcome)
+end)
+'''

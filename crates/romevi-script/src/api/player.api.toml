@@ -46,6 +46,12 @@ name = "Count"
 summary = "How many players are on the server."
 returns = [{ type = "integer" }]
 
+[[class.function]]
+name = "GetArrivals"
+summary = "Everyone connecting now, while resources decide on them, oldest first."
+returns = [{ type = "Arrival[]" }]
+see = ["ref:hook/Player.OnConnecting"]
+
 [[class.property]]
 name = "Id"
 type = "integer"
@@ -110,7 +116,7 @@ returns = [{ type = "boolean", doc = "False once they left." }]
 name = "Kick"
 summary = "Disconnects them."
 description = "They leave with `Player.OnLeft`'s reason `'kicked'`."
-params = [{ name = "reason", type = "string", optional = true, doc = "Shown to them; up to 256 bytes." }]
+params = [{ name = "reason", type = "string", optional = true, doc = "Shown to them (\"You were removed from this server: ...\"); up to 256 bytes." }]
 returns = [{ type = "boolean", doc = "False once they left." }]
 
 [[class.method]]
@@ -648,6 +654,34 @@ waiting for the spawn, and the spawn after it arrives under a short black fade.
 """
 params = [{ name = "held", type = "boolean" }]
 returns = [{ type = "boolean", doc = "False once they left." }]
+
+[[class.hook]]
+name = "OnConnecting"
+summary = "A player's game asked to join and passed the server's own checks."
+description = """
+Asks: returning `false` or `Event.Cancel()` before the first wait refuses them with the game's
+own words (`arrival:Refuse` gives yours). A handler that neither holds (`arrival:Hold`) nor
+refuses before it first waits has allowed. The server's own checks come first: the key, the
+sign-in, the server's bans and the launcher. Heard again when a game whose seat was lost joins
+anew; not when it takes its seat back. Without a handler, players join as before.
+"""
+asks = true
+args = [{ name = "arrival", type = "Arrival" }]
+see = ["ref:class/Arrival", "ref:hook/Player.OnConnectingEnded"]
+
+[[class.hook]]
+name = "OnConnectingEnded"
+summary = "A wait a resource held or refused is over."
+description = """
+`'joined'` is heard just before `Player.OnJoining` (`arrival:GetPlayer()` gives the player),
+`'refused'` when a resource refused them, `'left'` when their game went away while held. Not
+heard for an arrival nobody held or refused.
+"""
+asks = false
+args = [
+  { name = "arrival", type = "Arrival" },
+  { name = "outcome", type = "'joined'|'refused'|'left'" },
+]
 
 [[class.hook]]
 name = "OnJoining"

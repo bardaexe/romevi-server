@@ -221,6 +221,11 @@ pub mod state;
 /// scenery objects resources show or hide, and when one is given back to the game's own.
 /// Protocol 27: photos of a player's game (`crate::photo`): the order `photo`, and the game's
 /// `photo.part` and `photo.failed`.
+/// Protocol 27: a server may hold a joining player before their seat while its resources decide
+/// (a ban list, a whitelist, a queue): it answers `JOIN` with `HELD <progress> <message>` lines
+/// ([`Held`], again every [`HELD_EVERY`]) before `JOINED`, and refuses with
+/// `ERROR refused <text>`; a kick carries its reason (`ERROR kicked <text>`, and the connection's
+/// close reason `kicked <text>`). Texts travel escaped ([`text`]).
 /// Only a game and a server that are both 26 talk.
 pub const VERSION: &str = "26";
 pub mod datagram;
@@ -256,7 +261,11 @@ mod ids;
 mod limits;
 mod validate;
 
-pub use control::{Deltas, Snapshot, Update, parse_joined, parse_snapshot};
+pub use control::{
+    Answer, Deltas, HELD_EVERY, Held, MAX_HELD_MESSAGE, Snapshot, Update, held_line, parse_answer,
+    parse_joined, parse_snapshot,
+};
+pub mod text;
 pub use error::Error;
 pub use ids::{Player, PlayerId};
 pub use limits::{

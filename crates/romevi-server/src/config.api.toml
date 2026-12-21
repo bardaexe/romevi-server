@@ -179,6 +179,17 @@ console = "set"
 example = "30"
 
 [[setting]]
+name = "sv_connecting_max"
+summary = "The most players resources may hold while they connect (a check, a queue)."
+description = """
+A player a resource holds (`arrival:Hold`) takes no slot of `sv_maxclients`, so a queue can hold
+more players than the server has slots. One more than this is not held (`Hold` answers
+`false, 'full'`) and is decided by refusals alone. 0 turns holding off.
+"""
+console = "set"
+example = "200"
+
+[[setting]]
 name = "sv_upnp"
 summary = "Ask the home router to forward the server's UDP port (UPnP), renewed while the server runs and taken back when it stops."
 description = """

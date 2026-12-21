@@ -71,17 +71,21 @@ end)
 
 1. The player picks your server in the launcher and presses Join. The launcher signs them in and
    starts the game.
-2. The game's loading screen stays up. Half a second after the game has its world up (it asks to
+2. Their game asks to join. When a resource listens to
+   [`Player.OnConnecting`](ref:hook/Player.OnConnecting), it decides first: it can refuse them,
+   or hold them (a check, a queue) with its own words over the loading screen. A held player
+   has no player id and takes no slot yet. [Letting players in](joining.md) explains it.
+3. The game's loading screen stays up. Half a second after the game has its world up (it asks to
    take the loading screen down), ROME VI asks the game's missions to leave, the way the game
    itself does, so its opening cutscene never plays, and ends any that are still there 10
    seconds later. From then on the
    game may start no mission or other script of its story: **the game's own story never runs on
    a server.** The story's main script stays, because it runs the pause menu and the map, so both
    open as usual. Only then does the game tell the server it has reached free roam.
-3. Resources hear [`Player.OnJoining`](ref:hook/Player.OnJoining): the player's game reached the
+4. Resources hear [`Player.OnJoining`](ref:hook/Player.OnJoining): the player's game reached the
    server's world.
-4. The player is **hidden** from everyone until a resource spawns them.
-5. The player's game keeps its loading screen up until they stand at that spawn as their skin,
+5. The player is **hidden** from everyone until a resource spawns them.
+6. The player's game keeps its loading screen up until they stand at that spawn as their skin,
    with the ground around them loaded (up to a minute on a slow PC), and shows no page until
    then. A resource that holds the spawn ([`player:SetSpawnHold`](ref:method/Player:SetSpawnHold))
    gets the loading screen taken down at once for its own screen instead.

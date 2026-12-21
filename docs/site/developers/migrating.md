@@ -89,6 +89,21 @@ stops working.
 | [`player:GetProfile`](ref:method/Player:GetProfile) | The field `screenshots`: the permission `player:TakePhoto` needs | Ask it when you want to know the player's decision without taking a photo |
 | [`player:GetProfile`](ref:method/Player:GetProfile) | `avatar`, `username` and `nickname` are always shared: a player can no longer refuse them | Nothing; code that handled their refusal still works, it is no longer needed |
 
+### Letting players in
+
+Letting players in. Resources can hold a connecting player before they have a seat (a check, a
+queue) with their own words over the loading screen, and refuse them with their own text
+([Letting players in](joining.md)). A kick now shows its reason. Nothing you have stops
+working: without a handler of `Player.OnConnecting`, players join as before.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`Player.OnConnecting`](ref:hook/Player.OnConnecting), [`Player.OnConnectingEnded`](ref:hook/Player.OnConnectingEnded) | New hooks: the first asks before a player has a seat, the second tells how a wait you held or refused ended | Use them for your own bans, whitelists and queues |
+| [`Arrival`](ref:class/Arrival), [`Player.GetArrivals`](ref:function/Player.GetArrivals) | New: the player while they connect, with `Hold`, `SetMessage`, `Allow` and `Refuse` | Nothing, unless you hold or refuse players |
+| [`'full'`](ref:reason/full) | A new reason word, from `arrival:Hold` and `arrival:Allow` | Nothing |
+| [`player:Kick`](ref:method/Player:Kick) | The player is shown the reason: `You were removed from this server: <reason>` (before, a general sentence) | Check that your kick reasons read well to the player |
+| `set sv_connecting_max` | New setting: the most players held at once, 128 when not set | Nothing, unless your queue holds more |
+
 ## What protocol 26 adds
 
 The main world's weather and time, when the server's owner allows it. With

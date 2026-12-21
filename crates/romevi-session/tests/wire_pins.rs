@@ -829,7 +829,7 @@ fn pin_control(pins: &mut Pins) {
         Error::Name,
         Error::Key,
         Error::Launcher,
-        Error::Kicked,
+        Error::Kicked(None),
         Error::Banned,
         Error::Full,
         Error::Ticket,
@@ -837,6 +837,7 @@ fn pin_control(pins: &mut Pins) {
         Error::Resource,
         Error::Story,
         Error::Identity,
+        Error::Refused(String::new()),
     ];
     for error in errors {
         let code = error.code();
@@ -844,6 +845,38 @@ fn pin_control(pins: &mut Pins) {
         assert_eq!(back.code(), code);
         pins.text(format!("control.error.{code}"), format!("ERROR {code}"));
         pins.text(format!("error.message.{code}"), error.to_string());
+    }
+    // A kick's reason and a refusal's text, as `ERROR` carries them and as the player reads them.
+    for error in [
+        Error::Kicked(Some("Spamming the chat".into())),
+        Error::Refused("Banned: cheating. Appeal at 100% of the forum".into()),
+    ] {
+        let code = error.code();
+        let line = format!("ERROR {}", error.answer());
+        pins.text(format!("control.error.{code}.text"), &line);
+        let back = Error::from_answer(line.strip_prefix("ERROR ").unwrap());
+        pins.text(format!("error.message.{code}.text"), back.to_string());
+    }
+    // A held player's lines before `JOINED`: a bar and a message, and neither.
+    for held in [
+        romevi_session::Held {
+            message: "Position 3 of 12 in the queue".into(),
+            progress: Some(0.25),
+        },
+        romevi_session::Held {
+            message: String::new(),
+            progress: None,
+        },
+    ] {
+        let line = romevi_session::held_line(&held);
+        let read = romevi_session::parse_answer(&line).unwrap();
+        let key = if held.progress.is_some() {
+            "bar"
+        } else {
+            "plain"
+        };
+        pins.text(format!("control.held.{key}"), &line);
+        pins.text(format!("control.held.{key}.read"), format!("{read:?}"));
     }
 
     // What a server says of itself (`SERVER 1 <word>`).

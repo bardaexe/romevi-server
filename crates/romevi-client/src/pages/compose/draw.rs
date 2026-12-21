@@ -49,10 +49,6 @@ pub fn drawn_lately() -> bool {
 pub unsafe fn present(present: *const Present) -> bool {
     let frame = FRAMES.fetch_add(1, Ordering::AcqRel) + 1;
     crate::pages::stats::presented();
-    // Nothing of the framework's over the join's loading screen.
-    if crate::platform::join::hides_ui() {
-        return false;
-    }
     if present.is_null() || BROKEN.load(Ordering::Acquire) {
         return false;
     }
@@ -68,17 +64,10 @@ pub unsafe fn present(present: *const Present) -> bool {
     // A photo for the server first, of the frame as the game drew it.
     // SAFETY: the caller's contract; nothing is drawn into the back buffer yet.
     unsafe { super::photo::frame(present, &keep) };
-    let picture = crate::pages::host::picture();
-    let notice = crate::pages::notice::notice(std::time::Instant::now());
-    let plates = crate::platform::plates::current();
-    let duis = crate::pages::dui::drawn(present.width, present.height);
-    let badge = crate::pages::voice_badge::current();
-    let phone = crate::pages::dui::on_phone();
-    let nothing = picture.is_none() && notice.is_none() && duis.is_empty() && plates.is_empty();
-    if nothing && badge.is_none() && phone.is_none() {
+    let Some(content) = shown(present) else {
         super::phone_screen::off();
         return false;
-    }
+    };
     // SAFETY: the caller's contract.
     let Some((device, list, target)) = (unsafe { lent(present) }) else {
         return false;
@@ -91,13 +80,14 @@ pub unsafe fn present(present: *const Present) -> bool {
         return false;
     };
     // SAFETY: an open list on `device`; what it reads is kept until it has run.
-    unsafe { super::phone_screen::frame(device, list, phone.as_deref(), &keep) };
+    unsafe { super::phone_screen::frame(device, list, content.phone.as_deref(), &keep) };
     // The pages in the world first: the pages over the screen stay on top of them.
     // SAFETY: as below.
-    let mut drawn = unsafe { compose.draw_quads(device, list, target, present, &duis, &keep) };
+    let mut drawn =
+        unsafe { compose.draw_quads(device, list, target, present, &content.duis, &keep) };
     // SAFETY: as below; over the pages in the world, under the pages over the screen.
-    drawn |= unsafe { compose.draw_plates(device, list, target, present, &plates, &keep) };
-    if let Some(picture) = picture {
+    drawn |= unsafe { compose.draw_plates(device, list, target, present, &content.plates, &keep) };
+    if let Some(picture) = content.picture {
         let focused = crate::pages::host::focused();
         // SAFETY: an open list on `device`, live objects, the back buffer in the render-target
         // state the contract promises; what the list reads is kept until it has run.
@@ -113,7 +103,16 @@ pub unsafe fn present(present: *const Present) -> bool {
             });
     }
     // SAFETY: as above; the framework's own signs, over the pages.
-    drawn |= unsafe { compose.draw_signs(device, list, target, present, (notice, badge), &keep) };
+    drawn |= unsafe {
+        compose.draw_signs(
+            device,
+            list,
+            target,
+            present,
+            (content.notice, content.badge),
+            &keep,
+        )
+    };
     drawn
 }
 
@@ -132,6 +131,50 @@ pub(super) unsafe fn lent(
             ID3D12Resource::from_raw_borrowed(&present.target)?,
         ))
     }
+}
+
+/// What one frame draws of the framework's.
+struct Shown {
+    picture: Option<&'static romevi_nui::shm::Shared>,
+    notice: Option<[String; 2]>,
+    plates: Vec<crate::platform::plates::Plate>,
+    duis: Vec<crate::pages::dui::Drawn>,
+    badge: Option<crate::pages::voice_badge::Badge>,
+    phone: Option<std::sync::Arc<crate::pages::dui::Memory>>,
+}
+
+/// What this frame shows, or nothing (then a page on the phone's screen is let go). Over the join's loading screen only the notice of a
+/// server's hold (a queue, a check), nothing else of the framework's.
+fn shown(present: &Present) -> Option<Shown> {
+    let hidden = crate::platform::join::hides_ui();
+    if hidden && !crate::pages::notice::holding() {
+        return None;
+    }
+    let notice = crate::pages::notice::notice(std::time::Instant::now());
+    let shown = if hidden {
+        Shown {
+            picture: None,
+            notice,
+            plates: Vec::new(),
+            duis: Vec::new(),
+            badge: None,
+            phone: None,
+        }
+    } else {
+        Shown {
+            picture: crate::pages::host::picture(),
+            notice,
+            plates: crate::platform::plates::current(),
+            duis: crate::pages::dui::drawn(present.width, present.height),
+            badge: crate::pages::voice_badge::current(),
+            phone: crate::pages::dui::on_phone(),
+        }
+    };
+    let nothing = shown.picture.is_none()
+        && shown.notice.is_none()
+        && shown.duis.is_empty()
+        && shown.plates.is_empty();
+    (!nothing || shown.badge.is_some() || shown.phone.is_some()).then_some(shown)
 }
 
 impl Compose {

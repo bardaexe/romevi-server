@@ -90,7 +90,7 @@ together.
 
 ## Hooks that ask
 
-Six hooks are questions: the server asks before it lets something happen. A handler that returns
+Seven hooks are questions: the server asks before it lets something happen. A handler that returns
 `false`, or calls [`Event.Cancel()`](ref:function/Event.Cancel), refuses; any other result, or
 none, allows.
 
@@ -102,6 +102,7 @@ none, allows.
 | [`Streets.OnProposed`](ref:hook/Streets.OnProposed) | A pedestrian or car of a player's streets is kept out of the shared streets. |
 | [`Player.OnMoneyChanging`](ref:hook/Player.OnMoneyChanging) | A change a player's game made to its own money is not taken; the server's balances stay. |
 | [`Player.OnDamaged`](ref:hook/Player.OnDamaged) | The hit, explosion or fire does not hurt the player: their health stays, and no game shows it. |
+| [`Player.OnConnecting`](ref:hook/Player.OnConnecting) | The connecting player is not let in; their launcher shows the server's general words. [Letting players in](joining.md) has the rest: holds, queues and your own text. |
 
 ```lua
 Vehicle.OnEntering(function(vehicle, player, seat)

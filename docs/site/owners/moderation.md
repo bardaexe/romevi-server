@@ -33,10 +33,13 @@ romevi › ban 3 spamming again
 
 What a removed player sees in the game:
 
-- kicked: `You were removed from this server by an administrator.`
+- kicked with a reason: `You were removed from this server: <reason>` (`kick 3 spamming`
+  shows `You were removed from this server: spamming`). The launcher shows it after the game
+  closes.
+- kicked without one: `You were removed from this server by an administrator.`
 - banned: `This account is banned from this server.`
 
-The reason you typed stays in the server's log; the player gets the short message only.
+A ban's reason stays in the server's log; the banned player gets the short message only.
 
 ## Who may use them
 

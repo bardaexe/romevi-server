@@ -383,7 +383,8 @@ impl Host {
         self.failed.push((name.to_owned(), why.to_owned()));
     }
 
-    /// Resource `name` stopped: the peds and objects it made leave the world (`World::resource_stopped`).
+    /// Resource `name` stopped: the peds and objects it made leave the world
+    /// (`World::resource_stopped`), and it lets go of the players it held while they connected.
     pub(super) fn stopped(&self, name: &str) {
         crate::resources::api::phone::lock(&self.phones).stopped(name);
         player::stopped(&self.book, name);
@@ -396,6 +397,8 @@ impl Host {
             .stopped(name);
         if let Some(shared) = self.world.as_ref().and_then(std::sync::Weak::upgrade) {
             shared.dispatch(shared.world(|world| world.resource_stopped(name)));
+            // Those it held while they connected: let in when nobody else holds them.
+            shared.arrivals_stopped(name);
         }
     }
 }

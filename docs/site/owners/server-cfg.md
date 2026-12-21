@@ -165,11 +165,16 @@ Your server learns a player's address only when that player joins it.
 | --- | --- | --- |
 | [`sv_maxclients n`](ref:command/sv_maxclients) | Player slots, 1 to 2048. 8 when not set | live |
 | [`set voice_radius m`](ref:setting/voice_radius) | How far proximity voice carries, 1 to 100 metres. Off when not set. Resources may give players other ranges and voice channels | live |
+| [`set sv_connecting_max n`](ref:setting/sv_connecting_max) | The most players resources may hold while they connect (a check, a queue), 0 to 2048. 128 when not set; 0 turns holding off. One more is not held | live |
 
 ```cfg
 sv_maxclients 32
 set voice_radius 30
+set sv_connecting_max 200
 ```
+
+A player that a resource holds while they connect takes no slot of `sv_maxclients`: a queue
+can hold more players than the server has slots. `status` counts them (`· 3 connecting`).
 
 What more players cost the server is measured under [Population](#population).
 
