@@ -1,30 +1,48 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! A routing bucket's own clock: a reading, when it was taken, and whether it runs.
+//! A routing bucket's own clock: a reading, when it was taken, whether it runs and how fast.
 use std::time::Instant;
 
-/// The server's clock runs this many times faster than real time (`world`).
-const CLOCK_RATE: u64 = 30;
 /// Seconds in a day.
 pub(super) const DAY: u64 = 86_400;
+/// Seconds in a day, for the clock's arithmetic.
+const DAY_SECONDS: f64 = DAY as f64;
 /// Milliseconds in a second.
-const MILLIS_PER_SECOND: u64 = 1000;
+const MILLIS_PER_SECOND: f64 = 1000.0;
 
-/// A bucket's own clock: a reading, when it was taken, and whether it runs.
+/// A bucket's own clock: a reading, when it was taken, whether it runs, and how many times faster
+/// than real time.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Clock {
     pub(super) seconds: u32,
     pub(super) since: Instant,
     pub(super) frozen: bool,
+    pub(super) speed: f32,
 }
 
 impl Clock {
+    /// The time of day at `now`: the reading, and what the clock ran since at its speed. Whole
+    /// milliseconds, so a whole speed counts exactly.
     pub(super) fn at(&self, now: Instant) -> u32 {
         if self.frozen {
             return self.seconds;
         }
-        let elapsed = now.saturating_duration_since(self.since).as_millis() as u64;
-        ((u64::from(self.seconds) + elapsed * CLOCK_RATE / MILLIS_PER_SECOND) % DAY) as u32
+        let elapsed = now.saturating_duration_since(self.since).as_millis() as f64;
+        let advanced = elapsed * f64::from(self.speed) / MILLIS_PER_SECOND;
+        ((f64::from(self.seconds) + advanced) % DAY_SECONDS) as u32
+    }
+
+    /// A new reading at `now`, the time going on from where it is: what every change of the
+    /// clock starts from.
+    pub(super) fn read_again(&mut self, now: Instant) {
+        self.seconds = self.at(now);
+        self.since = now;
+    }
+
+    /// Run at `speed` from `now` on; the time goes on from where it is.
+    pub(super) fn set_speed(&mut self, speed: f32, now: Instant) {
+        self.read_again(now);
+        self.speed = speed;
     }
 }

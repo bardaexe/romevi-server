@@ -351,6 +351,52 @@ fn buckets_an_idle_bucket_closes_after_its_time() {
 }
 
 #[test]
+fn buckets_the_main_world_s_sky_is_the_server_s_unless_resources_may_set_it() {
+    use crate::world::buckets::{MAIN_IS_SERVERS, MainSky};
+    let now = Instant::now();
+    let mut world = world(&[(1, [0.0; 3]), (2, [0.0; 3]), (3, [0.0; 3])], now);
+    let sky = (Sky::NOON, now);
+    world.set_player_bucket(PlayerId::new(3), 5, sky).unwrap();
+    type Setter =
+        fn(&mut World<()>, u32, MainSky, (Sky, Instant)) -> Result<Decisions, &'static str>;
+    let setters: [Setter; 4] = [
+        |w, b, main, sky| w.set_bucket_time(b, 600, main, sky),
+        |w, b, main, sky| w.freeze_bucket_time(b, true, main, sky),
+        |w, b, main, sky| w.set_bucket_speed(b, 2.0, main, sky),
+        |w, b, main, sky| w.set_bucket_weather(b, (4, Duration::ZERO), main, sky),
+    ];
+    for set in setters {
+        // The server's: refused, and nothing changes.
+        let before = world.entities.routing.revision(0);
+        assert_eq!(
+            set(&mut world, 0, MainSky::Servers, sky).err(),
+            Some(MAIN_IS_SERVERS)
+        );
+        assert_eq!(world.entities.routing.revision(0), before);
+        assert_eq!(world.entities.routing.sky(0, Sky::NOON, now), Sky::NOON);
+        // Another bucket's is a resource's either way.
+        let other = set(&mut world, 5, MainSky::Servers, sky).unwrap();
+        assert_eq!(other.worlds, [PlayerId::new(3)]);
+        // Resources': bucket 0's players are sent it, not bucket 5's.
+        let main = set(&mut world, 0, MainSky::Resources, sky).unwrap();
+        assert_eq!(main.worlds, [PlayerId::new(1), PlayerId::new(2)]);
+        // Given back to the server: its players are sent the server's once.
+        let back = world.release_main_sky();
+        assert_eq!(back.worlds, [PlayerId::new(1), PlayerId::new(2)]);
+        assert!(world.release_main_sky().worlds.is_empty());
+        assert_eq!(world.entities.routing.sky(0, Sky::NOON, now), Sky::NOON);
+    }
+    // A speed no clock runs at is refused on any bucket.
+    for speed in [0.0, -1.0, 1441.0, f32::NAN] {
+        assert!(
+            world
+                .set_bucket_speed(5, speed, MainSky::Resources, sky)
+                .is_err()
+        );
+    }
+}
+
+#[test]
 fn seats_a_seat_left_is_kept_for_the_grace_and_then_freed() {
     let now = Instant::now();
     let mut world = world(&[(1, [0.0; 3])], now);

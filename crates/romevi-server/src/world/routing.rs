@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::time::{Duration, Instant};
 
 use romevi_session::PlayerId;
-use romevi_session::shared_world::Blend;
+use romevi_session::shared_world::{Blend, DEFAULT_CLOCK_SPEED};
 
 mod clock;
 mod weather;
@@ -59,13 +59,15 @@ impl Lockdown {
 }
 
 /// A bucket's time of day (seconds after midnight) and weather (the game's key; 0 the game's
-/// own), whether its clock stands still, and the change of weather under way.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// own), whether its clock stands still, the change of weather under way, and how many times
+/// faster than real time its clock runs.
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Sky {
     pub seconds: u32,
     pub weather: u32,
     pub frozen: bool,
     pub blend: Option<Blend>,
+    pub speed: f32,
 }
 
 impl Sky {
@@ -75,11 +77,26 @@ impl Sky {
         weather: 0,
         frozen: false,
         blend: None,
+        speed: DEFAULT_CLOCK_SPEED,
     };
+
+    /// A bucket's own clock and weather that start from this sky at `now`: its time, speed and
+    /// frozen clock, and its weather held (a change under way is not copied).
+    fn start(self, now: Instant) -> (Clock, Weather) {
+        (
+            Clock {
+                seconds: self.seconds,
+                since: now,
+                frozen: self.frozen,
+                speed: self.speed,
+            },
+            Weather::holding(self.weather),
+        )
+    }
 }
 
 /// What a game is sent of its bucket in the order `world`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Place {
     pub bucket: u32,
     pub sky: Sky,
@@ -91,13 +108,21 @@ pub(crate) struct Place {
 pub(crate) struct Bucket {
     pub population: bool,
     pub lockdown: Lockdown,
-    /// Its own clock and weather; none for bucket 0, which follows the server's.
+    /// Its own clock and weather; none for bucket 0 while it follows the server's.
     sky: Option<(Clock, Weather)>,
     /// Since when no player is in it, as [`Routing::idle`] last saw.
     empty_since: Option<Instant>,
     /// Changes with each of its settings, and is never the same in two buckets: what a game was
     /// sent is told apart from what it should have.
     revision: u64,
+}
+
+impl Bucket {
+    /// Its own clock and weather, started from `zero` (bucket 0's sky, the server's) at `now` when
+    /// it had none: only bucket 0 has none, until a resource sets its sky.
+    fn own_sky(&mut self, zero: Sky, now: Instant) -> &mut (Clock, Weather) {
+        self.sky.get_or_insert_with(|| zero.start(now))
+    }
 }
 
 /// Which bucket each player is in, and the open buckets' settings. Kept with the entities
@@ -136,20 +161,15 @@ impl Routing {
         self.players.get(&player).copied().unwrap_or(0)
     }
 
-    /// Open `bucket` if it is not: it starts with `zero`, bucket 0's sky now, its clock running.
+    /// Open `bucket` if it is not: it starts with bucket 0's sky now (`zero` while bucket 0
+    /// follows the server's), its time, weather, speed and frozen clock.
     pub(crate) fn open(&mut self, bucket: u32, zero: Sky, now: Instant) -> &mut Bucket {
         let fresh = self.revisions + 1;
+        let main = self.sky(0, zero, now);
         let opened = self.buckets.entry(bucket).or_insert_with(|| Bucket {
             population: true,
             lockdown: Lockdown::Inactive,
-            sky: Some((
-                Clock {
-                    seconds: zero.seconds,
-                    since: now,
-                    frozen: false,
-                },
-                Weather::holding(zero.weather),
-            )),
+            sky: Some(main.start(now)),
             empty_since: Some(now),
             revision: fresh,
         });
@@ -239,38 +259,41 @@ impl Routing {
         });
     }
 
+    // The setters of a bucket's sky. Bucket 0 follows the server's (`zero`) until one of them
+    // gives it its own, started from the server's; whether a resource may is the rules' to say
+    // (`crate::world::buckets::MainSky`).
+
     /// Set `bucket`'s time of day (seconds after midnight); a frozen clock stays frozen there.
-    /// False for bucket 0, which follows the server's.
     pub(crate) fn set_time(&mut self, bucket: u32, seconds: u32, zero: Sky, now: Instant) -> bool {
-        bucket != 0
-            && self.change(bucket, zero, now, |b| {
-                if let Some((clock, _)) = &mut b.sky {
-                    *clock = Clock {
-                        seconds: seconds % DAY as u32,
-                        since: now,
-                        frozen: clock.frozen,
-                    };
-                }
-                true
-            })
+        self.change(bucket, zero, now, |b| {
+            let (clock, _) = b.own_sky(zero, now);
+            clock.seconds = seconds % DAY as u32;
+            clock.since = now;
+            true
+        })
     }
 
-    /// Stop or start `bucket`'s clock where it is now. False for bucket 0.
+    /// Stop or start `bucket`'s clock where it is now.
     pub(crate) fn freeze(&mut self, bucket: u32, frozen: bool, zero: Sky, now: Instant) -> bool {
-        bucket != 0
-            && self.change(bucket, zero, now, |b| {
-                if let Some((clock, _)) = &mut b.sky {
-                    *clock = Clock {
-                        seconds: clock.at(now),
-                        since: now,
-                        frozen,
-                    };
-                }
-                true
-            })
+        self.change(bucket, zero, now, |b| {
+            let (clock, _) = b.own_sky(zero, now);
+            clock.read_again(now);
+            clock.frozen = frozen;
+            true
+        })
     }
 
-    /// Set `bucket`'s weather, changing to it over `over` (at once for zero). False for bucket 0.
+    /// Run `bucket`'s clock `speed` times faster than real time from where it is now; a frozen
+    /// clock stays frozen, and runs at it once started.
+    pub(crate) fn set_speed(&mut self, bucket: u32, speed: f32, zero: Sky, now: Instant) -> bool {
+        self.change(bucket, zero, now, |b| {
+            let (clock, _) = b.own_sky(zero, now);
+            clock.set_speed(speed, now);
+            true
+        })
+    }
+
+    /// Set `bucket`'s weather, changing to it over `over` (at once for zero).
     pub(crate) fn set_weather(
         &mut self,
         bucket: u32,
@@ -278,17 +301,30 @@ impl Routing {
         zero: Sky,
         now: Instant,
     ) -> bool {
-        bucket != 0
-            && self.change(bucket, zero, now, |b| {
-                if let Some((_, own)) = &mut b.sky {
-                    own.change_to(weather, over, now);
-                }
-                true
-            })
+        self.change(bucket, zero, now, |b| {
+            let (_, own) = b.own_sky(zero, now);
+            own.change_to(weather, over, now);
+            true
+        })
     }
 
-    /// `bucket`'s sky now: bucket 0's (`zero`) for bucket 0, and for a bucket not open, which
-    /// would start with it.
+    /// Bucket 0 follows the server's sky again: its own is forgotten, with a new revision.
+    /// False when it had none.
+    pub(crate) fn release_main(&mut self) -> bool {
+        let Some(main) = self.buckets.get_mut(&0) else {
+            return false;
+        };
+        if main.sky.take().is_none() {
+            return false;
+        }
+        let revision = (self.revisions + 1).max(main.revision + 1);
+        main.revision = revision;
+        self.revisions = revision;
+        true
+    }
+
+    /// `bucket`'s sky now: its own, or bucket 0's (`zero`) for bucket 0 while it follows the
+    /// server's and for a bucket not open, which would start with bucket 0's.
     pub(crate) fn sky(&self, bucket: u32, zero: Sky, now: Instant) -> Sky {
         match self.buckets.get(&bucket).and_then(|b| b.sky) {
             Some((clock, weather)) => Sky {
@@ -296,8 +332,10 @@ impl Routing {
                 weather: weather.key,
                 frozen: clock.frozen,
                 blend: weather.blend(now),
+                speed: clock.speed,
             },
-            None => zero,
+            None if bucket == 0 => zero,
+            None => self.sky(0, zero, now),
         }
     }
 
