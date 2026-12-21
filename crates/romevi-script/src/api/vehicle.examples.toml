@@ -152,6 +152,33 @@ Command.Register('immobilise', function(player)
 end)
 '''
 
+[["ref:method/Vehicle:GetDirt"]]
+title = "Say how dirty the car you sit in is"
+lua = '''
+Command.Register('howdirty', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    local dirt = vehicle:GetDirt()
+    if dirt == nil then
+        print('Not known yet')
+    else
+        print(('Dirt: %d%%'):format(math.floor(dirt * 100 + 0.5)))
+    end
+end)
+'''
+
+[["ref:method/Vehicle:SetDirt"]]
+title = "Wash the car you sit in"
+lua = '''
+Command.Register('wash', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    vehicle:SetDirt(0)
+end)
+'''
+
 [["ref:method/Vehicle:IsLocked"]]
 title = "Print whether a new vehicle is locked"
 lua = '''

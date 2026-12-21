@@ -87,7 +87,7 @@ pub(super) struct Vehicles {
     pub(super) radios: BTreeMap<EntityId, super::radio::Tuning>,
     pub(super) radio_checked: Option<Instant>,
     /// What this game put on each copy of what the server keeps of its vehicle
-    /// (`super::state`): its engine lock.
+    /// (`super::state`): its engine lock and dirt.
     pub(super) states: super::state::States,
 }
 

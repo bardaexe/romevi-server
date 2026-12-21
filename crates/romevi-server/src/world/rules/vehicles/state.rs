@@ -1,18 +1,37 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! A vehicle's state the server keeps in its detail (protocol 28): its engine lock. The views
-//! carry it to every game that shows the car, and each game puts it on its copy; nothing is
-//! ordered.
+//! A vehicle's state the server keeps in its detail (protocol 28): its engine lock and its dirt.
+//! The views carry it to every game that shows the car, and each game puts it on its copy;
+//! nothing is ordered.
+//!
+//! A vehicle's dirt is a resource's word (`vehicle:SetDirt`) or what its simulating game read
+//! (`vehicle.dirt`), in steps of `romevi_session::entity::DIRT_STEPS`. A reading that comes within
+//! [`DIRT_SETTLE`] of a resource's word is not taken, so a report that crossed a wash does not undo
+//! it.
 //!
 //! While a vehicle's engine is locked the server keeps its engine off in what it holds: locking
 //! turns it off (as `vehicle:SetEngineOn(false)` does), a resource's `SetEngineOn(true)` is
 //! refused, and a simulator's report that has it running is stored without it
 //! (`Registry::report`).
-use romevi_session::entity::{Detail, EntityId, Kind, VehicleDetail, status};
+use std::time::{Duration, Instant};
+
+use romevi_session::entity::{Detail, EntityId, Kind, VehicleDetail, dirt_steps, status};
+use romevi_session::packet::MAX_DIRT;
 
 use crate::world::World;
+use crate::world::decisions::Decisions;
 use crate::world::entities::Refusal;
+use crate::world::roster::Requester;
+
+/// After a resource set a vehicle's dirt, its simulating game's readings are not taken for this
+/// long: one sent before the game put the new dirt on would undo it.
+pub(crate) const DIRT_SETTLE: Duration = Duration::from_secs(3);
+
+/// Whether `level` is a dirt level the game has: a number from 0.0 to [`MAX_DIRT`].
+fn dirt_level(level: f32) -> bool {
+    level.is_finite() && (0.0..=MAX_DIRT).contains(&level)
+}
 
 impl<L> World<L> {
     /// What the server decided of vehicle `id` (its radio, engine lock, dirt and plate); none
@@ -48,6 +67,58 @@ impl<L> World<L> {
             self.set_engine_on(id, false)?;
         }
         Ok(())
+    }
+
+    /// Whether `member`'s game holds its seat and simulates vehicle `entity` (none otherwise):
+    /// the only game whose readings of the car are taken.
+    fn simulated_by(&self, member: &Requester, entity: u32) -> Option<EntityId> {
+        let held = self
+            .seats
+            .get(&member.id)
+            .is_some_and(|seat| seat.connection == member.connection);
+        let id = EntityId::new(u64::from(entity))?;
+        let found = self.entities.get(id)?;
+        (held && found.kind == Kind::Vehicle && found.simulator == Some(member.id)).then_some(id)
+    }
+
+    /// `vehicle:SetDirt`: vehicle `id`'s dirt is `level` (0.0 clean to 1.0) for every game.
+    pub(crate) fn set_dirt(
+        &mut self,
+        id: EntityId,
+        level: f32,
+        now: Instant,
+    ) -> Result<(), Refusal> {
+        if !dirt_level(level) {
+            return Err(Refusal::State);
+        }
+        self.edit_vehicle_state(id, |vehicle| vehicle.dirt = Some(dirt_steps(level)))?;
+        if let Some(entity) = self.entities.get_mut(id) {
+            entity.dirt_decided = Some(now);
+        }
+        Ok(())
+    }
+
+    /// `vehicle.dirt`: the game that simulates vehicle `entity` read its dirt `level`. Taken only
+    /// from that game, for a level the game has, and not within [`DIRT_SETTLE`] of a resource's
+    /// word; anything else is let go without an answer, as the game says it again.
+    pub(crate) fn read_dirt(
+        &mut self,
+        member: &Requester,
+        (entity, level): (u32, f32),
+        now: Instant,
+    ) -> Result<Decisions, romevi_session::Error> {
+        let Some(id) = self.simulated_by(member, entity) else {
+            return Ok(Decisions::default());
+        };
+        let settling = self
+            .entities
+            .get(id)
+            .and_then(|entity| entity.dirt_decided)
+            .is_some_and(|decided| now.saturating_duration_since(decided) < DIRT_SETTLE);
+        if dirt_level(level) && !settling {
+            let _ = self.edit_vehicle_state(id, |vehicle| vehicle.dirt = Some(dirt_steps(level)));
+        }
+        Ok(Decisions::default())
     }
 
     /// `vehicle:SetEngineOn`: start or stop vehicle `id`'s engine by the server's word, which its

@@ -94,7 +94,7 @@ fn advance(
         seat(game, vehicles, me, entities, reading);
     }
     super::radio::radios(game, vehicles, me, entities, reading, Instant::now());
-    super::state_game::states(game, vehicles, entities, Instant::now());
+    super::state_game::states(game, vehicles, me, entities, Instant::now());
 }
 
 /// The vehicles among the shared `entities`, read in place: the others are the peds' and the

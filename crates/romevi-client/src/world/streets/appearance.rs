@@ -1,8 +1,9 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! How this game's own look, proposed with them, and the copies of the streets' own given the
-//! look their game proposed.
+//! How this game's own look, proposed with them, and the copies of the streets' pedestrians
+//! given the look their game proposed. A car's dirt goes with it in its vehicle's detail
+//! (`crate::world::vehicles`, protocol 28): its copies are not asked about.
 
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
@@ -43,7 +44,7 @@ pub(super) fn appearance(game: &Game, kind: Kind, entity: &Value) -> Appearance 
     .checked()
 }
 
-/// Once a frame: each copy of the streets' own is given the appearance the server has for it,
+/// Once a frame: each copy of the streets' pedestrians is given the appearance the server has for it,
 /// once per copy; what is not known yet is asked about (the request to send, if any). What
 /// the views no longer list is forgotten.
 pub(super) fn dress(
@@ -56,14 +57,9 @@ pub(super) fn dress(
     dressing.known.retain(|id, _| street(id));
     dressing.asked.retain(|id, _| street(id));
     dressing.dressed.retain(|id, _| street(id));
-    let copies = registry::vehicles()
+    let copies = registry::peds()
         .into_iter()
-        .map(|(id, guid, _)| (id, guid, Kind::Vehicle))
-        .chain(
-            registry::peds()
-                .into_iter()
-                .map(|(id, guid, _)| (id, guid, Kind::Ped)),
-        );
+        .map(|(id, guid, _)| (id, guid, Kind::Ped));
     let mut ask = Vec::new();
     for (id, guid, kind) in copies.filter(|(id, _, _)| street(id)) {
         if dressing.dressed.get(&id) == Some(&guid) {
@@ -115,11 +111,6 @@ pub(super) fn put_on(
                     dressing.worn,
                     dressing.refused
                 );
-            }
-        }
-        Kind::Vehicle => {
-            if let Some(dirt) = appearance.dirt {
-                game.run(native!("SET_VEHICLE_DIRT_LEVEL"), &[entity, json!(dirt)]);
             }
         }
         _ => {}

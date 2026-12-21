@@ -6,6 +6,7 @@
 
 use std::time::Instant;
 
+use romevi_session::PlayerId;
 use romevi_session::entity;
 use serde_json::{Value, json};
 
@@ -20,6 +21,7 @@ use super::tick::vehicles_of;
 pub(super) fn states(
     game: &Game,
     vehicles: &mut Vehicles,
+    me: Option<PlayerId>,
     entities: &[entity::Shared],
     now: Instant,
 ) {
@@ -30,6 +32,7 @@ pub(super) fn states(
                 id: shared.id,
                 guid,
                 view: shared.detail.vehicle_detail(),
+                simulating: me.is_some() && shared.simulator == me,
             })
         })
         .collect();
@@ -37,6 +40,10 @@ pub(super) fn states(
     let told = vehicles.states.step(&mut workshop, &cars, now);
     vehicles.outgoing.extend(told);
 }
+
+/// `WASH_DECALS_FROM_VEHICLE`'s amount that takes every decal off: it is taken from each decal's
+/// strength, which stops at 0 (`+0x39DF3A7`, `docs/design/NATIVES-TRACED.md`, "Dirt").
+const WASH_ALL: f32 = 1.0;
 
 struct GameWorkshop<'g, 'a> {
     game: &'g Game<'a>,
@@ -74,5 +81,24 @@ impl Workshop for GameWorkshop<'_, '_> {
 
     fn unlock_engine(&mut self, car: u128) {
         self.engine(car, true, false);
+    }
+
+    fn dirt(&mut self, car: u128) -> Option<f32> {
+        self.game
+            .float(native!("GET_VEHICLE_DIRT_LEVEL"), &[self.car(car)])
+    }
+
+    fn set_dirt(&mut self, car: u128, level: f32) {
+        self.game.run(
+            native!("SET_VEHICLE_DIRT_LEVEL"),
+            &[self.car(car), json!(level)],
+        );
+    }
+
+    fn wash(&mut self, car: u128) {
+        self.game.run(
+            native!("WASH_DECALS_FROM_VEHICLE"),
+            &[self.car(car), json!(WASH_ALL)],
+        );
     }
 }

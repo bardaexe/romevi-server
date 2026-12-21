@@ -110,6 +110,25 @@ returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["gone"]
 
 [[class.method]]
+name = "GetDirt"
+summary = "Its dirt as the server holds it: 0.0 (clean) to 1.0."
+description = """
+A resource's `SetDirt`, or the last reading of the game that simulates the car (it gets dirty as it
+is driven), in steps of 0.005. Nil until one is known: a car a resource made has none until a game
+simulates it or a resource sets it."""
+returns = [{ type = "number?" }]
+
+[[class.method]]
+name = "SetDirt"
+summary = "Sets its dirt in every player's game."
+description = """
+From 0.0 (clean) to 1.0 (the dirtiest the game shows); 0 also washes the mud splatter off. Every
+game shows it, and the car gets dirty again as it is driven. Raises for a level outside 0 to 1."""
+params = [{ name = "level", type = "number", doc = "0.0 (clean) to 1.0." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
 name = "IsLocked"
 summary = "Whether it is locked."
 returns = [{ type = "boolean" }]

@@ -61,6 +61,12 @@ impl Hub {
         self.world(|world| world.lock_engine(id, locked))
     }
 
+    /// `vehicle:SetDirt`: vehicle `id`'s dirt for every game; the views carry it.
+    pub(crate) fn set_vehicle_dirt(&self, id: EntityId, level: f32) -> Result<(), Refusal> {
+        let now = Instant::now();
+        self.world(|world| world.set_dirt(id, level, now))
+    }
+
     /// `vehicle:SetRadioStation`: tune vehicle `id`'s radio; the views carry it.
     pub(crate) fn set_radio(&self, id: EntityId, station: u32) -> Result<(), Refusal> {
         self.world(|world| world.set_radio(id, station))

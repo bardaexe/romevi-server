@@ -2,14 +2,16 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! A vehicle's state in its detail (protocol 28), the world's rules alone: the engine lock.
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use romevi_session::entity::{Body, Detail, EntityId, Kind, PackedBody, Report, status};
 use romevi_session::{Motion, Player, PlayerId, Transform};
 
 use crate::world::World;
 use crate::world::entities::{Origin, Refusal};
-use crate::world::roster::Seat;
+use crate::world::roster::{Requester, Seat};
+
+use super::state::DIRT_SETTLE;
 
 /// A model no game would make, for the tests' cars.
 const MODEL: u64 = 0x0123_4567_89AB_CDEF;
@@ -77,6 +79,15 @@ fn report(world: &mut World<()>, car: EntityId, flags: u16, sequence: u32) -> bo
             body,
         },
     )
+}
+
+/// `id`'s game, on its own connection.
+pub(super) fn member(id: u64) -> Requester {
+    let id = PlayerId::new(id);
+    Requester {
+        id,
+        connection: connection(id),
+    }
 }
 
 fn flags(world: &World<()>, car: EntityId) -> u16 {
@@ -156,4 +167,65 @@ fn only_a_vehicle_s_engine_is_locked() {
         )
         .unwrap();
     assert_eq!(world.lock_engine(ped, true), Err(Refusal::Unknown));
+}
+
+#[test]
+fn a_resource_s_dirt_and_the_simulator_s_readings() {
+    let now = Instant::now();
+    let mut world = world(now);
+    let car = car(&mut world);
+    let dirt = |world: &World<()>| world.vehicle_state(car).and_then(|vehicle| vehicle.dirt);
+    assert_eq!(dirt(&world), None);
+    // The simulator's reading is taken, in steps; another game's, or a level the game does not
+    // have, is not.
+    world
+        .read_dirt(&member(DRIVER_ID), (car.get(), 0.25), now)
+        .unwrap();
+    assert_eq!(dirt(&world), Some(50));
+    world
+        .read_dirt(&member(OTHER_ID), (car.get(), 0.75), now)
+        .unwrap();
+    let stranger = Requester {
+        id: PlayerId::new(DRIVER_ID),
+        connection: 7,
+    };
+    world.read_dirt(&stranger, (car.get(), 0.75), now).unwrap();
+    for bad in [-0.1, 1.5, f32::NAN, f32::INFINITY] {
+        world
+            .read_dirt(&member(DRIVER_ID), (car.get(), bad), now)
+            .unwrap();
+    }
+    assert_eq!(dirt(&world), Some(50));
+    // A resource washes it: a reading within DIRT_SETTLE does not undo it; one after is taken.
+    world.set_dirt(car, 0.0, now).unwrap();
+    assert_eq!(dirt(&world), Some(0));
+    let soon = now + DIRT_SETTLE - Duration::from_millis(1);
+    world
+        .read_dirt(&member(DRIVER_ID), (car.get(), 0.25), soon)
+        .unwrap();
+    assert_eq!(dirt(&world), Some(0));
+    world
+        .read_dirt(&member(DRIVER_ID), (car.get(), 0.3), now + DIRT_SETTLE)
+        .unwrap();
+    assert_eq!(dirt(&world), Some(60));
+    assert!(
+        world
+            .entities
+            .get(car)
+            .unwrap()
+            .packed()
+            .detail
+            .vehicle_detail()
+            .dirt
+            == Some(60)
+    );
+    // A resource's level that is not one is refused; so is a vehicle that is not there.
+    for bad in [-0.1, 1.01, f32::NAN] {
+        assert_eq!(world.set_dirt(car, bad, now), Err(Refusal::State));
+    }
+    let gone = EntityId::new(u64::from(car.get()) + 1).unwrap();
+    assert_eq!(world.set_dirt(gone, 0.5, now), Err(Refusal::Unknown));
+    world
+        .read_dirt(&member(DRIVER_ID), (gone.get(), 0.5), now)
+        .unwrap();
 }

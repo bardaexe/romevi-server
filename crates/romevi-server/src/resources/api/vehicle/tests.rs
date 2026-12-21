@@ -138,12 +138,25 @@ fn resources_lock_engines_set_dirt_and_plates() {
         assert(car:SetEngineOn(true) and car:IsEngineOn())
         assert(not pcall(car.SetEngineLocked, car, 'yes'))
         assert(not pcall(car.SetEngineLocked, car))
+        -- Dirt: none known, then a resource's, in steps of 0.005.
+        assert(car:GetDirt() == nil)
+        assert(car:SetDirt(0.35) and car:GetDirt() == 0.35)
+        assert(car:SetDirt(1) and car:GetDirt() == 1.0)
+        assert(car:SetDirt(0.1234) and car:GetDirt() == 0.125)
+        assert(car:SetDirt(0) and car:GetDirt() == 0.0)
+        assert(not pcall(car.SetDirt, car, -0.1))
+        assert(not pcall(car.SetDirt, car, 1.5))
+        assert(not pcall(car.SetDirt, car, 0 / 0))
+        assert(not pcall(car.SetDirt, car, 'clean'))
         -- A deleted car is gone.
         local other = Vehicle.Create(0x1234, Vector3(30.0, 20.0, 1.0))
         other:SetEngineLocked(true)
+        other:SetDirt(0.5)
         other:Delete()
         local gone, reason = other:SetEngineLocked(false)
         assert(not gone and reason == 'gone' and not other:IsEngineLocked())
+        gone, reason = other:SetDirt(0.5)
+        assert(not gone and reason == 'gone' and other:GetDirt() == nil)
         "#,
     );
     let host = Host::with_world(

@@ -58,6 +58,23 @@ impl Game {
     }
 }
 
+/// Whether `game`'s views come to carry a detail of vehicle `id` that is `wanted`: the packets a
+/// game pushes and its syncs go on different streams, so a few syncs may pass first.
+fn seen_until(
+    game: &mut Game,
+    id: EntityId,
+    wanted: impl Fn(&romevi_session::entity::VehicleDetail) -> bool,
+) -> bool {
+    let until = Instant::now() + Duration::from_secs(5);
+    while Instant::now() < until {
+        let view = game.sync(&[]);
+        if entity(&view, id).is_some_and(|shared| wanted(&shared.detail.vehicle_detail())) {
+            return true;
+        }
+    }
+    false
+}
+
 fn entity(update: &Update, id: EntityId) -> Option<&romevi_session::entity::Shared> {
     update.entities.iter().find(|entity| entity.id == id)
 }
@@ -237,6 +254,19 @@ fn two_games_share_a_car_its_seats_and_its_simulation() {
         );
     }
     shared.lock_vehicle_engine(car, false).unwrap();
+    // B's game, which simulates it now, says its dirt: A's view has it. A resource's wash
+    // reaches both.
+    b.connection
+        .push(&ToServer::Dirt {
+            entity: car.get(),
+            dirt: 0.5,
+        })
+        .unwrap();
+    assert!(seen_until(&mut a, car, |detail| detail.dirt == Some(100)));
+    shared.set_vehicle_dirt(car, 0.0).unwrap();
+    for game in [&mut a, &mut b] {
+        assert!(seen_until(game, car, |detail| detail.dirt == Some(0)));
+    }
 
     // Proposals that are not one: no model, or not for the wheel.
     propose(&mut a, 8, 0, 0.0);

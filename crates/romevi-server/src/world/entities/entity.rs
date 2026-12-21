@@ -170,6 +170,9 @@ pub(crate) struct Entity {
     pub(super) cell: (i32, i32),
     /// How one of the streets' own looks, as its game proposed it (`crate::world::streets`).
     pub appearance: romevi_session::packet::Appearance,
+    /// When a resource last set a vehicle's dirt (`World::set_dirt`): its simulator's reading
+    /// is not taken for a moment after.
+    pub dirt_decided: Option<Instant>,
     /// The games that lost it lately, and when (`Registry::lost`).
     pub(super) lost: Vec<(PlayerId, Instant)>,
 }

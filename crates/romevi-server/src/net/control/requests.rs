@@ -258,6 +258,10 @@ impl Hub {
             ToServer::Radio { entity, station } => {
                 self.decide(|world| world.tuned_radio(member, (entity, station)))
             }
+            ToServer::Dirt { entity, dirt } => {
+                let now = self.moment().now;
+                self.decide(|world| world.read_dirt(member, (entity, dirt), now))
+            }
             ToServer::TaskEnded { entity, number } => {
                 self.decide(|world| world.task_ended(member, entity, number))
             }
