@@ -160,7 +160,8 @@ src/
   world/        the shared world in this game: mod.rs (orders, requests, clear, moved),
                 registry.rs (server id to game handle, for every kind), spawn/, look/, others/,
                 vehicles/ (with looks.rs: resources' vehicle looks), peds/, objects/, streets/,
-                places/, indoors, marks/ (blips and markers), plates (name plates)
+                places/, indoors, marks/ (blips and markers), plates (name plates),
+                roll/ (GPL: the combat roll)
   combat/       fight, hits, blasts/
   net/          session/ (the thread), reconnect, telemetry/ (batches written and sent)
   pages/        host/, compose/, files, notice, profile_prompt, voice_badge (the voice's sign)

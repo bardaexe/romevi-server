@@ -138,6 +138,18 @@ src/world/places/tick.rs::radar_flag: SET_MINIMAP_HIDE_FOW/1
 src/world/plates.rs::on_screen: IS_ENTITY_ON_SCREEN IS_ENTITY_OCCLUDED
 src/world/plates.rs::project: GET_ENTITY_COORDS/2 GET_SCREEN_COORD_FROM_WORLD_COORD/3
 src/world/registry.rs::player_ped: PLAYER_PED_ID
+src/world/roll/game.rs::aiming: PLAYER_ID/0 IS_PLAYER_FREE_AIMING/1
+src/world/roll/game.rs::jump_pressed: IS_CONTROL_JUST_PRESSED/2
+src/world/roll/game.rs::block: DISABLE_CONTROL_ACTION/3
+src/world/roll/game.rs::busy: IS_PED_VAULTING IS_ENTITY_ATTACHED
+src/world/roll/game.rs::first_hit: START_EXPENSIVE_SYNCHRONOUS_SHAPE_TEST_LOS_PROBE GET_SHAPE_TEST_RESULT
+src/world/roll/game.rs::clear_between: GET_ENTITY_ATTACHED_TO
+src/world/roll/game.rs::ground_under: GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD/4
+src/world/roll/game.rs::put: SET_ENTITY_COORDS_NO_OFFSET/7
+src/world/roll/game.rs::face: SET_ENTITY_HEADING/2
+src/world/roll/game.rs::jump: TASK_JUMP/2
+src/world/roll/game.rs::bone_in_world: GET_WORLD_POSITION_OF_ENTITY_BONE/2
+src/world/roll/game.rs::head_bone: GET_PED_BONE_INDEX/2
 src/world/spawn/arrival.rs::fade_out: _INITIATE_SCREEN_FADE_OUT
 src/world/spawn/arrival.rs::fade_in: _REVOKE_SCREEN_FADE_OUT
 src/world/spawn/environment.rs::environment: SET_PED_DENSITY_MULTIPLIER_THIS_FRAME SET_SCENARIO_PED_DENSITY_MULTIPLIER_THIS_FRAME SET_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME SET_RANDOM_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME SET_PARKED_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME PAUSE_CLOCK/2 SET_CLOCK_TIME/5

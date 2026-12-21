@@ -27,6 +27,7 @@ pub(crate) mod phone;
 pub(crate) mod places;
 pub(crate) mod plates;
 pub(crate) mod registry;
+pub(crate) mod roll;
 pub(crate) mod spawn;
 pub(crate) mod streets;
 pub(crate) mod systems;
@@ -128,6 +129,7 @@ pub(crate) fn clear() {
     phone::clear();
     animations::clear();
     interiors::clear();
+    roll::clear();
     body_poses::clear();
     attachments::clear();
 }
