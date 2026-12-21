@@ -116,6 +116,76 @@ fn fights_a_resource_s_health_of_zero_kills_and_is_ordered_and_told() {
 }
 
 #[test]
+fn fights_a_player_s_armour_is_the_server_s_and_takes_a_blow_first() {
+    use crate::world::decisions::Harm;
+    use romevi_session::Order;
+    use romevi_session::order::{Armour, Damage};
+    let now = Instant::now();
+    let mut world = world(&[(1, [0.0; 3]), (2, [1.0, 0.0, 0.0])], now);
+    let (victim, attacker) = (PlayerId::new(1), PlayerId::new(2));
+    // Set by a resource: kept, and ordered to their game alone, in whole units.
+    let decisions = world.set_player_armour(victim, 49.6).unwrap();
+    assert_eq!(world.player_armour(victim), Some(49.6));
+    assert_eq!(
+        decisions.orders,
+        [(victim, Order::Armour(Armour { amount: 50 }))]
+    );
+    assert!(world.set_player_armour(PlayerId::new(3), 10.0).is_err());
+    assert_eq!(world.player_armour(PlayerId::new(3)), None);
+    // A hit of 20 points of a 200 bar is 40: the armour takes 40 of its 49.6.
+    let harm = Harm {
+        victim,
+        attacker: Some(attacker.get()),
+        killer: Some(attacker),
+        weapon: 7,
+        points: 20.0,
+        bone: 0,
+        cause: None,
+        other: attacker,
+    };
+    let (_, asked) = world.harm_asked(&harm).unwrap();
+    assert_eq!(
+        (&asked["damage"], &asked["health"], &asked["armourDamage"]),
+        (
+            &serde_json::json!(0.0),
+            &serde_json::json!(200.0),
+            &serde_json::json!(40.0)
+        )
+    );
+    let decisions = world.harm(&harm, now);
+    let damage = |decisions: &Decisions| match &decisions.orders[0].1 {
+        Order::Damage(damage) => damage.clone(),
+        other => panic!("{other:?}"),
+    };
+    let Damage {
+        damage: taken,
+        health,
+        armour,
+        dead,
+        ..
+    } = damage(&decisions);
+    assert_eq!((taken, health, dead), (40.0, 200.0, false));
+    assert!((armour.unwrap() - 9.6).abs() < 1e-4, "{armour:?}");
+    // The next takes the rest of the armour, then health.
+    let decisions = world.harm(&harm, now);
+    let dealt = damage(&decisions);
+    assert_eq!(dealt.armour, Some(0.0));
+    assert!((dealt.health - 169.6).abs() < 1e-3, "{}", dealt.health);
+    // A spawn gives their game the armour again only while they have some.
+    assert_eq!(world.spawn_armour(victim), None);
+    world.set_player_armour(victim, 30.0).unwrap();
+    assert_eq!(
+        world.spawn_armour(victim),
+        Some(Order::Armour(Armour { amount: 30 }))
+    );
+    // A resource's health of 0 kills, and the order says the armour went with the life.
+    let decisions = world.set_player_health(victim, 0.0, now).unwrap();
+    assert_eq!(damage(&decisions).armour, Some(0.0));
+    assert_eq!(world.player_armour(victim), Some(0.0));
+    assert!(world.set_player_armour(victim, 10.0).is_err(), "the dead");
+}
+
+#[test]
 fn fights_a_shot_is_the_seat_holder_s_and_without_a_hit_decides_nothing() {
     let now = Instant::now();
     let mut world = world(&[(1, [0.0; 3])], now);

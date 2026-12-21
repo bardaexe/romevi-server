@@ -1,6 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
+use super::standing::{Dealt, split};
 use super::*;
 use romevi_session::Action;
 use romevi_session::packet::Hit;
@@ -85,10 +86,8 @@ fn a_death_the_game_reports_credits_a_recent_attacker() {
     for (after, credited) in [(9.5, true), (10.0, true), (11.0, false)] {
         let mut standing = Standing::default();
         standing.observe(pose(200, 0), start, 0);
-        assert_eq!(
-            standing.harm(30.0, Some(attacker), weapon, start),
-            (170.0, false)
-        );
+        let dealt = standing.harm(30.0, Some(attacker), weapon, start);
+        assert_eq!((dealt.health, dealt.killed), (170.0, false));
         let death = standing.observe(pose(170, action::DEAD), later(start, after), 100);
         let expected = if credited {
             Death {
@@ -187,8 +186,10 @@ fn a_death_the_server_declared_holds_until_the_respawn() {
     let mut standing = Standing::default();
     standing.observe(pose(200, 0), now, 0);
     let attacker = PlayerId::new(9);
-    assert_eq!(standing.harm(150.0, Some(attacker), 7, now), (50.0, false));
-    assert_eq!(standing.harm(150.0, Some(attacker), 7, now), (0.0, true));
+    let dealt = standing.harm(150.0, Some(attacker), 7, now);
+    assert_eq!((dealt.health, dealt.killed), (50.0, false));
+    let dealt = standing.harm(150.0, Some(attacker), 7, now);
+    assert_eq!((dealt.health, dealt.killed), (0.0, true));
     // Its game still says it lives: the server's word holds, and others are shown it dead.
     assert_eq!(standing.observe(pose(200, 0), now, 50), None);
     let shown = standing.apply(pose(200, 0));
@@ -196,6 +197,81 @@ fn a_death_the_server_declared_holds_until_the_respawn() {
     assert_eq!(shown.combat().unwrap().health, 0);
     standing.respawn();
     assert!(!standing.dead());
+}
+
+#[test]
+fn the_armour_takes_a_blow_until_it_is_empty_and_the_rest_comes_off_the_health() {
+    assert_eq!(split(30.0, 50.0), (30.0, 0.0));
+    assert_eq!(split(80.0, 50.0), (50.0, 30.0));
+    assert_eq!(split(25.0, 0.0), (0.0, 25.0));
+    let now = Instant::now();
+    let mut standing = Standing::default();
+    standing.observe(pose(200, 0), now, 0);
+    assert_eq!(standing.set_armour(50.0), Some(50.0));
+    // A preview deals nothing.
+    let foreseen = standing.preview(30.0);
+    assert_eq!(standing.armour(), 50.0);
+    // All of it on the armour: the health stays.
+    let dealt = standing.harm(30.0, Some(PlayerId::new(4)), 7, now);
+    assert_eq!(dealt, foreseen);
+    assert_eq!(
+        dealt,
+        Dealt {
+            health: 200.0,
+            armour: 20.0,
+            from_armour: 30.0,
+            killed: false
+        }
+    );
+    // The armour empties, and the rest comes off the health.
+    let dealt = standing.harm(50.0, Some(PlayerId::new(4)), 7, now);
+    assert_eq!(
+        (dealt.health, dealt.armour, dealt.from_armour),
+        (170.0, 0.0, 20.0)
+    );
+    assert_eq!(standing.health().0, 170.0);
+    // Death comes at 0 health only.
+    standing.set_armour(100.0);
+    let dealt = standing.harm(250.0, None, 0, now);
+    assert_eq!(
+        (dealt.health, dealt.armour, dealt.killed),
+        (20.0, 0.0, false)
+    );
+    let dealt = standing.harm(20.0, None, 0, now);
+    assert!(dealt.killed);
+}
+
+#[test]
+fn the_armour_is_the_server_s_and_a_death_takes_it() {
+    let now = Instant::now();
+    let mut standing = Standing::default();
+    assert_eq!(standing.armour(), 0.0);
+    // At most the most a player has, and a number.
+    assert_eq!(standing.set_armour(250.0), Some(MAX_ARMOUR));
+    assert_eq!(standing.set_armour(-5.0), Some(0.0));
+    assert_eq!(standing.set_armour(f32::NAN), None);
+    // A spawn of the living keeps it.
+    standing.set_armour(60.0);
+    standing.respawn();
+    assert_eq!(standing.armour(), 60.0);
+    // A death the game reports takes it; the dead are not given any.
+    standing.observe(pose(200, 0), now, 0);
+    assert!(standing.observe(pose(0, action::DEAD), now, 10).is_some());
+    assert_eq!(standing.armour(), 0.0);
+    assert_eq!(standing.set_armour(50.0), None);
+    standing.respawn();
+    assert_eq!(standing.armour(), 0.0);
+    // A resource's health of 0 takes it too.
+    standing.set_armour(40.0);
+    assert_eq!(standing.set(0.0, now), Some((0.0, true)));
+    assert_eq!(standing.armour(), 0.0);
+    // And so does the server's killing blow, whatever armour was left.
+    let mut standing = Standing::default();
+    standing.observe(pose(10, 0), now, 0);
+    standing.set_armour(5.0);
+    let dealt = standing.harm(100.0, None, 0, now);
+    assert_eq!((dealt.health, dealt.armour, dealt.killed), (0.0, 0.0, true));
+    assert_eq!(standing.armour(), 0.0);
 }
 
 #[test]

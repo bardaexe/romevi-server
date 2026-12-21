@@ -79,6 +79,7 @@ pub(crate) fn orders() -> Vec<Order> {
             dead: false,
             bone: 0x796E,
             cause: Some(order::Cause::Fire),
+            armour: Some(30.0),
         }),
         Order::Refused(order::Refused { target: 2, code: 4 }),
         Order::Explosion(order::Explosion {

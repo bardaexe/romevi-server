@@ -1,17 +1,30 @@
 ---
-title: Moving to protocol 25
-description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24 and 25, and what stays the same.
+title: Moving to protocol 26
+description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25 and 26, and what stays the same.
 audience: developers
 order: 26
 section: Moving over
 ---
 
-# Moving to protocol 25
+# Moving to protocol 26
 
-This build of ROME VI speaks protocol 25. **Your manifests do not change, and your Lua changes
+This build of ROME VI speaks protocol 26. **Your manifests do not change, and your Lua changes
 only if it uses safe zones, a player's look or a vehicle's look** (see
 [Safe zones are gone](#safe-zones-are-gone), [Looks are now skins](#looks-are-now-skins) and
 [A vehicle's look is now its parts](#a-vehicles-look-is-now-its-parts)).
+
+## What protocol 26 adds
+
+A player's armour is the server's, as their health is. Every hit, explosion and fire the server
+deals takes the armour first, until it is empty, and the rest comes off the health; the player's
+game is set to the server's armour after each hit. Nothing renamed; nothing you have stops working,
+but an armoured player now loses less health to the same hit.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`player:GetArmour`](ref:method/Player:GetArmour) | The armour the server keeps: hits lower it (before, what a resource set, until a death) | Nothing |
+| [`Player.OnDamaged`](ref:hook/Player.OnDamaged) | [`PlayerHit`](ref:shape/PlayerHit) has `armourDamage` and `armour`; `damage` is the health taken, what the armour did not take | Read `armour` and `armourDamage` where you show or log damage ([Damage and deaths](fights.md#damage-and-deaths)) |
+| Protocol | 25 | 26. Players need a game build of protocol 26 |
 
 ## What protocol 25 adds
 

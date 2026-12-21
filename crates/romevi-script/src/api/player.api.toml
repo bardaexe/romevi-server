@@ -250,16 +250,18 @@ returns = [{ type = "boolean", doc = "False before their game reported, and once
 
 [[class.method]]
 name = "GetArmour"
-summary = "Their armour, as resources set it."
-description = "0 until a resource sets it, and again after they die."
-returns = [{ type = "number" }]
+summary = "Their armour, in the game's units, as the server keeps it."
+description = "0 until a resource sets it, and again after they die. The server's damage lowers it: a hit, an explosion or a fire takes the armour first, until it is empty, and the rest comes off their health."
+returns = [{ type = "number", doc = "0 once they left." }]
 
 [[class.method]]
 name = "SetArmour"
 summary = "Sets their armour; the server keeps it and their game applies it."
 description = """
-Their game is ordered at once, and again after each spawn it confirms. A death takes the armour:
-it is 0 afterwards until a resource sets it again.
+The server keeps their armour as it keeps their health: their game is ordered at once, and again
+after each spawn it confirms, and every hit the server deals takes the armour first, until it is
+empty, before their health. A death takes the armour: it is 0 afterwards until a resource sets it
+again.
 """
 params = [{ name = "armour", type = "number", doc = "0 to 100, rounded to a whole number." }]
 returns = [{ type = "boolean" }, { type = "reason?" }]
@@ -596,10 +598,11 @@ args = [{ name = "player", type = "Player" }]
 name = "OnDamaged"
 summary = "A player is about to be hurt."
 description = """
-Asked before the server lowers their health, for every hit, explosion and fire. Return `false`,
-or call `Event.Cancel()`, to refuse it: their health stays, and no game shows the damage. One
-refusal is enough; every handler still runs. A handler that waits before it answers has allowed.
-`hit.health` is what their health will be if the hit stands.
+Asked before the server lowers their armour and health, for every hit, explosion and fire. Return
+`false`, or call `Event.Cancel()`, to refuse it: their armour and health stay, and no game shows the
+damage. One refusal is enough; every handler still runs. A handler that waits before it answers
+has allowed. The armour takes the damage first, until it is empty, and the rest comes off their
+health: `hit.armour` and `hit.health` are what they will be if the hit stands.
 """
 asks = true
 args = [
@@ -622,8 +625,10 @@ summary = "What `Player.OnDamaged` hands over about one hit, before it is taken.
 fields = [
   { name = "attacker", type = "Player|Ped", optional = true, doc = "The player or the ped who hit them; nil for nobody (a fall, a fire nobody started)." },
   { name = "weapon", type = "integer", doc = "The weapon's 32-bit hash; 0 for none." },
-  { name = "damage", type = "number", doc = "The health taken, in the game's units." },
+  { name = "damage", type = "number", doc = "The health taken, in the game's units: what the armour did not take." },
   { name = "health", type = "number", doc = "Their health after it, if it stands." },
+  { name = "armourDamage", type = "number", doc = "The armour taken, in the game's units; 0 when they had none." },
+  { name = "armour", type = "number", doc = "Their armour after it, if it stands; 0 when it kills." },
   { name = "bone", type = "integer", doc = "The game's tag of the bone hit (the hash of the bone's name: `SKEL_Head` is `0x34C53E77`); 0 when unknown, and for explosions and fire." },
   { name = "part", type = "'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot'", optional = true, doc = "The body part of that bone; nil when unknown." },
   { name = "cause", type = "'explosion'|'fire'", optional = true, doc = "Nil for a hit; otherwise what hurt them." },

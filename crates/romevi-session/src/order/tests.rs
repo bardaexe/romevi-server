@@ -128,12 +128,13 @@ fn samples() -> Vec<(Order, Event)> {
                 dead: false,
                 bone: SKEL_HEAD,
                 cause: None,
+                armour: Some(20.5),
             }),
             old(
                 DAMAGE,
                 vec![json!({
                     "target": 2u64, "attacker": 1u64, "weapon": PISTOL, "damage": 12.3f32,
-                    "health": 87.7f32, "dead": false, "bone": SKEL_HEAD,
+                    "health": 87.7f32, "dead": false, "bone": SKEL_HEAD, "armour": 20.5f32,
                 })],
             ),
         ),
@@ -147,6 +148,7 @@ fn samples() -> Vec<(Order, Event)> {
                 dead: true,
                 bone: 0,
                 cause: Some(Cause::Fire),
+                armour: None,
             }),
             old(
                 DAMAGE,

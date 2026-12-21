@@ -84,6 +84,7 @@ impl<L: Sight> World<L> {
             dead: killed,
             bone: blow.bone,
             cause: None,
+            armour: None,
         });
         decisions.order(watchers, &order);
         if let Ok(event) = Event::new(

@@ -357,15 +357,16 @@ Player:Method('IsDead', function(self)
 end)
 
 local function kit(id)
-    if not P.playerKit then return nil, 0 end
+    if not P.playerKit then return nil end
     return P.playerKit(id)
 end
 
+-- The armour is the server's, as the health is: the world keeps it, damage lowers it.
 Player:Method('GetArmour', function(self)
     local id, found = now(self)
-    if not found then return 0 end
-    local _, armour = kit(id)
-    return armour
+    if not found or not P.playerArmour then return 0 end
+    local armour = P.playerArmour(id) or 0
+    return math.tointeger(armour) or armour
 end)
 
 Player:Method('SetArmour', function(self, armour)
@@ -374,10 +375,9 @@ Player:Method('SetArmour', function(self, armour)
         api.Fail('player:SetArmour: argument 1 (armour) must be 0 to 100, not %s', tostring(armour))
     end
     local id, found = now(self)
-    if not found then return false, 'gone' end
+    if not found or not P.setPlayerArmour then return false, 'gone' end
     if found.dead then return false, 'dead' end
-    P.setPlayerArmour(id, math.floor(armour + 0.5))
-    return true
+    return P.setPlayerArmour(id, math.floor(armour + 0.5) + 0.0)
 end)
 
 -- A list of weapon attachments (names or 32-bit hashes) as hashes; the server checks the count,
@@ -961,6 +961,8 @@ Player:Hook('OnDamaged', { asks = true, from = function(id, hit)
         weapon = hit.weapon,
         damage = hit.damage,
         health = hit.health,
+        armourDamage = hit.armourDamage or 0,
+        armour = hit.armour or 0,
         bone = hit.bone or 0,
         part = hit.part,
         cause = hit.cause,
