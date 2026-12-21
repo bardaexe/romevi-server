@@ -207,6 +207,11 @@ pub enum ToServer {
     /// when it changes, at most once a second while downloading.
     #[serde(rename = "assets.state")]
     AssetsState(crate::assets::state::Report),
+    /// An object of the map near this game's player turned broken or looted
+    /// ([`crate::map_object`]): its model, the place it was first seen at, and the state it has
+    /// now (never 0). The server keeps it and tells the games near it.
+    #[serde(rename = "map.object")]
+    MapObject(crate::map_object::MapObject),
 }
 
 /// The most ambient entities one `street.propose` carries.

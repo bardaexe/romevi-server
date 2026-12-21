@@ -342,3 +342,10 @@ pub struct PassThrough {
 pub struct WeaponAttachments {
     pub players: Vec<(u64, u32, Vec<u32>)>,
 }
+
+/// Objects of the map and the state each must have (protocol 40): at most
+/// [`crate::map_object::MAX_MAP_OBJECTS`]. State 0 puts the object back whole.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct MapObjects {
+    pub objects: Vec<crate::map_object::MapObject>,
+}

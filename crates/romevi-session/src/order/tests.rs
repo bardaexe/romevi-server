@@ -558,11 +558,35 @@ fn samples() -> Vec<(Order, Event)> {
             Order::SpawnHeld(SpawnHeld { held: true }),
             old(SPAWN_HELD, vec![json!({"held": true})]),
         ),
+        // New in protocol 40: no event carried it before; the sample's event is its fields.
+        (
+            Order::MapObjects(MapObjects {
+                objects: vec![
+                    crate::map_object::MapObject {
+                        model: 0xF00D_0000_0000_BEEF,
+                        position: [12.5, -40.25, 30.0],
+                        state: crate::map_object::map_object_state::BROKEN,
+                    },
+                    crate::map_object::MapObject {
+                        model: 7,
+                        position: [1.0, 2.0, 3.0],
+                        state: 0,
+                    },
+                ],
+            }),
+            old(
+                MAP_OBJECTS,
+                vec![json!({"objects": [
+                    {"model": 0xF00D_0000_0000_BEEFu64, "position": [12.5, -40.25, 30.0], "state": 1},
+                    {"model": 7u64, "position": [1.0, 2.0, 3.0], "state": 0},
+                ]})],
+            ),
+        ),
     ]
 }
 
 /// How many variants [`Order`] has.
-const VARIANTS: usize = 40;
+const VARIANTS: usize = 41;
 
 /// Every variant once: a new one does not compile until it has a sample above.
 fn covered(order: &Order) -> usize {
@@ -607,6 +631,7 @@ fn covered(order: &Order) -> usize {
         Order::PassThrough(_) => 37,
         Order::WeaponAttachments(_) => 38,
         Order::SpawnHeld(_) => 39,
+        Order::MapObjects(_) => 40,
     }
 }
 

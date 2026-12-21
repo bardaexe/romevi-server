@@ -119,6 +119,7 @@ fn to_server_name(packet: &ToServer) -> &'static str {
         ToServer::PhoneEvent(_) => "phone_event",
         ToServer::LookMade { .. } => "look_made",
         ToServer::AssetsState(_) => "assets_state",
+        ToServer::MapObject(_) => "map_object",
     }
 }
 
@@ -445,6 +446,11 @@ fn to_server() -> Vec<ToServer> {
             bytes: 1_048_576,
             total: 4_194_304,
             failure: None,
+        }),
+        ToServer::MapObject(romevi_session::map_object::MapObject {
+            model: 0xF00D_0000_0000_BEEF,
+            position: [12.5, -40.25, 30.0],
+            state: romevi_session::map_object::map_object_state::LOOTED,
         }),
     ]
 }

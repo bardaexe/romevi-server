@@ -98,7 +98,7 @@ impl Host {
             ToServer::AssetsState(report) => self.assets_state(source, report),
             // The server takes shots, vehicles', peds', pickups' and the streets' packets, the
             // entities games lost, explosions, projectiles, fire and the games' word on burning
-            // and hooks before the resources see them.
+            // and hooks, and the map's broken and looted objects before the resources see them.
             ToServer::Shot { .. }
             | ToServer::Propose { .. }
             | ToServer::Street { .. }
@@ -113,7 +113,8 @@ impl Host {
             | ToServer::Projectile(_)
             | ToServer::Fire(_)
             | ToServer::Burning { .. }
-            | ToServer::Hooks { .. } => {}
+            | ToServer::Hooks { .. }
+            | ToServer::MapObject(_) => {}
         }
         Ok(())
     }

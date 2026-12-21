@@ -197,14 +197,17 @@ pub mod state;
 /// Protocol 25: a native's pointer argument may be a struct (`{"struct": …}`) or a GUID
 /// (`{"guid": …}`), a handle may come as `{"handle": …}`, and a struct comes back as
 /// `{"struct": "<hex>"}` (`romevi_natives`); `Native.Out` takes `guid`.
-/// Only a game and a server that are both 25 talk.
-pub const VERSION: &str = "25";
+/// Protocol 40: the map's broken and looted objects ([`map_object`]: the packet `map.object`,
+/// the order `mapObjects`).
+/// Only a game and a server that are both 40 talk.
+pub const VERSION: &str = "40";
 pub mod datagram;
 pub mod discovery;
 pub mod features;
 pub mod files;
 pub use files::Files;
 pub mod look;
+pub mod map_object;
 pub mod native_args;
 pub use look::Look;
 pub mod vehicle_look;
