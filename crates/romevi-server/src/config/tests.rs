@@ -510,6 +510,7 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
         ("ped_dead_remove_seconds", "90"),
         ("routing_bucket_idle_seconds", "600"),
         ("weather_change_seconds", "30"),
+        ("resources_set_weather_time", "on"),
         ("resource_entity_limit", "512"),
         ("resource_ped_limit", "64"),
         ("street_cell_peds", "10"),
@@ -610,6 +611,7 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
         ("vehicle_abandon_seconds", "-1"),
         ("ped_dead_remove_seconds", "1.5"),
         ("routing_bucket_idle_seconds", "604801"),
+        ("resources_set_weather_time", "maybe"),
         ("resource_entity_limit", "5000"),
         ("resource_ped_limit", "x"),
         ("street_cell_peds", "65"),
@@ -633,6 +635,23 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
         );
         assert!(error.contains(&format!("{key} must be")), "{error}");
     }
+    // Resources set the main world's weather and time only when the owner says so.
+    let main_sky = REGISTRY
+        .settings()
+        .find(|setting| setting.name == "resources_set_weather_time")
+        .unwrap();
+    assert_eq!(main_sky.default, Value::Switch(false));
+    assert!(main_sky.when == crate::config::When::Live);
+    std::fs::write(
+        root.join("server.cfg"),
+        "set resources_set_weather_time maybe\n",
+    )
+    .unwrap();
+    let error = format!(
+        "{:#}",
+        Settings::load(&root.join("server.cfg"), &REGISTRY).unwrap_err()
+    );
+    assert!(error.contains("must be on or off"), "{error}");
     for bad in ["sv_maxclients 0", "sv_maxclients 2049"] {
         std::fs::write(root.join("server.cfg"), bad).unwrap();
         let error = format!(

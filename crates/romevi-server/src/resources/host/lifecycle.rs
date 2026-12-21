@@ -5,7 +5,7 @@
 //! a refresh, and the states the console shows.
 
 use super::Host;
-use crate::resources::api::{player, storage};
+use crate::resources::api::{entity, player, storage};
 use crate::resources::{
     catalog::{self, Bundle},
     entry,
@@ -55,6 +55,8 @@ impl Host {
         // line.
         let book = player::Players::default();
         player::install(&mut runtime, Arc::clone(&book), world.clone());
+        let entity_data = entity::data::Shared::default();
+        entity::data::install(&mut runtime, Arc::clone(&entity_data), world.clone());
         let ui = crate::resources::gameui::Ui::default();
         crate::resources::gameui::install(&mut runtime, Arc::clone(&ui), world.clone());
         let marks = crate::resources::marks::Shared::default();
@@ -87,6 +89,7 @@ impl Host {
             listeners: BTreeMap::new(),
             in_world: std::collections::BTreeSet::new(),
             book,
+            entity_data,
             ui,
             ui_maintained: None,
             marks,

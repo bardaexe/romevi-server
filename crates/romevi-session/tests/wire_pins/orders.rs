@@ -30,6 +30,7 @@ pub(crate) fn orders() -> Vec<Order> {
             elapsed_ms: 12_000,
             duration_ms: 30_000,
         }),
+        speed: 60.0,
     };
     assert_eq!(world.clone().checked().unwrap(), world);
     let features = Features {

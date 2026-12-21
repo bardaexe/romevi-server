@@ -97,6 +97,7 @@ impl Service {
             weather: self.weather,
             frozen: false,
             blend: None,
+            speed: romevi_session::shared_world::DEFAULT_CLOCK_SPEED,
         }
     }
 
@@ -136,6 +137,7 @@ impl Service {
             bucket: place.bucket,
             frozen: place.sky.frozen,
             blend: place.sky.blend,
+            speed: place.sky.speed,
         })
     }
 }

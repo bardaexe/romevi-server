@@ -167,7 +167,7 @@ example = "on"
 
 [[setting]]
 name = "world_weather"
-summary = "The weather when the server starts: a weather type's hash."
+summary = "The weather when the server starts: a weather type's hash. The main world keeps it while its weather is the server's (`resources_set_weather_time` off, or until a resource sets another)."
 takes = "a whole number (a hash)"
 example = "669657108"
 
@@ -379,9 +379,22 @@ see = ["ref:method/Bucket:Close", "ref:hook/Bucket.OnClosed"]
 
 [[setting]]
 name = "weather_change_seconds"
-summary = "How long a routing bucket's weather takes to change when a resource sets it without saying how long, 0 to 600 seconds. The players' games show both weathers meanwhile, the new one more and more. 0: at once."
+summary = "How long a routing bucket's weather takes to change when a resource sets it without saying how long, 0 to 600 seconds; the main world's too when resources set it. The players' games show both weathers meanwhile, the new one more and more. 0: at once."
 example = "30"
 see = ["ref:method/Bucket:SetWeather"]
+
+[[setting]]
+name = "resources_set_weather_time"
+summary = "Whether resources may set the main world's (bucket 0's) weather and time: its weather, its time of day, how fast its clock runs and whether it stands still. Off by default: they are the server's, and those calls raise."
+description = """
+Off, every game in the main world follows the server's clock (30 times faster than real time,
+kept in the world file) and `world_weather`. On, resources set them as they set any routing
+bucket's: the server's are where the first change starts from. Nothing a resource set is kept
+across a restart. Turning it off while the server runs gives the main world back to the server's
+clock and weather at once.
+"""
+example = "on"
+see = ["ref:class/Bucket", "ref:method/Bucket:SetWeather", "ref:method/Bucket:SetTimeSpeed"]
 
 [[setting]]
 name = "resource_entity_limit"

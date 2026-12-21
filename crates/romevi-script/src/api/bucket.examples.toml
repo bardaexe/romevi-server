@@ -123,6 +123,37 @@ Command.Register('midnight', function()
 end)
 '''
 
+[["ref:method/Bucket:IsTimeFrozen"]]
+title = "Print whether the clock of bucket 5 stands still"
+lua = '''
+Command.Register('clockstopped', function()
+    print('Clock stopped:', Bucket.Get(5):IsTimeFrozen())
+end)
+'''
+
+[["ref:method/Bucket:GetTimeSpeed"]]
+title = "Print how fast the clock of bucket 5 runs"
+lua = '''
+Command.Register('clockspeed', function()
+    print('Times real time:', Bucket.Get(5):GetTimeSpeed())
+end)
+'''
+
+[["ref:method/Bucket:SetTimeSpeed"]]
+title = "Run the main world's clock in real time when the server allows it"
+lua = '''
+Command.Register('realtime', function()
+    if not Server.GetSetting('resources_set_weather_time', false) then
+        print('Turn on resources_set_weather_time in server.cfg first')
+        return
+    end
+    local main = Bucket.Get(0)
+    local now = os.date('*t')
+    main:SetTime(now.hour, now.min)
+    main:SetTimeSpeed(1)
+end)
+'''
+
 [["ref:method/Bucket:Close"]]
 title = "Close bucket 5 and send its players to bucket 0"
 lua = '''
