@@ -450,6 +450,55 @@ Command.Register('burn', function(player)
 end)
 '''
 
+[["ref:method/Player:SetInvincible"]]
+title = "A safe zone where nobody can be hurt"
+lua = '''
+local zone = Area.CreateSphere(Vector3(-1000.0, -2700.0, 20.0), 80.0)
+
+Area.OnEntered(function(area, player)
+    if area == zone then player:SetInvincible(true) end
+end)
+
+Area.OnLeft(function(area, player)
+    if area == zone then player:SetInvincible(false) end
+end)
+'''
+
+[["ref:method/Player:IsInvincible"]]
+title = "Tell an admin whether a player is invincible"
+lua = '''
+Command.Register('godcheck', function(admin, args)
+    local target = Player.Get(args[1])
+    if not target then return end
+    local state = target:IsInvincible() and 'invincible' or 'not invincible'
+    print(target.Name .. ' is ' .. state)
+end, { params = { { name = 'id', type = 'integer' } }, restricted = true })
+'''
+
+[["ref:method/Player:SetFrozen"]]
+title = "An admin freezes a player, and lets them go"
+lua = '''
+Command.Register('freeze', function(admin, args)
+    local target = Player.Get(args[1])
+    if not target then return end
+    local ok, why = target:SetFrozen(not target:IsFrozen())
+    if not ok then print('Could not freeze: ' .. why) end
+end, { params = { { name = 'id', type = 'integer' } }, restricted = true })
+'''
+
+[["ref:method/Player:IsFrozen"]]
+title = "Hold a player for a five-second countdown before a race"
+lua = '''
+Command.Register('countdown', function(player)
+    if not player or player:IsFrozen() then return end
+    player:SetFrozen(true)
+    Thread.Create(function()
+        Thread.Wait(5000)
+        player:SetFrozen(false)
+    end)
+end)
+'''
+
 [["ref:method/Player:SetGameSystem"]]
 title = "No phone and no weapon wheel until the player spawns"
 lua = '''

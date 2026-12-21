@@ -1,17 +1,27 @@
 ---
-title: Moving to protocol 25
-description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24 and 25, and what stays the same.
+title: Moving to protocol 30
+description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25 and 30, and what stays the same.
 audience: developers
 order: 26
 section: Moving over
 ---
 
-# Moving to protocol 25
+# Moving to protocol 30
 
-This build of ROME VI speaks protocol 25. **Your manifests do not change, and your Lua changes
+This build of ROME VI speaks protocol 30. **Your manifests do not change, and your Lua changes
 only if it uses safe zones, a player's look or a vehicle's look** (see
 [Safe zones are gone](#safe-zones-are-gone), [Looks are now skins](#looks-are-now-skins) and
 [A vehicle's look is now its parts](#a-vehicles-look-is-now-its-parts)).
+
+## What protocol 30 adds
+
+A player's invincible and frozen state, held by the server. Nothing you have stops working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`player:SetInvincible`](ref:method/Player:SetInvincible), [`player:IsInvincible`](ref:method/Player:IsInvincible) | New: the server refuses all harm to them and their game takes none; kept through respawns, skin changes and reconnects | A resource that ran `player.Native.Entity.SET_ENTITY_INVINCIBLE` (or `SET_PLAYER_INVINCIBLE`) on each spawn calls `player:SetInvincible(true)` once instead: the native alone did not stop the server's referee |
+| [`player:SetFrozen`](ref:method/Player:SetFrozen), [`player:IsFrozen`](ref:method/Player:IsFrozen) | New: their game holds them in place, and the vehicle they drive | A resource that ran `player.Native.Entity.FREEZE_ENTITY_POSITION` on each spawn calls `player:SetFrozen(true)` once instead |
+| Protocol | 25 | 30. Players need a game build of protocol 30 |
 
 ## What protocol 25 adds
 

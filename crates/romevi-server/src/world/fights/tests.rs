@@ -43,19 +43,22 @@ fn later(start: Instant, seconds: f32) -> Instant {
 fn health_rises_only_slowly_except_after_a_respawn() {
     let start = Instant::now();
     let mut standing = Standing::default();
-    assert_eq!(standing.observe(pose(150, 0), start, 0), None);
+    assert_eq!(standing.observe(pose(150, 0), (start, 0), false), None);
     assert_eq!(shown(&standing), 150);
     // The game claims full health a second later: it rises by 5.
     assert_eq!(
-        standing.observe(pose(200, 0), later(start, 1.0), 1000),
+        standing.observe(pose(200, 0), (later(start, 1.0), 1000), false),
         None
     );
     assert_eq!(shown(&standing), 155);
     // Less counts at once.
-    assert_eq!(standing.observe(pose(90, 0), later(start, 3.0), 3000), None);
+    assert_eq!(
+        standing.observe(pose(90, 0), (later(start, 3.0), 3000), false),
+        None
+    );
     assert_eq!(shown(&standing), 90);
     assert_eq!(
-        standing.observe(pose(90, action::DEAD), later(start, 4.0), 4000),
+        standing.observe(pose(90, action::DEAD), (later(start, 4.0), 4000), false),
         Some(Death {
             killer: None,
             weapon: 0,
@@ -65,13 +68,13 @@ fn health_rises_only_slowly_except_after_a_respawn() {
     assert!(standing.dead());
     assert_eq!(shown(&standing), 0);
     assert_eq!(
-        standing.observe(pose(0, action::DEAD), later(start, 5.0), 5000),
+        standing.observe(pose(0, action::DEAD), (later(start, 5.0), 5000), false),
         None
     );
     standing.respawn();
     assert!(!standing.dead());
     assert_eq!(
-        standing.observe(pose(200, 0), later(start, 6.0), 6000),
+        standing.observe(pose(200, 0), (later(start, 6.0), 6000), false),
         None
     );
     assert_eq!(shown(&standing), 200);
@@ -84,12 +87,12 @@ fn a_death_the_game_reports_credits_a_recent_attacker() {
     let weapon = 0x1B06_D571;
     for (after, credited) in [(9.5, true), (10.0, true), (11.0, false)] {
         let mut standing = Standing::default();
-        standing.observe(pose(200, 0), start, 0);
+        standing.observe(pose(200, 0), (start, 0), false);
         assert_eq!(
             standing.harm(30.0, Some(attacker), weapon, start),
             (170.0, false)
         );
-        let death = standing.observe(pose(170, action::DEAD), later(start, after), 100);
+        let death = standing.observe(pose(170, action::DEAD), (later(start, after), 100), false);
         let expected = if credited {
             Death {
                 killer: Some(attacker),
@@ -110,7 +113,7 @@ fn a_death_the_game_reports_credits_a_recent_attacker() {
     standing.harm(30.0, Some(attacker), weapon, start);
     standing.harm(30.0, None, 0, start);
     assert_eq!(
-        standing.observe(pose(0, 0), later(start, 1.0), 0),
+        standing.observe(pose(0, 0), (later(start, 1.0), 0), false),
         Some(Death {
             killer: None,
             weapon: 0,
@@ -123,13 +126,13 @@ fn a_death_the_game_reports_credits_a_recent_attacker() {
 fn a_set_health_is_held_through_the_grace_time() {
     let start = Instant::now();
     let mut standing = Standing::default();
-    standing.observe(pose(200, 0), start, 0);
+    standing.observe(pose(200, 0), (start, 0), false);
     assert_eq!(standing.set(80.0, start), Some((80.0, false)));
     // The game had not taken it up yet.
-    standing.observe(pose(200, 0), later(start, 1.5), 1500);
+    standing.observe(pose(200, 0), (later(start, 1.5), 1500), false);
     assert_eq!(standing.health(), (80.0, 200.0));
     // After the grace, it rises from 80 at the regeneration rate.
-    standing.observe(pose(200, 0), later(start, 3.5), 3500);
+    standing.observe(pose(200, 0), (later(start, 3.5), 3500), false);
     assert_eq!(standing.health(), (90.0, 200.0));
     assert_eq!(standing.set(f32::NAN, start), None);
     assert_eq!(
@@ -140,7 +143,7 @@ fn a_set_health_is_held_through_the_grace_time() {
     let mut dying = standing.clone();
     assert!(
         dying
-            .observe(pose(150, action::DEAD), later(start, 4.5), 4500)
+            .observe(pose(150, action::DEAD), (later(start, 4.5), 4500), false)
             .is_some()
     );
     assert_eq!(dying.health().0, 0.0);
@@ -149,7 +152,7 @@ fn a_set_health_is_held_through_the_grace_time() {
     assert_eq!(standing.set(0.0, later(start, 5.0)), Some((0.0, true)));
     assert!(standing.dead());
     assert_eq!(
-        standing.observe(pose(0, action::DEAD), later(start, 5.5), 5500),
+        standing.observe(pose(0, action::DEAD), (later(start, 5.5), 5500), false),
         None
     );
     assert_eq!(standing.set(50.0, later(start, 6.0)), None);
@@ -160,7 +163,7 @@ fn health_defaults_to_full_of_the_reported_maximum() {
     let start = Instant::now();
     let mut standing = Standing::default();
     assert_eq!(standing.health(), (200.0, 200.0));
-    standing.observe(reporting(250, 300, 0), start, 0);
+    standing.observe(reporting(250, 300, 0), (start, 0), false);
     assert_eq!(standing.health(), (250.0, 300.0));
     standing.respawn();
     assert_eq!(standing.health(), (300.0, 300.0));
@@ -174,7 +177,7 @@ fn others_are_shown_the_server_s_health() {
     assert_eq!(standing.apply(on_foot), on_foot);
     // None kept yet: the game's own value.
     assert_eq!(standing.apply(pose(123, 0)), pose(123, 0));
-    standing.observe(pose(200, 0), start, 0);
+    standing.observe(pose(200, 0), (start, 0), false);
     assert_eq!(standing.set(99.5, start), Some((99.5, false)));
     let shown = standing.apply(pose(200, action::AIMING));
     assert_eq!(shown.combat().unwrap().health, 100);
@@ -185,12 +188,12 @@ fn others_are_shown_the_server_s_health() {
 fn a_death_the_server_declared_holds_until_the_respawn() {
     let now = Instant::now();
     let mut standing = Standing::default();
-    standing.observe(pose(200, 0), now, 0);
+    standing.observe(pose(200, 0), (now, 0), false);
     let attacker = PlayerId::new(9);
     assert_eq!(standing.harm(150.0, Some(attacker), 7, now), (50.0, false));
     assert_eq!(standing.harm(150.0, Some(attacker), 7, now), (0.0, true));
     // Its game still says it lives: the server's word holds, and others are shown it dead.
-    assert_eq!(standing.observe(pose(200, 0), now, 50), None);
+    assert_eq!(standing.observe(pose(200, 0), (now, 50), false), None);
     let shown = standing.apply(pose(200, 0));
     assert!(shown.action().has(action::DEAD));
     assert_eq!(shown.combat().unwrap().health, 0);
@@ -425,4 +428,26 @@ fn no_game_shoots_faster_than_any_weapon() {
     assert!((0..MAX_SHOTS_PER_SECOND).all(|_| standing.shoot(now)));
     assert!(!standing.shoot(now));
     assert!(standing.shoot(now + Duration::from_secs(1)));
+}
+
+#[test]
+fn an_invincible_player_s_game_cannot_lower_the_kept_health_but_its_death_counts() {
+    let start = Instant::now();
+    let mut standing = Standing::default();
+    standing.observe(pose(150, 0), (start, 0), true);
+    assert_eq!(shown(&standing), 150);
+    // Lower: not taken.
+    standing.observe(pose(40, 0), (later(start, 1.0), 1000), true);
+    assert_eq!(shown(&standing), 150);
+    // Higher rises as always.
+    standing.observe(pose(200, 0), (later(start, 2.0), 2000), true);
+    assert_eq!(shown(&standing), 155);
+    // Made hurtable again: the game's lower health counts at once.
+    standing.observe(pose(40, 0), (later(start, 3.0), 3000), false);
+    assert_eq!(shown(&standing), 40);
+    assert!(
+        standing
+            .observe(pose(0, action::DEAD), (later(start, 4.0), 4000), true)
+            .is_some()
+    );
 }

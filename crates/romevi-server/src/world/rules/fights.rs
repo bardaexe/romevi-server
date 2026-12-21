@@ -186,6 +186,14 @@ impl<L: Sight> World<L> {
         }
     }
 
+    /// Whether the target of a hit, a shared ped (by its entity id) or a player, takes no harm.
+    fn invincible(&self, target: u64) -> bool {
+        match EntityId::new(target) {
+            Some(_) => crate::world::peds::invincible(&self.entities, target),
+            None => self.player_invincible(PlayerId::new(target)),
+        }
+    }
+
     /// Who fights whom in a shot, or why there is no such fight: the shooter (`member`'s
     /// player, or a ped their game simulates) and the target, both in the claiming game's
     /// routing bucket.
@@ -212,11 +220,7 @@ impl<L: Sight> World<L> {
         match (by, self.fighter(bucket, shot.hit.target, requires_spawn)) {
             (None, _) => Err(Refusal::Shooter),
             (_, None) => Err(Refusal::Target),
-            (Some(_), Some(_))
-                if crate::world::peds::invincible(&self.entities, shot.hit.target) =>
-            {
-                Err(Refusal::Invincible)
-            }
+            (Some(_), Some(_)) if self.invincible(shot.hit.target) => Err(Refusal::Invincible),
             (Some(by), Some(on)) => Ok((by, on)),
         }
     }

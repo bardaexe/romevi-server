@@ -377,6 +377,47 @@ returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["gone", "dead", "not-spawned"]
 
 [[class.method]]
+name = "SetInvincible"
+summary = "Makes nothing in the world hurt them, or lets the world hurt them again."
+description = """
+The server's referee refuses every hit, explosion and fire on them, and their own game takes no
+damage (falls, drowning, collisions). `player:SetHealth` still works: a resource's 0 kills them.
+`Player.OnDamaged` is not asked about harm the referee refused.
+
+One value per player, shared by every resource: the last call wins, whichever resource made it.
+It stays through respawns, skin changes, bucket changes and a reconnect within the grace time,
+and goes when they leave; it is not saved for their next visit. It may be set before they spawn:
+their game applies it once they are in the world.
+"""
+params = [{ name = "on", type = "boolean" }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "IsInvincible"
+summary = "Whether a resource made them invincible."
+returns = [{ type = "boolean", doc = "False once they left." }]
+
+[[class.method]]
+name = "SetFrozen"
+summary = "Holds them where they are, or lets them go."
+description = """
+Their game holds them in place: on foot their person, and while they drive, the vehicle too (it
+is let go when they leave the driver's seat or are let go). Their game applies it: the server does
+not check a frozen player's motion.
+
+One value per player, shared by every resource, kept like `SetInvincible`.
+"""
+params = [{ name = "on", type = "boolean" }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "IsFrozen"
+summary = "Whether a resource froze them."
+returns = [{ type = "boolean", doc = "False once they left." }]
+
+[[class.method]]
 name = "SetGameSystem"
 summary = "Turns one game system or place type on or off in this player's game only."
 description = """

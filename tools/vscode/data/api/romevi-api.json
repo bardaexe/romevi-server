@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "25",
+  "protocol": "30",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -28,7 +28,7 @@
     "convars": 85,
     "globals": 2,
     "manifest": 12,
-    "members": 604,
+    "members": 608,
     "natives": 6829,
     "page": 4,
     "principals": 7,
@@ -14272,6 +14272,142 @@
             {
               "title": "Set the player who runs a command alight",
               "lua": "Command.Register('burn', function(player)\n    if not player then return end\n    player:SetOnFire()\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:SetInvincible",
+          "name": "SetInvincible",
+          "sides": [
+            "server"
+          ],
+          "summary": "Makes nothing in the world hurt them, or lets the world hurt them again.",
+          "description": "The server's referee refuses every hit, explosion and fire on them, and their own game takes no\ndamage (falls, drowning, collisions). `player:SetHealth` still works: a resource's 0 kills them.\n`Player.OnDamaged` is not asked about harm the referee refused.\n\nOne value per player, shared by every resource: the last call wins, whichever resource made it.\nIt stays through respawns, skin changes, bucket changes and a reconnect within the grace time,\nand goes when they leave; it is not saved for their next visit. It may be set before they spawn:\ntheir game applies it once they are in the world.",
+          "params": [
+            {
+              "name": "on",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "A safe zone where nobody can be hurt",
+              "lua": "local zone = Area.CreateSphere(Vector3(-1000.0, -2700.0, 20.0), 80.0)\n\nArea.OnEntered(function(area, player)\n    if area == zone then player:SetInvincible(true) end\nend)\n\nArea.OnLeft(function(area, player)\n    if area == zone then player:SetInvincible(false) end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:IsInvincible",
+          "name": "IsInvincible",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a resource made them invincible.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False once they left."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Tell an admin whether a player is invincible",
+              "lua": "Command.Register('godcheck', function(admin, args)\n    local target = Player.Get(args[1])\n    if not target then return end\n    local state = target:IsInvincible() and 'invincible' or 'not invincible'\n    print(target.Name .. ' is ' .. state)\nend, { params = { { name = 'id', type = 'integer' } }, restricted = true })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:SetFrozen",
+          "name": "SetFrozen",
+          "sides": [
+            "server"
+          ],
+          "summary": "Holds them where they are, or lets them go.",
+          "description": "Their game holds them in place: on foot their person, and while they drive, the vehicle too (it\nis let go when they leave the driver's seat or are let go). Their game applies it: the server does\nnot check a frozen player's motion.\n\nOne value per player, shared by every resource, kept like `SetInvincible`.",
+          "params": [
+            {
+              "name": "on",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "An admin freezes a player, and lets them go",
+              "lua": "Command.Register('freeze', function(admin, args)\n    local target = Player.Get(args[1])\n    if not target then return end\n    local ok, why = target:SetFrozen(not target:IsFrozen())\n    if not ok then print('Could not freeze: ' .. why) end\nend, { params = { { name = 'id', type = 'integer' } }, restricted = true })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:IsFrozen",
+          "name": "IsFrozen",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a resource froze them.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False once they left."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Hold a player for a five-second countdown before a race",
+              "lua": "Command.Register('countdown', function(player)\n    if not player or player:IsFrozen() then return end\n    player:SetFrozen(true)\n    Thread.Create(function()\n        Thread.Wait(5000)\n        player:SetFrozen(false)\n    end)\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/player.api.toml"

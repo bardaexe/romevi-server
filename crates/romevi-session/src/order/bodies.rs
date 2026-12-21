@@ -342,3 +342,10 @@ pub struct PassThrough {
 pub struct WeaponAttachments {
     pub players: Vec<(u64, u32, Vec<u32>)>,
 }
+
+/// What the server holds of this game's player's own body (protocol 30): the bits of
+/// [`crate::entity::player_flag`]. Each order is the whole state: it replaces the one before.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Condition {
+    pub flags: u8,
+}

@@ -24,6 +24,9 @@ keeps, and orders every game concerned to show it. **A game never names an amoun
   left near the shooter, that a blow landed within reach (fists and melee: 3.5 m), and that no
   game shoots more than 30 times a second.
 - Walls are not checked. These are sanity checks, not anti-cheat.
+- A hit on a player a resource made invincible
+  ([`player:SetInvincible`](ref:method/Player:SetInvincible)) or on an invincible shared ped is
+  refused; explosions and fires leave an invincible player alone too.
 
 At zero health the player is dead until a resource spawns them again.
 
@@ -262,6 +265,7 @@ problem: `player:Spawn` then does nothing and returns `false`.
 The server keeps each player's health. It takes a game's own report only downward, and lets it
 rise by at most 5 points a second, so a game cannot heal itself at once. A spawn puts the player
 back to full health, and [`player:SetHealth`](ref:method/Player:SetHealth) sets it at once.
+While a player is invincible, a lower health their game reports is not taken at all.
 
 ## Peds
 

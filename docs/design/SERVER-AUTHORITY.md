@@ -136,6 +136,14 @@ itself (its bullets are for show), and damage and death must be applicable by or
 (`SET_ENTITY_INVINCIBLE`, `APPLY_DAMAGE_TO_PED`, `SET_ENTITY_HEALTH` look sufficient; untried on
 this build).
 
+**Invincible and frozen** (protocol 30): a resource's `player:SetInvincible` and `SetFrozen` are
+one value in the player's seat (`Seat::condition`), ordered to their game alone (`condition`) on
+change and when its push stream opens. The referee refuses every hit on an invincible player
+(`Refusal::Invincible`), blasts and fires skip them, and their game's lower health is not taken.
+The game (`world/condition/`) applies `SET_ENTITY_INVINCIBLE` and `SET_PLAYER_INVINCIBLE`, and
+`FREEZE_ENTITY_POSITION` on the ped and the vehicle it drives, every 250 ms and on a new ped.
+Frozen motion is not policed by the server (that is anti-cheat, section 9).
+
 ### 3.2 Fighting: hits, damage, death
 
 1. The shooter's game reports each shot (its ray: origin and direction, the weapon) and, when

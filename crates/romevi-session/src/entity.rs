@@ -112,6 +112,17 @@ pub mod ped_flag {
     pub const KNOWN: u8 = (1 << 3) - 1;
 }
 
+/// What the server holds of a player's own body, as bits of the order `condition`
+/// ([`crate::order::Condition`]): the ped's bit values, for the same meaning.
+pub mod player_flag {
+    /// Nothing in the world hurts them: the referee refuses every hit, explosion and fire on
+    /// them, and their own game takes no damage.
+    pub const INVINCIBLE: u8 = super::ped_flag::INVINCIBLE;
+    /// Their game holds them where they are, and the vehicle they drive.
+    pub const FROZEN: u8 = super::ped_flag::FROZEN;
+    pub const KNOWN: u8 = INVINCIBLE | FROZEN;
+}
+
 /// The longest animation dictionary or clip name a task carries: the game's longest dictionary
 /// name is 120 characters and its longest clip name 108.
 pub const MAX_ANIMATION_TEXT: usize = 128;

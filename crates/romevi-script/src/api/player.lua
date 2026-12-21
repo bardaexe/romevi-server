@@ -722,6 +722,33 @@ Player:Method('SetOnFire', function(self, owner)
     return out('player:SetOnFire', P.blastOrder({ blast = 'ignite', at = { 0, 0, 0 }, owner = blamed, player = id }))
 end)
 
+-- Invincible and frozen: one value per player that the server keeps with the seat and their game
+-- applies (P.setPlayerCondition(id, word, on), P.playerCondition(id, word); words 'invincible'
+-- and 'frozen'). Without the server's primitives a player reads as neither and is gone.
+local function setCondition(where, self, word, on)
+    api.Arg(where, 1, on, 'boolean', 'on')
+    local id, found = now(self)
+    if not found or not P.setPlayerCondition then return false, 'gone' end
+    return P.setPlayerCondition(id, word, on)
+end
+
+local function condition(self, word)
+    local id, found = now(self)
+    return found ~= nil and P.playerCondition ~= nil and P.playerCondition(id, word) == true
+end
+
+Player:Method('SetInvincible', function(self, on)
+    return setCondition('player:SetInvincible', self, 'invincible', on)
+end)
+
+Player:Method('IsInvincible', function(self) return condition(self, 'invincible') end)
+
+Player:Method('SetFrozen', function(self, on)
+    return setCondition('player:SetFrozen', self, 'frozen', on)
+end)
+
+Player:Method('IsFrozen', function(self) return condition(self, 'frozen') end)
+
 -- Game systems: the server gives P.setGameSystem(id, name, on), P.gameSystem(id, name) and
 -- P.gameSystems(id). A name that is no place type and no game system is a mistake in the script.
 local function gameSystems(where)
