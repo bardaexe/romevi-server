@@ -19,6 +19,9 @@ pub(crate) struct Candidate {
     pub(super) kind: Kind,
     /// From the viewer.
     pub(super) distance: f32,
+    /// Where it is and how it moves (metres a second): what sight takes.
+    pub(super) at: [f32; 3],
+    pub(super) velocity: [f32; 3],
     /// The viewer's game simulates it or the viewer sits in it: in the view wherever it is.
     pub(super) mine: bool,
     pub(super) simulating: bool,
@@ -54,14 +57,19 @@ pub(crate) fn candidates(
     mine.iter()
         .filter_map(|id| registry.get(*id))
         .chain(near)
-        .map(|entity| Candidate {
-            id: entity.id,
-            state: entity.packed(),
-            kind: entity.kind,
-            distance: between(at, entity.position()),
-            mine: mine.contains(&entity.id),
-            simulating: entity.simulator == Some(me),
-            seated: entity.seats.values().any(|p| *p == me),
+        .map(|entity| {
+            let state = entity.packed();
+            Candidate {
+                id: entity.id,
+                velocity: state.body.velocity(),
+                state,
+                kind: entity.kind,
+                distance: between(at, entity.position()),
+                at: entity.position(),
+                mine: mine.contains(&entity.id),
+                simulating: entity.simulator == Some(me),
+                seated: entity.seats.values().any(|p| *p == me),
+            }
         })
         .collect()
 }

@@ -13,6 +13,15 @@ only if it uses safe zones, a player's look or a vehicle's look** (see
 [Safe zones are gone](#safe-zones-are-gone), [Looks are now skins](#looks-are-now-skins) and
 [A vehicle's look is now its parts](#a-vehicles-look-is-now-its-parts)).
 
+## Explosions respect walls
+
+Not a protocol change, but one your game modes may notice. An explosion no longer hurts a player
+an occluder box shields from its centre: a box of the owner's (`occluder` in server.cfg) or of a
+resource ([`Occluder`](ref:class/Occluder)). Before, every player within the blast's radius was
+hurt, whatever stood between. Without boxes nothing changes, and the owner's
+[`hit_cover off`](ref:setting/hit_cover) brings back the old behaviour. On doubt the explosion
+hits. See [Visibility](visibility.md).
+
 ## What protocol 25 adds
 
 Structs and GUIDs for natives. A native that takes a struct gets a

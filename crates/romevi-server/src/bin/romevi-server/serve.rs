@@ -199,6 +199,7 @@ pub(crate) fn configure(
     server.set_owner(lease.and_then(|lease| lease.owner.clone()));
     server.set_portal_id(lease.and_then(|lease| lease.server_id.clone()));
     server.set_convars(std::mem::take(&mut settings.convars));
+    server.set_occluders(&settings.occluders);
     server.set_config_directory(settings.config_directory.clone());
     if settings.starts.is_empty() {
         warn!(

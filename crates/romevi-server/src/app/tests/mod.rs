@@ -5,6 +5,7 @@
 mod blasts;
 mod body_poses;
 mod bots;
+mod cover;
 mod crowd;
 mod fights;
 mod leaks;

@@ -262,6 +262,7 @@ pub(in crate::resources) fn install(
         super::server::primitives(lua, world.as_ref())?;
         super::voice::primitives(lua, world.as_ref())?;
         super::assets::primitives(lua, world.as_ref())?;
+        super::occluder::primitives(name, lua, world.as_ref())?;
         super::streets::primitives(name, lua, world.as_ref())
     });
 }

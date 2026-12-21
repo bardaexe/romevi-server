@@ -5,6 +5,7 @@
 //! the connection that holds a seat ([`Sight`]).
 use crate::world::fights::Standing;
 use crate::world::motion::{IdlePose, MotionCheck};
+use crate::world::sight::{Reason, Subject};
 use romevi_session::{PlayerId, entity::EntityId};
 use std::time::{Duration, Instant};
 
@@ -28,9 +29,15 @@ pub(crate) trait Sight {
     fn shows(&self, id: PlayerId) -> bool;
     /// The game has entity `id` in range.
     fn in_range(&self, id: EntityId) -> bool;
+    /// The game had `subject` at `now` or within `within` before: in view, or dropped from it
+    /// that lately (`crate::world::sight`).
+    fn saw(&self, subject: Subject, now: Instant, within: Duration) -> bool;
+    /// Sight's last verdict of `subject` for this game, if it was judged.
+    fn reason(&self, subject: Subject) -> Option<Reason>;
 }
 
-/// A seat whose server side sees nothing: the world's own tests.
+/// A seat whose server side sees nothing: the world's own tests. It has seen every target, so
+/// a hit is never refused as unseen there.
 #[cfg(test)]
 impl Sight for () {
     fn shows(&self, _: PlayerId) -> bool {
@@ -39,6 +46,14 @@ impl Sight for () {
 
     fn in_range(&self, _: EntityId) -> bool {
         false
+    }
+
+    fn saw(&self, _: Subject, _: Instant, _: Duration) -> bool {
+        true
+    }
+
+    fn reason(&self, _: Subject) -> Option<Reason> {
+        None
     }
 }
 

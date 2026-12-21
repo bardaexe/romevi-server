@@ -466,6 +466,37 @@ set the rest of the rules (damage, teams); see the developer guide's
 set hit_rewind_ms 250
 ```
 
+## Visibility and cover
+
+| Command | What it does | Default | Console |
+| --- | --- | --- | --- |
+| [`set visibility on\|off`](ref:setting/visibility) | Whether walls hide players and entities from each game: what a player cannot see is not sent to their game | on | live |
+| [`set visibility_lookahead_ms n`](ref:setting/visibility_lookahead_ms) | How far ahead the server looks for someone coming round a corner, 0 to 2000 ms | 750 | live |
+| [`set visibility_margin n`](ref:setting/visibility_margin) | How far round a player's eyes and round a target the server tries, 0 to 10 m (doubled in a vehicle) | 3 | live |
+| [`set visibility_hold_ms n`](ref:setting/visibility_hold_ms) | How long someone stays shown after they were last in sight, 0 to 10000 ms | 1500 | live |
+| [`set visibility_near n`](ref:setting/visibility_near) | Always shown within this, 0 to 50 m | 10 | live |
+| [`set visibility_rays n`](ref:setting/visibility_rays) | The most sight checks one view may cost, 50 to 5000; past it, the rest are shown | 600 | live |
+| [`set hit_cover off\|log\|refuse`](ref:setting/hit_cover) | What a hit through a wall gets: `log` takes it and logs it, `refuse` refuses it | log | live |
+| [`occluder <name> <x> <y> <z> <sizeX> <sizeY> <sizeZ> [heading]`](ref:command/occluder) | A box that blocks sight, in every bucket; the same name replaces it | | live |
+| [`occluder_remove <name>`](ref:command/occluder_remove) | Takes a box away | | live |
+
+What blocks sight are boxes: yours (`occluder` lines) and your resources' (`Occluder`). Put a
+box where a wall stands (a building, the sides of an arena), and players behind it are not sent
+to the games that cannot see them, so a cheat that draws players through walls has nothing to
+draw. On doubt the server shows: near players, players a resource marked, and everything the
+server could not check in time are always sent. The [Visibility](visibility.md) page says how
+it works and how to check it.
+
+`hit_cover` is `log` until the game's thin walls are checked: a hit no ray could make is taken,
+logged on the `player` topic and counted in `visibility`. `refuse` is where it is going. An
+explosion never hurts a player a box shields from it, with `log` or `refuse`.
+
+```cfg
+occluder warehouse -1010.0 -2690.0 25.0 40.0 30.0 15.0
+occluder arena_wall_north -990.0 -2650.0 25.0 100.0 1.0 12.0 0
+set hit_cover log
+```
+
 ## Vehicles and entities
 
 | Command | What it does | Default | Console |

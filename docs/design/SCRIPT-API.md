@@ -875,6 +875,7 @@ here works on all four. Players are not entities. Server scripts only.
 | `entity:GetSimulator()` | `Player?` | The player whose game simulates it now. |
 | `entity:IsFromStreets()` | `boolean` | Whether it came from the game's own traffic and pedestrians. |
 | `entity:SetLifetime(mode)` | `boolean` | When it leaves by itself. `'resource'` (the default): when abandoned and when its resource stops. `'creator'`: also when the player who brought it in leaves. `'forever'`: only when a resource deletes it. |
+| `entity:SetAlwaysShown(shown)`, `entity:IsAlwaysShown()` | `nil`, `boolean` | Sent to every game in range whatever stands between (3.40). **New.** |
 
 | Hook | Handler | When |
 | --- | --- | --- |
@@ -1091,7 +1092,9 @@ How groups of peds feel about each other. Players are in the group `PLAYER`.
 
 ### 3.10 `Fight`
 
-The rules of fights: the server decides what every hit does.
+The rules of fights: the server decides what every hit does. Where occluder boxes stand (3.40)
+a hit is also checked for cover (`hit_cover`), and an explosion does not hurt a player a box
+shields.
 
 | Function | Returns | Meaning |
 | --- | --- | --- |
@@ -1707,6 +1710,25 @@ script machine, and are refused).
 - The table refuses nothing: `SetSkin` and `PreviewSkin` check shape only; a piece the game does
   not put on is in `missing`, and so is a piece it put on in its normal colour because it has not
   the colour key asked for.
+
+### 3.40 `Occluder` and sight
+
+What a player can see, on the server only. **New.** A game is not sent what its player cannot
+see: a player or an entity an occluder box hides from them is left out of their view (the
+server's `world/sight`). Boxes are the owner's (`occluder` in server.cfg) and the resources'.
+
+- `Occluder.CreateBox(center, size, { heading, bucket })` (sides above 0 and at most 2,000 m;
+  `bucket` nil: every bucket), `Occluder.Get(id)`, `Occluder.All()`: the resource's own, at most
+  4,096, gone when it stops. `occluder.Id`, `occluder:Exists()`, `occluder:GetShape()`,
+  `occluder:Delete()`.
+- Marks, each the resource's own until it lets go, stops, or the player leaves (4,096 in all):
+  `entity:SetAlwaysShown(shown)` and `player:SetAlwaysShown(shown)` (to everyone in range),
+  `player:SetShownTo(viewer, true|false|nil)` (always, never, by sight; the last resource to set
+  a pair decides), `player:SetSeesAll(enabled)`; and their getters `IsAlwaysShown`,
+  `GetShownTo(viewer)`, `GetSeesAll()`.
+- `player:CanSee(target)`: whether the server shows that player or entity to this player's game
+  now, for a resource that sends places itself.
+- With `hit_cover` (`log` by default, `refuse`, `off`) a hit is checked against the boxes (3.10).
 
 ## 4. Natives
 

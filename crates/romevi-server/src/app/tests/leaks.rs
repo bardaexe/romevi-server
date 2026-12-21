@@ -299,6 +299,30 @@ fn a_player_out_of_view_leaves_no_trace_in_what_a_game_receives() {
     assert!(found.is_empty(), "{found:#?}");
 }
 
+/// In range, but behind the [`wall`].
+const BEHIND: f32 = 40.0;
+
+/// A wall halfway to [`BEHIND`], so wide and tall nothing sees round it.
+fn wall() -> crate::config::occluder::OccluderLine {
+    crate::config::occluder::OccluderLine {
+        name: "wall".to_owned(),
+        center: [BEHIND / 2.0, 0.0, 0.0],
+        size: [0.5, 200.0, 100.0],
+        heading: 0.0,
+    }
+}
+
+#[test]
+fn a_player_in_range_behind_a_box_leaves_no_trace_in_what_a_game_receives() {
+    let (server, mut watcher, listener, mut other) = two_games(BEHIND);
+    server.shared.name_occluder(&wall()).unwrap();
+    let received = watch((&mut watcher, &listener, &mut other), BEHIND);
+    assert_eq!(received.views.len(), ROUNDS);
+    let walked = BEHIND + STEP * ROUNDS as f32;
+    let found = traces(&received, other.player_id, (BEHIND, walked));
+    assert!(found.is_empty(), "{found:#?}");
+}
+
 #[test]
 fn the_traces_of_a_player_in_view_are_found() {
     // The same test with the other player in view: it must find them, or it proves nothing.

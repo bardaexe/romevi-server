@@ -20,6 +20,7 @@ pub(crate) mod reach;
 mod registry;
 pub(crate) mod server;
 mod settings;
+mod sight;
 mod sync;
 pub(crate) mod systems;
 mod update;

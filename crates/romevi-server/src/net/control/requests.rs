@@ -248,7 +248,8 @@ impl Hub {
                     shooter,
                 };
                 let (moment, window) = (self.moment(), self.rewind_window());
-                self.world(|world| world.shot(member, claim, moment, window))
+                let sight = self.sight_settings();
+                self.world(|world| world.shot(member, claim, moment, (window, &sight)))
                     .map(|decisions| self.dispatch(decisions))
             }
             packet @ (ToServer::Propose { .. } | ToServer::Seat { .. }) => {

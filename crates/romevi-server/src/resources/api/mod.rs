@@ -19,6 +19,7 @@ pub(super) mod marker;
 pub(super) mod menu;
 pub(super) mod notice;
 pub(super) mod object;
+mod occluder;
 pub(super) mod ped;
 pub(super) mod phone;
 pub(super) mod pickup;

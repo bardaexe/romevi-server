@@ -30,6 +30,7 @@ pub(crate) mod routing;
 pub(crate) mod rules;
 pub(crate) mod service;
 mod settings;
+pub(crate) mod sight;
 pub(crate) mod streets;
 pub(crate) mod sync;
 pub(crate) mod vehicles;
@@ -81,6 +82,11 @@ pub(crate) struct World<L> {
     pub(crate) blasts: blasts::Book,
     /// The relationship groups resources set.
     pub(crate) relations: peds::Relations,
+    /// What blocks sight (the occluder boxes), the resources' marks, and the cover checks'
+    /// counts.
+    pub(crate) sight: sight::Book,
+    /// Where the players are, by cell: what a view is made of.
+    pub(crate) player_grid: views::PlayerGrid,
     /// The looks resources gave shared vehicles.
     pub(crate) vehicle_looks: vehicles::looks::Looks,
     /// The models resources keep out of the streets, and which resources keep each out.
@@ -109,6 +115,8 @@ impl<L> World<L> {
             fight_rules: fights::Rules::default(),
             blasts: blasts::Book::default(),
             relations: peds::Relations::default(),
+            sight: sight::Book::default(),
+            player_grid: views::PlayerGrid::default(),
             vehicle_looks: vehicles::looks::Looks::default(),
             street_models: BTreeMap::new(),
             next_expiry: None,

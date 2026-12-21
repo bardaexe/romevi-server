@@ -51,6 +51,7 @@ impl<L> World<L> {
         if let Some(player) = self.players.get_mut(&id) {
             player.motion = None;
         }
+        self.file_player(id);
         self.pose_changed();
     }
 
@@ -82,6 +83,7 @@ impl<L> World<L> {
                 transform: Some(first),
             });
         }
+        self.file_player(id);
         self.pose_changed();
         true
     }
@@ -90,6 +92,8 @@ impl<L> World<L> {
     pub(crate) fn remove(&mut self, id: PlayerId) {
         self.seats.remove(&id);
         self.entities.routing.forget(id);
+        self.player_grid.file(id, None);
+        self.sight.marks_mut().left(id);
         if self.players.remove(&id).is_some() {
             self.roster_changed();
         }
@@ -150,6 +154,7 @@ impl<L> World<L> {
         if let Some(player) = self.players.get_mut(&handover.id) {
             player.motion = None;
         }
+        self.file_player(handover.id);
         self.roster_changed();
         info!(
             "player",

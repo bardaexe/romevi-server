@@ -65,13 +65,18 @@ src/
     happening.rs      what happened to an entity, and how it is told
     roster.rs         players and the world side of a seat
     rules/            the World methods, one file a feature: seats, fights, blasts/,
-                      vehicles/, peds, objects, streets, buckets, happenings
+                      vehicles/, peds, objects, streets, buckets, happenings, sight
     sync.rs           a game's sync taken: motion, reports, what the view is made of
     motion.rs  routing.rs  features.rs  service.rs
     entities/  views/  fights/  blasts/  vehicles/  peds/  objects/  streets/  buckets/
     gameui/  money/  looks/ (who each player is drawn as, and the spawn hold)
     marks/            resources' blips and markers: who sees which, who is inside a marker
                       (pure; the host's `resources/marks.rs` and `host/marks.rs` carry it out)
+    sight/            what a player can see: occluder boxes and their scene, resources'
+                      marks (always shown, shown to, sees all), each viewer's pairs and their
+                      verdicts, the cover checks' rays; views leave out what it hides
+                      (`views/seeing.rs`), `views/grid.rs` finds the players near a viewer, and
+                      `rules/sight.rs` is its rules (boxes, marks, hit and blast cover)
   identity/           who may join and act: auth, tickets, tokens, launcher, moderation,
                       permissions
   portal/             the license lease, the server list, profile calls
@@ -126,8 +131,9 @@ reference read it.
 | `console` | `log`, `config`, `app` |
 | `reference`, `bin` | everything |
 
-Inside `world`: `decisions`, `routing` and `motion` use none of the others; `fights` uses
-`decisions`; `entities` uses `routing` and `fights`; `happening` and `views` use `entities`; the
+Inside `world`: `decisions`, `routing`, `motion` and `sight` use none of the others; `fights`
+uses `decisions`; `entities` uses `routing` and `fights`; `happening` and `views` use `entities`
+(`views` and `roster` also use `sight`); the
 features (`vehicles`, `peds`, `objects`, `streets`, `blasts`, `gameui`, `money`, `buckets`) use
 those and never each other (`roster` uses `fights` too, for a player's standing); `sync`,
 `mod.rs` and `rules/` (the `World` methods, one file per feature) use all of them. No file under `world/` names

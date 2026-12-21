@@ -23,9 +23,26 @@ keeps, and orders every game concerned to show it. **A game never names an amoun
 - It checks that the hit point was near the target then, that the shot's ray passed near it and
   left near the shooter, that a blow landed within reach (fists and melee: 3.5 m), and that no
   game shoots more than 30 times a second.
-- Walls are not checked. These are sanity checks, not anti-cheat.
+- Walls count only where there are boxes ([Cover](#cover)). These are sanity checks, not
+  anti-cheat.
 
 At zero health the player is dead until a resource spawns them again.
+
+## Cover
+
+Where the server owner or a resource put up boxes that block sight
+([`Occluder`](ref:class/Occluder), see [Visibility](visibility.md)), a hit is also checked
+against them, as the owner's [`hit_cover`](ref:setting/hit_cover) says (`log` by default,
+`refuse` where it is going, `off`):
+
+- **Unseen**: the target was not in the shooter's game's view, now or within the rewind window
+  and a second before. An honest game cannot hit someone it was never sent.
+- **Cover**: no line from round the shot's origin reaches the target past the boxes. Fists and
+  melee are not checked for cover.
+
+With `refuse` such a hit is refused as any other the server does not believe; with `log` it
+counts and the server logs it. An explosion does not hurt a player a box shields from it, with
+`log` or `refuse` alike; on doubt it hits.
 
 ## What players see of a hit
 

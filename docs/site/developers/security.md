@@ -104,8 +104,9 @@ Treat each as a request, never as a fact.
 A cheat can read everything a game was sent, so the server sends a game only what its player's
 view needs:
 
-- **Views**: the players and shared entities near the player, in their routing bucket. Nothing
-  about anyone farther away.
+- **Views**: the players and shared entities near the player, in their routing bucket, that the
+  player can see. Nothing about anyone farther away, and nothing about anyone an occluder box
+  hides from them ([Visibility](visibility.md)); on doubt the server shows.
 - **Body poses** (how other characters' limbs move): only of the players the view lists at that
   moment. A player the view leaves out is not passed on, however near.
 - **The player list**: names and ids of everyone on the server, never a place. Looking at a
@@ -114,7 +115,8 @@ view needs:
 
 What your resources send is theirs to limit: an event or a page message with another player's
 position reaches that game whatever its view holds. Send positions only to players who should
-know them.
+know them: [`player:CanSee(target)`](ref:method/Player:CanSee) says whether the server shows
+that target to that player.
 
 ## Rules for resources
 

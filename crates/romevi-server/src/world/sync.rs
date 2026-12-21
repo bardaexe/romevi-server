@@ -5,7 +5,10 @@
 //! the entities it simulates, the entities' upkeep, and what its view is made of. The server
 //! reads the sync with the player's viewer and makes the view under the viewer's own lock
 //! (`crate::app::sync`).
-use romevi_session::entity::Kind;
+use std::sync::Arc;
+use std::time::Instant;
+
+use romevi_session::entity::{EntityId, Kind};
 use romevi_session::state::Sync;
 use romevi_session::{Error, Motion, PlayerId, Transform, action};
 
@@ -13,7 +16,10 @@ use crate::world::decisions::Decisions;
 use crate::world::entities::{self, Happening, Lifetimes};
 use crate::world::fights::Death;
 use crate::world::rules::told;
-use crate::world::views::{self, Candidate};
+use crate::world::sight::pairs::Lens;
+use crate::world::sight::points::Eye;
+use crate::world::sight::{self, Marks, Scene};
+use crate::world::views::{self, Candidate, LEAVE_RADIUS, Seen, Viewer};
 use crate::world::{Moment, World, motion};
 
 /// What a sync leaves once the world took it.
@@ -37,6 +43,44 @@ pub(crate) struct ViewParts {
     pub(crate) header: views::Header,
     /// The entities that may be in the view.
     pub(crate) candidates: Vec<Candidate>,
+    /// The viewer, and their eye as sight takes it (none sees nothing).
+    pub(crate) me: PlayerId,
+    pub(crate) eye: Option<Eye>,
+    /// Which shared entity each of the other players sits in.
+    pub(crate) rides: Vec<(PlayerId, EntityId)>,
+    /// What blocks sight, and the resources' marks, as they were under the lock.
+    pub(crate) scene: Arc<Scene>,
+    pub(crate) marks: Arc<Marks>,
+    pub(crate) now: Instant,
+}
+
+impl ViewParts {
+    /// The view these parts make for `viewer`, a delta against what its game confirmed
+    /// (`ack`): first what the viewer cannot see is left out (`settings`, the owner's), then
+    /// the view is made of the rest, and what it dropped is noted.
+    pub(crate) fn view(
+        &mut self,
+        viewer: &mut Viewer,
+        settings: &sight::Settings,
+        ack: u32,
+    ) -> Vec<u8> {
+        let listed = viewer.listed();
+        let lens = Lens {
+            viewer: self.me,
+            scene: &self.scene,
+            marks: &self.marks,
+            settings,
+        };
+        let seen = Seen {
+            others: &mut self.others,
+            candidates: &mut self.candidates,
+            rides: &self.rides,
+        };
+        viewer.see(self.eye, seen, (lens, self.now));
+        let view = viewer.view_of(self.at, (&self.others, &self.candidates), self.header, ack);
+        viewer.note_dropped(listed, self.now);
+        view
+    }
 }
 
 impl<L> World<L> {
@@ -129,6 +173,8 @@ impl<L> World<L> {
         if accepted {
             self.pose_changed();
         }
+        // Filed again with each of the player's own syncs, whatever moved them.
+        self.file_player(id);
         Ok((happenings, death))
     }
 
@@ -161,16 +207,31 @@ impl<L> World<L> {
         happenings
     }
 
+    /// File player `id` in the grid where their pose is now (nowhere without one).
+    pub(crate) fn file_player(&mut self, id: PlayerId) {
+        let at = self.pose(id).map(Transform::position);
+        self.player_grid.file(id, at);
+    }
+
     /// What player `id`'s view is made of; a player not `seeing` the world sees nothing of it.
     /// A player standing still is shown as they were shown before, for a while
-    /// ([`crate::world::motion::IdlePose`]).
-    fn view_parts(&self, id: PlayerId, seeing: bool, moment: Moment) -> ViewParts {
+    /// ([`crate::world::motion::IdlePose`]). The other players are those of the viewer's
+    /// bucket the grid finds near them, in id order.
+    pub(in crate::world) fn view_parts(
+        &self,
+        id: PlayerId,
+        seeing: bool,
+        moment: Moment,
+    ) -> ViewParts {
         let at = if seeing { self.pose(id) } else { None };
         let bucket = self.entities.routing.bucket_of(id);
+        let near = at.map_or_else(Vec::new, |at| {
+            self.player_grid.near(at.position(), LEAVE_RADIUS)
+        });
         let mut held = Vec::new();
-        let others: Vec<(PlayerId, Option<Transform>)> = self
-            .players
-            .values()
+        let others: Vec<(PlayerId, Option<Transform>)> = near
+            .iter()
+            .filter_map(|other| self.players.get(other))
             .filter(|other| other.id != id && self.entities.routing.bucket_of(other.id) == bucket)
             .map(|other| {
                 let pose = other.motion.and_then(|motion| motion.transform);
@@ -187,6 +248,10 @@ impl<L> World<L> {
                 (other.id, shown)
             })
             .collect();
+        let rides = others
+            .iter()
+            .filter_map(|(other, _)| Some((*other, self.entities.seat_of(*other)?.0)))
+            .collect();
         ViewParts {
             at,
             others,
@@ -197,6 +262,24 @@ impl<L> World<L> {
                 epoch: self.world_epoch,
             },
             candidates: views::candidates(id, at, &self.entities),
+            me: id,
+            eye: at.map(|pose| eye(pose, bucket)),
+            rides,
+            scene: self.sight.scene(),
+            marks: self.sight.marks(),
+            now: moment.now,
         }
+    }
+}
+
+/// A viewer's eye as sight takes it: where they are, how what carries them moves, whether they
+/// are in a vehicle, and their bucket.
+fn eye(pose: Transform, bucket: u32) -> Eye {
+    let body = views::body(pose);
+    Eye {
+        at: body.at,
+        velocity: body.velocity,
+        in_vehicle: pose.ride().is_some() || pose.action().has(action::IN_VEHICLE),
+        bucket,
     }
 }

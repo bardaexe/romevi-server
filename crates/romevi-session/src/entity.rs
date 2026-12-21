@@ -586,6 +586,11 @@ impl PackedBody {
     pub fn position(&self) -> [f32; 3] {
         self.position.map(f32::from_bits)
     }
+
+    /// Its velocity, in metres a second.
+    pub fn velocity(&self) -> [f32; 3] {
+        self.velocity.map(|v| f32::from(v) / HUNDREDTHS)
+    }
 }
 
 /// Who sits where: the seat ([`crate::DRIVER`] or a passenger seat from 0) and who: a player's

@@ -322,8 +322,9 @@ or a GStreamer decoder), the attacker has the Linux user's files and network.
 
 ## What a game is sent of other players
 
-- Views list the players and shared entities near its player in its routing bucket, nothing
-  farther.
+- Views list the players and shared entities near its player in its routing bucket that its
+  player can see, nothing farther and nothing an occluder box hides from them (`world/sight/`,
+  on doubt shown). Hidden is absent: the game is told nothing it would have to filter.
 - Body poses go with a view only for the players that view lists: a player it leaves out is not
   passed on.
 - The roster (the answer to `POLL` and `INSPECT`) carries ids and names, never a place.
@@ -348,7 +349,8 @@ or a GStreamer decoder), the attacker has the Linux user's files and network.
 
 ## Not covered
 
-- The player's own machine against the player: there is no anti-cheat here.
+- The player's own machine against the player: there is no anti-cheat here, but a game is not
+  told what its player cannot see behind the server's occluder boxes.
 - The page engine's own bugs: a browser engine is a large attack surface, which is why it
   runs outside the game's process and locked down (on Windows; see Wine above).
 - What other players say: their speech is played as their game sent it.
