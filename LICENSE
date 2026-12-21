@@ -63,6 +63,8 @@ stated below.
      the script API definitions and their examples: crates/**/*.api.toml,
        crates/**/*.examples.toml, crates/romevi-script/src/api/*.lua
      the native examples: crates/romevi-natives/data/natives/examples/
+     crates/romevi-pluto/pluto/ (Pluto and Soup, vendored unmodified, under their own MIT
+       licenses: its LICENSE and vendor/Soup/LICENCE)
 
 4. Data under the Creative Commons Attribution 4.0 International License
    (LICENSES/CC-BY-4.0.txt)

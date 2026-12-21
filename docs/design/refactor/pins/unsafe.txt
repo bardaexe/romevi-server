@@ -700,6 +700,9 @@ romevi-nui: SAFETY: this thread's own pseudo-handle.
 romevi-nui: SAFETY: this thread's own pseudo-handle.
 romevi-nui: SAFETY: this thread's own pseudo-handle.
 romevi-nui: SAFETY: valid strings; no capabilities in the profile (they are given at start).
+romevi-pluto: blocks 2, unsafe fn 0, unsafe impl 0
+romevi-pluto: SAFETY: reads an atomic counter; no argument, no state.
+romevi-pluto: SAFETY: the callback gets the state's main `lua_State`, alive for the call, and only sets a flag of its global state; it neither raises nor touches the stack.
 romevi-prompts: blocks 0, unsafe fn 0, unsafe impl 0
 romevi-quic: blocks 2, unsafe fn 0, unsafe impl 0
 romevi-quic: SAFETY: as above.

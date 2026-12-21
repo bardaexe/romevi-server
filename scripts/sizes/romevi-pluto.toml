@@ -1,0 +1,9 @@
+# Copyright (c) 2026 ROME VI and the ROME VI contributors.
+# SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+#
+# Size exceptions of romevi-pluto for scripts/check-sizes.py. Entries may only be removed or lowered:
+# run `python scripts/check-sizes.py --prune` after a change. The vendored sources in pluto/ are
+# C++, outside the size rules (they are checked for Rust files only).
+
+exempt = [
+]
