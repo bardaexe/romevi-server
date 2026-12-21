@@ -2149,6 +2149,49 @@ src/hooks/loading.rs: const WORKER: u64 = 0x1CD_70A0
 src/hooks/mod.rs: const EVENTS: usize = 1024
 src/hooks/policy.rs: const ALL: Observe = Observe { damage: true, explosion: true, fire: true, projectile: true, shot: true, }
 src/hooks/policy.rs: const PASSES: usize = 256
+src/hooks/population.rs: 0xDC3F60
+src/hooks/population.rs: 0xC63992
+src/hooks/population.rs: 0x23639AC
+src/hooks/population.rs: 0xE8
+src/hooks/population.rs: 0xC9
+src/hooks/population.rs: 0x05
+src/hooks/population.rs: 0x16
+src/hooks/population.rs: 0x00
+src/hooks/population.rs: 0xE8
+src/hooks/population.rs: 0xAF
+src/hooks/population.rs: 0x05
+src/hooks/population.rs: 0xA6
+src/hooks/population.rs: 0xFE
+src/hooks/population.rs: 0x2363C90
+src/hooks/population.rs: 0x2363CB8
+src/hooks/population.rs: 0xE8
+src/hooks/population.rs: 0xD3
+src/hooks/population.rs: 0xFF
+src/hooks/population.rs: 0xFF
+src/hooks/population.rs: 0xFF
+src/hooks/population.rs: 0x04
+src/hooks/population.rs: 0x40
+src/hooks/population.rs: 0x638
+src/hooks/population.rs: 0x680
+src/hooks/population.rs: 0xF
+src/hooks/population.rs: 0x80
+src/hooks/population.rs: const PED_CREATOR: u64 = 0xDC_3F60
+src/hooks/population.rs: const VEHICLE_MAY_BE_MADE: u64 = 0x236_3C90
+src/hooks/population.rs: const VEHICLE_MAY_BE_MADE_CALL: u64 = 0x236_3CB8
+src/hooks/population.rs: const PED_POPULATION: u64 = 0x04
+src/hooks/population.rs: const PED_POSITION: u64 = 0x40
+src/hooks/population.rs: const VEHICLE_POPULATION: u64 = 0x638
+src/hooks/population.rs: const VEHICLE_POSITION: u64 = 0x680
+src/hooks/population.rs: const POPULATION_BITS: u32 = 0xF
+src/hooks/population.rs: const TYPES: usize = 16
+src/hooks/population.rs: const REFUSED_PED_TYPES: std::ops::RangeInclusive<u8> = 2..=5
+src/hooks/population.rs: const PEDS_TO_PROVE: u32 = 50
+src/hooks/population.rs: const PLACE_TOLERANCE: f32 = 2.0
+src/hooks/population.rs: const PEDS: usize = 0
+src/hooks/population.rs: const VEHICLES: usize = 1
+src/hooks/population.rs: const PEDS: usize = PEDS
+src/hooks/population.rs: const VEHICLES: usize = VEHICLES
+src/hooks/population.rs: const REFUSED_FLAG: u8 = 0x80
 src/hooks/sites.rs: 0x172B5C0
 src/hooks/sites.rs: 0x41
 src/hooks/sites.rs: 0x57

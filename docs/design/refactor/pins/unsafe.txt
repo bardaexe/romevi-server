@@ -185,7 +185,7 @@ romevi-client: SAFETY: valid pointers for the call.
 romevi-client: SAFETY: with no buffer the call gives the size.
 romevi-client: SAFETY: with no list the call only counts.
 romevi-client: SAFETY: with no list the call only counts.
-romevi-game: blocks 425, unsafe fn 200, unsafe impl 0
+romevi-game: blocks 428, unsafe fn 202, unsafe impl 0
 romevi-game: SAFETY: 32 bytes of committed memory the game may write (checked above), a part's words in the kit store; written on the script thread, under the native lock.
 romevi-game: SAFETY: TARGET is the scheduler's post-step in the supported build; it takes one u32.
 romevi-game: SAFETY: `F` is a function pointer (the caller's promise), the size of a usize.
@@ -449,6 +449,8 @@ romevi-game: SAFETY: the four functions were checked against their bytes and are
 romevi-game: SAFETY: the function the game was calling, with the caller's own arguments.
 romevi-game: SAFETY: the function was checked against its bytes; it ignores an id that is not a live interaction, and copies the words (which outlive the call).
 romevi-game: SAFETY: the game's aligned pointer slot, read above; no title thread runs yet.
+romevi-game: SAFETY: the game's check, stored before the call was replaced, with the caller's params.
+romevi-game: SAFETY: the game's creator, stored before the calls were replaced, with the caller's own arguments.
 romevi-game: SAFETY: the game's id -> thread lookup; it takes any id and returns null when unknown.
 romevi-game: SAFETY: the game's own instance, about to be evaluated.
 romevi-game: SAFETY: the game's own method of this context, with it as `this`; guarded.
@@ -484,6 +486,7 @@ romevi-game: SAFETY: the reservation `arena` made, released whole.
 romevi-game: SAFETY: the ring the hook wrote above.
 romevi-game: SAFETY: the runtime checks each call at its site goes to its target; the replacements take the targets' registers and give their result, or 0 when swallowed (the callers ignore it).
 romevi-game: SAFETY: the runtime checks the call at SITE goes to TARGET before patching it.
+romevi-game: SAFETY: the runtime checks the call at `site` goes to `target`; each replacement has the target's arguments and result and calls it unless the rule refuses.
 romevi-game: SAFETY: the runtime checks the call at `site` goes to the target; each replacement has the target's arguments and result and calls it unless the policy blocks.
 romevi-game: SAFETY: the runtime checks the call at the site goes to the lookup; the replacement takes the lookup's argument and gives its result, or the blank component where it gives none.
 romevi-game: SAFETY: the runtime checks the call at the site goes to the peek; the replacement takes the peek's arguments and gives its result.

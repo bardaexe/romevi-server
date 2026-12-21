@@ -86,8 +86,9 @@ pub(super) fn attach(host: &HostV1) -> Result<(), String> {
     Ok(())
 }
 
-/// The game hooks only when the switch says so (without them the game runs unpatched), and the
-/// body pose hooks unless their switch says no: they pass through until a server shares poses.
+/// The game hooks only when the switch says so (without them the game runs unpatched), the
+/// body pose hooks unless their switch says no: they pass through until a server shares poses,
+/// and the population at the source only when its developer switch names a mode.
 fn install_hooks(image: &Image) {
     if settings::switch(settings::GAME_HOOKS) {
         crate::combat::hits::install(image);
@@ -95,6 +96,30 @@ fn install_hooks(image: &Image) {
     if settings::switch(settings::BODY_POSE_HOOKS) {
         install_body_poses(image);
     }
+    if let Some(mode) = settings::population_at_source() {
+        install_population_at_source(image, mode);
+    }
+}
+
+/// The experiment of the population refused where the game makes it, with the developer switch
+/// set: what was patched told (the streets give the rule, `crate::world::streets`).
+fn install_population_at_source(image: &Image, mode: settings::PopulationMode) {
+    let report = romevi_game::hooks::population::install(image);
+    tracing::info!(
+        "population at source ({}): peds {}, vehicles {}; refused sites {:x?}",
+        mode.name(),
+        if report.peds {
+            "patched"
+        } else {
+            "not patched"
+        },
+        if report.vehicles {
+            "patched"
+        } else {
+            "not patched"
+        },
+        report.refused,
+    );
 }
 
 /// The game's loading screen held for the join, and the UI hidden until it comes down; both
