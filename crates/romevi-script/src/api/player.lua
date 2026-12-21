@@ -563,45 +563,16 @@ end)
 -- the JSON and whether it is persisted; P.allPlayerData(id) keys to JSON, nil once they left.
 -- Values cross as JSON, as Storage keeps them. Without the server there is no shared data.
 
-local MAX_DATA_KEY, MAX_DATA_VALUE = 64, 65536
-local Json = api.Public('Json')
-
 local function shelf(where)
     if not (P.setPlayerData and P.playerData and P.allPlayerData and P.clearPlayerData) then
         api.Fail('%s: shared player data needs the server', where)
     end
 end
 
-local function dataKey(where, value)
-    api.Arg(where, 1, value, 'string', 'key')
-    if #value < 1 or #value > MAX_DATA_KEY then
-        api.Fail('%s: argument 1 (key) must be 1 to %d bytes, not %d', where, MAX_DATA_KEY, #value)
-    end
-    return value
-end
-
--- `value` as JSON, at most MAX_DATA_VALUE bytes; nil stays nil.
-local function dataValue(where, value)
-    if value == nil then return nil end
-    local ok, text = pcall(Json.Encode, value)
-    if not ok then
-        api.Fail('%s: argument 2 (value) %s', where, (tostring(text):gsub('^.-Json%.Encode: ', '')))
-    end
-    if #text > MAX_DATA_VALUE then
-        api.Fail('%s: argument 2 (value) is %d bytes as JSON; at most %d', where, #text, MAX_DATA_VALUE)
-    end
-    return text
-end
-
-local function decoded(text)
-    if text == nil then return nil end
-    return Json.Decode(text)
-end
-
 Player:Method('SetData', function(self, key, value, options)
     local where = 'player:SetData'
-    key = dataKey(where, key)
-    local text = dataValue(where, value)
+    key = api.DataKey(where, key)
+    local text = api.DataValue(where, value)
     api.Arg(where, 3, options, 'table?', 'options')
     local persist = false
     for name, given in pairs(options or {}) do
@@ -615,23 +586,23 @@ Player:Method('SetData', function(self, key, value, options)
 end)
 
 Player:Method('GetData', function(self, key)
-    key = dataKey('player:GetData', key)
+    key = api.DataKey('player:GetData', key)
     shelf('player:GetData')
-    return decoded((P.playerData(api.Data(self).id, key)))
+    return api.DataDecoded((P.playerData(api.Data(self).id, key)))
 end)
 
 Player:Method('GetAllData', function(self)
     shelf('player:GetAllData')
     local all = {}
     for key, text in pairs(P.allPlayerData(api.Data(self).id) or {}) do
-        all[key] = decoded(text)
+        all[key] = api.DataDecoded(text)
     end
     return all
 end)
 
 Player:Method('ClearData', function(self, key)
     local where = 'player:ClearData'
-    if key ~= nil then key = dataKey(where, key) end
+    if key ~= nil then key = api.DataKey(where, key) end
     shelf(where)
     local id, found = now(self)
     if not found then return false, 'gone' end
@@ -640,7 +611,7 @@ Player:Method('ClearData', function(self, key)
 end)
 
 Player:Method('IsDataPersisted', function(self, key)
-    key = dataKey('player:IsDataPersisted', key)
+    key = api.DataKey('player:IsDataPersisted', key)
     shelf('player:IsDataPersisted')
     local _, persisted = P.playerData(api.Data(self).id, key)
     return persisted == true

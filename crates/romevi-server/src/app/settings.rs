@@ -5,7 +5,9 @@
 use std::time::Duration;
 
 use crate::app::Hub;
-use crate::world::buckets::{DEFAULT_IDLE, MAX_WEATHER_CHANGE_SECONDS};
+use crate::world::buckets::{
+    DEFAULT_IDLE, MAX_WEATHER_CHANGE_SECONDS, MainSky, RESOURCES_SET_WEATHER_TIME,
+};
 use crate::world::entities::{self, limits::Limits};
 use crate::world::fights;
 use crate::world::rules::blasts::Timing;
@@ -176,5 +178,21 @@ impl Hub {
             })
             .unwrap_or(0);
         Duration::from_secs(seconds.min(MAX_WEATHER_CHANGE_SECONDS))
+    }
+
+    /// Who has bucket 0's weather and time: resources when the owner turned
+    /// `resources_set_weather_time` on, the server otherwise (and when not set).
+    pub(crate) fn main_sky(&self) -> MainSky {
+        let on = self
+            .convars
+            .read()
+            .ok()
+            .and_then(|convars| crate::config::switch(convars.get(RESOURCES_SET_WEATHER_TIME)?))
+            .unwrap_or(false);
+        if on {
+            MainSky::Resources
+        } else {
+            MainSky::Servers
+        }
     }
 }

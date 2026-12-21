@@ -17,8 +17,8 @@ use crate::game::native;
 pub(super) static RECEIVED: Mutex<Option<(Reading, std::time::Instant)>> = Mutex::new(None);
 
 /// What tells one order `world` apart from the one before: within a second, a routing bucket
-/// may change, or its time or weather, or a change of weather may begin.
-pub(super) type Reading = (String, u64, u32, u32, u32, bool, Option<Blend>);
+/// may change, or its time, its clock's speed or its weather, or a change of weather may begin.
+pub(super) type Reading = (String, u64, u32, u32, u32, bool, Option<Blend>, f32);
 
 pub(super) fn reading(world: &romevi_session::shared_world::Environment) -> Reading {
     (
@@ -29,11 +29,12 @@ pub(super) fn reading(world: &romevi_session::shared_world::Environment) -> Read
         world.weather,
         world.frozen,
         world.blend,
+        world.speed,
     )
 }
 
-/// The time of day a reading of the world shows `elapsed` after it arrived: it stands still
-/// when the bucket's clock is frozen.
+/// The time of day a reading of the world shows `elapsed` after it arrived, at its clock's
+/// speed: it stands still when the bucket's clock is frozen.
 pub(crate) fn time_of_day(
     world: &romevi_session::shared_world::Environment,
     elapsed: std::time::Duration,
@@ -41,7 +42,7 @@ pub(crate) fn time_of_day(
     if world.frozen {
         world.seconds
     } else {
-        clock(world.seconds, elapsed)
+        clock(world.seconds, elapsed, world.speed)
     }
 }
 
@@ -56,20 +57,19 @@ const BLEND_EVERY: std::time::Duration = std::time::Duration::from_millis(100);
 /// The share of the new weather when the weather holds: none, it is the only one.
 const HOLDING: f32 = 0.0;
 
-/// The server's clock runs this many times faster than real time.
-pub(super) const CLOCK_RATE: u64 = 30;
-
 /// Seconds in a day, an hour and a minute.
-const SECONDS_PER_DAY: u64 = 86_400;
+const SECONDS_PER_DAY: f64 = 86_400.0;
 const SECONDS_PER_HOUR: u32 = 3600;
 const SECONDS_PER_MINUTE: u32 = 60;
+/// Milliseconds in a second.
+const MILLIS_PER_SECOND: f64 = 1000.0;
 
-/// The time of day (seconds after midnight) `elapsed` after a reading of `seconds`.
-pub(crate) fn clock(seconds: u32, elapsed: std::time::Duration) -> u32 {
-    let advanced = u64::from(seconds)
-        + elapsed.as_secs() * CLOCK_RATE
-        + u64::from(elapsed.subsec_millis()) * CLOCK_RATE / 1000;
-    (advanced % SECONDS_PER_DAY) as u32
+/// The time of day (seconds after midnight) `elapsed` after a reading of `seconds`, on a clock
+/// that runs `speed` times faster than real time. Whole milliseconds, so a whole speed counts
+/// exactly.
+pub(crate) fn clock(seconds: u32, elapsed: std::time::Duration, speed: f32) -> u32 {
+    let advanced = elapsed.as_millis() as f64 * f64::from(speed) / MILLIS_PER_SECOND;
+    ((f64::from(seconds) + advanced) % SECONDS_PER_DAY) as u32
 }
 
 /// Carry the server's world settings out; once a frame. Nothing before the server sent them.
@@ -175,7 +175,7 @@ fn received(now: &Reading) -> Option<(std::time::Duration, bool)> {
             }
             // Another routing bucket, weather or change of weather: set at once, not at the next
             // second.
-            let changed = before.is_some_and(|(_, _, _, bucket, weather, _, blend)| {
+            let changed = before.is_some_and(|(_, _, _, bucket, weather, _, blend, _)| {
                 (bucket, weather, blend) != (now.3, now.4, now.6)
             });
             Some((

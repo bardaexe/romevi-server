@@ -8,6 +8,7 @@
 mod api;
 pub(crate) mod assets;
 mod catalog;
+mod data_shelf;
 mod exchange;
 #[cfg(test)]
 mod exchange_tests;
