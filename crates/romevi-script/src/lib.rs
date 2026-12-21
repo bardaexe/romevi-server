@@ -6,6 +6,9 @@
 //! player's game drive it and act on what it hands back.
 #![forbid(unsafe_code)]
 
+// Pluto, compiled and linked for mlua's binding.
+extern crate romevi_pluto;
+
 /// Bytes in a kibibyte, for limits told in KiB.
 pub(crate) const KIB: usize = 1024;
 
