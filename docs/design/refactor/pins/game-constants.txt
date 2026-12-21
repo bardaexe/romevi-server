@@ -768,6 +768,212 @@ src/guards/code.rs: 0xEB
 src/guards/code.rs: 0x0F
 src/guards/code.rs: const JUMP_LEN: usize = 14
 src/guards/code.rs: const SHORT_REACH: usize = 0x7F
+src/guards/gearbox.rs: 0x4AAEC10
+src/guards/gearbox.rs: 0x48
+src/guards/gearbox.rs: 0x83
+src/guards/gearbox.rs: 0xEC
+src/guards/gearbox.rs: 0x38
+src/guards/gearbox.rs: 0x48
+src/guards/gearbox.rs: 0x8B
+src/guards/gearbox.rs: 0x01
+src/guards/gearbox.rs: 0x48
+src/guards/gearbox.rs: 0x8B
+src/guards/gearbox.rs: 0x49
+src/guards/gearbox.rs: 0x08
+src/guards/gearbox.rs: 0x48
+src/guards/gearbox.rs: 0x89
+src/guards/gearbox.rs: 0x44
+src/guards/gearbox.rs: 0x24
+src/guards/gearbox.rs: 0x28
+src/guards/gearbox.rs: 0x48
+src/guards/gearbox.rs: 0x89
+src/guards/gearbox.rs: 0x4C
+src/guards/gearbox.rs: 0x24
+src/guards/gearbox.rs: 0x30
+src/guards/gearbox.rs: 0x48
+src/guards/gearbox.rs: 0x85
+src/guards/gearbox.rs: 0xC0
+src/guards/gearbox.rs: 0x74
+src/guards/gearbox.rs: 0x22
+src/guards/gearbox.rs: 0x48
+src/guards/gearbox.rs: 0x8D
+src/guards/gearbox.rs: 0x4C
+src/guards/gearbox.rs: 0x24
+src/guards/gearbox.rs: 0x28
+src/guards/gearbox.rs: 0xE8
+src/guards/gearbox.rs: 0x1C
+src/guards/gearbox.rs: 0x64
+src/guards/gearbox.rs: 0x28
+src/guards/gearbox.rs: 0xFC
+src/guards/gearbox.rs: 0x48
+src/guards/gearbox.rs: 0x85
+src/guards/gearbox.rs: 0xC0
+src/guards/gearbox.rs: 0x74
+src/guards/gearbox.rs: 0x13
+src/guards/gearbox.rs: 0x8B
+src/guards/gearbox.rs: 0x88
+src/guards/gearbox.rs: 0x9C
+src/guards/gearbox.rs: 0x00
+src/guards/gearbox.rs: 0x00
+src/guards/gearbox.rs: 0x00
+src/guards/gearbox.rs: 0xE8
+src/guards/gearbox.rs: 0x1C
+src/guards/gearbox.rs: 0x7C
+src/guards/gearbox.rs: 0x5A
+src/guards/gearbox.rs: 0x00
+src/guards/gearbox.rs: 0x8B
+src/guards/gearbox.rs: 0x80
+src/guards/gearbox.rs: 0xE4
+src/guards/gearbox.rs: 0x00
+src/guards/gearbox.rs: 0x00
+src/guards/gearbox.rs: 0x00
+src/guards/gearbox.rs: 0xEB
+src/guards/gearbox.rs: 0x02
+src/guards/gearbox.rs: 0x31
+src/guards/gearbox.rs: 0xC0
+src/guards/gearbox.rs: 0x48
+src/guards/gearbox.rs: 0x83
+src/guards/gearbox.rs: 0xC4
+src/guards/gearbox.rs: 0x38
+src/guards/gearbox.rs: 0xC3
+src/guards/gearbox.rs: 0x4A9CD60
+src/guards/gearbox.rs: 0x56
+src/guards/gearbox.rs: 0x57
+src/guards/gearbox.rs: 0x48
+src/guards/gearbox.rs: 0x83
+src/guards/gearbox.rs: 0xEC
+src/guards/gearbox.rs: 0x38
+src/guards/gearbox.rs: 0x48
+src/guards/gearbox.rs: 0x8B
+src/guards/gearbox.rs: 0x01
+src/guards/gearbox.rs: 0x48
+src/guards/gearbox.rs: 0x8B
+src/guards/gearbox.rs: 0x49
+src/guards/gearbox.rs: 0x08
+src/guards/gearbox.rs: 0x48
+src/guards/gearbox.rs: 0x89
+src/guards/gearbox.rs: 0x44
+src/guards/gearbox.rs: 0x24
+src/guards/gearbox.rs: 0x28
+src/guards/gearbox.rs: 0x48
+src/guards/gearbox.rs: 0x89
+src/guards/gearbox.rs: 0x4C
+src/guards/gearbox.rs: 0x24
+src/guards/gearbox.rs: 0x30
+src/guards/gearbox.rs: 0x48
+src/guards/gearbox.rs: 0x85
+src/guards/gearbox.rs: 0xC0
+src/guards/gearbox.rs: 0x74
+src/guards/gearbox.rs: 0x33
+src/guards/gearbox.rs: 0x48
+src/guards/gearbox.rs: 0x8D
+src/guards/gearbox.rs: 0x4C
+src/guards/gearbox.rs: 0x24
+src/guards/gearbox.rs: 0x28
+src/guards/gearbox.rs: 0x44
+src/guards/gearbox.rs: 0x89
+src/guards/gearbox.rs: 0xC6
+src/guards/gearbox.rs: 0x89
+src/guards/gearbox.rs: 0xD7
+src/guards/gearbox.rs: 0xE8
+src/guards/gearbox.rs: 0xC5
+src/guards/gearbox.rs: 0x82
+src/guards/gearbox.rs: 0x29
+src/guards/gearbox.rs: 0xFC
+src/guards/gearbox.rs: 0x48
+src/guards/gearbox.rs: 0x85
+src/guards/gearbox.rs: 0xC0
+src/guards/gearbox.rs: 0x74
+src/guards/gearbox.rs: 0x1F
+src/guards/gearbox.rs: 0x8B
+src/guards/gearbox.rs: 0x88
+src/guards/gearbox.rs: 0x9C
+src/guards/gearbox.rs: 0x00
+src/guards/gearbox.rs: 0x00
+src/guards/gearbox.rs: 0x00
+src/guards/gearbox.rs: 0xE8
+src/guards/gearbox.rs: 0xC5
+src/guards/gearbox.rs: 0x9A
+src/guards/gearbox.rs: 0x5B
+src/guards/gearbox.rs: 0x00
+src/guards/gearbox.rs: 0x48
+src/guards/gearbox.rs: 0x8D
+src/guards/gearbox.rs: 0x48
+src/guards/gearbox.rs: 0x10
+src/guards/gearbox.rs: 0x89
+src/guards/gearbox.rs: 0xFA
+src/guards/gearbox.rs: 0x41
+src/guards/gearbox.rs: 0x89
+src/guards/gearbox.rs: 0xF0
+src/guards/gearbox.rs: 0x48
+src/guards/gearbox.rs: 0x83
+src/guards/gearbox.rs: 0xC4
+src/guards/gearbox.rs: 0x38
+src/guards/gearbox.rs: 0x5F
+src/guards/gearbox.rs: 0x5E
+src/guards/gearbox.rs: 0xE9
+src/guards/gearbox.rs: 0xF1
+src/guards/gearbox.rs: 0x8A
+src/guards/gearbox.rs: 0xA4
+src/guards/gearbox.rs: 0xFD
+src/guards/gearbox.rs: 0x90
+src/guards/gearbox.rs: 0x48
+src/guards/gearbox.rs: 0x83
+src/guards/gearbox.rs: 0xC4
+src/guards/gearbox.rs: 0x38
+src/guards/gearbox.rs: 0x5F
+src/guards/gearbox.rs: 0x5E
+src/guards/gearbox.rs: 0xC3
+src/guards/gearbox.rs: 0xD35050
+src/guards/gearbox.rs: 0x5056860
+src/guards/gearbox.rs: 0x24E58A0
+src/guards/gearbox.rs: 0x48
+src/guards/gearbox.rs: 0x85
+src/guards/gearbox.rs: 0xC0
+src/guards/gearbox.rs: 0x84
+src/guards/gearbox.rs: 0x00
+src/guards/gearbox.rs: 0x18
+src/guards/gearbox.rs: 0x1A
+src/guards/gearbox.rs: 0x1F
+src/guards/gearbox.rs: 0x29
+src/guards/gearbox.rs: 0x2F
+src/guards/gearbox.rs: 0x34
+src/guards/gearbox.rs: 0x3A
+src/guards/gearbox.rs: 0x3E
+src/guards/gearbox.rs: 0x43
+src/guards/gearbox.rs: 0x3C
+src/guards/gearbox.rs: 0x43
+src/guards/gearbox.rs: 0x00
+src/guards/gearbox.rs: 0x1A
+src/guards/gearbox.rs: 0x1C
+src/guards/gearbox.rs: 0x26
+src/guards/gearbox.rs: 0x30
+src/guards/gearbox.rs: 0x36
+src/guards/gearbox.rs: 0x3B
+src/guards/gearbox.rs: 0x4A
+src/guards/gearbox.rs: 0x50
+src/guards/gearbox.rs: 0x57
+src/guards/gearbox.rs: const COUNT_AT: usize = 0x4AA_EC10
+src/guards/gearbox.rs: const COUNT_ENTRY: usize = 16
+src/guards/gearbox.rs: const SET_AT: usize = 0x4A9_CD60
+src/guards/gearbox.rs: const SET_ENTRY: usize = 18
+src/guards/gearbox.rs: const VEHICLE: usize = 0xD3_5050
+src/guards/gearbox.rs: const GEARBOX: usize = 0x505_6860
+src/guards/gearbox.rs: const GEARS_SET: usize = 0x24E_58A0
+src/guards/gearbox.rs: const EQUAL: u8 = 0x84
+src/guards/gearbox.rs: const TO_TEST: Range<usize> = 0x00..0x18
+src/guards/gearbox.rs: const VEHICLE_ARGUMENT: Range<usize> = 0x1A..0x1F
+src/guards/gearbox.rs: const GEARBOX_ARGUMENT: Range<usize> = 0x29..0x2F
+src/guards/gearbox.rs: const GEARS: Range<usize> = 0x34..0x3A
+src/guards/gearbox.rs: const END: Range<usize> = 0x3E..0x43
+src/guards/gearbox.rs: const NONE: Range<usize> = 0x3C..0x43
+src/guards/gearbox.rs: const TO_TEST: Range<usize> = 0x00..0x1A
+src/guards/gearbox.rs: const VEHICLE_ARGUMENT: Range<usize> = 0x1C..0x26
+src/guards/gearbox.rs: const GEARBOX_ARGUMENT: Range<usize> = 0x30..0x36
+src/guards/gearbox.rs: const TO_TAIL: Range<usize> = 0x3B..0x4A
+src/guards/gearbox.rs: const NONE: Range<usize> = 0x50..0x57
+src/guards/gearbox.rs: const COUNT_NAME: &str = "vehicle-gears-count-no-gearbox"
+src/guards/gearbox.rs: const SET_NAME: &str = "vehicle-gears-set-no-gearbox"
 src/guards/kernel.rs: 0x3000
 src/guards/kernel.rs: 0x8000
 src/guards/kernel.rs: 0x04

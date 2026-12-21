@@ -459,6 +459,26 @@ To confirm in the game: a resource's `GET_CLOSEST_VEHICLE` near a vehicle withou
 component (which models have none is to be found in the game) gives a result instead of ending the game, and `framework.log` says
 `GET_CLOSEST_VEHICLE is repaired` at start.
 
+**Seats and gearboxes a native reads unchecked.** `SET_PED_INTO_VEHICLE` (worker `+0x4C03030`)
+checks the seat number but not the seat component it looks up (`call +0x4EB3780` at
+`+0x4C030B4`, then `mov rcx,[rax+8]`); `TASK_WARP_PED_INTO_VEHICLE` (worker `+0x2145EF0`) the same
+(`+0x2145F82`, `mov rcx,[r14+8]` at `+0x2145F93`). Before either runs, the framework looks the
+vehicle argument up with the game's own lookup (`+0x7BA630`) and reads its seat component from
+the game's tables (`romevi_game::pools::seat_component`): a vehicle without one refuses the call
+(`SET_PED_INTO_VEHICLE: argument 2 (...) from <resource> is refused: this vehicle has no seats`);
+a value that names no vehicle goes to the native, which tests that. `TASK_ENTER_VEHICLE` reaches
+the lookup only through `+0x1A5F680`, which tests what it found, so it is not held. The seat
+number itself is held to -2 to 14 (the seat component keeps sixteen, the driver's first).
+
+`_GET_NUM_AVAILABLE_VEHICLE_GEARS` (worker `+0x4AAEC10`) and
+`_SET_VEHICLE_MAXIMUM_AND_MINIMUM_GEAR` (worker `+0x4A9CD60`) look the vehicle's gearbox up
+(`mov ecx,[rax+0x9c]; call +0x5056860`, which answers 0 for a handle of another kind than
+`0x40000` or a slot without one) and read through the answer unchecked (`mov eax,[rax+0xe4]`;
+`lea rcx,[rax+0x10]; jmp +0x24E58A0`). The crash guards `vehicle-gears-count-no-gearbox` and
+`vehicle-gears-set-no-gearbox` replace each worker whole from its entry (16 and 18 bytes; the
+rest of the worker must be this build's too) by a stub that does the same steps with the null
+test the game leaves out: no gearbox answers 0 gears, or sets nothing.
+
 ## Every style on every body: the kit store and street people's outfits
 
 From ExtendedShops (https://github.com/iMex6K/ExtendedShops, commit `1e21ca9e`, GPL-3.0), for
