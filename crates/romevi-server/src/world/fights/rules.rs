@@ -1,13 +1,16 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! What resources set for fights: weapon damage, teams and friendly fire, defined weapons.
+//! What resources set for fights: weapon damage and loudness, teams and friendly fire, defined
+//! weapons.
 use super::weapons;
 use romevi_session::PlayerId;
 use std::collections::BTreeMap;
 
 /// The most damage a resource may give a weapon.
 const MAX_WEAPON_DAMAGE: f32 = 1000.0;
+/// The farthest a resource may make a weapon's shots heard, in metres.
+pub(crate) const MAX_WEAPON_LOUDNESS: f32 = 1000.0;
 
 /// Who set each of a set of rules (by `K`, what the rule is about): a resource's rules go when
 /// it stops. A rule set back to the default has no owner; a rule another resource changes is
@@ -55,6 +58,7 @@ impl<K: Ord + Clone> Owners<K> {
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Owned {
     Damage(u32),
+    Loudness(u32),
     FriendlyFire,
     Team(PlayerId),
     Variant(PlayerId),
@@ -65,6 +69,8 @@ pub(crate) enum Owned {
 pub(crate) struct Rules {
     /// Damage of a weapon in points of a 100-point bar, in place of the table's.
     pub damage: BTreeMap<u32, f32>,
+    /// How far a weapon's shots are heard, in metres, in place of the server's own range.
+    pub loudness: BTreeMap<u32, f32>,
     /// Whether players on the same team hurt each other.
     pub friendly_fire: bool,
     pub teams: BTreeMap<PlayerId, String>,
@@ -78,6 +84,7 @@ impl Default for Rules {
     fn default() -> Self {
         Self {
             damage: BTreeMap::new(),
+            loudness: BTreeMap::new(),
             friendly_fire: true,
             teams: BTreeMap::new(),
             variants: BTreeMap::new(),
@@ -103,6 +110,21 @@ impl Rules {
                     self.owners.mark(Owned::Damage(weapon), owner, false);
                 }
             },
+            FightRule::WeaponLoudness { weapon, metres } => {
+                let range = metres
+                    .filter(|metres| metres.is_finite())
+                    .map(|metres| metres.clamp(0.0, MAX_WEAPON_LOUDNESS));
+                self.owners
+                    .mark(Owned::Loudness(weapon), owner, range.is_some());
+                match range {
+                    Some(range) => {
+                        self.loudness.insert(weapon, range);
+                    }
+                    None => {
+                        self.loudness.remove(&weapon);
+                    }
+                }
+            }
             FightRule::FriendlyFire { enabled } => {
                 self.friendly_fire = enabled;
                 self.owners.mark(Owned::FriendlyFire, owner, !enabled);
@@ -173,6 +195,9 @@ impl Rules {
                 Owned::Damage(weapon) => {
                     self.damage.remove(&weapon);
                 }
+                Owned::Loudness(weapon) => {
+                    self.loudness.remove(&weapon);
+                }
                 Owned::FriendlyFire => self.friendly_fire = true,
                 Owned::Team(player) => {
                     self.teams.remove(&player);
@@ -190,6 +215,12 @@ impl Rules {
             .get(&weapon)
             .copied()
             .unwrap_or_else(|| weapons::class(weapon).damage())
+    }
+
+    /// How far a shot of `weapon` is heard, in metres, when a resource set it; none: sight's
+    /// own range.
+    pub(crate) fn loudness(&self, weapon: u32) -> Option<f32> {
+        self.loudness.get(&weapon).copied()
     }
 
     pub(crate) fn teammates(&self, a: PlayerId, b: PlayerId) -> bool {

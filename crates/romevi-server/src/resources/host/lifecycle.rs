@@ -85,6 +85,7 @@ impl Host {
             assets_published: None,
             listeners: BTreeMap::new(),
             in_world: std::collections::BTreeSet::new(),
+            told: Default::default(),
             book,
             ui,
             ui_maintained: None,

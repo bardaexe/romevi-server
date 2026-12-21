@@ -35,6 +35,8 @@ pub(crate) struct Target {
     pub(crate) body: Body,
     /// What the viewer simulates, sits in or is attached to.
     pub(crate) own: bool,
+    /// How far it is heard now, in metres; none when it is quiet.
+    pub(crate) loud: Option<f32>,
 }
 
 /// What a view is judged with: the scene, the marks and the settings.
@@ -128,7 +130,7 @@ impl Pairs {
         &self.last
     }
 
-    /// The tests without rays: own, marked, open, near. A target they show counts as in sight
+    /// The tests without rays: own, marked, open, near, heard. A target they show counts as in sight
     /// now, so the hold runs on after them.
     fn cheap(&mut self, eye: &Eye, target: &Target, lens: Lens, now: Instant) -> Option<Reason> {
         if target.own {
@@ -139,6 +141,7 @@ impl Pairs {
             Mark::Shown => Reason::Marked,
             Mark::None if !lens.covers() => Reason::Open,
             Mark::None if distance(eye.at, target.body.at) <= lens.settings.near => Reason::Near,
+            Mark::None if heard(eye, target) => Reason::Loud,
             Mark::None => return None,
         };
         // In sight now: the hold runs on after the test stops showing it, rays or not.
@@ -263,6 +266,13 @@ impl Pairs {
         self.last.clear();
         self.spent = Spent::default();
     }
+}
+
+/// Whether the viewer hears `target`: it is loud and within its range.
+fn heard(eye: &Eye, target: &Target) -> bool {
+    target
+        .loud
+        .is_some_and(|range| distance(eye.at, target.body.at) <= range)
 }
 
 /// A pair's verdict now: what its rays said, held while it was in sight within the hold.

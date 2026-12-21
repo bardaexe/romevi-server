@@ -74,9 +74,11 @@ src/
                       (pure; the host's `resources/marks.rs` and `host/marks.rs` carry it out)
     sight/            what a player can see: occluder boxes and their scene, resources'
                       marks (always shown, shown to, sees all), each viewer's pairs and their
-                      verdicts, the cover checks' rays; views leave out what it hides
-                      (`views/seeing.rs`), `views/grid.rs` finds the players near a viewer, and
-                      `rules/sight.rs` is its rules (boxes, marks, hit and blast cover)
+                      verdicts, the cover checks' rays, what is heard (`loud.rs`); views
+                      leave out what it hides (`views/seeing.rs`), `views/grid.rs` finds the
+                      players near a viewer, `views/scope.rs` cuts the looks to what each game
+                      shows, and `rules/sight.rs` is its rules (boxes, marks, hit and blast
+                      cover)
   identity/           who may join and act: auth, tickets, tokens, launcher, moderation,
                       permissions
   portal/             the license lease, the server list, profile calls

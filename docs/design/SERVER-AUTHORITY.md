@@ -626,8 +626,10 @@ phases above stay small:
 
 - **Walls**: built (`world/sight/`). The server keeps out of each game what its player cannot
   see behind the occluder boxes, and checks a hit against them (`hit_cover`: `log` by default,
-  `refuse` once the game's thin walls are checked). A baked map of the game's own walls comes
-  next.
+  `refuse` once the game's thin walls are checked). What is heard is shown through them within
+  fixed ranges (`world/sight/loud.rs`: shots 250 m or the weapon's, moving engines 70 m, horns
+  and sirens 150 m); a near voice carries its speaker's place; the players' and vehicles' looks
+  follow the view (`world/views/scope.rs`). A baked map of the game's own walls comes next.
 - **Plausibility checks** beyond today's `world/motion.rs`: speed by mode and vehicle class, rate
   of fire, ammunition, a shooter's aim against their shot, an entity's speed and jumps.
 - **Witness checks**: asking other players' games to confirm what one game reported.

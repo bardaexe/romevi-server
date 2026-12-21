@@ -248,9 +248,10 @@ attachments it takes, by slot.
 
 - Give them by name or by 32-bit hash, at most 40, each once. A list that breaks these rules
   raises an error and changes nothing.
-- The server keeps them with the weapon and tells every game: each puts them on that player's
-  weapon in hand, their own game and everyone else's (their stand-in), and puts one back when
-  the game dropped it (a weapon drawn again, a respawn) within half a second.
+- The server keeps them with the weapon and tells the player's own game and every game that
+  shows the player (a game is told them when the player comes into its view): each puts them on
+  that player's weapon in hand, and puts one back when the game dropped it (a weapon drawn
+  again, a respawn) within half a second.
 - An attachment the weapon does not take (a part of another weapon) is skipped: each game tries
   it five times and gives it up. What the game does with two parts of one slot is not checked in
   the game yet: give one a slot.

@@ -56,7 +56,13 @@ fn only_nearby_players_in_the_same_world_and_bucket_hear() {
     let mut relay = relay();
     assert_eq!(
         relay.route(1, 1, &roster, now).unwrap(),
-        [(2, Heard::Near { range: 30.0 })]
+        [(
+            2,
+            Heard::Near {
+                range: 30.0,
+                at: [0.0; 3],
+            }
+        )]
     );
     // Not in the roster: no position.
     assert!(matches!(
@@ -99,7 +105,13 @@ fn a_players_range_decides_how_far_they_carry_and_goes_with_the_frame() {
     assert!(relay.talk.set_player_range(1, Some("whisper")));
     assert_eq!(
         relay.route(1, 1, &roster, now).unwrap(),
-        [(2, Heard::Near { range: 4.0 })]
+        [(
+            2,
+            Heard::Near {
+                range: 4.0,
+                at: [0.0; 3],
+            }
+        )]
     );
     assert!(relay.talk.set_player_range(1, Some("megaphone")));
     assert_eq!(heard_by(&mut relay, 1, 2, &roster), [2, 3, 4]);
@@ -137,7 +149,13 @@ fn channels_reach_anywhere_in_the_world_but_near_comes_first() {
     assert_eq!(
         relay.route(1, 1, &roster, now).unwrap(),
         [
-            (2, Heard::Near { range: 30.0 }),
+            (
+                2,
+                Heard::Near {
+                    range: 30.0,
+                    at: [0.0; 3],
+                }
+            ),
             (3, Heard::Channel),
             (4, Heard::Channel),
             (6, Heard::Channel),

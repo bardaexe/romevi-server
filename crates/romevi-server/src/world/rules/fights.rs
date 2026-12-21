@@ -14,7 +14,7 @@ use crate::world::decisions::Decisions;
 use crate::world::fights::{self, Claim, Death, Fighter, Refusal, Shot, died};
 use crate::world::roster::{Requester, Sight};
 use crate::world::rules::sight::{judged_at, place_then};
-use crate::world::sight::Settings;
+use crate::world::sight::{Settings, Subject, loud};
 use crate::world::{Moment, World};
 
 impl<L: Sight> World<L> {
@@ -50,6 +50,13 @@ impl<L: Sight> World<L> {
             Some(id) => Some(EntityId::new(u64::from(id)).ok_or(Error::BadFrame)?),
         };
         self.rate_shot(member, shooter, moment.now)?;
+        // Heard whether it hits or not, before it is judged.
+        let fired = shooter.map_or(Subject::Player(member.id), Subject::Entity);
+        let range = self
+            .fight_rules
+            .loudness(claim.weapon)
+            .unwrap_or(loud::SHOT_RANGE);
+        self.sight.shots.fired(fired, range, moment.now);
         let Some(hit) = claim.hit else {
             return Ok(decisions);
         };

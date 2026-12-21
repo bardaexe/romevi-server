@@ -5,6 +5,7 @@
 //! the entities it simulates, the entities' upkeep, and what its view is made of. The server
 //! reads the sync with the player's viewer and makes the view under the viewer's own lock
 //! (`crate::app::sync`).
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -18,7 +19,7 @@ use crate::world::fights::Death;
 use crate::world::rules::told;
 use crate::world::sight::pairs::Lens;
 use crate::world::sight::points::Eye;
-use crate::world::sight::{self, Marks, Scene};
+use crate::world::sight::{self, Marks, Scene, Subject};
 use crate::world::views::{self, Candidate, LEAVE_RADIUS, Seen, Viewer};
 use crate::world::{Moment, World, motion};
 
@@ -51,6 +52,8 @@ pub(crate) struct ViewParts {
     /// What blocks sight, and the resources' marks, as they were under the lock.
     pub(crate) scene: Arc<Scene>,
     pub(crate) marks: Arc<Marks>,
+    /// Who of them fired lately, heard how far.
+    pub(crate) shots: BTreeMap<Subject, f32>,
     pub(crate) now: Instant,
 }
 
@@ -75,6 +78,7 @@ impl ViewParts {
             others: &mut self.others,
             candidates: &mut self.candidates,
             rides: &self.rides,
+            shots: &self.shots,
         };
         viewer.see(self.eye, seen, (lens, self.now));
         let view = viewer.view_of(self.at, (&self.others, &self.candidates), self.header, ack);
@@ -252,6 +256,8 @@ impl<L> World<L> {
             .iter()
             .filter_map(|(other, _)| Some((*other, self.entities.seat_of(*other)?.0)))
             .collect();
+        let candidates = views::candidates(id, at, &self.entities);
+        let shots = self.heard(&others, &candidates, moment.now);
         ViewParts {
             at,
             others,
@@ -261,14 +267,37 @@ impl<L> World<L> {
                 revision: self.revision,
                 epoch: self.world_epoch,
             },
-            candidates: views::candidates(id, at, &self.entities),
+            candidates,
             me: id,
             eye: at.map(|pose| eye(pose, bucket)),
             rides,
             scene: self.sight.scene(),
             marks: self.sight.marks(),
+            shots,
             now: moment.now,
         }
+    }
+}
+
+impl<L> World<L> {
+    /// Which of a view's players and entities fired lately, heard how far.
+    fn heard(
+        &self,
+        others: &[(PlayerId, Option<Transform>)],
+        candidates: &[Candidate],
+        now: Instant,
+    ) -> BTreeMap<Subject, f32> {
+        let shots = &self.sight.shots;
+        others
+            .iter()
+            .map(|(other, _)| Subject::Player(*other))
+            .chain(
+                candidates
+                    .iter()
+                    .map(|candidate| Subject::Entity(candidate.id())),
+            )
+            .filter_map(|subject| Some((subject, shots.range(subject, now)?)))
+            .collect()
     }
 }
 

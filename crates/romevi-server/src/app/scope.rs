@@ -1,0 +1,114 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! The looks each game is told follow what it shows (`crate::world::views::Scope`): what a view
+//! showed noted, the vehicles' looks that came into it sent, and the orders of looks for every
+//! game cut to what each shows. The players' looks and weapon attachments are cut the same way
+//! where the resources' host hands them on (`crate::resources::host`).
+//!
+//! Locks: the scope's alone, or under the world's; the streams' after it is let go. A vehicle
+//! that came into view is told its look under the world's lock, so a change decided after is
+//! sent after it.
+use std::collections::BTreeSet;
+use std::sync::MutexGuard;
+
+use romevi_session::entity::EntityId;
+use romevi_session::packet::ToClient;
+use romevi_session::{Order, PlayerId};
+
+use crate::app::Hub;
+use crate::world::decisions::Outgoing;
+use crate::world::vehicles::looks::LOOKS_PER_ORDER;
+use crate::world::views::Scope;
+
+/// Whether `order` is one of the looks the scope cuts.
+fn scoped_kind(order: &Order) -> bool {
+    matches!(
+        order,
+        Order::Looks(_) | Order::WeaponAttachments(_) | Order::VehicleLooks(_)
+    )
+}
+
+impl Hub {
+    fn scope(&self) -> MutexGuard<'_, Scope> {
+        self.scope.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// `viewer`'s view showed `players` and `entities`: the looks of the vehicles that came
+    /// into it are sent to its game. Called with the viewer's lock let go.
+    pub(crate) fn scope_view(
+        &self,
+        viewer: PlayerId,
+        (players, entities): (BTreeSet<PlayerId>, BTreeSet<EntityId>),
+    ) {
+        let entered = self.scope().shows(viewer, players, entities);
+        if entered.entities.is_empty() {
+            return;
+        }
+        self.world(|world| {
+            let looks = &world.vehicle_looks;
+            let look = |id| looks.get(id).map(|look| (look.preset, look.parts.clone()));
+            let told = self
+                .scope()
+                .entered_looks(viewer, &entered, (look, LOOKS_PER_ORDER));
+            for order in told {
+                self.send_order(viewer, order);
+            }
+        });
+    }
+
+    /// `viewer`'s push stream opened or closed: its game is given nothing until its next view.
+    pub(crate) fn scope_forget(&self, viewer: PlayerId) {
+        self.scope().forget(viewer);
+    }
+
+    /// The players `viewer`'s game is shown, as its last view had them.
+    pub(crate) fn shown_players(&self, viewer: PlayerId) -> BTreeSet<PlayerId> {
+        self.scope().players(viewer)
+    }
+
+    /// `orders` (each for one game) and `everyone` (for every game with a push stream) with the
+    /// looks cut to what each game shows: the orders of looks for every game become one for
+    /// each game that shows any of them.
+    pub(crate) fn scope_orders(
+        &self,
+        orders: Vec<(PlayerId, Order)>,
+        everyone: Vec<Order>,
+    ) -> (Vec<(PlayerId, Order)>, Vec<Order>) {
+        if !orders.iter().any(|(_, order)| scoped_kind(order)) && !everyone.iter().any(scoped_kind)
+        {
+            return (orders, everyone);
+        }
+        let games: Vec<PlayerId> = self
+            .streams
+            .lock()
+            .map(|streams| streams.keys().copied().collect())
+            .unwrap_or_default();
+        let mut scope = self.scope();
+        let mut each: Vec<(PlayerId, Order)> = orders
+            .into_iter()
+            .filter_map(|(id, order)| Some((id, scope.scoped(id, order)?)))
+            .collect();
+        let (looks, whole): (Vec<Order>, Vec<Order>) = everyone.into_iter().partition(scoped_kind);
+        for order in looks {
+            for game in &games {
+                if let Some(cut) = scope.scoped(*game, order.clone()) {
+                    each.push((*game, cut));
+                }
+            }
+        }
+        (each, whole)
+    }
+
+    /// `order` on `player`'s push stream, if it has one.
+    fn send_order(&self, player: PlayerId, order: Order) {
+        let Ok(packet) = ToClient::Order(order).encode() else {
+            return;
+        };
+        if let Ok(streams) = self.streams.lock()
+            && let Some((_, stream)) = streams.get(&player)
+        {
+            let _ = stream.send(Outgoing::Packets(packet));
+        }
+    }
+}

@@ -41,12 +41,22 @@ every server sent before. So the server shows whenever it is not sure:
 | What the player simulates, drives or sits in | That player | Their own game runs it |
 | The people in a shown vehicle, and the vehicle of a shown player | Whoever sees one | Half a car cannot be drawn |
 | Anything within `visibility_near` (10 m) | Everyone that near | Footsteps, bodies that collide, thin cover |
+| A player or a person who fired, for a moment after each shot | Everyone within 250 m (or the weapon's range a resource set) | Gunfire is heard, and the game makes the sound from the shooter |
+| A vehicle with its engine running while it moves | Everyone within 70 m | The engine is heard, and a car must not appear in front of someone crossing a street |
+| A vehicle sounding its horn or siren | Everyone within 150 m | It is heard |
 | Explosions, projectiles in flight, fire | Everyone in range | They are loud and bright |
+| Where a speaker is, with each frame of their voice | Everyone who hears them | A voice has a place; no player is sent for it |
 | What a resource marked (`SetAlwaysShown`, `SetShownTo`, `SetSeesAll`) | As marked | Team-mates, objectives, admins |
 | The player list: names and ids | Everyone | The player list, scoreboards, voice controls; no positions |
 
-Players' looks and weapon attachments, and vehicles' looks, are still sent to every game for
-now; a later version sends them only with the view.
+What is heard is always shown within its range, cover or not, and no setting changes that: a
+player's ears tell them as much. The ranges are fixed; a resource may change how far a weapon is
+heard (`Fight.SetWeaponLoudness`), for example for one with a suppressor.
+
+A voice behind a wall is heard from where its speaker stands, without the speaker being drawn.
+
+Players' looks and weapon attachments, and vehicles' looks, follow the view too: a game is told
+them for what it shows, as it comes into view, and changes only while it is shown.
 
 ## The settings
 
@@ -118,10 +128,10 @@ romevi › visibility why 3 7
 
 `visibility why <viewer> <target>` says why one player is shown another or not: `own` (they
 drive or simulate it), `marked` (a resource said so), `coupled` (in a shown vehicle), `near`,
-`held` (seen a moment ago), `clear now`, `clear around` (from round the eyes or the target),
-`clear soon` (where they will be), `overdue` (not checked in time, so shown), `hidden` or
-`never shown` (a resource said never). "Not judged" means out of range, in another bucket, or nothing
-hides anything.
+`loud` (heard: a shot, an engine, a horn), `held` (seen a moment ago), `clear now`, `clear
+around` (from round the eyes or the target), `clear soon` (where they will be), `overdue` (not
+checked in time, so shown), `hidden` or `never shown` (a resource said never). "Not judged"
+means out of range, in another bucket, or nothing hides anything.
 
 A view that often hits the ray limit (`at the ray limit` above 0) shows more than it needs to.
 Raise `visibility_rays` if the server has the processor time, or use fewer, larger boxes.

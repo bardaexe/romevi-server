@@ -44,6 +44,12 @@ With `refuse` such a hit is refused as any other the server does not believe; wi
 counts and the server logs it. An explosion does not hurt a player a box shields from it, with
 `log` or `refuse` alike; on doubt it hits.
 
+A shot is heard: whoever fires is shown, through the boxes, to everyone within 250 m for a moment
+after each shot, so their game can make the sound. Change how far a weapon is heard with
+[`Fight.SetWeaponLoudness`](ref:function/Fight.SetWeaponLoudness) (0 to 1000 m; nil for the
+server's own) and read it with [`Fight.GetWeaponLoudness`](ref:function/Fight.GetWeaponLoudness).
+Like your other fight rules, it goes back to 250 m when your resource stops.
+
 ## What players see of a hit
 
 When the server lowers a player's health, the player's game shows it as a hit the game plays

@@ -99,7 +99,10 @@ fn a_game_joins_asks_listens_moves_talks_and_is_looked_at_over_quic() {
         (frame.speaker, frame.heard, frame.speech),
         (
             first.player_id.get(),
-            Heard::Near { range: 30.0 },
+            Heard::Near {
+                range: 30.0,
+                at: [0.0; 3],
+            },
             &b"opus"[..]
         )
     );
@@ -143,7 +146,10 @@ fn voice_reaches_near_players_and_channels_over_quic() {
     let frame = heard_after(&first, &mut second, 1, 2.0);
     assert_eq!(
         voice::relayed(&frame).unwrap().heard,
-        Heard::Near { range: 30.0 }
+        Heard::Near {
+            range: 30.0,
+            at: [0.0; 3],
+        }
     );
     server.shared.voice_talk(|talk| {
         assert!(talk.set_range("shout", 60.0));
@@ -152,7 +158,10 @@ fn voice_reaches_near_players_and_channels_over_quic() {
     let frame = heard_after(&first, &mut second, 2, 2.0);
     assert_eq!(
         voice::relayed(&frame).unwrap().heard,
-        Heard::Near { range: 60.0 }
+        Heard::Near {
+            range: 60.0,
+            at: [0.0; 3],
+        }
     );
     // Far apart, on one channel: a third game 900 m away.
     let mut third = enter(&server, "third", 900.0);

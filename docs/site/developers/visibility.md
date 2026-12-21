@@ -46,6 +46,20 @@ Boxes also count for hits and explosions: with the owner's `hit_cover` setting, 
 from round the shooter could have made past the boxes is logged or refused (see
 [Fights](fights.md#cover)), and an explosion does not hurt a player a box shields.
 
+## What is heard is shown
+
+A player who fires is shown to everyone within 250 m for a moment after each shot, behind walls
+too: their game makes the sound of the shot from the shooter. A vehicle whose engine runs while
+it moves is shown within 70 m, one sounding its horn or siren within 150 m. These ranges are
+fixed; you can change how far a weapon is heard, for one with a suppressor or a loud one:
+
+```lua
+Fight.SetWeaponLoudness('WEAPONSPEC_PISTOL_SERVICE_DEFAULT', 60)
+print(Fight.GetWeaponLoudness('WEAPONSPEC_PISTOL_SERVICE_DEFAULT'))
+```
+
+A voice behind a wall is heard from where its speaker stands, without the speaker being drawn.
+
 ## Marking who is shown
 
 Some things must be seen through walls, and some never:

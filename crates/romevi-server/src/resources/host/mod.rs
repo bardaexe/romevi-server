@@ -25,6 +25,7 @@ mod pages;
 mod phone;
 mod players;
 mod presence;
+mod scope;
 pub(crate) use crate::world::decisions::Outgoing;
 use romevi_script::{Outbound, Runtime, ScriptPlayer};
 use romevi_session::Order;
@@ -78,6 +79,9 @@ pub(super) struct Host {
     /// Per player: the connection its push stream was opened on, and the stream.
     pub listeners: BTreeMap<u64, (u64, mpsc::Sender<Outgoing>)>,
     in_world: std::collections::BTreeSet<u64>,
+    /// Per game: the players whose looks it was told as they came into its view
+    /// (`host::scope`).
+    told: BTreeMap<u64, std::collections::BTreeSet<u64>>,
     pub(super) book: crate::resources::api::player::Players,
     pub(super) ui: super::gameui::Ui,
     ui_maintained: Option<Instant>,

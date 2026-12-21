@@ -61,6 +61,9 @@ impl Hub {
         if let Ok(mut streams) = self.streams.lock() {
             streams.insert(id, (connection, send.clone()));
         }
+        // A new stream's game has no looks yet: it is told them as its views show what they
+        // are of.
+        self.scope_forget(id);
         if let Some(service) = self.resources.get() {
             service.listen(id, connection, send)?;
         }
@@ -71,6 +74,7 @@ impl Hub {
                 .is_some_and(|(open, _)| *open == connection)
         {
             streams.remove(&id);
+            self.scope_forget(id);
         }
         result
     }
@@ -90,10 +94,6 @@ impl Hub {
         wire.write("LISTENING")?;
         if let Some(groups) = self.world(|world| world.relations.order()) {
             write_orders(wire, [groups])?;
-        }
-        // One write each: every order fits a packet, all of them may not.
-        for looks in self.world(|world| world.vehicle_looks.everyone()) {
-            write_orders(wire, [looks])?;
         }
         let mut world = WorldSent::default();
         loop {

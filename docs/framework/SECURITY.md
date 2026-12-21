@@ -343,7 +343,11 @@ or a GStreamer decoder), the attacker has the Linux user's files and network.
 - A server's resources may mute a speaker for a listener or change how loud they are heard;
   they cannot reach the player's devices, settings or talk key. An in-game function may do the
   same for its own game only.
-- A relayed frame is checked before it is played (its size, its kind, its range and volume);
+- A near frame carries where its speaker is, so a speaker the game is not shown (behind a
+  wall) is placed right without a stand-in; it tells only where a voice is, which the ear knows
+  too.
+- A relayed frame is checked before it is played (its size, its kind, its range, place and
+  volume);
   a frame that fails is counted and dropped. The game keeps at most 64
   speakers and 1,024 mute or volume entries.
 
