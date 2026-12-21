@@ -54,7 +54,7 @@ A resource's script sees three kinds of names, and nothing else that ROME VI add
 | Kind | What it is | Called as | Names |
 | --- | --- | --- | --- |
 | Class | Something with objects: a player, a vehicle, a promise. | `Class.Function(...)` to find or make one, `object:Method(...)` on one. | `Player`, `Entity`, `Vehicle`, `Ped`, `Object`, `Pickup`, `Bucket`, `Door`, `RelationshipGroup`, `Interaction`, `Menu`, `Area`, `InGameFunction`, `Promise`, `Timer`, `Vector2`, `Vector3`, `Vector4` |
-| Group | Functions with no object. | `Group.Function(...)` | `Server`, `Resource`, `Event`, `Command`, `Permission`, `Storage`, `Database`, `Json`, `Hash`, `Thread`, `Http`, `Nui`, `Discord`, `Fight`, `World`, `Streets`, `Key`, `Dialog`, `Voice`, `Wardrobe` |
+| Group | Functions with no object. | `Group.Function(...)` | `Server`, `Resource`, `Event`, `Command`, `Permission`, `Storage`, `Database`, `Json`, `Hash`, `Thread`, `Http`, `Nui`, `Discord`, `Fight`, `World`, `Streets`, `Key`, `Dialog`, `Voice`, `Wardrobe`, `Textures` |
 | Natives | The game's own functions, by domain. | `Native.Ped.NAME(...)`, `player.Native.Ped.NAME(...)` | `Native` |
 
 Three more classes have objects but no global name, because a script never makes one itself:
@@ -1286,6 +1286,7 @@ Also in an in-game function.
 | --- | --- | --- |
 | `Hash.Of(name)` | `integer` | The game's 32-bit hash of a name: weapons, relationship groups, controls, weather. |
 | `Hash.Model(name)` | `integer` | A model's 64-bit key: vehicles, peds, objects. Not the same number as `Hash.Of`. |
+| `Hash.Texture(name)` | `integer` | A texture's 64-bit key (the model key of the name with `\` read as `/`): what a material names a texture by, and what `Textures.Replace` takes. |
 
 ### 3.22 `Thread`
 
@@ -1707,6 +1708,26 @@ script machine, and are refused).
 - The table refuses nothing: `SetSkin` and `PreviewSkin` check shape only; a piece the game does
   not put on is in `missing`, and so is a piece it put on in its normal colour because it has not
   the colour key asked for.
+
+### 3.40 `Textures`
+
+Which of the game's textures show a texture a resource streams (`stream/<name>.dds`) instead.
+**New** (protocol 41; the coordinator renumbers). Server-only. The server keeps one map for the
+world, `original key -> streamed texture name`, each entry owned by the resource that set it, and
+sends the whole map to every game (`textureReplacements`), a joining one too.
+
+| Function | Returns | What it does |
+| --- | --- | --- |
+| `Textures.Replace(original, texture)` | `boolean` | `original` is a texture's name or its 64-bit key (`Hash.Texture`); `texture` the name of a `.dds` a running resource streams. False, with a console line, when no running resource streams `texture`, `assets_replace off` forbids it, or 4096 entries (or one packet) are reached. Again by the same resource: takes the place of its earlier entry. |
+| `Textures.Restore(original)` | `boolean` | Takes the calling resource's entry back; another resource's entry for the same original shows, if there is one. |
+| `Textures.GetReplacement(original)` | `string?` | The streamed texture in force for it. |
+| `Textures.GetReplacements()` | `table[]` | `{ original, texture, resource }`, ordered by key. |
+
+- Of two resources' entries for one original, the last set wins while it runs. A manifest's
+  `replace { 'x.dds' }` is an entry `key(x) -> x` of the resource, below any script's entry.
+- A resource's entries go when it stops. The map is the server's: nothing is per player.
+- A game binds names through an alias table of its own, so a replacement shows on what the game
+  loads after it; something already on screen may keep its texture until it is loaded again.
 
 ## 4. Natives
 

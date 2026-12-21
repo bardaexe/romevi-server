@@ -68,6 +68,7 @@ fn every_example_resource_starts_without_an_error() {
             "hud-demo",
             "nui-demo",
             "phone-demo",
+            "textures",
             "valet",
             "wardrobe",
             "world-clock"

@@ -71,6 +71,16 @@ On Linux and the Steam Deck (Wine or Proton), the operating system's locks aroun
 program are not there, and more memory below 4 GiB is in use. The engine's own rules and the
 checks on arguments still hold.
 
+### Streamed textures
+
+A `.dds` texture a resource streams is data, never code. The server checks it when the resource
+starts and each player's game checks it again before using it: that it is a flat texture in one
+of the formats and shapes the game uses, and that the file holds exactly the levels its header
+says. The game then lays it out itself and writes it into a texture store on the player's disk,
+which it loads with its own loader; the server never sends a store. The checks make sure a file
+is the texture it claims to be. They cannot judge the picture: what a texture shows is the
+server's responsibility, as everything else it streams.
+
 ## Why the server decides
 
 The server keeps the shared world, and its word is final. What it decides, a player cannot
