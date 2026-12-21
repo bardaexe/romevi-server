@@ -14,6 +14,15 @@ ROME VI docs MCP server, which answers from the same reference as the docs site'
 - `skills/port-fivem-resource`: ports a resource written for another platform to this API,
   call by call, and lists what has no equivalent.
 
+## server-mcp
+
+`romevi-server-mcp.mjs` is an MCP server (plain Node, no dependencies) that lets an AI assistant
+drive a development server on this PC: it runs the server as its child and types into its
+console, reads the log, lists players and resources and starts, stops or restarts a resource. It
+opens no network port. Use: `node server-mcp/romevi-server-mcp.mjs --server <romevi-server>
+[--dir <folder>] [--config <file.cfg>] [--start]`; tests: `node --test server-mcp/test/`. The
+docs site's page "Driving a dev server from an AI assistant" covers the rest.
+
 ## vscode
 
 The VS Code extension for resources: completion and checking of the API and the natives from
