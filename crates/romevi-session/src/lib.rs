@@ -197,8 +197,11 @@ pub mod state;
 /// Protocol 25: a native's pointer argument may be a struct (`{"struct": …}`) or a GUID
 /// (`{"guid": …}`), a handle may come as `{"handle": …}`, and a struct comes back as
 /// `{"struct": "<hex>"}` (`romevi_natives`); `Native.Out` takes `guid`.
-/// Only a game and a server that are both 25 talk.
-pub const VERSION: &str = "25";
+/// Protocol 26: a player's sit ([`sit`]): the game says when its player settles on a seat or
+/// another of the game's scenario points and when they leave it (`player.sit`), and the server
+/// tells every game each player's sit (the order `sits`), so their stand-ins sit there too.
+/// Only a game and a server that are both 26 talk.
+pub const VERSION: &str = "26";
 pub mod datagram;
 pub mod discovery;
 pub mod features;
@@ -217,6 +220,7 @@ pub mod packet;
 pub mod phone;
 pub mod push;
 pub mod radio;
+pub mod sit;
 pub use push::Pushed;
 mod wire;
 pub use wire::{Duplex, Wire};

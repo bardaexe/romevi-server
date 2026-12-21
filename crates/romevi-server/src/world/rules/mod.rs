@@ -13,6 +13,7 @@ mod lost;
 mod objects;
 pub(crate) mod peds;
 mod seats;
+mod sits;
 pub(crate) mod streets;
 mod vehicles;
 

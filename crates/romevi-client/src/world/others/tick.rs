@@ -213,6 +213,11 @@ fn show(
         stand_in.tasked = None;
         stand_in.told = "sit in a shared vehicle";
         (stand_in.actual, stand_in.snapped) = (None, false);
+    } else if super::sit::sit(game, &mut stand_in.sitting, (id, &ped), pose, seen.now) {
+        // On its player's seat: the scenario holds it there; it is neither walked nor put.
+        stand_in.tasked = None;
+        stand_in.told = "sit on its player's seat";
+        (stand_in.actual, stand_in.snapped) = (None, false);
     } else {
         act_and_follow(
             game,

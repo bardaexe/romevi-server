@@ -95,6 +95,9 @@ impl Hub {
         for looks in self.world(|world| world.vehicle_looks.everyone()) {
             write_orders(wire, [looks])?;
         }
+        for sits in self.world(|world| world.sits.everyone()) {
+            write_orders(wire, [sits])?;
+        }
         let mut world = WorldSent::default();
         loop {
             self.push_world(wire, id, &mut world)?;

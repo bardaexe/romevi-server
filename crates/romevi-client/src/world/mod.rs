@@ -27,6 +27,7 @@ pub(crate) mod phone;
 pub(crate) mod places;
 pub(crate) mod plates;
 pub(crate) mod registry;
+pub(crate) mod sitting;
 pub(crate) mod spawn;
 pub(crate) mod streets;
 pub(crate) mod systems;
@@ -38,8 +39,8 @@ pub(crate) use spawn::environment;
 /// Once a frame: the server's orders for the local player ([`spawn::tick`]), the player's look
 /// and the preview person ([`look::tick`]), then resources' blips and markers ([`marks::tick`]),
 /// the other players the player passes through (`others::pass_through::tick`), the looks
-/// resources gave shared vehicles (`vehicles::look::tick`) and the attachments on players'
-/// weapons ([`attachments::tick`]).
+/// resources gave shared vehicles (`vehicles::look::tick`), the attachments on players'
+/// weapons ([`attachments::tick`]) and the player's sit ([`sitting::tick`]).
 ///
 /// # Safety
 /// As [`spawn::tick`]: inside the framework's script scope, on the game's main thread.
@@ -58,6 +59,7 @@ pub(crate) unsafe fn tick(
     others::pass_through::tick(&game, in_world, reading.map(|r| r.position));
     vehicles::look::tick(&game, in_world);
     attachments::tick(&game, view.me, in_world);
+    sitting::tick(&game, in_world, reading);
 }
 
 /// The server's orders in `events`, read by each feature that takes some, in this order (the
@@ -79,11 +81,13 @@ pub(crate) fn orders(received: &[Order]) {
     animations::orders(received);
     interiors::orders(received);
     attachments::orders(received);
+    others::sit::orders(received);
 }
 
 /// What this game asks the server for: seats and vehicles, the peds' tasks that ended here,
 /// pickups, street population, what the player did with the game's UI for resources
-/// (`crate::gameui`), with the phone ([`phone`]), and the answers to look orders.
+/// (`crate::gameui`), with the phone ([`phone`]), the answers to look orders and the player's
+/// sit ([`sitting`]).
 pub(crate) fn requests() -> Vec<ToServer> {
     let mut asked = vehicles::requests();
     asked.extend(peds::requests());
@@ -92,6 +96,7 @@ pub(crate) fn requests() -> Vec<ToServer> {
     asked.extend(crate::gameui::requests());
     asked.extend(phone::requests());
     asked.extend(look::requests());
+    asked.extend(sitting::requests());
     asked
 }
 
@@ -130,6 +135,8 @@ pub(crate) fn clear() {
     interiors::clear();
     body_poses::clear();
     attachments::clear();
+    others::sit::clear();
+    sitting::clear();
 }
 
 /// The player is in another routing bucket: what the game brought into the old one stays there.

@@ -342,3 +342,11 @@ pub struct PassThrough {
 pub struct WeaponAttachments {
     pub players: Vec<(u64, u32, Vec<u32>)>,
 }
+
+/// Where these players sit (protocol 26): `(player, sit)`, each sit checked by
+/// [`crate::sit::Sit::check`]. None: that player sits no longer (they stood up, went, or the
+/// server let the sit go).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Sits {
+    pub players: Vec<(u64, Option<crate::sit::Sit>)>,
+}

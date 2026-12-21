@@ -207,6 +207,14 @@ pub enum ToServer {
     /// when it changes, at most once a second while downloading.
     #[serde(rename = "assets.state")]
     AssetsState(crate::assets::state::Report),
+    /// The player settled on a seat or another of the game's scenario points (`sit`), or left
+    /// it (none): sent when it changes ([`crate::sit`]). The server checks it against the
+    /// player's state and tells every game (the order `sits`).
+    #[serde(rename = "player.sit")]
+    Sit {
+        #[serde(default)]
+        sit: Option<crate::sit::Sit>,
+    },
 }
 
 /// The most ambient entities one `street.propose` carries.

@@ -366,6 +366,12 @@ set body_poses off
 plays them on the stand-ins at the same point. It is off by default: a clip played on a stand-in
 can hold its walk back for a moment, so try it on your server before you leave it on.
 
+Sitting is shared with `body_poses` on or off: a player who sits on a seat of the game's is sat
+on that seat in every game, by the game's own scenario, instead of being
+drawn sitting in the air above it. A game says where its player sits only when that changes, and
+your server takes a seat only within two metres of where the player is, at most four new seats
+in ten seconds a player.
+
 A game shows a pose only on a stand-in whose body is built like the player's own (the same
 model), and never during the moment a hit is shown on it: the flinch is the game's. Its log
 (`framework.log`) says what it does in `body poses:` lines.

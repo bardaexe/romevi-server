@@ -119,6 +119,7 @@ fn to_server_name(packet: &ToServer) -> &'static str {
         ToServer::PhoneEvent(_) => "phone_event",
         ToServer::LookMade { .. } => "look_made",
         ToServer::AssetsState(_) => "assets_state",
+        ToServer::Sit { .. } => "sit",
     }
 }
 
@@ -446,6 +447,13 @@ fn to_server() -> Vec<ToServer> {
             total: 4_194_304,
             failure: None,
         }),
+        ToServer::Sit {
+            sit: Some(romevi_session::sit::Sit {
+                scenario: 0,
+                at: [1.5, -2.0, 30.25],
+                heading: 270.0,
+            }),
+        },
     ]
 }
 

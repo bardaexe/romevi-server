@@ -558,11 +558,34 @@ fn samples() -> Vec<(Order, Event)> {
             Order::SpawnHeld(SpawnHeld { held: true }),
             old(SPAWN_HELD, vec![json!({"held": true})]),
         ),
+        // New in protocol 26: no event carried it before; the sample's event is its fields.
+        (
+            Order::Sits(Sits {
+                players: vec![
+                    (
+                        3,
+                        Some(crate::sit::Sit {
+                            scenario: 0x0BAD_CAFE,
+                            at: [1.5, -2.0, 30.25],
+                            heading: 90.0,
+                        }),
+                    ),
+                    (4, None),
+                ],
+            }),
+            old(
+                SITS,
+                vec![json!({"players": [
+                    [3u64, {"scenario": 0x0BAD_CAFEu32, "at": [1.5, -2.0, 30.25], "heading": 90.0}],
+                    [4u64, null],
+                ]})],
+            ),
+        ),
     ]
 }
 
 /// How many variants [`Order`] has.
-const VARIANTS: usize = 40;
+const VARIANTS: usize = 41;
 
 /// Every variant once: a new one does not compile until it has a sample above.
 fn covered(order: &Order) -> usize {
@@ -607,6 +630,7 @@ fn covered(order: &Order) -> usize {
         Order::PassThrough(_) => 37,
         Order::WeaponAttachments(_) => 38,
         Order::SpawnHeld(_) => 39,
+        Order::Sits(_) => 40,
     }
 }
 

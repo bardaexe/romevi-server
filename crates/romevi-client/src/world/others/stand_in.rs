@@ -74,6 +74,8 @@ pub(super) struct StandIn {
     pub(super) phone_at: Option<Instant>,
     /// The look it was dressed in (`super::look`).
     pub(super) worn: super::look::Worn,
+    /// The sit it plays of its player's (`super::sit`).
+    pub(super) sitting: super::sit::Sitting,
 }
 
 impl StandIn {
@@ -104,6 +106,7 @@ impl StandIn {
             phone: None,
             phone_at: None,
             worn: None,
+            sitting: super::sit::Sitting::default(),
         }
     }
 
@@ -238,6 +241,7 @@ pub(super) fn restart(stand_in: &mut StandIn, ped: Body, making: u32) -> Option<
     stand_in.told = "nothing";
     stand_in.phone = None;
     stand_in.phone_at = None;
+    stand_in.sitting = super::sit::Sitting::default();
     stand_in.car.take().and_then(|(_, car)| car.live())
 }
 
