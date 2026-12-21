@@ -197,13 +197,13 @@ pub mod state;
 /// Protocol 25: a native's pointer argument may be a struct (`{"struct": …}`) or a GUID
 /// (`{"guid": …}`), a handle may come as `{"handle": …}`, and a struct comes back as
 /// `{"struct": "<hex>"}` (`romevi_natives`); `Native.Out` takes `guid`.
-/// A server may hold a joining player before their seat while its resources decide
+/// Protocol 29: a server may hold a joining player before their seat while its resources decide
 /// (a ban list, a whitelist, a queue): it answers `JOIN` with `HELD <progress> <message>` lines
 /// ([`Held`], again every [`HELD_EVERY`]) before `JOINED`, and refuses with
 /// `ERROR refused <text>`; a kick carries its reason (`ERROR kicked <text>`, and the connection's
 /// close reason `kicked <text>`). Texts travel escaped ([`text`]).
-/// Only a game and a server that are both 25 talk.
-pub const VERSION: &str = "25";
+/// Only a game and a server that are both 29 talk.
+pub const VERSION: &str = "29";
 pub mod datagram;
 pub mod discovery;
 pub mod features;

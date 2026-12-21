@@ -1,17 +1,33 @@
 ---
-title: Moving to protocol 25
-description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24 and 25, and what stays the same.
+title: Moving to protocol 29
+description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25 and 29, and what stays the same.
 audience: developers
 order: 26
 section: Moving over
 ---
 
-# Moving to protocol 25
+# Moving to protocol 29
 
-This build of ROME VI speaks protocol 25. **Your manifests do not change, and your Lua changes
+This build of ROME VI speaks protocol 29. **Your manifests do not change, and your Lua changes
 only if it uses safe zones, a player's look or a vehicle's look** (see
 [Safe zones are gone](#safe-zones-are-gone), [Looks are now skins](#looks-are-now-skins) and
 [A vehicle's look is now its parts](#a-vehicles-look-is-now-its-parts)).
+
+## What protocol 29 adds
+
+Letting players in. Resources can hold a connecting player before they have a seat (a check, a
+queue) with their own words over the loading screen, and refuse them with their own text
+([Letting players in](joining.md)). A kick now shows its reason. Nothing you have stops
+working: without a handler of `Player.OnConnecting`, players join as before.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`Player.OnConnecting`](ref:hook/Player.OnConnecting), [`Player.OnConnectingEnded`](ref:hook/Player.OnConnectingEnded) | New hooks: the first asks before a player has a seat, the second tells how a wait you held or refused ended | Use them for your own bans, whitelists and queues |
+| [`Arrival`](ref:class/Arrival), [`Player.GetArrivals`](ref:function/Player.GetArrivals) | New: the player while they connect, with `Hold`, `SetMessage`, `Allow` and `Refuse` | Nothing, unless you hold or refuse players |
+| [`'full'`](ref:reason/full) | A new reason word, from `arrival:Hold` and `arrival:Allow` | Nothing |
+| [`player:Kick`](ref:method/Player:Kick) | The player is shown the reason: `You were removed from this server: <reason>` (before, a general sentence) | Check that your kick reasons read well to the player |
+| `set sv_connecting_max` | New setting: the most players held at once, 128 when not set | Nothing, unless your queue holds more |
+| Protocol | 25 | 29. Players need a game build of protocol 29 |
 
 ## What protocol 25 adds
 
