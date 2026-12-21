@@ -38,6 +38,9 @@ match = [
     # A car's control component, read and written: ported from FasterMP, which took it from
     # GotTwoApples.
     "crates/romevi-game/src/vehicle_input/**",
+    # The player's own money in the game, read and the wallet set: ported from FasterMP, which
+    # follows VISE's MIT recipe.
+    "crates/romevi-game/src/money/**",
     # The game's crash guards and the shared clock's hooks: ported from FasterMP.
     "crates/romevi-game/src/guards/**",
     "crates/romevi-game/src/clock/**",

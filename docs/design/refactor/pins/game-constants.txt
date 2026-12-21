@@ -2649,6 +2649,57 @@ src/map.rs: const ENTRY_BYTES: usize = 12
 src/map.rs: const ENTRY_SLOT: usize = 4
 src/map.rs: const ENTRY_NEXT: usize = 8
 src/map.rs: const OPERAND_AT: usize = 6
+src/money/sites.rs: 0x02EDE700
+src/money/sites.rs: 0x03338D40
+src/money/sites.rs: 0x02EB7360
+src/money/sites.rs: 0x02EB7310
+src/money/sites.rs: 0x00B1EF00
+src/money/sites.rs: 0x008D04C0
+src/money/sites.rs: 0x00004380
+src/money/sites.rs: 0x011FC930
+src/money/sites.rs: 0x0AB3CD80
+src/money/sites.rs: 0x00B7C9E0
+src/money/sites.rs: 0x00B7C910
+src/money/sites.rs: 0x00B7C990
+src/money/sites.rs: 0x00B7CA30
+src/money/sites.rs: 0x00B7CA60
+src/money/sites.rs: 0x7C407083
+src/money/sites.rs: 0x96F2DE61
+src/money/sites.rs: 0x545AA73A
+src/money/sites.rs: 0x3CC9BCDC
+src/money/sites.rs: 0xBC9403C8
+src/money/sites.rs: 0x198
+src/money/sites.rs: 0x18
+src/money/sites.rs: 0x40
+src/money/sites.rs: 0x70
+src/money/sites.rs: 0x50
+src/money/sites.rs: const LOCAL_INVENTORY: Code = Code { name: "money: local inventory", rva: 0x02ED_E700, bytes: "48 8B 05 31 87 C7 07 48", }
+src/money/sites.rs: const ITEM_DEFINITION: Code = Code { name: "money: item definition", rva: 0x0333_8D40, bytes: "56 48 8B 05 58 E8 87 07", }
+src/money/sites.rs: const FOR_EACH: Code = Code { name: "money: for each item", rva: 0x02EB_7360, bytes: "41 56 56 57 53 48 81 EC", }
+src/money/sites.rs: const FIND_FIRST: Code = Code { name: "money: find first", rva: 0x02EB_7310, bytes: "56 48 83 EC 20 8B 41 08", }
+src/money/sites.rs: const QUANTITY_SUM: Code = Code { name: "money: quantity sum", rva: 0x00B1_EF00, bytes: "56 57 53 48 81 EC A0", }
+src/money/sites.rs: const CALLBACK_COPY: Code = Code { name: "money: closure copy", rva: 0x008D_04C0, bytes: "48 85 C9 74 08 C5 F8 10", }
+src/money/sites.rs: const CALLBACK_DESTROY: Code = Code { name: "money: closure destroy", rva: 0x0000_4380, bytes: "C3 CC CC CC", }
+src/money/sites.rs: const PAY_CREDIT: Code = Code { name: "money: pay credit", rva: 0x011F_C930, bytes: "4D 85 C9 0F 8F A7 7E CC", }
+src/money/sites.rs: const NO_TRANSACTION_ID: u64 = 0x0AB3_CD80
+src/money/sites.rs: const CASH_TOTAL: Code = Code { name: "money: cash total", rva: 0x00B7_C9E0, bytes: "48 83 EC 28 48 8B 05 4D", }
+src/money/sites.rs: const BANK_TOTAL: Code = Code { name: "money: bank total", rva: 0x00B7_C910, bytes: "48 83 EC 28 48 8B 05 1D", }
+src/money/sites.rs: const STASH_TOTAL: Code = Code { name: "money: stash total", rva: 0x00B7_C990, bytes: "48 83 EC 28 48 8B 05 9D", }
+src/money/sites.rs: const ALL_TOTAL: Code = Code { name: "money: all total", rva: 0x00B7_CA30, bytes: "48 83 EC 28 48 8B 05 FD", }
+src/money/sites.rs: const HUD_WALLET_UPDATED: Code = Code { name: "money: hud updated", rva: 0x00B7_CA60, bytes: "48 83 EC 48 48 8D 44 24", }
+src/money/sites.rs: const CURRENCY_CASH: u32 = 0x7C40_7083
+src/money/sites.rs: const PATHSET_WALLET: u32 = 0x96F2_DE61
+src/money/sites.rs: const PATHSET_BANK: u32 = 0x545A_A73A
+src/money/sites.rs: const PATHSET_BANK_SECONDARY: u32 = 0x3CC9_BCDC
+src/money/sites.rs: const PAY_CREDIT_REASON: u32 = 0xBC94_03C8
+src/money/sites.rs: const INVENTORY_QUERY: u64 = 0x198
+src/money/sites.rs: const QUANTITY: u64 = 0x18
+src/money/sites.rs: const MOST: i64 = 999_999_999
+src/money/sites.rs: const FIND_PADDING: usize = 0x40
+src/money/sites.rs: const FIND_SIZE: usize = 0x70
+src/money/sites.rs: const FIND_CALLBACK_AT: usize = 0x50
+src/money/sites.rs: const _: () = assert!(size_of::<FindFirst>() == FIND_SIZE)
+src/money/sites.rs: const _: () = assert!(std::mem::offset_of!(FindFirst, callback) == FIND_CALLBACK_AT)
 src/natives/catalog.rs: 0xD1F0E9882BD42914
 src/natives/catalog.rs: 0x3C07510
 src/natives/catalog.rs: 0x6C660BB25792A0F9

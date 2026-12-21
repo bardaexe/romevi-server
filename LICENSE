@@ -31,6 +31,7 @@ stated below.
      crates/romevi-client/src/game/dress.rs
      crates/romevi-game/src/pose/
      crates/romevi-game/src/vehicle_input/
+     crates/romevi-game/src/money/
      crates/romevi-client/src/voice/speech/
 
    These paths are ported from ExtendedShops, which is licensed under version 3 of the GNU
