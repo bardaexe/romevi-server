@@ -19,6 +19,7 @@ pub(crate) mod body_poses;
 pub(crate) mod indoors;
 pub(crate) mod interiors;
 pub(crate) mod look;
+pub(crate) mod map_objects;
 pub(crate) mod marks;
 pub(crate) mod objects;
 pub(crate) mod others;
@@ -73,6 +74,7 @@ pub(crate) fn orders(received: &[Order]) {
     marks::orders(received);
     peds::orders(received);
     objects::orders(received);
+    map_objects::orders(received);
     streets::orders(received);
     crate::combat::blasts::orders(received);
     phone::orders(received);
@@ -82,12 +84,13 @@ pub(crate) fn orders(received: &[Order]) {
 }
 
 /// What this game asks the server for: seats and vehicles, the peds' tasks that ended here,
-/// pickups, street population, what the player did with the game's UI for resources
+/// pickups, the map's objects broken or looted here, street population, what the player did with the game's UI for resources
 /// (`crate::gameui`), with the phone ([`phone`]), and the answers to look orders.
 pub(crate) fn requests() -> Vec<ToServer> {
     let mut asked = vehicles::requests();
     asked.extend(peds::requests());
     asked.extend(objects::requests());
+    asked.extend(map_objects::requests());
     asked.extend(streets::requests());
     asked.extend(crate::gameui::requests());
     asked.extend(phone::requests());
@@ -118,6 +121,7 @@ pub(crate) fn clear() {
     marks::clear();
     peds::clear();
     objects::clear();
+    map_objects::clear();
     streets::clear();
     crate::gameui::clear();
     crate::combat::blasts::clear();
@@ -136,6 +140,7 @@ pub(crate) fn clear() {
 pub(crate) fn moved() {
     vehicles::moved();
     streets::moved();
+    map_objects::moved();
 }
 
 /// What exists in this game (the map, the places), from `events`: kept for the main thread

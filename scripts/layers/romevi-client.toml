@@ -29,7 +29,10 @@ world = ["platform", "game", "world", "combat", "gameui"]
 "world/others" = ["platform", "game", "world/registry", "assets", "world/animations"]
 "world/vehicles" = ["platform", "game", "world/registry"]
 "world/peds" = ["platform", "game", "world/registry"]
-"world/objects" = ["platform", "game", "world/registry", "assets"]
+# Exception: the map's broken and looted objects are looked at the end of the objects' step
+# (`map_objects::tick`), so the frame's order (pinned) does not change.
+"world/objects" = ["platform", "game", "world/registry", "assets", "world/map_objects"]
+"world/map_objects" = ["platform", "game"]
 # Exception: the street population adopts the game's own cars and peds as shared vehicles and
 # peds (`vehicles::adopt`, `peds::adopt`) and reads a vehicle's state and whether it is parked
 # (`vehicles::state`, `vehicles::parked`): those copies are the vehicles' and peds' to keep.
