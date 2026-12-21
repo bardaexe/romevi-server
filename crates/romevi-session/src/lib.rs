@@ -197,8 +197,11 @@ pub mod state;
 /// Protocol 25: a native's pointer argument may be a struct (`{"struct": …}`) or a GUID
 /// (`{"guid": …}`), a handle may come as `{"handle": …}`, and a struct comes back as
 /// `{"struct": "<hex>"}` (`romevi_natives`); `Native.Out` takes `guid`.
-/// Only a game and a server that are both 25 talk.
-pub const VERSION: &str = "25";
+/// Protocol 41: the asset index lists streamed textures (`.dds`, kind `texture`), and the order
+/// `textureReplacements` ([`order::TextureReplacements`]) gives a game the whole map of the
+/// game's textures that show a streamed one instead.
+/// Only a game and a server that are both 41 talk.
+pub const VERSION: &str = "41";
 pub mod datagram;
 pub mod discovery;
 pub mod features;

@@ -86,9 +86,11 @@ pub const PASS_THROUGH: &str = "passThrough";
 pub const WEAPON_ATTACHMENTS: &str = "weaponAttachments";
 /// [`Order::SpawnHeld`]'s name.
 pub const SPAWN_HELD: &str = "spawnHeld";
+/// [`Order::TextureReplacements`]'s name.
+pub const TEXTURE_REPLACEMENTS: &str = "textureReplacements";
 
 /// Every order's name, in the order of [`Order`]'s variants.
-pub const NAMES: [&str; 40] = [
+pub const NAMES: [&str; 41] = [
     WORLD,
     FEATURES,
     SPAWN,
@@ -129,6 +131,7 @@ pub const NAMES: [&str; 40] = [
     PASS_THROUGH,
     WEAPON_ATTACHMENTS,
     SPAWN_HELD,
+    TEXTURE_REPLACEMENTS,
 ];
 
 impl Order {
@@ -175,6 +178,7 @@ impl Order {
             Self::PassThrough(_) => PASS_THROUGH,
             Self::WeaponAttachments(_) => WEAPON_ATTACHMENTS,
             Self::SpawnHeld(_) => SPAWN_HELD,
+            Self::TextureReplacements(_) => TEXTURE_REPLACEMENTS,
         }
     }
 }

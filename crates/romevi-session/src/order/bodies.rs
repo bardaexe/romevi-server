@@ -342,3 +342,46 @@ pub struct PassThrough {
 pub struct WeaponAttachments {
     pub players: Vec<(u64, u32, Vec<u32>)>,
 }
+
+/// The most replacements of the game's textures a server keeps.
+pub const MAX_TEXTURE_REPLACEMENTS: usize = 4096;
+/// The longest name of a streamed texture (the stem of its `.dds` file, at most the asset name's
+/// 80 bytes less the extension).
+pub const MAX_TEXTURE_NAME: usize = 76;
+
+/// Which of the game's textures show a streamed one instead (protocol 41): always the whole map,
+/// when the push stream opens and whenever it changes.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TextureReplacements {
+    pub entries: Vec<TextureReplacement>,
+}
+
+/// One replacement: the texture of key `original` (the game's own or a streamed one's) shows the
+/// streamed texture `texture`, the lowercase name of a `.dds` file a running resource streams.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TextureReplacement {
+    pub original: u64,
+    pub texture: String,
+}
+
+impl TextureReplacements {
+    /// Whether every value is in bounds: at most [`MAX_TEXTURE_REPLACEMENTS`] entries, each
+    /// original once, and every name a lowercase streamed name.
+    pub fn checked(&self) -> bool {
+        let mut originals = std::collections::BTreeSet::new();
+        self.entries.len() <= MAX_TEXTURE_REPLACEMENTS
+            && self
+                .entries
+                .iter()
+                .all(|entry| originals.insert(entry.original) && texture_name(&entry.texture))
+    }
+}
+
+/// A streamed texture's name: lowercase ASCII letters, digits, `_` and `-`, not empty.
+fn texture_name(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= MAX_TEXTURE_NAME
+        && name
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '_' | '-'))
+}

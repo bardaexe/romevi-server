@@ -558,11 +558,27 @@ fn samples() -> Vec<(Order, Event)> {
             Order::SpawnHeld(SpawnHeld { held: true }),
             old(SPAWN_HELD, vec![json!({"held": true})]),
         ),
+        // New in protocol 41: no event carried it before; the sample's event is its fields. The
+        // key above 2^53 keeps all 64 bits.
+        (
+            Order::TextureReplacements(TextureReplacements {
+                entries: vec![TextureReplacement {
+                    original: 0xC78E_6FB4_22B9_9E99,
+                    texture: "ad_summer".into(),
+                }],
+            }),
+            old(
+                TEXTURE_REPLACEMENTS,
+                vec![
+                    json!({"entries": [{"original": 0xC78E_6FB4_22B9_9E99u64, "texture": "ad_summer"}]}),
+                ],
+            ),
+        ),
     ]
 }
 
 /// How many variants [`Order`] has.
-const VARIANTS: usize = 40;
+const VARIANTS: usize = 41;
 
 /// Every variant once: a new one does not compile until it has a sample above.
 fn covered(order: &Order) -> usize {
@@ -607,6 +623,7 @@ fn covered(order: &Order) -> usize {
         Order::PassThrough(_) => 37,
         Order::WeaponAttachments(_) => 38,
         Order::SpawnHeld(_) => 39,
+        Order::TextureReplacements(_) => 40,
     }
 }
 
@@ -733,4 +750,34 @@ fn the_answer_to_a_look_is_its_token_and_what_the_game_refused() {
         let bytes = serde_json::to_vec(&wrong).unwrap();
         assert!(ToServer::decode(&bytes).is_err(), "{wrong}");
     }
+}
+
+#[test]
+fn a_texture_map_is_checked_and_keeps_every_bit_of_its_keys() {
+    let entry = |original: u64, texture: &str| TextureReplacement {
+        original,
+        texture: texture.into(),
+    };
+    let map = TextureReplacements {
+        entries: vec![entry(u64::MAX, "ad_summer"), entry(1, "grid-2")],
+    };
+    assert!(map.checked());
+    let packet = ToClient::Order(Order::TextureReplacements(map.clone()));
+    let read: ToClient = serde_json::from_str(&serde_json::to_string(&packet).unwrap()).unwrap();
+    assert_eq!(read, packet);
+    for bad in [
+        vec![entry(1, "a"), entry(1, "b")],
+        vec![entry(1, "Upper")],
+        vec![entry(1, "")],
+        vec![entry(1, "dot.dds")],
+        vec![entry(1, &"a".repeat(MAX_TEXTURE_NAME + 1))],
+    ] {
+        assert!(!TextureReplacements { entries: bad }.checked());
+    }
+    let full = TextureReplacements {
+        entries: (0..=MAX_TEXTURE_REPLACEMENTS as u64)
+            .map(|key| entry(key, "a"))
+            .collect(),
+    };
+    assert!(!full.checked());
 }
