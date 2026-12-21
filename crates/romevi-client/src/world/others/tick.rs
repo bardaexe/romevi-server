@@ -186,7 +186,7 @@ fn show(
         return;
     };
     if !kept(game, stand_in, made, id, guid, &name, seen)
-        || renewed(game, stand_in, made, id, guid, pose, &name)
+        || renewed(game, stand_in, made, player, guid, seen, &name)
     {
         return;
     }
@@ -365,18 +365,23 @@ fn kept(
 /// Whether a live stand-in is done with for this frame because it dies, or is made again: dead
 /// it lies there until its player is alive again, then a new one is made; when its player's
 /// model changed (or is known now) it is made again with it once it is loaded, the old ped kept
-/// until then.
+/// until then. A stand-in made for a dead player dies once its ped may have its health written
+/// (`crate::game::settling`), not on the frame it was made.
 fn renewed(
     game: &Game,
     stand_in: &mut StandIn,
     made: &mut BTreeMap<PlayerId, u32>,
-    id: PlayerId,
+    player: &(PlayerId, Transform),
     guid: u128,
-    pose: &Transform,
+    seen: &Seen,
     name: &str,
 ) -> bool {
+    let (id, pose) = (player.0, &player.1);
+    let settled = stand_in.settling.due(guid, seen.now, stand_in.seen_valid);
     if pose.action().has(action::DEAD) {
-        die(game, stand_in, &Value::Null);
+        if settled {
+            die(game, stand_in, &Value::Null);
+        }
         return true;
     }
     if stand_in.dead {

@@ -15,6 +15,7 @@ use super::acts::Acting;
 use crate::game::arming::Armed;
 use crate::game::making::Body;
 use crate::game::native;
+use crate::game::settling::Settling;
 use crate::game::{Game, entity};
 use crate::world::registry;
 
@@ -74,6 +75,8 @@ pub(super) struct StandIn {
     pub(super) phone_at: Option<Instant>,
     /// The look it was dressed in (`super::look`).
     pub(super) worn: super::look::Worn,
+    /// Its ped's wait before it may be shown dead (`crate::game::settling`).
+    pub(super) settling: Settling,
 }
 
 impl StandIn {
@@ -104,6 +107,7 @@ impl StandIn {
             phone: None,
             phone_at: None,
             worn: None,
+            settling: Settling::default(),
         }
     }
 
