@@ -154,7 +154,8 @@ src/
                 recorder/ (the flight recorder: ring.rs pure, file.rs the CSV)
   frame/        schedule.rs (the per-frame order, in one place), free_roam, probe, telemetry
   game/         calls.rs (the `Game` facade), local, census, making (an entity made step by step),
-                motion (put or walked after a pose), ped_flags (the flags that hold a ped to a walk)
+                motion (put or walked after a pose), ped_flags (the flags that hold a ped to a walk),
+                settling (when a newly bound ped's health may first be written)
   natives/      natives the server runs in this game (their queue and trace; running one is
                 game/natives/)
   world/        the shared world in this game: mod.rs (orders, requests, clear, moved),

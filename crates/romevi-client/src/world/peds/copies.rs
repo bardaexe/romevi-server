@@ -14,6 +14,7 @@ use serde_json::{Value, json};
 
 use crate::game::arming::Armed;
 use crate::game::native;
+use crate::game::settling::Settling;
 use crate::game::{Game, entity as handle, making};
 use crate::platform::telemetry::{self, Entity, Record};
 use crate::world::registry;
@@ -28,6 +29,11 @@ pub(super) struct Copy {
     pub(super) place: [f32; 3],
     pub(super) simulating: Option<bool>,
     pub(super) generation: u32,
+    /// The generation's health and armour are still to be set, once its ped may be written to
+    /// ([`Copy::settling`]).
+    pub(super) heal_due: bool,
+    /// Its ped's wait before its health is written (`crate::game::settling`).
+    pub(super) settling: Settling,
     /// The detail last applied.
     pub(super) applied: Option<PedDetail>,
     /// The task number started here, when, and whether its end was told.
@@ -88,6 +94,8 @@ pub(crate) fn adopt(game: &Game, id: EntityId, guid: u128, model: u64) -> bool {
         place: [0.0; 3],
         simulating: None,
         generation: 0,
+        heal_due: false,
+        settling: Settling::default(),
         applied: None,
         task: None,
         dead: false,
