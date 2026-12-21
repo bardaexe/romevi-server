@@ -71,6 +71,8 @@ set hit_cover log
 
 # The weather when the server starts: a weather type's hash. Leave it out for the game's own.
 # set world_weather "669657108"
+# Let resources set the main world's weather and time (off: they are the server's).
+# set resources_set_weather_time on
 
 # How many pedestrians and cars the streets have: 1 is the game's own density, 0 none,
 # up to 1.5.

@@ -93,7 +93,7 @@ If the MCP is not connected, ask the user to add it
 ## Every class and group
 
 <!-- classes:begin -->
-- `Bucket` (class): a routing bucket, a separate copy of the world. `Bucket.Get(number)`, `Bucket.All()`; `bucket.Id`; `IsOpen`, `GetPlayers`, `SetPopulationEnabled`, `SetEntityLockdown`, `GetWeather`, `SetWeather`, `GetTime`, `SetTime`, `SetTimeFrozen`, `Close`; hook `Bucket.OnClosed`.
+- `Bucket` (class): a routing bucket, a separate copy of the world. `Bucket.Get(number)`, `Bucket.All()`; `bucket.Id`; `IsOpen`, `GetPlayers`, `SetPopulationEnabled`, `SetEntityLockdown`, `GetWeather`, `SetWeather`, `GetTime`, `SetTime`, `IsTimeFrozen`, `SetTimeFrozen`, `GetTimeSpeed`, `SetTimeSpeed`, `Close`; hook `Bucket.OnClosed`. Bucket 0's weather and time only with the owner's `set resources_set_weather_time on`.
 - `Command` (group): commands the console and players run. `Command.Register(name, handler, options?)` with `handler(player, args, raw, options)`, `Command.Run(line)`; hook `Command.OnReply`.
 - `Database` (group): SQL on the server's SQLite database, returning at once. `Query`, `Scalar`, `Insert`, `Execute`, `Transaction`.
 - `Discord` (group): what a player's Discord profile shows while they play here. `SetPresence(player, presence)`, `SetDefaultPresence(presence)`, `ClearPresence(player)`, `ClearDefaultPresence()`.
