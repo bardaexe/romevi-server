@@ -6150,7 +6150,7 @@ CC7409CF0061A380		traced		args:Any*
 0DFE70EE03F21411		traced		hotspot:int	
 0E67C0FE03F21411		traced			
 0FFFD09603F21411		traced		entity:Entity	
-7EB4D8252084C7E1		traced		object:Object,components:Any*	
+7EB4D8252084C7E1		traced		object:Object,components:Any*	framework-only
 78E8893BD9BFBF72		traced		ped:Ped,guid:InventoryGuid*,ref2:BOOL*	
 C19A80D20BE2AE9D		traced		ped:Ped,guid:InventoryGuid*	
 D7FA81D97726E299		traced		inventoryId:int,guid:InventoryGuid*,ammoType:int	

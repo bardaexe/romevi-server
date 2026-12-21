@@ -70,6 +70,9 @@ fn read_line(line: &'static str, bad: &dyn Fn(&str) -> String) -> Result<Native,
     else {
         return Err(bad("ten or eleven columns are expected"));
     };
+    if !FLAGS.contains(&flags) {
+        return Err(bad("the flags: empty, `deny` or `framework-only`"));
+    }
     let hash = u64::from_str_radix(hash, 16).map_err(|_| bad("the hash"))?;
     let offset = u64::from_str_radix(offset, 16).map_err(|_| bad("the handler"))?;
     let parameters = parameters
@@ -111,9 +114,13 @@ fn read_line(line: &'static str, bad: &dyn Fn(&str) -> String) -> Result<Native,
         result_cells,
         aliases,
         denied: flags == "deny",
+        framework_only: flags == "framework-only",
         pools,
     })
 }
+
+/// What the flags column may hold.
+const FLAGS: [&str; 3] = ["", "deny", "framework-only"];
 
 /// A row's columns without the pools column.
 const TEN_COLUMNS: usize = 10;

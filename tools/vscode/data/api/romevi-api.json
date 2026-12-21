@@ -29593,7 +29593,7 @@
   "natives": {
     "source": "crates/romevi-natives/data/natives.tsv",
     "count": 6829,
-    "callable": 6725,
+    "callable": 6724,
     "fully_documented_rule": "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs (named, not refused), and every parameter and the result have a known type (no `Any`) and a real name (not a placeholder such as `p3`, `any0`, `b1` or `entity2`).",
     "fully_documented": 4086,
     "refused_names": [
@@ -199415,7 +199415,7 @@
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "framework",
         "fully_documented": false,
         "docs_page": "docs/natives/WEAPON.md",
         "examples": []

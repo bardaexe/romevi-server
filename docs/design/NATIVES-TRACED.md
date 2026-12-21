@@ -2528,6 +2528,26 @@ is likely a virtual call. Not settled: what value reaches the lookup. Neither ce
 slot before the root is found in the game's own map, so a resource cannot choose the slot
 directly through cell 0; cell 1's way into `+0x2AA6350` is not read. Left callable; open.
 
+### Framework-only natives (a resource refusal)
+
+A new flag, `framework-only` (the table's flags column, `traced.tsv`'s flags field), refuses a
+native to resources while ROME VI's framework still calls it. `Native::refusal()` (what every
+resource path asks: the server's `Native.<Domain>.<NAME>` lookup and `prepare`, the game's
+`marshal` of a wire, in-game functions) gives a reason for it; `Native::framework_refusal()`
+gives none, and the framework's raw path (`Game::raw` -> `invoke_cells`, cells laid out by the
+framework) reads no refusal at all. The framework-names test (`named_tests.rs` in romevi-client)
+holds every native the framework names to `framework_refusal() == None`, and a `framework-only`
+one to be named only as the first argument of `.raw(`, so the framework never sends it down a
+path that refuses it. The reference gives such a native `refused: "framework"`; the natives
+pages say "Refused to resources: only the framework calls it".
+
+`_ADD_WEAPON_OBJECT_COMPONENTS` is the only one: it reads a script array object through
+`components` (count `+0x08`, item size `+0x10`, items `+0x28`, batch 46), which a resource's
+buffer would choose, and the framework builds that array itself to put components on weapon
+objects (`world/attachments/game.rs`). Test:
+`a_framework_only_native_is_refused_to_resources_but_not_to_the_framework`
+(`array_limit_tests.rs`: refused by `callable`, `prepare` and `marshal`; no other row flagged).
+
 ## Pool handles
 
 Static reading of build 1.0.2.1 (the pool scan of 2026-12-20). Not yet confirmed in the game:

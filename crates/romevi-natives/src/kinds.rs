@@ -117,6 +117,10 @@ pub struct Native {
     pub aliases: Vec<&'static str>,
     /// Never callable: it crashes the game.
     pub denied: bool,
+    /// Refused to resources (flag `framework-only`): only ROME VI's framework calls it, with
+    /// cells it lays out itself on its raw path, which reads no refusal (a resource could not
+    /// give it a safe argument, such as a script array the game reads).
+    pub framework_only: bool,
     /// The parameters that are handles of the game's pools ([`crate::pools`]), in the table's
     /// order.
     pub pools: Vec<PoolHandle>,
@@ -128,9 +132,23 @@ impl Native {
         self.confidence != "unnamed"
     }
 
-    /// Why this native never runs, if it does not: only natives registered in the table
-    /// under a name do, and the ones known to crash the game are out.
+    /// Why a resource's call of this native never runs, if it does not: only natives
+    /// registered in the table under a name do, the ones known to crash the game are out, and
+    /// so are the ones only the framework calls ([`framework_only`](Self::framework_only)).
     pub fn refusal(&self) -> Option<String> {
+        if self.framework_only && !self.denied && self.named() {
+            Some(format!(
+                "{} is refused: only ROME VI's framework calls it, a resource cannot give it a safe argument",
+                self.name
+            ))
+        } else {
+            self.framework_refusal()
+        }
+    }
+
+    /// Why the framework's own call of this native never runs, if it does not: as
+    /// [`refusal`](Self::refusal), except that a `framework-only` native runs.
+    pub fn framework_refusal(&self) -> Option<String> {
         if self.denied {
             Some(format!("{} is refused: it crashes the game", self.name))
         } else if !self.named() {

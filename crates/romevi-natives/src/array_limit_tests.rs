@@ -297,3 +297,37 @@ fn the_script_array_object_readers_are_refused() {
         assert!(named(name).refusal().is_some(), "{name}");
     }
 }
+
+/// Natives refused to resources only (flag `framework-only`): the framework calls them on its
+/// raw path with cells it lays out. `_ADD_WEAPON_OBJECT_COMPONENTS` reads a script array object
+/// through `components` (batch 46) and is how the framework puts components on weapon objects.
+const FRAMEWORK_ONLY: &[&str] = &["_ADD_WEAPON_OBJECT_COMPONENTS"];
+
+#[test]
+fn a_framework_only_native_is_refused_to_resources_but_not_to_the_framework() {
+    let table = crate::table();
+    for name in FRAMEWORK_ONLY {
+        let native = named(name);
+        assert!(native.framework_only, "{name}");
+        assert!(native.refusal().is_some(), "{name}");
+        assert_eq!(native.framework_refusal(), None, "{name}");
+        // Every resource path refuses it: the server's call by domain, its preparation, and
+        // the game's layout of a forged wire.
+        let domain = crate::domain_name(native.namespace);
+        assert!(table.callable(&domain, name).is_err(), "{name}");
+        assert!(prepare(native, &[json!(1), json!(2)]).is_err(), "{name}");
+        let mut scratch = Scratch::heap(native.scratch_bytes());
+        assert!(
+            marshal(native, &[json!(1), json!(2)], &mut scratch).is_err(),
+            "{name}"
+        );
+    }
+    // No other row carries the flag unnoticed.
+    let flagged: Vec<&str> = table
+        .all()
+        .iter()
+        .filter(|native| native.framework_only)
+        .map(|native| native.name)
+        .collect();
+    assert_eq!(flagged, FRAMEWORK_ONLY);
+}

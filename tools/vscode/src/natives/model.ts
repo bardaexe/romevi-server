@@ -7,9 +7,17 @@ import { Native } from '../api';
 /** The confidence words that mean the name is known for sure (natives' fully documented rule). */
 const STRONG = new Set(['traced', 'corroborated', 'verified-high', 'verified-medium']);
 
+/** Why a resource's call of a refused native never runs, by `refused`. */
+const REFUSED: Record<NonNullable<Native['refused']>, string> = {
+  crash: 'Never runs: calling it crashes the game, so the server refuses it.',
+  framework: 'Never runs from a resource: only ROME VI\'s framework calls it, because a resource cannot give it a safe argument.',
+  unnamed: 'Never runs: it has no name yet.',
+};
+
 /** A short badge: how sure the name is, and whether it runs. */
 export function badge(native: Native): string {
   if (native.refused === 'crash') return 'refused: crashes the game';
+  if (native.refused === 'framework') return 'refused: framework only';
   if (native.refused === 'unnamed') return 'refused: unnamed';
   const sure = STRONG.has(native.confidence) ? 'name sure' : 'name guessed';
   const docs = native.fully_documented ? ', fully documented' : '';
@@ -43,7 +51,7 @@ export function nativeMarkdown(native: Native, urlPattern: string, options: { ex
       .join(' · '),
   );
   if (native.refused) {
-    parts.push(native.refused === 'crash' ? 'Never runs: calling it crashes the game, so the server refuses it.' : 'Never runs: it has no name yet.');
+    parts.push(REFUSED[native.refused]);
   }
   if (options.examples !== false) {
     for (const example of native.examples.slice(0, 2)) {

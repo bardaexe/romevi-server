@@ -50430,12 +50430,6 @@ function Native_Weapon.VI_SET_PED_INFINITE_AMMO_FOR_WEAPON(ped, enabled, weaponS
 ---@param enabled boolean BOOL
 function Native_Weapon.VI_SET_PED_INFINITE_RESERVE_AMMO(ped, enabled) end
 
----_ADD_WEAPON_OBJECT_COMPONENTS `0x7EB4D8252084C7E1`. Name known: traced. [Reference](docs/natives/WEAPON.md)
----@param object romevi.native.Entity Object
----@param components romevi.native.Out|romevi.native.Struct? Any*
----@return boolean # BOOL
-function Native_Weapon._ADD_WEAPON_OBJECT_COMPONENTS(object, components) end
-
 ---_CAN_ENABLE_PED_WEAPON_GUID `0x78E8893BD9BFBF72`. Name known: traced. [Reference](docs/natives/WEAPON.md)
 ---
 ---`guid`: A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).
@@ -51153,7 +51147,6 @@ function Native_Weapon._TOGGLE_PED_WEAPON_BY_GUID(ped, guid) end
 ---@field VI_GIVE_ITEM_TO_PED_ASYNC fun(ped: romevi.native.Entity, requestPrefixLo: number|boolean|romevi.native.Handle, requestPrefixHi: number|boolean|romevi.native.Handle, packedItemKeys: number|boolean|romevi.native.Handle, packedCountAndOption: number|boolean|romevi.native.Handle, packedReasonAndOption: number|boolean|romevi.native.Handle, packedRequestFlags: number|boolean|romevi.native.Handle, taskContext: number|boolean|romevi.native.Handle, closedTaskType: integer)
 ---@field VI_SET_PED_INFINITE_AMMO_FOR_WEAPON fun(ped: romevi.native.Entity, enabled: boolean, weaponSpecKey: integer|string)
 ---@field VI_SET_PED_INFINITE_RESERVE_AMMO fun(ped: romevi.native.Entity, enabled: boolean)
----@field _ADD_WEAPON_OBJECT_COMPONENTS fun(object: romevi.native.Entity, components: romevi.native.Out|romevi.native.Struct?)
 ---@field _CAN_ENABLE_PED_WEAPON_GUID fun(ped: romevi.native.Entity, guid: romevi.native.Entity, ref2: romevi.native.Out|romevi.native.Struct?)
 ---@field _CAN_PED_DROP_WEAPON_GUID fun(ped: romevi.native.Entity, guid: romevi.native.Entity)
 ---@field _CAN_PED_EQUIP_WEAPON_GUID fun(ped: romevi.native.Entity, guid: romevi.native.Entity)

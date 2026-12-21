@@ -369,7 +369,8 @@ pub struct Native {
     /// The source's own word for how the name is known.
     pub confidence: String,
     pub aliases: Vec<String>,
-    /// Why it never runs (`crash`: it crashes the game; `unnamed`), or none.
+    /// Why a resource's call never runs (`crash`: it crashes the game; `framework`: only ROME
+    /// VI's framework calls it; `unnamed`), or none.
     pub refused: Option<String>,
     /// The least or most value a resource may give its limited parameters, a sentence each, for
     /// the natives that have one (`romevi_natives::all_limits`).

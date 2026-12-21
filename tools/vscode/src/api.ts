@@ -128,7 +128,7 @@ export interface Native {
   returns: string;
   confidence: string;
   aliases: string[];
-  refused: 'crash' | 'unnamed' | null;
+  refused: 'crash' | 'framework' | 'unnamed' | null;
   fully_documented: boolean;
   docs_page: string;
   examples: Example[];

@@ -65,6 +65,8 @@ pub fn read(root: &Path) -> anyhow::Result<Natives> {
         .map(|native| {
             let refused = if native.denied {
                 Some("crash".to_owned())
+            } else if native.framework_only && native.named() {
+                Some("framework".to_owned())
             } else if !native.named() {
                 Some("unnamed".to_owned())
             } else {
