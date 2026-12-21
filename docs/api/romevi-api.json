@@ -74378,8 +74378,8 @@
             "type": "int"
           },
           {
-            "name": "any2",
-            "type": "Any"
+            "name": "outCost",
+            "type": "Any*"
           },
           {
             "name": "i3",
@@ -74470,8 +74470,8 @@
             "type": "int"
           },
           {
-            "name": "any2",
-            "type": "Any"
+            "name": "outInfo",
+            "type": "Any*"
           },
           {
             "name": "unused3",
@@ -88570,7 +88570,7 @@
           },
           {
             "name": "outInfo",
-            "type": "Any"
+            "type": "Any*"
           }
         ],
         "returns": "BOOL",
@@ -105328,11 +105328,11 @@
           },
           {
             "name": "outCoords",
-            "type": "Any"
+            "type": "Vector3*"
           },
           {
             "name": "outDirection",
-            "type": "Any"
+            "type": "Vector3*"
           }
         ],
         "returns": "void",
@@ -145502,7 +145502,7 @@
           },
           {
             "name": "outData",
-            "type": "Any"
+            "type": "Any*"
           }
         ],
         "returns": "BOOL",
@@ -146026,7 +146026,7 @@
           },
           {
             "name": "outInfo",
-            "type": "Any"
+            "type": "Any*"
           }
         ],
         "returns": "BOOL",
@@ -170781,8 +170781,8 @@
             "type": "Vector3*"
           },
           {
-            "name": "any3",
-            "type": "Any"
+            "name": "outDirection",
+            "type": "Vector3*"
           }
         ],
         "returns": "BOOL",

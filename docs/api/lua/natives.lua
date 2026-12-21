@@ -13395,12 +13395,12 @@ function Native_Itemdatabase._ITEMDATABASE_GET_ITEM_SET_ENTRIES(i0, i1, i2) end
 ---_ITEMDATABASE_GET_ITEM_SHOP_COST `0xD69755B93B2427DE`. Name known: vise:proposed. [Reference](docs/natives/ITEMDATABASE.md)
 ---@param key integer|string Hash
 ---@param index integer int
----@param any2 number|boolean|romevi.native.Handle Any
+---@param outCost romevi.native.Out|romevi.native.Struct? Any*
 ---@param i3 integer int
 ---@param i4 integer int
 ---@param i5 integer int
 ---@return boolean # BOOL
-function Native_Itemdatabase._ITEMDATABASE_GET_ITEM_SHOP_COST(key, index, any2, i3, i4, i5) end
+function Native_Itemdatabase._ITEMDATABASE_GET_ITEM_SHOP_COST(key, index, outCost, i3, i4, i5) end
 
 ---_ITEMDATABASE_GET_ITEM_SHOP_MODIFIER_INFO `0xF84A314BE7F31CCE`. Name known: traced. [Reference](docs/natives/ITEMDATABASE.md)
 ---@param i0 integer int
@@ -13420,10 +13420,10 @@ function Native_Itemdatabase._ITEMDATABASE_GET_ITEM_SHOP_OVERRIDES_COUNT(key, un
 ---A resource may not give `index` less than 0: the game only checks that the index is not too high, and reads before or far past its array for a negative one.
 ---@param key integer|string Hash
 ---@param index integer int
----@param any2 number|boolean|romevi.native.Handle Any
+---@param outInfo romevi.native.Out|romevi.native.Struct? Any*
 ---@param unused3 integer int
 ---@return boolean # BOOL
-function Native_Itemdatabase._ITEMDATABASE_GET_ITEM_SHOP_OVERRIDE_INFO(key, index, any2, unused3) end
+function Native_Itemdatabase._ITEMDATABASE_GET_ITEM_SHOP_OVERRIDE_INFO(key, index, outInfo, unused3) end
 
 ---_ITEMDATABASE_GET_ITEM_SOURCE_LIST `0x8BFBFDE2CEE11699`. Name known: traced. [Reference](docs/natives/ITEMDATABASE.md)
 ---@param i0 integer int
@@ -13576,10 +13576,10 @@ function Native_Itemdatabase._ITEMDATABASE_RELEASE_ITEM_COLLECTION(collectionId)
 ---@field _ITEMDATABASE_GET_ITEM_PATHSET fun(key: integer|string, i1: integer, unused2: integer)
 ---@field _ITEMDATABASE_GET_ITEM_PRICE_MODIFIERS fun(key: integer|string, outData: romevi.native.Out|romevi.native.Struct?, unused2: integer)
 ---@field _ITEMDATABASE_GET_ITEM_SET_ENTRIES fun(i0: integer, i1: integer, i2: integer)
----@field _ITEMDATABASE_GET_ITEM_SHOP_COST fun(key: integer|string, index: integer, any2: number|boolean|romevi.native.Handle, i3: integer, i4: integer, i5: integer)
+---@field _ITEMDATABASE_GET_ITEM_SHOP_COST fun(key: integer|string, index: integer, outCost: romevi.native.Out|romevi.native.Struct?, i3: integer, i4: integer, i5: integer)
 ---@field _ITEMDATABASE_GET_ITEM_SHOP_MODIFIER_INFO fun(i0: integer, outData: romevi.native.Out|romevi.native.Struct?, unused2: integer)
 ---@field _ITEMDATABASE_GET_ITEM_SHOP_OVERRIDES_COUNT fun(key: integer|string, unused1: integer)
----@field _ITEMDATABASE_GET_ITEM_SHOP_OVERRIDE_INFO fun(key: integer|string, index: integer, any2: number|boolean|romevi.native.Handle, unused3: integer)
+---@field _ITEMDATABASE_GET_ITEM_SHOP_OVERRIDE_INFO fun(key: integer|string, index: integer, outInfo: romevi.native.Out|romevi.native.Struct?, unused3: integer)
 ---@field _ITEMDATABASE_GET_ITEM_SOURCE_LIST fun(i0: integer, outData: romevi.native.Out|romevi.native.Struct?, unused2: integer)
 ---@field _ITEMDATABASE_GET_ITEM_SOURCE_RULES fun(i0: integer, outData: romevi.native.Out|romevi.native.Struct?, unused2: integer)
 ---@field _ITEMDATABASE_GET_ITEM_TINT_INDEX fun(tint: integer|string, i1: integer)
@@ -17184,7 +17184,7 @@ function Native_Misc._GET_SCRIPT_AREA_FROM_NAME_HASH(nameHash) end
 
 ---_GET_SCRIPT_AREA_INFO `0x709FD3E754324D2A`. Name known: vise:proposed. [Reference](docs/natives/MISC.md)
 ---@param scriptArea integer int
----@param outInfo number|boolean|romevi.native.Handle Any
+---@param outInfo romevi.native.Out|romevi.native.Struct? Any*
 ---@return boolean # BOOL
 function Native_Misc._GET_SCRIPT_AREA_INFO(scriptArea, outInfo) end
 
@@ -19442,7 +19442,7 @@ function Native_Misc._ZERO_CONTENT_COLLECTION_ITEM_FLAGS(collection) end
 ---@field _GET_SCRIPT_AREAS_ENTITY_IS_IN fun(i0: integer, entity: romevi.native.Entity, i2: integer, outAreas: romevi.native.Out|romevi.native.Struct?)
 ---@field _GET_SCRIPT_AREA_DISPLAY_HASH fun(scriptArea: integer)
 ---@field _GET_SCRIPT_AREA_FROM_NAME_HASH fun(nameHash: integer)
----@field _GET_SCRIPT_AREA_INFO fun(scriptArea: integer, outInfo: number|boolean|romevi.native.Handle)
+---@field _GET_SCRIPT_AREA_INFO fun(scriptArea: integer, outInfo: romevi.native.Out|romevi.native.Struct?)
 ---@field _GET_SCRIPT_AREA_LINKED_TO_MAP_STATE fun(scriptArea: integer)
 ---@field _GET_SCRIPT_AREA_MEMBER_IDS fun(scriptArea: integer, outIds: romevi.native.Out|romevi.native.Struct?)
 ---@field _GET_SCRIPT_AREA_NAME_HASH fun(scriptArea: integer)
@@ -22415,8 +22415,8 @@ function Native_Path._SET_VALUE_OF_GPS_SETTING(setting, value) end
 ---_SIMULATED_ROUTE_GET_COORD_AND_DIRECTION `0xC192853F65E4A3DC`. Name known: vise:proposed. [Reference](docs/natives/PATH.md)
 ---@param route integer int
 ---@param f1 number float
----@param outCoords number|boolean|romevi.native.Handle Any
----@param outDirection number|boolean|romevi.native.Handle Any
+---@param outCoords romevi.native.Out|romevi.native.Struct? Vector3*
+---@param outDirection romevi.native.Out|romevi.native.Struct? Vector3*
 function Native_Path._SIMULATED_ROUTE_GET_COORD_AND_DIRECTION(route, f1, outCoords, outDirection) end
 
 ---_START_SCRIPTED_GPS_ROUTE `0x4099BB3CF947ADCE`. Name known: traced. [Reference](docs/natives/PATH.md)
@@ -22463,7 +22463,7 @@ function Native_Path._SYNC_SET_JUNCTION_ALL_LIGHTS_RED(junction, durationMs) end
 ---@field _NAVMESH_SWAP_IS_LOADED_AT_COORDS fun(any0: number|boolean|romevi.native.Handle, coords: Vector3)
 ---@field _REMOVE_NAVMESH_BLOCKING_AREA fun(area: integer)
 ---@field _SET_VALUE_OF_GPS_SETTING fun(setting: integer, value: integer)
----@field _SIMULATED_ROUTE_GET_COORD_AND_DIRECTION fun(route: integer, f1: number, outCoords: number|boolean|romevi.native.Handle, outDirection: number|boolean|romevi.native.Handle)
+---@field _SIMULATED_ROUTE_GET_COORD_AND_DIRECTION fun(route: integer, f1: number, outCoords: romevi.native.Out|romevi.native.Struct?, outDirection: romevi.native.Out|romevi.native.Struct?)
 ---@field _START_SCRIPTED_GPS_ROUTE fun(ref0: romevi.native.Out|romevi.native.Struct?)
 ---@field _STOP_ROAD_TRAFFIC_AT_JUNCTION_FOR_TIME fun(junction: integer, durationMs: integer)
 ---@field _STOP_ROUTE_IN_GPS_SLOT fun(slot: integer)
@@ -33795,7 +33795,7 @@ function Native_Player._TRIGGER_PLAYER_STORED_VEHICLE_REQUEST(any0) end
 
 ---_TRY_GET_DATA_FOR_LOCATION `0xDEDAFF13C9A5FF1F`. Name known: vise:proposed. [Reference](docs/natives/PLAYER.md)
 ---@param location integer int
----@param outData number|boolean|romevi.native.Handle Any
+---@param outData romevi.native.Out|romevi.native.Struct? Any*
 ---@return boolean # BOOL
 function Native_Player._TRY_GET_DATA_FOR_LOCATION(location, outData) end
 
@@ -33926,7 +33926,7 @@ function Native_Player._TRY_GET_LOCATION_CATEGORY(location, outCategory) end
 ---_TRY_GET_LOCATION_DISPLAY_INFO `0x6C86541175C8A400`. Name known: vise:proposed. [Reference](docs/natives/PLAYER.md)
 ---@param location integer int
 ---@param i1 integer int
----@param outInfo number|boolean|romevi.native.Handle Any
+---@param outInfo romevi.native.Out|romevi.native.Struct? Any*
 ---@return boolean # BOOL
 function Native_Player._TRY_GET_LOCATION_DISPLAY_INFO(location, i1, outInfo) end
 
@@ -34708,7 +34708,7 @@ function Native_Player._UPDATE_PLAYER_INTERACTIVE_FOCUS_PRESET_WITH_HEADING(play
 ---@field _SWITCH_STORY_PARTNER_STATE fun(state: integer)
 ---@field _TOGGLE_GAME_MODE_STATE fun(toggle: boolean)
 ---@field _TRIGGER_PLAYER_STORED_VEHICLE_REQUEST fun(any0: romevi.native.Out|romevi.native.Struct?)
----@field _TRY_GET_DATA_FOR_LOCATION fun(location: integer, outData: number|boolean|romevi.native.Handle)
+---@field _TRY_GET_DATA_FOR_LOCATION fun(location: integer, outData: romevi.native.Out|romevi.native.Struct?)
 ---@field _TRY_GET_INSTANCE_ATTRIBUTE_BITSET fun(location: integer, instance: integer, attribute: integer, outValue: romevi.native.Out|romevi.native.Struct?)
 ---@field _TRY_GET_INSTANCE_ATTRIBUTE_BOOL fun(location: integer, instance: integer, attribute: integer, outValue: romevi.native.Out|romevi.native.Struct?)
 ---@field _TRY_GET_INSTANCE_ATTRIBUTE_FLOAT fun(location: integer, instance: integer, attribute: integer, outValue: romevi.native.Out|romevi.native.Struct?)
@@ -34726,7 +34726,7 @@ function Native_Player._UPDATE_PLAYER_INTERACTIVE_FOCUS_PRESET_WITH_HEADING(play
 ---@field _TRY_GET_LOCATION_ATTRIBUTE_VECTOR fun(location: integer, attribute: integer, outValue: romevi.native.Out|romevi.native.Struct?)
 ---@field _TRY_GET_LOCATION_AT_INDEX fun(index: integer, location: romevi.native.Out|romevi.native.Struct?)
 ---@field _TRY_GET_LOCATION_CATEGORY fun(location: integer, outCategory: romevi.native.Out|romevi.native.Struct?)
----@field _TRY_GET_LOCATION_DISPLAY_INFO fun(location: integer, i1: integer, outInfo: number|boolean|romevi.native.Handle)
+---@field _TRY_GET_LOCATION_DISPLAY_INFO fun(location: integer, i1: integer, outInfo: romevi.native.Out|romevi.native.Struct?)
 ---@field _TRY_GET_LOCATION_FLAGS fun(location: integer, outFlags: romevi.native.Out|romevi.native.Struct?)
 ---@field _TRY_GET_LOCATION_LINK_FROM_AT_INDEX fun(location: integer, linkType: integer, index: integer, outLink: romevi.native.Out|romevi.native.Struct?)
 ---@field _TRY_GET_LOCATION_LINK_TO_AT_INDEX fun(location: integer, linkType: integer, index: integer, outLink: romevi.native.Out|romevi.native.Struct?)
@@ -41357,9 +41357,9 @@ function Native_Task._GET_PED_USING_SCENARIO_POINT(scenarioPoint) end
 ---@param route integer int
 ---@param f1 number float
 ---@param outCoords romevi.native.Out|romevi.native.Struct? Vector3*
----@param any3 number|boolean|romevi.native.Handle Any
+---@param outDirection romevi.native.Out|romevi.native.Struct? Vector3*
 ---@return boolean # BOOL
-function Native_Task._GET_POSITION_ALONG_ROUTE(route, f1, outCoords, any3) end
+function Native_Task._GET_POSITION_ALONG_ROUTE(route, f1, outCoords, outDirection) end
 
 ---_GET_SCENARIO_BLOCKING_AREA_VOLUME `0x4BB3B03E90B90753`. Name known: traced. [Reference](docs/natives/TASK.md)
 ---
@@ -43141,7 +43141,7 @@ function Native_Task._WAYPOINT_RECORDING_SET_TASK_FLAG(ped, toggle) end
 ---@field _GET_PED_ARREST_TARGET fun(ped: romevi.native.Entity)
 ---@field _GET_PED_RIDING_VEHICLE fun(ped: romevi.native.Entity, b1: boolean)
 ---@field _GET_PED_USING_SCENARIO_POINT fun(scenarioPoint: romevi.native.Entity)
----@field _GET_POSITION_ALONG_ROUTE fun(route: integer, f1: number, outCoords: romevi.native.Out|romevi.native.Struct?, any3: number|boolean|romevi.native.Handle)
+---@field _GET_POSITION_ALONG_ROUTE fun(route: integer, f1: number, outCoords: romevi.native.Out|romevi.native.Struct?, outDirection: romevi.native.Out|romevi.native.Struct?)
 ---@field _GET_SCENARIO_BLOCKING_AREA_VOLUME fun(blockingArea: integer)
 ---@field _GET_SCENARIO_OVERRIDE_HASH fun(scenarioPoint: romevi.native.Entity)
 ---@field _GET_SCENARIO_OVERRIDE_ROTATION fun(entity: romevi.native.Entity, outRotation: romevi.native.Out|romevi.native.Struct?)

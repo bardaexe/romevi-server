@@ -6439,7 +6439,7 @@ B5861D31A27F7772				inventoryId:int,eInventoryItem:Hash,slotId:int,i3:int,any4:A
 4FB74118B6329EAD				model:Hash64,outItemKeys:Any*	deny
 C2CD1FDE5F355294				model:Hash64,part:int	
 464CBA94B8F82BF2				model:Hash64	
-D69755B93B2427DE				key:Hash,index:int,any2:Any,i3:int,i4:int,i5:int	
+D69755B93B2427DE				key:Hash,index:int,outCost:Any*,i3:int,i4:int,i5:int	
 0D1C6CB33404B6AE				incidentId:int,outInfo:Any*,anyIncidentState:BOOL	
 CF65B110D1B61FD3				callback:Any*	
 2979BE146454AA8E				callback:Any*	
@@ -6462,7 +6462,7 @@ B328887994A50698				string:ScriptString
 1738B5FC246D29A8				string:ScriptString	
 B89BD7319094ADD8				string:ScriptString	
 7C18D4585F0BA630				locationSlot:Hash64	
-709FD3E754324D2A				scriptArea:int,outInfo:Any	
+709FD3E754324D2A				scriptArea:int,outInfo:Any*	
 57DDE4CA53308CAD				string:ScriptString	
 355B7C1AFF13C265				string:ScriptString	
 71824647B793C743				string:ScriptString	
@@ -6484,7 +6484,7 @@ E303B820846F6E53				location:int,outInfo:Any*	deny
 086F87AEE620131E				item:Hash64	
 38DF8677F06E106C				kit:int,coords:Vector3,vec2:Vector3,b3:BOOL,cancelToken:Any,taskTypeToken:int	
 D43C85B2C1B32EA3				any0:Any,coords:Vector3	
-C192853F65E4A3DC				route:int,f1:float,outCoords:Any,outDirection:Any	
+C192853F65E4A3DC				route:int,f1:float,outCoords:Vector3*,outDirection:Vector3*	
 2871A7B6560A108E				populationSet:Hash,coords:Vector3,heading:float,b3:BOOL,b4:BOOL,b5:BOOL,any6:Any,b7:BOOL,f8:float,any9:Any,taskTypeToken:int	
 CF902F3C2A90438D				dataItem:int,coords:Vector3,heading:float,b3:BOOL,b4:BOOL,b5:BOOL,any6:Any,b7:BOOL,f8:float,any9:Any,taskTypeToken:int	
 9C41AE345C272F36				request:Any,i1:int	
@@ -6500,8 +6500,8 @@ EEDC4C8A4BC07989				player:int,any1:Any,i2:int
 E41ABC868C0EEA17				model:Hash64	
 F2713A2FA9ED06EC				outfit:int	
 D27A4E61E75152D3				action:int,profile:Any*	
-DEDAFF13C9A5FF1F				location:int,outData:Any	
-6C86541175C8A400				location:int,i1:int,outInfo:Any	
+DEDAFF13C9A5FF1F				location:int,outData:Any*	
+6C86541175C8A400				location:int,i1:int,outInfo:Any*	
 5FA7F3EA1E9AB816				model:Hash64	
 8D383C0A47FA2ECC				coords:Vector3,i1:int,cancelToken:Any,taskTypeToken:int	
 B43C52820BB931FC				eventGroup:int,eventIndex:int,argStruct:Any,argStructSize:int	
@@ -6520,7 +6520,7 @@ E42A08FE3A4C3E6A				guid:Any*
 A60E381EC1A27E66				guid:Any*,key:Hash64	
 7C6958A17E7DE0FA				assetName:Hash,cancelToken:Any,taskTypeToken:int	
 7719EC1FF42C12B8				iplKey:Any	
-996762451A138FFA				route:int,f1:float,outCoords:Vector3*,any3:Any	
+996762451A138FFA				route:int,f1:float,outCoords:Vector3*,outDirection:Vector3*	
 99E3B31A96BBCDB7				coords:Vector3,floats1:Hash64,i2:int	
 CBEFB608075B7A5B				textureDict:Any	
 E8AC2129CAFCF569				request:Hash64,i1:int	
@@ -6615,7 +6615,7 @@ DD43AF1BE485C025				i0:int,outRopes:Any*	deny
 9F47B86CD5A28148				textureName:Any*,dict:Hash,x:float,y:float,width:float,height:float,rotation:float,r:int,g:int,b:int,a:int,f11:float,f12:float,f13:float,f14:float	
 D081442414BA38CE				item:int,any1:Any	
 E977B07BE268D581				clip:Hash,any1:Any,i2:int,i3:int,f4:float,i5:int,i6:int,i7:int,vec8:Vector3,vec9:Vector3,f10:float,f11:float,i12:int,i13:int,f14:float,f15:float,f16:float,b17:BOOL	
-F1F90ECDD790EABF				key:Hash,index:int,any2:Any,unused3:int	
+F1F90ECDD790EABF				key:Hash,index:int,outInfo:Any*,unused3:int	
 FFE079C8E451C6C2				i0:int,any1:Any*,unused2:int	deny
 22A0B8AD97FCFB23				textureDict:Any	
 4EEB383E9AF1CFD9				group:Hash64	

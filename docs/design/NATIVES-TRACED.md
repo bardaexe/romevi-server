@@ -2653,6 +2653,32 @@ does go to the area store (`+0x2082C70` then `+0x4F93D60` kind 0x9C, or `+0x5200
 `scriptArea` stays; `_CLEAR_DIALOGUE_HISTORY.i0` reaches `+0x2AA7230`, not the lookup above (not
 read further); `INTERRUPT_CONVERSATION.i0` (cells passed on the stack, not followed).
 
+### Batch 50: out structs the game wrote through a one-cell `Any`
+
+Read statically on build 1.0.2.1; nothing was run in the game (probe `natives-probes/53-out-structs`).
+Each cell was a one-cell `Any`: the game wrote its result to the number a resource gave, which the
+call layer cuts to 32 bits where nothing is mapped, so every call ended the game. As pointers the
+call layer gives each a buffer of its own. Accesses from `verify_outs.py` (depth 6) unless said.
+
+| Native | Parameter | Evidence |
+|---|---|---|
+| `_SIMULATED_ROUTE_GET_COORD_AND_DIRECTION` | `outCoords`, `outDirection` (`Any` -> `Vector3*`) | `+0x447E680` keeps both pointers in a closure for `+0x29509D0` (read by hand): 16-byte aligned stores (`vmovaps`) of a route point and of the direction from `+0xE4FDC0`, nothing when the route has fewer than two points |
+| `_GET_POSITION_ALONG_ROUTE` | `outDirection` (was `any3:Any`, now `Vector3*`) | `+0x4AAE630` hands cell 3 to `+0x55B0E10` as its 7th argument: zeroed, then a 16-byte store of the segment's direction turned by a fixed angle with z = 0 (`vmovaps`). The name is inferred from that and from the native above |
+| `_GET_SCRIPT_AREA_INFO` | `outInfo` (`Any` -> `Any*`) | writes 46 bytes from offset 0 (a 16-byte `vmovaps` first, so the buffer must be 16-aligned: it is) |
+| `_TRY_GET_DATA_FOR_LOCATION` | `outData` (`Any` -> `Any*`) | writes 16 bytes from offset 0 |
+| `_TRY_GET_LOCATION_DISPLAY_INFO` | `outInfo` (`Any` -> `Any*`) | writes 24 bytes from offset 0; two indirect calls get the pointer (not followed; a buffer holds 512 bytes) |
+| `_ITEMDATABASE_GET_ITEM_SHOP_COST` | `outCost` (was `any2:Any`, now `Any*`) | `+0x1906B90`/`+0x1907000` write 32 bytes from offset 0 (qwords at 0, 16, 24, a dword at 8). The name is inferred from the native's name |
+| `_ITEMDATABASE_GET_ITEM_SHOP_OVERRIDE_INFO` | `outInfo` (was `any2:Any`, now `Any*`) | `+0x3E9B9E0` writes 24 bytes from offset 0. The name is inferred from the native's name |
+
+Read and left (the rest of `anyarr.py`'s hits, followed with `verify_outs.py`): no access through
+the cell for `_GET_SCRIPT_TYPE_FROM_ID.scriptId`, `_GET_ALL_ENTITIES_WITH_TAG.any1`,
+`_SYNC_GET_DATA_AS_OBJECT_OF_TYPE.any1` (compared as a key in a map, `+0xC2766D`),
+`_CHECK_LOOT_TABLE_FOR_ENTITY.any0`, the five cancel tokens and `_REGISTER_REPLICATED_OBJECT_ASYNC.any3`
+(kept by value); `anyarr.py`'s hits there are registers reused. `_EVENTS_UI_NOTIFY_FIELD_CHANGED_BY_HASH.any1`,
+`_INVOKE_SCRIPT_THREAD_METHOD.any2`, `_START_NEW_SCRIPT_WITH_DELEGATE.any1`,
+`_INVENTORY_TRANSFER_ITEM.any3` and `_REPORT_PED_CRIME_WITH_ID.any2` go past the depth or into a
+kept copy: not settled.
+
 ## Pool handles
 
 Static reading of build 1.0.2.1 (the pool scan of 2026-12-20). Not yet confirmed in the game:
