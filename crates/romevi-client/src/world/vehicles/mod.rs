@@ -32,6 +32,8 @@
 //!   car stands still and empty (`looks`).
 //! - **Radios.** Each copy plays the station the server decided for it; at the wheel, the station
 //!   the player tunes is said (`vehicle.radio`). See `radio`.
+//! - **Emergency vehicles.** Traffic here gives way to the copy of a vehicle a resource made an
+//!   emergency vehicle, through the game's own flag, kept on each new copy. See `emergency`.
 //! - **Natives.** A resource's native call naming a shared vehicle reaches this game's copy
 //!   (`crate::world::registry::vehicle`), so `_SET_ENTITY_GHOSTED` and the like work on it.
 
@@ -40,6 +42,7 @@ mod body;
 mod controls;
 mod copies;
 mod craft;
+mod emergency;
 mod flight;
 mod follow;
 mod lights;
@@ -54,6 +57,8 @@ mod tick;
 mod track;
 mod turn;
 
+#[cfg(test)]
+mod emergency_tests;
 #[cfg(test)]
 mod flight_tests;
 #[cfg(test)]

@@ -201,6 +201,8 @@ pub mod state;
 /// `speed`, absent when it is 30), and bucket 0's sky may be a resource's.
 /// Protocol 27: a player's armour is the server's, as their health is: the order `damage`
 /// carries the armour left after the hit ([`order::Damage`]'s `armour`), and the game sets it.
+/// Protocol 27: a vehicle's detail carries a byte of flags after its radio
+/// ([`entity::vehicle_flag`]: an emergency vehicle that traffic gives way to).
 /// Only a game and a server that are both 26 talk.
 pub const VERSION: &str = "26";
 pub mod datagram;

@@ -29,6 +29,15 @@ you have stops working, but an armoured player or ped now loses less health to t
 | [`ped:GetArmour`](ref:method/Ped:GetArmour) | Hits lower it, and a death takes it (before, hits left it alone) | Nothing |
 | [`Ped.OnDamaged`](ref:hook/Ped.OnDamaged) | [`PedHit`](ref:shape/PedHit) has `armourDamage` and `armour`; `damage` is the health taken | Read them where you show or log a ped's damage |
 
+### Emergency vehicles
+
+Emergency vehicles. A resource can mark a shared vehicle as one the game's traffic gives way to,
+in every player's game. Nothing renamed; nothing you have stops working.
+
+| Where | What is new | What you do |
+| --- | --- | --- |
+| [`vehicle:SetEmergency`](ref:method/Vehicle:SetEmergency), [`vehicle:IsEmergency`](ref:method/Vehicle:IsEmergency) | New: traffic pulls over or stops for the vehicle as for a car with its siren on, kept by the server | Nothing, unless you want it ([Emergency vehicles](vehicles.md#emergency-vehicles)) |
+
 ## What protocol 26 adds
 
 The main world's weather and time, when the server's owner allows it. With

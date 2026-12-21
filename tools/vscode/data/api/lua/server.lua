@@ -9310,6 +9310,42 @@ function Vehicle_methods:GetRadioStation() end
 ---@return reason?
 function Vehicle_methods:SetRadioStation(station) end
 
+---Whether it is an emergency vehicle, that traffic gives way to.
+---
+---**Say whether the car you sit in is an emergency vehicle**
+---```lua
+---Command.Register('isemergency', function(player)
+---    if not player then return end
+---    local vehicle = player:GetVehicle()
+---    if not vehicle then return end
+---    player:Notify('Emergency: ' .. tostring(vehicle:IsEmergency()))
+---end)
+---```
+---@return boolean
+function Vehicle_methods:IsEmergency() end
+
+---Makes it an emergency vehicle, that traffic gives way to, or an ordinary one.
+---
+---In every player's game, the game's own traffic pulls over or stops for an emergency vehicle as it
+---does for a car with its siren on, whether or not its siren sounds: give it lights and a siren
+---yourself if you want them seen and heard. The server keeps it: players who join later, a vehicle
+---made again in a player's game and one that changes hands keep giving way, until `false` or the
+---vehicle is gone. Its radio, siren and lights stay as they are.
+---
+---**Make traffic give way to the car you sit in, or stop**
+---```lua
+---Command.Register('emergency', function(player)
+---    if not player then return end
+---    local vehicle = player:GetVehicle()
+---    if not vehicle then return end
+---    vehicle:SetEmergency(not vehicle:IsEmergency())
+---end)
+---```
+---@param on boolean
+---@return boolean
+---@return reason?
+function Vehicle_methods:SetEmergency(on) end
+
 ---Wrecks it; it stays in the world as a wreck.
 ---
 ---**Wreck a new vehicle**

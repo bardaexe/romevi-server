@@ -925,6 +925,8 @@ it.
 | `vehicle:SetLocked(locked)` | `boolean` | Locks or unlocks it: a locked vehicle's seats are refused to anyone outside. |
 | `vehicle:GetRadioStation()` | `integer\|'off'\|'server'\|nil` | The station its radio plays; nil when nothing is known. |
 | `vehicle:SetRadioStation(station)` | `boolean, reason?` | Tunes it for every game near: a station's name or hash, `'off'`, `'server'` (the server's own station), or nil. |
+| `vehicle:IsEmergency()` | `boolean` | Whether traffic gives way to it. |
+| `vehicle:SetEmergency(on)` | `boolean, reason?` | Makes it an emergency vehicle: every game's traffic pulls over for it as for a car with its siren on, kept by the server (in its detail, protocol 26) for late joiners and new copies. **New.** |
 | `vehicle:Destroy()` | `boolean` | Wrecks it; it stays in the world as a wreck. |
 | `vehicle:IsDestroyed()` | `boolean` | Whether it is a wreck. |
 | `vehicle:GetOccupant(seat)` | `Player\|Ped\|nil` | Who sits in a seat. |

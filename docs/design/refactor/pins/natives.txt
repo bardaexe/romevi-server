@@ -189,6 +189,7 @@ src/world/vehicles/body.rs::parked: GET_PED_IN_VEHICLE_SEAT/2
 src/world/vehicles/body.rs::place: SET_ENTITY_VELOCITY/2
 src/world/vehicles/body.rs::take_up: SET_VEHICLE_ENGINE_HEALTH/2 SET_VEHICLE_BODY_HEALTH/2 SET_VEHICLE_ENGINE_ON/4
 src/world/vehicles/body.rs::wreck: SET_ENTITY_INVINCIBLE/2 EXPLODE_VEHICLE/3
+src/world/vehicles/emergency.rs::write: SET_VEHICLE_ACT_AS_IF_HAS_SIREN_ON/2
 src/world/vehicles/flight.rs::observe: GET_ENTITY_COORDS/2
 src/world/vehicles/follow.rs::air: SET_ENTITY_ANGULAR_VELOCITY/2
 src/world/vehicles/follow.rs::craft: IS_THIS_MODEL_A_HELI IS_THIS_MODEL_A_PLANE IS_THIS_MODEL_A_BOAT _IS_THIS_MODEL_A_JETSKI

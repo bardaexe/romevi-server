@@ -230,6 +230,32 @@ Command.Register('serverradio', function(player)
 end)
 ```
 
+## Emergency vehicles
+
+An emergency vehicle is one the game's traffic gives way to: in every player's game, the cars
+the game drives pull over or stop for it as they do for a car with its siren on. It needs no
+siren, lights or horn, and marking a car does not give it any: a police car's own siren and
+lights work as usual, and the driver switches them with the game's controls.
+
+| Call | Returns | Meaning |
+| --- | --- | --- |
+| [`vehicle:IsEmergency()`](ref:method/Vehicle:IsEmergency) | `boolean` | Whether traffic gives way to it. |
+| [`vehicle:SetEmergency(on)`](ref:method/Vehicle:SetEmergency) | `boolean, reason?` | Makes it an emergency vehicle (`true`) or an ordinary one (`false`). |
+
+The server keeps the mark, as it keeps a lock or a radio station: players who join later see
+traffic give way too, and so does a player whose game makes the car again (after it was out of
+range) or who starts driving it. The mark lasts until `false` or until the vehicle is gone; it
+does not end when the driver gets out. It changes only how other traffic drives; players' own
+cars are not moved.
+
+```lua
+Vehicle.OnEntered(function(vehicle, player, seat)
+    if seat == -1 and player:GetTeam() == 'police' then
+        vehicle:SetEmergency(true)
+    end
+end)
+```
+
 ## Refusing a seat or a car
 
 Two hooks ask: a handler that returns `false` refuses, and any other result allows. One refusal
