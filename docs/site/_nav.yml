@@ -82,6 +82,7 @@
       pages:
         - developers/example-game-mode.md
         - developers/debugging.md
+        - developers/ai-dev-server.md
         - developers/security.md
         - developers/discord-presence.md
         - developers/telemetry.md

@@ -26,6 +26,15 @@ If the MCP is not connected, ask the user to add it
 (`claude mcp add --transport http romevi https://api.romevi.net/mcp`) or read the same pages at
 `https://docs.romevi.net`.
 
+## Try it on a development server
+
+When the `romevi-server` MCP server is connected (the guide "Driving a dev server from an AI
+assistant"), it runs the user's development server: after a change, call `resource` with
+`restart` and the resource's name, then read the answer and `server_log` (`problems`, or `filter`
+with the resource's name) for errors before saying it works. `server_command` types any console
+line, `players` and `resources` list what is there. It sees only the server: what runs in a
+player's game still needs testing in the game.
+
 <!-- rules:begin -->
 ## The rules
 
