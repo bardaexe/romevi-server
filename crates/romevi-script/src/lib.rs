@@ -38,6 +38,9 @@ pub use runtime::{
     WeaponVariant,
 };
 use sandbox::{failure, lex, output, pattern};
+// The state a resource runs in, for the crate's own tests (speed, limits) only.
+#[doc(hidden)]
+pub use sandbox::Sandbox;
 pub use spec::{CommandOption, CommandParam, CommandSpec, ParamKind, Parsed};
 
 /// A value as a script sees it: JSON's `null` (and Rust's `None`) is `nil`, at any depth, never
