@@ -53,7 +53,7 @@ server hands them to the hooks, and they stay.
 | Orders | `romevi-session/src/order/`; in the game `romevi-client/src/world/spawn/`, `natives/` | The orders `spawn` (answered with a one-time token in `ToServer::Spawned`), `teleport`, and natives the server runs in a game, with answers |
 | Motion checks | `romevi-server/src/world/motion.rs` | A move faster than `MAX_SPEED` or outside the height range is not stored. `INTEREST_RADIUS` (96 m): farther players are listed without motion |
 | Health and wanted level | `romevi-server/src/world/fights/standing.rs` (`Standing`) | Kept by the server from each game's own report |
-| Clock and weather | `romevi-server/src/world/service.rs` (`Service::order`) | The server's clock and weather, sent as the order `world` when a stream opens and every minute |
+| Clock and weather | `romevi-server/src/world/service.rs` (`Service::order_in`), `world/routing.rs` | The player's bucket's clock (time, speed, stopped or running) and weather, sent as the order `world` when a stream opens, every minute and when it changes; bucket 0's are the server's unless the owner's `resources_set_weather_time` lets resources set them |
 
 Findings that matter for this page:
 
@@ -109,7 +109,7 @@ movement.
 | NPCs and objects a resource creates | The nearest player's game (an object with no physics: nobody) | Registry entry and id; assigns the simulator; relays state; holds health |
 | Streets (ambient pedestrians and traffic) | Shared: one game simulates each, like any entity (phase 5) | Sets the population; registry for what is shared |
 | Police | Off (the owner's `police` switch on: each game's own, not shared) | Nothing; wanted level is the resources' business |
-| Clock and weather | Nobody | Holds both; every game applies them |
+| Clock and weather | Nobody | Holds both per routing bucket (bucket 0's the server's own, or a resource's when the owner allows it); every game applies its bucket's |
 | Legacy client scripts' entities | The game that made them | Nothing: only that player sees them, they are never shared |
 
 ### 3.1 Players
@@ -237,7 +237,13 @@ server removes it for all. Map props (lamp posts, fences) are not shared.
 ### 3.9 Clock and weather
 
 The game applies the order `world`, which already arrives, and holds its clock and weather to the
-server's. Resources get calls to set the time, its speed and the weather.
+server's: its clock paused and set every frame from the order's time, age and speed, its weather
+set every second (every 100 ms during a change). Resources set a bucket's time, its clock's
+speed (protocol 27), whether it stands still and its weather (`Bucket`). The main world's
+(bucket 0's) are the server's clock (30 times real time, kept in the world file) and
+`world_weather`, unless the owner turns `resources_set_weather_time` on: then resources set them
+as any bucket's, starting from the server's; off again, bucket 0 is the server's at once. A sky a
+resource set is not saved (3.10).
 
 ### 3.10 Saving across restarts
 
