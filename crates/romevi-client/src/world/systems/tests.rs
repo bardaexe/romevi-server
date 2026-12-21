@@ -246,3 +246,37 @@ fn what_was_changed_is_kept_per_character() {
     );
     assert_eq!(body::NO_DRAIN, 0.0);
 }
+
+#[test]
+fn every_prompt_is_a_game_system_that_is_on_by_default() {
+    use super::prompts::{PROMPTS, switch_argument};
+    let mut seen = std::collections::BTreeSet::new();
+    for (name, actions) in PROMPTS {
+        assert!(SYSTEMS.contains(&(name, true)), "{name}");
+        assert!(!actions.is_empty(), "{name}");
+        for action in actions {
+            assert_ne!(*action, 0, "{name}");
+            assert!(
+                seen.insert(*action),
+                "{name}: {action:08X} is in two prompts"
+            );
+        }
+    }
+    // A server that names none leaves every prompt on, so nothing is ever switched.
+    let defaults = features(&[]);
+    assert!(PROMPTS.iter().all(|(name, _)| defaults.system(name)));
+    assert_ne!(switch_argument(true), switch_argument(false));
+}
+
+#[test]
+fn a_prompt_change_is_logged_once_and_the_unchecked_value_is_noted_first() {
+    use super::prompts::line;
+    let now = Instant::now();
+    let first = line("trunk_prompt", false, None).unwrap();
+    assert!(first.starts_with("systems: trunk_prompt off (") && first.contains("unchecked"));
+    assert_eq!(
+        line("trunk_prompt", true, Some((false, now))).as_deref(),
+        Some("systems: trunk_prompt on")
+    );
+    assert_eq!(line("trunk_prompt", false, Some((false, now))), None);
+}

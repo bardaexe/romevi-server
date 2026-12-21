@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 
 use super::categories::{
     ACTIVITY_LOCATION, ACTIVITY_LOCATIONS, ATMS, BASKETBALL, COLLECTIBLES, Decision, GOVERNED,
-    PHOTO_OPS, REAL_ESTATE, SHOP_TYPES, SHOPS, STUNTS, decide, kept,
+    PHOTO_OPS, PLAYER_VEHICLES, REAL_ESTATE, SHOP_TYPES, SHOPS, STUNTS, decide, kept,
 };
 use super::fog::{
     FOG_EVERY, IS_REVEALED, Progress, REVEAL, Reveal, Step, Walk, fog_due, reveal_step,
@@ -350,6 +350,7 @@ fn every_governed_category_follows_its_switches() {
             ("collectibles", false),
             ("stunt_jumps", false),
             ("photo_ops", false),
+            ("personal_vehicles", false),
         ],
     );
     assert_eq!(
@@ -359,6 +360,11 @@ fn every_governed_category_follows_its_switches() {
     assert_eq!(decide(STUNTS, &all_off), Decision::Keep("stunt_jumps off"));
     assert_eq!(decide(PHOTO_OPS, &all_off), Decision::Keep("photo_ops off"));
     assert_eq!(decide(COLLECTIBLES, &on), Decision::Release);
+    assert_eq!(
+        decide(PLAYER_VEHICLES, &all_off),
+        Decision::Keep("personal_vehicles off")
+    );
+    assert_eq!(decide(PLAYER_VEHICLES, &on), Decision::Release);
     // The six unnamed ones are never held by the framework.
     for unnamed in [
         0x255E_422A,
@@ -379,6 +385,7 @@ fn every_governed_category_follows_its_switches() {
             ("collectibles", false),
             ("stunt_jumps", false),
             ("photo_ops", false),
+            ("personal_vehicles", false),
         ],
     );
     assert_eq!(kept(&nothing).len(), GOVERNED.len());

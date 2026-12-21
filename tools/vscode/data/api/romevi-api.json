@@ -25,7 +25,7 @@
     "aces": 34,
     "classes": 59,
     "commands": 37,
-    "convars": 85,
+    "convars": 106,
     "globals": 2,
     "manifest": 12,
     "members": 607,
@@ -33,7 +33,7 @@
     "page": 4,
     "principals": 7,
     "reasons": 19,
-    "settings": 115,
+    "settings": 136,
     "shapes": 58
   },
   "classes": [
@@ -26771,6 +26771,23 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/clone_key_prompt",
+      "name": "clone_key_prompt",
+      "summary": "The game's own prompt for cloning a key, in every player's game. Off: the game's action behind it is switched off.",
+      "description": "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set clone_key_prompt \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/clothing_shops",
       "name": "clothing_shops",
       "summary": "Clothing stores in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update.",
@@ -26975,6 +26992,40 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/hail_prompt",
+      "name": "hail_prompt",
+      "summary": "The game's own prompt for hailing someone, in every player's game. Off: the game's action behind it is switched off.",
+      "description": "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set hail_prompt \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/hand_over_weapon_prompt",
+      "name": "hand_over_weapon_prompt",
+      "summary": "The game's own prompt for handing a weapon over, in every player's game. Off: the game's action behind it is switched off.",
+      "description": "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set hand_over_weapon_prompt \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/hit_rewind_ms",
       "name": "hit_rewind_ms",
       "summary": "How far back a shot is judged against where its target was, in milliseconds, so a shooter on a slow connection is not punished within that.",
@@ -26992,6 +27043,23 @@
       "convar": true,
       "status": "active",
       "example": "set hit_rewind_ms \"200\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/hold_hands_prompt",
+      "name": "hold_hands_prompt",
+      "summary": "The game's own prompt for holding hands, in every player's game. Off: the game's action behind it is switched off.",
+      "description": "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set hold_hands_prompt \"off\"",
       "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
@@ -27093,6 +27161,23 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/lift_prompt",
+      "name": "lift_prompt",
+      "summary": "The game's own prompt for lifting someone, in every player's game. Off: the game's action behind it is switched off.",
+      "description": "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set lift_prompt \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/liquor_stores",
       "name": "liquor_stores",
       "summary": "Liquor stores in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update.",
@@ -27106,6 +27191,23 @@
       "convar": true,
       "status": "active",
       "example": "set liquor_stores \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/loot_prompt",
+      "name": "loot_prompt",
+      "summary": "The game's own prompt for looting, in every player's game. Off: the game's action behind it is switched off.",
+      "description": "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set loot_prompt \"off\"",
       "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
@@ -27280,6 +27382,23 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/order_food_prompt",
+      "name": "order_food_prompt",
+      "summary": "The game's own prompt for ordering food, in every player's game. Off: the game's action behind it is switched off.",
+      "description": "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set order_food_prompt \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/pawn_shops",
       "name": "pawn_shops",
       "summary": "Pawn shops in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update.",
@@ -27331,6 +27450,23 @@
       "convar": true,
       "status": "active",
       "example": "set ped_dead_remove_seconds \"60\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/personal_vehicles",
+      "name": "personal_vehicles",
+      "summary": "The game's own personal vehicles in every player's game. Off: the game holds its personal-vehicle system, as it holds the cash machines when `atms` is off.",
+      "description": "What holding it takes away in free roam needs checking in the game. The game's own prompts to call, find and tow one and a trunk's loadout are switches of their own: `vehicle_call_prompt` and `trunk_prompt`.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set personal_vehicles \"off\"",
       "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
@@ -27652,6 +27788,57 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/photo_studio_prompt",
+      "name": "photo_studio_prompt",
+      "summary": "The game's own prompt for the photo studio, in every player's game. Off: the game's action behind it is switched off.",
+      "description": "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set photo_studio_prompt \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/pick_lock_prompt",
+      "name": "pick_lock_prompt",
+      "summary": "The game's own prompt for picking a lock, in every player's game. Off: the game's action behind it is switched off.",
+      "description": "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set pick_lock_prompt \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/pickup_prompt",
+      "name": "pickup_prompt",
+      "summary": "The game's own prompt for picking things up, in every player's game. Off: the game's action behind it is switched off.",
+      "description": "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set pickup_prompt \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/police",
       "name": "police",
       "summary": "The game's wanted level and police chases. Off (the default): no player is ever wanted. On: each player's game runs its own police, which is not shared with the other players.",
@@ -27915,6 +28102,57 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/restrain_prompt",
+      "name": "restrain_prompt",
+      "summary": "The game's own prompt for restraining someone, in every player's game. Off: the game's action behind it is switched off.",
+      "description": "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set restrain_prompt \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/revive_prompt",
+      "name": "revive_prompt",
+      "summary": "The game's own prompt for reviving someone, in every player's game. Off: the game's action behind it is switched off.",
+      "description": "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set revive_prompt \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/rob_prompt",
+      "name": "rob_prompt",
+      "summary": "The game's own prompt for robbing someone, in every player's game. Off: the game's action behind it is switched off.",
+      "description": "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set rob_prompt \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/robberies",
       "name": "robberies",
       "summary": "The game's own robberies (cash machines, stores, armored cars and the like) in every player's game. Off by default. Not yet active: it takes effect when the game's robberies can run on a server in a later update.",
@@ -27986,6 +28224,40 @@
       "convar": false,
       "status": "refused",
       "example": "set script_database \"db/framework.sqlite\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/seat_rest_prompt",
+      "name": "seat_rest_prompt",
+      "summary": "The game's own prompt for resting on a bench or a seat, in every player's game. Off: the game's action behind it is switched off.",
+      "description": "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set seat_rest_prompt \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/security_system_prompt",
+      "name": "security_system_prompt",
+      "summary": "The game's own prompt for a security system, in every player's game. Off: the game's action behind it is switched off.",
+      "description": "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set security_system_prompt \"off\"",
       "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
@@ -28163,6 +28435,23 @@
       "convar": true,
       "status": "active",
       "example": "set stunt_jumps \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/surrender_prompt",
+      "name": "surrender_prompt",
+      "summary": "The game's own prompt for surrendering, in every player's game. Off: the game's action behind it is switched off.",
+      "description": "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set surrender_prompt \"off\"",
       "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
@@ -28348,6 +28637,23 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/talk_prompt",
+      "name": "talk_prompt",
+      "summary": "The game's own prompt for talking to someone, in every player's game. Off: the game's action behind it is switched off.",
+      "description": "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set talk_prompt \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/tattoo_shops",
       "name": "tattoo_shops",
       "summary": "Tattoo parlours in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update.",
@@ -28382,6 +28688,40 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/tip_prompt",
+      "name": "tip_prompt",
+      "summary": "The game's own prompt for tipping, in every player's game. Off: the game's action behind it is switched off.",
+      "description": "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set tip_prompt \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/trunk_prompt",
+      "name": "trunk_prompt",
+      "summary": "The game's own prompt for a trunk's loadout, its long guns and its storage, and stowing, removing and clearing what is in it, in every player's game. Off: the game's action behind it is switched off.",
+      "description": "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set trunk_prompt \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/vehicle_abandon_seconds",
       "name": "vehicle_abandon_seconds",
       "summary": "How long a vehicle nobody sits in, with no player within 300 m, stays before it leaves the world; 0 for ever.",
@@ -28402,6 +28742,23 @@
       "see": [
         "ref:method/Entity:SetLifetime"
       ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/vehicle_call_prompt",
+      "name": "vehicle_call_prompt",
+      "summary": "The game's own prompt for calling, finding and towing a personal vehicle, in every player's game. Off: the game's action behind it is switched off.",
+      "description": "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set vehicle_call_prompt \"off\"",
+      "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
@@ -28685,6 +29042,14 @@
       "setting": "ref:setting/character_wheel"
     },
     {
+      "id": "ref:convar/clone_key_prompt",
+      "name": "clone_key_prompt",
+      "summary": "The game's own prompt for cloning a key, in every player's game. Off: the game's action behind it is switched off.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/clone_key_prompt"
+    },
+    {
       "id": "ref:convar/clothing_shops",
       "name": "clothing_shops",
       "summary": "Clothing stores in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update.",
@@ -28749,12 +29114,36 @@
       "setting": "ref:setting/gun_shops"
     },
     {
+      "id": "ref:convar/hail_prompt",
+      "name": "hail_prompt",
+      "summary": "The game's own prompt for hailing someone, in every player's game. Off: the game's action behind it is switched off.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/hail_prompt"
+    },
+    {
+      "id": "ref:convar/hand_over_weapon_prompt",
+      "name": "hand_over_weapon_prompt",
+      "summary": "The game's own prompt for handing a weapon over, in every player's game. Off: the game's action behind it is switched off.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/hand_over_weapon_prompt"
+    },
+    {
       "id": "ref:convar/hit_rewind_ms",
       "name": "hit_rewind_ms",
       "summary": "How far back a shot is judged against where its target was, in milliseconds, so a shooter on a slow connection is not punished within that.",
       "type": "whole",
       "default": "200",
       "setting": "ref:setting/hit_rewind_ms"
+    },
+    {
+      "id": "ref:convar/hold_hands_prompt",
+      "name": "hold_hands_prompt",
+      "summary": "The game's own prompt for holding hands, in every player's game. Off: the game's action behind it is switched off.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/hold_hands_prompt"
     },
     {
       "id": "ref:convar/interaction_limit",
@@ -28781,12 +29170,28 @@
       "setting": "ref:setting/jewelry_stores"
     },
     {
+      "id": "ref:convar/lift_prompt",
+      "name": "lift_prompt",
+      "summary": "The game's own prompt for lifting someone, in every player's game. Off: the game's action behind it is switched off.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/lift_prompt"
+    },
+    {
       "id": "ref:convar/liquor_stores",
       "name": "liquor_stores",
       "summary": "Liquor stores in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update.",
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/liquor_stores"
+    },
+    {
+      "id": "ref:convar/loot_prompt",
+      "name": "loot_prompt",
+      "summary": "The game's own prompt for looting, in every player's game. Off: the game's action behind it is switched off.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/loot_prompt"
     },
     {
       "id": "ref:convar/map_idle_entry",
@@ -28853,6 +29258,14 @@
       "setting": "ref:setting/name_plates"
     },
     {
+      "id": "ref:convar/order_food_prompt",
+      "name": "order_food_prompt",
+      "summary": "The game's own prompt for ordering food, in every player's game. Off: the game's action behind it is switched off.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/order_food_prompt"
+    },
+    {
       "id": "ref:convar/pawn_shops",
       "name": "pawn_shops",
       "summary": "Pawn shops in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update.",
@@ -28875,6 +29288,14 @@
       "type": "whole",
       "default": "60",
       "setting": "ref:setting/ped_dead_remove_seconds"
+    },
+    {
+      "id": "ref:convar/personal_vehicles",
+      "name": "personal_vehicles",
+      "summary": "The game's own personal vehicles in every player's game. Off: the game holds its personal-vehicle system, as it holds the cash machines when `atms` is off.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/personal_vehicles"
     },
     {
       "id": "ref:convar/phone",
@@ -29013,6 +29434,30 @@
       "setting": "ref:setting/photo_ops"
     },
     {
+      "id": "ref:convar/photo_studio_prompt",
+      "name": "photo_studio_prompt",
+      "summary": "The game's own prompt for the photo studio, in every player's game. Off: the game's action behind it is switched off.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/photo_studio_prompt"
+    },
+    {
+      "id": "ref:convar/pick_lock_prompt",
+      "name": "pick_lock_prompt",
+      "summary": "The game's own prompt for picking a lock, in every player's game. Off: the game's action behind it is switched off.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/pick_lock_prompt"
+    },
+    {
+      "id": "ref:convar/pickup_prompt",
+      "name": "pickup_prompt",
+      "summary": "The game's own prompt for picking things up, in every player's game. Off: the game's action behind it is switched off.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/pickup_prompt"
+    },
+    {
       "id": "ref:convar/police",
       "name": "police",
       "summary": "The game's wanted level and police chases. Off (the default): no player is ever wanted. On: each player's game runs its own police, which is not shared with the other players.",
@@ -29093,6 +29538,30 @@
       "setting": "ref:setting/restaurants"
     },
     {
+      "id": "ref:convar/restrain_prompt",
+      "name": "restrain_prompt",
+      "summary": "The game's own prompt for restraining someone, in every player's game. Off: the game's action behind it is switched off.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/restrain_prompt"
+    },
+    {
+      "id": "ref:convar/revive_prompt",
+      "name": "revive_prompt",
+      "summary": "The game's own prompt for reviving someone, in every player's game. Off: the game's action behind it is switched off.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/revive_prompt"
+    },
+    {
+      "id": "ref:convar/rob_prompt",
+      "name": "rob_prompt",
+      "summary": "The game's own prompt for robbing someone, in every player's game. Off: the game's action behind it is switched off.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/rob_prompt"
+    },
+    {
       "id": "ref:convar/robberies",
       "name": "robberies",
       "summary": "The game's own robberies (cash machines, stores, armored cars and the like) in every player's game. Off by default. Not yet active: it takes effect when the game's robberies can run on a server in a later update.",
@@ -29115,6 +29584,22 @@
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/safehouses"
+    },
+    {
+      "id": "ref:convar/seat_rest_prompt",
+      "name": "seat_rest_prompt",
+      "summary": "The game's own prompt for resting on a bench or a seat, in every player's game. Off: the game's action behind it is switched off.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/seat_rest_prompt"
+    },
+    {
+      "id": "ref:convar/security_system_prompt",
+      "name": "security_system_prompt",
+      "summary": "The game's own prompt for a security system, in every player's game. Off: the game's action behind it is switched off.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/security_system_prompt"
     },
     {
       "id": "ref:convar/stamina",
@@ -29181,6 +29666,22 @@
       "setting": "ref:setting/stunt_jumps"
     },
     {
+      "id": "ref:convar/surrender_prompt",
+      "name": "surrender_prompt",
+      "summary": "The game's own prompt for surrendering, in every player's game. Off: the game's action behind it is switched off.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/surrender_prompt"
+    },
+    {
+      "id": "ref:convar/talk_prompt",
+      "name": "talk_prompt",
+      "summary": "The game's own prompt for talking to someone, in every player's game. Off: the game's action behind it is switched off.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/talk_prompt"
+    },
+    {
       "id": "ref:convar/tattoo_shops",
       "name": "tattoo_shops",
       "summary": "Tattoo parlours in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update.",
@@ -29197,12 +29698,36 @@
       "setting": "ref:setting/telemetry"
     },
     {
+      "id": "ref:convar/tip_prompt",
+      "name": "tip_prompt",
+      "summary": "The game's own prompt for tipping, in every player's game. Off: the game's action behind it is switched off.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/tip_prompt"
+    },
+    {
+      "id": "ref:convar/trunk_prompt",
+      "name": "trunk_prompt",
+      "summary": "The game's own prompt for a trunk's loadout, its long guns and its storage, and stowing, removing and clearing what is in it, in every player's game. Off: the game's action behind it is switched off.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/trunk_prompt"
+    },
+    {
       "id": "ref:convar/vehicle_abandon_seconds",
       "name": "vehicle_abandon_seconds",
       "summary": "How long a vehicle nobody sits in, with no player within 300 m, stays before it leaves the world; 0 for ever.",
       "type": "whole",
       "default": "600",
       "setting": "ref:setting/vehicle_abandon_seconds"
+    },
+    {
+      "id": "ref:convar/vehicle_call_prompt",
+      "name": "vehicle_call_prompt",
+      "summary": "The game's own prompt for calling, finding and towing a personal vehicle, in every player's game. Off: the game's action behind it is switched off.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/vehicle_call_prompt"
     },
     {
       "id": "ref:convar/weapon_wheel",

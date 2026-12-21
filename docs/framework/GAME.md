@@ -195,6 +195,16 @@ places' step):
   60/3/2/9). Every pointer, kind, slot, count and the vtable are checked first, and only the
   game's count or 0 is ever changed. The pause map's cash and bank are not touched.
 
+- **The game's prompts** (`prompts.rs`, once a second): each `*_prompt` system off runs
+  `_MODIFY_PLAYER_UI_PROMPT(PLAYER_ID(), action, 0, true)` for each of the game's player-action
+  ids it names (calling a vehicle `00E75FEE 9AF25B12 7E51FE40`, a trunk's thirteen, ...: the
+  table is in the file); on again, the same with `false` once. Never touched while never off.
+  The natives table names the last argument `disabled`; which value means off, and what the
+  third argument chooses, are unchecked in the game.
+- **Personal vehicles** (with the places' holds, `world/places/categories.rs`):
+  `personal_vehicles` off holds the category `C7C927AF` (the hash of "playervehicles") as the
+  framework holds the cash machines'; what that takes away in free roam is unchecked.
+
 `robberies` is carried in the order but changes nothing yet: the robberies are programs of their
 own, which free roam refuses.
 
