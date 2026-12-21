@@ -1,6 +1,6 @@
 ---
 title: Routing buckets
-description: Worlds side by side on one server with the Bucket class. Moving players and entities, each bucket's streets, time and weather, and closing buckets.
+description: Worlds side by side on one server with the Bucket class. Moving players and entities, each bucket's streets, time and weather, the main world's weather and time, and closing buckets.
 audience: developers
 order: 24
 section: The shared world
@@ -19,12 +19,13 @@ in the game client, and **not tried in the game yet**.
 ## Bucket 0 and the others
 
 - **Bucket 0** is the default world. Every player starts there, every entity a resource creates is
-  there, and it never closes. Its time and weather are the server's
-  ([`world_weather`](ref:setting/world_weather) in [server.cfg](../owners/server-cfg.md)).
+  there, and it never closes. Its time and weather are the server's (its clock, and
+  [`world_weather`](ref:setting/world_weather) in [server.cfg](../owners/server-cfg.md)) unless
+  the owner lets resources set them: see [The main world's weather and time](#the-main-worlds-weather-and-time).
 - **Any other bucket** is a number from 1 to 4294967295. It needs no creating: it opens as soon as
   a player or an entity is put in it, or one of its settings is set. It starts with bucket 0's
-  time and weather of that moment, and keeps its own from then on: its clock runs as the server's
-  does, until it is set or frozen.
+  time, weather, clock speed and stopped or running clock of that moment, and keeps its own from
+  then on: its clock runs on at its speed until it is set, frozen or given another speed.
 
 | Find | Returns |
 | --- | --- |
@@ -86,15 +87,19 @@ player's bucket. One a resource creates is in bucket 0 until the resource moves 
 | --- | --- |
 | [`bucket:SetPopulationEnabled(enabled)`](ref:method/Bucket:SetPopulationEnabled) | Whether its players' streets have the game's own traffic and pedestrians. On in every bucket until a resource turns it off; off, the bucket's street cars and pedestrians leave the world at once, its players' games make no more, and each removes what its own streets had already made. Only the game's own street population goes: never a player, a car a player drives, or anything a resource or the server made. This holds whether the owner shares the streets or not. |
 | [`bucket:SetEntityLockdown(mode)`](ref:method/Bucket:SetEntityLockdown) | What its players' games may bring into the world. `'inactive'` (the default): cars they drive off in, and their streets' population. `'relaxed'`: their streets' population, but no car of their own. `'strict'`: neither; only what resources make. |
-| [`bucket:GetWeather()`](ref:method/Bucket:GetWeather) | Its weather's hash; nil while the game chooses its own weather. For bucket 0, the server's. |
-| [`bucket:SetWeather(weather, seconds)`](ref:method/Bucket:SetWeather) | Sets its weather, by name (`'CLEAR'`) or hash. Its players' games change to it at once, or over `seconds` (0 to 600; below). **Not bucket 0.** |
-| [`bucket:GetTime()`](ref:method/Bucket:GetTime) | Its time of day: the hour (0 to 23) and the minute (0 to 59). For bucket 0, the server's. |
-| [`bucket:SetTime(hour, minute)`](ref:method/Bucket:SetTime) | Sets its time of day; its clock goes on from there unless it is frozen. **Not bucket 0.** |
-| [`bucket:SetTimeFrozen(frozen)`](ref:method/Bucket:SetTimeFrozen) | Stops its clock where it is (`true`), or starts it again (`false`). **Not bucket 0.** |
+| [`bucket:GetWeather()`](ref:method/Bucket:GetWeather) | Its weather's hash; nil while the game chooses its own weather. For bucket 0, the server's unless a resource set it. |
+| [`bucket:SetWeather(weather, seconds)`](ref:method/Bucket:SetWeather) | Sets its weather, by name (`'CLEAR'`) or hash. Its players' games change to it at once, or over `seconds` (0 to 600; below). **On bucket 0 only when the owner allows it.** |
+| [`bucket:GetTime()`](ref:method/Bucket:GetTime) | Its time of day: the hour (0 to 23) and the minute (0 to 59). For bucket 0, the server's unless a resource set it. |
+| [`bucket:SetTime(hour, minute)`](ref:method/Bucket:SetTime) | Sets its time of day; its clock goes on from there at its speed unless it is frozen. **On bucket 0 only when the owner allows it.** |
+| [`bucket:IsTimeFrozen()`](ref:method/Bucket:IsTimeFrozen) | Whether its clock stands still. |
+| [`bucket:SetTimeFrozen(frozen)`](ref:method/Bucket:SetTimeFrozen) | Stops its clock where it is (`true`), or starts it again (`false`). **On bucket 0 only when the owner allows it.** |
+| [`bucket:GetTimeSpeed()`](ref:method/Bucket:GetTimeSpeed) | How many times faster than real time its clock runs: 30 until set. |
+| [`bucket:SetTimeSpeed(speed)`](ref:method/Bucket:SetTimeSpeed) | How many times faster than real time its clock runs, above 0 and at most 1440: 1 is real time, 1440 a game day in a real minute. The time goes on from where it is; a frozen clock stays frozen. To stop the clock use `SetTimeFrozen`: speed 0 raises. **On bucket 0 only when the owner allows it.** |
 | [`bucket:Close()`](ref:method/Bucket:Close) | Closes it now (below); returns whether it was open. **Not bucket 0.** |
 
-The setters return `true`. Bucket 0's time and weather are the server's: calling a method marked
-"not bucket 0" on bucket 0 is a mistake in the script, and raises.
+The setters return `true`. Calling one marked "on bucket 0 only when the owner allows it" on
+bucket 0 without the owner's [`resources_set_weather_time`](ref:setting/resources_set_weather_time)
+raises, with a message that names the setting; closing bucket 0 always raises.
 
 ```lua
 local nextMatch = 100
@@ -149,6 +154,70 @@ Command.Register('storm', function(player)
 end)
 ```
 
+## The main world's weather and time
+
+Bucket 0's weather and time are the server's: its clock, 30 times faster than real time, which
+the server keeps across restarts, and the owner's `world_weather`. When the server's owner puts
+[`set resources_set_weather_time on`](ref:setting/resources_set_weather_time) in `server.cfg`,
+resources set them on `Bucket.Get(0)` as they do on any bucket: its weather, time, clock speed
+and a stopped clock.
+
+- Turning the setting on changes nothing by itself. The first change a resource makes starts
+  from the server's time and weather of that moment, with the change applied; from then on
+  bucket 0 runs its own sky.
+- Turning it off while the server runs gives bucket 0 back to the server's clock and weather at
+  once (without a change over a while). Turned on again, it starts from the server's again.
+- **Nothing is saved.** After a restart bucket 0 has the server's clock and weather until a
+  resource sets them again. A resource that wants its sky back keeps it with
+  [`Storage`](storage.md) and sets it when it starts. A resource stopping changes nothing.
+- A bucket that opens copies bucket 0 as it is then: its time, weather, clock speed and stopped
+  or running clock. A change of weather under way in bucket 0 is not copied: the new bucket holds
+  the new weather.
+- A player who joins, reconnects or comes back to bucket 0 is sent its weather and time of that
+  moment, and a change of weather under way from where it has got to: every game shows the same
+  sky.
+- A script that calls a weather or clock native itself in one player's game is overridden there:
+  the weather within a second (while the bucket has a weather of its own), the clock the next
+  frame.
+
+The valid weather names and hashes of this game are not listed in these guides yet: the names
+below are placeholders. A resource that must run on any server asks the setting first:
+
+```lua
+local main = Bucket.Get(0)
+
+local function allowed()
+    return Server.GetSetting('resources_set_weather_time', false)
+end
+
+-- A weather cycle: the next weather every 20 minutes, each coming in over two.
+local cycle = { 'CLEAR', 'CLOUDS', 'RAIN', 'CLEAR' }
+local step = 1
+Timer.Every(20 * 60 * 1000, function()
+    if not allowed() then return end
+    step = step % #cycle + 1
+    main:SetWeather(cycle[step], 120)
+end)
+
+-- The real time of day: a clock that runs as a wall clock does.
+Command.Register('realtime', function()
+    if not allowed() then
+        print('This server keeps the main world\'s weather and time')
+        return
+    end
+    local now = os.date('*t')
+    main:SetTime(now.hour, now.min)
+    main:SetTimeSpeed(1)
+end)
+
+-- Noon, standing still.
+Command.Register('noon', function()
+    if not allowed() then return end
+    main:SetTime(12, 0)
+    main:SetTimeFrozen(true)
+end)
+```
+
 ## Closing
 
 A bucket other than 0 closes:
@@ -189,7 +258,7 @@ print('An empty bucket closes after', idle, 'seconds')
 | Voice | Players hear only those near them in their bucket; a [voice channel](voice.md#channels) reaches every bucket |
 | Vehicles, peds, objects, pickups | Seen, simulated, sat in and taken only by the bucket's players |
 | Street population | Each bucket's own pedestrians and traffic, on unless turned off |
-| Time and weather | Each bucket's own (bucket 0's are the server's); the server sends each game its bucket's |
+| Time and weather | Each bucket's own: its time, clock speed, stopped clock and weather (bucket 0's are the server's unless the owner lets resources set them); the server sends each game its bucket's |
 | Hits, explosions, fire, projectiles | Reach only the bucket they happen in |
 | Peds' targets | A ped fights or follows only someone of its bucket |
 

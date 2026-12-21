@@ -197,6 +197,8 @@ pub mod state;
 /// Protocol 25: a native's pointer argument may be a struct (`{"struct": …}`) or a GUID
 /// (`{"guid": …}`), a handle may come as `{"handle": …}`, and a struct comes back as
 /// `{"struct": "<hex>"}` (`romevi_natives`); `Native.Out` takes `guid`.
+/// Protocol 26: the order `world` carries the clock's speed ([`shared_world::Environment`]'s
+/// `speed`, absent when it is 30), and bucket 0's sky may be a resource's.
 /// Protocol 38: a near voice frame carries where its speaker is ([`datagram::voice`]), and the
 /// game places the voice there instead of on the speaker's stand-in. The players' looks, their
 /// weapon attachments and the vehicles' looks are sent to a game only for what it shows, when

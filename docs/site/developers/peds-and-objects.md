@@ -316,6 +316,10 @@ of [Vehicles](vehicles.md) work on them: [`Entity.Get`](ref:function/Entity.Get)
 [`Entity.OnSimulatorChanged`](ref:hook/Entity.OnSimulatorChanged). Doors are not entities:
 `Entity.All` and the entity hooks leave them out.
 
+Every resource can also keep named values on a ped, an object or a pickup, such as the shop a ped
+works in or the loot in a crate, with [`entity:SetData`](ref:method/Entity:SetData): see
+[Entity data](entity-data.md).
+
 ## Limits
 
 A resource has at most [`resource_entity_limit`](ref:setting/resource_entity_limit) entities

@@ -12,6 +12,7 @@
         - owners/index.md
         - owners/install.md
         - owners/docker.md
+        - owners/pterodactyl.md
     - title: Configuration
       pages:
         - owners/server-cfg.md
@@ -60,6 +61,7 @@
         - developers/characters.md
         - developers/money.md
         - developers/player-data.md
+        - developers/entity-data.md
         - developers/player-profiles.md
         - developers/fights.md
         - developers/vehicles.md

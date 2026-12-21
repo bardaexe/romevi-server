@@ -83,6 +83,8 @@ pub(super) struct Host {
     /// (`host::scope`).
     told: BTreeMap<u64, std::collections::BTreeSet<u64>>,
     pub(super) book: crate::resources::api::player::Players,
+    /// The entities' shared data (`entity:SetData`).
+    pub(super) entity_data: crate::resources::api::entity::data::Shared,
     pub(super) ui: super::gameui::Ui,
     ui_maintained: Option<Instant>,
     /// The blips and markers (`resources::marks`).
