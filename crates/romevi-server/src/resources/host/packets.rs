@@ -97,8 +97,8 @@ impl Host {
             } => self.look_made(source, token, made, missing),
             ToServer::AssetsState(report) => self.assets_state(source, report),
             // The server takes shots, vehicles', peds', pickups' and the streets' packets, the
-            // entities games lost, explosions, projectiles, fire and the games' word on burning
-            // and hooks before the resources see them.
+            // entities games lost, explosions, projectiles, fire, the games' word on burning
+            // and hooks, and their own money's changes before the resources see them.
             ToServer::Shot { .. }
             | ToServer::Propose { .. }
             | ToServer::Street { .. }
@@ -113,7 +113,8 @@ impl Host {
             | ToServer::Projectile(_)
             | ToServer::Fire(_)
             | ToServer::Burning { .. }
-            | ToServer::Hooks { .. } => {}
+            | ToServer::Hooks { .. }
+            | ToServer::MoneyMoved { .. } => {}
         }
         Ok(())
     }

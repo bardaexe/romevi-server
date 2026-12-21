@@ -207,6 +207,13 @@ pub enum ToServer {
     /// when it changes, at most once a second while downloading.
     #[serde(rename = "assets.state")]
     AssetsState(crate::assets::state::Report),
+    /// The game's own money changed by itself (protocol 26): by how many dollars its cash and its
+    /// bank went up (positive) or down (negative), both in one report when they moved together
+    /// (an ATM). Only once the server told the game its balances (the order `money`), and never
+    /// for what the game wrote of those. The server judges it (`Player.OnMoneyChanging`,
+    /// `money_from_game`) and answers with the order `money`, made or refused.
+    #[serde(rename = "money.moved")]
+    MoneyMoved { cash: i64, bank: i64 },
 }
 
 /// The most ambient entities one `street.propose` carries.

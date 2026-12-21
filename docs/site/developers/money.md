@@ -22,11 +22,27 @@ database, across visits and restarts. Your resources read and change them with m
 - A player the server sees for the first time starts with what the owner set in `server.cfg`:
   `set money_start_cash` and `set money_start_bank` (both 0 unless set).
 
-The players' games do not show the server's money yet: the game's own cash and bank are
-separate until a later update puts the server's balances in the game's HUD, its ATMs and its
-bank app, and has the game report what it does with money. Until then money changes only
-through your resources and the console, and
-[`Player.OnMoneyChanging`](ref:hook/Player.OnMoneyChanging) is never asked.
+## In the player's game
+
+The player's game shows the server's money as its own. When a player joins, when they are back
+in the world after dying, and whenever their balance changes, the server's cash is written into
+the game's wallet, so the HUD, the shops and the cash machines see the amount your server keeps.
+When the game changes its own money (a pickup, a shop, a robbery, a cash machine), it reports the
+change to the server, which treats it as a [change the game made](#refusing-what-the-game-does):
+your resources may refuse it, and then the game gets the server's balances back.
+
+- **Only the cash is written into the game.** The game's own bank balance is not changed yet:
+  the game shows its own bank, which can differ from the server's. What the game does with its
+  bank (a deposit, a withdrawal, a payment from it) is still reported, as the amount it moved,
+  and the server's bank is the one that counts.
+- The game shows at most **$999,999,999** in its wallet. A larger balance is still kept in full
+  on the server.
+- The game reports a change once its money has stopped moving for a moment, so cash and bank
+  booked a moment apart at a cash machine arrive together, as one `'transfer'`.
+- What happens to the game's money while the player is dead or loading is not reported. The
+  server's cash is written back when they are in the world again.
+- A player without a portal account has no money on the server: their game keeps its own, and
+  nothing is reported.
 
 ## Reading and changing
 
@@ -178,7 +194,7 @@ end)
 | --- | --- |
 | `account` | `'cash'` or `'bank'`. |
 | `old`, `new` | The balance before and after. |
-| `cause` | Why: `'script'` (a resource), `'console'` (the console's `money`), and from the player's game `'transfer'` (an ATM or the bank app), `'gain'` (money the game handed out: loot, a sale), `'spend'` (money the game took: a fee, a bet) or `'purchase'`. |
+| `cause` | Why: `'script'` (a resource), `'console'` (the console's `money`), and from the player's game `'transfer'` (an ATM or the bank app), `'gain'` (money the game handed out: loot, a sale) or `'spend'` (money the game took: a fee, a bet, a purchase). `'purchase'` is kept for a later update that tells a purchase apart from other spends; the game does not report it yet. |
 
 The hook runs shortly after the change, never in the middle of the call that made it: a
 handler that changes money again does not run inside your own `AddCash`.
@@ -197,6 +213,9 @@ Player.OnMoneyChanging(function(player, change)
     end
 end)
 ```
+
+Refused, the server's balances stay as they were, and the player's game is given them back: the
+cash it handed out leaves the wallet again.
 
 A transfer asks once for each balance it moves; refusing either refuses both. As with every hook
 that asks, the answer is what the handler returns before it first waits.

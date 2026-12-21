@@ -51,6 +51,15 @@ pub struct SpawnHeld {
     pub held: bool,
 }
 
+/// The server's balances for the player, in whole dollars (0 to 2,147,483,647 each): the game
+/// puts them in its own money, the wallet's cash and the bank, so its HUD, its ATMs and its shops
+/// read what the server keeps.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Money {
+    pub cash: i64,
+    pub bank: i64,
+}
+
 /// A resource moved the player to `position`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Teleport {

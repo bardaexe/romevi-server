@@ -21,9 +21,9 @@ mod tests;
 pub use crate::radio::Station;
 pub use bodies::{
     Animation, Appearances, Armour, Become, BlastRefused, Cause, Claim, Damage, Explosion, Fire,
-    FlightRecord, GiveWeapon, InteriorSet, LookPreview, Looks, PassThrough, Pickup, Projectile,
-    Proposal, Refused, Relationships, Seat, SeatOrder, Spawn, SpawnHeld, SpawnTaken, Spawned,
-    StreetAnswer, Streets, Teleport, VehicleLooks, WeaponAttachments,
+    FlightRecord, GiveWeapon, InteriorSet, LookPreview, Looks, Money, PassThrough, Pickup,
+    Projectile, Proposal, Refused, Relationships, Seat, SeatOrder, Spawn, SpawnHeld, SpawnTaken,
+    Spawned, StreetAnswer, Streets, Teleport, VehicleLooks, WeaponAttachments,
 };
 pub use marks::{BlipDrop, BlipMove, BlipPut, MarkerDrop, MarkerPut, MarksClear};
 pub use names::*;
@@ -122,4 +122,8 @@ pub enum Order {
     WeaponAttachments(WeaponAttachments),
     /// Whether a resource holds this player's spawn (protocol 24): when it changes.
     SpawnHeld(SpawnHeld),
+    /// The server's cash and bank for this player (protocol 26), which the game shows as its
+    /// own money: when the push stream opens and whenever one of them changes, also after a
+    /// change the game reported, made or refused.
+    Money(Money),
 }

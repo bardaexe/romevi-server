@@ -823,7 +823,10 @@ is one transaction; the limit counts on the receiving side. An account seen for 
 starts with the owner's `money_start_cash` and `money_start_bank`, once. The console's `money`
 (ACE `command.money`) shows and changes a connected player's balances, heard as cause
 `'console'`. `set money_from_game off` refuses the game's own gains before any handler is
-asked.
+asked. Each game is told its player's balances (the order `money`) when its push stream opens and
+on every change, writes the cash into the game's wallet (the bank is not written yet), and reports
+its own changes (`money.moved`, read as transfer, gain or spend); a refused one is put back by
+telling the game the balances again.
 
 #### 3.1.3 Data
 

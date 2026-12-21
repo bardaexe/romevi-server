@@ -119,6 +119,7 @@ fn to_server_name(packet: &ToServer) -> &'static str {
         ToServer::PhoneEvent(_) => "phone_event",
         ToServer::LookMade { .. } => "look_made",
         ToServer::AssetsState(_) => "assets_state",
+        ToServer::MoneyMoved { .. } => "money_moved",
     }
 }
 
@@ -446,6 +447,10 @@ fn to_server() -> Vec<ToServer> {
             total: 4_194_304,
             failure: None,
         }),
+        ToServer::MoneyMoved {
+            cash: -250,
+            bank: 250,
+        },
     ]
 }
 

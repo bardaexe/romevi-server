@@ -558,9 +558,11 @@ folder when moving the server.
 - Your resources read and change the money, and may refuse what a player's game does with it.
   The console's [`money`](ref:command/money) command shows and changes a player's balances; see
   [The console](console.md#money).
+- The players' games show the server's cash as their own, and report what they do with money
+  by themselves (pickups, shops, robberies, cash machines).
 - With `money_from_game off`, money the game hands out is refused and the player keeps the
-  balance your server has; money the game takes and moves between cash and bank still counts.
-  Players' games do not report money of their own yet, so for now this setting changes nothing.
+  balance your server has (their game is given it back); money the game takes and moves between
+  cash and bank still counts.
 
 ## Updates
 

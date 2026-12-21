@@ -152,8 +152,11 @@ then does nothing. A server can also take the icons of cash machines, shops, pro
 jumps, collectibles and photo ops off your map. The story's character wheel is off on most
 servers, and the game's wanted level and police are off unless the server turns them on.
 
-A server may also give you stamina that never runs out, or show money its own way: the stamina
-bar or the cash and bank then leave your HUD. Focus, which slows the world around you, cannot be
+Your money is the server's: the cash in your game's wallet is what the server keeps for you there,
+and what you pick up, spend or move at a cash machine counts once the server takes it. A server
+can refuse such a change, and the cash goes back to what it was. A server may also give you
+stamina that never runs out, or show money its own way: the stamina bar or the cash and bank then
+leave your HUD. Focus, which slows the world around you, cannot be
 used on any server (see [One world, one clock](#one-world-one-clock)); its bar never shows.
 
 ## When a server moves you far
