@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "25",
+  "protocol": "28",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -28,11 +28,11 @@
     "convars": 85,
     "globals": 2,
     "manifest": 12,
-    "members": 604,
+    "members": 611,
     "natives": 6829,
     "page": 4,
     "principals": 7,
-    "reasons": 19,
+    "reasons": 20,
     "settings": 115,
     "shapes": 58
   },
@@ -20039,10 +20039,79 @@
             "server"
           ],
           "summary": "Starts or stops the engine.",
-          "description": "",
+          "description": "A locked engine (`SetEngineLocked`) is not started: `true` answers `false, 'engine-locked'`.",
           "params": [
             {
               "name": "on",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "engine-locked"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Create a vehicle with its engine running",
+              "lua": "Command.Register('runningcar', function(player)\n    if not player then return end\n    local vehicle = Vehicle.Create('airbus', player:GetPosition())\n    vehicle:SetEngineOn(true)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:IsEngineLocked",
+          "name": "IsEngineLocked",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether its engine is locked.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say whether the car you sit in can be started",
+              "lua": "Command.Register('canstart', function(player)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if not vehicle then return end\n    print('Engine locked:', vehicle:IsEngineLocked())\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:SetEngineLocked",
+          "name": "SetEngineLocked",
+          "sides": [
+            "server"
+          ],
+          "summary": "Locks or unlocks its engine for everyone.",
+          "description": "Locked, the engine is turned off and stays off in every player's game, whoever sits at the wheel,\nuntil it is unlocked; `SetEngineOn(true)` is refused meanwhile. Unlocked, the engine stays off until\nthe driver starts it. Locking the doors (`SetLocked`) is separate, and the engine's health is not\ntouched.",
+          "params": [
+            {
+              "name": "locked",
               "type": "boolean",
               "optional": false,
               "variadic": false,
@@ -20067,8 +20136,144 @@
           "see": [],
           "examples": [
             {
-              "title": "Create a vehicle with its engine running",
-              "lua": "Command.Register('runningcar', function(player)\n    if not player then return end\n    local vehicle = Vehicle.Create('airbus', player:GetPosition())\n    vehicle:SetEngineOn(true)\nend)\n"
+              "title": "Lock the engine of the car you sit in until you unlock it",
+              "lua": "Command.Register('immobilise', function(player)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if not vehicle then return end\n    local locked = not vehicle:IsEngineLocked()\n    vehicle:SetEngineLocked(locked)\n    print(locked and 'Engine locked' or 'Engine free')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:GetPlate",
+          "name": "GetPlate",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its number plate as the server holds it.",
+          "description": "A resource's `SetPlate`, or the text the game made for the car, read back from the game that\nsimulates it. Nil until one is known: a car a resource made has none until a game simulates it\n(`Vehicle.OnPlateChanged` says when it arrives) or a resource sets it.",
+          "params": [],
+          "returns": [
+            {
+              "type": "string?",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say the plate of the car you sit in",
+              "lua": "Command.Register('plate', function(player)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if not vehicle then return end\n    return vehicle:GetPlate() or 'Not known yet'\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:SetPlate",
+          "name": "SetPlate",
+          "sides": [
+            "server"
+          ],
+          "summary": "Sets its number plate in every player's game.",
+          "description": "1 to 8 characters: letters (made upper-case), digits, spaces and other printable ASCII\ncharacters (eight spaces is a blank plate). Every game shows it, within about a second, and puts\nit back if the game changes it. Once a car has a plate only a resource changes it. Raises for a\ntext that is not a plate.",
+          "params": [
+            {
+              "name": "text",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "1 to 8 printable ASCII characters."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Put your own text on the plate of the car you sit in",
+              "lua": "Command.Register('myplate', function(player, args)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if not vehicle then return end\n    local ok = pcall(vehicle.SetPlate, vehicle, args[1] or '')\n    if not ok then return 'Use 1 to 8 letters, digits or spaces' end\n    return 'Your plate: ' .. vehicle:GetPlate()\nend, { params = { { name = 'text', type = 'text' } } })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:GetDirt",
+          "name": "GetDirt",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its dirt as the server holds it: 0.0 (clean) to 1.0.",
+          "description": "A resource's `SetDirt`, or the last reading of the game that simulates the car (it gets dirty as it\nis driven), in steps of 0.005. Nil until one is known: a car a resource made has none until a game\nsimulates it or a resource sets it.",
+          "params": [],
+          "returns": [
+            {
+              "type": "number?",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say how dirty the car you sit in is",
+              "lua": "Command.Register('howdirty', function(player)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if not vehicle then return end\n    local dirt = vehicle:GetDirt()\n    if dirt == nil then\n        print('Not known yet')\n    else\n        print(('Dirt: %d%%'):format(math.floor(dirt * 100 + 0.5)))\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:SetDirt",
+          "name": "SetDirt",
+          "sides": [
+            "server"
+          ],
+          "summary": "Sets its dirt in every player's game.",
+          "description": "From 0.0 (clean) to 1.0 (the dirtiest the game shows); 0 also washes the mud splatter off. Every\ngame shows it, and the car gets dirty again as it is driven. Raises for a level outside 0 to 1.",
+          "params": [
+            {
+              "name": "level",
+              "type": "number",
+              "optional": false,
+              "variadic": false,
+              "doc": "0.0 (clean) to 1.0."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Wash the car you sit in",
+              "lua": "Command.Register('wash', function(player)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if not vehicle then return end\n    vehicle:SetDirt(0)\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
@@ -20647,6 +20852,49 @@
             {
               "title": "Delete every vehicle that is wrecked",
               "lua": "Vehicle.OnDestroyed(function(vehicle)\n    print('Vehicle', vehicle.Id, 'was wrecked')\n    vehicle:Delete()\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:hook/Vehicle.OnPlateChanged",
+          "name": "OnPlateChanged",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "vehicle",
+              "type": "Vehicle",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "plate",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "previous",
+              "type": "string?",
+              "optional": false,
+              "variadic": false,
+              "doc": "Nil the first time."
+            }
+          ],
+          "asks": false,
+          "summary": "A vehicle's number plate became known or changed.",
+          "description": "When a resource set it (`SetPlate`), or when the game that simulates a car without one read the\nplate the game made: a car's plate arrives after `Vehicle.Create` returns, so a resource that\nneeds it at once sets its own. A car of the streets is shared with the plate its game made, and\nthis does not fire for it.",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Log every plate change",
+              "lua": "Vehicle.OnPlateChanged(function(vehicle, plate, previous)\n    print(('Vehicle %d: plate %s (was %s)'):format(vehicle.Id, plate, previous or 'none'))\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
@@ -24781,6 +25029,12 @@
       "id": "ref:reason/dead",
       "name": "dead",
       "summary": "The player or ped is dead.",
+      "defined_in": "crates/romevi-script/src/api/class.api.toml"
+    },
+    {
+      "id": "ref:reason/engine-locked",
+      "name": "engine-locked",
+      "summary": "The vehicle's engine is locked (`vehicle:SetEngineLocked`): it cannot be started.",
       "defined_in": "crates/romevi-script/src/api/class.api.toml"
     },
     {

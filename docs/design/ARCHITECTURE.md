@@ -249,6 +249,16 @@ the wardrobe, for example) by adding to `romevi_session::Look` and these steps, 
 
 ## Vehicle looks, blips and markers (protocol 20), weapon attachments (protocol 21)
 
+- **Vehicle state (protocol 28).** A vehicle's plate (`romevi_session::plate::Plate`), dirt (in
+  `DIRT_STEPS`) and engine lock are fields of `VehicleDetail`, beside its radio, so they go with
+  the entity in the views and need no "forget" step. The server's rules are
+  `world/rules/vehicles/state.rs` (`set_plate`, `read_plate`, `set_dirt`, `read_dirt`,
+  `lock_engine`, `set_engine_on`), the Lua primitives `resources/api/vehicle/state.rs`; a plate
+  change is the event `romevi:vehiclePlateChanged`. The game's step is
+  `world/vehicles/state.rs` and `state_plate.rs` (the decisions, over a `Workshop` the tests
+  fake) and `state_game.rs` (the natives, and the plate in memory through
+  `romevi_game::entities::number_plate`), run after the radios.
+
 - **Vehicle looks.** `romevi_session::VehicleLook` (a preset hash and up to 256 part hashes,
   `check` the one rule). The server keeps them in `World::vehicle_looks`
   (`world/vehicles/looks.rs`), sent to everyone as `vehicleLooks` when one changes and in full
