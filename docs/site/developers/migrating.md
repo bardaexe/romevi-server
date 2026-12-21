@@ -1,17 +1,28 @@
 ---
-title: Moving to protocol 25
-description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24 and 25, and what stays the same.
+title: Moving to protocol 26
+description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25 and 26, and what stays the same.
 audience: developers
 order: 26
 section: Moving over
 ---
 
-# Moving to protocol 25
+# Moving to protocol 26
 
-This build of ROME VI speaks protocol 25. **Your manifests do not change, and your Lua changes
+This build of ROME VI speaks protocol 26. **Your manifests do not change, and your Lua changes
 only if it uses safe zones, a player's look or a vehicle's look** (see
 [Safe zones are gone](#safe-zones-are-gone), [Looks are now skins](#looks-are-now-skins) and
 [A vehicle's look is now its parts](#a-vehicles-look-is-now-its-parts)).
+
+## What protocol 26 adds
+
+Attribute ranks. A resource can set the ranks of a player's character attributes, and each server
+keeps its own for each portal account ([Attribute ranks](players.md#attribute-ranks)). Nothing
+renamed; nothing you have stops working.
+
+| Where | What is new | What you do |
+| --- | --- | --- |
+| [`player:SetAttributeRank`](ref:method/Player:SetAttributeRank), [`GetAttributeRank`](ref:method/Player:GetAttributeRank), [`ClearAttributeRank`](ref:method/Player:ClearAttributeRank) | New: a rank from 0 to 100 for one of the character's attributes, by the game's number for it (0 to 40), kept by this server and put on the character at every join, spawn and skin | Use them instead of calling `SET_ATTRIBUTE_BASE_RANK` in the player's game, which no server keeps |
+| Protocol | 25 | 26. Players need a game build of protocol 26 |
 
 ## What protocol 25 adds
 

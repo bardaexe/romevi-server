@@ -40,6 +40,8 @@ pub(crate) struct Hub {
     pub(crate) money: std::sync::OnceLock<crate::app::money::Store>,
     /// The players' persisted data (`player:SetData(.., { persist = true })`), once set.
     pub(crate) player_data: std::sync::OnceLock<crate::store::player_data::Store>,
+    /// The character attribute ranks kept for accounts (`player:SetAttributeRank`), once set.
+    pub(crate) attribute_ranks: std::sync::OnceLock<crate::store::attribute_ranks::Store>,
     /// The looks kept for accounts, once set.
     pub(crate) looks: std::sync::OnceLock<crate::app::looks::Store>,
     /// Every seat needs a live launcher lease. Never turned off once serving (a development
@@ -284,6 +286,15 @@ impl Hub {
     pub(crate) fn player_data(&self) -> &crate::store::player_data::Store {
         self.player_data.get_or_init(|| {
             crate::store::player_data::Store::memory()
+                .unwrap_or_else(|error| panic!("an in-memory database: {error}"))
+        })
+    }
+
+    /// The character attribute ranks kept for accounts. A server given no world file keeps them
+    /// in memory.
+    pub(crate) fn attribute_ranks(&self) -> &crate::store::attribute_ranks::Store {
+        self.attribute_ranks.get_or_init(|| {
+            crate::store::attribute_ranks::Store::memory()
                 .unwrap_or_else(|error| panic!("an in-memory database: {error}"))
         })
     }

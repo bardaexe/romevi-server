@@ -646,6 +646,57 @@ Player:Method('IsDataPersisted', function(self, key)
     return persisted == true
 end)
 
+-- Attribute ranks -------------------------------------------------------------------------------
+-- The server's own, kept per portal account on this server: P.playerAttributeRank(id, attribute)
+-- the kept rank or nil; P.setPlayerAttributeRank(id, attribute, rank) (rank nil: the game's own
+-- again) true, or false and a reason. Without the server there are no kept ranks.
+
+-- The game's attributes are numbered 0 to ATTRIBUTES - 1, ranks 0 to MAX_RANK (romevi_session's
+-- order::ATTRIBUTES and MAX_ATTRIBUTE_RANK).
+local ATTRIBUTES, MAX_RANK = 41, 100
+
+local function ranks(where)
+    if not (P.playerAttributeRank and P.setPlayerAttributeRank) then
+        api.Fail('%s: attribute ranks need the server', where)
+    end
+end
+
+-- A whole number from 0 to `most`, as an integer; raises naming the argument otherwise.
+local function upTo(where, index, value, name, most)
+    value = api.Arg(where, index, value, 'number', name)
+    if value ~= value or value < 0 or value > most or value ~= math.floor(value) then
+        api.Fail('%s: argument %d (%s) must be a whole number from 0 to %d, not %s', where, index,
+            name, most, tostring(value))
+    end
+    return math.tointeger(value)
+end
+
+Player:Method('GetAttributeRank', function(self, attribute)
+    local where = 'player:GetAttributeRank'
+    attribute = upTo(where, 1, attribute, 'attribute', ATTRIBUTES - 1)
+    ranks(where)
+    return P.playerAttributeRank(api.Data(self).id, attribute)
+end)
+
+Player:Method('SetAttributeRank', function(self, attribute, rank)
+    local where = 'player:SetAttributeRank'
+    attribute = upTo(where, 1, attribute, 'attribute', ATTRIBUTES - 1)
+    rank = upTo(where, 2, rank, 'rank', MAX_RANK)
+    ranks(where)
+    local id, found = now(self)
+    if not found then return false, 'gone' end
+    return answer(where, P.setPlayerAttributeRank(id, attribute, rank))
+end)
+
+Player:Method('ClearAttributeRank', function(self, attribute)
+    local where = 'player:ClearAttributeRank'
+    attribute = upTo(where, 1, attribute, 'attribute', ATTRIBUTES - 1)
+    ranks(where)
+    local id, found = now(self)
+    if not found then return false, 'gone' end
+    return answer(where, P.setPlayerAttributeRank(id, attribute, nil))
+end)
+
 -- Fights -----------------------------------------------------------------------------------------
 
 Player:Method('SetTeam', function(self, team)

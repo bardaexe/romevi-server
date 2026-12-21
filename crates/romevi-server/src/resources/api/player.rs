@@ -46,6 +46,7 @@ mod animation_tests;
 mod attachments;
 #[cfg(test)]
 mod attachments_tests;
+pub(in crate::resources) mod attributes;
 mod collision;
 #[cfg(test)]
 mod collision_tests;
@@ -117,6 +118,8 @@ pub(in crate::resources) struct Book {
     looks: crate::world::looks::Looks,
     /// Which players resources made pass through each other.
     collisions: crate::world::collisions::Collisions,
+    /// The character attribute ranks resources set (`attributes`).
+    attributes: attributes::Ranks,
 }
 
 pub(in crate::resources) type Players = Arc<Mutex<Book>>;
@@ -158,6 +161,7 @@ pub(in crate::resources) fn left(players: &Players, id: u64) -> &'static str {
     book.kits.remove(&id);
     book.orders.retain(|(player, _)| *player != id);
     book.data.left(id);
+    book.attributes.left(id);
     book.collisions.left(id);
     book.tell_collisions();
     let ended = book.ended.remove(&id);
@@ -189,12 +193,13 @@ pub(in crate::resources) fn despawned(players: &Players, id: u64) {
 }
 
 /// Player `id`'s game confirmed a spawn: they are in the world, and their game is given their
-/// weapon and armour again.
+/// weapon, armour and attribute ranks again.
 pub(in crate::resources) fn spawned(players: &Players, id: u64) {
     let mut book = book(players);
     book.stop_animation(id);
     book.spawned.insert(id);
     book.kit_orders(id);
+    book.attribute_orders(id);
     book.show_attachments(id);
     book.show_animations(id);
     book.show_interiors(id);
@@ -290,6 +295,7 @@ fn primitives(
     motion::primitives(lua, &primitives, world.as_ref())?;
     money::money(lua, &primitives, world.as_ref())?;
     data::primitives(name, lua, &primitives, players, world.as_ref())?;
+    attributes::primitives(lua, &primitives, players, world.as_ref())?;
     systems::systems(lua, &primitives, world.as_ref())?;
     look::looks(name, lua, &primitives, players)?;
     let server = world.clone();

@@ -1,6 +1,6 @@
 ---
 title: Players
-description: The Player class in full. Finding players, joining, spawning, health, armour and weapons, money, teams, vehicles, permissions and leaving.
+description: The Player class in full. Finding players, joining, spawning, health, armour and weapons, attribute ranks, money, teams, vehicles, permissions and leaving.
 audience: developers
 order: 16
 section: The shared world
@@ -266,6 +266,43 @@ Command.Register('scope', function(player)
     attachments[#attachments + 1] = 'weaponmod_pistol_service_sight_mdot_01'
     local ok, why = player:SetWeaponAttachments(attachments)
     if not ok then print('no scope:', why) end
+end)
+```
+
+## Attribute ranks
+
+A character has **attributes**, the stats the game keeps for it (its most health, stamina and
+the like), each with a **rank** from 0 to 100. A resource can set them, and the server keeps
+them: each server has its own ranks for a player, saved under their portal account in that
+server's world file, so a player can be strong on one server and weak on another.
+
+| Method | Returns |
+| --- | --- |
+| [`player:SetAttributeRank(attribute, rank)`](ref:method/Player:SetAttributeRank) | Sets one rank: `attribute` is the game's number for the stat, 0 to 40, and `rank` 0 to 100, both whole numbers (anything else raises). `true`, or `false` and [`'gone'`](ref:reason/gone). |
+| [`player:GetAttributeRank(attribute)`](ref:method/Player:GetAttributeRank) | The rank this server keeps for it, or nil when it keeps none (the character has the game's own). |
+| [`player:ClearAttributeRank(attribute)`](ref:method/Player:ClearAttributeRank) | Forgets the kept rank, and their game gives the attribute back its own rank. |
+
+- Their game is told at once, and again when they join, after each spawn and after a skin is
+  made. It puts the ranks on their character and tries again, for up to 10 seconds, until the
+  game reads them back.
+- Attributes no resource set keep the game's own ranks: a player this server keeps nothing for
+  plays with the game's.
+- When they leave the server, their game gives each attribute back the rank it had before, so
+  the ranks of one server never follow them to another.
+- A player without a portal account (a development server's bot) has their ranks for this
+  visit only.
+- **Not yet checked in the game:** which number is which stat. The game's character data
+  suggests 30 is the most health, 31 the most stamina and 33 the most focus. What a rank changes
+  in play, and whether the game's own scripts set one back, are not checked either.
+
+```lua
+-- 31 looks like the most stamina in the game's data; not yet checked in the game.
+local STAMINA = 31
+
+Command.Register('trained', function(player)
+    if not player then return end
+    local rank = player:GetAttributeRank(STAMINA)
+    player:SetAttributeRank(STAMINA, rank and math.min(rank + 10, 100) or 60)
 end)
 ```
 
