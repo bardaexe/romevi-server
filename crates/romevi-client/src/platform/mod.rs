@@ -10,7 +10,6 @@ pub(crate) mod features;
 pub(crate) mod join;
 pub mod launcher;
 pub(crate) mod log;
-pub(crate) mod plates;
 pub(crate) mod radio;
 pub(crate) mod recorder;
 pub mod session;

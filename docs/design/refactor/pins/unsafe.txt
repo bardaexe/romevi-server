@@ -1,6 +1,6 @@
 romevi-abi: blocks 0, unsafe fn 10, unsafe impl 0
 romevi-api: blocks 0, unsafe fn 0, unsafe impl 0
-romevi-client: blocks 184, unsafe fn 52, unsafe impl 5
+romevi-client: blocks 179, unsafe fn 49, unsafe impl 5
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: XInputGetState's documented signature.
 romevi-client: SAFETY: `CALLING` is set only by `execute`, around the call this fault ends, whose frame (the native and the arguments) is still on the stack below this one.
@@ -54,7 +54,6 @@ romevi-client: SAFETY: as above; the name is NUL-terminated.
 romevi-client: SAFETY: as above; the owner has started.
 romevi-client: SAFETY: as above; the stand-in was found this frame.
 romevi-client: SAFETY: as below.
-romevi-client: SAFETY: as below; over the pages in the world, under the pages over the screen.
 romevi-client: SAFETY: as in `body_of`.
 romevi-client: SAFETY: as in `body_of`.
 romevi-client: SAFETY: as in `check`.
@@ -118,12 +117,8 @@ romevi-client: SAFETY: the caller's contract.
 romevi-client: SAFETY: the caller's contract.
 romevi-client: SAFETY: the caller's contract.
 romevi-client: SAFETY: the caller's contract.
-romevi-client: SAFETY: the caller's contract.
-romevi-client: SAFETY: the caller's contract.
-romevi-client: SAFETY: the caller's contract; `rect` lies within the frame.
 romevi-client: SAFETY: the caller's contract; at most 512 are read.
 romevi-client: SAFETY: the caller's contract; at most 512 are read.
-romevi-client: SAFETY: the caller's contract; one upload a frame through the plates' buffers.
 romevi-client: SAFETY: the caller's contract; one upload a frame through this DUI's buffers.
 romevi-client: SAFETY: the caller's promise for the thread and scope.
 romevi-client: SAFETY: the caller's promise for the thread and scope.

@@ -164,12 +164,6 @@ places' step):
   `SET_STUNT_JUMPS_CAN_TRIGGER(false)`. Told on the change and again every second while off,
   the opposite once when turned on; never touched while it was never off. The first two natives
   carry proposed names (the game's scripts call them together); their effect is unchecked.
-- **Name plates** (`world/plates.rs`, drawn by `pages/compose/plates.rs`): `name_plates` on (the
-  default) draws the names of the four nearest other players within 50 m over their heads. Of the
-  eight nearest, two a frame are checked with `IS_ENTITY_ON_SCREEN` and `IS_ENTITY_OCCLUDED`
-  (an answer counts for 500 ms); the point 1.1 m over the stand-in is projected with
-  `GET_SCREEN_COORD_FROM_WORLD_COORD`. Each name is painted once with GDI into a small picture
-  and blended over the frame under the pages. The names come from the server's list of players.
 - **Police** (`world/spawn/police.rs`, with the world's settings each second): `police` off holds
   the wanted level at 0 (`SET_MAX_WANTED_LEVEL(0)`, and `CLEAR_PLAYER_WANTED_LEVEL` with the
   local player's ped: this game's wanted natives take the player's ped, not a player index). The

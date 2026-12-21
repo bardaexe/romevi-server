@@ -25,7 +25,6 @@ pub(crate) mod others;
 pub(crate) mod peds;
 pub(crate) mod phone;
 pub(crate) mod places;
-pub(crate) mod plates;
 pub(crate) mod registry;
 pub(crate) mod spawn;
 pub(crate) mod streets;

@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "25",
+  "protocol": "26",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -25,7 +25,7 @@
     "aces": 34,
     "classes": 59,
     "commands": 37,
-    "convars": 85,
+    "convars": 84,
     "globals": 2,
     "manifest": 12,
     "members": 604,
@@ -14283,7 +14283,7 @@
             "server"
           ],
           "summary": "Turns one game system or place type on or off in this player's game only.",
-          "description": "`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,\n`character_wheel`, `emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,\n`police`, `robberies`, `money_hud`, `stamina`, `name_plates`) or a place type (`atms`, `gun_shops`, `banks`, ...). What you\nset here wins over what the owner set in server.cfg, for this player alone; `nil` gives it back\nto the owner's setting. Their game is told at once.\n\nA name that is neither is a mistake in the script: the call raises an error that names the\nclosest one. A system the game cannot turn on yet (`robberies`, the place types whose places\nare not open yet) takes the value and changes nothing in the game until it can.\n\nWhat a player was set keeps while their game reconnects and goes when they leave. It belongs to\nno resource: the last call wins, and a resource that stops does not undo it.",
+          "description": "`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,\n`character_wheel`, `emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,\n`police`, `robberies`, `money_hud`, `stamina`) or a place type (`atms`, `gun_shops`, `banks`, ...). What you\nset here wins over what the owner set in server.cfg, for this player alone; `nil` gives it back\nto the owner's setting. Their game is told at once.\n\nA name that is neither is a mistake in the script: the call raises an error that names the\nclosest one. A system the game cannot turn on yet (`robberies`, the place types whose places\nare not open yet) takes the value and changes nothing in the game until it can.\n\nWhat a player was set keeps while their game reconnects and goes when they leave. It belongs to\nno resource: the last call wins, and a resource that stops does not undo it.",
           "params": [
             {
               "name": "name",
@@ -27161,16 +27161,16 @@
     {
       "id": "ref:setting/name_plates",
       "name": "name_plates",
-      "summary": "Other players' names over their heads in every player's game: the four nearest within 50 m that the player can see. Off: no names are drawn.",
+      "summary": "Skipped with a note: the game no longer draws other players' names over their heads; a resource draws its own with natives.",
       "description": "",
-      "type": "switch",
-      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "type": "text",
+      "takes": "text",
       "range": null,
-      "default": "on",
-      "live": true,
-      "console": "set",
-      "convar": true,
-      "status": "active",
+      "default": null,
+      "live": false,
+      "console": null,
+      "convar": false,
+      "status": "ignored",
       "example": "set name_plates \"off\"",
       "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
@@ -28739,14 +28739,6 @@
       "type": "whole",
       "default": "0",
       "setting": "ref:setting/money_start_cash"
-    },
-    {
-      "id": "ref:convar/name_plates",
-      "name": "name_plates",
-      "summary": "Other players' names over their heads in every player's game: the four nearest within 50 m that the player can see. Off: no names are drawn.",
-      "type": "switch",
-      "default": "on",
-      "setting": "ref:setting/name_plates"
     },
     {
       "id": "ref:convar/pawn_shops",

@@ -83,7 +83,6 @@ end)
 | `robberies` | The game's own robberies. Not yet active. |
 | `money_hud` | The cash and the bank leave the HUD. |
 | `stamina` | Stamina never runs out; its bar leaves the HUD. On again: the game's own stamina. |
-| `name_plates` | No other player's name is drawn over their head. On: the four nearest within 50 m that the player can see. |
 
 **Kinds of place:** `gun_shops`, `clothing_shops`, `barbers`, `tattoo_shops`, `pawn_shops`,
 `jewelry_stores`, `convenience_stores`, `liquor_stores`, `restaurants`, `bars`, `mod_shops`,
