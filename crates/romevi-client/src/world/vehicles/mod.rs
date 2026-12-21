@@ -31,6 +31,8 @@
 //!   car stands still and empty (`looks`).
 //! - **Radios.** Each copy plays the station the server decided for it; at the wheel, the station
 //!   the player tunes is said (`vehicle.radio`). See `radio`.
+//! - **State.** Each copy gets what the server keeps of its vehicle (protocol 28): a locked
+//!   engine is held off in every game. See `state`.
 //! - **Natives.** A resource's native call naming a shared vehicle reaches this game's copy
 //!   (`crate::world::registry::vehicle`), so `_SET_ENTITY_GHOSTED` and the like work on it.
 
@@ -48,6 +50,8 @@ mod push;
 mod radio;
 mod seat;
 mod shown;
+mod state;
+mod state_game;
 mod tick;
 mod track;
 mod turn;
@@ -60,6 +64,8 @@ mod looks_tests;
 mod push_tests;
 #[cfg(test)]
 mod shown_tests;
+#[cfg(test)]
+mod state_tests;
 #[cfg(test)]
 mod tests;
 

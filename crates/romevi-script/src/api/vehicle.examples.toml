@@ -128,6 +128,30 @@ Command.Register('runningcar', function(player)
 end)
 '''
 
+[["ref:method/Vehicle:IsEngineLocked"]]
+title = "Say whether the car you sit in can be started"
+lua = '''
+Command.Register('canstart', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    print('Engine locked:', vehicle:IsEngineLocked())
+end)
+'''
+
+[["ref:method/Vehicle:SetEngineLocked"]]
+title = "Lock the engine of the car you sit in until you unlock it"
+lua = '''
+Command.Register('immobilise', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    local locked = not vehicle:IsEngineLocked()
+    vehicle:SetEngineLocked(locked)
+    print(locked and 'Engine locked' or 'Engine free')
+end)
+'''
+
 [["ref:method/Vehicle:IsLocked"]]
 title = "Print whether a new vehicle is locked"
 lua = '''

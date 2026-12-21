@@ -68,6 +68,16 @@ Vehicle:Method('SetEngineOn', function(self, on)
     return api.Answer('vehicle:SetEngineOn', E('vehicle:SetEngineOn').setEngineOn(found.id, on))
 end)
 
+reader('IsEngineLocked', 'engineLocked', false)
+
+Vehicle:Method('SetEngineLocked', function(self, locked)
+    local where = 'vehicle:SetEngineLocked'
+    api.Arg(where, 1, locked, 'boolean', 'locked')
+    local found = api.State(self)
+    if not found then return false, 'gone' end
+    return api.Answer(where, E(where).setEngineLocked(found.id, locked))
+end)
+
 reader('IsLocked', 'locked', false)
 
 Vehicle:Method('SetLocked', function(self, locked)

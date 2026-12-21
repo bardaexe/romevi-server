@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The server's half of `Vehicle` (`romevi-script/src/api/vehicle.lua`): engines, locks, wrecks,
-//! occupants, radios.
+//! occupants, radios; the engine lock, dirt and plate in `state`.
 
 use crate::app::Hub;
 use crate::world::entities::Entity;
@@ -20,6 +20,7 @@ pub(super) fn vehicles(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Res
     wreck_and_occupant(lua, table, world)?;
     look(lua, table, world)?;
     radio(lua, table, world)?;
+    state::state(lua, table, world)?;
     Ok(())
 }
 
@@ -119,13 +120,7 @@ fn engine_and_locks(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result
             if read(&hub, u64::from(id.get()) as i64, &[Kind::Vehicle], |_| ()).is_none() {
                 return Ok(GONE);
             }
-            Ok(answer(server(&hub)?.change_entity(id, |body| {
-                if on {
-                    body.flags |= romevi_session::entity::status::ENGINE;
-                } else {
-                    body.flags &= !romevi_session::entity::status::ENGINE;
-                }
-            })))
+            Ok(answer(server(&hub)?.set_engine_on(id, on)))
         })?,
     )?;
     let hub = world.clone();
@@ -222,5 +217,6 @@ fn look(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
     )
 }
 
+mod state;
 #[cfg(test)]
 mod tests;

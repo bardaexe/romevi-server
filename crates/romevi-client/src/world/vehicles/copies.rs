@@ -86,6 +86,9 @@ pub(super) struct Vehicles {
     /// What this game did with each copy's radio (`super::radio`), and when it last looked.
     pub(super) radios: BTreeMap<EntityId, super::radio::Tuning>,
     pub(super) radio_checked: Option<Instant>,
+    /// What this game put on each copy of what the server keeps of its vehicle
+    /// (`super::state`): its engine lock.
+    pub(super) states: super::state::States,
 }
 
 pub(super) static VEHICLES: LazyLock<Mutex<Vehicles>> = LazyLock::new(Mutex::default);

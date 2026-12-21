@@ -51,6 +51,16 @@ impl Hub {
         lobby.entities.set_locked(id, locked)
     }
 
+    /// `vehicle:SetEngineOn`: start or stop vehicle `id`'s engine; refused while it is locked.
+    pub(crate) fn set_engine_on(&self, id: EntityId, on: bool) -> Result<(), Refusal> {
+        self.world(|world| world.set_engine_on(id, on))
+    }
+
+    /// `vehicle:SetEngineLocked`: lock or unlock vehicle `id`'s engine; the views carry it.
+    pub(crate) fn lock_vehicle_engine(&self, id: EntityId, locked: bool) -> Result<(), Refusal> {
+        self.world(|world| world.lock_engine(id, locked))
+    }
+
     /// `vehicle:SetRadioStation`: tune vehicle `id`'s radio; the views carry it.
     pub(crate) fn set_radio(&self, id: EntityId, station: u32) -> Result<(), Refusal> {
         self.world(|world| world.set_radio(id, station))

@@ -22,6 +22,10 @@ name = "locked"
 summary = "It is locked."
 
 [[reason]]
+name = "engine-locked"
+summary = "The vehicle's engine is locked (`vehicle:SetEngineLocked`): it cannot be started."
+
+[[reason]]
 name = "too-far"
 summary = "It is too far away."
 

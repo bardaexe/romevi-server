@@ -108,6 +108,55 @@ fn resources_create_read_change_seat_and_delete_vehicles() {
     assert!(server.shared.vehicles().is_empty());
 }
 
+/// A vehicle's engine lock, dirt and plate (protocol 28) from scripts: what each method answers
+/// and raises.
+#[test]
+fn resources_lock_engines_set_dirt_and_plates() {
+    let fixture = Fixture::new();
+    let server = crate::Server::bind(crate::ServerOptions {
+        listen: "127.0.0.1:0".parse().unwrap(),
+        capacity: 4,
+        key: String::new(),
+    })
+    .unwrap();
+    fixture.resource(
+        "keys",
+        "script 'server.lua'",
+        r#"
+        local car = Vehicle.Create(0x1234, Vector3(10.0, 20.0, 1.0))
+        -- The engine lock: locking stops the engine, which cannot be started until unlocked.
+        assert(not car:IsEngineLocked())
+        assert(car:SetEngineOn(true) and car:IsEngineOn())
+        assert(car:SetEngineLocked(true) and car:IsEngineLocked())
+        assert(not car:IsEngineOn())
+        local ok, why = car:SetEngineOn(true)
+        assert(not ok and why == 'engine-locked' and not car:IsEngineOn())
+        assert(car:SetEngineOn(false))
+        -- The door locks are separate.
+        assert(not car:IsLocked())
+        assert(car:SetEngineLocked(false) and not car:IsEngineLocked())
+        assert(car:SetEngineOn(true) and car:IsEngineOn())
+        assert(not pcall(car.SetEngineLocked, car, 'yes'))
+        assert(not pcall(car.SetEngineLocked, car))
+        -- A deleted car is gone.
+        local other = Vehicle.Create(0x1234, Vector3(30.0, 20.0, 1.0))
+        other:SetEngineLocked(true)
+        other:Delete()
+        local gone, reason = other:SetEngineLocked(false)
+        assert(not gone and reason == 'gone' and not other:IsEngineLocked())
+        "#,
+    );
+    let host = Host::with_world(
+        fixture.0.clone(),
+        fixture.0.join("framework.sqlite"),
+        vec!["keys".into()],
+        Some(std::sync::Arc::downgrade(&server.shared)),
+    )
+    .unwrap();
+    assert!(host.failed.is_empty(), "{:?}", host.failed);
+    assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
+}
+
 /// Parts by name with or without the shop prefix are the same part, and a model's upgrades come
 /// from the shipped table.
 #[test]

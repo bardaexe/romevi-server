@@ -87,7 +87,25 @@ returns = [{ type = "boolean" }]
 [[class.method]]
 name = "SetEngineOn"
 summary = "Starts or stops the engine."
+description = "A locked engine (`SetEngineLocked`) is not started: `true` answers `false, 'engine-locked'`."
 params = [{ name = "on", type = "boolean" }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "engine-locked"]
+
+[[class.method]]
+name = "IsEngineLocked"
+summary = "Whether its engine is locked."
+returns = [{ type = "boolean" }]
+
+[[class.method]]
+name = "SetEngineLocked"
+summary = "Locks or unlocks its engine for everyone."
+description = """
+Locked, the engine is turned off and stays off in every player's game, whoever sits at the wheel,
+until it is unlocked; `SetEngineOn(true)` is refused meanwhile. Unlocked, the engine stays off until
+the driver starts it. Locking the doors (`SetLocked`) is separate, and the engine's health is not
+touched."""
+params = [{ name = "locked", type = "boolean" }]
 returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["gone"]
 

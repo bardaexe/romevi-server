@@ -78,6 +78,8 @@ pub(crate) enum Refusal {
     /// A car of the streets that moves with nobody at the wheel: the game's traffic before it
     /// got a driver, never shared.
     Driverless = 14,
+    /// Its engine is locked (`vehicle:SetEngineLocked`): it cannot be started.
+    EngineLocked = 15,
 }
 
 /// Why an entity left the world.

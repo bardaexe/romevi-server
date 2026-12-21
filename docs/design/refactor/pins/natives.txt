@@ -203,6 +203,8 @@ src/world/vehicles/looks_game.rs::set_siren: SET_VEHICLE_SIREN/2
 src/world/vehicles/radio.rs::playing: _GET_ENTITY_RADIO_IS_ON/2 _GET_ENTITY_RADIO_STATION
 src/world/vehicles/radio.rs::tune: _TURN_ENTITY_RADIO_OFF/2 _TURN_ENTITY_RADIO_ON/2 _CHANGE_ENTITY_RADIO_STATION/5
 src/world/vehicles/seat.rs::seat: GET_VEHICLE_PED_IS_ENTERING/2 GET_SEAT_PED_IS_TRYING_TO_ENTER
+src/world/vehicles/state_game.rs::engine: _SET_VEHICLE_CAN_START_ENGINE/2 SET_VEHICLE_ENGINE_ON/4
+src/world/vehicles/state_game.rs::engine_running: GET_IS_VEHICLE_ENGINE_RUNNING/1
 src/world/vehicles/tick.rs::simulate_or_follow: SET_ENTITY_AS_MISSION_ENTITY/3 SET_ENTITY_INVINCIBLE/2
 src/world/vehicles/tick.rs::seat_riders: SET_PED_INTO_VEHICLE/3
 src/world/vehicles/tick.rs::seat_answered: TASK_LEAVE_VEHICLE/7 CLEAR_PED_TASKS/3

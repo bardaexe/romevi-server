@@ -224,6 +224,20 @@ fn two_games_share_a_car_its_seats_and_its_simulation() {
     assert_eq!(seen.body.position[0], 5.0);
     assert_eq!(seen.simulator, Some(b_id));
 
+    // A resource locks its engine: both games have it in their views.
+    shared.lock_vehicle_engine(car, true).unwrap();
+    for game in [&mut a, &mut b] {
+        let view = game.sync(&[]);
+        assert!(
+            entity(&view, car)
+                .unwrap()
+                .detail
+                .vehicle_detail()
+                .engine_locked
+        );
+    }
+    shared.lock_vehicle_engine(car, false).unwrap();
+
     // Proposals that are not one: no model, or not for the wheel.
     propose(&mut a, 8, 0, 0.0);
     assert_eq!(next(&a_stream, "proposal")["code"].as_u64(), Some(10));
