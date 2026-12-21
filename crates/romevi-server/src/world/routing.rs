@@ -9,15 +9,11 @@ use std::time::{Duration, Instant};
 use romevi_session::PlayerId;
 use romevi_session::shared_world::Blend;
 
+mod clock;
 mod weather;
+use clock::{Clock, DAY};
 use weather::Weather;
 
-/// The server's clock runs this many times faster than real time (`world`).
-const CLOCK_RATE: u64 = 30;
-/// Seconds in a day.
-const DAY: u64 = 86_400;
-/// Milliseconds in a second.
-const MILLIS_PER_SECOND: u64 = 1000;
 /// The time of day of a server without a world database: noon.
 const NOON: u32 = 43_200;
 
@@ -88,24 +84,6 @@ pub(crate) struct Place {
     pub bucket: u32,
     pub sky: Sky,
     pub population: bool,
-}
-
-/// A bucket's own clock: a reading, when it was taken, and whether it runs.
-#[derive(Clone, Copy, Debug)]
-struct Clock {
-    seconds: u32,
-    since: Instant,
-    frozen: bool,
-}
-
-impl Clock {
-    fn at(&self, now: Instant) -> u32 {
-        if self.frozen {
-            return self.seconds;
-        }
-        let elapsed = now.saturating_duration_since(self.since).as_millis() as u64;
-        ((u64::from(self.seconds) + elapsed * CLOCK_RATE / MILLIS_PER_SECOND) % DAY) as u32
-    }
 }
 
 /// One open bucket's settings.
