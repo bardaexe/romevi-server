@@ -175,13 +175,30 @@ What more players cost the server is measured under [Population](#population).
 
 ## World
 
-| Command | What it does | Console |
-| --- | --- | --- |
-| [`set world_weather hash`](ref:setting/world_weather) | The weather at start, as the game's weather hash (a number). `0` or not set: the game's own weather | restart |
+| Command | What it does | Default | Console |
+| --- | --- | --- | --- |
+| [`set world_weather hash`](ref:setting/world_weather) | The weather at start, as the game's weather hash (a number). `0` or not set: the game's own weather | not set | restart |
+| [`set resources_set_weather_time on\|off`](ref:setting/resources_set_weather_time) | Whether resources may set the main world's weather, time of day, clock speed and stop its clock | off | live |
 
-Every player's game follows the server's clock and weather. The clock runs 30 times faster
-than real time and is saved in `db/world.sqlite`. Every game also has the police turned off:
-there is no wanted level on a ROME VI server.
+With `resources_set_weather_time` off, every player's game in the main world follows the
+server's clock and weather. The clock runs 30 times faster than real time and is saved in
+`db/world.sqlite`; the weather is `world_weather`.
+
+Turned on, resources may set the main world's weather (at once or over a while), its time of
+day, how fast its clock runs, and stop it, as they can for every other routing bucket. The
+server's clock and weather are where the first change starts from, and the main world follows
+them until a resource changes something. Nothing a resource set is kept across a restart: after
+one, the main world has the server's clock and weather again until a resource sets them. Turning
+the setting off while the server runs gives the main world back to the server's clock and
+weather at once. With it off, a resource that tries gets an error that names the setting.
+
+```cfg
+# A weather and time resource runs the main world's sky.
+set resources_set_weather_time on
+ensure weather
+```
+
+Every game also has the police turned off: there is no wanted level on a ROME VI server.
 
 The valid weather hashes of GTA VI are not listed in these guides yet.
 
@@ -473,7 +490,7 @@ set hit_rewind_ms 250
 | [`set vehicle_abandon_seconds n`](ref:setting/vehicle_abandon_seconds) | How long a vehicle nobody is near stays, 0 (for ever) to 604800 s | 600 | live |
 | [`set ped_dead_remove_seconds n`](ref:setting/ped_dead_remove_seconds) | How long a dead ped or a street wreck stays, 0 (for ever) to 604800 s | 60 | live |
 | [`set routing_bucket_idle_seconds n`](ref:setting/routing_bucket_idle_seconds) | How long a routing bucket nobody is in stays open, 0 (until a resource closes it) to 604800 s | 300 | live |
-| [`set weather_change_seconds n`](ref:setting/weather_change_seconds) | How long a routing bucket's weather takes to change when a resource sets it without saying how long, 0 (at once) to 600 s. Meanwhile the players see both weathers, the new one more and more | 0 | live |
+| [`set weather_change_seconds n`](ref:setting/weather_change_seconds) | How long a routing bucket's weather (the main world's too, when resources set it) takes to change when a resource sets it without saying how long, 0 (at once) to 600 s. Meanwhile the players see both weathers, the new one more and more | 0 | live |
 | [`set resource_entity_limit n`](ref:setting/resource_entity_limit) | Vehicles, peds and objects one resource may have at once, 0 to 4096 | 1024 | live |
 | [`set resource_ped_limit n`](ref:setting/resource_ped_limit) | Peds one resource may have at once, 0 to 4096 | 128 | live |
 | [`set interaction_limit n`](ref:setting/interaction_limit) | Interactions (prompts of the game's own that resources put in the world) the server holds at once, 0 to 65536 | 2048 | live |

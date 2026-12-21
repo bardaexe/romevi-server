@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "25",
+  "protocol": "26",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -25,16 +25,16 @@
     "aces": 34,
     "classes": 59,
     "commands": 37,
-    "convars": 85,
+    "convars": 86,
     "globals": 2,
     "manifest": 12,
-    "members": 604,
+    "members": 612,
     "natives": 6829,
     "page": 4,
     "principals": 7,
     "reasons": 19,
-    "settings": 115,
-    "shapes": 58
+    "settings": 116,
+    "shapes": 59
   },
   "classes": [
     {
@@ -1717,7 +1717,7 @@
       "extends": null,
       "global": true,
       "summary": "A routing bucket: a separate copy of the world.",
-      "description": "Players and entities in different buckets do not see or touch each other: each bucket has its own\nplayers, vehicles, peds, objects, streets, time of day and weather. Bucket 0 is where everyone\nstarts; it follows the server's clock and weather and never closes.\n\nA bucket is its number, from 0 to 4294967295. It needs no creating: it opens when a player or an\nentity is put in it or one of its settings is set, and `Bucket.Get` gives the same object for a\nnumber every time, before it opens and after it closed. A bucket other than 0 that no player has\nbeen in for a while closes on its own (the server setting `routing_bucket_idle_seconds`, 300 when\nnot set; 0 never).\n\nA bucket starts with bucket 0's time and weather of the moment it opens, and from then on keeps\nits own: its clock runs as the server's does, until it is set or frozen. Setting the time or the\nweather of bucket 0, freezing its clock or closing it is a mistake, and raises.\n\nWherever a bucket is asked for, its number works too. `tostring(bucket)` gives `Bucket 3`.",
+      "description": "Players and entities in different buckets do not see or touch each other: each bucket has its own\nplayers, vehicles, peds, objects, streets, time of day and weather. Bucket 0 is where everyone\nstarts, the main world; it never closes.\n\nA bucket is its number, from 0 to 4294967295. It needs no creating: it opens when a player or an\nentity is put in it or one of its settings is set, and `Bucket.Get` gives the same object for a\nnumber every time, before it opens and after it closed. A bucket other than 0 that no player has\nbeen in for a while closes on its own (the server setting `routing_bucket_idle_seconds`, 300 when\nnot set; 0 never).\n\nBucket 0's time and weather are the server's: its clock, 30 times faster than real time, and the\nweather the owner set. When the owner turns on the server setting `resources_set_weather_time`,\nresources set them as they set any bucket's: the first change starts from the server's, and\nturning the setting off gives them back to the server at once. Without the setting, setting\nbucket 0's weather or time, its clock's speed or freezing it raises. A resource that runs on any\nserver asks first: `Server.GetSetting('resources_set_weather_time', false)`. Nothing a resource\nset is kept when the server restarts. Closing bucket 0 always raises.\n\nA bucket starts with bucket 0's time, weather, clock speed and stopped or running clock of the\nmoment it opens, and from then on keeps its own: its clock runs on at its speed until it is set,\nfrozen or given another speed.\n\nWherever a bucket is asked for, its number works too. `tostring(bucket)` gives `Bucket 3`.",
       "call": null,
       "operators": [],
       "properties": [
@@ -1972,7 +1972,7 @@
             "server"
           ],
           "summary": "Its weather's hash.",
-          "description": "Nil while the game chooses its own weather. For bucket 0, the server's weather.",
+          "description": "Nil while the game chooses its own weather. For bucket 0, the server's weather unless a resource set it.",
           "params": [],
           "returns": [
             {
@@ -1999,7 +1999,7 @@
             "server"
           ],
           "summary": "Sets its weather, at once or over a while.",
-          "description": "The bucket's weather is the new one at once (`GetWeather` says so). Its players' games change to\nit at once when `seconds` is 0, or over `seconds`: they show both weathers, the new one more and\nmore, until only it is left. A player who joins the bucket during the change sees it from where it\nis. Another change while one is under way starts from the weather that shows most. A change to or\nfrom the game's own weather (`GetWeather` nil) is always at once. Not bucket 0, which has the\nserver's weather.",
+          "description": "The bucket's weather is the new one at once (`GetWeather` says so). Its players' games change to\nit at once when `seconds` is 0, or over `seconds`: they show both weathers, the new one more and\nmore, until only it is left. A player who joins the bucket during the change sees it from where it\nis. Another change while one is under way starts from the weather that shows most. A change to or\nfrom the game's own weather (`GetWeather` nil) is always at once. On bucket 0 only when the\nowner turned `resources_set_weather_time` on: without it, it raises.\n\nEach player's game is set to it again every second: a script that sets the weather in one game\nitself is overridden there.",
           "params": [
             {
               "name": "weather",
@@ -2041,7 +2041,7 @@
             "server"
           ],
           "summary": "Its time of day: the hour and the minute.",
-          "description": "For bucket 0, the server's.",
+          "description": "For bucket 0, the server's unless a resource set it.",
           "params": [],
           "returns": [
             {
@@ -2072,7 +2072,7 @@
             "server"
           ],
           "summary": "Sets its time of day.",
-          "description": "Its clock goes on from there, unless it is frozen, when it stays there. Not bucket 0, which has\nthe server's time.",
+          "description": "Its clock goes on from there at its speed, unless it is frozen, when it stays there. On bucket 0\nonly when the owner turned `resources_set_weather_time` on: without it, it raises.\n\nEach player's game is set to it every frame: a script that sets the clock in one game itself is\noverridden there.",
           "params": [
             {
               "name": "hour",
@@ -2108,13 +2108,40 @@
           "defined_in": "crates/romevi-script/src/api/bucket.api.toml"
         },
         {
+          "id": "ref:method/Bucket:IsTimeFrozen",
+          "name": "IsTimeFrozen",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether its clock stands still.",
+          "description": "Bucket 0 while it follows the server's clock: false.",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print whether the clock of bucket 5 stands still",
+              "lua": "Command.Register('clockstopped', function()\n    print('Clock stopped:', Bucket.Get(5):IsTimeFrozen())\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/bucket.api.toml"
+        },
+        {
           "id": "ref:method/Bucket:SetTimeFrozen",
           "name": "SetTimeFrozen",
           "sides": [
             "server"
           ],
           "summary": "Stops or starts its clock.",
-          "description": "Stopped, its time stays where it is now until it is set or started again. Not bucket 0.",
+          "description": "Stopped, its time stays where it is now until it is set or started again; started, it runs on at\nits speed. On bucket 0 only when the owner turned `resources_set_weather_time` on: without it, it\nraises.",
           "params": [
             {
               "name": "frozen",
@@ -2143,13 +2170,75 @@
           "defined_in": "crates/romevi-script/src/api/bucket.api.toml"
         },
         {
+          "id": "ref:method/Bucket:GetTimeSpeed",
+          "name": "GetTimeSpeed",
+          "sides": [
+            "server"
+          ],
+          "summary": "How many times faster than real time its clock runs.",
+          "description": "30 until a resource sets another speed: a game day in 48 real minutes. Frozen or not, the speed it runs at when it runs.",
+          "params": [],
+          "returns": [
+            {
+              "type": "number",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print how fast the clock of bucket 5 runs",
+              "lua": "Command.Register('clockspeed', function()\n    print('Times real time:', Bucket.Get(5):GetTimeSpeed())\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/bucket.api.toml"
+        },
+        {
+          "id": "ref:method/Bucket:SetTimeSpeed",
+          "name": "SetTimeSpeed",
+          "sides": [
+            "server"
+          ],
+          "summary": "Sets how many times faster than real time its clock runs.",
+          "description": "The time goes on from where it is now at the new speed. A frozen clock stays frozen and runs at it\nonce started. 1 is real time, 30 the server's own clock, 1440 a game day in a real minute. To stop\nthe clock, `SetTimeFrozen(true)`: speed 0 raises. On bucket 0 only when the owner turned\n`resources_set_weather_time` on: without it, it raises.",
+          "params": [
+            {
+              "name": "speed",
+              "type": "number",
+              "optional": false,
+              "variadic": false,
+              "doc": "Above 0, at most 1440."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "True."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Run the main world's clock in real time when the server allows it",
+              "lua": "Command.Register('realtime', function()\n    if not Server.GetSetting('resources_set_weather_time', false) then\n        print('Turn on resources_set_weather_time in server.cfg first')\n        return\n    end\n    local main = Bucket.Get(0)\n    local now = os.date('*t')\n    main:SetTime(now.hour, now.min)\n    main:SetTimeSpeed(1)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/bucket.api.toml"
+        },
+        {
           "id": "ref:method/Bucket:Close",
           "name": "Close",
           "sides": [
             "server"
           ],
           "summary": "Moves its players to bucket 0, removes its entities and forgets its settings.",
-          "description": "Its players leave the vehicles they sit in and are in bucket 0 at once. Its vehicles, peds and\nobjects leave the world. Its population, lockdown, time and weather are forgotten: if it opens\nagain, it starts anew. `Bucket.OnClosed` follows. Not bucket 0.",
+          "description": "Its players leave the vehicles they sit in and are in bucket 0 at once. Its vehicles, peds and\nobjects leave the world. Its population, lockdown, time and weather are forgotten: if it opens\nagain, it starts anew. `Bucket.OnClosed` follows. Not bucket 0, which never closes: it raises.",
           "params": [],
           "returns": [
             {
@@ -4064,6 +4153,161 @@
             }
           ],
           "defined_in": "crates/romevi-script/src/api/entity.api.toml"
+        },
+        {
+          "id": "ref:method/Entity:SetData",
+          "name": "SetData",
+          "sides": [
+            "server"
+          ],
+          "summary": "Keeps a value on the entity, by key, for every resource to read.",
+          "description": "Every resource of the server reads it with `entity:GetData`, and `Entity.OnDataChanged` tells\neach of them, shortly after the call. A value is a string, a number, a boolean or a table, kept as\nJSON (as `Storage` keeps it): a list stays a list, a vector becomes a table with `x`, `y` and `z`,\nand an API object, a function or a table that holds itself raises. Nil clears the key, as\n`entity:ClearData(key)` does.\n\nThe value lasts as long as the entity: it is not saved, and it stays when the resource that set\nit stops. `Entity.OnRemoved` still reads it; after that it is gone. No player's game sees it.\n\nAn entity has at most 256 keys.",
+          "params": [
+            {
+              "name": "key",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "1 to 64 bytes."
+            },
+            {
+              "name": "value",
+              "type": "string|number|boolean|table|nil",
+              "optional": false,
+              "variadic": false,
+              "doc": "Up to 64 KiB as JSON; nil clears the key."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "limit"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:method/Entity:GetData",
+            "ref:hook/Entity.OnDataChanged"
+          ],
+          "examples": [
+            {
+              "title": "Mark a car as rented by the player who asked for it",
+              "lua": "Command.Register('rent', function(player)\n    if not player then return end\n    local car = Vehicle.Create('airbus', player:GetPosition())\n    local ok, reason = car:SetData('renter', player.Account)\n    print(ok and ('Car ' .. car.Id .. ' rented') or ('Not rented: ' .. reason))\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/entity.api.toml"
+        },
+        {
+          "id": "ref:method/Entity:GetData",
+          "name": "GetData",
+          "sides": [
+            "server"
+          ],
+          "summary": "The value kept on the entity under a key; nil when there is none.",
+          "description": "Whichever resource set it. A table comes back as a new table with the same contents; a vector set comes back as a table with `x`, `y` and `z`. It still reads inside `Entity.OnRemoved`, and is nil after.",
+          "params": [
+            {
+              "name": "key",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "1 to 64 bytes."
+            }
+          ],
+          "returns": [
+            {
+              "type": "any",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say who rented the car a player gets into",
+              "lua": "Vehicle.OnEntered(function(vehicle, player, seat)\n    local renter = vehicle:GetData('renter')\n    if renter then\n        print(player.Name, 'got into a car rented by', renter)\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/entity.api.toml"
+        },
+        {
+          "id": "ref:method/Entity:GetAllData",
+          "name": "GetAllData",
+          "sides": [
+            "server"
+          ],
+          "summary": "Every value kept on the entity, by key.",
+          "description": "A new table each call; empty once it is gone (after `Entity.OnRemoved`).",
+          "params": [],
+          "returns": [
+            {
+              "type": "table<string, any>",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "List every value kept on an entity",
+              "lua": "Command.Register('entitydata', function(player, args)\n    local entity = Entity.Get(args[1])\n    if not entity then return 'no such entity' end\n    for key, value in pairs(entity:GetAllData()) do\n        print(key, Json.Encode(value))\n    end\nend, { params = { { name = 'id', type = 'integer' } } })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/entity.api.toml"
+        },
+        {
+          "id": "ref:method/Entity:ClearData",
+          "name": "ClearData",
+          "sides": [
+            "server"
+          ],
+          "summary": "Clears one key of the entity's data, or every key.",
+          "description": "`Entity.OnDataChanged` follows for each key that was there, with `value` nil.",
+          "params": [
+            {
+              "name": "key",
+              "type": "string",
+              "optional": true,
+              "variadic": false,
+              "doc": "The key; every key when left out."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Return a rented car: forget everything kept on it",
+              "lua": "Command.Register('return', function(player, args)\n    local car = Vehicle.Get(args[1])\n    if not car then return 'no such car' end\n    local ok, reason = car:ClearData()\n    print(ok and 'Car returned' or ('Not returned: ' .. reason))\nend, { params = { { name = 'id', type = 'integer' } } })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/entity.api.toml"
         }
       ],
       "hooks": [
@@ -4178,6 +4422,44 @@
             {
               "title": "Print when another game starts simulating an entity",
               "lua": "Entity.OnSimulatorChanged(function(entity, simulator, previous)\n    print(entity.Id, 'now simulated by', simulator and simulator.Name or 'nobody')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/entity.api.toml"
+        },
+        {
+          "id": "ref:hook/Entity.OnDataChanged",
+          "name": "OnDataChanged",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "entity",
+              "type": "Vehicle|Ped|Object|Pickup",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "change",
+              "type": "EntityDataChange",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": false,
+          "summary": "A key of an entity's shared data changed.",
+          "description": "Heard by every resource, shortly after the `entity:SetData` or `entity:ClearData` that changed\nit, never in the middle of that call. Setting a key to the value it had already is no change. The\ndata an entity takes with it when it leaves the world is not heard.",
+          "since": null,
+          "see": [
+            "ref:method/Entity:SetData"
+          ],
+          "examples": [
+            {
+              "title": "Print every change to the data kept on entities",
+              "lua": "Entity.OnDataChanged(function(entity, change)\n    print(entity, change.key, Json.Encode(change.old), '->', Json.Encode(change.value), 'by', change.resource)\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/entity.api.toml"
@@ -23189,6 +23471,41 @@
       "defined_in": "crates/romevi-script/src/api/discord.api.toml"
     },
     {
+      "id": "ref:shape/EntityDataChange",
+      "name": "EntityDataChange",
+      "summary": "What `Entity.OnDataChanged` hands over about one key.",
+      "description": "",
+      "fields": [
+        {
+          "name": "key",
+          "type": "string",
+          "optional": false,
+          "doc": "The key."
+        },
+        {
+          "name": "value",
+          "type": "any",
+          "optional": false,
+          "doc": "The value now; nil when it was cleared."
+        },
+        {
+          "name": "old",
+          "type": "any",
+          "optional": false,
+          "doc": "The value before; nil when there was none."
+        },
+        {
+          "name": "resource",
+          "type": "string",
+          "optional": false,
+          "doc": "The resource that changed it."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/entity.api.toml"
+    },
+    {
       "id": "ref:shape/ExplosionOptions",
       "name": "ExplosionOptions",
       "summary": "What `World.CreateExplosion` takes besides the place and the type.",
@@ -27794,6 +28111,27 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/resources_set_weather_time",
+      "name": "resources_set_weather_time",
+      "summary": "Whether resources may set the main world's (bucket 0's) weather and time: its weather, its time of day, how fast its clock runs and whether it stands still. Off by default: they are the server's, and those calls raise.",
+      "description": "Off, every game in the main world follows the server's clock (30 times faster than real time,\nkept in the world file) and `world_weather`. On, resources set them as they set any routing\nbucket's: the server's are where the first change starts from. Nothing a resource set is kept\nacross a restart. Turning it off while the server runs gives the main world back to the server's\nclock and weather at once.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "off",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set resources_set_weather_time \"on\"",
+      "see": [
+        "ref:class/Bucket",
+        "ref:method/Bucket:SetWeather",
+        "ref:method/Bucket:SetTimeSpeed"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/restaurants",
       "name": "restaurants",
       "summary": "Restaurants and food trucks in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
@@ -28354,7 +28692,7 @@
     {
       "id": "ref:setting/weather_change_seconds",
       "name": "weather_change_seconds",
-      "summary": "How long a routing bucket's weather takes to change when a resource sets it without saying how long, 0 to 600 seconds. The players' games show both weathers meanwhile, the new one more and more. 0: at once.",
+      "summary": "How long a routing bucket's weather takes to change when a resource sets it without saying how long, 0 to 600 seconds; the main world's too when resources set it. The players' games show both weathers meanwhile, the new one more and more. 0: at once.",
       "description": "",
       "type": "whole",
       "takes": "a whole number from 0 to 600 seconds",
@@ -28428,7 +28766,7 @@
     {
       "id": "ref:setting/world_weather",
       "name": "world_weather",
-      "summary": "The weather when the server starts: a weather type's hash.",
+      "summary": "The weather when the server starts: a weather type's hash. The main world keeps it while its weather is the server's (`resources_set_weather_time` off, or until a resource sets another).",
       "description": "",
       "type": "text",
       "takes": "a whole number (a hash)",
@@ -28981,6 +29319,14 @@
       "setting": "ref:setting/resource_ped_limit"
     },
     {
+      "id": "ref:convar/resources_set_weather_time",
+      "name": "resources_set_weather_time",
+      "summary": "Whether resources may set the main world's (bucket 0's) weather and time: its weather, its time of day, how fast its clock runs and whether it stands still. Off by default: they are the server's, and those calls raise.",
+      "type": "switch",
+      "default": "off",
+      "setting": "ref:setting/resources_set_weather_time"
+    },
+    {
       "id": "ref:convar/restaurants",
       "name": "restaurants",
       "summary": "Restaurants and food trucks in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
@@ -29111,7 +29457,7 @@
     {
       "id": "ref:convar/weather_change_seconds",
       "name": "weather_change_seconds",
-      "summary": "How long a routing bucket's weather takes to change when a resource sets it without saying how long, 0 to 600 seconds. The players' games show both weathers meanwhile, the new one more and more. 0: at once.",
+      "summary": "How long a routing bucket's weather takes to change when a resource sets it without saying how long, 0 to 600 seconds; the main world's too when resources set it. The players' games show both weathers meanwhile, the new one more and more. 0: at once.",
       "type": "whole",
       "default": "0",
       "setting": "ref:setting/weather_change_seconds"

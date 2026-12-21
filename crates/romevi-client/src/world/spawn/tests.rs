@@ -61,10 +61,50 @@ fn a_change_of_weather_is_shown_as_a_mix_that_moves_on_by_the_game_s_clock() {
 #[test]
 fn the_server_s_clock_runs_on_between_its_readings() {
     use std::time::Duration;
-    assert_eq!(clock(0, Duration::ZERO), 0);
-    assert_eq!(clock(0, Duration::from_secs(2)), 60);
-    assert_eq!(clock(86_380, Duration::from_millis(500)), 86_380 + 15);
-    assert_eq!(clock(86_399, Duration::from_secs(1)), 29);
+    const USUAL: f32 = romevi_session::shared_world::DEFAULT_CLOCK_SPEED;
+    assert_eq!(clock(0, Duration::ZERO, USUAL), 0);
+    assert_eq!(clock(0, Duration::from_secs(2), USUAL), 60);
+    assert_eq!(
+        clock(86_380, Duration::from_millis(500), USUAL),
+        86_380 + 15
+    );
+    assert_eq!(clock(86_399, Duration::from_secs(1), USUAL), 29);
+    assert_eq!(clock(100, Duration::from_millis(700), USUAL), 121);
+    // Real time, and a day a minute, wrapping at midnight.
+    assert_eq!(clock(100, Duration::from_secs(10), 1.0), 110);
+    assert_eq!(clock(86_000, Duration::from_secs(1), 1440.0), 1040);
+    assert_eq!(clock(0, Duration::from_secs(60), 1440.0), 0, "a whole day");
+}
+
+#[test]
+fn the_clock_runs_at_the_order_s_speed_and_a_new_speed_is_a_new_reading() {
+    use std::time::Duration;
+    let mut world: romevi_session::shared_world::Environment = serde_json::from_value(json!({
+        "schema": 2, "id": "a".repeat(32), "seconds": 3600, "weather": 0,
+        "revision": 1, "crowd": 1.0, "traffic": 1.0, "telemetry": true
+    }))
+    .unwrap();
+    assert_eq!(
+        time_of_day(&world, Duration::from_secs(10)),
+        3900,
+        "30 until set"
+    );
+    world.speed = 1.0;
+    assert_eq!(time_of_day(&world, Duration::from_secs(10)), 3610);
+    world.speed = 1440.0;
+    assert_eq!(time_of_day(&world, Duration::from_secs(10)), 18_000);
+    world.frozen = true;
+    assert_eq!(
+        time_of_day(&world, Duration::from_secs(10)),
+        3600,
+        "frozen at any speed"
+    );
+    // Two readings that differ only in their speed are told apart.
+    let slower = romevi_session::shared_world::Environment {
+        speed: 2.0,
+        ..world.clone()
+    };
+    assert_ne!(reading(&world), reading(&slower));
 }
 
 #[test]
