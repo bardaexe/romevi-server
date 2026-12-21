@@ -18,6 +18,14 @@
 // order of calls follow VISE's `VISE::_ADD_CASH` and `VISE::_BANK_CREDIT`
 // (https://github.com/letilav0/VISE, core/src/cash.cpp), MIT; its bank transaction follows
 // ACDevkit's Kerosene (src/wallet.cpp), MIT".
+//
+// The bank's take (the remove transaction with its entry bytes, the item's id offset, the item
+// walk's group layout and the most stacks taken at once) is from FasterMP commit 48e6c2d6 (its
+// main branch, after its pull request 1318): `mods/sixm/src/bank.rs` (`remove`) and
+// `mods/sixm/src/wallet.rs` (`each_group`, `STACKS_PER_TAKE`); FasterMP's file says the remove
+// transaction is the one `_REMOVE_WEAPON_FROM_PED_BY_GUID` calls and the item id's offset is
+// from VISE's notes (https://github.com/letilav0/VISE, MIT). Changed by the ROME VI
+// contributors, 2026: at most 8 stacks a take, the most FasterMP saw the game take at once.
 
 //! Where the game keeps the player's money in this build, and the title's functions that read and
 //! change it. Every offset is from the title's base and holds for build 1.0.2.1 only
@@ -29,8 +37,10 @@
 //!
 //! The bank's stacks are tiers the game fills by its own rules, and the game keeps its own books
 //! of them: it takes money in only through its own bank ("BuckMe") transaction, offered slots
-//! by [`BANK_FIND_SLOTS`]. A stack written by hand leaves the books and the number apart, and
-//! the game then refuses every bank transaction until it is loaded again.
+//! by [`BANK_FIND_SLOTS`], and gives it out only through its own remove transaction on one stack
+//! ([`BANK_REMOVE`]), as it takes an item out by its id. A stack written by hand leaves the books
+//! and the number apart, and the game then refuses every bank transaction until it is loaded
+//! again; a bank transaction with a negative part is taken and ignored.
 
 use crate::ui::code::Code;
 
@@ -167,10 +177,20 @@ pub const BANK_FREE: Code = Code {
 };
 /// 16 bytes in the title's data: the item id that says "no item", which a change carries.
 pub const BANK_NO_ITEM_ID: u64 = 0x0ABB_6900;
+/// `remove(u64 query, *u32 transaction, *const ItemId, u64 count, u32 reason)`: `count` of one
+/// item taken out through a transaction, by the item's id; for money the count is dollars. The
+/// function `_REMOVE_WEAPON_FROM_PED_BY_GUID` calls with a count of 1. The transaction id stays
+/// [`NO_TRANSACTION_ID`]'s when the game refused it.
+pub const BANK_REMOVE: Code = Code {
+    name: "money: bank remove",
+    rva: 0x0114_A4C0,
+    bytes: "41 56 56 57 53 48 83 EC 58 48 89 CF",
+};
 
-/// What reading the wallet and the bank needs.
+/// What reading the wallet needs.
 pub const READ: [&Code; 2] = [&LOCAL_INVENTORY, &QUANTITY_SUM];
-/// What changing the wallet's first stack needs, beyond [`READ`].
+/// What walking a bucket's items needs, beyond [`READ`]: reading the bank over its stacks and
+/// changing the wallet's first stack.
 pub const WRITE: [&Code; 5] = [
     &ITEM_DEFINITION,
     &FOR_EACH,
@@ -200,6 +220,9 @@ pub const BANK: [&Code; 8] = [
     &BANK_FREE,
 ];
 
+/// What taking money out of the bank needs, beyond [`READ`], [`WRITE`] and [`PAY_CREDIT`].
+pub const BANK_TAKE: [&Code; 1] = [&BANK_REMOVE];
+
 /// The money item's name hash.
 pub const CURRENCY_CASH: u32 = 0x7C40_7083;
 /// The buckets' pathsets: the wallet, the bank's two and the stash.
@@ -223,6 +246,15 @@ pub const TRANSACTION_DELETE_ENTRY: u64 = 3;
 pub const TRANSACTION_DELETE_FREES: u32 = 1;
 /// Where a cash item keeps its quantity (`i64`).
 pub const QUANTITY: u64 = 0x18;
+/// Where an item keeps its id ([`ITEM_ID_SIZE`] bytes), which [`BANK_REMOVE`] takes.
+pub const ITEM_ID: u64 = 0x20;
+/// What the item walk hands its closure for each group: where the group's item pointers are
+/// (`u64` at [`GROUP_ITEMS`]) and how many (`u16` at [`GROUP_COUNT`]).
+pub const GROUP_ITEMS: u64 = 0x08;
+pub const GROUP_COUNT: u64 = 0x10;
+/// The most stacks one take removes from. Hundreds of remove transactions at once made the game
+/// fail in its allocator; 8 never did. A larger take goes on in the next write.
+pub const STACKS_PER_TAKE: usize = 8;
 
 /// The most any bucket holds, as the game caps it.
 pub const MOST: i64 = 999_999_999;

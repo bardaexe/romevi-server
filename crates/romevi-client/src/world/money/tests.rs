@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use romevi_session::order::Money;
 use romevi_session::packet::ToServer;
 
-use super::keep::{Held, Keeper, POLL_EVERY, Wallet};
+use super::keep::{Held, Keeper, LANDING_WAIT, POLL_EVERY, Wallet};
 
 /// A wallet that holds what it is given, and counts the writes.
 #[derive(Default)]
@@ -18,8 +18,13 @@ struct Fake {
     bank_writes: usize,
     /// The most the wallet takes, as the game caps it; 0 for no cap.
     most: i64,
-    /// The most the bank takes in, as the game's tiers have room; 0 for no cap.
-    bank_room: i64,
+    /// The most the bank holds, as the game's tiers have room; 0 for no cap.
+    bank_most: i64,
+    /// The most one bank write takes out, as a take of a few stacks; 0 for no cap.
+    take_most: i64,
+    /// Whether a bank write shows only once [`Fake::book`] is called, and what it will be then.
+    books_later: bool,
+    unbooked: Option<i64>,
     readable: bool,
 }
 
@@ -50,15 +55,35 @@ impl Wallet for Fake {
 
     fn set_bank(&mut self, bank: i64) -> Option<Held> {
         self.bank_writes += 1;
-        assert!(bank > self.held.bank, "the bank is only ever raised");
-        let wanted = bank - self.held.bank;
-        let taken = if self.bank_room > 0 {
-            wanted.min(self.bank_room)
+        let from = self.held.bank;
+        let mut after = bank;
+        if self.bank_most > 0 {
+            after = after.min(self.bank_most.max(from));
+        }
+        if self.take_most > 0 {
+            after = after.max(from - self.take_most);
+        }
+        if after == from {
+            return None;
+        }
+        if self.books_later {
+            self.unbooked = Some(after);
         } else {
-            wanted
-        };
-        self.held.bank += taken;
-        Some(self.held)
+            self.held.bank = after;
+        }
+        Some(Held {
+            bank: after,
+            ..self.held
+        })
+    }
+}
+
+impl Fake {
+    /// The game books the bank write it was handed.
+    fn book(&mut self) {
+        if let Some(bank) = self.unbooked.take() {
+            self.held.bank = bank;
+        }
     }
 }
 
@@ -187,32 +212,31 @@ fn reads_wait_for_their_time() {
 }
 
 #[test]
-fn the_game_s_bank_is_raised_but_never_lowered() {
+fn the_game_s_bank_is_raised_and_lowered_to_the_server_s() {
     let start = Instant::now();
     let mut keeper = Keeper::default();
     let mut wallet = Fake::with(0, 5_000);
     keeper.told(money(0, 1_000));
     assert_eq!(keeper.frame(&mut wallet, true, start), None);
-    assert_eq!(wallet.held.bank, 5_000, "a higher bank in the game is kept");
-    assert_eq!(wallet.bank_writes, 0);
+    assert_eq!(
+        wallet.held.bank, 1_000,
+        "a higher bank in the game is lowered"
+    );
     assert!(polls(&mut keeper, &mut wallet, start, 3).is_empty());
-    // The game spends from its bank: told, and once the server answers, nothing is raised.
-    wallet.held.bank -= 4_500;
+    // The game spends from its bank: told, and once the server answers, it is raised again.
+    wallet.held.bank -= 400;
     assert_eq!(
         polls(&mut keeper, &mut wallet, start + POLL_EVERY * 3, 2),
         [ToServer::MoneyMoved {
             cash: 0,
-            bank: -4_500
+            bank: -400
         }]
     );
     keeper.told(money(0, 1_000));
     let later = start + Duration::from_secs(5);
     assert_eq!(keeper.frame(&mut wallet, true, later), None);
-    assert_eq!(
-        wallet.held.bank, 1_000,
-        "a lower bank is raised to the server's"
-    );
-    assert_eq!(wallet.bank_writes, 1);
+    assert_eq!(wallet.held.bank, 1_000);
+    assert_eq!(wallet.bank_writes, 2);
     assert!(polls(&mut keeper, &mut wallet, later, 3).is_empty());
 }
 
@@ -221,10 +245,70 @@ fn a_bank_without_room_keeps_what_it_took_and_tells_nothing() {
     let start = Instant::now();
     let mut keeper = Keeper::default();
     let mut wallet = Fake::with(0, 0);
-    wallet.bank_room = 250;
+    wallet.bank_most = 250;
     keeper.told(money(0, 10_000));
     keeper.frame(&mut wallet, true, start);
     assert_eq!(wallet.held.bank, 250);
     assert!(polls(&mut keeper, &mut wallet, start, 4).is_empty());
-    assert_eq!(wallet.bank_writes, 1, "raised once, not every frame");
+    assert_eq!(
+        wallet.bank_writes, 2,
+        "tried once more after it came closer, then left"
+    );
+    assert!(polls(&mut keeper, &mut wallet, start + POLL_EVERY * 4, 8).is_empty());
+    assert_eq!(wallet.bank_writes, 2);
+}
+
+#[test]
+fn a_bank_write_the_game_books_later_is_not_told_as_the_game_s() {
+    let start = Instant::now();
+    let mut keeper = Keeper::default();
+    let mut wallet = Fake::with(0, 3_000);
+    wallet.books_later = true;
+    keeper.told(money(0, 1_000));
+    keeper.frame(&mut wallet, true, start);
+    assert_eq!(wallet.held.bank, 3_000, "not booked yet");
+    assert!(polls(&mut keeper, &mut wallet, start, 2).is_empty());
+    wallet.book();
+    assert!(polls(&mut keeper, &mut wallet, start + POLL_EVERY * 2, 4).is_empty());
+    assert_eq!(wallet.held.bank, 1_000);
+    assert_eq!(wallet.bank_writes, 1);
+}
+
+#[test]
+fn a_bank_write_the_game_never_books_is_left_after_the_wait() {
+    let start = Instant::now();
+    let mut keeper = Keeper::default();
+    let mut wallet = Fake::with(0, 3_000);
+    wallet.books_later = true;
+    keeper.told(money(0, 1_000));
+    keeper.frame(&mut wallet, true, start);
+    let after_wait = start + LANDING_WAIT;
+    assert_eq!(keeper.frame(&mut wallet, true, after_wait), None);
+    // Booked after all, past the wait: now that is a change of the game's.
+    wallet.book();
+    assert_eq!(
+        polls(&mut keeper, &mut wallet, after_wait, 3),
+        [ToServer::MoneyMoved {
+            cash: 0,
+            bank: -2_000
+        }]
+    );
+    assert_eq!(
+        wallet.bank_writes, 1,
+        "a write that did not move is not tried again"
+    );
+}
+
+#[test]
+fn a_take_of_a_few_stacks_at_a_time_goes_on_until_the_server_s() {
+    let start = Instant::now();
+    let mut keeper = Keeper::default();
+    let mut wallet = Fake::with(0, 10_000);
+    wallet.take_most = 4_000;
+    keeper.told(money(0, 1_000));
+    keeper.frame(&mut wallet, true, start);
+    assert_eq!(wallet.held.bank, 6_000);
+    assert!(polls(&mut keeper, &mut wallet, start, 4).is_empty());
+    assert_eq!(wallet.held.bank, 1_000);
+    assert_eq!(wallet.bank_writes, 3);
 }

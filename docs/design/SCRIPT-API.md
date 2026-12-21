@@ -824,9 +824,9 @@ starts with the owner's `money_start_cash` and `money_start_bank`, once. The con
 (ACE `command.money`) shows and changes a connected player's balances, heard as cause
 `'console'`. `set money_from_game off` refuses the game's own gains before any handler is
 asked. Each game is told its player's balances (the order `money`) when its push stream opens and
-on every change, writes the cash into the game's wallet and raises the game's bank to the
-server's (the game's own bank transaction only puts money in, as far as its tiers have room),
-and reports its own changes (`money.moved`, read as transfer, gain or spend); a refused one is
+on every change, writes the cash into the game's wallet and sets the game's bank to the
+server's through the game's own transactions (a deposit, as far as its tiers have room, or a
+removal from its stacks, a few at a time), and reports its own changes (`money.moved`, read as transfer, gain or spend); a refused one is
 put back by telling the game the balances again.
 
 #### 3.1.3 Data

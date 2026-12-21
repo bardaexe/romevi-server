@@ -1,8 +1,8 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The game's money behind [`Wallet`]: the wallet and the bank read, the wallet set and the bank
-//! raised, with the game's own money code (`romevi_game::money`).
+//! The game's money behind [`Wallet`]: the wallet and the bank read and set, with the game's own
+//! money code (`romevi_game::money`).
 
 use romevi_game::image::Image;
 

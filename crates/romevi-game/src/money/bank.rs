@@ -9,25 +9,26 @@
 // (https://github.com/ACDevkit/Kerosene, src/wallet.cpp, MIT). Changed by the ROME VI
 // contributors, 2026: the bank is set to a total (the server's) rather than changed by an
 // amount; the transaction is split in steps (made ready, offered, booked, closed); memory the
-// game owns is read with the runtime's guarded read; the answer is the wallet and the bank read
-// back after the booking.
+// game owns is read with the runtime's guarded read; the answer is the bank before, moved by
+// what the game was handed. Lowering the bank (`take.rs`) is from FasterMP's later commit
+// 48e6c2d6.
 
-//! The bank raised the game's own way: a bank ("BuckMe") transaction, the slots the game offers
-//! for the amount booked into it, and the transaction committed. The game offers only as much as
-//! its tiers have room for (that room grows with the game's story), so the bank may take less
-//! than was asked, or nothing: the answer is what it holds then.
+//! The bank set the game's own way. Raised: a bank ("BuckMe") transaction, the slots the game
+//! offers for the amount booked into it, and the transaction committed. The game offers only as
+//! much as its tiers have room for (that room grows with the game's story), so the bank may take
+//! less than was asked, or nothing. Lowered: the game's remove transaction on the bank's stacks
+//! (`take.rs`), a few stacks a write.
 //!
-//! The bank is never lowered. Writing a stack by hand leaves the game's books and its number
-//! apart, and the game then refuses every bank transaction until it is loaded again; the game's
-//! own way of taking from the bank is not known. Money leaves the game's bank only by being
-//! spent or moved in the game. Read from the title for build 1.0.2.1; whether the booking holds
-//! and how much room a player's bank has needs checking in the game.
+//! The game books either a moment later, on its own time, so the answer is what the wallet and
+//! the bank will hold once it has: the bank before, moved by what the game was handed. Read
+//! from the title for build 1.0.2.1; whether the booking holds and how much room a player's bank
+//! has needs checking in the game.
 
 use crate::image::{Image, LOWEST_ADDRESS};
 
 use super::calls::{Call, held, tell_hud};
 use super::sites::{self, Change, ItemId, SlotList};
-use super::{Error, Held};
+use super::{Error, Held, take};
 
 type InventoryReady = unsafe extern "C" fn(u32, u64) -> u32;
 type ItemDefinition = unsafe extern "C" fn(u32) -> u64;
@@ -50,13 +51,14 @@ struct Account {
     definition: u64,
 }
 
-/// The bank set to `call.total` (within the game's most): raised through the game's own
-/// transaction, never lowered; then the HUD told. What the wallet and the bank hold then.
+/// The bank set to `call.total` (within the game's most): raised through the game's own bank
+/// transaction (and the HUD told), or lowered through its remove transaction when `call.take`.
+/// What the wallet and the bank will hold once the game has booked it.
 ///
 /// # Safety
 /// From the guarded call, under the native lock, with `inventory` the local player's and the
 /// functions of [`sites::READ`], [`sites::WRITE`], [`sites::PAY_CREDIT`] and [`sites::BANK`]
-/// checked (and [`sites::HUD`] when `call.hud`).
+/// checked ([`sites::BANK_TAKE`] when `call.take`, [`sites::HUD`] when `call.hud`).
 pub(super) unsafe fn write(call: &Call, inventory: u64) -> Result<Held, Error> {
     let image = Image::get().ok_or(Error::Unavailable)?;
     // SAFETY: the caller's promise.
@@ -66,16 +68,27 @@ pub(super) unsafe fn write(call: &Call, inventory: u64) -> Result<Held, Error> {
         return Ok(before);
     }
     if after < before.bank {
-        return Err(Error::BankTake);
+        if !call.take {
+            return Err(Error::Unavailable);
+        }
+        // SAFETY: as above.
+        let taken = unsafe { take::take(call, image, inventory, before.bank - after)? };
+        return Ok(Held {
+            bank: before.bank - taken,
+            ..before
+        });
     }
     // SAFETY: as above.
     unsafe {
         let account = ready(call, image, inventory)?;
-        credit(call, image, &account, after - before.bank)?;
+        let booked = credit(call, image, &account, after - before.bank)?;
         if call.hud {
             tell_hud(call);
         }
-        Ok(held(call, inventory))
+        Ok(Held {
+            bank: before.bank.saturating_add(booked).min(sites::MOST),
+            ..before
+        })
     }
 }
 
@@ -116,11 +129,12 @@ unsafe fn ready(call: &Call, image: &Image, inventory: u64) -> Result<Account, E
     }
 }
 
-/// `amount` booked into the bank, as far as the slots the game offers take it.
+/// `amount` booked into the bank, as far as the slots the game offers take it: how much the game
+/// was handed.
 ///
 /// # Safety
 /// As [`write`].
-unsafe fn credit(call: &Call, image: &Image, account: &Account, amount: i64) -> Result<(), Error> {
+unsafe fn credit(call: &Call, image: &Image, account: &Account, amount: i64) -> Result<i64, Error> {
     // SAFETY: the caller's promise.
     unsafe {
         let begin: NewTransaction = call.function(sites::BANK_NEW_TRANSACTION.rva);
@@ -155,7 +169,7 @@ unsafe fn credit(call: &Call, image: &Image, account: &Account, amount: i64) -> 
             free(slots.data);
         }
         match (id != account.none, booked) {
-            (true, _) => Ok(()),
+            (true, _) => Ok(booked),
             (false, 0) => Err(Error::BankNoRoom),
             (false, _) => Err(Error::Refused),
         }

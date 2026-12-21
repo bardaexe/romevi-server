@@ -9,7 +9,8 @@
 // or write under the game's native lock, a fault ending the game as any native's does; the
 // wallet is set to a total rather than changed by an amount; memory is read with the runtime's
 // guarded read; the answer is the wallet and the bank read back after the change. The bank's
-// call (`What::SetBank`) is ROME VI's, its transaction in `bank.rs`.
+// call (`What::SetBank`) is ROME VI's, its transactions in `bank.rs` and `take.rs`; the bank is
+// read over every stack (`stacks.rs`), as FasterMP's commit 48e6c2d6 reads it.
 
 //! The calls into the title: the wallet and the bank read, or the wallet or the bank set, under
 //! the game's native lock, as the natives that reach them are.
@@ -19,7 +20,7 @@ use std::ffi::c_void;
 use crate::image::{Image, LOWEST_ADDRESS};
 
 use super::sites::{self, FindFirst};
-use super::{Error, Held, bank, first_stack};
+use super::{Error, Held, bank, first_stack, stacks};
 
 /// What a call does.
 #[repr(u8)]
@@ -39,8 +40,10 @@ pub(super) struct Call {
     /// The title's base: every function is at its offset from here.
     pub(super) base: u64,
     what: What,
-    /// Whether the credit may make the wallet's cash item, and the HUD may be told.
+    /// Whether the credit may make the wallet's cash item, the bank may be lowered, and the HUD
+    /// may be told.
     credit: bool,
+    pub(super) take: bool,
     pub(super) hud: bool,
     /// The wallet's or the bank's new total, for [`What::SetCash`] or [`What::SetBank`].
     pub(super) total: i64,
@@ -111,21 +114,17 @@ unsafe fn sum(call: &Call, inventory: u64, pathset: u32) -> i64 {
     unsafe { quantity_sum(inventory, sites::CURRENCY_CASH, pathset) }.max(0)
 }
 
-/// The wallet and the bank (both of its pathsets), each within the game's most.
+/// The wallet, and the bank over every stack of both of its pathsets, each within the game's
+/// most.
 ///
 /// # Safety
-/// As [`sum`].
+/// As [`sum`], with the functions of [`sites::WRITE`] checked.
 pub(super) unsafe fn held(call: &Call, inventory: u64) -> Held {
     // SAFETY: the caller's promise.
     unsafe {
-        let bank = sum(call, inventory, sites::PATHSET_BANK).saturating_add(sum(
-            call,
-            inventory,
-            sites::PATHSET_BANK_SECONDARY,
-        ));
         Held {
             cash: sum(call, inventory, sites::PATHSET_WALLET).min(sites::MOST),
-            bank: bank.min(sites::MOST),
+            bank: stacks::bank(call, inventory).total,
         }
     }
 }
@@ -267,15 +266,25 @@ unsafe fn guarded(image: &Image, mut call: Call) -> Result<Held, Error> {
     }
 }
 
-fn call(image: &Image, what: What, total: i64, (credit, hud): (bool, bool)) -> Call {
+/// What a call may do beyond its own work: make the wallet's cash item with the credit, lower the
+/// bank, tell the HUD.
+#[derive(Clone, Copy, Default)]
+pub(super) struct May {
+    pub(super) credit: bool,
+    pub(super) take: bool,
+    pub(super) hud: bool,
+}
+
+fn call(image: &Image, what: What, total: i64, may: May) -> Call {
     Call {
         lock: image.at(crate::lock::SCRIPT_LOCK),
         acquire: image.at(crate::lock::ACQUIRE),
         release: image.at(crate::lock::RELEASE),
         base: image.base,
         what,
-        credit,
-        hud,
+        credit: may.credit,
+        take: may.take,
+        hud: may.hud,
         total,
         outcome: Err(Error::Unavailable),
     }
@@ -284,34 +293,31 @@ fn call(image: &Image, what: What, total: i64, (credit, hud): (bool, bool)) -> C
 /// The wallet and the bank.
 ///
 /// # Safety
-/// As [`guarded`], with [`sites::READ`] checked.
+/// As [`guarded`], with [`sites::READ`] and [`sites::WRITE`] checked.
 pub(super) unsafe fn read(image: &Image) -> Result<Held, Error> {
     // SAFETY: the caller's promise.
-    unsafe { guarded(image, call(image, What::Read, 0, (false, false))) }
+    unsafe { guarded(image, call(image, What::Read, 0, May::default())) }
 }
 
-/// The wallet set to `cash`; the HUD told when `hud`, and the credit used for a wallet with no
-/// cash item when `credit`.
+/// The wallet set to `cash`; the HUD told when `may.hud`, and the credit used for a wallet with
+/// no cash item when `may.credit`.
 ///
 /// # Safety
 /// As [`guarded`], with [`sites::READ`] and [`sites::WRITE`] checked, and [`sites::PAY_CREDIT`]
-/// when `credit`, [`sites::HUD`] when `hud`.
-pub(super) unsafe fn set_cash(
-    image: &Image,
-    cash: i64,
-    credit: bool,
-    hud: bool,
-) -> Result<Held, Error> {
+/// when `may.credit`, [`sites::HUD`] when `may.hud`.
+pub(super) unsafe fn set_cash(image: &Image, cash: i64, may: May) -> Result<Held, Error> {
     // SAFETY: the caller's promise.
-    unsafe { guarded(image, call(image, What::SetCash, cash, (credit, hud))) }
+    unsafe { guarded(image, call(image, What::SetCash, cash, may)) }
 }
 
-/// The bank raised to `bank` through the game's own transaction; the HUD told when `hud`.
+/// The bank set to `bank` through the game's own transactions: raised, and lowered when
+/// `may.take`; the HUD told of a raise when `may.hud`.
 ///
 /// # Safety
 /// As [`guarded`], with [`sites::READ`], [`sites::WRITE`], [`sites::PAY_CREDIT`] and
-/// [`sites::BANK`] checked, and [`sites::HUD`] when `hud`.
-pub(super) unsafe fn set_bank(image: &Image, bank: i64, hud: bool) -> Result<Held, Error> {
+/// [`sites::BANK`] checked, [`sites::BANK_TAKE`] when `may.take` and [`sites::HUD`] when
+/// `may.hud`.
+pub(super) unsafe fn set_bank(image: &Image, bank: i64, may: May) -> Result<Held, Error> {
     // SAFETY: the caller's promise.
-    unsafe { guarded(image, call(image, What::SetBank, bank, (false, hud))) }
+    unsafe { guarded(image, call(image, What::SetBank, bank, may)) }
 }

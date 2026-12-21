@@ -2672,6 +2672,7 @@ src/money/sites.rs: 0x00BFE920
 src/money/sites.rs: 0x00DAABA0
 src/money/sites.rs: 0x04D9C130
 src/money/sites.rs: 0x0ABB6900
+src/money/sites.rs: 0x0114A4C0
 src/money/sites.rs: 0x7C407083
 src/money/sites.rs: 0x96F2DE61
 src/money/sites.rs: 0x545AA73A
@@ -2682,6 +2683,9 @@ src/money/sites.rs: 0x0C
 src/money/sites.rs: 0x10
 src/money/sites.rs: 0x16C
 src/money/sites.rs: 0x18
+src/money/sites.rs: 0x20
+src/money/sites.rs: 0x08
+src/money/sites.rs: 0x10
 src/money/sites.rs: 0x40
 src/money/sites.rs: 0x70
 src/money/sites.rs: 0x50
@@ -2714,6 +2718,7 @@ src/money/sites.rs: const BANK_FREE_CHANGE: Code = Code { name: "money: bank fre
 src/money/sites.rs: const BANK_COMMIT: Code = Code { name: "money: bank commit", rva: 0x00DA_ABA0, bytes: "56 57 53 48 83 EC 20 48 89 D6 49 8B", }
 src/money/sites.rs: const BANK_FREE: Code = Code { name: "money: bank free", rva: 0x04D9_C130, bytes: "E9 1B 00 00 00 CC CC CC CC CC CC CC", }
 src/money/sites.rs: const BANK_NO_ITEM_ID: u64 = 0x0ABB_6900
+src/money/sites.rs: const BANK_REMOVE: Code = Code { name: "money: bank remove", rva: 0x0114_A4C0, bytes: "41 56 56 57 53 48 83 EC 58 48 89 CF", }
 src/money/sites.rs: const CURRENCY_CASH: u32 = 0x7C40_7083
 src/money/sites.rs: const PATHSET_WALLET: u32 = 0x96F2_DE61
 src/money/sites.rs: const PATHSET_BANK: u32 = 0x545A_A73A
@@ -2726,6 +2731,10 @@ src/money/sites.rs: const TRANSACTION_CHANGES: u64 = 0x16C
 src/money/sites.rs: const TRANSACTION_DELETE_ENTRY: u64 = 3
 src/money/sites.rs: const TRANSACTION_DELETE_FREES: u32 = 1
 src/money/sites.rs: const QUANTITY: u64 = 0x18
+src/money/sites.rs: const ITEM_ID: u64 = 0x20
+src/money/sites.rs: const GROUP_ITEMS: u64 = 0x08
+src/money/sites.rs: const GROUP_COUNT: u64 = 0x10
+src/money/sites.rs: const STACKS_PER_TAKE: usize = 8
 src/money/sites.rs: const MOST: i64 = 999_999_999
 src/money/sites.rs: const FIND_PADDING: usize = 0x40
 src/money/sites.rs: const FIND_SIZE: usize = 0x70
@@ -2742,6 +2751,7 @@ src/money/sites.rs: const SLOTS_OWN_AT: usize = 0x10
 src/money/sites.rs: const _: () = assert!(std::mem::offset_of!(SlotList, own) == SLOTS_OWN_AT)
 src/money/sites.rs: const CHANGE_SIZE: usize = 0x200
 src/money/sites.rs: const ITEM_ID_SIZE: usize = 16
+src/money/stacks.rs: const GO_ON: u8 = 1
 src/natives/catalog.rs: 0xD1F0E9882BD42914
 src/natives/catalog.rs: 0x3C07510
 src/natives/catalog.rs: 0x6C660BB25792A0F9

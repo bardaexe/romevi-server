@@ -32,14 +32,22 @@ shop, a robbery, a cash machine), it reports the change to the server, which tre
 [change the game made](#refusing-what-the-game-does): your resources may refuse it, and then the
 game gets the server's balances back.
 
-- **The game's bank only goes up.** The bank is filled through the game's own bank transaction,
-  which only puts money in. When the game's bank holds less than the server's, it is raised to
-  the server's. When it holds more, it keeps the extra until the player spends it in the game,
-  and those spends are reported as usual: the server's bank is the one that counts.
+- **The game's bank is set the game's own way.** When the game's bank holds less than the
+  server's, the difference is paid in through the game's own bank transaction; when it holds
+  more, the difference is taken out through the game's own removal, from the bank's first few
+  stacks of money at a time, so a large difference can take a few rounds. The game never has
+  its bank written by hand: that would make it refuse its own bank transactions until the game
+  is loaded again.
+- **The game books its bank a moment later.** A write the game has not shown yet is waited for
+  for up to 3 seconds, and nothing is reported while it lands. A change to the game's bank in
+  that wait is not reported (a change to its cash is, once the wait is over); the server's
+  balances count, and are written again with the next change.
 - **The game's bank has room for only so much.** The game lets its bank hold more as its own
   story goes on, so a player's game may take only part of the server's bank, or none of it. The
   game then shows less than the server keeps; nothing is reported for that, and the server's
   balance stays whole.
+- The game's bank is counted over all of its stacks of money, as its HUD, its cash machines and
+  its bank app show it.
 - The game shows at most **$999,999,999** in its wallet and in its bank. A larger balance is still kept in full
   on the server.
 - The game reports a change once its money has stopped moving for a moment, so cash and bank

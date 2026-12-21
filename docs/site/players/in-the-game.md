@@ -153,7 +153,7 @@ jumps, collectibles and photo ops off your map. The story's character wheel is o
 servers, and the game's wanted level and police are off unless the server turns them on.
 
 Your money is the server's: the cash in your game's wallet is what the server keeps for you there,
-and your game's bank is raised to the server's bank when it holds less. What you pick up, spend
+and your game's bank holds what the server keeps in your bank. What you pick up, spend
 or move at a cash machine counts once the server takes it. A server can refuse such a change,
 and the money goes back to what it was. A server may also give you
 stamina that never runs out, or show money its own way: the stamina bar or the cash and bank then

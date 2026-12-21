@@ -7,28 +7,33 @@
 // VISE's `VISE::_ADD_CASH` (https://github.com/letilav0/VISE, core/src/cash.cpp, MIT). Changed
 // by the ROME VI contributors, 2026: split into the modules below; the wallet is set to a total
 // (the server's) rather than changed by an amount, and every read gives the wallet and the bank
-// together; the checks are made once and logged; the stash is not read. The bank's write is
-// ported from the same file at commit 439c426f (see `bank.rs`).
+// together; the checks are made once and logged; the stash is not read. The bank's raise is
+// ported from the same file at commit 439c426f (see `bank.rs`), its read over every stack and
+// its lowering from FasterMP's later commit 48e6c2d6 (see `stacks.rs` and `take.rs`).
 
 //! The player's own money in the game: the wallet (cash) and the bank, read and set.
 //!
-//! - [`read`]: what the wallet and the bank hold, summed over their stacks as the game sums them.
+//! - [`read`]: what the wallet and the bank hold: the wallet as the game sums it, the bank over
+//!   every one of its stacks, as the game's HUD, ATMs and bank app show it.
 //! - [`set_cash`]: the wallet set to a total. Its first stack takes the change; a wallet with no
 //!   cash item yet gets one from the game's own credit. Then the HUD, the map and the wheel are
 //!   told, as the game tells them after a booking.
-//! - [`set_bank`]: the bank raised to a total through the game's own bank transaction, as far as
-//!   the game's tiers have room. It is never lowered: writing its stacks by hand makes the game
-//!   refuse the bank's own transactions afterwards, and the game's way of taking from it is not
-//!   known.
+//! - [`set_bank`]: the bank set to a total the game's own ways: raised through its bank
+//!   transaction, as far as the game's tiers have room, and lowered through its remove
+//!   transaction on the bank's stacks, a few stacks a write. Its stacks are never written by
+//!   hand: that makes the game refuse the bank's own transactions afterwards. The game books
+//!   either a moment later, so the answer is what the bank will hold then.
 //!
 //! Every function is called only when its first bytes are this build's ([`available`],
-//! [`bank_available`]), under the game's native lock. Read from the title with a disassembler
-//! for build 1.0.2.1; whether the HUD, the ATMs and the shops show what [`set_cash`] and
-//! [`set_bank`] wrote needs checking in the game.
+//! [`bank_available`], [`bank_take_available`]), under the game's native lock. Read from the
+//! title with a disassembler for build 1.0.2.1; whether the HUD, the ATMs and the shops show
+//! what [`set_cash`] and [`set_bank`] wrote needs checking in the game.
 
 mod bank;
 mod calls;
 pub mod sites;
+mod stacks;
+mod take;
 
 use std::sync::OnceLock;
 
@@ -61,8 +66,10 @@ pub enum Error {
     NotReady,
     #[error("the game refused the credit")]
     Refused,
-    #[error("the game's bank cannot be lowered: only the game's own spending takes from it")]
-    BankTake,
+    #[error("the game's bank has no stack that holds money to take from")]
+    BankEmpty,
+    #[error("the game refused to take the money out of its bank")]
+    TakeRefused,
     #[error("the game's bank has no room for more: its room grows with the game's story")]
     BankNoRoom,
     #[error("the game faulted in its money code")]
@@ -76,20 +83,24 @@ struct Support {
     write: bool,
     credit: bool,
     bank: bool,
+    bank_take: bool,
     hud: bool,
 }
 
 fn support(image: &Image) -> Support {
     static SUPPORT: OnceLock<Support> = OnceLock::new();
     *SUPPORT.get_or_init(|| {
-        let read = code::all_hold(image, &sites::READ);
-        let write = read && code::all_hold(image, &sites::WRITE);
+        // The bank is read over its stacks with the item walk of `sites::WRITE`.
+        let read = code::all_hold(image, &sites::READ) && code::all_hold(image, &sites::WRITE);
+        let write = read;
         let credit = code::holds(image, &sites::PAY_CREDIT);
+        let bank = write && credit && code::all_hold(image, &sites::BANK);
         Support {
             read,
             write,
             credit,
-            bank: write && credit && code::all_hold(image, &sites::BANK),
+            bank,
+            bank_take: bank && code::all_hold(image, &sites::BANK_TAKE),
             hud: code::all_hold(image, &sites::HUD),
         }
     })
@@ -104,6 +115,11 @@ pub fn available(image: &Image) -> bool {
 /// Whether the bank can be raised in this build.
 pub fn bank_available(image: &Image) -> bool {
     support(image).bank
+}
+
+/// Whether the bank can also be lowered in this build.
+pub fn bank_take_available(image: &Image) -> bool {
+    support(image).bank_take
 }
 
 /// What the wallet and the bank hold now.
@@ -127,13 +143,19 @@ pub unsafe fn set_cash(image: &Image, cash: i64) -> Result<Held, Error> {
     if !(support.read && support.write) {
         return Err(Error::Unavailable);
     }
+    let may = calls::May {
+        credit: support.credit,
+        take: false,
+        hud: support.hud,
+    };
     // SAFETY: the caller's promise; the functions were checked just now.
-    unsafe { calls::set_cash(image, cash, support.credit, support.hud) }
+    unsafe { calls::set_cash(image, cash, may) }
 }
 
-/// Raise the bank to `bank` (within 0 to [`MOST`]) through the game's own transaction: what the
-/// wallet and the bank hold then, which is less when the game's tiers had less room.
-/// [`Error::BankTake`] when `bank` is below what it holds: the game's bank is never lowered.
+/// Set the bank to `bank` (within 0 to [`MOST`]) through the game's own transactions: what the
+/// wallet and the bank will hold once the game has booked it (a moment later). A raise may come
+/// short when the game's tiers had less room, a take when the first stacks hold less (the next
+/// write takes more). [`Error::Unavailable`] for a take when [`bank_take_available`] is false.
 ///
 /// # Safety
 /// On the game's main thread, from the frame tick.
@@ -142,8 +164,13 @@ pub unsafe fn set_bank(image: &Image, bank: i64) -> Result<Held, Error> {
     if !support.bank {
         return Err(Error::Unavailable);
     }
+    let may = calls::May {
+        credit: false,
+        take: support.bank_take,
+        hud: support.hud,
+    };
     // SAFETY: the caller's promise; the functions were checked just now.
-    unsafe { calls::set_bank(image, bank, support.hud) }
+    unsafe { calls::set_bank(image, bank, may) }
 }
 
 /// The first stack's new quantity so that the wallet (`before` in all, `first` in its first
