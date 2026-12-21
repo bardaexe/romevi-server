@@ -99,8 +99,11 @@ pub const SITS: &str = "sits";
 /// [`Order::Money`]'s name.
 pub const MONEY: &str = "money";
 
+/// [`Order::PhoneModels`]'s name.
+pub const PHONE_MODELS: &str = "phoneModels";
+
 /// Every order's name, in the order of [`Order`]'s variants.
-pub const NAMES: [&str; 45] = [
+pub const NAMES: [&str; 46] = [
     WORLD,
     FEATURES,
     SPAWN,
@@ -146,6 +149,7 @@ pub const NAMES: [&str; 45] = [
     SPECTATE,
     SITS,
     MONEY,
+    PHONE_MODELS,
 ];
 
 impl Order {
@@ -197,6 +201,7 @@ impl Order {
             Self::Spectate(_) => SPECTATE,
             Self::Sits(_) => SITS,
             Self::Money(_) => MONEY,
+            Self::PhoneModels(_) => PHONE_MODELS,
         }
     }
 }

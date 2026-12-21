@@ -214,6 +214,8 @@ pub mod state;
 /// tells every game each player's sit (the order `sits`), so their stand-ins sit there too.
 /// Protocol 27: the order `money` ([`order::Money`]) tells a game its player's cash and bank as
 /// the server keeps them, and the game reports its own money's changes (`money.moved`).
+/// Protocol 27: the order `phoneModels` ([`order::PhoneModels`]) tells every game which phone
+/// each player takes out, kept by the server.
 /// Only a game and a server that are both 26 talk.
 pub const VERSION: &str = "26";
 pub mod datagram;

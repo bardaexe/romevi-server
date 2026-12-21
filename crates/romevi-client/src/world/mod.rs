@@ -45,8 +45,9 @@ pub(crate) use spawn::environment;
 /// server keeps (`others::carry::tick`), the looks resources gave shared vehicles
 /// (`vehicles::look::tick`), the attachments on players' weapons ([`attachments::tick`]), the
 /// player's attribute ranks ([`attributes::tick`]), the spectator's camera ([`spectate::tick`]),
-/// the player's sit ([`sitting::tick`]) and the server's money in the game's own
-/// ([`money::tick`]), watched while the player is landed in the world and alive.
+/// the player's sit ([`sitting::tick`]), the server's money in the game's own
+/// ([`money::tick`]), watched while the player is landed in the world and alive, and the
+/// player's phone model ([`phone::model::tick`]).
 ///
 /// # Safety
 /// As [`spawn::tick`]: inside the framework's script scope, on the game's main thread.
@@ -71,6 +72,7 @@ pub(crate) unsafe fn tick(
     sitting::tick(&game, in_world, reading);
     let alive = reading.is_some_and(|r| r.flags & romevi_session::action::DEAD == 0);
     money::tick(&game, in_world && spawn::landed() && alive);
+    phone::model::tick(&game, view.me, in_world);
 }
 
 /// The server's orders in `events`, read by each feature that takes some, in this order (the
@@ -81,6 +83,7 @@ pub(crate) fn orders(received: &[Order]) {
     others::look::orders(received);
     others::pass_through::orders(received);
     others::carry::orders(received);
+    others::phone::orders(received);
     crate::combat::fight::orders(received);
     vehicles::orders(received);
     vehicles::look::orders(received);
@@ -90,6 +93,7 @@ pub(crate) fn orders(received: &[Order]) {
     streets::orders(received);
     crate::combat::blasts::orders(received);
     phone::orders(received);
+    phone::model::orders(received);
     animations::orders(received);
     interiors::orders(received);
     attachments::orders(received);
@@ -133,6 +137,7 @@ pub(crate) fn clear() {
     others::look::clear();
     others::pass_through::clear();
     others::carry::clear();
+    others::phone::clear();
     crate::game::every_style::clear();
     crate::combat::fight::clear();
     vehicles::clear();
@@ -148,6 +153,7 @@ pub(crate) fn clear() {
     places::clear();
     systems::clear();
     phone::clear();
+    phone::model::clear();
     animations::clear();
     interiors::clear();
     body_poses::clear();

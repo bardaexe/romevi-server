@@ -5229,6 +5229,21 @@ function Permission.IsAllowed(principal, object) end
 ---@class Phone
 Phone = {}
 
+---The phones the game gives players, by their model keys: what `phone:SetModel` takes.
+---
+---Five phones, the same list on every server of this game build. In this order they look blue-grey,
+---black with a home button, all screen with a camera hole, black and silver, and long and thin (the
+---looks still need checking in the game).
+---
+---**List the game's phones**
+---```lua
+---for i, model in ipairs(Phone.GetModels()) do
+---    print(i, string.format('0x%016x', model))
+---end
+---```
+---@return integer[]
+function Phone.GetModels() end
+
 ---A player took their phone out.
 ---
 ---**Print who takes their phone out**
@@ -8115,6 +8130,40 @@ function PlayerPhone_methods:SetAppBadge(app, on) end
 ---@return boolean
 ---@return reason?
 function PlayerPhone_methods:SetAppEnabled(app, on) end
+
+---The phone this player takes out, kept by the server and shown to everyone; nil lets the game pick again.
+---
+---Without it, the game gives the player one of its phones and may pick another each time it comes
+---out. With it, the player's game always gives them this one, and every other player sees the same
+---phone in their hand. The server keeps it while the player is here; it goes back to the game's pick
+---when this resource stops or another resource sets another. Raises when the model is not one of
+---`Phone.GetModels()`.
+---
+---**Give every player the same phone when they spawn**
+---```lua
+---local SILVER = Phone.GetModels()[4]
+---
+---Player.OnSpawned(function(player)
+---    player.Phone:SetModel(SILVER)
+---end)
+---```
+---@param model? integer One of `Phone.GetModels()`.
+---@return boolean
+---@return reason?
+function PlayerPhone_methods:SetModel(model) end
+
+---The phone the server keeps for this player; nil when the game picks it.
+---
+---**Tell a player whether the server keeps their phone**
+---```lua
+---Command.Register('myphone', function(player)
+---    if not player then return end
+---    local model = player.Phone:GetModel()
+---    player:Notify(model and string.format('Your phone: 0x%016x', model) or 'The game picks your phone.')
+---end)
+---```
+---@return integer?
+function PlayerPhone_methods:GetModel() end
 
 ---A value that arrives later.
 ---

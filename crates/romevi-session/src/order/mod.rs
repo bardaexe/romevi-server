@@ -22,8 +22,8 @@ pub use crate::radio::Station;
 pub use bodies::{
     ATTRIBUTES, Animation, Appearances, Armour, AttributeRanks, Become, BlastRefused, Carries,
     Cause, Claim, Damage, Explosion, Fire, FlightRecord, GiveWeapon, InteriorSet, LookPreview,
-    Looks, MAX_ATTRIBUTE_RANK, Money, PassThrough, Pickup, Projectile, Proposal, Refused,
-    Relationships, Seat, SeatOrder, Sits, Spawn, SpawnHeld, SpawnTaken, Spawned, Spectate,
+    Looks, MAX_ATTRIBUTE_RANK, Money, PassThrough, PhoneModels, Pickup, Projectile, Proposal,
+    Refused, Relationships, Seat, SeatOrder, Sits, Spawn, SpawnHeld, SpawnTaken, Spawned, Spectate,
     StreetAnswer, Streets, Teleport, VehicleLooks, WeaponAttachments,
 };
 pub use marks::{BlipDrop, BlipMove, BlipPut, MarkerDrop, MarkerPut, MarksClear};
@@ -137,4 +137,7 @@ pub enum Order {
     /// own money: when the push stream opens and whenever one of them changes, also after a
     /// change the game reported, made or refused.
     Money(Money),
+    /// The phone each player takes out (protocol 27): every player's when the game says what
+    /// its phone can do, one player's when it changes or the player leaves.
+    PhoneModels(PhoneModels),
 }

@@ -192,7 +192,7 @@ romevi-client: SAFETY: valid pointers for the call.
 romevi-client: SAFETY: with no buffer the call gives the size.
 romevi-client: SAFETY: with no list the call only counts.
 romevi-client: SAFETY: with no list the call only counts.
-romevi-game: blocks 476, unsafe fn 250, unsafe impl 0
+romevi-game: blocks 479, unsafe fn 250, unsafe impl 0
 romevi-game: SAFETY: 32 bytes of committed memory the game may write (checked above), a part's words in the kit store; written on the script thread, under the native lock.
 romevi-game: SAFETY: TARGET is the scheduler's post-step in the supported build; it takes one u32.
 romevi-game: SAFETY: `F` is a function pointer (the caller's promise), the size of a usize.
@@ -299,6 +299,7 @@ romevi-game: SAFETY: as in `read`; `out` is ours and exactly `out.len()` bytes l
 romevi-game: SAFETY: asks for new memory at a free address; touches nothing of anyone else's.
 romevi-game: SAFETY: asks for new memory; touches nothing of anyone else's.
 romevi-game: SAFETY: at attach, before any game thread runs; the replacement has the entry's ABI.
+romevi-game: SAFETY: at attach, before any game thread runs; the replacement has the entry's ABI.
 romevi-game: SAFETY: both are the module's own vtable entries inside the title's code; the module, key and out value live through the calls.
 romevi-game: SAFETY: both functions were checked against their bytes; the prompt is the game's, found by its handle; the words outlive the call (the setter copies them).
 romevi-game: SAFETY: called from the detour's routine.
@@ -349,6 +350,7 @@ romevi-game: SAFETY: plain queries of this process and thread.
 romevi-game: SAFETY: reads this thread's TEB field `ThreadLocalStoragePointer` (`gs:[0x58]`); no memory is touched besides the TEB, which is always mapped for the running thread.
 romevi-game: SAFETY: set before the entry was changed.
 romevi-game: SAFETY: set before the entry was changed; the title's notify.
+romevi-game: SAFETY: set before the entry was changed; the title's own function, its arguments passed on.
 romevi-game: SAFETY: set before the entry was patched; the trampoline does what the title's entry did.
 romevi-game: SAFETY: set before the jump to this function was written; the function's ABI.
 romevi-game: SAFETY: set to a function of this ABI before the jump was written.
@@ -592,6 +594,7 @@ romevi-game: SAFETY: the title's lookup (checked), with its lock held.
 romevi-game: SAFETY: the title's lookup of a ped by its value (bytes checked in `supported`).
 romevi-game: SAFETY: the title's model info (bytes checked in `supported`).
 romevi-game: SAFETY: the title's outfit id and request load (bytes checked), each writing one request into ours; the zero bytes and the empty delegates live through the calls.
+romevi-game: SAFETY: the title's own answer slot, just written by it.
 romevi-game: SAFETY: the title's own call.
 romevi-game: SAFETY: the title's own lock functions (checked: `LOCK`, `UNLOCK`), on its lock.
 romevi-game: SAFETY: the title's own string assignment on the answer string, as the function that built it has just assigned it; the text is copied.

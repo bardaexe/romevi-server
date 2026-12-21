@@ -205,7 +205,7 @@ fn show(
         check(game, id, stand_in, guid, pose, seen);
     }
     let rider = registry::rider(id);
-    super::phone::hold(game, stand_in, &ped, pose, rider.is_some(), seen.now);
+    super::phone::hold(game, stand_in, id, &ped, pose, rider.is_some(), seen.now);
     // Carried: the game's carry holds it on its carrier (`super::carry`); nothing moves it.
     if super::carry::carried(id) {
         held_still(stand_in, "be carried");

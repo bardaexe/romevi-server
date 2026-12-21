@@ -73,6 +73,8 @@ pub(super) struct StandIn {
     /// (`super::phone`).
     pub(super) phone: Option<i32>,
     pub(super) phone_at: Option<Instant>,
+    /// The phone model it was given last (`super::phone`).
+    pub(super) phone_model: u64,
     /// The look it was dressed in (`super::look`).
     pub(super) worn: super::look::Worn,
     /// Its ped's wait before it may be shown dead (`crate::game::settling`).
@@ -108,6 +110,7 @@ impl StandIn {
             snapped: false,
             phone: None,
             phone_at: None,
+            phone_model: 0,
             worn: None,
             settling: Settling::default(),
             sitting: super::sit::Sitting::default(),

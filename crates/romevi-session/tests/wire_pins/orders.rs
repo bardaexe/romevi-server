@@ -280,6 +280,9 @@ pub(crate) fn orders() -> Vec<Order> {
                 (4, 0x5DD5_E66D, vec![]),
             ],
         }),
+        Order::PhoneModels(order::PhoneModels {
+            players: vec![(3, romevi_session::phone::MODELS[0]), (4, 0)],
+        }),
     ]
 }
 

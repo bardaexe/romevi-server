@@ -397,6 +397,28 @@ pub struct PassThrough {
     pub players: Vec<u64>,
 }
 
+/// The phone these players take out (protocol 26): `(player, model)`, the model one of
+/// [`crate::phone::MODELS`]; model 0: the game picks the phone again. A game gives its own
+/// player the phone of its own entry, and the copies of the others theirs.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PhoneModels {
+    pub players: Vec<(u64, u64)>,
+}
+
+impl PhoneModels {
+    /// These entries into `table` (player to model): model 0, or a key that is not one of the
+    /// game's phones, removes that player's.
+    pub fn apply(&self, table: &mut std::collections::BTreeMap<u64, u64>) {
+        for &(player, model) in &self.players {
+            if crate::phone::is_model(model) {
+                table.insert(player, model);
+            } else {
+                table.remove(&player);
+            }
+        }
+    }
+}
+
 /// The attachments on these players' weapons: `(player, weapon, attachments)`, each list checked
 /// by [`crate::weapon_attachments::check`]. An empty list: that player's weapon has none of a
 /// resource's any more (they were taken off, the weapon was taken, or the player left).
