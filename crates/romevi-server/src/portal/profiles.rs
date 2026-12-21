@@ -122,17 +122,27 @@ pub(crate) struct Broker {
     online: AtomicBool,
 }
 
-/// The shared fields of a portal answer: strings only, nothing else.
+/// The permission among the fields: shared, its value is `''` (the portal may answer `true`).
+const SCREENSHOTS: &str = "screenshots";
+
+/// The shared fields of a portal answer: strings only (a permission granted as `true` is `''`),
+/// nothing else.
 fn shared(value: &Value) -> Map<String, Value> {
     value
         .as_object()
         .map(|profile| {
             profile
                 .iter()
-                .filter(|(field, value)| {
-                    romevi_script::profiles::FIELDS.contains(&field.as_str()) && value.is_string()
+                .filter_map(|(field, value)| {
+                    let value = match value {
+                        Value::Bool(true) if field == SCREENSHOTS => Value::String(String::new()),
+                        Value::String(_) => value.clone(),
+                        _ => return None,
+                    };
+                    romevi_script::profiles::FIELDS
+                        .contains(&field.as_str())
+                        .then(|| (field.clone(), value))
                 })
-                .map(|(field, value)| (field.clone(), value.clone()))
                 .collect()
         })
         .unwrap_or_default()

@@ -96,6 +96,8 @@ impl Host {
                 missing,
             } => self.look_made(source, token, made, missing),
             ToServer::AssetsState(report) => self.assets_state(source, report),
+            ToServer::PhotoPart(part) => self.photo_part(source, &part),
+            ToServer::PhotoFailed(failed) => self.photo_failed(source, &failed),
             // The server takes shots, vehicles', peds', pickups' and the streets' packets, the
             // entities games lost, explosions, projectiles, fire and the games' word on burning
             // and hooks before the resources see them.

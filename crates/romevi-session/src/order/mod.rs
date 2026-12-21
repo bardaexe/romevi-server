@@ -122,4 +122,6 @@ pub enum Order {
     WeaponAttachments(WeaponAttachments),
     /// Whether a resource holds this player's spawn (protocol 24): when it changes.
     SpawnHeld(SpawnHeld),
+    /// Take a photo of the game's frame and send it back (protocol 26, [`crate::photo`]).
+    Photo(crate::photo::Ask),
 }

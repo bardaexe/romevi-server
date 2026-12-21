@@ -6,7 +6,9 @@ name = "GetProfile"
 summary = "Asks the portal for some fields of the player's ROME VI profile; the player decides what this server gets."
 description = """
 The fields are `avatar` (an `https://` address of their picture), `username`, `nickname`, `email`
-and `about`. The values come from the ROME VI portal, never from the player's PC.
+and `about`, and the permission `screenshots` (shared, it is `''`: `player:TakePhoto` may take
+photos of the player's game). The values come from the ROME VI portal, never from the player's
+PC.
 
 Every server gets a player's `avatar`, `username` and `nickname`: the player cannot refuse them,
 and they are answered at once. A player who chose no nickname, or has no picture, has `''`.
@@ -21,7 +23,7 @@ license, gets every field refused at once. The promise rejects only when the por
 reached. A name that is not a field is an error in the script.
 """
 params = [
-  { name = "fields", type = "('avatar'|'username'|'nickname'|'email'|'about')[]", doc = "The fields wanted; one name alone is taken too." },
+  { name = "fields", type = "('avatar'|'username'|'nickname'|'email'|'about'|'screenshots')[]", doc = "The fields wanted; one name alone is taken too." },
 ]
 returns = [{ type = "Promise", doc = "Resolves with a `Profile`." }]
 see = ["ref:shape/Profile"]

@@ -64,6 +64,7 @@ end)
 | `nickname` | The name they chose to be called, or `''` | Always shared |
 | `email` | Their email address, only while it is verified on the portal | The player |
 | `about` | What they wrote about themselves | The player |
+| `screenshots` | `''`: a permission, not a value. While it is shared, [`player:TakePhoto`](ref:method/Player:TakePhoto) may take photos of their game ([Photos of the player's game](#photos-of-the-players-game)) | The player |
 
 - **Always shared** fields are never refused for a player with a ROME VI account: the player is
   not asked, and the username and nickname are answered at once, from what the portal proved
@@ -90,7 +91,8 @@ two places at once, and answering either settles both:
   field you asked for, **Share** and **Don't share**, and **Don't ask again for this server**.
   A field every server gets is listed as **Always shared**, without a box.
   The email address carries a warning: with it, your server's owner can reach the player outside
-  the game.
+  the game. Screenshots carry one too: with them, your server sees what is on the player's
+  screen. Both start unticked.
 - **In the launcher**, which comes to the front with the same question.
 
 The words are in the player's language in the launcher. Your server names nothing in the prompt
@@ -127,6 +129,34 @@ already made) when:
 - the portal refuses the request;
 - the player's launcher is too old to show the prompt: then only decisions already made count.
 
+## Photos of the player's game
+
+[`player:TakePhoto(width)`](ref:method/Player:TakePhoto) takes a photo of the player's game and
+gives your server the PNG file, only while the player shares `screenshots` with your server. It
+asks the player's decision first, every time, as `player:GetProfile('screenshots')` does: a
+player who has not decided yet is asked, a player who refused (or has no ROME VI account) gets no
+photo taken, and a player who turns it off on the portal is never photographed again.
+
+```lua
+Command.Register('photo', function(_, args)
+    local player = Player.Get(args[1])
+    if not player then return 'No such player' end
+    local ok, photo = pcall(function() return player:TakePhoto(320):Await() end)
+    if not ok then return 'No photo: ' .. tostring(photo) end
+    return ('%d by %d, %d bytes'):format(photo.width, photo.height, #photo.png)
+end, { restricted = true, params = { { name = 'id', type = 'integer' } } })
+```
+
+- The photo is the frame as the game drew it, before any page or menu of your server's or of
+  ROME VI's is drawn on it.
+- `width` is the widest the photo is, 64 to 1280 pixels (640 when left out): a wider frame is
+  scaled down to fit. A photo is at most 4 MiB.
+- The promise resolves with a [`Photo`](ref:shape/Photo) (`width`, `height`, `png`) and rejects
+  with why not: the player does not share screenshots, the portal could not be reached, the game
+  draws in HDR (a photo cannot be taken of it yet), or the game did not send the photo within
+  30 seconds.
+- The player's game takes one photo at a time, and writes each one it takes in its log.
+
 ## Handle it with care
 
 A profile is personal data, and the player trusts your server with it.
@@ -137,6 +167,8 @@ A profile is personal data, and the player trusts your server with it.
 - **Don't store the email address** unless your server truly needs to reach the player, and keep
   what you store to what you need. Delete it when it is no longer needed.
 - **Don't print profile values** to the console or your logs. ROME VI never logs them either.
+- **A photo shows what is on the player's screen.** Take one only when your server needs it
+  (a report, a check), and don't keep it longer than that.
 
 ## See also
 

@@ -119,6 +119,8 @@ fn to_server_name(packet: &ToServer) -> &'static str {
         ToServer::PhoneEvent(_) => "phone_event",
         ToServer::LookMade { .. } => "look_made",
         ToServer::AssetsState(_) => "assets_state",
+        ToServer::PhotoPart(_) => "photo_part",
+        ToServer::PhotoFailed(_) => "photo_failed",
     }
 }
 
@@ -445,6 +447,18 @@ fn to_server() -> Vec<ToServer> {
             bytes: 1_048_576,
             total: 4_194_304,
             failure: None,
+        }),
+        ToServer::PhotoPart(romevi_session::photo::Part {
+            id: 7,
+            index: 0,
+            count: 1,
+            width: 640,
+            height: 360,
+            png: "iVBORw0KGgo=".into(),
+        }),
+        ToServer::PhotoFailed(romevi_session::photo::Failed {
+            id: 8,
+            why: "the game draws in HDR".into(),
         }),
     ]
 }

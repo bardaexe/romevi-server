@@ -63,6 +63,7 @@ pub(crate) fn orders() -> Vec<Order> {
             token: "ab".repeat(16),
         }),
         Order::SpawnHeld(order::SpawnHeld { held: true }),
+        Order::Photo(romevi_session::photo::Ask { id: 7, width: 640 }),
         Order::Teleport(order::Teleport {
             position: [4.0, 5.5, 6.0],
         }),

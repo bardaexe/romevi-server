@@ -207,6 +207,12 @@ pub enum ToServer {
     /// when it changes, at most once a second while downloading.
     #[serde(rename = "assets.state")]
     AssetsState(crate::assets::state::Report),
+    /// A part of a photo the server asked for (`photo`, [`crate::photo`]), in order.
+    #[serde(rename = "photo.part")]
+    PhotoPart(crate::photo::Part),
+    /// The game could not take a photo the server asked for.
+    #[serde(rename = "photo.failed")]
+    PhotoFailed(crate::photo::Failed),
 }
 
 /// The most ambient entities one `street.propose` carries.

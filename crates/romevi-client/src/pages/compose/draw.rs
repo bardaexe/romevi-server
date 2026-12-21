@@ -61,6 +61,13 @@ pub unsafe fn present(present: *const Present) -> bool {
     let (Some(hand_over), false) = (present.keep, unusable(present)) else {
         return false;
     };
+    let keep = |object: *mut c_void| {
+        // SAFETY: the runtime takes its own reference to a live object of ours.
+        unsafe { hand_over(present.keep_context, object) };
+    };
+    // A photo for the server first, of the frame as the game drew it.
+    // SAFETY: the caller's contract; nothing is drawn into the back buffer yet.
+    unsafe { super::photo::frame(present, &keep) };
     let picture = crate::pages::host::picture();
     let notice = crate::pages::notice::notice(std::time::Instant::now());
     let plates = crate::platform::plates::current();
@@ -82,10 +89,6 @@ pub unsafe fn present(present: *const Present) -> bool {
     }
     let Some(compose) = slot.as_mut() else {
         return false;
-    };
-    let keep = |object: *mut c_void| {
-        // SAFETY: the runtime takes its own reference to a live object of ours.
-        unsafe { hand_over(present.keep_context, object) };
     };
     // SAFETY: an open list on `device`; what it reads is kept until it has run.
     unsafe { super::phone_screen::frame(device, list, phone.as_deref(), &keep) };
@@ -118,7 +121,7 @@ pub unsafe fn present(present: *const Present) -> bool {
 ///
 /// # Safety
 /// `present` holds live COM objects, as `romevi_present_v1` says.
-unsafe fn lent(
+pub(super) unsafe fn lent(
     present: &Present,
 ) -> Option<(&ID3D12Device, &ID3D12GraphicsCommandList, &ID3D12Resource)> {
     // SAFETY: live COM objects the runtime lends for the call; borrowed, not released.
