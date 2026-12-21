@@ -301,8 +301,11 @@ textures, props, head blends, overlays or colour indexes. A player's look is the
 Time and weather are each bucket's, kept by the server and sent to its players' games:
 `bucket:SetWeather('CLEAR')`,
 `bucket:SetTime(hour, minute)`,
-`bucket:SetTimeFrozen(frozen)`. A resource that synced the
-weather and the time to every game becomes those three calls. A bucket nobody is in closes after
+`bucket:SetTimeFrozen(frozen)`, and
+`bucket:SetTimeSpeed(speed)` for a script that set how long a game minute lasts. A resource that
+synced the weather and the time to every game becomes those calls on `Bucket.Get(0)`, the main
+world, which the server's owner allows with `set resources_set_weather_time on` (without it, the
+main world keeps the server's clock and weather, and the calls raise). A bucket nobody is in closes after
 a while, and its entities are deleted; `Bucket.OnClosed` says when.
 See [Routing buckets](site/developers/routing-buckets.md).
 

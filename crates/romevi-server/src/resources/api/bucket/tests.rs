@@ -143,10 +143,16 @@ fn a_bucket_is_its_number_and_keeps_its_own_world() {
         assert(zero:GetWeather() == 7, "the server's weather")
         local hour, minute = zero:GetTime()
         assert(math.type(hour) == 'integer' and hour >= 0 and hour <= 23 and minute >= 0 and minute <= 59)
-        fails('bucket:SetWeather: not on bucket 0', zero.SetWeather, zero, 'CLEAR')
-        fails('bucket:SetTime: not on bucket 0', zero.SetTime, zero, 12, 0)
-        fails('bucket:SetTimeFrozen: not on bucket 0', zero.SetTimeFrozen, zero, true)
+        assert(not zero:IsTimeFrozen() and zero:GetTimeSpeed() == 30)
+        -- Its sky is the server's unless the owner lets resources set it.
+        assert(Server.GetSetting('resources_set_weather_time', false) == false)
+        local refused = ": bucket 0's weather and time are the server's here: 'set resources_set_weather_time on'"
+        fails('bucket:SetWeather' .. refused, zero.SetWeather, zero, 'CLEAR')
+        fails('bucket:SetTime' .. refused, zero.SetTime, zero, 12, 0)
+        fails('bucket:SetTimeFrozen' .. refused, zero.SetTimeFrozen, zero, true)
+        fails('bucket:SetTimeSpeed' .. refused, zero.SetTimeSpeed, zero, 2)
         fails('bucket:Close: not on bucket 0', zero.Close, zero)
+        assert(zero:GetWeather() == 7 and not zero:IsTimeFrozen(), 'refusals change nothing')
         assert(not five:IsOpen(), 'refusals open nothing')
 
         -- Weather, by name or by hash.
@@ -177,6 +183,15 @@ fn a_bucket_is_its_number_and_keeps_its_own_world() {
         fails('bucket:SetTime: argument 2 %(minute%) is 0 to 59, not 60', five.SetTime, five, 1, 60)
         fails('bucket:SetTime: argument 2 %(minute%) must be a whole number', five.SetTime, five, 1)
         fails('bucket:SetTimeFrozen: argument 1 %(frozen%) must be a boolean', five.SetTimeFrozen, five, 'yes')
+        -- How fast its clock runs: 30 until set; a frozen clock stays frozen at another speed.
+        assert(five:GetTimeSpeed() == 30 and not five:IsTimeFrozen())
+        assert(five:SetTimeSpeed(1440) == true and five:GetTimeSpeed() == 1440)
+        assert(five:SetTimeFrozen(true) and five:SetTimeSpeed(1) and five:IsTimeFrozen())
+        assert(five:GetTimeSpeed() == 1 and five:SetTimeFrozen(false) and not five:IsTimeFrozen())
+        fails('bucket:SetTimeSpeed: argument 1 %(speed%) is above 0, not 0: use bucket:SetTimeFrozen', five.SetTimeSpeed, five, 0)
+        fails('bucket:SetTimeSpeed: argument 1 %(speed%) is above 0 and at most 1440, not %-1', five.SetTimeSpeed, five, -1)
+        fails('bucket:SetTimeSpeed: argument 1 %(speed%) is above 0 and at most 1440, not 1441', five.SetTimeSpeed, five, 1441)
+        fails('bucket:SetTimeSpeed: argument 1 %(speed%) must be a number', five.SetTimeSpeed, five, 'fast')
 
         -- Population and lockdown, on any bucket.
         assert(five:SetPopulationEnabled(false) == true)
@@ -216,6 +231,19 @@ fn a_bucket_is_its_number_and_keeps_its_own_world() {
             Event.Emit('rooms:bucket', Bucket.Get(6))
             Storage.Set('done', true)
         end)
+
+        -- The owner turned `resources_set_weather_time` on: bucket 0's sky is set as any bucket's.
+        Event.On('rooms:allowed', function()
+            assert(Server.GetSetting('resources_set_weather_time', false) == true)
+            assert(zero:SetWeather('RAIN') == true and zero:GetWeather() == Hash.Of('RAIN'))
+            assert(zero:SetTimeFrozen(true) == true and zero:IsTimeFrozen())
+            assert(zero:SetTime(18, 30) == true)
+            local hour, minute = zero:GetTime()
+            assert(hour == 18 and minute == 30, hour .. ':' .. minute)
+            assert(zero:SetTimeSpeed(1) == true and zero:GetTimeSpeed() == 1)
+            fails('bucket:Close: not on bucket 0', zero.Close, zero)
+            Storage.Set('allowed', true)
+        end)
         "#,
     );
     folder.resource(
@@ -242,6 +270,26 @@ fn a_bucket_is_its_number_and_keeps_its_own_world() {
     assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
     assert_eq!(folder.kept("rooms", "done").as_deref(), Some("true"));
     assert_eq!(folder.kept("guest", "heard").as_deref(), Some("6"));
+    // `set resources_set_weather_time on`, then off: bucket 0 is the server's again.
+    let owner = |value: &str| {
+        server
+            .shared
+            .convars
+            .write()
+            .unwrap()
+            .insert("resources_set_weather_time".into(), value.into());
+    };
+    owner("on");
+    host.runtime.fire("event rooms:allowed", &[]);
+    tick(&mut host, 10);
+    assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
+    assert_eq!(folder.kept("rooms", "allowed").as_deref(), Some("true"));
+    let main = server.shared.bucket_sky(0);
+    assert!(main.frozen && main.speed == 1.0 && main.weather != 7);
+    owner("off");
+    server.shared.follow_main_sky();
+    let main = server.shared.bucket_sky(0);
+    assert!(!main.frozen && main.speed == 30.0 && main.weather == 7);
     host.stop_all();
 }
 
