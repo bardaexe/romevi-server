@@ -882,6 +882,25 @@ here works on all four. Players are not entities. Server scripts only.
 | `Entity.OnRemoved(fn)` | `fn(entity, reason)` | It left. `reason`: `'deleted'`, `'abandoned'`, `'owner-left'`, `'resource-stopped'`, `'dead'`, `'collected'`, `'unseen'` or `'bucket-closed'`. The object's properties still read. |
 | `Entity.OnSimulatorChanged(fn)` | `fn(entity, simulator, previous)` | Another game simulates it now. Both are a `Player` or nil. |
 
+#### 3.2.1 Data
+
+Named values per entity that every resource shares, on the server only, as the players' (3.1.3)
+without saving. **New.**
+
+| Method | Returns | Meaning |
+| --- | --- | --- |
+| `entity:SetData(key, value)` | `true`, or `false, why` | Sets a key (1 to 64 bytes) to a JSON value (up to 64 KiB); nil removes it. At most 256 keys an entity (`limit`). `gone` when the entity left. |
+| `entity:GetData(key)` | `any` | A copy of the value, or nil. |
+| `entity:GetAllData()` | `table` | Every key and value; empty once it is gone. |
+| `entity:ClearData(key?)` | `true`, or `false, why` | One key, or all. |
+| `Entity.OnDataChanged(fn)` | `fn(entity, change)` | After each real change, in every resource. `change = { key, value, old, resource }`. |
+
+No `persist`: an entity does not outlive a restart and has no account to save for (saving
+entities is the resources' business, SERVER-AUTHORITY 3.10; a resource saves what it needs with
+`Storage`). Data set by a resource stays when that resource stops. The data still reads inside
+`Entity.OnRemoved`, like the entity's properties, and is dropped once the removal was handed to
+every resource; no `Entity.OnDataChanged` is heard for that.
+
 ### 3.3 `Vehicle`
 
 A shared vehicle. An `Entity`. Every game within range shows it; the game of its driver simulates

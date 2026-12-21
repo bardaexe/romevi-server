@@ -156,6 +156,16 @@ that tools read.
 both. [`server.cfg`](../owners/server-cfg.md) files load as before, and lines that are gone keep
 their notes.
 
+## Entity data is new
+
+Vehicles, peds, objects and pickups can carry named values that every resource shares, as players
+do: [`entity:SetData`](ref:method/Entity:SetData), [`GetData`](ref:method/Entity:GetData),
+[`GetAllData`](ref:method/Entity:GetAllData), [`ClearData`](ref:method/Entity:ClearData) and the
+hook [`Entity.OnDataChanged`](ref:hook/Entity.OnDataChanged) (see [Entity data](entity-data.md)).
+It stays on the server, so it needs no new protocol, and nothing you have changes. A resource
+that kept such values in a table of its own by entity id can move them onto the entity, where
+other resources read them too and they go when the entity does.
+
 ## The built-in character screen is gone
 
 The server no longer carries a character screen of its own (the resource `character`, started
