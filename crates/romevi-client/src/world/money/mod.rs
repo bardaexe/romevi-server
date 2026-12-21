@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The server's money in the game's own: the order `money` (the player's cash and bank as the
-//! server keeps them) is put in the game's wallet, so its HUD, its ATMs and its shops show the
-//! server's cash, and what the game does with money by itself is reported (`money.moved`) for
+//! server keeps them) is put in the game's wallet and bank, so its HUD, its ATMs and its shops
+//! show the server's money, and what the game does with money by itself is reported (`money.moved`) for
 //! the server to make or refuse ([`keep`]). The game's money code is behind [`game`]; when this
 //! build's is not there, nothing is read, written or reported.
 

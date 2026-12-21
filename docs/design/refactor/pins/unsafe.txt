@@ -1,6 +1,6 @@
 romevi-abi: blocks 0, unsafe fn 10, unsafe impl 0
 romevi-api: blocks 0, unsafe fn 0, unsafe impl 0
-romevi-client: blocks 186, unsafe fn 52, unsafe impl 5
+romevi-client: blocks 187, unsafe fn 52, unsafe impl 5
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: XInputGetState's documented signature.
 romevi-client: SAFETY: `CALLING` is set only by `execute`, around the call this fault ends, whose frame (the native and the arguments) is still on the stack below this one.
@@ -60,6 +60,7 @@ romevi-client: SAFETY: as in `body_of`.
 romevi-client: SAFETY: as in `check`.
 romevi-client: SAFETY: as in `check`.
 romevi-client: SAFETY: as in `create`.
+romevi-client: SAFETY: as in `read`.
 romevi-client: SAFETY: as in `read`.
 romevi-client: SAFETY: as in `value`.
 romevi-client: SAFETY: attach runs before any title thread, on the supported build.
@@ -187,7 +188,7 @@ romevi-client: SAFETY: valid pointers for the call.
 romevi-client: SAFETY: with no buffer the call gives the size.
 romevi-client: SAFETY: with no list the call only counts.
 romevi-client: SAFETY: with no list the call only counts.
-romevi-game: blocks 449, unsafe fn 223, unsafe impl 0
+romevi-game: blocks 457, unsafe fn 240, unsafe impl 0
 romevi-game: SAFETY: 32 bytes of committed memory the game may write (checked above), a part's words in the kit store; written on the script thread, under the native lock.
 romevi-game: SAFETY: TARGET is the scheduler's post-step in the supported build; it takes one u32.
 romevi-game: SAFETY: `F` is a function pointer (the caller's promise), the size of a usize.
@@ -238,6 +239,7 @@ romevi-game: SAFETY: an all-integer struct, zeroed; its size set as the call ask
 romevi-game: SAFETY: an entry found with the lock held, 16 bytes readable.
 romevi-game: SAFETY: as above, inside the ring.
 romevi-game: SAFETY: as above, with the functions of [`sites::HUD`] checked.
+romevi-game: SAFETY: as above.
 romevi-game: SAFETY: as above.
 romevi-game: SAFETY: as above.
 romevi-game: SAFETY: as above.
@@ -420,6 +422,10 @@ romevi-game: SAFETY: the caller's promise.
 romevi-game: SAFETY: the caller's promise.
 romevi-game: SAFETY: the caller's promise.
 romevi-game: SAFETY: the caller's promise.
+romevi-game: SAFETY: the caller's promise.
+romevi-game: SAFETY: the caller's promise.
+romevi-game: SAFETY: the caller's promise.
+romevi-game: SAFETY: the caller's promise.
 romevi-game: SAFETY: the caller's promise: an instance holds its network and its record.
 romevi-game: SAFETY: the caller's promise; TERMINATE_THREAD takes a thread id.
 romevi-game: SAFETY: the caller's promise; `F` is a function pointer of the same size as `usize`.
@@ -430,6 +436,8 @@ romevi-game: SAFETY: the caller's promise; `call` lives on this frame through th
 romevi-game: SAFETY: the caller's promise; `call` lives on this frame through the call. A fault ends the call through the guard, and then the game: it faulted holding the native lock.
 romevi-game: SAFETY: the caller's promise; `call` lives on this frame through the call. A fault ends the call through the guard, and then the game: it faulted holding the native lock.
 romevi-game: SAFETY: the caller's promise; `call` lives on this frame through the guarded call.
+romevi-game: SAFETY: the caller's promise; `change` and the item id live through the calls.
+romevi-game: SAFETY: the caller's promise; `id` and `transaction` live through the calls.
 romevi-game: SAFETY: the caller's promise; `taken` lives on this frame through the call, and the two functions are the game's own, called as its natives call them.
 romevi-game: SAFETY: the caller's promise; `transaction` and `flags` live through the call.
 romevi-game: SAFETY: the caller's promise; `write` lives on this frame through the call.
@@ -448,6 +456,7 @@ romevi-game: SAFETY: the caller's promise; the body calls only the checked funct
 romevi-game: SAFETY: the caller's promise; the body calls only the checked functions.
 romevi-game: SAFETY: the caller's promise; the body calls only the checked functions.
 romevi-game: SAFETY: the caller's promise; the body only reads and writes the kit store.
+romevi-game: SAFETY: the caller's promise; the functions were checked just now.
 romevi-game: SAFETY: the caller's promise; the functions were checked just now.
 romevi-game: SAFETY: the caller's promise; the functions were checked just now.
 romevi-game: SAFETY: the caller's promise; the map's layout above.

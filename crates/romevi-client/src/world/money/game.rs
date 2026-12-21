@@ -1,8 +1,8 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The game's money behind [`Wallet`]: the wallet and the bank read, and the wallet set, with
-//! the game's own money code (`romevi_game::money`).
+//! The game's money behind [`Wallet`]: the wallet and the bank read, the wallet set and the bank
+//! raised, with the game's own money code (`romevi_game::money`).
 
 use romevi_game::image::Image;
 
@@ -45,6 +45,20 @@ impl Wallet for GameWallet<'_> {
             Ok(found) => Some(held(found)),
             Err(error) => {
                 tracing::warn!("money: the server's cash was not put in the game: {error}");
+                None
+            }
+        }
+    }
+
+    fn set_bank(&mut self, bank: i64) -> Option<Held> {
+        if !romevi_game::money::bank_available(self.image) {
+            return None;
+        }
+        // SAFETY: as in `read`.
+        match unsafe { romevi_game::money::set_bank(self.image, bank) } {
+            Ok(found) => Some(held(found)),
+            Err(error) => {
+                tracing::warn!("money: the server's bank was not put in the game: {error}");
                 None
             }
         }

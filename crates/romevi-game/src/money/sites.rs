@@ -10,6 +10,14 @@
 // (https://github.com/letilav0/VISE, core/src/cash.cpp), MIT." Changed by the ROME VI
 // contributors, 2026: the entry checks are ROME VI's patterns (`crate::ui::code`), grouped by
 // what needs them; the stash's getter is kept only for telling the HUD.
+//
+// The bank's transaction (its functions with their entry bytes, the inventory's id and storage
+// offsets, the transaction's and the offered slots' layouts) is from the same file at FasterMP
+// commit 439c426f, on the branch of FasterMP's pull request 1064 before it was merged (the
+// bank was left out of the merge); FasterMP's file says of it: "the addresses, layouts and the
+// order of calls follow VISE's `VISE::_ADD_CASH` and `VISE::_BANK_CREDIT`
+// (https://github.com/letilav0/VISE, core/src/cash.cpp), MIT; its bank transaction follows
+// ACDevkit's Kerosene (src/wallet.cpp), MIT".
 
 //! Where the game keeps the player's money in this build, and the title's functions that read and
 //! change it. Every offset is from the title's base and holds for build 1.0.2.1 only
@@ -18,6 +26,11 @@
 //! The game keeps money as an inventory item, `CURRENCY_CASH` ([`CURRENCY_CASH`]), whose
 //! quantity is an `i64` at [`QUANTITY`]; one item, or a few stacks, per bucket (a "pathset"):
 //! the wallet (cash), the bank (two pathsets) and the stash.
+//!
+//! The bank's stacks are tiers the game fills by its own rules, and the game keeps its own books
+//! of them: it takes money in only through its own bank ("BuckMe") transaction, offered slots
+//! by [`BANK_FIND_SLOTS`]. A stack written by hand leaves the books and the number apart, and
+//! the game then refuses every bank transaction until it is loaded again.
 
 use crate::ui::code::Code;
 
@@ -102,6 +115,59 @@ pub const HUD_WALLET_UPDATED: Code = Code {
     bytes: "48 83 EC 48 48 8D 44 24",
 };
 
+/// `inventory_ready(u32 id, u64 storage) -> u32`: nonzero when the inventory takes transactions.
+pub const INVENTORY_READY: Code = Code {
+    name: "money: inventory ready",
+    rva: 0x0012_9270,
+    bytes: "48 89 D0 48 85 D2 74 0A 89 CA 48 89",
+};
+/// `new_transaction(u64 query, u32 reason, u8, u32) -> *Transaction`: a bank transaction begun.
+pub const BANK_NEW_TRANSACTION: Code = Code {
+    name: "money: bank transaction",
+    rva: 0x02EC_2410,
+    bytes: "48 83 EC 28 89 D0 48 8D 54 24 27 44",
+};
+/// `find_slots(u64 query, u32 item, i64 amount, *SlotList, *Definition, u64) -> u8`: the bank's
+/// tiers offered for an amount, each with how much it takes.
+pub const BANK_FIND_SLOTS: Code = Code {
+    name: "money: bank slots",
+    rva: 0x008F_8C70,
+    bytes: "41 57 41 56 41 54 56 57 55 53 48 81",
+};
+/// `make_change(*Change, u32 item, i64 part, *Slot, u32 slot id, u8, u32 reason, *Id, u64, u8)`:
+/// one slot's part made into a change.
+pub const BANK_MAKE_CHANGE: Code = Code {
+    name: "money: bank make change",
+    rva: 0x02EB_A520,
+    bytes: "41 57 41 56 56 57 55 53 48 81 EC 48",
+};
+/// `add_change(*Transaction, *Change, u8)`: a change put in the transaction.
+pub const BANK_ADD_CHANGE: Code = Code {
+    name: "money: bank add change",
+    rva: 0x015A_4F20,
+    bytes: "41 56 56 57 53 48 81 EC 18 02 00 00",
+};
+/// `free_change(*Change)`: what a change holds given back.
+pub const BANK_FREE_CHANGE: Code = Code {
+    name: "money: bank free change",
+    rva: 0x00BF_E920,
+    bytes: "41 57 41 56 56 57 53 48 83 EC 20 48",
+};
+/// `commit(u64 query, *u32 transaction id, **Transaction)`: the transaction booked.
+pub const BANK_COMMIT: Code = Code {
+    name: "money: bank commit",
+    rva: 0x00DA_ABA0,
+    bytes: "56 57 53 48 83 EC 20 48 89 D6 49 8B",
+};
+/// `free(*u8)`: a slot list the game grew onto its heap given back.
+pub const BANK_FREE: Code = Code {
+    name: "money: bank free",
+    rva: 0x04D9_C130,
+    bytes: "E9 1B 00 00 00 CC CC CC CC CC CC CC",
+};
+/// 16 bytes in the title's data: the item id that says "no item", which a change carries.
+pub const BANK_NO_ITEM_ID: u64 = 0x0ABB_6900;
+
 /// What reading the wallet and the bank needs.
 pub const READ: [&Code; 2] = [&LOCAL_INVENTORY, &QUANTITY_SUM];
 /// What changing the wallet's first stack needs, beyond [`READ`].
@@ -121,6 +187,19 @@ pub const HUD: [&Code; 5] = [
     &HUD_WALLET_UPDATED,
 ];
 
+/// What putting money in the bank needs, beyond [`READ`], [`WRITE`] and [`PAY_CREDIT`] (whose
+/// check stands for [`NO_TRANSACTION_ID`] being this build's).
+pub const BANK: [&Code; 8] = [
+    &INVENTORY_READY,
+    &BANK_NEW_TRANSACTION,
+    &BANK_FIND_SLOTS,
+    &BANK_MAKE_CHANGE,
+    &BANK_ADD_CHANGE,
+    &BANK_FREE_CHANGE,
+    &BANK_COMMIT,
+    &BANK_FREE,
+];
+
 /// The money item's name hash.
 pub const CURRENCY_CASH: u32 = 0x7C40_7083;
 /// The buckets' pathsets: the wallet, the bank's two and the stash.
@@ -131,6 +210,17 @@ pub const PATHSET_BANK_SECONDARY: u32 = 0x3CC9_BCDC;
 pub const PAY_CREDIT_REASON: u32 = 0xBC94_03C8;
 /// Where the inventory keeps the query the credit takes.
 pub const INVENTORY_QUERY: u64 = 0x198;
+/// Where the inventory keeps its id (`u32`) and its storage (`u64`), which
+/// [`INVENTORY_READY`] takes.
+pub const INVENTORY_ID: u64 = 0x0C;
+pub const INVENTORY_STORAGE: u64 = 0x10;
+/// Where a bank transaction keeps how many changes it holds (`u32`).
+pub const TRANSACTION_CHANGES: u64 = 0x16C;
+/// The entry of a transaction's table that deletes it, called `(transaction, 1)` when it holds
+/// nothing to book.
+pub const TRANSACTION_DELETE_ENTRY: u64 = 3;
+/// The argument that entry takes: free the transaction too.
+pub const TRANSACTION_DELETE_FREES: u32 = 1;
 /// Where a cash item keeps its quantity (`i64`).
 pub const QUANTITY: u64 = 0x18;
 
@@ -159,3 +249,39 @@ const FIND_SIZE: usize = 0x70;
 const FIND_CALLBACK_AT: usize = 0x50;
 const _: () = assert!(size_of::<FindFirst>() == FIND_SIZE);
 const _: () = assert!(std::mem::offset_of!(FindFirst, callback) == FIND_CALLBACK_AT);
+
+/// One slot the bank offers: its key (two `u64`s at 0 and 8), how much it takes (`i64` at
+/// [`SLOT_PART`]) and its id (`u32` at [`SLOT_ID`]); [`SLOT_SIZE`] bytes.
+pub const SLOT_SIZE: usize = 0x38;
+pub const SLOT_KEY_SECOND: u64 = 0x08;
+pub const SLOT_PART: u64 = 0x20;
+pub const SLOT_ID: u64 = 0x30;
+/// How many slots the list holds in place before the game grows it onto its heap.
+pub const SLOTS_IN_PLACE: usize = 4;
+/// The most slots read from one offer.
+pub const MOST_SLOTS: u32 = 64;
+
+/// The slots the bank offers for an amount, as `find_slots` fills it: its room, how many, where
+/// they are (its own [`SlotList::own`] until the game grows it).
+#[repr(C, align(16))]
+pub struct SlotList {
+    pub capacity: u32,
+    pub count: u32,
+    pub data: *mut u8,
+    pub own: [u8; SLOTS_IN_PLACE * SLOT_SIZE],
+}
+
+/// Where the slots kept in place start.
+const SLOTS_OWN_AT: usize = 0x10;
+const _: () = assert!(std::mem::offset_of!(SlotList, own) == SLOTS_OWN_AT);
+
+/// The bytes one change takes, which `make_change` fills and `free_change` empties.
+pub const CHANGE_SIZE: usize = 0x200;
+/// One change, 16-aligned.
+#[repr(C, align(16))]
+pub struct Change(pub [u8; CHANGE_SIZE]);
+/// An item id (16 bytes), 16-aligned.
+#[repr(C, align(16))]
+pub struct ItemId(pub [u8; ITEM_ID_SIZE]);
+/// The bytes an item id takes.
+pub const ITEM_ID_SIZE: usize = 16;

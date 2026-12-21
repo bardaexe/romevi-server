@@ -27077,7 +27077,7 @@
       "id": "ref:setting/money_from_game",
       "name": "money_from_game",
       "summary": "Whether money the game itself hands out (loot, a pawn shop's pay, a robbery) counts on your server.",
-      "description": "Off: such money is refused and the player keeps the balance your server has. Money the game takes (a fee, a bet) and moves between cash and bank still counts. Until players' games report money of their own, it changes nothing.",
+      "description": "Off: such money is refused and the player keeps the balance your server has. Money the game takes (a fee, a bet) and moves between cash and bank still counts. The player's game is given your server's balance back.",
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
       "range": null,

@@ -15,8 +15,11 @@ use super::keep::{Held, Keeper, POLL_EVERY, Wallet};
 struct Fake {
     held: Held,
     writes: usize,
+    bank_writes: usize,
     /// The most the wallet takes, as the game caps it; 0 for no cap.
     most: i64,
+    /// The most the bank takes in, as the game's tiers have room; 0 for no cap.
+    bank_room: i64,
     readable: bool,
 }
 
@@ -42,6 +45,19 @@ impl Wallet for Fake {
         } else {
             cash
         };
+        Some(self.held)
+    }
+
+    fn set_bank(&mut self, bank: i64) -> Option<Held> {
+        self.bank_writes += 1;
+        assert!(bank > self.held.bank, "the bank is only ever raised");
+        let wanted = bank - self.held.bank;
+        let taken = if self.bank_room > 0 {
+            wanted.min(self.bank_room)
+        } else {
+            wanted
+        };
+        self.held.bank += taken;
         Some(self.held)
     }
 }
@@ -71,9 +87,9 @@ fn the_server_s_cash_goes_in_the_game_and_its_own_changes_are_told_once_settled(
         wallet.held,
         Held {
             cash: 1_500,
-            bank: 900
+            bank: 20_000
         },
-        "the bank is not written"
+        "the cash is set and the bank raised"
     );
     // The game takes 200 cash: told once it reads the same twice.
     wallet.held.cash -= 200;
@@ -168,4 +184,47 @@ fn reads_wait_for_their_time() {
         keeper.frame(&mut wallet, true, start + POLL_EVERY * 2),
         Some(ToServer::MoneyMoved { cash: 15, bank: 0 })
     );
+}
+
+#[test]
+fn the_game_s_bank_is_raised_but_never_lowered() {
+    let start = Instant::now();
+    let mut keeper = Keeper::default();
+    let mut wallet = Fake::with(0, 5_000);
+    keeper.told(money(0, 1_000));
+    assert_eq!(keeper.frame(&mut wallet, true, start), None);
+    assert_eq!(wallet.held.bank, 5_000, "a higher bank in the game is kept");
+    assert_eq!(wallet.bank_writes, 0);
+    assert!(polls(&mut keeper, &mut wallet, start, 3).is_empty());
+    // The game spends from its bank: told, and once the server answers, nothing is raised.
+    wallet.held.bank -= 4_500;
+    assert_eq!(
+        polls(&mut keeper, &mut wallet, start + POLL_EVERY * 3, 2),
+        [ToServer::MoneyMoved {
+            cash: 0,
+            bank: -4_500
+        }]
+    );
+    keeper.told(money(0, 1_000));
+    let later = start + Duration::from_secs(5);
+    assert_eq!(keeper.frame(&mut wallet, true, later), None);
+    assert_eq!(
+        wallet.held.bank, 1_000,
+        "a lower bank is raised to the server's"
+    );
+    assert_eq!(wallet.bank_writes, 1);
+    assert!(polls(&mut keeper, &mut wallet, later, 3).is_empty());
+}
+
+#[test]
+fn a_bank_without_room_keeps_what_it_took_and_tells_nothing() {
+    let start = Instant::now();
+    let mut keeper = Keeper::default();
+    let mut wallet = Fake::with(0, 0);
+    wallet.bank_room = 250;
+    keeper.told(money(0, 10_000));
+    keeper.frame(&mut wallet, true, start);
+    assert_eq!(wallet.held.bank, 250);
+    assert!(polls(&mut keeper, &mut wallet, start, 4).is_empty());
+    assert_eq!(wallet.bank_writes, 1, "raised once, not every frame");
 }

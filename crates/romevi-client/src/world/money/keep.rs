@@ -4,10 +4,10 @@
 //! The game's own money kept to the server's, and its own changes told: pure, with the game
 //! behind [`Wallet`].
 //!
-//! - **What the game shows.** The server's cash ([`Keeper::told`]) is written into the game's
-//!   wallet when it arrives and whenever watching starts again (the player in the world, landed
-//!   and alive), so a spawn or a rejoin shows the server's money. The bank is not written (the
-//!   game's way of changing it is not known yet).
+//! - **What the game shows.** The server's cash and bank ([`Keeper::told`]) are written into the
+//!   game when they arrive and whenever watching starts again (the player in the world, landed
+//!   and alive), so a spawn or a rejoin shows the server's money. The game's bank is only ever
+//!   raised: when it holds more than the server's, it keeps that until the game spends it.
 //! - **What the game did.** While watching, the game's money is read every [`POLL_EVERY`]. A
 //!   change from what the game last held is told once it has settled (read the same twice), so
 //!   cash and bank booked in two steps (an ATM) are told as one move. The server answers each
@@ -37,6 +37,9 @@ pub(super) trait Wallet {
     fn read(&mut self) -> Option<Held>;
     /// Set the wallet's cash to `cash`: what it holds then, or none when it was not set.
     fn set_cash(&mut self, cash: i64) -> Option<Held>;
+    /// Raise the bank to `bank`: what it holds then (less when the game had less room), or none
+    /// when it was not raised.
+    fn set_bank(&mut self, bank: i64) -> Option<Held>;
 }
 
 #[derive(Debug, Default)]
@@ -102,8 +105,8 @@ impl Keeper {
         None
     }
 
-    /// The server's cash into the game's wallet, when it holds other: what the game holds then
-    /// is what is known.
+    /// The server's cash into the game's wallet when it holds other, and its bank when the game's
+    /// holds less (the game's bank is never lowered): what the game holds then is what is known.
     fn write(&mut self, wallet: &mut impl Wallet, server: Money, held: Held) {
         let after = if held.cash == server.cash {
             Some(held)
@@ -111,6 +114,14 @@ impl Keeper {
             wallet.set_cash(server.cash)
         };
         let after = after.or_else(|| wallet.read()).unwrap_or(held);
+        let after = if after.bank < server.bank {
+            wallet
+                .set_bank(server.bank)
+                .or_else(|| wallet.read())
+                .unwrap_or(after)
+        } else {
+            after
+        };
         self.known = Some(after);
         self.seen = Some(after);
         self.fresh = false;

@@ -26,21 +26,26 @@ database, across visits and restarts. Your resources read and change them with m
 
 The player's game shows the server's money as its own. When a player joins, when they are back
 in the world after dying, and whenever their balance changes, the server's cash is written into
-the game's wallet, so the HUD, the shops and the cash machines see the amount your server keeps.
-When the game changes its own money (a pickup, a shop, a robbery, a cash machine), it reports the
-change to the server, which treats it as a [change the game made](#refusing-what-the-game-does):
-your resources may refuse it, and then the game gets the server's balances back.
+the game's wallet and the server's bank into the game's bank, so the HUD, the shops and the cash
+machines see the amounts your server keeps. When the game changes its own money (a pickup, a
+shop, a robbery, a cash machine), it reports the change to the server, which treats it as a
+[change the game made](#refusing-what-the-game-does): your resources may refuse it, and then the
+game gets the server's balances back.
 
-- **Only the cash is written into the game.** The game's own bank balance is not changed yet:
-  the game shows its own bank, which can differ from the server's. What the game does with its
-  bank (a deposit, a withdrawal, a payment from it) is still reported, as the amount it moved,
-  and the server's bank is the one that counts.
-- The game shows at most **$999,999,999** in its wallet. A larger balance is still kept in full
+- **The game's bank only goes up.** The bank is filled through the game's own bank transaction,
+  which only puts money in. When the game's bank holds less than the server's, it is raised to
+  the server's. When it holds more, it keeps the extra until the player spends it in the game,
+  and those spends are reported as usual: the server's bank is the one that counts.
+- **The game's bank has room for only so much.** The game lets its bank hold more as its own
+  story goes on, so a player's game may take only part of the server's bank, or none of it. The
+  game then shows less than the server keeps; nothing is reported for that, and the server's
+  balance stays whole.
+- The game shows at most **$999,999,999** in its wallet and in its bank. A larger balance is still kept in full
   on the server.
 - The game reports a change once its money has stopped moving for a moment, so cash and bank
   booked a moment apart at a cash machine arrive together, as one `'transfer'`.
 - What happens to the game's money while the player is dead or loading is not reported. The
-  server's cash is written back when they are in the world again.
+  server's balances are written back when they are in the world again.
 - A player without a portal account has no money on the server: their game keeps its own, and
   nothing is reported.
 
