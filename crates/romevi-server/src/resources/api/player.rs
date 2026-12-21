@@ -19,6 +19,7 @@
 //!   `Player.OnDamaged` is asked before the damage is dealt ([`damage_asked`]).
 use crate::world::blasts::orders::{EXPLOSION, FIRE, PROJECTILE};
 use crate::world::fights::orders::PLAYER_DIED;
+use crate::world::objects::map::MAP_OBJECT_CHANGED;
 use romevi_script::{Runtime, ScriptPlayer, mlua};
 use romevi_session::order::{Armour, GiveWeapon, Order};
 use romevi_session::resource::Event;
@@ -250,7 +251,7 @@ pub(in crate::resources) fn orders(players: &Players) -> Vec<(u64, Order)> {
     std::mem::take(&mut book(players).orders)
 }
 
-/// Add the primitives of `Player`, `Server`, `Assets`, `Streets` and `Voice` to every server
+/// Add the primitives of `Player`, `Server`, `Assets`, `World`, `Streets` and `Voice` to every server
 /// resource of `runtime`.
 pub(in crate::resources) fn install(
     runtime: &mut Runtime,
@@ -262,6 +263,7 @@ pub(in crate::resources) fn install(
         super::server::primitives(lua, world.as_ref())?;
         super::voice::primitives(lua, world.as_ref())?;
         super::assets::primitives(lua, world.as_ref())?;
+        super::world::primitives(lua, world.as_ref())?;
         super::streets::primitives(name, lua, world.as_ref())
     });
 }
@@ -513,6 +515,9 @@ pub(in crate::resources) fn fire(
         }
         FIRE => {
             hook(runtime, "World.OnFire", &[first, json!(source)]);
+        }
+        MAP_OBJECT_CHANGED => {
+            hook(runtime, "World.OnMapObjectChanged", &[first, json!(source)]);
         }
         _ => {}
     }

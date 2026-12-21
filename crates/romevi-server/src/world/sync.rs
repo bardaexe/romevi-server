@@ -61,9 +61,19 @@ impl<L> World<L> {
         if seeing {
             happenings.extend(self.take_reports(id, sync, moment));
         }
-        happenings.extend(self.maintain_entities(moment.now, moment.requires_spawn, lifetimes));
+        let mut read = None;
+        happenings.extend(
+            self.maintain_entities(moment.now, moment.requires_spawn, || {
+                let lifetimes = lifetimes();
+                read = Some(lifetimes);
+                lifetimes
+            }),
+        );
         let mut decisions = Decisions::default();
         told(happenings, &mut decisions);
+        if let Some(lifetimes) = read {
+            decisions.extend(self.maintain_map_objects(lifetimes.map_objects, moment));
+        }
         let entities = &self.entities;
         if let Some(gone) = self
             .vehicle_looks

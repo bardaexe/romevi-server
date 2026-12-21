@@ -72,6 +72,9 @@ set street_player_parked 64
 # within 300 m) stays, in seconds. 0 keeps them for ever.
 set ped_dead_remove_seconds 60
 set vehicle_abandon_seconds 600
+# How long an object of the map a player broke or looted (a display case, a till) stays so, in
+# seconds, before the server puts it back whole for everyone. 0: until a resource puts it back.
+set map_object_reset_seconds 1800
 
 # Routing buckets (worlds side by side that resources make): how long one no player is in
 # stays open, in seconds, before it closes with its vehicles, peds and objects. 0: only

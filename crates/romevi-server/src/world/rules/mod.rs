@@ -10,6 +10,7 @@ mod fights;
 mod happenings;
 pub(crate) mod harm;
 mod lost;
+mod map_objects;
 mod objects;
 pub(crate) mod peds;
 mod seats;

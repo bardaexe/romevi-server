@@ -7,6 +7,7 @@ mod body_poses;
 mod bots;
 mod crowd;
 mod fights;
+mod map_objects;
 mod objects;
 mod peds;
 mod streets;

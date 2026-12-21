@@ -79,6 +79,10 @@ Settings {
             "600",
         ),
         (
+            "map_object_reset_seconds",
+            "1800",
+        ),
+        (
             "routing_bucket_idle_seconds",
             "300",
         ),

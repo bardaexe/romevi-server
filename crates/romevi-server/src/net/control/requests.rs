@@ -270,6 +270,10 @@ impl Hub {
             ToServer::Appearance { entities } => {
                 self.decide(|world| world.street_appearance(member, &entities))
             }
+            ToServer::MapObject(report) => {
+                let moment = self.moment();
+                self.decide(|world| world.map_object_reported(member, report, moment))
+            }
             _ => return None,
         })
     }

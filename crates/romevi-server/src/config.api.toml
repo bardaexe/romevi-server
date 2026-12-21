@@ -372,6 +372,12 @@ summary = "How long a dead ped or a street wreck stays before it leaves the worl
 example = "60"
 
 [[setting]]
+name = "map_object_reset_seconds"
+summary = "How long an object of the map that a player broke or looted (a display case, a till) stays so before the server puts it back whole in every game; 0: until a resource puts it back."
+example = "1800"
+see = ["ref:function/World.ResetMapObjects", "ref:hook/World.OnMapObjectChanged"]
+
+[[setting]]
 name = "routing_bucket_idle_seconds"
 summary = "How long a routing bucket other than 0 that no player is in stays open, in seconds; then it closes as `bucket:Close` closes it (its entities leave the world). 0: only resources close buckets."
 example = "300"
