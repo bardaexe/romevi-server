@@ -246,6 +246,10 @@ resource saves what it cares about and creates it again. A server-side save exis
 **experimental feature, off by default**, which the owner will come back to; it is not
 designed here.
 
+The same holds for what resources keep on an entity (`entity:SetData`, SCRIPT-API 3.2.1): it
+ends with the entity and is never saved by the server; a resource that wants it after a restart
+saves it under its own key (`Storage`) and sets it again on the entity it creates.
+
 ## 4. The game's own network layer
 
 The game is never updated: the build is frozen, and the framework refuses any other
