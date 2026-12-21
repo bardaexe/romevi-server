@@ -234,12 +234,14 @@
 ---@field bone integer The killing blow's bone tag; 0 unknown.
 ---@field part? 'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot' The killing blow's body part; nil when unknown.
 
----A hit that lowered a ped's health.
+---A hit that lowered a ped's armour or health.
 ---@class PedHit
 ---@field attacker? Player|Ped The player or ped who hit it, or nil.
 ---@field weapon integer The weapon's hash.
----@field damage number The health it took.
+---@field damage number The health it took: what the armour did not take.
 ---@field health number The health left.
+---@field armourDamage number The armour it took; 0 when the ped had none.
+---@field armour number The armour left; 0 when the hit kills.
 ---@field bone integer The game's tag of the bone hit (a hash of the bone's name); 0 unknown.
 ---@field part? 'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot' The body part of that bone; nil when unknown.
 

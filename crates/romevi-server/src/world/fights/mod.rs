@@ -50,7 +50,7 @@ pub(crate) use history::History;
 pub(crate) use orders::{died, part};
 pub(crate) use rules::{Owners, Rules};
 pub(crate) use shot::{Claim, Fighter, Refusal, Shot, judge, rewound};
-pub(crate) use standing::{Dealt, Death, Standing};
+pub(crate) use standing::{Dealt, Death, Standing, deal};
 
 use std::time::Duration;
 

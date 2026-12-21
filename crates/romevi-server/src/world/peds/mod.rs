@@ -21,13 +21,15 @@
 //! - **Hits.** A player's hit on a ped, and a ped's hit (claimed by the game that simulates it)
 //!   on a player or a ped, are judged by phase 1's rule (`crate::world::fights`), the ped's own
 //!   positions kept by the server's clock. The damage is the weapon table's share of the ped's
-//!   maximum health. The server lowers the health it keeps and orders the simulating game, the
-//!   claimant's and every game that has the ped in view (the order `damage` with the ped's id as
-//!   `target`). Resources hear `romevi:pedDamaged` `{ped, attacker, weapon, damage, health,
-//!   bone, part}` and, at zero, `romevi:pedDied` `{ped, killer, weapon, bone, part}` (the
-//!   killing blow's bone, and the part the server names from it); a death in the ped's own
-//!   game (a fall, a fight between its peds, an explosion) is told the same way, the killer
-//!   being the last to hurt it within the kill credit. An invincible ped refuses every hit
+//!   maximum health. The ped's armour takes it first, as a player's (`fights::deal`), and the
+//!   rest comes off its health. The server lowers the armour and health it keeps and orders the
+//!   simulating game, the claimant's and every game that has the ped in view (the order `damage`
+//!   with the ped's id as `target`, and its armour). Resources hear `romevi:pedDamaged` `{ped,
+//!   attacker, weapon, damage, health, armourDamage, armour, bone, part}` and, at zero,
+//!   `romevi:pedDied` `{ped, killer, weapon, bone, part}` (the killing blow's bone, and the
+//!   part the server names from it); a death takes the armour. A death in the ped's own game (a
+//!   fall, a fight between its peds, an explosion) is told the same way, the killer being the
+//!   last to hurt it within the kill credit. An invincible ped refuses every hit
 //!   (code 10).
 //! - **Relationship groups.** Resources add groups and set how each feels about another
 //!   (0 companion to 5 hate). The whole table goes to every game when it

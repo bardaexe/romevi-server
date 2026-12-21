@@ -38,6 +38,21 @@ pub(crate) fn split(amount: f32, armour: f32) -> (f32, f32) {
     (from_armour, amount - from_armour)
 }
 
+/// What a blow of `amount` does to `health` and `armour` (a player's or a shared ped's): the
+/// armour takes it first ([`split`]), death comes at 0 health only, and a death takes the
+/// armour. `dead`: already dead, so it cannot kill again.
+pub(crate) fn deal(amount: f32, (health, armour): (f32, f32), dead: bool) -> Dealt {
+    let (from_armour, from_health) = split(amount, armour);
+    let health = (health - from_health).max(0.0);
+    let killed = health <= 0.0 && !dead;
+    Dealt {
+        health,
+        armour: if killed { 0.0 } else { armour - from_armour },
+        from_armour,
+        killed,
+    }
+}
+
 /// One player's health, armour and fight state as the server keeps it. Health and armour are
 /// in the game's units (health its `Combat::health`, against its own maximum).
 #[derive(Clone, Debug, Default)]
@@ -144,22 +159,10 @@ impl Standing {
         self.armour
     }
 
-    /// What a blow of `amount` would do, taken from the armour first ([`split`]), without
+    /// What a blow of `amount` would do, taken from the armour first ([`deal`]), without
     /// dealing it.
     pub(crate) fn preview(&self, amount: f32) -> Dealt {
-        let (from_armour, from_health) = split(amount, self.armour);
-        let health = (self.health().0 - from_health).max(0.0);
-        let killed = health <= 0.0 && !self.dead;
-        Dealt {
-            health,
-            armour: if killed {
-                0.0
-            } else {
-                self.armour - from_armour
-            },
-            from_armour,
-            killed,
-        }
+        deal(amount, (self.health().0, self.armour), self.dead)
     }
 
     /// The server deals `amount` with `weapon`, blamed on `attacker` (none: the world's own

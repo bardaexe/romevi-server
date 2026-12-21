@@ -88,8 +88,8 @@ impl Cause {
 }
 
 /// `target`'s health is now `health` (the game's units); `dead` when it died. `target` is a
-/// player's id or a shared ped's entity id. A player's armour is the server's too: `armour` is
-/// what it is now (protocol 26).
+/// player's id or a shared ped's entity id. Its armour is the server's too: `armour` is what it
+/// is now (protocol 26).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Damage {
     pub target: u64,
@@ -106,8 +106,8 @@ pub struct Damage {
     /// An explosion's or a fire's damage; none for a hit.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cause: Option<Cause>,
-    /// A player's armour now, the game's units; none for a shared ped, whose armour the game
-    /// keeps as it has it.
+    /// The target's armour now (a player's or a shared ped's), the game's units; none from a
+    /// server that sends none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub armour: Option<f32>,
 }

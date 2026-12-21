@@ -380,8 +380,16 @@ fn follow_task(
 
 /// A copy another game simulates walks where the views have it, as a player's stand-in does:
 /// animated, not put there each frame; a dead or frozen one, or one far from it, is put there.
+/// Each new generation gives it the server's armour.
 fn walk_copy(game: &Game, copy: &mut Copy, this: &Shown) {
     let (shared, ped, dead) = (this.shared, &this.ped, this.dead);
+    if copy.generation != shared.generation && !dead {
+        // The server's armour on this copy too, as on the simulating game's.
+        game.run(
+            native!("SET_PED_ARMOUR"),
+            &[ped.clone(), json!(shared.body.body.round() as i64)],
+        );
+    }
     copy.generation = shared.generation;
     if copy.seated.is_none() {
         let frozen = this.detail.flags & ped_flag::FROZEN != 0;

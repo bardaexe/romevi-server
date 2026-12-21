@@ -234,12 +234,14 @@
 ---@field bone integer The killing blow's bone tag; 0 unknown.
 ---@field part? 'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot' The killing blow's body part; nil when unknown.
 
----A hit that lowered a ped's health.
+---A hit that lowered a ped's armour or health.
 ---@class PedHit
 ---@field attacker? Player|Ped The player or ped who hit it, or nil.
 ---@field weapon integer The weapon's hash.
----@field damage number The health it took.
+---@field damage number The health it took: what the armour did not take.
 ---@field health number The health left.
+---@field armourDamage number The armour it took; 0 when the ped had none.
+---@field armour number The armour left; 0 when the hit kills.
 ---@field bone integer The game's tag of the bone hit (a hash of the bone's name); 0 unknown.
 ---@field part? 'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot' The body part of that bone; nil when unknown.
 
@@ -4389,7 +4391,7 @@ function Ped_methods:GetMaxHealth() end
 ---@return reason?
 function Ped_methods:SetMaxHealth(max) end
 
----Its armour.
+---Its armour, as the server keeps it: hits take it first, and a death takes it.
 ---
 ---**Print a new ped's armour**
 ---```lua
@@ -4401,7 +4403,7 @@ function Ped_methods:SetMaxHealth(max) end
 ---@return number?
 function Ped_methods:GetArmour() end
 
----Sets its armour.
+---Sets its armour: the server's, which every game that shows the ped is set to.
 ---
 ---**Give a new ped full armour**
 ---```lua
@@ -4848,7 +4850,7 @@ function Ped.Get(id) end
 ---@return Ped[]
 function Ped.All() end
 
----The server lowered a ped's health.
+---The server lowered a ped's armour or health.
 ---
 ---**Print each hit that lowers a ped's health**
 ---```lua

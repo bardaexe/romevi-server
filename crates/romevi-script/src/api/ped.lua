@@ -261,7 +261,8 @@ Ped:Hook('OnDamaged', { from = function(ref, hit)
     if ped == nil or type(hit) ~= 'table' then return end
     return ped, {
         attacker = someone(hit.attacker), weapon = hit.weapon, damage = hit.damage,
-        health = hit.health, bone = hit.bone, part = hit.part,
+        health = hit.health, armourDamage = hit.armourDamage or 0, armour = hit.armour or 0,
+        bone = hit.bone, part = hit.part,
     }
 end })
 

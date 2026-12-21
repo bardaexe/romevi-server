@@ -52,7 +52,7 @@ server hands them to the hooks, and they stay.
 | Push stream | `romevi-link/src/push.rs` (`Listener`; the frames in `romevi-session/src/push.rs`), server `serve_listen` in `romevi-server/src/net/push.rs` | A stream of its own: the server sends packets (`DATA`), the typed orders among them, the moment it has them |
 | Orders | `romevi-session/src/order/`; in the game `romevi-client/src/world/spawn/`, `natives/` | The orders `spawn` (answered with a one-time token in `ToServer::Spawned`), `teleport`, and natives the server runs in a game, with answers |
 | Motion checks | `romevi-server/src/world/motion.rs` | A move faster than `MAX_SPEED` or outside the height range is not stored. `INTEREST_RADIUS` (96 m): farther players are listed without motion |
-| Health and armour | `romevi-server/src/world/fights/standing.rs` (`Standing`) | Health kept by the server from each game's own report; armour the server's alone (protocol 26) |
+| Health and armour | `romevi-server/src/world/fights/standing.rs` (`Standing`) | Health kept by the server from each game's own report; armour the server's alone (protocol 26); a shared ped's in its entity body (`world/rules/peds.rs`), split the same way |
 | Clock and weather | `romevi-server/src/world/service.rs` (`Service::order`) | The server's clock and weather, sent as the order `world` when a stream opens and every minute |
 
 Findings that matter for this page:
@@ -278,7 +278,7 @@ it is, this page fixes what does not depend on it and leaves open what does:
   velocity, health, seats). Each game maps server ids to its own handles and tells the server
   nothing about handles. Resources address entities by server id; that script interface is a
   design of its own.
-- **Health and alive-or-dead** for players and entities, and players' armour.
+- **Health and alive-or-dead** for players and entities, and the armour of players and peds.
 - **A short history of positions** and a numbered update, for hit rewind only.
 - **The weapon table**, the clock, the weather, the population values.
 

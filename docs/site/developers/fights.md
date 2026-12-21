@@ -285,11 +285,12 @@ spawn keeps it.
 ## Peds
 
 Shared peds are hurt and killed by the same rules. [`Ped.OnDamaged`](ref:hook/Ped.OnDamaged)
-hands over a [`PedHit`](ref:shape/PedHit) (`attacker`, `weapon`, `damage`, `health`, `bone`,
-`part`) and [`Ped.OnDied`](ref:hook/Ped.OnDied) a [`PedDeath`](ref:shape/PedDeath) (`killer`,
-`weapon`, `bone`, `part`), with the same meaning as a player's. A ped's armour does not take
-its hits yet: the whole hit comes off its health. See
-[Peds and objects](peds-and-objects.md).
+hands over a [`PedHit`](ref:shape/PedHit) (`attacker`, `weapon`, `damage`, `health`,
+`armourDamage`, `armour`, `bone`, `part`) and [`Ped.OnDied`](ref:hook/Ped.OnDied) a
+[`PedDeath`](ref:shape/PedDeath) (`killer`, `weapon`, `bone`, `part`), with the same meaning as a
+player's. A ped's armour is the server's as a player's is: [`ped:SetArmour`](ref:method/Ped:SetArmour)
+sets it, a hit takes it first, until it is empty, and the rest comes off its health, and a death
+takes it. See [Peds and objects](peds-and-objects.md).
 
 ```lua
 Ped.OnDied(function(ped, death)

@@ -336,6 +336,78 @@ fn peds_made_within_the_resource_s_limits_and_groups_go_to_every_game() {
 }
 
 #[test]
+fn peds_a_ped_s_armour_takes_a_blow_first_and_is_ordered_and_told() {
+    use crate::world::peds::Blow;
+    use romevi_session::Order;
+    let now = Instant::now();
+    let mut world = world(&[(1, [0.0; 3])], now);
+    let (ped, _) = world
+        .create_ped("gang", MODEL, ([0.0; 3], 0.0), LIMITS)
+        .unwrap();
+    world.set_ped_armour(ped, 50.0).unwrap();
+    // 20 points of its 200 bar is 40: all of it on the armour.
+    let blow = Blow {
+        attacker: 1,
+        claimant: PlayerId::new(1),
+        weapon: 7,
+        points: 20.0,
+        bone: 0,
+    };
+    let hurt = |world: &mut World<()>, points: f32| {
+        let mut decisions = Decisions::default();
+        world.hurt_ped(ped, Blow { points, ..blow }, now, &mut decisions);
+        let Order::Damage(damage) = decisions.orders[0].1.clone() else {
+            panic!("{:?}", decisions.orders);
+        };
+        (damage, decisions.resources)
+    };
+    let (damage, told) = hurt(&mut world, 20.0);
+    assert_eq!(
+        (damage.damage, damage.health, damage.armour, damage.dead),
+        (40.0, 200.0, Some(10.0), false)
+    );
+    let hit = &told[0].1.args[0];
+    assert_eq!(told[0].1.name, "romevi:pedDamaged");
+    assert_eq!(
+        (
+            &hit["damage"],
+            &hit["armourDamage"],
+            &hit["armour"],
+            &hit["health"]
+        ),
+        (
+            &serde_json::json!(0.0),
+            &serde_json::json!(40.0),
+            &serde_json::json!(10.0),
+            &serde_json::json!(200.0)
+        )
+    );
+    // The server keeps what is left.
+    assert_eq!(world.entities.get(ped).unwrap().armour(), 10.0);
+    // The armour empties, and the rest comes off the health.
+    let (damage, _) = hurt(&mut world, 20.0);
+    assert_eq!(
+        (damage.health, damage.armour, damage.dead),
+        (170.0, Some(0.0), false)
+    );
+    assert_eq!(world.entities.get(ped).unwrap().health().0, 170.0);
+    // A killing blow takes the armour, whatever was left.
+    world.set_ped_armour(ped, 80.0).unwrap();
+    let (damage, told) = hurt(&mut world, 200.0);
+    assert_eq!(
+        (damage.health, damage.armour, damage.dead),
+        (0.0, Some(0.0), true)
+    );
+    assert_eq!(told[1].1.name, "romevi:pedDied");
+    assert_eq!(world.entities.get(ped).unwrap().armour(), 0.0);
+    // A resource's health of 0 takes it too.
+    world.set_ped_health(ped, 100.0).unwrap();
+    world.set_ped_armour(ped, 30.0).unwrap();
+    world.set_ped_health(ped, 0.0).unwrap();
+    assert_eq!(world.entities.get(ped).unwrap().armour(), 0.0);
+}
+
+#[test]
 fn objects_a_door_is_its_resource_s_and_removed_once() {
     let now = Instant::now();
     let mut world = world(&[], now);

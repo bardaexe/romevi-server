@@ -10,9 +10,9 @@
 //!   hooks feed it (`crate::combat::hits`), when `ROMEVI_GAME_HOOKS` is on.
 //! - **Orders.** `Order::Damage` is shown as a hit the game plays (`crate::combat::shown`): on
 //!   the local player, and on a stand-in, which this game cannot hurt otherwise; the health is
-//!   the server's afterwards, and so is the local player's armour (the order's `armour`), and a
-//!   death is the server's alone. `Order::Refused` says a hit was not taken. Both are recorded
-//!   for telemetry.
+//!   the server's afterwards, and so is the armour (the order's `armour`) of the local player and
+//!   of a shared ped's copies, and a death is the server's alone. `Order::Refused` says a hit
+//!   was not taken. Both are recorded for telemetry.
 
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::Mutex;
@@ -41,7 +41,7 @@ pub(crate) enum Order {
         health: f32,
         dead: bool,
         bone: u32,
-        /// A player's armour, the server's; none for a shared ped.
+        /// The target's armour, the server's (a player's or a shared ped's).
         armour: Option<f32>,
     },
     Refused {
@@ -299,7 +299,7 @@ fn killer(attacker: Option<PlayerId>) -> Value {
         .map_or(Value::Null, crate::game::entity)
 }
 
-/// A shared ped: its health in this game's copy.
+/// A shared ped: its health and armour in this game's copy.
 fn shared_ped_damaged(
     game: &Game,
     me: Option<PlayerId>,
@@ -315,9 +315,9 @@ fn shared_ped_damaged(
         health,
         dead,
         bone,
-        ..
+        armour,
     } = *dealt;
-    crate::world::peds::damaged(game, ped, health, dead, killer);
+    crate::world::peds::damaged(game, ped, (health, armour), dead, killer);
     if attacker == me && damage > 0.0 {
         telemetry::record(Record::Damage {
             given: true,

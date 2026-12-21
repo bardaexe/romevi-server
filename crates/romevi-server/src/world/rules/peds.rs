@@ -52,7 +52,8 @@ impl<L: Sight> World<L> {
         watchers
     }
 
-    /// Lower ped `id`'s health by a hit the referee took, and order and tell it.
+    /// Lower ped `id`'s armour and health by a hit the referee took (the armour takes it first,
+    /// as a player's: `fights::deal`), and order and tell it.
     pub(crate) fn hurt_ped(
         &mut self,
         id: EntityId,
@@ -64,13 +65,13 @@ impl<L: Sight> World<L> {
             return;
         };
         let (health, max) = entity.health();
-        let amount = blow.points / crate::world::fights::FULL_HEALTH_POINTS * max;
-        let left = (health - amount).max(0.0);
-        let killed = left <= 0.0 && !entity.dead();
+        let amount = blow.points / fights::FULL_HEALTH_POINTS * max;
+        let dealt = fights::deal(amount, (health, entity.armour()), entity.dead());
         entity.life.last_hurt = Some((blow.attacker, blow.weapon, now));
         let _ = self.entities.decide_body(id, |body| {
-            body.engine = left;
-            if killed {
+            body.engine = dealt.health;
+            body.body = dealt.armour;
+            if dealt.killed {
                 body.flags |= ped::DEAD;
             }
         });
@@ -80,33 +81,38 @@ impl<L: Sight> World<L> {
             attacker: blow.attacker,
             weapon: blow.weapon,
             damage: amount,
-            health: left,
-            dead: killed,
+            health: dealt.health,
+            dead: dealt.killed,
             bone: blow.bone,
             cause: None,
-            armour: None,
+            armour: Some(dealt.armour),
         });
         decisions.order(watchers, &order);
-        if let Ok(event) = Event::new(
-            PED_DAMAGED,
-            vec![json!({
-                "ped": id.get(),
-                "attacker": blow.attacker,
-                "weapon": blow.weapon,
-                "damage": amount,
-                "health": left,
-                "bone": blow.bone,
-                "part": fights::part(blow.bone),
-            })],
-        ) {
+        if let Ok(event) = Event::new(PED_DAMAGED, vec![ped_hit(id, &blow, amount, &dealt)]) {
             decisions.resources.push((source(blow.attacker), event));
         }
-        if killed {
+        if dealt.killed {
             decisions
                 .resources
                 .extend(died_event(id, Some(blow.attacker), blow.weapon, blow.bone));
         }
     }
+}
+
+/// The hit of `amount` on ped `id` as resources hear it (`Ped.OnDamaged`), as `dealt` shares it
+/// out: `damage` is the health it takes and `armourDamage` the armour, each with what it leaves.
+fn ped_hit(id: EntityId, blow: &Blow, amount: f32, dealt: &fights::Dealt) -> serde_json::Value {
+    json!({
+        "ped": id.get(),
+        "attacker": blow.attacker,
+        "weapon": blow.weapon,
+        "damage": amount - dealt.from_armour,
+        "health": dealt.health,
+        "armourDamage": dealt.from_armour,
+        "armour": dealt.armour,
+        "bone": blow.bone,
+        "part": fights::part(blow.bone),
+    })
 }
 
 impl<L> World<L> {
@@ -300,8 +306,8 @@ impl<L> World<L> {
     }
 
     /// Set ped `id`'s health (the game's units, at most its maximum): the server's word, which
-    /// its simulating game takes up. At 0 it dies (nobody's kill); above 0 a dead ped lives
-    /// again.
+    /// its simulating game takes up. At 0 it dies (nobody's kill) and its armour goes; above 0 a
+    /// dead ped lives again.
     pub(crate) fn set_ped_health(
         &mut self,
         id: EntityId,
@@ -321,6 +327,8 @@ impl<L> World<L> {
         self.entities.change(id, |body| {
             body.engine = health;
             if health <= 0.0 {
+                // A death takes the armour, as a player's.
+                body.body = 0.0;
                 body.flags |= ped::DEAD;
             } else {
                 body.flags &= !ped::DEAD;
@@ -333,7 +341,8 @@ impl<L> World<L> {
         Ok(decisions)
     }
 
-    /// Set ped `id`'s armour (0 to 1000): taken up by its simulating game.
+    /// Set ped `id`'s armour (0 to 1000): the server's, which hits take first (`hurt_ped`);
+    /// taken up by its simulating game and every game that shows it.
     pub(crate) fn set_ped_armour(&mut self, id: EntityId, armour: f32) -> Result<(), Refusal> {
         if !armour.is_finite() {
             return Err(Refusal::State);
