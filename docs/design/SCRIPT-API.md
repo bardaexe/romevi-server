@@ -55,7 +55,7 @@ A resource's script sees three kinds of names, and nothing else that ROME VI add
 | Kind | What it is | Called as | Names |
 | --- | --- | --- | --- |
 | Class | Something with objects: a player, a vehicle, a promise. | `Class.Function(...)` to find or make one, `object:Method(...)` on one. | `Player`, `Entity`, `Vehicle`, `Ped`, `Object`, `Pickup`, `Bucket`, `Door`, `RelationshipGroup`, `Interaction`, `Menu`, `Area`, `InGameFunction`, `Promise`, `Timer`, `Vector2`, `Vector3`, `Vector4` |
-| Group | Functions with no object. | `Group.Function(...)` | `Server`, `Resource`, `Event`, `Command`, `Permission`, `Storage`, `Database`, `Json`, `Hash`, `Thread`, `Http`, `Nui`, `Discord`, `Fight`, `World`, `Streets`, `Key`, `Dialog`, `Voice`, `Wardrobe` |
+| Group | Functions with no object. | `Group.Function(...)` | `Server`, `Resource`, `Event`, `Command`, `Permission`, `Storage`, `Files`, `Database`, `Json`, `Hash`, `Thread`, `Http`, `Nui`, `Discord`, `Fight`, `World`, `Streets`, `Key`, `Dialog`, `Voice`, `Wardrobe` |
 | Natives | The game's own functions, by domain. | `Native.Ped.NAME(...)`, `player.Native.Ped.NAME(...)` | `Native` |
 
 Three more classes have objects but no global name, because a script never makes one itself:
@@ -304,6 +304,7 @@ Grouped by the reference file that describes them today. **Where** is where it e
 | `Promise:reject` | S | `promise:Reject(reason)` |  |
 | `Promise:resolve` | S | `promise:Resolve(...)` |  |
 | `RegisterNetEvent` | SL | removed | No script runs in a game that could raise one. A page calls `Nui.OnCallback`; an in-game function calls `Server.Report`. |
+| `SaveResourceFile` | S | `Files.Write(name, text)` | Into the resource's own folder of files in the server's data folder, never its shipped files. |
 | `SetTimeout` | SL | `Timer.After(ms, fn)` | Returns a `Timer`. |
 | `TriggerClientEvent` | SL | removed | Client scripts are gone. Use `Nui.Send`, `task:Send`, `player.Native`. |
 | `TriggerEvent` | SL | `Event.Emit(name, ...)` |  |
@@ -1744,6 +1745,28 @@ script machine, and are refused).
 - The table refuses nothing: `SetSkin` and `PreviewSkin` check shape only; a piece the game does
   not put on is in `missing`, and so is a piece it put on in its normal colour because it has not
   the colour key asked for.
+
+### 3.40 `Files`
+
+A resource's own files on the server, for maps, saved layouts and other documents too large for
+`Storage`: one folder per resource in `db/files/<resource>/`, apart from the resource's shipped
+files (which `Resource.LoadFile` reads). Everything returns at once. A name is relative, `/`
+between folders, 1 to 4 parts of 1 to 64 of `A-Z a-z 0-9 . _ -`, not starting or ending with a
+dot, never a Windows device name. A write goes to a file beside the target first, then takes its
+place. The owner's `files_max_file_mb` (default 4, at most 8: a resource has 16 MiB of memory),
+`files_max_resource_mb` (256) and `files_max_count` (1000) hold; a bad name, a limit or a disk
+error raises.
+
+| Function | Returns | Meaning |
+| --- | --- | --- |
+| `Files.Write(name, text)` | | Saves text (any bytes) as a file, replacing what it held; its folders are made. |
+| `Files.Read(name)` | `string?` | What a file holds; nil when there is none. |
+| `Files.Exists(name)` | `boolean` | Whether a file (not a folder) of this name is kept. |
+| `Files.Delete(name)` | `boolean` | Removes a file and the folders it leaves empty; false when there was none. |
+| `Files.List(folder?)` | `FilesEntry[]` | `{ name, size }` of each file in the folder and those inside it (all when left out), by whole name. |
+
+It is a group of its own, not methods of `Storage` or `Resource`: the server stores and checks
+files, which `Storage`'s keys and `Resource`'s shipped files are not.
 
 ## 4. Natives
 
