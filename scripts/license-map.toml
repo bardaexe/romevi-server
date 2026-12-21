@@ -48,6 +48,10 @@ match = [
     # Other players' bodies as their games drew them: the skeleton, the hooks and the clips,
     # ported from FasterMP.
     "crates/romevi-game/src/pose/**",
+    # The Wasted screen's hook (the game's HUD render phase skipped while the player is dead):
+    # ported from FasterMP.
+    "crates/romevi-game/src/wasted_screen.rs",
+    "crates/romevi-game/src/wasted_screen/**",
     # The voice's speech chain (noise suppression, levelling, the open microphone's gate):
     # ported from FasterMP.
     "crates/romevi-client/src/voice/speech/**",

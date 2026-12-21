@@ -185,7 +185,7 @@ romevi-client: SAFETY: valid pointers for the call.
 romevi-client: SAFETY: with no buffer the call gives the size.
 romevi-client: SAFETY: with no list the call only counts.
 romevi-client: SAFETY: with no list the call only counts.
-romevi-game: blocks 425, unsafe fn 200, unsafe impl 0
+romevi-game: blocks 430, unsafe fn 200, unsafe impl 0
 romevi-game: SAFETY: 32 bytes of committed memory the game may write (checked above), a part's words in the kit store; written on the script thread, under the native lock.
 romevi-game: SAFETY: TARGET is the scheduler's post-step in the supported build; it takes one u32.
 romevi-game: SAFETY: `F` is a function pointer (the caller's promise), the size of a usize.
@@ -218,6 +218,7 @@ romevi-game: SAFETY: a handle this opened with the right to stop it.
 romevi-game: SAFETY: a handle this opened, and a code of ours.
 romevi-game: SAFETY: a live network keeps its component.
 romevi-game: SAFETY: a new mapping at a free fixed address, or a null if it is not free.
+romevi-game: SAFETY: a new page of our own, larger than the stub, made read and execute before anyone may jump to it.
 romevi-game: SAFETY: a new reservation anywhere (high, away from the low 4 GiB), then the commit of its first `size` bytes; the page after them stays reserved, no-access.
 romevi-game: SAFETY: a null string and one past the address space are not read; the blocks are ours, end in a NUL and are read no further than it.
 romevi-game: SAFETY: a page of ours.
@@ -270,6 +271,7 @@ romevi-game: SAFETY: as above; the before-hooks only read.
 romevi-game: SAFETY: as above; the replacement has the target's ABI.
 romevi-game: SAFETY: as in `query`.
 romevi-game: SAFETY: as in `read`; `out` is ours and exactly `out.len()` bytes long.
+romevi-game: SAFETY: asks for new memory at a free address; touches nothing of anyone else's.
 romevi-game: SAFETY: asks for new memory; touches nothing of anyone else's.
 romevi-game: SAFETY: at attach, before any game thread runs; the replacement has the entry's ABI.
 romevi-game: SAFETY: both are the module's own vtable entries inside the title's code; the module, key and out value live through the calls.
@@ -284,6 +286,7 @@ romevi-game: SAFETY: each function was compared with its bytes and is the one th
 romevi-game: SAFETY: every function was checked against its bytes; the record is the title's own, of its kind's size, built by its own constructor before any field is written; the strings outlive the calls (the setter copies them).
 romevi-game: SAFETY: executable memory of our own for both pieces of code.
 romevi-game: SAFETY: executable memory of our own for the hook, a `ret` it goes back to, and a caller that sets rsi and the zero flag around it.
+romevi-game: SAFETY: executable memory of our own, run only as the code written into it.
 romevi-game: SAFETY: executable memory of our own, run only as the code written into it.
 romevi-game: SAFETY: executable memory of our own: a stand-in for the title's function (its first instructions, then `REST`), hooked as it is.
 romevi-game: SAFETY: handles this opened, resumed if this stopped them.
@@ -339,6 +342,7 @@ romevi-game: SAFETY: the amount `Damage::read` just read, in the info `Compute` 
 romevi-game: SAFETY: the args just read, which the game is about to use.
 romevi-game: SAFETY: the block is ours and ends in a NUL.
 romevi-game: SAFETY: the block made above, released whole.
+romevi-game: SAFETY: the byte of the hook's own page, which stays for the process; the stub only reads it.
 romevi-game: SAFETY: the bytes the answer names, readable while the movie loads.
 romevi-game: SAFETY: the call filled it.
 romevi-game: SAFETY: the call filled it.
@@ -492,6 +496,7 @@ romevi-game: SAFETY: the runtime checks the entry's bytes before patching; the h
 romevi-game: SAFETY: the runtime checks the prologue bytes before patching; `damage` only reads the registers it is given and writes the two fields documented in `sites::field`.
 romevi-game: SAFETY: the runtime checks the prologue bytes before patching; the callback only counts and touches no register.
 romevi-game: SAFETY: the runtime's read checks the range and writes at most N bytes into ours.
+romevi-game: SAFETY: the seven bytes of the title's entry, checked above and rechecked with every other thread stopped; the jump leads to a stub that runs them itself.
 romevi-game: SAFETY: the snapshot and an entry of ours.
 romevi-game: SAFETY: the snapshot opened above.
 romevi-game: SAFETY: the snapshot opened above.
