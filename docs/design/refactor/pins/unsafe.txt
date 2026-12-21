@@ -185,7 +185,7 @@ romevi-client: SAFETY: valid pointers for the call.
 romevi-client: SAFETY: with no buffer the call gives the size.
 romevi-client: SAFETY: with no list the call only counts.
 romevi-client: SAFETY: with no list the call only counts.
-romevi-game: blocks 425, unsafe fn 200, unsafe impl 0
+romevi-game: blocks 436, unsafe fn 209, unsafe impl 0
 romevi-game: SAFETY: 32 bytes of committed memory the game may write (checked above), a part's words in the kit store; written on the script thread, under the native lock.
 romevi-game: SAFETY: TARGET is the scheduler's post-step in the supported build; it takes one u32.
 romevi-game: SAFETY: `F` is a function pointer (the caller's promise), the size of a usize.
@@ -202,6 +202,7 @@ romevi-game: SAFETY: `info` is as large as the call is told; any address may be 
 romevi-game: SAFETY: `len` bytes of the title's code, checked above, rechecked with every other thread stopped; the jump leads to a stub that runs what it replaces.
 romevi-game: SAFETY: `map` is ours and holds both bones.
 romevi-game: SAFETY: `nested` gets a live u64.
+romevi-game: SAFETY: `open` took the mutex; this gives it back once.
 romevi-game: SAFETY: `out` is not null, and the lookup has just written its answer there.
 romevi-game: SAFETY: `top` is the context's own field, read just now; it is put back below before anything else can run on this context (the scope is the framework's until it leaves).
 romevi-game: SAFETY: `writes` gets a live u64.
@@ -232,6 +233,7 @@ romevi-game: SAFETY: a word of the object, which the stub reads through its addr
 romevi-game: SAFETY: an all-integer struct, zeroed.
 romevi-game: SAFETY: an all-integer struct, zeroed; its size set as the call asks.
 romevi-game: SAFETY: an entry found with the lock held, 16 bytes readable.
+romevi-game: SAFETY: as `load_store`.
 romevi-game: SAFETY: as above, inside the ring.
 romevi-game: SAFETY: as above.
 romevi-game: SAFETY: as above.
@@ -277,7 +279,13 @@ romevi-game: SAFETY: both functions were checked against their bytes; the prompt
 romevi-game: SAFETY: called from the detour's routine.
 romevi-game: SAFETY: checked against its bytes; only called after `find` missed, so the slot it makes does not exist (the case it traps on is never reached).
 romevi-game: SAFETY: checked against its bytes; reads the state of a streaming index.
+romevi-game: SAFETY: checked against its bytes; reads the two counts and takes nothing.
 romevi-game: SAFETY: checked against its bytes; takes a type id and returns a pointer or null.
+romevi-game: SAFETY: checked against its bytes; takes the key by value and its own read lock.
+romevi-game: SAFETY: checked against its bytes; takes the key by value and its own read lock.
+romevi-game: SAFETY: checked against its bytes; the mount mutex is held, as the game's own load holds it, and the path outlives the call.
+romevi-game: SAFETY: checked against its bytes; the mount mutex is held, as the game's own truncation holds it. The routes keep every store (the store part of the mark is the count), so no store with a resident texture is removed (the case it traps on).
+romevi-game: SAFETY: checked against its bytes; the mutex is the game's own, as its own store loads take it; given back in `drop`.
 romevi-game: SAFETY: checked against their bytes; the record is the store's own (its slot getter), the permanent bit is what the game's own data loader sets before the same request, and every argument lives through the call.
 romevi-game: SAFETY: checked against their bytes; the slot exists and is not loaded (`loaded`).
 romevi-game: SAFETY: each function was compared with its bytes and is the one the streamer's own vtable names; the streamer is the game's, the path outlives the calls.
@@ -411,6 +419,7 @@ romevi-game: SAFETY: the caller's promise; `taken` lives on this frame through t
 romevi-game: SAFETY: the caller's promise; `write` lives on this frame through the call.
 romevi-game: SAFETY: the caller's promise; a waiting value's address was read from the component's list just now, under the lock.
 romevi-game: SAFETY: the caller's promise; both arrays are aligned and live through the call.
+romevi-game: SAFETY: the caller's promise; both take the mutex's address.
 romevi-game: SAFETY: the caller's promise; each pointer is checked before it is read.
 romevi-game: SAFETY: the caller's promise; every function was checked by `available`.
 romevi-game: SAFETY: the caller's promise; every function was checked by `available`.
@@ -418,6 +427,7 @@ romevi-game: SAFETY: the caller's promise; only the jump's address changes.
 romevi-game: SAFETY: the caller's promise; only the jump's address changes.
 romevi-game: SAFETY: the caller's promise; the body calls only checked functions of the title.
 romevi-game: SAFETY: the caller's promise; the body calls only checked functions of the title.
+romevi-game: SAFETY: the caller's promise; the body calls only checked functions.
 romevi-game: SAFETY: the caller's promise; the body calls only checked functions.
 romevi-game: SAFETY: the caller's promise; the body calls only the checked function.
 romevi-game: SAFETY: the caller's promise; the body calls only the checked functions.
@@ -450,6 +460,7 @@ romevi-game: SAFETY: the function the game was calling, with the caller's own ar
 romevi-game: SAFETY: the function was checked against its bytes; it ignores an id that is not a live interaction, and copies the words (which outlive the call).
 romevi-game: SAFETY: the game's aligned pointer slot, read above; no title thread runs yet.
 romevi-game: SAFETY: the game's id -> thread lookup; it takes any id and returns null when unknown.
+romevi-game: SAFETY: the game's own global of the device stores are opened with, written under the mount mutex every load of the game takes; the value is the game's static `g:` device, which `open` checked.
 romevi-game: SAFETY: the game's own instance, about to be evaluated.
 romevi-game: SAFETY: the game's own method of this context, with it as `this`; guarded.
 romevi-game: SAFETY: the game's removal by category, first bytes checked above, under the lock `with_ped` holds; `slice` and `off` outlive the call.

@@ -200,6 +200,7 @@ romevi-game: static OK: OnceLock<bool> = OnceLock::new()
 romevi-game: static OK: OnceLock<bool> = OnceLock::new()
 romevi-game: static OK: OnceLock<bool> = OnceLock::new()
 romevi-game: static OK: std::sync::OnceLock<bool> = std::sync::OnceLock::new()
+romevi-game: static OK: std::sync::OnceLock<bool> = std::sync::OnceLock::new()
 romevi-game: static ON_FAULT: std::sync::OnceLock<OnFault> = std::sync::OnceLock::new()
 romevi-game: static OPEN: AtomicU32 = AtomicU32::new(0)
 romevi-game: static ORDERED: Cell<u32> = const { Cell::new(0) }

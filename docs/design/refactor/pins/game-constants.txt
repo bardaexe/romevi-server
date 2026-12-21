@@ -3625,6 +3625,52 @@ src/texture_store/class.rs: const MAX_SIDE: u32 = 1 << 14
 src/texture_store/class.rs: const MAX_TAIL_LEVELS: u32 = 15
 src/texture_store/class.rs: const MAX_FORMAT: u32 = 127
 src/texture_store/class.rs: const SETS: usize = 4
+src/texture_store/code.rs: 0x0929CF18
+src/texture_store/code.rs: 0x0929CF20
+src/texture_store/code.rs: 0x0929FF20
+src/texture_store/code.rs: 0x0929D720
+src/texture_store/code.rs: 0x0929DF18
+src/texture_store/code.rs: 0x098CC2A0
+src/texture_store/code.rs: 0x098CC2A4
+src/texture_store/code.rs: 0x098CC238
+src/texture_store/code.rs: 0x09C3E060
+src/texture_store/code.rs: 0x09C3E068
+src/texture_store/code.rs: 0x078F5E80
+src/texture_store/code.rs: 0x062FC550
+src/texture_store/code.rs: 0x092A7F30
+src/texture_store/code.rs: 0x20
+src/texture_store/code.rs: 0x24
+src/texture_store/code.rs: 0x3BDD340
+src/texture_store/code.rs: 0x1ACD830
+src/texture_store/code.rs: 0x3BDD9F0
+src/texture_store/code.rs: 0x3BDCF50
+src/texture_store/code.rs: 0x4F66960
+src/texture_store/code.rs: 0x586E5A0
+src/texture_store/code.rs: 0x4B40
+src/texture_store/code.rs: 0x4D9DAB0
+src/texture_store/code.rs: const STORE_COUNT: u64 = 0x0929_CF18
+src/texture_store/code.rs: const STORES: u64 = 0x0929_CF20
+src/texture_store/code.rs: const ALIAS_COUNT: u64 = 0x0929_FF20
+src/texture_store/code.rs: const ALIAS_TABLES: u64 = 0x0929_D720
+src/texture_store/code.rs: const INDEX_BUILT: u64 = 0x0929_DF18
+src/texture_store/code.rs: const GAME_MARK: u64 = 0x098C_C2A0
+src/texture_store/code.rs: const GAME_MARK_TAKEN: u64 = 0x098C_C2A4
+src/texture_store/code.rs: const MOUNT_MUTEX: u64 = 0x098C_C238
+src/texture_store/code.rs: const GRAPHICS_READY: u64 = 0x09C3_E060
+src/texture_store/code.rs: const STORE_DEVICE: u64 = 0x09C3_E068
+src/texture_store/code.rs: const G_DEVICE: u64 = 0x078F_5E80
+src/texture_store/code.rs: const G_DEVICE_VTABLE: u64 = 0x062F_C550
+src/texture_store/code.rs: const CLASS_COUNT: u64 = 0x092A_7F30
+src/texture_store/code.rs: const STORE_RECORD_COUNT: u64 = 0x20
+src/texture_store/code.rs: const STORE_RECORD_PATH_HASH: u64 = 0x24
+src/texture_store/code.rs: const LOAD_STORE: Code = Code { name: "the texture store loader", rva: 0x3BD_D340, bytes: "41 57 41 56 41 55 41 54 56 57 55 53 48 81 EC 88 02 00 00 48 89 CE 49 BF", }
+src/texture_store/code.rs: const LOAD_ALIAS: Code = Code { name: "the texture alias loader", rva: 0x1AC_D830, bytes: "41 57 41 56 41 54 56 57 53 48 83 EC 28 48 89 CE 49 BF 00 00 00 00 FF FF", }
+src/texture_store/code.rs: const TRUNCATE: Code = Code { name: "the texture store truncation", rva: 0x3BD_D9F0, bytes: "41 57 41 56 41 54 56 57 55 53 48 83 EC 30 8B 1D ?? ?? ?? ?? 8B 3D", }
+src/texture_store/code.rs: const RESOLVE_ALIAS: Code = Code { name: "the texture alias lookup", rva: 0x3BD_CF50, bytes: "41 57 41 56 41 55 41 54 56 57 55 53 48 83 EC 28 65 48 8B 04 25 58 00 00", }
+src/texture_store/code.rs: const FIND: Code = Code { name: "the texture lookup", rva: 0x4F6_6960, bytes: "56 48 83 EC 20 65 48 8B 04 25 58 00 00 00 48 89 CE 48 8B 00 83 B8 20 0B", }
+src/texture_store/code.rs: const CURRENT_MARK: Code = Code { name: "the texture stores' mark", rva: 0x586_E5A0, bytes: "8B 05 ?? ?? ?? ?? C1 E0 10 0B 05 ?? ?? ?? ?? C3", }
+src/texture_store/code.rs: const LOCK: Code = Code { name: "the game's mutex lock", rva: 0x4B40, bytes: "41 57 41 56 56 57 55 53 48 83 EC 28 8B 69 1C 48 8B 19 65 48 8B 04 25 58", }
+src/texture_store/code.rs: const UNLOCK: Code = Code { name: "the game's mutex unlock", rva: 0x4D9_DAB0, bytes: "48 8B 01 FF 49 10 75 2A 49 B8 00 00 00 00 FF FF FF FF 44 8D 48 FF 48 89", }
 src/texture_store/edup.rs: 0xFFFF
 src/texture_store/edup.rs: b"EDUP"
 src/texture_store/edup.rs: const MAX_PAIRS: usize = 0xFFFF
@@ -3638,6 +3684,11 @@ src/texture_store/etpf.rs: const ENTRY: usize = 16
 src/texture_store/etpf.rs: const KEY: usize = 8
 src/texture_store/etpf.rs: const MAX_TEXTURES: usize = 32_767
 src/texture_store/etpf.rs: const MAX_PAGE: u64 = (1 << 21) - 1
+src/texture_store/live.rs: const MAX_TABLES: u32 = 254
+src/texture_store/live.rs: const POINTER: u64 = 8
+src/texture_store/routes.rs: const MAX_STORE_LOADS: usize = 16
+src/texture_store/routes.rs: const SURVEY_PER_STEP: usize = 256
+src/texture_store/routes.rs: const MAX_PATH: usize = 250
 src/texture_store/tile/mod.rs: b"x0x1x2x3y0y1y2y3"
 src/texture_store/tile/mod.rs: b"--x0x1x2y0y1y2x3"
 src/texture_store/tile/mod.rs: b"----x0x1y0y1y2x2"
