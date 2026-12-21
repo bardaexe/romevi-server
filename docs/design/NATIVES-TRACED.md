@@ -2928,6 +2928,42 @@ The suggestions other agents left for this table (`VEHICLE-AND-ENTITY-SYNC-PLAN.
   column), and moving it changes the domain resources call it under; left for a batch that adds
   namespace corrections.
 
+### Batch 55: addresses the game keeps in a script handle table
+
+Batch 53's lead. The script handle allocator `+0x196F390` keeps the address in `rdx`; 13 more
+functions add an entry the same way (a `lock cmpxchg [reg+0x1608]` on the thread's handle table,
+found by its bytes): `+0x16F5F00` (an inlined copy that keeps `[rdx]`), `+0x19AF300`,
+`+0x1E7FE60`, `+0x29CCDF0`, `+0x2ED9280`, `+0x31DAAF0`, `+0x381A110`, `+0x3CDFC90`, `+0x3CE7B70`,
+`+0x3DDF640`, `+0x3DDF950`, `+0x3EA5930`, `+0x3EA6060`. Each spills the address it keeps to a
+stack slot and loads it back for the table (into `r9`: `+0x16F5FD6`, `+0x196F419`, ...). `verify_refs.py`
+now also follows `lea reg, [rsp+X]` slots the handler writes the cell into (the interaction,
+door, tag scope and outfit natives do: `lea rdx, [rsp+0x20]`, `mov [rdx], rcx`), and run over
+the 634 callable `Any*` cells (depth 8) 46 reach a writer with the cell's pointer in the
+argument that writer keeps (8 refused in batch 53). The other 38 cells, in 36 natives, are
+refused:
+
+| Kept by | Natives |
+|---|---|
+| `+0x16F5F00` (`[rdx]`) | `_REGISTER_ON_ANY_DOOR_EVENT`, `_REGISTER_ON_DOOR_ENTITY_CHANGED`, `_REGISTER_ON_DOOR_EVENT`, `_REGISTER_ON_DOOR_FLAG_CHANGED`, `_REGISTER_ON_DOOR_OPEN_RATIO_CHANGED`; `_REGISTER_INTERACTION_CANCELLED_CALLBACK`, `_COMPLETION_CALLBACK`, `_END_CALLBACK`, `_ON_TRIGGERED`, `_ON_USE_BEGIN`, `_ON_USE_CHANGED`, `_ON_USE_ENDED` (through `+0x1914D40`); `_REGISTER_PERSCHAR_OUTFIT_CHANGED_CALLBACK`, `_REGISTER_PERSCHAR_OUTFIT_ITEMS_CHANGED_CALLBACK`; `_TAG_ASSIGN_SCOPE_LOADED_CALLBACK`, `_TAG_ASSIGN_SCOPE_SPAWNED_CALLBACK`, `_TAG_UPDATE_SCOPE_ASYNC_WITH_CALLBACK`; `_SET_ACTIVITY_CALLBACK`, `_SET_INSTANCE_CALLBACK`; `_REGISTER_SCRIPT_EVENT_HANDLER`, `_REGISTER_SCRIPT_TIMER`; `_SYNC_TRY_REGISTER_SCREENSHOT_CALLBACK` |
+| `+0x196F390` (`rdx`) | `_REGISTER_LAW_RECORD_CALLBACK`, `_REGISTER_LAW_RECORD_UPDATE_CALLBACK`, `_REGISTER_GOAL_CONTEXT_CALLBACKS` (`any1`), `_REGISTER_GLOBAL_SAVE_DATA` (`unused2`), `_REGISTER_SAVE_DATA_STRUCT` and `_REGISTER_SAVE_DATA_WRAPPED` (`unused3`: used, despite the names) |
+| `+0x3DDF640` / `+0x3DDF950` (`rdx`; each first reads the thread's `+0x2B0` / `+0x2B4`) | `SETTIMERA` (`value`), `_SET_THIS_SCRIPT_STATE_CALLBACK` |
+| `+0x1E7FE60` (`rdx`) | `_REGISTER_GAMEMODE_CALLBACK` |
+| `+0x2ED9280` (`r8`) | `_INVENTORY_LISTENER_CREATE` (`ref0`, `ref1`) |
+| `+0x31DAAF0` (`r8`) | `_ADD_LISTENER_TO_PED_BLACKBOARD_KEY` (`ref2`) |
+| `+0x3EA6060` (`[r8]`) | `_INVENTORY_SET_ITEM_CHANGED_CALLBACK` |
+| `+0x3EA5930` (`[rdx]`) | `_INVENTORY_SET_TRANSFER_CALLBACK` (`ref1`; `ref0` is only read) |
+| `+0x19AF300` (`[rdx]`, loaded at `+0x19AF400`, kept from `+0x19AF77B`) | `_SERIALIZE_SCRIPT_OBJECT` (`ref0`; by the trace, the path between was not read by hand) |
+
+Also refused: `_SET_RUNNING_SCRIPT_CALLBACK`, which stores the cell's pointer in the global at
+`+0x98C17E0` (`+0x1E0FE5F`, with the write barrier's card mark): kept for good.
+
+`SETTIMERA`'s name comes from the sources; a timer that keeps an object is odd, and the name was
+not checked here. Left: the 12 other `keep` stores of batch 53's lead (`DECOR_SET_PLAYER_INDEX.ref2`,
+`TASK_SWAP_FISHING_BAIT.ref2`, the four `_ADD_PLAYER_INTERACTIVE_FOCUS_` `unused5`,
+`_CREATE_COPY_OF_LOCALIZED_TEXT.text`, the tag entity counts' `[rax+r9*8]` store, `_GET_TYPE_HANDLE.ref0`,
+`_INVENTORY_CREATE_ITEM_COLLECTION_WITH_FILTER.filter`, `_SET_PLAYER_ACTION_PROMPT_PROFILE.profile`):
+stores into an object the game may keep or a block it reads, each to read by hand.
+
 ## Pool handles
 
 Static reading of build 1.0.2.1 (the pool scan of 2026-12-20). Not yet confirmed in the game:
