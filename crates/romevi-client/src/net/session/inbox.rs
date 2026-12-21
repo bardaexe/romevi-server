@@ -217,6 +217,8 @@ pub(super) fn turn(
     crate::pages::radio::receive(orders);
     crate::pages::radio::tick();
     crate::world::orders(orders);
+    // The server's map of textures replaced in this game.
+    crate::assets::orders(orders);
     // This player's shots, and what exploded, was launched or caught fire here, with the
     // server's time of what the game shows; once a session, whether the game hooks are on.
     let mut shots: Vec<_> = crate::combat::blasts::hooks_status().into_iter().collect();

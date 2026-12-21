@@ -122,6 +122,7 @@ romevi-client: static STATE: Mutex<State> = Mutex::new(State { shown: None, answ
 romevi-client: static STATE: std::sync::Mutex<Option<State>> = std::sync::Mutex::new(None)
 romevi-client: static TALKING: Mutex<talk::Talking> = Mutex::new(talk::Talking::new())
 romevi-client: static TALK_KEY: AtomicU32 = AtomicU32::new(settings::DEFAULT_TALK_KEY)
+romevi-client: static THREAD: OnceLock<Option<mpsc::Sender<Job>>> = OnceLock::new()
 romevi-client: static TICK: Mutex<Option<Tick>> = Mutex::new(None)
 romevi-client: static TOLD: AtomicBool = AtomicBool::new(false)
 romevi-client: static TOLD: Mutex<BTreeSet<(String, Told)>> = Mutex::new(BTreeSet::new())
