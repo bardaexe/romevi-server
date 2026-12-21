@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "25",
+  "protocol": "26",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -28,7 +28,7 @@
     "convars": 85,
     "globals": 2,
     "manifest": 12,
-    "members": 604,
+    "members": 610,
     "natives": 6829,
     "page": 4,
     "principals": 7,
@@ -6189,8 +6189,8 @@
       ],
       "extends": null,
       "global": true,
-      "summary": "Placements from the resource's map files: props the server puts in the world for every player.",
-      "description": "A map file is a Lua file the manifest lists under `maps`. It returns a list of placements, and\nnothing else runs in it (no API, no globals):\n\n```lua\n-- maps/garage.lua\nreturn {\n    { model = 'prop_toolchest_01', position = { x = 120.0, y = -45.5, z = 30.2 }, heading = 90.0 },\n    { model = 'garage_shelf', position = { 122.0, -45.5, 30.2 }, frozen = false },\n}\n```\n\nEach placement is `model` (a name or 64-bit key, stock or streamed), `position` (a `Vector3`, or\n`{ x, y, z }`), `heading` (degrees, 0 when left out) and `frozen` (true when left out: nobody's\ngame simulates it and it stays exactly there). Every placement becomes an `Object` of this\nresource and counts toward its entity limit (`resource_entity_limit`). The maps the manifest lists\nload before the resource's scripts run; their objects go when the resource stops, or with\n`Map.Unload`. A map file has at most 1024 placements.",
+      "summary": "Placements from the resource's map files, and the game's own map parts and scenery objects, shown or hidden for every player.",
+      "description": "A map file is a Lua file the manifest lists under `maps`. It returns a list of placements, and\nnothing else runs in it (no API, no globals):\n\n```lua\n-- maps/garage.lua\nreturn {\n    { model = 'prop_toolchest_01', position = { x = 120.0, y = -45.5, z = 30.2 }, heading = 90.0 },\n    { model = 'garage_shelf', position = { 122.0, -45.5, 30.2 }, frozen = false },\n}\n```\n\nEach placement is `model` (a name or 64-bit key, stock or streamed), `position` (a `Vector3`, or\n`{ x, y, z }`), `heading` (degrees, 0 when left out) and `frozen` (true when left out: nobody's\ngame simulates it and it stays exactly there). Every placement becomes an `Object` of this\nresource and counts toward its entity limit (`resource_entity_limit`). The maps the manifest lists\nload before the resource's scripts run; their objects go when the resource stops, or with\n`Map.Unload`. A map file has at most 1024 placements.\n\nThe game's own world can be changed too. A map part is one of the named sections the game ships\nand shows or keeps hidden (a building in its other state, a closed road, an interior's shell):\n`Map.SetPartShown` shows or hides one. A scenery object is one the game places itself (a bench,\na lamp post), named by its model and its place: `Map.HideObject` hides one. The server keeps what\neach resource holds and every game in the world applies it, a game whose player enters the world\nlater too. When several resources change the same thing, the latest is what players see. What a\nresource holds is given back when it stops, or when its start fails: a map part no running\nresource holds goes back to what each game had before the server first changed it, and a hidden\nobject shows again. They are the same in every routing bucket.",
       "call": null,
       "operators": [],
       "properties": [],
@@ -6358,6 +6358,256 @@
             {
               "title": "Unfreeze every prop of the resource's maps",
               "lua": "for _, name in ipairs(Map.List()) do\n    for _, object in ipairs(Map.GetObjects(name)) do\n        object:SetFrozen(false)\n    end\nend\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/map.api.toml"
+        },
+        {
+          "id": "ref:function/Map.SetPartShown",
+          "name": "SetPartShown",
+          "sides": [
+            "server"
+          ],
+          "summary": "Shows or hides one of the game's map parts for every player.",
+          "description": "The latest resource to change a part is what players see. At most 1024 parts for all resources\ntogether; one more is refused with `'limit'`.",
+          "params": [
+            {
+              "name": "part",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The part's name in the game (1 to 128 bytes), or its 64-bit key."
+            },
+            {
+              "name": "shown",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "limit"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Show a map part with a command (placeholder name)",
+              "lua": "Command.Register('part_on', function()\n    local ok, why = Map.SetPartShown('your_map_part', true)\n    if not ok then return 'Not now: ' .. why end\n    return 'The part shows for everyone'\nend, { restricted = true })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/map.api.toml"
+        },
+        {
+          "id": "ref:function/Map.ResetPart",
+          "name": "ResetPart",
+          "sides": [
+            "server"
+          ],
+          "summary": "Lets go of a map part this resource changed; false when it had not changed it.",
+          "description": "The resource that changed the part before it is in charge again. When none is left, each game\nputs the part back as it was before the server first changed it.",
+          "params": [
+            {
+              "name": "part",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The part's name in the game, or its 64-bit key."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Give a map part back to the game with a command (placeholder name)",
+              "lua": "Map.SetPartShown('your_map_part', false)\n\nCommand.Register('part_reset', function()\n    if Map.ResetPart('your_map_part') then\n        return 'The part is the game\\'s again'\n    end\n    return 'This resource did not change it'\nend, { restricted = true })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/map.api.toml"
+        },
+        {
+          "id": "ref:function/Map.GetPartShown",
+          "name": "GetPartShown",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a map part is shown as resources hold it; nil when no running resource holds it.",
+          "description": "",
+          "params": [
+            {
+              "name": "part",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The part's name in the game, or its 64-bit key."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean?",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say whether a map part is shown (placeholder name)",
+              "lua": "Command.Register('part', function()\n    local shown = Map.GetPartShown('your_map_part')\n    if shown == nil then return 'No resource holds it' end\n    return shown and 'Shown' or 'Hidden'\nend, { restricted = true })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/map.api.toml"
+        },
+        {
+          "id": "ref:function/Map.HideObject",
+          "name": "HideObject",
+          "sides": [
+            "server"
+          ],
+          "summary": "Hides one of the game's own scenery objects for every player.",
+          "description": "The object is the one of this model whose origin is at this place, to the centimetre: where the\ngame puts the model, not a point on its surface. Objects a resource or a map file made are never\ntaken. A player's game hides it while they are within 500 m of it. At most 1024 hidden objects for\nall resources together; one more is refused with `'limit'`.",
+          "params": [
+            {
+              "name": "model",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The model's name or its 64-bit key."
+            },
+            {
+              "name": "position",
+              "type": "Vector3",
+              "optional": false,
+              "variadic": false,
+              "doc": "The object's origin, on the map."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "limit"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Take a rope barrier the game placed away for everyone",
+              "lua": "local barrier = Vector3(-990.0, -2700.0, 20.0)\nlocal ok, why = Map.HideObject('prop_am_barrier_rope_01c', barrier)\nif not ok then\n    print('Not hidden: ' .. why)\nend\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/map.api.toml"
+        },
+        {
+          "id": "ref:function/Map.ShowObject",
+          "name": "ShowObject",
+          "sides": [
+            "server"
+          ],
+          "summary": "Shows a scenery object this resource hid; false when it had not hidden it.",
+          "description": "It stays hidden while another running resource hides it too.",
+          "params": [
+            {
+              "name": "model",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The model's name or its 64-bit key."
+            },
+            {
+              "name": "position",
+              "type": "Vector3",
+              "optional": false,
+              "variadic": false,
+              "doc": "The object's origin."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Put a hidden rope barrier back with a command",
+              "lua": "local barrier = Vector3(-990.0, -2700.0, 20.0)\nMap.HideObject('prop_am_barrier_rope_01c', barrier)\n\nCommand.Register('barrier_back', function()\n    Map.ShowObject('prop_am_barrier_rope_01c', barrier)\n    return 'The barrier is back'\nend, { restricted = true })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/map.api.toml"
+        },
+        {
+          "id": "ref:function/Map.IsObjectHidden",
+          "name": "IsObjectHidden",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a running resource hides this scenery object.",
+          "description": "",
+          "params": [
+            {
+              "name": "model",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The model's name or its 64-bit key."
+            },
+            {
+              "name": "position",
+              "type": "Vector3",
+              "optional": false,
+              "variadic": false,
+              "doc": "The object's origin."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say whether a rope barrier is hidden",
+              "lua": "local barrier = Vector3(-990.0, -2700.0, 20.0)\nMap.HideObject('prop_am_barrier_rope_01c', barrier)\nprint(Map.IsObjectHidden('prop_am_barrier_rope_01c', barrier))\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/map.api.toml"
