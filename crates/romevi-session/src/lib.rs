@@ -216,6 +216,9 @@ pub mod state;
 /// the server keeps them, and the game reports its own money's changes (`money.moved`).
 /// Protocol 27: the order `phoneModels` ([`order::PhoneModels`]) tells every game which phone
 /// each player takes out, kept by the server.
+/// Protocol 27: the orders `mapPart` ([`order::MapPart`]) and `sceneryHide`
+/// ([`order::SceneryHide`]) tell every game the map parts of the game's own world and the
+/// scenery objects resources show or hide, and when one is given back to the game's own.
 /// Only a game and a server that are both 26 talk.
 pub const VERSION: &str = "26";
 pub mod datagram;

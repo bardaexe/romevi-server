@@ -201,6 +201,25 @@ pub struct InteriorSet {
     pub on: bool,
 }
 
+/// A map part of the game's own world (its 64-bit key) is shown or hidden as a resource asked;
+/// `shown` none: no running resource holds it any more, and each game gives it back to what it
+/// was before the server first changed it. Sent to every game in the world (protocol 26).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MapPart {
+    pub part: u64,
+    pub shown: Option<bool>,
+}
+
+/// One of the game's own scenery objects, named by its model's 64-bit key and its place (whole
+/// centimetres, in metres), is hidden as a resource asked, or given back (`hidden` false): sent
+/// to every game in the world (protocol 26).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SceneryHide {
+    pub model: u64,
+    pub at: [f32; 3],
+    pub hidden: bool,
+}
+
 /// A hit on `target` the server did not take, and why (the referee's refusal code).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Refused {

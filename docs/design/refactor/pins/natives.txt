@@ -87,6 +87,8 @@ src/world/look/preview.rs::still: SET_ENTITY_AS_MISSION_ENTITY/3 SET_ENTITY_VISI
 src/world/look/vitals.rs::read: GET_ENTITY_HEALTH GET_ENTITY_MAX_HEALTH/2
 src/world/look/vitals.rs::set_max: SET_PED_MAX_HEALTH/2
 src/world/look/vitals.rs::set_health: SET_ENTITY_HEALTH/6
+src/world/map_parts.rs::shown: IS_IPL_ACTIVE_HASH/1
+src/world/map_parts.rs::set: REQUEST_IPL_HASH REMOVE_IPL_HASH
 src/world/marks/game.rs::add: BLIP_ADD_FOR_RADIUS/4 BLIP_ADD_FOR_COORDS/2
 src/world/marks/game.rs::sprite: SET_BLIP_SPRITE/3
 src/world/marks/game.rs::scale: SET_BLIP_SCALE/2
@@ -130,7 +132,6 @@ src/world/others/sit.rs::start: TASK_START_SCENARIO_AT_POSITION/11 TASK_USE_NEAR
 src/world/others/sit.rs::has_point: FIND_SCENARIO_OF_TYPE_HASH/6
 src/world/others/stand_in.rs::die: SET_ENTITY_INVINCIBLE/2 SET_ENTITY_HEALTH/5
 src/world/others/stand_in.rs::own: SET_ENTITY_AS_MISSION_ENTITY/3 SET_BLOCKING_OF_NON_TEMPORARY_EVENTS/2 SET_PED_KEEP_TASK/2 SET_PED_CAN_RAGDOLL/2 SET_ENTITY_INVINCIBLE/2 SET_ENTITY_VISIBLE/2 RESET_ENTITY_ALPHA
-src/world/others/tick.rs::show: IS_PED_RAGDOLL
 src/world/others/tick.rs::act_and_follow: IS_PED_RAGDOLL
 src/world/peds/copies.rs::damaged: SET_ENTITY_HEALTH/6 SET_PED_ARMOUR/2
 src/world/peds/copies.rs::kill: SET_ENTITY_INVINCIBLE/2 SET_ENTITY_HEALTH/6
@@ -157,6 +158,11 @@ src/world/places/tick.rs::radar_flag: SET_MINIMAP_HIDE_FOW/1
 src/world/plates.rs::on_screen: IS_ENTITY_ON_SCREEN IS_ENTITY_OCCLUDED
 src/world/plates.rs::project: GET_ENTITY_COORDS/2 GET_SCREEN_COORD_FROM_WORLD_COORD/3
 src/world/registry.rs::player_ped: PLAYER_PED_ID
+src/world/scenery/game.rs::hide_model: CREATE_MODEL_HIDE_EXCLUDING_SCRIPT_OBJECTS
+src/world/scenery/game.rs::unhide_model: REMOVE_MODEL_HIDE
+src/world/scenery/game.rs::hide_object: GET_CLOSEST_OBJECT_OF_TYPE/7 IS_ENTITY_A_MISSION_ENTITY IS_ENTITY_ATTACHED IS_ENTITY_VISIBLE _IS_ENTITY_FROZEN GET_ENTITY_COLLISION_DISABLED
+src/world/scenery/game.rs::is_at: GET_ENTITY_COORDS/2 GET_ENTITY_MODEL
+src/world/scenery/game.rs::set: FREEZE_ENTITY_POSITION/2 SET_ENTITY_COLLISION/4 SET_ENTITY_VISIBLE/2
 src/world/sitting.rs::tick: IS_PED_USING_ANY_SCENARIO/2
 src/world/sitting.rs::point_of: _GET_SCENARIO_POINT_TYPE_PED_IS_USING _GET_SCENARIO_POINT_PED_IS_USING/2 _GET_SCENARIO_POINT_COORDS _GET_SCENARIO_POINT_HEADING
 src/world/spawn/arrival.rs::fade_out: _INITIATE_SCREEN_FADE_OUT

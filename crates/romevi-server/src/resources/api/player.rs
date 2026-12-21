@@ -81,13 +81,22 @@ mod departed_tests;
 mod health_tests;
 mod look;
 pub(in crate::resources) use look::{LOOK_MADE, with_looks};
+mod holds;
+#[cfg(test)]
+mod holds_tests;
 mod interiors;
 #[cfg(test)]
 mod interiors_tests;
 #[cfg(test)]
 mod look_tests;
+mod map_parts;
+#[cfg(test)]
+mod map_parts_tests;
 mod money;
 mod motion;
+mod scenery;
+#[cfg(test)]
+mod scenery_tests;
 pub(in crate::resources) use money::{money_asked, money_changed};
 #[cfg(test)]
 mod combat_tests;
@@ -129,6 +138,10 @@ pub(in crate::resources) struct Book {
     animations: BTreeMap<u64, animation::Playing>,
     /// The interiors' entity sets resources changed, by place (whole centimetres) and set.
     interiors: BTreeMap<([i32; 3], u32), interiors::Changed>,
+    /// The map parts of the game's own world resources show or hide, and who holds each.
+    map_parts: holds::Holds<u64, bool>,
+    /// The game's own scenery objects resources hide, and who hides each.
+    scenery: holds::Holds<scenery::Scenery, ()>,
     /// Orders to players' games, until the host queues them.
     orders: Vec<(u64, Order)>,
     /// Players a removal (kick, ban) was ordered for: they leave as `'kicked'`.
@@ -160,6 +173,12 @@ impl Book {
             self.orders.remove(0);
         }
         self.orders.push((player, order));
+    }
+
+    /// Resource `name` is gone: the map parts and scenery objects it held go back.
+    fn give_back_world_of(&mut self, name: &str) {
+        self.stop_map_parts_of(name);
+        self.stop_scenery_of(name);
     }
 
     /// The order that gives player `id`'s game the weapon it should have.
@@ -228,6 +247,8 @@ pub(in crate::resources) fn spawned(players: &Players, id: u64) {
     book.show_attachments(id);
     book.show_animations(id);
     book.show_interiors(id);
+    book.show_map_parts(id);
+    book.show_scenery_hides(id);
     book.show_collisions(id);
 }
 
@@ -269,10 +290,17 @@ pub(in crate::resources) fn stopped(players: &Players, name: &str) {
         book.teams.retain(|_, (_, resource)| resource != name);
         book.stop_animations_of(name);
         book.stop_interiors_of(name);
+        book.give_back_world_of(name);
         book.collisions.stopped(name);
         book.tell_collisions();
     }
     look::stopped(players, name);
+}
+
+/// Resource `name` did not start: the map parts and scenery objects its scripts changed before
+/// it failed are given back, as at a stop.
+pub(in crate::resources) fn start_failed(players: &Players, name: &str) {
+    book(players).give_back_world_of(name);
 }
 
 /// The orders to players' games waiting to be queued.
@@ -314,6 +342,8 @@ fn primitives(
     attachments::primitives(lua, &primitives, players)?;
     animation::primitives(name, lua, &primitives, players)?;
     interiors::primitives(name, lua, &primitives, players)?;
+    map_parts::primitives(name, lua, &primitives, players)?;
+    scenery::primitives(name, lua, &primitives, players)?;
     collision::primitives(name, lua, &primitives, players)?;
     departed::primitives(lua, &primitives, players)?;
     let world = world.cloned();

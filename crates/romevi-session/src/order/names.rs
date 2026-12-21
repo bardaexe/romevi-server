@@ -102,8 +102,14 @@ pub const MONEY: &str = "money";
 /// [`Order::PhoneModels`]'s name.
 pub const PHONE_MODELS: &str = "phoneModels";
 
+/// [`Order::MapPart`]'s name.
+pub const MAP_PART: &str = "mapPart";
+
+/// [`Order::SceneryHide`]'s name.
+pub const SCENERY_HIDE: &str = "sceneryHide";
+
 /// Every order's name, in the order of [`Order`]'s variants.
-pub const NAMES: [&str; 46] = [
+pub const NAMES: [&str; 48] = [
     WORLD,
     FEATURES,
     SPAWN,
@@ -150,6 +156,8 @@ pub const NAMES: [&str; 46] = [
     SITS,
     MONEY,
     PHONE_MODELS,
+    MAP_PART,
+    SCENERY_HIDE,
 ];
 
 impl Order {
@@ -202,6 +210,8 @@ impl Order {
             Self::Sits(_) => SITS,
             Self::Money(_) => MONEY,
             Self::PhoneModels(_) => PHONE_MODELS,
+            Self::MapPart(_) => MAP_PART,
+            Self::SceneryHide(_) => SCENERY_HIDE,
         }
     }
 }

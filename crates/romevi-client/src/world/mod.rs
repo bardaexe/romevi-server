@@ -20,6 +20,7 @@ pub(crate) mod body_poses;
 pub(crate) mod indoors;
 pub(crate) mod interiors;
 pub(crate) mod look;
+pub(crate) mod map_parts;
 pub(crate) mod marks;
 pub(crate) mod money;
 pub(crate) mod objects;
@@ -29,6 +30,7 @@ pub(crate) mod phone;
 pub(crate) mod places;
 pub(crate) mod plates;
 pub(crate) mod registry;
+pub(crate) mod scenery;
 pub(crate) mod sitting;
 pub(crate) mod spawn;
 pub(crate) mod spectate;
@@ -46,8 +48,9 @@ pub(crate) use spawn::environment;
 /// (`vehicles::look::tick`), the attachments on players' weapons ([`attachments::tick`]), the
 /// player's attribute ranks ([`attributes::tick`]), the spectator's camera ([`spectate::tick`]),
 /// the player's sit ([`sitting::tick`]), the server's money in the game's own
-/// ([`money::tick`]), watched while the player is landed in the world and alive, and the
-/// player's phone model ([`phone::model::tick`]).
+/// ([`money::tick`]), watched while the player is landed in the world and alive, the player's
+/// phone model ([`phone::model::tick`]), then the game's own map parts ([`map_parts::tick`])
+/// and scenery objects ([`scenery::tick`]) resources show or hide.
 ///
 /// # Safety
 /// As [`spawn::tick`]: inside the framework's script scope, on the game's main thread.
@@ -73,6 +76,8 @@ pub(crate) unsafe fn tick(
     let alive = reading.is_some_and(|r| r.flags & romevi_session::action::DEAD == 0);
     money::tick(&game, in_world && spawn::landed() && alive);
     phone::model::tick(&game, view.me, in_world);
+    map_parts::tick(&game);
+    scenery::tick(&game, reading.map(|r| r.position));
 }
 
 /// The server's orders in `events`, read by each feature that takes some, in this order (the
@@ -101,6 +106,8 @@ pub(crate) fn orders(received: &[Order]) {
     spectate::orders(received);
     others::sit::orders(received);
     money::orders(received);
+    map_parts::orders(received);
+    scenery::orders(received);
 }
 
 /// What this game asks the server for: seats and vehicles, the peds' tasks that ended here,
@@ -163,6 +170,8 @@ pub(crate) fn clear() {
     others::sit::clear();
     sitting::clear();
     money::clear();
+    map_parts::clear();
+    scenery::clear();
 }
 
 /// The player is in another routing bucket: what the game brought into the old one stays there.

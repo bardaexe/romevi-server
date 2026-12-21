@@ -635,11 +635,36 @@ fn samples() -> Vec<(Order, Event)> {
                 vec![json!({"players": [[3u64, crate::phone::MODELS[3]], [4u64, 0u64]]})],
             ),
         ),
+        // New in protocol 27: no event carried it before; the sample's event is its fields.
+        (
+            Order::MapPart(MapPart {
+                part: 0xD2AC_78DD_CC22_801D,
+                shown: Some(true),
+            }),
+            old(
+                MAP_PART,
+                vec![json!({"part": 0xD2AC_78DD_CC22_801Du64, "shown": true})],
+            ),
+        ),
+        // New in protocol 27: no event carried it before; the sample's event is its fields.
+        (
+            Order::SceneryHide(SceneryHide {
+                model: 0x29D3_6E39_2298_8B3D,
+                at: [10.25, -20.5, 30.0],
+                hidden: true,
+            }),
+            old(
+                SCENERY_HIDE,
+                vec![
+                    json!({"model": 0x29D3_6E39_2298_8B3Du64, "at": [10.25f32, -20.5f32, 30.0f32], "hidden": true}),
+                ],
+            ),
+        ),
     ]
 }
 
 /// How many variants [`Order`] has.
-const VARIANTS: usize = 46;
+const VARIANTS: usize = 48;
 
 /// Every variant once: a new one does not compile until it has a sample above.
 fn covered(order: &Order) -> usize {
@@ -690,6 +715,8 @@ fn covered(order: &Order) -> usize {
         Order::Sits(_) => 43,
         Order::Money(_) => 44,
         Order::PhoneModels(_) => 45,
+        Order::MapPart(_) => 46,
+        Order::SceneryHide(_) => 47,
     }
 }
 

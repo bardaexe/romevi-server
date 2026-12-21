@@ -136,7 +136,10 @@ impl Host {
                     info!("resource", "{name} started{}", describe(&bundle));
                     self.bundles.push(bundle);
                 }
-                Err(reason) => self.failed.push((name, reason)),
+                Err(reason) => {
+                    player::start_failed(&self.book, &name);
+                    self.failed.push((name, reason));
+                }
             }
         }
         for (name, reason) in &self.failed {
@@ -285,6 +288,7 @@ impl Host {
                     self.bundles.push(bundle);
                 }
                 Err(why) => {
+                    player::start_failed(&self.book, &name);
                     failures.push(format!("{name} did not start: {why}"));
                     self.failed.push((name, why));
                 }
@@ -356,6 +360,7 @@ impl Host {
         }
         if let Err(error) = self.runtime.start(&bundle.scripts) {
             let reason = romevi_script::describe_failure(name, &error);
+            player::start_failed(&self.book, name);
             self.flag(name, &reason);
             anyhow::bail!("{name} did not start: {reason}");
         }

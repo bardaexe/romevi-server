@@ -22,9 +22,10 @@ pub use crate::radio::Station;
 pub use bodies::{
     ATTRIBUTES, Animation, Appearances, Armour, AttributeRanks, Become, BlastRefused, Carries,
     Cause, Claim, Damage, Explosion, Fire, FlightRecord, GiveWeapon, InteriorSet, LookPreview,
-    Looks, MAX_ATTRIBUTE_RANK, Money, PassThrough, PhoneModels, Pickup, Projectile, Proposal,
-    Refused, Relationships, Seat, SeatOrder, Sits, Spawn, SpawnHeld, SpawnTaken, Spawned, Spectate,
-    StreetAnswer, Streets, Teleport, VehicleLooks, WeaponAttachments,
+    Looks, MAX_ATTRIBUTE_RANK, MapPart, Money, PassThrough, PhoneModels, Pickup, Projectile,
+    Proposal, Refused, Relationships, SceneryHide, Seat, SeatOrder, Sits, Spawn, SpawnHeld,
+    SpawnTaken, Spawned, Spectate, StreetAnswer, Streets, Teleport, VehicleLooks,
+    WeaponAttachments,
 };
 pub use marks::{BlipDrop, BlipMove, BlipPut, MarkerDrop, MarkerPut, MarksClear};
 pub use names::*;
@@ -140,4 +141,11 @@ pub enum Order {
     /// The phone each player takes out (protocol 27): every player's when the game says what
     /// its phone can do, one player's when it changes or the player leaves.
     PhoneModels(PhoneModels),
+    /// A map part of the game's own world is shown, hidden or given back (protocol 27): when a
+    /// resource changes it, when its last holder stops, and each held one when the player spawns.
+    MapPart(MapPart),
+    /// One of the game's own scenery objects is hidden or given back (protocol 27): when a
+    /// resource changes it, when its last holder stops, and each hidden one when the player
+    /// spawns.
+    SceneryHide(SceneryHide),
 }
