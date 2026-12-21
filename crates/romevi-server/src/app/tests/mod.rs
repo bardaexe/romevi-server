@@ -7,6 +7,7 @@ mod body_poses;
 mod bots;
 mod crowd;
 mod fights;
+mod leaks;
 mod objects;
 mod peds;
 mod streets;

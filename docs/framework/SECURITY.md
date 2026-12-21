@@ -320,6 +320,17 @@ window, popup, download, device API or system clipboard, the per-page memory cap
 hang check. What is lost: if the engine itself is broken into (a bug in Servo, SpiderMonkey
 or a GStreamer decoder), the attacker has the Linux user's files and network.
 
+## What a game is sent of other players
+
+- Views list the players and shared entities near its player in its routing bucket, nothing
+  farther.
+- Body poses go with a view only for the players that view lists: a player it leaves out is not
+  passed on.
+- The roster (the answer to `POLL` and `INSPECT`) carries ids and names, never a place.
+- The server's leak test (`app/tests/leaks.rs`) decodes everything a game receives (views, body
+  poses, every push packet) for a player out of its view, and classifies every order by what it
+  reveals in one exhaustive `match`; a new order does not compile until it is classified.
+
 ## Voice
 
 - The microphone is read only while the player talks: while the talk key is held with the game

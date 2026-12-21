@@ -95,8 +95,7 @@ impl Hub {
         } = taken?;
         self.load.held(since);
         let parts = synced.view;
-        let nearby = crate::world::body_poses::distances(parts.at, &parts.others);
-        let view = {
+        let (view, nearby) = {
             let mut viewer = viewer.lock().unwrap_or_else(|e| e.into_inner());
             let view = viewer.view_of(
                 parts.at,
@@ -105,7 +104,11 @@ impl Hub {
                 sync.ack,
             );
             self.count_view(&viewer, &view, &parts.held);
-            view
+            // Body poses go only with the players this view shows: one it leaves out is not
+            // passed on, whatever its distance.
+            let nearby =
+                crate::world::body_poses::distances(parts.at, &parts.others, viewer.shown());
+            (view, nearby)
         };
         self.dispatch(synced.decisions);
         if let Some(death) = synced.death {

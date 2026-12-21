@@ -99,6 +99,23 @@ Anything their game sends:
 
 Treat each as a request, never as a fact.
 
+## What a game is told of other players
+
+A cheat can read everything a game was sent, so the server sends a game only what its player's
+view needs:
+
+- **Views**: the players and shared entities near the player, in their routing bucket. Nothing
+  about anyone farther away.
+- **Body poses** (how other characters' limbs move): only of the players the view lists at that
+  moment. A player the view leaves out is not passed on, however near.
+- **The player list**: names and ids of everyone on the server, never a place. Looking at a
+  running server from outside (`romevi-server inspect`) reads the same list and needs the
+  server's join key.
+
+What your resources send is theirs to limit: an event or a page message with another player's
+position reaches that game whatever its view holds. Send positions only to players who should
+know them.
+
 ## Rules for resources
 
 **Check every callback and report.** Take the page's word for what the player asked, and the
