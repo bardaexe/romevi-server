@@ -393,6 +393,7 @@ your switch for that player.
 | [`set money_hud on\|off`](ref:setting/money_hud) | The cash and the bank leave the HUD, for a server whose resources show money their own way | on | live |
 | [`set stamina on\|off`](ref:setting/stamina) | Stamina never runs out, and its bar leaves the HUD | on | live |
 | [`set name_plates on\|off`](ref:setting/name_plates) | Other players' names over their heads: the four nearest within 50 m that the player can see. Off: no names | on | live |
+| [`set combat_roll on\|off`](ref:setting/combat_roll) | A dodge roll the game itself does not have. On: Jump while aiming rolls the player the way they move (see below). Off by default | off | live |
 
 ```cfg
 # No phone and no weapon wheel; the stunt jumps' icons gone.
@@ -439,6 +440,22 @@ it for a server where that is good enough; for police that every player sees, bu
 resource. `police_incidents` is a separate switch: it is about the game's own police life on the
 streets, not about a player's wanted level. Each game is told on its own, so with the streets
 shared, what one game's police do is not shared with the others either way.
+
+**The combat roll.** `combat_roll on` gives every player a dodge roll the game itself does not
+have: pressing Jump while aiming rolls them about three metres along the way they move (or face,
+when they stand), in about a second, their weapon still pointed where they aimed. The roll stops
+early at walls, glass, cars and people, at a step higher than 0.45 m, a drop deeper than 0.7 m and
+wherever the ground is not known, and a hit ends it. There is no grapple during a roll. It needs
+`body_poses` on (the default): the tumble is the player's own body pose, so the other players see
+it with the rest of their pose. Each game first learns which bones its character's body moves,
+so for a moment after a player joins or changes their look, Jump stays a jump. Each game writes
+`combat roll:` lines to its log (`framework.log`): when a roll started, why it ended or why it
+could not start.
+
+```cfg
+# A server for shooting: everyone may roll.
+set combat_roll on
+```
 
 **Not yet active.** `robberies` is read and sent to every game, and a resource can set it for
 one player, but it changes nothing in the game yet: the game's robberies cannot run on a server

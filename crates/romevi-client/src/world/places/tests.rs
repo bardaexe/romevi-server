@@ -290,7 +290,7 @@ fn the_log_line_names_every_switch() {
     assert!(line.contains("activities off") && line.contains("world_events off"));
     // The defaults turn only these off.
     assert!(
-        line.ends_with("systems off: character_wheel, police, robberies"),
+        line.ends_with("systems off: character_wheel, police, robberies, combat_roll"),
         "{line}"
     );
     let lines = [

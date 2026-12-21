@@ -84,6 +84,7 @@ end)
 | `money_hud` | The cash and the bank leave the HUD. |
 | `stamina` | Stamina never runs out; its bar leaves the HUD. On again: the game's own stamina. |
 | `name_plates` | No other player's name is drawn over their head. On: the four nearest within 50 m that the player can see. |
+| `combat_roll` | No combat roll (off by default). On: Jump while aiming rolls the player along the way they move, their aim kept. |
 
 **Kinds of place:** `gun_shops`, `clothing_shops`, `barbers`, `tattoo_shops`, `pawn_shops`,
 `jewelry_stores`, `convenience_stores`, `liquor_stores`, `restaurants`, `bars`, `mod_shops`,
@@ -98,6 +99,28 @@ owner's alone: they are not names a resource can set for one player.
 A name that is neither a game system nor a kind of place is a mistake in the script: the call
 raises an error that names the closest one (`'phnoe' is no game system or place type (did you
 mean 'phone'?)`).
+
+## A roll for one team
+
+`combat_roll` is off unless the owner turns it on. A resource can give the roll to some players
+alone, such as the players of a shooting match:
+
+```lua
+Command.Register('match', function(player)
+    if not player then return end
+    player:SetGameSystem('combat_roll', true)
+end)
+
+Command.Register('leave', function(player)
+    if not player then return end
+    -- Back to what the server's owner set.
+    player:SetGameSystem('combat_roll', nil)
+end)
+```
+
+With it on, Jump while aiming rolls the player along the way they move (or face, when they stand)
+for about a second, their aim kept. The game does it all: the server stores nothing of a roll and
+sends no hook for it. It needs the body poses on (the owner's `body_poses`, on by default).
 
 ## What "not yet active" means
 

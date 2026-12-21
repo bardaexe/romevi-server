@@ -731,6 +731,13 @@ summary = "Other players' names over their heads in every player's game: the fou
 example = "off"
 
 [[setting]]
+name = "combat_roll"
+summary = "A dodge roll the game itself does not have. Off by default. On: a player who presses Jump while aiming rolls the way they move (or face), their aim kept, and the other players see them tumble."
+description = "The roll is a short glide of about a second. It stops at walls, glass, cars and people, at a step higher than 0.45 m, a drop deeper than 0.7 m and wherever the ground is not known, and a hit ends it. It needs `body_poses` on (the default): the tumble is the player's own pose, which the others see with the rest of it. A player's game learns its character's bones first, so Jump stays a jump for a few seconds after they join or change their look."
+example = "on"
+see = ["ref:setting/body_poses", "ref:method/Player:SetGameSystem"]
+
+[[setting]]
 name = "radio_station_url"
 summary = "The server's own radio station: the `https://` address of a stream on the web. Cars a resource tunes to it play it instead of the game's radio, for everyone in them and around them. Unset, or not an `https://` address on a host name: no station on the air."
 description = "Each player's game fetches the stream itself, so it must be reachable from the internet, at most 512 characters. A change reaches every game within a few seconds."

@@ -247,6 +247,10 @@ Settings {
             "on",
         ),
         (
+            "combat_roll",
+            "off",
+        ),
+        (
             "phone_contacts",
             "on",
         ),
