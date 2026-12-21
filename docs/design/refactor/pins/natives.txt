@@ -114,7 +114,7 @@ src/world/others/perform.rs::swing: TASK_MELEE
 src/world/others/phone.rs::hold: _CREATE_MOBILE_PHONE_FOR_PED/8 _SET_MOBILE_PHONE_STATE_FOR_PED/2 _DESTROY_MOBILE_PHONE_FOR_PED/3
 src/world/others/stand_in.rs::die: SET_ENTITY_INVINCIBLE/2 SET_ENTITY_HEALTH/5
 src/world/others/stand_in.rs::own: SET_ENTITY_AS_MISSION_ENTITY/3 SET_BLOCKING_OF_NON_TEMPORARY_EVENTS/2 SET_PED_KEEP_TASK/2 SET_PED_CAN_RAGDOLL/2 SET_ENTITY_INVINCIBLE/2 SET_ENTITY_VISIBLE/2 RESET_ENTITY_ALPHA
-src/world/others/tick.rs::show: IS_PED_RAGDOLL
+src/world/others/tick.rs::act_and_follow: IS_PED_RAGDOLL
 src/world/peds/copies.rs::damaged: SET_ENTITY_HEALTH/6
 src/world/peds/copies.rs::kill: SET_ENTITY_INVINCIBLE/2 SET_ENTITY_HEALTH/6
 src/world/peds/copies.rs::state: GET_ENTITY_COORDS/2 GET_ENTITY_HEADING GET_ENTITY_SPEED_VECTOR/2 GET_ENTITY_HEALTH IS_PED_DEAD_OR_DYING/2
