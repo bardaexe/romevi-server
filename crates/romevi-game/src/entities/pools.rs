@@ -249,11 +249,48 @@ pub fn ambient(population: u8) -> bool {
 /// count changed while it was read, or when most marked slots do not hold an entity of the kind.
 pub fn census(memory: &impl Memory, slot: u64, kind: u8) -> Result<Census, Untrusted> {
     let pool = pool(memory, slot)?;
+    let mut found = Vec::new();
+    let (marked, skipped) = each_live(memory, &pool, kind, |address, handle, entity| {
+        let pose: &[u8; crate::player::POSE_LEN] = entity
+            [field::POSE as usize..field::POSE as usize + crate::player::POSE_LEN]
+            .try_into()
+            .expect("a pose block");
+        let Some(position) = crate::player::decode(pose).map(|pose| pose.position) else {
+            return false;
+        };
+        found.push(Found {
+            address,
+            handle,
+            position,
+            population: population(u32_at(entity, field::POPULATION as usize)),
+        });
+        true
+    })?;
+    Ok(Census {
+        kind,
+        pool,
+        found,
+        marked,
+        skipped,
+    })
+}
+
+/// Visit every slot of `pool` marked in use whose entity is of `kind` and holds its own handle:
+/// `visit(address, handle, bytes)` with the first [`field::READ`] bytes of the entity, answering
+/// whether it held what it should (false counts the slot as skipped, as is a slot that is not of
+/// the kind). The slots marked in use and those skipped; refused, rather than partly believed,
+/// when the pool's own count does not match the slots marked in use, when the count changed
+/// while it was read, or when most marked slots do not hold an entity of the kind.
+pub fn each_live(
+    memory: &impl Memory,
+    pool: &Pool,
+    kind: u8,
+    mut visit: impl FnMut(u64, u32, &[u8; field::READ]) -> bool,
+) -> Result<(u32, u32), Untrusted> {
     let mut words = vec![0u8; pool.capacity as usize * 4];
     if !memory.read_into(pool.words, &mut words) {
         return Err(Untrusted::Words);
     }
-    let mut found = Vec::new();
     let (mut marked, mut skipped) = (0u32, 0u32);
     let mut entity = [0u8; field::READ];
     for (index, word) in words.as_chunks::<4>().0.iter().enumerate() {
@@ -266,28 +303,11 @@ pub fn census(memory: &impl Memory, slot: u64, kind: u8) -> Result<Census, Untru
         let address = pool.base + u64::from(slot) * u64::from(pool.stride);
         let read = memory.read_into(address, &mut entity);
         let kept = read
-            .then(|| {
-                if entity[field::KIND as usize] != kind
-                    || u32_at(&entity, field::HANDLE as usize) != handle(kind, slot, word)
-                {
-                    return None;
-                }
-                let pose: &[u8; crate::player::POSE_LEN] = entity
-                    [field::POSE as usize..field::POSE as usize + crate::player::POSE_LEN]
-                    .try_into()
-                    .expect("a pose block");
-                let position = crate::player::decode(pose)?.position;
-                Some(Found {
-                    address,
-                    handle: handle(kind, slot, word),
-                    position,
-                    population: population(u32_at(&entity, field::POPULATION as usize)),
-                })
-            })
-            .flatten();
-        match kept {
-            Some(one) => found.push(one),
-            None => skipped += 1,
+            && entity[field::KIND as usize] == kind
+            && u32_at(&entity, field::HANDLE as usize) == handle(kind, slot, word)
+            && visit(address, handle(kind, slot, word), &entity);
+        if !kept {
+            skipped += 1;
         }
     }
     // The pool's own count, again: a pool that changed while read is read again next time.
@@ -306,13 +326,7 @@ pub fn census(memory: &impl Memory, slot: u64, kind: u8) -> Result<Census, Untru
     if skipped > FORGIVEN_SKIPS && skipped * 2 > marked {
         return Err(Untrusted::Skipped { skipped, marked });
     }
-    Ok(Census {
-        kind,
-        pool,
-        found,
-        marked,
-        skipped,
-    })
+    Ok((marked, skipped))
 }
 
 /// The table of components by entity type, and the fields this reads.
