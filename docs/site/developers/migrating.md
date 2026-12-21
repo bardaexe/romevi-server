@@ -1,17 +1,34 @@
 ---
-title: Moving to protocol 25
-description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24 and 25, and what stays the same.
+title: Moving to protocol 26
+description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25 and 26, and what stays the same.
 audience: developers
 order: 26
 section: Moving over
 ---
 
-# Moving to protocol 25
+# Moving to protocol 26
 
-This build of ROME VI speaks protocol 25. **Your manifests do not change, and your Lua changes
+This build of ROME VI speaks protocol 26. **Your manifests do not change, and your Lua changes
 only if it uses safe zones, a player's look or a vehicle's look** (see
 [Safe zones are gone](#safe-zones-are-gone), [Looks are now skins](#looks-are-now-skins) and
 [A vehicle's look is now its parts](#a-vehicles-look-is-now-its-parts)).
+
+## What protocol 26 adds
+
+The main world's weather and time, when the server's owner allows it. With
+[`set resources_set_weather_time on`](ref:setting/resources_set_weather_time) in `server.cfg`,
+`Bucket.Get(0)` takes [`SetWeather`](ref:method/Bucket:SetWeather),
+[`SetTime`](ref:method/Bucket:SetTime), [`SetTimeFrozen`](ref:method/Bucket:SetTimeFrozen) and
+the new [`SetTimeSpeed`](ref:method/Bucket:SetTimeSpeed) as every other bucket does. Every bucket
+also tells how fast its clock runs and whether it stands still. Nothing renamed.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`bucket:SetTimeSpeed`](ref:method/Bucket:SetTimeSpeed), [`bucket:GetTimeSpeed`](ref:method/Bucket:GetTimeSpeed) | New: how many times faster than real time a bucket's clock runs, above 0 and at most 1440 (30 until set) | Use it where you made a minute last longer or shorter ([The main world's weather and time](routing-buckets.md#the-main-worlds-weather-and-time)) |
+| [`bucket:IsTimeFrozen`](ref:method/Bucket:IsTimeFrozen) | New: whether a bucket's clock stands still | Nothing |
+| `SetWeather`, `SetTime`, `SetTimeFrozen` on bucket 0 | They still raise without the setting, with another message, which names `resources_set_weather_time`; with it on they work | Ask `Server.GetSetting('resources_set_weather_time', false)` first if your resource runs on any server |
+| A bucket that opens | Starts with bucket 0's time, weather, clock speed and stopped or running clock (before: its time and weather, running) | Nothing, unless you counted on a new bucket's clock running |
+| Protocol | 25 | 26. Players need a game build of protocol 26 |
 
 ## What protocol 25 adds
 
@@ -138,6 +155,16 @@ that tools read.
 `server.cfg` and the console share one list of commands now, so a command has the same name in
 both. [`server.cfg`](../owners/server-cfg.md) files load as before, and lines that are gone keep
 their notes.
+
+## Entity data is new
+
+Vehicles, peds, objects and pickups can carry named values that every resource shares, as players
+do: [`entity:SetData`](ref:method/Entity:SetData), [`GetData`](ref:method/Entity:GetData),
+[`GetAllData`](ref:method/Entity:GetAllData), [`ClearData`](ref:method/Entity:ClearData) and the
+hook [`Entity.OnDataChanged`](ref:hook/Entity.OnDataChanged) (see [Entity data](entity-data.md)).
+It stays on the server, so it needs no new protocol, and nothing you have changes. A resource
+that kept such values in a table of its own by entity id can move them onto the entity, where
+other resources read them too and they go when the entity does.
 
 ## The built-in character screen is gone
 
