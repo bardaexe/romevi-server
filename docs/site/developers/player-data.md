@@ -100,6 +100,9 @@ Nui.OnCallback('profile', function(player)
 end)
 ```
 
+Vehicles, peds, objects and pickups carry data the same way, for as long as they are in the
+world: see [Entity data](entity-data.md).
+
 ## Who may change it
 
 Only your resources set data: a player's game cannot. Every resource on the server reads and sets
