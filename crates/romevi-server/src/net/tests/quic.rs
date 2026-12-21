@@ -265,6 +265,7 @@ fn a_kick_a_ban_the_story_and_the_launcher_close_the_game_with_their_code() {
                 connection,
                 removal: moderation::Removal::Kick,
                 reason: crate::store::bans::Reason::parse("rude").unwrap(),
+                length: None,
             },
         })
         .unwrap();

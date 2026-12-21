@@ -246,6 +246,7 @@ impl Host {
                     connection,
                     removal: moderation::Removal::Kick,
                     reason,
+                    length: None,
                 },
             }));
     }
