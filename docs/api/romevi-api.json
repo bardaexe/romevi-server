@@ -29593,9 +29593,9 @@
   "natives": {
     "source": "crates/romevi-natives/data/natives.tsv",
     "count": 6829,
-    "callable": 6657,
+    "callable": 6624,
     "fully_documented_rule": "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs (named, not refused), and every parameter and the result have a known type (no `Any`) and a real name (not a placeholder such as `p3`, `any0`, `b1` or `entity2`).",
-    "fully_documented": 4095,
+    "fully_documented": 4099,
     "refused_names": [
       {
         "name": "GET_VEHICLE_COLOURS",
@@ -32806,7 +32806,7 @@
         "returns": "int",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/AUDIO.md",
         "examples": []
@@ -32942,7 +32942,7 @@
         "returns": "int",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/AUDIO.md",
         "examples": []
@@ -32966,7 +32966,7 @@
         "returns": "int",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/AUDIO.md",
         "examples": []
@@ -32990,7 +32990,7 @@
         "returns": "int",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/AUDIO.md",
         "examples": []
@@ -33010,7 +33010,7 @@
         "returns": "int",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/AUDIO.md",
         "examples": []
@@ -33066,7 +33066,7 @@
         "returns": "int",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/AUDIO.md",
         "examples": []
@@ -33090,7 +33090,7 @@
         "returns": "int",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/AUDIO.md",
         "examples": []
@@ -44618,7 +44618,7 @@
         "aliases": [
           "_DATABINDING_REGISTER_OBJECT"
         ],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/DATABINDING.md",
         "examples": []
@@ -53540,7 +53540,7 @@
         "returns": "Entity",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
@@ -53568,7 +53568,7 @@
         "returns": "Entity",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
@@ -53612,7 +53612,7 @@
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
@@ -55075,7 +55075,12 @@
         "refused": null,
         "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
-        "examples": []
+        "examples": [
+          {
+            "title": "Mark an object as fully looted in the player's game",
+            "lua": "-- False undoes it: the entity can be looted again.\nlocal fn = InGameFunction(function(entity)\n    Native.Entity._SET_ENTITY_FULLY_LOOTED(entity, true)\nend)\n\nPlayer.OnSpawned(function(player)\n    local entity = Object.Create('prop_am_barrier_rope_01c', Vector3(-990.0, -2700.0, 20.0))\n    fn:Run(player, entity)\nend)\n"
+          }
+        ]
       },
       {
         "id": "ref:native/_SET_ENTITY_GHOSTED",
@@ -60350,7 +60355,7 @@
             "type": "Vehicle"
           },
           {
-            "name": "p1",
+            "name": "washAmount",
             "type": "float"
           }
         ],
@@ -60358,9 +60363,14 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/GRAPHICS.md",
-        "examples": []
+        "examples": [
+          {
+            "title": "Wash the car's decals a little",
+            "lua": "-- Each decal loses that much of its strength, down to none.\nCommand.Register('wash', function(player)\n    if not player then return end\n    local vehicle = Vehicle.Create('airbus', player:GetPosition())\n    player.Native.Graphics.WASH_DECALS_FROM_VEHICLE(vehicle, 0.5)\nend)\n"
+          }
+        ]
       },
       {
         "id": "ref:native/WASH_DECALS_IN_RANGE",
@@ -61408,7 +61418,7 @@
         "returns": "int",
         "confidence": "vise:proposed",
         "aliases": [],
-        "refused": null,
+        "refused": "framework",
         "fully_documented": false,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
@@ -70072,7 +70082,7 @@
         "returns": "int",
         "confidence": "vise:named",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/INVENTORY.md",
         "examples": []
@@ -70607,7 +70617,7 @@
         "returns": "int",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/INVENTORY.md",
         "examples": []
@@ -70759,7 +70769,7 @@
         "returns": "int",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/INVENTORY.md",
         "examples": []
@@ -70783,7 +70793,7 @@
         "returns": "int",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/INVENTORY.md",
         "examples": []
@@ -70807,7 +70817,7 @@
         "returns": "int",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/INVENTORY.md",
         "examples": []
@@ -70831,7 +70841,7 @@
         "returns": "int",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/INVENTORY.md",
         "examples": []
@@ -70855,7 +70865,7 @@
         "returns": "int",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/INVENTORY.md",
         "examples": []
@@ -70879,7 +70889,7 @@
         "returns": "int",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/INVENTORY.md",
         "examples": []
@@ -72165,7 +72175,7 @@
         "returns": "int",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/INVENTORY.md",
         "examples": []
@@ -72229,7 +72239,7 @@
         "returns": "int",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/INVENTORY.md",
         "examples": []
@@ -72285,7 +72295,7 @@
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/INVENTORY.md",
         "examples": []
@@ -72357,7 +72367,7 @@
         "returns": "int",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/INVENTORY.md",
         "examples": []
@@ -72381,7 +72391,7 @@
         "returns": "int",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/INVENTORY.md",
         "examples": []
@@ -72517,7 +72527,7 @@
         "returns": "int",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/INVENTORY.md",
         "examples": []
@@ -72569,7 +72579,7 @@
         "returns": "int",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/INVENTORY.md",
         "examples": []
@@ -84881,7 +84891,7 @@
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -84969,7 +84979,7 @@
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -100070,7 +100080,7 @@
             "type": "Object"
           },
           {
-            "name": "p1",
+            "name": "includeNotSetUp",
             "type": "BOOL"
           }
         ],
@@ -100078,9 +100088,14 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/OBJECT.md",
-        "examples": []
+        "examples": [
+          {
+            "title": "Check whether an object has been broken in the player's game",
+            "lua": "-- With `includeNotSetUp` true, an object whose breaking is not set up yet counts as broken too.\nlocal fn = InGameFunction(function(entity)\n    print(Native.Object.HAS_OBJECT_BEEN_BROKEN(entity, false))\nend)\n\nPlayer.OnSpawned(function(player)\n    local entity = Object.Create('prop_am_barrier_rope_01c', Vector3(-990.0, -2700.0, 20.0))\n    fn:Run(player, entity)\nend)\n"
+          }
+        ]
       },
       {
         "id": "ref:native/HIDE_PORTABLE_PICKUP_WHEN_DETACHED",
@@ -134513,7 +134528,7 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -140282,7 +140297,7 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -149584,7 +149599,7 @@
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/SCRIPT.md",
         "examples": []
@@ -160014,7 +160029,7 @@
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/STREAMING.md",
         "examples": []
@@ -181332,7 +181347,7 @@
             "type": "Vehicle"
           },
           {
-            "name": "wheelID",
+            "name": "wheelIndex",
             "type": "int"
           },
           {
@@ -181341,12 +181356,18 @@
           }
         ],
         "returns": "BOOL",
-        "confidence": "inferred-medium",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "limit": "A resource may not give `wheelIndex` less than 0 or more than 7: a vehicle has eight wheels, and the game reads the wheel's bone from a table of eight without checking it.",
+        "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
-        "examples": []
+        "examples": [
+          {
+            "title": "Check whether the car's front left tyre is burst",
+            "lua": "Command.Register('tyre', function(player)\n    if not player then return end\n    local vehicle = Vehicle.Create('airbus', player:GetPosition())\n    print(player.Native.Await.Vehicle.IS_VEHICLE_TYRE_BURST(vehicle, 0, false))\nend)\n"
+          }
+        ]
       },
       {
         "id": "ref:native/IS_VEHICLE_WEAPON_DISABLED",
@@ -181417,7 +181438,12 @@
         "limit": "A resource may not give `windowIndex` less than 0 or more than 11: a vehicle has 12 windows, and the game reads the window's bone from a table without checking the index.",
         "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
-        "examples": []
+        "examples": [
+          {
+            "title": "Check whether the car's front left window is whole",
+            "lua": "-- False for a window the car's model does not have, as for a broken one.\nCommand.Register('window', function(player)\n    if not player then return end\n    local vehicle = Vehicle.Create('airbus', player:GetPosition())\n    print(player.Native.Await.Vehicle.IS_VEHICLE_WINDOW_INTACT(vehicle, 0))\nend)\n"
+          }
+        ]
       },
       {
         "id": "ref:native/IS_VEHICLE_WRECKED",
@@ -183697,6 +183723,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `dirtLevel` less than 0.0 or more than 1.0: the game keeps a vehicle's dirt from 0.0 to 1.0 and ignores any other value.",
         "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": [
@@ -183894,7 +183921,12 @@
         "refused": null,
         "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
-        "examples": []
+        "examples": [
+          {
+            "title": "Break the car's front left door off",
+            "lua": "-- Does nothing to a door that is already broken off.\nCommand.Register('breakdoor', function(player)\n    if not player then return end\n    local vehicle = Vehicle.Create('airbus', player:GetPosition())\n    player.Native.Vehicle.SET_VEHICLE_DOOR_BROKEN(vehicle, 0, false)\nend)\n"
+          }
+        ]
       },
       {
         "id": "ref:native/SET_VEHICLE_DOOR_CONTROL",
@@ -185545,12 +185577,18 @@
           }
         ],
         "returns": "void",
-        "confidence": "xbox-behaviour-reviewed",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "limit": "A resource may not give `wheelIndex` less than 0 or more than 7: a vehicle has eight wheels, and the game reads the wheel's bone from a table of eight without checking it.",
+        "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
-        "examples": []
+        "examples": [
+          {
+            "title": "Burst the car's front left tyre",
+            "lua": "-- A car has wheels 0 to 7.\nCommand.Register('burst', function(player)\n    if not player then return end\n    local vehicle = Vehicle.Create('airbus', player:GetPosition())\n    player.Native.Vehicle.SET_VEHICLE_TYRE_BURST(vehicle, 0, false, 1000.0)\nend)\n"
+          }
+        ]
       },
       {
         "id": "ref:native/SET_VEHICLE_TYRE_FIXED",
@@ -185564,7 +185602,7 @@
             "type": "Vehicle"
           },
           {
-            "name": "tyreIndex",
+            "name": "wheelIndex",
             "type": "int"
           }
         ],
@@ -185572,9 +185610,15 @@
         "confidence": "inferred-medium",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `wheelIndex` less than 0 or more than 7: a vehicle has eight wheels, and the game reads the wheel's bone from a table of eight without checking it.",
         "fully_documented": false,
         "docs_page": "docs/natives/VEHICLE.md",
-        "examples": []
+        "examples": [
+          {
+            "title": "Fix the car's front left tyre",
+            "lua": "Command.Register('fixtyre', function(player)\n    if not player then return end\n    local vehicle = Vehicle.Create('airbus', player:GetPosition())\n    player.Native.Vehicle.SET_VEHICLE_TYRE_FIXED(vehicle, 0)\nend)\n"
+          }
+        ]
       },
       {
         "id": "ref:native/SET_VEHICLE_UNDRIVEABLE",
@@ -191720,7 +191764,12 @@
         "refused": null,
         "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
-        "examples": []
+        "examples": [
+          {
+            "title": "Give the car a new random plate",
+            "lua": "-- The game makes a new random text for the plate; it is not the plate the car had before.\nCommand.Register('newplate', function(player)\n    if not player then return end\n    local vehicle = Vehicle.Create('airbus', player:GetPosition())\n    player.Native.Vehicle._RESET_VEHICLE_NUMBER_PLATE_TEXT(vehicle)\nend)\n"
+          }
+        ]
       },
       {
         "id": "ref:native/_RESET_WATER_GRID_CENTRE",
@@ -194400,7 +194449,7 @@
             "type": "Vehicle"
           },
           {
-            "name": "toggle",
+            "name": "canStart",
             "type": "BOOL"
           }
         ],
@@ -194410,7 +194459,12 @@
         "refused": null,
         "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
-        "examples": []
+        "examples": [
+          {
+            "title": "Keep the car's engine from starting",
+            "lua": "Command.Register('noengine', function(player)\n    if not player then return end\n    local vehicle = Vehicle.Create('airbus', player:GetPosition())\n    player.Native.Vehicle._SET_VEHICLE_CAN_START_ENGINE(vehicle, false)\nend)\n"
+          }
+        ]
       },
       {
         "id": "ref:native/_SET_VEHICLE_CAN_USE_TARGETING",

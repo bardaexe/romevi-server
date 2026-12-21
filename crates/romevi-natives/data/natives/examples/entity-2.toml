@@ -366,3 +366,17 @@ Command.Register('hide', function(player, args)
     player.Native.Entity.SET_ENTITY_VISIBLE(player, false)
 end)
 '''
+
+[["ref:native/_SET_ENTITY_FULLY_LOOTED"]]
+title = "Mark an object as fully looted in the player's game"
+lua = '''
+-- False undoes it: the entity can be looted again.
+local fn = InGameFunction(function(entity)
+    Native.Entity._SET_ENTITY_FULLY_LOOTED(entity, true)
+end)
+
+Player.OnSpawned(function(player)
+    local entity = Object.Create('prop_am_barrier_rope_01c', Vector3(-990.0, -2700.0, 20.0))
+    fn:Run(player, entity)
+end)
+'''

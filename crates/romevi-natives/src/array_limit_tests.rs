@@ -301,7 +301,9 @@ fn the_script_array_object_readers_are_refused() {
 /// Natives refused to resources only (flag `framework-only`): the framework calls them on its
 /// raw path with cells it lays out. `_ADD_WEAPON_OBJECT_COMPONENTS` reads a script array object
 /// through `components` (batch 46) and is how the framework puts components on weapon objects.
-const FRAMEWORK_ONLY: &[&str] = &["_ADD_WEAPON_OBJECT_COMPONENTS"];
+/// In table order. `_CREATE_MARKER` (batch 53): the game reads the type of the object in its
+/// buffer, so a zeroed one faults; the framework lays the object out itself.
+const FRAMEWORK_ONLY: &[&str] = &["_CREATE_MARKER", "_ADD_WEAPON_OBJECT_COMPONENTS"];
 
 #[test]
 fn a_framework_only_native_is_refused_to_resources_but_not_to_the_framework() {
@@ -417,5 +419,61 @@ fn a_cell_the_game_reads_through_takes_a_buffer_and_never_a_number() {
     }
     for name in READ_THROUGH_REFUSED {
         assert!(named(name).refusal().is_some(), "{name}");
+    }
+}
+
+/// Natives whose one buffer can only fault or be kept (batch 53, `docs/design/NATIVES-TRACED.md`).
+/// The game keeps the buffer's address as a script handle: the callback adders.
+const KEPT_BUFFER_REFUSED: &[&str] = &[
+    "_ADD_CONVERSATION_CALLBACK",
+    "_ADD_RADIO_EMITTER_STATE_CALLBACK",
+    "_ADD_RADIO_EMITTER_TOGGLE_CALLBACK",
+    "_ADD_RADIO_EMITTER_TUNE_CALLBACK",
+    "_ADD_RADIO_STATION_CALLBACK",
+    "_ADD_SCRIPTED_MUSIC_CALLBACK",
+    "_ADD_SCRIPTED_MUSIC_EVENT_CALLBACK",
+    "_REGISTER_ENTITY_EVENT_HANDLER",
+    "_REGISTER_ENTITY_EVENT_HANDLER_DEFERRED",
+    "_REGISTER_INTERACTION_CALLBACK",
+    "_REGISTER_TRACKED_CALLBACK",
+];
+
+/// The game reads the type of the object at the buffer's first cell with no null test: a zeroed
+/// buffer faults, and no resource value is an object.
+const OBJECT_TYPE_REFUSED: &[&str] = &[
+    "INVENTORY_COMPARE_GUIDS",
+    "_INVENTORY_ADD_ITEM_BY_GUID",
+    "_INVENTORY_COMMIT_BUY_AWARD",
+    "_INVENTORY_COMMIT_ITEMS",
+    "_INVENTORY_COMMIT_ITEM_CHANGE",
+    "_INVENTORY_COMMIT_ITEM_REQUEST",
+    "_INVENTORY_CONSUME_ITEM_REQUEST",
+    "_INVENTORY_CREATE_ITEM_COLLECTION_BY_REQUEST",
+    "_INVENTORY_MOVE_INVENTORY_ITEM",
+    "_INVENTORY_SELL_ITEM",
+    "_INVENTORY_SET_TRANSACTION_INFO",
+    "_INVENTORY_SPEND_ITEM",
+    "_INVENTORY_SWAP_INVENTORY_ITEM",
+    "_INVENTORY_UNEQUIP_ITEM",
+    "_INVENTORY_USE_STACKABLE_ITEM",
+    "_REGISTER_OBJECT",
+    "_GET_AREA_DATA_CUSTOM_STRUCT",
+    "_GET_AREA_DATA_STRUCT_FROM_ARRAY",
+    "_GET_FIXTURE_ROBBERY_INFO",
+    "_SET_FIXTURE_ROBBERY_INFO",
+    "_ADD_PLAYER_INTERACTIVE_FOCUS_AREA_ON_ENTITY",
+];
+
+#[test]
+fn a_native_that_keeps_its_buffer_or_reads_an_object_from_it_is_refused() {
+    let table = crate::table();
+    for name in KEPT_BUFFER_REFUSED.iter().chain(OBJECT_TYPE_REFUSED) {
+        let native = named(name);
+        assert!(native.denied, "{name}");
+        assert!(native.refusal().is_some(), "{name}");
+        assert!(native.framework_refusal().is_some(), "{name}");
+        let domain = crate::domain_name(native.namespace);
+        assert!(table.callable(&domain, name).is_err(), "{name}");
+        assert!(prepare(native, &plain_arguments(native)).is_err(), "{name}");
     }
 }

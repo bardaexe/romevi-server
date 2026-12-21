@@ -46,7 +46,7 @@ AC4EF8F92E5C040C		traced		bodyType:int,kit:Hash,b2:BOOL,wait:Any,waitSlot:int	de
 42E65B68B32C7387		traced		inOutEntity:Entity*	
 45F06CF45EEF51DA		traced		viewMode:int	
 4BEC7117B045331C		traced		ped:Ped,weaponHash:Hash	
-4DBA312A4981EA48		traced			
+4DBA312A4981EA48		traced		vehicle:Vehicle,washAmount:float	
 50DA6AD7E0691AF6		traced		vehicle:Vehicle,toggle:BOOL	
 5228E1BFB8B1B049		traced		toggle:BOOL	
 535078529427C5E3		traced		modelKey:Hash64	
@@ -597,7 +597,7 @@ FDC7DDEE3681F2DC		traced		inventoryId:int,guid:InventoryGuid*,p2:BOOL
 90507B02466E01E9		traced		item:Hash,p1:Any*,maxResults:int	deny
 2C0326487D05DB3C		traced			
 E6BD179ABD5D0CC5		traced			
-E4325CEB0D8AC296		traced			
+E4325CEB0D8AC296		traced			deny
 CAF09BEC02BE2E2B		traced		entity:Entity,p0:Any*	
 D802E54030D2C9F2		traced		key:Hash,outData:Any*,unused2:int	
 4023EC4D016F5443		traced		key:Hash,outData:Any*,unused2:int	
@@ -773,7 +773,7 @@ B83742EA063E97EC		traced
 6472FA69490402F8		traced		object:Object,p0:BOOL,p1:BOOL	
 1FCA5ECCE9C1DAD2		traced		coords:Vector3,xPos:float,offset:Vector3	
 9CF4DA51AF6643AA		traced			
-B633BC1D754048F3		traced			
+B633BC1D754048F3		traced		object:Object,includeNotSetUp:BOOL	
 77C1B37ED58F4517		traced		entity:Entity,startCoords:Vector3,endCoords:Vector3,width:float,debug:BOOL,includeZ:BOOL	
 0E606D855241B7F6		traced			
 91D6BFDC6D5104A0		traced			
@@ -1889,7 +1889,7 @@ E5F7625EAC31B93F				prompt:int,toggle:BOOL
 F2EDD71C5A9AE9B1					
 AF04EFE13F20E9E6				ped:Ped	
 7A3440DE25F038B4				interior:int,entitySetName:Hash	
-3478D513180FEE2F				collection:int,ref1:Any*	
+3478D513180FEE2F				collection:int,ref1:Any*	deny
 816B3FF0E9A2B799				inventoryId:int,guid:InventoryGuid*,b2:BOOL	
 5D62B2105F6B4819					
 82CBE33BD59EF411					
@@ -2212,7 +2212,7 @@ AC4B03AA1BBE659C				vehicle:Vehicle
 14E9193CDDCCA2CF					
 A6F8F9EADD35F464					
 7A7FC329F4A12926					
-0522993D57192214					
+0522993D57192214		traced		vehicle:Vehicle,wheelIndex:int,completely:BOOL	
 8153E3B13D5ED0D2					
 D1B461FC37233075				vehicle:Vehicle,ref1:int*	
 3F617F44825B0699					
@@ -2287,7 +2287,7 @@ BF8DB1700AE93DC1				vehicle:Vehicle,toggle:BOOL
 175210AED6D16017				vehicle:Vehicle,position:float	
 B355AA74DF65D1B5				vehicle:Vehicle,unused2:int,unused3:int	
 9D56A17DE82BD0C7				vehicle:Vehicle,speed:float	
-E96DF8FD94B93678					
+E96DF8FD94B93678				vehicle:Vehicle,wheelIndex:int	
 45EDAF98C943DDED				vehicle:Vehicle,toggle:BOOL	
 F912E34CC5C474BD				vehicle:Vehicle,toggle:BOOL	
 8FB505306D7A104C					
@@ -2329,18 +2329,18 @@ C4B8BF0E06733F78		traced		nameHash:Hash,unused1:BOOL
 BC148C5D06C16D55		traced		i0:int,i1:int,value:int	
 F03D6B0B7AB5351B		traced		i0:int,i1:int,data:Any*	deny
 ED6B56790E9B61F3		traced		i0:int,i1:int,value:int	
-44B99A791D87CAFE		traced		conversationId:int,callback:Any*	
+44B99A791D87CAFE		traced		conversationId:int,callback:Any*	deny
 6AF65AE9540919BE		traced		entity:Entity,flag:int,toggle:BOOL	
 BF04DDD5E14CFA08		traced		entity:Entity,setting:int,toggle:BOOL	
 EC9C32E731043EA8		traced		entity:Entity,ref1:Any*,i2:int	
 4ADBA08B32C26691		traced		entity:Entity,i1:int,entity2:Entity	
-11D6D35159CBF789		traced		entity:Entity,callback:Any*	
-162F83ECA6218A46		traced		entity:Entity,callback:Any*	
-0EBE4BD680AD8903		traced		entity:Entity,callback:Any*	
-091882DE52B6EA54		traced		callback:Any*	
+11D6D35159CBF789		traced		entity:Entity,callback:Any*	deny
+162F83ECA6218A46		traced		entity:Entity,callback:Any*	deny
+0EBE4BD680AD8903		traced		entity:Entity,callback:Any*	deny
+091882DE52B6EA54		traced		callback:Any*	deny
 B48309D0B2155BB0		traced		radioStation:int,trackList:int,b2:BOOL,b3:BOOL	
-363FB0C93D3B5E5D		traced		i0:int,callback:Any*	
-FDA0BC869A81E87B		traced		emitter:int,callback:Any*	
+363FB0C93D3B5E5D		traced		i0:int,callback:Any*	deny
+FDA0BC869A81E87B		traced		emitter:int,callback:Any*	deny
 8E9AFE80626AEE27		traced		entity:Entity,vehicleModel:Hash,targetEntity:Entity,i3:int,i4:int,i5:int	
 FCBF9A1833FF0D29		traced		entity:Entity,audioSettings:Hash,b2:BOOL	
 4AE59B3EDA5FC337		traced			
@@ -2685,7 +2685,7 @@ B1C45259EB284998		traced		collectable:int
 C4D52EF90A2440C4		traced		group:Hash,collectable:int	
 74EC2C525D399F5C		traced		object:Any*	
 EB1A870A7237E037		traced		objectId:int	
-A6F162820AC173A1		traced		i0:int,object:Any*	
+A6F162820AC173A1		traced		i0:int,object:Any*	deny
 81C0D8996594720F		traced		callback:Hash64	
 FC60D4FAC8B8742B		traced		callback:Hash64	
 0621945AFE1CE937		traced		source:Hash	
@@ -2829,9 +2829,9 @@ D336C4798690C1D2		traced		entity:Entity,boneIndex:int
 FBAFD3343AD46B39		traced		entity:Entity,b1:BOOL	
 FB52909D66F4178B		traced		entity:Entity,toggle:BOOL	
 D53C9847DDA58665		traced		entity:Entity,slot:Hash,outEntity:Any*	
-51ABEE187023A594		traced		entity:Entity,event:int,handler:Any*	
-47AD80BB81FD40B6		traced		entity:Entity,event:int,handler:Any*	
-F6EC0E721D91F1EA		traced		entity:Entity,callback:Any*	
+51ABEE187023A594		traced		entity:Entity,event:int,handler:Any*	deny
+47AD80BB81FD40B6		traced		entity:Entity,event:int,handler:Any*	deny
+F6EC0E721D91F1EA		traced		entity:Entity,callback:Any*	deny
 588B18CEA936D6EB		traced		entity:Entity	
 E7140EE413B80B9F		traced			
 1F0EAFD4F24BE2A6		traced		entity:Entity	
@@ -3177,16 +3177,16 @@ F67692D39CA33C5A		traced
 63D7BB8E3FF9C42E		traced		inventoryId:int,guid:InventoryGuid*,ref2:Any*	deny
 FDF92E7C584EED5A		traced			
 E349AAF564B186C4		traced			
-89A26B655BE4EE2C		traced		inventoryId:int,guid:Any*	
+89A26B655BE4EE2C		traced		inventoryId:int,guid:Any*	deny
 0F6ED769F4BE5742		traced		collection:int	
 35495A6A573B5D01		traced		object:Object	
 3BA6786D32DAC86E		traced		vehicle:Vehicle	
-805257DB900F3DE4		traced		inventoryId:int,ref1:Any*	
-33A0BCDC3D828DE9		traced		inventoryId:int,ref1:Any*	
-FE42D314AE5BFD32		traced		inventoryId:int,ref1:Any*	
-C9EDCC5CD8AED9FD		traced		inventoryId:int,ref1:Any*	
-D164F9540BA81328		traced		inventoryId:int,ref1:Any*	
-01E80CB455F4D57A		traced		inventoryId:int,ref1:Any*	
+805257DB900F3DE4		traced		inventoryId:int,ref1:Any*	deny
+33A0BCDC3D828DE9		traced		inventoryId:int,ref1:Any*	deny
+FE42D314AE5BFD32		traced		inventoryId:int,ref1:Any*	deny
+C9EDCC5CD8AED9FD		traced		inventoryId:int,ref1:Any*	deny
+D164F9540BA81328		traced		inventoryId:int,ref1:Any*	deny
+01E80CB455F4D57A		traced		inventoryId:int,ref1:Any*	deny
 63DA4F4BDF9233AA		traced		inventoryId:int,i1:int,slotId:int	
 9BD7612F1564857B		traced		collection:int	
 1CBF7518D855D957		traced		inventoryId:int,slotId:int,outGuid:Any*	
@@ -3217,16 +3217,16 @@ DD3CEDB4D0457EDD		traced		inventoryId:int
 DFD713058BEEB473		traced		inventoryId:int	
 DF7F8024FCA558F1		traced		inventoryId:int,guid:InventoryGuid*	
 54BBBDF3456E23C5		traced		listener:int	
-6B17F62D4AAF7658		traced		inventoryId:int,ref1:Any*	
+6B17F62D4AAF7658		traced		inventoryId:int,ref1:Any*	deny
 BDAD82FDFA0F51C5		traced		listener:int	
-BA84388F35C64927		traced		inventoryId:int,ref1:Any*	
+BA84388F35C64927		traced		inventoryId:int,ref1:Any*	deny
 CF585BE8C3E5AD49		traced		inventoryId:int,i1:int,callback:Any*	
-B48FBC6D23CF4507		traced		inventoryId:int,i1:int,info:Any*	
+B48FBC6D23CF4507		traced		inventoryId:int,i1:int,info:Any*	deny
 DBEAF62AAB3C57DD		traced		collection:int,info:Any*	deny
 7974A009B6EC32E0		traced			
-C18C6FA3D796192A		traced		inventoryId:int,ref1:Any*	
-14CF9C31606769B5		traced		inventoryId:int,ref1:Any*	
-57630A15EAAA0AC4		traced		inventoryId:int,ref1:Any*	
+C18C6FA3D796192A		traced		inventoryId:int,ref1:Any*	deny
+14CF9C31606769B5		traced		inventoryId:int,ref1:Any*	deny
+57630A15EAAA0AC4		traced		inventoryId:int,ref1:Any*	deny
 DB7F6CAE1493F80E		traced		inventoryId:int,any1:Any*	
 C64DB284D4D105EB		traced		inventoryId:int	
 D7510256C5C1AE15		traced		inventoryId:int,guid:InventoryGuid*	
@@ -3489,10 +3489,10 @@ D27A19DCD53DA5DB		traced
 2A61DAEA1893CA35		traced		i0:int,i1:int,outValues:Any*	deny
 53367505DC197C72		traced		area:int	
 08A5D54B45F63C56		traced		area:int,key:int,outValue:BOOL*	
-DFE36C8616E5495D		traced		area:int,key:int,outValue:Any*	
+DFE36C8616E5495D		traced		area:int,key:int,outValue:Any*	deny
 81EB895A8F9063D0		traced		area:int,key:int,outValue:Any*	
 E147135ADF6A01CF		traced		area:int,key:int,outValue:int*	
-E519187503FADA24		traced		area:int,key:int,index:int,outValue:Any*	
+E519187503FADA24		traced		area:int,key:int,index:int,outValue:Any*	deny
 74D8C81302912328		traced		area:int,key:int,outValue:Vector3*	
 43D99B6876AB6B17		traced		ped:Ped	
 8292BC7DDD7DFB5C		traced		location:int,i1:int	
@@ -4694,7 +4694,7 @@ CD4EDA6803090AFB		traced		interactionGroup:int,flag:Hash
 A484B343073ABC02		traced		interactionGroup:int,option:Hash	
 48226A6B6C29437C		traced		interaction:int,flag:Hash	
 B7A6FCE3C95BF442		traced		player:int,coords:Vector3,hash2:Hash,unused4:int,unused5:Any*,vec5:Vector3,entity:Entity,i7:int,f8:float	
-53B7109E57A7520A		traced		player:int,entity:Entity,hash2:Hash,unused4:Any*,unused5:Any*,b5:BOOL,vec6:Vector3,entity2:Entity,i8:int,f9:float,vec10:Vector3	
+53B7109E57A7520A		traced		player:int,entity:Entity,hash2:Hash,unused4:Any*,unused5:Any*,b5:BOOL,vec6:Vector3,entity2:Entity,i8:int,f9:float,vec10:Vector3	deny
 1F402CF6851761F3		traced		player:int,coords:Vector3,hash2:Hash,unused4:int,unused5:Any*,vec5:Vector3,entity:Entity,i7:int,f8:float	
 1C4C804DE367770C		traced		player:int,entity:Entity,hash2:Hash,unused4:int,unused5:Any*,b5:BOOL,vec6:Vector3,entity2:Entity,i8:int,f9:float,vec10:Vector3	
 B2320252A44A6C95		traced		player:int,coords:Vector3,i2:int,vec3:Vector3,entity:Entity,i5:int,f6:float	
@@ -4911,7 +4911,7 @@ D3CF049D2B06083D		traced		unused0:int,unused1:int,unused2:int,unused3:int,unused
 738CECCD5D3E098C		traced		interaction:int,callback:Any*	
 5223E33416987939		traced		interaction:int,callback:Any*	
 80354D9FD1E3C19F		traced		i0:int,coords:Vector3,entity:Entity,vec3:Vector3,b4:BOOL,b5:BOOL,i6:int,b7:BOOL	
-1B4FFB599E891ED5		traced		i0:int,i1:int,callback:Any*	
+1B4FFB599E891ED5		traced		i0:int,i1:int,callback:Any*	deny
 AA91E3E128F036AA		traced			
 EE97F74570FB187B		traced			
 0E602F844822A017		traced		any0:Any*	
@@ -5206,7 +5206,7 @@ EF59D745E01C1081		traced		robberySite:Hash,b1:BOOL,b2:BOOL,b3:BOOL
 969E32AABA75C352		traced		i0:int,i1:int,i2:int,entity:Entity,any4:Hash64	
 6A1E5D2F30F2398B		traced			
 42781B0042461BAD		traced		object:Object,outInfo:Any*	
-E4F7CE1717B715B2		traced		hash0:Hash,i1:int,outInfo:Any*	
+E4F7CE1717B715B2		traced		hash0:Hash,i1:int,outInfo:Any*	deny
 28615A54F6695440		traced		i0:int,any1:Hash64	
 31A680B23ADA811A		traced		robberySite:Hash,outInfo:Any*	
 FDE509DAE3D96C66		traced		entity:Entity	
@@ -5493,7 +5493,7 @@ F1D3C794F879B039		traced		coords:Vector3,i1:int
 C23D59A3EE379366		traced		toggle:BOOL	
 A53751F6BC7AAB90		traced		toggle:BOOL	
 D987FDDB1BFED843		traced		object:Object,ref1:Any*	
-2E10519A07E5E22B		traced			
+2E10519A07E5E22B		traced			deny
 03E1D92B25423A35		traced		toggle:BOOL	
 D15286CB50E94803		traced		ped:Ped	
 288922A148E0F895		traced		coords:Vector3,heading:float	
@@ -6060,7 +6060,7 @@ E6589CA2122D5D42		traced		vehicle:Vehicle,toggle:BOOL
 2EC822AA99C53D68		traced		vehicle:Vehicle,joint:int,toggle:BOOL	
 1AE2DB228675D0A9		traced		vehicle:Vehicle,toggle:BOOL	
 644FAD83099BCA80		traced		vehicle:Vehicle,toggle:BOOL	
-04EAE2A0D72C38BF		traced		vehicle:Vehicle,toggle:BOOL	
+04EAE2A0D72C38BF		traced		vehicle:Vehicle,canStart:BOOL	
 50A8695BA4DD157D		traced		vehicle:Vehicle,toggle:BOOL	
 7B82813A5F4CB43F		traced		vehicle:Vehicle,toggle:BOOL	
 09BC1070B32D8BD9		traced		vehicle:Vehicle,toggle:BOOL	
@@ -6573,7 +6573,7 @@ B1BB46ECEA2C5862				ped:Ped,args:Any*	-
 A64EB6AE4C2C9799				blackboard:Any*,callback:Any*	
 9204CFC4E4C4BC4B				any0:Any*	
 9D27516D9F8BE4F7				any0:Any*	
-3EE3A8EDB00C611A				any0:Any*	
+3EE3A8EDB00C611A				any0:Any*	framework-only
 42233A4468AF2D55				any0:Any*,i1:int	
 0F8F552D681885A3				any0:Any*,i1:int	
 49FA947272EDF6CF				any0:Any*	
@@ -6640,3 +6640,4 @@ D6970931B37304B3				i0:int,any1:Any*,i2:int	deny
 C2195EB4C8D8B319				i0:int,any1:int*	
 635B9DBEC306DF1D					deny
 57CD9BE02CC675FC					deny
+7EBEF0D1E7E88C8D		traced		vehicle:Vehicle,wheelIndex:int,onRim:BOOL,damage:float	

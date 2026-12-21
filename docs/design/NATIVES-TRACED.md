@@ -2829,6 +2829,105 @@ the game keeps the address (callbacks, listeners, registered objects) the call's
 once the call ends; where the cell is an object (`_SUBMIT_SCRIPT_EVENT_TO_THREAD`) a zeroed buffer
 faults. Each needs reading.
 
+### Batch 53: buffers the game keeps, objects it reads from a buffer
+
+Batch 52's lead: `Any*` cells the game treats as an object reference. ROME VI gives every pointer
+cell a zeroed scratch buffer that is gone once the call returns, so a native that keeps the
+address, or reads an object's type from the buffer's first cell, faults (at once or later).
+
+Tool: `verify_refs.py` (`plans/natives-documentation-tools`) is `verify_outs.py` that also follows
+the pointer through the address of the stack slot the game's write barrier spills it to
+(`mov [rsp+X], ptr`, `lea rdx, [rsp+X]`, callee `mov r, [rdx]`), reports stores of it into
+memory (`keep`) and an 8-byte load of the buffer's first cell followed by a dereference of that
+value with no `test` between (`header`). Run over all 634 callable `Any*` cells (depth 6): 43
+`header` hits after dropping the handlers' error stubs (`mov [rax], rcx` of the native hash).
+
+**Kept as a script handle (11, refused).** The script handle allocator `+0x196F390` stores its
+`rdx` in the thread's handle table (`lock cmpxchg [r8+0x1608]`, a GC root). The cell's own pointer
+arrives in `rdx` there (traced, depth 8) for `_ADD_CONVERSATION_CALLBACK`,
+`_ADD_RADIO_STATION_CALLBACK`, `_ADD_SCRIPTED_MUSIC_CALLBACK`, `_ADD_SCRIPTED_MUSIC_EVENT_CALLBACK`
+(each through `+0x48625D0`, `+0x48624F0`), `_REGISTER_ENTITY_EVENT_HANDLER` and its `_DEFERRED`
+form (through `+0x37D3EF0`), `_REGISTER_INTERACTION_CALLBACK` (`+0x37FF820`) and
+`_REGISTER_TRACKED_CALLBACK`. The three `_ADD_RADIO_EMITTER_` callback natives
+(`STATE`/`TOGGLE`/`TUNE`) reach the same `+0x245FF20` -> `+0x48625D0` -> `+0x48624F0` ->
+`+0x196F390` chain with the cell spilled and handed on by address (`+0x4C10510`:
+`mov [rsp+0x28], rdx`, `lea r8, [rsp+0x28]`); the tracer lost it at a conditional copy, so these
+three are refused by the shared chain, not by a full trace.
+
+**An object's type read from the buffer (21, refused).** Each loads the buffer's first cell (an
+object's type pointer in a real call) and reads through it with no null test; the zeroed buffer
+makes that address 0:
+
+| Natives | First cell loaded -> read | Reads |
+|---|---|---|
+| `INVENTORY_COMPARE_GUIDS` | `+0x3EAC866` -> `+0x3EAC873` | `[type+0x10]` = `0xD21B3990DF027728` |
+| `_INVENTORY_ADD_ITEM_BY_GUID` | `+0x3EAE9E8` -> `+0x3EAE9F5` | same type |
+| `_INVENTORY_COMMIT_BUY_AWARD`, `_COMMIT_ITEMS`, `_COMMIT_ITEM_CHANGE`, `_COMMIT_ITEM_REQUEST` | `+0x3EADF9F`, `+0x3EADC00`, `+0x3EADE5F`, `+0x3EADD1F` | `[type+0x10]`, one type hash each |
+| `_INVENTORY_CONSUME_ITEM_REQUEST`, `_CREATE_ITEM_COLLECTION_BY_REQUEST`, `_MOVE_INVENTORY_ITEM`, `_SELL_ITEM` | `+0x3EABFEC`, `+0x3EABEEC`, `+0x3EA6660`, `+0x3EA64CF` | same pattern |
+| `_INVENTORY_SET_TRANSACTION_INFO`, `_SPEND_ITEM`, `_SWAP_INVENTORY_ITEM`, `_UNEQUIP_ITEM`, `_USE_STACKABLE_ITEM` | `+0x3EA600B`, `+0x3EA582F`, `+0x3EA5720`, `+0x3EA4C76`, `+0x3EA4A7D` | same pattern |
+| `_REGISTER_OBJECT` | `+0x59D4370` -> `+0x59D4373` | `[type+0x18]` (after the container lookup succeeds) |
+| `_GET_AREA_DATA_CUSTOM_STRUCT`, `_GET_AREA_DATA_STRUCT_FROM_ARRAY` | `+0x3C1FAB0`, `+0x3C1F0D0` | `[type+0x18]`, a switch on struct type hashes |
+| `_GET_FIXTURE_ROBBERY_INFO`, `_SET_FIXTURE_ROBBERY_INFO` | `+0x190FD35`, `+0x446B569` | `[type+0x18]` once any fixture is registered |
+| `_ADD_PLAYER_INTERACTIVE_FOCUS_AREA_ON_ENTITY` (`unused4`) | `+0x451AB8A` -> `+0x451AB90` | `[class+0x70]` once the entity is found |
+
+The inventory checks only that the buffer's address is not null (`test rcx, rcx`), never its
+first cell. These could become callable with a class layout like the script area shapes'
+(`at8,in70,class...` in `structs.toml`), once the classes behind each type hash are read; until
+then nothing a resource passes is an object. `_ADD_PLAYER_INTERACTIVE_FOCUS_AREA_ON_ENTITY.unused4`
+is used, despite its name.
+
+**Framework only: `_CREATE_MARKER`.** It reads `[[buffer]+0x10]` (`+0x29EB283` -> `+0x29EB286`),
+so a resource's zeroed buffer faults. The framework lays the marker object out itself on its raw
+path (`romevi-client` `world/marks/game.rs`) and gives resources the markers API.
+
+**Not refused, checked:** the class layouts (`ATTACH_ENTITY_TO_ENTITY_PHYSICALLY.p18`,
+`_CONSTRAIN_ENTITY_TO_ENTITY.any1`, `_CREATE_SCRIPT_AREA` / `_SET_SCRIPT_AREA_SHAPE.shape`: ROME VI
+writes the first cell); 17 cells where the game first stores a new array into the buffer, then
+reads it (the item database `outData` cells, the crime lists, the scenario point lists,
+`_GET_DETECTED_ENTITIES`, `_GET_LIST_OF_ONLINE_ITEMS`, `GET_PED_NEARBY_PEDS`/`_VEHICLES`).
+
+**Lead (not done): other kept addresses.** `verify_refs.py` finds a store of the pointer into
+memory for 68 more cells (`keep` lines of `b52/heap-refs.txt` and `b52/anyptr-refs.txt`; one,
+`_ADD_PLAYER_INTERACTIVE_FOCUS_AREA_ON_ENTITY.unused5`, in a native refused above, and four are
+compares it counts as stores): `_SET_RUNNING_SCRIPT_CALLBACK`
+into a global (`+0x1E0FE5F`), the `_REGISTER_ON_DOOR_` callbacks, `_REGISTER_INTERACTION_ON_`,
+`_UNREGISTER_INTERACTION_` and `_REGISTER_PERSCHAR_OUTFIT_` callbacks, the tag scope callbacks and
+others. Many may be stores into a stack block the callee reads; each needs reading.
+
+### Batch 54: rows from the vehicle and world sync plans
+
+The suggestions other agents left for this table (`VEHICLE-AND-ENTITY-SYNC-PLAN.md` section 7,
+`WORLD-SYNC-ADDITIONS-PLAN.md` section 8), each checked again here where it changes a call.
+
+- **`IS_VEHICLE_TYRE_BURST`, `SET_VEHICLE_TYRE_BURST`, `SET_VEHICLE_TYRE_FIXED`: `wheelIndex` held to
+  0 to 7.** The wheel is taken as a byte (`movzx ecx, sil`, `+0x4AA6BD9`) and indexes the
+  eight-entry table of wheel bone ids at `+0x66CEA50` (`+0x4AA6BDD` for the burst test; the
+  setters' workers read the same table at `+0x4A9BE67` and `+0x4A9BDC0`) with no compare: 8 to
+  11 read the window bones that follow at `+0x66CEA70` (the windows' table, batch 39) and 12 to
+  255 the constants after it; the bone id found goes to the bone lookup.
+  The test is true when the tyre's health is below `1000.0`, or with `completely` when it is 0
+  (`+0x4AA6C04`..`+0x4AA6C22`). The first two are `traced` now; all three name the wheel
+  `wheelIndex` (was `wheelID`, `wheelIndex`, `tyreIndex`).
+- **`SET_VEHICLE_DIRT_LEVEL`: `dirtLevel` held to 0.0 to 1.0.** `+0x5E8B733` returns without doing
+  anything for a value below 0.0 or above `1.0` (the constant at `+0x5FC6ED8`); a resource now gets
+  an error naming the range instead of nothing.
+- **Names:** `WASH_DECALS_FROM_VEHICLE.p1` -> `washAmount` (subtracted from each decal's strength,
+  floor 0, `+0x39DF3A7`); `_SET_VEHICLE_CAN_START_ENGINE.toggle` -> `canStart` (bit 0 of the
+  component's `+0x10` is set to its opposite, `+0x4A9E7C0`); `HAS_OBJECT_BEEN_BROKEN.p1` ->
+  `includeNotSetUp` (with it true the test is also true while bit 0 of `+0x34` is clear,
+  `+0x4C1EBB2`; the name is inferred from that test).
+- **Notes, as examples:** `_RESET_VEHICLE_NUMBER_PLATE_TEXT` makes a new random text at the look
+  component's `+0x508`; `IS_VEHICLE_WINDOW_INTACT` is false for a window the model lacks
+  (`+0x4EC045C`); `SET_VEHICLE_DOOR_BROKEN` takes door types `0x707F` only and does nothing to a
+  door already broken off (`+0x4A9E090`); `_SET_ENTITY_FULLY_LOOTED` with false undoes it
+  (`+0x5DAAA26`).
+- **Not applied:** `BE5AA4907B9D41DC` (`NETWORK_USE_LOGARITHMIC_BLENDING_THIS_FRAME`, alias
+  `BREAK_ALL_OBJECT_FRAGMENT_BONES`): the plan proposes the alias as its name in `OBJECT`. The
+  worker it names (`+0x4C1D0B0`, the object's fragment instance, tail call `+0x2696E20`) supports
+  the alias, but the table takes a native's namespace from its sources only (no `traced.tsv`
+  column), and moving it changes the domain resources call it under; left for a batch that adds
+  namespace corrections.
+
 ## Pool handles
 
 Static reading of build 1.0.2.1 (the pool scan of 2026-12-20). Not yet confirmed in the game:

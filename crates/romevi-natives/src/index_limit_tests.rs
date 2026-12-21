@@ -254,6 +254,9 @@ const HELD: &[(&str, &str, Option<f64>, Option<f64>)] = &[
         Some(0.0),
         Some(11.0),
     ),
+    ("IS_VEHICLE_TYRE_BURST", "wheelIndex", Some(0.0), Some(7.0)),
+    ("SET_VEHICLE_TYRE_BURST", "wheelIndex", Some(0.0), Some(7.0)),
+    ("SET_VEHICLE_TYRE_FIXED", "wheelIndex", Some(0.0), Some(7.0)),
     ("GET_CURRENT_PED_WEAPON", "attachPoint", None, Some(63.0)),
     (
         "GET_CURRENT_PED_WEAPON_ENTITY_INDEX",
@@ -424,4 +427,19 @@ fn the_reference_note_names_every_limited_parameter() {
     ] {
         assert!(note.contains(part), "{note}");
     }
+}
+
+#[test]
+fn a_dirt_level_is_held_to_what_the_game_takes() {
+    // `+0x5E8B733` ignores a level below 0.0 or above 1.0 (batch 54).
+    let native = named("SET_VEHICLE_DIRT_LEVEL");
+    assert_eq!(native.parameters[1].name, "dirtLevel");
+    for kept in [0.0, 0.5, 1.0] {
+        assert!(prepare(native, &given(native, 1, kept)).is_ok(), "{kept}");
+    }
+    for past in [-0.5, 1.5, 15.0] {
+        let error = prepare(native, &given(native, 1, past)).unwrap_err();
+        assert!(error.contains("may not be"), "{past}: {error}");
+    }
+    assert!(native.limit_note().unwrap().contains("`dirtLevel`"));
 }
