@@ -3269,6 +3269,9 @@ src/phone/text.rs: const OURS_MOST: usize = 256
 src/phone/text.rs: const OURS_TABLE: u64 = 0xFFFF_FFFE_A5B6_7FD4
 src/phone/text.rs: const VTABLE_SLOTS: usize = 6
 src/phone/text.rs: const WORDS_SLOT: usize = 1
+src/phone_model.rs: 0xE29260
+src/phone_model.rs: const PICK: Code = Code { name: "the phone model picker", rva: 0xE2_9260, bytes: "56 57 48 83 EC 38 48 89 D7", }
+src/phone_model.rs: const MOVED: usize = 6
 src/pose/bones.rs: const STEPS_TO_KNOW: usize = 60
 src/pose/bones.rs: const BASE_BONES: usize = 4
 src/pose/bones.rs: const MOST_WATCHED: usize = 64

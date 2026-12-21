@@ -21,6 +21,7 @@ pub mod map;
 pub mod natives;
 pub mod outfit;
 pub mod phone;
+pub mod phone_model;
 pub mod pose;
 pub mod probe;
 pub mod prompts;

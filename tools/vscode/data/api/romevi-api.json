@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "25",
+  "protocol": "26",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -28,7 +28,7 @@
     "convars": 85,
     "globals": 2,
     "manifest": 12,
-    "members": 604,
+    "members": 607,
     "natives": 6829,
     "page": 4,
     "principals": 7,
@@ -10149,7 +10149,35 @@
       "call": null,
       "operators": [],
       "properties": [],
-      "functions": [],
+      "functions": [
+        {
+          "id": "ref:function/Phone.GetModels",
+          "name": "GetModels",
+          "sides": [
+            "server"
+          ],
+          "summary": "The phones the game gives players, by their model keys: what `phone:SetModel` takes.",
+          "description": "Five phones, the same list on every server of this game build. In this order they look blue-grey,\nblack with a home button, all screen with a camera hole, black and silver, and long and thin (the\nlooks still need checking in the game).",
+          "params": [],
+          "returns": [
+            {
+              "type": "integer[]",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "List the game's phones",
+              "lua": "for i, model in ipairs(Phone.GetModels()) do\n    print(i, string.format('0x%016x', model))\nend\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/phone.api.toml"
+        }
+      ],
       "methods": [],
       "hooks": [
         {
@@ -16393,6 +16421,74 @@
             {
               "title": "Grey out the taxi app",
               "lua": "Player.OnSpawned(function(player)\n    player.Phone:SetAppEnabled('taxi', false)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/phone.api.toml"
+        },
+        {
+          "id": "ref:method/PlayerPhone:SetModel",
+          "name": "SetModel",
+          "sides": [
+            "server"
+          ],
+          "summary": "The phone this player takes out, kept by the server and shown to everyone; nil lets the game pick again.",
+          "description": "Without it, the game gives the player one of its phones and may pick another each time it comes\nout. With it, the player's game always gives them this one, and every other player sees the same\nphone in their hand. The server keeps it while the player is here; it goes back to the game's pick\nwhen this resource stops or another resource sets another. Raises when the model is not one of\n`Phone.GetModels()`.",
+          "params": [
+            {
+              "name": "model",
+              "type": "integer",
+              "optional": true,
+              "variadic": false,
+              "doc": "One of `Phone.GetModels()`."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Give every player the same phone when they spawn",
+              "lua": "local SILVER = Phone.GetModels()[4]\n\nPlayer.OnSpawned(function(player)\n    player.Phone:SetModel(SILVER)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/phone.api.toml"
+        },
+        {
+          "id": "ref:method/PlayerPhone:GetModel",
+          "name": "GetModel",
+          "sides": [
+            "server"
+          ],
+          "summary": "The phone the server keeps for this player; nil when the game picks it.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "integer?",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Tell a player whether the server keeps their phone",
+              "lua": "Command.Register('myphone', function(player)\n    if not player then return end\n    local model = player.Phone:GetModel()\n    player:Notify(model and string.format('Your phone: 0x%016x', model) or 'The game picks your phone.')\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/phone.api.toml"

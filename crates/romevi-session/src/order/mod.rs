@@ -21,9 +21,9 @@ mod tests;
 pub use crate::radio::Station;
 pub use bodies::{
     Animation, Appearances, Armour, Become, BlastRefused, Cause, Claim, Damage, Explosion, Fire,
-    FlightRecord, GiveWeapon, InteriorSet, LookPreview, Looks, PassThrough, Pickup, Projectile,
-    Proposal, Refused, Relationships, Seat, SeatOrder, Spawn, SpawnHeld, SpawnTaken, Spawned,
-    StreetAnswer, Streets, Teleport, VehicleLooks, WeaponAttachments,
+    FlightRecord, GiveWeapon, InteriorSet, LookPreview, Looks, PassThrough, PhoneModels, Pickup,
+    Projectile, Proposal, Refused, Relationships, Seat, SeatOrder, Spawn, SpawnHeld, SpawnTaken,
+    Spawned, StreetAnswer, Streets, Teleport, VehicleLooks, WeaponAttachments,
 };
 pub use marks::{BlipDrop, BlipMove, BlipPut, MarkerDrop, MarkerPut, MarksClear};
 pub use names::*;
@@ -122,4 +122,7 @@ pub enum Order {
     WeaponAttachments(WeaponAttachments),
     /// Whether a resource holds this player's spawn (protocol 24): when it changes.
     SpawnHeld(SpawnHeld),
+    /// The phone each player takes out (protocol 26): every player's when the game says what
+    /// its phone can do, one player's when it changes or the player leaves.
+    PhoneModels(PhoneModels),
 }

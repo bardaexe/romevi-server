@@ -9,10 +9,12 @@
 //! ([`romevi_game::phone::apply`]); a picture (`phonePicture`) goes into the game's picture store
 //! one a frame, so no frame is long. Once a session the game says what its phone can do
 //! (`phone.support`); it reports how the player holds the phone when that changes
-//! (`phone.state`) and what they did in it (`phone.event`).
+//! (`phone.state`) and what they did in it (`phone.event`). The phone the server keeps for the
+//! player (`phoneModels`) is pinned in the game ([`model`]).
 
 mod convert;
 mod diagnostic;
+pub(crate) mod model;
 #[cfg(test)]
 mod tests;
 

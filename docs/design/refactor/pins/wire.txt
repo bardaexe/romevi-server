@@ -56,6 +56,7 @@ packet.to_client.order.interiorSet	{"t":"order","order":"interiorSet","at":[-990
 packet.to_client.order.station	{"t":"order","order":"station","name":"Night Drive","url":"https://radio.example.com/live.ogg"}
 packet.to_client.order.passThrough	{"t":"order","order":"passThrough","everyone":false,"players":[2,5]}
 packet.to_client.order.weaponAttachments	{"t":"order","order":"weaponAttachments","players":[[3,1574299245,[257,514]],[4,1574299245,[]]]}
+packet.to_client.order.phoneModels	{"t":"order","order":"phoneModels","players":[[3,2882030697859619060],[4,0]]}
 packet.to_server.nui_callback	{"t":"nui.callback","resource":"hud","name":"close","id":8,"body":{"why":"done"}}
 packet.to_server.nui_released	{"t":"nui.released","resource":"hud"}
 packet.to_server.native_result	{"t":"native.result","id":3,"error":"refused","results":[1,[1.5,2.0,3.0]]}
@@ -113,7 +114,7 @@ body_pose.down	010109000000000103000000f2615e70050078563412e11000001f00400020007
 datagram.voice	0200090000000001010203
 datagram.voice_near	02010900000000010300000000000000000000f04164010203
 datagram.voice_channel	02010900000000010300000000000000010000000064010203
-protocol.version	25
+protocol.version	26
 limit.frame	8192
 limit.roster	98382
 limit.players	floor 1 ceiling 2048 default 8
@@ -149,6 +150,6 @@ control.error.story	ERROR story
 error.message.story	Your game did not leave the story for free roam. Restart it from the launcher.
 control.error.identity	ERROR identity
 error.message.identity	This server's identity does not match what the ROME VI portal lists. You were not connected. Try again in a minute; if it stays, tell the server's owner.
-discovery.info	eyJuYW1lIjoiTXkgUk9NRSBWSSBzZXJ2ZXIiLCJwcm90b2NvbCI6IjI1IiwibW9kZSI6ImZyZWUtcm9hbSIsInBsYXllcnMiOjMsImNhcGFjaXR5Ijo4LCJwYXNzd29yZCI6ZmFsc2UsInNpZ25faW4iOnRydWUsImxhdW5jaGVyIjp0cnVlLCJwdWJsaWNfa2V5IjoiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYiIsImlkIjoiMGY4ZTFhMmItM2M0ZC00ZTVmLThhOWItMGMxZDJlM2Y0YTViIn0
+discovery.info	eyJuYW1lIjoiTXkgUk9NRSBWSSBzZXJ2ZXIiLCJwcm90b2NvbCI6IjI2IiwibW9kZSI6ImZyZWUtcm9hbSIsInBsYXllcnMiOjMsImNhcGFjaXR5Ijo4LCJwYXNzd29yZCI6ZmFsc2UsInNpZ25faW4iOnRydWUsImxhdW5jaGVyIjp0cnVlLCJwdWJsaWNfa2V5IjoiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYiIsImlkIjoiMGY4ZTFhMmItM2M0ZC00ZTVmLThhOWItMGMxZDJlM2Y0YTViIn0
 ui.index	{"page":"index.html","files":[{"path":"app.js","size":14,"hash":"816edff2ac6d11a48333e2e39f7cb4107cc0239902bdb4dd725c3107d53523ac"},{"path":"index.html","size":13,"hash":"251331e108bcec8fc4573bea4c01c467a8ac0dfe9381f6219061d6d18d87ab95"}]}
 ui.index.hash	2739e4327f86a0806767368740d70ce757f171ba7388e2d06cc104728a64c6a0

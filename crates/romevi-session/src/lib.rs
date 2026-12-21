@@ -197,8 +197,10 @@ pub mod state;
 /// Protocol 25: a native's pointer argument may be a struct (`{"struct": …}`) or a GUID
 /// (`{"guid": …}`), a handle may come as `{"handle": …}`, and a struct comes back as
 /// `{"struct": "<hex>"}` (`romevi_natives`); `Native.Out` takes `guid`.
-/// Only a game and a server that are both 25 talk.
-pub const VERSION: &str = "25";
+/// Protocol 26: the order `phoneModels` ([`order::PhoneModels`]) tells every game which phone
+/// each player takes out, kept by the server.
+/// Only a game and a server that are both 26 talk.
+pub const VERSION: &str = "26";
 pub mod datagram;
 pub mod discovery;
 pub mod features;

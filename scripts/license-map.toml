@@ -34,6 +34,8 @@ match = [
     # The game's own phone for server resources: ported from FasterMP (SixM's new name), with
     # VISE's MIT recipes.
     "crates/romevi-game/src/phone/**",
+    # The player's phone model pinned through the title's model picker: derived from FasterMP.
+    "crates/romevi-game/src/phone_model.rs",
     "crates/romevi-client/src/gameui/mod.rs",
     # A car's control component, read and written: ported from FasterMP, which took it from
     # GotTwoApples.

@@ -24,6 +24,7 @@ stated below.
      crates/romevi-client/src/prompts/
      crates/romevi-game/src/ui/
      crates/romevi-game/src/phone/
+     crates/romevi-game/src/phone_model.rs
      crates/romevi-client/src/gameui/mod.rs
      crates/romevi-game/src/guards/
      crates/romevi-game/src/clock/
