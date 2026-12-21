@@ -1,19 +1,24 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The vehicles' state step in the frame (`super::state`), and the game's natives behind its
-//! [`Workshop`].
+//! The vehicles' state step in the frame (`super::state`), and the game's natives and memory
+//! behind its [`Workshop`]: the plate is in memory (`romevi_game::entities::number_plate`).
 
 use std::time::Instant;
 
+use romevi_game::entities::number_plate;
+use romevi_game::hooks::decode::Memory;
+use romevi_game::pools;
 use romevi_session::PlayerId;
 use romevi_session::entity;
+use romevi_session::plate::MAX_PLATE;
 use serde_json::{Value, json};
 
 use crate::game::{Game, entity as handle, native};
 
 use super::copies::Vehicles;
 use super::state::{Car, Workshop};
+use super::state_plate::Reading;
 use super::tick::vehicles_of;
 
 /// Once a frame, after the radios: each copy given what the server keeps of its vehicle (its
@@ -67,6 +72,17 @@ impl GameWorkshop<'_, '_> {
             &[vehicle, json!(false), json!(true), json!(no_auto_start)],
         );
     }
+
+    /// The copy's pool handle (entity `+0x9C`) and the component table, to find its plate by.
+    fn plate_place(&self, car: u128) -> Option<(u32, u64)> {
+        let image = self.game.image();
+        // SAFETY: the state step runs from the features' tick, inside the framework's script
+        // scope on the game's main thread.
+        let address = unsafe { romevi_game::hooks::entity_address(image, car) }?;
+        let handle = image.u32(address + pools::field::HANDLE)?;
+        let (_, _, components) = pools::places(image.base);
+        Some((handle, components))
+    }
 }
 
 impl Workshop for GameWorkshop<'_, '_> {
@@ -93,6 +109,34 @@ impl Workshop for GameWorkshop<'_, '_> {
             native!("SET_VEHICLE_DIRT_LEVEL"),
             &[self.car(car), json!(level)],
         );
+    }
+
+    fn plates_supported(&mut self) -> bool {
+        let held = number_plate::supported(self.game.image());
+        if !held {
+            tracing::warn!(
+                "plates: this game build does not have the plate's layout this framework reads; vehicles' plates are left to each game"
+            );
+        }
+        held
+    }
+
+    fn plate(&mut self, car: u128) -> Option<Reading> {
+        let image = self.game.image();
+        let (handle, components) = self.plate_place(car)?;
+        Some(Reading {
+            text: number_plate::read(image, components, handle)?,
+            rebuilding: number_plate::rebuilding(image, components, handle)?,
+        })
+    }
+
+    fn write_plate(&mut self, car: u128, text: [u8; MAX_PLATE]) -> bool {
+        let Some((handle, components)) = self.plate_place(car) else {
+            return false;
+        };
+        // SAFETY: `States::step` writes only after `plates_supported` held, from the features'
+        // tick inside the framework's script scope on the game's main thread.
+        unsafe { number_plate::write(self.game.image(), components, handle, text) }
     }
 
     fn wash(&mut self, car: u128) {

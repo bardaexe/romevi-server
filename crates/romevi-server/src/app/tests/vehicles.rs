@@ -267,6 +267,21 @@ fn two_games_share_a_car_its_seats_and_its_simulation() {
     for game in [&mut a, &mut b] {
         assert!(seen_until(game, car, |detail| detail.dirt == Some(0)));
     }
+    // The simulator's plate reaches A; a resource's then reaches both.
+    b.connection
+        .push(&ToServer::Plate {
+            entity: car.get(),
+            plate: "12ABC345".into(),
+        })
+        .unwrap();
+    let plate = |text| romevi_session::plate::Plate::new(text).ok();
+    assert!(seen_until(&mut a, car, |detail| detail.plate == plate("12ABC345")));
+    shared
+        .set_vehicle_plate(car, plate("ROME VI").unwrap())
+        .unwrap();
+    for game in [&mut a, &mut b] {
+        assert!(seen_until(game, car, |detail| detail.plate == plate("ROME VI")));
+    }
 
     // Proposals that are not one: no model, or not for the wheel.
     propose(&mut a, 8, 0, 0.0);

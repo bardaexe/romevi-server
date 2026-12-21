@@ -10,6 +10,7 @@ use romevi_session::entity::{
     Body, Detail, EntityId, Kind, PedDetail, Task, VehicleDetail, dirt_steps,
 };
 use romevi_session::packet::{Ambient, Appearance};
+use romevi_session::plate::Plate;
 use romevi_session::{DRIVER, MAX_SEAT, PlayerId};
 
 use super::{DRIVERLESS_SPEED, DUPLICATE, MAX_STREETS, REACH};
@@ -225,6 +226,10 @@ fn street_detail(kind: Kind, seated: bool, appearance: &Appearance) -> Detail {
         }),
         Kind::Vehicle => Detail::vehicle(VehicleDetail {
             dirt: appearance.dirt.map(dirt_steps),
+            plate: appearance
+                .plate
+                .as_deref()
+                .and_then(|plate| Plate::new(plate).ok()),
             ..VehicleDetail::default()
         }),
         Kind::Object => Detail::None,

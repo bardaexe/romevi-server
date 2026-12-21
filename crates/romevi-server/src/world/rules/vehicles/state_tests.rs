@@ -1,11 +1,14 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! A vehicle's state in its detail (protocol 28), the world's rules alone: the engine lock.
+//! A vehicle's state in its detail (protocol 28), the world's rules alone: the engine lock, the
+//! dirt and the plate.
 use std::time::{Duration, Instant};
 
 use romevi_session::entity::{Body, Detail, EntityId, Kind, PackedBody, Report, status};
+use romevi_session::plate::Plate;
 use romevi_session::{Motion, Player, PlayerId, Transform};
+use serde_json::json;
 
 use crate::world::World;
 use crate::world::entities::{Origin, Refusal};
@@ -228,4 +231,80 @@ fn a_resource_s_dirt_and_the_simulator_s_readings() {
     world
         .read_dirt(&member(DRIVER_ID), (gone.get(), 0.5), now)
         .unwrap();
+}
+
+#[test]
+fn a_resource_s_plate_and_the_one_the_simulator_read() {
+    let now = Instant::now();
+    let mut world = world(now);
+    let car = car(&mut world);
+    let plate = |world: &World<()>| world.vehicle_state(car).and_then(|vehicle| vehicle.plate);
+    let changed = |decisions: &crate::world::decisions::Decisions| {
+        decisions
+            .resources
+            .iter()
+            .map(|(source, event)| (*source, event.name.clone(), event.args.clone()))
+            .collect::<Vec<_>>()
+    };
+    let id = u64::from(car.get());
+    // Another game's, a text that is not a plate, and one from the right player on another
+    // connection are let go.
+    let stranger = Requester {
+        id: PlayerId::new(DRIVER_ID),
+        connection: 7,
+    };
+    for (member, text) in [
+        (member(OTHER_ID), "12ABC345"),
+        (member(DRIVER_ID), "lower"),
+        (member(DRIVER_ID), ""),
+        (member(DRIVER_ID), "123456789"),
+        (stranger, "12ABC345"),
+    ] {
+        let decisions = world.read_plate(&member, (car.get(), text)).unwrap();
+        assert!(decisions.resources.is_empty());
+    }
+    assert_eq!(plate(&world), None);
+    // The simulator's: taken, and the resources hear of it, with no previous.
+    let decisions = world
+        .read_plate(&member(DRIVER_ID), (car.get(), "12ABC345"))
+        .unwrap();
+    assert_eq!(plate(&world), Plate::new("12ABC345").ok());
+    assert_eq!(
+        changed(&decisions),
+        [(
+            0,
+            "romevi:vehiclePlateChanged".to_owned(),
+            vec![json!({"vehicle": id, "plate": "12ABC345", "previous": null})]
+        )]
+    );
+    // Known now: the game's word no longer changes it.
+    let decisions = world
+        .read_plate(&member(DRIVER_ID), (car.get(), "99XYZ999"))
+        .unwrap();
+    assert!(decisions.resources.is_empty());
+    assert_eq!(plate(&world), Plate::new("12ABC345").ok());
+    // A resource's: in the next view's detail, the resources hear of it; the same again is no
+    // change.
+    let decisions = world
+        .set_plate(car, Plate::new("ROME VI").unwrap())
+        .unwrap();
+    assert_eq!(
+        changed(&decisions)[0].2,
+        vec![json!({"vehicle": id, "plate": "ROME VI", "previous": "12ABC345"})]
+    );
+    let packed = world.entities.get(car).unwrap().packed();
+    assert_eq!(
+        packed.detail.vehicle_detail().plate,
+        Plate::new("ROME VI").ok()
+    );
+    let decisions = world
+        .set_plate(car, Plate::new("ROME VI").unwrap())
+        .unwrap();
+    assert!(decisions.resources.is_empty());
+    // A vehicle that is not there.
+    let gone = EntityId::new(u64::from(car.get()) + 1).unwrap();
+    assert_eq!(
+        world.set_plate(gone, Plate::new("A").unwrap()).err(),
+        Some(Refusal::Unknown)
+    );
 }

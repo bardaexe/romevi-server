@@ -74,6 +74,11 @@ enum Notice {
     VehicleDestroyed {
         vehicle: Option<u64>,
     },
+    PlateChanged {
+        vehicle: Option<u64>,
+        plate: Json,
+        previous: Json,
+    },
     PedDamaged {
         ped: Option<u64>,
         attacker: Option<u64>,
@@ -186,6 +191,11 @@ impl Notice {
                 seat: body.field("seat"),
             },
             vehicles::DESTROYED => Self::VehicleDestroyed { vehicle },
+            vehicles::PLATE_CHANGED => Self::PlateChanged {
+                vehicle,
+                plate: body.field("plate"),
+                previous: body.field("previous"),
+            },
             _ => return None,
         })
     }
@@ -240,6 +250,7 @@ impl Notice {
             Self::LeftVehicle { .. } => "Vehicle.OnLeft",
             Self::PedLeftVehicle { .. } => "Vehicle.OnPedLeft",
             Self::VehicleDestroyed { .. } => "Vehicle.OnDestroyed",
+            Self::PlateChanged { .. } => "Vehicle.OnPlateChanged",
             Self::PedDamaged { .. } => "Ped.OnDamaged",
             Self::PedDied { .. } => "Ped.OnDied",
             Self::PedTaskEnded { .. } => "Ped.OnTaskEnded",
@@ -318,7 +329,8 @@ impl EntityHooks {
             | Notice::EnteredVehicle { .. }
             | Notice::LeftVehicle { .. }
             | Notice::PedLeftVehicle { .. }
-            | Notice::VehicleDestroyed { .. } => self.vehicle(shared, notice, player)?,
+            | Notice::VehicleDestroyed { .. }
+            | Notice::PlateChanged { .. } => self.vehicle(shared, notice, player)?,
             Notice::PedDamaged { .. } | Notice::PedDied { .. } | Notice::PedTaskEnded { .. } => {
                 self.ped(shared, notice)?
             }
@@ -370,6 +382,11 @@ impl EntityHooks {
                 seat,
             ],
             Notice::VehicleDestroyed { vehicle } => vec![self.reference(shared, vehicle)?],
+            Notice::PlateChanged {
+                vehicle,
+                plate,
+                previous,
+            } => vec![self.reference(shared, vehicle)?, plate, previous],
             _ => return None,
         })
     }

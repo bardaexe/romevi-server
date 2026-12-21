@@ -436,6 +436,23 @@ src/clock/slow_time.rs: const KEEP: usize = 0x800
 src/clock/slow_time.rs: const APART: Duration = Duration::from_secs(1)
 src/clock/slow_time.rs: const HEAD_LEN: usize = HEAD_OPCODES.len() + 8
 src/clock/slow_time.rs: const PAGE_SIZE: usize = 4096
+src/entities/number_plate.rs: 0x508
+src/entities/number_plate.rs: 0x510
+src/entities/number_plate.rs: 0x4E681D0
+src/entities/number_plate.rs: 0x4E681F4
+src/entities/number_plate.rs: 0x52E5370
+src/entities/number_plate.rs: 0x52E528E
+src/entities/number_plate.rs: 0x3D458DD
+src/entities/number_plate.rs: const TEXT: u64 = 0x508
+src/entities/number_plate.rs: const TEXT_BYTES: usize = 8
+src/entities/number_plate.rs: const REBUILD: u64 = 0x510
+src/entities/number_plate.rs: const REBUILD_BIT: u8 = 1
+src/entities/number_plate.rs: const CHECKED_BYTES: usize = 16
+src/entities/number_plate.rs: const LOOKUP: Code = Code { name: "plates: the look component lookup", rva: 0x4E6_81D0, bytes: "B8 11 05 00 00 48 8D 15 D4 71 D5 05", }
+src/entities/number_plate.rs: const LOOKUP_COLUMN: Code = Code { name: "plates: the look component's column", rva: 0x4E6_81F4, bytes: "44 0F B6 42 78", }
+src/entities/number_plate.rs: const DRAW_TEXT: Code = Code { name: "plates: the drawn text", rva: 0x52E_5370, bytes: "41 B8 08 00 00 00 48 81 C2 08 05 00 00", }
+src/entities/number_plate.rs: const REBUILD_TEST: Code = Code { name: "plates: the rebuild test", rva: 0x52E_528E, bytes: "F6 80 10 05 00 00 01", }
+src/entities/number_plate.rs: const RESET_STORE: Code = Code { name: "plates: the reset's store", rva: 0x3D4_58DD, bytes: "48 8B 00 48 89 86 08 05 00 00", }
 src/entities/player.rs: 0xAB56E38
 src/entities/player.rs: const LOCAL_PLAYER: u64 = 0xAB5_6E38
 src/entities/player.rs: const POSE: u64 = 48
@@ -480,6 +497,7 @@ src/entities/pools.rs: 0x14
 src/entities/pools.rs: 0x20
 src/entities/pools.rs: 0x30
 src/entities/pools.rs: 0x77
+src/entities/pools.rs: 0x78
 src/entities/pools.rs: 0xFF
 src/entities/pools.rs: 0xFFFF
 src/entities/pools.rs: 0x08
@@ -522,6 +540,7 @@ src/entities/pools.rs: const COLUMNS: u64 = 0x14
 src/entities/pools.rs: const INDICES: u64 = 0x20
 src/entities/pools.rs: const STORES: u64 = 0x30
 src/entities/pools.rs: const SEAT_COLUMN: u64 = 0x77
+src/entities/pools.rs: const LOOK_COLUMN: u64 = 0x78
 src/entities/pools.rs: const STORE_BYTES: u64 = 16
 src/entities/pools.rs: const STORE_STRIDE: u64 = 8
 src/entities/pools.rs: const NO_COLUMN: u8 = 0xFF

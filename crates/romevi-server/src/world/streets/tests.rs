@@ -526,10 +526,12 @@ fn an_appearance_is_kept_as_its_kind_has_it_and_told_in_its_bucket() {
             plate: Some("AB 123".into()),
         }
     );
-    // The car's detail has its dirt, in steps; a car whose dirt was no number has none.
-    let dirt = |id| registry.get(id).unwrap().detail.vehicle_detail().dirt;
-    assert_eq!(dirt(car), Some(70));
-    assert_eq!(dirt(muddy), None);
+    // The car's detail has its dirt (in steps) and plate; a car whose dirt was no number and
+    // whose plate was no plate has neither.
+    let detail = |id| registry.get(id).unwrap().detail.vehicle_detail();
+    let plate = romevi_session::plate::Plate::new("AB 123").ok();
+    assert_eq!((detail(car).dirt, detail(car).plate), (Some(70), plate));
+    assert_eq!((detail(muddy).dirt, detail(muddy).plate), (None, None));
     assert!(appearance(muddy).is_empty());
     assert!(appearance(plain).is_empty());
     // Told only of the streets' own in the asker's bucket; an unknown id, or something not the

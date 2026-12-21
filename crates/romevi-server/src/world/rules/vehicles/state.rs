@@ -1,9 +1,15 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! A vehicle's state the server keeps in its detail (protocol 28): its engine lock and its dirt.
+//! A vehicle's state the server keeps in its detail (protocol 28): its plate, its engine lock and
+//! its dirt.
 //! The views carry it to every game that shows the car, and each game puts it on its copy;
 //! nothing is ordered.
+//!
+//! A vehicle's plate is a resource's word (`vehicle:SetPlate`), or the text the game made for it,
+//! read back by the game that simulates it (`vehicle.plate`) while no plate is known: once one is
+//! known only a resource changes it. Each change is told to the resources
+//! (`romevi:vehiclePlateChanged`).
 //!
 //! A vehicle's dirt is a resource's word (`vehicle:SetDirt`) or what its simulating game read
 //! (`vehicle.dirt`), in steps of `romevi_session::entity::DIRT_STEPS`. A reading that comes within
@@ -18,11 +24,14 @@ use std::time::{Duration, Instant};
 
 use romevi_session::entity::{Detail, EntityId, Kind, VehicleDetail, dirt_steps, status};
 use romevi_session::packet::MAX_DIRT;
+use romevi_session::plate::Plate;
+use serde_json::json;
 
 use crate::world::World;
 use crate::world::decisions::Decisions;
 use crate::world::entities::Refusal;
 use crate::world::roster::Requester;
+use crate::world::vehicles::{PLATE_CHANGED, event};
 
 /// After a resource set a vehicle's dirt, its simulating game's readings are not taken for this
 /// long: one sent before the game put the new dirt on would undo it.
@@ -79,6 +88,50 @@ impl<L> World<L> {
         let id = EntityId::new(u64::from(entity))?;
         let found = self.entities.get(id)?;
         (held && found.kind == Kind::Vehicle && found.simulator == Some(member.id)).then_some(id)
+    }
+
+    /// Vehicle `id`'s plate is `plate` for every game; the resources are told when it changed.
+    fn put_plate(&mut self, id: EntityId, plate: Plate) -> Result<Decisions, Refusal> {
+        let previous = self.vehicle_state(id).ok_or(Refusal::Unknown)?.plate;
+        let mut decisions = Decisions::default();
+        if previous == Some(plate) {
+            return Ok(decisions);
+        }
+        self.edit_vehicle_state(id, |vehicle| vehicle.plate = Some(plate))?;
+        let body = json!({
+            "vehicle": id.get(),
+            "plate": plate.as_str(),
+            "previous": previous.map(|previous| previous.as_str().to_owned()),
+        });
+        decisions
+            .resources
+            .extend(event(PLATE_CHANGED, body).map(|event| (0, event)));
+        Ok(decisions)
+    }
+
+    /// `vehicle:SetPlate`: vehicle `id`'s plate is `plate` for every game.
+    pub(crate) fn set_plate(&mut self, id: EntityId, plate: Plate) -> Result<Decisions, Refusal> {
+        self.put_plate(id, plate)
+    }
+
+    /// `vehicle.plate`: the game that simulates vehicle `entity` read the plate the game made for
+    /// it. Taken only from that game, while no plate is known, and only a text that is a plate
+    /// (as it is: not trimmed or upper-cased); anything else is let go without an answer.
+    pub(crate) fn read_plate(
+        &mut self,
+        member: &Requester,
+        (entity, text): (u32, &str),
+    ) -> Result<Decisions, romevi_session::Error> {
+        let Some(id) = self.simulated_by(member, entity) else {
+            return Ok(Decisions::default());
+        };
+        let known = self
+            .vehicle_state(id)
+            .is_some_and(|vehicle| vehicle.plate.is_some());
+        match Plate::new(text) {
+            Ok(plate) if !known => Ok(self.put_plate(id, plate).unwrap_or_default()),
+            _ => Ok(Decisions::default()),
+        }
     }
 
     /// `vehicle:SetDirt`: vehicle `id`'s dirt is `level` (0.0 clean to 1.0) for every game.

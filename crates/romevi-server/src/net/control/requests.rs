@@ -258,6 +258,9 @@ impl Hub {
             ToServer::Radio { entity, station } => {
                 self.decide(|world| world.tuned_radio(member, (entity, station)))
             }
+            ToServer::Plate { entity, plate } => {
+                self.decide(|world| world.read_plate(member, (entity, &plate)))
+            }
             ToServer::Dirt { entity, dirt } => {
                 let now = self.moment().now;
                 self.decide(|world| world.read_dirt(member, (entity, dirt), now))

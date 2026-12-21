@@ -152,6 +152,30 @@ Command.Register('immobilise', function(player)
 end)
 '''
 
+[["ref:method/Vehicle:GetPlate"]]
+title = "Say the plate of the car you sit in"
+lua = '''
+Command.Register('plate', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    return vehicle:GetPlate() or 'Not known yet'
+end)
+'''
+
+[["ref:method/Vehicle:SetPlate"]]
+title = "Put your own text on the plate of the car you sit in"
+lua = '''
+Command.Register('myplate', function(player, args)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    local ok = pcall(vehicle.SetPlate, vehicle, args[1] or '')
+    if not ok then return 'Use 1 to 8 letters, digits or spaces' end
+    return 'Your plate: ' .. vehicle:GetPlate()
+end, { params = { { name = 'text', type = 'text' } } })
+'''
+
 [["ref:method/Vehicle:GetDirt"]]
 title = "Say how dirty the car you sit in is"
 lua = '''
@@ -329,6 +353,14 @@ title = "Print when a ped leaves a seat"
 lua = '''
 Vehicle.OnPedLeft(function(vehicle, ped, seat)
     print('Ped', ped.Id, 'left seat', seat)
+end)
+'''
+
+[["ref:hook/Vehicle.OnPlateChanged"]]
+title = "Log every plate change"
+lua = '''
+Vehicle.OnPlateChanged(function(vehicle, plate, previous)
+    print(('Vehicle %d: plate %s (was %s)'):format(vehicle.Id, plate, previous or 'none'))
 end)
 '''
 

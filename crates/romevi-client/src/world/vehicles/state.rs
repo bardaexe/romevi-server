@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! What the server keeps of each shared vehicle for every game to show (protocol 28), put on this
-//! game's copies: the engine lock and the dirt. The decisions alone, over [`Workshop`] (the game's natives,
+//! game's copies: the engine lock, the dirt and the number plate (`super::state_plate`). The
+//! decisions alone, over [`Workshop`] (the game's natives,
 //! `state_game`; the tests give a fake).
 //!
 //! **Engine lock.** A locked copy has the game's "cannot start" flag set
@@ -29,6 +30,9 @@ use std::time::{Duration, Instant};
 
 use romevi_session::entity::{EntityId, VehicleDetail, dirt_level, dirt_steps};
 use romevi_session::packet::ToServer;
+use romevi_session::plate::MAX_PLATE;
+
+use super::state_plate::{NumberPlate, PLATE_EVERY, Reading, plate};
 
 /// How often a locked engine is looked at.
 pub(super) const CHECK_EVERY: Duration = Duration::from_millis(250);
@@ -57,6 +61,12 @@ pub(super) trait Workshop {
     fn set_dirt(&mut self, car: u128, level: f32);
     /// Wash the splatter off the copy.
     fn wash(&mut self, car: u128);
+    /// Whether this game build has the plate's layout as the framework reads it; asked once.
+    fn plates_supported(&mut self) -> bool;
+    /// The copy's plate as the game keeps it; none when it cannot be read.
+    fn plate(&mut self, car: u128) -> Option<Reading>;
+    /// Write `text` as the copy's plate, for the game to build again; false when it could not.
+    fn write_plate(&mut self, car: u128, text: [u8; MAX_PLATE]) -> bool;
 }
 
 /// One shared vehicle's copy as this step sees it.
@@ -79,6 +89,7 @@ struct Kept {
     /// The engine lock this game last put on the copy.
     locked: Option<bool>,
     dirt: Dirt,
+    plate: NumberPlate,
 }
 
 /// What this game did with one copy's dirt, in the views' steps.
@@ -99,6 +110,11 @@ pub(super) struct States {
     cars: BTreeMap<EntityId, Kept>,
     engine_checked: Option<Instant>,
     dirt_checked: Option<Instant>,
+    plate_checked: Option<Instant>,
+    /// Whether this game build has the plate's layout; asked the first time.
+    plates: Option<bool>,
+    /// "The game did not rebuild the plate of a copy" was logged.
+    unbuilt: bool,
     /// Starts of a locked engine this game stopped.
     pub(super) starts_stopped: u32,
 }
@@ -114,8 +130,8 @@ fn due(last: &mut Option<Instant>, every: Duration, now: Instant) -> bool {
 
 impl States {
     /// The copies' state looked at: the engine lock every [`CHECK_EVERY`], the dirt every
-    /// [`DIRT_EVERY`]. Copies not among
-    /// `cars` are forgotten. What to tell the server, if anything.
+    /// [`DIRT_EVERY`], the plate every [`PLATE_EVERY`]. Copies not among `cars` are forgotten.
+    /// What to tell the server, if anything.
     pub(super) fn step(
         &mut self,
         workshop: &mut impl Workshop,
@@ -143,6 +159,23 @@ impl States {
             for car in cars {
                 if let Some(kept) = self.cars.get_mut(&car.id) {
                     told.extend(dirt(workshop, car, &mut kept.dirt, now));
+                }
+            }
+        }
+        if due(&mut self.plate_checked, PLATE_EVERY, now)
+            && *self
+                .plates
+                .get_or_insert_with(|| workshop.plates_supported())
+        {
+            for car in cars {
+                if let Some(kept) = self.cars.get_mut(&car.id) {
+                    told.extend(plate(
+                        workshop,
+                        car,
+                        &mut kept.plate,
+                        &mut self.unbuilt,
+                        now,
+                    ));
                 }
             }
         }

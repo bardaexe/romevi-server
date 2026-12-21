@@ -61,6 +61,16 @@ impl Hub {
         self.world(|world| world.lock_engine(id, locked))
     }
 
+    /// `vehicle:SetPlate`: vehicle `id`'s plate for every game; the views carry it, and the
+    /// resources hear of the change.
+    pub(crate) fn set_vehicle_plate(
+        &self,
+        id: EntityId,
+        plate: romevi_session::plate::Plate,
+    ) -> Result<(), Refusal> {
+        self.decide(|world| world.set_plate(id, plate))
+    }
+
     /// `vehicle:SetDirt`: vehicle `id`'s dirt for every game; the views carry it.
     pub(crate) fn set_vehicle_dirt(&self, id: EntityId, level: f32) -> Result<(), Refusal> {
         let now = Instant::now();

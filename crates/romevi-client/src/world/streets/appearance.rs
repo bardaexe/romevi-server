@@ -2,14 +2,17 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! How this game's own look, proposed with them, and the copies of the streets' pedestrians
-//! given the look their game proposed. A car's dirt goes with it in its vehicle's detail
+//! given the look their game proposed. A car's dirt and plate go with it in its vehicle's detail
 //! (`crate::world::vehicles`, protocol 28): its copies are not asked about.
 
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
+use romevi_game::entities::number_plate;
+use romevi_game::pools;
 use romevi_session::entity::{self, EntityId, Kind};
 use romevi_session::packet::{Appearance, MAX_APPEARANCES, ToServer};
+use romevi_session::plate::Plate;
 use serde_json::{Value, json};
 
 use crate::game::{Game, native};
@@ -21,9 +24,15 @@ use super::state::{Dressing, handle_value};
 pub(super) const ASK_AGAIN: Duration = Duration::from_secs(5);
 
 /// How this game's own `entity` (of `kind`) looks: a pedestrian's outfit
-/// (`_GET_EQUIPPED_OUTFIT_FOR_PED`), a car's dirt (`GET_VEHICLE_DIRT_LEVEL`). What cannot be
-/// read is left out.
-pub(super) fn appearance(game: &Game, kind: Kind, entity: &Value) -> Appearance {
+/// (`_GET_EQUIPPED_OUTFIT_FOR_PED`), a car's dirt (`GET_VEHICLE_DIRT_LEVEL`) and its plate, read
+/// in memory by its pool handle `plate_handle` (given only where this game build has the plate's
+/// layout). What cannot be read is left out.
+pub(super) fn appearance(
+    game: &Game,
+    kind: Kind,
+    entity: &Value,
+    plate_handle: Option<u32>,
+) -> Appearance {
     let one = std::slice::from_ref(entity);
     match kind {
         // The outfit is a hash: its 32 bits, however the native's int came back.
@@ -37,11 +46,21 @@ pub(super) fn appearance(game: &Game, kind: Kind, entity: &Value) -> Appearance 
         Kind::Vehicle => Appearance {
             outfit: 0,
             dirt: game.float(native!("GET_VEHICLE_DIRT_LEVEL"), one),
-            plate: None,
+            plate: plate_handle.and_then(|handle| number_plate_text(game, handle)),
         },
         Kind::Object => Appearance::default(),
     }
     .checked()
+}
+
+/// The plate text the game made for the vehicle whose pool handle is `handle`; none while it
+/// made none, or when it is not a plate.
+fn number_plate_text(game: &Game, handle: u32) -> Option<String> {
+    let image = game.image();
+    let (_, _, components) = pools::places(image.base);
+    let text = number_plate::read(image, components, handle)?;
+    let plate = Plate::from_bytes(text).ok()?;
+    Some(plate.as_str().to_owned())
 }
 
 /// Once a frame: each copy of the streets' pedestrians is given the appearance the server has for it,

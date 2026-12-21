@@ -450,6 +450,9 @@ fn entity_hooks_hear_the_server_and_hooks_that_ask_can_refuse() {
         Vehicle.OnLeft(function(vehicle, player, seat) print(('left %s %s %s'):format(vehicle.Id, player.Id, seat)) end)
         Vehicle.OnPedLeft(function(vehicle, ped, seat) print(('ped left %s %s %s'):format(vehicle.Id, ped.Id, seat)) end)
         Vehicle.OnDestroyed(function(vehicle) print('destroyed ' .. vehicle.Id .. ' ' .. tostring(vehicle:IsDestroyed())) end)
+        Vehicle.OnPlateChanged(function(vehicle, plate, previous)
+            print(('plate %s %s %s'):format(vehicle.Id, plate, tostring(previous)))
+        end)
         Ped.OnDamaged(function(ped, hit)
             Thread.Wait(20)
             print(('damaged %s by %s %s %s %s %s %s'):format(ped.Id, id(hit.attacker), hit.weapon, hit.damage,
@@ -539,6 +542,16 @@ fn entity_hooks_hear_the_server_and_hooks_that_ask_can_refuse() {
         event("romevi:vehicleDestroyed", json!({"vehicle": n(car)})),
         0,
     );
+    for (plate, previous) in [("12ABC345", json!(null)), ("ROME VI", json!("12ABC345"))] {
+        told(
+            &mut world,
+            event(
+                "romevi:vehiclePlateChanged",
+                json!({"vehicle": n(car), "plate": plate, "previous": previous}),
+            ),
+            0,
+        );
+    }
     told(
         &mut world,
         event(
@@ -616,6 +629,8 @@ fn entity_hooks_hear_the_server_and_hooks_that_ask_can_refuse() {
             format!("left {car} 1 0"),
             format!("ped left {car} {guard} 1"),
             format!("destroyed {car} true"),
+            format!("plate {car} 12ABC345 nil"),
+            format!("plate {car} ROME VI 12ABC345"),
             format!("died {guard} by ped {thief} 7 0 nil"),
             format!("died {thief} by nil 0 0 nil"),
             format!("task {guard} goTo 3"),

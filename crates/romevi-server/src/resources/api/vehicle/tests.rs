@@ -148,15 +148,31 @@ fn resources_lock_engines_set_dirt_and_plates() {
         assert(not pcall(car.SetDirt, car, 1.5))
         assert(not pcall(car.SetDirt, car, 0 / 0))
         assert(not pcall(car.SetDirt, car, 'clean'))
+        -- The plate: none known, then a resource's, upper-cased; a text that is not one raises.
+        assert(car:GetPlate() == nil)
+        assert(car:SetPlate('rome vi') and car:GetPlate() == 'ROME VI')
+        assert(car:SetPlate('12345678') and car:GetPlate() == '12345678')
+        assert(car:SetPlate('A') and car:GetPlate() == 'A')
+        assert(car:SetPlate('AB-12') and car:GetPlate() == 'AB-12')
+        assert(car:SetPlate('        ') and car:GetPlate() == '        ')
+        assert(not pcall(car.SetPlate, car, ''))
+        assert(not pcall(car.SetPlate, car, 'ABCDEFGHI'))
+        assert(not pcall(car.SetPlate, car, 'AB\tCD'))
+        assert(not pcall(car.SetPlate, car, 'ÄB'))
+        assert(not pcall(car.SetPlate, car, 12))
+        assert(car:GetPlate() == '        ')
         -- A deleted car is gone.
         local other = Vehicle.Create(0x1234, Vector3(30.0, 20.0, 1.0))
         other:SetEngineLocked(true)
         other:SetDirt(0.5)
+        other:SetPlate('GONE')
         other:Delete()
         local gone, reason = other:SetEngineLocked(false)
         assert(not gone and reason == 'gone' and not other:IsEngineLocked())
         gone, reason = other:SetDirt(0.5)
         assert(not gone and reason == 'gone' and other:GetDirt() == nil)
+        gone, reason = other:SetPlate('GONE')
+        assert(not gone and reason == 'gone' and other:GetPlate() == nil)
         "#,
     );
     let host = Host::with_world(

@@ -1,20 +1,52 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! What the server keeps of a vehicle for every game to show (protocol 28): its engine lock and
-//! its dirt.
+//! What the server keeps of a vehicle for every game to show (protocol 28): its plate, its engine
+//! lock and its dirt.
 
 use crate::app::Hub;
 use romevi_script::mlua::{self, Lua, Table};
 use romevi_session::entity::{DIRT_STEPS, Kind};
+use romevi_session::plate::Plate;
 use std::sync::Weak;
 
 use super::super::entity::{GONE, answer, id_of, read, server, set};
 
-/// The engine lock and the dirt.
+/// The plate, the engine lock and the dirt.
 pub(super) fn state(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
+    plate(lua, table, world)?;
     engine_lock(lua, table, world)?;
     dirt(lua, table, world)
+}
+
+/// `plate(id)`: the plate the server holds, or nil; `setPlate(id, text)` (`vehicle.lua` checked
+/// and upper-cased the text; one that is not a plate raises).
+fn plate(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
+    let hub = world.clone();
+    set(
+        lua,
+        table,
+        "plate",
+        lua.create_function(move |_, id: i64| {
+            Ok(read(&hub, id, &[Kind::Vehicle], |entity| {
+                let plate = entity.detail.vehicle_detail().plate?;
+                Some(plate.as_str().to_owned())
+            })
+            .flatten())
+        })?,
+    )?;
+    let hub = world.clone();
+    set(
+        lua,
+        table,
+        "setPlate",
+        lua.create_function(move |_, (id, text): (i64, String)| {
+            let plate = Plate::new(&text)
+                .map_err(|_| mlua::Error::runtime(format!("'{text}' is not a plate")))?;
+            let Some(id) = id_of(id) else { return Ok(GONE) };
+            Ok(answer(server(&hub)?.set_vehicle_plate(id, plate)))
+        })?,
+    )
 }
 
 /// `dirt(id)`: the level the server holds (0.0 to 1.0), or nil; `setDirt(id, level)`.

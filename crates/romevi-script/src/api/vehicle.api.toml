@@ -110,6 +110,27 @@ returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["gone"]
 
 [[class.method]]
+name = "GetPlate"
+summary = "Its number plate as the server holds it."
+description = """
+A resource's `SetPlate`, or the text the game made for the car, read back from the game that
+simulates it. Nil until one is known: a car a resource made has none until a game simulates it
+(`Vehicle.OnPlateChanged` says when it arrives) or a resource sets it."""
+returns = [{ type = "string?" }]
+
+[[class.method]]
+name = "SetPlate"
+summary = "Sets its number plate in every player's game."
+description = """
+1 to 8 characters: letters (made upper-case), digits, spaces and other printable ASCII
+characters (eight spaces is a blank plate). Every game shows it, within about a second, and puts
+it back if the game changes it. Once a car has a plate only a resource changes it. Raises for a
+text that is not a plate."""
+params = [{ name = "text", type = "string", doc = "1 to 8 printable ASCII characters." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
 name = "GetDirt"
 summary = "Its dirt as the server holds it: 0.0 (clean) to 1.0."
 description = """
@@ -275,6 +296,21 @@ name = "OnDestroyed"
 summary = "A vehicle was wrecked."
 asks = false
 args = [{ name = "vehicle", type = "Vehicle" }]
+
+[[class.hook]]
+name = "OnPlateChanged"
+summary = "A vehicle's number plate became known or changed."
+description = """
+When a resource set it (`SetPlate`), or when the game that simulates a car without one read the
+plate the game made: a car's plate arrives after `Vehicle.Create` returns, so a resource that
+needs it at once sets its own. A car of the streets is shared with the plate its game made, and
+this does not fire for it."""
+asks = false
+args = [
+  { name = "vehicle", type = "Vehicle" },
+  { name = "plate", type = "string" },
+  { name = "previous", type = "string?", doc = "Nil the first time." },
+]
 
 [[shape]]
 name = "VehicleProposal"

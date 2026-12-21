@@ -46,10 +46,11 @@
 //!   the same rules: only what is proven the game's ambient population, never what the server,
 //!   a resource or the framework made, nor anything shared.
 //! - **Appearance.** A proposal carries how the entity looks: a pedestrian's outfit
-//!   (`_GET_EQUIPPED_OUTFIT_FOR_PED`), a car's dirt (`GET_VEHICLE_DIRT_LEVEL`). The other games
+//!   (`_GET_EQUIPPED_OUTFIT_FOR_PED`), a car's dirt (`GET_VEHICLE_DIRT_LEVEL`) and its plate
+//!   (read in memory: no native gives it, `romevi_game::entities::number_plate`). The other games
 //!   ask for a pedestrian's (`street.appearance`, answered with the order `appearances`) for
 //!   each copy they make, and give it to the copy once (`_SET_PRESET_OUTFIT_FOR_PED`, which takes
-//!   only an outfit the game knows). A car's dirt goes in its vehicle's detail, which every game
+//!   only an outfit the game knows). A car's dirt and plate go in its vehicle's detail, which every game
 //!   puts on its copy (`crate::world::vehicles`). The table has no natives for a car's colours,
 //!   so those are the copy's game's own.
 //! - **Traffic.** A street car's driver this game simulates is told to drive about

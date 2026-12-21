@@ -10,6 +10,8 @@ local type, pairs, ipairs = type, pairs, ipairs
 -- game's name 'OFF'), the server's station, and the largest 32-bit hash.
 local RADIO_UNKNOWN, RADIO_OFF, RADIO_SERVER = 0, 125735237, 4294967295
 local LAST_HASH = 4294967295
+-- A number plate (romevi_session::plate): 1 to 8 printable ASCII characters (space to '~').
+local MAX_PLATE = 8
 
 local Vehicle = api.Class('Vehicle', { var = 'vehicle', extends = 'Entity' })
 api.EntityClass(Vehicle)
@@ -87,6 +89,21 @@ Vehicle:Method('SetDirt', function(self, level)
     local found = api.State(self)
     if not found then return false, 'gone' end
     return api.Answer(where, E(where).setDirt(found.id, level))
+end)
+
+-- A vehicle's number plate: a resource's, or the one the game made, read back.
+reader('GetPlate', 'plate', nil)
+
+Vehicle:Method('SetPlate', function(self, text)
+    local where = 'vehicle:SetPlate'
+    text = api.Arg(where, 1, text, 'string', 'text'):upper()
+    if #text < 1 or #text > MAX_PLATE or text:find('[^ -~]') then
+        api.Fail("%s: argument 1 (text) must be 1 to %d letters, digits, spaces or other printable ASCII characters, not '%s'",
+            where, MAX_PLATE, text)
+    end
+    local found = api.State(self)
+    if not found then return false, 'gone' end
+    return api.Answer(where, E(where).setPlate(found.id, text))
 end)
 
 reader('IsLocked', 'locked', false)
@@ -258,4 +275,10 @@ Vehicle:Hook('OnDestroyed', { from = function(ref)
     local vehicle = vehicleOf(ref)
     if vehicle == nil then return end
     return vehicle
+end })
+
+Vehicle:Hook('OnPlateChanged', { from = function(ref, plate, previous)
+    local vehicle = vehicleOf(ref)
+    if vehicle == nil or type(plate) ~= 'string' then return end
+    return vehicle, plate, previous
 end })

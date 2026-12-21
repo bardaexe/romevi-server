@@ -7,10 +7,12 @@ use std::time::{Duration, Instant};
 
 use romevi_session::entity::{ENTITY_BASE, EntityId, VehicleDetail};
 use romevi_session::packet::ToServer;
+use romevi_session::plate::{MAX_PLATE, Plate};
 
 use super::state::{
     CHECK_EVERY, Car, DIRT_EVERY, DIRT_REPORT_STEP, REPORT_AGAIN, SETTLE, States, Workshop,
 };
+use super::state_plate::{PLATE_EVERY, PLATE_REBUILD_WAIT, Reading};
 
 /// What the fake game was asked, in order, and what it says.
 #[derive(Debug, Default)]
@@ -19,6 +21,13 @@ struct Fake {
     running: bool,
     /// The copy's dirt, as the game reads it.
     dirt: Option<f32>,
+    /// The game build has the plate's layout; how often that was asked.
+    plates: bool,
+    asked_plates: u32,
+    /// The copy's plate in memory; none: it cannot be read.
+    plate: Option<Reading>,
+    /// The game builds a written plate at once (clears the rebuild bit).
+    rebuilds: bool,
 }
 
 impl Workshop for Fake {
@@ -47,6 +56,62 @@ impl Workshop for Fake {
     fn wash(&mut self, car: u128) {
         self.calls.push(format!("wash {car}"));
     }
+
+    fn plates_supported(&mut self) -> bool {
+        self.asked_plates += 1;
+        self.plates
+    }
+
+    fn plate(&mut self, _car: u128) -> Option<Reading> {
+        self.plate
+    }
+
+    fn write_plate(&mut self, car: u128, text: [u8; MAX_PLATE]) -> bool {
+        let Some(plate) = &mut self.plate else {
+            return false;
+        };
+        self.calls.push(format!(
+            "plate {car} {}",
+            String::from_utf8_lossy(&text).trim_end_matches('\0')
+        ));
+        *plate = Reading {
+            text,
+            rebuilding: !self.rebuilds,
+        };
+        true
+    }
+}
+
+/// A game whose copy's plate reads `text` (NUL padded).
+fn plated(text: &[u8]) -> Fake {
+    let mut padded = [0; MAX_PLATE];
+    padded[..text.len()].copy_from_slice(text);
+    Fake {
+        plates: true,
+        plate: Some(Reading {
+            text: padded,
+            rebuilding: false,
+        }),
+        rebuilds: true,
+        ..Fake::default()
+    }
+}
+
+fn with_plate(text: &str) -> VehicleDetail {
+    VehicleDetail {
+        plate: Some(Plate::new(text).unwrap()),
+        ..VehicleDetail::default()
+    }
+}
+
+/// What a step said of the plate.
+fn plates_said(told: &[ToServer]) -> Vec<String> {
+    told.iter()
+        .filter_map(|packet| match packet {
+            ToServer::Plate { plate, .. } => Some(plate.clone()),
+            _ => None,
+        })
+        .collect()
 }
 
 /// The tests' vehicle.
@@ -242,4 +307,101 @@ fn the_server_s_new_word_beats_the_reading() {
         said(&states.step(&mut game, &[driven(7, dirty(Some(0)))], soon)),
         [0.3]
     );
+}
+
+#[test]
+fn the_views_plate_is_written_when_the_copy_s_differs() {
+    let start = Instant::now();
+    let at = |steps: u32| start + PLATE_EVERY * steps;
+    let mut states = States::default();
+    let mut game = plated(b"12ABC345");
+    // The views have none and this game does not simulate it: nothing.
+    states.step(&mut game, &[car(7, VehicleDetail::default())], at(0));
+    assert!(game.calls.is_empty());
+    // The views have one: written once; the same again is left.
+    states.step(&mut game, &[car(7, with_plate("ROME VI"))], at(1));
+    states.step(&mut game, &[car(7, with_plate("ROME VI"))], at(2));
+    assert_eq!(game.calls, ["plate 7 ROME VI"]);
+    // The game changed it (a reset): put back at the next look, not before.
+    game.plate.as_mut().unwrap().text = *b"99XYZ999";
+    states.step(&mut game, &[car(7, with_plate("ROME VI"))], at(2));
+    assert_eq!(game.calls.len(), 1);
+    states.step(&mut game, &[car(7, with_plate("ROME VI"))], at(3));
+    assert_eq!(game.calls[1], "plate 7 ROME VI");
+    // The copy this game simulates gets the views' plate too.
+    states.step(&mut game, &[driven(7, with_plate("A"))], at(4));
+    assert_eq!(game.calls[2], "plate 7 A");
+    // The layout was asked about once.
+    assert_eq!(game.asked_plates, 1);
+}
+
+#[test]
+fn a_plate_not_rebuilt_is_seen_once_and_a_build_without_the_layout_does_nothing() {
+    let start = Instant::now();
+    let mut states = States::default();
+    let mut game = Fake {
+        rebuilds: false,
+        ..plated(b"12ABC345")
+    };
+    states.step(&mut game, &[car(7, with_plate("ROME VI"))], start);
+    assert!(game.plate.unwrap().rebuilding);
+    // Looked at again after PLATE_REBUILD_WAIT: the bit is still set (logged once); nothing
+    // is written again, as the text is the views'.
+    let later = start + PLATE_REBUILD_WAIT;
+    states.step(&mut game, &[car(7, with_plate("ROME VI"))], later);
+    states.step(
+        &mut game,
+        &[car(7, with_plate("ROME VI"))],
+        later + PLATE_EVERY,
+    );
+    assert_eq!(game.calls.len(), 1);
+    // Without the layout: never read, never written, asked once.
+    let mut states = States::default();
+    let mut game = Fake {
+        plates: false,
+        ..plated(b"12ABC345")
+    };
+    for step in 0..3 {
+        let told = states.step(
+            &mut game,
+            &[driven(7, with_plate("ROME VI"))],
+            start + PLATE_EVERY * step,
+        );
+        assert!(plates_said(&told).is_empty());
+    }
+    assert!(game.calls.is_empty());
+    assert_eq!(game.asked_plates, 1);
+}
+
+#[test]
+fn the_simulator_says_the_plate_the_game_made() {
+    let start = Instant::now();
+    let at = |steps: u32| start + PLATE_EVERY * steps;
+    let none = VehicleDetail::default();
+    let mut states = States::default();
+    // Not made yet (first byte 0): nothing said.
+    let mut game = plated(b"");
+    assert!(plates_said(&states.step(&mut game, &[driven(7, none)], at(0))).is_empty());
+    // Made: said; not again within REPORT_AGAIN, then again while the views have none.
+    game.plate.as_mut().unwrap().text = *b"12ABC345";
+    assert_eq!(
+        plates_said(&states.step(&mut game, &[driven(7, none)], at(1))),
+        ["12ABC345"]
+    );
+    assert!(PLATE_EVERY < REPORT_AGAIN);
+    assert!(plates_said(&states.step(&mut game, &[driven(7, none)], at(2))).is_empty());
+    let again = at(1) + REPORT_AGAIN;
+    assert_eq!(
+        plates_said(&states.step(&mut game, &[driven(7, none)], again)),
+        ["12ABC345"]
+    );
+    // A text that is not a plate (lower case) is not said; nor by a game that does not
+    // simulate the car.
+    game.plate.as_mut().unwrap().text = *b"abc\0\0\0\0\0";
+    let later = again + REPORT_AGAIN;
+    assert!(plates_said(&states.step(&mut game, &[driven(7, none)], later)).is_empty());
+    game.plate.as_mut().unwrap().text = *b"XYZ\0\0\0\0\0";
+    let told = states.step(&mut game, &[car(7, none)], later + REPORT_AGAIN);
+    assert!(plates_said(&told).is_empty());
+    assert!(game.calls.is_empty());
 }
