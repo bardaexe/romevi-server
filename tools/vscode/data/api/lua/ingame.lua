@@ -532,6 +532,40 @@ function Dui_methods:AddQuad(name, options) end
 ---@return boolean # True.
 function Dui_methods:Send(data) end
 
+---Shows the DUI on the game phone's own screen from the next time the phone comes out, or gives the screen back.
+---
+---The DUI must be 512 by 1024 pixels (`Dui.Create(page, { width = 512, height = 1024 })`): the
+---phone's screen is twice as tall as it is wide, and the page fills it on every phone. While it is
+---on, the phone the player takes out shows the page in place of the game's own screen, and opening
+---an app on the hidden phone opens nothing. The page cannot be clicked: the in-game function passes
+---the keys on to it with `dui:Send` (`Key.WasPressed`). One DUI is on the phone at a time: another
+---of the same resource replaces it, while another resource's raises. `false`, deleting the DUI or the
+---end of its run gives the screen back from the next time the phone comes out. Raises when the DUI
+---was deleted or is another size. The phone's screen needs checking in the game.
+---
+---**Show a page on the phone's screen and pass the phone's keys on to it**
+---```lua
+---local phoneScreen = InGameFunction(function()
+---    local screen = Dui.Create('ui/phone.html', { width = 512, height = 1024 })
+---    screen:SetOnPhone(true)
+---    while true do
+---        for _, key in ipairs({ 'UP', 'DOWN', 'LEFT', 'RIGHT', 'RETURN', 'BACK' }) do
+---            if Key.WasPressed(key) then
+---                screen:Send({ key = key })
+---            end
+---        end
+---        Thread.Wait(0)
+---    end
+---end)
+---
+---Player.OnSpawned(function(player)
+---    phoneScreen:Run(player)
+---end)
+---```
+---@param on boolean True: on the phone's screen; false: off it.
+---@return boolean # True.
+function Dui_methods:SetOnPhone(on) end
+
 ---Removes the DUI from the world and unloads its page.
 ---
 ---**Show a sign for ten seconds, then remove it**

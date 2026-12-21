@@ -106,3 +106,24 @@ Player.OnSpawned(function(player)
     flash:Run(player)
 end)
 '''
+
+[["ref:method/Dui:SetOnPhone"]]
+title = "Show a page on the phone's screen and pass the phone's keys on to it"
+lua = '''
+local phoneScreen = InGameFunction(function()
+    local screen = Dui.Create('ui/phone.html', { width = 512, height = 1024 })
+    screen:SetOnPhone(true)
+    while true do
+        for _, key in ipairs({ 'UP', 'DOWN', 'LEFT', 'RIGHT', 'RETURN', 'BACK' }) do
+            if Key.WasPressed(key) then
+                screen:Send({ key = key })
+            end
+        end
+        Thread.Wait(0)
+    end
+end)
+
+Player.OnSpawned(function(player)
+    phoneScreen:Run(player)
+end)
+'''

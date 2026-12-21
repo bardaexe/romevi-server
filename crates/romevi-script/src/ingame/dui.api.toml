@@ -90,6 +90,23 @@ params = [{ name = "data", type = "any", doc = "What to send." }]
 returns = [{ type = "boolean", doc = "True." }]
 
 [[class.method]]
+name = "SetOnPhone"
+side = "ingame"
+summary = "Shows the DUI on the game phone's own screen from the next time the phone comes out, or gives the screen back."
+description = """
+The DUI must be 512 by 1024 pixels (`Dui.Create(page, { width = 512, height = 1024 })`): the
+phone's screen is twice as tall as it is wide, and the page fills it on every phone. While it is
+on, the phone the player takes out shows the page in place of the game's own screen, and opening
+an app on the hidden phone opens nothing. The page cannot be clicked: the in-game function passes
+the keys on to it with `dui:Send` (`Key.WasPressed`). One DUI is on the phone at a time: another
+of the same resource replaces it, while another resource's raises. `false`, deleting the DUI or the
+end of its run gives the screen back from the next time the phone comes out. Raises when the DUI
+was deleted or is another size. The phone's screen needs checking in the game.
+"""
+params = [{ name = "on", type = "boolean", doc = "True: on the phone's screen; false: off it." }]
+returns = [{ type = "boolean", doc = "True." }]
+
+[[class.method]]
 name = "Delete"
 side = "ingame"
 summary = "Removes the DUI from the world and unloads its page."

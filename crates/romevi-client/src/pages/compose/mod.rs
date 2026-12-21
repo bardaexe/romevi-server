@@ -16,7 +16,8 @@
 //! countdown) is drawn here too, over the pages, with the same pipeline into a panel of the frame. It needs no pages'
 //! host: it shows when no page exists and when the host is down. So are the name plates
 //! (`crate::platform::plates`), under the pages over the screen, and the voice's sign
-//! (`crate::pages::voice_badge`), over everything in its corner.
+//! (`crate::pages::voice_badge`), over everything in its corner. A DUI on the game phone's own
+//! screen is copied into the texture the phone shows ([`phone_screen`]).
 
 use std::ffi::c_void;
 
@@ -53,6 +54,7 @@ const _: () = assert!(std::mem::size_of::<Present>() == 72);
 mod badge;
 mod device;
 mod draw;
+mod phone_screen;
 mod plates;
 mod quads;
 #[cfg(test)]

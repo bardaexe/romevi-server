@@ -101,6 +101,41 @@ Nui.onMessage((data) => {
 
 The package's example resources include this one as `world-clock`.
 
+## On the phone's screen
+
+A DUI can also be shown on the game phone's own screen, in place of the game's screen, on every
+phone. [`dui:SetOnPhone(true)`](ref:method/Dui:SetOnPhone) puts it there from the next time the
+player takes the phone out; `false`, `dui:Delete()` or the end of the run gives the screen back
+from the next time after that.
+
+- The DUI is 512 by 1024 pixels: the phone's screen is twice as tall as it is wide, and the page
+  fills it. Another size raises.
+- One DUI is on the phone at a time. Another of the same resource replaces it; another
+  resource's raises until the screen is free again.
+- While the page is on the screen, the phone under it opens none of its apps (the player cannot
+  see them): the resource's in-game function decides what the phone's keys do, and passes them
+  on to the page.
+
+```lua
+local PhoneScreen = InGameFunction(function()
+    local screen = Dui.Create('ui/phone.html', { width = 512, height = 1024 })
+    screen:SetOnPhone(true)
+    while true do
+        for _, key in ipairs({ 'UP', 'DOWN', 'LEFT', 'RIGHT', 'RETURN', 'BACK' }) do
+            if Key.WasPressed(key) then
+                screen:Send({ key = key })
+            end
+        end
+        Thread.Wait(0)
+    end
+end)
+
+PhoneScreen:RunForAll()
+```
+
+The page hears each key in its `Nui.onMessage` handler. The page on the phone's screen is new
+and still needs checking in the game.
+
 ## The page side
 
 A page drawn into the world has the same `Nui` object as the page over the screen

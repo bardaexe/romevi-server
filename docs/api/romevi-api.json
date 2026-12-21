@@ -28,7 +28,7 @@
     "convars": 85,
     "globals": 2,
     "manifest": 12,
-    "members": 604,
+    "members": 605,
     "natives": 6829,
     "page": 4,
     "principals": 7,
@@ -3372,6 +3372,41 @@
               "title": "Show the game's timer on a sign, updated every second",
               "lua": "local showClock = InGameFunction(function()\n    local clock = Dui.Create('ui/clock.html', { width = 512, height = 256 })\n    clock:AddQuad('clock', { position = Vector3(-990.0, -2700.0, 22.0), width = 2.0, height = 1.0 })\n    while true do\n        clock:Send({ seconds = Timer.Now() // 1000 })\n        Thread.Wait(1000)\n    end\nend)\n\nPlayer.OnSpawned(function(player)\n    showClock:Run(player)\nend)\n",
               "page": "Nui.onMessage(function(data) {\n    document.body.textContent = data.seconds + ' s'\n})\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/dui.api.toml"
+        },
+        {
+          "id": "ref:method/Dui:SetOnPhone",
+          "name": "SetOnPhone",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Shows the DUI on the game phone's own screen from the next time the phone comes out, or gives the screen back.",
+          "description": "The DUI must be 512 by 1024 pixels (`Dui.Create(page, { width = 512, height = 1024 })`): the\nphone's screen is twice as tall as it is wide, and the page fills it on every phone. While it is\non, the phone the player takes out shows the page in place of the game's own screen, and opening\nan app on the hidden phone opens nothing. The page cannot be clicked: the in-game function passes\nthe keys on to it with `dui:Send` (`Key.WasPressed`). One DUI is on the phone at a time: another\nof the same resource replaces it, while another resource's raises. `false`, deleting the DUI or the\nend of its run gives the screen back from the next time the phone comes out. Raises when the DUI\nwas deleted or is another size. The phone's screen needs checking in the game.",
+          "params": [
+            {
+              "name": "on",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": "True: on the phone's screen; false: off it."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "True."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Show a page on the phone's screen and pass the phone's keys on to it",
+              "lua": "local phoneScreen = InGameFunction(function()\n    local screen = Dui.Create('ui/phone.html', { width = 512, height = 1024 })\n    screen:SetOnPhone(true)\n    while true do\n        for _, key in ipairs({ 'UP', 'DOWN', 'LEFT', 'RIGHT', 'RETURN', 'BACK' }) do\n            if Key.WasPressed(key) then\n                screen:Send({ key = key })\n            end\n        end\n        Thread.Wait(0)\n    end\nend)\n\nPlayer.OnSpawned(function(player)\n    phoneScreen:Run(player)\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/ingame/dui.api.toml"

@@ -128,3 +128,26 @@ fn game_events_name_a_stock_app_by_word_and_ours_by_id() {
     };
     assert!(convert::event(&unknown).is_none());
 }
+
+#[test]
+fn the_phone_under_a_page_opens_none_of_its_apps() {
+    let setup = Setup {
+        apps: vec![bank()],
+        hidden: vec!["news".into()],
+        ..Setup::default()
+    };
+    let held = convert::under_page(&setup);
+    assert_eq!(
+        held.apps[0].screen,
+        Screen::None,
+        "a resource's app opens nothing"
+    );
+    assert_eq!(held.apps[0].label, setup.apps[0].label);
+    assert_eq!(held.hidden, setup.hidden);
+    assert_eq!(held.taken.len(), wire::STOCK_APPS.len() - 1);
+    assert!(
+        !held.taken.contains(&"news".to_owned()),
+        "a hidden app stays hidden"
+    );
+    assert!(game::STOCK_APPS.len() == wire::STOCK_APPS.len());
+}

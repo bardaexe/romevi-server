@@ -9,7 +9,8 @@
 //! ([`romevi_game::phone::apply`]); a picture (`phonePicture`) goes into the game's picture store
 //! one a frame, so no frame is long. Once a session the game says what its phone can do
 //! (`phone.support`); it reports how the player holds the phone when that changes
-//! (`phone.state`) and what they did in it (`phone.event`).
+//! (`phone.state`) and what they did in it (`phone.event`). While a resource's page is on the
+//! phone's screen (`crate::platform::phone_screen`) every app of the phone under it is taken.
 
 mod convert;
 mod diagnostic;
@@ -118,6 +119,14 @@ pub(crate) fn tick(game: &Game, online: bool, reading: Option<&Reading>) {
         (None, true) => Some(Setup::default()),
         (None, false) => None,
     };
+    // A resource's page on the phone's screen: the stock phone under it opens nothing.
+    let wanted = wanted.map(|setup| {
+        if crate::platform::phone_screen::page() {
+            convert::under_page(&setup)
+        } else {
+            setup
+        }
+    });
     if wanted.is_some() && wanted != state.applied {
         let setup = wanted.unwrap_or_default();
         let game_setup = convert::setup(&setup, diagnostic::on());

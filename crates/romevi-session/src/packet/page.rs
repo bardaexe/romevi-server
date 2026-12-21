@@ -84,4 +84,7 @@ pub enum Page {
     DuiMessage { id: u32, data: Value },
     /// `dui:Delete()`, or the run that made it ended: the DUI goes.
     DuiDelete { id: u32 },
+    /// `dui:SetOnPhone(on)`: the DUI is shown on the game phone's own screen from the next time
+    /// the phone comes out (one DUI at a time), or the screen is the game's again.
+    DuiPhone { id: u32, on: bool },
 }

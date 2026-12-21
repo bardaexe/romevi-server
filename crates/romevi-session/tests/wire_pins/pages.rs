@@ -19,6 +19,7 @@ pub(crate) fn page_name(page: &Page) -> &'static str {
         Page::DuiSurface { .. } => "dui_surface",
         Page::DuiMessage { .. } => "dui_message",
         Page::DuiDelete { .. } => "dui_delete",
+        Page::DuiPhone { .. } => "dui_phone",
     }
 }
 
@@ -72,5 +73,6 @@ pub(crate) fn pages() -> Vec<Page> {
             data: json!({"clock": "12:00"}),
         },
         Page::DuiDelete { id: 3 },
+        Page::DuiPhone { id: 3, on: true },
     ]
 }
