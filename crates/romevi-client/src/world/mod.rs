@@ -21,6 +21,7 @@ pub(crate) mod indoors;
 pub(crate) mod interiors;
 pub(crate) mod look;
 pub(crate) mod marks;
+pub(crate) mod money;
 pub(crate) mod objects;
 pub(crate) mod others;
 pub(crate) mod peds;
@@ -43,8 +44,9 @@ pub(crate) use spawn::environment;
 /// the other players the player passes through (`others::pass_through::tick`), the carries the
 /// server keeps (`others::carry::tick`), the looks resources gave shared vehicles
 /// (`vehicles::look::tick`), the attachments on players' weapons ([`attachments::tick`]), the
-/// player's attribute ranks ([`attributes::tick`]), the spectator's camera ([`spectate::tick`])
-/// and the player's sit ([`sitting::tick`]).
+/// player's attribute ranks ([`attributes::tick`]), the spectator's camera ([`spectate::tick`]),
+/// the player's sit ([`sitting::tick`]) and the server's money in the game's own
+/// ([`money::tick`]), watched while the player is landed in the world and alive.
 ///
 /// # Safety
 /// As [`spawn::tick`]: inside the framework's script scope, on the game's main thread.
@@ -67,6 +69,8 @@ pub(crate) unsafe fn tick(
     attributes::tick(&game);
     spectate::tick(&game, in_world);
     sitting::tick(&game, in_world, reading);
+    let alive = reading.is_some_and(|r| r.flags & romevi_session::action::DEAD == 0);
+    money::tick(&game, in_world && spawn::landed() && alive);
 }
 
 /// The server's orders in `events`, read by each feature that takes some, in this order (the
@@ -92,12 +96,13 @@ pub(crate) fn orders(received: &[Order]) {
     attributes::orders(received);
     spectate::orders(received);
     others::sit::orders(received);
+    money::orders(received);
 }
 
 /// What this game asks the server for: seats and vehicles, the peds' tasks that ended here,
 /// pickups, street population, what the player did with the game's UI for resources
-/// (`crate::gameui`), with the phone ([`phone`]), the answers to look orders and the player's
-/// sit ([`sitting`]).
+/// (`crate::gameui`), with the phone ([`phone`]), the answers to look orders, the player's sit
+/// ([`sitting`]) and the game's own money's changes ([`money`]).
 pub(crate) fn requests() -> Vec<ToServer> {
     let mut asked = vehicles::requests();
     asked.extend(peds::requests());
@@ -107,6 +112,7 @@ pub(crate) fn requests() -> Vec<ToServer> {
     asked.extend(phone::requests());
     asked.extend(look::requests());
     asked.extend(sitting::requests());
+    asked.extend(money::requests());
     asked
 }
 
@@ -150,6 +156,7 @@ pub(crate) fn clear() {
     spectate::clear();
     others::sit::clear();
     sitting::clear();
+    money::clear();
 }
 
 /// The player is in another routing bucket: what the game brought into the old one stays there.

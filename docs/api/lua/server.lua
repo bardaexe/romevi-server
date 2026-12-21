@@ -7887,7 +7887,8 @@ function Player.OnDataChanged(fn) end
 ---Heard for each balance that changed: a deposit is two changes, cash and bank. Heard shortly after
 ---the change, never in the middle of the call that made it. `change.cause` says why: `script` (a
 ---resource), `console` (the console's `money`), and from players' games `transfer` (an ATM or the
----bank app), `gain` (money the game handed out), `spend` (money the game took) or `purchase`.
+---bank app), `gain` (money the game handed out) or `spend` (money the game took, a purchase
+---included). `purchase` is kept for a later update; the games do not report it yet.
 ---
 ---**Print every change of a player's money**
 ---```lua
@@ -7903,7 +7904,8 @@ function Player.OnMoneyChanged(fn) end
 ---
 ---Asked only for what the game did on its own: a transfer at an ATM, money it handed out, money it
 ---took. A resource's own changes and the console's are not asked. A transfer asks once for each
----balance; refusing either refuses both. Refused, the server's balances stay as they were.
+---balance; refusing either refuses both. Refused, the server's balances stay as they were and the
+---player's game is given them back.
 ---
 ---**Refuse money the game hands out above $10000 at once**
 ---```lua

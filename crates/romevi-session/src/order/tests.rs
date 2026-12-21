@@ -617,11 +617,19 @@ fn samples() -> Vec<(Order, Event)> {
                 ]})],
             ),
         ),
+        // New in protocol 27: no event carried it before; the sample's event is its fields.
+        (
+            Order::Money(Money {
+                cash: 1_500,
+                bank: 20_000,
+            }),
+            old(MONEY, vec![json!({"cash": 1_500, "bank": 20_000})]),
+        ),
     ]
 }
 
 /// How many variants [`Order`] has.
-const VARIANTS: usize = 44;
+const VARIANTS: usize = 45;
 
 /// Every variant once: a new one does not compile until it has a sample above.
 fn covered(order: &Order) -> usize {
@@ -670,6 +678,7 @@ fn covered(order: &Order) -> usize {
         Order::Carries(_) => 41,
         Order::Spectate(_) => 42,
         Order::Sits(_) => 43,
+        Order::Money(_) => 44,
     }
 }
 

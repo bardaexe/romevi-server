@@ -16085,7 +16085,7 @@
           ],
           "asks": false,
           "summary": "A balance of a player's account changed.",
-          "description": "Heard for each balance that changed: a deposit is two changes, cash and bank. Heard shortly after\nthe change, never in the middle of the call that made it. `change.cause` says why: `script` (a\nresource), `console` (the console's `money`), and from players' games `transfer` (an ATM or the\nbank app), `gain` (money the game handed out), `spend` (money the game took) or `purchase`.",
+          "description": "Heard for each balance that changed: a deposit is two changes, cash and bank. Heard shortly after\nthe change, never in the middle of the call that made it. `change.cause` says why: `script` (a\nresource), `console` (the console's `money`), and from players' games `transfer` (an ATM or the\nbank app), `gain` (money the game handed out) or `spend` (money the game took, a purchase\nincluded). `purchase` is kept for a later update; the games do not report it yet.",
           "since": null,
           "see": [],
           "examples": [
@@ -16121,7 +16121,7 @@
           ],
           "asks": true,
           "summary": "A player's game changed its money by itself; return `false` to refuse.",
-          "description": "Asked only for what the game did on its own: a transfer at an ATM, money it handed out, money it\ntook. A resource's own changes and the console's are not asked. A transfer asks once for each\nbalance; refusing either refuses both. Refused, the server's balances stay as they were.",
+          "description": "Asked only for what the game did on its own: a transfer at an ATM, money it handed out, money it\ntook. A resource's own changes and the console's are not asked. A transfer asks once for each\nbalance; refusing either refuses both. Refused, the server's balances stay as they were and the\nplayer's game is given them back.",
           "since": null,
           "see": [],
           "examples": [
@@ -27418,7 +27418,7 @@
       "id": "ref:setting/money_from_game",
       "name": "money_from_game",
       "summary": "Whether money the game itself hands out (loot, a pawn shop's pay, a robbery) counts on your server.",
-      "description": "Off: such money is refused and the player keeps the balance your server has. Money the game takes (a fee, a bet) and moves between cash and bank still counts. Until players' games report money of their own, it changes nothing.",
+      "description": "Off: such money is refused and the player keeps the balance your server has. Money the game takes (a fee, a bet) and moves between cash and bank still counts. The player's game is given your server's balance back.",
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
       "range": null,

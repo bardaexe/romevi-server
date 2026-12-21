@@ -120,6 +120,7 @@ fn to_server_name(packet: &ToServer) -> &'static str {
         ToServer::LookMade { .. } => "look_made",
         ToServer::AssetsState(_) => "assets_state",
         ToServer::Sit { .. } => "sit",
+        ToServer::MoneyMoved { .. } => "money_moved",
     }
 }
 
@@ -453,6 +454,10 @@ fn to_server() -> Vec<ToServer> {
                 at: [1.5, -2.0, 30.25],
                 heading: 270.0,
             }),
+        },
+        ToServer::MoneyMoved {
+            cash: -250,
+            bank: 250,
         },
     ]
 }

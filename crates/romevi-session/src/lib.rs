@@ -212,6 +212,8 @@ pub mod state;
 /// Protocol 27: a player's sit ([`sit`]): the game says when its player settles on a seat or
 /// another of the game's scenario points and when they leave it (`player.sit`), and the server
 /// tells every game each player's sit (the order `sits`), so their stand-ins sit there too.
+/// Protocol 27: the order `money` ([`order::Money`]) tells a game its player's cash and bank as
+/// the server keeps them, and the game reports its own money's changes (`money.moved`).
 /// Only a game and a server that are both 26 talk.
 pub const VERSION: &str = "26";
 pub mod datagram;

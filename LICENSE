@@ -34,6 +34,7 @@ stated below.
      crates/romevi-game/src/wasted_screen/
      crates/romevi-game/src/vehicle_input/
      crates/romevi-game/src/camera/
+     crates/romevi-game/src/money/
      crates/romevi-client/src/voice/speech/
 
    These paths are ported from ExtendedShops, which is licensed under version 3 of the GNU

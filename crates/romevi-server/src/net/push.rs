@@ -76,9 +76,9 @@ impl Hub {
     }
 
     /// The push stream of the seat `(id, connection)`: `LISTENING`, the relationship groups,
-    /// the vehicles' looks, who carries whom, then the world's order whenever it is due and
-    /// everything that comes on `pushed`, until the seat is no longer this connection's or the
-    /// channel closes.
+    /// the vehicles' looks, who carries whom and the player's money, then the world's order
+    /// whenever it is due and everything that comes on `pushed`, until the seat is no longer this
+    /// connection's or the channel closes.
     pub(crate) fn serve_pushes<S: Duplex>(
         &self,
         wire: &mut Wire<S>,
@@ -101,6 +101,9 @@ impl Hub {
         }
         for sits in self.world(|world| world.sits.everyone()) {
             write_orders(wire, [sits])?;
+        }
+        if let Some(money) = self.money_order(id) {
+            write_orders(wire, [money])?;
         }
         let mut world = WorldSent::default();
         loop {

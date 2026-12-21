@@ -40,6 +40,9 @@ match = [
     "crates/romevi-game/src/vehicle_input/**",
     # What lets the title make and show a script camera (its ready byte): ported from FasterMP.
     "crates/romevi-game/src/camera/**",
+    # The player's own money in the game, read, the wallet set and the bank raised or lowered:
+    # ported from FasterMP, which follows VISE's and Kerosene's MIT recipes.
+    "crates/romevi-game/src/money/**",
     # The game's crash guards and the shared clock's hooks: ported from FasterMP.
     "crates/romevi-game/src/guards/**",
     "crates/romevi-game/src/clock/**",

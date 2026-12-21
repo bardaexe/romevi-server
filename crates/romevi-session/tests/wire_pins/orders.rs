@@ -87,6 +87,10 @@ pub(crate) fn orders() -> Vec<Order> {
                 (4, None),
             ],
         }),
+        Order::Money(order::Money {
+            cash: 1_500,
+            bank: 20_000,
+        }),
         Order::Teleport(order::Teleport {
             position: [4.0, 5.5, 6.0],
         }),

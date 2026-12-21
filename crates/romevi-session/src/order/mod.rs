@@ -22,9 +22,9 @@ pub use crate::radio::Station;
 pub use bodies::{
     ATTRIBUTES, Animation, Appearances, Armour, AttributeRanks, Become, BlastRefused, Carries,
     Cause, Claim, Damage, Explosion, Fire, FlightRecord, GiveWeapon, InteriorSet, LookPreview,
-    Looks, MAX_ATTRIBUTE_RANK, PassThrough, Pickup, Projectile, Proposal, Refused, Relationships,
-    Seat, SeatOrder, Sits, Spawn, SpawnHeld, SpawnTaken, Spawned, Spectate, StreetAnswer, Streets,
-    Teleport, VehicleLooks, WeaponAttachments,
+    Looks, MAX_ATTRIBUTE_RANK, Money, PassThrough, Pickup, Projectile, Proposal, Refused,
+    Relationships, Seat, SeatOrder, Sits, Spawn, SpawnHeld, SpawnTaken, Spawned, Spectate,
+    StreetAnswer, Streets, Teleport, VehicleLooks, WeaponAttachments,
 };
 pub use marks::{BlipDrop, BlipMove, BlipPut, MarkerDrop, MarkerPut, MarksClear};
 pub use names::*;
@@ -133,4 +133,8 @@ pub enum Order {
     /// Where players sit (protocol 27): all of them when the push stream opens, one player's
     /// when their sit starts or ends.
     Sits(Sits),
+    /// The server's cash and bank for this player (protocol 27), which the game shows as its
+    /// own money: when the push stream opens and whenever one of them changes, also after a
+    /// change the game reported, made or refused.
+    Money(Money),
 }
