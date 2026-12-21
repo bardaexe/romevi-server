@@ -27,7 +27,8 @@ impl<L> World<L> {
         })
     }
 
-    /// Everyone on the server, as the registry needs them.
+    /// Everyone on the server, as the registry needs them. A spectator is placed nowhere: their
+    /// body is parked away from what they watch, so no rule picks their game for a place.
     pub(crate) fn presences(&self, now: Instant, requires_spawn: bool) -> Vec<Presence> {
         self.players
             .keys()
@@ -35,7 +36,10 @@ impl<L> World<L> {
                 let heard = self.seats.get(id).and_then(|seat| seat.heard);
                 Presence {
                     id: *id,
-                    position: self.pose(*id).map(|pose| pose.position()),
+                    position: self
+                        .pose(*id)
+                        .filter(|_| !self.spectating(*id))
+                        .map(|pose| pose.position()),
                     active: self.in_world(*id, requires_spawn)
                         && heard.is_some_and(|heard| {
                             now.saturating_duration_since(heard) < entities::SILENT
@@ -60,7 +64,8 @@ impl<L> World<L> {
         self.entities.maintain(now, &presences, lifetimes())
     }
 
-    /// Where `player` is, if they hold their seat on `connection` and are in the world.
+    /// Where `player` is, if they hold their seat on `connection` and are in the world. A
+    /// spectator's game asks for nothing (proposals, seats, pickups, the streets'): absent.
     pub(crate) fn member_at(
         &self,
         player: PlayerId,
@@ -71,7 +76,7 @@ impl<L> World<L> {
             .seats
             .get(&player)
             .is_some_and(|seat| seat.connection == connection && seat.left.is_none());
-        if !held || !self.in_world(player, requires_spawn) {
+        if !held || !self.in_world(player, requires_spawn) || self.spectating(player) {
             return Err(Refusal::Absent);
         }
         Ok(self.pose(player).map(|pose| pose.position()))

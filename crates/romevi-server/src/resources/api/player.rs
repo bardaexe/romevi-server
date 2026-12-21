@@ -72,6 +72,9 @@ mod money_tests;
 mod seat_tests;
 #[cfg(test)]
 mod server_tests;
+mod spectate;
+#[cfg(test)]
+mod spectate_tests;
 #[cfg(test)]
 mod start_tests;
 mod systems;
@@ -291,6 +294,7 @@ fn primitives(
     money::money(lua, &primitives, world.as_ref())?;
     data::primitives(name, lua, &primitives, players, world.as_ref())?;
     systems::systems(lua, &primitives, world.as_ref())?;
+    spectate::primitives(name, lua, &primitives, world.as_ref())?;
     look::looks(name, lua, &primitives, players)?;
     let server = world.clone();
     primitives.set(

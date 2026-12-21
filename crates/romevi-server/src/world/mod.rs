@@ -30,6 +30,7 @@ pub(crate) mod routing;
 pub(crate) mod rules;
 pub(crate) mod service;
 mod settings;
+pub(crate) mod spectators;
 pub(crate) mod streets;
 pub(crate) mod sync;
 pub(crate) mod vehicles;
@@ -83,6 +84,8 @@ pub(crate) struct World<L> {
     pub(crate) relations: peds::Relations,
     /// The looks resources gave shared vehicles.
     pub(crate) vehicle_looks: vehicles::looks::Looks,
+    /// The players resources made spectators, and what each one's feed follows.
+    pub(crate) spectators: spectators::Spectators,
     /// The models resources keep out of the streets, and which resources keep each out.
     pub(crate) street_models: BTreeMap<u64, BTreeSet<String>>,
     /// The earliest time a seat can be due to be freed (its grace over, or its wait for free
@@ -110,6 +113,7 @@ impl<L> World<L> {
             blasts: blasts::Book::default(),
             relations: peds::Relations::default(),
             vehicle_looks: vehicles::looks::Looks::default(),
+            spectators: spectators::Spectators::default(),
             street_models: BTreeMap::new(),
             next_expiry: None,
             #[cfg(test)]

@@ -23,7 +23,7 @@ pub use bodies::{
     Animation, Appearances, Armour, Become, BlastRefused, Cause, Claim, Damage, Explosion, Fire,
     FlightRecord, GiveWeapon, InteriorSet, LookPreview, Looks, PassThrough, Pickup, Projectile,
     Proposal, Refused, Relationships, Seat, SeatOrder, Spawn, SpawnHeld, SpawnTaken, Spawned,
-    StreetAnswer, Streets, Teleport, VehicleLooks, WeaponAttachments,
+    Spectate, StreetAnswer, Streets, Teleport, VehicleLooks, WeaponAttachments,
 };
 pub use marks::{BlipDrop, BlipMove, BlipPut, MarkerDrop, MarkerPut, MarksClear};
 pub use names::*;
@@ -122,4 +122,6 @@ pub enum Order {
     WeaponAttachments(WeaponAttachments),
     /// Whether a resource holds this player's spawn (protocol 24): when it changes.
     SpawnHeld(SpawnHeld),
+    /// A resource made the player a spectator, moved their feed, or let them go (protocol 26).
+    Spectate(Spectate),
 }

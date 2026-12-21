@@ -1,17 +1,26 @@
 ---
-title: Moving to protocol 25
-description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24 and 25, and what stays the same.
+title: Moving to protocol 26
+description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25 and 26, and what stays the same.
 audience: developers
 order: 26
 section: Moving over
 ---
 
-# Moving to protocol 25
+# Moving to protocol 26
 
-This build of ROME VI speaks protocol 25. **Your manifests do not change, and your Lua changes
+This build of ROME VI speaks protocol 26. **Your manifests do not change, and your Lua changes
 only if it uses safe zones, a player's look or a vehicle's look** (see
 [Safe zones are gone](#safe-zones-are-gone), [Looks are now skins](#looks-are-now-skins) and
 [A vehicle's look is now its parts](#a-vehicles-look-is-now-its-parts)).
+
+## What protocol 26 adds
+
+Spectators kept by the server. Nothing you have stops working.
+
+| Where | What is new | What you do |
+| --- | --- | --- |
+| [`player:Spectate`](ref:method/Player:Spectate), [`StopSpectating`](ref:method/Player:StopSpectating), [`IsSpectating`](ref:method/Player:IsSpectating) | A player's game watches a place, another player or an entity from a camera the server places, while their body stays parked; what they are sent follows the camera, and nothing near their body is put on their game | Use them instead of a camera of your own in the player's game ([Spectating](players.md#spectating)) |
+| Protocol | 25 | 26. Players need a game build of protocol 26 |
 
 ## What protocol 25 adds
 

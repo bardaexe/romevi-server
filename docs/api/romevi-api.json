@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "25",
+  "protocol": "26",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -28,7 +28,7 @@
     "convars": 85,
     "globals": 2,
     "manifest": 12,
-    "members": 604,
+    "members": 607,
     "natives": 6829,
     "page": 4,
     "principals": 7,
@@ -14229,6 +14229,119 @@
             {
               "title": "Print whether a player passes through others",
               "lua": "Command.Register('ghost', function(player)\n    print(player.Name, player:HasCollisionWithPlayers() and 'collides' or 'passes through players')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:Spectate",
+          "name": "Spectate",
+          "sides": [
+            "server"
+          ],
+          "summary": "Makes them a spectator: their game watches a place, a player or an entity from a camera the server places.",
+          "description": "Their body stays parked where it is, hidden, frozen and out of harm; it keeps their place\n(`GetPosition` reads it). Their game's camera is put at `target`, looking at `look` (level and\nto the north without one), or follows another player or a shared entity from behind and above\nonce its game has made it. What their game is sent of the world follows the camera: the players\nand entities near it, not near their body. Call it again to move the feed; nothing of theirs\nmoves with it.\n\nWhile they spectate, nobody is shown their body, they neither shoot nor are shot, and the\nserver picks no other game near them for anything: their game simulates no shared vehicle,\nped or object (what it did goes to the next nearest game), populates no street and has no\nproposal, seat or pickup taken. They leave their vehicle when they start.\n\nThe resource that made them a spectator holds them: another one is refused (`not-yours`) until\nit lets go (`StopSpectating`) or stops. A feed whose player left or whose entity went stays\nwhere it last was. A game that reconnects is no spectator any more: spectate them again in\n`Player.OnSpawned`.",
+          "params": [
+            {
+              "name": "target",
+              "type": "Player|Entity|Vector3",
+              "optional": false,
+              "variadic": false,
+              "doc": "Another player to follow, a shared vehicle, ped or object to follow, or the place to watch from."
+            },
+            {
+              "name": "look",
+              "type": "Vector3",
+              "optional": true,
+              "variadic": false,
+              "doc": "What the camera looks at, with a place only."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "not-spawned",
+            "bucket",
+            "not-yours",
+            "refused"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Let a dead player watch their killer until they respawn",
+              "lua": "Player.OnDied(function(player, death)\n    if Player.Is(death.killer) then\n        player:Spectate(death.killer)\n    end\nend)\n\nPlayer.OnSpawned(function(player)\n    player:StopSpectating()\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:StopSpectating",
+          "name": "StopSpectating",
+          "sides": [
+            "server"
+          ],
+          "summary": "Gives them their camera and body back.",
+          "description": "Their game shows them again, where their body was parked. True also when they were no spectator; `not-yours` while another resource holds them.",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "not-yours"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Watch the airport from above, and come back with a command",
+              "lua": "Command.Register('overview', function(player)\n    player:Spectate(Vector3(-990.0, -2700.0, 45.0), Vector3(-985.0, -2690.0, 20.0))\nend)\n\nCommand.Register('back', function(player)\n    player:StopSpectating()\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:IsSpectating",
+          "name": "IsSpectating",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a resource made them a spectator.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Keep spectators out of a race's start list",
+              "lua": "Command.Register('racers', function()\n    for _, player in ipairs(Player.All()) do\n        if not player:IsSpectating() then print(player.Name) end\n    end\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/player.api.toml"

@@ -770,6 +770,9 @@ A player connected to the server. Server scripts only.
 | `player:HasCollisionWith(other)` | `boolean` | False while any resource makes them pass, by pair or by `SetCollidesWithPlayers`. **New.** |
 | `player:SetCollidesWithPlayers(collides)` | `boolean` | `false`: they pass through every other player, later joiners too; `true` lets go. Held per resource. **New** (protocol 21). |
 | `player:HasCollisionWithPlayers()` | `boolean` | False while any resource makes them pass through every player. **New.** |
+| `player:Spectate(target, look?)` | `boolean, reason?` | Their game watches a place (looking at `look`), another player or a shared entity from a camera the server places, their body parked; their view follows the feed and no rule picks their game for a place. Held by one resource; goes with it. `gone`, `not-spawned`, `bucket`, `not-yours`, `refused`. **New** (protocol 26). |
+| `player:StopSpectating()` | `boolean, reason?` | Their camera and body back. `gone`, `not-yours`. **New** (protocol 26). |
+| `player:IsSpectating()` | `boolean` | Whether a resource made them a spectator. **New.** |
 | `player:GetTeam()` | `string?` | Their team. **New.** |
 | `player:GetCash()`, `player:GetBank()` | `integer` | Their cash and bank balance, as the server keeps them per portal account (3.1.2). **New.** |
 | `player:SetCash(amount)`, `player:AddCash(amount)`, `player:RemoveCash(amount)` | `boolean, reason?` | Change their cash. `invalid`, `limit`, `not-enough` (remove), `gone`, `no-account`. **New.** |

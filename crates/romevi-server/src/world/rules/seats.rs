@@ -86,9 +86,11 @@ impl<L> World<L> {
         true
     }
 
-    /// Free `id`'s seat: the seat, its routing bucket and its place on the roster.
+    /// Free `id`'s seat: the seat, its routing bucket, its spectating and its place on the
+    /// roster.
     pub(crate) fn remove(&mut self, id: PlayerId) {
         self.seats.remove(&id);
+        self.spectators.forget(id);
         self.entities.routing.forget(id);
         if self.players.remove(&id).is_some() {
             self.roster_changed();
@@ -144,9 +146,10 @@ impl<L> World<L> {
         }
     }
 
-    /// The roster side of a `RESUME`: the player's old motion no longer counts, and who holds
-    /// the seat changed.
+    /// The roster side of a `RESUME`: the player's old motion no longer counts, who holds the
+    /// seat changed, and the game, which starts outside the world again, is no spectator.
     pub(crate) fn retake(&mut self, handover: &Handover) {
+        self.spectators.forget(handover.id);
         if let Some(player) = self.players.get_mut(&handover.id) {
             player.motion = None;
         }

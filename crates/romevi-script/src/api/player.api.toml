@@ -370,6 +370,46 @@ description = "False while any resource makes them pass through every other play
 returns = [{ type = "boolean" }]
 
 [[class.method]]
+name = "Spectate"
+summary = "Makes them a spectator: their game watches a place, a player or an entity from a camera the server places."
+description = """
+Their body stays parked where it is, hidden, frozen and out of harm; it keeps their place
+(`GetPosition` reads it). Their game's camera is put at `target`, looking at `look` (level and
+to the north without one), or follows another player or a shared entity from behind and above
+once its game has made it. What their game is sent of the world follows the camera: the players
+and entities near it, not near their body. Call it again to move the feed; nothing of theirs
+moves with it.
+
+While they spectate, nobody is shown their body, they neither shoot nor are shot, and the
+server picks no other game near them for anything: their game simulates no shared vehicle,
+ped or object (what it did goes to the next nearest game), populates no street and has no
+proposal, seat or pickup taken. They leave their vehicle when they start.
+
+The resource that made them a spectator holds them: another one is refused (`not-yours`) until
+it lets go (`StopSpectating`) or stops. A feed whose player left or whose entity went stays
+where it last was. A game that reconnects is no spectator any more: spectate them again in
+`Player.OnSpawned`.
+"""
+params = [
+  { name = "target", type = "Player|Entity|Vector3", doc = "Another player to follow, a shared vehicle, ped or object to follow, or the place to watch from." },
+  { name = "look", type = "Vector3", optional = true, doc = "What the camera looks at, with a place only." },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "not-spawned", "bucket", "not-yours", "refused"]
+
+[[class.method]]
+name = "StopSpectating"
+summary = "Gives them their camera and body back."
+description = "Their game shows them again, where their body was parked. True also when they were no spectator; `not-yours` while another resource holds them."
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "not-yours"]
+
+[[class.method]]
+name = "IsSpectating"
+summary = "Whether a resource made them a spectator."
+returns = [{ type = "boolean" }]
+
+[[class.method]]
 name = "SetOnFire"
 summary = "Sets them alight."
 params = [{ name = "owner", type = "Player|integer", optional = true, doc = "The player blamed for the fire's damage." }]

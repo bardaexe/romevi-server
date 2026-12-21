@@ -707,6 +707,59 @@ Player:Method('HasCollisionWithPlayers', function(self)
     return P.collidesWithPlayers(api.Data(self).id)
 end)
 
+-- Spectating: the server gives P.spectate(id, feed), P.stopSpectating(id) and
+-- P.playerSpectating(id) (`resources/api/player/spectate.rs`). A feed is a place (with what it
+-- looks at), another Player or a shared entity.
+local function spectating(where)
+    if not (P.spectate and P.stopSpectating and P.playerSpectating) then
+        api.Fail('%s: this server has no spectating', where)
+    end
+end
+
+local function feedOf(where, id, target, look)
+    if api.Is(target, 'Player') then
+        if look ~= nil then api.Fail('%s: argument 2 (look) is only for a position', where) end
+        local other = api.Data(target).id
+        if other == id then api.Fail('%s: a player cannot spectate themselves', where) end
+        return { player = other }
+    end
+    if api.Is(target, 'Entity') then
+        if look ~= nil then api.Fail('%s: argument 2 (look) is only for a position', where) end
+        return { entity = target.Id }
+    end
+    if not (api.Is(target, 'Vector3') or api.Is(target, 'Vector4')) then
+        api.Fail('%s: argument 1 (target) must be a Player, an entity or a position', where)
+    end
+    local at = place(where, 1, target)
+    local feed = { point = { at.x, at.y, at.z } }
+    if look ~= nil then
+        local towards = place(where, 2, look)
+        feed.look = { towards.x, towards.y, towards.z }
+    end
+    return feed
+end
+
+Player:Method('Spectate', function(self, target, look)
+    local where = 'player:Spectate'
+    spectating(where)
+    local id, found = now(self)
+    local feed = feedOf(where, id, target, look)
+    if not found then return false, 'gone' end
+    return P.spectate(id, feed)
+end)
+
+Player:Method('StopSpectating', function(self)
+    spectating('player:StopSpectating')
+    local id, found = now(self)
+    if not found then return false, 'gone' end
+    return P.stopSpectating(id)
+end)
+
+Player:Method('IsSpectating', function(self)
+    local id, found = now(self)
+    return found ~= nil and P.playerSpectating ~= nil and P.playerSpectating(id) == true
+end)
+
 Player:Method('SetOnFire', function(self, owner)
     local blamed
     if owner ~= nil then

@@ -424,6 +424,42 @@ Command.Register('ghost', function(player)
 end)
 '''
 
+[["ref:method/Player:Spectate"]]
+title = "Let a dead player watch their killer until they respawn"
+lua = '''
+Player.OnDied(function(player, death)
+    if Player.Is(death.killer) then
+        player:Spectate(death.killer)
+    end
+end)
+
+Player.OnSpawned(function(player)
+    player:StopSpectating()
+end)
+'''
+
+[["ref:method/Player:StopSpectating"]]
+title = "Watch the airport from above, and come back with a command"
+lua = '''
+Command.Register('overview', function(player)
+    player:Spectate(Vector3(-990.0, -2700.0, 45.0), Vector3(-985.0, -2690.0, 20.0))
+end)
+
+Command.Register('back', function(player)
+    player:StopSpectating()
+end)
+'''
+
+[["ref:method/Player:IsSpectating"]]
+title = "Keep spectators out of a race's start list"
+lua = '''
+Command.Register('racers', function()
+    for _, player in ipairs(Player.All()) do
+        if not player:IsSpectating() then print(player.Name) end
+    end
+end)
+'''
+
 [["ref:method/Player:SetTeam"]]
 title = "Put every player who spawns in the red team"
 lua = '''
