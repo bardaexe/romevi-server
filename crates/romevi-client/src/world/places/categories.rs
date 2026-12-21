@@ -151,6 +151,8 @@ pub(super) const GOVERNED: [Governed; 11] = [
         category: RENTALS,
         switches: &[Switch::System("rentals")],
         off: "rentals off",
+    },
+    Governed {
         category: PLAYER_VEHICLES,
         switches: &[Switch::System("personal_vehicles")],
         off: "personal_vehicles off",
