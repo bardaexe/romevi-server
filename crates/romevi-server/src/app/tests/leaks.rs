@@ -15,7 +15,7 @@
 use std::time::Duration;
 
 use romevi_link::{Connection, Listener};
-use romevi_session::body_pose::{BodyPose, Place, Rig, Turn};
+use romevi_session::body_pose::{BodyPose, Place, REQUIRED_PLACES, Rig, Turn};
 use romevi_session::packet::ToClient;
 use romevi_session::push::Pushed;
 use romevi_session::{Order, PlayerId, Transform, Update};
@@ -84,43 +84,33 @@ pub(crate) fn reveals(order: &Order) -> Reveal {
         Order::Seat(seat) => Ids(vec![u64::from(seat.entity)]),
         Order::SeatOrder(order) => Ids(vec![u64::from(order.entity)]),
         Order::Pickup(pickup) => Ids(vec![u64::from(pickup.entity)]),
-        Order::StreetAnswer(answer) => Ids(
-            answer
-                .accepted
-                .iter()
-                .chain(&answer.refused)
-                .map(|(_, entity)| u64::from(*entity))
-                .collect(),
-        ),
-        Order::Appearances(appearances) => Ids(
-            appearances
-                .looks
-                .iter()
-                .map(|(entity, ..)| u64::from(*entity))
-                .collect(),
-        ),
-        Order::Looks(looks) => Ids(
-            looks
-                .looks
-                .iter()
-                .map(|(player, ..)| *player)
-                .chain(looks.variants.iter().map(|(player, _)| *player))
-                .collect(),
-        ),
-        Order::VehicleLooks(looks) => Ids(
-            looks
-                .looks
-                .iter()
-                .map(|(entity, ..)| u64::from(*entity))
-                .collect(),
-        ),
-        Order::WeaponAttachments(attachments) => Ids(
-            attachments
-                .players
-                .iter()
-                .map(|(player, ..)| *player)
-                .collect(),
-        ),
+        Order::StreetAnswer(answer) => Ids(answer
+            .accepted
+            .iter()
+            .chain(&answer.refused)
+            .map(|(_, entity)| u64::from(*entity))
+            .collect()),
+        Order::Appearances(appearances) => Ids(appearances
+            .looks
+            .iter()
+            .map(|(entity, ..)| u64::from(*entity))
+            .collect()),
+        Order::Looks(looks) => Ids(looks
+            .looks
+            .iter()
+            .map(|(player, ..)| *player)
+            .chain(looks.variants.iter().map(|(player, _)| *player))
+            .collect()),
+        Order::VehicleLooks(looks) => Ids(looks
+            .looks
+            .iter()
+            .map(|(entity, ..)| u64::from(*entity))
+            .collect()),
+        Order::WeaponAttachments(attachments) => Ids(attachments
+            .players
+            .iter()
+            .map(|(player, ..)| *player)
+            .collect()),
         Order::PassThrough(pass) => Ids(pass.players.clone()),
         Order::Explosion(blast) => place(
             vec![blast.owner, blast.projectile, blast.vehicle],
@@ -137,10 +127,9 @@ pub(crate) fn reveals(order: &Order) -> Reveal {
                 .collect(),
             put.blips.iter().map(|blip| blip.position).collect(),
         ),
-        Order::BlipMove(moved) => place(
-            Vec::new(),
-            moved.blips.iter().map(|(_, at)| *at).collect(),
-        ),
+        Order::BlipMove(moved) => {
+            place(Vec::new(), moved.blips.iter().map(|(_, at)| *at).collect())
+        }
         Order::MarkerPut(put) => place(
             Vec::new(),
             put.markers.iter().map(|marker| marker.position).collect(),
@@ -181,10 +170,12 @@ fn pose() -> Vec<u8> {
                 rotation: [0.0, 0.0, 0.0, 1.0],
             })
             .collect(),
-        places: vec![Place {
-            bone: 0,
-            offset: [0.0, 0.0, 1.0],
-        }],
+        places: (0..REQUIRED_PLACES)
+            .map(|bone| Place {
+                bone,
+                offset: [0.0, 0.0, 1.0],
+            })
+            .collect(),
         clips: Vec::new(),
     }
     .encode()
@@ -240,7 +231,9 @@ fn watch(
             .unwrap();
         received.views.push(view);
         let poses = watcher.body_poses_waiting(SETTLE).unwrap();
-        received.poses.extend(poses.iter().map(|arrived| arrived.sender));
+        received
+            .poses
+            .extend(poses.iter().map(|arrived| arrived.sender));
     }
     while let Some(pushed) = listener.wait(SETTLE) {
         if let Pushed::Packets(packets) = pushed {
@@ -328,7 +321,12 @@ fn the_roster_and_a_look_at_it_carry_names_and_ids_only() {
     let address = server.local_addr().unwrap();
     let inspected = romevi_link::inspect(address, romevi_quic::Trust::Loopback, "").unwrap();
     assert_eq!(inspected.players.len(), 2);
-    assert!(inspected.players.iter().all(|player| player.motion.is_none()));
+    assert!(
+        inspected
+            .players
+            .iter()
+            .all(|player| player.motion.is_none())
+    );
 }
 
 #[test]
