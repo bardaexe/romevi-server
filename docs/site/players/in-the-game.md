@@ -43,6 +43,10 @@ Other players are shown as they play in their own game:
   do; a server's owner can turn it off). The nearest players are updated most often; players
   far away move as their game's own animation would move them.
 
+**Getting into another player's car.** Press the game's enter button (F, or Y on a pad) at a car,
+boat or aircraft another player drives and you are seated as a passenger in the first free seat:
+you never pull the driver out. With every seat taken nothing happens.
+
 How smooth this looks depends on the connection of the player you watch: what they do reaches you
 a moment after they do it.
 

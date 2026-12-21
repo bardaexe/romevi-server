@@ -429,6 +429,7 @@ fn seat_answered(
     {
         vehicles.asked = None;
     }
+    super::board::answered(game, vehicles, ped, (entity, seat, granted), Instant::now());
     record(
         if granted {
             decision::SEAT_GRANTED

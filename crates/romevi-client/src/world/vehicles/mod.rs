@@ -22,7 +22,8 @@
 //!   game's own and is not proposed again.
 //! - **Seats.** Getting into a shared vehicle, or moving within it, is asked
 //!   (`vehicle.seat`); the server answers with the order `seat`. Refused, the local player is
-//!   stopped or taken out. Out of a vehicle the server still seats them in, the game says so
+//!   stopped or taken out. The game's enter at a seat another player holds (the driver's, at a
+//!   car another player drives) asks for a free passenger seat instead (`board`). Out of a vehicle the server still seats them in, the game says so
 //!   (`vehicle.leave`). A resource's order `seatOrder` puts the player in a seat, or out.
 //! - **Lost.** A copy gone from the game (the game removed it) is made again; when this game
 //!   simulates it, or could not make it, the server is told once a generation (`entity.lost`) and
@@ -34,6 +35,7 @@
 //! - **Natives.** A resource's native call naming a shared vehicle reaches this game's copy
 //!   (`crate::world::registry::vehicle`), so `_SET_ENTITY_GHOSTED` and the like work on it.
 
+mod board;
 mod body;
 mod controls;
 mod copies;
