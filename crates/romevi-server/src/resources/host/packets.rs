@@ -98,9 +98,8 @@ impl Host {
             ToServer::AssetsState(report) => self.assets_state(source, report),
             ToServer::PhotoPart(part) => self.photo_part(source, &part),
             ToServer::PhotoFailed(failed) => self.photo_failed(source, &failed),
-            // The server takes shots, sits, vehicles', peds', pickups' and the streets' packets, the
-            // entities games lost, explosions, projectiles, fire, the games' word on burning
-            // and hooks, and their own money's changes before the resources see them.
+            // The server takes these before the resources see them: shots, sits, vehicles, peds,
+            // pickups, streets, lost entities, explosions, fire, burning, hooks and money.
             ToServer::Shot { .. }
             | ToServer::Propose { .. }
             | ToServer::Street { .. }

@@ -83,9 +83,7 @@ impl Host {
             pushes: BTreeMap::new(),
             reports: BTreeMap::new(),
             published: None,
-            hashes: crate::resources::assets::hash_cache::HashCache::open(
-                database.parent().unwrap_or(std::path::Path::new(".")),
-            ),
+            hashes: crate::resources::assets::hash_cache::HashCache::open(data),
             assets_published: None,
             listeners: BTreeMap::new(),
             in_world: std::collections::BTreeSet::new(),

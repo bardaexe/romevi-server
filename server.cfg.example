@@ -117,6 +117,10 @@ set garages on
 set real_estate off
 set activities off
 set world_events off
+# The game's scooter rentals, the goods in cars' trunks and its personal vehicles.
+set rentals on
+set trunk_loot on
+set personal_vehicles on
 
 # Other players' bodies as their own games drew them (on), and the clips each body plays (off).
 set body_poses on
@@ -138,6 +142,29 @@ set police_incidents on
 # On: each player's game runs its own police, not shared with the others.
 set police off
 set robberies off
+# The game's own prompts; off switches the action behind one off.
+set vehicle_call_prompt on
+set trunk_prompt on
+set rob_prompt on
+set loot_prompt on
+set pickup_prompt on
+set seat_rest_prompt on
+set order_food_prompt on
+set tip_prompt on
+set lift_prompt on
+set hold_hands_prompt on
+set restrain_prompt on
+set talk_prompt on
+set hail_prompt on
+set pick_lock_prompt on
+set clone_key_prompt on
+set revive_prompt on
+set surrender_prompt on
+set hand_over_weapon_prompt on
+set photo_studio_prompt on
+set security_system_prompt on
+# Off: no Wasted text or red screen while the player is dead.
+set wasted_screen on
 # Off: the cash and bank leave the HUD.
 set money_hud on
 # Off: stamina never runs out and its bar leaves the HUD.

@@ -27,9 +27,9 @@ server's files (not `server.cfg`, not the database).
 - A development server folder: `romevi-server init` in a new folder, then `set development_mode
   on` and no `license_key` line in its `server.cfg`.
 - Node.js 20 or newer. The tool has no other dependencies.
-- The tool itself. It comes with the server: the `tools/server-mcp` folder of the server package,
-  next to the program, holds `romevi-server-mcp.mjs` and its `lib` folder. Keep the two
-  together; nothing needs installing.
+- The tool itself. It comes with the server: in the server's folder, open `tools`, then
+  `server-mcp`. It holds `romevi-server-mcp.mjs` and its `lib` folder. Keep the two together;
+  nothing needs installing.
 
 ## Connecting the assistant
 

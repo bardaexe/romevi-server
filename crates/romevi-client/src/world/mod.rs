@@ -189,10 +189,8 @@ pub(crate) fn features(received: &[Order]) {
     if let Err(error) = crate::platform::features::receive(received) {
         tracing::warn!("the server's features were not understood: {error}");
     }
-    places::received(
-        before.as_ref(),
-        crate::platform::features::current().as_ref(),
-    );
+    let after = crate::platform::features::current();
+    places::received(before.as_ref(), after.as_ref());
 }
 
 /// The answers to the server's spawn orders this game carried out.

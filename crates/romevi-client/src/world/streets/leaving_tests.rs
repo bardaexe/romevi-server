@@ -24,22 +24,6 @@ fn clear() -> Around {
 /// One read changed from [`clear`].
 type Change = fn(&mut Around);
 
-/// Every read changed one way or another, the failed reads included.
-const CHANGES: [Change; 12] = [
-    |a| a.car = None,
-    |a| a.car = Some(false),
-    |a| a.attached = None,
-    |a| a.attached = Some(true),
-    |a| a.towing = None,
-    |a| a.towing = Some(true),
-    |a| a.boarding = None,
-    |a| a.boarding = Some(true),
-    |a| a.nearest_person = None,
-    |a| a.nearest_person = Some(KEEP_CLEAR),
-    |a| a.nearest_person = Some(1.0),
-    |a| a.nearest_person = Some(f32::NAN),
-];
-
 fn changed(change: Change) -> Around {
     let mut around = clear();
     change(&mut around);
