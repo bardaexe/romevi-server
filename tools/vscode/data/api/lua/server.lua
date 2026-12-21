@@ -6770,7 +6770,7 @@ function Player_methods:SetOnFire(owner) end
 ---
 ---`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,
 ---`character_wheel`, `emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,
----`police`, `robberies`, `money_hud`, `stamina`, `name_plates`) or a place type (`atms`, `gun_shops`, `banks`, ...). What you
+---`police`, `robberies`, `money_hud`, `stamina`, `name_plates`, `rentals`, `trunk_loot`) or a place type (`atms`, `gun_shops`, `banks`, ...). What you
 ---set here wins over what the owner set in server.cfg, for this player alone; `nil` gives it back
 ---to the owner's setting. Their game is told at once.
 ---

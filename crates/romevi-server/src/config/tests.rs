@@ -559,6 +559,8 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
         ("money_hud", "off"),
         ("stamina", "off"),
         ("name_plates", "off"),
+        ("rentals", "off"),
+        ("trunk_loot", "off"),
         ("radio_station_url", "https://radio.example.com/live.ogg"),
         ("radio_station_name", "Night Drive"),
         ("money_start_cash", "500"),

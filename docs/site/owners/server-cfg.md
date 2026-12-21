@@ -348,8 +348,8 @@ leave the map whatever the story does, and come back when you turn the switch on
 - `activities off` (the default) holds the activities' locations and the basketball courts: their
   icons are gone, as the activities themselves cannot start on a server yet. Turn `activities on`
   to show them.
-- The collectibles, the stunt jumps and the photo ops follow their own switches, in
-  [Game systems](#game-systems) below.
+- The collectibles, the stunt jumps, the photo ops and the scooter rentals follow their own
+  switches, in [Game systems](#game-systems) below.
 
 The game's log says what was held and what was lifted in `places:` lines, such as
 `places: holding atms (1C7A8485) (own): atms off`.
@@ -409,6 +409,8 @@ your switch for that player.
 | [`set robberies on\|off`](ref:setting/robberies) | The game's own robberies (cash machines, stores, armored cars). Not yet active | off | live |
 | [`set money_hud on\|off`](ref:setting/money_hud) | The cash and the bank leave the HUD, for a server whose resources show money their own way | on | live |
 | [`set stamina on\|off`](ref:setting/stamina) | Stamina never runs out, and its bar leaves the HUD | on | live |
+| [`set rentals on\|off`](ref:setting/rentals) | The game's scooter rentals stay held, like a kind of place whose switch is off: their icons leave the map | on | live |
+| [`set trunk_loot on\|off`](ref:setting/trunk_loot) | The items the game stocks in cars' trunks are taken away, so players cannot pick up the game's goods outside your economy. The trunk still opens. A car emptied stays empty when you turn it on again | on | live |
 | [`set name_plates on\|off`](ref:setting/name_plates) | Other players' names over their heads: the four nearest within 50 m that the player can see. Off: no names | on | live |
 
 ```cfg

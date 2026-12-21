@@ -121,8 +121,9 @@ fn voice(
     crate::voice::badge_shown(crate::pages::voice_badge::seen(Instant::now()));
 }
 
-/// The shared entities near this player, in their order: the streets first (what this game's
-/// population gave is adopted before copies are made), then vehicles, peds and objects.
+/// The shared entities near this player, in their order, after the census's game systems: the
+/// streets first (what this game's population gave is adopted before copies are made), then
+/// vehicles, peds and objects.
 fn shared_entities(
     game: &Game,
     view: &crate::platform::session::FrameView,
@@ -130,6 +131,8 @@ fn shared_entities(
     population: Option<&crate::game::census::Population>,
 ) {
     let me = view.me;
+    // The game systems that go by the census (the cars' trunks), before the streets take theirs.
+    crate::world::systems::census(game, view.in_world, population);
     crate::world::streets::tick(game, me, view.in_world, &view.entities, reading, population);
     crate::world::vehicles::tick(game, me, view.in_world, &view.entities, reading);
     crate::world::peds::tick(game, me, view.in_world, &view.entities);

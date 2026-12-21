@@ -185,6 +185,12 @@ places' step):
   `_SPECIAL_ABILITY_SET_DISABLED(ped, slot, true)`, every frame (the owner's decision: no
   player may slow a shared world; the shared clock keeps time at full speed besides). Kept per ped: a new ped starts as the game made it. The underscored
   names are proposed ones; their effect needs checking in the game.
+- **Trunks** (`trunks.rs`, at each census of the vehicle pool, `game/census.rs`): `trunk_loot`
+  off gives every car the census finds, once (by pool handle), the loot table `joaat("empty")`
+  (`0xBBD57BED`) with `SCRIPT_OVERRIDE_ENTITY_LOOT_TABLE_PERMANENT`, at most 32 cars a census,
+  through the car's script value (`hooks::entity_value`). Permanent for that car; on again, the
+  cars seen are forgotten. That the table exists and keeps a trunk empty needs checking in the
+  game.
 - **The HUD** (`hud.rs`, once a second, with `romevi-game/src/hud.rs`): `money_hud` off hides the
   cash and the bank, `stamina` off the stamina bar; the focus bar is always hidden. The HUD manager
   (pointer at image `+0x78AEED0`) holds a node of visibility rules per element (pointers at
@@ -225,11 +231,12 @@ them in free roam; the places' step releases each in the story thread's own scop
 | collectibles | `9E20C73C` | `collectibles` |
 | stunts | `84ED18E1` | `stunt_jumps` |
 | photoops | `ACEB78B8` | `photo_ops` |
+| rentals | `2C71251F` | `rentals` |
 
 is not released, and is held by the framework's own thread too (`world/places/own.rs`), in its
 own scope, once; turned on again, that hold is released once. The names are ours: the joaat hash
-of each word matches the category. The other six categories the story holds (`255E422A`,
-`C8D95C91`, `676EB230`, `47D19306`, `D52D0355`, `2C71251F`) have no name and are released as
+of each word matches the category. The other five categories the story holds (`255E422A`,
+`C8D95C91`, `676EB230`, `47D19306`, `D52D0355`) have no name and are released as
 before. The holders' read every 5 s sets the framework's own entries aside from the story's (its
 thread id is the framework's) and notes them: an own hold a later read no longer lists (a new
 session, the thread started again) is made again. Logged as `places: holding atms (1C7A8485)

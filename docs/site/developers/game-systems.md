@@ -84,6 +84,8 @@ end)
 | `money_hud` | The cash and the bank leave the HUD. |
 | `stamina` | Stamina never runs out; its bar leaves the HUD. On again: the game's own stamina. |
 | `name_plates` | No other player's name is drawn over their head. On: the four nearest within 50 m that the player can see. |
+| `rentals` | The game's scooter rentals stay held: their icons leave the map. |
+| `trunk_loot` | The items the game stocks in cars' trunks are taken away, car by car. A car emptied stays empty when it is turned on again. |
 
 **Kinds of place:** `gun_shops`, `clothing_shops`, `barbers`, `tattoo_shops`, `pawn_shops`,
 `jewelry_stores`, `convenience_stores`, `liquor_stores`, `restaurants`, `bars`, `mod_shops`,
