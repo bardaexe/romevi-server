@@ -30,6 +30,7 @@ pub(crate) mod phone;
 pub(crate) mod places;
 pub(crate) mod plates;
 pub(crate) mod registry;
+pub(crate) mod roll;
 pub(crate) mod scenery;
 pub(crate) mod sitting;
 pub(crate) mod spawn;
@@ -163,6 +164,7 @@ pub(crate) fn clear() {
     phone::model::clear();
     animations::clear();
     interiors::clear();
+    roll::clear();
     body_poses::clear();
     attachments::clear();
     attributes::clear();

@@ -170,6 +170,23 @@ places' step):
   (an answer counts for 500 ms); the point 1.1 m over the stand-in is projected with
   `GET_SCREEN_COORD_FROM_WORLD_COORD`. Each name is painted once with GDI into a small picture
   and blended over the frame under the pages. The names come from the server's list of players.
+- **Combat roll** (`world/roll/`, GPL, with the pose in `romevi_game::roll`): `combat_roll` on
+  (off by default) makes Jump while aiming (`IS_PLAYER_FREE_AIMING`, `IS_CONTROL_JUST_PRESSED`
+  of `INPUT_JUMP`) a one-second roll. The body glides along the way it moves (or faces), moved
+  with `SET_ENTITY_COORDS_NO_OFFSET` each frame; eleven lines ahead of it
+  (`START_EXPENSIVE_SYNCHRONOUS_SHAPE_TEST_LOS_PROBE`, `GET_SHAPE_TEST_RESULT`) and the ground
+  (`GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD`) stop it at walls, steps over 0.45 m, drops over
+  0.7 m and unknown ground. Jump, attack, sprint and crouch are disabled through the roll, aim
+  for its first 72 %, while the body is turned back to where it aimed and the aim flag is held
+  up for the others. The tumble is worked out from the local skeleton's own bones (legs, arms,
+  spine and the bone shared by the torso and hips found by their lengths) and handed to the pose
+  hooks as the local player's own target with the stand-ins' (`world/body_poses/show.rs`), so it
+  needs `body_poses` on and the rig learned (the roll has the hooks watch the local skeleton
+  every second). A Jump kept for a queued roll that is then refused is given back with
+  `TASK_JUMP`. None of it has been checked in the game yet: the actions' hashes for sprint and
+  crouch, the headings' unit, the line test's out-arguments, and whether the pose data's
+  base bone turns the whole body (the post-compose correction of the code it was ported from is
+  not taken).
 - **Police** (`world/spawn/police.rs`, with the world's settings each second): `police` off holds
   the wanted level at 0 (`SET_MAX_WANTED_LEVEL(0)`, and `CLEAR_PLAYER_WANTED_LEVEL` with the
   local player's ped: this game's wanted natives take the player's ped, not a player index). The

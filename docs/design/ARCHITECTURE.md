@@ -163,7 +163,8 @@ src/
                 vehicles/ (with looks.rs: resources' vehicle looks), peds/, objects/, streets/,
                 places/, indoors, marks/ (blips and markers), plates (name plates), money/
                 (the server's money in the game's own, and the game's own changes reported),
-                interiors, map_parts, scenery/ (the game's own world as resources change it)
+                interiors, map_parts, scenery/ (the game's own world as resources change it),
+                roll/ (GPL: the combat roll)
   combat/       fight, hits, blasts/
   net/          session/ (the thread), reconnect, telemetry/ (batches written and sent)
   pages/        host/, compose/, files, notice, profile_prompt, voice_badge (the voice's sign)

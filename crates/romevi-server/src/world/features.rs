@@ -392,6 +392,7 @@ mod tests {
         assert_eq!(features.switch("character_wheel"), Some(false));
         assert_eq!(features.switch("police"), Some(false));
         assert_eq!(features.switch("robberies"), Some(false));
+        assert_eq!(features.switch("combat_roll"), Some(false));
         let set = Features::from_convars(&convars(&[
             ("phone", "off"),
             ("police", "on"),

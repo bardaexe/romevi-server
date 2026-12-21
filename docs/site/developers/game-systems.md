@@ -127,6 +127,7 @@ end)
 | `trunk_loot` | The items the game stocks in cars' trunks are taken away, car by car. A car emptied stays empty when it is turned on again. |
 | `personal_vehicles` | The game's own personal-vehicle system is held, as the cash machines are when `atms` is off. What that takes away in free roam is not checked in the game yet. |
 | `wasted_screen` | No Wasted text and no red screen while the player is dead, for your own downed and respawn screens. While they are dead the game's whole HUD is not drawn (the minimap, the wheels, the pause menu); everything is back the moment they live again. The death sound and the camera stay. Not checked in the game yet. |
+| `combat_roll` | No combat roll (off by default). On: Jump while aiming rolls the player along the way they move, their aim kept. |
 
 **The game's prompts:** each turns off the game's own prompt for one of its player actions, and
 the action behind it. All are on by default, and a prompt nobody turns off is never touched.
@@ -172,6 +173,28 @@ owner's alone: they are not names a resource can set for one player.
 A name that is neither a game system nor a kind of place is a mistake in the script: the call
 raises an error that names the closest one (`'phnoe' is no game system or place type (did you
 mean 'phone'?)`).
+
+## A roll for one team
+
+`combat_roll` is off unless the owner turns it on. A resource can give the roll to some players
+alone, such as the players of a shooting match:
+
+```lua
+Command.Register('match', function(player)
+    if not player then return end
+    player:SetGameSystem('combat_roll', true)
+end)
+
+Command.Register('leave', function(player)
+    if not player then return end
+    -- Back to what the server's owner set.
+    player:SetGameSystem('combat_roll', nil)
+end)
+```
+
+With it on, Jump while aiming rolls the player along the way they move (or face, when they stand)
+for about a second, their aim kept. The game does it all: the server stores nothing of a roll and
+sends no hook for it. It needs the body poses on (the owner's `body_poses`, on by default).
 
 ## What "not yet active" means
 

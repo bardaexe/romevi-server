@@ -34,7 +34,7 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     // SAFETY: called from `Owner::tick`, inside the owner's scope on the game's main thread;
     // `game` is dropped before this returns.
     let game = unsafe { Game::new(image) };
-    let reading = crate::game::local::read(&game);
+    let reading = crate::game::local::read(&game).map(held_aim);
     let ride = reading.as_ref().and_then(|reading| reading.ride.as_ref());
     crate::prompts::ride(&game, ride);
     session.publish(reading.as_ref().and_then(crate::game::local::transform));
@@ -87,6 +87,15 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
         crate::combat::blasts::tick(&game, me);
     });
     crate::frame::telemetry::frame(session, reading.as_ref());
+}
+
+/// The local player's reading with their aim held up while an aimed combat roll holds it: the
+/// others' copies of them keep their weapon raised through it.
+fn held_aim(mut reading: crate::game::local::Reading) -> crate::game::local::Reading {
+    if crate::world::roll::holds_aim() {
+        reading.flags |= romevi_session::action::AIMING;
+    }
+    reading
 }
 
 /// Resources' interactions, menus and notices, then their apps in the game's own phone. `online`:
