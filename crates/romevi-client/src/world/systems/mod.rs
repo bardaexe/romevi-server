@@ -16,6 +16,8 @@
 //!   the game, a census of its vehicles at a time ([`census`]).
 //! - **The game's prompts** ([`prompts`]): `vehicle_call_prompt`, `trunk_prompt` and the others
 //!   off switch the game's own player actions they name off, once a second.
+//! - **The Wasted screen** ([`wasted`]): `wasted_screen` off hides its text and its red screen
+//!   while the player is dead.
 //!
 //! The map categories some systems govern (`collectibles`, `photo_ops`, `personal_vehicles`, the
 //! stunt jumps' icons, `rentals`) are held by the places' own step (`crate::world::places`). `police` is carried out with the
@@ -28,6 +30,7 @@ mod hud;
 mod law;
 mod prompts;
 mod trunks;
+mod wasted;
 
 #[cfg(test)]
 mod tests;
@@ -41,6 +44,7 @@ use crate::game::census::Population;
 /// the server's world.
 pub(crate) fn tick(game: &Game, free_roam: bool) {
     if !free_roam {
+        wasted::release();
         return;
     }
     let Some(features) = crate::platform::features::current() else {
@@ -52,6 +56,7 @@ pub(crate) fn tick(game: &Game, free_roam: bool) {
     body::tick(game, &features);
     hud::tick(game, &features, now);
     prompts::tick(game, &features, now);
+    wasted::tick(game, &features);
 }
 
 /// After each census of the game's population (`population`, when one was taken this frame), in
@@ -75,4 +80,5 @@ pub(crate) fn census(game: &Game, free_roam: bool, population: Option<&Populatio
 pub(crate) fn clear() {
     controls::clear();
     trunks::clear();
+    wasted::release();
 }

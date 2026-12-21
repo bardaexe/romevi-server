@@ -138,8 +138,9 @@ fn install_body_poses(image: &Image) {
     }
 }
 
-/// The game's own crash guards, then the clock's hooks (off until a session shares the clock):
-/// one line each in the log, whether it went in or why not.
+/// The game's own crash guards, then the clock's hooks (off until a session shares the clock)
+/// and the Wasted screen's (off until a server hides it): one line each in the log, whether it
+/// went in or why not.
 fn guard(image: &Image) {
     let guards = romevi_game::guards::install(image);
     for (name, outcome) in &guards {
@@ -165,6 +166,13 @@ fn guard(image: &Image) {
                 "clock hook {name}: not in ({why}); the game pauses or slows there on a server too"
             ),
         }
+    }
+    match romevi_game::wasted_screen::install(image) {
+        Ok(true) => tracing::info!("wasted screen hook: in"),
+        Ok(false) => tracing::info!("wasted screen hook: in from before a reload, used again"),
+        Err(why) => tracing::warn!(
+            "wasted screen hook: not in ({why}); wasted_screen off hides only the red screen"
+        ),
     }
 }
 

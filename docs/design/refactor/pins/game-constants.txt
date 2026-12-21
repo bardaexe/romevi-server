@@ -3893,3 +3893,40 @@ src/vehicle_input/sites.rs: const BRAKE_KEY: u32 = 0x0E83_633C
 src/vehicle_input/sites.rs: const HANDBRAKE_KEY: u32 = 0x281E_61A5
 src/vehicle_input/sites.rs: const BIKE_TYPE: u8 = 7
 src/vehicle_input/sites.rs: const ROAD_CLASS_MOST: u8 = 6
+src/wasted_screen.rs: 0x43C3890
+src/wasted_screen.rs: 0x8B
+src/wasted_screen.rs: 0x51
+src/wasted_screen.rs: 0x18
+src/wasted_screen.rs: 0x48
+src/wasted_screen.rs: 0x8B
+src/wasted_screen.rs: 0x41
+src/wasted_screen.rs: 0x08
+src/wasted_screen.rs: 0x1C
+src/wasted_screen.rs: 0xE9
+src/wasted_screen.rs: 0x90
+src/wasted_screen.rs: 0x83
+src/wasted_screen.rs: 0x79
+src/wasted_screen.rs: 0x75
+src/wasted_screen.rs: 0x12
+src/wasted_screen.rs: 0x48
+src/wasted_screen.rs: 0xB8
+src/wasted_screen.rs: 0x80
+src/wasted_screen.rs: 0x38
+src/wasted_screen.rs: 0x00
+src/wasted_screen.rs: 0x74
+src/wasted_screen.rs: 0x03
+src/wasted_screen.rs: 0x31
+src/wasted_screen.rs: 0xC0
+src/wasted_screen.rs: 0xC3
+src/wasted_screen.rs: 0x10000
+src/wasted_screen.rs: 0x7F000000
+src/wasted_screen.rs: const INVOKE: usize = 0x43C_3890
+src/wasted_screen.rs: const PHASE_HUD: u8 = 30
+src/wasted_screen.rs: const PHASE_AT: u8 = 0x1C
+src/wasted_screen.rs: const NEAR_JUMP: u8 = 0xE9
+src/wasted_screen.rs: const NEAR_JUMP_LEN: usize = 5
+src/wasted_screen.rs: const NOP: u8 = 0x90
+src/wasted_screen.rs: const SWITCH_IMMEDIATE_AT: usize = 8
+src/wasted_screen.rs: const PAGE: usize = 4096
+src/wasted_screen.rs: const GRANULARITY: usize = 0x1_0000
+src/wasted_screen.rs: const REACH: usize = 0x7F00_0000

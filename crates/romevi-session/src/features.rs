@@ -27,7 +27,7 @@ const MAX_NAME: usize = 64;
 /// Every game system by its setting's name, with its default: what a game takes for a system
 /// the server does not name, and the server's list of settings. A new system is a new entry
 /// here, not a change of the wire.
-pub const SYSTEMS: [(&str, bool); 37] = [
+pub const SYSTEMS: [(&str, bool); 38] = [
     ("phone", true),
     ("phone_camera", true),
     ("weapon_wheel", true),
@@ -65,6 +65,7 @@ pub const SYSTEMS: [(&str, bool); 37] = [
     ("hand_over_weapon_prompt", true),
     ("photo_studio_prompt", true),
     ("security_system_prompt", true),
+    ("wasted_screen", true),
 ];
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]

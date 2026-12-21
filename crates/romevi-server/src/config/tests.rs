@@ -582,6 +582,7 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
         ("hand_over_weapon_prompt", "off"),
         ("photo_studio_prompt", "off"),
         ("security_system_prompt", "off"),
+        ("wasted_screen", "off"),
         ("radio_station_url", "https://radio.example.com/live.ogg"),
         ("radio_station_name", "Night Drive"),
         ("money_start_cash", "500"),

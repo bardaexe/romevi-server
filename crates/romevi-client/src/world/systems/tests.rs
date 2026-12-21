@@ -309,3 +309,18 @@ fn a_prompt_change_is_logged_once_and_the_unchecked_value_is_noted_first() {
     );
     assert_eq!(line("trunk_prompt", false, Some((false, now))), None);
 }
+
+#[test]
+fn the_wasted_screen_is_hidden_only_while_dead_and_switched_off() {
+    use super::wasted::{SYSTEM, hides};
+    assert!(SYSTEMS.contains(&(SYSTEM, true)), "on by default");
+    let off = features(&[(SYSTEM, false)]);
+    let on = features(&[]);
+    assert!(hides(&off, true));
+    assert!(!hides(&off, false), "alive: the game's own HUD");
+    assert!(
+        !hides(&on, true),
+        "dead, switch on: Wasted as the game draws it"
+    );
+    assert!(!hides(&on, false));
+}

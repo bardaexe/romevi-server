@@ -210,6 +210,13 @@ places' step):
 - **Personal vehicles** (with the places' holds, `world/places/categories.rs`):
   `personal_vehicles` off holds the category `C7C927AF` (the hash of "playervehicles") as the
   framework holds the cash machines'; what that takes away in free roam is unchecked.
+- **The Wasted screen** (`wasted.rs`, every frame, with `romevi-game/src/wasted_screen.rs`):
+  `wasted_screen` off, while `IS_PED_DEAD_OR_DYING(PLAYER_PED_ID(), true)`, sets the switch of a
+  hook put in at attach on the function that runs each render phase (`+0x43C3890`, entry
+  `8B 51 18 48 8B 41 08`): the entry jumps to a stub near the title that returns at once for the
+  HUD's phase (30, the record's `+0x1C`) while the switch is set, and otherwise runs the moved
+  bytes and goes on. `ANIMPOSTFX_STOP_ALL` takes the red screen. Cleared the frame the player
+  lives, the switch is on, or free roam ends. Ported from FasterMP; unchecked in ROME VI.
 
 `robberies` is carried in the order but changes nothing yet: the robberies are programs of their
 own, which free roam refuses.

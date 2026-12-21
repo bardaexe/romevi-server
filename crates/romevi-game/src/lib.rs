@@ -28,6 +28,7 @@ pub mod script;
 pub mod stream;
 pub mod ui;
 pub mod vehicle_input;
+pub mod wasted_screen;
 
 pub use entities::{player, pools, script_pools, spawn};
 pub use image::{guard, lock, memory, repair};
