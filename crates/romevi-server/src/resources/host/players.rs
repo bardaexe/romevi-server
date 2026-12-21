@@ -82,6 +82,10 @@ impl Host {
             crate::resources::api::phone::lock(&self.phones).joined(id);
             self.runtime.player_joined(id);
             self.look_joined(id);
+            // How the wait that let them in ended, if a resource held them: just before.
+            if let Some(shared) = self.world.as_ref().and_then(std::sync::Weak::upgrade) {
+                crate::resources::api::arrival::joined(&mut self.runtime, &shared, id);
+            }
             player::joining(&mut self.runtime, id);
         }
     }

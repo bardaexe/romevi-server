@@ -38,6 +38,10 @@ endpoint_add_udp "127.0.0.1:46060"
 # Player slots, 1 to 2048. Every server may use them all: the portal has no paid plans.
 sv_maxclients 8
 
+# How many players may wait to join at once while a resource holds them (a queue, a check
+# of their account), 0 to 2048; 0 lets nobody wait. 128 when this is left out.
+# set sv_connecting_max 128
+
 # Words no player's name may contain, besides the server's short default list.
 # add_blocked_name admin
 

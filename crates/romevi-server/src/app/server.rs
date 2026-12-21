@@ -128,6 +128,7 @@ impl Server {
             server_key,
             links: Default::default(),
             stream_workers: AtomicUsize::new(0),
+            arrivals: Default::default(),
             lobby: Mutex::new(lobby),
             world_changes,
             accounts: Default::default(),

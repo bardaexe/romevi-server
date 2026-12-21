@@ -9,6 +9,7 @@
 ---@alias reason
 ---| 'bucket' # The two are in different routing buckets.
 ---| 'dead' # The player or ped is dead.
+---| 'full' # The server has no room: no free seat (`sv_maxclients`), or as many players held while they connect as `sv_connecting_max` allows.
 ---| 'gone' # The object no longer exists: the player left, or the entity was deleted.
 ---| 'invalid' # The amount is not one (negative, or not a whole number), or a voice range of that name does not exist.
 ---| 'limit' # Too much or too many: a balance would pass its most (2,147,483,647), or a rate or a count was reached; nothing changed.

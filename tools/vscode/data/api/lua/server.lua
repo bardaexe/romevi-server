@@ -9,6 +9,7 @@
 ---@alias reason
 ---| 'bucket' # The two are in different routing buckets.
 ---| 'dead' # The player or ped is dead.
+---| 'full' # The server has no room: no free seat (`sv_maxclients`), or as many players held while they connect as `sv_connecting_max` allows.
 ---| 'gone' # The object no longer exists: the player left, or the entity was deleted.
 ---| 'invalid' # The amount is not one (negative, or not a whole number), or a voice range of that name does not exist.
 ---| 'limit' # Too much or too many: a balance would pass its most (2,147,483,647), or a rate or a count was reached; nothing changed.
@@ -679,6 +680,179 @@ function Area.OnEntered(fn) end
 ---@param fn fun(area: Area, player: Player) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Area.OnLeft(fn) end
+
+---A player while they connect, before they have a seat.
+---
+---Handed to `Player.OnConnecting` and `Player.OnConnectingEnded`, and listed by
+---`Player.GetArrivals()`. An arrival has no player id yet, takes no slot of `sv_maxclients` and is
+---not in `Player.All()`: a resource can hold it as long as it likes (a check, a queue), and the
+---player's game shows the resource's words over its loading screen meanwhile.
+---
+---Holds are per resource: the player is let in once no resource holds them and none refused. A
+---resource that stops lets go of its holds. `tostring(arrival)` is `Arrival 12 (Ana)`. One object
+---per arrival, usable as a table key; across resources it arrives as the other resource's object
+---for the same arrival. It does not cross to an in-game function or a native.
+---
+---**Turn away players on a ban list kept in the database**
+---```lua
+---Database.Execute('CREATE TABLE IF NOT EXISTS demo_bans (account TEXT PRIMARY KEY, reason TEXT)')
+---
+---Player.OnConnecting(function(arrival)
+---    if not arrival.Account then return end
+---    arrival:Hold('Checking your account...')
+---    local reason = Database.Scalar('SELECT reason FROM demo_bans WHERE account = ?', { arrival.Account })
+---    if reason then
+---        arrival:Refuse('Banned: ' .. reason)
+---    else
+---        arrival:Allow()
+---    end
+---end)
+---```
+---@class Arrival
+---@field Name string The name they will have.
+---@field Account string? Their portal account (`account:...`); nil without one.
+local Arrival_methods = {}
+
+---Their identifiers, the account first, as `player:GetIdentifiers()` lists them.
+---
+---**Print every identifier of a connecting player**
+---```lua
+---Player.OnConnecting(function(arrival)
+---    for _, identifier in ipairs(arrival:GetIdentifiers()) do
+---        print(arrival.Name, identifier)
+---    end
+---end)
+---```
+---@return string[]
+function Arrival_methods:GetIdentifiers() end
+
+---Whether they still wait: true until they are let in, refused or gone.
+---
+---**Count how many players still wait**
+---```lua
+---Command.Register('waiting', function()
+---    local count = 0
+---    for _, arrival in ipairs(Player.GetArrivals()) do
+---        if arrival:IsWaiting() then count = count + 1 end
+---    end
+---    print('Waiting:', count)
+---end)
+---```
+---@return boolean
+function Arrival_methods:IsWaiting() end
+
+---This resource holds them: they are not let in until it allows.
+---
+---Only inside this resource's `Player.OnConnecting` handler, before it first waits; anywhere else
+---it raises (by then they may be in). What several holders show is the message and bar of the
+---resource that set one last. `full` when the server already holds `sv_connecting_max` arrivals
+---(0 turns holding off): they are then decided by refusals alone.
+---
+---**Hold every player for five seconds with a bar**
+---```lua
+---Player.OnConnecting(function(arrival)
+---    if not arrival:Hold('Getting things ready...', 0) then return end
+---    for step = 1, 5 do
+---        Thread.Wait(1000)
+---        if not arrival:IsWaiting() then return end
+---        arrival:SetMessage('Getting things ready...', step / 5)
+---    end
+---    arrival:Allow()
+---end)
+---```
+---
+---See: ref:method/Arrival:Allow, ref:hook/Player.OnConnecting
+---@param message? string What they are shown, 1 to 128 bytes; without it the game's own words.
+---@param progress? number A bar, 0 to 1; nil for none.
+---@return boolean
+---@return reason?
+function Arrival_methods:Hold(message, progress) end
+
+---Changes what this resource shows them.
+---
+---Raises when this resource does not hold them. Their game is told at most four times a second;
+---the latest wins.
+---
+---**Show a held player their place in the queue**
+---```lua
+---local queue = {}
+---
+---Player.OnConnecting(function(arrival)
+---    if arrival:Hold('Joining the queue...') then queue[#queue + 1] = arrival end
+---end)
+---
+---Timer.Every(2000, function()
+---    for position, arrival in ipairs(queue) do
+---        arrival:SetMessage(('Position %d of %d'):format(position, #queue))
+---    end
+---end)
+---```
+---@param message string 1 to 128 bytes.
+---@param progress? number A bar, 0 to 1; nil for none.
+---@return boolean
+---@return reason?
+function Arrival_methods:SetMessage(message, progress) end
+
+---This resource lets go: when it held them last, they take a seat now.
+---
+---`full` when the server has no free seat (`sv_maxclients`): the hold stays, so call it again when
+---one frees (`Player.OnLeft`).
+---
+---**Let held players in as seats free up**
+---```lua
+---local queue = {}
+---
+---Player.OnConnecting(function(arrival)
+---    if arrival:Hold('Waiting for a free seat...') then queue[#queue + 1] = arrival end
+---end)
+---
+---Timer.Every(1000, function()
+---    while queue[1] do
+---        local arrival = queue[1]
+---        local ok, why = arrival:Allow()
+---        if not ok and why == 'full' then return end
+---        table.remove(queue, 1)
+---    end
+---end)
+---```
+---@return boolean
+---@return reason?
+function Arrival_methods:Allow() end
+
+---They are not let in.
+---
+---Any resource may refuse a waiting arrival, holding them or not. The launcher shows the message;
+---without one, the game's own words.
+---
+---**Let in only the accounts on a whitelist**
+---```lua
+---local whitelist = {
+---    ['account:3f2a-77'] = true,
+---}
+---
+---Player.OnConnecting(function(arrival)
+---    if not whitelist[arrival.Account] then
+---        return arrival:Refuse('This server is whitelisted.')
+---    end
+---end)
+---```
+---@param message? string Up to 256 bytes.
+---@return boolean # False when they no longer wait.
+function Arrival_methods:Refuse(message) end
+
+---The player they became.
+---
+---**Greet a held player once they are in**
+---```lua
+---Player.OnConnectingEnded(function(arrival, outcome)
+---    local player = arrival:GetPlayer()
+---    if outcome == 'joined' and player then
+---        print('Welcome in,', player.Name)
+---    end
+---end)
+---```
+---@return Player? # Nil before they are let in, and when they were refused or left.
+function Arrival_methods:GetPlayer() end
 
 ---What the running resources stream to players' games, and where each player's game is with it.
 ---
@@ -6077,7 +6251,7 @@ function Player_methods:IsAllowed(object) end
 ---    args[1]:Kick('You were kicked')
 ---end, { params = { { name = 'target', type = 'player' } }, restricted = true })
 ---```
----@param reason? string Shown to them; up to 256 bytes.
+---@param reason? string Shown to them ("You were removed from this server: ..."); up to 256 bytes.
 ---@return boolean # False once they left.
 function Player_methods:Kick(reason) end
 
@@ -7287,6 +7461,21 @@ function Player.All() end
 ---@return integer
 function Player.Count() end
 
+---Everyone connecting now, while resources decide on them, oldest first.
+---
+---**List everyone connecting now**
+---```lua
+---Command.Register('arrivals', function()
+---    for _, arrival in ipairs(Player.GetArrivals()) do
+---        print(tostring(arrival), arrival:IsWaiting())
+---    end
+---end)
+---```
+---
+---See: ref:hook/Player.OnConnecting
+---@return Arrival[]
+function Player.GetArrivals() end
+
 ---The cash and bank this server keeps for a portal account, connected or not.
 ---
 ---For an account whose player is not here: a shop that pays out later, a leaderboard. For a player who is here, `player:GetCash()` and `player:GetBank()` say the same.
@@ -7323,6 +7512,46 @@ function Player.GetMoney(account) end
 ---@return boolean
 ---@return reason?
 function Player.SetMoney(account, cash, bank) end
+
+---A player's game asked to join and passed the server's own checks.
+---
+---Asks: returning `false` or `Event.Cancel()` before the first wait refuses them with the game's
+---own words (`arrival:Refuse` gives yours). A handler that neither holds (`arrival:Hold`) nor
+---refuses before it first waits has allowed. The server's own checks come first: the key, the
+---sign-in, the server's bans and the launcher. Heard again when a game whose seat was lost joins
+---anew; not when it takes its seat back. Without a handler, players join as before.
+---
+---**Refuse players whose name is taken by a moderator**
+---```lua
+---local reserved = { Admin = true, Moderator = true }
+---
+---Player.OnConnecting(function(arrival)
+---    if reserved[arrival.Name] then
+---        return arrival:Refuse('That name is reserved.')
+---    end
+---end)
+---```
+---
+---See: ref:class/Arrival, ref:hook/Player.OnConnectingEnded
+---@param fn fun(arrival: Arrival): boolean? The handler: return false to refuse.
+---@return Handler # Remove it with `handler:Remove()`.
+function Player.OnConnecting(fn) end
+
+---A wait a resource held or refused is over.
+---
+---`'joined'` is heard just before `Player.OnJoining` (`arrival:GetPlayer()` gives the player),
+---`'refused'` when a resource refused them, `'left'` when their game went away while held. Not
+---heard for an arrival nobody held or refused.
+---
+---**Log how each held wait ended**
+---```lua
+---Player.OnConnectingEnded(function(arrival, outcome)
+---    print(arrival.Name, 'connecting ended:', outcome)
+---end)
+---```
+---@param fn fun(arrival: Arrival, outcome: 'joined'|'refused'|'left') The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Player.OnConnectingEnded(fn) end
 
 ---A player's game reached the server's world.
 ---

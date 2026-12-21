@@ -36,6 +36,7 @@ romevi-client: static HANDLER: Handler = Handler
 romevi-client: static HELD: AtomicBool = AtomicBool::new(false)
 romevi-client: static HELD: Mutex<Option<Environment>> = Mutex::new(None)
 romevi-client: static HOLD: Mutex<Hold> = Mutex::new(Hold { rule: Rule::new(), awaited: None, look_done: None, placed: None, landed: None, })
+romevi-client: static HOLD: Mutex<Option<(String, Option<u8>)>> = Mutex::new(None)
 romevi-client: static HOLDS: Mutex<Holds> = Mutex::new(Holds { checked_at: None, seen: None, left: None, unreadable: false, stopped: false, reads: 0, framework: None, own: Own::new(), own_stopped: false, })
 romevi-client: static HOOKS_TOLD: AtomicBool = AtomicBool::new(false)
 romevi-client: static IMAGE: Cell<*const Image> = const { Cell::new(std::ptr::null()) }

@@ -23,17 +23,17 @@
   },
   "counts": {
     "aces": 34,
-    "classes": 59,
+    "classes": 60,
     "commands": 37,
-    "convars": 85,
+    "convars": 86,
     "globals": 2,
     "manifest": 12,
-    "members": 604,
+    "members": 616,
     "natives": 6829,
     "page": 4,
     "principals": 7,
-    "reasons": 19,
-    "settings": 115,
+    "reasons": 20,
+    "settings": 116,
     "shapes": 58
   },
   "classes": [
@@ -542,6 +542,323 @@
         }
       ],
       "defined_in": "crates/romevi-script/src/api/area.api.toml"
+    },
+    {
+      "id": "ref:class/Arrival",
+      "name": "Arrival",
+      "kind": "class",
+      "sides": [
+        "server"
+      ],
+      "extends": null,
+      "global": false,
+      "summary": "A player while they connect, before they have a seat.",
+      "description": "Handed to `Player.OnConnecting` and `Player.OnConnectingEnded`, and listed by\n`Player.GetArrivals()`. An arrival has no player id yet, takes no slot of `sv_maxclients` and is\nnot in `Player.All()`: a resource can hold it as long as it likes (a check, a queue), and the\nplayer's game shows the resource's words over its loading screen meanwhile.\n\nHolds are per resource: the player is let in once no resource holds them and none refused. A\nresource that stops lets go of its holds. `tostring(arrival)` is `Arrival 12 (Ana)`. One object\nper arrival, usable as a table key; across resources it arrives as the other resource's object\nfor the same arrival. It does not cross to an in-game function or a native.",
+      "call": null,
+      "operators": [],
+      "properties": [
+        {
+          "id": "ref:property/Arrival.Name",
+          "name": "Name",
+          "type": "string",
+          "sides": [
+            "server"
+          ],
+          "summary": "The name they will have.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Log the name of everyone who connects",
+              "lua": "Player.OnConnecting(function(arrival)\n    print('Connecting:', arrival.Name)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/arrival.api.toml"
+        },
+        {
+          "id": "ref:property/Arrival.Account",
+          "name": "Account",
+          "type": "string?",
+          "sides": [
+            "server"
+          ],
+          "summary": "Their portal account (`account:...`); nil without one.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Let in only players signed in with a portal account",
+              "lua": "Player.OnConnecting(function(arrival)\n    if not arrival.Account then\n        return arrival:Refuse('Sign in with a portal account to play here.')\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/arrival.api.toml"
+        }
+      ],
+      "functions": [],
+      "methods": [
+        {
+          "id": "ref:method/Arrival:GetIdentifiers",
+          "name": "GetIdentifiers",
+          "sides": [
+            "server"
+          ],
+          "summary": "Their identifiers, the account first, as `player:GetIdentifiers()` lists them.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "string[]",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print every identifier of a connecting player",
+              "lua": "Player.OnConnecting(function(arrival)\n    for _, identifier in ipairs(arrival:GetIdentifiers()) do\n        print(arrival.Name, identifier)\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/arrival.api.toml"
+        },
+        {
+          "id": "ref:method/Arrival:IsWaiting",
+          "name": "IsWaiting",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether they still wait: true until they are let in, refused or gone.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Count how many players still wait",
+              "lua": "Command.Register('waiting', function()\n    local count = 0\n    for _, arrival in ipairs(Player.GetArrivals()) do\n        if arrival:IsWaiting() then count = count + 1 end\n    end\n    print('Waiting:', count)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/arrival.api.toml"
+        },
+        {
+          "id": "ref:method/Arrival:Hold",
+          "name": "Hold",
+          "sides": [
+            "server"
+          ],
+          "summary": "This resource holds them: they are not let in until it allows.",
+          "description": "Only inside this resource's `Player.OnConnecting` handler, before it first waits; anywhere else\nit raises (by then they may be in). What several holders show is the message and bar of the\nresource that set one last. `full` when the server already holds `sv_connecting_max` arrivals\n(0 turns holding off): they are then decided by refusals alone.",
+          "params": [
+            {
+              "name": "message",
+              "type": "string",
+              "optional": true,
+              "variadic": false,
+              "doc": "What they are shown, 1 to 128 bytes; without it the game's own words."
+            },
+            {
+              "name": "progress",
+              "type": "number",
+              "optional": true,
+              "variadic": false,
+              "doc": "A bar, 0 to 1; nil for none."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "full",
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:method/Arrival:Allow",
+            "ref:hook/Player.OnConnecting"
+          ],
+          "examples": [
+            {
+              "title": "Hold every player for five seconds with a bar",
+              "lua": "Player.OnConnecting(function(arrival)\n    if not arrival:Hold('Getting things ready...', 0) then return end\n    for step = 1, 5 do\n        Thread.Wait(1000)\n        if not arrival:IsWaiting() then return end\n        arrival:SetMessage('Getting things ready...', step / 5)\n    end\n    arrival:Allow()\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/arrival.api.toml"
+        },
+        {
+          "id": "ref:method/Arrival:SetMessage",
+          "name": "SetMessage",
+          "sides": [
+            "server"
+          ],
+          "summary": "Changes what this resource shows them.",
+          "description": "Raises when this resource does not hold them. Their game is told at most four times a second;\nthe latest wins.",
+          "params": [
+            {
+              "name": "message",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "1 to 128 bytes."
+            },
+            {
+              "name": "progress",
+              "type": "number",
+              "optional": true,
+              "variadic": false,
+              "doc": "A bar, 0 to 1; nil for none."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Show a held player their place in the queue",
+              "lua": "local queue = {}\n\nPlayer.OnConnecting(function(arrival)\n    if arrival:Hold('Joining the queue...') then queue[#queue + 1] = arrival end\nend)\n\nTimer.Every(2000, function()\n    for position, arrival in ipairs(queue) do\n        arrival:SetMessage(('Position %d of %d'):format(position, #queue))\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/arrival.api.toml"
+        },
+        {
+          "id": "ref:method/Arrival:Allow",
+          "name": "Allow",
+          "sides": [
+            "server"
+          ],
+          "summary": "This resource lets go: when it held them last, they take a seat now.",
+          "description": "`full` when the server has no free seat (`sv_maxclients`): the hold stays, so call it again when\none frees (`Player.OnLeft`).",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "full",
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Let held players in as seats free up",
+              "lua": "local queue = {}\n\nPlayer.OnConnecting(function(arrival)\n    if arrival:Hold('Waiting for a free seat...') then queue[#queue + 1] = arrival end\nend)\n\nTimer.Every(1000, function()\n    while queue[1] do\n        local arrival = queue[1]\n        local ok, why = arrival:Allow()\n        if not ok and why == 'full' then return end\n        table.remove(queue, 1)\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/arrival.api.toml"
+        },
+        {
+          "id": "ref:method/Arrival:Refuse",
+          "name": "Refuse",
+          "sides": [
+            "server"
+          ],
+          "summary": "They are not let in.",
+          "description": "Any resource may refuse a waiting arrival, holding them or not. The launcher shows the message;\nwithout one, the game's own words.",
+          "params": [
+            {
+              "name": "message",
+              "type": "string",
+              "optional": true,
+              "variadic": false,
+              "doc": "Up to 256 bytes."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when they no longer wait."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Let in only the accounts on a whitelist",
+              "lua": "local whitelist = {\n    ['account:3f2a-77'] = true,\n}\n\nPlayer.OnConnecting(function(arrival)\n    if not whitelist[arrival.Account] then\n        return arrival:Refuse('This server is whitelisted.')\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/arrival.api.toml"
+        },
+        {
+          "id": "ref:method/Arrival:GetPlayer",
+          "name": "GetPlayer",
+          "sides": [
+            "server"
+          ],
+          "summary": "The player they became.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Player?",
+              "doc": "Nil before they are let in, and when they were refused or left."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Greet a held player once they are in",
+              "lua": "Player.OnConnectingEnded(function(arrival, outcome)\n    local player = arrival:GetPlayer()\n    if outcome == 'joined' and player then\n        print('Welcome in,', player.Name)\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/arrival.api.toml"
+        }
+      ],
+      "hooks": [],
+      "since": null,
+      "see": [],
+      "examples": [
+        {
+          "title": "Turn away players on a ban list kept in the database",
+          "lua": "Database.Execute('CREATE TABLE IF NOT EXISTS demo_bans (account TEXT PRIMARY KEY, reason TEXT)')\n\nPlayer.OnConnecting(function(arrival)\n    if not arrival.Account then return end\n    arrival:Hold('Checking your account...')\n    local reason = Database.Scalar('SELECT reason FROM demo_bans WHERE account = ?', { arrival.Account })\n    if reason then\n        arrival:Refuse('Banned: ' .. reason)\n    else\n        arrival:Allow()\n    end\nend)\n"
+        }
+      ],
+      "defined_in": "crates/romevi-script/src/api/arrival.api.toml"
     },
     {
       "id": "ref:class/Assets",
@@ -12917,6 +13234,35 @@
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
         },
         {
+          "id": "ref:function/Player.GetArrivals",
+          "name": "GetArrivals",
+          "sides": [
+            "server"
+          ],
+          "summary": "Everyone connecting now, while resources decide on them, oldest first.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Arrival[]",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:hook/Player.OnConnecting"
+          ],
+          "examples": [
+            {
+              "title": "List everyone connecting now",
+              "lua": "Command.Register('arrivals', function()\n    for _, arrival in ipairs(Player.GetArrivals()) do\n        print(tostring(arrival), arrival:IsWaiting())\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
           "id": "ref:function/Player.GetMoney",
           "name": "GetMoney",
           "sides": [
@@ -13193,7 +13539,7 @@
               "type": "string",
               "optional": true,
               "variadic": false,
-              "doc": "Shown to them; up to 256 bytes."
+              "doc": "Shown to them (\"You were removed from this server: ...\"); up to 256 bytes."
             }
           ],
           "returns": [
@@ -15574,6 +15920,74 @@
         }
       ],
       "hooks": [
+        {
+          "id": "ref:hook/Player.OnConnecting",
+          "name": "OnConnecting",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "arrival",
+              "type": "Arrival",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": true,
+          "summary": "A player's game asked to join and passed the server's own checks.",
+          "description": "Asks: returning `false` or `Event.Cancel()` before the first wait refuses them with the game's\nown words (`arrival:Refuse` gives yours). A handler that neither holds (`arrival:Hold`) nor\nrefuses before it first waits has allowed. The server's own checks come first: the key, the\nsign-in, the server's bans and the launcher. Heard again when a game whose seat was lost joins\nanew; not when it takes its seat back. Without a handler, players join as before.",
+          "since": null,
+          "see": [
+            "ref:class/Arrival",
+            "ref:hook/Player.OnConnectingEnded"
+          ],
+          "examples": [
+            {
+              "title": "Refuse players whose name is taken by a moderator",
+              "lua": "local reserved = { Admin = true, Moderator = true }\n\nPlayer.OnConnecting(function(arrival)\n    if reserved[arrival.Name] then\n        return arrival:Refuse('That name is reserved.')\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:hook/Player.OnConnectingEnded",
+          "name": "OnConnectingEnded",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "arrival",
+              "type": "Arrival",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "outcome",
+              "type": "'joined'|'refused'|'left'",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": false,
+          "summary": "A wait a resource held or refused is over.",
+          "description": "`'joined'` is heard just before `Player.OnJoining` (`arrival:GetPlayer()` gives the player),\n`'refused'` when a resource refused them, `'left'` when their game went away while held. Not\nheard for an arrival nobody held or refused.",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Log how each held wait ended",
+              "lua": "Player.OnConnectingEnded(function(arrival, outcome)\n    print(arrival.Name, 'connecting ended:', outcome)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
         {
           "id": "ref:hook/Player.OnJoining",
           "name": "OnJoining",
@@ -24784,6 +25198,12 @@
       "defined_in": "crates/romevi-script/src/api/class.api.toml"
     },
     {
+      "id": "ref:reason/full",
+      "name": "full",
+      "summary": "The server has no room: no free seat (`sv_maxclients`), or as many players held while they connect as `sv_connecting_max` allows.",
+      "defined_in": "crates/romevi-script/src/api/class.api.toml"
+    },
+    {
       "id": "ref:reason/gone",
       "name": "gone",
       "summary": "The object no longer exists: the player left, or the entity was deleted.",
@@ -28119,6 +28539,27 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/sv_connecting_max",
+      "name": "sv_connecting_max",
+      "summary": "The most players resources may hold while they connect (a check, a queue).",
+      "description": "A player a resource holds (`arrival:Hold`) takes no slot of `sv_maxclients`, so a queue can hold\nmore players than the server has slots. One more than this is not held (`Hold` answers\n`false, 'full'`) and is decided by refusals alone. 0 turns holding off.",
+      "type": "whole",
+      "takes": "a whole number from 0 to 2048",
+      "range": {
+        "min": 0.0,
+        "max": 2048.0,
+        "unit": null
+      },
+      "default": "128",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set sv_connecting_max \"200\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/sv_description",
       "name": "sv_description",
       "summary": "Skipped with a note: the server's page is set in the portal.",
@@ -29075,6 +29516,14 @@
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/stunt_jumps"
+    },
+    {
+      "id": "ref:convar/sv_connecting_max",
+      "name": "sv_connecting_max",
+      "summary": "The most players resources may hold while they connect (a check, a queue).",
+      "type": "whole",
+      "default": "128",
+      "setting": "ref:setting/sv_connecting_max"
     },
     {
       "id": "ref:convar/tattoo_shops",

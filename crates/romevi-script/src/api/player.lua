@@ -117,6 +117,15 @@ end)
 
 Player:Function('Count', function() return #P.playerIds() end)
 
+-- Everyone connecting now (`Player.OnConnecting`), the oldest first (P.arrivals, which the
+-- server adds: a list of `{ id, name, account, identifiers }`).
+Player:Function('GetArrivals', function()
+    local list = {}
+    if not P.arrivals then return list end
+    for i, state in ipairs(P.arrivals()) do list[i] = api.Arrival(state) end
+    return list
+end)
+
 -- Properties -------------------------------------------------------------------------------------
 
 Player:Property('Id', function(self) return api.Data(self).id end)
@@ -998,6 +1007,18 @@ Player:Hook('OnDataChanged', { from = function(id, change)
         key = change.key, value = change.value, old = change.old,
         persisted = change.persisted == true, resource = change.resource,
     }
+end })
+
+-- A player connecting, before their seat: `arrival = { id, name, account, identifiers }`.
+Player:Hook('OnConnecting', { asks = true, from = function(arrival)
+    if type(arrival) ~= 'table' then return end
+    return api.Arrival(arrival)
+end })
+
+-- How their wait ended: `outcome` 'joined' (with the player they became), 'refused' or 'left'.
+Player:Hook('OnConnectingEnded', { from = function(arrival, outcome)
+    if type(arrival) ~= 'table' then return end
+    return api.Arrival(arrival), outcome
 end })
 
 Player:ToString(function(self)
