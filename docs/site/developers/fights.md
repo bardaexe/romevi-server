@@ -150,6 +150,9 @@ table:
 
 - `killer` is the last player who hit them in the 10 seconds before, or nil when their own world
   killed them (a fall, drowning) or a resource did (`player:SetHealth(0)`).
+- A killer who has left the server since is still named: `killer` is then a player who left, as
+  [`Player.OnLeft`](ref:hook/Player.OnLeft) hands over. Its properties (`Id`, `Name`,
+  `Account`) still read; its methods find nothing (`killer:IsConnected()` is false).
 - A death takes the player's armour; the weapon the server gave stays (see
   [Players](players.md#armour-and-the-weapon)).
 

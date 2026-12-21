@@ -967,11 +967,20 @@ Player:Hook('OnDamaged', { asks = true, from = function(id, hit)
     }
 end })
 
-Player:Hook('OnDied', { from = function(id, death)
+-- A death's killer: a player who left comes with their `name` and `account`, and is that player's
+-- object (properties kept, methods find nothing).
+local function killerOf(id, name, account)
+    local killer = api.Actor(id)
+    if killer ~= nil or name == nil or type(id) ~= 'number' then return killer end
+    id = math.tointeger(id)
+    if id then return object(id, name, account) end
+end
+
+Player:Hook('OnDied', { from = function(id, death, killerName, killerAccount)
     local player = api.Player(id)
     if not player or type(death) ~= 'table' then return end
     return player, {
-        killer = api.Actor(death.killer),
+        killer = killerOf(death.killer, killerName, killerAccount),
         weapon = death.weapon or 0,
         bone = death.bone or 0,
         part = death.part,

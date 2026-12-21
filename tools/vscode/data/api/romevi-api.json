@@ -24143,7 +24143,7 @@
           "name": "killer",
           "type": "Player|Ped",
           "optional": true,
-          "doc": "The player or the ped who last hit them in the 10 seconds before; nil for nobody (their own fall, a resource's `player:SetHealth(0)`)."
+          "doc": "The player or the ped who last hit them in the 10 seconds before; nil for nobody (their own fall, a resource's `player:SetHealth(0)`). A killer who has left the server since is still named, as a player who left: their properties still read, their methods find nothing."
         },
         {
           "name": "weapon",

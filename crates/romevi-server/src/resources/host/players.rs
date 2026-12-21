@@ -56,6 +56,7 @@ impl Host {
             self.forget_assets(id);
             let reason = player::left(&self.book, id);
             if let Some(player) = self.players.get(&id).cloned() {
+                player::departed(&self.book, &player, Instant::now());
                 player::leaving(&mut self.runtime, &player, reason);
             }
             self.queues.remove(&id);
