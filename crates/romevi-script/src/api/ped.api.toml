@@ -311,7 +311,7 @@ fields = [
 name = "PedHit"
 summary = "A hit that lowered a ped's health."
 fields = [
-  { name = "attacker", type = "Player|Ped", optional = true, doc = "The player or ped who hit it, or nil." },
+  { name = "attacker", type = "Player|Ped", optional = true, doc = "The player or ped who hit it, or nil. A player who has left the server since is still named, as a player who left: their properties still read, their methods find nothing." },
   { name = "weapon", type = "integer", doc = "The weapon's hash." },
   { name = "damage", type = "number", doc = "The health it took." },
   { name = "health", type = "number", doc = "The health left." },
@@ -323,7 +323,7 @@ fields = [
 name = "PedDeath"
 summary = "How a ped died."
 fields = [
-  { name = "killer", type = "Player|Ped", optional = true, doc = "The player or ped who killed it, or nil." },
+  { name = "killer", type = "Player|Ped", optional = true, doc = "The player or ped who killed it, or nil. A player who has left the server since is still named, as a player who left: their properties still read, their methods find nothing." },
   { name = "weapon", type = "integer", doc = "The weapon's hash; 0 unknown." },
   { name = "bone", type = "integer", doc = "The killing blow's bone tag; 0 unknown." },
   { name = "part", type = "'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot'", optional = true, doc = "The killing blow's body part; nil when unknown." },

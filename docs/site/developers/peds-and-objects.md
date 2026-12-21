@@ -189,6 +189,10 @@ end)
 | `bone` | The game's tag of the bone hit; 0 unknown. | The killing blow's bone tag; 0 unknown. |
 | `part` | The body part of that bone, or nil. | The killing blow's body part, or nil. |
 
+A player who hit or killed the ped and has left the server since is still named: `attacker` or
+`killer` is then a player who left, as [`Player.OnLeft`](ref:hook/Player.OnLeft) hands over. Its
+properties (`Id`, `Name`, `Account`) still read; its methods find nothing.
+
 `bone` is the game's tag for the bone the hit landed on: a hash of the bone's name in the ped's
 skeleton. `part` is the body part of that bone: `'head'`, `'neck'`, `'torso'`, `'pelvis'`,
 `'leftArm'`, `'rightArm'`, `'leftHand'`, `'rightHand'`, `'leftLeg'`, `'rightLeg'`, `'leftFoot'` or

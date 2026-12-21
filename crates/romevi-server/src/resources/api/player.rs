@@ -11,7 +11,9 @@
 //!   reconnects), their team, and the weapon and armour resources gave them. The weapon and the
 //!   armour are ordered to the player's game at once (`Order::GiveWeapon`, `Order::Armour`) and
 //!   again after each spawn it confirms, so a game that reconnected or respawned has them. A
-//!   death takes the armour; the weapon stays until a resource takes it.
+//!   death takes the armour; the weapon stays until a resource takes it. A player who left is
+//!   kept a while by name and account (`departed.rs`), so a hit or a death reported after its
+//!   player left still names them.
 //! - **The primitives** the class files build on, added to each server resource's `P`
 //!   ([`install`]).
 //! - **The hooks** ([`fire`], [`street`]): what the server tells resources as the old events is
@@ -52,6 +54,9 @@ mod collision_tests;
 pub(in crate::resources) mod data;
 #[cfg(test)]
 mod data_lua_tests;
+mod departed;
+#[cfg(test)]
+mod departed_tests;
 #[cfg(test)]
 mod health_tests;
 mod look;
@@ -117,6 +122,8 @@ pub(in crate::resources) struct Book {
     looks: crate::world::looks::Looks,
     /// Which players resources made pass through each other.
     collisions: crate::world::collisions::Collisions,
+    /// The players who left a short while ago, so a death reported after they left names them.
+    departed: departed::Departed,
 }
 
 pub(in crate::resources) type Players = Arc<Mutex<Book>>;
@@ -168,6 +175,11 @@ pub(in crate::resources) fn left(players: &Players, id: u64) -> &'static str {
     } else {
         "disconnected"
     }
+}
+
+/// `player` left at `now`: kept a while, so a death reported after they left still names them.
+pub(in crate::resources) fn departed(players: &Players, player: &ScriptPlayer, now: Instant) {
+    book(players).departed.left(player, now);
 }
 
 /// Whether player `id`'s game confirmed a spawn (and they were not taken out since).
@@ -284,6 +296,7 @@ fn primitives(
     animation::primitives(name, lua, &primitives, players)?;
     interiors::primitives(name, lua, &primitives, players)?;
     collision::primitives(name, lua, &primitives, players)?;
+    departed::primitives(lua, &primitives, players)?;
     let world = world.cloned();
     seats(lua, &primitives, world.as_ref())?;
     round_trip(lua, &primitives, world.as_ref())?;
@@ -538,9 +551,14 @@ pub(in crate::resources) fn leaving(runtime: &mut Runtime, player: &ScriptPlayer
             json!(player.id),
             json!(reason),
             json!(player.name),
-            json!(player.account.as_ref().map(|a| format!("account:{a}"))),
+            json!(account_word(player.account.as_deref())),
         ],
     );
+}
+
+/// A player's account as scripts read it (`player.Account`): `account:<id>`.
+fn account_word(account: Option<&str>) -> Option<String> {
+    account.map(|account| format!("account:{account}"))
 }
 
 /// `Command.OnReply`: a command `player` ran has `text` for them.

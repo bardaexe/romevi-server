@@ -24012,7 +24012,7 @@
           "name": "killer",
           "type": "Player|Ped",
           "optional": true,
-          "doc": "The player or ped who killed it, or nil."
+          "doc": "The player or ped who killed it, or nil. A player who has left the server since is still named, as a player who left: their properties still read, their methods find nothing."
         },
         {
           "name": "weapon",
@@ -24047,7 +24047,7 @@
           "name": "attacker",
           "type": "Player|Ped",
           "optional": true,
-          "doc": "The player or ped who hit it, or nil."
+          "doc": "The player or ped who hit it, or nil. A player who has left the server since is still named, as a player who left: their properties still read, their methods find nothing."
         },
         {
           "name": "weapon",
@@ -24460,7 +24460,7 @@
           "name": "killer",
           "type": "Player|Ped",
           "optional": true,
-          "doc": "The player or the ped who last hit them in the 10 seconds before; nil for nobody (their own fall, a resource's `player:SetHealth(0)`)."
+          "doc": "The player or the ped who last hit them in the 10 seconds before; nil for nobody (their own fall, a resource's `player:SetHealth(0)`). A killer who has left the server since is still named, as a player who left: their properties still read, their methods find nothing."
         },
         {
           "name": "weapon",
@@ -24495,7 +24495,7 @@
           "name": "attacker",
           "type": "Player|Ped",
           "optional": true,
-          "doc": "The player or the ped who hit them; nil for nobody (a fall, a fire nobody started)."
+          "doc": "The player or the ped who hit them; nil for nobody (a fall, a fire nobody started). An attacker who has left the server since is still named, as a player who left: their properties still read, their methods find nothing."
         },
         {
           "name": "weapon",
