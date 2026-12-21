@@ -64,6 +64,9 @@ impl<L> World<L> {
         happenings.extend(self.maintain_entities(moment.now, moment.requires_spawn, lifetimes));
         let mut decisions = Decisions::default();
         told(happenings, &mut decisions);
+        if !self.carries.is_empty() {
+            decisions.extend(self.check_carries(moment.requires_spawn));
+        }
         let entities = &self.entities;
         if let Some(gone) = self
             .vehicle_looks

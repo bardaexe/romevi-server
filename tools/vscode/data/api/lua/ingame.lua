@@ -10,6 +10,7 @@
 ---| 'bucket' # The two are in different routing buckets.
 ---| 'dead' # The player or ped is dead.
 ---| 'gone' # The object no longer exists: the player left, or the entity was deleted.
+---| 'in-vehicle' # The player sits in a vehicle.
 ---| 'invalid' # The amount is not one (negative, or not a whole number), or a voice range of that name does not exist.
 ---| 'limit' # Too much or too many: a balance would pass its most (2,147,483,647), or a rate or a count was reached; nothing changed.
 ---| 'locked' # It is locked.

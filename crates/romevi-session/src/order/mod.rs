@@ -20,8 +20,8 @@ mod tests;
 
 pub use crate::radio::Station;
 pub use bodies::{
-    ATTRIBUTES, Animation, Appearances, Armour, AttributeRanks, Become, BlastRefused, Cause, Claim,
-    Damage, Explosion, Fire, FlightRecord, GiveWeapon, InteriorSet, LookPreview, Looks,
+    ATTRIBUTES, Animation, Appearances, Armour, AttributeRanks, Become, BlastRefused, Carries, Cause,
+    Claim, Damage, Explosion, Fire, FlightRecord, GiveWeapon, InteriorSet, LookPreview, Looks,
     MAX_ATTRIBUTE_RANK, PassThrough, Pickup, Projectile, Proposal, Refused, Relationships, Seat,
     SeatOrder, Spawn, SpawnHeld, SpawnTaken, Spawned, StreetAnswer, Streets, Teleport,
     VehicleLooks, WeaponAttachments,
@@ -123,7 +123,9 @@ pub enum Order {
     WeaponAttachments(WeaponAttachments),
     /// Whether a resource holds this player's spawn (protocol 24): when it changes.
     SpawnHeld(SpawnHeld),
-    /// The player's character attribute ranks the server keeps (protocol 26): at a join, after
+    /// The player's character attribute ranks the server keeps (protocol 27): at a join, after
     /// each spawn and skin, and when a resource changes one.
     AttributeRanks(AttributeRanks),
+    /// Who carries whom (protocol 27): when the push stream opens and when it changes.
+    Carries(Carries),
 }

@@ -776,6 +776,9 @@ A player connected to the server. Server scripts only.
 | `player:SetCollidesWithPlayers(collides)` | `boolean` | `false`: they pass through every other player, later joiners too; `true` lets go. Held per resource. **New** (protocol 21). |
 | `player:HasCollisionWithPlayers()` | `boolean` | False while any resource makes them pass through every player. **New.** |
 | `player:GetTeam()` | `string?` | Their team. **New.** |
+| `player:Carry(other)` | `boolean, reason?` | They pick `other` up with the game's own carry, seen in every game; the server checks (both in the world, alive, on foot, one bucket, within 3 m, neither in a carry) and ends it on a drop, the resource's stop, a death, a leave, a vehicle, a bucket change, a teleport or 10 m apart. `gone`, `not-spawned`, `dead`, `in-vehicle`, `bucket`, `too-far`, `taken`. **New** (protocol 26). |
+| `player:Drop()` | `boolean` | Ends the carry they are in, either side. **New.** |
+| `player:GetCarrier()`, `player:GetCarried()` | `Player?` | Who carries them, whom they carry. **New.** |
 | `player:GetCash()`, `player:GetBank()` | `integer` | Their cash and bank balance, as the server keeps them per portal account (3.1.2). **New.** |
 | `player:SetCash(amount)`, `player:AddCash(amount)`, `player:RemoveCash(amount)` | `boolean, reason?` | Change their cash. `invalid`, `limit`, `not-enough` (remove), `gone`, `no-account`. **New.** |
 | `player:SetBank(amount)`, `player:AddBank(amount)`, `player:RemoveBank(amount)` | `boolean, reason?` | The same for the bank. **New.** |
@@ -805,6 +808,8 @@ entity argument, as a ped's target, as an argument of an in-game function. There
 | `Player.OnSpawned(fn)` | `fn(player)` | Their game confirmed a spawn: they are in the world and others see them. |
 | `Player.OnDamaged(fn)` | `fn(player, hit)` | The server lowered their health. `hit = { attacker, weapon, damage, health, bone, part, cause }`: `attacker` a `Player`, a `Ped` or nil; `cause` `'explosion'`, `'fire'` or nil for a hit. |
 | `Player.OnDied(fn)` | `fn(player, death)` | They died. `death = { killer, weapon, bone, part }`: `killer` a `Player`, a `Ped` or nil. |
+| `Player.OnCarried(fn)` | `fn(carrier, carried)` | A carry started (`player:Carry`). **New.** |
+| `Player.OnCarryEnded(fn)` | `fn(carrier, carried, reason)` | A carry ended: `reason` `'dropped'`, `'stopped'`, `'died'`, `'left'`, `'in-vehicle'`, `'bucket'`, `'teleported'` or `'too-far'`. Either may have left; their objects' properties still read. **New.** |
 | `Player.OnMoneyChanged(fn)` | `fn(player, change)` | A balance of theirs changed. `change = { account, old, new, cause }`: `account` `'cash'` or `'bank'`; `cause` `'script'`, `'purchase'`, `'transfer'`, `'gain'`, `'spend'` or `'console'`. Heard after the call that made it, once per balance. **New.** |
 | `Player.OnMoneyChanging(fn)` | `fn(player, change)` | **Asks.** Their game changed its own money (a transfer, a gain, a spend). Return `false` to refuse: the server's balances stay. A resource's own change and the console's are not asked. **New.** |
 <!-- bone: the game's bone tag (a joaat hash of the bone's name), 0 unknown. part: 'head', 'neck', 'torso', 'pelvis', 'leftArm', 'rightArm', 'leftHand', 'rightHand', 'leftLeg', 'rightLeg', 'leftFoot', 'rightFoot', or nil; the server names it from the tag. A death's bone and part are the killing blow's. -->

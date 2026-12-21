@@ -206,13 +206,13 @@ fn show(
     }
     let rider = registry::rider(id);
     super::phone::hold(game, stand_in, &ped, pose, rider.is_some(), seen.now);
-    // In a shared vehicle: this game's copy of it seats the stand-in.
-    if let Some(seated) = rider {
+    // Carried: the game's carry holds it on its carrier (`super::carry`); nothing moves it.
+    if super::carry::carried(id) {
+        held_still(stand_in, "be carried");
+    } else if let Some(seated) = rider {
         leave_car(game, stand_in);
         stand_in.seated = Some(seated);
-        stand_in.tasked = None;
-        stand_in.told = "sit in a shared vehicle";
-        (stand_in.actual, stand_in.snapped) = (None, false);
+        held_still(stand_in, "sit in a shared vehicle");
     } else {
         let held = act(
             game,
@@ -227,14 +227,20 @@ fn show(
         if stand_in.acting.ragdoll_allowed
             && game.bool(native!("IS_PED_RAGDOLL"), std::slice::from_ref(&ped))
         {
-            stand_in.tasked = None;
-            stand_in.told = "lie limp";
-            (stand_in.actual, stand_in.snapped) = (None, false);
+            held_still(stand_in, "lie limp");
         } else {
             follow(game, stand_in, &ped, pose, copies, &mut round.starts, held);
         }
     }
     record(id, stand_in, pose, seen.now);
+}
+
+/// A stand-in something else holds this frame (`told` says what): it is not moved after its
+/// player, and no task of its following is kept.
+fn held_still(stand_in: &mut StandIn, told: &'static str) {
+    stand_in.tasked = None;
+    stand_in.told = told;
+    (stand_in.actual, stand_in.snapped) = (None, false);
 }
 
 /// Whether the stand-in's look changed so that its ped must be made again: then the old ped is

@@ -278,6 +278,7 @@ give.
 | [`'taken'`](ref:reason/taken) | Someone or something already has it: a seat, a name. |
 | [`'locked'`](ref:reason/locked) | It is locked. |
 | [`'too-far'`](ref:reason/too-far) | It is too far away. |
+| [`'in-vehicle'`](ref:reason/in-vehicle) | The player sits in a vehicle. |
 | [`'bucket'`](ref:reason/bucket) | The two are in different routing buckets. |
 | [`'not-yours'`](ref:reason/not-yours) | Another resource made it, and only that one may change it. |
 | [`'refused'`](ref:reason/refused) | A handler of a hook that asks refused it. |

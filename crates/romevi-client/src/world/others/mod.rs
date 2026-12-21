@@ -33,9 +33,11 @@
 //!
 //! Each stand-in wears its player's look (the server's `looks`, [`look`]).
 //!
-//! The player passes through the other players resources say ([`pass_through`]).
+//! The player passes through the other players resources say ([`pass_through`]), and every
+//! carry the server keeps is shown with the game's own carry ([`carry`]).
 
 mod acts;
+pub(crate) mod carry;
 mod check;
 mod follow;
 mod guns;
@@ -49,6 +51,8 @@ mod tick;
 
 #[cfg(test)]
 mod acts_tests;
+#[cfg(test)]
+mod carry_tests;
 #[cfg(test)]
 mod tests;
 

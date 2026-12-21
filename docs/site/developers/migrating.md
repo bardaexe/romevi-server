@@ -48,6 +48,17 @@ renamed; nothing you have stops working.
 | --- | --- | --- |
 | [`player:SetAttributeRank`](ref:method/Player:SetAttributeRank), [`GetAttributeRank`](ref:method/Player:GetAttributeRank), [`ClearAttributeRank`](ref:method/Player:ClearAttributeRank) | New: a rank from 0 to 100 for one of the character's attributes, by the game's number for it (0 to 40), kept by this server and put on the character at every join, spawn and skin | Use them instead of calling `SET_ATTRIBUTE_BASE_RANK` in the player's game, which no server keeps |
 
+### Carrying another player
+
+Carrying another player. A resource makes one player pick another up with the game's own carry,
+and every game shows it. Nothing renamed; nothing you have stops working.
+
+| Where | What is new | What you do |
+| --- | --- | --- |
+| [`player:Carry`](ref:method/Player:Carry), [`player:Drop`](ref:method/Player:Drop), [`player:GetCarrier`](ref:method/Player:GetCarrier), [`player:GetCarried`](ref:method/Player:GetCarried) | The server checks and keeps who carries whom and tells every game | Nothing, unless you want carries ([Carrying another player](players.md#carrying-another-player)) |
+| [`Player.OnCarried`](ref:hook/Player.OnCarried), [`Player.OnCarryEnded`](ref:hook/Player.OnCarryEnded) | New hooks: a carry started, a carry ended and why | Nothing |
+| [`'in-vehicle'`](ref:reason/in-vehicle) | A new reason: the player sits in a vehicle | Nothing |
+
 ## What protocol 26 adds
 
 The main world's weather and time, when the server's owner allows it. With

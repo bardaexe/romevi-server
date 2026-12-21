@@ -88,6 +88,8 @@ pub const WEAPON_ATTACHMENTS: &str = "weaponAttachments";
 pub const SPAWN_HELD: &str = "spawnHeld";
 /// [`Order::AttributeRanks`]'s name.
 pub const ATTRIBUTE_RANKS: &str = "attributeRanks";
+/// [`Order::Carries`]'s name.
+pub const CARRIES: &str = "carries";
 
 /// Every order's name, in the order of [`Order`]'s variants.
 pub const NAMES: [&str; 41] = [
@@ -132,6 +134,7 @@ pub const NAMES: [&str; 41] = [
     WEAPON_ATTACHMENTS,
     SPAWN_HELD,
     ATTRIBUTE_RANKS,
+    CARRIES,
 ];
 
 impl Order {
@@ -179,6 +182,7 @@ impl Order {
             Self::WeaponAttachments(_) => WEAPON_ATTACHMENTS,
             Self::SpawnHeld(_) => SPAWN_HELD,
             Self::AttributeRanks(_) => ATTRIBUTE_RANKS,
+            Self::Carries(_) => CARRIES,
         }
     }
 }

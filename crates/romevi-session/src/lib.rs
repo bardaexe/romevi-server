@@ -205,6 +205,8 @@ pub mod state;
 /// ([`entity::vehicle_flag`]: an emergency vehicle that traffic gives way to).
 /// Protocol 27: the order `attributeRanks` ([`order::AttributeRanks`]) gives a game the
 /// character attribute ranks the server keeps for its player.
+/// Protocol 27: the order `carries` ([`order::Carries`]) tells every game who carries whom, as
+/// the server keeps it.
 /// Only a game and a server that are both 26 talk.
 pub const VERSION: &str = "26";
 pub mod datagram;

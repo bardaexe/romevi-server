@@ -21,6 +21,7 @@ packet.to_client.order.features	{"t":"order","order":"features","schema":2,"revi
 packet.to_client.order.spawn	{"t":"order","order":"spawn","x":1.25,"y":-2.5,"z":30.0,"heading":0.5,"token":"abababababababababababababababab"}
 packet.to_client.order.spawnTaken	{"t":"order","order":"spawnTaken","token":"abababababababababababababababab"}
 packet.to_client.order.spawnHeld	{"t":"order","order":"spawnHeld","held":true}
+packet.to_client.order.carries	{"t":"order","order":"carries","pairs":[[2,5]]}
 packet.to_client.order.teleport	{"t":"order","order":"teleport","position":[4.0,5.5,6.0]}
 packet.to_client.order.giveWeapon	{"t":"order","order":"giveWeapon","weapon":453432689}
 packet.to_client.order.armour	{"t":"order","order":"armour","amount":100}

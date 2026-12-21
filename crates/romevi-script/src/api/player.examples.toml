@@ -424,6 +424,43 @@ Command.Register('ghost', function(player)
 end)
 '''
 
+[["ref:method/Player:Carry"]]
+title = "Carry a wounded teammate with a command"
+lua = '''
+Command.Register('carry', function(player, args)
+    local other = Player.Get(args[1])
+    if not other then return end
+    local ok, why = player:Carry(other)
+    if not ok then print(player.Name, 'cannot carry', other.Name, why) end
+end, { params = { { name = 'player', type = 'integer' } } })
+'''
+
+[["ref:method/Player:Drop"]]
+title = "Put down whoever you carry"
+lua = '''
+Command.Register('putdown', function(player)
+    if not player:Drop() then print(player.Name, 'carries nobody') end
+end)
+'''
+
+[["ref:method/Player:GetCarrier"]]
+title = "Tell a carried player who carries them"
+lua = '''
+Command.Register('carrier', function(player)
+    local carrier = player:GetCarrier()
+    print(player.Name, 'is carried by', carrier and carrier.Name or 'nobody')
+end)
+'''
+
+[["ref:method/Player:GetCarried"]]
+title = "Print whom a player carries"
+lua = '''
+Command.Register('carried', function(player)
+    local carried = player:GetCarried()
+    print(player.Name, 'carries', carried and carried.Name or 'nobody')
+end)
+'''
+
 [["ref:method/Player:SetTeam"]]
 title = "Put every player who spawns in the red team"
 lua = '''
@@ -510,6 +547,22 @@ title = "Print each hit a player takes"
 lua = '''
 Player.OnDamaged(function(player, hit)
     print(player.Name, 'took', hit.damage, 'and has', hit.health, 'left')
+end)
+'''
+
+[["ref:hook/Player.OnCarried"]]
+title = "Announce a carry"
+lua = '''
+Player.OnCarried(function(carrier, carried)
+    print(carrier.Name, 'picked up', carried.Name)
+end)
+'''
+
+[["ref:hook/Player.OnCarryEnded"]]
+title = "Log why a carry ended"
+lua = '''
+Player.OnCarryEnded(function(carrier, carried, reason)
+    print(carrier.Name, 'no longer carries', carried.Name, '(' .. reason .. ')')
 end)
 '''
 

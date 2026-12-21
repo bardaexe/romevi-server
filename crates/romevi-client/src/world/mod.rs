@@ -38,9 +38,10 @@ pub(crate) use spawn::environment;
 
 /// Once a frame: the server's orders for the local player ([`spawn::tick`]), the player's look
 /// and the preview person ([`look::tick`]), then resources' blips and markers ([`marks::tick`]),
-/// the other players the player passes through (`others::pass_through::tick`), the looks
-/// resources gave shared vehicles (`vehicles::look::tick`), the attachments on players'
-/// weapons ([`attachments::tick`]) and the player's attribute ranks ([`attributes::tick`]).
+/// the other players the player passes through (`others::pass_through::tick`), the carries the
+/// server keeps (`others::carry::tick`), the looks resources gave shared vehicles
+/// (`vehicles::look::tick`), the attachments on players' weapons ([`attachments::tick`]) and the
+/// player's attribute ranks ([`attributes::tick`]).
 ///
 /// # Safety
 /// As [`spawn::tick`]: inside the framework's script scope, on the game's main thread.
@@ -57,6 +58,7 @@ pub(crate) unsafe fn tick(
     look::tick(&game, in_world);
     marks::tick(&game, view.me, in_world, reading.map(|r| r.position));
     others::pass_through::tick(&game, in_world, reading.map(|r| r.position));
+    others::carry::tick(&game, in_world, view.me);
     vehicles::look::tick(&game, in_world);
     attachments::tick(&game, view.me, in_world);
     attributes::tick(&game);
@@ -69,6 +71,7 @@ pub(crate) fn orders(received: &[Order]) {
     look::orders(received);
     others::look::orders(received);
     others::pass_through::orders(received);
+    others::carry::orders(received);
     crate::combat::fight::orders(received);
     vehicles::orders(received);
     vehicles::look::orders(received);
@@ -114,6 +117,7 @@ pub(crate) fn clear() {
     look::clear();
     others::look::clear();
     others::pass_through::clear();
+    others::carry::clear();
     crate::game::every_style::clear();
     crate::combat::fight::clear();
     vehicles::clear();

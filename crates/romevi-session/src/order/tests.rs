@@ -568,11 +568,21 @@ fn samples() -> Vec<(Order, Event)> {
             }),
             old(ATTRIBUTE_RANKS, vec![json!({"ranks": [[30, 80], [31, 0]]})]),
         ),
+        // New in protocol 27: no event carried it before; the sample's event is its fields.
+        (
+            Order::Carries(Carries {
+                pairs: vec![(2, 5), (7, 3)],
+            }),
+            old(
+                CARRIES,
+                vec![json!({"pairs": [[2u64, 5u64], [7u64, 3u64]]})],
+            ),
+        ),
     ]
 }
 
 /// How many variants [`Order`] has.
-const VARIANTS: usize = 41;
+const VARIANTS: usize = 42;
 
 /// Every variant once: a new one does not compile until it has a sample above.
 fn covered(order: &Order) -> usize {
@@ -618,6 +628,7 @@ fn covered(order: &Order) -> usize {
         Order::WeaponAttachments(_) => 38,
         Order::SpawnHeld(_) => 39,
         Order::AttributeRanks(_) => 40,
+        Order::Carries(_) => 41,
     }
 }
 

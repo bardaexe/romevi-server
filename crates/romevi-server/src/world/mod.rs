@@ -11,6 +11,7 @@
 pub(crate) mod blasts;
 pub(crate) mod body_poses;
 pub(crate) mod buckets;
+pub(crate) mod carries;
 pub(crate) mod collisions;
 pub(crate) mod decisions;
 pub(crate) mod entities;
@@ -85,6 +86,8 @@ pub(crate) struct World<L> {
     pub(crate) vehicle_looks: vehicles::looks::Looks,
     /// The place types and game systems resources set for routing buckets and players.
     pub(crate) system_rules: features::rules::Rules,
+    /// Who carries whom, as resources started it (`carries`).
+    pub(crate) carries: carries::Carries,
     /// The models resources keep out of the streets, and which resources keep each out.
     pub(crate) street_models: BTreeMap<u64, BTreeSet<String>>,
     /// The earliest time a seat can be due to be freed (its grace over, or its wait for free
@@ -113,6 +116,7 @@ impl<L> World<L> {
             relations: peds::Relations::default(),
             vehicle_looks: vehicles::looks::Looks::default(),
             system_rules: features::rules::Rules::default(),
+            carries: carries::Carries::default(),
             street_models: BTreeMap::new(),
             next_expiry: None,
             #[cfg(test)]
