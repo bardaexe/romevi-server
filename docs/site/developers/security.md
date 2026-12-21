@@ -120,6 +120,22 @@ Nui.OnCallback('buy', function(player, data)
 end)
 ```
 
+**Check who calls an export that changes something.** Every resource on the server can call
+every export and emit every event name. An export that gives money or rights, or an event that
+does, checks [`Resource.GetCaller()`](ref:function/Resource.GetCaller) against the resources
+meant to use it:
+
+```lua
+local trusted = { jobs = true, shops = true }
+
+Resource.Export('GiveItem', function(player, item)
+    if not trusted[Resource.GetCaller()] then
+        error('GiveItem is not open to this resource', 2)
+    end
+    print(player.Name .. ' got ' .. item)
+end)
+```
+
 A key press is a player's word too: check the server's own facts before you act on it.
 
 ```lua

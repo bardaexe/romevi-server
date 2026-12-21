@@ -1159,6 +1159,7 @@ This resource, and its dealings with the others.
 | `Resource.Export(name, fn)` | | Offers a function to other resources. At most 128. |
 | `Resource.Import(resource)` | `table` | Another resource's exports, as a table of functions: `Resource.Import('bank').GetBalance(player)`. |
 | `Resource.IsAllowed(object)` | `boolean` | Whether this resource (`resource.<name>`) is allowed an ACE object. |
+| `Resource.GetCaller()` | `string?` | The resource whose call or event the running thread runs for: an export's caller (its own name through its own `Import`), a resource's own event's emitter, the resource calling back a function it was passed; nil in a server hook, a command, a timer, the top level. Per thread, after waits too; a thread made from there has none. **New.** |
 
 | Hook | Handler | When |
 | --- | --- | --- |
@@ -1176,6 +1177,10 @@ Calls between resources:
   resource that has stopped since. Name the resource under `dependencies` in the manifest so it
   starts first.
 - The table is live: an export added later is there.
+- `Resource.GetCaller()` is kept per thread: the export's thread, a resource's own event's handler
+  thread and the thread a called-back function runs on are marked when they are made; the mark is
+  not inherited by threads they create (`Thread.Create`, timers), because the callee started
+  that work on its own.
 
 ### 3.15 `Event`
 
@@ -1184,7 +1189,7 @@ not events: no event name belongs to the server.
 
 | Function | Returns | Meaning |
 | --- | --- | --- |
-| `Event.On(name, fn)` | `Handler` | Hears an event: `fn(...)` gets what was emitted. Runs as a thread. |
+| `Event.On(name, fn)` | `Handler` | Hears an event: `fn(...)` gets what was emitted. Runs as a thread, for the emitting resource (`Resource.GetCaller()`). |
 | `Event.Emit(name, ...)` | | Raises an event for every resource that hears it, this one included. Values cross as for exports. |
 | `Event.Cancel()` | | In a handler, before it first waits: refuses a hook that asks, or stops an event from reaching the handlers after it. |
 
