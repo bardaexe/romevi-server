@@ -27,16 +27,20 @@ server's files (not `server.cfg`, not the database).
 - A development server folder: `romevi-server init` in a new folder, then `set development_mode
   on` and no `license_key` line in its `server.cfg`.
 - Node.js 20 or newer. The tool has no other dependencies.
-- The tool itself, the `tools/server-mcp` folder of the server's source. It is not in the server
-  package.
+- The tool itself. It comes with the server: the `tools/server-mcp` folder of the server package,
+  next to the program, holds `romevi-server-mcp.mjs` and its `lib` folder. Keep the two
+  together; nothing needs installing.
 
 ## Connecting the assistant
 
 The tool is started by the assistant, with the path to the server program:
 
 ```text
-node <tool folder>/romevi-server-mcp.mjs --server <path to romevi-server> [--dir <server folder>] [--config <file.cfg>] [--start]
+node <server folder>/tools/server-mcp/romevi-server-mcp.mjs --server <path to romevi-server> [--dir <server folder>] [--config <file.cfg>] [--start]
 ```
+
+Give full paths: the assistant may start the tool from another folder, and relative paths are
+read from there.
 
 | Option | What it does |
 |---|---|
@@ -48,7 +52,13 @@ node <tool folder>/romevi-server-mcp.mjs --server <path to romevi-server> [--dir
 In Claude Code:
 
 ```text
-claude mcp add --transport stdio romevi-server -- node <tool folder>/romevi-server-mcp.mjs --server <path to romevi-server> --dir <server folder>
+claude mcp add --transport stdio romevi-server -- node <server folder>/tools/server-mcp/romevi-server-mcp.mjs --server <server folder>/romevi-server --dir <server folder>
+```
+
+On Windows the program is `romevi-server.exe`, for example:
+
+```text
+claude mcp add --transport stdio romevi-server -- node C:\romevi-dev\tools\server-mcp\romevi-server-mcp.mjs --server C:\romevi-dev\romevi-server.exe --dir C:\romevi-dev
 ```
 
 In a client that takes a JSON list of servers (`.mcp.json`, `.cursor/mcp.json` and similar):
@@ -58,7 +68,7 @@ In a client that takes a JSON list of servers (`.mcp.json`, `.cursor/mcp.json` a
   "mcpServers": {
     "romevi-server": {
       "command": "node",
-      "args": ["<tool folder>/romevi-server-mcp.mjs", "--server", "<path to romevi-server>", "--dir", "<server folder>"]
+      "args": ["<server folder>/tools/server-mcp/romevi-server-mcp.mjs", "--server", "<server folder>/romevi-server", "--dir", "<server folder>"]
     }
   }
 }
