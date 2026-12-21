@@ -10,7 +10,8 @@
 //! resource changes theirs, and names the bucket (`bucket`, absent for bucket 0) and whether its
 //! clock stands still (`frozen`, absent when it runs). Protocol 20: while the weather changes from
 //! one to another over a while, the order says from which and how far along ([`Blend`], `blend`,
-//! absent when the weather holds).
+//! absent when the weather holds). Protocol 26: the clock's speed (`speed`, how many times faster
+//! than real time; absent when it is [`DEFAULT_CLOCK_SPEED`]).
 use crate::Error;
 use serde::{Deserialize, Serialize};
 
@@ -25,6 +26,11 @@ pub const MAX_POPULATION: f32 = 1.5;
 const WORLD_ID_TEXT_LEN: usize = 32;
 /// The longest a change of weather may take: ten minutes, in milliseconds.
 pub const MAX_BLEND_MS: u32 = 600_000;
+/// How many times faster than real time a world's clock runs unless a resource sets another
+/// speed: the server's own clock always runs at it.
+pub const DEFAULT_CLOCK_SPEED: f32 = 30.0;
+/// The fastest a world's clock may run: a game day in a real minute.
+pub const MAX_CLOCK_SPEED: f32 = 1440.0;
 
 /// The server's world as the order `world` (schema 2) carries it. Its JSON form is the wire
 /// format; a key it does not know is refused.
@@ -56,6 +62,10 @@ pub struct Environment {
     /// The weather changes to `weather` from another; left out when it holds.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub blend: Option<Blend>,
+    /// How many times faster than real time the clock runs: above 0, at most
+    /// [`MAX_CLOCK_SPEED`]; left out when it is [`DEFAULT_CLOCK_SPEED`].
+    #[serde(default = "default_speed", skip_serializing_if = "is_default_speed")]
+    pub speed: f32,
 }
 
 /// A change of weather under way: from `from` to the order's `weather` over `duration_ms`, of
@@ -95,6 +105,19 @@ impl Blend {
 fn is_zero(value: &u32) -> bool {
     *value == 0
 }
+
+fn default_speed() -> f32 {
+    DEFAULT_CLOCK_SPEED
+}
+
+fn is_default_speed(speed: &f32) -> bool {
+    *speed == DEFAULT_CLOCK_SPEED
+}
+
+/// Whether `speed` is one a world's clock may run at: above 0, at most [`MAX_CLOCK_SPEED`].
+pub fn valid_speed(speed: f32) -> bool {
+    speed.is_finite() && speed > 0.0 && speed <= MAX_CLOCK_SPEED
+}
 impl Environment {
     /// Read one argument of the order `world`. Populations out of range are kept as they came
     /// ([`Environment::population`] clamps them); everything else out of range is refused.
@@ -114,6 +137,7 @@ impl Environment {
             || world.seconds >= DAY
             || !world.crowd.is_finite()
             || !world.traffic.is_finite()
+            || !valid_speed(world.speed)
             || world
                 .blend
                 .is_some_and(|blend| !blend.valid() || world.weather == 0)
@@ -188,5 +212,34 @@ mod tests {
                 .get("blend")
                 .is_none()
         );
+    }
+
+    #[test]
+    fn the_clock_s_speed_is_30_unless_it_says_another() {
+        let with = |speed: Option<serde_json::Value>| {
+            let mut world = serde_json::json!({"schema":2,"id":"a".repeat(32),"seconds":10,"weather":7,"revision":1,"crowd":1.0,"traffic":1.0,"telemetry":true});
+            if let Some(speed) = speed {
+                world["speed"] = speed;
+            }
+            Environment::parse(&world)
+        };
+        // Absent: 30, and left out again when it is 30.
+        let usual = with(None).unwrap();
+        assert_eq!(usual.speed, DEFAULT_CLOCK_SPEED);
+        assert!(serde_json::to_value(&usual).unwrap().get("speed").is_none());
+        // Real time and a day a minute go there and back.
+        for speed in [1.0, MAX_CLOCK_SPEED, 0.5] {
+            let world = with(Some(serde_json::json!(speed))).unwrap();
+            assert_eq!(world.speed, speed);
+            let sent = serde_json::to_value(&world).unwrap();
+            assert_eq!(sent["speed"], serde_json::json!(speed));
+            assert_eq!(Environment::parse(&sent).unwrap(), world);
+        }
+        // A clock that stands still is `frozen`, not speed 0; nothing runs backwards or faster
+        // than a day a minute.
+        for bad in [0.0, -1.0, f64::from(MAX_CLOCK_SPEED) + 1.0] {
+            assert!(with(Some(serde_json::json!(bad))).is_err(), "{bad}");
+        }
+        assert!(with(Some(serde_json::json!("fast"))).is_err());
     }
 }

@@ -90,7 +90,8 @@ classes (`Player`, `Vehicle`, `Bucket`...), groups (`World`, `Nui`, `Command`...
 - **Vehicles.** Vehicles are shared: everyone sees the same car in the same place, its
   driver's game drives it, and the server decides who sits where. Resources create, delete,
   lock and move them, and may refuse a seat or a car. See [Vehicles](#vehicles).
-- **The world.** Every game follows the server's clock and weather, has no police, and
+- **The world.** Every game follows the server's clock and weather (unless you let resources
+  set the main world's: `set resources_set_weather_time on`), has no police, and
   has as many people and cars in the streets as you set:
   `set population_crowd 0.5` and `set population_traffic 0.5` (0 to 1.5; 1, the
   default, is the game's own density). On your server these replace each player's own
@@ -611,9 +612,12 @@ over (the log counts the outfits put on and the ones the game refused). The game
 
 Resources keep worlds side by side on one server: routing buckets. Bucket 0 is the default
 world: every player starts there, every entity a resource makes is there, its time and weather
-are the server's (`world_weather`), and it never closes. Any other bucket (1 to 4294967295)
-opens when a player or entity is put in it or a resource sets one of its settings, starting with
-bucket 0's time and weather of that moment. In each bucket, separately: the players a game is
+are the server's (its clock and `world_weather`) unless the owner lets resources set them
+(`set resources_set_weather_time on`; off, those calls raise, and turning it off gives bucket 0
+back to the server at once; nothing a resource set is saved across a restart), and it never
+closes. Any other bucket (1 to 4294967295) opens when a player or entity is put in it or a
+resource sets one of its settings, starting with bucket 0's time, weather, clock speed and
+stopped or running clock of that moment. In each bucket, separately: the players a game is
 sent, voice, vehicles, peds, objects and pickups (seen, simulated, sat in and taken only by its
 players), the street population, time and weather, and hits, explosions, fire and peds'
 targets. An entity a player's game brings in is in that player's bucket.
@@ -635,9 +639,10 @@ set routing_bucket_idle_seconds 300
 | `entity:SetBucket(bucket)`, `entity:GetBucket()` | A vehicle's, ped's or object's |
 | `bucket:SetPopulationEnabled(on)` | Street population on (the default) or off; off, its street entities leave at once, its games' crowd and traffic are 0 and each game removes its own pedestrians and cars there (never what a resource or the server made) |
 | `bucket:SetEntityLockdown(mode)` | `'inactive'` (the default), `'relaxed'` (no car a game drives in from traffic), `'strict'` (nor its street population) |
-| `bucket:SetWeather(weather, seconds)`, `bucket:GetWeather()` | Its weather, by name (`'CLEAR'`) or hash, at once or over `seconds` (0 to 600; `set weather_change_seconds` when left out) (not for bucket 0) |
-| `bucket:SetTime(hour, minute)`, `bucket:GetTime()` | Its time of day, which runs on as the server's clock does (not for bucket 0) |
-| `bucket:SetTimeFrozen(frozen)` | Stops or starts its clock (not for bucket 0) |
+| `bucket:SetWeather(weather, seconds)`, `bucket:GetWeather()` | Its weather, by name (`'CLEAR'`) or hash, at once or over `seconds` (0 to 600; `set weather_change_seconds` when left out) (bucket 0 only with `resources_set_weather_time`) |
+| `bucket:SetTime(hour, minute)`, `bucket:GetTime()` | Its time of day, which runs on at its clock's speed (bucket 0 only with `resources_set_weather_time`) |
+| `bucket:SetTimeFrozen(frozen)`, `bucket:IsTimeFrozen()` | Stops or starts its clock (bucket 0 only with `resources_set_weather_time`) |
+| `bucket:SetTimeSpeed(speed)`, `bucket:GetTimeSpeed()` | How many times faster than real time its clock runs, above 0 to 1440 (30) (bucket 0 only with `resources_set_weather_time`) |
 | `bucket:Close()` | Closes it (not bucket 0); `false` when it was not open |
 | `Bucket.All()`, `bucket:GetPlayers()`, `bucket:IsOpen()` | The open buckets, 0 first; its players; whether it is open |
 
@@ -852,6 +857,7 @@ no other files. The console takes the same commands while the server runs, where
 | `add_ace`, `remove_ace`, `add_principal`, `remove_principal` | [Permissions](#permissions-aces-and-principals) | yes |
 | `set license_key "romevi_sk_..."` | The key from the portal | restart |
 | `set world_weather hash` | The weather at start | restart |
+| `set resources_set_weather_time on\|off` | Whether resources may set the main world's weather and time (off) | `set` |
 | `set voice_radius m` | How far voices carry, 1 to 100 metres (off when not set) | `set` |
 | `add_blocked_name word` | A word player names may not contain, besides the built-in ones; a line each | restart |
 | `set verbosity level` | How much the log shows | `verbosity` |

@@ -10,7 +10,10 @@ const ZERO: Sky = Sky {
     weather: 9,
     frozen: false,
     blend: None,
+    speed: DEFAULT_CLOCK_SPEED,
 };
+/// Seconds in an hour.
+const HOUR: u32 = 3600;
 
 #[test]
 fn a_bucket_nobody_is_in_closes_after_its_idle_time_and_bucket_0_never() {
@@ -67,8 +70,7 @@ fn a_bucket_starts_with_bucket_0_s_sky_and_keeps_its_own() {
     let changed = Sky {
         seconds: 0,
         weather: 1,
-        frozen: false,
-        blend: None,
+        ..ZERO
     };
     assert_eq!(routing.sky(3, changed, start + 10 * SECOND), later);
 
@@ -107,10 +109,7 @@ fn a_bucket_starts_with_bucket_0_s_sky_and_keeps_its_own() {
     assert_eq!(routing.sky(4, ZERO, start + 20 * SECOND).blend, None);
     assert_eq!(routing.sky(4, ZERO, start).weather, 7);
 
-    // Bucket 0 follows the server's: none of it is set there.
-    assert!(!routing.set_time(0, 10, ZERO, start));
-    assert!(!routing.freeze(0, true, ZERO, start));
-    assert!(!routing.set_weather(0, (1, Duration::ZERO), ZERO, start));
+    // Bucket 0 follows the server's until something sets it.
     assert_eq!(routing.sky(0, ZERO, start), ZERO);
     // What a game in a bucket is sent of it.
     assert!(routing.set_population(4, false, ZERO, start));
@@ -133,4 +132,106 @@ fn lockdown_modes_and_bucket_numbers_are_read_by_word_and_number() {
     routing.set_lockdown(2, Lockdown::Strict, ZERO, Instant::now());
     assert_eq!(routing.lockdown(2), Lockdown::Strict);
     assert_eq!(routing.lockdown(0), Lockdown::Inactive);
+}
+
+#[test]
+fn bucket_0_follows_the_server_s_sky_until_it_is_set_and_again_once_released() {
+    let mut routing = Routing::default();
+    let start = Instant::now();
+    let server_at = |seconds| Sky { seconds, ..ZERO };
+    // No sky of its own: the server's, whatever it is.
+    assert_eq!(routing.sky(0, server_at(100), start), server_at(100));
+    assert!(!routing.release_main(), "nothing to give back");
+    // The first setter starts it from the server's, with the call applied.
+    let before = routing.revision(0);
+    assert!(routing.set_weather(0, (5, Duration::ZERO), ZERO, start));
+    assert_ne!(routing.revision(0), before);
+    let own = routing.sky(0, server_at(0), start + 10 * SECOND);
+    assert_eq!(
+        (own.weather, own.seconds, own.frozen),
+        (5, 3600 + 300, false)
+    );
+    assert_eq!(own.speed, DEFAULT_CLOCK_SPEED);
+    // A weather change over a while blends, and ends.
+    assert!(routing.set_weather(0, (6, 20 * SECOND), ZERO, start));
+    let blend = routing.sky(0, ZERO, start + 5 * SECOND).blend.unwrap();
+    assert_eq!((blend.from, blend.elapsed_ms), (5, 5000));
+    assert_eq!(routing.sky(0, ZERO, start + 20 * SECOND).blend, None);
+    // With a sky of its own it is still never closed, nor idle.
+    assert!(!routing.close(0));
+    assert!(
+        routing
+            .idle(start + 100_000 * SECOND, Some(SECOND))
+            .is_empty()
+    );
+    // Released: the server's again, with a new revision; once only.
+    let own_revision = routing.revision(0);
+    assert!(routing.release_main());
+    assert_ne!(routing.revision(0), own_revision);
+    assert_eq!(routing.sky(0, server_at(7), start), server_at(7));
+    assert!(!routing.release_main());
+    // Each setter gives it its own sky again from the server's.
+    for set in [
+        |r: &mut Routing, now| r.set_time(0, 0, ZERO, now),
+        |r: &mut Routing, now| r.freeze(0, true, ZERO, now),
+        |r: &mut Routing, now| r.set_speed(0, 1.0, ZERO, now),
+    ] {
+        routing.release_main();
+        assert!(set(&mut routing, start));
+        assert_ne!(routing.sky(0, server_at(7), start), server_at(7));
+        assert_eq!(routing.sky(0, ZERO, start).weather, ZERO.weather);
+    }
+}
+
+#[test]
+fn a_clock_runs_at_its_speed_and_a_new_speed_keeps_the_time() {
+    let start = Instant::now();
+    for (speed, after, expected) in [
+        (1.0, 10 * SECOND, 12 * HOUR + 10),
+        (DEFAULT_CLOCK_SPEED, 10 * SECOND, 12 * HOUR + 300),
+        (1440.0, 10 * SECOND, 12 * HOUR + 14_400),
+        // A day a minute wraps at midnight: 12 h and 1440 × 40 s later is 4 h.
+        (1440.0, 40 * SECOND, 4 * HOUR),
+    ] {
+        let mut routing = Routing::default();
+        assert!(routing.set_speed(3, speed, ZERO, start));
+        assert!(routing.set_time(3, 12 * HOUR, ZERO, start));
+        let sky = routing.sky(3, ZERO, start + after);
+        assert_eq!((sky.seconds, sky.speed), (expected, speed), "{speed}");
+    }
+    // A speed change goes on from where the clock is.
+    let mut routing = Routing::default();
+    routing.set_time(3, 0, ZERO, start);
+    assert_eq!(routing.sky(3, ZERO, start + 10 * SECOND).seconds, 300);
+    assert!(routing.set_speed(3, 1.0, ZERO, start + 10 * SECOND));
+    assert_eq!(routing.sky(3, ZERO, start + 10 * SECOND).seconds, 300);
+    assert_eq!(routing.sky(3, ZERO, start + 20 * SECOND).seconds, 310);
+    // Frozen holds, through a speed change too, and runs at the new speed once started.
+    assert!(routing.freeze(3, true, ZERO, start + 20 * SECOND));
+    assert!(routing.set_speed(3, 60.0, ZERO, start + 30 * SECOND));
+    let held = routing.sky(3, ZERO, start + 100 * SECOND);
+    assert_eq!((held.seconds, held.frozen, held.speed), (310, true, 60.0));
+    assert!(routing.freeze(3, false, ZERO, start + 100 * SECOND));
+    assert_eq!(routing.sky(3, ZERO, start + 101 * SECOND).seconds, 370);
+}
+
+#[test]
+fn a_bucket_that_opens_copies_bucket_0_as_it_is_then() {
+    let mut routing = Routing::default();
+    let start = Instant::now();
+    routing.set_time(0, 6 * HOUR, ZERO, start);
+    routing.set_speed(0, 2.0, ZERO, start);
+    routing.freeze(0, true, ZERO, start);
+    routing.set_weather(0, (4, Duration::ZERO), ZERO, start);
+    // A change under way in bucket 0 is not copied: the new bucket holds the new weather.
+    routing.set_weather(0, (8, 60 * SECOND), ZERO, start);
+    routing.open(2, ZERO, start + SECOND);
+    let copied = routing.sky(2, ZERO, start + 100 * SECOND);
+    assert_eq!(
+        (copied.seconds, copied.weather, copied.frozen, copied.speed),
+        (6 * HOUR, 8, true, 2.0)
+    );
+    assert_eq!(copied.blend, None);
+    // A bucket not open would start with bucket 0's own sky, not the server's.
+    assert_eq!(routing.sky(9, ZERO, start).weather, 8);
 }

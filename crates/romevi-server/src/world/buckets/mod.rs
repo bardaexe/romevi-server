@@ -11,13 +11,17 @@
 //!   simulated, sat in and taken only by players in it (`entities`, `props`); each bucket has its
 //!   own street cells (`streets`); hits, explosions and fire reach only within a bucket
 //!   (`referee`, `blasts`).
-//! - **Time and weather.** Bucket 0 follows the server's (`world`: its clock, and
-//!   `world_weather`). Another bucket starts with bucket 0's of that moment and runs its own from
-//!   then on, which a resource sets, freezes or changes. Every game is sent its bucket's in
-//!   the order `world`, which carries `bucket` and `frozen` when they are not 0 and false.
-//!   A bucket's weather changes at once, or over a while (`weather_change_seconds`, or the
-//!   seconds a resource gives): the order then carries the change under way (`blend`), and the
-//!   games show both weathers, the new one more and more.
+//! - **Time and weather.** Bucket 0 follows the server's (`world`: its clock, 30 times real
+//!   time, and `world_weather`) unless the owner lets resources set it
+//!   (`resources_set_weather_time`, [`MainSky`]): then the first change a resource makes gives
+//!   bucket 0 a sky of its own, started from the server's, and turning the setting off gives it
+//!   back to the server at once. Nothing a resource set is saved. Another bucket starts with
+//!   bucket 0's of that moment (time, weather, its clock's speed and whether it stands still)
+//!   and runs its own from then on, which a resource sets, freezes, speeds up or changes. Every
+//!   game is sent its bucket's in the order `world`, which carries `bucket`, `frozen` and `speed`
+//!   when they are not 0, false and 30. A bucket's weather changes at once, or over a while
+//!   (`weather_change_seconds`, or the seconds a resource gives): the order then carries the
+//!   change under way (`blend`), and the games show both weathers, the new one more and more.
 //! - **Population**, on in every bucket unless a resource turns it off. Off, the bucket's games
 //!   are told their streets are empty and given no cells (so each removes what its own population
 //!   had made, never what the server or a resource made), and their densities are 0; the
@@ -43,8 +47,8 @@ use std::time::Duration;
 
 use crate::config::{MAX_SECONDS, Setting, Takes, Value};
 
-/// The settings of buckets: how long an empty one stays open, and how long a change of weather
-/// takes when a resource gives no time.
+/// The settings of buckets: how long an empty one stays open, how long a change of weather
+/// takes when a resource gives no time, and whether resources may set bucket 0's sky.
 pub(crate) const SETTINGS: &[Setting] = &[
     Setting::live(
         "routing_bucket_idle_seconds",
@@ -58,7 +62,34 @@ pub(crate) const SETTINGS: &[Setting] = &[
         Value::Whole(0),
         module_path!(),
     ),
+    Setting::live(
+        RESOURCES_SET_WEATHER_TIME,
+        Takes::Switch,
+        Value::Switch(false),
+        module_path!(),
+    ),
 ];
+
+/// The owner's switch that lets resources set bucket 0's weather and time; off, they are the
+/// server's.
+pub(crate) const RESOURCES_SET_WEATHER_TIME: &str = "resources_set_weather_time";
+
+/// Who has bucket 0's (the main world's) weather and time, as the owner's
+/// [`RESOURCES_SET_WEATHER_TIME`] says.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum MainSky {
+    /// The server's clock and `world_weather`: resources set only other buckets'.
+    Servers,
+    /// Resources may set it as they set any bucket's.
+    Resources,
+}
+
+impl MainSky {
+    /// Whether a resource may set `bucket`'s weather and time.
+    pub(crate) fn allows(self, bucket: u32) -> bool {
+        bucket != 0 || self == Self::Resources
+    }
+}
 
 /// The longest a change of weather takes, in seconds: what the order `world` allows.
 pub(crate) const MAX_WEATHER_CHANGE_SECONDS: u64 =
@@ -71,6 +102,6 @@ pub(crate) const DEFAULT_IDLE: Duration = Duration::from_secs(300);
 /// To the resources: a routing bucket closed (`Bucket.OnClosed`), with its number.
 pub(crate) const CLOSED: &str = "routingBucketClosed";
 
-/// Why a time or weather is refused for bucket 0.
-pub(crate) const ZERO_FOLLOWS: &str =
-    "bucket 0 follows the server's time and weather (world_weather): set another bucket's";
+/// Why a time or weather is refused for bucket 0 while it is the server's.
+pub(crate) const MAIN_IS_SERVERS: &str = "bucket 0's weather and time are the server's here: \
+    'set resources_set_weather_time on' in server.cfg lets resources set them";
