@@ -359,10 +359,10 @@ function Native_Audio.ACTIVATE_AUDIO_SLOWMO_MODE(mode) end
 function Native_Audio.ADD_ENTITY_TO_AUDIO_MIX_GROUP(entity, groupName, p2) end
 
 ---ADD_PED_TO_CONVERSATION `0xBBC6A9186A260B43`. Name known: traced. [Reference](docs/natives/AUDIO.md)
----@param index integer int
+---@param conversationId integer int
 ---@param ped romevi.native.Entity Ped
 ---@param p2 integer int
-function Native_Audio.ADD_PED_TO_CONVERSATION(index, ped, p2) end
+function Native_Audio.ADD_PED_TO_CONVERSATION(conversationId, ped, p2) end
 
 ---AUDIO_IS_MUSIC_PLAYING `0xB01105C17BA003C5`. Name known: traced. [Reference](docs/natives/AUDIO.md)
 ---
@@ -727,10 +727,10 @@ function Native_Audio.SET_ANIMAL_MOOD(ped, b1) end
 function Native_Audio.SET_AUDIO_FLAG(flag, toggle) end
 
 ---SET_ENTITY_FOR_NULL_CONV_PED `0x0CC9F90A76D49547`. Name known: traced. [Reference](docs/natives/AUDIO.md)
----@param p0 integer int
+---@param conversationId integer int
 ---@param nameHash integer|string Hash
 ---@param entity romevi.native.Entity Entity
-function Native_Audio.SET_ENTITY_FOR_NULL_CONV_PED(p0, nameHash, entity) end
+function Native_Audio.SET_ENTITY_FOR_NULL_CONV_PED(conversationId, nameHash, entity) end
 
 ---SET_HORN_ENABLED `0xF7A6B2F189297C3E`. Name known: traced. [Reference](docs/natives/AUDIO.md)
 ---
@@ -783,10 +783,10 @@ function Native_Audio.SET_PLAYER_ANGRY(ped, state) end
 function Native_Audio.SET_PORTAL_SETTINGS_OVERRIDE(portal, settings) end
 
 ---SET_POSITION_FOR_NULL_CONV_PED `0x0D0F4AF9CC1C3939`. Name known: traced. [Reference](docs/natives/AUDIO.md)
----@param p0 integer int
+---@param conversationId integer int
 ---@param nameHash integer|string Hash
 ---@param coords Vector3 Vector3
-function Native_Audio.SET_POSITION_FOR_NULL_CONV_PED(p0, nameHash, coords) end
+function Native_Audio.SET_POSITION_FOR_NULL_CONV_PED(conversationId, nameHash, coords) end
 
 ---SET_SIREN_BYPASS_MP_DRIVER_CHECK `0x04D0F85B323D4C0B`. Name known: inferred-medium. [Reference](docs/natives/AUDIO.md)
 ---@param vehicle romevi.native.Entity Vehicle
@@ -1468,9 +1468,9 @@ function Native_Audio._GET_PLAYING_SPEECH_CONTEXT(ped) end
 function Native_Audio._GET_RADIO_STATION_INFO(radioStation, outInfo) end
 
 ---_GET_SCRIPTED_CONVERSATION_IS_NEAR_END `0x26235DCA888C4321`. Name known: traced. [Reference](docs/natives/AUDIO.md)
----@param i0 integer int
+---@param conversationId integer int
 ---@return boolean # BOOL
-function Native_Audio._GET_SCRIPTED_CONVERSATION_IS_NEAR_END(i0) end
+function Native_Audio._GET_SCRIPTED_CONVERSATION_IS_NEAR_END(conversationId) end
 
 ---_GET_SCRIPTED_CONVERSATION_LOADED_LINE_COUNT `0x51CEE2CDCBA34CD2`. Name known: traced. [Reference](docs/natives/AUDIO.md)
 ---@param conversationId integer int
@@ -1783,9 +1783,9 @@ function Native_Audio._REMOVE_BLACKBOARD_VALUE(i0, i1) end
 
 ---_REMOVE_CONVERSATION_CALLBACK `0x8CA0A2F245D5AFB7`. Name known: traced. [Reference](docs/natives/AUDIO.md)
 ---@param conversationId integer int
----@param i1 integer int
+---@param callbackId integer int
 ---@return boolean # BOOL
-function Native_Audio._REMOVE_CONVERSATION_CALLBACK(conversationId, i1) end
+function Native_Audio._REMOVE_CONVERSATION_CALLBACK(conversationId, callbackId) end
 
 ---_REMOVE_ENTITY_RADIO_OVERRIDE `0xA39D75E25DCB8010`. Name known: traced. [Reference](docs/natives/AUDIO.md)
 ---@param entity romevi.native.Entity Entity
@@ -1834,19 +1834,19 @@ function Native_Audio._SET_AMBIENT_EMITTER_RADIO_FADE_TIME(emitter, fadeTimeMs) 
 function Native_Audio._SET_AMBIENT_EMITTER_RADIO_VOLUME(emitter, volume) end
 
 ---_SET_CONVERSATION_PARTICIPANT_VEHICLE `0x54476B887203F3CE`. Name known: traced. [Reference](docs/natives/AUDIO.md)
----@param i0 integer int
+---@param conversationId integer int
 ---@param i1 integer int
 ---@param vehicle romevi.native.Entity Vehicle
-function Native_Audio._SET_CONVERSATION_PARTICIPANT_VEHICLE(i0, i1, vehicle) end
+function Native_Audio._SET_CONVERSATION_PARTICIPANT_VEHICLE(conversationId, i1, vehicle) end
 
 ---_SET_CONVERSATION_PLAYBACK_HANDLE `0xB953E92F0DCD3D3A`. Name known: traced. [Reference](docs/natives/AUDIO.md)
 ---@param conversationId integer int
 function Native_Audio._SET_CONVERSATION_PLAYBACK_HANDLE(conversationId) end
 
 ---_SET_CONVERSATION_SINGLE_LINE `0x46272AFABF3599A5`. Name known: traced. [Reference](docs/natives/AUDIO.md)
----@param i0 integer int
+---@param conversationId integer int
 ---@param mode integer int
-function Native_Audio._SET_CONVERSATION_SINGLE_LINE(i0, mode) end
+function Native_Audio._SET_CONVERSATION_SINGLE_LINE(conversationId, mode) end
 
 ---_SET_ENTITY_AUDIO_EMITTER_ENABLED `0x8A6F13E7CB1538E6`. Name known: traced. [Reference](docs/natives/AUDIO.md)
 ---@param entity romevi.native.Entity Entity
@@ -1916,10 +1916,10 @@ function Native_Audio._SET_SOUND_GLOBAL_VARIABLE(variable, value) end
 function Native_Audio._SET_SPEECH_DISABLED_FOR_PED(ped, toggle) end
 
 ---_SET_USE_NULL_CONV_PED_FOR_VOICE `0xE356E82339B11C92`. Name known: traced. [Reference](docs/natives/AUDIO.md)
----@param i0 integer int
+---@param conversationId integer int
 ---@param nameHash integer|string Hash
 ---@param toggle boolean BOOL
-function Native_Audio._SET_USE_NULL_CONV_PED_FOR_VOICE(i0, nameHash, toggle) end
+function Native_Audio._SET_USE_NULL_CONV_PED_FOR_VOICE(conversationId, nameHash, toggle) end
 
 ---_SET_WHISTLE_CONFIG_FOR_PED `0x7439640C669C97E5`. Name known: traced. [Reference](docs/natives/AUDIO.md)
 ---@param ped romevi.native.Entity Ped
@@ -2065,7 +2065,7 @@ function Native_Audio._UNREGISTER_TIMED_AUDIO_SCENE(audioScene) end
 ---@class romevi.native.send.Audio
 ---@field ACTIVATE_AUDIO_SLOWMO_MODE fun(mode: integer)
 ---@field ADD_ENTITY_TO_AUDIO_MIX_GROUP fun(entity: romevi.native.Entity, groupName: integer|string, p2: number)
----@field ADD_PED_TO_CONVERSATION fun(index: integer, ped: romevi.native.Entity, p2: integer)
+---@field ADD_PED_TO_CONVERSATION fun(conversationId: integer, ped: romevi.native.Entity, p2: integer)
 ---@field AUDIO_IS_MUSIC_PLAYING fun()
 ---@field BLIP_SIREN fun(vehicle: romevi.native.Entity)
 ---@field CANCEL_ALL_POLICE_REPORTS fun()
@@ -2118,14 +2118,14 @@ function Native_Audio._UNREGISTER_TIMED_AUDIO_SCENE(audioScene) end
 ---@field SET_AMBIENT_ZONE_STATE fun(zoneName: integer|string, p1: boolean, p2: boolean)
 ---@field SET_ANIMAL_MOOD fun(ped: romevi.native.Entity, b1: boolean)
 ---@field SET_AUDIO_FLAG fun(flag: integer, toggle: boolean)
----@field SET_ENTITY_FOR_NULL_CONV_PED fun(p0: integer, nameHash: integer|string, entity: romevi.native.Entity)
+---@field SET_ENTITY_FOR_NULL_CONV_PED fun(conversationId: integer, nameHash: integer|string, entity: romevi.native.Entity)
 ---@field SET_HORN_ENABLED fun(vehicle: romevi.native.Entity, toggle: boolean)
 ---@field SET_IS_SCRIPTED_SPEECH_DISABLED fun(ped: romevi.native.Entity, disabled: boolean)
 ---@field SET_PED_IS_DRUNK fun(ped: romevi.native.Entity, toggle: boolean)
 ---@field SET_PED_WALLA_DENSITY fun(f0: number, f1: number)
 ---@field SET_PLAYER_ANGRY fun(ped: romevi.native.Entity, state: integer)
 ---@field SET_PORTAL_SETTINGS_OVERRIDE fun(portal: integer|string, settings: integer|string)
----@field SET_POSITION_FOR_NULL_CONV_PED fun(p0: integer, nameHash: integer|string, coords: Vector3)
+---@field SET_POSITION_FOR_NULL_CONV_PED fun(conversationId: integer, nameHash: integer|string, coords: Vector3)
 ---@field SET_SIREN_BYPASS_MP_DRIVER_CHECK fun(vehicle: romevi.native.Entity, toggle: boolean)
 ---@field SET_SIREN_WITH_NO_DRIVER fun(vehicle: romevi.native.Entity, toggle: boolean)
 ---@field SET_VEHICLE_CONVERSATIONS_PERSIST fun(b0: boolean, p0: boolean, p1: boolean)
@@ -2253,7 +2253,7 @@ function Native_Audio._UNREGISTER_TIMED_AUDIO_SCENE(audioScene) end
 ---@field _GET_PLAYER_RADIO_STATION_HAS_STARTED fun(b0: boolean)
 ---@field _GET_PLAYING_SPEECH_CONTEXT fun(ped: romevi.native.Entity)
 ---@field _GET_RADIO_STATION_INFO fun(radioStation: integer, outInfo: romevi.native.Out|romevi.native.Struct?)
----@field _GET_SCRIPTED_CONVERSATION_IS_NEAR_END fun(i0: integer)
+---@field _GET_SCRIPTED_CONVERSATION_IS_NEAR_END fun(conversationId: integer)
 ---@field _GET_SCRIPTED_CONVERSATION_LOADED_LINE_COUNT fun(conversationId: integer)
 ---@field _GET_SCRIPTED_CONVERSATION_RESULT fun(conversationId: integer)
 ---@field _GET_SCRIPTED_CONVERSATION_TIME_REMAINING fun(conversationId: integer)
@@ -2313,7 +2313,7 @@ function Native_Audio._UNREGISTER_TIMED_AUDIO_SCENE(audioScene) end
 ---@field _REGISTER_TIMED_AUDIO_SCENE fun(audioScene: integer, durationMs: integer, i2: integer)
 ---@field _REGISTER_UNTIMED_AUDIO_SCENE fun(audioScene: integer)
 ---@field _REMOVE_BLACKBOARD_VALUE fun(i0: integer, i1: integer)
----@field _REMOVE_CONVERSATION_CALLBACK fun(conversationId: integer, i1: integer)
+---@field _REMOVE_CONVERSATION_CALLBACK fun(conversationId: integer, callbackId: integer)
 ---@field _REMOVE_ENTITY_RADIO_OVERRIDE fun(entity: romevi.native.Entity)
 ---@field _REMOVE_ENTITY_RADIO_STATE_OVERRIDE fun(entity: romevi.native.Entity)
 ---@field _REMOVE_PORTAL_SETTINGS_SPECIFIC_OVERRIDE fun(portal: integer|string, settings: integer|string)
@@ -2324,9 +2324,9 @@ function Native_Audio._UNREGISTER_TIMED_AUDIO_SCENE(audioScene) end
 ---@field _SET_ACTIVE_SCENE_AUDIO_HASH fun(sceneHash: integer)
 ---@field _SET_AMBIENT_EMITTER_RADIO_FADE_TIME fun(emitter: integer, fadeTimeMs: integer)
 ---@field _SET_AMBIENT_EMITTER_RADIO_VOLUME fun(emitter: integer, volume: number)
----@field _SET_CONVERSATION_PARTICIPANT_VEHICLE fun(i0: integer, i1: integer, vehicle: romevi.native.Entity)
+---@field _SET_CONVERSATION_PARTICIPANT_VEHICLE fun(conversationId: integer, i1: integer, vehicle: romevi.native.Entity)
 ---@field _SET_CONVERSATION_PLAYBACK_HANDLE fun(conversationId: integer)
----@field _SET_CONVERSATION_SINGLE_LINE fun(i0: integer, mode: integer)
+---@field _SET_CONVERSATION_SINGLE_LINE fun(conversationId: integer, mode: integer)
 ---@field _SET_ENTITY_AUDIO_EMITTER_ENABLED fun(entity: romevi.native.Entity, i1: integer, toggle: boolean)
 ---@field _SET_ENTITY_RADIO_VOLUME fun(entity: romevi.native.Entity, volume: number, b2: boolean)
 ---@field _SET_HORN_AUDIO_TYPE fun(entity: romevi.native.Entity, hornType: integer)
@@ -2340,7 +2340,7 @@ function Native_Audio._UNREGISTER_TIMED_AUDIO_SCENE(audioScene) end
 ---@field _SET_SOUND_GLOBAL_INT_VARIABLE fun(variable: integer, value: integer)
 ---@field _SET_SOUND_GLOBAL_VARIABLE fun(variable: integer, value: number)
 ---@field _SET_SPEECH_DISABLED_FOR_PED fun(ped: romevi.native.Entity, toggle: boolean)
----@field _SET_USE_NULL_CONV_PED_FOR_VOICE fun(i0: integer, nameHash: integer|string, toggle: boolean)
+---@field _SET_USE_NULL_CONV_PED_FOR_VOICE fun(conversationId: integer, nameHash: integer|string, toggle: boolean)
 ---@field _SET_WHISTLE_CONFIG_FOR_PED fun(ped: romevi.native.Entity, whistleConfig: integer, value: number)
 ---@field _SKIP_RADIO_CURRENT_TRACK_TO_TIME fun(radioStation: integer, time: number)
 ---@field _SKIP_RADIO_STATION_FORWARD fun(radioStation: integer, time: number)
@@ -18023,12 +18023,12 @@ function Native_Misc._REGISTER_GOAL_CONTEXT_CALLBACKS(goalContext, any1, any2) e
 function Native_Misc._REGISTER_SCRIPT_AREA(scriptArea) end
 
 ---_REGISTER_SCRIPT_AREA_ENTITY_TRIGGER `0x3416604EA3AAF407`. Name known: traced. [Reference](docs/natives/MISC.md)
----@param scriptArea integer int
----@param i1 integer int
+---@param triggerGroup integer int
+---@param triggerId integer int
 ---@param area integer int
 ---@param entity romevi.native.Entity Entity
 ---@param i4 integer int
-function Native_Misc._REGISTER_SCRIPT_AREA_ENTITY_TRIGGER(scriptArea, i1, area, entity, i4) end
+function Native_Misc._REGISTER_SCRIPT_AREA_ENTITY_TRIGGER(triggerGroup, triggerId, area, entity, i4) end
 
 ---_REGISTER_SCRIPT_AREA_EVENT_TRIGGER_FOR_ENTITY `0x73AF5F856B551240`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---@param scriptArea integer int
@@ -18994,13 +18994,13 @@ function Native_Misc._UNLOCK_TIME_SCALE() end
 function Native_Misc._UNMARK_CONTENT_LOCATION_GROUP_FLAG(group, flag) end
 
 ---_UNREGISTER_SCRIPT_AREA_ENTITY_TRIGGERS `0xC8A7A7186CBCDE09`. Name known: traced. [Reference](docs/natives/MISC.md)
----@param scriptArea integer int
-function Native_Misc._UNREGISTER_SCRIPT_AREA_ENTITY_TRIGGERS(scriptArea) end
+---@param triggerGroup integer int
+function Native_Misc._UNREGISTER_SCRIPT_AREA_ENTITY_TRIGGERS(triggerGroup) end
 
 ---_UNREGISTER_SCRIPT_AREA_ENTITY_TRIGGER_BY_HASH `0x3354F168955D6D0C`. Name known: traced. [Reference](docs/natives/MISC.md)
----@param scriptArea integer int
----@param i1 integer int
-function Native_Misc._UNREGISTER_SCRIPT_AREA_ENTITY_TRIGGER_BY_HASH(scriptArea, i1) end
+---@param triggerGroup integer int
+---@param triggerId integer int
+function Native_Misc._UNREGISTER_SCRIPT_AREA_ENTITY_TRIGGER_BY_HASH(triggerGroup, triggerId) end
 
 ---_UNREGISTER_SCRIPT_AREA_EVENT_TRIGGER_FOR_ALL_ENTITY_TAGS `0x3CC4845128E435CF`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---@param scriptArea integer int
@@ -19590,7 +19590,7 @@ function Native_Misc._ZERO_CONTENT_COLLECTION_ITEM_FLAGS(collection) end
 ---@field _REENABLE_SCRIPT_AREA fun(scriptArea: integer)
 ---@field _REGISTER_GOAL_CONTEXT_CALLBACKS fun(goalContext: integer, any1: romevi.native.Out|romevi.native.Struct?, any2: number|boolean|romevi.native.Handle)
 ---@field _REGISTER_SCRIPT_AREA fun(scriptArea: integer)
----@field _REGISTER_SCRIPT_AREA_ENTITY_TRIGGER fun(scriptArea: integer, i1: integer, area: integer, entity: romevi.native.Entity, i4: integer)
+---@field _REGISTER_SCRIPT_AREA_ENTITY_TRIGGER fun(triggerGroup: integer, triggerId: integer, area: integer, entity: romevi.native.Entity, i4: integer)
 ---@field _REGISTER_SCRIPT_AREA_EVENT_TRIGGER_FOR_ENTITY fun(scriptArea: integer, entity: romevi.native.Entity, f2: number, nameHash: integer, f4: number, f5: number, f6: number)
 ---@field _REGISTER_SCRIPT_AREA_EVENT_TRIGGER_FOR_ENTITY_TAG fun(scriptArea: integer, i1: integer, f2: number, nameHash: integer|string, f4: number, f5: number, f6: number)
 ---@field _REGISTER_SCRIPT_COMPOUND_FOR_FACTION fun(compound: integer, faction: integer)
@@ -19763,8 +19763,8 @@ function Native_Misc._ZERO_CONTENT_COLLECTION_ITEM_FLAGS(collection) end
 ---@field _UNAPPLY_LOCATION_GROUP fun(i0: integer, entity: romevi.native.Entity)
 ---@field _UNLOCK_TIME_SCALE fun()
 ---@field _UNMARK_CONTENT_LOCATION_GROUP_FLAG fun(group: integer, flag: integer)
----@field _UNREGISTER_SCRIPT_AREA_ENTITY_TRIGGERS fun(scriptArea: integer)
----@field _UNREGISTER_SCRIPT_AREA_ENTITY_TRIGGER_BY_HASH fun(scriptArea: integer, i1: integer)
+---@field _UNREGISTER_SCRIPT_AREA_ENTITY_TRIGGERS fun(triggerGroup: integer)
+---@field _UNREGISTER_SCRIPT_AREA_ENTITY_TRIGGER_BY_HASH fun(triggerGroup: integer, triggerId: integer)
 ---@field _UNREGISTER_SCRIPT_AREA_EVENT_TRIGGER_FOR_ALL_ENTITY_TAGS fun(scriptArea: integer)
 ---@field _UNREGISTER_SCRIPT_AREA_EVENT_TRIGGER_FOR_ENTITIES fun(scriptArea: integer)
 ---@field _UNREGISTER_SCRIPT_AREA_EVENT_TRIGGER_FOR_ENTITY fun(scriptArea: integer, entity: romevi.native.Entity)

@@ -2636,6 +2636,23 @@ The slot lookup `+0x182A1D0` the pool work named is reached through the conversa
 a 13-entry table, not cell 1: no resource value reaches the slot. What cell 1 is (by its place, a
 default key the lines can override) is not proven: the name stays `i1`, the row stays callable.
 
+### Batch 49: conversation ids, conversation callbacks, entity trigger keys
+
+Read statically on build 1.0.2.1; nothing was run in the game (probe
+`natives-probes/52-conversations-and-triggers`).
+
+| Natives | Parameter | Evidence |
+|---|---|---|
+| `_GET_SCRIPTED_CONVERSATION_IS_NEAR_END`, `_SET_CONVERSATION_SINGLE_LINE`, `_SET_CONVERSATION_PARTICIPANT_VEHICLE`, `_SET_USE_NULL_CONV_PED_FOR_VOICE` (were `i0`), `SET_ENTITY_FOR_NULL_CONV_PED`, `SET_POSITION_FOR_NULL_CONV_PED` (were `p0`), `ADD_PED_TO_CONVERSATION` (was `index`) | `conversationId` | each worker puts cell 0 in a dword on its stack and hands its address to the conversation manager's lookup `+0x2AA6C00` (manager `[+0xAB739C0]`), the lookup 27 natives reach with a cell named `conversationId` (`convoRoot` in three: the same key) |
+| `_REMOVE_CONVERSATION_CALLBACK` | `callbackId` (was `i1`) | -1 returns false at once (`+0x4C047F0`); else the conversation's listener list (`+0x130`, `+0x199CD20`) drops every listener whose id at `+0x14` equals the cell. `_ADD_CONVERSATION_CALLBACK` returns an int, -1 when it adds none. The name is inferred from that compare |
+| `_REGISTER_SCRIPT_AREA_ENTITY_TRIGGER`, `_UNREGISTER_SCRIPT_AREA_ENTITY_TRIGGER_BY_HASH` (were `scriptArea`, `i1`), `_UNREGISTER_SCRIPT_AREA_ENTITY_TRIGGERS` (was `scriptArea`) | `triggerGroup`, `triggerId` | the trigger key is 12 bytes: the running script's id (`+0x4F61E80`), cell 0, cell 1 (`+0x3C1DF70`, `+0x3C1C310`). `_UNREGISTER_SCRIPT_AREA_ENTITY_TRIGGERS` builds it with cell 1 = 0 and asks `+0x2B00F10` to match cell 0 alone (`dl` = 1), so cell 0 groups triggers and cell 1 tells them apart; neither is looked up as an area (the area is `_REGISTER_SCRIPT_AREA_ENTITY_TRIGGER.area`, cell 2). The names are inferred from the key's shape; no script constant was found for either cell (`lit1.py`) |
+
+Read and left: the script area event triggers (`_SET_/_CLEAR_SCRIPT_AREA_EVENT_TRIGGER`,
+`_IS_SCRIPT_AREA_EVENT_TRIGGER_ACTIVE`, `_UNREGISTER_SCRIPT_AREA_EVENT_TRIGGER_FOR_*`): their cell 0
+does go to the area store (`+0x2082C70` then `+0x4F93D60` kind 0x9C, or `+0x52005B0(0x9C)`), so
+`scriptArea` stays; `_CLEAR_DIALOGUE_HISTORY.i0` reaches `+0x2AA7230`, not the lookup above (not
+read further); `INTERRUPT_CONVERSATION.i0` (cells passed on the stack, not followed).
+
 ## Pool handles
 
 Static reading of build 1.0.2.1 (the pool scan of 2026-12-20). Not yet confirmed in the game:

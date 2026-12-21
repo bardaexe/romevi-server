@@ -159,7 +159,7 @@ D6FBF21F5B371DC1		traced
 A2B82B1AA25ED1FD		traced			
 45D148872FEFFA2D		traced			
 6601767FEAC68C54		traced		entity:Entity,groupName:Hash,p2:float	
-BBC6A9186A260B43		traced			
+BBC6A9186A260B43		traced		conversationId:int,ped:Ped,p2:int	
 B01105C17BA003C5		traced			
 898F4E904B06F050		traced			
 E34E91B0CC2AE07F		traced			
@@ -180,10 +180,10 @@ D099E30AE1338986		traced
 9328D4ED7ACF5288		traced		conversationId:int,p1:BOOL,p2:BOOL,p3:BOOL,p4:BOOL	
 3BE0D15FE714B730		traced			
 AFF7A1B9425F81A6		traced		zoneName:Hash,p1:BOOL,p2:BOOL	
-0CC9F90A76D49547		traced		p0:int,nameHash:Hash,entity:Entity	
+0CC9F90A76D49547		traced		conversationId:int,nameHash:Hash,entity:Entity	
 F7A6B2F189297C3E		traced			
 1CEEAF1D4D21C514		traced			
-0D0F4AF9CC1C3939		traced		p0:int,nameHash:Hash,coords:Vector3	
+0D0F4AF9CC1C3939		traced		conversationId:int,nameHash:Hash,coords:Vector3	
 4691430DE010F97C		traced			
 13832A0BA744C884		traced			
 71D163DA92244226		traced			
@@ -2431,7 +2431,7 @@ BAA8C2B9A8A70C35		traced		vehicle:Vehicle
 53342055DCF38688		traced			
 56C92433B5671DD7		traced		ped:Ped	
 677FF584DDFB6EF5		traced		radioStation:int,outInfo:Any*	
-26235DCA888C4321		traced			
+26235DCA888C4321		traced		conversationId:int	
 51CEE2CDCBA34CD2		traced			
 EABE5875CDD97EE6		traced			
 E70B727DD6A7A614		traced			
@@ -2480,7 +2480,7 @@ F625BBF071B1E61D		traced		ped:Ped,coords:Vector3,i2:int,i3:int
 C76DC72F6AB0DF3F		traced		audioScene:int,durationMs:int,i2:int	
 5BAB380BB336F715		traced		audioScene:int	
 BF1F301F1932F48A		traced			
-8CA0A2F245D5AFB7		traced		conversationId:int,i1:int	
+8CA0A2F245D5AFB7		traced		conversationId:int,callbackId:int	
 A39D75E25DCB8010		traced		entity:Entity	
 4ED9D3B85094E07B		traced		entity:Entity	
 A6F645B457C34993		traced		portal:Hash,settings:Hash	
@@ -2491,9 +2491,9 @@ BA72CB3202816A36		traced		conversationId:int
 19DE3EEC8CAE3A6A		traced		sceneHash:int	
 9C96C0E5219EB926		traced		emitter:int,fadeTimeMs:int	
 C7AD452EE867FB7E		traced		emitter:int,volume:float	
-54476B887203F3CE		traced		i0:int,i1:int,vehicle:Vehicle	
+54476B887203F3CE		traced		conversationId:int,i1:int,vehicle:Vehicle	
 B953E92F0DCD3D3A		traced		conversationId:int	
-46272AFABF3599A5		traced		i0:int,mode:int	
+46272AFABF3599A5		traced		conversationId:int,mode:int	
 8A6F13E7CB1538E6		traced		entity:Entity,i1:int,toggle:BOOL	
 3ABE57D595F9AD3F		traced		entity:Entity,volume:float,b2:BOOL	
 49A52CDA1FAD0F2E		traced		entity:Entity,hornType:int	
@@ -2507,7 +2507,7 @@ A620727E5E485B16		traced		stateHash:int
 1D82BA756DD3D2ED		traced		variable:int,value:int	
 449EEE1BC16C2223		traced		variable:int,value:float	
 EF70C8D858ADD389		traced		ped:Ped,toggle:BOOL	
-E356E82339B11C92		traced		i0:int,nameHash:Hash,toggle:BOOL	
+E356E82339B11C92		traced		conversationId:int,nameHash:Hash,toggle:BOOL	
 B5F36A8274590B89		traced		radioStation:int,time:float	
 26B0B99597630CA0		traced		radioStation:int,time:float	
 A029C510F280295A		traced		speechEvent:int,i1:int,b2:BOOL	
@@ -3750,7 +3750,7 @@ E96C16314B175F9B		traced		i0:int,i1:int,task:int
 DC95BE71AF6F1D75		traced		cooldown:int,outcome:int	
 6C8431D01F4F5EDA		traced		scriptArea:int	
 22AC0B6AFDE085CC		traced		scriptArea:int	
-3416604EA3AAF407		traced		scriptArea:int,i1:int,area:int,entity:Entity,i4:int	
+3416604EA3AAF407		traced		triggerGroup:int,triggerId:int,area:int,entity:Entity,i4:int	
 73AF5F856B551240		traced		scriptArea:int,entity:Entity,f2:float,nameHash:int,f4:float,f5:float,f6:float	
 9347F6ECD4C10884		traced		scriptArea:int,i1:int,f2:float,nameHash:Hash,f4:float,f5:float,f6:float	
 8637ED34701B9A10		traced		compound:int,faction:int	
@@ -3906,8 +3906,8 @@ F99B968CFED35C94		traced		cooldown:int,durationMs:int
 9DBD999782D7B7F1		traced		i0:int,entity:Entity	
 5DE8427DFFAFF878		traced			
 AE2AA13AB3174218		traced		group:int,flag:int	
-C8A7A7186CBCDE09		traced		scriptArea:int	
-3354F168955D6D0C		traced		scriptArea:int,i1:int	
+C8A7A7186CBCDE09		traced		triggerGroup:int	
+3354F168955D6D0C		traced		triggerGroup:int,triggerId:int	
 3CC4845128E435CF		traced		scriptArea:int	
 52A5345C81531C7F		traced		scriptArea:int	
 7BC0BE6506CAE7AA		traced		scriptArea:int,entity:Entity	

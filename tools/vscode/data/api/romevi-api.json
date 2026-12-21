@@ -29595,7 +29595,7 @@
     "count": 6829,
     "callable": 6663,
     "fully_documented_rule": "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs (named, not refused), and every parameter and the result have a known type (no `Any`) and a real name (not a placeholder such as `p3`, `any0`, `b1` or `entity2`).",
-    "fully_documented": 4084,
+    "fully_documented": 4091,
     "refused_names": [
       {
         "name": "GET_VEHICLE_COLOURS",
@@ -30855,7 +30855,7 @@
         "hash": "0xBBC6A9186A260B43",
         "params": [
           {
-            "name": "index",
+            "name": "conversationId",
             "type": "int"
           },
           {
@@ -32075,7 +32075,7 @@
         "hash": "0x0CC9F90A76D49547",
         "params": [
           {
-            "name": "p0",
+            "name": "conversationId",
             "type": "int"
           },
           {
@@ -32091,7 +32091,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/AUDIO.md",
         "examples": []
       },
@@ -32257,7 +32257,7 @@
         "hash": "0x0D0F4AF9CC1C3939",
         "params": [
           {
-            "name": "p0",
+            "name": "conversationId",
             "type": "int"
           },
           {
@@ -32273,7 +32273,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/AUDIO.md",
         "examples": []
       },
@@ -35236,7 +35236,7 @@
         "hash": "0x26235DCA888C4321",
         "params": [
           {
-            "name": "i0",
+            "name": "conversationId",
             "type": "int"
           }
         ],
@@ -35244,7 +35244,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/AUDIO.md",
         "examples": []
       },
@@ -36548,7 +36548,7 @@
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "callbackId",
             "type": "int"
           }
         ],
@@ -36556,7 +36556,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/AUDIO.md",
         "examples": []
       },
@@ -36775,7 +36775,7 @@
         "hash": "0x54476B887203F3CE",
         "params": [
           {
-            "name": "i0",
+            "name": "conversationId",
             "type": "int"
           },
           {
@@ -36823,7 +36823,7 @@
         "hash": "0x46272AFABF3599A5",
         "params": [
           {
-            "name": "i0",
+            "name": "conversationId",
             "type": "int"
           },
           {
@@ -36835,7 +36835,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/AUDIO.md",
         "examples": []
       },
@@ -37161,7 +37161,7 @@
         "hash": "0xE356E82339B11C92",
         "params": [
           {
-            "name": "i0",
+            "name": "conversationId",
             "type": "int"
           },
           {
@@ -37177,7 +37177,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/AUDIO.md",
         "examples": []
       },
@@ -92007,11 +92007,11 @@
         "hash": "0x3416604EA3AAF407",
         "params": [
           {
-            "name": "scriptArea",
+            "name": "triggerGroup",
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "triggerId",
             "type": "int"
           },
           {
@@ -96413,7 +96413,7 @@
         "hash": "0xC8A7A7186CBCDE09",
         "params": [
           {
-            "name": "scriptArea",
+            "name": "triggerGroup",
             "type": "int"
           }
         ],
@@ -96433,11 +96433,11 @@
         "hash": "0x3354F168955D6D0C",
         "params": [
           {
-            "name": "scriptArea",
+            "name": "triggerGroup",
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "triggerId",
             "type": "int"
           }
         ],
@@ -96445,7 +96445,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
