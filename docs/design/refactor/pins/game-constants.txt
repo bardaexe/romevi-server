@@ -101,6 +101,14 @@ src/callhook.rs: const PAGE_EXECUTE_READWRITE: u32 = 0x40
 src/callhook.rs: const GRANULE: usize = 0x1_0000
 src/callhook.rs: const EXECUTE_ANY: u32 = 0x10 | 0x20 | 0x40 | 0x80
 src/callhook.rs: const ENTRY_BYTES: usize = 14
+src/camera/mod.rs: 0xAB7F998
+src/camera/mod.rs: 0x5A734C6
+src/camera/mod.rs: 0x5B7ECDA
+src/camera/mod.rs: 0x80
+src/camera/mod.rs: 0x3D
+src/camera/mod.rs: const READY: u64 = 0xAB7_F998
+src/camera/mod.rs: const TEST_LENGTH: usize = 7
+src/camera/mod.rs: const READY_VALUE: u8 = 1
 src/clock/mod.rs: const PAGE: usize = 4096
 src/clock/pause.rs: 0x22269B0
 src/clock/pause.rs: 0x56

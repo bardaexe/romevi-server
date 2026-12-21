@@ -38,6 +38,8 @@ match = [
     # A car's control component, read and written: ported from FasterMP, which took it from
     # GotTwoApples.
     "crates/romevi-game/src/vehicle_input/**",
+    # What lets the title make and show a script camera (its ready byte): ported from FasterMP.
+    "crates/romevi-game/src/camera/**",
     # The game's crash guards and the shared clock's hooks: ported from FasterMP.
     "crates/romevi-game/src/guards/**",
     "crates/romevi-game/src/clock/**",

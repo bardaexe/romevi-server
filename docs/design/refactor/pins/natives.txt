@@ -154,6 +154,13 @@ src/world/spawn/travel.rs::body: GET_VEHICLE_PED_IS_USING/2 GET_PED_IN_VEHICLE_S
 src/world/spawn/travel.rs::start: GET_ENTITY_COORDS/2
 src/world/spawn/travel.rs::reading: HAS_COLLISION_LOADED_AROUND_POSITION/1 HAS_COLLISION_LOADED_AROUND_ENTITY
 src/world/spawn/travel.rs::tick: CLEAR_FOCUS/0
+src/world/spectate.rs::park: SET_ENTITY_VISIBLE/2 FREEZE_ENTITY_POSITION/2 SET_ENTITY_INVINCIBLE/2
+src/world/spectate.rs::show: GET_ENTITY_COORDS/2 SET_CAM_FOV/2 SET_CAM_ACTIVE/2 SET_FOCUS_POS_AND_VEL/2
+src/world/spectate.rs::made: DOES_CAM_EXIST/1 CREATE_CAMERA/2
+src/world/spectate.rs::follow: ATTACH_CAM_TO_ENTITY/5 POINT_CAM_AT_ENTITY/4
+src/world/spectate.rs::place: GET_FINAL_RENDERED_CAM_COORD/0 DETACH_CAM/1 SET_CAM_COORD/3 STOP_CAM_POINTING/1 SET_CAM_COORD POINT_CAM_AT_COORD/2 SET_CAM_ROT/5
+src/world/spectate.rs::release: DESTROY_CAM/2 CLEAR_FOCUS/0
+src/world/spectate.rs::render: RENDER_SCRIPT_CAMS
 src/world/streets/answers.rs::drive: TASK_VEHICLE_DRIVE_WANDER/6
 src/world/streets/answers.rs::dealt: HAS_ENTITY_BEEN_DAMAGED_BY_ENTITY/4
 src/world/streets/appearance.rs::appearance: _GET_EQUIPPED_OUTFIT_FOR_PED GET_VEHICLE_DIRT_LEVEL
