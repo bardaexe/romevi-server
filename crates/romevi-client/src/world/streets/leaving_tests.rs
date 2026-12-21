@@ -6,8 +6,8 @@ use std::time::{Duration, Instant};
 
 use romevi_session::entity::Kind;
 
-use super::ghosts::{Around, KEEP_CLEAR, Kept, kept};
-use super::leaving::{CLEAR_WAIT, Leaving, Need, TELL_STUCK, Told, holds, leave, order, tell};
+use super::ghosts::{Around, KEEP_CLEAR, Kept};
+use super::leaving::{CLEAR_WAIT, Leaving, TELL_STUCK, Told, holds, leave, order, tell};
 use super::state::Streets;
 
 /// Nothing holding on to a car: every read said so.
@@ -46,24 +46,12 @@ fn changed(change: Change) -> Around {
     around
 }
 
-/// A car that may stay is held exactly as a car that drives itself always was, however long.
-#[test]
-fn one_that_may_stay_is_held_as_before() {
-    for waited in [Duration::ZERO, CLEAR_WAIT, TELL_STUCK] {
-        assert_eq!(holds(&clear(), Need::MayStay, waited), None);
-        for change in CHANGES {
-            let around = changed(change);
-            assert_eq!(holds(&around, Need::MayStay, waited), kept(&around));
-        }
-    }
-}
-
 /// A car that must go goes whatever its kind: a bike or a van is no plain car.
 #[test]
 fn one_that_must_go_goes_whatever_its_kind() {
     for car in [None, Some(false)] {
         let around = Around { car, ..clear() };
-        assert_eq!(holds(&around, Need::MustGo, Duration::ZERO), None);
+        assert_eq!(holds(&around, Duration::ZERO), None);
     }
 }
 
@@ -81,7 +69,7 @@ fn one_that_must_go_is_held_while_anything_holds_on_to_it() {
     ];
     for (change, why) in cases {
         for waited in [Duration::ZERO, CLEAR_WAIT, TELL_STUCK] {
-            assert_eq!(holds(&changed(change), Need::MustGo, waited), Some(why));
+            assert_eq!(holds(&changed(change), waited), Some(why));
         }
     }
 }
@@ -96,24 +84,24 @@ fn someone_close_holds_one_that_must_go_only_for_a_while() {
             ..clear()
         };
         let before = CLEAR_WAIT - Duration::from_millis(1);
-        assert_eq!(holds(&around, Need::MustGo, before), Some(Kept::PersonNear));
-        assert_eq!(holds(&around, Need::MustGo, CLEAR_WAIT), None);
+        assert_eq!(holds(&around, before), Some(Kept::PersonNear));
+        assert_eq!(holds(&around, CLEAR_WAIT), None);
     }
 }
 
-/// Those that must go come first, then the oldest; queuing one again keeps its time.
+/// The oldest comes first; queuing one again keeps its time.
 #[test]
-fn those_that_must_go_come_first_then_the_oldest() {
+fn the_oldest_comes_first() {
     let start = Instant::now();
     let at = |second: u64| start + Duration::from_secs(second);
-    let one = |need: Need, second: u64| Leaving::new(0x55, Kind::Vehicle, need, at(second));
+    let one = |second: u64| Leaving::new(0x55, Kind::Vehicle, at(second));
     let mut streets = Streets::default();
-    leave(&mut streets, 1, one(Need::MayStay, 0));
-    leave(&mut streets, 2, one(Need::MustGo, 3));
-    leave(&mut streets, 3, one(Need::MustGo, 1));
-    leave(&mut streets, 4, one(Need::MayStay, 2));
-    leave(&mut streets, 3, one(Need::MustGo, 5));
-    assert_eq!(order(&streets.leaving), [3, 2, 1, 4]);
+    leave(&mut streets, 1, one(0));
+    leave(&mut streets, 2, one(3));
+    leave(&mut streets, 3, one(1));
+    leave(&mut streets, 4, one(2));
+    leave(&mut streets, 3, one(5));
+    assert_eq!(order(&streets.leaving), [1, 3, 4, 2]);
     assert_eq!(streets.leaving[&3].since, at(1), "queued again: same time");
     assert!(order(&BTreeMap::new()).is_empty());
 }

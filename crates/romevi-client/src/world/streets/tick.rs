@@ -22,7 +22,7 @@ use super::answers::{answered, dealt, drive};
 use super::appearance::dress;
 use super::cover;
 use super::deletions::{check_deletions, delete};
-use super::leaving::{Leaving, Need, drain, leave};
+use super::leaving::{Leaving, drain, leave};
 use super::look::Look;
 use super::orders::Order;
 use super::state::{Proposed, STATE, Streets, distance, guid};
@@ -167,7 +167,7 @@ fn adopt_accepted(
 /// at once.
 fn never_listed(game: &Game, streets: &mut Streets, own: Proposed, now: Instant) {
     if own.kind == Kind::Vehicle {
-        let leaving = Leaving::new(own.guid, Kind::Vehicle, Need::MustGo, now);
+        let leaving = Leaving::new(own.guid, Kind::Vehicle, now);
         leave(streets, own.handle, leaving);
     } else {
         delete(game, streets, own.handle, own.guid, now);

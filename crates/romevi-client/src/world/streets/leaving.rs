@@ -6,10 +6,10 @@
 //! to a getting-in job a frame later, and it crashed reading them (`title+0x1b392d5`, 25 to 35 ms
 //! after) when a car was deleted while something still held on to it. So no car of the streets
 //! is deleted where it is found to go (an empty routing bucket's sweep, one a copy stands for,
-//! one refused, one accepted and never listed, a car that drives itself): it is queued with its
+//! one refused, one accepted and never listed): it is queued with its
 //! people ([`leave`]), and each look [`drain`] reads what is around the queued cars
 //! (`super::holding`) and deletes at most [`LEAVING_PER_LOOK`] of those nothing holds on to
-//! ([`holds`]), the ones that must go first, then the oldest ([`order`]). A car held stays queued
+//! ([`holds`]), the oldest first ([`order`]). A car held stays queued
 //! and is read again the next look: boarding is over in seconds, and a double left a while longer
 //! is only seen, while a crash ends the game. A pedestrian on foot goes at once, as before.
 
@@ -38,15 +38,6 @@ pub(super) const CLEAR_WAIT: Duration = Duration::from_secs(10);
 /// A car held this long is told of in the log again.
 pub(super) const TELL_STUCK: Duration = Duration::from_secs(60);
 
-/// Whether a queued one must go, or may stay when something holds on to it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Need {
-    /// A car that drives itself: one held is let be, and watched again from nought.
-    MayStay,
-    /// A double, a refusal, an empty bucket's: it waits until nothing holds on to it.
-    MustGo,
-}
-
 /// One of this game's own queued to go.
 #[derive(Clone, Debug)]
 pub(super) struct Leaving {
@@ -56,7 +47,6 @@ pub(super) struct Leaving {
     pub(super) since: Instant,
     /// The people in a car, by pool handle and value: they go just before it.
     pub(super) riders: Vec<(u32, u128)>,
-    pub(super) need: Need,
     /// What the log said of it being held: nothing, once, or once more at [`TELL_STUCK`].
     pub(super) told: Told,
 }
@@ -72,13 +62,12 @@ pub(super) enum Told {
 
 impl Leaving {
     /// A new one, queued at `now`, nothing told yet.
-    pub(super) fn new(guid: u128, kind: Kind, need: Need, now: Instant) -> Self {
+    pub(super) fn new(guid: u128, kind: Kind, now: Instant) -> Self {
         Self {
             guid,
             kind,
             since: now,
             riders: Vec::new(),
-            need,
             told: Told::Nothing,
         }
     }
@@ -89,33 +78,29 @@ pub(super) fn leave(streets: &mut Streets, handle: u32, leaving: Leaving) {
     streets.leaving.entry(handle).or_insert(leaving);
 }
 
-/// Why a queued car stays now, or `None` when it may go: one that may stay as [`kept`] says;
-/// one that must go whatever its kind, while anything hangs on it, hangs on it or someone near
-/// gets into a vehicle (a read that failed holds it), and while someone is close only until it
-/// has `waited` [`CLEAR_WAIT`].
-pub(super) fn holds(around: &Around, need: Need, waited: Duration) -> Option<Kept> {
-    match need {
-        Need::MayStay => kept(around),
-        Need::MustGo => kept(&Around {
-            car: Some(true),
-            nearest_person: if waited >= CLEAR_WAIT {
-                Some(f32::INFINITY)
-            } else {
-                around.nearest_person
-            },
-            ..*around
-        }),
-    }
+/// Why a queued car stays now, or `None` when it may go: whatever its kind, while anything hangs
+/// on it, it hangs on anything or someone near gets into a vehicle (a read that failed holds
+/// it), and while someone is close only until it has `waited` [`CLEAR_WAIT`].
+pub(super) fn holds(around: &Around, waited: Duration) -> Option<Kept> {
+    kept(&Around {
+        car: Some(true),
+        nearest_person: if waited >= CLEAR_WAIT {
+            Some(f32::INFINITY)
+        } else {
+            around.nearest_person
+        },
+        ..*around
+    })
 }
 
-/// The queued ones in the order they are dealt with: those that must go first, then the oldest.
+/// The queued ones in the order they are dealt with: the oldest first.
 pub(super) fn order(leaving: &BTreeMap<u32, Leaving>) -> Vec<u32> {
-    let mut handles: Vec<(bool, Instant, u32)> = leaving
+    let mut handles: Vec<(Instant, u32)> = leaving
         .iter()
-        .map(|(handle, one)| (one.need == Need::MayStay, one.since, *handle))
+        .map(|(handle, one)| (one.since, *handle))
         .collect();
     handles.sort();
-    handles.into_iter().map(|(_, _, handle)| handle).collect()
+    handles.into_iter().map(|(_, handle)| handle).collect()
 }
 
 /// What the log tells of a car held after `waited`, given what it told already: the first time,
@@ -150,7 +135,7 @@ pub(super) fn drain(
             delete(game, streets, handle, one.guid, now);
         } else if deleted < LEAVING_PER_LOOK {
             let around = around(game, census, (found, one.guid), player);
-            match holds(&around, one.need, now.saturating_duration_since(one.since)) {
+            match holds(&around, now.saturating_duration_since(one.since)) {
                 None => {
                     go(game, streets, (census, framework), (handle, &one), now);
                     deleted += 1;
@@ -180,35 +165,19 @@ fn go(
             delete(game, streets, *rider, *value, now);
         }
     }
-    if one.need == Need::MayStay {
-        tracing::info!(
-            "streets: a car of the game's traffic moved with nobody in it near the player; deleted"
-        );
-    }
     delete(game, streets, handle, one.guid, now);
 }
 
-/// Car `handle` held by `why`: one that may stay is let be (a car that drives itself is watched
-/// again from nought), one that must go stays queued; the log tells of it as [`tell`] says.
+/// Car `handle` held by `why`: it stays queued; the log tells of it as [`tell`] says.
 fn stay(streets: &mut Streets, handle: u32, mut one: Leaving, why: Kept, now: Instant) {
     let waited = now.saturating_duration_since(one.since);
-    match one.need {
-        Need::MayStay => {
-            tracing::info!(
-                "streets: a car of the game's traffic moved with nobody in it near the player; kept: {}",
-                why.reason()
-            );
-        }
-        Need::MustGo => {
-            if let Some(told) = tell(one.told, waited) {
-                tracing::info!(
-                    "streets: a car of the game's own that is to go, queued {} s; held: {}",
-                    waited.as_secs(),
-                    why.reason()
-                );
-                one.told = told;
-            }
-            streets.leaving.insert(handle, one);
-        }
+    if let Some(told) = tell(one.told, waited) {
+        tracing::info!(
+            "streets: a car of the game's own that is to go, queued {} s; held: {}",
+            waited.as_secs(),
+            why.reason()
+        );
+        one.told = told;
     }
+    streets.leaving.insert(handle, one);
 }

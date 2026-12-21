@@ -19,7 +19,7 @@ use crate::world::registry;
 
 use super::cover::{Clearing, Lane, hold};
 use super::deletions::{delete, deletes, waits_for_copy};
-use super::leaving::{Leaving, Need, leave};
+use super::leaving::{Leaving, leave};
 use super::state::{Proposed, Streets, guid};
 use super::tick::LISTED_WITHIN;
 
@@ -137,7 +137,7 @@ fn refused_by_resource(
         leave(
             streets,
             own.handle,
-            Leaving::new(own.guid, Kind::Vehicle, Need::MustGo, now),
+            Leaving::new(own.guid, Kind::Vehicle, now),
         );
         cars.insert(reference, own.handle);
         return;

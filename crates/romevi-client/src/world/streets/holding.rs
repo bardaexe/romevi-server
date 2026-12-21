@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! What holds on to a car that drives itself just before it would be deleted (`super::ghosts`):
+//! What holds on to a street car that is to go, just before it would be deleted (`super::leaving`):
 //! its kind, what it hangs on and what hangs on it, and the people near it, the player included.
 //! Everything is read from the census and with natives; a failed read is left unread.
 

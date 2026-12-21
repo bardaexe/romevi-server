@@ -15,7 +15,7 @@ use romevi_session::entity::{self, EntityId, Kind, status};
 
 use crate::world::registry;
 
-use super::leaving::{Leaving, Need, leave};
+use super::leaving::{Leaving, leave};
 use super::state::{Streets, cell_of};
 use super::tick::Census;
 
@@ -167,7 +167,7 @@ pub(super) fn clear(
                 };
                 let leaving = Leaving {
                     riders: clearing.riders,
-                    ..Leaving::new(clearing.guid, kind, Need::MustGo, now)
+                    ..Leaving::new(clearing.guid, kind, now)
                 };
                 leave(streets, handle, leaving);
             }

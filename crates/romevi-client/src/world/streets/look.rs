@@ -20,7 +20,7 @@ use super::appearance::appearance;
 use super::cover::{Clearing, Lane, hold};
 use super::deletions::delete;
 use super::ghosts::{GHOST_NEAR, moving};
-use super::leaving::{Leaving, Need, leave};
+use super::leaving::{Leaving, leave};
 use super::state::{Proposed, Streets, cell_of, distance, guid, handle_value};
 use super::tick::{Census, near_making};
 
@@ -388,7 +388,7 @@ impl Look<'_> {
             };
             let leaving = Leaving {
                 riders: occupants.iter().map(|o| (o.found.handle, o.guid)).collect(),
-                ..Leaving::new(value, Kind::Vehicle, Need::MustGo, self.now)
+                ..Leaving::new(value, Kind::Vehicle, self.now)
             };
             leave(self.streets, car.handle, leaving);
         }
