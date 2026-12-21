@@ -95,9 +95,13 @@ pub(crate) unsafe fn execute(
     let name = running_name(resource);
     let previous = RUNNING.with(|running| running.replace(name));
     let outcome = with_memory(&MEMORY, native, resource, |memory| {
-        let pools =
-            |call: &Call| super::pool_handles::check(image, image.base, resource, native, call);
-        execute_in(&mut memory.scratch, resource, native, args, pools, |call| {
+        let check = |call: &Call| {
+            super::pool_handles::check(image, image.base, resource, native, call)?;
+            // SAFETY: the caller's promise for the thread and scope.
+            let seats = |value| unsafe { super::seat_checks::seats(image, value) };
+            super::seat_checks::check(resource, native, call, seats)
+        };
+        execute_in(&mut memory.scratch, resource, native, args, check, |call| {
             let (cells, count, results) = call.buffers();
             // Named if the native faults (`native_fault`); `native` and `args` outlive the call.
             let outer = CALLING.with(|calling| {

@@ -126,6 +126,15 @@ const MESSAGE: &str = "the game keeps 14 HUD message types, and reads the one gi
 const AXES: f64 = 6.0;
 const AXIS: &str = "the game reads the axis from a table of six without checking it";
 
+/// A vehicle's seats as scripts number them: -2 (any free seat), -1 (the driver's) and the
+/// passengers' from 0. The seat component keeps sixteen (`+0x84 + seat * 4`, the driver's
+/// first), so the last is 14; `SET_PED_INTO_VEHICLE`'s worker (`+0x4C03030`) turns the number
+/// into a slot (`lea eax,[rdi+1]`) and checks it against the vehicle's own count only after it
+/// has looked the seat component up.
+const FIRST_SEAT: f64 = -2.0;
+const LAST_SEAT: f64 = 14.0;
+const SEAT: &str = "the game has seats -2 to 14";
+
 /// Every index limit.
 pub const INDEX_LIMITS: &[Limit] = &[
     index("IS_SPECIAL_ABILITY_ACTIVE", 1, ABILITY_SLOTS, ABILITY),
@@ -324,4 +333,11 @@ pub const INDEX_LIMITS: &[Limit] = &[
     index("_QUATERNION_LOOK_AT_UP_FROM_QUATERNION", 3, AXES, AXIS),
     index("_QUATERNION_LOOK_AT_UP_FROM_QUATERNION", 4, AXES, AXIS),
     index("_QUATERNION_LOOK_AT_UP_FROM_QUATERNION", 5, AXES, AXIS),
+    Limit {
+        native: "SET_PED_INTO_VEHICLE",
+        parameter: 2,
+        minimum: Some(FIRST_SEAT),
+        maximum: Some(LAST_SEAT),
+        why: SEAT,
+    },
 ];

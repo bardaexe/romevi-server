@@ -5,8 +5,9 @@
 // Ported from FasterMP, https://github.com/traidy2222/FasterMP, commit 8bb87d7:
 // `mods/sixm/src/crashfix.rs` (`apply`) and `docs/history/native-crash-guards.md`. Changed by
 // the ROME VI contributors, 2026: the guards are put in from the game image ROME VI attached,
-// and what came of each is returned for the framework's log; the engine's guards (`engine.rs`,
-// written by the ROME VI contributors) are put in after them.
+// and what came of each is returned for the framework's log; the engine's guards (`engine.rs`)
+// and the gearbox natives' guards (`gearbox.rs`), written by the ROME VI contributors, are put
+// in after them.
 
 //! Guards for faults in the game itself: about thirty places where the game reads through a
 //! pointer without looking, each found in crash reports with other players' people and cars
@@ -31,6 +32,7 @@ mod commands;
 mod creation;
 mod dependencies;
 pub mod engine;
+mod gearbox;
 mod instances;
 #[cfg(all(windows, target_arch = "x86_64"))]
 pub(crate) mod kernel;
@@ -48,6 +50,8 @@ mod world;
 
 #[cfg(all(test, windows, target_arch = "x86_64"))]
 mod engine_tests;
+#[cfg(all(test, windows, target_arch = "x86_64"))]
+mod gearbox_tests;
 #[cfg(all(test, windows, target_arch = "x86_64"))]
 mod stub_tests;
 
@@ -72,7 +76,8 @@ pub fn install(image: &Image) -> Vec<(&'static str, Outcome)> {
     let all = sites::first(base)
         .into_iter()
         .chain(sites::later(base, &helpers))
-        .chain(engine::engine(base, image.size as usize, counters));
+        .chain(engine::engine(base, image.size as usize, counters))
+        .chain(gearbox::gearbox(base));
     for site in all {
         done.push((site.name, put(&read, &site)));
     }
