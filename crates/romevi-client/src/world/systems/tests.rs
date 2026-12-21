@@ -246,3 +246,18 @@ fn what_was_changed_is_kept_per_character() {
     );
     assert_eq!(body::NO_DRAIN, 0.0);
 }
+
+#[test]
+fn the_wasted_screen_is_hidden_only_while_dead_and_switched_off() {
+    use super::wasted::{SYSTEM, hides};
+    assert!(SYSTEMS.contains(&(SYSTEM, true)), "on by default");
+    let off = features(&[(SYSTEM, false)]);
+    let on = features(&[]);
+    assert!(hides(&off, true));
+    assert!(!hides(&off, false), "alive: the game's own HUD");
+    assert!(
+        !hides(&on, true),
+        "dead, switch on: Wasted as the game draws it"
+    );
+    assert!(!hides(&on, false));
+}

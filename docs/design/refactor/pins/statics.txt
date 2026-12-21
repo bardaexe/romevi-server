@@ -98,6 +98,7 @@ romevi-client: static REVOKE: AtomicBool = AtomicBool::new(false)
 romevi-client: static RIDING: AtomicU8 = AtomicU8::new(Situation::Foot as u8)
 romevi-client: static RUNNING: RefCell<&'static str> = const { RefCell::new(FRAMEWORK) }
 romevi-client: static RUNNING_NAMES: Mutex<Vec<&'static str>> = Mutex::new(Vec::new())
+romevi-client: static SAID: AtomicBool = AtomicBool::new(false)
 romevi-client: static SAVES: Mutex<(u64, u64)> = Mutex::new((0, 0))
 romevi-client: static SCOPE: OnceLock<Scope> = OnceLock::new()
 romevi-client: static SESSION: OnceLock<Session> = OnceLock::new()

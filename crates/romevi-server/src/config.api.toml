@@ -731,6 +731,12 @@ summary = "Other players' names over their heads in every player's game: the fou
 example = "off"
 
 [[setting]]
+name = "wasted_screen"
+summary = "The game's own Wasted screen in every player's game: its text and its red screen while the player is dead. Off: neither is shown, for a server with its own downed and respawn screens."
+description = "While it is hidden the game's whole HUD phase is skipped, so the minimap, the wheels and the pause menu are not drawn either until the player lives again; the death sound and the camera stay. Not checked in the game yet."
+example = "off"
+
+[[setting]]
 name = "radio_station_url"
 summary = "The server's own radio station: the `https://` address of a stream on the web. Cars a resource tunes to it play it instead of the game's radio, for everyone in them and around them. Unset, or not an `https://` address on a host name: no station on the air."
 description = "Each player's game fetches the stream itself, so it must be reachable from the internet, at most 512 characters. A change reaches every game within a few seconds."

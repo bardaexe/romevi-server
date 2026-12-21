@@ -12,6 +12,8 @@
 //!   game's drain is given back); focus, the special ability, is always disabled on a server.
 //! - **The HUD** ([`hud`]): `money_hud` off takes the cash and the bank off the HUD, `stamina` off
 //!   the stamina bar; the focus bar is always hidden.
+//! - **The Wasted screen** ([`wasted`]): `wasted_screen` off hides its text and its red screen
+//!   while the player is dead.
 //!
 //! The map categories some systems govern (`collectibles`, `photo_ops`, the stunt jumps' icons)
 //! are held by the places' own step (`crate::world::places`). `police` is carried out with the
@@ -22,6 +24,7 @@ mod body;
 mod controls;
 mod hud;
 mod law;
+mod wasted;
 
 #[cfg(test)]
 mod tests;
@@ -34,6 +37,7 @@ use crate::game::Game;
 /// the server's world.
 pub(crate) fn tick(game: &Game, free_roam: bool) {
     if !free_roam {
+        wasted::release();
         return;
     }
     let Some(features) = crate::platform::features::current() else {
@@ -44,6 +48,7 @@ pub(crate) fn tick(game: &Game, free_roam: bool) {
     law::tick(game, &features, now);
     body::tick(game, &features);
     hud::tick(game, &features, now);
+    wasted::tick(game, &features);
 }
 
 /// The session ended: the next server says again what it wants. What the law step told the game
@@ -51,4 +56,5 @@ pub(crate) fn tick(game: &Game, free_roam: bool) {
 /// log names the keys again.
 pub(crate) fn clear() {
     controls::clear();
+    wasted::release();
 }

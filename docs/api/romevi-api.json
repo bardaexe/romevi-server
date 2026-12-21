@@ -25,7 +25,7 @@
     "aces": 34,
     "classes": 59,
     "commands": 37,
-    "convars": 85,
+    "convars": 86,
     "globals": 2,
     "manifest": 12,
     "members": 604,
@@ -33,7 +33,7 @@
     "page": 4,
     "principals": 7,
     "reasons": 19,
-    "settings": 115,
+    "settings": 116,
     "shapes": 58
   },
   "classes": [
@@ -28335,6 +28335,23 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/wasted_screen",
+      "name": "wasted_screen",
+      "summary": "The game's own Wasted screen in every player's game: its text and its red screen while the player is dead. Off: neither is shown, for a server with its own downed and respawn screens.",
+      "description": "While it is hidden the game's whole HUD phase is skipped, so the minimap, the wheels and the pause menu are not drawn either until the player lives again; the death sound and the camera stay. Not checked in the game yet.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set wasted_screen \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/weapon_wheel",
       "name": "weapon_wheel",
       "summary": "The weapon wheel in every player's game. Off: the key that opens it does nothing; the weapon in hand stays.",
@@ -29099,6 +29116,14 @@
       "type": "whole",
       "default": "600",
       "setting": "ref:setting/vehicle_abandon_seconds"
+    },
+    {
+      "id": "ref:convar/wasted_screen",
+      "name": "wasted_screen",
+      "summary": "The game's own Wasted screen in every player's game: its text and its red screen while the player is dead. Off: neither is shown, for a server with its own downed and respawn screens.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/wasted_screen"
     },
     {
       "id": "ref:convar/weapon_wheel",
