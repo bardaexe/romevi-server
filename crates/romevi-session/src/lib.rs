@@ -197,10 +197,10 @@ pub mod state;
 /// Protocol 25: a native's pointer argument may be a struct (`{"struct": …}`) or a GUID
 /// (`{"guid": …}`), a handle may come as `{"handle": …}`, and a struct comes back as
 /// `{"struct": "<hex>"}` (`romevi_natives`); `Native.Out` takes `guid`.
-/// Protocol 27: the order `world` carries the clock's speed ([`shared_world::Environment`]'s
+/// Protocol 26: the order `world` carries the clock's speed ([`shared_world::Environment`]'s
 /// `speed`, absent when it is 30), and bucket 0's sky may be a resource's.
-/// Only a game and a server that are both 27 talk.
-pub const VERSION: &str = "27";
+/// Only a game and a server that are both 26 talk.
+pub const VERSION: &str = "26";
 pub mod datagram;
 pub mod discovery;
 pub mod features;

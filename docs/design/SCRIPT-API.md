@@ -486,7 +486,7 @@ Grouped by the reference file that describes them today. **Where** is where it e
 | Today | Where | New home | Note |
 | --- | --- | --- | --- |
 | `DeleteRoutingBucket` | S | `bucket:Close()` |  |
-| `FreezeRoutingBucketTime` | S | `bucket:SetTimeFrozen(frozen)` | On bucket 0 with the owner's `resources_set_weather_time` (protocol 27). |
+| `FreezeRoutingBucketTime` | S | `bucket:SetTimeFrozen(frozen)` | On bucket 0 with the owner's `resources_set_weather_time` (protocol 26). |
 | `GetEntityRoutingBucket` | S | `entity:GetBucket()` |  |
 | `GetPlayerRoutingBucket` | S | `player:GetBucket()` | A `Bucket`. |
 | `GetPlayersInRoutingBucket` | S | `bucket:GetPlayers()` |  |
@@ -497,7 +497,7 @@ Grouped by the reference file that describes them today. **Where** is where it e
 | `SetPlayerRoutingBucket` | S | `player:SetBucket(bucket)` |  |
 | `SetRoutingBucketEntityLockdownMode` | S | `bucket:SetEntityLockdown(mode)` |  |
 | `SetRoutingBucketPopulationEnabled` | S | `bucket:SetPopulationEnabled(enabled)` |  |
-| `SetRoutingBucketTime` | S | `bucket:SetTime(hour, minute)` | On bucket 0 with the owner's `resources_set_weather_time` (protocol 27). |
+| `SetRoutingBucketTime` | S | `bucket:SetTime(hour, minute)` | On bucket 0 with the owner's `resources_set_weather_time` (protocol 26). |
 | `SetRoutingBucketWeather` | S | `bucket:SetWeather(weather, seconds)` | The weather's name or its hash; `seconds` (optional, 0 to 600) changes it over a while. |
 
 **`crates/romevi-script/src/ingame/server.api.toml`** (13)
@@ -1038,7 +1038,7 @@ decide, in `Pickup.OnCollected`.
 A routing bucket: a separate copy of the world. Players and entities in different buckets do not
 see or touch each other. Bucket 0 is where everyone starts; it cannot be closed, and it follows the
 server's clock and weather unless the owner lets resources set them
-(`set resources_set_weather_time on`, protocol 27).
+(`set resources_set_weather_time on`, protocol 26).
 
 | Find | Returns | Meaning |
 | --- | --- | --- |
@@ -1059,10 +1059,10 @@ server's clock and weather unless the owner lets resources set them
 | `bucket:SetWeather(weather, seconds)` | `boolean` | Sets its weather, by name (`'CLEAR'`) or hash, at once or over `seconds` (0 to 600; `weather_change_seconds` when left out). On bucket 0 only with `resources_set_weather_time`. |
 | `bucket:GetTime()` | `integer, integer` | Its time of day: the hour and the minute. |
 | `bucket:SetTime(hour, minute)` | `boolean` | Sets it. On bucket 0 only with `resources_set_weather_time`. |
-| `bucket:IsTimeFrozen()` | `boolean` | Whether its clock stands still. **New (protocol 27).** |
+| `bucket:IsTimeFrozen()` | `boolean` | Whether its clock stands still. **New (protocol 26).** |
 | `bucket:SetTimeFrozen(frozen)` | `boolean` | Stops or starts its clock. On bucket 0 only with `resources_set_weather_time`. |
-| `bucket:GetTimeSpeed()` | `number` | How many times faster than real time its clock runs; 30 until set. **New (protocol 27).** |
-| `bucket:SetTimeSpeed(speed)` | `boolean` | Sets it: above 0, at most 1440; the time goes on from where it is. Speed 0 raises (`SetTimeFrozen` stops a clock). On bucket 0 only with `resources_set_weather_time`. **New (protocol 27).** |
+| `bucket:GetTimeSpeed()` | `number` | How many times faster than real time its clock runs; 30 until set. **New (protocol 26).** |
+| `bucket:SetTimeSpeed(speed)` | `boolean` | Sets it: above 0, at most 1440; the time goes on from where it is. Speed 0 raises (`SetTimeFrozen` stops a clock). On bucket 0 only with `resources_set_weather_time`. **New (protocol 26).** |
 | `bucket:Close()` | `boolean` | Moves its players to bucket 0, removes its entities and forgets its settings. Not bucket 0. |
 
 | Hook | Handler | When |
@@ -2345,8 +2345,8 @@ Stream 3c (`Bucket`, `Storage`, `Database`) took these:
   closed: a bucket is its number, so closing forgets nothing of the object.
 - `Bucket.All()` lists bucket 0 too, first, then the others by number.
 - The setters (`SetPopulationEnabled`, `SetEntityLockdown`, `SetWeather`, `SetTime`,
-  `SetTimeFrozen`, and `SetTimeSpeed` since protocol 27) return `true`; there is nothing that can
-  be gone. Since protocol 27 the sky's setters work on bucket 0 when the owner turns
+  `SetTimeFrozen`, and `SetTimeSpeed` since protocol 26) return `true`; there is nothing that can
+  be gone. Since protocol 26 the sky's setters work on bucket 0 when the owner turns
   `resources_set_weather_time` on, and raise the server's refusal, which names the setting, when
   it is off. `bucket:Close()` returns
   whether the bucket was open.

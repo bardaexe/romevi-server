@@ -239,7 +239,7 @@ server removes it for all. Map props (lamp posts, fences) are not shared.
 The game applies the order `world`, which already arrives, and holds its clock and weather to the
 server's: its clock paused and set every frame from the order's time, age and speed, its weather
 set every second (every 100 ms during a change). Resources set a bucket's time, its clock's
-speed (protocol 27), whether it stands still and its weather (`Bucket`). The main world's
+speed (protocol 26), whether it stands still and its weather (`Bucket`). The main world's
 (bucket 0's) are the server's clock (30 times real time, kept in the world file) and
 `world_weather`, unless the owner turns `resources_set_weather_time` on: then resources set them
 as any bucket's, starting from the server's; off again, bucket 0 is the server's at once. A sky a

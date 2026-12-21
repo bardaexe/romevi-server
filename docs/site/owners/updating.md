@@ -138,10 +138,10 @@ nothing.
 
 ## What changed in this build
 
-This build speaks **protocol 27**. Resources can run the main world's weather and time when you
+This build speaks **protocol 26**. Resources can run the main world's weather and time when you
 allow it: [`set resources_set_weather_time on`](server-cfg.md#world). It is off by default, so
 the main world keeps the server's clock and `world_weather` until you turn it on. Players need a
-game build of protocol 27 to join; the launcher brings it.
+game build of protocol 26 to join; the launcher brings it.
 
 Protocol 21, an earlier build, adds blips' own names and colours on the map, and players
 passing through each other where a resource says so. Protocol 20, the build before, adds the game
@@ -286,8 +286,8 @@ when it goes from Dev to Release.
 ## Which games can join which servers
 
 A game and a server talk only when both speak the same **protocol**: the version of the
-conversation between them. This server build speaks protocol 27, so it needs a game build of
-protocol 27 as well: protocol 25 games cannot join it, nor can this build's games join a protocol
+conversation between them. This server build speaks protocol 26, so it needs a game build of
+protocol 26 as well: protocol 25 games cannot join it, nor can this build's games join a protocol
 25 server. A game of another protocol, older or newer, is refused when it joins, and the player
 is told the protocol does not match.
 

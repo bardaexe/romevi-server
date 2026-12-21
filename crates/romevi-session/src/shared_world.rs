@@ -10,7 +10,7 @@
 //! resource changes theirs, and names the bucket (`bucket`, absent for bucket 0) and whether its
 //! clock stands still (`frozen`, absent when it runs). Protocol 20: while the weather changes from
 //! one to another over a while, the order says from which and how far along ([`Blend`], `blend`,
-//! absent when the weather holds). Protocol 27: the clock's speed (`speed`, how many times faster
+//! absent when the weather holds). Protocol 26: the clock's speed (`speed`, how many times faster
 //! than real time; absent when it is [`DEFAULT_CLOCK_SPEED`]).
 use crate::Error;
 use serde::{Deserialize, Serialize};

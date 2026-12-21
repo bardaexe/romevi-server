@@ -1,19 +1,19 @@
 ---
-title: Moving to protocol 27
-description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25 and 27, and what stays the same.
+title: Moving to protocol 26
+description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25 and 26, and what stays the same.
 audience: developers
 order: 26
 section: Moving over
 ---
 
-# Moving to protocol 27
+# Moving to protocol 26
 
-This build of ROME VI speaks protocol 27. **Your manifests do not change, and your Lua changes
+This build of ROME VI speaks protocol 26. **Your manifests do not change, and your Lua changes
 only if it uses safe zones, a player's look or a vehicle's look** (see
 [Safe zones are gone](#safe-zones-are-gone), [Looks are now skins](#looks-are-now-skins) and
 [A vehicle's look is now its parts](#a-vehicles-look-is-now-its-parts)).
 
-## What protocol 27 adds
+## What protocol 26 adds
 
 The main world's weather and time, when the server's owner allows it. With
 [`set resources_set_weather_time on`](ref:setting/resources_set_weather_time) in `server.cfg`,
@@ -28,7 +28,7 @@ also tells how fast its clock runs and whether it stands still. Nothing renamed.
 | [`bucket:IsTimeFrozen`](ref:method/Bucket:IsTimeFrozen) | New: whether a bucket's clock stands still | Nothing |
 | `SetWeather`, `SetTime`, `SetTimeFrozen` on bucket 0 | They still raise without the setting, with another message, which names `resources_set_weather_time`; with it on they work | Ask `Server.GetSetting('resources_set_weather_time', false)` first if your resource runs on any server |
 | A bucket that opens | Starts with bucket 0's time, weather, clock speed and stopped or running clock (before: its time and weather, running) | Nothing, unless you counted on a new bucket's clock running |
-| Protocol | 25 | 27. Players need a game build of protocol 27 |
+| Protocol | 25 | 26. Players need a game build of protocol 26 |
 
 ## What protocol 25 adds
 
