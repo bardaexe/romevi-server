@@ -7,7 +7,7 @@
 
 use serde_json::json;
 
-use crate::index_limit_tests::{given, named};
+use crate::index_limit_tests::{given, named, plain_arguments};
 use crate::{ARRAY_LIMITS, Kind, Scratch, marshal, prepare};
 
 /// `(native, parameter, least, most)` for every limit of the scan, in the table's order.
@@ -330,4 +330,92 @@ fn a_framework_only_native_is_refused_to_resources_but_not_to_the_framework() {
         .map(|native| native.name)
         .collect();
     assert_eq!(flagged, FRAMEWORK_ONLY);
+}
+
+/// One-cell values the game reads or writes through (batch 52, `docs/design/NATIVES-TRACED.md`):
+/// each is a pointer now, so a number is refused and the game gets a zeroed buffer instead.
+const READ_THROUGH: &[(&str, &str)] = &[
+    ("_GET_PED_FLAG_FOR_ITEM_INTERACTION", "outData"),
+    ("_GET_LAST_END_POINT_OF_ROUTE_IN_GPS_SLOT", "any2"),
+    ("_GET_LAST_END_POINT_OF_ROUTE_IN_GPS_SLOT", "any3"),
+    ("_GET_LIST_ENTRY_OF_FACTION", "outEntry"),
+    ("_INVENTORY_TRY_GET_ITEMS_BY_PATHSET", "outItems"),
+    ("_INVENTORY_TRY_GET_ITEMS_BY_PATHSET_DEEP", "outItems"),
+    ("_FIND_SPAWN_POSITION_FOR_PED", "outResult"),
+    ("_GET_CHARGE_REPORT_FOR_PED", "outReport"),
+    ("_TRY_GET_DISPLAY_MEDIA_INFO", "outInfo"),
+    ("_TRY_GET_LOCATION_ASSET", "outAsset"),
+    ("NETWORK_HANDLE_FROM_STRING", "outHandle"),
+    ("_GET_OBJECT_EFFECT_PARAM_FLOAT", "outValue"),
+    ("_GET_OBJECT_EFFECT_PARAM_INT", "outValue"),
+    ("_GET_SPORTS_PED_DATA", "outData"),
+    ("_TAG_GET_TRANSFORM", "any2"),
+    ("_TAG_GET_TRANSFORM", "any3"),
+    ("_TAG_TRY_GET_TRANSFORM", "any2"),
+    ("_TAG_TRY_GET_TRANSFORM", "any3"),
+    ("_TASK_SETUP_ROBBERY_FIXTURE", "outFixture"),
+    ("_SET_ENTITY_OWNER", "owner"),
+    ("_CREATE_LOCALIZED_TEXT", "args"),
+    ("_IS_POINT_IN_AREA_TYPE", "any0"),
+    ("_CALCULATE_OBJECT_PATH", "any1"),
+    ("_SET_SPORTS_PED_DATA", "data"),
+    ("_ADD_BUDDY_AREA", "area"),
+    ("_CREATE_PED_POPULATION_SET", "any6"),
+    ("_CREATE_PED_VARIANT", "any6"),
+    ("_CREATE_PED_WITH_FLAGS", "any6"),
+    ("_SET_ATTENTION_TARGETS_FOR_PED", "targets"),
+    ("_CREATE_SCRIPT_ARGUMENT_PACKET", "any0"),
+    ("_CLEAR_GROUP_POI_INFO", "any1"),
+    ("_CLEAR_GROUP_POI_STATE", "any1"),
+    ("_TASK_VEHICLE_DOOR_INTERACT", "any1"),
+    ("_TASK_VEHICLE_ENTRY_INTERACT", "any1"),
+];
+
+/// Natives no argument makes safe (batch 52): an object's address, another thread's script
+/// code, a stack block sized by a count, an output array at an entity's handle.
+const READ_THROUGH_REFUSED: &[&str] = &[
+    "_EVENTS_UI_NOTIFY_FIELD_CHANGED",
+    "_EVENTS_UI_NOTIFY_FIELD_CHANGED_BY_HASH",
+    "_INVOKE_SCRIPT_THREAD_METHOD",
+    "_SET_ENTITY_RENDER_TARGETS",
+    "_SUBMIT_SCRIPT_EVENT_TO_THREAD",
+    "_FIND_SCRIPT_HANDLER_THREADS",
+];
+
+/// A number that looks like an address in the game's image.
+const ADDRESS: f64 = 140_694_538_682_368.0;
+
+#[test]
+fn a_cell_the_game_reads_through_takes_a_buffer_and_never_a_number() {
+    for (name, parameter) in READ_THROUGH {
+        let native = named(name);
+        let at = native
+            .parameters
+            .iter()
+            .position(|p| p.name == *parameter)
+            .unwrap_or_else(|| panic!("{name}.{parameter}"));
+        assert!(
+            matches!(native.parameters[at].kind, Kind::Pointer(_)),
+            "{name}.{parameter}"
+        );
+        // A number is refused on both ends; nil is the zeroed buffer.
+        let mut numbered = plain_arguments(native);
+        numbered[at] = json!(ADDRESS);
+        assert!(prepare(native, &numbered).is_err(), "{name}.{parameter}");
+        let mut scratch = Scratch::heap(native.scratch_bytes());
+        assert!(
+            marshal(native, &numbered, &mut scratch).is_err(),
+            "{name}.{parameter}"
+        );
+        let empty = plain_arguments(native);
+        if let Err(error) = prepare(native, &empty) {
+            panic!("{name}.{parameter}: {error}");
+        }
+        if let Err(error) = marshal(native, &empty, &mut scratch) {
+            panic!("{name}.{parameter}: {error:?}");
+        }
+    }
+    for name in READ_THROUGH_REFUSED {
+        assert!(named(name).refusal().is_some(), "{name}");
+    }
 }

@@ -29593,7 +29593,7 @@
   "natives": {
     "source": "crates/romevi-natives/data/natives.tsv",
     "count": 6829,
-    "callable": 6663,
+    "callable": 6657,
     "fully_documented_rule": "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs (named, not refused), and every parameter and the result have a known type (no `Any`) and a real name (not a placeholder such as `p3`, `any0`, `b1` or `entity2`).",
     "fully_documented": 4095,
     "refused_names": [
@@ -35122,8 +35122,8 @@
             "type": "int"
           },
           {
-            "name": "any1",
-            "type": "Any"
+            "name": "outData",
+            "type": "Any*"
           }
         ],
         "returns": "BOOL",
@@ -52260,11 +52260,11 @@
           },
           {
             "name": "any2",
-            "type": "Any"
+            "type": "Any*"
           },
           {
             "name": "any3",
-            "type": "Any"
+            "type": "Any*"
           },
           {
             "name": "i4",
@@ -52356,7 +52356,7 @@
           },
           {
             "name": "outEntry",
-            "type": "Any"
+            "type": "Any*"
           }
         ],
         "returns": "BOOL",
@@ -55746,7 +55746,7 @@
           },
           {
             "name": "owner",
-            "type": "Any"
+            "type": "Any*"
           }
         ],
         "returns": "void",
@@ -55800,7 +55800,7 @@
         "returns": "void",
         "confidence": "vise:proposed",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
@@ -65791,8 +65791,8 @@
             "type": "int"
           },
           {
-            "name": "any2",
-            "type": "Any"
+            "name": "args",
+            "type": "Any*"
           }
         ],
         "returns": "Any",
@@ -72408,8 +72408,8 @@
             "guid": true
           },
           {
-            "name": "any3",
-            "type": "Any"
+            "name": "quantity",
+            "type": "int"
           },
           {
             "name": "any4",
@@ -72454,8 +72454,8 @@
             "type": "int"
           },
           {
-            "name": "any3",
-            "type": "Any"
+            "name": "outItems",
+            "type": "Any*"
           }
         ],
         "returns": "BOOL",
@@ -72486,8 +72486,8 @@
             "type": "int"
           },
           {
-            "name": "any3",
-            "type": "Any"
+            "name": "outItems",
+            "type": "Any*"
           }
         ],
         "returns": "BOOL",
@@ -75903,7 +75903,7 @@
             "type": "int"
           }
         ],
-        "returns": "Any",
+        "returns": "Hash64",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
@@ -77577,8 +77577,8 @@
             "buffer": "A struct the native reads: fill up to 0x50 bytes with `Native.Struct`. The field at 0x20 holds an address and stays empty."
           },
           {
-            "name": "any2",
-            "type": "Any"
+            "name": "crimeId",
+            "type": "Hash64"
           }
         ],
         "returns": "Any",
@@ -84384,8 +84384,8 @@
         "hash": "0x1A48DC6DBBEB4543",
         "params": [
           {
-            "name": "any0",
-            "type": "Any"
+            "name": "outResult",
+            "type": "Any*"
           },
           {
             "name": "ped",
@@ -85302,8 +85302,8 @@
             "type": "Ped"
           },
           {
-            "name": "any1",
-            "type": "Any"
+            "name": "outReport",
+            "type": "Any*"
           },
           {
             "name": "b2",
@@ -90316,7 +90316,7 @@
         "params": [
           {
             "name": "any0",
-            "type": "Any"
+            "type": "Any*"
           },
           {
             "name": "areaType",
@@ -95846,7 +95846,7 @@
           },
           {
             "name": "outInfo",
-            "type": "Any"
+            "type": "Any*"
           }
         ],
         "returns": "BOOL",
@@ -95941,8 +95941,8 @@
             "type": "Any"
           },
           {
-            "name": "any1",
-            "type": "Any"
+            "name": "outAsset",
+            "type": "Any*"
           }
         ],
         "returns": "BOOL",
@@ -97687,7 +97687,7 @@
           },
           {
             "name": "outHandle",
-            "type": "Any"
+            "type": "Any*"
           }
         ],
         "returns": "void",
@@ -100977,7 +100977,7 @@
           },
           {
             "name": "any1",
-            "type": "Any"
+            "type": "Any*"
           }
         ],
         "returns": "void",
@@ -102096,8 +102096,8 @@
             "type": "int"
           },
           {
-            "name": "any3",
-            "type": "Any"
+            "name": "outValue",
+            "type": "float*"
           }
         ],
         "returns": "BOOL",
@@ -102128,8 +102128,8 @@
             "type": "int"
           },
           {
-            "name": "any3",
-            "type": "Any"
+            "name": "outValue",
+            "type": "int*"
           }
         ],
         "returns": "BOOL",
@@ -114978,7 +114978,7 @@
           },
           {
             "name": "area",
-            "type": "Any"
+            "type": "Any*"
           }
         ],
         "returns": "void",
@@ -116988,7 +116988,7 @@
           },
           {
             "name": "any6",
-            "type": "Any"
+            "type": "Any*"
           },
           {
             "name": "b7",
@@ -117048,7 +117048,7 @@
           },
           {
             "name": "any6",
-            "type": "Any"
+            "type": "Any*"
           },
           {
             "name": "b7",
@@ -117108,7 +117108,7 @@
           },
           {
             "name": "any6",
-            "type": "Any"
+            "type": "Any*"
           },
           {
             "name": "b7",
@@ -120166,7 +120166,7 @@
           },
           {
             "name": "outData",
-            "type": "Any"
+            "type": "Any*"
           }
         ],
         "returns": "void",
@@ -124777,7 +124777,7 @@
           },
           {
             "name": "targets",
-            "type": "Any"
+            "type": "Any*"
           }
         ],
         "returns": "void",
@@ -149134,7 +149134,7 @@
         "params": [
           {
             "name": "any0",
-            "type": "Any"
+            "type": "Any*"
           },
           {
             "name": "b1",
@@ -149376,7 +149376,7 @@
         "returns": "void",
         "confidence": "vise:proposed",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/SCRIPT.md",
         "examples": []
@@ -149902,7 +149902,7 @@
         "returns": "Any",
         "confidence": "vise:proposed",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/SCRIPT.md",
         "examples": []
@@ -151220,7 +151220,7 @@
         "returns": "void",
         "confidence": "vise:proposed",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/SCRIPT.md",
         "examples": []
@@ -153382,11 +153382,11 @@
           },
           {
             "name": "any2",
-            "type": "Any"
+            "type": "Any*"
           },
           {
             "name": "any3",
-            "type": "Any"
+            "type": "Any*"
           }
         ],
         "returns": "BOOL",
@@ -154050,11 +154050,11 @@
           },
           {
             "name": "any2",
-            "type": "Any"
+            "type": "Any*"
           },
           {
             "name": "any3",
-            "type": "Any"
+            "type": "Any*"
           }
         ],
         "returns": "BOOL",
@@ -154207,8 +154207,8 @@
             "type": "int"
           },
           {
-            "name": "any2",
-            "type": "Any"
+            "name": "outFixture",
+            "type": "Any*"
           }
         ],
         "returns": "BOOL",
@@ -158810,7 +158810,7 @@
           },
           {
             "name": "any1",
-            "type": "Any"
+            "type": "Any*"
           }
         ],
         "returns": "void",
@@ -158834,7 +158834,7 @@
           },
           {
             "name": "any1",
-            "type": "Any"
+            "type": "int*"
           }
         ],
         "returns": "void",
@@ -160398,7 +160398,7 @@
             "type": "Any*"
           },
           {
-            "name": "any1",
+            "name": "argument",
             "type": "Any"
           }
         ],
@@ -175664,7 +175664,7 @@
           },
           {
             "name": "any1",
-            "type": "Any"
+            "type": "Any*"
           },
           {
             "name": "doorId",
@@ -175820,7 +175820,7 @@
           },
           {
             "name": "any1",
-            "type": "Any"
+            "type": "Any*"
           },
           {
             "name": "i2",
@@ -178061,7 +178061,7 @@
         "returns": "void",
         "confidence": "vise:proposed",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/UIEVENTS.md",
         "examples": []
@@ -178085,7 +178085,7 @@
         "returns": "void",
         "confidence": "vise:proposed",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/UIEVENTS.md",
         "examples": []
@@ -178172,7 +178172,7 @@
         "hash": "0xBB8C275AF34A2E1E",
         "params": [
           {
-            "name": "any0",
+            "name": "text",
             "type": "Any*"
           }
         ],
@@ -193866,7 +193866,7 @@
           },
           {
             "name": "data",
-            "type": "Any"
+            "type": "Any*"
           }
         ],
         "returns": "void",

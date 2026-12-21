@@ -151,29 +151,30 @@ fn a_script_s_numbers_are_32_bits_and_model_keys_64() {
         .iter()
         .find(|n| {
             n.refusal().is_none()
-                && n.parameters.len() == 2
-                && n.parameters.iter().all(|p| p.written == "Any")
+                && n.parameters.len() >= 2
+                && n.parameters[..2].iter().all(|p| p.written == "Any")
         })
-        .expect("a native of two `Any`");
-    let call = marshal(
-        any,
-        &[json!("text"), json!(0x7FF6_09FF_FFFFu64)],
-        &mut scratch,
-    )
-    .unwrap();
+        .expect("a native whose first two parameters are `Any`");
+    let mut arguments = crate::index_limit_tests::plain_arguments(any);
+    arguments[..2].clone_from_slice(&[json!("text"), json!(0x7FF6_09FF_FFFFu64)]);
+    let call = marshal(any, &arguments, &mut scratch).unwrap();
     // SAFETY: the cell is the address of the call's own NUL-terminated copy.
     let text =
         unsafe { std::ffi::CStr::from_ptr(call.cells()[0] as usize as *const std::ffi::c_char) };
     assert_eq!(text.to_bytes(), b"text");
     assert_eq!(call.cells()[1], 0x09FF_FFFF);
-    assert_eq!(call.numbers().collect::<Vec<_>>(), [(1, 0x09FF_FFFF)]);
+    // The first two cells' numbers (the plain arguments after them are numbers too).
+    let firsts = |call: &crate::Call<'_>| {
+        call.numbers()
+            .filter(|(index, _)| *index < 2)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(firsts(&call), [(1, 0x09FF_FFFF)]);
     drop(call);
     // A fraction in `Any` is a float's 32 bits, a number like any other.
-    let call = marshal(any, &[json!(0.5), json!(1)], &mut scratch).unwrap();
-    assert_eq!(
-        call.numbers().collect::<Vec<_>>(),
-        [(0, 0.5f32.to_bits()), (1, 1)]
-    );
+    arguments[..2].clone_from_slice(&[json!(0.5), json!(1)]);
+    let call = marshal(any, &arguments, &mut scratch).unwrap();
+    assert_eq!(firsts(&call), [(0, 0.5f32.to_bits()), (1, 1)]);
     drop(call);
     let blip = table
         .all()
@@ -225,8 +226,8 @@ fn a_script_s_numbers_are_32_bits_and_model_keys_64() {
     // model keys, doors' handles, outfit items and requests, texture dictionary keys, 64-bit
     // flag masks, packed location slots, packed kit entries, item keys, navmesh swap names,
     // interior types, packed argument blocks, the leave-vehicle option pair, the tag natives'
-    // option bytes and other 64-bit values.
-    assert_eq!(keyed, 285);
+    // option bytes, crime ids (batch 52) and other 64-bit values.
+    assert_eq!(keyed, 286);
     // GET_ENTITY_MODEL gives a key back whole, for the next native.
     let get = table.find("GET_ENTITY_MODEL").unwrap();
     let mut call = marshal(get, &[Value::Null], &mut scratch).unwrap();

@@ -2751,6 +2751,84 @@ The descriptions of `PLAY_SOUND`, the camera creators, `GET_VEHICLE_CLASS`, the 
 `GET_WEAPONTYPE_GROUP` and `_TEXT_LABEL_TO_STRING` are in their examples (the reference shows them
 under the native).
 
+### Batch 52: one-cell values the game reads through, the five open cells
+
+Batch 51's scan (`b51/anyread.tsv`, checked with `verify_outs.py --depth 6`) found 38 one-cell
+`Any` parameters the game uses as an address: any number but 0 was read or written as memory.
+With strings refused for pointers (batch 51), a pointer parameter is only ever a zeroed buffer of
+512 bytes, a `Native.Out` or a struct with a layout, so a buffer is safe wherever the game reads
+plain fields or a script array whose count it reads first (a zeroed buffer is an empty array).
+Each cell was read by hand for that:
+
+| Native | Parameter | Now | Evidence |
+|---|---|---|---|
+| `_GET_PED_FLAG_FOR_ITEM_INTERACTION` | `outData` | `Any*` | written: 64 bytes |
+| `_GET_LAST_END_POINT_OF_ROUTE_IN_GPS_SLOT` | `any2`, `any3` | `Any*` | each written as one 16-byte vector (four floats, not a script `Vector3`) |
+| `_GET_LIST_ENTRY_OF_FACTION` | `outEntry` | `Any*` | written: 28 bytes |
+| `_INVENTORY_TRY_GET_ITEMS_BY_PATHSET`, `..._DEEP` | `outItems` | `Any*` | written: 8 bytes at `+0` |
+| `_FIND_SPAWN_POSITION_FOR_PED` | `outResult` | `Any*` | written: 256 bytes |
+| `_GET_CHARGE_REPORT_FOR_PED` | `outReport` | `Any*` | written: 155 bytes from `+8` |
+| `_TRY_GET_DISPLAY_MEDIA_INFO` | `outInfo` | `Any*` | written: 32 bytes |
+| `_TRY_GET_LOCATION_ASSET` | `outAsset` | `Any*` | written: 64 bytes |
+| `NETWORK_HANDLE_FROM_STRING` | `outHandle` | `Any*` | written: 12 bytes (a gamer handle, as batch 42's) |
+| `_GET_OBJECT_EFFECT_PARAM_FLOAT` / `_INT` | `outValue` | `float*` / `int*` | one 4-byte write |
+| `_GET_SPORTS_PED_DATA` | `outData` | `Any*` | written: 104 bytes |
+| `_TAG_GET_TRANSFORM`, `_TAG_TRY_GET_TRANSFORM` | `any2`, `any3` | `Any*` | each written as a 16-byte vector |
+| `_TASK_SETUP_ROBBERY_FIXTURE` | `outFixture` | `Any*` | written: 48 bytes |
+| `_SET_ENTITY_OWNER` | `owner` | `Any*` | read: a GUID at `+8` (`+0x18CFF61`, null: nothing done), plain fields to `+0x34` |
+| `_CREATE_LOCALIZED_TEXT` | `args` (name inferred) | `Any*` | a script array of up to nine text arguments: null or count 0 gives none (`+0x3758B1D`), more than nine are not read (`+0x3758BC7`) |
+| `_IS_POINT_IN_AREA_TYPE` | `any0` | `Any*` | read: one 16-byte vector |
+| `_CALCULATE_OBJECT_PATH`, `_SET_SPORTS_PED_DATA` | `any1`, `data` | `Any*` | read: plain fields to `+0x68` (`+0x2DADCE0`) |
+| `_ADD_BUDDY_AREA` | `area` | `Any*` | read: plain fields to `+0x30` |
+| `_CREATE_PED_POPULATION_SET`, `_CREATE_PED_VARIANT`, `_CREATE_PED_WITH_FLAGS` | `any6` | `Any*` | a script array of 32-bit values, null-tested and counted first, at most 16 kept (`+0x115AFB7`-`+0x115AFF7`) |
+| `_SET_ATTENTION_TARGETS_FOR_PED` | `targets` | `Any*` | a script array of GUIDs, null-tested and counted first (`+0x4BE3B5C`-`+0x4BE3B76`) |
+| `_CREATE_SCRIPT_ARGUMENT_PACKET` | `any0` | `Any*` | a script array, counted first (`+0x29CF3F2`) |
+| `_CLEAR_GROUP_POI_INFO` / `_CLEAR_GROUP_POI_STATE` | `any1` | `Any*` / `int*` | read: one 16-byte vector / one int (`+0x2B3C980`) |
+| `_TASK_VEHICLE_DOOR_INTERACT`, `_TASK_VEHICLE_ENTRY_INTERACT` | `any1` | `Any*` | read: 96 bytes copied into the task |
+
+The names `outData`, `outItems`, `outResult`, `outReport`, `outAsset`, `outFixture` and `outValue`
+say only that the game writes there; what the fields mean is not known.
+
+Refused (`deny`), because no buffer or number makes them safe:
+
+| Native | Why | Evidence |
+|---|---|---|
+| `_EVENTS_UI_NOTIFY_FIELD_CHANGED`, `_EVENTS_UI_NOTIFY_FIELD_CHANGED_BY_HASH` | the cell is a game object's address: off the UI thread the game looks it up in its own allocator (`+0x1C294F0` -> `+0x133BDA0`), on it the field's listeners get it (`+0x38ADF0`) | `+0x1517F60`, `+0x56B6B10` |
+| `_INVOKE_SCRIPT_THREAD_METHOD` | runs method `i1` of the script thread `i0` (any thread, `+0x29CDA40`: the thread's method table at `+0x270`) with `any2` as its one argument (`+0x29CD938`, `+0x51860`): the game's script code may follow it as a reference | `+0x29CD780` |
+| `_SET_ENTITY_RENDER_TARGETS` | `i5` sizes a stack block (`i5 * 0x38` bytes, `+0x3C2473D`, stack probe `+0x5647140`) and the item loop runs `i5` times whatever the three arrays hold: a large count overflows the game's stack | `+0x3C24720` |
+| `_SUBMIT_SCRIPT_EVENT_TO_THREAD` | `any1` is a game object: the game reads its type from `+0x10` and follows it (`+0x447B53B`-`+0x447B559`); a zeroed buffer is followed to address `0x70` | `+0x447B520` |
+| `_FIND_SCRIPT_HANDLER_THREADS` | cells 2 and 3 (the table's `entity`) are an output array the game writes thread ids into with no bound (`+0x16B792A`-`+0x16B7935`), counting in `any3`: an entity's handle would be the address written | `+0x16B7720` |
+
+The five cells batch 50 left open:
+
+- `_REPORT_PED_CRIME_WITH_ID.any2` is `crimeId:Hash64` (name inferred from the native's): the
+  game keeps it as 64 bits (`+0x3C1B94A`) and finds an existing crime of the type by comparing it
+  with `+0x118` of each entry (`+0x1DC78FA`); a new one gets it (`+0x2AF472A`). Not an address.
+  `_GENERATE_WANTED_INCIDENT_ID` returns `Hash64`: `(i0 << 32) | counter` (`+0x2AEDDF0`, the counter
+  `+0x2AEDE05`).
+- `_INVENTORY_TRANSFER_ITEM.any3` is `quantity:int`: kept at `+0x28` of the transfer request
+  (`+0x2EDF4A0`) and subtracted from the item's 64-bit count (`+0x95C876`).
+- `_START_NEW_SCRIPT_WITH_DELEGATE.any1` is `argument` (name inferred; the native's other name is
+  `_START_NEW_SCRIPT_WITH_ARGS`): the new script's one argument (`+0x2098D3E`). The delegate in
+  `any0` (`Any*`) is read first, and a zeroed one starts nothing (`+0x2098CB5`, `+0x2098CC9`), so a
+  resource cannot reach the argument. Kept `Any`.
+- `_INVOKE_SCRIPT_THREAD_METHOD.any2` and `_EVENTS_UI_NOTIFY_FIELD_CHANGED_BY_HASH.any1`: refused
+  above.
+
+`UILOG_SET_CACHED_OBJECTIVE.any0` is `text`: the cell is the text object `_CREATE_LOCALIZED_TEXT`
+returns (the handler's write barrier for an object reference, `+0x44CD514`). It stays `Any*`;
+the framework, which typed it a number and was refused since batch 16, now calls it on its raw
+path with the object.
+
+Lead (not done): the game's write barrier (`cmp` with the managed heap's base, `+0xABCE178`) runs
+on a cell's value in 110 natives' handlers (`heap-pointer` in the tracer's records; 95 callable,
+listed in `b52/heapcells.txt`; `b52/objrefs.py` also finds it two calls down). The barrier means
+the game may keep the address or treat it as a game object. Where it is a struct the game copies
+(`TASK_FOLLOW_NAV_MESH_TO_COORD.args`, `PLAY_ENTITY_SCRIPTED_ANIM.args`) a buffer is right; where
+the game keeps the address (callbacks, listeners, registered objects) the call's buffer is gone
+once the call ends; where the cell is an object (`_SUBMIT_SCRIPT_EVENT_TO_THREAD`) a zeroed buffer
+faults. Each needs reading.
+
 ## Pool handles
 
 Static reading of build 1.0.2.1 (the pool scan of 2026-12-20). Not yet confirmed in the game:

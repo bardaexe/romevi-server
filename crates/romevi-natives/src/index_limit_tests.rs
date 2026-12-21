@@ -327,14 +327,26 @@ pub(crate) fn given(native: &Native, at: usize, value: f64) -> Vec<Value> {
         .enumerate()
         .map(|(index, parameter)| match parameter.kind {
             _ if index == at => json!(value),
-            Kind::Guid | Kind::Pointer(_) => Value::Null,
-            Kind::Vector => json!({"x": 0, "y": 0, "z": 0}),
-            Kind::Bool => json!(false),
-            Kind::Text | Kind::ScriptString => json!(""),
-            Kind::Float => json!(0.0),
-            _ => json!(0),
+            kind => plain(kind),
         })
         .collect()
+}
+
+/// Every argument of `native` at a plain value of its kind.
+pub(crate) fn plain_arguments(native: &Native) -> Vec<Value> {
+    native.parameters.iter().map(|p| plain(p.kind)).collect()
+}
+
+/// A plain value of `kind`: nil for handles and buffers, zero or empty for the rest.
+fn plain(kind: Kind) -> Value {
+    match kind {
+        Kind::Guid | Kind::Pointer(_) => Value::Null,
+        Kind::Vector => json!({"x": 0, "y": 0, "z": 0}),
+        Kind::Bool => json!(false),
+        Kind::Text | Kind::ScriptString => json!(""),
+        Kind::Float => json!(0.0),
+        _ => json!(0),
+    }
 }
 
 #[test]
