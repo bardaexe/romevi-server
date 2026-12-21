@@ -10,14 +10,16 @@ use std::sync::atomic::Ordering;
 use romevi_link::{Connection, Introducer, Punch};
 use romevi_session::PLAYER_ROLE;
 
+use crate::net::reconnect::PORTAL_DOWN;
 use crate::platform::launcher::{self, Joined, Link, Request};
 
 use super::thread::trust;
 
-/// Why joining failed: no key to trust the server by, or the server's answer.
+/// Why joining failed: a reason trying again would not change, or the server's answer.
 pub(super) enum Entry {
-    /// The words for the player.
-    Trust(String),
+    /// The words for the player: no key to trust the server by, or the portal cannot be
+    /// reached so no server can be joined.
+    Final(String),
     Session(romevi_session::Error),
 }
 
@@ -44,6 +46,7 @@ impl Seat {
             &Request::Join {
                 address: self.server.clone(),
                 role: PLAYER_ROLE.into(),
+                protocol: romevi_session::VERSION.into(),
             },
         )?;
         serde_json::from_value(reply).map_err(|_| launcher::Error::Protocol)
@@ -56,7 +59,7 @@ impl Seat {
             Ok(trust) => trust,
             Err(message) => {
                 self.give_back(joined.lease);
-                return Err(Entry::Trust(message));
+                return Err(Entry::Final(message));
             }
         };
         let punch = joined.punch.map(|with| {
@@ -92,12 +95,7 @@ impl Seat {
     /// The seat is gone: join again as a new player, with a new sign-in and lease (and the
     /// server's key as the portal lists it now).
     pub(super) fn join_again(&mut self) -> Result<Connection, Entry> {
-        let joined = self.ask().map_err(|error| {
-            tracing::warn!("the launcher could not join again: {error}");
-            Entry::Session(romevi_session::Error::Io(std::io::Error::other(
-                "the launcher could not join",
-            )))
-        })?;
+        let joined = self.ask().map_err(not_joined_again)?;
         self.enter(joined)
     }
 
@@ -106,6 +104,18 @@ impl Seat {
         if let Some(lease) = lease {
             let _ = self.link.request(self.next(), &Request::Leave { lease });
         }
+    }
+}
+
+/// The launcher could not join again: the portal cannot be reached, which ends the tries, or
+/// anything else, which is tried again.
+pub(super) fn not_joined_again(error: launcher::Error) -> Entry {
+    tracing::warn!("the launcher could not join again: {error}");
+    match error {
+        launcher::Error::Portal(_) => Entry::Final(PORTAL_DOWN.to_string()),
+        _ => Entry::Session(romevi_session::Error::Io(std::io::Error::other(
+            "the launcher could not join",
+        ))),
     }
 }
 

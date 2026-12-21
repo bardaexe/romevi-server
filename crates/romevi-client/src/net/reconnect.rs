@@ -17,7 +17,10 @@
 //! - When the server no longer has the seat, it answers the token as unknown (`key`): it was
 //!   restarted, or the launcher's lease ended with the network (a seat whose lease ended is
 //!   freed at once). The game then asks the launcher to join again, which signs in again and
-//!   opens a new lease, and joins as a new player with the same profile ([`Way::Join`]).
+//!   opens a new lease, and joins as a new player with the same profile ([`Way::Join`]). A join
+//!   needs the ROME VI portal: when the launcher says it cannot be reached, the tries end at
+//!   once with [`PORTAL_DOWN`]. Taking the seat back asks the portal nothing, so it goes on
+//!   while the portal is down.
 //!
 //! Back on, the notice goes. When the window is over, or the server removed the player (a kick, a
 //! ban), the game closes as it does whenever it is not on the server
@@ -37,6 +40,9 @@ pub(crate) const RETRY_EVERY: Duration = Duration::from_secs(1);
 pub(crate) const LATE: Duration = Duration::from_secs(10);
 /// Why the game closes when the window is over.
 pub(crate) const LOST: &str = "The connection to the server was lost.";
+/// Why the game closes when it has to join again and the launcher cannot reach the portal.
+pub(crate) const PORTAL_DOWN: &str =
+    "The ROME VI portal cannot be reached, so the game could not join again.";
 
 /// The way back on the server.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

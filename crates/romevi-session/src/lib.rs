@@ -222,6 +222,8 @@ mod wire;
 pub use wire::{Duplex, Wire};
 pub mod gameui;
 pub mod lan;
+pub mod mark;
+pub use mark::PROTOCOL_MARK;
 pub mod shared_world;
 
 mod control;

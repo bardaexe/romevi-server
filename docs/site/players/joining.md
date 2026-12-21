@@ -82,7 +82,8 @@ Quit the game. You can join another server from the list.
 ## When joining fails
 
 The game closes and the launcher says why: you never end up playing alone in a game that is
-not on the server.
+not on the server. Some reasons are known before the game starts (a server on another version
+of ROME VI, the portal out of reach): the launcher says so at once, and the game is not started.
 
 | Message | What to do |
 | --- | --- |
@@ -91,7 +92,11 @@ not on the server.
 | This server's identity does not match what the ROME VI portal lists. You were not connected. Try again in a minute; if it stays, tell the server's owner. | The game checks every server it joins against the ROME VI portal, and this one did not match, so nothing was sent to it. If the server just moved, it matches again within a minute |
 | Update the ROME VI launcher to join this server. | Your launcher is too old to join this server. Update it (**Settings › General › Updates**, **Update and restart**), then join again |
 | the server is full | Try again later, or another server |
-| incompatible session protocol | Your build and the server's are different versions. Use the build the server asks for, usually Release, and update it |
+| This server runs a newer version of ROME VI than your game client (…). Update the game client on the Builds page, then join again. | Your game client is older than the server. Update it on the **Builds** page, then join again |
+| This server runs an older version of ROME VI than your game client (…). It can be joined once its owner updates it; a client on another channel may match it. | The server has not been updated yet. Wait for its owner, or join it with a game client of another channel (such as Release) that matches it |
+| Your game client and this server run different versions of ROME VI. Update the game client on the Builds page; if it is already the newest, the server's owner has to update the server. | The game was started and the server refused its version. Update the game client; if it is already the newest, the server is behind and only its owner can update it. Servers only take a game client of the same version: there is no way around it |
+| The ROME VI portal cannot be reached, so no server can be joined right now. Check your connection and try again in a few minutes. | Every join goes through the ROME VI portal. Check your internet connection; if it works, the portal is down for a while: try again later |
+| The ROME VI portal cannot be reached, so the game could not join again. | Your connection to the server was lost, and getting back on needed the portal, which could not be reached. Join again once the portal is back |
 | Keep launcher open to play online. | Open the launcher again and join from it |
 | the sign-in ticket is not valid or has expired | Join again from the launcher. If it keeps happening, sign out and in again in Settings › Account |
 | You were removed from this server by an administrator. | You were kicked. You may join again unless banned |
