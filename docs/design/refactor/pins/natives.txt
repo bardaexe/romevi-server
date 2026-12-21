@@ -67,6 +67,9 @@ src/world/attachments/game.rs::held: GET_CURRENT_PED_WEAPON/4 GET_CURRENT_PED_WE
 src/world/attachments/game.rs::is_on: _IS_WEAPON_MOD_ON_WEAPON_OBJECT/2
 src/world/attachments/game.rs::add: _ADD_WEAPON_OBJECT_COMPONENTS
 src/world/attachments/game.rs::remove: _REMOVE_WEAPON_OBJECT_COMPONENT/2
+src/world/attributes/game.rs::rank: GET_ATTRIBUTE_RANK/2
+src/world/attributes/game.rs::set: SET_ATTRIBUTE_BASE_RANK/3
+src/world/attributes/game.rs::reset: _SET_ATTRIBUTE_BASE_RANK_TO_DEFAULT/2
 src/world/body_poses/show.rs::dying: IS_PED_DEAD_OR_DYING/2 IS_PED_RAGDOLL
 src/world/body_poses/show.rs::play: REQUEST_ANIM_DICT HAS_ANIM_DICT_LOADED/1 PLAY_ENTITY_SCRIPTED_ANIM
 src/world/body_poses/show.rs::stop_clip: STOP_ANIM_TASK/5
