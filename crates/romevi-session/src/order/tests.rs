@@ -558,11 +558,42 @@ fn samples() -> Vec<(Order, Event)> {
             Order::SpawnHeld(SpawnHeld { held: true }),
             old(SPAWN_HELD, vec![json!({"held": true})]),
         ),
+        // New in protocol 26: no event carried them before; each sample's event is its fields.
+        (
+            Order::MapPart(MapPart {
+                part: 0xD2AC_78DD_CC22_801D,
+                shown: Some(true),
+            }),
+            old(
+                MAP_PART,
+                vec![json!({"part": 0xD2AC_78DD_CC22_801Du64, "shown": true})],
+            ),
+        ),
+        (
+            Order::MapPart(MapPart {
+                part: 7,
+                shown: None,
+            }),
+            old(MAP_PART, vec![json!({"part": 7u64, "shown": null})]),
+        ),
+        (
+            Order::SceneryHide(SceneryHide {
+                model: 0x29D3_6E39_2298_8B3D,
+                at: [10.25, -20.5, 30.0],
+                hidden: true,
+            }),
+            old(
+                SCENERY_HIDE,
+                vec![
+                    json!({"model": 0x29D3_6E39_2298_8B3Du64, "at": [10.25f32, -20.5f32, 30.0f32], "hidden": true}),
+                ],
+            ),
+        ),
     ]
 }
 
 /// How many variants [`Order`] has.
-const VARIANTS: usize = 40;
+const VARIANTS: usize = 42;
 
 /// Every variant once: a new one does not compile until it has a sample above.
 fn covered(order: &Order) -> usize {
@@ -607,6 +638,8 @@ fn covered(order: &Order) -> usize {
         Order::PassThrough(_) => 37,
         Order::WeaponAttachments(_) => 38,
         Order::SpawnHeld(_) => 39,
+        Order::MapPart(_) => 40,
+        Order::SceneryHide(_) => 41,
     }
 }
 

@@ -63,6 +63,15 @@ pub(crate) fn orders() -> Vec<Order> {
             token: "ab".repeat(16),
         }),
         Order::SpawnHeld(order::SpawnHeld { held: true }),
+        Order::MapPart(order::MapPart {
+            part: 0xD2AC_78DD_CC22_801D,
+            shown: Some(false),
+        }),
+        Order::SceneryHide(order::SceneryHide {
+            model: 0x29D3_6E39_2298_8B3D,
+            at: [-990.25, -2700.0, 20.5],
+            hidden: true,
+        }),
         Order::Teleport(order::Teleport {
             position: [4.0, 5.5, 6.0],
         }),

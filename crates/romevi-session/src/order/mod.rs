@@ -21,9 +21,9 @@ mod tests;
 pub use crate::radio::Station;
 pub use bodies::{
     Animation, Appearances, Armour, Become, BlastRefused, Cause, Claim, Damage, Explosion, Fire,
-    FlightRecord, GiveWeapon, InteriorSet, LookPreview, Looks, PassThrough, Pickup, Projectile,
-    Proposal, Refused, Relationships, Seat, SeatOrder, Spawn, SpawnHeld, SpawnTaken, Spawned,
-    StreetAnswer, Streets, Teleport, VehicleLooks, WeaponAttachments,
+    FlightRecord, GiveWeapon, InteriorSet, LookPreview, Looks, MapPart, PassThrough, Pickup,
+    Projectile, Proposal, Refused, Relationships, SceneryHide, Seat, SeatOrder, Spawn, SpawnHeld,
+    SpawnTaken, Spawned, StreetAnswer, Streets, Teleport, VehicleLooks, WeaponAttachments,
 };
 pub use marks::{BlipDrop, BlipMove, BlipPut, MarkerDrop, MarkerPut, MarksClear};
 pub use names::*;
@@ -122,4 +122,11 @@ pub enum Order {
     WeaponAttachments(WeaponAttachments),
     /// Whether a resource holds this player's spawn (protocol 24): when it changes.
     SpawnHeld(SpawnHeld),
+    /// A map part of the game's own world is shown, hidden or given back (protocol 26): when a
+    /// resource changes it, when its last holder stops, and each held one when the player spawns.
+    MapPart(MapPart),
+    /// One of the game's own scenery objects is hidden or given back (protocol 26): when a
+    /// resource changes it, when its last holder stops, and each hidden one when the player
+    /// spawns.
+    SceneryHide(SceneryHide),
 }
