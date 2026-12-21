@@ -13,6 +13,7 @@ use serde_json::json;
 
 use crate::world::World;
 use crate::world::buckets::{self, ZERO_FOLLOWS};
+use crate::world::carries::Ended;
 use crate::world::decisions::Decisions;
 use crate::world::entities::{Happening, Refusal, Removal};
 use crate::world::routing::{Lockdown, Place, Sky};
@@ -91,6 +92,7 @@ impl<L> World<L> {
         }
         self.entities.routing.put(player, bucket, zero, now);
         self.blasts.moved(player);
+        self.end_carry(player, Ended::Bucket, decisions);
         told(happenings, decisions);
         debug!(
             "player",

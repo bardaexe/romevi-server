@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "25",
+  "protocol": "26",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -28,11 +28,11 @@
     "convars": 85,
     "globals": 2,
     "manifest": 12,
-    "members": 604,
+    "members": 610,
     "natives": 6829,
     "page": 4,
     "principals": 7,
-    "reasons": 19,
+    "reasons": 20,
     "settings": 115,
     "shapes": 58
   },
@@ -14234,6 +14234,137 @@
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
         },
         {
+          "id": "ref:method/Player:Carry",
+          "name": "Carry",
+          "sides": [
+            "server"
+          ],
+          "summary": "Picks another player up and carries them, seen by every player.",
+          "description": "The server checks and keeps the carry: both players are in the world and alive, on foot, in the\nsame routing bucket and within 3 m of each other, and neither already carries someone or is\ncarried. Every game that sees them shows it with the game's own carry, players who come near\nlater and games that join later too; the carried player's own game shows them carried.\n\nThe carry holds until a resource drops it (`player:Drop`), this resource stops, either player\ndies, leaves, gets in a vehicle, moves to another routing bucket or is teleported, or the two end\nup more than 10 m apart. `Player.OnCarried` and `Player.OnCarryEnded` are heard. Raises for the\nplayer themselves.",
+          "params": [
+            {
+              "name": "player",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The player to pick up."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "not-spawned",
+            "dead",
+            "in-vehicle",
+            "bucket",
+            "too-far",
+            "taken"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:method/Player:Drop",
+            "ref:hook/Player.OnCarried"
+          ],
+          "examples": [
+            {
+              "title": "Carry a wounded teammate with a command",
+              "lua": "Command.Register('carry', function(player, args)\n    local other = Player.Get(args[1])\n    if not other then return end\n    local ok, why = player:Carry(other)\n    if not ok then print(player.Name, 'cannot carry', other.Name, why) end\nend, { params = { { name = 'player', type = 'integer' } } })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:Drop",
+          "name": "Drop",
+          "sides": [
+            "server"
+          ],
+          "summary": "Ends the carry they are in: the carrier puts the carried player down.",
+          "description": "Works on either player of the carry. `Player.OnCarryEnded` follows with `'dropped'`.",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when they carry nobody and nobody carries them."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Put down whoever you carry",
+              "lua": "Command.Register('putdown', function(player)\n    if not player:Drop() then print(player.Name, 'carries nobody') end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:GetCarrier",
+          "name": "GetCarrier",
+          "sides": [
+            "server"
+          ],
+          "summary": "The player who carries them.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Player?",
+              "doc": "Nil when nobody carries them."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Tell a carried player who carries them",
+              "lua": "Command.Register('carrier', function(player)\n    local carrier = player:GetCarrier()\n    print(player.Name, 'is carried by', carrier and carrier.Name or 'nobody')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:GetCarried",
+          "name": "GetCarried",
+          "sides": [
+            "server"
+          ],
+          "summary": "The player they carry.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Player?",
+              "doc": "Nil when they carry nobody."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print whom a player carries",
+              "lua": "Command.Register('carried', function(player)\n    local carried = player:GetCarried()\n    print(player.Name, 'carries', carried and carried.Name or 'nobody')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
           "id": "ref:method/Player:SetOnFire",
           "name": "SetOnFire",
           "sides": [
@@ -15736,6 +15867,85 @@
             {
               "title": "Respawn a player a few seconds after they die",
               "lua": "Player.OnDied(function(player, death)\n    Timer.After(5000, function()\n        player:Spawn(Vector3(-990.0, -2700.0, 20.0), 90.0)\n    end)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:hook/Player.OnCarried",
+          "name": "OnCarried",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "carrier",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "carried",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": false,
+          "summary": "A player picked another up (`player:Carry`).",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Announce a carry",
+              "lua": "Player.OnCarried(function(carrier, carried)\n    print(carrier.Name, 'picked up', carried.Name)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:hook/Player.OnCarryEnded",
+          "name": "OnCarryEnded",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "carrier",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "carried",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "reason",
+              "type": "'dropped'|'stopped'|'died'|'left'|'in-vehicle'|'bucket'|'teleported'|'too-far'",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": false,
+          "summary": "A carry ended.",
+          "description": "Heard also when either player left: their object's `Id`, `Name` and `Account` still read.",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Log why a carry ended",
+              "lua": "Player.OnCarryEnded(function(carrier, carried, reason)\n    print(carrier.Name, 'no longer carries', carried.Name, '(' .. reason .. ')')\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
@@ -24787,6 +24997,12 @@
       "id": "ref:reason/gone",
       "name": "gone",
       "summary": "The object no longer exists: the player left, or the entity was deleted.",
+      "defined_in": "crates/romevi-script/src/api/class.api.toml"
+    },
+    {
+      "id": "ref:reason/in-vehicle",
+      "name": "in-vehicle",
+      "summary": "The player sits in a vehicle.",
       "defined_in": "crates/romevi-script/src/api/class.api.toml"
     },
     {

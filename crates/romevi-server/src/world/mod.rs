@@ -11,6 +11,7 @@
 pub(crate) mod blasts;
 pub(crate) mod body_poses;
 pub(crate) mod buckets;
+pub(crate) mod carries;
 pub(crate) mod collisions;
 pub(crate) mod decisions;
 pub(crate) mod entities;
@@ -83,6 +84,8 @@ pub(crate) struct World<L> {
     pub(crate) relations: peds::Relations,
     /// The looks resources gave shared vehicles.
     pub(crate) vehicle_looks: vehicles::looks::Looks,
+    /// Who carries whom, as resources started it (`carries`).
+    pub(crate) carries: carries::Carries,
     /// The models resources keep out of the streets, and which resources keep each out.
     pub(crate) street_models: BTreeMap<u64, BTreeSet<String>>,
     /// The earliest time a seat can be due to be freed (its grace over, or its wait for free
@@ -110,6 +113,7 @@ impl<L> World<L> {
             blasts: blasts::Book::default(),
             relations: peds::Relations::default(),
             vehicle_looks: vehicles::looks::Looks::default(),
+            carries: carries::Carries::default(),
             street_models: BTreeMap::new(),
             next_expiry: None,
             #[cfg(test)]

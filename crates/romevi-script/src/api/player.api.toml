@@ -370,6 +370,41 @@ description = "False while any resource makes them pass through every other play
 returns = [{ type = "boolean" }]
 
 [[class.method]]
+name = "Carry"
+summary = "Picks another player up and carries them, seen by every player."
+description = """
+The server checks and keeps the carry: both players are in the world and alive, on foot, in the
+same routing bucket and within 3 m of each other, and neither already carries someone or is
+carried. Every game that sees them shows it with the game's own carry, players who come near
+later and games that join later too; the carried player's own game shows them carried.
+
+The carry holds until a resource drops it (`player:Drop`), this resource stops, either player
+dies, leaves, gets in a vehicle, moves to another routing bucket or is teleported, or the two end
+up more than 10 m apart. `Player.OnCarried` and `Player.OnCarryEnded` are heard. Raises for the
+player themselves.
+"""
+params = [{ name = "player", type = "Player|integer", doc = "The player to pick up." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "not-spawned", "dead", "in-vehicle", "bucket", "too-far", "taken"]
+see = ["ref:method/Player:Drop", "ref:hook/Player.OnCarried"]
+
+[[class.method]]
+name = "Drop"
+summary = "Ends the carry they are in: the carrier puts the carried player down."
+description = "Works on either player of the carry. `Player.OnCarryEnded` follows with `'dropped'`."
+returns = [{ type = "boolean", doc = "False when they carry nobody and nobody carries them." }]
+
+[[class.method]]
+name = "GetCarrier"
+summary = "The player who carries them."
+returns = [{ type = "Player?", doc = "Nil when nobody carries them." }]
+
+[[class.method]]
+name = "GetCarried"
+summary = "The player they carry."
+returns = [{ type = "Player?", doc = "Nil when they carry nobody." }]
+
+[[class.method]]
 name = "SetOnFire"
 summary = "Sets them alight."
 params = [{ name = "owner", type = "Player|integer", optional = true, doc = "The player blamed for the fire's damage." }]
@@ -614,6 +649,26 @@ asks = false
 args = [
   { name = "player", type = "Player" },
   { name = "death", type = "PlayerDeath" },
+]
+
+[[class.hook]]
+name = "OnCarried"
+summary = "A player picked another up (`player:Carry`)."
+asks = false
+args = [
+  { name = "carrier", type = "Player" },
+  { name = "carried", type = "Player" },
+]
+
+[[class.hook]]
+name = "OnCarryEnded"
+summary = "A carry ended."
+description = "Heard also when either player left: their object's `Id`, `Name` and `Account` still read."
+asks = false
+args = [
+  { name = "carrier", type = "Player" },
+  { name = "carried", type = "Player" },
+  { name = "reason", type = "'dropped'|'stopped'|'died'|'left'|'in-vehicle'|'bucket'|'teleported'|'too-far'" },
 ]
 
 [[shape]]

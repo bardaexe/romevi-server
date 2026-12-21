@@ -472,3 +472,93 @@ fn happenings_a_removal_is_told_to_the_resources() {
     assert_eq!(decisions.resources[0].1.args[0]["entity"], number);
     assert!(decisions.orders.is_empty());
 }
+
+/// The pairs a decision told every game, from its last `carries` order.
+fn carries_told(decisions: &Decisions) -> Option<Vec<(u64, u64)>> {
+    decisions
+        .everyone
+        .iter()
+        .rev()
+        .find_map(|order| match order {
+            romevi_session::Order::Carries(told) => Some(told.pairs.clone()),
+            _ => None,
+        })
+}
+
+#[test]
+fn carries_a_carry_is_checked_kept_told_and_dropped() {
+    use crate::world::carries::{CARRY_ENDED, CARRY_STARTED, Refused};
+    let now = Instant::now();
+    let (one, two, three) = (PlayerId::new(1), PlayerId::new(2), PlayerId::new(3));
+    let mut world = world(
+        &[(1, [0.0; 3]), (2, [1.0, 1.0, 0.0]), (3, [40.0, 0.0, 0.0])],
+        now,
+    );
+    assert_eq!(
+        world.carry(one, three, "rescue", false).err(),
+        Some(Refused::Far)
+    );
+    assert_eq!(
+        world.carry(one, PlayerId::new(9), "rescue", false).err(),
+        Some(Refused::Gone)
+    );
+    let carried = world.carry(one, two, "rescue", false).unwrap();
+    assert_eq!(carries_told(&carried), Some(vec![(1, 2)]));
+    assert_eq!(names(&carried.resources), [CARRY_STARTED]);
+    assert_eq!(world.carry_of(two), Some((1, 2)));
+    assert_eq!(world.carry_of(one), Some((1, 2)));
+    // Busy on both sides; a game that opens its stream is told.
+    assert_eq!(
+        world.carry(two, one, "rescue", false).err(),
+        Some(Refused::Busy)
+    );
+    assert_eq!(world.carries.opening(), Some(world.carries.order()));
+    // Nothing broke: a sync's check ends nothing.
+    assert!(carries_told(&world.check_carries(false)).is_none());
+    let dropped = world.drop_carry(two).unwrap();
+    assert_eq!(carries_told(&dropped), Some(Vec::new()));
+    assert_eq!(names(&dropped.resources), [CARRY_ENDED]);
+    assert_eq!(dropped.resources[0].1.args[2], "dropped");
+    assert_eq!(dropped.resources[0].1.args[0]["name"], "player 1");
+    assert!(world.drop_carry(two).is_none());
+    assert_eq!(world.carry_of(one), None);
+}
+
+#[test]
+fn carries_end_on_death_leaving_bucket_and_stopped_resource() {
+    let now = Instant::now();
+    let (one, two) = (PlayerId::new(1), PlayerId::new(2));
+    let reason = |decisions: &Decisions| decisions.resources[0].1.args[2].clone();
+    let mut world = world(&[(1, [0.0; 3]), (2, [1.0, 0.0, 0.0])], now);
+    world.carry(one, two, "rescue", false).unwrap();
+    world.set_player_health(two, 0.0, now).unwrap();
+    let ended = world.check_carries(false);
+    assert_eq!(carries_told(&ended), Some(Vec::new()));
+    assert_eq!(reason(&ended), "died");
+    let mut world = world_of_two(now);
+    world.carry(one, two, "rescue", false).unwrap();
+    world.seats.get_mut(&one).unwrap().left = Some(now);
+    assert_eq!(reason(&world.check_carries(false)), "left");
+    let mut world = world_of_two(now);
+    world.carry(one, two, "rescue", false).unwrap();
+    let moved = world.set_player_bucket(one, 5, (Sky::NOON, now)).unwrap();
+    assert_eq!(reason(&moved), "bucket");
+    assert!(world.carries.is_empty());
+    let mut world = world_of_two(now);
+    world.carry(one, two, "rescue", false).unwrap();
+    assert!(world.resource_stopped("other").resources.is_empty());
+    assert_eq!(reason(&world.resource_stopped("rescue")), "stopped");
+    // Spawning required: a player not spawned is refused, and one taken out ends the carry.
+    let mut world = world_of_two(now);
+    assert_eq!(
+        world.carry(one, two, "rescue", true).err(),
+        Some(crate::world::carries::Refused::NotSpawned)
+    );
+    world.carry(one, two, "rescue", false).unwrap();
+    world.despawned(one);
+    assert_eq!(reason(&world.check_carries(false)), "left");
+}
+
+fn world_of_two(now: Instant) -> World<()> {
+    world(&[(1, [0.0; 3]), (2, [1.0, 0.0, 0.0])], now)
+}

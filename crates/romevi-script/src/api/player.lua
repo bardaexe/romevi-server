@@ -707,6 +707,47 @@ Player:Method('HasCollisionWithPlayers', function(self)
     return P.collidesWithPlayers(api.Data(self).id)
 end)
 
+-- Carrying -------------------------------------------------------------------------------------
+
+Player:Method('Carry', function(self, other)
+    local where = 'player:Carry'
+    local otherId = api.PlayerId(other)
+    if not otherId or otherId <= 0 then
+        api.Fail('%s: argument 1 (player) must be a Player or a player\'s id', where)
+    end
+    local id, found = now(self)
+    if otherId == id then api.Fail('%s: a player cannot carry themselves', where) end
+    if not found or not info(otherId) or not P.carryPlayer then return false, 'gone' end
+    local ok, why = P.carryPlayer(id, otherId)
+    if ok then return true end
+    return false, why
+end)
+
+Player:Method('Drop', function(self)
+    local id, found = now(self)
+    if not found or not P.dropCarry then return false end
+    return P.dropCarry(id)
+end)
+
+-- The carry the player is in: their id, the carrier's and the carried player's.
+local function carryOf(self)
+    local id, found = now(self)
+    if not found or not P.playerCarry then return id end
+    return id, P.playerCarry(id)
+end
+
+Player:Method('GetCarrier', function(self)
+    local id, carrier = carryOf(self)
+    if carrier == nil or carrier == id then return nil end
+    return api.Player(carrier)
+end)
+
+Player:Method('GetCarried', function(self)
+    local id, carrier, carried = carryOf(self)
+    if carrier ~= id or carried == nil then return nil end
+    return api.Player(carried)
+end)
+
 Player:Method('SetOnFire', function(self, owner)
     local blamed
     if owner ~= nil then
@@ -976,6 +1017,22 @@ Player:Hook('OnDied', { from = function(id, death)
         bone = death.bone or 0,
         part = death.part,
     }
+end })
+
+Player:Hook('OnCarried', { from = function(carrier, carried)
+    local one, other = api.Player(carrier), api.Player(carried)
+    if one and other then return one, other end
+end })
+
+-- One side of a carry that ended, `{ id, name, account }`: their object, also once they left.
+local function side(party)
+    if type(party) ~= 'table' or mathtype(party.id) ~= 'integer' then return nil end
+    return object(party.id, party.name, party.account)
+end
+
+Player:Hook('OnCarryEnded', { from = function(carrier, carried, reason)
+    local one, other = side(carrier), side(carried)
+    if one and other then return one, other, reason end
 end })
 
 -- A balance of the player's account: `change = { account, old, new, cause }`, `account` 'cash'

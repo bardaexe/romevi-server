@@ -385,6 +385,49 @@ To move a player out of sight while the screen is dark, fade it out first in the
 
 This is built on the server and in the game client, and **not tried in the game yet**.
 
+## Carrying another player
+
+[`player:Carry(other)`](ref:method/Player:Carry) makes a player pick another up and carry them
+over the shoulder, with the game's own carry, in every game that sees them: the carrier's, the
+carried player's own (they see themselves carried) and everyone near, players who come near
+later or join later too. [`player:Drop()`](ref:method/Player:Drop) puts them down; it works on
+either player of the carry. [`player:GetCarried()`](ref:method/Player:GetCarried) and
+[`player:GetCarrier()`](ref:method/Player:GetCarrier) read it.
+
+The server checks and keeps every carry:
+
+- Both players are in the world and alive, on foot, in the same routing bucket and within 3 m of
+  each other, and neither already carries someone or is carried. Otherwise `Carry` returns
+  `false` and a reason: [`'gone'`](ref:reason/gone), [`'not-spawned'`](ref:reason/not-spawned),
+  [`'dead'`](ref:reason/dead), [`'in-vehicle'`](ref:reason/in-vehicle),
+  [`'bucket'`](ref:reason/bucket), [`'too-far'`](ref:reason/too-far) or
+  [`'taken'`](ref:reason/taken).
+- A carry ends when a resource drops it, the resource that started it stops, either player dies,
+  leaves, gets in a vehicle, moves to another routing bucket or is teleported, or the two end up
+  more than 10 m apart.
+- [`Player.OnCarried`](ref:hook/Player.OnCarried) is heard when one starts and
+  [`Player.OnCarryEnded`](ref:hook/Player.OnCarryEnded) when one ends, with why: `'dropped'`,
+  `'stopped'`, `'died'`, `'left'`, `'in-vehicle'`, `'bucket'`, `'teleported'` or `'too-far'`.
+  Both players come with it, also one who left.
+
+```lua
+Command.Register('carry', function(player, args)
+    local other = Player.Get(args[1])
+    if not other then return end
+    local ok, why = player:Carry(other)
+    if not ok then print(player.Name, 'cannot carry', other.Name, why) end
+end, { params = { { name = 'player', type = 'integer' } } })
+
+Player.OnCarryEnded(function(carrier, carried, reason)
+    print(carrier.Name, 'put down', carried.Name, '(' .. reason .. ')')
+end)
+```
+
+The carry is started by a resource. A carry a player starts with the game's own prompt stays in
+their own game for now: the others do not see it.
+
+This is built on the server and in the game client, and **not tried in the game yet**.
+
 ## Vehicles
 
 | Method | Returns |

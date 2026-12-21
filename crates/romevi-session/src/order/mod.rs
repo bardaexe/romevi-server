@@ -20,10 +20,10 @@ mod tests;
 
 pub use crate::radio::Station;
 pub use bodies::{
-    Animation, Appearances, Armour, Become, BlastRefused, Cause, Claim, Damage, Explosion, Fire,
-    FlightRecord, GiveWeapon, InteriorSet, LookPreview, Looks, PassThrough, Pickup, Projectile,
-    Proposal, Refused, Relationships, Seat, SeatOrder, Spawn, SpawnHeld, SpawnTaken, Spawned,
-    StreetAnswer, Streets, Teleport, VehicleLooks, WeaponAttachments,
+    Animation, Appearances, Armour, Become, BlastRefused, Carries, Cause, Claim, Damage, Explosion,
+    Fire, FlightRecord, GiveWeapon, InteriorSet, LookPreview, Looks, PassThrough, Pickup,
+    Projectile, Proposal, Refused, Relationships, Seat, SeatOrder, Spawn, SpawnHeld, SpawnTaken,
+    Spawned, StreetAnswer, Streets, Teleport, VehicleLooks, WeaponAttachments,
 };
 pub use marks::{BlipDrop, BlipMove, BlipPut, MarkerDrop, MarkerPut, MarksClear};
 pub use names::*;
@@ -122,4 +122,6 @@ pub enum Order {
     WeaponAttachments(WeaponAttachments),
     /// Whether a resource holds this player's spawn (protocol 24): when it changes.
     SpawnHeld(SpawnHeld),
+    /// Who carries whom (protocol 26): when the push stream opens and when it changes.
+    Carries(Carries),
 }

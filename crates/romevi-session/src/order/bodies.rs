@@ -342,3 +342,13 @@ pub struct PassThrough {
 pub struct WeaponAttachments {
     pub players: Vec<(u64, u32, Vec<u32>)>,
 }
+
+/// Who carries whom (protocol 26): `(carrier, carried)`, player ids, for every carry the server
+/// keeps. Each order is the whole list and replaces the one before; an empty list: nobody
+/// carries anybody. A game shows each pair whose two players it has (its own player among
+/// them) and lets go of a pair no longer listed.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Carries {
+    #[serde(default)]
+    pub pairs: Vec<(u64, u64)>,
+}

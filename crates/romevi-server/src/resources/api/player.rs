@@ -18,6 +18,7 @@
 //!   also fired as the new hooks, `Player.OnDied`, `World.OnExplosion` and the rest;
 //!   `Player.OnDamaged` is asked before the damage is dealt ([`damage_asked`]).
 use crate::world::blasts::orders::{EXPLOSION, FIRE, PROJECTILE};
+use crate::world::carries::{CARRY_ENDED, CARRY_STARTED};
 use crate::world::fights::orders::PLAYER_DIED;
 use romevi_script::{Runtime, ScriptPlayer, mlua};
 use romevi_session::order::{Armour, GiveWeapon, Order};
@@ -46,6 +47,9 @@ mod animation_tests;
 mod attachments;
 #[cfg(test)]
 mod attachments_tests;
+mod carry;
+#[cfg(test)]
+mod carry_tests;
 mod collision;
 #[cfg(test)]
 mod collision_tests;
@@ -288,6 +292,7 @@ fn primitives(
     seats(lua, &primitives, world.as_ref())?;
     round_trip(lua, &primitives, world.as_ref())?;
     motion::primitives(lua, &primitives, world.as_ref())?;
+    carry::primitives(name, lua, &primitives, world.as_ref())?;
     money::money(lua, &primitives, world.as_ref())?;
     data::primitives(name, lua, &primitives, players, world.as_ref())?;
     systems::systems(lua, &primitives, world.as_ref())?;
@@ -505,6 +510,7 @@ pub(in crate::resources) fn fire(
             drop(book);
             hook(runtime, "Player.OnDied", &[json!(source), first]);
         }
+        CARRY_STARTED | CARRY_ENDED => carry::fire(runtime, event),
         EXPLOSION => {
             hook(runtime, "World.OnExplosion", &[first, json!(source)]);
         }
