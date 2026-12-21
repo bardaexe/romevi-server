@@ -1,17 +1,28 @@
 ---
-title: Moving to protocol 26
-description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25 and 26, and what stays the same.
+title: Moving to protocol 41
+description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25, 26 and 41, and what stays the same.
 audience: developers
 order: 26
 section: Moving over
 ---
 
-# Moving to protocol 26
+# Moving to protocol 41
 
-This build of ROME VI speaks protocol 26. **Your manifests do not change, and your Lua changes
-only if it uses safe zones, a player's look or a vehicle's look** (see
-[Safe zones are gone](#safe-zones-are-gone), [Looks are now skins](#looks-are-now-skins) and
-[A vehicle's look is now its parts](#a-vehicles-look-is-now-its-parts)).
+This build of ROME VI speaks protocol 41. **Your manifests do not change, and your Lua changes
+only if it uses safe zones, a player's look, a vehicle's look or the `name_plates` game system**
+(see [Safe zones are gone](#safe-zones-are-gone), [Looks are now skins](#looks-are-now-skins),
+[A vehicle's look is now its parts](#a-vehicles-look-is-now-its-parts) and
+[Names over heads are gone](#names-over-heads-are-gone)).
+
+## What protocol 41 changes
+
+The game no longer draws other players' names over their heads. Nothing else changed.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| `set name_plates` | Removed: a line that still sets it is skipped with a note in the log | Remove the line |
+| [`player:SetGameSystem`](ref:method/Player:SetGameSystem) | `'name_plates'` is no game system any more: the call raises an error | Take the call out; draw names yourself ([below](#names-over-heads-are-gone)) |
+| Protocol | 26 | 41. Players need a game build of protocol 41 |
 
 ## What protocol 26 adds
 
@@ -183,6 +194,59 @@ first of all). Nothing a resource calls changed.
   from a resource that calls `SetSkin` (see [Characters and clothing](characters.md)). A copy of
   the screen written out with `export-resource` is an ordinary resource now: `ensure character`
   starts it. A resource of yours named `character` no longer stands in for anything.
+
+## Names over heads are gone
+
+The game no longer draws the names of the nearest other players over their heads, and the
+`name_plates` switch went with them. The natives that built them stay, so a resource draws its
+own: an in-game function finds where a player's head is on the screen and sends it to the
+resource's [page](pages.md), which shows the name there.
+
+```lua
+local tags = InGameFunction(function()
+    local others = {}
+    Server.OnMessage(function(list) others = list end)
+    while true do
+        local shown = {}
+        for _, other in ipairs(others) do
+            local ped = other.ped -- nil while this game does not show that player
+            if ped and Native.Entity.IS_ENTITY_ON_SCREEN(ped)
+                and not Native.Entity.IS_ENTITY_OCCLUDED(ped) then
+                local head = Native.Entity.GET_ENTITY_COORDS(ped, false) + Vector3(0, 0, 1.1)
+                local on, x, y = Native.Graphics.GET_SCREEN_COORD_FROM_WORLD_COORD(
+                    head, Native.Out('float'), Native.Out('float'))
+                if on then shown[#shown + 1] = { name = other.name, x = x, y = y } end
+            end
+        end
+        Nui.Send({ tags = shown }) -- x and y are shares of the screen, 0 to 1
+        Thread.Wait(100)
+    end
+end)
+
+local running = {}
+
+Player.OnSpawned(function(player)
+    if not running[player] then running[player] = tags:Run(player) end
+end)
+
+Player.OnLeft(function(player)
+    running[player] = nil
+end)
+
+Timer.Every(1000, function()
+    for player, task in pairs(running) do
+        local list = {}
+        for _, other in pairs(Player.All()) do
+            if other ~= player then list[#list + 1] = { ped = other, name = other.Name } end
+        end
+        task:Send(list)
+    end
+end)
+```
+
+A `Player` sent to the game arrives as the ped that game shows for them, so the list is sent
+again every second for players who come into range. Keep the distance, the number of names and
+how often the page is told to what your server needs.
 
 ## Safe zones are gone
 

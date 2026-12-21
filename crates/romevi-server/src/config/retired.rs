@@ -66,6 +66,12 @@ pub const SETTINGS: &[Retired] = &[
             "was removed (the server no longer carries a character screen: a resource makes players' skins); remove the line",
         ),
     ),
+    retired(
+        "name_plates",
+        Fate::Note(
+            "was removed (the game no longer draws names over heads: a resource draws its own); remove the line",
+        ),
+    ),
     retired("sv_description", PORTAL),
     retired("sv_tags", PORTAL),
     retired("sv_region", PORTAL),

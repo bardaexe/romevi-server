@@ -63,10 +63,9 @@ pub unsafe fn present(present: *const Present) -> bool {
     };
     let picture = crate::pages::host::picture();
     let notice = crate::pages::notice::notice(std::time::Instant::now());
-    let plates = crate::platform::plates::current();
     let duis = crate::pages::dui::drawn(present.width, present.height);
     let badge = crate::pages::voice_badge::current();
-    let nothing = picture.is_none() && notice.is_none() && duis.is_empty() && plates.is_empty();
+    let nothing = picture.is_none() && notice.is_none() && duis.is_empty();
     if nothing && badge.is_none() {
         return false;
     }
@@ -95,8 +94,6 @@ pub unsafe fn present(present: *const Present) -> bool {
     // The pages in the world first: the pages over the screen stay on top of them.
     // SAFETY: as below.
     let mut drawn = unsafe { compose.draw_quads(device, list, target, present, &duis, &keep) };
-    // SAFETY: as below; over the pages in the world, under the pages over the screen.
-    drawn |= unsafe { compose.draw_plates(device, list, target, present, &plates, &keep) };
     if let Some(picture) = picture {
         let focused = crate::pages::host::focused();
         // SAFETY: an open list on `device`, live objects, the back buffer in the render-target

@@ -14,8 +14,7 @@
 //! The pages in the world (`crate::pages::dui`) are drawn here too, under the pages over the
 //! screen ([`quads`]). The framework's own notice (`crate::pages::notice`, such as the reconnect
 //! countdown) is drawn here too, over the pages, with the same pipeline into a panel of the frame. It needs no pages'
-//! host: it shows when no page exists and when the host is down. So are the name plates
-//! (`crate::platform::plates`), under the pages over the screen, and the voice's sign
+//! host: it shows when no page exists and when the host is down. So is the voice's sign
 //! (`crate::pages::voice_badge`), over everything in its corner.
 
 use std::ffi::c_void;
@@ -53,7 +52,6 @@ const _: () = assert!(std::mem::size_of::<Present>() == 72);
 mod badge;
 mod device;
 mod draw;
-mod plates;
 mod quads;
 #[cfg(test)]
 mod tests;
