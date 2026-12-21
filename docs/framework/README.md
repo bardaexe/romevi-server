@@ -863,6 +863,14 @@ defence in depth (a stale handle use is no longer stopped on the spot), and the 
 sandbox is unchanged. Turn it off only when pages keep crashing with `0xc0000008` in
 `framework.log`, which says at each host start which way it is.
 
+**The drawing layer off (a safe start).** `ROMEVI_DRAWING_LAYER=0`, read once at attach
+(`platform/settings.rs`), turns off everything the framework draws over the game:
+`romevi_present_v1` returns at once (no pages, no pages in the world, no name plates, no
+notices, no voice sign, and no frame is counted), and the pages' host is never started, so a
+page a resource sends is not shown. `framework.log` says so once, at attach. The launcher sets
+it for a safe start, after the game failed to start several times in a row; anything else
+leaves it unset, and the layer is on.
+
 **The engine.** `romevi-nui.exe` runs Servo 0.9 (the `servo` crate) off-screen with a
 transparent background. Everything outside `romevi-nui`'s `main.rs` is engine-neutral (files,
 callbacks, messages, picture, input, sound level), so another engine is a change to that one

@@ -23,6 +23,12 @@ pub(super) fn attach(host: &HostV1) -> Result<(), String> {
     let image = Image::attach(host).map_err(|e| e.to_string())?;
 
     set_environment(home.as_deref());
+    if !settings::settle_drawing_layer() {
+        tracing::warn!(
+            "safe start ({}=0): the drawing layer is off; nothing is drawn over the game and the pages' host is not started",
+            settings::DRAWING_LAYER
+        );
+    }
 
     let verified = Verified::check(image);
     let missing = verified.missing();

@@ -47,6 +47,10 @@ pub fn drawn_lately() -> bool {
 /// # Safety
 /// `present` is valid for the call, as `romevi_present_v1` says.
 pub unsafe fn present(present: *const Present) -> bool {
+    // A safe start: nothing of the framework's is presented, and no frame is counted.
+    if !crate::platform::settings::drawing_layer() {
+        return false;
+    }
     let frame = FRAMES.fetch_add(1, Ordering::AcqRel) + 1;
     crate::pages::stats::presented();
     // Nothing of the framework's over the join's loading screen.
