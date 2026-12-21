@@ -159,23 +159,19 @@ impl Look<'_> {
     }
 
     /// Propose what is in this game's cells and near; what is in another's waits for a copy
-    /// to stand for it (`super::cover`), and cars that drive themselves go.
+    /// to stand for it (`super::cover`). Cars that drive themselves are only told in the log.
     pub(super) fn discover(&mut self) -> Vec<Ambient> {
         let mut proposals = Vec::new();
         self.discover_vehicles(&mut proposals);
         self.discover_peds(&mut proposals);
-        self.queue_ghosts();
-        proposals
-    }
-
-    /// Cars that drive themselves queued to go, each only if nothing holds on to it then
-    /// (`super::leaving`); they are watched again from nought.
-    fn queue_ghosts(&mut self) {
-        for (handle, value) in self.streets.ghosts.ghosts(self.now) {
-            self.streets.ghosts.calm(handle);
-            let leaving = Leaving::new(value, Kind::Vehicle, Need::MayStay, self.now);
-            leave(self.streets, handle, leaving);
+        let ghosts = self.streets.ghosts.ghosts(self.now);
+        if !ghosts.is_empty() {
+            tracing::info!(
+                "streets: {} car(s) of the game's traffic moved with nobody in them near the player; left to the game's population",
+                ghosts.len()
+            );
         }
+        proposals
     }
 
     /// Whether car `found` (value `value`), with nobody in it, moves: never proposed nor held,

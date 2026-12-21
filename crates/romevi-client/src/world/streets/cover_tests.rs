@@ -78,7 +78,7 @@ fn only_a_real_speed_above_the_threshold_is_moving() {
 }
 
 /// Each `look`, one second apart from `from` to `to` (seconds after `start`): `cars` seen empty
-/// and moving near the player; what went as cars that drive themselves, each deleted at once.
+/// and moving near the player; what was told as cars that drive themselves.
 fn looks(watch: &mut Watch, start: Instant, (from, to): (u64, u64), cars: &[u32]) -> Vec<u32> {
     (from..=to)
         .flat_map(|second| {
@@ -86,47 +86,10 @@ fn looks(watch: &mut Watch, start: Instant, (from, to): (u64, u64), cars: &[u32]
             for car in cars {
                 watch.empty_and_moving(*car, u128::from(*car), now);
             }
-            let due = watch.ghosts(now);
-            for (handle, _) in &due {
-                watch.calm(*handle);
-            }
-            due
+            watch.ghosts(now)
         })
         .map(|(handle, _)| handle)
         .collect()
-}
-
-/// A due car not dealt with stays due, the longest first; one deleted or kept starts again.
-#[test]
-fn a_due_car_not_dealt_with_stays_due_the_longest_first() {
-    let start = Instant::now();
-    let at = |second: u64| start + Duration::from_secs(second);
-    let mut watch = Watch::default();
-    let seen = |watch: &mut Watch, second: u64, cars: &[u32]| {
-        for car in cars {
-            watch.empty_and_moving(*car, u128::from(*car), at(second));
-        }
-        watch
-            .ghosts(at(second))
-            .into_iter()
-            .map(|(handle, _)| handle)
-            .collect::<Vec<u32>>()
-    };
-    for second in 0..2 {
-        assert!(seen(&mut watch, second, &[2]).is_empty());
-    }
-    for second in 2..6 {
-        assert!(seen(&mut watch, second, &[1, 2]).is_empty());
-    }
-    assert_eq!(seen(&mut watch, 6, &[1, 2]), [2]);
-    assert_eq!(
-        seen(&mut watch, 7, &[1, 2]),
-        [2],
-        "not dealt with: still due"
-    );
-    assert_eq!(seen(&mut watch, 8, &[1, 2]), [2, 1], "car 2 is due longest");
-    watch.calm(2);
-    assert_eq!(seen(&mut watch, 9, &[1, 2]), [1], "car 2 starts again");
 }
 
 /// Nothing holding on to a car: every read said so.
@@ -183,8 +146,8 @@ fn anyone_boarding_anything_near_keeps_the_car() {
     assert_eq!(anyone_boarding([None, Some(true)]), None);
 }
 
-/// A car empty and moving near the player for GHOST_FOR in a row goes, once; one that stops, or
-/// is not seen for GHOST_GAP, starts again.
+/// A car empty and moving near the player for GHOST_FOR in a row is told once while it stays so;
+/// one that stops, or is not seen for GHOST_GAP, starts again.
 #[test]
 fn only_a_car_empty_and_moving_long_enough_in_a_row_drives_itself() {
     assert_eq!(GHOST_FOR, Duration::from_secs(6));
@@ -197,6 +160,12 @@ fn only_a_car_empty_and_moving_long_enough_in_a_row_drives_itself() {
     assert_eq!(looks(&mut watch, start, (6, 6), &[1, 2]), [1]);
     assert!(looks(&mut watch, start, (7, 11), &[2]).is_empty());
     assert_eq!(looks(&mut watch, start, (12, 12), &[2]), [2]);
+    // Still empty and moving: it is not told again (and never deleted).
+    assert!(looks(&mut watch, start, (13, 20), &[2]).is_empty());
+    // It got a driver and lost it again: told again after GHOST_FOR more.
+    watch.calm(2);
+    assert!(looks(&mut watch, start, (21, 26), &[2]).is_empty());
+    assert_eq!(looks(&mut watch, start, (27, 27), &[2]), [2]);
     // A gap longer than GHOST_GAP says nothing of the time between: it starts again.
     let mut watch = Watch::default();
     assert!(looks(&mut watch, start, (0, 4), &[3]).is_empty());

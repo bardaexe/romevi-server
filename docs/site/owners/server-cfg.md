@@ -239,7 +239,7 @@ holds at most 2048 street entities in all, half of the world's 4096, so resource
 A player's game keeps its own pedestrians and cars in a square another game fills until that
 game's copies have arrived (10 seconds at most), so a street does not empty while they come. A
 car that moves with nobody in it, the game's traffic before it got its driver, is never shared,
-and one that still drives itself close to the player after 6 seconds is removed. When a game
+and the game's own population takes it away (it is never removed by force). When a game
 loses a pedestrian or car it simulates (the game removed it), another player's game near it takes
 it over, never straight back to the game that lost it.
 

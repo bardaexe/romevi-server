@@ -25,16 +25,16 @@
 //!   in that cell here, or after [`cover::COPY_WAIT`]: the other game's copies stand for it there,
 //!   and the street does not empty while they come.
 //! - **Cars that drive themselves.** A car nobody sits in that moves is the game's traffic before
-//!   it got a driver: never proposed (the server refuses it as driverless), and deleted when it
-//!   stays so near the player ([`ghosts`]): only a plain car nothing hangs on or hangs on, with
-//!   nobody close and nobody near getting into a vehicle ([`holding`]); one held is let be.
+//!   it got a driver: never proposed (the server refuses it as driverless). One that stays so near
+//!   the player is told in the log, never deleted: the game may still have work that points at
+//!   it (someone about to get in), and its population takes it away itself ([`ghosts`]).
 //! - **Deleting.** No car is deleted where it is found to go: every one (an empty bucket's, a
-//!   double, a refusal, one accepted and never listed, a car that drives itself) is queued with
-//!   its people ([`leaving`]). It goes once it hangs on nothing, nothing hangs on it and nobody
-//!   near gets into a vehicle (and, for its first [`leaving::CLEAR_WAIT`], nobody is close), at
-//!   most [`leaving::LEAVING_PER_LOOK`] cars a look; one held stays queued (the game crashed when
-//!   a car was deleted while someone near was getting in). A pedestrian on foot goes at once.
-//!   A deletion is checked at the next census a second on: one still there is made
+//!   double, a refusal, one accepted and never listed) is queued with its people ([`leaving`]).
+//!   It goes once it hangs on nothing, nothing hangs on it and nobody near gets into a vehicle
+//!   (and, for its first [`leaving::CLEAR_WAIT`], nobody is close; [`holding`] reads what is
+//!   around it), at most [`leaving::LEAVING_PER_LOOK`] cars a look; one held stays queued (the
+//!   game crashed when a car was deleted while someone near was getting in). A pedestrian on
+//!   foot goes at once. A deletion is checked at the next census a second on: one still there is made
 //!   the framework's (`SET_ENTITY_AS_MISSION_ENTITY`) and deleted again; one still there after
 //!   that is left alone, and counted in the log. Nothing within [`tick::MAKING_REACH`] of a stand-in
 //!   or copy being made is dealt with (the game may have its entity before it is the
