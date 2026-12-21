@@ -4,6 +4,7 @@
 //! Shared vehicles (`crate::world::vehicles` names the events and the pending decisions): who is
 //! in the world, the entities' upkeep, what games ask (`proposals`) and what resources do with
 //! entities (`resources`).
+mod emergency;
 mod proposals;
 mod radio;
 mod resources;

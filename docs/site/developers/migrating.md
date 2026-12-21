@@ -1,17 +1,27 @@
 ---
-title: Moving to protocol 25
-description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24 and 25, and what stays the same.
+title: Moving to protocol 26
+description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25 and 26, and what stays the same.
 audience: developers
 order: 26
 section: Moving over
 ---
 
-# Moving to protocol 25
+# Moving to protocol 26
 
-This build of ROME VI speaks protocol 25. **Your manifests do not change, and your Lua changes
+This build of ROME VI speaks protocol 26. **Your manifests do not change, and your Lua changes
 only if it uses safe zones, a player's look or a vehicle's look** (see
 [Safe zones are gone](#safe-zones-are-gone), [Looks are now skins](#looks-are-now-skins) and
 [A vehicle's look is now its parts](#a-vehicles-look-is-now-its-parts)).
+
+## What protocol 26 adds
+
+Emergency vehicles. A resource can mark a shared vehicle as one the game's traffic gives way to,
+in every player's game. Nothing renamed; nothing you have stops working.
+
+| Where | What is new | What you do |
+| --- | --- | --- |
+| [`vehicle:SetEmergency`](ref:method/Vehicle:SetEmergency), [`vehicle:IsEmergency`](ref:method/Vehicle:IsEmergency) | New: traffic pulls over or stops for the vehicle as for a car with its siren on, kept by the server | Nothing, unless you want it ([Emergency vehicles](vehicles.md#emergency-vehicles)) |
+| Protocol | 25 | 26. Players need a game build of protocol 26 |
 
 ## What protocol 25 adds
 

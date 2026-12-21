@@ -94,6 +94,7 @@ fn advance(
         seat(game, vehicles, me, entities, reading);
     }
     super::radio::radios(game, vehicles, me, entities, reading, Instant::now());
+    super::emergency::keep(game, vehicles, entities);
 }
 
 /// The vehicles among the shared `entities`, read in place: the others are the peds' and the
@@ -125,6 +126,8 @@ fn drop_copies(game: &Game, vehicles: &mut Vehicles) {
     // No car near plays the server's station any more.
     vehicles.radios.clear();
     crate::platform::radio::set_nearest(None);
+    // The cars kept go back to traffic as ordinary cars.
+    super::emergency::let_go_all(game, vehicles);
 }
 
 /// Copies of the vehicles that left this game's view go.

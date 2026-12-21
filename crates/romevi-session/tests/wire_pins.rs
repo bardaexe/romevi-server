@@ -610,8 +610,8 @@ fn street_car() -> PackedEntity {
         simulator: 7,
         generation: 4,
         seats: vec![],
-        // Its radio: a station's hash (protocol 20).
-        detail: Detail::with_radio(0x1234_5678),
+        // Its radio: a station's hash (protocol 20); an emergency vehicle (protocol 26).
+        detail: Detail::vehicle(0x1234_5678, entity::vehicle_flag::EMERGENCY),
     }
 }
 

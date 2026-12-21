@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "25",
+  "protocol": "26",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -28,7 +28,7 @@
     "convars": 85,
     "globals": 2,
     "manifest": 12,
-    "members": 604,
+    "members": 606,
     "natives": 6829,
     "page": 4,
     "principals": 7,
@@ -20205,6 +20205,74 @@
             {
               "title": "Play the server's station in the car you sit in",
               "lua": "Command.Register('serverradio', function(player)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if not vehicle then return end\n    vehicle:SetRadioStation('server')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:IsEmergency",
+          "name": "IsEmergency",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether it is an emergency vehicle, that traffic gives way to.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say whether the car you sit in is an emergency vehicle",
+              "lua": "Command.Register('isemergency', function(player)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if not vehicle then return end\n    player:Notify('Emergency: ' .. tostring(vehicle:IsEmergency()))\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:SetEmergency",
+          "name": "SetEmergency",
+          "sides": [
+            "server"
+          ],
+          "summary": "Makes it an emergency vehicle, that traffic gives way to, or an ordinary one.",
+          "description": "In every player's game, the game's own traffic pulls over or stops for an emergency vehicle as it\ndoes for a car with its siren on, whether or not its siren sounds: give it lights and a siren\nyourself if you want them seen and heard. The server keeps it: players who join later, a vehicle\nmade again in a player's game and one that changes hands keep giving way, until `false` or the\nvehicle is gone. Its radio, siren and lights stay as they are.",
+          "params": [
+            {
+              "name": "on",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Make traffic give way to the car you sit in, or stop",
+              "lua": "Command.Register('emergency', function(player)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if not vehicle then return end\n    vehicle:SetEmergency(not vehicle:IsEmergency())\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"

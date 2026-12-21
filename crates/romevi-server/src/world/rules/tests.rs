@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 use std::time::{Duration, Instant};
 
 use romevi_script::Blast;
-use romevi_session::entity::{Body, EntityId, Kind};
+use romevi_session::entity::{Body, Detail, EntityId, Kind};
 use romevi_session::packet::Ambient;
 use romevi_session::resource::Event;
 use romevi_session::state::Sync;
@@ -240,6 +240,47 @@ fn vehicles_only_the_driver_s_game_tunes_the_radio_and_only_to_a_station_of_the_
         world.set_radio(EntityId::new(u64::from(car.get()) + 1).unwrap(), radio::OFF),
         Err(Refusal::Unknown)
     );
+}
+
+#[test]
+fn vehicles_an_emergency_vehicle_is_in_its_detail_and_keeps_its_radio() {
+    use romevi_session::entity::vehicle_flag;
+    use romevi_session::radio;
+    let now = Instant::now();
+    let mut world = world(&[(1, [0.0; 3])], now);
+    let make = |world: &mut World<()>, kind| {
+        world
+            .entities
+            .create(
+                kind,
+                MODEL,
+                &Body::at([0.0; 3], 0.0),
+                Origin::Resource("test".into()),
+            )
+            .unwrap()
+    };
+    let car = make(&mut world, Kind::Vehicle);
+    let flags = |world: &World<()>| world.entities.get(car).unwrap().detail.vehicle_flags();
+    assert_eq!(world.emergency_of(car), Some(false));
+    world.set_emergency(car, true).unwrap();
+    assert_eq!(world.emergency_of(car), Some(true));
+    assert_eq!(flags(&world), vehicle_flag::EMERGENCY);
+    // Its radio tuned and left to the games again: still an emergency vehicle.
+    world.set_radio(car, radio::OFF).unwrap();
+    world.set_radio(car, radio::UNKNOWN).unwrap();
+    assert_eq!(world.emergency_of(car), Some(true));
+    // An ordinary car again, its radio kept; with nothing decided, no detail at all.
+    world.set_radio(car, radio::OFF).unwrap();
+    world.set_emergency(car, false).unwrap();
+    assert_eq!(world.radio_of(car), Some(radio::OFF));
+    world.set_radio(car, radio::UNKNOWN).unwrap();
+    assert_eq!(world.entities.get(car).unwrap().detail, Detail::None);
+    // Only a vehicle that is there.
+    let ped = make(&mut world, Kind::Ped);
+    assert_eq!(world.emergency_of(ped), None);
+    assert_eq!(world.set_emergency(ped, true), Err(Refusal::Unknown));
+    world.entities.remove(car);
+    assert_eq!(world.set_emergency(car, true), Err(Refusal::Unknown));
 }
 
 #[test]
