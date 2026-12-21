@@ -202,6 +202,13 @@ fn new_temporary(path: &Path) -> std::io::Result<(PathBuf, std::fs::File)> {
         {
             Ok(file) => return Ok((temporary, file)),
             Err(error) if error.kind() == ErrorKind::AlreadyExists => continue,
+            // Windows answers "access denied", not "already exists", when a folder has the name.
+            Err(error)
+                if error.kind() == ErrorKind::PermissionDenied
+                    && std::fs::symlink_metadata(&temporary).is_ok_and(|meta| meta.is_dir()) =>
+            {
+                continue;
+            }
             Err(error) => return Err(error),
         }
     }
