@@ -23,18 +23,18 @@
   },
   "counts": {
     "aces": 34,
-    "classes": 59,
+    "classes": 60,
     "commands": 37,
-    "convars": 85,
+    "convars": 88,
     "globals": 2,
     "manifest": 12,
-    "members": 604,
+    "members": 609,
     "natives": 6829,
     "page": 4,
     "principals": 7,
     "reasons": 19,
-    "settings": 115,
-    "shapes": 58
+    "settings": 118,
+    "shapes": 59
   },
   "classes": [
     {
@@ -4426,6 +4426,216 @@
         }
       ],
       "defined_in": "crates/romevi-script/src/api/fight.api.toml"
+    },
+    {
+      "id": "ref:class/Files",
+      "name": "Files",
+      "kind": "group",
+      "sides": [
+        "server"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "A resource's own files on the server: maps, saved layouts and other documents.",
+      "description": "Each resource has its own folder of files in the server's data folder (`db/files/<resource>/`),\napart from the resource's own folder: an update of the resource never touches them, and two\nresources can use the same name without meeting. Every call returns at once, with its result.\n\nA **name** is relative, with `/` between folders: `race/airport.json`. It has 1 to 4 parts, each 1\nto 64 of the letters A to Z and a to z, the digits, `.`, `_` and `-`, not starting or ending with\na dot. `..`, a name that starts with `/`, a drive (`C:`), `\\` and the names Windows keeps for\ndevices (`con`, `nul`, `com1`, `lpt1` with any extension) are refused. Folders are made by a\nwrite and removed when their last file is.\n\nA write is whole or not at all: the new text goes to a file beside the old one first, which then\ntakes its place, so a server that stops half way leaves the old file as it was.\n\nThe server's owner sets the limits (`files_max_file_mb`, 4 MiB by default and at most 8,\n`files_max_resource_mb`, 256 MiB, and `files_max_count`, 1000 files). A bad name, a write past a\nlimit, or an error of the disk raises, saying why; `pcall` catches it.\n\nFor small values under keys use `Storage`; for rows and anything to search, `Database`. To read\nthe files a resource ships with, `Resource.LoadFile`.",
+      "call": null,
+      "operators": [],
+      "properties": [],
+      "functions": [
+        {
+          "id": "ref:function/Files.Write",
+          "name": "Write",
+          "sides": [
+            "server"
+          ],
+          "summary": "Saves text as a file, replacing what it held.",
+          "description": "Any Lua string: JSON, plain text or bytes. The folders of the name are made. A write that would\ntake the resource past its total or its number of files raises and changes nothing; replacing a\nfile counts only its new size.",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "The file's name, such as `race/airport.json`."
+            },
+            {
+              "name": "text",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "What the file holds; up to `files_max_file_mb`."
+            }
+          ],
+          "returns": [],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Keep a log of the day's joins",
+              "lua": "Player.OnJoining(function(player)\n    local name = 'joins/' .. os.date('%Y-%m-%d') .. '.txt'\n    local before = Files.Read(name) or ''\n    Files.Write(name, before .. player.Name .. '\\n')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/files.api.toml"
+        },
+        {
+          "id": "ref:function/Files.Read",
+          "name": "Read",
+          "sides": [
+            "server"
+          ],
+          "summary": "What a file holds; nil when there is no such file.",
+          "description": "A file larger than `files_max_file_mb` (one the owner put there) raises.",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "The file's name."
+            }
+          ],
+          "returns": [
+            {
+              "type": "string?",
+              "doc": "The file's text, byte for byte."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print a saved message of the day",
+              "lua": "Command.Register('motd', function()\n    print(Files.Read('motd.txt') or 'No message saved yet')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/files.api.toml"
+        },
+        {
+          "id": "ref:function/Files.Exists",
+          "name": "Exists",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a file of this name is kept.",
+          "description": "A folder is not a file: `Files.Exists('race')` is false even when `race/airport.json` is kept.",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "The file's name."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Write the default settings once",
+              "lua": "if not Files.Exists('settings.json') then\n    Files.Write('settings.json', Json.Encode({ rounds = 5, time = 300 }))\nend\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/files.api.toml"
+        },
+        {
+          "id": "ref:function/Files.Delete",
+          "name": "Delete",
+          "sides": [
+            "server"
+          ],
+          "summary": "Removes a file; whether there was one.",
+          "description": "The folders it leaves empty go with it. A folder is not removed by its name.",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "The file's name."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when there was no such file."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Remove a saved track by its name",
+              "lua": "Command.Register('deltrack', function(player, args)\n    local removed = Files.Delete('races/' .. args[1] .. '.json')\n    print(removed and 'Removed' or 'No such track')\nend, { params = { { name = 'track', type = 'string' } } })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/files.api.toml"
+        },
+        {
+          "id": "ref:function/Files.List",
+          "name": "List",
+          "sides": [
+            "server"
+          ],
+          "summary": "The files kept, in a folder and the folders inside it, by name.",
+          "description": "Each name is whole (`race/airport.json`, also when listing `race`), as `Files.Read` takes it. A\nfolder that is not there lists nothing.",
+          "params": [
+            {
+              "name": "folder",
+              "type": "string",
+              "optional": true,
+              "variadic": false,
+              "doc": "A folder's name; every file of the resource when left out."
+            }
+          ],
+          "returns": [
+            {
+              "type": "FilesEntry[]",
+              "doc": "An empty list when there are none."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "List the saved tracks and their sizes",
+              "lua": "Command.Register('tracks', function()\n    for _, file in ipairs(Files.List('races')) do\n        print(file.name, file.size .. ' bytes')\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/files.api.toml"
+        }
+      ],
+      "methods": [],
+      "hooks": [],
+      "since": null,
+      "see": [
+        "ref:class/Storage",
+        "ref:class/Database",
+        "ref:function/Resource.LoadFile",
+        "ref:setting/files_max_file_mb"
+      ],
+      "examples": [
+        {
+          "title": "Save a race track as a file and load it back at start",
+          "lua": "local function save(track)\n    Files.Write('races/' .. track.name .. '.json', Json.Encode(track))\nend\n\nlocal function load(name)\n    local text = Files.Read('races/' .. name .. '.json')\n    return text and Json.Decode(text)\nend\n\nsave({ name = 'airport', laps = 3, checkpoints = { { x = 10, y = 20, z = 5 } } })\nprint('Laps:', load('airport').laps)\n"
+        }
+      ],
+      "defined_in": "crates/romevi-script/src/api/files.api.toml"
     },
     {
       "id": "ref:class/Handler",
@@ -23212,6 +23422,29 @@
       "defined_in": "crates/romevi-script/src/api/world.api.toml"
     },
     {
+      "id": "ref:shape/FilesEntry",
+      "name": "FilesEntry",
+      "summary": "One file of `Files.List`.",
+      "description": "",
+      "fields": [
+        {
+          "name": "name",
+          "type": "string",
+          "optional": false,
+          "doc": "Its whole name."
+        },
+        {
+          "name": "size",
+          "type": "integer",
+          "optional": false,
+          "doc": "Its size in bytes."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/files.api.toml"
+    },
+    {
       "id": "ref:shape/HttpRequestOptions",
       "name": "HttpRequestOptions",
       "summary": "What `Http.Request` sends.",
@@ -26786,6 +27019,79 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/files_max_count",
+      "name": "files_max_count",
+      "summary": "The most files one resource may keep with `Files`.",
+      "description": "1 to 10000: each write counts the resource's files.",
+      "type": "whole",
+      "takes": "a whole number from 1 to 10000 files",
+      "range": {
+        "min": 1.0,
+        "max": 10000.0,
+        "unit": "files"
+      },
+      "default": "1000",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set files_max_count \"1000\"",
+      "see": [
+        "ref:class/Files",
+        "ref:setting/files_max_resource_mb"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/files_max_file_mb",
+      "name": "files_max_file_mb",
+      "summary": "The largest file a resource may keep with `Files`, in MiB.",
+      "description": "1 to 8: a file is read whole into the resource's scripts, which have 16 MiB of memory.",
+      "type": "whole",
+      "takes": "a whole number from 1 to 8 MiB",
+      "range": {
+        "min": 1.0,
+        "max": 8.0,
+        "unit": "MiB"
+      },
+      "default": "4",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set files_max_file_mb \"4\"",
+      "see": [
+        "ref:class/Files",
+        "ref:setting/files_max_resource_mb",
+        "ref:setting/files_max_count"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/files_max_resource_mb",
+      "name": "files_max_resource_mb",
+      "summary": "The most one resource may keep with `Files`, every file together, in MiB.",
+      "description": "A write that would go over it raises in the resource's script and changes nothing.",
+      "type": "whole",
+      "takes": "a whole number from 1 to 65536 MiB",
+      "range": {
+        "min": 1.0,
+        "max": 65536.0,
+        "unit": "MiB"
+      },
+      "default": "256",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set files_max_resource_mb \"256\"",
+      "see": [
+        "ref:class/Files",
+        "ref:setting/files_max_file_mb"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/game_files",
       "name": "game_files",
       "summary": "Skipped with a note: the central host's game downloads were removed; the portal hands them out.",
@@ -28619,6 +28925,30 @@
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/emote_wheel"
+    },
+    {
+      "id": "ref:convar/files_max_count",
+      "name": "files_max_count",
+      "summary": "The most files one resource may keep with `Files`.",
+      "type": "whole",
+      "default": "1000",
+      "setting": "ref:setting/files_max_count"
+    },
+    {
+      "id": "ref:convar/files_max_file_mb",
+      "name": "files_max_file_mb",
+      "summary": "The largest file a resource may keep with `Files`, in MiB.",
+      "type": "whole",
+      "default": "4",
+      "setting": "ref:setting/files_max_file_mb"
+    },
+    {
+      "id": "ref:convar/files_max_resource_mb",
+      "name": "files_max_resource_mb",
+      "summary": "The most one resource may keep with `Files`, every file together, in MiB.",
+      "type": "whole",
+      "default": "256",
+      "setting": "ref:setting/files_max_resource_mb"
     },
     {
       "id": "ref:convar/garages",

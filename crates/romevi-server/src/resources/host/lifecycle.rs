@@ -5,7 +5,7 @@
 //! a refresh, and the states the console shows.
 
 use super::Host;
-use crate::resources::api::{player, storage};
+use crate::resources::api::{files, player, storage};
 use crate::resources::{
     catalog::{self, Bundle},
     entry,
@@ -51,6 +51,8 @@ impl Host {
         }
         let db = storage::open(&database)?;
         storage::install(&mut runtime, db, world.clone());
+        let data = database.parent().unwrap_or(std::path::Path::new("."));
+        files::install(&mut runtime, data.join(files::FOLDER));
         // Everything is installed before a resource starts: scripts see it from their first
         // line.
         let book = player::Players::default();

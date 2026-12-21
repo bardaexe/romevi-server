@@ -873,3 +873,24 @@ name = "assets_download_kib_total"
 summary = "How fast every player together may download streamed assets, in KiB a second; 0 for no limit."
 example = "20480"
 see = ["ref:setting/assets_download_kib_player"]
+
+[[setting]]
+name = "files_max_file_mb"
+summary = "The largest file a resource may keep with `Files`, in MiB."
+description = "1 to 8: a file is read whole into the resource's scripts, which have 16 MiB of memory."
+example = "4"
+see = ["ref:class/Files", "ref:setting/files_max_resource_mb", "ref:setting/files_max_count"]
+
+[[setting]]
+name = "files_max_resource_mb"
+summary = "The most one resource may keep with `Files`, every file together, in MiB."
+description = "A write that would go over it raises in the resource's script and changes nothing."
+example = "256"
+see = ["ref:class/Files", "ref:setting/files_max_file_mb"]
+
+[[setting]]
+name = "files_max_count"
+summary = "The most files one resource may keep with `Files`."
+description = "1 to 10000: each write counts the resource's files."
+example = "1000"
+see = ["ref:class/Files", "ref:setting/files_max_resource_mb"]

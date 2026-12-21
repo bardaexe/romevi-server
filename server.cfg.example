@@ -198,6 +198,12 @@ set assets_max_files 4096
 set assets_download_kib_player 0
 set assets_download_kib_total 0
 
+# Resources' own files (Files), kept in db/files/<resource>/: the largest file (MiB, at most 8),
+# the most one resource keeps together (MiB), and how many files one resource keeps.
+set files_max_file_mb 4
+set files_max_resource_mb 256
+set files_max_count 1000
+
 # Resources start in the order listed. `ensure [category]` starts every resource in a
 # [category] folder.
 # ensure my-resource

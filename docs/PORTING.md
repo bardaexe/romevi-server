@@ -166,6 +166,7 @@ has every argument and result.
 | `GetConvar(name, default)`, `GetConvarInt(name, default)` | `Server.GetSetting(name, default?)` | The result has the default's type: a number default gives a number. |
 | `GetCurrentResourceName()` | `Resource.Name` | A property. Also in an in-game function. |
 | `LoadResourceFile(GetCurrentResourceName(), path)` | `Resource.LoadFile(path)` | This resource's own files only. |
+| `SaveResourceFile(GetCurrentResourceName(), path, text, -1)` | `Files.Write(name, text)`, read back with `Files.Read(name)` | A folder of files apart from the resource's own; `Resource.LoadFile` never sees them. |
 | `exports('Balance', fn)` | `Resource.Export('Balance', fn)` | |
 | `exports.bank:Balance(player)` | `Resource.Import('bank').Balance(player)` | A dot, no `self`. List `bank` under `dependencies`. |
 | `AddEventHandler(name, fn)` for a resource's own event | `Event.On(name, fn)` | The server's events are hooks ([below](#events)). |

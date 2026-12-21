@@ -131,6 +131,11 @@
 ---@field scale? number 0 to 4; 1 when left out.
 ---@field owner? Player|integer The player blamed for its damage.
 
+---One file of `Files.List`.
+---@class FilesEntry
+---@field name string Its whole name.
+---@field size integer Its size in bytes.
+
 ---What `Http.Request` sends.
 ---@class HttpRequestOptions
 ---@field url string An `http://` or `https://` address.
@@ -2363,6 +2368,125 @@ function Fight.SetWeaponDamage(weapon, damage) end
 ---@param enabled boolean
 ---@return boolean
 function Fight.SetFriendlyFire(enabled) end
+
+---A resource's own files on the server: maps, saved layouts and other documents.
+---
+---Each resource has its own folder of files in the server's data folder (`db/files/<resource>/`),
+---apart from the resource's own folder: an update of the resource never touches them, and two
+---resources can use the same name without meeting. Every call returns at once, with its result.
+---
+---A **name** is relative, with `/` between folders: `race/airport.json`. It has 1 to 4 parts, each 1
+---to 64 of the letters A to Z and a to z, the digits, `.`, `_` and `-`, not starting or ending with
+---a dot. `..`, a name that starts with `/`, a drive (`C:`), `\` and the names Windows keeps for
+---devices (`con`, `nul`, `com1`, `lpt1` with any extension) are refused. Folders are made by a
+---write and removed when their last file is.
+---
+---A write is whole or not at all: the new text goes to a file beside the old one first, which then
+---takes its place, so a server that stops half way leaves the old file as it was.
+---
+---The server's owner sets the limits (`files_max_file_mb`, 4 MiB by default and at most 8,
+---`files_max_resource_mb`, 256 MiB, and `files_max_count`, 1000 files). A bad name, a write past a
+---limit, or an error of the disk raises, saying why; `pcall` catches it.
+---
+---For small values under keys use `Storage`; for rows and anything to search, `Database`. To read
+---the files a resource ships with, `Resource.LoadFile`.
+---
+---**Save a race track as a file and load it back at start**
+---```lua
+---local function save(track)
+---    Files.Write('races/' .. track.name .. '.json', Json.Encode(track))
+---end
+---
+---local function load(name)
+---    local text = Files.Read('races/' .. name .. '.json')
+---    return text and Json.Decode(text)
+---end
+---
+---save({ name = 'airport', laps = 3, checkpoints = { { x = 10, y = 20, z = 5 } } })
+---print('Laps:', load('airport').laps)
+---```
+---
+---See: ref:class/Storage, ref:class/Database, ref:function/Resource.LoadFile, ref:setting/files_max_file_mb
+---@class Files
+Files = {}
+
+---Saves text as a file, replacing what it held.
+---
+---Any Lua string: JSON, plain text or bytes. The folders of the name are made. A write that would
+---take the resource past its total or its number of files raises and changes nothing; replacing a
+---file counts only its new size.
+---
+---**Keep a log of the day's joins**
+---```lua
+---Player.OnJoining(function(player)
+---    local name = 'joins/' .. os.date('%Y-%m-%d') .. '.txt'
+---    local before = Files.Read(name) or ''
+---    Files.Write(name, before .. player.Name .. '\n')
+---end)
+---```
+---@param name string The file's name, such as `race/airport.json`.
+---@param text string What the file holds; up to `files_max_file_mb`.
+function Files.Write(name, text) end
+
+---What a file holds; nil when there is no such file.
+---
+---A file larger than `files_max_file_mb` (one the owner put there) raises.
+---
+---**Print a saved message of the day**
+---```lua
+---Command.Register('motd', function()
+---    print(Files.Read('motd.txt') or 'No message saved yet')
+---end)
+---```
+---@param name string The file's name.
+---@return string? # The file's text, byte for byte.
+function Files.Read(name) end
+
+---Whether a file of this name is kept.
+---
+---A folder is not a file: `Files.Exists('race')` is false even when `race/airport.json` is kept.
+---
+---**Write the default settings once**
+---```lua
+---if not Files.Exists('settings.json') then
+---    Files.Write('settings.json', Json.Encode({ rounds = 5, time = 300 }))
+---end
+---```
+---@param name string The file's name.
+---@return boolean
+function Files.Exists(name) end
+
+---Removes a file; whether there was one.
+---
+---The folders it leaves empty go with it. A folder is not removed by its name.
+---
+---**Remove a saved track by its name**
+---```lua
+---Command.Register('deltrack', function(player, args)
+---    local removed = Files.Delete('races/' .. args[1] .. '.json')
+---    print(removed and 'Removed' or 'No such track')
+---end, { params = { { name = 'track', type = 'string' } } })
+---```
+---@param name string The file's name.
+---@return boolean # False when there was no such file.
+function Files.Delete(name) end
+
+---The files kept, in a folder and the folders inside it, by name.
+---
+---Each name is whole (`race/airport.json`, also when listing `race`), as `Files.Read` takes it. A
+---folder that is not there lists nothing.
+---
+---**List the saved tracks and their sizes**
+---```lua
+---Command.Register('tracks', function()
+---    for _, file in ipairs(Files.List('races')) do
+---        print(file.name, file.size .. ' bytes')
+---    end
+---end)
+---```
+---@param folder? string A folder's name; every file of the resource when left out.
+---@return FilesEntry[] # An empty list when there are none.
+function Files.List(folder) end
 
 ---What registering a hook or an event handler returns.
 ---

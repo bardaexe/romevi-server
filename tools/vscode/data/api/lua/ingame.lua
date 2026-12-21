@@ -131,6 +131,11 @@
 ---@field scale? number 0 to 4; 1 when left out.
 ---@field owner? Player|integer The player blamed for its damage.
 
+---One file of `Files.List`.
+---@class FilesEntry
+---@field name string Its whole name.
+---@field size integer Its size in bytes.
+
 ---What `Http.Request` sends.
 ---@class HttpRequestOptions
 ---@field url string An `http://` or `https://` address.

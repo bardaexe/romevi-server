@@ -117,6 +117,7 @@ FiveM call on the left, ROME VI on the right. `player`, `vehicle`, `ped`, `entit
 | `GetConvar`, `GetConvarInt` | `Server.GetSetting(name, default)`: the default's type comes back |
 | `GetCurrentResourceName()` | `Resource.Name` (a property) |
 | `LoadResourceFile(name, path)` | `Resource.LoadFile(path)`: own files only |
+| `SaveResourceFile(name, path, text, -1)` | `Files.Write(name, text)` / `Files.Read(name)`: a folder apart from the shipped files |
 | `exports('Name', fn)` | `Resource.Export('Name', fn)` |
 | `exports.bank:Name(...)` | `Resource.Import('bank').Name(...)`: a dot; list `bank` in `dependencies` |
 | `AddEventHandler` for a resource's own event | `Event.On(name, fn)` |

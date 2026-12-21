@@ -363,6 +363,18 @@ Settings {
             "0",
         ),
         (
+            "files_max_file_mb",
+            "4",
+        ),
+        (
+            "files_max_resource_mb",
+            "256",
+        ),
+        (
+            "files_max_count",
+            "1000",
+        ),
+        (
             "telemetry",
             "on",
         ),
