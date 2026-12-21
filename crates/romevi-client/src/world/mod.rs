@@ -19,6 +19,7 @@ pub(crate) mod body_poses;
 pub(crate) mod indoors;
 pub(crate) mod interiors;
 pub(crate) mod look;
+pub(crate) mod map_parts;
 pub(crate) mod marks;
 pub(crate) mod objects;
 pub(crate) mod others;
@@ -27,6 +28,7 @@ pub(crate) mod phone;
 pub(crate) mod places;
 pub(crate) mod plates;
 pub(crate) mod registry;
+pub(crate) mod scenery;
 pub(crate) mod spawn;
 pub(crate) mod streets;
 pub(crate) mod systems;
@@ -38,8 +40,9 @@ pub(crate) use spawn::environment;
 /// Once a frame: the server's orders for the local player ([`spawn::tick`]), the player's look
 /// and the preview person ([`look::tick`]), then resources' blips and markers ([`marks::tick`]),
 /// the other players the player passes through (`others::pass_through::tick`), the looks
-/// resources gave shared vehicles (`vehicles::look::tick`) and the attachments on players'
-/// weapons ([`attachments::tick`]).
+/// resources gave shared vehicles (`vehicles::look::tick`), the attachments on players'
+/// weapons ([`attachments::tick`]), then the game's own map parts ([`map_parts::tick`]) and
+/// scenery objects ([`scenery::tick`]) resources show or hide.
 ///
 /// # Safety
 /// As [`spawn::tick`]: inside the framework's script scope, on the game's main thread.
@@ -58,6 +61,8 @@ pub(crate) unsafe fn tick(
     others::pass_through::tick(&game, in_world, reading.map(|r| r.position));
     vehicles::look::tick(&game, in_world);
     attachments::tick(&game, view.me, in_world);
+    map_parts::tick(&game);
+    scenery::tick(&game, reading.map(|r| r.position));
 }
 
 /// The server's orders in `events`, read by each feature that takes some, in this order (the
@@ -79,6 +84,8 @@ pub(crate) fn orders(received: &[Order]) {
     animations::orders(received);
     interiors::orders(received);
     attachments::orders(received);
+    map_parts::orders(received);
+    scenery::orders(received);
 }
 
 /// What this game asks the server for: seats and vehicles, the peds' tasks that ended here,
@@ -130,6 +137,8 @@ pub(crate) fn clear() {
     interiors::clear();
     body_poses::clear();
     attachments::clear();
+    map_parts::clear();
+    scenery::clear();
 }
 
 /// The player is in another routing bucket: what the game brought into the old one stays there.
