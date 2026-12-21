@@ -51,6 +51,7 @@ pub(super) fn run(world: &Weak<Hub>, mut host: host::Host, requests: &mpsc::Rece
         });
         seen.tell(&mut host);
         server.close_idle_buckets(Instant::now());
+        server.follow_main_sky();
         host.runtime.tick(started.elapsed(), TICK_BUDGET);
         for answer in server.profiles.take_done() {
             match &answer.unreachable {
