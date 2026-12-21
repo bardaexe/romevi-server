@@ -21,6 +21,7 @@ pub(crate) mod interiors;
 pub(crate) mod look;
 pub(crate) mod marks;
 pub(crate) mod objects;
+pub(crate) mod occlusion_bake;
 pub(crate) mod others;
 pub(crate) mod peds;
 pub(crate) mod phone;
@@ -38,8 +39,9 @@ pub(crate) use spawn::environment;
 /// Once a frame: the server's orders for the local player ([`spawn::tick`]), the player's look
 /// and the preview person ([`look::tick`]), then resources' blips and markers ([`marks::tick`]),
 /// the other players the player passes through (`others::pass_through::tick`), the looks
-/// resources gave shared vehicles (`vehicles::look::tick`) and the attachments on players'
-/// weapons ([`attachments::tick`]).
+/// resources gave shared vehicles (`vehicles::look::tick`), the attachments on players'
+/// weapons ([`attachments::tick`]) and, when a developer asked for one, the occlusion map's bake
+/// ([`occlusion_bake::tick`]).
 ///
 /// # Safety
 /// As [`spawn::tick`]: inside the framework's script scope, on the game's main thread.
@@ -58,6 +60,7 @@ pub(crate) unsafe fn tick(
     others::pass_through::tick(&game, in_world, reading.map(|r| r.position));
     vehicles::look::tick(&game, in_world);
     attachments::tick(&game, view.me, in_world);
+    occlusion_bake::tick(&game);
 }
 
 /// The server's orders in `events`, read by each feature that takes some, in this order (the

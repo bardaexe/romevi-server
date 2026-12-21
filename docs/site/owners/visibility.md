@@ -93,6 +93,33 @@ file.
 A face counts only when every check across it was blocked, so gaps a person could see through
 stay open, and glass, fences and anything that moves never block. On doubt, the map is open.
 
+## Baking your own map
+
+The published map covers the game's world. To bake one yourself (a part of the world, or the
+whole of it, from your own game):
+
+1. Run the game with ROME VI on your own PC, joined to your own local server (a development
+   server is fine), and stand somewhere quiet: the bake moves what the game loads, not your
+   player.
+2. Before the game starts, set two switches in the environment the launcher starts it with:
+   - `ROMEVI_OCCLUSION_BAKE=<x0>,<y0>,<x1>,<y1>,<flags>,<options>`: the rectangle to bake, in
+     world metres, and the sight checks' `flags` and `options`. Which values hit only the
+     world's buildings and ground (not vehicles, people or doors) is found once in the game
+     with the occlusion probes; the bake takes no default.
+   - `ROMEVI_OCCLUSION_SEE_THROUGH=<hash>,<hash>`: the materials sight goes through (glass,
+     fences), as the probes report them, in hex (`0x...`) or decimal. Optional.
+3. The game bakes one 128 m tile at a time: it loads the tile, waits until it is loaded, and
+   checks it a few rows a frame. Each tile is written on its own in `occlusion-bake` in ROME VI's
+   home folder, so a bake you stop (close the game) goes on where it stopped next time. The
+   game's log says each tile.
+4. When every tile is there, the tiles are joined into `occlusion-bake/occlusion.rvo`. Copy it
+   beside your `server.cfg` (or name it with `occlusion_map`) and restart the server.
+   `romevi-server occlusion-map occlusion.rvo` checks it first, the way the server will.
+
+Nothing is sent anywhere: the bake writes files on your PC only. The file holds heights and
+closed faces, never anything of the game's files, and is stamped with your game's build; a tile
+baked from another build is baked again.
+
 ## Boxes
 
 ```cfg

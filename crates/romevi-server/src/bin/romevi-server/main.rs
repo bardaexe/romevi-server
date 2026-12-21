@@ -6,6 +6,7 @@ mod cli;
 mod development;
 mod inspect;
 mod keys;
+mod occlusion;
 mod serve;
 mod tone;
 mod updates;
@@ -83,5 +84,6 @@ fn main() -> Result<()> {
         }
         Some(Command::Inspect { server, server_key }) => inspect(server, server_key),
         Some(Command::Bot(options)) => bot::run(options),
+        Some(Command::OcclusionMap { file, version }) => occlusion::occlusion_map(&file, version),
     }
 }

@@ -68,6 +68,15 @@ pub(crate) enum Command {
     /// recorded path or sit in a vehicle: testing without a second person. The server needs
     /// `set development_mode on`; a bot never uses a license key or an account
     Bot(BotOptions),
+    /// Check an occlusion map the way the server checks one at start; with `--version`, print
+    /// the description the portal publishes with it
+    OcclusionMap {
+        /// The map's file (`occlusion.rvo`)
+        file: PathBuf,
+        /// The version to publish it as
+        #[arg(long)]
+        version: Option<u64>,
+    },
 }
 
 #[derive(Args, Debug)]

@@ -97,6 +97,9 @@ src/world/objects/doors.rs::door: _GET_DOOR_FROM_HASH/1 GET_CLOSEST_OBJECT_OF_TY
 src/world/objects/tick.rs::make: REQUEST_MODEL/2 HAS_MODEL_LOADED
 src/world/objects/tick.rs::simulate_or_follow: SET_ENTITY_ROTATION/5
 src/world/objects/tick.rs::watch_door: _GET_DOOR_OPEN_RATIO/1
+src/world/occlusion_bake/mod.rs::tick: CLEAR_FOCUS/0
+src/world/occlusion_bake/probe.rs::first_hit: START_EXPENSIVE_SYNCHRONOUS_SHAPE_TEST_LOS_PROBE/6 GET_SHAPE_TEST_RESULT_INCLUDING_MATERIAL/7
+src/world/occlusion_bake/run.rs::advance: SET_FOCUS_POS_AND_VEL/2 REQUEST_COLLISION_AT_COORD/1 HAS_COLLISION_LOADED_AROUND_POSITION/1
 src/world/others/check.rs::check: GET_ENTITY_COORDS/2 IS_ENTITY_A_MISSION_ENTITY IS_ENTITY_VISIBLE IS_ENTITY_ON_SCREEN GET_ENTITY_ALPHA GET_ENTITY_HEALTH _GET_EQUIPPED_OUTFIT_FOR_PED
 src/world/others/follow.rs::seat_driver: SET_ENTITY_AS_MISSION_ENTITY/3 SET_PED_INTO_VEHICLE/3 SET_ENTITY_VELOCITY/2
 src/world/others/follow.rs::ride_along: SET_PED_INTO_VEHICLE/3

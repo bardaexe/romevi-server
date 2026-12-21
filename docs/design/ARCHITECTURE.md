@@ -169,7 +169,9 @@ src/
   world/        the shared world in this game: mod.rs (orders, requests, clear, moved),
                 registry.rs (server id to game handle, for every kind), spawn/, look/, others/,
                 vehicles/ (with looks.rs: resources' vehicle looks), peds/, objects/, streets/,
-                places/, indoors, marks/ (blips and markers), plates (name plates)
+                places/, indoors, marks/ (blips and markers), plates (name plates),
+                occlusion_bake/ (a developer switch: the occlusion map baked from the game's
+                rays, `bake.rs` and `store.rs` plain code, `probe.rs` the game's rays)
   combat/       fight, hits, blasts/
   net/          session/ (the thread), reconnect, telemetry/ (batches written and sent)
   pages/        host/, compose/, files, notice, profile_prompt, voice_badge (the voice's sign)

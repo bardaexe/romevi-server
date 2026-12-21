@@ -193,4 +193,5 @@ The program has a few commands of its own, run from a terminal in the server's f
 | `romevi-server auth-key` | Prints the server's sign-in public key |
 | `romevi-server profiles` | Lists the player profiles in the account database, while the server is stopped (on a running server, `players` shows each player's account id) |
 | `romevi-server inspect --server <ip:port>` | Lists who is on a running server, without taking a slot. For a server on another PC, add `--server-key <key>` (its `server-key`); it is checked like a game checks it |
+| `romevi-server occlusion-map <file> [--version <n>]` | Checks an occlusion map the way the server checks one at start and says what it covers; with `--version`, prints the description the portal publishes with it. See [Visibility](visibility.md#baking-your-own-map) |
 | `romevi-server bot [options]` | Headless players that join a development server on this PC and stand, walk, replay a path or sit in a vehicle; runs beside the server. See [Testing with bots](testing-with-bots.md) |
