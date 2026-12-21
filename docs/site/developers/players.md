@@ -493,6 +493,10 @@ player. Nothing of the spectator's moves with it.
   `StopSpectating` puts them back there.
 - **What their game is sent** follows the camera: the players, vehicles, peds and objects near
   the feed, not near their body, and their game loads the world around the camera.
+  [Visibility](visibility.md) judges it from the feed too: a spectator who follows a player is
+  sent what that player is sent, seen with that player's eyes and the marks that apply to them
+  (`SetShownTo`, `SetSeesAll`), and the player or entity followed is always shown. Following a
+  player gives no more than the player has.
 - **Nothing is put on their game.** While they spectate, their game simulates no shared vehicle,
   ped or object (what it simulated goes to the next nearest player's game, and so does a ped
   their game let go), fills no street with pedestrians and traffic, and has no car it brings in,
