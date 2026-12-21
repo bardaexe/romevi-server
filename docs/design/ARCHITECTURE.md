@@ -73,15 +73,17 @@ src/
     marks/            resources' blips and markers: who sees which, who is inside a marker
                       (pure; the host's `resources/marks.rs` and `host/marks.rs` carry it out)
   identity/           who may join and act: auth, tickets, tokens, launcher, moderation,
-                      permissions
+                      permissions, arrivals.rs (players connecting while resources hold
+                      them: pure, the cap and the clock given)
   portal/             the license lease, the server list, profile calls
   update/             newer server builds: the portal's newest, checked, staged in
                       `updates/` beside the program and put in place at the next start
   resources/          the script host: service.rs (the thread), host/, catalog, entry,
                       api/ (one file per class, named as the class), hooks.rs, listing.rs
                       (what it publishes for the console)
-  net/                connections and streams: accept, connection, control/, push, files,
-                      datagrams, voice, discovery, load
+  net/                connections and streams: accept, connection, control/ (join.rs,
+                      held.rs: a join waiting for the resources, its HELD lines), push,
+                      files, datagrams, voice, discovery, load
   console/            editor, completion, painting, commands/
   app/                the composition root: server.rs, hub.rs (what every thread shares),
                       dispatch.rs (carries decisions out), lobby.rs (a seat's connection side),
@@ -89,6 +91,7 @@ src/
                       through the resources' thread first), entities.rs (the script API's
                       calls of the rules), settings.rs (the convars the rules are given),
                       buckets.rs (bucket 0's sky), money/ (the balances' database),
+                      arrivals.rs (the arrivals' desk: what each waiting join is told),
                       update.rs (the updater's worker), tests/ (the server's tests of the rules over loopback)
   reference.rs        typed tables for romevi-api
 ```

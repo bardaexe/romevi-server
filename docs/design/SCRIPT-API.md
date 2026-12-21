@@ -164,8 +164,9 @@ end)
 - Handlers run in the order they were registered, the resources in the order they started. Each
   runs until it ends or first waits, then the next one starts. An error in one is logged with the
   resource, the hook and the traceback, and the others still run.
-- **Hooks that ask.** Six hooks are questions: `Vehicle.OnProposed`, `Vehicle.OnEntering`,
-  `Pickup.OnPickingUp`, `Streets.OnProposed`, `Player.OnMoneyChanging` and `Player.OnDamaged`. A
+- **Hooks that ask.** Seven hooks are questions: `Vehicle.OnProposed`, `Vehicle.OnEntering`,
+  `Pickup.OnPickingUp`, `Streets.OnProposed`, `Player.OnMoneyChanging`, `Player.OnDamaged` and
+  `Player.OnConnecting` (3.1.4). A
   handler that returns `false`, or calls `Event.Cancel()`, refuses; any other result allows. One refusal is enough, and every handler still runs. The answer is what the
   handler returns before it first waits: a handler that waits first has allowed (the debug log
   says so).
@@ -184,8 +185,8 @@ Three cases, told apart the same way everywhere:
 | **The world says no**: the thing is there, the request is valid, the state forbids it. | `false, reason`. | `player:SetHealth(100)` on a dead player: `false, 'dead'` |
 
 `reason` is one word from a fixed list in the reference: `gone`, `dead`, `not-spawned`, `taken`,
-`locked`, `too-far`, `bucket`, `not-yours`, `refused`, and for money `invalid`, `limit`,
-`not-enough` and `no-account`. Money takes `invalid` for a negative or fractional amount
+`locked`, `too-far`, `bucket`, `not-yours`, `refused`, `full` (no free seat, or the most held
+arrivals: 3.1.4), and for money `invalid`, `limit`, `not-enough` and `no-account`. Money takes `invalid` for a negative or fractional amount
 instead of raising: an amount is data a player typed as often as a mistake in the script. Each method's reference entry lists the ones
 it can give.
 
@@ -722,6 +723,7 @@ A player connected to the server. Server scripts only.
 | `Player.GetByAccount(account)` | `Player?` | The connected player of this portal account. **New.** |
 | `Player.All()` | `Player[]` | Every player in the server's world, by id. |
 | `Player.Count()` | `integer` | How many there are. **New.** |
+| `Player.GetArrivals()` | `Arrival[]` | Everyone connecting now, while resources decide on them, oldest first (3.1.4). **New (protocol 29).** |
 | `Player.GetMoney(account)` | `{ cash, bank }?` | The balances of a portal account, connected or not; nil when the server never saw it. **New.** |
 | `Player.SetMoney(account, cash, bank)` | `boolean, reason?` | Sets both for a portal account, connected or not. `invalid`, `limit`. **New.** |
 
@@ -740,7 +742,7 @@ A player connected to the server. Server scripts only.
 | `player:GetIdentifiers()` | `string[]` | Their identifiers, the account first. Put `identifier.` in front of one to name the player in an ACE. |
 | `player:IsAdmin()` | `boolean` | Whether they are in `group.admin`. |
 | `player:IsAllowed(object)` | `boolean` | Whether they are allowed an ACE object (`'command.kick'`). |
-| `player:Kick(reason)` | `boolean` | Disconnects them; the text is shown to them. |
+| `player:Kick(reason)` | `boolean` | Disconnects them; the text is shown to them ("You were removed from this server: <reason>", protocol 29). |
 | `player:RunCommand(line)` | `boolean` | Runs a command line as this player, with their permissions. |
 | `player:Spawn(position, heading?)` | `boolean` | Orders their game to put them in the world there. `Player.OnSpawned` follows when the game has. Also brings a dead player back. A `Vector4` gives the heading. |
 | `player:Despawn()` | `boolean` | Takes them out of the world; they stay connected, hidden. |
@@ -795,6 +797,8 @@ entity argument, as a ped's target, as an argument of an in-game function. There
 
 | Hook | Handler | When |
 | --- | --- | --- |
+| `Player.OnConnecting(fn)` | `fn(arrival)` | **Asks.** Their game asked to join and passed the server's own checks; they have no seat yet (3.1.4). **New (protocol 29).** |
+| `Player.OnConnectingEnded(fn)` | `fn(arrival, outcome)` | A wait a resource held or refused ended: `'joined'` (just before `OnJoining`), `'refused'` or `'left'`. **New (protocol 29).** |
 | `Player.OnJoining(fn)` | `fn(player)` | Their game reached the server's world. They are hidden until a resource spawns them. |
 | `Player.OnLeft(fn)` | `fn(player, reason)` | They are gone. `reason` is `'disconnected'`, `'reconnected'` or `'kicked'`. The object's properties still read. |
 | `Player.OnSpawned(fn)` | `fn(player)` | Their game confirmed a spawn: they are in the world and others see them. |
@@ -841,6 +845,37 @@ Saved values live in `world.sqlite` (table `player_data`, per account and key) a
 `Player.OnJoining` at the next join. `Player.OnDataChanged(fn(player, change))` runs in every
 resource after each real change: `change` has `key`, `value`, `old`, `persisted` and `resource`.
 Nothing is sent to games: a resource sends what a page should show.
+
+#### 3.1.4 Arrivals
+
+A player while they connect, before their seat: an `Arrival` (no global name, like `Handler`),
+handed to `Player.OnConnecting`. **New (protocol 29).** A held arrival has no player id, takes no
+slot of `sv_maxclients`, is not in `Player.All()` and not in the roster: queues exist because a
+server is full, so a held player must not need a seat.
+
+| Entry | Returns | Meaning |
+| --- | --- | --- |
+| `arrival.Name` | `string` | The name they will have. |
+| `arrival.Account` | `string?` | Their portal account (`account:...`); nil without one. |
+| `arrival:GetIdentifiers()` | `string[]` | As `player:GetIdentifiers()`. |
+| `arrival:IsWaiting()` | `boolean` | True until they are let in, refused or gone. |
+| `arrival:Hold(message?, progress?)` | `boolean, reason?` | This resource holds them. Only inside its `OnConnecting` handler before the first wait (elsewhere a Lua error). `message` 1 to 128 bytes, `progress` 0 to 1 or nil for no bar. `full` past `sv_connecting_max`. |
+| `arrival:SetMessage(message, progress?)` | `boolean, reason?` | Changes what this resource shows. `gone`; a Lua error when this resource does not hold. Sent at most 4 times a second; the latest wins. |
+| `arrival:Allow()` | `boolean, reason?` | This resource lets go; the last hold's `Allow` seats them now. `full`: no free seat, the hold stays; `gone`. |
+| `arrival:Refuse(message?)` | `boolean` | They are not let in; up to 256 bytes, shown by the launcher. Any resource may refuse a waiting arrival. |
+| `arrival:GetPlayer()` | `Player?` | The player they became; nil before and when refused. |
+
+- Returning `false` or `Event.Cancel()` before the first wait refuses with the general text; a
+  handler that neither holds nor refuses before it first waits has allowed. It fires again when
+  a game whose seat was lost joins anew, not on a seat taken back.
+- Holds are per resource; they are let in when no resource holds and none refused. A stopped
+  resource lets go. No time limit; every 60 s the debug log names each held arrival and its
+  holders. What several holders show is the message of the one that set it last.
+- The framework draws the message and bar over the game's loading screen (its own notice panel,
+  no page). `set sv_connecting_max` (0 to 2048, default 128): the most held at once; 0 turns
+  holding off (`Hold` answers `full`, refusals alone decide).
+- `tostring(arrival)` is `Arrival 12 (Ana)`. One object per arrival; across resources it arrives
+  as the other's object for the same arrival; it does not cross to an in-game function.
 
 ### 3.2 `Entity`
 
