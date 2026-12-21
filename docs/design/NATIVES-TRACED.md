@@ -2548,6 +2548,94 @@ objects (`world/attachments/game.rs`). Test:
 `a_framework_only_native_is_refused_to_resources_but_not_to_the_framework`
 (`array_limit_tests.rs`: refused by `callable`, `prepare` and `marshal`; no other row flagged).
 
+### Batch 48: natives that read the script array already in their cell (safety)
+
+Read statically on build 1.0.2.1; nothing was run in the game (the refused natives have no probe;
+the one retype that stays callable is in `natives-probes/51-script-array-cells`). The lead of
+batch 46: the 167 natives reaching the script array maker `+0xAEB590` or the array store
+`+0x14A2360` (`sa-writers.txt`), each read for (a) a worker that reads the array the cell already
+holds and (b) the running-program lookup with no null check. A scan (`sacheck.py`) walks every
+function a native reaches three calls deep and reports, per store `+0x14A2360` or element adder
+(`+0xE5EEE0`, `+0x53C7F30`), whether the cell's first access after its pointer is loaded is a
+read (the old array) or a write (a new array stored first, by a plain store or by the store
+call); `saverify.py` maps the register back to the handler's cell; the rest were read by hand.
+
+**(a) Readers: 61 natives refused.** Two shapes, both from a buffer a resource gives:
+
+- *Append* (`_GET_ALL_TYPES_OF_KIT`'s shape): `[cell]` is loaded and its count `+0x08` compared
+  with its capacity `+0x0C` with no null test. A zeroed buffer faults at once.
+- *Reuse* (`_QUERY_DATA_ITEM_GET_TAGS` `+0x4514990`, `_ROPE_GET_*` `+0x447FC70`, the vehicle and
+  weapon item lists at `+0x4AAxxxx`/`+0x4ABxxxx`): `[cell]` is null-tested; when it is not null and
+  its capacity `+0x0C` holds the new count, the game writes the count to `[cell]+0x08` and the
+  items into that array instead of making one. A zeroed buffer takes the safe branch, but a text
+  given for the `Any*` puts its own bytes in `[cell]` (the call layer copies a string into the
+  pointer's buffer), so a resource would choose where the game writes.
+
+Refused with the array in an `Any*` cell (57): `_FIND_CLOSEST_LOCATIONS_OF_TYPE`, `_FIND_CLOSEST_LOCATIONS_OF_TYPE_WITH_FLAGS`, `_GET_ALL_INVENTORY_ITEMS_FOR_SLOT`, `_GET_ALL_STORED_VEHICLE_STATES`, `_GET_ALL_VALUES_FOR_PLAYER_CHARACTER_CATEGORY`, `_GET_ALL_VEHICLE_MODEL_TAGS`, `_GET_ALL_VEHICLE_PARTS_IN_GROUP`, `_GET_ALL_VEHICLE_TAGS`, `_GET_ALL_ZONES_OF_TYPE_AT_COORD`, `_GET_AMMO_TYPES_FOR_WEAPON_ITEM`, `_GET_AMMO_TYPES_FOR_WEAPON_TYPE`, `_GET_AVAILABLE_LOCAL_PHOTOS`, `_GET_AVAILABLE_VEHICLE_WEAPONS_FOR_PED`, `_GET_EQUIPPED_ITEM_KIT_DATA_FOR_OUTFIT_COLLECTION`, `_GET_GAME_MODE_CONFIG_HASHES`, `_GET_GARMENT_CATEGORY_AND_CONFLICTS`, `_GET_IDENTIFIERS_OF_KIT_ATTRIBUTE`, `_GET_INBOX_REWARDS`, `_GET_INCLUDED_ITEMS_OF_KIT`, `_GET_INVENTORY_ITEMS_OF_VEHICLE`, `_GET_KIT_PROPERTY_VALUES`, `_GET_LAST_COMPLETED_SORTED_LIST_OF_PHOTOS`, `_GET_MAX_AMMO_IN_CLIP_FOR_ITEM`, `_GET_MODEL_ITEMS`, `_GET_MODEL_ITEM_KEYS`, `_GET_MODIFICATIONS_OF_WEAPON_ITEM`, `_GET_MODIFIER_ITEM_KEYS`, `_GET_MODIFIER_KEYS_OF_OBJECT`, `_GET_MODIFIER_KEYS_OF_WEAPON`, `_GET_MODIFIER_TAGS`, `_GET_MOD_ITEMS_IN_SLOT_ON_VEHICLE`, `_GET_MOD_ITEMS_ON_VEHICLE`, `_GET_MOD_KIT_ITEMS`, `_GET_MOD_SLOTS_FOR_VEHICLE`, `_GET_POSSIBLE_PRESETS_FOR_VEHICLE`, `_GET_POSSIBLE_PRESETS_FOR_VEHICLE_ITEM`, `_GET_PREDEFINED_WEAPON_AMMO_ITEMS`, `_GET_RADAR_BLIPS_BY_CATEGORY`, `_GET_ROAD_SPAWN_SEARCH_RESULTS`, `_GET_ROLE_ITEMS_IN_INVENTORY`, `_GET_SHOP_TYPES_FOR_MOD_ITEM`, `_GET_SHOP_TYPES_FOR_VEHICLE_ITEM`, `_GET_SHOP_VEHICLE_PRESETS`, `_GET_VEHICLE_CHILD_MOD_ITEMS`, `_GET_VEHICLE_MODEL_SLOT_ITEMS`, `_INVENTORY_GET_INVENTORY_ITEM_COMPATIBLE_SLOTS`, `_INVENTORY_GET_INVENTORY_ITEM_FIT_SLOT`, `_QUERY_DATA_ITEM_GET_TAGS`, `_ROPE_GET_ENTITY_ROPES`, `_ROPE_GET_WORLD_ROPES`, `_SC_INBOX_ADD_CATEGORY_HASHES_TO_LIST`, `_SC_INBOX_RETRIEVE_MESSAGE_ITEMS`, `_STATUS_OF_LOAD_ALL_GALLERY_PHOTOS`, `_TALLY_GET_COLLECTABLES_IN_GROUP`, `_TRY_GET_LOCATION_MEDIA_INFO`, `_TRY_GET_MATCHING_DISPLAY_MEDIA`, `_TUTORIAL_GET_DATA`.
+
+Four more take the **array object itself in a one-cell `Any`**, now typed `Any*` (cell 1 each:
+the handler's qword load followed into the worker, `anyarr.py`): `_DOES_VEHICLE_MODEL_HAVE_ANY_TAG.tags`
+(`+0x213D1E0`: count `+0x08`, item size `+0x10`, items from `+0x28`, no null test, as batch 46's
+`_DOES_VEHICLE_MODEL_HAVE_ALL_TAGS`), `ITEMDATABASE_FILLOUT_ACQUIRE_COST.any1` (`+0x3E9EE30`: the
+items of `[cell]` from `+0x28` by the item size `+0x10`), `_ITEMDATABASE_GET_ITEM_SUBSETS.any1` and
+`_ITEMDATABASE_GET_ITEM_SUBSET_ENTRIES.any1` (`+0x3E9B500`/`+0x3E9B7A0`: null-tested, then the count
+`+0x08` and the element adder). A one-cell `Any` cannot hold an address a resource chose (the
+memory check refuses numbers pointing into memory in use), so these could only fault.
+
+Retyped on refused rows because the cell is read as an address (`Any` -> `Any*`):
+`_GET_POSSIBLE_PRESETS_FOR_VEHICLE_ITEM.any1` (count `+0x08`, size `+0x10` of the cell's object),
+`_GET_PREDEFINED_WEAPON_AMMO_ITEMS.any1` (the reuse shape at `+0x4AADF40`),
+`_TUTORIAL_GET_DATA.outData`, `_TRY_GET_LOCATION_MEDIA_INFO.outInfo` (stores through the cell).
+`_GET_MODIFIER_KEYS_OF_WEAPON` lost its `guid` layout (`in10`, batch 36): a refused native has none.
+
+Read and left: `_GET_PED_CRIMES_ENTRY` (the scan's hit reads a local of the worker, `+0x2081F90`
+`[rsp+0x80]`; the cell only gets a new array), `_REPORT_PED_CRIME_WITH_ID.any1` (an `Any*` struct:
+`+0x08` dword, `+0x0C` qword, `+0x3C` float, not an array), and `anyarr.py`'s other hits, which are
+registers reused for something else (`_CHECK_LOOT_TABLE_FOR_ENTITY`, `_START_NEW_SCRIPT_WITH_DELEGATE`,
+`_INVOKE_SCRIPT_THREAD_METHOD`, `_SYNC_GET_DATA_AS_OBJECT_OF_TYPE`, `_GET_ALL_ENTITIES_WITH_TAG`),
+task-token cells, or the out structs of the lead below.
+
+**`_GET_ELEMENTS_OF_OUTFIT.any1` -> `outElements:Any*`** (stays callable): cell 1 is loaded whole
+and handed to `+0x3EB2840`, which stores a new array into it first (`mov [rbp], rax` after
+`+0xAEB590`) and then fills that array. As an `Any` it was a number the game wrote to, which
+could only fault; as `Any*` the call layer gives it a buffer. The name is inferred from the
+native's name and the store, not proven by a script.
+
+**(b) The running-program lookup: not refused.** `+0x4F61F00` gives the id of the script thread
+whose scope the game is in and `+0x4F61F30` finds that thread (the framework uses both:
+`romevi-game` `script.rs`, `CURRENT_THREAD_ID`, `LOOKUP_THREAD`). Every native ROME VI runs, the
+framework's and every resource's, runs inside the framework's own script thread's scope
+(`script::within` checks the game switched to that thread before the body runs), so the lookup
+finds that thread and the missing null test is never reached. 62 natives make arrays with only
+this unchecked lookup (`sa-ponly.txt`) and 42 only store a new array into their cell
+(`sa-plain.txt`; `GET_PED_NEARBY_VEHICLES` and `GET_PED_NEARBY_PEDS` among them): all stay
+callable. What they leave in a buffer is a script array's address, nothing a resource can read.
+The kit natives refused for this lookup in "Kit listings" stay refused (they have other reasons).
+
+**Lead (not done): one-cell `Any` parameters the game uses as an address.** `anyarr.py` also
+shows out structs typed `Any` that the game writes through (`_SIMULATED_ROUTE_GET_COORD_AND_DIRECTION.outCoords`,
+`_TRY_GET_DATA_FOR_LOCATION.outData`, `_TRY_GET_LOCATION_DISPLAY_INFO.outInfo`, `_GET_SCRIPT_AREA_INFO.outInfo`,
+`_ITEMDATABASE_GET_ITEM_SHOP_COST.any2`, `_ITEMDATABASE_GET_ITEM_SHOP_OVERRIDE_INFO.any2`,
+`_GET_POSITION_ALONG_ROUTE.any3` with an aligned 16-byte store): a resource can only make them
+fault today; each becomes `Any*` once `verify_outs.py` has checked its accesses.
+
+**For the coordinator:** an `Any*` without a layout takes a text, and the text's bytes become the
+buffer's first cells. Any native that reads an address out of its buffer (not only the script
+array readers above) can be handed one made of ASCII bytes and the zero padding after them.
+Refusing strings for `Any*` parameters that are not text buffers would close the whole class.
+
+**`_CREATE_NEW_SCRIPTED_CONVERSATION_WITH_HASH`** (batch 47's lead, settled for safety): its
+maker `+0x2AA6350(manager, &convoRoot, &foundRoot, i1)` gives up when the manager holds 0x24 (36)
+conversations (`+0xB78`), else allocates one and hands cell 1 to `+0x2A96310`, which stores it at
+conversation `+0x198` beside the root (`+0x188`) and the found root (`+0x18C`). Its only reader
+is `+0x2A9AA80`, which gives a 32-bit value from the conversation's record (`+0x108`: `+0x4C`,
+then `+0x50`), else from its lines (`+0x34`/`+0x38` of each line's `+0xA8`), else cell 1; the
+value goes to `+0x8B2630`, which resolves it through a store lookup of type 0xEF (`+0x5086440`).
+The slot lookup `+0x182A1D0` the pool work named is reached through the conversation's update
+(`+0x2A935E0` -> `+0x2A939C0` -> `+0x182A190`) with the conversation's own `+0x210`, an index into
+a 13-entry table, not cell 1: no resource value reaches the slot. What cell 1 is (by its place, a
+default key the lines can override) is not proven: the name stays `i1`, the row stays callable.
+
 ## Pool handles
 
 Static reading of build 1.0.2.1 (the pool scan of 2026-12-20). Not yet confirmed in the game:

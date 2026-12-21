@@ -111,7 +111,8 @@ fn a_million_calls_use_the_memory_of_the_first_thousand() {
         .map(|p| match (p.written, p.kind) {
             ("Any" | "const char*" | "ScriptString", _) => json!(long),
             (_, romevi_natives::Kind::Pointer(_)) => json!(long),
-            (_, romevi_natives::Kind::Guid | romevi_natives::Kind::Vector) => Value::Null,
+            (_, romevi_natives::Kind::Guid) => Value::Null,
+            (_, romevi_natives::Kind::Vector) => json!({"x": 0.0, "y": 0.0, "z": 0.0}),
             _ => json!(0),
         })
         .collect();

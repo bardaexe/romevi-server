@@ -349,7 +349,13 @@ errors you may see:
   refused, among them the vehicle tag checks (`_DOES_VEHICLE_HAVE_ALL_TAGS`,
   `_DOES_VEHICLE_HAVE_ANY_TAG`), `_REMOVE_WEAPON_OBJECT_COMPONENTS`, the
   `_ENABLE_PED_CONVERSE_` area and volume lists and the texture dictionary requests that take a
-  list.
+  list. So are 61 natives that add to a list the caller already holds in the game's form, or
+  reuse it, instead of making a new one: the vehicle and weapon item listings
+  (`_GET_MOD_ITEMS_ON_VEHICLE`, `_GET_ALL_VEHICLE_TAGS`, `_GET_AMMO_TYPES_FOR_WEAPON_ITEM` and their
+  kin), `_GET_RADAR_BLIPS_BY_CATEGORY`, the rope lists, the photo and inbox lists and a few
+  others. Natives that only hand back a new list in that form (`GET_PED_NEARBY_VEHICLES`,
+  `GET_PED_NEARBY_PEDS`) still run, but what they leave is the game's own list, which a resource
+  cannot read.
 - **Some natives only ROME VI calls.** A native ROME VI itself needs, but which takes something
   a resource cannot give safely, is refused to resources only: a call from a server script or
   an in-game function fails with an error saying only ROME VI's framework calls it, while ROME

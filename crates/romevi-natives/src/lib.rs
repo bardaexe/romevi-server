@@ -55,6 +55,8 @@ pub mod pools;
 #[cfg(test)]
 mod pools_tests;
 mod prepare;
+#[cfg(test)]
+mod script_array_cell_tests;
 mod script_string;
 #[cfg(test)]
 mod script_string_tests;
