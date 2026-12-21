@@ -16,8 +16,8 @@
 title = "Wall off an arena so nobody outside sees in"
 lua = '''
 local walls = {
-    Occluder.CreateBox(Vector3(-990.0, -2650.0, 25.0), Vector3(100.0, 1.0, 12.0)),
-    Occluder.CreateBox(Vector3(-990.0, -2750.0, 25.0), Vector3(100.0, 1.0, 12.0)),
+    Occluder.CreateBox(Vector3(-990.0, -2680.0, 25.0), Vector3(40.0, 1.0, 12.0)),
+    Occluder.CreateBox(Vector3(-990.0, -2720.0, 25.0), Vector3(40.0, 1.0, 12.0)),
 }
 print('Arena walls:', #walls)
 '''
@@ -26,7 +26,8 @@ print('Arena walls:', #walls)
 title = "Check whether a value is an occluder"
 lua = '''
 local wall = Occluder.CreateBox(Vector3(-990.0, -2700.0, 20.0), Vector3(10.0, 0.5, 4.0))
-print(Occluder.Is(wall), Occluder.Is('wall'))
+print('A box:', Occluder.Is(wall))
+print('A word:', Occluder.Is('wall'))
 '''
 
 [["ref:function/Occluder.CreateBox"]]
@@ -43,7 +44,8 @@ print('Wall', wall.Id)
 title = "Find a box again by its id"
 lua = '''
 local wall = Occluder.CreateBox(Vector3(-990.0, -2700.0, 20.0), Vector3(10.0, 0.5, 4.0))
-print(Occluder.Get(wall.Id) == wall)
+local id = wall.Id
+print('Found again:', Occluder.Get(id) == wall)
 '''
 
 [["ref:function/Occluder.All"]]
@@ -58,7 +60,8 @@ end)
 title = "Print a box's id"
 lua = '''
 local wall = Occluder.CreateBox(Vector3(-990.0, -2700.0, 20.0), Vector3(10.0, 0.5, 4.0))
-print('Made box', wall.Id)
+local id = wall.Id
+print('Made box', id)
 '''
 
 [["ref:method/Occluder:Exists"]]
@@ -92,6 +95,7 @@ title = "Keep the objective's van shown through walls"
 lua = '''
 local van = Vehicle.Create('airbus', Vector3(-990.0, -2700.0, 20.0))
 van:SetAlwaysShown(true)
+print('The van is shown through walls')
 '''
 
 [["ref:method/Entity:IsAlwaysShown"]]
