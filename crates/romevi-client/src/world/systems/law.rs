@@ -114,3 +114,25 @@ pub(super) fn tick(game: &Game, features: &Features, now: Instant) {
         told[law.index()] = Some((on, now));
     }
 }
+
+/// Leaving the server for another (a switch): each system this game told off is told on
+/// again, as its "turned on again" path does, and nothing is told any more.
+pub(super) fn leave(game: &Game) {
+    let Ok(mut told) = TOLD.lock() else {
+        return;
+    };
+    for law in Law::ALL {
+        if matches!(told[law.index()], Some((false, _))) {
+            for (native, args) in calls(law, true) {
+                game.run(native, &args);
+            }
+        }
+        told[law.index()] = None;
+    }
+}
+
+/// Whether a system is told off for a server.
+pub(super) fn holds() -> bool {
+    TOLD.lock()
+        .is_ok_and(|told| told.iter().any(|told| matches!(told, Some((false, _)))))
+}

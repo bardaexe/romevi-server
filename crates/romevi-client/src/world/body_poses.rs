@@ -95,6 +95,26 @@ pub(crate) fn clear() {
     romevi_game::pose::target::set(HashMap::new());
 }
 
+/// Leaving the server for another (a switch): the pose hooks are turned off and the clips
+/// stopped, then what was kept is forgotten.
+pub(crate) fn leave(game: &Game) {
+    if let Ok(mut state) = STATE.lock()
+        && let Some(state) = state.as_mut()
+        && state.on
+    {
+        romevi_game::pose::enable(false);
+        show::stop_clips(game, &mut state.showing);
+    }
+    clear();
+}
+
+/// Whether the pose hooks are on for a server.
+pub(crate) fn holds() -> bool {
+    STATE
+        .lock()
+        .is_ok_and(|state| state.as_ref().is_some_and(|state| state.on))
+}
+
 /// How much of its player's pose a stand-in shows, `since` a hit was shown on it (none: no hit).
 pub(crate) fn weight(since: Option<Duration>) -> f32 {
     match since {

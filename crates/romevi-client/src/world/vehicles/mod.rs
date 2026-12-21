@@ -40,6 +40,7 @@ mod copies;
 mod craft;
 mod flight;
 mod follow;
+mod leave;
 mod lights;
 pub(crate) mod looks;
 mod looks_game;
@@ -65,6 +66,7 @@ mod tests;
 
 pub(crate) use body::{parked, state};
 pub(crate) use copies::{adopt, telemetry_entity};
+pub(crate) use leave::{holds, leave};
 pub(crate) use orders::{clear, moved, orders, reports, requests};
 pub(crate) use tick::tick;
 

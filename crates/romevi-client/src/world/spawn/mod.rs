@@ -19,6 +19,7 @@
 
 mod arrival;
 mod environment;
+mod leave;
 mod orders;
 mod police;
 mod tick;
@@ -30,5 +31,6 @@ mod tests;
 
 pub(crate) use arrival::{landed, placed};
 pub(crate) use environment::environment;
+pub(crate) use leave::{holds, leave};
 pub(crate) use orders::{answers, clear, held, orders};
 pub(crate) use tick::tick;

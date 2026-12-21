@@ -127,3 +127,30 @@ pub(super) fn tick(game: &Game, features: &Features, now: Instant) {
         checked.outcomes[index] = Some(outcome);
     }
 }
+
+/// Leaving the server for another (a switch): each part of the HUD this game hid is given
+/// back to the game, and nothing is checked any more.
+pub(super) fn leave(game: &Game) {
+    let Ok(mut checked) = CHECKED.lock() else {
+        return;
+    };
+    for (index, element) in Element::ALL.into_iter().enumerate() {
+        if checked.outcomes[index] == Some(Outcome::Done(State::Hidden)) {
+            // SAFETY: the switch's world stage runs on the game's main thread, inside the
+            // framework's script scope (`frame/schedule.rs`).
+            let outcome = unsafe { romevi_game::hud::apply(game.image(), element, State::Shown) };
+            tracing::info!("{}", line(element, Outcome::from(outcome)));
+        }
+        checked.outcomes[index] = None;
+    }
+    checked.at = None;
+}
+
+/// Whether a part of the HUD is hidden for a server.
+pub(super) fn holds() -> bool {
+    CHECKED.lock().is_ok_and(|checked| {
+        checked
+            .outcomes
+            .contains(&Some(Outcome::Done(State::Hidden)))
+    })
+}

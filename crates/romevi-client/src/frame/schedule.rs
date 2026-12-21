@@ -9,7 +9,7 @@ use crate::game::Game;
 use romevi_game::image::Image;
 use romevi_game::natives::Verified;
 
-use crate::platform::session::{SESSION, Session};
+use crate::platform::session::{self, Session};
 use crate::platform::settings;
 
 use super::free_roam::free_roam;
@@ -17,23 +17,22 @@ use super::free_roam::free_roam;
 /// Run every feature's per-frame step. `owner` is the framework's script thread, whose scope this
 /// runs in.
 pub fn tick(image: &Image, verified: Verified, owner: u32) {
-    let session = SESSION.get_or_init(Session::start);
-    // What this frame reads of the session, under one lock: every step sees the same session.
-    let view = session.frame_view();
-    // Not on the server (the join failed, or the server or the launcher was lost): the game
-    // closes rather than going on alone, and the launcher says why.
-    if let crate::platform::session::Status::Offline(reason) = &view.status {
-        crate::platform::fatal::offline(reason);
-    }
-    // Still not back on the server well after the reconnect window, with the session thread held
-    // up by a try: the game closes all the same.
-    if crate::net::reconnect::overdue(Instant::now()) {
-        crate::platform::fatal::offline(crate::net::reconnect::LOST);
-    }
-    crate::frame::clock::tick(image, &view);
     // SAFETY: called from `Owner::tick`, inside the owner's scope on the game's main thread;
     // `game` is dropped before this returns.
     let game = unsafe { Game::new(image) };
+    // A switch to another server first: while it leaves the old one, nothing else runs.
+    if !super::switch::tick(&game, owner) {
+        return;
+    }
+    // None only while a switch is between two sessions.
+    let Some(current) = session::current_or_start(Session::start) else {
+        return;
+    };
+    let session = &current;
+    // What this frame reads of the session, under one lock: every step sees the same session.
+    let view = session.frame_view();
+    close_when_lost(&view);
+    crate::frame::clock::tick(image, &view);
     let reading = crate::game::local::read(&game);
     let ride = reading.as_ref().and_then(|reading| reading.ride.as_ref());
     crate::prompts::ride(&game, ride);
@@ -87,6 +86,22 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
         crate::combat::blasts::tick(&game, me);
     });
     crate::frame::telemetry::frame(session, reading.as_ref());
+}
+
+/// Not on the server (the join failed, or the server or the launcher was lost): the game closes
+/// rather than going on alone, and the launcher says why. Still not back on the server well after
+/// the reconnect window, with the session thread held up by a try: the game closes all the same.
+/// A switch under way says it itself.
+fn close_when_lost(view: &crate::platform::session::FrameView) {
+    if super::switch::under_way() {
+        return;
+    }
+    if let crate::platform::session::Status::Offline(reason) = &view.status {
+        crate::platform::fatal::offline(reason);
+    }
+    if crate::net::reconnect::overdue(Instant::now()) {
+        crate::platform::fatal::offline(crate::net::reconnect::LOST);
+    }
 }
 
 /// Resources' interactions, menus and notices, then their apps in the game's own phone. `online`:

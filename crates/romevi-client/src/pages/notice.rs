@@ -68,8 +68,8 @@ pub(crate) fn panel(width: u32, height: u32) -> Panel {
 }
 
 /// The panel's picture, `width` x `height`, with `lines` centred on it (the first larger), white
-/// on the dimmed background. None when the system cannot draw text.
-pub(crate) fn paint(lines: &[String; 2], width: u32, height: u32) -> Option<Vec<u8>> {
+/// on a black background this opaque (`dim`). None when the system cannot draw text.
+fn paint_with(lines: &[String; 2], width: u32, height: u32, dim: f32) -> Option<Vec<u8>> {
     let lines: Vec<Line> = lines
         .iter()
         .zip(LINES)
@@ -81,7 +81,7 @@ pub(crate) fn paint(lines: &[String; 2], width: u32, height: u32) -> Option<Vec<
             weight,
         })
         .collect();
-    paint_lines(&lines, width, height, DIM)
+    paint_lines(&lines, width, height, dim)
 }
 
 /// A line of text on a picture: its band (the top and bottom, as shares of the picture's
@@ -236,6 +236,67 @@ pub(crate) fn hide() {
     *UNTIL.lock().unwrap_or_else(|e| e.into_inner()) = None;
 }
 
+/// The switch's cover over the whole frame (`crate::frame::switch`): fully opaque.
+const COVER_DIM: f32 = 1.0;
+
+/// The cover's words while a switch to another server is under way.
+static COVER: Mutex<Option<[String; 2]>> = Mutex::new(None);
+
+/// Cover the whole frame with `lines` (a switch to another server).
+pub(crate) fn cover(lines: [String; 2]) {
+    *COVER.lock().unwrap_or_else(|e| e.into_inner()) = Some(lines);
+}
+
+/// The switch is over: the cover goes.
+pub(crate) fn uncover() {
+    *COVER.lock().unwrap_or_else(|e| e.into_inner()) = None;
+}
+
+/// The cover's words, while it is up.
+pub(crate) fn covered() -> Option<[String; 2]> {
+    COVER.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
+/// What the framework shows as its notice now: its words, and whether it covers the whole frame
+/// (the switch's cover) or is the reconnect notice's panel.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Shown {
+    pub lines: [String; 2],
+    pub whole: bool,
+}
+
+/// The cover while it is up, else the reconnect notice at `now`.
+pub(crate) fn shown(now: Instant) -> Option<Shown> {
+    covered()
+        .map(|lines| Shown { lines, whole: true })
+        .or_else(|| {
+            notice(now).map(|lines| Shown {
+                lines,
+                whole: false,
+            })
+        })
+}
+
+/// Where `shown` goes on a `width` x `height` frame.
+pub(crate) fn place(shown: &Shown, width: u32, height: u32) -> Panel {
+    if shown.whole {
+        Panel {
+            x: 0,
+            y: 0,
+            width,
+            height,
+        }
+    } else {
+        panel(width, height)
+    }
+}
+
+/// `shown`'s picture, `width` x `height`: the cover opaque, the notice dimmed.
+pub(crate) fn paint_shown(shown: &Shown, width: u32, height: u32) -> Option<Vec<u8>> {
+    let dim = if shown.whole { COVER_DIM } else { DIM };
+    paint_with(&shown.lines, width, height, dim)
+}
+
 /// The notice's words at `now`, while the game is trying to get back on.
 pub(crate) fn notice(now: Instant) -> Option<[String; 2]> {
     let left = until()?.saturating_duration_since(now);
@@ -269,7 +330,7 @@ mod tests {
     fn the_text_is_white_over_a_dimmed_panel() {
         let lines = crate::pages::notice::lines(42);
         let (width, height) = (900, 180);
-        let pixels = paint(&lines, width, height).expect("the system draws text");
+        let pixels = paint_with(&lines, width, height, DIM).expect("the system draws text");
         assert_eq!(pixels.len(), (width * height * 4) as usize);
         // A corner is the background alone: black, partly see-through.
         let dim = (DIM * 255.0).round() as u8;

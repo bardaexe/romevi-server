@@ -1,0 +1,25 @@
+//! Leaving the server for another (a switch): the phone shows no server's apps any more.
+
+use romevi_session::phone::Setup;
+
+use super::{clear, tick, with};
+use crate::game::Game;
+
+/// Leaving the server for another (a switch): the resources' apps are taken off the phone now
+/// (the empty setup shown, as before a server's first), and the orders forgotten.
+pub(crate) fn leave(game: &Game) {
+    clear();
+    tick(game, false, None);
+}
+
+/// Whether the phone still shows a server's apps, or the game's store keeps a server's picture.
+pub(crate) fn holds() -> bool {
+    with(|state| {
+        state.pictures_given > 0
+            || !state.pictures.is_empty()
+            || state
+                .applied
+                .as_ref()
+                .is_some_and(|applied| *applied != Setup::default())
+    })
+}

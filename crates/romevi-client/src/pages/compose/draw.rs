@@ -49,8 +49,11 @@ pub fn drawn_lately() -> bool {
 pub unsafe fn present(present: *const Present) -> bool {
     let frame = FRAMES.fetch_add(1, Ordering::AcqRel) + 1;
     crate::pages::stats::presented();
-    // Nothing of the framework's over the join's loading screen.
-    if crate::platform::join::hides_ui() {
+    // The framework's notice, or the switch's cover over the whole frame (then nothing else).
+    let notice = crate::pages::notice::shown(std::time::Instant::now());
+    let covered = notice.as_ref().is_some_and(|shown| shown.whole);
+    // Nothing of the framework's over the join's loading screen, but a switch's cover.
+    if crate::platform::join::hides_ui() && !covered {
         return false;
     }
     if present.is_null() || BROKEN.load(Ordering::Acquire) {
@@ -61,11 +64,7 @@ pub unsafe fn present(present: *const Present) -> bool {
     let (Some(hand_over), false) = (present.keep, unusable(present)) else {
         return false;
     };
-    let picture = crate::pages::host::picture();
-    let notice = crate::pages::notice::notice(std::time::Instant::now());
-    let plates = crate::platform::plates::current();
-    let duis = crate::pages::dui::drawn(present.width, present.height);
-    let badge = crate::pages::voice_badge::current();
+    let (picture, plates, duis, badge) = shown_under(covered, present);
     let nothing = picture.is_none() && notice.is_none() && duis.is_empty() && plates.is_empty();
     if nothing && badge.is_none() {
         return false;
@@ -225,19 +224,19 @@ impl Compose {
         list: &ID3D12GraphicsCommandList,
         target: &ID3D12Resource,
         present: &Present,
-        lines: [String; 2],
+        shown: crate::pages::notice::Shown,
         keep: &dyn Fn(*mut c_void),
     ) -> windows::core::Result<bool> {
-        let panel = crate::pages::notice::panel(present.width, present.height);
+        let panel = crate::pages::notice::place(&shown, present.width, present.height);
         if panel.width == 0 || panel.height == 0 {
             return Ok(false);
         }
         let current = self
             .notice
             .as_ref()
-            .is_some_and(|(_, words, made)| *words == lines && *made == panel);
+            .is_some_and(|(_, drawn, made)| *drawn == shown && *made == panel);
         if !current {
-            let Some(pixels) = crate::pages::notice::paint(&lines, panel.width, panel.height)
+            let Some(pixels) = crate::pages::notice::paint_shown(&shown, panel.width, panel.height)
             else {
                 static TOLD: std::sync::atomic::AtomicBool =
                     std::sync::atomic::AtomicBool::new(false);
@@ -269,7 +268,7 @@ impl Compose {
             let Some(texture) = texture else {
                 return Ok(false);
             };
-            self.notice = Some((texture, lines, panel));
+            self.notice = Some((texture, shown, panel));
         }
         let Some(resource) = self.notice.as_ref().map(|(t, _, _)| t.resource.clone()) else {
             return Ok(false);
@@ -340,6 +339,28 @@ impl Compose {
 
 /// Whether the runtime's `present` is one this cannot draw with: its size or version unknown,
 /// an object missing, or a frame of no size.
+/// What is drawn this frame besides the notice: the pages' picture, the plates, the pages in the
+/// world and the voice's sign; nothing under a switch's cover.
+fn shown_under(
+    covered: bool,
+    present: &Present,
+) -> (
+    Option<&'static romevi_nui::shm::Shared>,
+    Vec<crate::platform::plates::Plate>,
+    Vec<crate::pages::dui::Drawn>,
+    Option<crate::pages::voice_badge::Badge>,
+) {
+    if covered {
+        return (None, Vec::new(), Vec::new(), None);
+    }
+    (
+        crate::pages::host::picture(),
+        crate::platform::plates::current(),
+        crate::pages::dui::drawn(present.width, present.height),
+        crate::pages::voice_badge::current(),
+    )
+}
+
 fn unusable(present: &Present) -> bool {
     (present.size as usize) < std::mem::size_of::<Present>()
         || present.version != VERSION

@@ -129,6 +129,17 @@ fn remove_all(game: &Game, previews: &mut Previews) {
     remove(game, making);
 }
 
+/// Whether a preview person is shown or under way.
+pub(super) fn holds() -> bool {
+    let previews = PREVIEWS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    previews.current.is_some()
+        || previews.making.is_some()
+        || previews.changing.is_some()
+        || previews.waiting.is_some()
+}
+
 /// Once a frame, on the main thread.
 pub(super) fn tick(game: &Game, in_world: bool, now: Instant) {
     let mut previews = PREVIEWS

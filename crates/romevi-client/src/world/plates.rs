@@ -119,7 +119,7 @@ pub(crate) fn tick(
         .is_none_or(|at| now.saturating_duration_since(at) >= NAMES_EVERY)
     {
         state.names_read = Some(now);
-        if let Some(roster) = crate::platform::session::session().and_then(|s| s.roster()) {
+        if let Some(roster) = crate::platform::session::current().and_then(|s| s.roster()) {
             state.names = roster.players.into_iter().map(|p| (p.id, p.name)).collect();
         }
     }

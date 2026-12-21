@@ -1,0 +1,170 @@
+//! The single list the switch walks: every part of the framework that holds something of a
+//! server, in the order the world is cleared for a reconnect (`crate::world::clear`), then the
+//! rest. Each part puts the game back and forgets (`leave`), and says whether anything of a
+//! server is still held (`holds`, for the census and the tests).
+
+use crate::game::Game;
+use crate::world;
+
+/// One part of the framework that holds something of a server.
+pub(crate) struct Part {
+    pub(crate) name: &'static str,
+    /// Put the game back and forget. Runs on the frame, inside the script thread.
+    pub(crate) leave: fn(&Game),
+    /// Whether anything of a server is still held.
+    pub(crate) holds: fn() -> bool,
+}
+
+/// Parts that hold nothing of their own once their leave ran: their state lasts a frame, or
+/// the game keeps nothing the framework could read back.
+fn nothing_kept() -> bool {
+    false
+}
+
+/// The parts, in the order their leave runs.
+pub(crate) const PARTS: &[Part] = &[
+    Part {
+        name: "spawn",
+        leave: world::spawn::leave,
+        holds: world::spawn::holds,
+    },
+    Part {
+        name: "look",
+        leave: world::look::leave,
+        holds: world::look::holds,
+    },
+    Part {
+        name: "others",
+        leave: world::others::leave,
+        holds: world::others::holds,
+    },
+    Part {
+        name: "combat",
+        leave: crate::combat::leave::leave,
+        holds: crate::combat::leave::holds,
+    },
+    Part {
+        name: "vehicles",
+        leave: world::vehicles::leave,
+        holds: world::vehicles::holds,
+    },
+    Part {
+        name: "marks",
+        leave: world::marks::leave,
+        holds: world::marks::holds,
+    },
+    Part {
+        name: "peds",
+        leave: world::peds::leave,
+        holds: world::peds::holds,
+    },
+    Part {
+        name: "objects",
+        leave: world::objects::leave,
+        holds: world::objects::holds,
+    },
+    Part {
+        name: "streets",
+        leave: |_| world::streets::leave(),
+        holds: world::streets::holds,
+    },
+    // The game's own UI resources opened: its clear and a closing tick are its undo. Its state
+    // is behind GPL code this switch does not change, so nothing is read back.
+    Part {
+        name: "gameui",
+        leave: |game| {
+            crate::gameui::clear();
+            crate::gameui::tick(game, false, false, None);
+        },
+        holds: nothing_kept,
+    },
+    Part {
+        name: "places",
+        leave: world::places::leave,
+        holds: world::places::held,
+    },
+    Part {
+        name: "systems",
+        leave: world::systems::leave,
+        holds: world::systems::holds,
+    },
+    Part {
+        name: "phone",
+        leave: world::phone::leave,
+        holds: world::phone::holds,
+    },
+    Part {
+        name: "animations",
+        leave: |_| world::animations::clear(),
+        holds: world::animations::holds,
+    },
+    Part {
+        name: "interiors",
+        leave: world::interiors::leave,
+        holds: world::interiors::holds,
+    },
+    Part {
+        name: "body poses",
+        leave: world::body_poses::leave,
+        holds: world::body_poses::holds,
+    },
+    Part {
+        name: "attachments",
+        leave: |_| world::attachments::clear(),
+        holds: world::attachments::holds,
+    },
+    // Read by the parts above to undo: forgotten last.
+    Part {
+        name: "world settings",
+        leave: |_| {
+            crate::platform::shared_world::clear();
+            crate::platform::features::clear();
+        },
+        holds: || {
+            crate::platform::features::current().is_some()
+                || crate::platform::shared_world::current().is_some()
+        },
+    },
+    Part {
+        name: "player",
+        leave: super::player::leave,
+        holds: nothing_kept,
+    },
+    Part {
+        name: "screen",
+        leave: super::player::screen,
+        holds: nothing_kept,
+    },
+    // What the session's thread ran (telemetry, voice, prompts, plates, the radio, the
+    // recorder): its teardown ends them when the old session leaves.
+    Part {
+        name: "session",
+        leave: |_| {},
+        holds: || crate::platform::session::current().is_some(),
+    },
+    Part {
+        name: "resources",
+        leave: |_| {},
+        holds: || crate::ingame::scripts::running() || crate::pages::dui::any(),
+    },
+    Part {
+        name: "registry",
+        leave: |_| {},
+        holds: world::registry::any,
+    },
+    // A streamed file stays given until the game ends: a switch after one restarts.
+    Part {
+        name: "assets",
+        leave: |_| {},
+        holds: crate::assets::gave_anything,
+    },
+];
+
+/// The parts that still hold something of a server, by name.
+pub(crate) fn holding() -> Vec<&'static str> {
+    PARTS
+        .iter()
+        .filter(|part| (part.holds)())
+        .map(|part| part.name)
+        .collect()
+}

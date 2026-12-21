@@ -210,6 +210,11 @@ impl Blips {
         }
     }
 
+    /// Whether a blip is given, or one waits to be removed from the game.
+    pub(crate) fn held(&self) -> bool {
+        !self.blips.is_empty() || !self.doomed.is_empty()
+    }
+
     /// How many blips this game was given, and how many the game has.
     #[cfg(test)]
     pub(crate) fn counts(&self) -> (usize, usize) {

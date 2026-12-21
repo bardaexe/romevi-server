@@ -36,6 +36,25 @@ pub(crate) fn tick(game: &Game, in_world: bool) {
     dress::step(game);
 }
 
+/// Leaving the server for another (a switch): the player is the story character again, the
+/// preview people go, the styles brought in are given back and the dresser's work dropped,
+/// then the orders are forgotten.
+pub(crate) fn leave(game: &Game) {
+    let now = Instant::now();
+    own::leave(game, now);
+    preview::tick(game, false, now);
+    every_style::clear();
+    every_style::step(game);
+    dress::clear();
+    orders::clear();
+}
+
+/// Whether anything of a server's looks is still in the game: the player's made person, a
+/// preview, or a style brought into the game's store.
+pub(crate) fn holds() -> bool {
+    own::holds() || preview::holds() || !romevi_game::every_style::store::people().is_empty()
+}
+
 /// Dress `ped` in `wanted`'s pieces, in their colours.
 fn dress_in(ped: u128, wanted: &Wanted, source: Source) {
     every_style::dress(ped, wanted.model, &wanted.pieces, source);

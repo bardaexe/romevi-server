@@ -103,6 +103,18 @@ impl Rule {
         }
     }
 
+    /// The hold armed again for a switch to another server, at `now`: the switch's cover is up
+    /// and the game has nothing more to ask, so the wait for the story, the look and the spawn
+    /// starts at once, with the same limit.
+    pub(crate) const fn for_switch(now: Instant) -> Self {
+        Self {
+            stage: Stage::Loading,
+            observed: true,
+            seen_up: true,
+            asked_at: Some(now),
+        }
+    }
+
     pub(crate) fn stage(&self) -> Stage {
         self.stage
     }
@@ -321,5 +333,30 @@ mod tests {
             Step::Release { .. }
         ));
         assert_eq!(rule.asked_at(), Some(start));
+    }
+
+    #[test]
+    fn a_switch_waits_for_the_spawn_from_the_moment_it_is_armed() {
+        let start = Instant::now();
+        let mut rule = Rule::for_switch(start);
+        assert_eq!(rule.asked_at(), Some(start));
+        let not_landed = Facts {
+            spawn_landed: false,
+            ..ready()
+        };
+        assert_eq!(rule.step(not_landed, start), Step::Wait);
+        let at = start + Duration::from_secs(2);
+        assert_eq!(
+            rule.step(ready(), at),
+            Step::Release {
+                waited: Duration::from_secs(2)
+            }
+        );
+        assert_eq!(rule.stage(), Stage::Shown);
+        let mut late = Rule::for_switch(start);
+        assert!(matches!(
+            late.step(not_landed, start + JOIN_HOLD_LIMIT),
+            Step::ReleaseLate { .. }
+        ));
     }
 }

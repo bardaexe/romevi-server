@@ -1,0 +1,39 @@
+//! Leaving the server for another (a switch): what the server's spawns and world settings did
+//! to the game is put back as the game had it, and the spawn's state starts over, so the next
+//! server's first spawn is a join's.
+
+use serde_json::{Value, json};
+
+use crate::game::{Game, NamedNative, native};
+
+use super::{arrival, police, travel};
+
+/// The world settings given back: the clock runs on its own again, and the weather the server
+/// set is let go. Whether the game then returns to its own weather needs checking in the game
+/// (the switch's probe P6).
+pub(super) fn settings_back() -> Vec<(&'static NamedNative, Vec<Value>)> {
+    vec![
+        (native!("PAUSE_CLOCK"), vec![json!(false), json!(false)]),
+        (native!("CLEAR_OVERRIDE_WEATHER"), Vec::new()),
+        (native!("CLEAR_WEATHER_TYPE_PERSIST"), Vec::new()),
+    ]
+}
+
+/// A trip under way ends where the player is (unfrozen, the focus cleared), the game's own
+/// most wanted level is given back, the world settings are let go, the arrival's fade lifted,
+/// and the orders and the arrival forgotten.
+pub(crate) fn leave(game: &Game) {
+    travel::tick(game, false);
+    police::wanted(game, true);
+    for (native, args) in settings_back() {
+        game.run(native, &args);
+    }
+    arrival::fade_in(game);
+    super::orders::clear();
+    arrival::reset();
+}
+
+/// Whether a trip, the arrival's fade or the forced wanted level of a server is still on.
+pub(crate) fn holds() -> bool {
+    travel::going() || arrival::faded() || police::forced()
+}

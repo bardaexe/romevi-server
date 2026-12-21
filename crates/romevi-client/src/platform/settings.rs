@@ -251,6 +251,15 @@ pub fn proximity_voice() -> bool {
 /// The switch that turns voice on at the game's start.
 pub const PROXIMITY_VOICE: &str = "ROMEVI_PROXIMITY_VOICE";
 
+/// Whether the player turned on switching servers in place (the launcher's developer setting
+/// "Switch servers in place", `ROMEVI_SWITCH_IN_PLACE=1`); off, every switch restarts the game.
+pub fn switch_in_place() -> bool {
+    switch(SWITCH_IN_PLACE)
+}
+
+/// The developer switch for switching servers in place.
+pub const SWITCH_IN_PLACE: &str = "ROMEVI_SWITCH_IN_PLACE";
+
 /// Whether the page host keeps strict handle checks: the player's switch, on unless it says `0`.
 pub fn pages_strict_handles() -> bool {
     std::env::var(PAGES_STRICT_HANDLES).as_deref() != Ok("0")

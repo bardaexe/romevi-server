@@ -1,0 +1,28 @@
+//! Leaving the server for another (a switch): every stand-in goes (its ped and its private
+//! car), and what resources said of the other players is forgotten.
+
+use crate::game::Game;
+
+use super::stand_in::{STAND_INS, publish, remove};
+
+/// Remove every stand-in and forget the looks and the passing through.
+pub(crate) fn leave(game: &Game) {
+    super::look::clear();
+    super::pass_through::clear();
+    let Ok(mut stand_ins) = STAND_INS.lock() else {
+        return;
+    };
+    for (_, stand_in) in std::mem::take(&mut stand_ins.list) {
+        remove(game, stand_in);
+    }
+    stand_ins.made.clear();
+    publish(&stand_ins);
+}
+
+/// Whether a stand-in or a look of another player is still here.
+pub(crate) fn holds() -> bool {
+    STAND_INS
+        .lock()
+        .is_ok_and(|stand_ins| !stand_ins.list.is_empty())
+        || !super::look::looks().is_empty()
+}

@@ -5,7 +5,7 @@
 //! and entities near it, whether the game is in the server's world, and the session's status.
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, LockResult, Mutex, MutexGuard, OnceLock};
+use std::sync::{Arc, LockResult, Mutex, MutexGuard};
 use std::time::Instant;
 
 use romevi_session::entity::Shared;
@@ -68,6 +68,8 @@ pub(crate) struct FrameView {
 pub struct Session {
     pub(crate) state: Arc<Mutex<State>>,
     pub(crate) stop: Arc<AtomicBool>,
+    /// The session's thread has ended: everything it ran is finished and its lease given back.
+    pub(crate) ended: Arc<AtomicBool>,
 }
 
 impl Session {
@@ -209,6 +211,16 @@ impl Session {
         self.stop.store(true, Ordering::Relaxed);
     }
 
+    /// Whether the session's thread has ended (it left, or never got on).
+    pub(crate) fn has_ended(&self) -> bool {
+        self.ended.load(Ordering::Acquire)
+    }
+
+    /// The session's thread ends now: its last step.
+    pub(crate) fn set_ended(&self) {
+        self.ended.store(true, Ordering::Release);
+    }
+
     /// The game is ending itself: send the server `notice` (once, if the connection allows),
     /// then leave as [`Session::leave`] does. The session goes offline with the notice's
     /// reason.
@@ -262,12 +274,63 @@ fn online(status: &Status) -> Option<PlayerId> {
     }
 }
 
-/// The session starts with the first tick: the player is in the world by then.
-pub(crate) static SESSION: OnceLock<Session> = OnceLock::new();
+/// The session and its number in this game run. The first starts with the first tick (the
+/// player is in the world by then); a switch to another server puts a new one in its place.
+struct Held {
+    generation: u64,
+    session: Session,
+}
+
+/// The session now, none before the first tick and while a switch is between two.
+static SESSION: Mutex<Option<Held>> = Mutex::new(None);
+
+fn held() -> MutexGuard<'static, Option<Held>> {
+    SESSION.lock().unwrap_or_else(|e| e.into_inner())
+}
 
 /// The running session, if the game got far enough to start one.
-pub fn session() -> Option<&'static Session> {
-    SESSION.get()
+pub fn current() -> Option<Session> {
+    held().as_ref().map(|held| held.session.clone())
+}
+
+/// The running session, or one started with `start` when there is none and none was ever
+/// started (the first tick). After a switch took the old one away, none starts here: the
+/// switch starts the next ([`replace`]).
+pub(crate) fn current_or_start(start: impl FnOnce() -> Session) -> Option<Session> {
+    let mut held = held();
+    if held.is_none() && GENERATION.load(Ordering::Acquire) == 0 {
+        GENERATION.store(1, Ordering::Release);
+        *held = Some(Held {
+            generation: 1,
+            session: start(),
+        });
+    }
+    held.as_ref().map(|held| held.session.clone())
+}
+
+/// The number of the session now: 1 for the first, one more for each switch.
+pub(crate) fn generation() -> u64 {
+    held().as_ref().map_or(0, |held| held.generation)
+}
+
+/// The last generation given, so a session between two keeps counting.
+static GENERATION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Take the session away (a switch leaves its server): from now on no reader sees it. The
+/// caller stops it.
+pub(crate) fn take() -> Option<Session> {
+    held().take().map(|held| held.session)
+}
+
+/// Put `session` in place as the next generation (a switch joins the next server); its number.
+pub(crate) fn replace(session: Session) -> u64 {
+    let mut held = held();
+    let generation = GENERATION.fetch_add(1, Ordering::AcqRel) + 1;
+    *held = Some(Held {
+        generation,
+        session,
+    });
+    generation
 }
 
 #[cfg(test)]
@@ -288,6 +351,31 @@ pub(crate) mod tests {
         let before = LOCKS.with(Cell::get);
         read();
         LOCKS.with(Cell::get) - before
+    }
+
+    #[test]
+    fn a_switch_swaps_the_session_and_readers_see_only_the_new_one() {
+        // The holder is the game run's: this test alone fills it.
+        let first = Session::default();
+        let started = current_or_start(|| first.clone()).expect("the first starts");
+        assert!(Arc::ptr_eq(&started.state, &first.state));
+        let before = generation();
+        // The switch takes the old one away: no reader sees it from then on, and none starts.
+        let old = take().expect("the old one");
+        assert!(Arc::ptr_eq(&old.state, &first.state));
+        assert!(current().is_none());
+        assert!(current_or_start(Session::default).is_none());
+        // The old thread ends before the new session is put in place.
+        old.leave();
+        old.set_ended();
+        assert!(old.has_ended());
+        let next = Session::default();
+        let swapped = replace(next.clone());
+        assert_eq!(swapped, before + 1);
+        assert_eq!(generation(), swapped);
+        let now = current().expect("the new one");
+        assert!(Arc::ptr_eq(&now.state, &next.state));
+        assert!(!now.has_ended());
     }
 
     /// This game's milliseconds the views arrive at, and the time the frames read them at.

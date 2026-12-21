@@ -14,6 +14,14 @@ mod shared;
 
 pub use give::{tick, waiting};
 
+/// Whether a server's streamed file was given to the game in this game run: the game keeps it
+/// until it ends (a switch then restarts the game).
+pub(crate) fn gave_anything() -> bool {
+    shared::lock()
+        .as_ref()
+        .is_some_and(|shared| shared.routes.given() > 0)
+}
+
 use fetch::{Consent, Fetched, Fetcher, Work};
 use romevi_link::Connection;
 use romevi_link::asset_cache::AssetCache;

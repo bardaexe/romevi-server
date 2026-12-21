@@ -77,7 +77,7 @@ fn advance(game: &Game, me: Option<PlayerId>, shown: bool, entities: &[entity::S
 }
 
 /// Every copy goes: the session ended, or the player is not in the server's world.
-fn drop_copies(game: &Game, peds: &mut Peds) {
+pub(super) fn drop_copies(game: &Game, peds: &mut Peds) {
     for (_, copy) in std::mem::take(&mut peds.copies) {
         if let Some(guid) = copy.body.live() {
             game.delete(guid);

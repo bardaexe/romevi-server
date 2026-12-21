@@ -39,6 +39,7 @@ mod categories;
 mod fog;
 mod grid;
 mod holds;
+mod leave;
 mod own;
 mod tick;
 
@@ -46,4 +47,5 @@ mod tick;
 mod tests;
 
 pub(crate) use holds::holds;
+pub(crate) use leave::{held, leave};
 pub(crate) use tick::{clear, received, tick};

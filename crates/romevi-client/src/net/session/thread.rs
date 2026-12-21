@@ -5,8 +5,8 @@
 //! when the connection drops.
 
 use std::net::{SocketAddr, ToSocketAddrs};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use romevi_link::Connection;
@@ -61,24 +61,26 @@ impl Session {
                 };
                 tracing::info!("offline: {reason}");
                 worker.set_status(Status::Offline(reason));
+                worker.set_ended();
             });
         if spawned.is_err() {
             session.set_status(Status::Offline("The session could not start.".into()));
+            session.set_ended();
         }
         session
     }
 
     pub(super) fn run(&self) -> Result<(), String> {
         let link = Link::from_env().map_err(|_| launcher::REQUIRED.to_string())?;
-        let server = settings::server()
+        let server = crate::platform::target::server()
             .ok_or_else(|| "No server was chosen in the launcher.".to_string())?;
         let address = resolve(&server)
             .ok_or_else(|| format!("The server address {server} could not be found."))?;
 
         let launcher_lost = self.keep_launcher(&link)?;
 
-        // Requests to the launcher are numbered, and the numbers only go up.
-        let counter = Arc::new(std::sync::atomic::AtomicU64::new(0));
+        // Requests to the launcher are numbered, and the numbers only go up for the game run.
+        let counter = launcher::counter();
         let mut seat = Seat {
             link: link.clone(),
             counter: counter.clone(),
@@ -132,9 +134,15 @@ impl Session {
     }
 
     /// The launcher has to stay with the game: lose it, and the game goes offline. Its presence
-    /// is pinged every [`PING_EVERY`] on a thread of its own; what it gives says the launcher
-    /// was lost.
+    /// is pinged every [`PING_EVERY`] on a thread of its own, for the whole game run (a switch
+    /// to another server keeps it: the launcher takes a closed presence for a game that is
+    /// gone); what it gives says the launcher was lost.
     fn keep_launcher(&self, link: &Link) -> Result<Arc<AtomicBool>, String> {
+        static PRESENCE: Mutex<Option<Arc<AtomicBool>>> = Mutex::new(None);
+        let mut kept = PRESENCE.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(lost) = kept.as_ref() {
+            return Ok(lost.clone());
+        }
         let mut presence = link
             .presence()
             .map_err(|_| launcher::REQUIRED.to_string())?;
@@ -143,11 +151,11 @@ impl Session {
             .map_err(|_| launcher::REQUIRED.to_string())?;
         let launcher_lost = Arc::new(AtomicBool::new(false));
         {
-            let (lost, stop) = (launcher_lost.clone(), self.stop.clone());
+            let lost = launcher_lost.clone();
             std::thread::Builder::new()
                 .name("romevi-launcher".into())
                 .spawn(move || {
-                    while !stop.load(Ordering::Relaxed) {
+                    loop {
                         std::thread::sleep(PING_EVERY);
                         if presence.ping(None).is_err() {
                             lost.store(true, Ordering::Relaxed);
@@ -157,6 +165,7 @@ impl Session {
                 })
                 .map_err(|_| "The session could not start.".to_string())?;
         }
+        *kept = Some(launcher_lost.clone());
         Ok(launcher_lost)
     }
 

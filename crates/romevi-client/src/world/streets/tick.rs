@@ -93,7 +93,7 @@ fn advance(
 
 /// The streets are this game's own again: everything kept goes, the orders not taken yet too
 /// when the session ended.
-fn reset(streets: &mut Streets) {
+pub(super) fn reset(streets: &mut Streets) {
     let orders = std::mem::take(&mut streets.orders);
     *streets = Streets {
         orders: if streets.reset {

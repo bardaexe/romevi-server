@@ -438,6 +438,33 @@ fn keep(game: &Game, own: &mut Own, now: Instant) {
     }
 }
 
+/// Leaving the server for another (a switch): a look under way is given up (a person being made
+/// or dressed is deleted), and the player is the story character again.
+pub(super) fn leave(game: &Game, now: Instant) {
+    let mut own = OWN
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let player = game.ped().as_ref().and_then(guid);
+    let under_way = match std::mem::replace(&mut own.stage, Stage::Idle) {
+        Stage::Making(_, body) => body.live(),
+        Stage::Dressing(_, ped) => Some(ped),
+        _ => None,
+    };
+    if let Some(ped) = under_way.filter(|ped| Some(*ped) != player) {
+        game.delete(ped);
+    }
+    back_to_story(game, &mut own, now);
+    (own.made, own.story, own.kept) = (None, None, None);
+}
+
+/// Whether a look of a server is still on the player, or one is being made.
+pub(super) fn holds() -> bool {
+    let own = OWN
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    own.made.is_some() || !matches!(own.stage, Stage::Idle)
+}
+
 /// Whether the player's own look is being made (waiting to start, its ped made or dressed).
 pub(crate) fn busy() -> bool {
     let own = OWN

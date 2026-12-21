@@ -1,0 +1,49 @@
+//! The hold armed again for a switch to another server: the switch's cover is the screen, and the
+//! release lowers the cover.
+
+use std::time::{Duration, Instant};
+
+use super::rule::{Rule, Stage};
+use super::{Hold, after};
+use crate::game::Game;
+
+/// A switch to another server joins at `now`, under its cover: the hold waits again for the
+/// story, the look and the new server's spawn, and lowers the cover then.
+pub(crate) fn arm_for_switch(now: Instant) {
+    *super::hold() = Hold {
+        rule: Rule::for_switch(now),
+        awaited: None,
+        look_done: None,
+        placed: None,
+        landed: None,
+        switching: true,
+    };
+}
+
+/// Whether the hold is done: the screen (or a switch's cover) came down.
+pub(crate) fn released() -> bool {
+    super::hold().rule.stage() == Stage::Shown
+}
+
+/// The cover comes down (`crate::frame::switch`): one line in the log, a warning when `missing`
+/// was still awaited at the limit.
+pub(super) fn lowered(
+    game: &Game,
+    hold: &Hold,
+    waited: Duration,
+    missing: Option<&[&'static str]>,
+) {
+    crate::frame::switch::lower(game);
+    let asked = hold.rule.asked_at();
+    let summary = format!(
+        "switch: the cover comes down {:.1} s after the join (look {}, spawn {}, landing {})",
+        waited.as_secs_f32(),
+        after(asked, hold.look_done),
+        after(asked, hold.placed),
+        after(asked, hold.landed),
+    );
+    match missing {
+        None => tracing::info!("{summary}"),
+        Some(missing) => tracing::warn!("{summary}: still waiting for {}", missing.join(", ")),
+    }
+}

@@ -150,6 +150,11 @@ impl Markers {
         }
     }
 
+    /// Whether a marker is given, or one waits to be removed from the game.
+    pub(crate) fn held(&self) -> bool {
+        !self.given.is_empty() || !self.doomed.is_empty()
+    }
+
     /// How many markers this game was given, and how many the game draws.
     #[cfg(test)]
     pub(crate) fn counts(&self) -> (usize, usize) {
