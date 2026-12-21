@@ -94,19 +94,41 @@ impl<'a> Rays<'a> {
 
     /// Whether the segment is clear; none when the budget is spent.
     pub(crate) fn clear(&mut self, from: [f32; 3], to: [f32; 3]) -> Option<bool> {
+        self.spend()?;
+        Some(!self.scene.blocked(self.bucket, from, to))
+    }
+
+    /// One ray off the budget; none when it is spent.
+    fn spend(&mut self) -> Option<()> {
         if let Some(left) = self.left.as_mut() {
             *left = left.checked_sub(1)?;
         }
         self.spent += 1;
-        Some(!self.scene.blocked(self.bucket, from, to))
+        Some(())
     }
 
     /// Whether any segment from one of `from` to one of `to` is clear; none when the budget
     /// ran out before an answer.
     pub(crate) fn any_clear(&mut self, from: &[[f32; 3]], to: &[[f32; 3]]) -> Option<bool> {
+        self.any(from, to, false)
+    }
+
+    /// The same for the rays round a pair: the map's part is tested between the points snapped
+    /// to their cells, through the shared cache ([`super::cells`]).
+    pub(crate) fn any_clear_around(&mut self, from: &[[f32; 3]], to: &[[f32; 3]]) -> Option<bool> {
+        self.any(from, to, true)
+    }
+
+    fn any(&mut self, from: &[[f32; 3]], to: &[[f32; 3]], around: bool) -> Option<bool> {
         for start in from {
             for end in to {
-                if self.clear(*start, *end)? {
+                self.spend()?;
+                let blocked = if around {
+                    self.scene.blocked_around(self.bucket, *start, *end)
+                } else {
+                    self.scene.blocked(self.bucket, *start, *end)
+                };
+                if !blocked {
                     return Some(true);
                 }
             }
@@ -130,7 +152,7 @@ pub(crate) fn by_rays(
     }
     let from = eye.around(target.at, margin);
     let to = target.around(point, margin);
-    if rays.any_clear(&from, &to)? {
+    if rays.any_clear_around(&from, &to)? {
         return Some(Reason::ClearAround);
     }
     let eye_then = ahead(point, eye.velocity, lookahead);

@@ -15,8 +15,9 @@ has the data.
 
 What blocks sight are **boxes**: the ones your `server.cfg` and console put up
 ([`occluder`](ref:command/occluder)), and those your resources make
-([`Occluder`](ref:class/Occluder)). Where there is no box, everything in range is sent, as
-before. Nothing that moves or breaks blocks sight.
+([`Occluder`](ref:class/Occluder)), and the **occlusion map**: the game world's hills, walls,
+floors and roofs, baked from the game (below). Where neither blocks, everything in range is
+sent, as before. Nothing that moves or breaks blocks sight.
 
 ## On doubt, the server shows
 
@@ -60,7 +61,37 @@ now; a later version sends them only with the view.
 | [`set visibility_rays n`](ref:setting/visibility_rays) | The most sight checks one view may cost, 50 to 5000 | 600 |
 | [`set hit_cover off\|log\|refuse`](ref:setting/hit_cover) | What a hit through a wall gets (below) | log |
 
-Each can be changed on the console while the server runs.
+Each can be changed on the console while the server runs. The map's settings are read when the
+server starts:
+
+| Command | What it does | Default |
+| --- | --- | --- |
+| [`set occlusion_map file`](ref:setting/occlusion_map) | Your own baked map, beside `server.cfg` unless the path says otherwise | `occlusion.rvo` |
+| [`set occlusion_published on\|off`](ref:setting/occlusion_published) | Without a map of your own, take the one ROME VI publishes | on |
+| [`set visibility_cache_mb n`](ref:setting/visibility_cache_mb) | Room for the map's shared cache of sight checks, 0 to 1024 MB (0: none) | 64 |
+
+## The occlusion map
+
+Boxes are walls you place. The occlusion map is the whole game world's: per 2 m column the
+lowest ground (below it is solid), and per 2 m cell which of its faces a wall, a floor or a roof
+closes. A player behind a hill, inside a building or under a bridge deck is hidden from those who
+cannot see them without you placing a box. It is only heights and closed faces, never a game
+file.
+
+- **The published map.** ROME VI publishes a baked map on the portal. A server with a license
+  takes it when it starts and has no map of its own (`occlusion_published on`): it checks what
+  the portal says of it (the format this server reads, the game build it was baked from), then
+  the file against its SHA-256, keeps it in `db/occlusion-published.rvo` and downloads it again
+  only when the portal publishes a new one. The server starts at once; the map counts from the
+  moment it is loaded.
+- **Your own map** wins over it: put `occlusion.rvo` beside `server.cfg`, or name it with
+  `occlusion_map`.
+- A file that is damaged, of another format or not the game build the portal names is refused
+  as a whole, the log says why, and the server runs without a map: nothing is hidden by a map it
+  does not have. No file is no error.
+
+A face counts only when every check across it was blocked, so gaps a person could see through
+stay open, and glass, fences and anything that moves never block. On doubt, the map is open.
 
 ## Boxes
 
@@ -110,6 +141,7 @@ shields them. Nothing is shielded with `hit_cover off` or without boxes.
 romevi › visibility
   visibility  on  (look-ahead 750 ms, margin 3 m, hold 1500 ms, near 10 m, 600 rays a view)
   boxes       2 from server.cfg and the console, 14 from resources
+  map         the published map v3 · 8812 tiles · 96 MB · ray cache 64 MB, 52810 rays asked, 6120 marched
   last views  31 pairs shown, 6 hidden, 212 rays, 0 at the ray limit
   cover       hit_cover Log: 0 hits refused, 1 taken that refuse would refuse, 0 players shielded from explosions
 romevi › visibility why 3 7
@@ -131,3 +163,13 @@ Raise `visibility_rays` if the server has the processor time, or use fewer, larg
 A box is a few dozen bytes. Each view checks only the players and entities in range against
 the boxes near them, and a pair that was just checked is not checked again for a while. With a
 few hundred boxes and 64 players near each other it is a small part of one core.
+
+The map takes memory once, when it is loaded: about 8 KB for each 128 m tile of land, plus about
+1.5 KB for each 2 m layer of buildings in it; the whole map is in the order of 60 to 150 MB, and
+the log and `visibility` say the real figure. The cache takes what `visibility_cache_mb` gives
+it. A sight check through the map costs well under a microsecond: open land is crossed a whole
+tile at a time, and the checks round a pair are shared through the cache by every player near
+the same place. With the map, 64 players near each other cost a few percent of one core; a full
+server of 2048 players, every view full and everyone moving, one to two cores, spread over the
+cores the server has. `visibility_rays` caps each view, so a loaded server shows a little more;
+it never stalls.

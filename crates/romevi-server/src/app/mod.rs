@@ -13,6 +13,7 @@ pub(crate) mod lobby;
 pub(crate) mod looks;
 pub(crate) mod moderation;
 pub(crate) mod money;
+pub(crate) mod occlusion;
 mod players;
 mod portal;
 mod questions;

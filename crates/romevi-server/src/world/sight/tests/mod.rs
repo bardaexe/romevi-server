@@ -3,6 +3,7 @@
 
 //! Sight's tests: boxes and the scene, then pairs judged on a clock the tests turn.
 mod boxes;
+mod map;
 mod pairs;
 
 use super::points::{Body, Eye, PERSON, VEHICLE};

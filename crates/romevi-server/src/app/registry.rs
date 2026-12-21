@@ -11,6 +11,7 @@ pub(crate) const SETTINGS: &[&[Setting]] = &[
     &crate::world::SETTINGS,
     crate::net::voice::SETTINGS,
     crate::net::reach::SETTINGS,
+    crate::app::occlusion::SETTINGS,
     crate::resources::assets::SETTINGS,
     crate::portal::lease::SETTINGS,
     crate::update::SETTINGS,

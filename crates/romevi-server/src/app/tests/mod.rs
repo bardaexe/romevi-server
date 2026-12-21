@@ -10,6 +10,7 @@ mod crowd;
 mod fights;
 mod leaks;
 mod objects;
+mod occlusion;
 mod peds;
 mod streets;
 mod streets_load;

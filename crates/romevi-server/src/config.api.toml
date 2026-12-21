@@ -440,6 +440,42 @@ example = "log"
 see = ["ref:setting/visibility", "ref:setting/hit_rewind_ms", "ref:class/Occluder"]
 
 [[setting]]
+name = "occlusion_map"
+summary = "The owner's own baked occlusion map: the game world's walls, hills and roofs, for visibility and cover."
+description = """
+A path, beside server.cfg unless it says otherwise. No file is no error: the server takes the map
+ROME VI publishes (`occlusion_published`), or runs with boxes only. A file that is damaged or of
+another format is refused as a whole, and the log says why. Read at start.
+"""
+takes = "a path"
+default = "`occlusion.rvo`"
+example = "occlusion.rvo"
+see = ["ref:setting/occlusion_published", "ref:setting/visibility"]
+
+[[setting]]
+name = "occlusion_published"
+summary = "Whether a server with a license and no map of its own takes the occlusion map ROME VI publishes on the portal."
+description = """
+The file is checked against the SHA-256 and the game build the portal names, kept in `db/`, and
+downloaded again only when the portal publishes a new one. The server does not wait for it.
+Read at start.
+"""
+takes = "`on` or `off`"
+default = "on"
+example = "on"
+see = ["ref:setting/occlusion_map"]
+
+[[setting]]
+name = "visibility_cache_mb"
+summary = "Room, in megabytes, for the occlusion map's shared cache of sight checks; 0 for none."
+description = """
+The checks round a pair of players are shared through it by every player near the same place.
+It is taken only when a map is loaded. Read at start.
+"""
+example = "64"
+see = ["ref:setting/occlusion_map"]
+
+[[setting]]
 name = "vehicle_abandon_seconds"
 summary = "How long a vehicle nobody sits in, with no player within 300 m, stays before it leaves the world; 0 for ever."
 example = "600"

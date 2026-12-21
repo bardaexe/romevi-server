@@ -69,7 +69,8 @@ pub(crate) fn serve(options: ServeOptions) -> Result<()> {
         &identity,
     )
     .with_context(|| format!("starting the dedicated server on UDP {listen}"))?;
-    configure(&server, &mut settings, &hostname, Some(&lease), assets)?;
+    let licensed = Some((&lease, &license));
+    configure(&server, &mut settings, &hostname, licensed, assets)?;
 
     info!(
         "server",
@@ -181,15 +182,17 @@ fn lease_within_portal_slots(
 
 /// Gives the bound server what server.cfg and the lease say: its name, world, slots,
 /// permissions, owner (a warning when the portal names none), variables and resources, and
-/// voice. A development server has no lease: its slots are server.cfg's, and it has no owner
-/// but permissions.cfg's admins.
+/// voice, and the occlusion map (the published one through the license's portal). A development
+/// server has no lease: its slots are server.cfg's, and it has no owner but permissions.cfg's
+/// admins.
 pub(crate) fn configure(
     server: &Server,
     settings: &mut Settings,
     hostname: &str,
-    lease: Option<&portal::Lease>,
+    licensed: Option<(&portal::Lease, &Arc<portal::Portal>)>,
     assets: romevi_server::Assets,
 ) -> Result<()> {
+    let lease = licensed.map(|(lease, _)| lease);
     server.set_name(hostname)?;
     server.set_world(&settings.world_database, settings.world_weather)?;
     let slots = settings.capacity.unwrap_or(romevi_session::MAX_PLAYERS);
@@ -200,6 +203,8 @@ pub(crate) fn configure(
     server.set_portal_id(lease.and_then(|lease| lease.server_id.clone()));
     server.set_convars(std::mem::take(&mut settings.convars));
     server.set_occluders(&settings.occluders);
+    let portal = licensed.map(|(_, portal)| Arc::clone(portal));
+    server.load_occlusion_map(&settings.config_directory, portal);
     server.set_config_directory(settings.config_directory.clone());
     if settings.starts.is_empty() {
         warn!(

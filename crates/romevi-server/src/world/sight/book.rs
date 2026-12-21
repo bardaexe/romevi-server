@@ -5,6 +5,7 @@
 //! marks, and what the cover checks counted.
 use std::sync::Arc;
 
+use super::scene::Ground;
 use super::{Marks, Occluders, Scene};
 
 /// The world's part of sight.
@@ -15,6 +16,8 @@ pub(crate) struct Book {
     scene: Arc<Scene>,
     /// The marks, copied when one changes: a view takes the `Arc`.
     marks: Arc<Marks>,
+    /// The baked map, once one is loaded.
+    ground: Ground,
     epoch: u64,
     pub(crate) counts: Counts,
 }
@@ -49,6 +52,21 @@ impl Book {
     /// The boxes changed: a new scene, with the next epoch.
     pub(crate) fn rebuild(&mut self) {
         self.epoch += 1;
-        self.scene = Arc::new(Scene::of(&self.occluders, self.epoch));
+        self.scene = Arc::new(Scene::with_ground(
+            &self.occluders,
+            self.epoch,
+            self.ground.clone(),
+        ));
+    }
+
+    /// The baked map (and its cache) from now: a new scene.
+    pub(crate) fn set_ground(&mut self, ground: Ground) {
+        self.ground = ground;
+        self.rebuild();
+    }
+
+    /// The baked map, if one is loaded, and its cache.
+    pub(crate) fn ground(&self) -> &Ground {
+        &self.ground
     }
 }

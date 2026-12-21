@@ -210,6 +210,7 @@ pub use look::Look;
 pub mod vehicle_look;
 pub use vehicle_look::VehicleLook;
 pub mod nui;
+pub mod occlusion;
 pub mod order;
 pub mod weapon_attachments;
 pub use order::Order;

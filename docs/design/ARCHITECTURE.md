@@ -72,14 +72,17 @@ src/
     gameui/  money/  looks/ (who each player is drawn as, and the spawn hold)
     marks/            resources' blips and markers: who sees which, who is inside a marker
                       (pure; the host's `resources/marks.rs` and `host/marks.rs` carry it out)
-    sight/            what a player can see: occluder boxes and their scene, resources'
-                      marks (always shown, shown to, sees all), each viewer's pairs and their
-                      verdicts, the cover checks' rays; views leave out what it hides
+    sight/            what a player can see: occluder boxes and the baked occlusion map
+                      (`map.rs`, a ray through it `march.rs`, the shared cache of rays round
+                      a pair `cells.rs`) in their scene, resources' marks (always shown,
+                      shown to, sees all), each viewer's pairs and their verdicts, the cover
+                      checks' rays; views leave out what it hides
                       (`views/seeing.rs`), `views/grid.rs` finds the players near a viewer, and
                       `rules/sight.rs` is its rules (boxes, marks, hit and blast cover)
   identity/           who may join and act: auth, tickets, tokens, launcher, moderation,
                       permissions
-  portal/             the license lease, the server list, profile calls
+  portal/             the license lease, the server list, profile calls, the published
+                      occlusion map (`occlusion.rs`; `app/occlusion.rs` loads a map at start)
   update/             newer server builds: the portal's newest, checked, staged in
                       `updates/` beside the program and put in place at the next start
   resources/          the script host: service.rs (the thread), host/, catalog, entry,

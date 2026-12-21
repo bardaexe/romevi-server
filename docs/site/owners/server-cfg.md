@@ -479,8 +479,13 @@ set hit_rewind_ms 250
 | [`set hit_cover off\|log\|refuse`](ref:setting/hit_cover) | What a hit through a wall gets: `log` takes it and logs it, `refuse` refuses it | log | live |
 | [`occluder <name> <x> <y> <z> <sizeX> <sizeY> <sizeZ> [heading]`](ref:command/occluder) | A box that blocks sight, in every bucket; the same name replaces it | | live |
 | [`occluder_remove <name>`](ref:command/occluder_remove) | Takes a box away | | live |
+| [`set occlusion_map file`](ref:setting/occlusion_map) | Your own baked occlusion map, beside `server.cfg` unless the path says otherwise | `occlusion.rvo` | restart |
+| [`set occlusion_published on\|off`](ref:setting/occlusion_published) | Without a map of your own, take the one ROME VI publishes on the portal | on | restart |
+| [`set visibility_cache_mb n`](ref:setting/visibility_cache_mb) | Room for the occlusion map's shared cache of sight checks, 0 to 1024 MB | 64 | restart |
 
-What blocks sight are boxes: yours (`occluder` lines) and your resources' (`Occluder`). Put a
+What blocks sight are the occlusion map (the game world's hills, walls and roofs: the one
+ROME VI publishes, or your own) and boxes: yours (`occluder` lines) and your resources'
+(`Occluder`). Put a
 box where a wall stands (a building, the sides of an arena), and players behind it are not sent
 to the games that cannot see them, so a cheat that draws players through walls has nothing to
 draw. On doubt the server shows: near players, players a resource marked, and everything the
