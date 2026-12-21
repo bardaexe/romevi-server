@@ -159,7 +159,7 @@ impl Game {
                 entities.push(Ambient {
                     velocity: [0.0; 3],
                     flags: status::PARKED,
-                    ..one
+                    ..one.clone()
                 });
                 continue;
             }
@@ -167,7 +167,7 @@ impl Game {
                 continue;
             }
             let car = one.reference;
-            entities.push(one);
+            entities.push(one.clone());
             for seat in DRIVER..3 {
                 self.reference += 1;
                 entities.push(Ambient {
@@ -177,7 +177,7 @@ impl Game {
                     engine: 200.0,
                     body: 0.0,
                     seat: Some((car, seat)),
-                    ..one
+                    ..one.clone()
                 });
             }
         }

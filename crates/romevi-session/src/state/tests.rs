@@ -194,12 +194,16 @@ fn an_entity_at_rest_costs_nothing_and_a_change_only_its_part() {
     assert!(read_entity(&mut Reader::new(&bad.0), None).is_err());
     // A radio tuned: its detail alone (seats and the station), read back as it was.
     let tuned = PackedEntity {
-        detail: crate::entity::Detail::with_radio(crate::radio::SERVER),
+        detail: crate::entity::Detail::vehicle(crate::entity::VehicleDetail {
+            radio: crate::radio::SERVER,
+            ..Default::default()
+        }),
         ..car(1.0)
     };
     let mut out = Writer::default();
     write_entity(&mut out, id, Some(&tuned), Some(&car(1.0)));
-    assert_eq!(out.0.len(), 3 + 1 + 1 + 2 * 2 + 4);
+    // The id, the mask, the seats' count, two seats, the station and the byte of parts.
+    assert_eq!(out.0.len(), 3 + 1 + 1 + 2 * 2 + 4 + 1);
     let (_, back) = read_entity(&mut Reader::new(&out.0), Some(&car(1.0))).unwrap();
     assert_eq!(back, Some(tuned.clone()));
     // Back to nothing known: no detail at all, as before.
@@ -208,7 +212,13 @@ fn an_entity_at_rest_costs_nothing_and_a_change_only_its_part() {
     let (_, back) = read_entity(&mut Reader::new(&out.0), Some(&tuned)).unwrap();
     assert_eq!(back, Some(car(1.0)));
     // A ped or an object never has a vehicle's detail.
-    assert!(!crate::entity::Detail::with_radio(crate::radio::OFF).fits(crate::entity::Kind::Ped));
+    assert!(
+        !crate::entity::Detail::vehicle(crate::entity::VehicleDetail {
+            radio: crate::radio::OFF,
+            ..Default::default()
+        })
+        .fits(crate::entity::Kind::Ped)
+    );
     // A seat taken twice is not a state.
     let twice = PackedEntity {
         seats: vec![(DRIVER, 4), (DRIVER, 7)],
@@ -246,7 +256,10 @@ fn an_entry_s_counted_size_is_what_is_written() {
             ..car(1.0)
         },
         PackedEntity {
-            detail: crate::entity::Detail::with_radio(crate::radio::OFF),
+            detail: crate::entity::Detail::vehicle(crate::entity::VehicleDetail {
+                radio: crate::radio::OFF,
+                ..Default::default()
+            }),
             ..car(1.0)
         },
         PackedEntity {
@@ -765,5 +778,90 @@ fn a_view_written_in_two_steps_is_byte_equal_to_the_old_encoding() {
         assert_eq!(two_steps, whole, "view {number}");
         assert_eq!(view.encode(base), whole, "view {number}");
         known = Some(view.seen(base));
+    }
+}
+
+/// Every combination of a vehicle's engine lock, dirt and plate (protocol 28), read back as
+/// written.
+#[test]
+fn a_vehicle_s_detail_round_trips_in_every_combination() {
+    use crate::entity::{DIRT_STEPS, Detail, VehicleDetail};
+    use crate::plate::Plate;
+    let id = EntityId::new(u64::from(crate::entity::ENTITY_BASE) + 1).unwrap();
+    let plates = [
+        None,
+        Some(Plate::new("A").unwrap()),
+        Some(Plate::new("        ").unwrap()),
+    ];
+    for radio in [crate::radio::UNKNOWN, crate::radio::OFF] {
+        for engine_locked in [false, true] {
+            for dirt in [None, Some(0), Some(DIRT_STEPS)] {
+                for plate in plates {
+                    let vehicle = VehicleDetail {
+                        radio,
+                        engine_locked,
+                        dirt,
+                        plate,
+                    };
+                    let entity = PackedEntity {
+                        detail: Detail::vehicle(vehicle),
+                        ..car(1.0)
+                    };
+                    let mut out = Writer::default();
+                    write_entity(&mut out, id, Some(&entity), None);
+                    let (_, back) = read_entity(&mut Reader::new(&out.0), None).unwrap();
+                    assert_eq!(back.unwrap().detail.vehicle_detail(), vehicle);
+                    // Nothing decided is no detail at all.
+                    assert_eq!(
+                        entity.detail == Detail::None,
+                        vehicle == VehicleDetail::default()
+                    );
+                }
+            }
+        }
+    }
+    assert_eq!(crate::entity::dirt_steps(0.5), 100);
+    assert_eq!(crate::entity::dirt_steps(1.7), DIRT_STEPS);
+    assert_eq!(crate::entity::dirt_steps(-1.0), 0);
+    assert_eq!(crate::entity::dirt_steps(f32::NAN), 0);
+    assert_eq!(crate::entity::dirt_steps(0.0024), 0);
+    assert_eq!(crate::entity::dirt_steps(0.0026), 1);
+    assert_eq!(crate::entity::dirt_level(100), 0.5);
+    assert_eq!(crate::entity::dirt_level(u8::MAX), 1.0);
+}
+
+/// A vehicle's detail whose parts are not one is a bad frame: an unknown bit, dirt above the
+/// most, a plate of no or too many bytes, a plate byte that is not one.
+#[test]
+fn a_vehicle_s_detail_that_is_not_one_is_refused() {
+    let detail = |tail: &[u8]| {
+        let mut bytes = vec![0u8];
+        bytes.extend_from_slice(&crate::radio::OFF.to_le_bytes());
+        bytes.extend_from_slice(tail);
+        bytes
+    };
+    let read = |tail: &[u8]| {
+        let mut entity = car(1.0);
+        super::entities::read_detail(&mut Reader::new(&detail(tail)), &mut entity)
+            .map(|()| entity.detail.vehicle_detail())
+    };
+    assert!(read(&[0]).is_ok());
+    assert!(read(&[2, 200]).is_ok());
+    assert_eq!(
+        read(&[4, 2, b'A', b'B']).unwrap().plate.unwrap().as_str(),
+        "AB"
+    );
+    for bad in [
+        &[8][..],
+        &[2, 201],
+        &[2],
+        &[4, 0],
+        &[4, 9, b'A', b'A', b'A', b'A', b'A', b'A', b'A', b'A', b'A'],
+        &[4, 2, b'a', b'B'],
+        &[4, 2, b'A', 0],
+        &[4, 2, b'A', 0x7F],
+        &[4, 3, b'A', b'B'],
+    ] {
+        assert!(read(bad).is_err(), "{bad:?}");
     }
 }

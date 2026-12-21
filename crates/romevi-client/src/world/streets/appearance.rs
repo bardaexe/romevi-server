@@ -31,10 +31,12 @@ pub(super) fn appearance(game: &Game, kind: Kind, entity: &Value) -> Appearance 
                 .int(native!("_GET_EQUIPPED_OUTFIT_FOR_PED"), one)
                 .map_or(0, |outfit| outfit as u32),
             dirt: None,
+            plate: None,
         },
         Kind::Vehicle => Appearance {
             outfit: 0,
             dirt: game.float(native!("GET_VEHICLE_DIRT_LEVEL"), one),
+            plate: None,
         },
         Kind::Object => Appearance::default(),
     }
@@ -67,7 +69,7 @@ pub(super) fn dress(
         if dressing.dressed.get(&id) == Some(&guid) {
             continue;
         }
-        if let Some(appearance) = dressing.known.get(&id).copied() {
+        if let Some(appearance) = dressing.known.get(&id).cloned() {
             put_on(game, dressing, kind, guid, appearance);
             dressing.dressed.insert(id, guid);
         } else if ask.len() < MAX_APPEARANCES

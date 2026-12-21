@@ -106,6 +106,8 @@ impl Host {
             | ToServer::Seat { .. }
             | ToServer::Leave { .. }
             | ToServer::Radio { .. }
+            | ToServer::Dirt { .. }
+            | ToServer::Plate { .. }
             | ToServer::TaskEnded { .. }
             | ToServer::Take { .. }
             | ToServer::Lost { .. }

@@ -111,7 +111,7 @@ fn settle_one(
     let detail = street_detail(kind, seat.is_some());
     let id = registry.create_with(kind, proposal.model, &body, Origin::Street(player), detail)?;
     if let Some(entity) = registry.get_mut(id) {
-        entity.appearance = appearance_of(kind, proposal.appearance);
+        entity.appearance = appearance_of(kind, proposal.appearance.clone());
     }
     registry.hand(id, Some(player));
     if let Some((vehicle, seat)) = seat
@@ -225,12 +225,13 @@ fn street_detail(kind: Kind, seated: bool) -> Detail {
 }
 
 /// What is kept of a proposal's appearance: what is one, and only what its kind has (an outfit
-/// for a pedestrian, dirt for a car).
+/// for a pedestrian, dirt and a plate for a car).
 fn appearance_of(kind: Kind, proposed: Appearance) -> Appearance {
     let checked = proposed.checked();
     match kind {
         Kind::Ped => Appearance {
             dirt: None,
+            plate: None,
             ..checked
         },
         Kind::Vehicle => Appearance {

@@ -197,9 +197,15 @@ pub mod state;
 /// Protocol 25: a native's pointer argument may be a struct (`{"struct": …}`) or a GUID
 /// (`{"guid": …}`), a handle may come as `{"handle": …}`, and a struct comes back as
 /// `{"struct": "<hex>"}` (`romevi_natives`); `Native.Out` takes `guid`.
-/// Only a game and a server that are both 25 talk.
-pub const VERSION: &str = "25";
+/// Protocol 28: a vehicle's plate, dirt and engine lock in its detail; `vehicle.dirt`,
+/// `vehicle.plate`. After the radio's station a shared vehicle's detail carries a byte of bits
+/// (engine locked, dirt known, plate known), then the dirt (0 to [`entity::DIRT_STEPS`]) and the
+/// plate ([`plate::Plate`]: its length, 1 to 8, and its bytes) when known; a street proposal's
+/// appearance carries the car's plate (`plate`).
+/// Only a game and a server that are both 28 talk.
+pub const VERSION: &str = "28";
 pub mod datagram;
+pub mod dirt;
 pub mod discovery;
 pub mod features;
 pub mod files;
@@ -215,6 +221,7 @@ pub mod weapon_attachments;
 pub use order::Order;
 pub mod packet;
 pub mod phone;
+pub mod plate;
 pub mod push;
 pub mod radio;
 pub use push::Pushed;
