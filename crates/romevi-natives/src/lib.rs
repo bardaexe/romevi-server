@@ -22,11 +22,11 @@
 //! | `Vector3` | `{"x":…,"y":…,"z":…}` |
 //! | `const char*` | a string |
 //! | `ScriptString` | a string (the game gets it as its script string object, [`Call`]) |
-//! | any other pointer | a string (not where the parameter has a layout), or `{"out":"int"}`: room for the native to write into; or `{"struct": {"size": n, "class": hash?, "bytes": "<hex>"?, "set": [[offset, kind, value], …]?}}`: a struct the resource fills where the layout lets it ([`Layout`]), given back as `{"struct": "<hex>"}`; or `{"guid": "<32 hex digits>" \| {"entity": id} \| {"player": id}}`: 16 bytes the native reads, where the layout says it reads a GUID |
+//! | any other pointer | never a string; `{"out":"int"}`: room for the native to write into; or `{"struct": {"size": n, "class": hash?, "bytes": "<hex>"?, "set": [[offset, kind, value], …]?}}`: a struct the resource fills where the layout lets it ([`Layout`]), given back as `{"struct": "<hex>"}`; or `{"guid": "<32 hex digits>" \| {"entity": id} \| {"player": id}}`: 16 bytes the native reads, where the layout says it reads a GUID |
 //! | a handle a script gives (`{"handle": "<32 hex digits>"}`) | its hex for an entity parameter, `{"guid": …}` for a pointer one |
 //!
-//! The server never sends an address. A pointer parameter is only ever a string or a buffer
-//! the game makes itself, in the call's own memory ([`Scratch`]), placed as its layout says;
+//! The server never sends an address. A pointer parameter is only ever a buffer the game
+//! makes itself, in the call's own memory ([`Scratch`]), placed as its layout says;
 //! pointer fields inside a buffer are always zero, and a class header the native reads is a
 //! block the game makes, its address wiped from what goes back. A number a script gives for
 //! a one-cell `int`, `Any` or handle is cut to 32 bits, and the game keeps the memory below

@@ -1,6 +1,6 @@
 romevi-abi: blocks 0, unsafe fn 10, unsafe impl 0
 romevi-api: blocks 0, unsafe fn 0, unsafe impl 0
-romevi-client: blocks 221, unsafe fn 63, unsafe impl 7
+romevi-client: blocks 222, unsafe fn 63, unsafe impl 7
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: D3D12 resources are free-threaded; the shot is only touched under its lock.
@@ -202,6 +202,7 @@ romevi-client: SAFETY: the info is ours, of the size given.
 romevi-client: SAFETY: the list has room for `count` entries.
 romevi-client: SAFETY: the list has room for `count` entries.
 romevi-client: SAFETY: the one cell is a pointer to `settings`, the framework's own 0x50 aligned bytes (no script's number) that live through the call: what this build's `TASK_MELEE` reads.
+romevi-client: SAFETY: the one cell is the object `_CREATE_LOCALIZED_TEXT` just made.
 romevi-client: SAFETY: the one pointer is into `buffer`, the framework's own bytes laid out as the native reads them (the whole object, sixteen-aligned vectors), which live through the call; the type table it points at is a static.
 romevi-client: SAFETY: the one pointer is to `cell`, sixteen aligned bytes of the framework's own (not a script's number) that live through the call.
 romevi-client: SAFETY: the one pointer is to `cell`, sixteen aligned bytes of the framework's own that live through the call; the native reads the handle there and may clear it.
@@ -642,7 +643,7 @@ romevi-game: SAFETY: what was reserved above.
 romevi-game: SAFETY: writable now, aligned (the caller's promise).
 romevi-game: SAFETY: writable now; see the caller's promise.
 romevi-link: blocks 0, unsafe fn 0, unsafe impl 0
-romevi-natives: blocks 48, unsafe fn 6, unsafe impl 1
+romevi-natives: blocks 49, unsafe fn 6, unsafe impl 1
 romevi-natives: SAFETY: 0 is no object.
 romevi-natives: SAFETY: 0x78 bytes of the call's buffer.
 romevi-natives: SAFETY: 16 bytes of the arena.
@@ -681,6 +682,7 @@ romevi-natives: SAFETY: the caller's promise for the region.
 romevi-natives: SAFETY: the caller's promise, passed on.
 romevi-natives: SAFETY: the caller's promise: the header is readable.
 romevi-natives: SAFETY: the cell is the address of the call's own 64-cell buffer.
+romevi-natives: SAFETY: the cell is the address of the call's own NUL-terminated copy.
 romevi-natives: SAFETY: the cell is the address of the call's own NUL-terminated copy.
 romevi-natives: SAFETY: the cell is the address of the call's own object, alive while `call` is.
 romevi-natives: SAFETY: the cell is the address of the call's own object, alive with the call.
