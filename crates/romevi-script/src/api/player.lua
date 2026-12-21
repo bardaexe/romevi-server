@@ -10,7 +10,8 @@
 --
 -- For the other files: api.Player(id) is the Player with this id while they are connected, or
 -- nil; api.PlayerId(value) the id of a Player or of an id, or nil; api.Actor(id) a player's or an
--- entity's id into its object; api.WeaponHash(where, index, value) a weapon argument (a name or
+-- entity's id into its object; api.Hitter(id) the same, a player who left a short while ago
+-- included (who hit or killed); api.WeaponHash(where, index, value) a weapon argument (a name or
 -- a hash) into its hash. An object's private state is
 -- `{ id, name, account }`. api.Entity(id), when the entity classes set it, turns an entity's id
 -- into its object (a ped that hurt a player, a vehicle that exploded).
@@ -62,6 +63,18 @@ function api.Actor(id)
     if type(id) ~= 'number' or id == 0 then return nil end
     if id >= ENTITY_BASE then return api.Entity(id) end
     return api.Player(id)
+end
+
+-- Who hit or killed, as the server hands their id: api.Actor's object, or, for a player who left
+-- a short while ago and whom the server still names, that player's object (properties kept,
+-- methods find nothing; the same object a resource kept). Nil for nobody.
+function api.Hitter(id)
+    local found = api.Actor(id)
+    if found ~= nil or P.playerLeft == nil or type(id) ~= 'number' then return found end
+    id = math.tointeger(id)
+    if not id or id <= 0 or id >= ENTITY_BASE then return nil end
+    local name, account = P.playerLeft(id)
+    if name ~= nil then return object(id, name, account) end
 end
 
 -- `self`'s id, and what the server lists of them now (nil once they left).
@@ -957,7 +970,7 @@ Player:Hook('OnDamaged', { asks = true, from = function(id, hit)
     local player = api.Player(id)
     if not player or type(hit) ~= 'table' then return end
     return player, {
-        attacker = api.Actor(hit.attacker),
+        attacker = api.Hitter(hit.attacker),
         weapon = hit.weapon,
         damage = hit.damage,
         health = hit.health,
@@ -967,20 +980,11 @@ Player:Hook('OnDamaged', { asks = true, from = function(id, hit)
     }
 end })
 
--- A death's killer: a player who left comes with their `name` and `account`, and is that player's
--- object (properties kept, methods find nothing).
-local function killerOf(id, name, account)
-    local killer = api.Actor(id)
-    if killer ~= nil or name == nil or type(id) ~= 'number' then return killer end
-    id = math.tointeger(id)
-    if id then return object(id, name, account) end
-end
-
-Player:Hook('OnDied', { from = function(id, death, killerName, killerAccount)
+Player:Hook('OnDied', { from = function(id, death)
     local player = api.Player(id)
     if not player or type(death) ~= 'table' then return end
     return player, {
-        killer = killerOf(death.killer, killerName, killerAccount),
+        killer = api.Hitter(death.killer),
         weapon = death.weapon or 0,
         bone = death.bone or 0,
         part = death.part,

@@ -152,7 +152,8 @@ table:
   killed them (a fall, drowning) or a resource did (`player:SetHealth(0)`).
 - A killer who has left the server since is still named: `killer` is then a player who left, as
   [`Player.OnLeft`](ref:hook/Player.OnLeft) hands over. Its properties (`Id`, `Name`,
-  `Account`) still read; its methods find nothing (`killer:IsConnected()` is false).
+  `Account`) still read; its methods find nothing (`killer:IsConnected()` is false). The same
+  goes for `attacker` in `Player.OnDamaged`, and for the peds' hooks below.
 - A death takes the player's armour; the weapon the server gave stays (see
   [Players](players.md#armour-and-the-weapon)).
 
@@ -271,7 +272,8 @@ back to full health, and [`player:SetHealth`](ref:method/Player:SetHealth) sets 
 Shared peds are hurt and killed by the same rules. [`Ped.OnDamaged`](ref:hook/Ped.OnDamaged)
 hands over a [`PedHit`](ref:shape/PedHit) (`attacker`, `weapon`, `damage`, `health`, `bone`,
 `part`) and [`Ped.OnDied`](ref:hook/Ped.OnDied) a [`PedDeath`](ref:shape/PedDeath) (`killer`,
-`weapon`, `bone`, `part`), with the same meaning as a player's. See
+`weapon`, `bone`, `part`), with the same meaning as a player's: an `attacker` or a `killer` who
+has left the server since is still named, as a player who left. See
 [Peds and objects](peds-and-objects.md).
 
 ```lua

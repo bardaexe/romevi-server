@@ -620,7 +620,7 @@ args = [
 name = "PlayerHit"
 summary = "What `Player.OnDamaged` hands over about one hit, before it is taken."
 fields = [
-  { name = "attacker", type = "Player|Ped", optional = true, doc = "The player or the ped who hit them; nil for nobody (a fall, a fire nobody started)." },
+  { name = "attacker", type = "Player|Ped", optional = true, doc = "The player or the ped who hit them; nil for nobody (a fall, a fire nobody started). An attacker who has left the server since is still named, as a player who left: their properties still read, their methods find nothing." },
   { name = "weapon", type = "integer", doc = "The weapon's 32-bit hash; 0 for none." },
   { name = "damage", type = "number", doc = "The health taken, in the game's units." },
   { name = "health", type = "number", doc = "Their health after it, if it stands." },

@@ -12,8 +12,8 @@
 //!   armour are ordered to the player's game at once (`Order::GiveWeapon`, `Order::Armour`) and
 //!   again after each spawn it confirms, so a game that reconnected or respawned has them. A
 //!   death takes the armour; the weapon stays until a resource takes it. A player who left is
-//!   kept a while by name and account (`departed.rs`), so a death reported after its killer left
-//!   still names them.
+//!   kept a while by name and account (`departed.rs`), so a hit or a death reported after its
+//!   player left still names them.
 //! - **The primitives** the class files build on, added to each server resource's `P`
 //!   ([`install`]).
 //! - **The hooks** ([`fire`], [`street`]): what the server tells resources as the old events is
@@ -296,6 +296,7 @@ fn primitives(
     animation::primitives(name, lua, &primitives, players)?;
     interiors::primitives(name, lua, &primitives, players)?;
     collision::primitives(name, lua, &primitives, players)?;
+    departed::primitives(lua, &primitives, players)?;
     let world = world.cloned();
     seats(lua, &primitives, world.as_ref())?;
     round_trip(lua, &primitives, world.as_ref())?;
@@ -497,7 +498,6 @@ fn hook(runtime: &mut Runtime, id: &str, args: &[Value]) -> bool {
 }
 
 /// What the server told the resources as event `event` about `source`, also as the new hooks.
-/// A death's killer who left is handed over with their name and account, as `Player.OnLeft` does.
 pub(in crate::resources) fn fire(
     runtime: &mut Runtime,
     players: &Players,
@@ -515,19 +515,8 @@ pub(in crate::resources) fn fire(
                 kit.armour = 0;
             }
             book.stop_animation(source);
-            let (name, account) = first
-                .get("killer")
-                .and_then(Value::as_u64)
-                .and_then(|killer| book.departed.named(killer))
-                .map_or((Value::Null, Value::Null), |(name, account)| {
-                    (json!(name), json!(account_word(account)))
-                });
             drop(book);
-            hook(
-                runtime,
-                "Player.OnDied",
-                &[json!(source), first, name, account],
-            );
+            hook(runtime, "Player.OnDied", &[json!(source), first]);
         }
         EXPLOSION => {
             hook(runtime, "World.OnExplosion", &[first, json!(source)]);

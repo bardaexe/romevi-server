@@ -229,14 +229,14 @@
 
 ---How a ped died.
 ---@class PedDeath
----@field killer? Player|Ped The player or ped who killed it, or nil.
+---@field killer? Player|Ped The player or ped who killed it, or nil. A player who has left the server since is still named, as a player who left: their properties still read, their methods find nothing.
 ---@field weapon integer The weapon's hash; 0 unknown.
 ---@field bone integer The killing blow's bone tag; 0 unknown.
 ---@field part? 'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot' The killing blow's body part; nil when unknown.
 
 ---A hit that lowered a ped's health.
 ---@class PedHit
----@field attacker? Player|Ped The player or ped who hit it, or nil.
+---@field attacker? Player|Ped The player or ped who hit it, or nil. A player who has left the server since is still named, as a player who left: their properties still read, their methods find nothing.
 ---@field weapon integer The weapon's hash.
 ---@field damage number The health it took.
 ---@field health number The health left.
@@ -327,7 +327,7 @@
 
 ---What `Player.OnDamaged` hands over about one hit, before it is taken.
 ---@class PlayerHit
----@field attacker? Player|Ped The player or the ped who hit them; nil for nobody (a fall, a fire nobody started).
+---@field attacker? Player|Ped The player or the ped who hit them; nil for nobody (a fall, a fire nobody started). An attacker who has left the server since is still named, as a player who left: their properties still read, their methods find nothing.
 ---@field weapon integer The weapon's 32-bit hash; 0 for none.
 ---@field damage number The health taken, in the game's units.
 ---@field health number Their health after it, if it stands.

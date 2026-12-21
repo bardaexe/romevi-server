@@ -136,3 +136,87 @@ fn leaving_the_server_is_never_a_death() {
         ]
     );
 }
+
+/// An event the world tells the resources about a ped, by its name.
+fn about_ped(name: &str, body: Value) -> Event {
+    Event::new(name, vec![body]).unwrap()
+}
+
+#[test]
+fn a_ped_hurt_and_killed_by_a_player_who_left_names_them_and_so_does_a_hurt_player() {
+    let fixture = Fixture::new(
+        r#"
+        local kept = {}
+        Command.Register('keep', function() kept[1] = Player.Get(3) end)
+        local function who(hook, someone)
+            seen(hook, someone and someone.Id, someone and someone.Name,
+                someone and someone.Account, someone and someone:IsConnected(),
+                someone ~= nil and someone == kept[1])
+        end
+        Ped.OnDamaged(function(ped, hit) who('ped hurt', hit.attacker) end)
+        Ped.OnDied(function(ped, death) who('ped died', death.killer) end)
+        Player.OnDamaged(function(player, hit) who('player hurt', hit.attacker) end)
+        "#,
+    );
+    let mut host = fixture.host(None);
+    host.players(vec![player(1), player(2), player(3)]);
+    turn(&mut host);
+    run(&mut host, "keep");
+    let mut hooks = crate::resources::hooks::EntityHooks::default();
+    let ped = 1_048_577;
+    let created = about_ped(
+        crate::world::vehicles::CREATED,
+        json!({"entity": ped, "kind": "ped", "model": 7}),
+    );
+    hooks.told(&mut host.runtime, None, &created, 0);
+    // Player 3 shot the ped and player 2, and left before the hits were told.
+    host.players(vec![player(1), player(2)]);
+    turn(&mut host);
+    let hit = json!({"ped": ped, "attacker": 3, "weapon": 7, "damage": 10.0, "health": 90.0});
+    let damaged = about_ped(crate::world::peds::PED_DAMAGED, hit);
+    hooks.told(&mut host.runtime, None, &damaged, 0);
+    let death = json!({"ped": ped, "killer": 3, "weapon": 7, "bone": 0});
+    let died = about_ped(crate::world::peds::PED_DIED, death);
+    hooks.told(&mut host.runtime, None, &died, 0);
+    crate::resources::api::player::damage_asked(
+        &mut host.runtime,
+        2,
+        json!({"attacker": 3, "weapon": 7, "damage": 10.0, "health": 90.0, "bone": 0}),
+    );
+    // Someone no record names is nobody, as before.
+    let unknown = json!({"ped": ped, "killer": 99, "weapon": 7, "bone": 0});
+    hooks.told(
+        &mut host.runtime,
+        None,
+        &about_ped(crate::world::peds::PED_DIED, unknown),
+        0,
+    );
+    turn(&mut host);
+    let named = |hook: &str| {
+        vec![
+            json!(hook),
+            json!(3),
+            json!("p3"),
+            json!("account:acc3"),
+            json!(false),
+            json!(true),
+        ]
+    };
+    let nobody = vec![
+        json!("ped died"),
+        Value::Null,
+        Value::Null,
+        Value::Null,
+        Value::Null,
+        json!(false),
+    ];
+    assert_eq!(
+        seen(&mut host),
+        [
+            named("ped hurt"),
+            named("ped died"),
+            named("player hurt"),
+            nobody
+        ]
+    );
+}
