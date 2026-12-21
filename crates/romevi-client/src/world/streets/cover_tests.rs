@@ -6,7 +6,10 @@ use std::time::{Duration, Instant};
 use romevi_session::entity::{Kind, status};
 
 use super::cover::{COPY_WAIT, Cleared, Clearing, Lane, Wait, covered, wait};
-use super::ghosts::{GHOST_FOR, GHOST_GAP, GHOST_SPEED, Watch, moving};
+use super::ghosts::{
+    Around, GHOST_FOR, GHOST_GAP, GHOST_SPEED, KEEP_CLEAR, Kept, Watch, anyone_boarding, kept,
+    moving,
+};
 
 const SIZE: f32 = 128.0;
 
@@ -75,7 +78,7 @@ fn only_a_real_speed_above_the_threshold_is_moving() {
 }
 
 /// Each `look`, one second apart from `from` to `to` (seconds after `start`): `cars` seen empty
-/// and moving near the player; what went as cars that drive themselves.
+/// and moving near the player; what was told as cars that drive themselves.
 fn looks(watch: &mut Watch, start: Instant, (from, to): (u64, u64), cars: &[u32]) -> Vec<u32> {
     (from..=to)
         .flat_map(|second| {
@@ -89,8 +92,62 @@ fn looks(watch: &mut Watch, start: Instant, (from, to): (u64, u64), cars: &[u32]
         .collect()
 }
 
-/// A car empty and moving near the player for GHOST_FOR in a row goes, once; one that stops, or
-/// is not seen for GHOST_GAP, starts again.
+/// Nothing holding on to a car: every read said so.
+fn clear() -> Around {
+    Around {
+        car: Some(true),
+        attached: Some(false),
+        towing: Some(false),
+        boarding: Some(false),
+        nearest_person: Some(f32::INFINITY),
+    }
+}
+
+/// One read changed from [`clear`].
+type Change = fn(&mut Around);
+
+/// Only a plain car nothing holds on to goes; a failed read keeps it.
+#[test]
+fn only_a_car_nothing_holds_on_to_is_deleted() {
+    assert_eq!(kept(&clear()), None);
+    let near = Around {
+        nearest_person: Some(KEEP_CLEAR + 0.5),
+        ..clear()
+    };
+    assert_eq!(kept(&near), None);
+    let cases: [(Change, Kept); 12] = [
+        (|a| a.car = None, Kept::NotACar),
+        (|a| a.car = Some(false), Kept::NotACar),
+        (|a| a.attached = None, Kept::Attached),
+        (|a| a.attached = Some(true), Kept::Attached),
+        (|a| a.towing = None, Kept::Towing),
+        (|a| a.towing = Some(true), Kept::Towing),
+        (|a| a.boarding = None, Kept::Boarding),
+        (|a| a.boarding = Some(true), Kept::Boarding),
+        (|a| a.nearest_person = None, Kept::PersonNear),
+        (|a| a.nearest_person = Some(KEEP_CLEAR), Kept::PersonNear),
+        (|a| a.nearest_person = Some(1.0), Kept::PersonNear),
+        (|a| a.nearest_person = Some(f32::NAN), Kept::PersonNear),
+    ];
+    for (change, why) in cases {
+        let mut around = clear();
+        change(&mut around);
+        assert_eq!(kept(&around), Some(why));
+    }
+}
+
+/// Anyone getting into anything near keeps the car; one failed read leaves it unread.
+#[test]
+fn anyone_boarding_anything_near_keeps_the_car() {
+    assert_eq!(anyone_boarding([]), Some(false));
+    assert_eq!(anyone_boarding([Some(false), Some(false)]), Some(false));
+    assert_eq!(anyone_boarding([Some(false), Some(true)]), Some(true));
+    assert_eq!(anyone_boarding([Some(false), None]), None);
+    assert_eq!(anyone_boarding([None, Some(true)]), None);
+}
+
+/// A car empty and moving near the player for GHOST_FOR in a row is told once while it stays so;
+/// one that stops, or is not seen for GHOST_GAP, starts again.
 #[test]
 fn only_a_car_empty_and_moving_long_enough_in_a_row_drives_itself() {
     assert_eq!(GHOST_FOR, Duration::from_secs(6));
@@ -103,6 +160,12 @@ fn only_a_car_empty_and_moving_long_enough_in_a_row_drives_itself() {
     assert_eq!(looks(&mut watch, start, (6, 6), &[1, 2]), [1]);
     assert!(looks(&mut watch, start, (7, 11), &[2]).is_empty());
     assert_eq!(looks(&mut watch, start, (12, 12), &[2]), [2]);
+    // Still empty and moving: it is not told again (and never deleted).
+    assert!(looks(&mut watch, start, (13, 20), &[2]).is_empty());
+    // It got a driver and lost it again: told again after GHOST_FOR more.
+    watch.calm(2);
+    assert!(looks(&mut watch, start, (21, 26), &[2]).is_empty());
+    assert_eq!(looks(&mut watch, start, (27, 27), &[2]), [2]);
     // A gap longer than GHOST_GAP says nothing of the time between: it starts again.
     let mut watch = Watch::default();
     assert!(looks(&mut watch, start, (0, 4), &[3]).is_empty());

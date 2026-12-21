@@ -56,6 +56,7 @@ impl Host {
             self.forget_assets(id);
             let reason = player::left(&self.book, id);
             if let Some(player) = self.players.get(&id).cloned() {
+                player::departed(&self.book, &player, Instant::now());
                 player::leaving(&mut self.runtime, &player, reason);
             }
             self.queues.remove(&id);
@@ -64,6 +65,7 @@ impl Host {
             self.pushes.remove(&id);
             self.entries.remove(id);
             self.connections.remove(&id);
+            self.photos.remove(&id);
             self.listeners.remove(&id);
             self.in_world.remove(&id);
         }
@@ -79,9 +81,14 @@ impl Host {
             // Their saved data is there before any resource hears them join.
             let account = self.players.get(&id).and_then(|p| p.account.clone());
             player::data::joined(&self.book, self.world.as_ref(), id, account.as_deref());
+            player::attributes::joined(&self.book, self.world.as_ref(), id, account.as_deref());
             crate::resources::api::phone::lock(&self.phones).joined(id);
             self.runtime.player_joined(id);
             self.look_joined(id);
+            // How the wait that let them in ended, if a resource held them: just before.
+            if let Some(shared) = self.world.as_ref().and_then(std::sync::Weak::upgrade) {
+                crate::resources::api::arrival::joined(&mut self.runtime, &shared, id);
+            }
             player::joining(&mut self.runtime, id);
         }
     }
@@ -192,7 +199,18 @@ impl Host {
             token: prepared.token().to_owned(),
         });
         self.enqueue(source, taken);
+        // The armour is the server's: their game is given it again.
+        if let Some(armour) = self.spawn_armour(source) {
+            self.enqueue(source, armour);
+        }
         self.lifecycle(&event, source);
+    }
+
+    /// The order that gives player `id`'s game their armour again after a spawn, from the
+    /// world; none without a world or armour.
+    fn spawn_armour(&self, id: u64) -> Option<Order> {
+        let shared = self.world.as_ref().and_then(std::sync::Weak::upgrade)?;
+        shared.world(|world| world.spawn_armour(romevi_session::PlayerId::new(id)))
     }
 
     /// Whether a resource hears the streets' proposals.

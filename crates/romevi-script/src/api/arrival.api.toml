@@ -1,0 +1,92 @@
+[[class]]
+name = "Arrival"
+kind = "class"
+sides = ["server"]
+summary = "A player while they connect, before they have a seat."
+description = """
+Handed to `Player.OnConnecting` and `Player.OnConnectingEnded`, and listed by
+`Player.GetArrivals()`. An arrival has no player id yet, takes no slot of `sv_maxclients` and is
+not in `Player.All()`: a resource can hold it as long as it likes (a check, a queue), and the
+player's game shows the resource's words over its loading screen meanwhile.
+
+Holds are per resource: the player is let in once no resource holds them and none refused. A
+resource that stops lets go of its holds. `tostring(arrival)` is `Arrival 12 (Ana)`. One object
+per arrival, usable as a table key; across resources it arrives as the other resource's object
+for the same arrival. It does not cross to an in-game function or a native.
+"""
+
+[[class.property]]
+name = "Name"
+type = "string"
+summary = "The name they will have."
+
+[[class.property]]
+name = "Account"
+type = "string?"
+summary = "Their portal account (`account:...`); nil without one."
+
+[[class.method]]
+name = "GetIdentifiers"
+summary = "Their identifiers, the account first, as `player:GetIdentifiers()` lists them."
+returns = [{ type = "string[]" }]
+
+[[class.method]]
+name = "IsWaiting"
+summary = "Whether they still wait: true until they are let in, refused or gone."
+returns = [{ type = "boolean" }]
+
+[[class.method]]
+name = "Hold"
+summary = "This resource holds them: they are not let in until it allows."
+description = """
+Only inside this resource's `Player.OnConnecting` handler, before it first waits; anywhere else
+it raises (by then they may be in). What several holders show is the message and bar of the
+resource that set one last. `full` when the server already holds `sv_connecting_max` arrivals
+(0 turns holding off): they are then decided by refusals alone.
+"""
+params = [
+  { name = "message", type = "string", optional = true, doc = "What they are shown, 1 to 128 bytes; without it the game's own words." },
+  { name = "progress", type = "number", optional = true, doc = "A bar, 0 to 1; nil for none." },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["full", "gone"]
+see = ["ref:method/Arrival:Allow", "ref:hook/Player.OnConnecting"]
+
+[[class.method]]
+name = "SetMessage"
+summary = "Changes what this resource shows them."
+description = """
+Raises when this resource does not hold them. Their game is told at most four times a second;
+the latest wins.
+"""
+params = [
+  { name = "message", type = "string", doc = "1 to 128 bytes." },
+  { name = "progress", type = "number", optional = true, doc = "A bar, 0 to 1; nil for none." },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "Allow"
+summary = "This resource lets go: when it held them last, they take a seat now."
+description = """
+`full` when the server has no free seat (`sv_maxclients`): the hold stays, so call it again when
+one frees (`Player.OnLeft`).
+"""
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["full", "gone"]
+
+[[class.method]]
+name = "Refuse"
+summary = "They are not let in."
+description = """
+Any resource may refuse a waiting arrival, holding them or not. The launcher shows the message;
+without one, the game's own words.
+"""
+params = [{ name = "message", type = "string", optional = true, doc = "Up to 256 bytes." }]
+returns = [{ type = "boolean", doc = "False when they no longer wait." }]
+
+[[class.method]]
+name = "GetPlayer"
+summary = "The player they became."
+returns = [{ type = "Player?", doc = "Nil before they are let in, and when they were refused or left." }]

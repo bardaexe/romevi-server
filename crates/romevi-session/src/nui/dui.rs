@@ -31,6 +31,9 @@ pub const MAX_NAME: usize = 64;
 pub const MAX_QUAD_SIDE: f32 = 200.0;
 /// How far from the camera a quad is still drawn, in metres (from its nearest edge).
 pub const DRAW_DISTANCE: f32 = 60.0;
+/// The size of a DUI shown on the game phone's own screen (`dui:SetOnPhone`), in pixels: the
+/// phone's screen is twice as tall as it is wide, and the page fills it.
+pub const PHONE_SCREEN: (u32, u32) = (512, 1024);
 
 /// A DUI's picture: its size and how often it is painted.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -64,6 +67,17 @@ impl Picture {
             ));
         }
         None
+    }
+
+    /// Why this picture cannot be shown on the phone's screen ([`PHONE_SCREEN`]), or `None`.
+    pub fn phone_problem(&self) -> Option<String> {
+        let (width, height) = PHONE_SCREEN;
+        ((self.width, self.height) != PHONE_SCREEN).then(|| {
+            format!(
+                "a DUI on the phone's screen is {width} by {height} pixels, not {} by {}",
+                self.width, self.height
+            )
+        })
     }
 
     /// Its pixels.
@@ -138,6 +152,20 @@ mod tests {
         assert!(picture(1280, 720, 61).problem().unwrap().contains("fps"));
         assert!(picture(1280, 720, 4).problem().unwrap().contains("fps"));
         assert_eq!(picture(1920, 1080, 30).pixels() * 2, MAX_PIXELS);
+        // The phone's screen takes a picture of its own size, which is a picture a DUI can be.
+        let (phone_width, phone_height) = PHONE_SCREEN;
+        assert!(picture(phone_width, phone_height, 30).problem().is_none());
+        assert!(
+            picture(phone_width, phone_height, 30)
+                .phone_problem()
+                .is_none()
+        );
+        assert!(
+            picture(1280, 720, 30)
+                .phone_problem()
+                .unwrap()
+                .contains("512 by 1024")
+        );
         let quad = Quad {
             position: [1.0, 2.0, 3.0],
             rotation: [0.0, 0.0, 90.0],

@@ -213,8 +213,8 @@ impl Hub {
         line
     }
 
-    /// A packet that is the server's own (a shot, a vehicle's, a blast claim), handled: none
-    /// when it is the resources'.
+    /// A packet that is the server's own (a shot, a vehicle's, a blast claim, the game's own
+    /// money), handled: none when it is the resources'.
     pub(crate) fn own_packet(
         &self,
         member: &Requester,
@@ -258,6 +258,10 @@ impl Hub {
             ToServer::Radio { entity, station } => {
                 self.decide(|world| world.tuned_radio(member, (entity, station)))
             }
+            ToServer::Sit { sit } => {
+                let now = self.moment().now;
+                self.decide(|world| world.sat(member, sit, now))
+            }
             ToServer::TaskEnded { entity, number } => {
                 self.decide(|world| world.task_ended(member, entity, number))
             }
@@ -269,6 +273,10 @@ impl Hub {
             ToServer::Street { entities } => self.propose_street(member, &entities),
             ToServer::Appearance { entities } => {
                 self.decide(|world| world.street_appearance(member, &entities))
+            }
+            ToServer::MoneyMoved { cash, bank } => {
+                self.game_money(member, cash, bank);
+                Ok(())
             }
             _ => return None,
         })

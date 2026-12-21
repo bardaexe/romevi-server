@@ -6,7 +6,8 @@
 --
 -- The game's primitives (ingame/game/dui.rs): duiCreate(page, width, height, transparent, fps)
 -- -> id; duiQuad(id, name, x, y, z, pitch, roll, heading, width, height); duiSend(id, data);
--- duiDelete(id) -> boolean. Each raises with the reason. A DUI goes when the run that made it
+-- duiDelete(id) -> boolean; duiPhone(id, on); duiPhoneApp(id, app); duiPhoneOpen(id) (ingame/game/
+-- dui_phone.rs). Each raises with the reason. A DUI goes when the run that made it
 -- ends; P.duiGone(id) then forgets the object.
 local api, P = ...
 local pairs, ipairs = pairs, ipairs
@@ -73,6 +74,25 @@ end)
 Dui:Method('Send', function(dui, data)
     local state = alive(dui, 'dui:Send')
     P.duiSend(state.id, P.sending(data, 'dui:Send'))
+    return true
+end)
+
+Dui:Method('SetOnPhone', function(dui, on)
+    local where = 'dui:SetOnPhone'
+    local state = alive(dui, where)
+    P.duiPhone(state.id, api.Arg(where, 1, on, 'boolean', 'on'))
+    return true
+end)
+
+Dui:Method('SetPhoneApp', function(dui, app)
+    local where = 'dui:SetPhoneApp'
+    local state = alive(dui, where)
+    P.duiPhoneApp(state.id, api.Arg(where, 1, app, 'string?', 'app'))
+    return true
+end)
+
+Dui:Method('OpenPhoneApp', function(dui)
+    P.duiPhoneOpen(alive(dui, 'dui:OpenPhoneApp').id)
     return true
 end)
 

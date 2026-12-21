@@ -50,6 +50,10 @@ pub struct Limit {
     pub why: &'static str,
 }
 
+/// The cleanest and the dirtiest a vehicle can be: `+0x5E8B733` does nothing outside them.
+const CLEAN: f64 = 0.0;
+const DIRTIEST: f64 = 1.0;
+
 /// The least size of a text label buffer: room for the NUL.
 const LEAST_BUFFER: f64 = 1.0;
 
@@ -70,6 +74,13 @@ pub const LIMITS: &[Limit] = &[
         minimum: Some(LEAST_BUFFER),
         maximum: Some(OUT_BYTES as f64),
         why: "the game writes that many bytes into the buffer it is given",
+    },
+    Limit {
+        native: "SET_VEHICLE_DIRT_LEVEL",
+        parameter: 1,
+        minimum: Some(CLEAN),
+        maximum: Some(DIRTIEST),
+        why: "the game keeps a vehicle's dirt from 0.0 to 1.0 and ignores any other value",
     },
 ];
 

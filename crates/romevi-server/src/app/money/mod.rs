@@ -2,8 +2,12 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! Money, the hub's side (`world::money` holds the balances and their rules): the store in the
-//! server's database (`store`), the hub's calls, and the console's `money` (`command`).
+//! server's database (`store`), the hub's calls, the players' games (`game`: told the balances,
+//! and what they report of their own money), and the console's `money` (`command`).
 mod command;
+mod game;
+#[cfg(test)]
+mod game_tests;
 mod store;
 #[cfg(test)]
 mod tests;
@@ -12,7 +16,9 @@ pub(crate) use command::command;
 pub(crate) use store::Store;
 
 use crate::app::Hub;
-use crate::world::money::{Balances, Cause, Proposal, Refusal, Settings, account_key, dollars};
+use crate::world::money::{
+    Balances, Cause, Change, Proposal, Refusal, Settings, account_key, dollars,
+};
 
 impl Hub {
     /// The balances. A server given no world file keeps them in memory.
@@ -45,12 +51,24 @@ impl Hub {
         }
     }
 
+    /// Change `account`'s balances (`store::Store::change`), then tell its players' games the
+    /// new ones. Every change of money goes through here.
+    pub(crate) fn change_money(
+        &self,
+        account: &str,
+        start: Option<Balances>,
+        change: Change,
+        cause: Cause,
+    ) -> Result<(Balances, Balances), Refusal> {
+        let made = self.money().change(account, start, change, cause);
+        if made.is_ok() {
+            self.show_money(account);
+        }
+        made
+    }
+
     /// A player's game changed its own money: put it to the resources, then make it or refuse
     /// it. Money the game handed out is refused at once when `money_from_game` is off.
-    #[allow(
-        dead_code,
-        reason = "the players' games report their own changes later"
-    )]
     pub(crate) fn money_proposed(&self, proposal: Proposal) {
         if proposal.cause == Cause::Gain && !self.money_settings().from_game {
             let _ = self.settle_money(proposal, true);
@@ -73,7 +91,8 @@ impl Hub {
     }
 
     /// The resources answered `proposal` (`refused` when one did): make it, or keep the server's
-    /// balances. The old and the new balances, or why not.
+    /// balances and put them back in the player's game. The old and the new balances, or why
+    /// not.
     pub(crate) fn settle_money(
         &self,
         proposal: Proposal,
@@ -83,7 +102,7 @@ impl Hub {
         let made = if refused || (proposal.cause == Cause::Gain && !settings.from_game) {
             Err(Refusal::Refused)
         } else {
-            self.money().change(
+            self.change_money(
                 &proposal.account,
                 Some(settings.start),
                 proposal.change,
@@ -98,6 +117,7 @@ impl Hub {
                 proposal.cause.name(),
                 why.word()
             );
+            self.show_money(&proposal.account);
         }
         made
     }
