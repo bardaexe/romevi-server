@@ -594,11 +594,34 @@ fn samples() -> Vec<(Order, Event)> {
                 ],
             ),
         ),
+        // New in protocol 27: no event carried it before; the sample's event is its fields.
+        (
+            Order::Sits(Sits {
+                players: vec![
+                    (
+                        3,
+                        Some(crate::sit::Sit {
+                            scenario: 0x0BAD_CAFE,
+                            at: [1.5, -2.0, 30.25],
+                            heading: 90.0,
+                        }),
+                    ),
+                    (4, None),
+                ],
+            }),
+            old(
+                SITS,
+                vec![json!({"players": [
+                    [3u64, {"scenario": 0x0BAD_CAFEu32, "at": [1.5, -2.0, 30.25], "heading": 90.0}],
+                    [4u64, null],
+                ]})],
+            ),
+        ),
     ]
 }
 
 /// How many variants [`Order`] has.
-const VARIANTS: usize = 43;
+const VARIANTS: usize = 44;
 
 /// Every variant once: a new one does not compile until it has a sample above.
 fn covered(order: &Order) -> usize {
@@ -646,6 +669,7 @@ fn covered(order: &Order) -> usize {
         Order::AttributeRanks(_) => 40,
         Order::Carries(_) => 41,
         Order::Spectate(_) => 42,
+        Order::Sits(_) => 43,
     }
 }
 

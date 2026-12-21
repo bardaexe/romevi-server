@@ -209,6 +209,9 @@ pub mod state;
 /// the server keeps it.
 /// Protocol 27: the order `spectate` ([`order::Spectate`]) makes a game's player a spectator of a
 /// place, a player or a shared entity, moves the feed, or lets them go.
+/// Protocol 27: a player's sit ([`sit`]): the game says when its player settles on a seat or
+/// another of the game's scenario points and when they leave it (`player.sit`), and the server
+/// tells every game each player's sit (the order `sits`), so their stand-ins sit there too.
 /// Only a game and a server that are both 26 talk.
 pub const VERSION: &str = "26";
 pub mod datagram;
@@ -229,6 +232,7 @@ pub mod packet;
 pub mod phone;
 pub mod push;
 pub mod radio;
+pub mod sit;
 pub use push::Pushed;
 mod wire;
 pub use wire::{Duplex, Wire};

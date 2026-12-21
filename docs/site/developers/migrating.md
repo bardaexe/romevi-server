@@ -67,6 +67,17 @@ Spectators kept by the server. Nothing you have stops working.
 | --- | --- | --- |
 | [`player:Spectate`](ref:method/Player:Spectate), [`StopSpectating`](ref:method/Player:StopSpectating), [`IsSpectating`](ref:method/Player:IsSpectating) | A player's game watches a place, another player or an entity from a camera the server places, while their body stays parked; what they are sent follows the camera, and nothing near their body is put on their game | Use them instead of a camera of your own in the player's game ([Spectating](players.md#spectating)) |
 
+### Other players see you sit
+
+Players who sit are seen sitting. A player's game tells the server when they settle on a seat of
+the game's (a bench, a chair) and when they get up, and every other game sits that player's
+stand-in on the same seat ([What every game sees of the others](players.md#what-every-game-sees-of-the-others)).
+Nothing in the script API changed; nothing you have stops working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| Players' games | A sitting player's stand-in sits on their seat instead of floating over it | Nothing |
+
 ## What protocol 26 adds
 
 The main world's weather and time, when the server's owner allows it. With

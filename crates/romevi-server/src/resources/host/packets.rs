@@ -96,7 +96,7 @@ impl Host {
                 missing,
             } => self.look_made(source, token, made, missing),
             ToServer::AssetsState(report) => self.assets_state(source, report),
-            // The server takes shots, vehicles', peds', pickups' and the streets' packets, the
+            // The server takes shots, sits, vehicles', peds', pickups' and the streets' packets, the
             // entities games lost, explosions, projectiles, fire and the games' word on burning
             // and hooks before the resources see them.
             ToServer::Shot { .. }
@@ -106,6 +106,7 @@ impl Host {
             | ToServer::Seat { .. }
             | ToServer::Leave { .. }
             | ToServer::Radio { .. }
+            | ToServer::Sit { .. }
             | ToServer::TaskEnded { .. }
             | ToServer::Take { .. }
             | ToServer::Lost { .. }

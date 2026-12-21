@@ -309,6 +309,19 @@ the wardrobe, for example) by adding to `romevi_session::Look` and these steps, 
   made a frame) and the 16 nearest markers within 75 m (`markers.rs`, made with
   `_CREATE_MARKER` from an object built in `game.rs`).
 
+## Sits (protocol 26)
+
+- `romevi_session::sit` (`Sit`: the scenario's type or 0, the seat's place, a heading of
+  `0..360`; `check` the shape, `holds_at` within 2 m). The game (`world/sitting/`, `watch.rs`
+  pure) tells `player.sit` when its player settles in a scenario and when the sit ends. The
+  server (`world/sits.rs` pure, `world/rules/sits.rs`) takes it from a player on foot and alive
+  within 2 m of their state, at most four new seats in ten seconds, ends it itself after a sync
+  whose state leaves the seat or when the player is gone, and tells every game `sits` (all of
+  them when a push stream opens). The game (`world/others/sit.rs`) starts the sit on the
+  stand-in at the game's nearest scenario point (a type from the network reaches a task only
+  when the game finds a point of it there), reads it back, and stops it gently; while it plays
+  the stand-in is neither walked nor put.
+
 ## Sizes
 
 | What | Aim | Limit |

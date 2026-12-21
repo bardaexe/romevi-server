@@ -75,6 +75,7 @@ impl<L> World<L> {
         {
             decisions.everyone.push(gone);
         }
+        self.follow_sits(id, &mut decisions);
         Ok(Synced {
             decisions,
             death,

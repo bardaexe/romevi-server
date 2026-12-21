@@ -74,6 +74,19 @@ pub(crate) fn orders() -> Vec<Order> {
             player: 3,
             entity: 0,
         }),
+        Order::Sits(order::Sits {
+            players: vec![
+                (
+                    3,
+                    Some(romevi_session::sit::Sit {
+                        scenario: 0x0BAD_CAFE,
+                        at: [1.5, -2.0, 30.25],
+                        heading: 90.0,
+                    }),
+                ),
+                (4, None),
+            ],
+        }),
         Order::Teleport(order::Teleport {
             position: [4.0, 5.5, 6.0],
         }),

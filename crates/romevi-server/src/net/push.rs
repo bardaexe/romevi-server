@@ -99,6 +99,9 @@ impl Hub {
         if let Some(carries) = self.world(|world| world.carries.opening()) {
             write_orders(wire, [carries])?;
         }
+        for sits in self.world(|world| world.sits.everyone()) {
+            write_orders(wire, [sits])?;
+        }
         let mut world = WorldSent::default();
         loop {
             self.push_world(wire, id, &mut world)?;

@@ -40,6 +40,8 @@ world = ["log", "config", "world"]
 "world/features" = ["log", "config", "world/decisions"]
 # The phones: what each player's phone shows, and the checks of its reports.
 "world/phone" = ["log", "config"]
+# Where players sit: the checks of their games' reports, and what every game is told.
+"world/sits" = ["log", "config"]
 "world/sync" = ["log", "config", "world"]
 identity = ["log", "config", "store"]
 portal = ["log", "config", "identity"]

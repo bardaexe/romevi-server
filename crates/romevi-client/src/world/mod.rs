@@ -28,6 +28,7 @@ pub(crate) mod phone;
 pub(crate) mod places;
 pub(crate) mod plates;
 pub(crate) mod registry;
+pub(crate) mod sitting;
 pub(crate) mod spawn;
 pub(crate) mod spectate;
 pub(crate) mod streets;
@@ -42,8 +43,8 @@ pub(crate) use spawn::environment;
 /// the other players the player passes through (`others::pass_through::tick`), the carries the
 /// server keeps (`others::carry::tick`), the looks resources gave shared vehicles
 /// (`vehicles::look::tick`), the attachments on players' weapons ([`attachments::tick`]), the
-/// player's attribute ranks ([`attributes::tick`]) and the spectator's camera
-/// ([`spectate::tick`]).
+/// player's attribute ranks ([`attributes::tick`]), the spectator's camera ([`spectate::tick`])
+/// and the player's sit ([`sitting::tick`]).
 ///
 /// # Safety
 /// As [`spawn::tick`]: inside the framework's script scope, on the game's main thread.
@@ -65,6 +66,7 @@ pub(crate) unsafe fn tick(
     attachments::tick(&game, view.me, in_world);
     attributes::tick(&game);
     spectate::tick(&game, in_world);
+    sitting::tick(&game, in_world, reading);
 }
 
 /// The server's orders in `events`, read by each feature that takes some, in this order (the
@@ -89,11 +91,13 @@ pub(crate) fn orders(received: &[Order]) {
     attachments::orders(received);
     attributes::orders(received);
     spectate::orders(received);
+    others::sit::orders(received);
 }
 
 /// What this game asks the server for: seats and vehicles, the peds' tasks that ended here,
 /// pickups, street population, what the player did with the game's UI for resources
-/// (`crate::gameui`), with the phone ([`phone`]), and the answers to look orders.
+/// (`crate::gameui`), with the phone ([`phone`]), the answers to look orders and the player's
+/// sit ([`sitting`]).
 pub(crate) fn requests() -> Vec<ToServer> {
     let mut asked = vehicles::requests();
     asked.extend(peds::requests());
@@ -102,6 +106,7 @@ pub(crate) fn requests() -> Vec<ToServer> {
     asked.extend(crate::gameui::requests());
     asked.extend(phone::requests());
     asked.extend(look::requests());
+    asked.extend(sitting::requests());
     asked
 }
 
@@ -143,6 +148,8 @@ pub(crate) fn clear() {
     attachments::clear();
     attributes::clear();
     spectate::clear();
+    others::sit::clear();
+    sitting::clear();
 }
 
 /// The player is in another routing bucket: what the game brought into the old one stays there.

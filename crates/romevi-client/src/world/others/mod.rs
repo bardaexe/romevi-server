@@ -33,6 +33,9 @@
 //!
 //! Each stand-in wears its player's look (the server's `looks`, [`look`]).
 //!
+//! A stand-in whose player sits on a seat (the server's `sits`) plays the game's own scenario
+//! there instead of following its player's place ([`sit`]).
+//!
 //! The player passes through the other players resources say ([`pass_through`]), and every
 //! carry the server keeps is shown with the game's own carry ([`carry`]).
 
@@ -46,6 +49,7 @@ mod model;
 pub(crate) mod pass_through;
 mod perform;
 mod phone;
+pub(crate) mod sit;
 mod stand_in;
 mod tick;
 
@@ -53,6 +57,8 @@ mod tick;
 mod acts_tests;
 #[cfg(test)]
 mod carry_tests;
+#[cfg(test)]
+mod sit_tests;
 #[cfg(test)]
 mod tests;
 

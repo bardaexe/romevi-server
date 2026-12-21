@@ -14,6 +14,7 @@ mod lost;
 mod objects;
 pub(crate) mod peds;
 mod seats;
+mod sits;
 mod spectators;
 #[cfg(test)]
 mod spectators_tests;

@@ -31,6 +31,7 @@ pub(crate) mod routing;
 pub(crate) mod rules;
 pub(crate) mod service;
 mod settings;
+pub(crate) mod sits;
 pub(crate) mod spectators;
 pub(crate) mod streets;
 pub(crate) mod sync;
@@ -91,6 +92,8 @@ pub(crate) struct World<L> {
     pub(crate) carries: carries::Carries,
     /// The players resources made spectators, and what each one's feed follows.
     pub(crate) spectators: spectators::Spectators,
+    /// Where players sit, as their games said and the server took.
+    pub(crate) sits: sits::Sits,
     /// The models resources keep out of the streets, and which resources keep each out.
     pub(crate) street_models: BTreeMap<u64, BTreeSet<String>>,
     /// The earliest time a seat can be due to be freed (its grace over, or its wait for free
@@ -121,6 +124,7 @@ impl<L> World<L> {
             system_rules: features::rules::Rules::default(),
             carries: carries::Carries::default(),
             spectators: spectators::Spectators::default(),
+            sits: sits::Sits::default(),
             street_models: BTreeMap::new(),
             next_expiry: None,
             #[cfg(test)]

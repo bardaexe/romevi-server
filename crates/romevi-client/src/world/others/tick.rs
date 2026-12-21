@@ -213,24 +213,19 @@ fn show(
         leave_car(game, stand_in);
         stand_in.seated = Some(seated);
         held_still(stand_in, "sit in a shared vehicle");
+    } else if super::sit::sit(game, &mut stand_in.sitting, (id, &ped), pose, seen.now) {
+        // On its player's seat: the scenario holds it there; it is neither walked nor put.
+        held_still(stand_in, "sit on its player's seat");
     } else {
-        let held = act(
+        act_and_follow(
             game,
-            (name.as_str(), guid),
-            (&mut stand_in.acting, &mut stand_in.armed),
+            stand_in,
+            (&name, guid),
+            &ped,
             pose,
-            round,
-            seen.now,
+            (copies, round),
+            seen,
         );
-        // Limp in the game: never moved, seated or put (the game crashes when its ragdoll is
-        // ended that way while it is in use); it gets up by itself.
-        if stand_in.acting.ragdoll_allowed
-            && game.bool(native!("IS_PED_RAGDOLL"), std::slice::from_ref(&ped))
-        {
-            held_still(stand_in, "lie limp");
-        } else {
-            follow(game, stand_in, &ped, pose, copies, &mut round.starts, held);
-        }
     }
     record(id, stand_in, pose, seen.now);
 }
@@ -241,6 +236,36 @@ fn held_still(stand_in: &mut StandIn, told: &'static str) {
     stand_in.tasked = None;
     stand_in.told = told;
     (stand_in.actual, stand_in.snapped) = (None, false);
+}
+
+/// A live stand-in out of any shared vehicle: what it acts out of its player's flags, then moved
+/// after its player unless the game has it limp.
+fn act_and_follow(
+    game: &Game,
+    stand_in: &mut StandIn,
+    (name, guid): (&str, u128),
+    ped: &Value,
+    pose: &Transform,
+    (copies, round): (&[(u128, [f32; 3])], &mut Round),
+    seen: &Seen,
+) {
+    let held = act(
+        game,
+        (name, guid),
+        (&mut stand_in.acting, &mut stand_in.armed),
+        pose,
+        round,
+        seen.now,
+    );
+    // Limp in the game: never moved, seated or put (the game crashes when its ragdoll is
+    // ended that way while it is in use); it gets up by itself.
+    if stand_in.acting.ragdoll_allowed
+        && game.bool(native!("IS_PED_RAGDOLL"), std::slice::from_ref(ped))
+    {
+        held_still(stand_in, "lie limp");
+    } else {
+        follow(game, stand_in, ped, pose, copies, &mut round.starts, held);
+    }
 }
 
 /// Whether the stand-in's look changed so that its ped must be made again: then the old ped is

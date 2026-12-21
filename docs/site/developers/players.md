@@ -681,6 +681,13 @@ still is sent to the others at most four times a second; their first move goes a
 your game on its own; what happens to the player is the server's decision (see
 [Fights and damage](fights.md)).
 
+A player who sits down on a bench, a chair or another of the game's seats (or leans on a rail)
+is seen sitting there: their game tells the server where the seat is once they have settled,
+the server checks the seat is where the player is and tells every game, and each game has that
+player's stand-in sit on the same seat with the game's own scenario, getting up when the player
+does. A stand-in also gets up when its player is moved away, dies or gets in a vehicle. Nothing
+in a resource is needed for this.
+
 Only the players of the same [routing bucket](routing-buckets.md) are sent: a player moved to
 another bucket vanishes from the others' games, wherever they stand, and sees that bucket's
 players instead.

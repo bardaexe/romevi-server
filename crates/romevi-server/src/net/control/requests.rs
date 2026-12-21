@@ -258,6 +258,10 @@ impl Hub {
             ToServer::Radio { entity, station } => {
                 self.decide(|world| world.tuned_radio(member, (entity, station)))
             }
+            ToServer::Sit { sit } => {
+                let now = self.moment().now;
+                self.decide(|world| world.sat(member, sit, now))
+            }
             ToServer::TaskEnded { entity, number } => {
                 self.decide(|world| world.task_ended(member, entity, number))
             }
