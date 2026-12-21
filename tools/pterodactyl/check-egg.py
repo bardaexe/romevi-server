@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 """Checks tools/pterodactyl/egg-romevi-server.json: it parses, it has the PTDL_v2 fields, its
-embedded JSON parses, and every variable the config and the startup command use is defined.
+embedded JSON parses, the guide's copy equals it, and every variable the config and the startup command use is defined.
 
     python tools/pterodactyl/check-egg.py
 """
@@ -57,6 +57,12 @@ def main():
         problems.append("no stop command")
     if "-----BEGIN" in EGG.read_text(encoding="utf-8") or re.search(r"romevi_sk_[A-Za-z0-9]{6,}", EGG.read_text(encoding="utf-8")):
         problems.append("the egg holds something that looks like a key")
+    guide = (EGG.parent.parent.parent / "docs" / "site" / "owners" / "pterodactyl.md").read_text(encoding="utf-8")
+    blocks = re.findall(r"```json\n(.*?)\n```", guide, re.DOTALL)
+    if len(blocks) != 1:
+        problems.append(f"the guide must hold exactly one json block, it has {len(blocks)}")
+    elif blocks[0] != EGG.read_text(encoding="utf-8").rstrip("\n"):
+        problems.append("the guide's json block differs from the egg: run build-egg.py")
     for problem in problems:
         print("egg:", problem)
     if problems:
