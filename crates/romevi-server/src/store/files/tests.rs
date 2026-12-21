@@ -114,6 +114,39 @@ fn a_file_being_written_is_never_listed() {
 }
 
 #[test]
+fn a_write_passes_over_a_name_taken_beside_it_and_leaves_it_alone() {
+    let base = Base::new();
+    let area = base.area("r");
+    area.write("a.txt", b"1", &LIMITS).unwrap();
+    // What a stopped write left, and a folder, where a write would first put its file.
+    let left = base.0.join("r").join(".a.txt.tmp");
+    std::fs::write(&left, b"left").unwrap();
+    std::fs::create_dir(base.0.join("r").join(".a.txt.1.tmp")).unwrap();
+    area.write("a.txt", b"second", &LIMITS).unwrap();
+    assert_eq!(area.read("a.txt", &LIMITS).unwrap().unwrap(), b"second");
+    assert_eq!(std::fs::read(&left).unwrap(), b"left");
+    assert!(base.0.join("r").join(".a.txt.1.tmp").is_dir());
+    assert!(!base.0.join("r").join(".a.txt.2.tmp").exists());
+}
+
+#[test]
+fn a_write_fails_whole_when_every_name_beside_it_is_taken() {
+    let base = Base::new();
+    let area = base.area("r");
+    area.write("a.txt", b"first", &LIMITS).unwrap();
+    let folder = base.0.join("r");
+    std::fs::write(folder.join(".a.txt.tmp"), b"").unwrap();
+    for attempt in 1..super::area::TEMPORARY_TRIES {
+        std::fs::write(folder.join(format!(".a.txt.{attempt}.tmp")), b"").unwrap();
+    }
+    assert!(area.write("a.txt", b"second", &LIMITS).is_err());
+    assert_eq!(area.read("a.txt", &LIMITS).unwrap().unwrap(), b"first");
+    // Every file that was there is still there: none was removed.
+    let count = std::fs::read_dir(&folder).unwrap().count();
+    assert_eq!(count, super::area::TEMPORARY_TRIES + 1);
+}
+
+#[test]
 fn the_limits_hold_and_say_which() {
     let base = Base::new();
     let area = base.area("r");
@@ -185,4 +218,25 @@ fn a_link_inside_the_folder_is_not_followed() {
     assert!(area.write("out/new", b"1", &LIMITS).is_err());
     assert!(!outside.join("new").exists());
     assert_eq!(area.list(None, &LIMITS).unwrap(), [kept("x", 1)]);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_link_where_a_write_puts_its_file_first_is_never_written_through() {
+    let base = Base::new();
+    let outside = base.0.join("outside");
+    std::fs::write(&outside, b"keep").unwrap();
+    let area = base.area("r");
+    area.write("a.txt", b"1", &LIMITS).unwrap();
+    let link = base.0.join("r").join(".a.txt.tmp");
+    std::os::unix::fs::symlink(&outside, &link).unwrap();
+    area.write("a.txt", b"second", &LIMITS).unwrap();
+    assert_eq!(std::fs::read(&outside).unwrap(), b"keep");
+    assert_eq!(area.read("a.txt", &LIMITS).unwrap().unwrap(), b"second");
+    assert!(
+        std::fs::symlink_metadata(&link)
+            .unwrap()
+            .file_type()
+            .is_symlink()
+    );
 }

@@ -165,22 +165,57 @@ fn file_size(path: &Path, name: &str) -> anyhow::Result<Option<u64>> {
     }
 }
 
-/// Puts `bytes` at `path` whole: written and flushed to a file beside it first, which then
-/// takes its place. The file beside it is removed when a step fails.
+/// Names tried for the file a write goes to before the write gives up: one name can be taken
+/// by a file a stopped write left behind, or by something put there.
+pub(super) const TEMPORARY_TRIES: usize = 16;
+
+/// Puts `bytes` at `path` whole: written and flushed to a new file beside it first, which then
+/// takes its place. Only that new file is removed when a step fails.
 fn replace(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let (temporary, mut file) = new_temporary(path)?;
+    let written = (|| {
+        file.write_all(bytes)?;
+        file.sync_all()?;
+        drop(file);
+        std::fs::rename(&temporary, path)
+    })();
+    if written.is_err() {
+        // Made by this write just now: nothing else had this name.
+        let _ = std::fs::remove_file(&temporary);
+    }
+    written
+}
+
+/// A file made new beside `path` for a write: `.<name>.tmp`, or `.<name>.<n>.tmp` when that is
+/// taken. A name that is taken (a file, a folder or a link) is passed over, never opened.
+fn new_temporary(path: &Path) -> std::io::Result<(PathBuf, std::fs::File)> {
     let file_name = path
         .file_name()
         .and_then(|name| name.to_str())
         .unwrap_or_default();
-    let temporary = path.with_file_name(format!(".{file_name}.tmp"));
-    let written = (|| {
-        let mut file = std::fs::File::create(&temporary)?;
-        file.write_all(bytes)?;
-        file.sync_all()?;
-        std::fs::rename(&temporary, path)
-    })();
-    if written.is_err() {
-        let _ = std::fs::remove_file(&temporary);
+    for attempt in 0..TEMPORARY_TRIES {
+        let temporary = path.with_file_name(temporary_name(file_name, attempt));
+        match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&temporary)
+        {
+            Ok(file) => return Ok((temporary, file)),
+            Err(error) if error.kind() == ErrorKind::AlreadyExists => continue,
+            Err(error) => return Err(error),
+        }
     }
-    written
+    Err(std::io::Error::new(
+        ErrorKind::AlreadyExists,
+        "every name for the file being written is taken",
+    ))
+}
+
+/// The name of try `attempt` at the file a write of `file_name` goes to first.
+fn temporary_name(file_name: &str, attempt: usize) -> String {
+    if attempt == 0 {
+        format!(".{file_name}.tmp")
+    } else {
+        format!(".{file_name}.{attempt}.tmp")
+    }
 }

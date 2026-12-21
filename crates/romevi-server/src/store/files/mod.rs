@@ -6,8 +6,10 @@
 //! the folder is reached (a link inside it is refused), and the owner's limits hold: the largest
 //! file, every file of the resource together, and how many files it keeps.
 //!
-//! A write is whole or not at all: the bytes go to a file beside the target (`.<name>.tmp`),
-//! which then takes the target's place. Every call is done when it returns.
+//! A write is whole or not at all: the bytes go to a file made new beside the target
+//! (`.<name>.tmp`, numbered when that name is taken), which then takes the target's place. A name
+//! already taken there, by a file or a link, is never opened or removed. Every call is done when
+//! it returns.
 
 mod area;
 pub(crate) mod names;
