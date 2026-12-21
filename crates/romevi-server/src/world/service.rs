@@ -136,6 +136,7 @@ impl Service {
             bucket: place.bucket,
             frozen: place.sky.frozen,
             blend: place.sky.blend,
+            speed: romevi_session::shared_world::DEFAULT_CLOCK_SPEED,
         })
     }
 }
