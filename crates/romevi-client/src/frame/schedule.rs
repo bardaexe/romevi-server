@@ -9,7 +9,7 @@ use crate::game::Game;
 use romevi_game::image::Image;
 use romevi_game::natives::Verified;
 
-use crate::platform::session::{SESSION, Session};
+use crate::platform::session::{FrameView, SESSION, Session};
 use crate::platform::settings;
 
 use super::free_roam::free_roam;
@@ -20,16 +20,7 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     let session = SESSION.get_or_init(Session::start);
     // What this frame reads of the session, under one lock: every step sees the same session.
     let view = session.frame_view();
-    // Not on the server (the join failed, or the server or the launcher was lost): the game
-    // closes rather than going on alone, and the launcher says why.
-    if let crate::platform::session::Status::Offline(reason) = &view.status {
-        crate::platform::fatal::offline(reason);
-    }
-    // Still not back on the server well after the reconnect window, with the session thread held
-    // up by a try: the game closes all the same.
-    if crate::net::reconnect::overdue(Instant::now()) {
-        crate::platform::fatal::offline(crate::net::reconnect::LOST);
-    }
+    close_when_offline(&view);
     crate::frame::clock::tick(image, &view);
     // SAFETY: called from `Owner::tick`, inside the owner's scope on the game's main thread;
     // `game` is dropped before this returns.
@@ -87,6 +78,19 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
         crate::combat::blasts::tick(&game, me);
     });
     crate::frame::telemetry::frame(session, reading.as_ref());
+}
+
+/// Not on the server (the join failed, or the server or the launcher was lost): the game closes
+/// rather than going on alone, and the launcher says why.
+fn close_when_offline(view: &FrameView) {
+    if let crate::platform::session::Status::Offline(reason) = &view.status {
+        crate::platform::fatal::offline(reason);
+    }
+    // Still not back on the server well after the reconnect window, with the session thread held
+    // up by a try: the game closes all the same.
+    if crate::net::reconnect::overdue(Instant::now()) {
+        crate::platform::fatal::offline(crate::net::reconnect::LOST);
+    }
 }
 
 /// Resources' interactions, menus and notices, then their apps in the game's own phone. `online`:
