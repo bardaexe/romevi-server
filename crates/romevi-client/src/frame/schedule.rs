@@ -22,6 +22,8 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     let view = session.frame_view();
     close_when_offline(&view);
     crate::frame::clock::tick(image, &view);
+    // What the game's engine has queued: its creation sets, its crash guards' drops.
+    super::engine_watch::tick(image);
     // SAFETY: called from `Owner::tick`, inside the owner's scope on the game's main thread;
     // `game` is dropped before this returns.
     let game = unsafe { Game::new(image) };

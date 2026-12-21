@@ -459,6 +459,42 @@ To confirm in the game: a resource's `GET_CLOSEST_VEHICLE` near a vehicle withou
 component (which models have none is to be found in the game) gives a result instead of ending the game, and `framework.log` says
 `GET_CLOSEST_VEHICLE is repaired` at start.
 
+## The engine's crash guards, and the creation sets
+
+Beside the guards ported in `guards/sites.rs`, `guards/engine.rs` puts in guards for crashes of
+the game's own engine code, each checked against this build's bytes (and the bytes of every way
+out it takes) and skipped when they differ. Each pointer test is the same piece of code
+(`guards/plausible.rs`): not below 64 KiB, 8-aligned, in the lower half of the address space;
+a vtable must lie inside the game's image.
+
+| Guard | Where | What it does instead of crashing |
+|---|---|---|
+| `listener-list-first`, `-second` | the listener list's two loops (`+0x4E98E10`, `+0x4E98E60`) | passes an entry that is not plausible or whose vtable is outside the image |
+| `dependency-walk-empty-slot` | the dependency walk (`+0x395D5B2`) | reads an empty slot again (64 times, `pause` between: the adder `+0x4ECE180` counts the slot before it stores it), then passes it without the decrement |
+| `instance-reference-missing` | the instance reference's fast path (`+0x33820A`) | answers the null the lookup found, without raising its count |
+| `instance-reference-callers` | the caller at `+0x51F3713` | leaves through its own early exit on a null answer (the other caller, `+0x1B55BA6`, has no room for the jump) |
+| `instance-release-null` | the release (`+0x51F3820`) | returns at once on a null |
+| `stream-reference-dead-handle` | the stream reference's liveness test (`+0x4E7F19C`) | marks a dead handle empty (`0xFFFF`) and leaves through the function's epilogue |
+| `deferred-command-queue-full` | the command queue's entry (`+0x2425D0`) | drops a command the full ring has no room for, counted |
+| `ped-array-first`, `-second` | the ped array's two loops (`+0x6F9AD6`, `+0x6F9C4C`) | passes a ped that is not plausible or whose vtable is outside the image |
+| `pending-creation-set-full` | the creation sets' insert (`+0x20A34A0`) | drops a new id when its set is full, counted |
+
+The two counting guards count in memory of their own that lives as long as the process (the
+environment variable `ROMEVI_GUARD_COUNTERS` holds its address, so a reload of the framework
+finds the same counters); the frame logs the counts once a minute when they grew
+(`crash guards: N game commands dropped ...`).
+
+The creation sets (`entities/pending.rs`): the manager pointer at `+0x99AAD30` holds three sets
+of `{u32 capacity, u32 count, u32 ids[100]}`, objects at `+0x2F60`, peds at `+0x30F8`, vehicles
+at `+0x3290`. The frame reads them once a second and logs `creation: N vehicles wait to be
+created (limit 100)` when a set passes half, and again with its peak when it falls under a
+quarter. The framework starts no further creation of a kind while that kind's set holds 80 or
+more (`game/making.rs`, `PENDING_SET_HEADROOM`); they wait their turn.
+
+To confirm in the game: every guard says `the guard is in` at start; no crash at the sites above
+in play with other players, model changes near traffic and a hundred and more vehicles made at
+once.
+
 ## Every style on every body: the kit store and street people's outfits
 
 From ExtendedShops (https://github.com/iMex6K/ExtendedShops, commit `1e21ca9e`, GPL-3.0), for

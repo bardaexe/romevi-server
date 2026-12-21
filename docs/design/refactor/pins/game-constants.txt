@@ -436,6 +436,17 @@ src/clock/slow_time.rs: const KEEP: usize = 0x800
 src/clock/slow_time.rs: const APART: Duration = Duration::from_secs(1)
 src/clock/slow_time.rs: const HEAD_LEN: usize = HEAD_OPCODES.len() + 8
 src/clock/slow_time.rs: const PAGE_SIZE: usize = 4096
+src/entities/pending.rs: 0x99AAD30
+src/entities/pending.rs: 0x2F60
+src/entities/pending.rs: 0x30F8
+src/entities/pending.rs: 0x3290
+src/entities/pending.rs: const MANAGER: u64 = 0x99A_AD30
+src/entities/pending.rs: const OBJECTS: u64 = 0x2F60
+src/entities/pending.rs: const PEDS: u64 = 0x30F8
+src/entities/pending.rs: const VEHICLES: u64 = 0x3290
+src/entities/pending.rs: const CAPACITY: u64 = 0
+src/entities/pending.rs: const COUNT: u64 = 4
+src/entities/pending.rs: const SET_CAPACITY: u32 = 100
 src/entities/player.rs: 0xAB56E38
 src/entities/player.rs: const LOCAL_PLAYER: u64 = 0xAB5_6E38
 src/entities/player.rs: const POSE: u64 = 48
@@ -768,6 +779,387 @@ src/guards/code.rs: 0xEB
 src/guards/code.rs: 0x0F
 src/guards/code.rs: const JUMP_LEN: usize = 14
 src/guards/code.rs: const SHORT_REACH: usize = 0x7F
+src/guards/commands.rs: 0x2425D0
+src/guards/commands.rs: 0x2426C2
+src/guards/commands.rs: 0x41
+src/guards/commands.rs: 0x56
+src/guards/commands.rs: 0x56
+src/guards/commands.rs: 0x57
+src/guards/commands.rs: 0x55
+src/guards/commands.rs: 0x53
+src/guards/commands.rs: 0x48
+src/guards/commands.rs: 0x83
+src/guards/commands.rs: 0xEC
+src/guards/commands.rs: 0x20
+src/guards/commands.rs: 0x0F
+src/guards/commands.rs: 0xB7
+src/guards/commands.rs: 0x79
+src/guards/commands.rs: 0x16
+src/guards/commands.rs: 0x2425DE
+src/guards/commands.rs: 0x66
+src/guards/commands.rs: 0x8B
+src/guards/commands.rs: 0x41
+src/guards/commands.rs: 0x12
+src/guards/commands.rs: 0x2426B9
+src/guards/commands.rs: 0x0F
+src/guards/commands.rs: 0xB7
+src/guards/commands.rs: 0x46
+src/guards/commands.rs: 0x10
+src/guards/commands.rs: 0x66
+src/guards/commands.rs: 0x39
+src/guards/commands.rs: 0xD0
+src/guards/commands.rs: 0x75
+src/guards/commands.rs: 0x01
+src/guards/commands.rs: 0xCC
+src/guards/commands.rs: 0xFFFF
+src/guards/commands.rs: 0x0F
+src/guards/commands.rs: 0xB7
+src/guards/commands.rs: 0x41
+src/guards/commands.rs: 0x12
+src/guards/commands.rs: 0xFF
+src/guards/commands.rs: 0xC0
+src/guards/commands.rs: 0x44
+src/guards/commands.rs: 0x0F
+src/guards/commands.rs: 0xB7
+src/guards/commands.rs: 0x51
+src/guards/commands.rs: 0x16
+src/guards/commands.rs: 0x45
+src/guards/commands.rs: 0x85
+src/guards/commands.rs: 0xD2
+src/guards/commands.rs: 0x49
+src/guards/commands.rs: 0x89
+src/guards/commands.rs: 0xD3
+src/guards/commands.rs: 0x31
+src/guards/commands.rs: 0xD2
+src/guards/commands.rs: 0x41
+src/guards/commands.rs: 0xF7
+src/guards/commands.rs: 0xF2
+src/guards/commands.rs: 0x0F
+src/guards/commands.rs: 0xB7
+src/guards/commands.rs: 0x41
+src/guards/commands.rs: 0x10
+src/guards/commands.rs: 0x39
+src/guards/commands.rs: 0xC2
+src/guards/commands.rs: 0x4C
+src/guards/commands.rs: 0x89
+src/guards/commands.rs: 0xDA
+src/guards/commands.rs: 0xF0
+src/guards/commands.rs: 0x48
+src/guards/commands.rs: 0xFF
+src/guards/commands.rs: 0x00
+src/guards/commands.rs: 0xB8
+src/guards/commands.rs: 0xC3
+src/guards/commands.rs: const QUEUE: usize = 0x24_25D0
+src/guards/commands.rs: const FULL_TRAP: usize = 0x24_26C2
+src/guards/commands.rs: const ENTRY_AT: usize = QUEUE
+src/guards/commands.rs: const ENTRY_RESUME: usize = 0x24_25DE
+src/guards/commands.rs: const FULL_TEST: usize = 0x24_26B9
+src/guards/commands.rs: const NO_SLOT: u32 = 0xFFFF
+src/guards/commands.rs: const ANSWER: u8 = 0xB8
+src/guards/commands.rs: const RETURN: u8 = 0xC3
+src/guards/creation.rs: 0x20A34A0
+src/guards/creation.rs: 0x56
+src/guards/creation.rs: 0x57
+src/guards/creation.rs: 0x48
+src/guards/creation.rs: 0x83
+src/guards/creation.rs: 0xEC
+src/guards/creation.rs: 0x28
+src/guards/creation.rs: 0x48
+src/guards/creation.rs: 0x89
+src/guards/creation.rs: 0xD6
+src/guards/creation.rs: 0x89
+src/guards/creation.rs: 0xCF
+src/guards/creation.rs: 0xE8
+src/guards/creation.rs: 0x20
+src/guards/creation.rs: 0x03
+src/guards/creation.rs: 0x12
+src/guards/creation.rs: 0x03
+src/guards/creation.rs: 0x51C37D0
+src/guards/creation.rs: 0x44
+src/guards/creation.rs: 0x8B
+src/guards/creation.rs: 0x42
+src/guards/creation.rs: 0x04
+src/guards/creation.rs: 0xB8
+src/guards/creation.rs: 0xFF
+src/guards/creation.rs: 0xFF
+src/guards/creation.rs: 0xFF
+src/guards/creation.rs: 0xFF
+src/guards/creation.rs: 0x20A34B0
+src/guards/creation.rs: 0x85
+src/guards/creation.rs: 0xC0
+src/guards/creation.rs: 0x79
+src/guards/creation.rs: 0x0D
+src/guards/creation.rs: 0x8B
+src/guards/creation.rs: 0x46
+src/guards/creation.rs: 0x04
+src/guards/creation.rs: 0x8D
+src/guards/creation.rs: 0x48
+src/guards/creation.rs: 0x01
+src/guards/creation.rs: 0x89
+src/guards/creation.rs: 0x4E
+src/guards/creation.rs: 0x04
+src/guards/creation.rs: 0x89
+src/guards/creation.rs: 0x7C
+src/guards/creation.rs: 0x86
+src/guards/creation.rs: 0x08
+src/guards/creation.rs: 0x20A34C1
+src/guards/creation.rs: 0x48
+src/guards/creation.rs: 0x83
+src/guards/creation.rs: 0xC4
+src/guards/creation.rs: 0x28
+src/guards/creation.rs: 0x5F
+src/guards/creation.rs: 0x5E
+src/guards/creation.rs: 0xC3
+src/guards/creation.rs: 0x85
+src/guards/creation.rs: 0xC0
+src/guards/creation.rs: 0x89
+src/guards/creation.rs: 0x8B
+src/guards/creation.rs: 0x4E
+src/guards/creation.rs: 0x04
+src/guards/creation.rs: 0x3B
+src/guards/creation.rs: 0x0E
+src/guards/creation.rs: 0xF0
+src/guards/creation.rs: 0x48
+src/guards/creation.rs: 0xFF
+src/guards/creation.rs: 0x00
+src/guards/creation.rs: const INSERT_AT: usize = 0x20A_34A0
+src/guards/creation.rs: const LOOKUP: usize = 0x51C_37D0
+src/guards/creation.rs: const INSERT_RESUME: usize = 0x20A_34B0
+src/guards/creation.rs: const INSERT_EXIT: usize = 0x20A_34C1
+src/guards/creation.rs: const BEFORE_CALL: std::ops::Range<usize> = 0..11
+src/guards/creation.rs: const NOT_SIGN: u8 = 0x89
+src/guards/dependencies.rs: 0x395D5B2
+src/guards/dependencies.rs: 0x48
+src/guards/dependencies.rs: 0x8B
+src/guards/dependencies.rs: 0x94
+src/guards/dependencies.rs: 0x0E
+src/guards/dependencies.rs: 0x78
+src/guards/dependencies.rs: 0x01
+src/guards/dependencies.rs: 0x00
+src/guards/dependencies.rs: 0x00
+src/guards/dependencies.rs: 0x66
+src/guards/dependencies.rs: 0xF0
+src/guards/dependencies.rs: 0xFF
+src/guards/dependencies.rs: 0x8A
+src/guards/dependencies.rs: 0xFE
+src/guards/dependencies.rs: 0x01
+src/guards/dependencies.rs: 0x00
+src/guards/dependencies.rs: 0x00
+src/guards/dependencies.rs: 0x395D5C2
+src/guards/dependencies.rs: 0x75
+src/guards/dependencies.rs: 0x0A
+src/guards/dependencies.rs: 0x395D5CE
+src/guards/dependencies.rs: 0x48
+src/guards/dependencies.rs: 0x83
+src/guards/dependencies.rs: 0xC1
+src/guards/dependencies.rs: 0x08
+src/guards/dependencies.rs: 0x48
+src/guards/dependencies.rs: 0x85
+src/guards/dependencies.rs: 0xD2
+src/guards/dependencies.rs: 0x41
+src/guards/dependencies.rs: 0xB8
+src/guards/dependencies.rs: 0xF3
+src/guards/dependencies.rs: 0x90
+src/guards/dependencies.rs: 0x41
+src/guards/dependencies.rs: 0xFF
+src/guards/dependencies.rs: 0xC8
+src/guards/dependencies.rs: 0x75
+src/guards/dependencies.rs: const SLOT_AT: usize = 0x395_D5B2
+src/guards/dependencies.rs: const SLOT_RESUME: usize = 0x395_D5C2
+src/guards/dependencies.rs: const SLOT_NEXT: usize = 0x395_D5CE
+src/guards/dependencies.rs: const DEPENDENCY_SLOT_RETRIES: u32 = 64
+src/guards/dependencies.rs: const LOAD: std::ops::Range<usize> = 0..8
+src/guards/dependencies.rs: const DECREMENT: std::ops::Range<usize> = 8..16
+src/guards/dependencies.rs: const SHORT_NOT_EQUAL: u8 = 0x75
+src/guards/engine.rs: const COUNTERS: usize = 2
+src/guards/engine.rs: const COMMANDS_DROPPED: usize = 0
+src/guards/engine.rs: const IDS_DROPPED: usize = 1
+src/guards/engine.rs: const COUNTERS_VARIABLE: &str = "ROMEVI_GUARD_COUNTERS"
+src/guards/engine.rs: const NO_COUNTERS: &str = "no memory for its counter"
+src/guards/engine.rs: const LISTENER_FIRST: &str = "listener-list-first"
+src/guards/engine.rs: const LISTENER_SECOND: &str = "listener-list-second"
+src/guards/engine.rs: const DEPENDENCY: &str = "dependency-walk-empty-slot"
+src/guards/engine.rs: const INSTANCE_MISSING: &str = "instance-reference-missing"
+src/guards/engine.rs: const INSTANCE_CALLERS: &str = "instance-reference-callers"
+src/guards/engine.rs: const INSTANCE_RELEASE: &str = "instance-release-null"
+src/guards/engine.rs: const STREAM: &str = "stream-reference-dead-handle"
+src/guards/engine.rs: const COMMAND_QUEUE: &str = "deferred-command-queue-full"
+src/guards/engine.rs: const PED_FIRST: &str = "ped-array-first"
+src/guards/engine.rs: const PED_SECOND: &str = "ped-array-second"
+src/guards/engine.rs: const PENDING_SET: &str = "pending-creation-set-full"
+src/guards/instances.rs: 0x338190
+src/guards/instances.rs: 0x33820A
+src/guards/instances.rs: 0x48
+src/guards/instances.rs: 0x8B
+src/guards/instances.rs: 0x4C
+src/guards/instances.rs: 0x24
+src/guards/instances.rs: 0x20
+src/guards/instances.rs: 0x48
+src/guards/instances.rs: 0x8D
+src/guards/instances.rs: 0x74
+src/guards/instances.rs: 0x24
+src/guards/instances.rs: 0x70
+src/guards/instances.rs: 0x4C
+src/guards/instances.rs: 0x8D
+src/guards/instances.rs: 0x44
+src/guards/instances.rs: 0x24
+src/guards/instances.rs: 0x40
+src/guards/instances.rs: 0x338219
+src/guards/instances.rs: 0x4C
+src/guards/instances.rs: 0x8D
+src/guards/instances.rs: 0x4C
+src/guards/instances.rs: 0x24
+src/guards/instances.rs: 0x78
+src/guards/instances.rs: 0x48
+src/guards/instances.rs: 0x89
+src/guards/instances.rs: 0xF2
+src/guards/instances.rs: 0xE8
+src/guards/instances.rs: 0x4A
+src/guards/instances.rs: 0xDF
+src/guards/instances.rs: 0x67
+src/guards/instances.rs: 0x01
+src/guards/instances.rs: 0x48
+src/guards/instances.rs: 0x8B
+src/guards/instances.rs: 0x1E
+src/guards/instances.rs: 0x66
+src/guards/instances.rs: 0xF0
+src/guards/instances.rs: 0xFF
+src/guards/instances.rs: 0x43
+src/guards/instances.rs: 0x3A
+src/guards/instances.rs: 0xE9
+src/guards/instances.rs: 0x7B
+src/guards/instances.rs: 0x06
+src/guards/instances.rs: 0x00
+src/guards/instances.rs: 0x00
+src/guards/instances.rs: 0x338229
+src/guards/instances.rs: 0x19B6170
+src/guards/instances.rs: 0x3388AE
+src/guards/instances.rs: 0xC5
+src/guards/instances.rs: 0xF8
+src/guards/instances.rs: 0x28
+src/guards/instances.rs: 0xB4
+src/guards/instances.rs: 0x24
+src/guards/instances.rs: 0x80
+src/guards/instances.rs: 0x00
+src/guards/instances.rs: 0x00
+src/guards/instances.rs: 0x00
+src/guards/instances.rs: 0x48
+src/guards/instances.rs: 0x85
+src/guards/instances.rs: 0xDB
+src/guards/instances.rs: 0x48
+src/guards/instances.rs: 0x85
+src/guards/instances.rs: 0xC0
+src/guards/instances.rs: 0x48
+src/guards/instances.rs: 0x85
+src/guards/instances.rs: 0xC9
+src/guards/instances.rs: 0xC3
+src/guards/instances.rs: 0x51F3713
+src/guards/instances.rs: 0xF6
+src/guards/instances.rs: 0x81
+src/guards/instances.rs: 0xB9
+src/guards/instances.rs: 0x01
+src/guards/instances.rs: 0x00
+src/guards/instances.rs: 0x00
+src/guards/instances.rs: 0x08
+src/guards/instances.rs: 0x75
+src/guards/instances.rs: 0xDF
+src/guards/instances.rs: 0x48
+src/guards/instances.rs: 0x8B
+src/guards/instances.rs: 0x05
+src/guards/instances.rs: 0xD5
+src/guards/instances.rs: 0xE5
+src/guards/instances.rs: 0x05
+src/guards/instances.rs: 0x04
+src/guards/instances.rs: 0x48
+src/guards/instances.rs: 0x89
+src/guards/instances.rs: 0xCE
+src/guards/instances.rs: 0x48
+src/guards/instances.rs: 0x89
+src/guards/instances.rs: 0xC1
+src/guards/instances.rs: 0x9251CF8
+src/guards/instances.rs: 0x51F3729
+src/guards/instances.rs: 0xE8
+src/guards/instances.rs: 0x62
+src/guards/instances.rs: 0x4A
+src/guards/instances.rs: 0x14
+src/guards/instances.rs: 0xFB
+src/guards/instances.rs: 0x48
+src/guards/instances.rs: 0x89
+src/guards/instances.rs: 0xF1
+src/guards/instances.rs: 0x48
+src/guards/instances.rs: 0x89
+src/guards/instances.rs: 0xC2
+src/guards/instances.rs: 0xE8
+src/guards/instances.rs: 0x37
+src/guards/instances.rs: 0x43
+src/guards/instances.rs: 0x14
+src/guards/instances.rs: 0xFB
+src/guards/instances.rs: 0x51F372E
+src/guards/instances.rs: 0x51F36FB
+src/guards/instances.rs: 0x48
+src/guards/instances.rs: 0x83
+src/guards/instances.rs: 0xC4
+src/guards/instances.rs: 0x20
+src/guards/instances.rs: 0x5E
+src/guards/instances.rs: 0xC3
+src/guards/instances.rs: 0x48
+src/guards/instances.rs: 0x8B
+src/guards/instances.rs: 0x08
+src/guards/instances.rs: 0x51F3820
+src/guards/instances.rs: 0x66
+src/guards/instances.rs: 0xF0
+src/guards/instances.rs: 0xFF
+src/guards/instances.rs: 0x49
+src/guards/instances.rs: 0x3A
+src/guards/instances.rs: 0x74
+src/guards/instances.rs: 0x01
+src/guards/instances.rs: 0xC3
+src/guards/instances.rs: 0x48
+src/guards/instances.rs: 0x8B
+src/guards/instances.rs: 0x01
+src/guards/instances.rs: 0x84
+src/guards/instances.rs: 0xD2
+src/guards/instances.rs: 0x74
+src/guards/instances.rs: 0x0B
+src/guards/instances.rs: 0x51F382F
+src/guards/instances.rs: 0x48
+src/guards/instances.rs: 0x8B
+src/guards/instances.rs: 0x00
+src/guards/instances.rs: 0xBA
+src/guards/instances.rs: 0x01
+src/guards/instances.rs: 0x00
+src/guards/instances.rs: 0x00
+src/guards/instances.rs: 0x00
+src/guards/instances.rs: 0x48
+src/guards/instances.rs: 0xFF
+src/guards/instances.rs: 0xE0
+src/guards/instances.rs: 0x51F383A
+src/guards/instances.rs: 0x48
+src/guards/instances.rs: 0xFF
+src/guards/instances.rs: 0x60
+src/guards/instances.rs: 0x08
+src/guards/instances.rs: const REFERENCE: usize = 0x33_8190
+src/guards/instances.rs: const FAST_AT: usize = 0x33_820A
+src/guards/instances.rs: const FAST_REST_AT: usize = 0x33_8219
+src/guards/instances.rs: const FAST_RAISE: usize = 0x33_8229
+src/guards/instances.rs: const LOOKUP: usize = 0x19B_6170
+src/guards/instances.rs: const EXIT: usize = 0x33_88AE
+src/guards/instances.rs: const BEFORE_CALL: std::ops::Range<usize> = 0..8
+src/guards/instances.rs: const AFTER_CALL: std::ops::Range<usize> = 13..16
+src/guards/instances.rs: const RAISE: std::ops::Range<usize> = 16..21
+src/guards/instances.rs: const RETURN: u8 = 0xC3
+src/guards/instances.rs: const CALLER_AT: usize = 0x51F_3713
+src/guards/instances.rs: const CALLER_GLOBAL: usize = 0x925_1CF8
+src/guards/instances.rs: const CALLER_CALL: usize = 0x51F_3729
+src/guards/instances.rs: const CALLER_RESUME: usize = 0x51F_372E
+src/guards/instances.rs: const CALLER_EARLY: usize = 0x51F_36FB
+src/guards/instances.rs: const FLAG_TEST: std::ops::Range<usize> = 0..7
+src/guards/instances.rs: const KEEP_RCX: std::ops::Range<usize> = 16..19
+src/guards/instances.rs: const RELEASE_AT: usize = 0x51F_3820
+src/guards/instances.rs: const RELEASE_RESUME: usize = 0x51F_382F
+src/guards/instances.rs: const RELEASE_KEEP: usize = 0x51F_383A
+src/guards/instances.rs: const DECREMENT_AND_RETURN: std::ops::Range<usize> = 0..8
+src/guards/instances.rs: const LOAD_AND_TEST: std::ops::Range<usize> = 8..13
 src/guards/kernel.rs: 0x3000
 src/guards/kernel.rs: 0x8000
 src/guards/kernel.rs: 0x04
@@ -776,6 +1168,62 @@ src/guards/kernel.rs: const COMMIT_RESERVE: u32 = 0x3000
 src/guards/kernel.rs: const RELEASE: u32 = 0x8000
 src/guards/kernel.rs: const READWRITE: u32 = 0x04
 src/guards/kernel.rs: const EXECUTE_READ: u32 = 0x20
+src/guards/listeners.rs: 0x4E98E10
+src/guards/listeners.rs: 0x48
+src/guards/listeners.rs: 0x8B
+src/guards/listeners.rs: 0x07
+src/guards/listeners.rs: 0x4A
+src/guards/listeners.rs: 0x8B
+src/guards/listeners.rs: 0x0C
+src/guards/listeners.rs: 0xF8
+src/guards/listeners.rs: 0x48
+src/guards/listeners.rs: 0x8B
+src/guards/listeners.rs: 0x01
+src/guards/listeners.rs: 0x48
+src/guards/listeners.rs: 0x8B
+src/guards/listeners.rs: 0x40
+src/guards/listeners.rs: 0x08
+src/guards/listeners.rs: 0x4E98E1E
+src/guards/listeners.rs: 0x4C
+src/guards/listeners.rs: 0x39
+src/guards/listeners.rs: 0xE0
+src/guards/listeners.rs: 0x4E98E2A
+src/guards/listeners.rs: 0x49
+src/guards/listeners.rs: 0xFF
+src/guards/listeners.rs: 0xC7
+src/guards/listeners.rs: 0x4E98E60
+src/guards/listeners.rs: 0x48
+src/guards/listeners.rs: 0x8B
+src/guards/listeners.rs: 0x07
+src/guards/listeners.rs: 0x48
+src/guards/listeners.rs: 0x8B
+src/guards/listeners.rs: 0x0C
+src/guards/listeners.rs: 0xD8
+src/guards/listeners.rs: 0x48
+src/guards/listeners.rs: 0x8B
+src/guards/listeners.rs: 0x01
+src/guards/listeners.rs: 0x48
+src/guards/listeners.rs: 0x8B
+src/guards/listeners.rs: 0x40
+src/guards/listeners.rs: 0x08
+src/guards/listeners.rs: 0x4E98E6E
+src/guards/listeners.rs: 0x4C
+src/guards/listeners.rs: 0x39
+src/guards/listeners.rs: 0xF8
+src/guards/listeners.rs: 0x4E98E7A
+src/guards/listeners.rs: 0x48
+src/guards/listeners.rs: 0xFF
+src/guards/listeners.rs: 0xC3
+src/guards/listeners.rs: const FIRST_AT: usize = 0x4E9_8E10
+src/guards/listeners.rs: const FIRST_RESUME: usize = 0x4E9_8E1E
+src/guards/listeners.rs: const FIRST_NEXT: usize = 0x4E9_8E2A
+src/guards/listeners.rs: const SECOND_AT: usize = 0x4E9_8E60
+src/guards/listeners.rs: const SECOND_RESUME: usize = 0x4E9_8E6E
+src/guards/listeners.rs: const SECOND_NEXT: usize = 0x4E9_8E7A
+src/guards/listeners.rs: const LIST_LOAD: std::ops::Range<usize> = 0..3
+src/guards/listeners.rs: const ENTRY_LOAD: std::ops::Range<usize> = 3..7
+src/guards/listeners.rs: const VTABLE_LOAD: std::ops::Range<usize> = 7..10
+src/guards/listeners.rs: const SLOT_LOAD: std::ops::Range<usize> = 10..14
 src/guards/mod.rs: const NO_LOCKS: &str = "no memory for its locks"
 src/guards/patch.rs: 0x4
 src/guards/patch.rs: 0x0008
@@ -800,11 +1248,198 @@ src/guards/patch.rs: const CONTEXT_CONTROL: u32 = 0x10_0001
 src/guards/patch.rs: const CONTEXT_SIZE: usize = 0x4D0
 src/guards/patch.rs: const CONTEXT_FLAGS_AT: usize = 0x30
 src/guards/patch.rs: const CONTEXT_RIP_AT: usize = 0xF8
+src/guards/ped_arrays.rs: 0x613B56
+src/guards/ped_arrays.rs: 0x6F9AD6
+src/guards/ped_arrays.rs: 0x48
+src/guards/ped_arrays.rs: 0x8B
+src/guards/ped_arrays.rs: 0x44
+src/guards/ped_arrays.rs: 0x24
+src/guards/ped_arrays.rs: 0x58
+src/guards/ped_arrays.rs: 0x48
+src/guards/ped_arrays.rs: 0xB9
+src/guards/ped_arrays.rs: 0x00
+src/guards/ped_arrays.rs: 0x00
+src/guards/ped_arrays.rs: 0x00
+src/guards/ped_arrays.rs: 0x00
+src/guards/ped_arrays.rs: 0x00
+src/guards/ped_arrays.rs: 0x20
+src/guards/ped_arrays.rs: 0x00
+src/guards/ped_arrays.rs: 0x00
+src/guards/ped_arrays.rs: 0x4E
+src/guards/ped_arrays.rs: 0x8B
+src/guards/ped_arrays.rs: 0x34
+src/guards/ped_arrays.rs: 0x20
+src/guards/ped_arrays.rs: 0x6F9AE9
+src/guards/ped_arrays.rs: 0x41
+src/guards/ped_arrays.rs: 0x8B
+src/guards/ped_arrays.rs: 0x86
+src/guards/ped_arrays.rs: 0xD8
+src/guards/ped_arrays.rs: 0x0B
+src/guards/ped_arrays.rs: 0x00
+src/guards/ped_arrays.rs: 0x00
+src/guards/ped_arrays.rs: 0x6F9B69
+src/guards/ped_arrays.rs: 0x49
+src/guards/ped_arrays.rs: 0x83
+src/guards/ped_arrays.rs: 0xC4
+src/guards/ped_arrays.rs: 0x08
+src/guards/ped_arrays.rs: 0x49
+src/guards/ped_arrays.rs: 0x8B
+src/guards/ped_arrays.rs: 0x06
+src/guards/ped_arrays.rs: 0x6F9C4C
+src/guards/ped_arrays.rs: 0x48
+src/guards/ped_arrays.rs: 0x8B
+src/guards/ped_arrays.rs: 0x44
+src/guards/ped_arrays.rs: 0x24
+src/guards/ped_arrays.rs: 0x58
+src/guards/ped_arrays.rs: 0x48
+src/guards/ped_arrays.rs: 0xB9
+src/guards/ped_arrays.rs: 0x00
+src/guards/ped_arrays.rs: 0x00
+src/guards/ped_arrays.rs: 0x00
+src/guards/ped_arrays.rs: 0x00
+src/guards/ped_arrays.rs: 0x00
+src/guards/ped_arrays.rs: 0x20
+src/guards/ped_arrays.rs: 0x00
+src/guards/ped_arrays.rs: 0x00
+src/guards/ped_arrays.rs: 0x4E
+src/guards/ped_arrays.rs: 0x8B
+src/guards/ped_arrays.rs: 0x24
+src/guards/ped_arrays.rs: 0x30
+src/guards/ped_arrays.rs: 0x6F9C5F
+src/guards/ped_arrays.rs: 0xC6
+src/guards/ped_arrays.rs: 0x44
+src/guards/ped_arrays.rs: 0x24
+src/guards/ped_arrays.rs: 0x47
+src/guards/ped_arrays.rs: 0x00
+src/guards/ped_arrays.rs: 0x6F9D1C
+src/guards/ped_arrays.rs: 0x49
+src/guards/ped_arrays.rs: 0x83
+src/guards/ped_arrays.rs: 0xC6
+src/guards/ped_arrays.rs: 0x08
+src/guards/ped_arrays.rs: 0x49
+src/guards/ped_arrays.rs: 0x8B
+src/guards/ped_arrays.rs: 0x04
+src/guards/ped_arrays.rs: 0x24
+src/guards/ped_arrays.rs: const TYPE_CHECK_CALL: usize = 0x61_3B56
+src/guards/ped_arrays.rs: const FIRST_AT: usize = 0x6F_9AD6
+src/guards/ped_arrays.rs: const FIRST_RESUME: usize = 0x6F_9AE9
+src/guards/ped_arrays.rs: const FIRST_NEXT: usize = 0x6F_9B69
+src/guards/ped_arrays.rs: const SECOND_AT: usize = 0x6F_9C4C
+src/guards/ped_arrays.rs: const SECOND_RESUME: usize = 0x6F_9C5F
+src/guards/ped_arrays.rs: const SECOND_NEXT: usize = 0x6F_9D1C
+src/guards/ped_arrays.rs: const ARRAY_LOAD: std::ops::Range<usize> = 0..5
+src/guards/ped_arrays.rs: const MASK_LOAD: std::ops::Range<usize> = 5..15
+src/guards/ped_arrays.rs: const ENTRY_LOAD: std::ops::Range<usize> = 15..19
+src/guards/ped_arrays.rs: const FIRST: Loop = Loop { bytes: FIRST_BYTES, entry: Register::R14, vtable: &FIRST_VTABLE, }
+src/guards/ped_arrays.rs: const SECOND: Loop = Loop { bytes: SECOND_BYTES, entry: Register::R12, vtable: &SECOND_VTABLE, }
 src/guards/place.rs: 0x90
 src/guards/place.rs: const NOT_EXPECTED: Refused = "the code is not as expected"
 src/guards/place.rs: const NOT_READABLE: Refused = "the code can't be read"
 src/guards/place.rs: const ANOTHER_HOOK: Refused = "another hook is in there"
 src/guards/place.rs: const NOP: u8 = 0x90
+src/guards/plausible.rs: 0x10000
+src/guards/plausible.rs: 0x48
+src/guards/plausible.rs: 0x04
+src/guards/plausible.rs: 0x01
+src/guards/plausible.rs: 0xC0
+src/guards/plausible.rs: 0x82
+src/guards/plausible.rs: 0x83
+src/guards/plausible.rs: 0x84
+src/guards/plausible.rs: 0x85
+src/guards/plausible.rs: 0xB8
+src/guards/plausible.rs: 0x89
+src/guards/plausible.rs: 0x39
+src/guards/plausible.rs: 0x81
+src/guards/plausible.rs: 0xF7
+src/guards/plausible.rs: 0xC1
+src/guards/plausible.rs: const LOWEST: u32 = 0x1_0000
+src/guards/plausible.rs: const ALIGNMENT_BITS: u32 = 7
+src/guards/plausible.rs: const LOWER_HALF_BITS: u8 = 47
+src/guards/plausible.rs: const REX_W: u8 = 0x48
+src/guards/plausible.rs: const REX_R: u8 = 0x04
+src/guards/plausible.rs: const REX_B: u8 = 0x01
+src/guards/plausible.rs: const MOD_REGISTER: u8 = 0xC0
+src/guards/plausible.rs: const BELOW: u8 = 0x82
+src/guards/plausible.rs: const ABOVE_OR_EQUAL: u8 = 0x83
+src/guards/plausible.rs: const EQUAL: u8 = 0x84
+src/guards/plausible.rs: const NOT_EQUAL: u8 = 0x85
+src/guards/streams.rs: 0x4E7F170
+src/guards/streams.rs: 0x4E7F1A9
+src/guards/streams.rs: 0x4E7F19C
+src/guards/streams.rs: 0x0F
+src/guards/streams.rs: 0x85
+src/guards/streams.rs: 0x97
+src/guards/streams.rs: 0x01
+src/guards/streams.rs: 0x00
+src/guards/streams.rs: 0x00
+src/guards/streams.rs: 0x0F
+src/guards/streams.rs: 0xAF
+src/guards/streams.rs: 0x46
+src/guards/streams.rs: 0x08
+src/guards/streams.rs: 0x48
+src/guards/streams.rs: 0x03
+src/guards/streams.rs: 0x06
+src/guards/streams.rs: 0x8B
+src/guards/streams.rs: 0x68
+src/guards/streams.rs: 0x04
+src/guards/streams.rs: 0x4E7F1AC
+src/guards/streams.rs: 0x49
+src/guards/streams.rs: 0xBC
+src/guards/streams.rs: 0x41
+src/guards/streams.rs: 0x57
+src/guards/streams.rs: 0x41
+src/guards/streams.rs: 0x56
+src/guards/streams.rs: 0x41
+src/guards/streams.rs: 0x55
+src/guards/streams.rs: 0x41
+src/guards/streams.rs: 0x54
+src/guards/streams.rs: 0x56
+src/guards/streams.rs: 0x57
+src/guards/streams.rs: 0x55
+src/guards/streams.rs: 0x53
+src/guards/streams.rs: 0x48
+src/guards/streams.rs: 0x83
+src/guards/streams.rs: 0xEC
+src/guards/streams.rs: 0x28
+src/guards/streams.rs: 0x4E7F2F1
+src/guards/streams.rs: 0x48
+src/guards/streams.rs: 0x83
+src/guards/streams.rs: 0xC4
+src/guards/streams.rs: 0x28
+src/guards/streams.rs: 0x5B
+src/guards/streams.rs: 0x5D
+src/guards/streams.rs: 0x5F
+src/guards/streams.rs: 0x5E
+src/guards/streams.rs: 0x41
+src/guards/streams.rs: 0x5C
+src/guards/streams.rs: 0x41
+src/guards/streams.rs: 0x5D
+src/guards/streams.rs: 0x41
+src/guards/streams.rs: 0x5E
+src/guards/streams.rs: 0x41
+src/guards/streams.rs: 0x5F
+src/guards/streams.rs: 0xC3
+src/guards/streams.rs: 0x4E7F339
+src/guards/streams.rs: 0x31
+src/guards/streams.rs: 0xC0
+src/guards/streams.rs: 0xE9
+src/guards/streams.rs: 0x69
+src/guards/streams.rs: 0xFE
+src/guards/streams.rs: 0xFF
+src/guards/streams.rs: 0xFF
+src/guards/streams.rs: 0xC7
+src/guards/streams.rs: 0x02
+src/guards/streams.rs: 0x00
+src/guards/streams.rs: 0x00
+src/guards/streams.rs: 0xFFFF
+src/guards/streams.rs: const RELEASE: usize = 0x4E7_F170
+src/guards/streams.rs: const DEAD_READ: usize = 0x4E7_F1A9
+src/guards/streams.rs: const LIVENESS_AT: usize = 0x4E7_F19C
+src/guards/streams.rs: const LIVENESS_RESUME: usize = 0x4E7_F1AC
+src/guards/streams.rs: const EPILOGUE: usize = 0x4E7_F2F1
+src/guards/streams.rs: const DEAD_WAY: usize = 0x4E7_F339
+src/guards/streams.rs: const LIVE: std::ops::Range<usize> = 6..16
+src/guards/streams.rs: const EMPTY_HANDLE: u32 = 0xFFFF
 src/guards/title.rs: 0x1EC8C2F
 src/guards/title.rs: 0x48
 src/guards/title.rs: 0x8B

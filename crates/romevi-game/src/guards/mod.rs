@@ -5,7 +5,8 @@
 // Ported from FasterMP, https://github.com/traidy2222/FasterMP, commit 8bb87d7:
 // `mods/sixm/src/crashfix.rs` (`apply`) and `docs/history/native-crash-guards.md`. Changed by
 // the ROME VI contributors, 2026: the guards are put in from the game image ROME VI attached,
-// and what came of each is returned for the framework's log.
+// and what came of each is returned for the framework's log; the engine's guards (`engine.rs`,
+// written by the ROME VI contributors) are put in after them.
 
 //! Guards for faults in the game itself: about thirty places where the game reads through a
 //! pointer without looking, each found in crash reports with other players' people and cars
@@ -26,16 +27,27 @@
 //! running where it crashed before can only be seen in the game.
 
 pub mod code;
+mod commands;
+mod creation;
+mod dependencies;
+pub mod engine;
+mod instances;
 #[cfg(all(windows, target_arch = "x86_64"))]
 pub(crate) mod kernel;
+mod listeners;
 pub mod patch;
+mod ped_arrays;
 pub mod place;
+mod plausible;
 mod sites;
+mod streams;
 mod title;
 mod update;
 mod vehicle;
 mod world;
 
+#[cfg(all(test, windows, target_arch = "x86_64"))]
+mod engine_tests;
 #[cfg(all(test, windows, target_arch = "x86_64"))]
 mod stub_tests;
 
@@ -55,15 +67,22 @@ pub fn install(image: &Image) -> Vec<(&'static str, Outcome)> {
         sleep: os::sleep(),
         locks: os::locks(),
     };
+    let counters = engine::counters();
     let mut done = Vec::new();
     let all = sites::first(base)
         .into_iter()
-        .chain(sites::later(base, &helpers));
+        .chain(sites::later(base, &helpers))
+        .chain(engine::engine(base, image.size as usize, counters));
     for site in all {
         done.push((site.name, put(&read, &site)));
     }
     if helpers.locks == 0 {
         done.push(("contacts given back", Outcome::Skipped(NO_LOCKS)));
+    }
+    if counters == 0 {
+        for name in engine::COUNTING {
+            done.push((name, Outcome::Skipped(engine::NO_COUNTERS)));
+        }
     }
     done
 }
