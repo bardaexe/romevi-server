@@ -51,6 +51,9 @@ match = [
     # The voice's speech chain (noise suppression, levelling, the open microphone's gate):
     # ported from FasterMP.
     "crates/romevi-client/src/voice/speech/**",
+    # The console's texture layouts and their tiling, for the texture stores: ported from VODKA
+    # (as the game runtime carries it).
+    "crates/romevi-game/src/texture_store/tile/**",
 ]
 
 # Every style on every body: ported from ExtendedShops, which is GPL version 3 only, so these

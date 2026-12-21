@@ -26,6 +26,7 @@ pub mod probe;
 pub mod prompts;
 pub mod script;
 pub mod stream;
+pub mod texture_store;
 pub mod ui;
 pub mod vehicle_input;
 

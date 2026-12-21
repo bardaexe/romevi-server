@@ -3605,6 +3605,62 @@ src/stream/live.rs: const SLOT_PERMANENT_BIT: u8 = 1
 src/stream/live.rs: const REQUEST_FLAGS: u16 = 2
 src/stream/live.rs: const REQUEST_TAKEN: u8 = 1
 src/stream/live.rs: const TEXT: std::ops::Range<u64> = 0x1000..0x5F4_0966
+src/texture_store/class.rs: const PAGE: u64 = 4096
+src/texture_store/class.rs: const BLOCK: u64 = 64 * 1024
+src/texture_store/class.rs: const SMALL_MAX: u64 = 64 * 1024
+src/texture_store/class.rs: const SMALL_MAX_LEVELS: u32 = 8
+src/texture_store/class.rs: const PAIR_MAX: u64 = 96 * 1024
+src/texture_store/class.rs: const PAIR_MAX_LEVELS: u32 = 10
+src/texture_store/class.rs: const SINGLE_MAX: u64 = 4 * 1024 * 1024
+src/texture_store/class.rs: const CHAIN_STREAMED: u32 = 3
+src/texture_store/class.rs: const WIDTH_SHIFT: u32 = 0
+src/texture_store/class.rs: const HEIGHT_SHIFT: u32 = 14
+src/texture_store/class.rs: const TAIL_LEVELS_SHIFT: u32 = 28
+src/texture_store/class.rs: const STREAMED_LEVELS_SHIFT: u32 = 32
+src/texture_store/class.rs: const FORMAT_SHIFT: u32 = 35
+src/texture_store/class.rs: const DIMENSION_SHIFT: u32 = 53
+src/texture_store/class.rs: const DIMENSION_2D: u64 = 1
+src/texture_store/class.rs: const WHOLE_SETS_SHIFT: u32 = 56
+src/texture_store/class.rs: const MAX_SIDE: u32 = 1 << 14
+src/texture_store/class.rs: const MAX_TAIL_LEVELS: u32 = 15
+src/texture_store/class.rs: const MAX_FORMAT: u32 = 127
+src/texture_store/class.rs: const SETS: usize = 4
+src/texture_store/edup.rs: 0xFFFF
+src/texture_store/edup.rs: b"EDUP"
+src/texture_store/edup.rs: const MAX_PAIRS: usize = 0xFFFF
+src/texture_store/etpf.rs: 0x7A
+src/texture_store/etpf.rs: 0x02
+src/texture_store/etpf.rs: b"ETPF"
+src/texture_store/etpf.rs: const VERSION: u8 = 0x7A
+src/texture_store/etpf.rs: const FLAGS: u8 = 0x02
+src/texture_store/etpf.rs: const HEADER: usize = 16
+src/texture_store/etpf.rs: const ENTRY: usize = 16
+src/texture_store/etpf.rs: const KEY: usize = 8
+src/texture_store/etpf.rs: const MAX_TEXTURES: usize = 32_767
+src/texture_store/etpf.rs: const MAX_PAGE: u64 = (1 << 21) - 1
+src/texture_store/tile/mod.rs: b"x0x1x2x3y0y1y2y3"
+src/texture_store/tile/mod.rs: b"--x0x1x2y0y1y2x3"
+src/texture_store/tile/mod.rs: b"----x0x1y0y1y2x2"
+src/texture_store/tile/mod.rs: b"------x0y0y1x1x2"
+src/texture_store/tile/mod.rs: b"--------y0y1x0x1"
+src/texture_store/tile/mod.rs: b"x0x1x2y1y0y2x3y3"
+src/texture_store/tile/mod.rs: b"--x0x1x2y0y1y2x3"
+src/texture_store/tile/mod.rs: b"----x0x1y0y1x2y2"
+src/texture_store/tile/mod.rs: b"------x0y0x1x2y1"
+src/texture_store/tile/mod.rs: b"--------x0y0x1y1"
+src/texture_store/tile/mod.rs: const SW_256B_S: Swizzle = Swizzle(1)
+src/texture_store/tile/mod.rs: const SW_256B_D: Swizzle = Swizzle(2)
+src/texture_store/tile/mod.rs: const SW_4KB_S: Swizzle = Swizzle(5)
+src/texture_store/tile/mod.rs: const SW_4KB_D: Swizzle = Swizzle(6)
+src/texture_store/tile/mod.rs: const SW_64KB_S: Swizzle = Swizzle(9)
+src/texture_store/tile/mod.rs: const SW_64KB_D: Swizzle = Swizzle(10)
+src/texture_store/tile/mod.rs: const MAX_MIPS: u32 = 16
+src/texture_store/tile/mod.rs: const MAX_EXTENT: u32 = 1 << 14
+src/texture_store/tile/mod.rs: const DETILE: bool>( &self, src: &[u8], dst: &mut [u8], mip: u32, row_pitch: usize, ) -> Result<(), Error> { let m = self.mips.get(mip as usize).ok_or(Error::Invalid)?
+src/texture_store/tile/mod.rs: const DETILE: bool>( src: &[u8], dst: &mut [u8], tiled: usize, linear: usize, len: usize, ) { let (from, to) = if DETILE { (tiled, linear) } else { (linear, tiled) }
+src/texture_store/tile/mod.rs: const DETILE: bool>( src: &[u8], dst: &mut [u8], block: &BlockCopy<'_>, tile_w: usize, tile_h: usize, block_log2: u32, ) { let table = block.table
+src/texture_store/tile/mod.rs: const LINES64: usize, const CHUNKS32: usize, const DETILE: bool>( src: &[u8], dst: &mut [u8], block: &BlockCopy<'_>, tile_h: usize, col_strips: &[u16], ) -> usize { let table = block.table
+src/texture_store/tile/mod.rs: const N: usize, const DETILE: bool>( src: &[u8], dst: &mut [u8], block: &BlockCopy<'_>, col_runs: &[u16], yz_run: usize, lin_row: usize, row_bytes: usize, ) { let block_end = block.block_start + block.block_bytes
 src/ui/code.rs: 0x3C
 src/ui/code.rs: b"PE\0\0"
 src/ui/interaction.rs: 0x86466347

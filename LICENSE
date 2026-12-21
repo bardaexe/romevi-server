@@ -32,6 +32,7 @@ stated below.
      crates/romevi-game/src/pose/
      crates/romevi-game/src/vehicle_input/
      crates/romevi-client/src/voice/speech/
+     crates/romevi-game/src/texture_store/tile/
 
    These paths are ported from ExtendedShops, which is licensed under version 3 of the GNU
    General Public License only, so they are under that version only and not any later one
