@@ -776,8 +776,8 @@ A player connected to the server. Server scripts only.
 | `player:SetBank(amount)`, `player:AddBank(amount)`, `player:RemoveBank(amount)` | `boolean, reason?` | The same for the bank. **New.** |
 | `player:Deposit(amount)`, `player:Withdraw(amount)` | `boolean, reason?` | Cash to bank and back, both balances in one change. `invalid`, `not-enough`, `limit`, `gone`, `no-account`. **New.** |
 | `player:SetOnFire(owner?)` | `boolean, reason?` | Sets them alight; `owner` is the player blamed. |
-| `player:SetGameSystem(name, enabled?)` | `boolean, reason?` | Turns one game system or place type (a `server.cfg` switch's name: `phone`, `weapon_wheel`, `atms`, ...) on or off in this player's game only; nil gives it back to the owner's setting. Kept with the seat, gone when they leave; the last call wins. An unknown name is a Lua error naming the closest one. `gone`. **New.** |
-| `player:IsGameSystemEnabled(name)` | `boolean` | What this player's game is told now: the override, else the owner's setting. **New.** |
+| `player:SetGameSystem(name, enabled?)` | `boolean, reason?` | Turns one game system or place type (a `server.cfg` switch's name: `phone`, `weapon_wheel`, `atms`, ...) on or off in this player's game only, as this resource's rule; nil takes the rule back. A player's rule beats their bucket's (`bucket:SetGameSystem`), a bucket's beats the owner's; between resources the later call wins. Kept with the seat, gone when they leave or the resource stops. An unknown name is a Lua error naming the closest one. `gone`. **New.** |
+| `player:IsGameSystemEnabled(name)` | `boolean` | What this player's game is told now: their rules, else their bucket's, else the owner's setting. **New.** |
 | `player:GetGameSystems()` | `table?` | Every game system and place type with its value for this player; nil once they left. **New.** |
 | `player:GetBucket()` | `Bucket` | The routing bucket they are in. |
 | `player:SetBucket(bucket)` | `boolean` | Moves them to another bucket. |
@@ -1040,6 +1040,9 @@ weather and cannot be closed.
 | `bucket:GetTime()` | `integer, integer` | Its time of day: the hour and the minute. |
 | `bucket:SetTime(hour, minute)` | `boolean` | Sets it. Not bucket 0. |
 | `bucket:SetTimeFrozen(frozen)` | `boolean` | Stops or starts its clock. Not bucket 0. |
+| `bucket:SetGameSystem(name, enabled?)` | `boolean` | This resource's rule for a game system or place type in every game of the bucket; a player's own rule beats it; nil takes it back. Gone when the bucket closes or the resource stops. An unknown name is a Lua error naming the closest one. **New.** |
+| `bucket:IsGameSystemEnabled(name)` | `boolean` | What a game in it is told when its player has no rule of their own. **New.** |
+| `bucket:GetGameSystems()` | `table` | Every game system and place type with that value. **New.** |
 | `bucket:Close()` | `boolean` | Moves its players to bucket 0, removes its entities and forgets its settings. Not bucket 0. |
 
 | Hook | Handler | When |

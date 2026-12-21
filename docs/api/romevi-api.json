@@ -28,7 +28,7 @@
     "convars": 85,
     "globals": 2,
     "manifest": 12,
-    "members": 604,
+    "members": 607,
     "natives": 6829,
     "page": 4,
     "principals": 7,
@@ -2143,13 +2143,117 @@
           "defined_in": "crates/romevi-script/src/api/bucket.api.toml"
         },
         {
+          "id": "ref:method/Bucket:SetGameSystem",
+          "name": "SetGameSystem",
+          "sides": [
+            "server"
+          ],
+          "summary": "Turns one game system or place type on or off in every game of this bucket.",
+          "description": "`name` is the server setting's name, as for `player:SetGameSystem`: a game system (`phone`,\n`weapon_wheel`, `personal_vehicles`, ...) or a place type (`atms`, `gun_shops`, ...). What you set\nwins over what the owner set in server.cfg for every player in the bucket, now and whoever comes\nin later; a player's own rule (`player:SetGameSystem`) wins over it. `nil` takes this resource's\nrule back. Their games are told at once, and a player who leaves the bucket is told what holds\nwhere they go.\n\nThe rule is this resource's: when another resource sets the same name here, the later call wins,\nand when one takes its rule back or stops, the other's counts again. Every rule a resource set\ngoes when it stops; a bucket's go when it closes. Setting one opens the bucket, as its other\nsettings do. A name that is neither is a mistake in the script: the call raises an error that\nnames the closest one.",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "The setting's name, such as `phone` or `atms`."
+            },
+            {
+              "name": "enabled",
+              "type": "boolean",
+              "optional": true,
+              "variadic": false,
+              "doc": "On or off; nil takes this resource's rule back."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "True."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "No phone and no weapon wheel in a match's bucket",
+              "lua": "Command.Register('match', function(player)\n    if not player then return end\n    local bucket = Bucket.Get(100)\n    bucket:SetGameSystem('phone', false)\n    bucket:SetGameSystem('weapon_wheel', false)\n    player:SetBucket(bucket)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/bucket.api.toml"
+        },
+        {
+          "id": "ref:method/Bucket:IsGameSystemEnabled",
+          "name": "IsGameSystemEnabled",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a game system or place type is on in this bucket's games.",
+          "description": "What a game in the bucket is told when its player has no rule of their own: the latest resource's rule for the bucket, else the owner's setting. An unknown name raises an error, as for `SetGameSystem`.",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "The setting's name, such as `phone` or `atms`."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say whether bucket 100 has the phone",
+              "lua": "Command.Register('matchphone', function()\n    print('Phone in bucket 100:', Bucket.Get(100):IsGameSystemEnabled('phone'))\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/bucket.api.toml"
+        },
+        {
+          "id": "ref:method/Bucket:GetGameSystems",
+          "name": "GetGameSystems",
+          "sides": [
+            "server"
+          ],
+          "summary": "Every game system and place type with what this bucket's games are told.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "table<string, boolean>",
+              "doc": "On or off by setting name, as `IsGameSystemEnabled` gives each."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print every game system that is off in a bucket",
+              "lua": "Command.Register('bucketsystems', function(_, args)\n    local bucket = Bucket.Get(tonumber(args[1]) or 0)\n    for name, on in pairs(bucket:GetGameSystems()) do\n        if not on then print(tostring(bucket), name, 'off') end\n    end\nend, { params = { { name = 'bucket', type = 'integer' } } })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/bucket.api.toml"
+        },
+        {
           "id": "ref:method/Bucket:Close",
           "name": "Close",
           "sides": [
             "server"
           ],
           "summary": "Moves its players to bucket 0, removes its entities and forgets its settings.",
-          "description": "Its players leave the vehicles they sit in and are in bucket 0 at once. Its vehicles, peds and\nobjects leave the world. Its population, lockdown, time and weather are forgotten: if it opens\nagain, it starts anew. `Bucket.OnClosed` follows. Not bucket 0.",
+          "description": "Its players leave the vehicles they sit in and are in bucket 0 at once. Its vehicles, peds and\nobjects leave the world. Its population, lockdown, time, weather and game systems are forgotten: if it opens\nagain, it starts anew. `Bucket.OnClosed` follows. Not bucket 0.",
           "params": [],
           "returns": [
             {
@@ -14283,7 +14387,7 @@
             "server"
           ],
           "summary": "Turns one game system or place type on or off in this player's game only.",
-          "description": "`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,\n`character_wheel`, `emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,\n`police`, `robberies`, `money_hud`, `stamina`, `name_plates`) or a place type (`atms`, `gun_shops`, `banks`, ...). What you\nset here wins over what the owner set in server.cfg, for this player alone; `nil` gives it back\nto the owner's setting. Their game is told at once.\n\nA name that is neither is a mistake in the script: the call raises an error that names the\nclosest one. A system the game cannot turn on yet (`robberies`, the place types whose places\nare not open yet) takes the value and changes nothing in the game until it can.\n\nWhat a player was set keeps while their game reconnects and goes when they leave. It belongs to\nno resource: the last call wins, and a resource that stops does not undo it.",
+          "description": "`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,\n`character_wheel`, `emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,\n`police`, `robberies`, `money_hud`, `stamina`, `name_plates`, `personal_vehicles`, the prompts\nsuch as `trunk_prompt`) or a place type (`atms`, `gun_shops`, `banks`, ...). What you set here\nwins over what the owner set in server.cfg and over their bucket's (`bucket:SetGameSystem`), for\nthis player alone; `nil` takes this resource's rule back. Their game is told at once.\n\nA name that is neither is a mistake in the script: the call raises an error that names the\nclosest one. A system the game cannot turn on yet (`robberies`, the place types whose places\nare not open yet) takes the value and changes nothing in the game until it can.\n\nThe rule is this resource's: when another resource sets the same name for this player, the later\ncall wins, and when one takes its rule back or stops, the other's counts again. It keeps while\ntheir game reconnects and goes when they leave or the resource stops.",
           "params": [
             {
               "name": "name",
@@ -14297,7 +14401,7 @@
               "type": "boolean",
               "optional": true,
               "variadic": false,
-              "doc": "On or off; nil for the owner's setting."
+              "doc": "On or off; nil takes this resource's rule back."
             }
           ],
           "returns": [
@@ -14331,7 +14435,7 @@
             "server"
           ],
           "summary": "Whether a game system or place type is on in this player's game.",
-          "description": "What their game is told now: what a resource set for them with `player:SetGameSystem`, else the owner's setting. An unknown name raises an error, as for `SetGameSystem`.",
+          "description": "What their game is told now: the latest resource's rule for them (`player:SetGameSystem`), else the latest for their bucket (`bucket:SetGameSystem`), else the owner's setting. An unknown name raises an error, as for `SetGameSystem`.",
           "params": [
             {
               "name": "name",

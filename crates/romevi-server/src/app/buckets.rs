@@ -23,7 +23,7 @@ impl Hub {
     }
 
     /// Bucket 0's sky and the time: what a bucket's rule is given.
-    fn sky_now(&self) -> (Sky, Instant) {
+    pub(super) fn sky_now(&self) -> (Sky, Instant) {
         (self.zero_sky(), Instant::now())
     }
 

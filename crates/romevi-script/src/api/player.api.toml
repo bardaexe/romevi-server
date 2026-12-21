@@ -382,20 +382,22 @@ summary = "Turns one game system or place type on or off in this player's game o
 description = """
 `name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,
 `character_wheel`, `emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,
-`police`, `robberies`, `money_hud`, `stamina`, `name_plates`) or a place type (`atms`, `gun_shops`, `banks`, ...). What you
-set here wins over what the owner set in server.cfg, for this player alone; `nil` gives it back
-to the owner's setting. Their game is told at once.
+`police`, `robberies`, `money_hud`, `stamina`, `name_plates`, `personal_vehicles`, the prompts
+such as `trunk_prompt`) or a place type (`atms`, `gun_shops`, `banks`, ...). What you set here
+wins over what the owner set in server.cfg and over their bucket's (`bucket:SetGameSystem`), for
+this player alone; `nil` takes this resource's rule back. Their game is told at once.
 
 A name that is neither is a mistake in the script: the call raises an error that names the
 closest one. A system the game cannot turn on yet (`robberies`, the place types whose places
 are not open yet) takes the value and changes nothing in the game until it can.
 
-What a player was set keeps while their game reconnects and goes when they leave. It belongs to
-no resource: the last call wins, and a resource that stops does not undo it.
+The rule is this resource's: when another resource sets the same name for this player, the later
+call wins, and when one takes its rule back or stops, the other's counts again. It keeps while
+their game reconnects and goes when they leave or the resource stops.
 """
 params = [
   { name = "name", type = "string", doc = "The setting's name, such as `phone` or `atms`." },
-  { name = "enabled", type = "boolean", optional = true, doc = "On or off; nil for the owner's setting." },
+  { name = "enabled", type = "boolean", optional = true, doc = "On or off; nil takes this resource's rule back." },
 ]
 returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["gone"]
@@ -403,7 +405,7 @@ reasons = ["gone"]
 [[class.method]]
 name = "IsGameSystemEnabled"
 summary = "Whether a game system or place type is on in this player's game."
-description = "What their game is told now: what a resource set for them with `player:SetGameSystem`, else the owner's setting. An unknown name raises an error, as for `SetGameSystem`."
+description = "What their game is told now: the latest resource's rule for them (`player:SetGameSystem`), else the latest for their bucket (`bucket:SetGameSystem`), else the owner's setting. An unknown name raises an error, as for `SetGameSystem`."
 params = [{ name = "name", type = "string", doc = "The setting's name, such as `phone` or `atms`." }]
 returns = [{ type = "boolean", doc = "False once they left." }]
 

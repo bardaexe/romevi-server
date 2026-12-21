@@ -172,7 +172,7 @@ impl<L> World<L> {
     }
 
     /// Resource `name` stopped: the models it kept out of the streets may come back, the rules
-    /// it set for fights, explosions, projectiles and fire go, and what it made (vehicles, peds,
+    /// it set for fights, explosions, projectiles, fire and game systems go, and what it made (vehicles, peds,
     /// objects) leaves the world, but what it keeps by its orphan mode (2,
     /// `SetEntityOrphanMode`).
     pub(crate) fn resource_stopped(&mut self, name: &str) -> Decisions {
@@ -187,6 +187,7 @@ impl<L> World<L> {
         }
         let mut decisions = Decisions::default();
         told(happenings, &mut decisions);
+        self.system_rules_stopped(name, &mut decisions);
         decisions
     }
 

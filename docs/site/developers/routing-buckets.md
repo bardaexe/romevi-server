@@ -91,6 +91,8 @@ player's bucket. One a resource creates is in bucket 0 until the resource moves 
 | [`bucket:GetTime()`](ref:method/Bucket:GetTime) | Its time of day: the hour (0 to 23) and the minute (0 to 59). For bucket 0, the server's. |
 | [`bucket:SetTime(hour, minute)`](ref:method/Bucket:SetTime) | Sets its time of day; its clock goes on from there unless it is frozen. **Not bucket 0.** |
 | [`bucket:SetTimeFrozen(frozen)`](ref:method/Bucket:SetTimeFrozen) | Stops its clock where it is (`true`), or starts it again (`false`). **Not bucket 0.** |
+| [`bucket:SetGameSystem(name, enabled?)`](ref:method/Bucket:SetGameSystem) | Turns a game system or kind of place (`phone`, `atms`, ...) on or off in every game of the bucket; a player's own rule wins over it. See [Game systems per player and bucket](game-systems.md). |
+| [`bucket:SetGameSystem(name, enabled?)`](ref:method/Bucket:SetGameSystem) | Turns a game system or kind of place (`phone`, `atms`, ...) on or off in every game of the bucket; a player's own rule wins over it. See [Game systems per player and bucket](game-systems.md). |
 | [`bucket:Close()`](ref:method/Bucket:Close) | Closes it now (below); returns whether it was open. **Not bucket 0.** |
 
 The setters return `true`. Bucket 0's time and weather are the server's: calling a method marked
@@ -161,7 +163,7 @@ A bucket other than 0 closes:
 A resource stopping closes none. Closing moves its players to bucket 0 at once (they leave the
 vehicles they sit in), takes its vehicles, peds and objects out of the world
 ([`Entity.OnRemoved`](ref:hook/Entity.OnRemoved) with the reason `'bucket-closed'`), and forgets its
-population, lockdown, time and weather: if it opens again, it starts anew. Then
+population, lockdown, time, weather and game systems: if it opens again, it starts anew. Then
 [`Bucket.OnClosed`](ref:hook/Bucket.OnClosed) is heard; by then its players are in bucket 0 and its
 entities are gone. The `Bucket` object stays the same.
 
@@ -190,6 +192,7 @@ print('An empty bucket closes after', idle, 'seconds')
 | Vehicles, peds, objects, pickups | Seen, simulated, sat in and taken only by the bucket's players |
 | Street population | Each bucket's own pedestrians and traffic, on unless turned off |
 | Time and weather | Each bucket's own (bucket 0's are the server's); the server sends each game its bucket's |
+| Game systems | The owner's, with the bucket's own rules laid over them, and each player's over those |
 | Hits, explosions, fire, projectiles | Reach only the bucket they happen in |
 | Peds' targets | A ped fights or follows only someone of its bucket |
 

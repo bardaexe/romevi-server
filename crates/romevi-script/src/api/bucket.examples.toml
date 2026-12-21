@@ -123,6 +123,37 @@ Command.Register('midnight', function()
 end)
 '''
 
+[["ref:method/Bucket:SetGameSystem"]]
+title = "No phone and no weapon wheel in a match's bucket"
+lua = '''
+Command.Register('match', function(player)
+    if not player then return end
+    local bucket = Bucket.Get(100)
+    bucket:SetGameSystem('phone', false)
+    bucket:SetGameSystem('weapon_wheel', false)
+    player:SetBucket(bucket)
+end)
+'''
+
+[["ref:method/Bucket:IsGameSystemEnabled"]]
+title = "Say whether bucket 100 has the phone"
+lua = '''
+Command.Register('matchphone', function()
+    print('Phone in bucket 100:', Bucket.Get(100):IsGameSystemEnabled('phone'))
+end)
+'''
+
+[["ref:method/Bucket:GetGameSystems"]]
+title = "Print every game system that is off in a bucket"
+lua = '''
+Command.Register('bucketsystems', function(_, args)
+    local bucket = Bucket.Get(tonumber(args[1]) or 0)
+    for name, on in pairs(bucket:GetGameSystems()) do
+        if not on then print(tostring(bucket), name, 'off') end
+    end
+end, { params = { { name = 'bucket', type = 'integer' } } })
+'''
+
 [["ref:method/Bucket:Close"]]
 title = "Close bucket 5 and send its players to bucket 0"
 lua = '''

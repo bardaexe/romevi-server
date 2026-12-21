@@ -184,6 +184,18 @@ The method checked that the position was three numbers on the map before it sent
 native takes what it is given, so check a position that comes from a player before you pass it.
 [The player's waypoint](blips-and-markers.md#the-players-waypoint) has a whole example.
 
+## Game systems belong to the resource that set them
+
+[`player:SetGameSystem`](ref:method/Player:SetGameSystem) now sets a rule of your resource's,
+and [`bucket:SetGameSystem`](ref:method/Bucket:SetGameSystem) sets one for a whole routing
+bucket ([Game systems per player and bucket](game-systems.md)).
+
+| Before | Now | What you do |
+| --- | --- | --- |
+| The last call won, whichever resource made it | Still the later call wins, but each resource's rule is kept: when the winner takes it back or stops, the other's counts again | Nothing |
+| `nil` gave the name back to the owner's setting | `nil` takes your resource's rule back; another resource's rule, or the bucket's, may still hold | Nothing, unless you used `nil` to undo another resource's setting: that resource takes its own back now |
+| A resource that stopped left what it set | Every rule a resource set goes when it stops | Drop code that gave settings back on stop; it does no harm |
+
 ## Looks are now skins
 
 A player's person is called a **skin** now: the four methods of [`Player`](ref:class/Player)

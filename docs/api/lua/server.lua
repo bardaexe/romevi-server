@@ -1405,10 +1405,68 @@ function Bucket_methods:SetTime(hour, minute) end
 ---@return boolean # True.
 function Bucket_methods:SetTimeFrozen(frozen) end
 
+---Turns one game system or place type on or off in every game of this bucket.
+---
+---`name` is the server setting's name, as for `player:SetGameSystem`: a game system (`phone`,
+---`weapon_wheel`, `personal_vehicles`, ...) or a place type (`atms`, `gun_shops`, ...). What you set
+---wins over what the owner set in server.cfg for every player in the bucket, now and whoever comes
+---in later; a player's own rule (`player:SetGameSystem`) wins over it. `nil` takes this resource's
+---rule back. Their games are told at once, and a player who leaves the bucket is told what holds
+---where they go.
+---
+---The rule is this resource's: when another resource sets the same name here, the later call wins,
+---and when one takes its rule back or stops, the other's counts again. Every rule a resource set
+---goes when it stops; a bucket's go when it closes. Setting one opens the bucket, as its other
+---settings do. A name that is neither is a mistake in the script: the call raises an error that
+---names the closest one.
+---
+---**No phone and no weapon wheel in a match's bucket**
+---```lua
+---Command.Register('match', function(player)
+---    if not player then return end
+---    local bucket = Bucket.Get(100)
+---    bucket:SetGameSystem('phone', false)
+---    bucket:SetGameSystem('weapon_wheel', false)
+---    player:SetBucket(bucket)
+---end)
+---```
+---@param name string The setting's name, such as `phone` or `atms`.
+---@param enabled? boolean On or off; nil takes this resource's rule back.
+---@return boolean # True.
+function Bucket_methods:SetGameSystem(name, enabled) end
+
+---Whether a game system or place type is on in this bucket's games.
+---
+---What a game in the bucket is told when its player has no rule of their own: the latest resource's rule for the bucket, else the owner's setting. An unknown name raises an error, as for `SetGameSystem`.
+---
+---**Say whether bucket 100 has the phone**
+---```lua
+---Command.Register('matchphone', function()
+---    print('Phone in bucket 100:', Bucket.Get(100):IsGameSystemEnabled('phone'))
+---end)
+---```
+---@param name string The setting's name, such as `phone` or `atms`.
+---@return boolean
+function Bucket_methods:IsGameSystemEnabled(name) end
+
+---Every game system and place type with what this bucket's games are told.
+---
+---**Print every game system that is off in a bucket**
+---```lua
+---Command.Register('bucketsystems', function(_, args)
+---    local bucket = Bucket.Get(tonumber(args[1]) or 0)
+---    for name, on in pairs(bucket:GetGameSystems()) do
+---        if not on then print(tostring(bucket), name, 'off') end
+---    end
+---end, { params = { { name = 'bucket', type = 'integer' } } })
+---```
+---@return table<string, boolean> # On or off by setting name, as `IsGameSystemEnabled` gives each.
+function Bucket_methods:GetGameSystems() end
+
 ---Moves its players to bucket 0, removes its entities and forgets its settings.
 ---
 ---Its players leave the vehicles they sit in and are in bucket 0 at once. Its vehicles, peds and
----objects leave the world. Its population, lockdown, time and weather are forgotten: if it opens
+---objects leave the world. Its population, lockdown, time, weather and game systems are forgotten: if it opens
 ---again, it starts anew. `Bucket.OnClosed` follows. Not bucket 0.
 ---
 ---**Close bucket 5 and send its players to bucket 0**
@@ -6597,16 +6655,18 @@ function Player_methods:SetOnFire(owner) end
 ---
 ---`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,
 ---`character_wheel`, `emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,
----`police`, `robberies`, `money_hud`, `stamina`, `name_plates`) or a place type (`atms`, `gun_shops`, `banks`, ...). What you
----set here wins over what the owner set in server.cfg, for this player alone; `nil` gives it back
----to the owner's setting. Their game is told at once.
+---`police`, `robberies`, `money_hud`, `stamina`, `name_plates`, `personal_vehicles`, the prompts
+---such as `trunk_prompt`) or a place type (`atms`, `gun_shops`, `banks`, ...). What you set here
+---wins over what the owner set in server.cfg and over their bucket's (`bucket:SetGameSystem`), for
+---this player alone; `nil` takes this resource's rule back. Their game is told at once.
 ---
 ---A name that is neither is a mistake in the script: the call raises an error that names the
 ---closest one. A system the game cannot turn on yet (`robberies`, the place types whose places
 ---are not open yet) takes the value and changes nothing in the game until it can.
 ---
----What a player was set keeps while their game reconnects and goes when they leave. It belongs to
----no resource: the last call wins, and a resource that stops does not undo it.
+---The rule is this resource's: when another resource sets the same name for this player, the later
+---call wins, and when one takes its rule back or stops, the other's counts again. It keeps while
+---their game reconnects and goes when they leave or the resource stops.
 ---
 ---**No phone and no weapon wheel until the player spawns**
 ---```lua
@@ -6621,14 +6681,14 @@ function Player_methods:SetOnFire(owner) end
 ---end)
 ---```
 ---@param name string The setting's name, such as `phone` or `atms`.
----@param enabled? boolean On or off; nil for the owner's setting.
+---@param enabled? boolean On or off; nil takes this resource's rule back.
 ---@return boolean
 ---@return reason?
 function Player_methods:SetGameSystem(name, enabled) end
 
 ---Whether a game system or place type is on in this player's game.
 ---
----What their game is told now: what a resource set for them with `player:SetGameSystem`, else the owner's setting. An unknown name raises an error, as for `SetGameSystem`.
+---What their game is told now: the latest resource's rule for them (`player:SetGameSystem`), else the latest for their bucket (`bucket:SetGameSystem`), else the owner's setting. An unknown name raises an error, as for `SetGameSystem`.
 ---
 ---**Tell a player whether their phone is on**
 ---```lua
