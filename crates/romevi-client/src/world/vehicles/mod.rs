@@ -56,6 +56,7 @@ mod shown;
 mod tick;
 mod track;
 mod turn;
+mod wake;
 
 #[cfg(test)]
 mod emergency_tests;
@@ -69,6 +70,8 @@ mod push_tests;
 mod shown_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod wake_tests;
 
 pub(crate) use body::{parked, state};
 pub(crate) use copies::{adopt, telemetry_entity};
