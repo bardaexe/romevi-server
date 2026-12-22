@@ -158,13 +158,38 @@ pub const COUNT_ROWS: Detour = Detour {
     moved: 9,
 };
 
+/// `(page)`: the tab that is open built and shown again.
+pub const REFRESH_TAB: Code = Code {
+    name: "the open Settings tab built again",
+    rva: 0x239_D1B0,
+    bytes: "41 57 41 56 41 55 41 54 56 57 55 53 48 81 EC 08 01 00 00 48 8B 81 D8 0E 00 00",
+};
+/// `(page, address)`: the player changed the setting whose value is at this address.
+pub const VALUE_CHANGED: Detour = Detour {
+    code: Code {
+        name: "a setting changed by the player",
+        rva: 0x23A_7A20,
+        bytes: "41 57 41 56 41 55 41 54 56 57 55 53 48 81 EC 38 07 00 00 48 8D 59 10 48 89 D7",
+    },
+    moved: 19,
+};
+/// Where the pointer to the Settings page is kept: set as the page is made (+0x23A5515), cleared
+/// as it goes (+0x23A59F9).
+pub const SETTINGS_PAGE: u64 = 0x78A_EF40;
+/// In the page: the number of the tab that is open (-1: none), and the array of its tabs.
+pub const PAGE_OPEN_TAB: u64 = 0x1B6C;
+pub const PAGE_TAB_ARRAY: u64 = 0xEF8;
+/// In a tab: its id.
+pub const TAB_ID: u64 = 0x30;
+
 /// In a tab's rows model: the sections' count and array, and the tab's id.
 pub const MODEL_SECTIONS: u64 = 0x21C;
 pub const MODEL_SECTION_ARRAY: u64 = 0x220;
 pub const MODEL_TAB: u64 = 0x22C;
-/// A section: its size, its rows' count and array, and its heading's text hash. Sections are
+/// A section: its size, the room for rows in it, its rows' count and array, and its heading's text hash. Sections are
 /// shown by their order number, the highest first (read).
 pub const SECTION_BYTES: u64 = 0x20;
+pub const SECTION_ROOM: u64 = 0x00;
 pub const SECTION_ROWS: u64 = 0x04;
 pub const SECTION_ROW_ARRAY: u64 = 0x08;
 pub const SECTION_HEADING: u64 = 0x10;
@@ -213,10 +238,25 @@ pub const RUN_BUTTON: Detour = Detour {
     moved: 6,
 };
 
+/// `(&reference) -> row`: a row of the kind its setting asks for, from the pool. Like [`ADD_ROW`]
+/// it runs into a breakpoint when no row is free.
+pub const MAKE_ROW: Code = Code {
+    name: "a Settings row made from its setting",
+    rva: 0x23A_1050,
+    bytes: "56 57 53 48 83 EC 20 48 8B 01 48 89 CE 48 85 C0 74 09 48 8B 40 08 48 8B",
+};
+/// `(section, room)`: room for that many rows in a section.
+pub const GROW_SECTION: Code = Code {
+    name: "a Settings section's room",
+    rva: 0x22B_E480,
+    bytes: "41 56 56 57 53 48 83 EC 28 4C 8D 74 24 20 89 D3 89 D6 48 89",
+};
+
 /// Where the pointer to the rows' pool is kept.
 pub const ROW_POOL: u64 = 0x752_77B8;
 /// The virtual tables of the rows: the brightness button's (ten functions, then the next
-/// table), the switch's and the four gauges'.
+/// table), the switch's and the four gauges' (whole numbers with and without a sign, decimals,
+/// and one of several choices; read in what each does with its lowest and highest value).
 pub const BUTTON_CLASS: u64 = 0x61C_64B0;
 pub const SWITCH_CLASS: u64 = 0x61C_AE80;
 pub const GAUGE_CLASSES: [u64; 4] = [0x61C_ACA0, 0x61C_AD60, 0x61C_AE20, 0x61C_B800];
@@ -232,6 +272,14 @@ pub const ROW_STATE: u64 = 0x38;
 pub const ROW_GREYED: u64 = 0x54;
 pub const ROW_REFERENCE: u64 = 0x40;
 pub const REFERENCE_BYTES: usize = 0x18;
+/// A switch's or a gauge's functions that read its setting again: its values, and whether it can
+/// be used.
+pub const READ_VALUES: u64 = 7;
+pub const READ_STATE: u64 = 8;
+/// A gauge's lowest and highest value and its step, four bytes each, once its values were read.
+pub const GAUGE_LOWEST: u64 = 0x6C;
+pub const GAUGE_HIGHEST: u64 = 0x70;
+pub const GAUGE_STEP: u64 = 0x74;
 /// In a reference: the address of the value.
 pub const REFERENCE_VALUE: usize = 0x10;
 
@@ -302,7 +350,7 @@ const CLASSES: [Class; 7] = [
 ];
 
 /// The functions replaced.
-const DETOURS: [&Detour; 12] = [
+const DETOURS: [&Detour; 13] = [
     &ATTACH,
     &SEND,
     &ROUTE,
@@ -315,14 +363,18 @@ const DETOURS: [&Detour; 12] = [
     &COUNT_ROWS,
     &RUN_BUTTON,
     &FIND_TEXT,
+    &VALUE_CHANGED,
 ];
 /// The functions only called.
-const CALLED: [&Code; 6] = [
+const CALLED: [&Code; 9] = [
     &FIND_SECTION,
     &ADD_ROW,
     &BUTTON_ROW,
     &SHOW_STATE,
     &NO_COMMAND,
+    &REFRESH_TAB,
+    &MAKE_ROW,
+    &GROW_SECTION,
     &crate::ui::GET_WORDS,
 ];
 

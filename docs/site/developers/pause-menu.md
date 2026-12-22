@@ -61,6 +61,21 @@ Set `inSettings = true` for an entry that belongs in Settings even where a game 
 A player sees at most four entries, the oldest first. Making a fifth that everyone would see
 answers `false, 'limit'`.
 
+## What the player sees
+
+They press Esc, open Settings and go to your tab, after the game's own. Its rows look and sound as
+the game's do, and Escape or the pad's back button leaves it, always. Three things to know:
+
+- **Switches and gauges are the game's own** once the player has opened a tab of the game that has
+  one. Until then a switch is a button that reads `Lock when I leave: On` and turns with each
+  press, and a gauge one that reads `Horn volume: 5` and goes up by one, from 10 to 0. Your script
+  hears the same either way.
+- **A greyed switch or gauge** is always shown as such a button, greyed.
+- **A page opened from a `page` row** takes the tab's place, with its title over the first rows and
+  a last row that leads back. The tab keeps its name.
+
+A page you change while a player looks at it follows with the next thing they do in the menu.
+
 ## The rows
 
 | `kind` | What it is | What you hear |

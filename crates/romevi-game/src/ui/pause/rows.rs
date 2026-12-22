@@ -4,7 +4,8 @@
 //
 // Ported from FasterMP, https://github.com/traidy2222/FasterMP, pull request 1535, commit
 // cccd15af: `mods/sixm/src/online/native_settings.rs` (a button row made from the brightness
-// button's constructor and a changed copy of its virtual table, a plain row, sections by their
+// button's constructor and a changed copy of its virtual table, a plain row, a switch and a gauge
+// made from a copy of the game's own reference with the place of our value, sections by their
 // heading). Changed by the ROME VI contributors, 2026: the pool is asked for room before every
 // row, rows and sections are given their order, and a row can be greyed.
 
@@ -18,11 +19,13 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::code::{
-    ADD_ROW, BUTTON_CLASS, BUTTON_ROW, FIND_SECTION, MODEL_SECTION_ARRAY, MODEL_SECTIONS,
-    NO_COMMAND, ROW_GREYED, ROW_HELP, ROW_LABEL, ROW_ORDER, ROW_POOL, ROW_STATE, SECTION_BYTES,
-    SECTION_ROW_ARRAY, SECTION_ROWS, SHOW_STATE, SLOT,
+    ADD_ROW, BUTTON_CLASS, BUTTON_ROW, FIND_SECTION, GROW_SECTION, MAKE_ROW, MODEL_SECTION_ARRAY,
+    MODEL_SECTIONS, NO_COMMAND, READ_STATE, READ_VALUES, ROW_GREYED, ROW_HELP, ROW_LABEL,
+    ROW_ORDER, ROW_POOL, ROW_STATE, SECTION_BYTES, SECTION_ROOM, SECTION_ROW_ARRAY, SECTION_ROWS,
+    SHOW_STATE, SLOT,
 };
 use super::memory::Memory;
+use super::references::Reference;
 use crate::image::Image;
 
 /// The pool's header: the bytes of a row, how many rows there are, how many are used, and the
@@ -238,6 +241,98 @@ impl<'a> Fill<'a> {
         };
         Self::describe(row, words);
         true
+    }
+
+    /// The game's own switch or gauge, like the row `reference` was taken from but with its value
+    /// at `place`. False when the pool has no room, or the game made no such row.
+    pub(super) fn setting(
+        &self,
+        section: u64,
+        words: Words,
+        reference: &Reference,
+        place: u64,
+    ) -> bool {
+        if Pool::now(self.image).is_none_or(|pool| pool.room() == 0) {
+            return false;
+        }
+        let mut copy = reference.at_place(place);
+        // SAFETY: as in `section`; the pool has a free row. The reference is a copy of one the
+        // game made, with the place of a value of ours that never moves.
+        let row = unsafe {
+            let make: unsafe extern "C" fn(*mut u64) -> u64 =
+                std::mem::transmute(self.image.at(MAKE_ROW.rva) as usize);
+            make(copy.as_mut_ptr())
+        };
+        if row == 0 {
+            return false;
+        }
+        Self::describe(row, words);
+        for function in [READ_VALUES, READ_STATE] {
+            self.run(row, function);
+        }
+        self.append(section, row)
+    }
+
+    /// Run a virtual function of a row that takes only the row.
+    fn run(&self, row: u64, function: u64) {
+        let address = self
+            .image
+            .pointer(row)
+            .and_then(|table| self.image.read_u64(table + function * SLOT));
+        if let Some(address) = address {
+            // SAFETY: a function of the row's own table, which the game runs on each new row too
+            // (+0x239E6A2).
+            unsafe {
+                let run: unsafe extern "C" fn(u64) = std::mem::transmute(address as usize);
+                run(row);
+            }
+        }
+    }
+
+    /// Put a row the game made at the end of `section`, as the game does (+0x239E6B4). A row that
+    /// finds no room there goes back to the pool.
+    fn append(&self, section: u64, row: u64) -> bool {
+        let field = |offset| self.image.read_u32(section + offset);
+        let (Some(count), Some(room)) = (field(SECTION_ROWS), field(SECTION_ROOM)) else {
+            return self.free(row);
+        };
+        if count >= room {
+            // SAFETY: the game's function, on its thread, for a section of the tab being filled.
+            unsafe {
+                let grow: unsafe extern "C" fn(u64, u32) =
+                    std::mem::transmute(self.image.at(GROW_SECTION.rva) as usize);
+                grow(section, count + 1 + count / 2);
+            }
+        }
+        let array = self.image.pointer(section + SECTION_ROW_ARRAY);
+        match (array, field(SECTION_ROOM)) {
+            (Some(array), Some(room)) if count < room => {
+                // SAFETY: a place inside the section's array, which has room for it.
+                unsafe {
+                    ((array + u64::from(count) * POINTER) as *mut u64).write(row);
+                    ((section + SECTION_ROWS) as *mut u32).write(count + 1);
+                }
+                true
+            }
+            _ => self.free(row),
+        }
+    }
+
+    /// Give a row that no section has back to its pool; false, for the caller to answer.
+    fn free(&self, row: u64) -> bool {
+        let function = self
+            .image
+            .pointer(row)
+            .and_then(|table| self.image.read_u64(table));
+        if let Some(function) = function {
+            // SAFETY: the row's own first function, run as the game does (+0x22FA64B) for a row
+            // that nothing holds.
+            unsafe {
+                let free: unsafe extern "C" fn(u64, u32) = std::mem::transmute(function as usize);
+                free(row, 1);
+            }
+        }
+        false
     }
 
     /// A button; greyed, it cannot be pressed. False when the pool has no room.

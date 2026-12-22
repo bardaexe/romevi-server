@@ -175,7 +175,8 @@ src/
                 carrier (the seat's voice lane), talk (the key), scene, settings, report,
                 speech/ (GPL: noise suppression, levelling, the open microphone's gate)
   ingame/       mailbox, scripts
-  gameui/       mod.rs (GPL), menu, runner, interactions
+  gameui/       mod.rs (GPL), menu, runner, interactions, pause/ (resources' pages in the game's
+                pause menu, and its probe)
   prompts/      (GPL)
 ```
 
