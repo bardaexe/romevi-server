@@ -42,6 +42,8 @@ world = ["log", "config", "world"]
 "world/phone" = ["log", "config"]
 # Where players sit: the checks of their games' reports, and what every game is told.
 "world/sits" = ["log", "config"]
+# The build and size resources set for players (`player:SetShape`), and what every game is told.
+"world/shapes" = ["log", "config"]
 "world/sync" = ["log", "config", "world"]
 identity = ["log", "config", "store"]
 portal = ["log", "config", "identity"]

@@ -19,6 +19,7 @@ mod names;
 mod tests;
 
 pub use crate::radio::Station;
+pub use crate::shape::PlayerShapes;
 pub use bodies::{
     ATTRIBUTES, Animation, Appearances, Armour, AttributeRanks, Become, BlastRefused, Carries,
     Cause, Claim, Condition, Damage, Explosion, Fire, FlightRecord, GiveWeapon, InteriorSet,
@@ -156,4 +157,7 @@ pub enum Order {
     /// Whether this player is invincible and frozen, as resources set it (protocol 28): when it
     /// changes, and when the push stream opens while either is on.
     Condition(Condition),
+    /// The players' build and size, as resources set it (protocol 29): every player's when the
+    /// push stream opens, one player's when it changes.
+    PlayerShapes(PlayerShapes),
 }

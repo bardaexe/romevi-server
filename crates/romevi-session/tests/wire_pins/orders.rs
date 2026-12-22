@@ -304,6 +304,18 @@ pub(crate) fn orders() -> Vec<Order> {
         Order::Condition(order::Condition {
             flags: entity::player_flag::INVINCIBLE | entity::player_flag::FROZEN,
         }),
+        Order::PlayerShapes(order::PlayerShapes {
+            players: vec![
+                (
+                    3,
+                    romevi_session::shape::Shape {
+                        controls: vec![("belly_fat".into(), 0.75), ("0x12ab".into(), -0.5)],
+                        size: Some(1.125),
+                    },
+                ),
+                (4, romevi_session::shape::Shape::default()),
+            ],
+        }),
     ]
 }
 

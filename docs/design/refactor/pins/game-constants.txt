@@ -4644,6 +4644,140 @@ src/script/story.rs: const PLAYER_ACTIVE: usize = 78
 src/script/story.rs: const PLAYER_HELD: usize = 79
 src/script/story.rs: const SCREEN_TAKEN: usize = 90
 src/script/story.rs: const PLAYER_POSITION: usize = 91
+src/shape/controls.rs: 0xFBC18785
+src/shape/controls.rs: 0x47164EB7
+src/shape/controls.rs: 0xF8CA1901
+src/shape/controls.rs: 0x377B0101
+src/shape/controls.rs: 0x48F90678
+src/shape/controls.rs: 0xA064C82B
+src/shape/controls.rs: 0x9B89A2B0
+src/shape/controls.rs: 0xEFC858C0
+src/shape/controls.rs: 0x74A5940E
+src/shape/controls.rs: 0x860A629A
+src/shape/controls.rs: 0xA1AEDE2A
+src/shape/controls.rs: 0xB0C81E7F
+src/shape/controls.rs: 0x9FFEC641
+src/shape/controls.rs: 0x3F088CD7
+src/shape/controls.rs: 0x0978BF99
+src/shape/controls.rs: 0x596B89F1
+src/shape/controls.rs: 0xFC1AAED3
+src/shape/controls.rs: 0x6C83D62B
+src/shape/controls.rs: 0xA64A2B22
+src/shape/controls.rs: 0xEE16A69C
+src/shape/controls.rs: 0xB65F7951
+src/shape/controls.rs: 0x1D70BFC2
+src/shape/controls.rs: 0x2267FEEB
+src/shape/controls.rs: 0x5A502AE2
+src/shape/controls.rs: 0x525A6395
+src/shape/controls.rs: 0x7636CA63
+src/shape/controls.rs: 0x9E37DC2E
+src/shape/controls.rs: 0x4C92B04A
+src/shape/controls.rs: 0xB3925C52
+src/shape/controls.rs: 0x798AA11F
+src/shape/controls.rs: 0x6D8264CA
+src/shape/controls.rs: 0xFB039566
+src/shape/controls.rs: 0xAB82DA7B
+src/shape/controls.rs: 0xC8A41369
+src/shape/controls.rs: 0x5A7029E5
+src/shape/controls.rs: 0x37657A6B
+src/shape/controls.rs: 0xC0FD5915
+src/shape/controls.rs: 0xA981E727
+src/shape/controls.rs: 0x7E5F130B
+src/shape/controls.rs: 0x49C5AC98
+src/shape/controls.rs: 0x33C4E1EA
+src/shape/controls.rs: 0x722B3991
+src/shape/controls.rs: 0xE79422CF
+src/shape/controls.rs: 0x083E8443
+src/shape/controls.rs: 0x334633C1
+src/shape/controls.rs: 0xEFC4DBFF
+src/shape/controls.rs: 0x97D111CF
+src/shape/controls.rs: 0x9C978205
+src/shape/controls.rs: 0x5EBEBBE7
+src/shape/controls.rs: 0x0B8484E2
+src/shape/controls.rs: 0x976BDCAB
+src/shape/controls.rs: const CONTROL: (f32, f32) = (-0.5, 1.5)
+src/shape/controls.rs: const MAX_OFFSET: f32 = CONTROL.1 - CONTROL.0
+src/shape/controls.rs: const MAX_OWN: f32 = 16.0
+src/shape/controls.rs: const SIZE: (f32, f32) = (0.942, 1.15)
+src/shape/controls.rs: const MAX_CONTROLS: usize = 256
+src/shape/controls.rs: const MAX_ID_DIGITS: usize = 8
+src/shape/controls.rs: const HEX_PREFIX: &str = "0x"
+src/shape/controls.rs: const SAME: f32 = 1e-4
+src/shape/controls.rs: const NAMES: &[Name] = &[ name("chest_fat", 0xFBC1_8785, 0x4716_4EB7), name("chest_muscle", 0xF8CA_1901, 0), name("breast_size", 0x377B_0101, 0x48F9_0678), name("chest_height", 0xA064_C82B, 0x9B89_A2B0), name("belly_fat", 0xEFC8_58C0, 0x74A5_940E), name("belly_muscle", 0x860A_629A, 0), name("belly_round", 0xA1AE_DE2A, 0), name("love_handles", 0xB0C8_1E7F, 0x9FFE_C641), name("love_handles_muscle", 0x3F08_8CD7, 0), name("hip_fat", 0x0978_BF99, 0x596B_89F1), name("hip_muscle", 0xFC1A_AED3, 0), name("hip_width", 0x6C83_D62B, 0), name("hip_height", 0xA64A_2B22, 0xEE16_A69C), name("butt_fat", 0xB65F_7951, 0x1D70_BFC2), name("butt_muscle", 0x2267_FEEB, 0), name("butt_size", 0x5A50_2AE2, 0), name("thigh_fat", 0x525A_6395, 0x7636_CA63), name("thigh_muscle", 0x9E37_DC2E, 0), name("calf_fat", 0x4C92_B04A, 0xB392_5C52), name("calf_muscle", 0x798A_A11F, 0), name("shoulder_fat", 0x6D82_64CA, 0xFB03_9566), name("shoulder_muscle", 0xAB82_DA7B, 0), name("upper_arm_fat", 0xC8A4_1369, 0x5A70_29E5), name("upper_arm_muscle", 0x3765_7A6B, 0), name("biceps", 0xC0FD_5915, 0), name("triceps", 0xA981_E727, 0), name("forearm_fat", 0x7E5F_130B, 0x49C5_AC98), name("forearm_muscle", 0x33C4_E1EA, 0), name("back_fat", 0x722B_3991, 0xE794_22CF), name("back_muscle", 0x083E_8443, 0), name("neck_fat", 0x3346_33C1, 0xEFC4_DBFF), name("neck_muscle", 0x97D1_11CF, 0), ]
+src/shape/game.rs: 0x00C51680
+src/shape/game.rs: 0x04D9FA40
+src/shape/game.rs: 0x04F95310
+src/shape/game.rs: 0x0ABC3B18
+src/shape/game.rs: 0x099A9FE8
+src/shape/game.rs: 0x0A95DF30
+src/shape/game.rs: 0x9C
+src/shape/game.rs: 0x003E0000
+src/shape/game.rs: 0x00060000
+src/shape/game.rs: 0x40
+src/shape/game.rs: 0x2DEEFADD
+src/shape/game.rs: 0x1E
+src/shape/game.rs: 0x40
+src/shape/game.rs: 0x18
+src/shape/game.rs: 0xA0
+src/shape/game.rs: 0x08
+src/shape/game.rs: 0x18
+src/shape/game.rs: 0xC0
+src/shape/game.rs: 0x10
+src/shape/game.rs: 0x20
+src/shape/game.rs: 0x50
+src/shape/game.rs: 0x68
+src/shape/game.rs: 0x28
+src/shape/game.rs: 0x38
+src/shape/game.rs: 0x160
+src/shape/game.rs: 0x1E0
+src/shape/game.rs: 0x50
+src/shape/game.rs: const FROM_REF: Code = Code { name: "shape: entity from reference", rva: 0x00C5_1680, bytes: "56 48 83 EC 20 E8 46 5C 7E FF 48 85 C0 74 1E 48", }
+src/shape/game.rs: const FROM_ID: Code = Code { name: "shape: parts from id", rva: 0x04D9_FA40, bytes: "48 83 EC 28 E8 17 00 00 00 48 85 C0 74 09 48 8B", }
+src/shape/game.rs: const SET_CONTROL: Code = Code { name: "shape: set body control", rva: 0x04F9_5310, bytes: "41 57 41 56 41 55 41 54 56 57 55 53 48 83 EC 58", }
+src/shape/game.rs: const TYPE_RIG: usize = 0x0ABC_3B18
+src/shape/game.rs: const TYPE_STORES: usize = 0x099A_9FE8
+src/shape/game.rs: const TYPE_STORE: usize = 0x0A95_DF30
+src/shape/game.rs: const OFF_ID: usize = 0x9C
+src/shape/game.rs: const ID_KIND_MASK: u32 = 0x003E_0000
+src/shape/game.rs: const ID_KIND_PED: u32 = 0x0006_0000
+src/shape/game.rs: const OFF_MATRIX: usize = 0x40
+src/shape/game.rs: const BODY_CONTROL: u32 = 0x2DEE_FADD
+src/shape/game.rs: const TYPES: u8 = 22
+src/shape/game.rs: const NO_SLOT: u8 = 0x1E
+src/shape/game.rs: const MAX_SLOT: u8 = 0x40
+src/shape/game.rs: const MAX_LISTED: u32 = 50_000
+src/shape/game.rs: const ENTRY: usize = 12
+src/shape/game.rs: const SLOTS_AT: usize = 0x18
+src/shape/game.rs: const SLOTS_PER_TYPE: usize = 6
+src/shape/game.rs: const PARTS_AT: usize = 0xA0
+src/shape/game.rs: const RIG_INNER_AT: usize = 0x08
+src/shape/game.rs: const STORES_LIST_AT: usize = 0x18
+src/shape/game.rs: const STORE_INDEX_AT: usize = 0xC0
+src/shape/game.rs: const STORES_AT: usize = 0x10
+src/shape/game.rs: const LIST_AT: usize = 0x20
+src/shape/game.rs: const LENGTH_AT: usize = 0x50
+src/shape/game.rs: const VALUES_AT: usize = 0x68
+src/shape/game.rs: const COPY_A_AT: usize = 0x28
+src/shape/game.rs: const COPY_B_AT: usize = 0x38
+src/shape/game.rs: const COPY_A_FIRST: usize = 0x160
+src/shape/game.rs: const COPY_A_SECOND: usize = 0x1E0
+src/shape/game.rs: const COPY_B_MATRIX: usize = 0x50
+src/shape/game.rs: const SPARE_SECOND: usize = 7
+src/shape/game.rs: const SPARE_THIRD: usize = 11
+src/shape/game.rs: const POSITION: std::ops::Range<usize> = 12..15
+src/shape/game.rs: const SAME_PLACE: f32 = 1.0
+src/shape/game.rs: const MAX_LESS_ONE: f32 = 0.3
+src/shape/game.rs: const SAME_SIZE: f32 = 1e-5
+src/shape/game.rs: const POINTER: usize = 8
+src/shape/game.rs: const VALUE: usize = 4
+src/shape/game.rs: const MATRIX_BYTES: usize = 16 * VALUE
+src/shape/game.rs: const ENTRY_ALIGN: usize = 4
+src/shape/game.rs: const THIS_PROCESS: isize = -1
+src/shape/hold.rs: const MAX_PEDS: usize = 128
+src/shape/hold.rs: const CHECK: Duration = Duration::from_millis(100)
+src/shape/hold.rs: const FIGHTS: u32 = 12
+src/shape/hold.rs: const FIGHT_FOR: Duration = Duration::from_secs(3)
+src/shape/hold.rs: const SETTLE: Duration = Duration::from_millis(500)
 src/stream/code.rs: 0x07BC7FC0
 src/stream/code.rs: 0x0631CDD0
 src/stream/code.rs: 0x0764B240

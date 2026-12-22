@@ -46,6 +46,8 @@ world = ["platform", "game", "world", "combat", "gameui"]
 "world/animations" = ["platform", "game", "world/registry"]
 "world/attachments" = ["platform", "game", "world/registry"]
 "world/condition" = ["platform", "game"]
+# The players' build and size the server keeps, held on their peds here.
+"world/shapes" = ["platform", "game", "world/registry"]
 "world/phone" = ["platform", "game", "world/registry"]
 # The spectator's camera and parked body (`Order::Spectate`): it finds what it follows in the registry.
 "world/spectate" = ["platform", "game", "world/registry"]

@@ -887,6 +887,29 @@ end)
 
 Player:Method('IsFrozen', function(self) return condition(self, 'frozen') end)
 
+-- Build and size: one shape per player that the server keeps with the resource that set it and
+-- every game puts on them (P.setPlayerShape(id, shape), P.playerShape(id)). The keys are body
+-- controls (a name or a hex id) and 'size'; each value a number. The server checks the rest.
+Player:Method('SetShape', function(self, shape)
+    local where = 'player:SetShape'
+    api.Arg(where, 1, shape, 'table?', 'shape')
+    for key, value in pairs(shape or {}) do
+        if type(key) ~= 'string' then
+            error(where .. ': argument 1 (shape) has a key that is not a string', 2)
+        end
+        api.Arg(where, 1, value, 'number', key)
+    end
+    local id, found = now(self)
+    if not found or not P.setPlayerShape then return false, 'gone' end
+    return P.setPlayerShape(id, shape)
+end)
+
+Player:Method('GetShape', function(self)
+    local id, found = now(self)
+    if not found or not P.playerShape then return nil end
+    return P.playerShape(id)
+end)
+
 -- Game systems: the server gives P.setGameSystem(id, name, on), P.gameSystem(id, name) and
 -- P.gameSystems(id). A name that is no place type and no game system is a mistake in the script.
 local function gameSystems(where)

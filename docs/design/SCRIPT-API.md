@@ -805,6 +805,8 @@ A player connected to the server. Server scripts only.
 | `player:IsInvincible()` | `boolean` | False once they left. **New.** |
 | `player:SetFrozen(on)` | `boolean, reason?` | Their game holds them in place, and the vehicle they drive. Kept like `SetInvincible`; the server does not police the motion. `gone`. **New (protocol 28).** |
 | `player:IsFrozen()` | `boolean` | False once they left. **New.** |
+| `player:SetShape(shape?)` | `boolean, reason?` | Their build (body controls to offsets) and size, kept by the server with the resource that set it and shown in every game; the whole shape each call, nil or `{}` for their own; goes when that resource stops or they leave. `gone`. **New (protocol 29).** |
+| `player:GetShape()` | `table?` | The shape a resource gave them. **New.** |
 
 A `Player` is also accepted wherever an entity of their game is wanted: as a native's ped or
 entity argument, as a ped's target, as an argument of an in-game function. There is no separate

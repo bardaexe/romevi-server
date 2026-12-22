@@ -76,7 +76,8 @@ impl Hub {
     }
 
     /// The push stream of the seat `(id, connection)`: `LISTENING`, the relationship groups,
-    /// the vehicles' and peds' looks, who carries whom, the player's money and their condition,
+    /// the vehicles' and peds' looks, who carries whom, where players sit, their shapes, the
+    /// player's money and their condition,
     /// then the world's order whenever it is due and everything that comes on `pushed`, until the
     /// seat is no longer this connection's or the channel closes.
     pub(crate) fn serve_pushes<S: Duplex>(
@@ -104,6 +105,9 @@ impl Hub {
         }
         for sits in self.world(|world| world.sits.everyone()) {
             write_orders(wire, [sits])?;
+        }
+        for shapes in self.world(|world| world.shapes.everyone()) {
+            write_orders(wire, [shapes])?;
         }
         if let Some(money) = self.money_order(id) {
             write_orders(wire, [money])?;

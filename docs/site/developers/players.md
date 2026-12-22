@@ -758,6 +758,48 @@ their game and seen so by everyone, and kept for their portal account. What a mo
 by category, comes from [`Wardrobe`](ref:class/Wardrobe): a clothing menu builds itself from it.
 See [Characters and clothing](characters.md).
 
+## Build and size
+
+| Method | Returns |
+| --- | --- |
+| [`player:SetShape(shape)`](ref:method/Player:SetShape) | `true`, or `false` and [`'gone'`](ref:reason/gone). Their build and size in every game. |
+| [`player:GetShape()`](ref:method/Player:GetShape) | The shape a resource gave them, as `SetShape` takes it; nil for none. |
+
+A shape makes parts of their body fatter, thinner, more or less muscled, and the whole body bigger
+or smaller, on top of what their character is:
+
+- **The controls:** `chest_fat`, `chest_muscle`, `breast_size`, `chest_height`, `belly_fat`,
+  `belly_muscle`, `belly_round`, `love_handles`, `love_handles_muscle`, `hip_fat`, `hip_muscle`,
+  `hip_width`, `hip_height`, `butt_fat`, `butt_muscle`, `butt_size`, `thigh_fat`,
+  `thigh_muscle`, `calf_fat`, `calf_muscle`, `shoulder_fat`, `shoulder_muscle`, `upper_arm_fat`,
+  `upper_arm_muscle`, `biceps`, `triceps`, `forearm_fat`, `forearm_muscle`, `back_fat`,
+  `back_muscle`, `neck_fat` and `neck_muscle`, or a control's id in the game as hex text. Each
+  takes an offset from -2 to 2 on the character's own value; a negative one on a name with two
+  sides (such as `belly_fat`) makes that part thinner.
+- **The size:** `size` is a factor on the character's own size, from 0.5 to 1.5. The game keeps
+  every body between the smallest and the largest of its own characters, so ask for small steps:
+  `1.05` is already a tall person. The game holds the hips at one height, so a much bigger body
+  walks on bent knees.
+- **One shape per player, the whole of it.** Each call replaces the shape before, whichever
+  resource set it; what it leaves out goes back to the character's own. `SetShape(nil)` or
+  `SetShape({})` gives them their own build back.
+- **Kept by the server, shown by every game:** on the player's own character and on what everyone
+  else sees of them, through respawns, skin changes and a reconnect. It goes when the resource
+  that set it stops and when they leave (keep it with [`player:SetData`](ref:method/Player:SetData)
+  for their next visit).
+- A wrong key or value raises an error. Games on another build than 1.0.2.1 leave the body as
+  the game made it, and a control the game keeps changing itself (an animation drives it) is left
+  to the game.
+
+```lua
+Command.Register('train', function(player)
+    if not player then return end
+    player:SetShape({ biceps = 0.6, shoulder_muscle = 0.5, belly_fat = -0.3, size = 1.03 })
+end)
+```
+
+This is built on the server and in the game client, and **not tried in the game yet**.
+
 ## Leaving
 
 [`Player.OnLeft`](ref:hook/Player.OnLeft) hears a player go, with a reason:

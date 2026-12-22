@@ -20,6 +20,7 @@ mod riders;
 #[cfg(test)]
 mod riders_tests;
 mod seats;
+mod shapes;
 mod sits;
 mod spectators;
 #[cfg(test)]
@@ -29,6 +30,7 @@ pub(crate) mod systems;
 mod vehicles;
 
 pub(crate) use happenings::told;
+pub(crate) use shapes::ShapeRefused;
 
 #[cfg(test)]
 mod tests;

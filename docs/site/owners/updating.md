@@ -138,10 +138,13 @@ nothing.
 
 ## What changed in this build
 
-This build speaks **protocol 28**. Resources can dress the peds they make in skins that every
+This build speaks **protocol 29**. Resources can give a player a build and a size (fat and muscle
+by part of the body, and how big the body is), kept by the server and seen by every player.
+Players need a game build of protocol 29 to join; the launcher brings it.
+
+Protocol 28, the build before, lets resources dress the peds they make in skins that every
 player sees, turn a ped to face a way, and have one go along with a player, on foot and in their
 vehicle. They can also make a player invincible or hold them in place, kept by the server.
-Players need a game build of protocol 28 to join; the launcher brings it.
 
 Protocol 27, the build before, has the server keep more of what every game shows: a player's
 armour, their character's attribute ranks, who carries whom, spectators, who sits where, the phone
@@ -300,9 +303,9 @@ when it goes from Dev to Release.
 ## Which games can join which servers
 
 A game and a server talk only when both speak the same **protocol**: the version of the
-conversation between them. This server build speaks protocol 28, so it needs a game build of
-protocol 28 as well: protocol 27 games cannot join it, nor can this build's games join a protocol
-27 server. A game of another protocol, older or newer, is refused when it joins, and the player
+conversation between them. This server build speaks protocol 29, so it needs a game build of
+protocol 29 as well: protocol 28 games cannot join it, nor can this build's games join a protocol
+28 server. A game of another protocol, older or newer, is refused when it joins, and the player
 is told the protocol does not match.
 
 In practice:

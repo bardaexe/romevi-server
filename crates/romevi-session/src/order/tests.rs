@@ -684,11 +684,27 @@ fn samples() -> Vec<(Order, Event)> {
             Order::Condition(Condition { flags: 3 }),
             old(CONDITION, vec![json!({"flags": 3u8})]),
         ),
+        // New in protocol 29: no event carried it before; the sample's event is its fields.
+        (
+            Order::PlayerShapes(PlayerShapes {
+                players: vec![(
+                    3,
+                    crate::shape::Shape {
+                        controls: vec![("biceps".into(), 0.5)],
+                        size: Some(1.25),
+                    },
+                )],
+            }),
+            old(
+                PLAYER_SHAPES,
+                vec![json!({"players": [[3u64, {"controls": [["biceps", 0.5]], "size": 1.25}]]})],
+            ),
+        ),
     ]
 }
 
 /// How many variants [`Order`] has.
-const VARIANTS: usize = 51;
+const VARIANTS: usize = 52;
 
 /// Every variant once: a new one does not compile until it has a sample above.
 fn covered(order: &Order) -> usize {
@@ -744,6 +760,7 @@ fn covered(order: &Order) -> usize {
         Order::Photo(_) => 48,
         Order::PedLooks(_) => 49,
         Order::Condition(_) => 50,
+        Order::PlayerShapes(_) => 51,
     }
 }
 

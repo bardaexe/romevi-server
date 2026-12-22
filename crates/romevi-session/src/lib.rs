@@ -233,8 +233,10 @@ pub mod state;
 /// gave shared peds (`ped:SetSkin`), so each game dresses its copy of the ped in it.
 /// Protocol 28: the order `condition` ([`order::Condition`]) tells a game whether a resource
 /// made its player invincible or frozen ([`entity::player_flag`]).
-/// Only a game and a server that are both 28 talk.
-pub const VERSION: &str = "28";
+/// Protocol 29: the order `playerShapes` ([`shape::PlayerShapes`]) tells every game each
+/// player's build and size as resources set it (`player:SetShape`).
+/// Only a game and a server that are both 29 talk.
+pub const VERSION: &str = "29";
 pub mod datagram;
 pub mod discovery;
 pub mod features;
@@ -254,6 +256,7 @@ pub mod phone;
 pub mod photo;
 pub mod push;
 pub mod radio;
+pub mod shape;
 pub mod sit;
 pub use push::Pushed;
 mod wire;

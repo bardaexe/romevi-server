@@ -1,21 +1,33 @@
 ---
-title: Moving to protocol 28
-description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25, 26, 27 and 28, and what stays the same.
+title: Moving to protocol 29
+description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25, 26, 27, 28 and 29, and what stays the same.
 audience: developers
 order: 26
 section: Moving over
 ---
 
-# Moving to protocol 28
+# Moving to protocol 29
 
-This build of ROME VI speaks protocol 28. **Your manifests do not change, and your Lua changes
+This build of ROME VI speaks protocol 29. **Your manifests do not change, and your Lua changes
 only if it uses safe zones, a player's look or a vehicle's look** (see
 [Safe zones are gone](#safe-zones-are-gone), [Looks are now skins](#looks-are-now-skins) and
 [A vehicle's look is now its parts](#a-vehicles-look-is-now-its-parts)).
 
+## What protocol 29 adds
+
+Every game speaks protocol 29 now: players need a game build of protocol 29.
+
+### Players' build and size
+
+A player's build and size, kept by the server. Nothing you have stops working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`player:SetShape`](ref:method/Player:SetShape), [`player:GetShape`](ref:method/Player:GetShape) | New: fat and muscle by part of the body and the body's size, kept by the server and shown on the player in every game | Nothing; use it for gyms, character makers and the like ([Build and size](players.md#build-and-size)) |
+
 ## What protocol 28 adds
 
-Every game speaks protocol 28 now: players need a game build of protocol 28.
+Protocol 28 brought these; a protocol 29 game has them too.
 
 ### A ped's turn and ride
 

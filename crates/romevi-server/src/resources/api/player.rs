@@ -102,6 +102,9 @@ mod motion;
 mod scenery;
 #[cfg(test)]
 mod scenery_tests;
+mod shape;
+#[cfg(test)]
+mod shape_tests;
 pub(in crate::resources) use money::{money_asked, money_changed};
 #[cfg(test)]
 mod combat_tests;
@@ -358,6 +361,7 @@ fn primitives(
     motion::primitives(lua, &primitives, world.as_ref())?;
     carry::primitives(name, lua, &primitives, world.as_ref())?;
     condition::primitives(lua, &primitives, world.as_ref())?;
+    shape::primitives(name, lua, &primitives, world.as_ref())?;
     money::money(lua, &primitives, world.as_ref())?;
     data::primitives(name, lua, &primitives, players, world.as_ref())?;
     attributes::primitives(lua, &primitives, players, world.as_ref())?;

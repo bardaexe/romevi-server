@@ -572,6 +572,38 @@ Command.Register('countdown', function(player)
 end)
 '''
 
+[["ref:method/Player:SetShape"]]
+title = "A gym that builds up a player's arms and shoulders"
+lua = '''
+Command.Register('train', function(player)
+    if not player then return end
+    local ok, why = player:SetShape({
+        biceps = 0.6,
+        triceps = 0.4,
+        shoulder_muscle = 0.5,
+        belly_fat = -0.3,
+        size = 1.03,
+    })
+    if not ok then print('Could not train: ' .. why) end
+end)
+'''
+
+[["ref:method/Player:GetShape"]]
+title = "Keep a player's build for their next visit"
+lua = '''
+Command.Register('savebuild', function(player)
+    if not player then return end
+    local shape = player:GetShape()
+    if not shape then return print('No build to keep') end
+    player:SetData('build', shape, { persist = true })
+end)
+
+Player.OnSpawned(function(player)
+    local build = player:GetData('build')
+    if build then player:SetShape(build) end
+end)
+'''
+
 [["ref:method/Player:SetGameSystem"]]
 title = "No phone and no weapon wheel until the player spawns"
 lua = '''

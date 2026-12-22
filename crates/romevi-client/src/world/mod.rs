@@ -33,6 +33,7 @@ pub(crate) mod plates;
 pub(crate) mod registry;
 pub(crate) mod roll;
 pub(crate) mod scenery;
+pub(crate) mod shapes;
 pub(crate) mod sitting;
 pub(crate) mod spawn;
 pub(crate) mod spectate;
@@ -54,7 +55,8 @@ pub(crate) use places::features;
 /// the player's sit ([`sitting::tick`]), the server's money in the game's own
 /// ([`money::tick`]), watched while the player is landed in the world and alive, the player's
 /// phone model ([`phone::model::tick`]), then the game's own map parts ([`map_parts::tick`])
-/// and scenery objects ([`scenery::tick`]) resources show or hide.
+/// and scenery objects ([`scenery::tick`]) resources show or hide, and the players' build and size
+/// ([`shapes::tick`]).
 ///
 /// # Safety
 /// As [`spawn::tick`]: inside the framework's script scope, on the game's main thread.
@@ -83,6 +85,8 @@ pub(crate) unsafe fn tick(
     map_parts::tick(&game);
     scenery::tick(&game, reading.map(|r| r.position));
     condition::tick(&game, reading, in_world);
+    // SAFETY: the caller's promise, passed on.
+    unsafe { shapes::tick() };
 }
 
 /// The server's orders in `events`, read by each feature that takes some, in this order (the
@@ -111,6 +115,7 @@ pub(crate) fn orders(received: &[Order]) {
     map_parts::orders(received);
     scenery::orders(received);
     condition::orders(received);
+    shapes::orders(received);
 }
 
 /// What this game asks the server for: seats and vehicles, the peds' tasks that ended here,
@@ -177,6 +182,7 @@ pub(crate) fn clear() {
     map_parts::clear();
     scenery::clear();
     condition::clear();
+    shapes::clear();
 }
 
 /// The player is in another routing bucket: what the game brought into the old one stays there.

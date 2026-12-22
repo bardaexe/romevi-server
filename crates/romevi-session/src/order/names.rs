@@ -116,8 +116,11 @@ pub const PHOTO: &str = "photo";
 /// [`Order::Condition`]'s name.
 pub const CONDITION: &str = "condition";
 
+/// [`Order::PlayerShapes`]'s name.
+pub const PLAYER_SHAPES: &str = "playerShapes";
+
 /// Every order's name, in the order of [`Order`]'s variants.
-pub const NAMES: [&str; 51] = [
+pub const NAMES: [&str; 52] = [
     WORLD,
     FEATURES,
     SPAWN,
@@ -169,6 +172,7 @@ pub const NAMES: [&str; 51] = [
     PHOTO,
     PED_LOOKS,
     CONDITION,
+    PLAYER_SHAPES,
 ];
 
 impl Order {
@@ -226,6 +230,7 @@ impl Order {
             Self::Photo(_) => PHOTO,
             Self::PedLooks(_) => PED_LOOKS,
             Self::Condition(_) => CONDITION,
+            Self::PlayerShapes(_) => PLAYER_SHAPES,
         }
     }
 }

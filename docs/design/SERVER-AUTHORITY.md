@@ -144,6 +144,12 @@ The game (`world/condition/`) applies `SET_ENTITY_INVINCIBLE` and `SET_PLAYER_IN
 `FREEZE_ENTITY_POSITION` on the ped and the vehicle it drives, every 250 ms and on a new ped.
 Frozen motion is not policed by the server (that is anti-cheat, section 9).
 
+**Build and size** (protocol 29): a resource's `player:SetShape` is one shape per player with the
+resource that set it (`world/shapes.rs`), checked (`romevi_session::shape::Shape::check`) and told
+to every game (`playerShapes`) on change, when its resource stops, when the player leaves, and all
+of them when a push stream opens. Each game puts it on the player's character or its stand-in for
+them (`world/shapes/` in the framework, the game's body controls in `romevi-game/src/shape/`).
+
 ### 3.2 Fighting: hits, damage, death
 
 1. The shooter's game reports each shot (its ray: origin and direction, the weapon) and, when

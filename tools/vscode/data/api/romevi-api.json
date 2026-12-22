@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "28",
+  "protocol": "29",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -28,7 +28,7 @@
     "convars": 116,
     "globals": 2,
     "manifest": 12,
-    "members": 676,
+    "members": 678,
     "natives": 6829,
     "page": 4,
     "principals": 7,
@@ -16155,6 +16155,74 @@
             {
               "title": "Hold a player for a five-second countdown before a race",
               "lua": "Command.Register('countdown', function(player)\n    if not player or player:IsFrozen() then return end\n    player:SetFrozen(true)\n    Thread.Create(function()\n        Thread.Wait(5000)\n        player:SetFrozen(false)\n    end)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:SetShape",
+          "name": "SetShape",
+          "sides": [
+            "server"
+          ],
+          "summary": "Gives them a build and a size: fat and muscle by part of the body, and the body's size.",
+          "description": "`shape` maps body controls to offsets on their character's own values, from -2 to 2, and `size`\nto a factor on their character's own size, from 0.5 to 1.5. Each game keeps the result within the\ngame's own limits: a control between -0.5 and 1.5 (unless the character's own value is outside\nalready), the size between the smallest and the largest the game makes its own characters.\n\nA control is a name: `chest_fat`, `chest_muscle`, `breast_size`, `chest_height`, `belly_fat`,\n`belly_muscle`, `belly_round`, `love_handles`, `love_handles_muscle`, `hip_fat`, `hip_muscle`,\n`hip_width`, `hip_height`, `butt_fat`, `butt_muscle`, `butt_size`, `thigh_fat`, `thigh_muscle`,\n`calf_fat`, `calf_muscle`, `shoulder_fat`, `shoulder_muscle`, `upper_arm_fat`, `upper_arm_muscle`,\n`biceps`, `triceps`, `forearm_fat`, `forearm_muscle`, `back_fat`, `back_muscle`, `neck_fat`,\n`neck_muscle`; or the game's id of a control as hex text (`\"0x97D111CF\"`). A name with a \"more\"\nand a \"less\" side in the game takes a negative offset as \"less\". At most 64 controls.\n\nEach call is their whole shape: what it leaves out goes back to their character's own. `nil` or\n`{}` gives them their own build and size back, whichever resource set it. The server keeps one\nshape per player, the last call wins, and every game puts it on them: on their own character and\non what the other players see of them. It stays through respawns, skin changes and a reconnect,\ngoes when the resource that set it stops, and goes when they leave.\n\nA key that is no control, a value that is not a number, an offset or a size out of range raises an\nerror. Only on game build 1.0.2.1: other builds leave the character as the game made it. A\ncontrol the game itself keeps changing (an animation drives it) is left to the game. Not yet\nchecked in the game.",
+          "params": [
+            {
+              "name": "shape",
+              "type": "table<string, number>",
+              "optional": true,
+              "variadic": false,
+              "doc": "Body controls to offsets, and `size` to a factor; nil for their own."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "A gym that builds up a player's arms and shoulders",
+              "lua": "Command.Register('train', function(player)\n    if not player then return end\n    local ok, why = player:SetShape({\n        biceps = 0.6,\n        triceps = 0.4,\n        shoulder_muscle = 0.5,\n        belly_fat = -0.3,\n        size = 1.03,\n    })\n    if not ok then print('Could not train: ' .. why) end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:GetShape",
+          "name": "GetShape",
+          "sides": [
+            "server"
+          ],
+          "summary": "The build and size a resource gave them.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "table<string, number>?",
+              "doc": "As `SetShape` takes it; nil when no resource gave them one, or they left."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Keep a player's build for their next visit",
+              "lua": "Command.Register('savebuild', function(player)\n    if not player then return end\n    local shape = player:GetShape()\n    if not shape then return print('No build to keep') end\n    player:SetData('build', shape, { persist = true })\nend)\n\nPlayer.OnSpawned(function(player)\n    local build = player:GetData('build')\n    if build then player:SetShape(build) end\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/player.api.toml"

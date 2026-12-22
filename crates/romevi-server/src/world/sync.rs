@@ -81,6 +81,7 @@ impl<L> World<L> {
         {
             decisions.everyone.push(gone);
         }
+        decisions.everyone.extend(self.shapes.left());
         self.follow_sits(id, &mut decisions);
         Ok(Synced {
             decisions,
