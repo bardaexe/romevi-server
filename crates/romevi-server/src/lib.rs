@@ -23,6 +23,7 @@
 pub mod log;
 mod app;
 pub mod console;
+pub mod guard;
 #[cfg(test)]
 mod heard;
 mod net;

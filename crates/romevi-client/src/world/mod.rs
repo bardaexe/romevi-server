@@ -20,6 +20,7 @@ pub(crate) mod condition;
 pub(crate) mod indoors;
 pub(crate) mod interiors;
 pub(crate) mod look;
+pub(crate) mod map_objects;
 pub(crate) mod map_parts;
 pub(crate) mod marks;
 pub(crate) mod money;
@@ -112,8 +113,8 @@ pub(crate) fn orders(received: &[Order]) {
 }
 
 /// What this game asks the server for: seats and vehicles, the peds' tasks that ended here,
-/// pickups, street population, what the player did with the game's UI for resources
-/// (`crate::gameui`), with the phone ([`phone`]), the answers to look orders, the player's sit
+/// pickups, the map's objects broken or looted here, street population, what the player did with
+/// the game's UI for resources (`crate::gameui`), with the phone ([`phone`]), the answers to look orders, the player's sit
 /// ([`sitting`]) and the game's own money's changes ([`money`]).
 pub(crate) fn requests() -> Vec<ToServer> {
     let mut asked = vehicles::requests();
@@ -130,10 +131,7 @@ pub(crate) fn requests() -> Vec<ToServer> {
 
 /// The state of the shared vehicles, peds and objects this game simulates, for a sync.
 pub(crate) fn reports() -> Vec<Report> {
-    let mut reports = vehicles::reports();
-    reports.extend(peds::reports());
-    reports.extend(objects::reports());
-    reports
+    [vehicles::reports(), peds::reports(), objects::reports()].concat()
 }
 
 /// A seat taken back starts outside the world again: everything the server ordered before is
@@ -178,6 +176,7 @@ pub(crate) fn clear() {
 pub(crate) fn moved() {
     vehicles::moved();
     streets::moved();
+    map_objects::moved();
 }
 
 /// What exists in this game (the map, the places), from `events`: kept for the main thread

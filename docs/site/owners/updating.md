@@ -146,16 +146,32 @@ Without boxes nothing changes. `set hit_cover off` turns the hit and explosion c
 
 ## What changed in this build
 
-This build speaks **protocol 31**. A server's pages, and its radio station, reach a site on the
-web only once the player ticked it for your server: a page that loads a library or a font from the
+This build speaks **protocol 34**. A door torn off a car, a burst tyre and a missing window are
+now the same in every player's game, and resources can set and repair them. Players need a game
+build of protocol 34 to join; the launcher brings it.
+
+Protocol 33, the build before, lets resources choose how voices sound (a radio, a phone, a
+voice through a wall); until one does, every voice sounds as before. After several failed starts in
+a row, the launcher can start the game without anything of the framework drawn over it, so a
+player can get back in and say what they see.
+
+Protocol 32, an earlier build, shares the map's broken and looted objects: a display
+case a player smashes or a till they empty is broken and empty in every game near it, and a
+player who comes later finds it so. The server holds them for
+[`map_object_reset_seconds`](server-cfg.md#vehicles-and-entities) (30 minutes unless you set
+it), then they are whole again. You can also turn off that people who are down are searched
+(`body_loot`) and that they leave weapons behind (`weapon_drops`).
+
+Protocol 31, an earlier build, asks players about the web. A server's pages, and its radio
+station, reach a site on the web only once the player ticked it for your server: a page that loads a library or a font from the
 web misses it until then, so your resources should ship such files themselves (see
 [Moving to protocol 31](../developers/migrating.md#sites-on-the-web-need-the-players-yes)). When a
 resource changes a car someone is driving (opens a door, turns it, starts or stops its engine), the
 car drives on where it is instead of jumping back a little, and resources can turn vehicles and
 objects whole and open and shut vehicles' doors. You can also put [relays](relay.md) of your own in
-front of your server. Players need a game build of protocol 31 to join; the launcher brings it.
+front of your server.
 
-Protocol 30, the build before, took five switches away, and what they did is now the same on
+Protocol 30, an earlier build, took five switches away, and what they did is now the same on
 every server: the game draws no names over players' heads (`name_plates`; a resource draws its
 own), its "Explore Leonida" map entry is always removed (`map_idle_entry`), other players' bodies
 always show as their own games drew them, with the clips each body plays (`body_poses`,
@@ -317,7 +333,7 @@ Before you update a server that runs resources you did not write, ask their auth
 versions written for this API. Keep the old server build and its `resources` folder until
 they are ready.
 
-This version's session protocol is 28 (see below): players need this version's game client
+This version's session protocol is 46 (see below): players need this version's game client
 to join, and a server of this version does not talk to older clients, nor this version's
 clients to older servers.
 
@@ -336,9 +352,9 @@ when it goes from Dev to Release.
 ## Which games can join which servers
 
 A game and a server talk only when both speak the same **protocol**: the version of the
-conversation between them. This server build speaks protocol 31, so it needs a game build of
-protocol 31 as well: protocol 30 games cannot join it, nor can this build's games join a protocol
-30 server. A game of another protocol, older or newer, is refused when it joins, and the player
+conversation between them. This server build speaks protocol 34, so it needs a game build of
+protocol 34 as well: protocol 33 games cannot join it, nor can this build's games join a protocol
+33 server. A game of another protocol, older or newer, is refused when it joins, and the player
 is told the protocol does not match.
 
 In practice:

@@ -28,6 +28,7 @@
 //! from nothing. A game reports the entities it simulates ([`crate::entity::Report`]) only
 //! when they changed since the sync the server last confirmed, each in full.
 
+mod condition;
 mod delta;
 mod entities;
 mod packed;

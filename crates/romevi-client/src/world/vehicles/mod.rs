@@ -38,17 +38,23 @@
 //!   engine is held off in every game, and the dirt and the number plate are the same in every
 //!   game; the game that simulates the car says how dirty it got and the plate the game made.
 //!   See `state` and `state_plate`.
+//! - **Broken parts.** Doors off, tyres burst and windows gone are the server's (protocol 34):
+//!   broken or repaired on every copy, the simulated car too, where it is; the game that
+//!   simulates the car says what broke. See `condition`.
 //! - **Natives.** A resource's native call naming a shared vehicle reaches this game's copy
 //!   (`crate::world::registry::vehicle`), so `_SET_ENTITY_GHOSTED` and the like work on it.
 
 mod board;
 mod body;
+mod condition;
+mod condition_game;
 mod controls;
 mod copies;
 mod craft;
 mod emergency;
 mod flight;
 mod follow;
+mod leave;
 mod lights;
 pub(crate) mod looks;
 mod looks_game;
@@ -65,6 +71,8 @@ mod track;
 mod turn;
 mod wake;
 
+#[cfg(test)]
+mod condition_tests;
 #[cfg(test)]
 mod emergency_tests;
 #[cfg(test)]
@@ -84,6 +92,7 @@ mod wake_tests;
 
 pub(crate) use body::{parked, state};
 pub(crate) use copies::{adopt, telemetry_entity};
+pub(crate) use leave::{holds, leave};
 pub(crate) use orders::{clear, moved, orders, reports, requests};
 pub(crate) use tick::tick;
 

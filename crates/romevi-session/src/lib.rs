@@ -256,8 +256,16 @@ pub mod state;
 /// Protocol 31: a shared entity's entry carries what its simulating game takes up at a new
 /// generation ([`entity::Take`]): the whole body when it is handed over, otherwise only the parts
 /// a resource changed, so a resource's change no longer sets a moving vehicle back.
-/// Only a game and a server that are both 31 talk.
-pub const VERSION: &str = "31";
+/// Protocol 32: the map's broken and looted objects ([`map_object`]: the packet `map.object`,
+/// the order `mapObjects`).
+/// Protocol 33: a relayed frame of speech carries the voice effect its listener hears it through
+/// ([`datagram::voice`]), and the order `voiceEffects` ([`voice_effect`]) gives every game the
+/// effects resources defined.
+/// Protocol 34: a vehicle's broken doors, tyres and windows in its detail
+/// ([`condition::VehicleCondition`], after the plate); `vehicle.condition`.
+/// Only a game and a server that are both 34 talk.
+pub const VERSION: &str = "34";
+pub mod condition;
 pub mod datagram;
 pub mod dirt;
 pub mod discovery;
@@ -265,6 +273,7 @@ pub mod features;
 pub mod files;
 pub use files::Files;
 pub mod look;
+pub mod map_object;
 pub mod native_args;
 pub use look::Look;
 pub mod vehicle_look;
@@ -281,6 +290,7 @@ pub mod plate;
 pub mod push;
 pub mod radio;
 pub mod sit;
+pub mod voice_effect;
 pub use push::Pushed;
 mod wire;
 pub use wire::{Duplex, Wire};

@@ -1,0 +1,11 @@
+[package]
+name = "romevi-guard-api"
+description = "The interface between ROME VI and its separate anti-cheat, version 1: records, messages and the library's C functions"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish.workspace = true
+
+[lints]
+workspace = true

@@ -93,6 +93,14 @@ fn follow(leftover: Leftover) {
     leftovers.push(leftover);
 }
 
+/// Whether a person is still followed.
+pub(super) fn any() -> bool {
+    !LEFTOVERS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .is_empty()
+}
+
 /// Once a frame, on the main thread.
 pub(super) fn tick(game: &Game, now: Instant) {
     let mut leftovers = LEFTOVERS

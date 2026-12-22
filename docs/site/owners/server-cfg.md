@@ -442,6 +442,8 @@ back or stops.
 | [`set stamina on\|off`](ref:setting/stamina) | Stamina never runs out, and its bar leaves the HUD | on | live |
 | [`set rentals on\|off`](ref:setting/rentals) | The game's scooter rentals stay held, like a kind of place whose switch is off: their icons leave the map | on | live |
 | [`set trunk_loot on\|off`](ref:setting/trunk_loot) | The items the game stocks in cars' trunks are taken away, so players cannot pick up the game's goods outside your economy. The trunk still opens. A car emptied stays empty when you turn it on again | on | live |
+| [`set body_loot on\|off`](ref:setting/body_loot) | Nobody can search a person who is dead or knocked out, player or not (see below). Not checked in the game yet | on | live |
+| [`set weapon_drops on\|off`](ref:setting/weapon_drops) | Nobody leaves a weapon behind when they die or are knocked out (see below). Not checked in the game yet | on | live |
 | [`set personal_vehicles on\|off`](ref:setting/personal_vehicles) | The game's own personal-vehicle system is held, as the cash machines are with `atms` off. Not checked in the game yet | on | live |
 | [`set wasted_screen on\|off`](ref:setting/wasted_screen) | No Wasted text and no red screen while a player is dead, for a server with its own downed and respawn screens. The rest of the HUD is not drawn either until they live again. Not checked in the game yet | on | live |
 | [`set combat_roll on\|off`](ref:setting/combat_roll) | A dodge roll the game itself does not have. On: Jump while aiming rolls the player the way they move (see below). Off by default | off | live |
@@ -558,6 +560,32 @@ set combat_roll on
 one player, but it changes nothing in the game yet: the game's robberies cannot run on a server
 yet. Your server.cfg can carry it already; it will not need to change when it becomes active.
 
+**Bodies and their weapons.** `body_loot off` stops the searching of people who are dead or
+knocked out: the game treats each of them as already searched, so it offers no search, and no
+money and no item comes from them. `weapon_drops off` stops their weapons from falling, the one
+in their hand and a holstered one; a weapon is not shot out of a living person's hand either.
+Both hold for players and for everyone in the game's streets, the story and your resources, and
+you can turn either off alone.
+
+- Turning `weapon_drops` off does not clear the ground: a weapon that already lies there stays
+  until the game clears it away, and can be picked up. Turning `body_loot` off closes the bodies
+  that lie there within a moment; turning it on opens them again.
+- What a resource gives, places or drops on purpose is not touched, and neither is robbing a
+  person who is up (`rob_prompt`) or a car's trunk (`trunk_loot`).
+- `loot_prompt off` hides the game's loot prompt everywhere. For bodies alone use `body_loot`.
+- With a player's own rule from a resource (`player:SetGameSystem`), the rule is for what that
+  player's game shows: with `weapon_drops` off for one player, the others still see weapons fall.
+  A weapon the game drops by itself lies in one game only, and players do not share it.
+- The game has no report of a searched body, so there is none for your server to refuse. A player
+  with a changed game could still claim money their game says it found: `money_from_game off`
+  refuses all money the game hands out by itself.
+
+```cfg
+# Nothing to gain from a body.
+set body_loot off
+set weapon_drops off
+```
+
 **Always off on a server.** Some parts of the game never run on a ROME VI server and have no
 switch: the story's missions and what starts them, the tutorials, random encounters written as
 missions, and saving the story's progress. The shops' counters, the robberies, the activities,
@@ -621,6 +649,7 @@ set hit_cover log
 | Command | What it does | Default | Console |
 | --- | --- | --- | --- |
 | [`set vehicle_abandon_seconds n`](ref:setting/vehicle_abandon_seconds) | How long a vehicle nobody is near stays, 0 (for ever) to 604800 s | 600 | live |
+| [`set map_object_reset_seconds n`](ref:setting/map_object_reset_seconds) | How long a display case or another object of the map that players broke or looted stays so before it is whole again, 0 (until a resource puts it back or the server restarts) to 604800 s | 1800 | live |
 | [`set ped_dead_remove_seconds n`](ref:setting/ped_dead_remove_seconds) | How long a dead ped or a street wreck stays, 0 (for ever) to 604800 s | 60 | live |
 | [`set routing_bucket_idle_seconds n`](ref:setting/routing_bucket_idle_seconds) | How long a routing bucket nobody is in stays open, 0 (until a resource closes it) to 604800 s | 300 | live |
 | [`set weather_change_seconds n`](ref:setting/weather_change_seconds) | How long a routing bucket's weather (the main world's too, when resources set it) takes to change when a resource sets it without saying how long, 0 (at once) to 600 s. Meanwhile the players see both weathers, the new one more and more | 0 | live |

@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::world::voice::Membership;
+use crate::world::voice::effects::{Pair, Scope};
 
 /// A player at `x` metres on the x axis, in world 1.
 fn at(id: u64, x: f32) -> Presence {
@@ -267,4 +268,41 @@ fn a_channel_frame_carries_the_channel_s_volume_and_a_near_one_the_pair_s() {
         .collect();
     // Near: the pair's 50 alone. On the channel: 50 x 30 / 100.
     assert_eq!(volumes, [(2, 50), (3, 15)]);
+}
+
+#[test]
+fn each_listener_s_frame_names_the_effect_they_hear_it_through() {
+    use romevi_session::voice_effect::VoiceEffect;
+    let roster = [at(1, 0.0), at(2, 10.0), at(3, 900.0)];
+    let mut relay = relay();
+    for id in [1, 2, 3] {
+        assert!(relay.talk.join(id, "police", Membership::Talk));
+        assert!(relay.talk.join(id, "taxi", Membership::Talk));
+    }
+    let mut sequence = 0;
+    let mut effects = |relay: &mut Relay| -> Vec<(u64, u8)> {
+        sequence += 1;
+        let heard = relay.route(1, sequence, &roster, Instant::now()).unwrap();
+        let through = |(id, how): &(u64, Heard)| (*id, relay.effect(*id, 1, how));
+        heard.iter().map(through).collect()
+    };
+    assert_eq!(effects(&mut relay), [(2, 0), (3, 0)]);
+
+    for name in ["radio", "phone", "mask", "dull"] {
+        let table = &mut relay.talk.effects;
+        table.define(name, VoiceEffect::neutral(0)).unwrap();
+    }
+    let table = &mut relay.talk.effects;
+    table.set_channel("police", Some("radio")).unwrap();
+    table.set_channel("taxi", Some("phone")).unwrap();
+    table.set_speaker(1, Some("mask")).unwrap();
+    // As loud as each other: the first channel by name counts.
+    assert_eq!(effects(&mut relay), [(2, 3), (3, 1)]);
+    // The loudest channel counts, for the volume and the effect alike.
+    assert!(relay.talk.set_channel_volume(3, "taxi", 150));
+    assert_eq!(effects(&mut relay), [(2, 3), (3, 2)]);
+    let table = &mut relay.talk.effects;
+    table.set_listener(3, Some(("dull", Scope::All))).unwrap();
+    table.set_pair(2, 1, Some(Pair::Plain)).unwrap();
+    assert_eq!(effects(&mut relay), [(2, 0), (3, 4)]);
 }

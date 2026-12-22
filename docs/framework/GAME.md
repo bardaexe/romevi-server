@@ -210,6 +210,19 @@ places' step):
   through the car's script value (`hooks::entity_value`). Permanent for that car; on again, the
   cars seen are forgotten. That the table exists and keeps a trunk empty needs checking in the
   game.
+- **Bodies** (`bodies.rs`, at each census of the ped pool): `body_loot` off marks everyone dead
+  (`IS_PED_DEAD_OR_DYING`) or knocked out (`IS_PED_INCAPACITATED`) as fully looted
+  (`_SET_ENTITY_FULLY_LOOTED`, bit 16 of the entity's `+0xEC`, which about 25 places of the game's
+  interaction and loot code test), and takes its own marks off when they are up again or the
+  system is on. `weapon_drops` off answers no at `+0x1A4C6C0(ped handle)`, the question the game
+  asks before a ped's weapons fall: from the request when it goes down (`+0x14FD3BE`), from the
+  deferred drop (`+0x43C185E`) and in the drop (`+0x1A4BFDC` in `+0x1A4BFB0`, which goes through
+  every weapon of its inventory). It also skips the one call (`+0x25236E1`) to the drop of a weapon
+  shot out of a hand (`+0x5BB2250`). `SET_PED_DROPS_WEAPONS_WHEN_DEAD(ped, reasons, on)` sets
+  (`on` true) or clears bits of a byte that are reasons **not** to drop: 1 when dead, 4 when
+  knocked out, 2 when shot out of the hand (what 8 is for is not known); the native's name says
+  the opposite. `MAKE_PED_DROP_WEAPON` and its GUID form do not ask the question. Read from the
+  code; not seen in the game.
 - **The HUD** (`hud.rs`, once a second, with `romevi-game/src/hud.rs`): `money_hud` off hides the
   cash and the bank, `health_hud` off the health bar, `stamina` off the stamina bar; the focus bar is always hidden. The HUD manager
   (pointer at image `+0x78AEED0`) holds a node of visibility rules per element (pointers at

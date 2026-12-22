@@ -74,6 +74,13 @@ pub(crate) fn to_server() -> Vec<ToServer> {
             entity: 1_048_577,
             plate: "ROME VI".into(),
         },
+        ToServer::Condition {
+            entity: 1_048_577,
+            doors: 0b10,
+            tyres: 0b1001,
+            windows: 0x801,
+            repairs: 3,
+        },
         ToServer::TaskEnded {
             entity: 1_048_578,
             number: 3,
@@ -222,6 +229,11 @@ pub(crate) fn to_server() -> Vec<ToServer> {
         ToServer::PhotoFailed(romevi_session::photo::Failed {
             id: 8,
             why: "the game draws in HDR".into(),
+        }),
+        ToServer::MapObject(romevi_session::map_object::MapObject {
+            model: 0xF00D_0000_0000_BEEF,
+            position: [12.5, -40.25, 30.0],
+            state: romevi_session::map_object::map_object_state::LOOTED,
         }),
     ]
 }

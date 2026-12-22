@@ -48,7 +48,7 @@ pub(crate) fn tick(
     }
 }
 
-/// The frame's work of [`tick`], in its steps.
+/// The frame's work of [`tick`], in its steps, the map's broken and looted objects last.
 fn advance(
     game: &Game,
     me: Option<PlayerId>,
@@ -99,10 +99,13 @@ fn advance(
         claim(objects, shared, detail, reading, now);
     }
     objects.reports = reports;
+    drop(guard);
+    // The map's own objects near the player: the step's end, so the frame's order stays.
+    crate::world::map_objects::tick(game, reading);
 }
 
 /// Every copy goes: the session ended, or the player is not in the server's world.
-fn drop_copies(game: &Game, objects: &mut Objects) {
+pub(super) fn drop_copies(game: &Game, objects: &mut Objects) {
     for (_, copy) in std::mem::take(&mut objects.copies) {
         if let Body::Live(guid) = copy.body {
             game.delete(guid);

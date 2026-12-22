@@ -79,6 +79,21 @@ impl Hub {
         self.decide(|world| world.set_plate(id, plate))
     }
 
+    /// `vehicle:SetCondition`: exactly these parts of vehicle `id` are broken in every game; the
+    /// views carry it, and the resources hear of the change.
+    pub(crate) fn set_vehicle_condition(
+        &self,
+        id: EntityId,
+        broken: romevi_session::condition::VehicleCondition,
+    ) -> Result<(), Refusal> {
+        self.decide(|world| world.set_condition(id, broken))
+    }
+
+    /// `vehicle:Repair`: vehicle `id` is whole again in every game.
+    pub(crate) fn repair_vehicle(&self, id: EntityId) -> Result<(), Refusal> {
+        self.decide(|world| world.repair_vehicle(id))
+    }
+
     /// `vehicle:SetDirt`: vehicle `id`'s dirt for every game; the views carry it.
     pub(crate) fn set_vehicle_dirt(&self, id: EntityId, level: f32) -> Result<(), Refusal> {
         let now = Instant::now();
@@ -305,5 +320,35 @@ impl Hub {
     #[cfg(test)]
     pub(crate) fn street_model_refused(&self, model: u64) -> bool {
         self.world(|world| world.street_model_refused(model))
+    }
+
+    /// `World.GetMapObjects`: the map's held objects of `bucket` within `radius` of `centre`,
+    /// nearest first.
+    pub(crate) fn map_objects(
+        &self,
+        bucket: u32,
+        centre: [f32; 3],
+        radius: f32,
+    ) -> Vec<romevi_session::map_object::MapObject> {
+        self.world(|world| world.map_objects_within(bucket, centre, radius))
+    }
+
+    /// `World.SetMapObject`: the server's word on one object of the map, told to the games near
+    /// it.
+    pub(crate) fn set_map_object(
+        &self,
+        bucket: u32,
+        object: romevi_session::map_object::MapObject,
+    ) {
+        let decisions = self.world(|world| world.set_map_object(bucket, object, Instant::now()));
+        self.dispatch(decisions);
+    }
+
+    /// `World.ResetMapObjects`: every held object of `bucket` within the area (all without one)
+    /// put back; how many.
+    pub(crate) fn reset_map_objects(&self, bucket: u32, area: Option<([f32; 3], f32)>) -> usize {
+        let (count, decisions) = self.world(|world| world.reset_map_objects(bucket, area));
+        self.dispatch(decisions);
+        count
     }
 }

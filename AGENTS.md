@@ -23,6 +23,7 @@ request conflicts with a hard rule, the rule wins: stop and say so in your answe
 | `crates/romevi-nui/` | The page host for resources' pages |
 | `crates/romevi-api/` | Generates the reference (`docs/api/`) from the code |
 | `crates/romevi-voice/` | Proximity voice |
+| `crates/romevi-guard-api/` | The interface to the anti-cheat (a separate program, not in this repository) and its stub (MIT) |
 | `docs/site/` | The guides published on the docs site (synced to romevi-docs) |
 | `docs/design/` | Design notes: ARCHITECTURE, SCRIPT-API, GAME-NETWORK, SERVER-AUTHORITY and others |
 | `scripts/` | Checks (`check-licenses.py`, `check-layers.py`, `check-sizes.py`, `pins.py`, `check-tests.py`, `rustscan.py` under them), license map, release scripts |

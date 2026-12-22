@@ -916,7 +916,7 @@ and `trace`) hooks, commands and every event resources handle.
 | Command | What it does |
 | --- | --- |
 | `help [command]` | Every command, or one command's arguments and options |
-| `status` | Name, UDP address, server key, connections, players, resources, voice, uptime |
+| `status` | Name, UDP address, server key, connections, players, resources, voice, whether anti-cheat detection runs, uptime |
 | `players` | Who is on, their ids, admins and reconnecting players |
 | `kick <player> [reason]`, `ban <player> [reason]`, `unban <account>` | Moderation |
 | `admins`, `admin add\|remove <account>` | Admins; `admin` lasts until a restart (use permissions.cfg to keep one) |

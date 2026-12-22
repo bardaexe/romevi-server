@@ -253,6 +253,8 @@ fn hand_out(orders: &[Order]) {
     // The server's own radio station, played when a car near is tuned to it.
     crate::pages::radio::receive(orders);
     crate::pages::radio::tick();
+    // The voice effects resources defined: the frames of speech name them.
+    crate::voice::receive_effects(orders);
     // Photos of the frame the server asked for, once the player shares screenshots with it.
     crate::pages::photo::receive(orders);
     crate::world::orders(orders);

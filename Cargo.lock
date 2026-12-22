@@ -5606,6 +5606,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "romevi-guard-api"
+version = "0.1.0"
+
+[[package]]
 name = "romevi-link"
 version = "0.1.0"
 dependencies = [
@@ -5746,6 +5750,7 @@ dependencies = [
  "nu-ansi-term",
  "redb",
  "reedline",
+ "romevi-guard-api",
  "romevi-link",
  "romevi-natives",
  "romevi-quic",

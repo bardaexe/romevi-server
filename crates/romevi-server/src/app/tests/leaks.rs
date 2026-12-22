@@ -76,7 +76,9 @@ pub(crate) fn reveals(order: &Order) -> Reveal {
         // The viewer's own person, as a resource holds it.
         | Order::Condition(_)
         // The game's own textures, the same for everyone.
-        | Order::TextureReplacements(_) => Nothing,
+        | Order::TextureReplacements(_)
+        // How the effects resources defined sound: numbers, nobody's.
+        | Order::VoiceEffects(_) => Nothing,
         // The viewer's own cells of the streets: where the viewer is, not anyone else.
         Order::Streets(_) => Nothing,
         Order::Spawn(spawn) => place(
@@ -163,6 +165,11 @@ pub(crate) fn reveals(order: &Order) -> Reveal {
         Order::BlipMove(moved) => {
             place(Vec::new(), moved.blips.iter().map(|(_, at)| *at).collect())
         }
+        // Broken and looted objects of the map near the viewer: where the object stands.
+        Order::MapObjects(put) => place(
+            Vec::new(),
+            put.objects.iter().map(|object| object.position).collect(),
+        ),
         Order::MarkerPut(put) => place(
             Vec::new(),
             put.markers.iter().map(|marker| marker.position).collect(),

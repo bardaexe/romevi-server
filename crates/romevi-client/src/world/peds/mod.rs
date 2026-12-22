@@ -30,6 +30,7 @@
 
 mod copies;
 mod detail;
+mod leave;
 mod orders;
 mod riding;
 mod skins;
@@ -40,5 +41,6 @@ mod tick;
 mod tests;
 
 pub(crate) use copies::{adopt, damaged};
+pub(crate) use leave::{holds, leave};
 pub(crate) use orders::{clear, orders, reports, requests};
 pub(crate) use tick::tick;

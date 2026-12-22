@@ -21,7 +21,7 @@ const UNIT_TOLERANCE: f32 = 0.01;
 /// its answers to `telemetry-consent`.
 pub(crate) static PLAYER: AtomicBool = AtomicBool::new(true);
 
-/// The player's choice from [`PLAYER_VARIABLE`]: only an explicit `0` (or `off`, `false`)
+/// The player's choice from `ROMEVI_TELEMETRY` (`crate::platform::target::TELEMETRY`): only an explicit `0` (or `off`, `false`)
 /// declines.
 pub(crate) fn player_allows(value: Option<&str>) -> bool {
     value.is_none_or(|v| !matches!(v.trim(), "0" | "off" | "false"))

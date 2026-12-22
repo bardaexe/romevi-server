@@ -18,7 +18,8 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use romevi_game::image::Image;
-use romevi_game::pools::{self, OBJECT, PED, VEHICLE};
+use romevi_game::map_objects::OBJECT;
+use romevi_game::pools::{self, PED, VEHICLE};
 use romevi_game::script::{self, Thread};
 
 use crate::game::{Game, entity, native};

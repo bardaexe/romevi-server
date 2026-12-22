@@ -131,6 +131,11 @@ pub(crate) fn clear() {
     }
 }
 
+/// Whether a DUI is kept (a switch's census).
+pub(crate) fn any() -> bool {
+    !duis().is_empty()
+}
+
 /// What the host needs to load DUI `id` (not one left out): its resource, page, picture and
 /// memory.
 pub(crate) fn view(id: u32) -> Option<(String, String, Picture, Arc<Memory>)> {

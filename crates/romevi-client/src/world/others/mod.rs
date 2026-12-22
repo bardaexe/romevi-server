@@ -44,6 +44,7 @@ pub(crate) mod carry;
 mod check;
 mod follow;
 mod guns;
+mod leave;
 pub(crate) mod look;
 mod model;
 pub(crate) mod pass_through;
@@ -62,6 +63,7 @@ mod sit_tests;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use leave::{holds, leave};
 pub(crate) use stand_in::kill;
 pub(crate) use tick::{Seen, tick};
 

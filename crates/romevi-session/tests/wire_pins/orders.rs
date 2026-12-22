@@ -11,6 +11,7 @@ use romevi_session::{
     order::{self, Order},
     phone,
     shared_world::Environment,
+    voice_effect::VoiceEffect,
 };
 
 /// One of each order of the server's.
@@ -103,6 +104,13 @@ pub(crate) fn orders() -> Vec<Order> {
             entries: vec![order::TextureReplacement {
                 original: 0xC78E_6FB4_22B9_9E99,
                 texture: "ad_summer".into(),
+            }],
+        }),
+        Order::MapObjects(order::MapObjects {
+            objects: vec![romevi_session::map_object::MapObject {
+                model: 0xF00D_0000_0000_BEEF,
+                position: [12.5, -40.25, 30.0],
+                state: romevi_session::map_object::map_object_state::BROKEN,
             }],
         }),
         Order::Teleport(order::Teleport {
@@ -306,6 +314,20 @@ pub(crate) fn orders() -> Vec<Order> {
         }),
         Order::Condition(order::Condition {
             flags: entity::player_flag::INVINCIBLE | entity::player_flag::FROZEN,
+        }),
+        Order::VoiceEffects(order::VoiceEffects {
+            effects: vec![VoiceEffect {
+                id: 3,
+                highpass: 350,
+                lowpass: 3_000,
+                drive: 35,
+                noise: 8,
+                squelch: 60,
+                reverb: 45,
+                room: 70,
+                fade: 50,
+                volume: 130,
+            }],
         }),
     ]
 }

@@ -9,6 +9,7 @@ mod cover;
 mod crowd;
 mod fights;
 mod leaks;
+mod map_objects;
 mod objects;
 mod occlusion;
 mod owner_relay;

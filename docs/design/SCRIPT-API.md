@@ -467,7 +467,10 @@ Grouped by the reference file that describes them today. **Where** is where it e
 | `GetPedInVehicleSeat` | S | `vehicle:GetOccupant(seat)` | A `Player`, a `Ped` or nil. |
 | `GetPedVehicleSeat` | S | `player:GetSeat()`, `ped:GetSeat()` |  |
 | `GetVehicleBodyHealth` | S | `vehicle:GetBodyHealth()` |  |
-| `GetVehicleDoorLockStatus` | S | `vehicle:IsLocked()` |  |
+| `GetVehicleDoorLockStatus` | S | `vehicle:GetCondition()` | `VehicleCondition` | Its broken parts: `{ doorsOff, tyresBurst, windowsGone }`, lists of the game's numbers in rising order; empty for a vehicle that is gone. **New.** |
+| `vehicle:SetCondition(condition)` | `boolean, reason?` | Exactly these parts are broken in every game; a held part left out comes back with a repair of the whole car. Raises on a number out of range (doors and tyres 0 to 5, windows 0 to 11). `'destroyed'` for a wreck. |
+| `vehicle:Repair()` | `boolean, reason?` | No part broken, no dents, engine and body health full, in every game. `'destroyed'` for a wreck. |
+| `vehicle:IsLocked()` |  |
 | `GetVehicleEngineHealth` | S | `vehicle:GetEngineHealth()` |  |
 | `GetVehiclePedIsIn` | S | `player:GetVehicle()`, `ped:GetVehicle()` | nil for none, not 0. |
 | `IsVehicleDestroyed` | S | `vehicle:IsDestroyed()` |  |
@@ -617,6 +620,7 @@ is an argument, or a field (`reporter`) where there may be none.
 | `romevi:streetEntity` | resources | `Streets.OnProposed(fn(player, proposal))` | Asks. `proposal = { model, kind, position }`. |
 | `romevi:vehicleDestroyed` | resources | `Vehicle.OnDestroyed(fn(vehicle))` |  |
 | `romevi:vehiclePlateChanged` | resources | `Vehicle.OnPlateChanged(fn(vehicle, plate, previous))` |  |
+| `romevi:vehicleConditionChanged` | resources | `Vehicle.OnConditionChanged(fn(vehicle, condition, previous))` |  |
 | `romevi:vehicleProposed` | resources | `Vehicle.OnProposed(fn(player, proposal))` | Asks. `proposal = { model, position, heading }`. |
 | `routingBucketClosed` | resources | `Bucket.OnClosed(fn(bucket))` |  |
 | `romevi:teleport` | game | internal: not part of the API | As above. |
@@ -1023,6 +1027,7 @@ it.
 | `Vehicle.OnLeft(fn)` | `fn(vehicle, player, seat)` | A player left a seat. |
 | `Vehicle.OnPedLeft(fn)` | `fn(vehicle, ped, seat)` | A ped left a seat. |
 | `Vehicle.OnDestroyed(fn)` | `fn(vehicle)` | It was wrecked. |
+| `Vehicle.OnConditionChanged(fn)` | `fn(vehicle, condition, previous)` | A part broke in the simulating game, or a resource changed them. **New.** |
 | `Vehicle.OnPlateChanged(fn)` | `fn(vehicle, plate, previous)` | Its plate became known or changed; `previous` is nil the first time. Not for a car of the streets, which arrives with its plate. **New.** |
 
 ### 3.4 `Ped`
@@ -1222,7 +1227,7 @@ shields.
 
 ### 3.11 `World`
 
-Explosions, projectiles and fire.
+Explosions, projectiles and fire; the map's broken and looted objects.
 
 | Function | Returns | Meaning |
 | --- | --- | --- |
@@ -1234,12 +1239,16 @@ Explosions, projectiles and fire.
 | `World.SetFireAllowed(allowed)` | `boolean` | Whether players' games may start fires. |
 | `World.AddNoBlastZone(name, position, radius)` | `boolean` | A sphere where no explosion or fire is taken. |
 | `World.RemoveNoBlastZone(name)` | `boolean` | Removes it. |
+| `World.GetMapObjects(position, radius, options?)` | `MapObject[]` | The map's objects the server holds as broken or looted within `radius` (up to 500 m), nearest first. `MapObject = { model, position, broken, looted }`; `options = { bucket }`. |
+| `World.SetMapObject(model, position, state, options?)` | `boolean` | Gives one object of the map `state = { broken, looted }` in every game near it; both false puts it back. |
+| `World.ResetMapObjects(position?, radius?, options?)` | `integer` | Puts back the held objects within a radius, or all of the bucket; how many. |
 
 | Hook | Handler | When |
 | --- | --- | --- |
 | `World.OnExplosion(fn)` | `fn(explosion)` | The server took an explosion. `explosion = { type, position, scale, owner, weapon, projectile, vehicle, reporter }`: `owner` the player blamed, `reporter` the player whose game reported it (nil when a resource made it), `projectile` true for a launch's detonation. |
 | `World.OnProjectile(fn)` | `fn(player, projectile)` | A player launched a rocket or threw a grenade. `projectile = { id, weapon, position, velocity }`. |
 | `World.OnFire(fn)` | `fn(fire)` | The server took a fire. `fire = { position, owner, player, vehicle, weapon, reporter }`: `player` the player set alight, nil for a fire on the ground. |
+| `World.OnMapObjectChanged(fn)` | `fn(object, player)` | An object of the map turned broken or looted, or was put back (both false). `object = { model, position, broken, looted, bucket }`; `player` the one whose game reported it, nil for a resource's call, a reset or the timer. |
 
 ### 3.12 `Streets`
 
@@ -1819,6 +1828,24 @@ datagram lane (protocol 20); the server's relay hands each frame on at once.
   talking))`: the start at the first frame the relay takes, the stop from the resources' turn
   once the hang passed. A speaker the relay refuses is not talking; one muted for everyone is.
   The indicator is the resource's (a page); the framework's own badge stays.
+- Effects (protocol 33), optional and off until a resource defines and assigns one:
+  `Voice.SetEffect(name, options)` (the whole definition; up to 64), `Voice.RemoveEffect(name)`,
+  `Voice.GetEffect(name)`, `Voice.GetEffects()`. An effect is a set of numbers for one fixed chain
+  of stages: `highpass`, `drive`, `noise`, `squelch`, `lowpass`, `reverb` and `room`, `volume`, and
+  `fade`, the exponent of a near voice's fade. No effect is built in; the guide has recipes.
+- Where an effect applies: `Voice.SetChannelEffect(channel, effect?)` (up to 1,024 channels, kept
+  while the channel is empty), `Voice.SetPlayerEffect(player, effect?)` (as heard near),
+  `Voice.SetListenerEffect(listener, effect?, scope?)` with `scope` `'near'` (default) or `'all'`,
+  `Voice.SetPairEffect(listener, speaker, effect)` (a name, `false` for plain, nil to clear), and
+  the `Get...` of each. One plays per voice: near, the pair's, else the listener's, else the
+  speaker's; on a channel, the listener's with `'all'`, else that of the channel whose volume
+  counts. `Voice.GetHeardEffect(listener, speaker, channel?)` answers that rule. An unknown effect
+  is `invalid`; an assignment keeps the name, so it plays again once the effect is made again.
+- The server decides and the listener's game processes (`romevi-voice`, `effects/`): the order
+  `voiceEffects` carries the table to every game when its push stream opens and on a change, and
+  each relayed frame names the effect it is heard through (byte 34; 0 for none). An effect is how a
+  voice sounds, never whether it is heard: privacy is muting and routing. Effects and channels'
+  effects are the server's; a player's go when they leave.
 - In-game half (`sides = ["server", "ingame"]`): `Voice.SetLocalMuted(speaker, muted)`,
   `Voice.IsLocalMuted(speaker)`, `Voice.SetLocalVolume(speaker, percent)`,
   `Voice.GetLocalVolume(speaker)`, kept in that game until it leaves the server; they reach the

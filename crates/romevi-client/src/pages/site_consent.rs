@@ -95,6 +95,25 @@ pub(crate) fn allowed(resource: &str, sites: &[String]) -> Vec<String> {
     })
 }
 
+/// The game left the server: what the player answered for it, the question that is open and the
+/// answers the launcher does not have yet are forgotten, and the question's page goes. Another
+/// server's pages reach no site until the player allowed it for that server.
+pub(crate) fn clear() {
+    *STATE.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    crate::pages::host::remove_builtin(RESOURCE);
+}
+
+/// Whether anything of a server's sites is kept.
+pub(crate) fn holds() -> bool {
+    let state = STATE.lock().unwrap_or_else(|e| e.into_inner());
+    state.as_ref().is_some_and(|state| {
+        state.kept
+            || !state.listed.is_empty()
+            || !state.answers.is_empty()
+            || state.consent.open().is_some()
+    })
+}
+
 /// The resource's page went: its sites are not asked about.
 pub(crate) fn forget(resource: &str) {
     with(|state| {
@@ -323,8 +342,7 @@ fn run(link: &Link, counter: &AtomicU64, stop: &AtomicBool) {
             std::thread::sleep(ASK_EVERY / WAIT_STEPS);
         }
     }
-    *STATE.lock().unwrap_or_else(|e| e.into_inner()) = None;
-    crate::pages::host::remove_builtin(RESOURCE);
+    clear();
 }
 
 /// Ends the asking when finished or dropped; the page goes.
@@ -349,8 +367,11 @@ impl Drop for Stop {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
+
+    /// Held by each test that lists sites or answers: the state is the game run's.
+    pub(crate) static ALONE: Mutex<()> = Mutex::new(());
 
     #[test]
     fn a_site_the_launcher_lists_twice_is_refused() {
@@ -372,5 +393,53 @@ mod tests {
         let (a, b) = (prompt_id().unwrap(), prompt_id().unwrap());
         assert_eq!(a.len(), PROMPT_ID_BYTES * 2);
         assert_ne!(a, b);
+    }
+
+    /// Nothing the player allowed on one server counts on the next: not the sites, not the open
+    /// question, not an answer the launcher does not have yet.
+    #[test]
+    fn a_switch_takes_a_server_s_sites_and_its_open_question_away() {
+        const MAP: &str = "https://map.example.com";
+        const RADIO: &str = "https://radio.example.com";
+        let _alone = ALONE.lock().unwrap_or_else(|e| e.into_inner());
+        let page = "a_switch_takes_a_server_s_sites";
+        let sites = [MAP.to_owned(), RADIO.to_owned()];
+        // Server A: the map is allowed, and the player is being asked about the radio.
+        assert!(allowed(page, &sites).is_empty());
+        let answer_a = json!({ "server": "A", "allowed": [MAP] });
+        assert_eq!(hear(Ok(answer_a)), Some(true));
+        assert_eq!(allowed(page, &sites), [MAP]);
+        let asked = prompt_id().unwrap();
+        let prompt = with(|state| {
+            let listed = listed(state);
+            state.consent.ask(&listed, asked.clone())
+        });
+        assert_eq!(prompt.unwrap().sites, [RADIO]);
+        with(|state| state.answers.push_back((MAP.into(), Answer::Allowed)));
+        assert!(holds());
+
+        // The switch.
+        clear();
+        assert!(!holds());
+
+        // Server B lists the same sites: none, before the launcher answered and after.
+        assert!(allowed(page, &sites).is_empty());
+        assert_eq!(hear(Ok(json!({ "server": "B" }))), Some(false));
+        assert!(allowed(page, &sites).is_empty());
+        // The answer to A's question comes late: refused, also while B's question is open.
+        let late = Answered {
+            id: asked,
+            allow: Some([RADIO.to_owned()].into()),
+        };
+        assert_eq!(answer(&late).0, STATUS_CONFLICT);
+        let fresh = prompt_id().unwrap();
+        with(|state| {
+            let listed = listed(state);
+            assert!(state.consent.ask(&listed, fresh).is_some());
+        });
+        assert_eq!(answer(&late).0, STATUS_CONFLICT);
+        with(|state| assert!(state.answers.is_empty()));
+        assert!(allowed(page, &sites).is_empty());
+        clear();
     }
 }

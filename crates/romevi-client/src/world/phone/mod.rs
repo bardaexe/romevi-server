@@ -15,10 +15,13 @@
 
 mod convert;
 mod diagnostic;
+mod leave;
 pub(crate) mod model;
 #[cfg(test)]
 mod tests;
 mod under_page;
+
+pub(crate) use leave::{holds, leave};
 
 use std::collections::VecDeque;
 use std::sync::Mutex;
@@ -45,6 +48,9 @@ struct State {
     support_sent: bool,
     /// The phone state the server was told last.
     told: Option<i32>,
+    /// Pictures put into the game's store in this game run: the store has no way to take one
+    /// out, so they stay for the run.
+    pictures_given: u32,
 }
 
 static STATE: Mutex<Option<State>> = Mutex::new(None);
@@ -113,6 +119,7 @@ pub(crate) fn tick(game: &Game, online: bool, reading: Option<&Reading>) {
     let state = guard.get_or_insert_with(State::default);
     if let Some(picture) = state.pictures.pop_front() {
         load(&picture);
+        state.pictures_given += 1;
     }
     // On a server, before its first setup, the empty one: the stock Contacts stays hidden. The
     // `phone` game system off: none of the resources' apps until it is on again.

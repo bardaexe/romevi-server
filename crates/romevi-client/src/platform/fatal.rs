@@ -43,7 +43,7 @@ pub(crate) struct Ending {
 pub(crate) fn end(ending: Ending) -> ! {
     tracing::error!("ending the game: {}", ending.reason);
     crate::platform::recorder::write_now(crate::platform::recorder::Reason::SessionEnd);
-    if let Some(session) = crate::platform::session::session() {
+    if let Some(session) = crate::platform::session::current() {
         session.end(ToServer::Ended {
             reason: ending.reason.clone(),
             resource: Some(ending.resource.clone()),

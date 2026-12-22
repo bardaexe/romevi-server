@@ -567,6 +567,12 @@ summary = "How long a dead ped or a street wreck stays before it leaves the worl
 example = "60"
 
 [[setting]]
+name = "map_object_reset_seconds"
+summary = "How long an object of the map that a player broke or looted (a display case, a till) stays so before the server puts it back whole in every game; 0: until a resource puts it back."
+example = "1800"
+see = ["ref:function/World.ResetMapObjects", "ref:hook/World.OnMapObjectChanged"]
+
+[[setting]]
 name = "routing_bucket_idle_seconds"
 summary = "How long a routing bucket other than 0 that no player is in stays open, in seconds; then it closes as `bucket:Close` closes it (its entities leave the world). 0: only resources close buckets."
 example = "300"
@@ -926,6 +932,20 @@ name = "trunk_loot"
 summary = "The items the game stocks in cars' trunks in every player's game. Off: each car's stock trunk items are taken away, so players cannot pick up the game's own goods outside your server's economy."
 description = "Each game empties every car it has, a few at a time, and keeps doing so as new cars appear. A trunk still opens and its prompt still shows. Emptying a car is for good: turned on again, the cars already emptied stay empty, and cars the game makes afterwards are stocked as usual."
 example = "off"
+
+[[setting]]
+name = "body_loot"
+summary = "Searching people who are dead or knocked out, players and the game's own people alike. Off: nobody can, and the game offers no search of them."
+description = "Each game marks everyone who goes down as already searched, so no money and no item comes from them. The mark goes when they are up again, and when the setting is on again. Trunks have their own setting (`trunk_loot`), and `loot_prompt` hides the game's loot prompt everywhere, not only on bodies. Not checked in the game yet."
+example = "off"
+see = ["ref:setting/weapon_drops", "ref:setting/trunk_loot", "ref:setting/loot_prompt", "ref:method/Player:SetGameSystem"]
+
+[[setting]]
+name = "weapon_drops"
+summary = "People who die or are knocked out leave their weapons on the ground. Off: nothing falls, neither the weapon in their hand nor a holstered one."
+description = "It holds for players and for every person in the game. A weapon is not shot out of a living person's hand either. A weapon already on the ground when it is turned off stays until the game clears it away. What your resources give, place or drop on purpose is not touched. Not checked in the game yet."
+example = "off"
+see = ["ref:setting/body_loot", "ref:method/Player:SetGameSystem"]
 
 [[setting]]
 name = "personal_vehicles"

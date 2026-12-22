@@ -184,6 +184,13 @@ fn packets_round_trip_in_both_directions() {
             entity: 1 << 20,
             plate: "ROME VI".into(),
         },
+        ToServer::Condition {
+            entity: 1 << 20,
+            doors: 0b10,
+            tyres: 0b1001,
+            windows: 0x801,
+            repairs: 3,
+        },
         ToServer::TaskEnded {
             entity: 1 << 20,
             number: 3,
@@ -283,6 +290,11 @@ fn packets_round_trip_in_both_directions() {
             }),
         },
         ToServer::Sit { sit: None },
+        ToServer::MapObject(crate::map_object::MapObject {
+            model: 0xF00D_0000_0000_BEEF,
+            position: [12.5, -40.25, 30.0],
+            state: crate::map_object::map_object_state::LOOTED,
+        }),
     ] {
         assert_eq!(ToServer::decode(&packet.encode().unwrap()).unwrap(), packet);
     }

@@ -96,6 +96,7 @@ fn advance(
     super::radio::radios(game, vehicles, me, entities, reading, Instant::now());
     super::emergency::keep(game, vehicles, entities);
     super::state_game::states(game, vehicles, me, entities, Instant::now());
+    super::condition_game::conditions(game, vehicles, me, entities, reading, Instant::now());
 }
 
 /// The vehicles among the shared `entities`, read in place: the others are the peds' and the
@@ -108,7 +109,7 @@ pub(super) fn vehicles_of(entities: &[entity::Shared]) -> impl Iterator<Item = &
 
 /// Every copy goes (the session ended, or the player is not in the server's world); the cars
 /// the player brought in are kept.
-fn drop_copies(game: &Game, vehicles: &mut Vehicles) {
+pub(super) fn drop_copies(game: &Game, vehicles: &mut Vehicles) {
     for (_, copy) in std::mem::take(&mut vehicles.copies) {
         if let Some(guid) = copy.body.live() {
             if copy.adopted {
@@ -272,17 +273,35 @@ fn simulate_or_follow(
         copy.generation = shared.generation;
         let now = Instant::now();
         follow(game, vehicle, copy, shared, now);
-        if shared.body.flags & status::DESTROYED != 0 {
-            if !copy.wrecked {
-                copy.wrecked = true;
-                lights::silence(game, vehicle, &mut copy.following.shown);
-                wreck(game, vehicle);
-            }
-        } else {
-            let shown = (&mut copy.following.shown, &mut copy.following.track);
-            let locked = shared.detail.vehicle_detail().engine_locked;
-            lights::show(game, vehicle, shown, (shared.id, locked), &shared.body, now);
+        show_or_wreck(game, copy, vehicle, shared, now);
+    }
+}
+
+/// A copy another game simulates shows what its driver's car does, or is wrecked with it.
+fn show_or_wreck(
+    game: &Game,
+    copy: &mut Copy,
+    vehicle: &Value,
+    shared: &entity::Shared,
+    now: Instant,
+) {
+    if shared.body.flags & status::DESTROYED != 0 {
+        if !copy.wrecked {
+            copy.wrecked = true;
+            lights::silence(game, vehicle, &mut copy.following.shown);
+            wreck(game, vehicle);
         }
+    } else {
+        let shown = (&mut copy.following.shown, &mut copy.following.track);
+        let detail = shared.detail.vehicle_detail();
+        lights::show(
+            game,
+            vehicle,
+            shown,
+            (shared.id, &detail),
+            &shared.body,
+            now,
+        );
     }
 }
 
@@ -297,14 +316,17 @@ fn simulate(
     reports: &mut Vec<Report>,
 ) {
     let now = Instant::now();
+    // A door that is off is neither opened, shut nor said to be open.
+    let doors_there = !shared.detail.vehicle_detail().condition.doors_off;
     if copy.generation != shared.generation {
         if copy.generation != 0 || !copy.adopted {
             // A copy new to this game starts from the whole of the server's state.
-            let take = if copy.generation == 0 {
+            let mut take = if copy.generation == 0 {
                 Take::ALL
             } else {
                 shared.take
             };
+            take.doors &= doors_there;
             let swinging = take_up(game, vehicle, &shared.body, take);
             copy.held.hold(swinging, shared.body.doors, now);
         }
@@ -313,7 +335,7 @@ fn simulate(
     let Some(mut state) = state(game, vehicle, shared.body.flags) else {
         return;
     };
-    state.doors = copy.held.report(state.doors, now);
+    state.doors = copy.held.report(state.doors, now) & doors_there;
     if let Ok(body) = PackedBody::pack(&state) {
         lights::note_sent(&mut copy.following.shown, shared.id, &state, now);
         reports.push(Report {

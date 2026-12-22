@@ -412,6 +412,70 @@ end)
 
 Plates, dirt and the engine lock are built and unit-tested, and not yet tried in the game.
 
+## Broken doors, tyres and windows
+
+A door torn off, a burst tyre and a missing window are the same in every player's game, by
+themselves: the game that simulates the car says what broke, the server keeps it, and every other
+game breaks the same part of its copy. A player who comes near later sees the car as it is. Parts
+only break as a car is driven; they come back when a resource repairs it.
+
+| Call | Returns | Meaning |
+| --- | --- | --- |
+| [`vehicle:GetCondition()`](ref:method/Vehicle:GetCondition) | [`VehicleCondition`](ref:shape/VehicleCondition) | The broken parts: `{ doorsOff, tyresBurst, windowsGone }`, each a list of numbers in rising order. |
+| [`vehicle:SetCondition(condition)`](ref:method/Vehicle:SetCondition) | `boolean, reason?` | Exactly these parts are broken, in every game. |
+| [`vehicle:Repair()`](ref:method/Vehicle:Repair) | `boolean, reason?` | No part broken, no dents, engine and body health full. |
+
+The numbers are the game's:
+
+| List | Numbers | Which |
+| --- | --- | --- |
+| `doorsOff` | 0 to 5 | The six doors, the bonnet and the boot among them. |
+| `tyresBurst` | 0 to 5 | The wheels. |
+| `windowsGone` | 0 to 11 | The windows and the windscreens. A model has some of them. |
+
+Which number is which part depends on the model and is still to be read in the game: break the part
+and look at `GetCondition`.
+
+The game cannot put one door or window back. When `SetCondition` leaves out a part that was
+broken, every game repairs the whole car and then breaks the listed parts again, so its dents go
+and its engine and body health are full too. A list you leave out is empty: `SetCondition({})` is a
+repair of the broken parts. A car that is being driven keeps its place and its speed through all of
+this. A wreck stays a wreck: both answer `false, 'destroyed'`.
+
+```lua
+-- A garage that gives a car back as damaged as it was stored.
+local garage = {} -- an account: { model, condition }
+
+Command.Register('store', function(player)
+    local vehicle = player and player:GetVehicle()
+    if not vehicle then return end
+    garage[player.Account] = { model = vehicle.Model, condition = vehicle:GetCondition() }
+    vehicle:Delete()
+end)
+
+Command.Register('fetch', function(player)
+    local stored = player and garage[player.Account]
+    if not stored then return end
+    local vehicle = Vehicle.Create(stored.model, player:GetPosition())
+    vehicle:SetCondition(stored.condition)
+    garage[player.Account] = nil
+end)
+```
+
+[`Vehicle.OnConditionChanged(fn)`](ref:hook/Vehicle.OnConditionChanged) says when a part broke or
+came back:
+
+```lua
+Vehicle.OnConditionChanged(function(vehicle, condition, previous)
+    if #condition.tyresBurst > #previous.tyresBurst then
+        print(('Vehicle %d has a flat tyre'):format(vehicle.Id))
+    end
+end)
+```
+
+Dents, scratches and cracked glass are each game's own: they are not shared, and `Repair` removes
+them. Broken parts are built and unit-tested, and not yet tried in the game.
+
 ## Refusing a seat or a car
 
 Two hooks ask: a handler that returns `false` refuses, and any other result allows. One refusal
@@ -450,6 +514,7 @@ end)
 | [`Vehicle.OnEntered(fn)`](ref:hook/Vehicle.OnEntered) | `fn(vehicle, player, seat, fromSeat)` | A player sits in a seat. `fromSeat` is the seat they moved from inside this vehicle, or nil. |
 | [`Vehicle.OnLeft(fn)`](ref:hook/Vehicle.OnLeft) | `fn(vehicle, player, seat)` | A player left a seat. |
 | [`Vehicle.OnPedLeft(fn)`](ref:hook/Vehicle.OnPedLeft) | `fn(vehicle, ped, seat)` | A ped left a seat. |
+| [`Vehicle.OnConditionChanged(fn)`](ref:hook/Vehicle.OnConditionChanged) | `fn(vehicle, condition, previous)` | A door, tyre or window broke, or a resource changed them. |
 | [`Vehicle.OnDestroyed(fn)`](ref:hook/Vehicle.OnDestroyed) | `fn(vehicle)` | It was wrecked: in its simulating game, or by `vehicle:Destroy()`. |
 | [`Entity.OnCreated(fn)`](ref:hook/Entity.OnCreated) | `fn(entity, creator)` | An entity came into the world. `creator` is a `Player`, a resource's name, or nil. |
 | [`Entity.OnRemoved(fn)`](ref:hook/Entity.OnRemoved) | `fn(entity, reason)` | An entity left the world. Its properties still read. |

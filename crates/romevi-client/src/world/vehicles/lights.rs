@@ -11,7 +11,7 @@
 
 use std::time::Instant;
 
-use romevi_session::entity::{Body, EntityId, door, status};
+use romevi_session::entity::{Body, EntityId, VehicleDetail, door, status};
 use serde_json::{Value, json};
 
 use crate::game::Game;
@@ -120,27 +120,30 @@ pub(super) fn note_sent(shown: &mut Shown, id: EntityId, body: &Body, now: Insta
 
 /// Show on the copy `vehicle` of shared vehicle `id` what its driver's game shows (`wanted`):
 /// what changed, everything again now and then, the horn while it is held. A copy whose engine
-/// is `locked` never shows it running.
+/// is locked (`detail`) never shows it running, and a door that is off is neither opened nor
+/// shut: it shows as shut, and is opened when it is back.
 pub(super) fn show(
     game: &Game,
     vehicle: &Value,
     (shown, track): (&mut Shown, &mut Track),
-    (id, locked): (EntityId, bool),
+    (id, detail): (EntityId, &VehicleDetail),
     wanted: &Body,
     now: Instant,
 ) {
     let mut flags = wanted.flags;
     let speed = wanted.velocity.iter().map(|v| v * v).sum::<f32>().sqrt();
-    if speed > RUNNING_ABOVE && !locked {
+    if speed > RUNNING_ABOVE && !detail.engine_locked {
         flags |= status::ENGINE;
     }
-    let changes = shown.update(flags, wanted.doors, now);
-    write(game, vehicle, flags, wanted.doors, &changes);
+    let doors = wanted.doors & !detail.condition.doors_off;
+    let mut changes = shown.update(flags, doors, now);
+    changes.doors &= !detail.condition.doors_off;
+    write(game, vehicle, flags, doors, &changes);
     if changes.braked {
         track.braked();
     }
     if changes.line {
-        tracing::info!("vehicle copy {id} shows: {}", describe(flags, wanted.doors));
+        tracing::info!("vehicle copy {id} shows: {}", describe(flags, doors));
     }
 }
 

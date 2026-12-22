@@ -82,6 +82,11 @@ impl Ranks {
         self.until = None;
     }
 
+    /// Whether a rank is kept, or waits to be given back.
+    pub(super) fn holds(&self) -> bool {
+        !self.wanted.is_empty() || !self.before.is_empty() || !self.give_back.is_empty()
+    }
+
     /// Once a frame: give back what is to go, and put the wanted ranks on until the game reads
     /// them back. A new character (a spawn, a skin) is tried again for [`TRY_FOR`].
     pub(super) fn frame(&mut self, character: &mut impl Character, now: Instant) -> Outcome {

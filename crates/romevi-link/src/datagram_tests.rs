@@ -60,6 +60,7 @@ fn the_voice_wait_hands_on_its_frames_and_keeps_the_rest() {
         heard: voice::Heard::Channel,
         sequence: 9,
         volume: voice::DEFAULT_VOLUME,
+        effect: romevi_session::voice_effect::NO_EFFECT,
         speech: b"opus",
     })
     .unwrap();

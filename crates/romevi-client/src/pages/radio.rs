@@ -248,6 +248,9 @@ mod tests {
                 url: url.into(),
             })
         };
+        let _alone = crate::pages::site_consent::tests::ALONE
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         let on_air = || held().as_ref().and_then(|state| state.station.site());
         receive(&[
             order("https://a.example.com/x"),

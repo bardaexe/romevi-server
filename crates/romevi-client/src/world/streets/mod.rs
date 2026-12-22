@@ -86,6 +86,7 @@ mod cover;
 mod deletions;
 mod ghosts;
 mod holding;
+mod leave;
 mod leaving;
 mod look;
 mod orders;
@@ -100,5 +101,6 @@ mod leaving_tests;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use leave::{holds, leave};
 pub(crate) use orders::{clear, moved, orders, requests};
 pub(crate) use tick::tick;

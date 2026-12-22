@@ -523,3 +523,66 @@ fn the_valet_example_brings_parked_cars_back_and_keeps_its_rules() {
     assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
     host.stop_all();
 }
+
+/// A vehicle's broken parts (protocol 34) from scripts: what each method answers and raises.
+#[test]
+fn resources_break_and_repair_parts() {
+    let fixture = Fixture::new();
+    let server = crate::Server::bind(crate::ServerOptions {
+        listen: "127.0.0.1:0".parse().unwrap(),
+        capacity: 4,
+        key: String::new(),
+    })
+    .unwrap();
+    fixture.resource(
+        "garage",
+        "script 'server.lua'",
+        r#"
+        local function shown(car)
+            local held = car:GetCondition()
+            return table.concat(held.doorsOff, ',') .. '/' .. table.concat(held.tyresBurst, ',')
+                .. '/' .. table.concat(held.windowsGone, ',')
+        end
+        local car = Vehicle.Create(0x1234, Vector3(10.0, 20.0, 1.0))
+        assert(shown(car) == '//')
+        -- The lists come back rising, each part once; a list left out is empty.
+        assert(car:SetCondition({ doorsOff = { 5, 0, 5 }, tyresBurst = { 1 }, windowsGone = { 11, 2 } }))
+        assert(shown(car) == '0,5/1/2,11')
+        assert(car:SetCondition({ doorsOff = { 0 } }) and shown(car) == '0//')
+        -- What GetCondition gives, SetCondition takes.
+        local saved = car:GetCondition()
+        assert(car:Repair() and shown(car) == '//')
+        assert(car:GetBodyHealth() == 1000 and car:GetEngineHealth() == 1000)
+        assert(car:SetCondition(saved) and shown(car) == '0//')
+        for _, bad in ipairs({
+            { doorsOff = { 6 } }, { doorsOff = { -1 } }, { tyresBurst = { 6 } },
+            { windowsGone = { 12 } }, { windowsGone = { 1.5 } }, { windowsGone = { 'left' } },
+            { doorsOff = 1 }, { doors = { 1 } },
+        }) do
+            assert(not pcall(car.SetCondition, car, bad))
+        end
+        assert(not pcall(car.SetCondition, car))
+        assert(shown(car) == '0//')
+        -- A wreck stays one; a deleted car is gone.
+        car:Destroy()
+        local ok, why = car:Repair()
+        assert(not ok and why == 'destroyed')
+        ok, why = car:SetCondition({})
+        assert(not ok and why == 'destroyed')
+        car:Delete()
+        ok, why = car:Repair()
+        assert(not ok and why == 'gone')
+        ok, why = car:SetCondition({})
+        assert(not ok and why == 'gone' and shown(car) == '//')
+        "#,
+    );
+    let host = Host::with_world(
+        fixture.0.clone(),
+        fixture.0.join("framework.sqlite"),
+        vec!["garage".into()],
+        Some(std::sync::Arc::downgrade(&server.shared)),
+    )
+    .unwrap();
+    assert!(host.failed.is_empty(), "{:?}", host.failed);
+    assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
+}

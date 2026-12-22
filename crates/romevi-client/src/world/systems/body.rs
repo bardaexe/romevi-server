@@ -136,3 +136,28 @@ pub(super) fn tick(game: &Game, features: &Features) {
     }
     *kept = Some(changed);
 }
+
+/// Leaving the server for another (a switch): the character's stamina drain is given back,
+/// and the focus slots this game disabled are enabled again.
+pub(super) fn leave(game: &Game) {
+    let Ok(mut kept) = CHANGED.lock() else {
+        return;
+    };
+    let Some(mut changed) = kept.take() else {
+        return;
+    };
+    stamina(game, &mut changed, true);
+    for (slot, disabled) in ABILITY_SLOTS.iter().zip(changed.disabled) {
+        if disabled {
+            game.run(
+                native!("_SPECIAL_ABILITY_SET_DISABLED"),
+                &[changed.ped.clone(), json!(slot), json!(false)],
+            );
+        }
+    }
+}
+
+/// Whether this game changed the character for a server.
+pub(super) fn holds() -> bool {
+    CHANGED.lock().is_ok_and(|changed| changed.is_some())
+}

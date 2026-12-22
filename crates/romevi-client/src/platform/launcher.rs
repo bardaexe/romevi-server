@@ -16,6 +16,7 @@
 
 use std::{
     io::{BufRead, BufReader, Read, Write},
+    sync::{Arc, OnceLock, atomic::AtomicU64},
     time::Duration,
 };
 
@@ -78,6 +79,14 @@ pub enum Error {
     /// The launcher cannot reach the ROME VI portal, so no server can be joined: its words.
     #[error("{0}")]
     Portal(String),
+}
+
+/// The numbers of the game's requests, for the whole game run: the launcher takes a request
+/// only with a number above every one before it, so the sessions of one run (a switch starts a
+/// new one) and the switch's own thread count on together.
+pub fn counter() -> Arc<AtomicU64> {
+    static COUNTER: OnceLock<Arc<AtomicU64>> = OnceLock::new();
+    COUNTER.get_or_init(Arc::default).clone()
 }
 
 /// The pipe and secret, from the environment the launcher started the game with.
@@ -264,6 +273,67 @@ pub enum Request {
     /// has the server knock on it. Answered once the server has been asked. An older launcher
     /// never asks the game to punch, so never hears this.
     Punch { outside: String },
+    /// Whether the player chose another server to switch to (the launcher's Switch button):
+    /// answered with [`SwitchAnswer`]. Asked about once a second by the switch's thread for the
+    /// game's whole run, which also tells what the game can do now: switch in place
+    /// (`in_place`, or `why` not), whether the player is in a server's world (`in_world`), and
+    /// the build's protocol. An older launcher does not know it and refuses; the thread stops.
+    Switch {
+        protocol: String,
+        in_place: bool,
+        why: Option<String>,
+        in_world: bool,
+    },
+    /// How far switch `id` got: `covered`, `left`, `cleared`, `joining`, `done` or `failed`
+    /// (with the reason). Answered `{}`.
+    SwitchState {
+        id: u64,
+        stage: String,
+        reason: Option<String>,
+    },
+}
+
+/// The launcher's answer to [`Request::Switch`]: none, or the server to go to.
+#[derive(Debug, Deserialize)]
+pub struct SwitchAnswer {
+    #[serde(default)]
+    pub switch: Option<SwitchTo>,
+}
+
+/// A server the player chose to switch to, and how.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+pub struct SwitchTo {
+    /// The launcher's number for this switch, told back in [`Request::SwitchState`].
+    pub id: u64,
+    /// `host:port`, as `ROMEVI_SERVER` names a server.
+    pub address: String,
+    /// The server's world (32 hex), as `ROMEVI_SERVER_WORLD`.
+    #[serde(default)]
+    pub world: Option<String>,
+    /// The server's name, for the cover.
+    pub name: String,
+    /// Whether the player allows telemetry, as `ROMEVI_TELEMETRY`.
+    #[serde(default = "allowed")]
+    pub telemetry: bool,
+    /// Whether voice starts on, as `ROMEVI_PROXIMITY_VOICE`.
+    #[serde(default = "allowed")]
+    pub proximity_voice: bool,
+    pub way: SwitchWay,
+}
+
+fn allowed() -> bool {
+    true
+}
+
+/// How the launcher switches.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum SwitchWay {
+    /// The game cleans up and joins the new server itself.
+    InPlace,
+    /// The launcher closes the game and starts it into the new server; the game only covers
+    /// the screen until then.
+    Restart,
 }
 
 /// The launcher's answer to [`Request::Join`].
@@ -463,6 +533,29 @@ mod tests {
     }
 
     #[test]
+    fn a_switch_answer_is_none_or_a_server_and_a_way() {
+        let none: SwitchAnswer =
+            serde_json::from_value(serde_json::json!({"switch": null})).unwrap();
+        assert!(none.switch.is_none());
+        let to: SwitchAnswer = serde_json::from_value(serde_json::json!({"switch": {
+            "id": 7, "address": "203.0.113.4:46060", "world": "ab".repeat(16), "name": "B",
+            "telemetry": false, "proximity_voice": true, "way": "in-place"
+        }}))
+        .unwrap();
+        let to = to.switch.unwrap();
+        assert_eq!(to.id, 7);
+        assert_eq!(to.way, SwitchWay::InPlace);
+        assert!(!to.telemetry && to.proximity_voice);
+        let restart: SwitchTo = serde_json::from_value(serde_json::json!({
+            "id": 8, "address": "203.0.113.4:46060", "name": "B", "way": "restart"
+        }))
+        .unwrap();
+        assert_eq!(restart.way, SwitchWay::Restart);
+        assert_eq!(restart.world, None);
+        assert!(restart.telemetry && restart.proximity_voice);
+    }
+
+    #[test]
     fn requests_serialize_as_the_launcher_expects() {
         let join = serde_json::to_value(Request::Join {
             address: "1.2.3.4:46060".into(),
@@ -506,6 +599,27 @@ mod tests {
             .unwrap(),
             serde_json::json!({"op": "profile-answer", "id": "0193b7d2-aaaa-7000-8000-000000000001",
                 "share": ["nickname"], "never_ask": false, "dismiss": false})
+        );
+        assert_eq!(
+            serde_json::to_value(Request::Switch {
+                protocol: "25".into(),
+                in_place: false,
+                why: Some("streamed".into()),
+                in_world: true,
+            })
+            .unwrap(),
+            serde_json::json!({"op": "switch", "protocol": "25", "in_place": false,
+                "why": "streamed", "in_world": true})
+        );
+        assert_eq!(
+            serde_json::to_value(Request::SwitchState {
+                id: 7,
+                stage: "covered".into(),
+                reason: None,
+            })
+            .unwrap(),
+            serde_json::json!({"op": "switch-state", "id": 7, "stage": "covered",
+                "reason": null})
         );
         assert_eq!(
             serde_json::to_value(Request::Punch {
