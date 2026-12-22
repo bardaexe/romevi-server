@@ -20,6 +20,7 @@ mod spectators;
 mod spectators_tests;
 pub(crate) mod streets;
 pub(crate) mod systems;
+mod unlocks;
 mod vehicles;
 
 pub(crate) use happenings::told;

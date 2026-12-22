@@ -325,11 +325,15 @@ fn the_wasted_screen_is_hidden_only_while_dead_and_switched_off() {
     assert!(!hides(&on, false));
 }
 
+/// The tests that open unlocks, one at a time.
+static UNLOCKS: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 #[test]
 fn the_unlock_kinds_follow_the_server_and_end_with_its_world() {
     use super::unlocks::{clear, describe, follow, kinds, received};
     use romevi_game::unlocks::open;
     use romevi_natives::unlocks::Kind;
+    let _alone = UNLOCKS.lock().unwrap_or_else(|e| e.into_inner());
     let every = Kind::ALL.iter().fold(0, |set, kind| set | kind.bit());
     // On unless the server says otherwise, each by its own name.
     assert_eq!(kinds(&features(&[])), every);
@@ -380,4 +384,31 @@ fn the_probe_counts_what_the_game_and_the_server_unlocked() {
     assert_eq!(rows[Kind::VehicleWheels as usize], row(1, 0, 0));
     assert_eq!(rows[Kind::ALL.len()], row(1, 0, 0), "of no kind");
     assert_eq!(rows[Kind::Tattoos as usize], Counted::default());
+}
+
+/// The newest list of single items counts, in the server's world only.
+#[test]
+fn single_items_have_rules_of_their_own() {
+    use super::unlocks::{clear, follow, orders};
+    use romevi_game::unlocks::is_open;
+    use romevi_session::Order;
+    use romevi_session::order::{MAX_ITEM_UNLOCKS, Unlocks};
+    let _alone = UNLOCKS.lock().unwrap_or_else(|e| e.into_inner());
+    clear();
+    let order = |on: Vec<u32>| {
+        Order::Unlocks(Unlocks {
+            on,
+            off: Vec::new(),
+        })
+    };
+    orders(&[order(vec![5]), order(vec![9, 7])]);
+    assert!(!is_open(7), "outside the world");
+    follow(true);
+    assert!(is_open(7) && is_open(9) && !is_open(5));
+    // A list that is too long changes nothing.
+    orders(&[order((0..=MAX_ITEM_UNLOCKS as u32).collect())]);
+    assert!(is_open(7) && !is_open(5));
+    clear();
+    follow(true);
+    assert!(!is_open(7));
 }

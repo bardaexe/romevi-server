@@ -118,6 +118,9 @@ mod systems;
 mod systems_tests;
 #[cfg(test)]
 mod tests;
+mod unlocks;
+#[cfg(test)]
+mod unlocks_tests;
 
 /// The most orders kept for the host to queue: a game that stopped taking them loses the oldest.
 const MAX_KEPT_ORDERS: usize = 1024;
@@ -358,6 +361,7 @@ fn primitives(
     data::primitives(name, lua, &primitives, players, world.as_ref())?;
     attributes::primitives(lua, &primitives, players, world.as_ref())?;
     systems::systems(name, lua, &primitives, world.as_ref())?;
+    unlocks::unlocks(name, lua, &primitives, world.as_ref())?;
     spectate::primitives(name, lua, &primitives, world.as_ref())?;
     look::looks(name, lua, &primitives, players)?;
     let server = world.clone();

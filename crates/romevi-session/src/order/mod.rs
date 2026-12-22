@@ -22,10 +22,10 @@ pub use crate::radio::Station;
 pub use bodies::{
     ATTRIBUTES, Animation, Appearances, Armour, AttributeRanks, Become, BlastRefused, Carries,
     Cause, Claim, Damage, Explosion, Fire, FlightRecord, GiveWeapon, InteriorSet, LookPreview,
-    Looks, MAX_ATTRIBUTE_RANK, MapPart, Money, PassThrough, PhoneModels, Pickup, Projectile,
-    Proposal, Refused, Relationships, SceneryHide, Seat, SeatOrder, Sits, Spawn, SpawnHeld,
-    SpawnTaken, Spawned, Spectate, StreetAnswer, Streets, Teleport, VehicleLooks,
-    WeaponAttachments,
+    Looks, MAX_ATTRIBUTE_RANK, MAX_ITEM_UNLOCKS, MapPart, Money, PassThrough, PhoneModels, Pickup,
+    Projectile, Proposal, Refused, Relationships, SceneryHide, Seat, SeatOrder, Sits, Spawn,
+    SpawnHeld, SpawnTaken, Spawned, Spectate, StreetAnswer, Streets, Teleport, Unlocks,
+    VehicleLooks, WeaponAttachments,
 };
 pub use marks::{BlipDrop, BlipMove, BlipPut, MarkerDrop, MarkerPut, MarksClear};
 pub use names::*;
@@ -150,4 +150,7 @@ pub enum Order {
     SceneryHide(SceneryHide),
     /// Take a photo of the game's frame and send it back (protocol 27, [`crate::photo`]).
     Photo(crate::photo::Ask),
+    /// The single items resources opened or closed for this player (protocol 50): when the
+    /// push stream opens and there are any, and when they change.
+    Unlocks(Unlocks),
 }

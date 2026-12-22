@@ -550,6 +550,45 @@ Command.Register('phone', function(player)
 end)
 '''
 
+[["ref:method/Player:SetUnlock"]]
+title = "Sell one livery"
+lua = '''
+-- server.cfg: set unlock_vehicle_liveries off
+local LIVERY = 'vehiclemod_akane_livery_lyr2_dualstripes1'
+local PRICE = 5000
+
+Command.Register('buylivery', function(player)
+    if not player then return end
+    if not player:RemoveCash(PRICE) then
+        print(player.Name .. ' cannot pay for it')
+        return
+    end
+    player:SetUnlock(LIVERY, true)
+end)
+'''
+
+[["ref:method/Player:IsUnlocked"]]
+title = "Say whether a rim is unlocked for a player"
+lua = '''
+Command.Register('rim', function(player)
+    if not player then return end
+    print(player.Name, player:IsUnlocked('vehiclemod_rim_donk_001'))
+end)
+'''
+
+[["ref:method/Player:GetUnlocks"]]
+title = "Count the items opened for a player"
+lua = '''
+Command.Register('unlocks', function(player)
+    if not player then return end
+    local count = 0
+    for _, unlocked in pairs(player:GetUnlocks()) do
+        if unlocked then count = count + 1 end
+    end
+    print(player.Name .. ' has ' .. count .. ' items of their own')
+end)
+'''
+
 [["ref:method/Player:GetGameSystems"]]
 title = "Print every game system that is off for a player"
 lua = '''

@@ -106,14 +106,18 @@ impl Hub {
             write_orders(wire, [money])?;
         }
         let mut world = WorldSent::default();
+        // A game that just connected has no rule: only a player who has some is told.
+        let mut unlocks = 0;
         loop {
             self.push_world(wire, id, &mut world)?;
+            self.push_unlocks(wire, id, &mut unlocks)?;
             match pushed.recv_timeout(push::SEAT_CHECK_EVERY) {
                 Ok(Outgoing::Packets(bytes)) => {
                     wire.write_with_bytes(&format!("DATA {}", bytes.len()), &bytes)?;
                 }
                 // Sent at the top of the loop, at once.
                 Ok(Outgoing::World) => world.stale = true,
+                Ok(Outgoing::Unlocks) => {}
                 Err(RecvTimeoutError::Timeout) => {
                     let still = {
                         let lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
@@ -128,6 +132,24 @@ impl Hub {
                 Err(RecvTimeoutError::Disconnected) => return Ok(()),
             }
         }
+    }
+
+    /// The items opened or closed for `id`, when they changed since revision `sent`.
+    pub(crate) fn push_unlocks<S: Duplex>(
+        &self,
+        wire: &mut Wire<S>,
+        id: PlayerId,
+        sent: &mut u64,
+    ) -> Result<(), Error> {
+        let changed = self.world(|world| {
+            let revision = world.item_rules.revision(id);
+            (revision != *sent).then(|| (revision, world.item_rules.order(id)))
+        });
+        if let Some((revision, order)) = changed {
+            write_orders(wire, [order])?;
+            *sent = revision;
+        }
+        Ok(())
     }
 
     /// The world's order and the features' on `id`'s push stream, when they are due: never sent,

@@ -21,6 +21,7 @@ packet.to_client.order.features	{"t":"order","order":"features","schema":2,"revi
 packet.to_client.order.spawn	{"t":"order","order":"spawn","x":1.25,"y":-2.5,"z":30.0,"heading":0.5,"token":"abababababababababababababababab"}
 packet.to_client.order.spawnTaken	{"t":"order","order":"spawnTaken","token":"abababababababababababababababab"}
 packet.to_client.order.spawnHeld	{"t":"order","order":"spawnHeld","held":true}
+packet.to_client.order.unlocks	{"t":"order","order":"unlocks","on":[4063782428],"off":[7]}
 packet.to_client.order.carries	{"t":"order","order":"carries","pairs":[[2,5]]}
 packet.to_client.order.spectate	{"t":"order","order":"spectate","on":true,"at":[10.0,-20.5,31.0],"player":3,"entity":0}
 packet.to_client.order.sits	{"t":"order","order":"sits","players":[[3,{"scenario":195939070,"at":[1.5,-2.0,30.25],"heading":90.0}],[4,null]]}

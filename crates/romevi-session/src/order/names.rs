@@ -93,6 +93,8 @@ pub const CARRIES: &str = "carries";
 /// [`Order::Spectate`]'s name.
 pub const SPECTATE: &str = "spectate";
 
+/// [`Order::Unlocks`]'s name.
+pub const UNLOCKS: &str = "unlocks";
 /// [`Order::Sits`]'s name.
 pub const SITS: &str = "sits";
 
@@ -162,6 +164,7 @@ pub const NAMES: [&str; 49] = [
     MAP_PART,
     SCENERY_HIDE,
     PHOTO,
+    UNLOCKS,
 ];
 
 impl Order {
@@ -217,6 +220,7 @@ impl Order {
             Self::MapPart(_) => MAP_PART,
             Self::SceneryHide(_) => SCENERY_HIDE,
             Self::Photo(_) => PHOTO,
+            Self::Unlocks(_) => UNLOCKS,
         }
     }
 }

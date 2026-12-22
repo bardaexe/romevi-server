@@ -665,11 +665,22 @@ fn samples() -> Vec<(Order, Event)> {
             Order::Photo(crate::photo::Ask { id: 7, width: 640 }),
             old(PHOTO, vec![json!({"id": 7u64, "width": 640u32})]),
         ),
+        // New in protocol 50, as above.
+        (
+            Order::Unlocks(Unlocks {
+                on: vec![0xF238_661C],
+                off: vec![0x35FB_EA7B, 7],
+            }),
+            old(
+                UNLOCKS,
+                vec![json!({"on": [0xF238_661Cu32], "off": [0x35FB_EA7Bu32, 7]})],
+            ),
+        ),
     ]
 }
 
 /// How many variants [`Order`] has.
-const VARIANTS: usize = 49;
+const VARIANTS: usize = 50;
 
 /// Every variant once: a new one does not compile until it has a sample above.
 fn covered(order: &Order) -> usize {
@@ -723,6 +734,7 @@ fn covered(order: &Order) -> usize {
         Order::MapPart(_) => 46,
         Order::SceneryHide(_) => 47,
         Order::Photo(_) => 48,
+        Order::Unlocks(_) => 49,
     }
 }
 
@@ -857,4 +869,17 @@ fn attribute_ranks_out_of_range_are_left_out() {
         ranks: vec![(0, 0), (40, 100), (41, 50), (12, 101)],
     };
     assert_eq!(told.checked(), vec![(0, 0), (40, 100)]);
+}
+
+#[test]
+fn item_unlocks_are_sorted_and_an_item_in_both_lists_is_off() {
+    let told = |on: Vec<u32>, off: Vec<u32>| Unlocks { on, off }.checked();
+    assert_eq!(told(Vec::new(), Vec::new()), Some(Vec::new()));
+    assert_eq!(
+        told(vec![9, 3, 3], vec![5, 9]),
+        Some(vec![(3, true), (5, false), (9, false)])
+    );
+    let most = MAX_ITEM_UNLOCKS as u32;
+    assert!(told((0..most).collect(), Vec::new()).is_some());
+    assert!(told((0..most).collect(), vec![most]).is_none());
 }

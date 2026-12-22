@@ -904,6 +904,49 @@ Player:Method('GetGameSystems', function(self)
     return P.gameSystems(id)
 end)
 
+-- Unlocks: one item for this player, over the switch of its kind (unlock_weapons, ...). The
+-- server gives P.setUnlock(id, item, unlocked), P.unlocked(id, item) and P.unlocks(id).
+local function unlocks(where)
+    if not P.setUnlock then api.Fail('%s: this server has no unlocks', where) end
+end
+
+-- An item's name or its 32-bit hash, as the hash.
+local function itemOf(where, value)
+    if type(value) == 'string' then
+        if value == '' then api.Fail('%s: argument 1 (item) must not be empty', where) end
+        return P.hashOf(value)
+    end
+    return api.Arg(where, 1, value, 'integer', 'item') & 0xFFFFFFFF
+end
+
+Player:Method('SetUnlock', function(self, item, unlocked)
+    local where = 'player:SetUnlock'
+    unlocks(where)
+    item = itemOf(where, item)
+    api.Arg(where, 2, unlocked, 'boolean?', 'unlocked')
+    local id, found = now(self)
+    if not found then return false, 'gone' end
+    local ok, why = P.setUnlock(id, item, unlocked)
+    if ok then return true end
+    return false, why
+end)
+
+Player:Method('IsUnlocked', function(self, item)
+    local where = 'player:IsUnlocked'
+    unlocks(where)
+    item = itemOf(where, item)
+    local id, found = now(self)
+    if not found then return nil end
+    return P.unlocked(id, item)
+end)
+
+Player:Method('GetUnlocks', function(self)
+    unlocks('player:GetUnlocks')
+    local id, found = now(self)
+    if not found then return nil end
+    return P.unlocks(id)
+end)
+
 -- Skins ------------------------------------------------------------------------------------------
 -- Who the player is drawn as: a skin is { model = a model's name or 64-bit key, pieces = { the
 -- 32-bit hashes (or names) of pieces of that model's own wardrobe }, variants = { [piece] = the

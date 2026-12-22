@@ -40,7 +40,7 @@ mod tests;
 
 use std::time::Instant;
 
-use romevi_session::features::Features;
+use romevi_session::Order;
 
 use crate::game::Game;
 use crate::game::census::Population;
@@ -80,9 +80,16 @@ pub(crate) fn census(game: &Game, free_roam: bool, population: Option<&Populatio
     trunks::tick(game, features.system("trunk_loot"), vehicles);
 }
 
-/// The server's features arrived, on the session's thread.
-pub(crate) fn received(features: Option<&Features>) {
-    unlocks::received(features);
+/// The server's orders for the systems, on the session's thread, after the features among them
+/// were kept (`crate::world::features`).
+pub(crate) fn orders(received: &[Order]) {
+    if received
+        .iter()
+        .any(|order| matches!(order, Order::Features(_)))
+    {
+        unlocks::received(crate::platform::features::current().as_ref());
+    }
+    unlocks::orders(received);
 }
 
 /// The session ended: the next server says again what it wants. What the law step told the game

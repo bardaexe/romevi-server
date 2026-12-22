@@ -64,6 +64,10 @@ pub(crate) fn orders() -> Vec<Order> {
             token: "ab".repeat(16),
         }),
         Order::SpawnHeld(order::SpawnHeld { held: true }),
+        Order::Unlocks(order::Unlocks {
+            on: vec![0xF238_661C],
+            off: vec![7],
+        }),
         Order::Carries(order::Carries {
             pairs: vec![(2, 5)],
         }),

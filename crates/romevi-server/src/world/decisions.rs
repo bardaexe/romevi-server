@@ -6,7 +6,8 @@ use romevi_session::order::Cause;
 use romevi_session::{Order, PlayerId, resource::Event};
 
 /// What a rule decided, carried out in this order (`crate::app::dispatch`): orders to games,
-/// orders to every game with a push stream, events to resources, games sent their world again,
+/// orders to every game with a push stream, events to resources, games sent their world or their
+/// unlocks again,
 /// and the harms to players put to the resources before they are taken.
 #[derive(Default)]
 pub(crate) struct Decisions {
@@ -19,6 +20,8 @@ pub(crate) struct Decisions {
     /// Games whose push streams send the order `world` again now (their bucket or its settings
     /// changed).
     pub(crate) worlds: Vec<PlayerId>,
+    /// Games whose push streams send the order `unlocks` when they have not sent the newest.
+    pub(crate) unlocks: Vec<PlayerId>,
     /// Damage to players the referee took, not yet dealt: the resources may refuse each
     /// (`Player.OnDamaged`), then the world deals it (`World::harm`).
     pub(crate) harms: Vec<Harm>,
@@ -52,12 +55,14 @@ impl Decisions {
             everyone,
             resources,
             worlds,
+            unlocks,
             harms,
         } = other;
         self.orders.extend(orders);
         self.everyone.extend(everyone);
         self.resources.extend(resources);
         self.worlds.extend(worlds);
+        self.unlocks.extend(unlocks);
         self.harms.extend(harms);
     }
 
@@ -82,4 +87,7 @@ pub(crate) enum Outgoing {
     /// The player's world changed (their routing bucket, or its time, weather or population):
     /// the stream sends the world's order again (`crate::world::buckets`).
     World,
+    /// The items opened or closed for the player changed: the stream sends them when it has not
+    /// sent the newest, so many changes at once are one order.
+    Unlocks,
 }

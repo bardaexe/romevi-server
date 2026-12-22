@@ -5,9 +5,9 @@
 //! resources, the games' world sent again.
 use crate::app::Hub;
 use crate::world::decisions::{Decisions, Outgoing};
-use romevi_session::Order;
 use romevi_session::order::FlightRecord;
 use romevi_session::packet::ToClient;
+use romevi_session::{Order, PlayerId};
 
 impl Hub {
     /// Run a rule that decides or refuses under the world's lock, then carry out what it
@@ -34,7 +34,7 @@ impl Hub {
 
     /// Ask `player`'s game (none: every game) to write its flight recorder now. False when no
     /// such player is on the server.
-    pub(crate) fn ask_flight_record(&self, player: Option<romevi_session::PlayerId>) -> bool {
+    pub(crate) fn ask_flight_record(&self, player: Option<PlayerId>) -> bool {
         let order = Order::FlightRecord(FlightRecord {});
         let mut decisions = Decisions::default();
         match player {
@@ -60,6 +60,7 @@ impl Hub {
             everyone,
             resources,
             worlds,
+            unlocks,
             harms,
         } = decisions;
         if !orders.is_empty()
@@ -92,15 +93,25 @@ impl Hub {
                 "the resources' queue is full; a server event was dropped"
             );
         }
-        if !worlds.is_empty()
-            && let Ok(streams) = self.streams.lock()
-        {
-            for player in worlds {
+        let worlds = worlds.into_iter().map(|player| (player, Outgoing::World));
+        let unlocks = unlocks
+            .into_iter()
+            .map(|player| (player, Outgoing::Unlocks));
+        self.ask_streams(worlds.chain(unlocks).collect());
+        self.put_harms(harms);
+    }
+
+    /// Ask each player's push stream to send what it names again.
+    fn ask_streams(&self, asked: Vec<(PlayerId, Outgoing)>) {
+        if asked.is_empty() {
+            return;
+        }
+        if let Ok(streams) = self.streams.lock() {
+            for (player, what) in asked {
                 if let Some((_, stream)) = streams.get(&player) {
-                    let _ = stream.send(Outgoing::World);
+                    let _ = stream.send(what);
                 }
             }
         }
-        self.put_harms(harms);
     }
 }

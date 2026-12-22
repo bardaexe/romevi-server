@@ -226,8 +226,10 @@ pub mod state;
 /// ([`Held`], again every [`HELD_EVERY`]) before `JOINED`, and refuses with
 /// `ERROR refused <text>`; a kick carries its reason (`ERROR kicked <text>`, and the connection's
 /// close reason `kicked <text>`). Texts travel escaped ([`text`]).
-/// Only a game and a server that are both 27 talk.
-pub const VERSION: &str = "27";
+/// Protocol 50: the order `unlocks` ([`order::Unlocks`]) tells a game the single items resources
+/// opened or closed for its player.
+/// Only a game and a server that are both 50 talk.
+pub const VERSION: &str = "50";
 pub mod datagram;
 pub mod discovery;
 pub mod features;

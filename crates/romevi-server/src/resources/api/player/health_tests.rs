@@ -85,7 +85,7 @@ fn ordered(orders: &Receiver<Outgoing>) -> Vec<Event> {
         .try_iter()
         .flat_map(|outgoing| match outgoing {
             Outgoing::Packets(bytes) => crate::heard::orders_in(&bytes),
-            Outgoing::World => Vec::new(),
+            Outgoing::World | Outgoing::Unlocks => Vec::new(),
         })
         .collect()
 }

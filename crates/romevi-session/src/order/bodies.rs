@@ -456,6 +456,35 @@ pub struct Carries {
     pub pairs: Vec<(u64, u64)>,
 }
 
+/// The most items one player has a rule for ([`Unlocks`], both lists together).
+pub const MAX_ITEM_UNLOCKS: usize = 4096;
+
+/// The single items resources opened or closed for this game's player (protocol 50), each the
+/// 32-bit hash of an item's name: `on` reads unlocked whatever its kind's switch says
+/// (`unlock_...` in [`crate::features::SYSTEMS`]), `off` has the game's own lock even when its
+/// kind is on. Each order is the whole list and replaces the one before.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Unlocks {
+    #[serde(default)]
+    pub on: Vec<u32>,
+    #[serde(default)]
+    pub off: Vec<u32>,
+}
+
+impl Unlocks {
+    /// The rules by item, sorted, when they are ones a game takes: at most
+    /// [`MAX_ITEM_UNLOCKS`]. An item in both lists is off.
+    pub fn checked(&self) -> Option<Vec<(u32, bool)>> {
+        if self.on.len() + self.off.len() > MAX_ITEM_UNLOCKS {
+            return None;
+        }
+        let on = self.on.iter().map(|item| (*item, true));
+        let off = self.off.iter().map(|item| (*item, false));
+        let rules: BTreeMap<u32, bool> = on.chain(off).collect();
+        Some(rules.into_iter().collect())
+    }
+}
+
 /// Where these players sit (protocol 27): `(player, sit)`, each sit checked by
 /// [`crate::sit::Sit::check`]. None: that player sits no longer (they stood up, went, or the
 /// server let the sit go).

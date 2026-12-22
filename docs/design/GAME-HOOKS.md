@@ -380,6 +380,8 @@ server's `unlock_...` settings open, the test reads a static byte of ours, the g
   `unlock_gtaplus` (asked at `+0x101200` and `+0x15A7D80`) and the paid editions
   (`+0x2F20310`) are ids of this table, and so are `unlock_bank_frozen`, the cheats
   (`unlock_cheat_...`) and payments made (`..._paid`). "Everything" must never be answered.
+- A single id may have a rule of its own (`unlocks/rules.rs`, the order `unlocks`), read before
+  its kind. The server takes rules only for ids of a known kind.
 - Callers of the finder that neither test covers: `+0x609C60` (a lookup of the whole byte, one
   caller, `+0x609A20`), and the table's own upkeep at `+0x1DF7560`, `+0x2B24DC0`, `+0x2B253D0` and
   `+0x2B26130`.

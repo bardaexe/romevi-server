@@ -88,6 +88,8 @@ pub(crate) struct World<L> {
     pub(crate) vehicle_looks: vehicles::looks::Looks,
     /// The place types and game systems resources set for routing buckets and players.
     pub(crate) system_rules: features::rules::Rules,
+    /// The single items resources opened or closed for players.
+    pub(crate) item_rules: features::item_rules::ItemRules,
     /// Who carries whom, as resources started it (`carries`).
     pub(crate) carries: carries::Carries,
     /// The players resources made spectators, and what each one's feed follows.
@@ -122,6 +124,7 @@ impl<L> World<L> {
             relations: peds::Relations::default(),
             vehicle_looks: vehicles::looks::Looks::default(),
             system_rules: features::rules::Rules::default(),
+            item_rules: features::item_rules::ItemRules::default(),
             carries: carries::Carries::default(),
             spectators: spectators::Spectators::default(),
             sits: sits::Sits::default(),

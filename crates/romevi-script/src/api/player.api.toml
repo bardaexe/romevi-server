@@ -500,6 +500,50 @@ summary = "Every game system and place type with what this player's game is told
 returns = [{ type = "table<string, boolean>?", doc = "On or off by setting name; nil once they left." }]
 
 [[class.method]]
+name = "SetUnlock"
+summary = "Unlocks one item for this player, or leaves it to the game's own lock."
+description = """
+For a server that sells or gives out single items: a livery, a weapon part, a tattoo. `true`
+shows the item as unlocked in the game's own lists, whatever the setting of its kind says
+(`unlock_vehicle_liveries` and the others); `false` leaves it to the game's own lock even while
+its kind is on; `nil` takes this resource's rule back. Their game is told at once.
+
+`item` is the item's name, or its hash. A vehicle part is named by its shop item, which starts
+with `vehiclemod_`: `vehiclemod_akane_bonnet_01`, not `akane_bonnet_01`.
+
+`unknown-item` when the name is no weapon, weapon part, vehicle part, garment, style, make-up or
+tattoo the game locks. The game's features and story steps are not items, and neither is what
+comes with a paid edition of the game. `limit` when the player already has 4,096 items with a
+rule.
+
+The rule is this resource's: when another resource sets the same item for this player, the later
+call wins, and when one takes its rule back or stops, the other's counts again. It keeps while
+their game reconnects and goes when they leave or the resource stops, so set what a player owns
+again when they join. It gives the player nothing, and a player with a changed game can show
+themselves anything: check on the server what they own before you put it on.
+"""
+params = [
+  { name = "item", type = "string|integer", doc = "The item's name, or its 32-bit hash." },
+  { name = "unlocked", type = "boolean", optional = true, doc = "Unlocked, or the game's own lock; nil takes this resource's rule back." },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "unknown-item", "limit"]
+see = ["ref:method/Player:SetGameSystem"]
+
+[[class.method]]
+name = "IsUnlocked"
+summary = "Whether the server unlocks an item for this player."
+description = "What their game is told: the latest resource's rule for the item (`player:SetUnlock`), else whether its kind is on for them. False means that the game's own lock counts, not that the item is locked: a new game leaves many open. Nil for an item of no known kind, and once they left. To ask the game itself, call its native `UNLOCK_IS_UNLOCKED`."
+params = [{ name = "item", type = "string|integer", doc = "The item's name, or its 32-bit hash." }]
+returns = [{ type = "boolean?" }]
+
+[[class.method]]
+name = "GetUnlocks"
+summary = "The items resources unlocked or left locked for this player."
+description = "Only single items with a rule (`player:SetUnlock`), every resource's; the kinds that are on are in `player:GetGameSystems()`."
+returns = [{ type = "table<integer, boolean>?", doc = "By the item's hash; nil once they left." }]
+
+[[class.method]]
 name = "GetCash"
 summary = "The cash they carry, as the server keeps it."
 description = "This server keeps it in its own database under their portal account, across visits and restarts; another server has its own. A player the server sees for the first time starts with `money_start_cash`. 0 for a player without a portal account, and once they left."

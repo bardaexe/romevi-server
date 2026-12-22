@@ -22,6 +22,10 @@ name = "locked"
 summary = "It is locked."
 
 [[reason]]
+name = "unknown-item"
+summary = "The name or hash is no item the game locks."
+
+[[reason]]
 name = "too-far"
 summary = "It is too far away."
 
