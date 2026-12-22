@@ -47,8 +47,10 @@ radius. Points are of a 100-point health bar, scaled to the victim's maximum:
 | Smoke, flare, extinguisher | 0 | | |
 | A type the table does not know | 50 | 2 m | 8 m |
 
-- Distances are judged where each player was when the reporting game saw it. **Walls do not
-  count**: a player behind cover near a blast is still hurt.
+- Distances are judged where each player was when the reporting game saw it. **Walls count
+  where there are boxes**: a player an occluder box shields from the centre is not hurt (see
+  [Visibility](visibility.md)). Without boxes, or with the owner's `hit_cover off`, a player
+  behind cover is still hurt. On doubt the explosion hits.
 - A fire lasts 20 s. A player who comes within 3.5 m catches fire and burns for 6 s, 12 points a
   second.
 - The player whose grenade, rocket or fire it was is blamed. Nobody is blamed for a car or a gas
@@ -153,6 +155,11 @@ end)
 Only the game that simulates a shared vehicle may report its explosion or fire. Its explosion makes
 it a wreck: `World.OnExplosion` hears it with `vehicle` set, and
 [`Vehicle.OnDestroyed`](ref:hook/Vehicle.OnDestroyed) follows. See [Vehicles](vehicles.md).
+
+## The map's objects
+
+A blast that breaks a display case or another object of the map breaks it in every game near it:
+the game that saw it break reports it. See [Broken and looted map objects](map-objects.md).
 
 ## Routing buckets
 

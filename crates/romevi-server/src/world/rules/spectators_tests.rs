@@ -50,6 +50,7 @@ fn world(players: &[(u64, [f32; 3])], now: Instant) -> World<()> {
         seat.loaded = Some(world.world_epoch);
         seat.heard = Some(now);
         world.seats.insert(player, seat);
+        world.file_player(player);
     }
     world
 }
@@ -217,4 +218,119 @@ fn one_resource_holds_a_spectator_and_lets_go_when_it_stops() {
     let stopped = world.resource_stopped("arena");
     assert_eq!(told(&stopped, 1), [Spectate::default()]);
     assert!(!world.spectating(id(1)));
+}
+
+#[test]
+fn a_spectator_following_a_player_sees_what_that_player_sees() {
+    use crate::world::sight::{Occluder, Settings};
+    use crate::world::views::Viewer;
+    let now = Instant::now();
+    let moment = crate::world::Moment {
+        now,
+        clock: 10_000,
+        requires_spawn: false,
+    };
+    // 1 watches 2; 3 stands behind a wall from 2, in the open from 1's parked body.
+    let mut world = world(
+        &[
+            (1, [100.0, 40.0, 0.0]),
+            (2, [100.0, 0.0, 0.0]),
+            (3, [140.0, 0.0, 0.0]),
+        ],
+        now,
+    );
+    world
+        .name_occluder(
+            "wall",
+            Occluder {
+                center: [120.0, 0.0, 0.0],
+                size: [0.5, 30.0, 40.0],
+                heading: 0.0,
+                bucket: None,
+            },
+        )
+        .unwrap();
+    world
+        .spectate(id(1), "arena", Feed::Player(id(2)), false)
+        .unwrap();
+    let settings = Settings::default();
+    let listed = |world: &World<()>, viewer: &mut Viewer| {
+        let mut parts = world.view_parts(id(1), true, moment);
+        parts.view(viewer, &settings, 0);
+        viewer.listed().0
+    };
+    let mut viewer = Viewer::default();
+    let shown = listed(&world, &mut viewer);
+    assert!(
+        shown.contains(&id(2)),
+        "the followed player is always shown"
+    );
+    assert!(!shown.contains(&id(3)), "hidden from the followed player");
+    // Turn by turn the same players as the followed player's own view, and the player.
+    let mut theirs = Viewer::default();
+    let mut parts = world.view_parts(id(2), true, moment);
+    parts.view(&mut theirs, &settings, 0);
+    let mut others = shown.clone();
+    others.retain(|other| *other != id(2));
+    assert_eq!(others, theirs.listed().0);
+    // What the followed player sees through, a mark of theirs, the spectator sees too.
+    world.set_sees_all(id(2), "arena", true);
+    assert!(listed(&world, &mut Viewer::default()).contains(&id(3)));
+}
+
+/// A rocket's explosion claimed by `claimer`'s game at `at`, judged by the world now.
+fn claim_explosion(world: &mut World<()>, claimer: u64, at: [f32; 3], now: Instant) -> Decisions {
+    use romevi_session::blast::Explosion;
+    use romevi_session::packet::ToServer;
+    /// The game's number for a rocket's explosion.
+    const ROCKET: u32 = 4;
+    let member = crate::world::roster::Requester {
+        id: id(claimer),
+        connection: claimer + 100,
+    };
+    let claim = ToServer::Explosion(Explosion {
+        seen: 0,
+        kind: ROCKET,
+        at,
+        scale: 1.0,
+        own: true,
+        weapon: 0,
+        projectile: None,
+        vehicle: None,
+    });
+    let timing = super::blasts::Timing {
+        moment: crate::world::Moment {
+            now,
+            clock: 0,
+            requires_spawn: false,
+        },
+        window: 0,
+        sight: crate::world::sight::Settings::default(),
+        claims: Default::default(),
+    };
+    world.blast_claim(&member, &claim, timing).unwrap().unwrap()
+}
+
+#[test]
+fn a_spectator_neither_sets_off_explosions_nor_is_hurt_by_them() {
+    let now = Instant::now();
+    let mut world = world(&[(1, [0.0; 3]), (2, [4.0, 0.0, 0.0])], now);
+    world.spectate(id(2), "arena", point(), false).unwrap();
+    // The spectator's game claims one where its parked body is: refused, nobody hurt.
+    let refused = claim_explosion(&mut world, 2, [4.0, 0.0, 0.0], now);
+    assert!(refused.harms.is_empty());
+    assert!(
+        refused
+            .orders
+            .iter()
+            .all(|(_, order)| matches!(order, Order::BlastRefused(_)))
+    );
+    // Another's explosion beside the parked body hurts the one who is in the world only.
+    let boom = claim_explosion(&mut world, 1, [3.0, 0.0, 0.0], now);
+    let victims: Vec<PlayerId> = boom.harms.iter().map(|harm| harm.victim).collect();
+    assert!(!victims.contains(&id(2)), "{victims:?}");
+    // Let go, they are in the explosions again.
+    world.stop_spectating(id(2), "arena").unwrap();
+    let boom = claim_explosion(&mut world, 1, [3.0, 0.0, 0.0], now);
+    assert!(boom.harms.iter().any(|harm| harm.victim == id(2)));
 }

@@ -5,7 +5,7 @@
 use std::time::{Duration, Instant};
 
 use romevi_session::PlayerId;
-use romevi_session::entity::{Body, EntityId, FULL_HEALTH, Kind, PackedBody, Report};
+use romevi_session::entity::{Body, EntityId, FULL_HEALTH, Kind, PackedBody, Report, Take};
 
 use super::bounds::{Outside, Receipt, Reported, STRIKES};
 use super::lost::MAX_LOST_PER_MINUTE;
@@ -165,7 +165,7 @@ fn the_server_s_own_word_is_what_the_next_report_is_measured_from() {
     game.player = None;
     game.at(5.0);
     let moved = |body: &mut Body| body.position = [9000.0, 0.0, 0.0];
-    game.registry.change(game.id, moved).unwrap();
+    game.registry.change(game.id, Take::ALL, moved).unwrap();
     assert!(game.at(9003.0).taken);
 }
 
@@ -214,7 +214,7 @@ fn what_the_server_gave_a_vehicle_its_game_may_report() {
     game.health(300.0, 400.0);
     assert!(game.health(FULL_HEALTH, 400.0).repair.is_some());
     assert_eq!(game.engine(), 300.0);
-    game.registry.change(game.id, repaired).unwrap();
+    game.registry.change(game.id, Take::ALL, repaired).unwrap();
     assert_eq!(game.health(FULL_HEALTH, FULL_HEALTH).repair, None);
     assert_eq!(game.engine(), FULL_HEALTH);
 }

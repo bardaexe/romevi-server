@@ -59,6 +59,22 @@ anything, the game checks that the server is the one the ROME VI portal lists, b
 key; a server that cannot prove it gets nothing, not even your sign-in. The server you play on
 sees your IP address, as any server you connect to does.
 
+## Sites on the web a server's pages and radio reach
+
+A server's pages (its menus, HUDs and phone apps) load from the server alone, unless they list
+sites on the web, and a server's own radio station plays from a site on the web. The first time a
+server's pages list a site, or its station plays from one, the game asks you whether it may be
+reached: the prompt names the server and the sites, and you tick the ones you allow. Those sites
+would see your IP address and anything the pages send them. Until you allow a site, the pages
+cannot reach it and the station is silent, and **Allow none** keeps them all out. Closing the
+prompt asks again the next time you join.
+
+Only your click on that prompt answers it: nothing a server sends can answer for you, and the
+server is never told what you chose. Your answers are kept on your PC by the launcher, for each
+server. **Settings › General › Privacy › Sites servers' pages may reach** lists them, and
+**Forget** takes one back; a server's pages and radio then lose that site at once, and you are asked again
+the next time.
+
 ## The community benchmark
 
 When you finish playing a ROME VI build, the launcher sends that session's numbers to ROME VI's
@@ -78,8 +94,16 @@ Names and your folders are removed before anything is sent.
 ## Discord
 
 With **Show what I'm playing on Discord** on, the launcher tells the Discord app on your PC (and
-only it) what you play, and the server may add its own text, pictures and links. Turn it off in
-**Settings › General › Privacy**.
+only it) what you play. Discord shows it to others as your Discord privacy settings allow.
+
+With **Show the server on Discord and let friends join** on as well, a server from the server list
+also shows its name, its logo and how many play there, with a **Join** button, and the server may
+add its own text and pictures. Anyone who sees the button can join the same server without asking
+you: Discord passes on only the server's public id, never an address or anything of your account.
+A server that is not in the server list, such as one on your PC or your home network, is not
+named.
+
+Turn either off in **Settings › General › Privacy**.
 
 ## Deleting your data
 

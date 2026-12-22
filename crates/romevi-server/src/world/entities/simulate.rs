@@ -6,7 +6,7 @@
 use std::collections::BTreeMap;
 
 use romevi_session::PlayerId;
-use romevi_session::entity::{EntityId, Kind, Report, ped, ped_flag, status};
+use romevi_session::entity::{EntityId, Kind, Report, Take, ped, ped_flag, status};
 
 use super::bounds::{Receipt, Reported};
 use super::limits::{Lane, Limits};
@@ -91,6 +91,8 @@ impl Registry {
             return Reported::default();
         }
         entity.reported = Some(sequence);
+        // Its game took this generation up: what it reports from now on has every change in it.
+        entity.take = Take::NONE;
         let mut reported = entity.judge_place(&report.body, receipt);
         if !reported.taken {
             return reported;
@@ -101,6 +103,10 @@ impl Registry {
         match entity.kind {
             Kind::Vehicle => {
                 body.flags |= kept.flags & status::DESTROYED;
+                // A locked engine is off in what the server holds, whatever one game shows.
+                if entity.detail.vehicle_detail().engine_locked {
+                    body.flags &= !status::ENGINE;
+                }
                 reported.repair = entity.judge_repair(&mut body, receipt.rules.repair);
             }
             Kind::Ped => {

@@ -15,10 +15,10 @@
 //!     since the game's scripts set it too, and given back once when the setting turns off.
 //!
 //!   Marking every location discovered waits for the location registry's natives to be proven.
-//! - **The idle entry.** With `map_idle_entry` off the game's "Explore Leonida" entry is never
-//!   built ([`romevi_game::map`]): one byte of the story's map library, changed once the library
-//!   is loaded, only when its bytes are exactly the game's, and put back when the setting is
-//!   turned on. Checked every second, so a library the game loads again is changed again.
+//! - **The idle entry.** On every server the game's "Explore Leonida" entry is never built
+//!   ([`romevi_game::map`]): one byte of the story's map library, changed once the library is
+//!   loaded, only when its bytes are exactly the game's. Checked every second, so a library the
+//!   game loads again is changed again.
 //! - **The story's holds.** The game's story holds whole categories of places (cash machines,
 //!   shops, property, ...) until its missions release them, which never happens in free roam
 //!   ([`romevi_game::holds`]). Every few seconds the holds are read and logged when they change,
@@ -39,6 +39,7 @@ mod categories;
 mod fog;
 mod grid;
 mod holds;
+mod leave;
 mod own;
 mod tick;
 
@@ -46,4 +47,5 @@ mod tick;
 mod tests;
 
 pub(crate) use holds::holds;
+pub(crate) use leave::{held, leave};
 pub(crate) use tick::{clear, received, tick};

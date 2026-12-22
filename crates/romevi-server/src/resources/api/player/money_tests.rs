@@ -564,3 +564,97 @@ fn a_handler_that_returns_true_agrees_and_silence_does_not() {
     assert_eq!(answer(10), (false, true));
     assert_eq!(answer(20), (false, false));
 }
+
+#[test]
+fn with_money_off_nothing_is_read_changed_or_heard_and_the_balances_stay() {
+    let fixture = Fixture::new(
+        r#"
+        local function r(ok, why) return ok and 'ok' or why end
+        Player.OnMoneyChanged(function(player, change) seen('changed', change.account) end)
+        Player.OnMoneyChanging(function(player, change) seen('asked', change.account) end)
+        Command.Register('again', function()
+            local p = Player.Get(1)
+            seen('again', r(p:AddCash(5)), p:GetCash(), p:GetBank())
+        end)
+        Command.Register('money', function()
+            local p = Player.Get(1)
+            seen('read', p:GetCash(), p:GetBank(), Player.GetMoney(p.Account))
+            seen('changes', r(p:AddCash(5)), r(p:SetBank(5)), r(p:Deposit(1)), r(p:Withdraw(1)),
+                r(Player.SetMoney(p.Account, 1, 1)), r(p:AddCash(-1)))
+        end)
+        "#,
+    );
+    fixture.set("money_start_cash", "100");
+    let shared = std::sync::Arc::clone(&fixture.server.shared);
+    shared
+        .money()
+        .change(
+            "acc1",
+            Some(Balances { cash: 0, bank: 0 }),
+            Change::Set(Purse::Bank, 700),
+            Cause::Console,
+        )
+        .unwrap();
+    shared.money().take_changed();
+    fixture.set("money_enabled", "off");
+    let mut host = fixture.host();
+    host.players(vec![player(1, Some("acc1")), player(2, Some("acc2"))]);
+    turn(&mut host);
+    // Not first seen: no start amounts.
+    shared.money_seen("acc2");
+    assert_eq!(shared.money().balances("acc2").unwrap(), None);
+    run(&mut host, "money");
+    let unsupported = json!("unsupported");
+    assert_eq!(
+        seen(&mut host),
+        [
+            vec![json!("read"), json!(0), json!(0), Value::Null],
+            vec![
+                json!("changes"),
+                unsupported.clone(),
+                unsupported.clone(),
+                unsupported.clone(),
+                unsupported.clone(),
+                unsupported.clone(),
+                unsupported.clone()
+            ],
+        ]
+    );
+    // The game's own change is refused without asking anyone.
+    shared.money_proposed(Proposal {
+        player: 1,
+        account: "acc1".into(),
+        change: Change::Add(Purse::Cash, 40),
+        cause: Cause::Gain,
+    });
+    turn(&mut host);
+    assert!(seen(&mut host).is_empty());
+    // The money HUD is off in every game, whatever was set.
+    fixture.set("money_hud", "on");
+    assert_eq!(shared.features().switch("money_hud"), Some(false));
+    // The console says why.
+    assert_eq!(
+        crate::app::money::command(&shared, &["1"], "a test"),
+        Err("Money is off on this server (set money_enabled on).".to_owned())
+    );
+    // Back on, the balances are as they were.
+    fixture.set("money_enabled", "on");
+    assert_eq!(shared.features().switch("money_hud"), Some(true));
+    assert_eq!(
+        shared.money().balances("acc1").unwrap(),
+        Some(Balances { cash: 0, bank: 700 })
+    );
+    assert!(shared.money().take_changed().is_empty());
+    // The methods work again, and an account first seen now gets the start amounts.
+    run(&mut host, "again");
+    let found = seen(&mut host);
+    assert_eq!(
+        found[0],
+        [json!("again"), json!("ok"), json!(5), json!(700)]
+    );
+    shared.money_seen("acc2");
+    assert_eq!(
+        shared.money().balances("acc2").unwrap(),
+        Some(Balances { cash: 100, bank: 0 })
+    );
+}

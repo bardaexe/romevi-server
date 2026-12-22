@@ -26,7 +26,10 @@
 //!   simulating game's report counts only when it is lower (its own world hurt it: a fall, a
 //!   fight between its peds). A death stays one.
 //! - **Generations.** Each hand-over, and each change a resource makes to its state, raises the
-//!   generation; a report carrying an older one is dropped.
+//!   generation; a report carrying an older one is dropped. What the simulating game takes up at
+//!   a new generation ([`Take`](romevi_session::entity::Take), protocol 31) is the whole body at
+//!   a hand-over, and otherwise only the parts resources changed since its last report: a car
+//!   whose door, heading or engine a resource changes drives on where it is.
 //! - **Bounds of a report** ([`bounds`]): it moves its entity no farther than anything travels in
 //!   the time since the last one, stays near its game's player, and raises no vehicle's health;
 //!   the owner says whether one outside them is only logged (`entity_report_check`,
@@ -153,6 +156,10 @@ pub(crate) const SPREAD_PER_ROUND: usize = 16;
 #[cfg(test)]
 mod bounds_tests;
 #[cfg(test)]
+mod lock_tests;
+#[cfg(test)]
 mod lost_tests;
+#[cfg(test)]
+mod take_tests;
 #[cfg(test)]
 mod tests;

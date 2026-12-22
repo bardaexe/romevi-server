@@ -96,13 +96,15 @@ pub(crate) struct Standing {
 
 impl Standing {
     /// Take the player's own game's report of its character, at `now` (server clock `at` in
-    /// milliseconds). Returns the death the game reports, once.
-    /// Health it reports is taken up only by `regen` a second.
+    /// milliseconds). Returns the death the game reports, once. Health it reports is taken up
+    /// only by `regen` a second. While the player is `invincible` a lower health is not taken:
+    /// the kept health stays, so a game that has not applied it yet (or was changed) cannot
+    /// lower it. A death the game reports still counts.
     pub(crate) fn observe_healing(
         &mut self,
         pose: Transform,
         (now, at): (Instant, u32),
-        regen: f32,
+        (invincible, regen): (bool, f32),
     ) -> Option<Death> {
         self.history.push(at, pose.position());
         let combat = pose.combat()?;
@@ -125,7 +127,7 @@ impl Standing {
             .is_some_and(|set| now.saturating_duration_since(set) < SET_GRACE);
         self.health = Some(match self.health {
             None => reported,
-            Some(kept) if !dead && held => kept,
+            Some(kept) if !dead && (held || invincible && reported < kept) => kept,
             Some(kept) => reported.min(kept + regen * elapsed),
         });
         if !dead || self.dead {
@@ -145,8 +147,13 @@ impl Standing {
 
     /// [`Standing::observe_healing`] at the default rate.
     #[cfg(test)]
-    pub(crate) fn observe(&mut self, pose: Transform, now: Instant, at: u32) -> Option<Death> {
-        self.observe_healing(pose, (now, at), REGEN_PER_SECOND)
+    pub(crate) fn observe(
+        &mut self,
+        pose: Transform,
+        when: (Instant, u32),
+        invincible: bool,
+    ) -> Option<Death> {
+        self.observe_healing(pose, when, (invincible, REGEN_PER_SECOND))
     }
 
     /// Whether a shot with `weapon`, seen at `seen`, is within `per_second`: over a while, as
@@ -222,10 +229,14 @@ impl Standing {
         now: Instant,
     ) -> Dealt {
         let dealt = self.preview(amount);
+        let took = dealt.health < self.health().0 || dealt.armour < self.armour;
         self.health = Some(dealt.health);
         self.armour = dealt.armour;
-        // With no one to blame, a death that follows is nobody's kill.
-        self.attacker = attacker.map(|who| (who, weapon, now));
+        // Only a blow that took health or armour has a part in a death that follows; with no
+        // one to blame, that death is nobody's kill.
+        if took {
+            self.attacker = attacker.map(|who| (who, weapon, now));
+        }
         if dealt.killed {
             self.dead = true;
             self.declared = true;

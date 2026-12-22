@@ -65,6 +65,7 @@ fn timing(now: Instant, check: Check) -> Timing {
             requires_spawn: false,
         },
         window: 200,
+        sight: Default::default(),
         claims: ClaimRules {
             check,
             ..ClaimRules::default()
@@ -202,7 +203,12 @@ fn a_blast_where_a_shot_of_theirs_went_is_taken() {
         };
         let strict = timing(now, Check::Refuse);
         world
-            .shot(&member(1), shot, strict.moment, (200, Default::default()))
+            .shot(
+                &member(1),
+                shot,
+                strict.moment,
+                (200, &Default::default(), Default::default()),
+            )
             .unwrap();
     };
     let strict = timing(now, Check::Refuse);

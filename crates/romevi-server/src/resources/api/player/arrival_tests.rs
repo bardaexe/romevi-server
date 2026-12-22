@@ -4,7 +4,7 @@
 //! `Player.OnConnecting` and `Arrival` as resources use them: a server's hub with its arrivals,
 //! a host whose resource holds, lets in and refuses, and what each arrival's control stream is
 //! told (`app::arrivals::Answer`).
-use super::tests::{Fixture, player, run, seen, tick, turn};
+use super::tests::{Fixture, grant, player, run, seen, tick, turn};
 use crate::app::arrivals::Answer;
 use crate::identity::arrivals::Newcomer;
 use crate::resources::api::arrival;
@@ -25,6 +25,10 @@ Player.OnConnecting(function(arrival)
     if name == 'banned' then return arrival:Refuse('Banned: cheating') end
     if name == 'cancel' then return false end
     if name == 'free' then return end
+    if name:find('^staff') then
+        local bad = pcall(arrival.IsAllowed, arrival, '')
+        return seen('staff', name, arrival:IsAdmin(), arrival:IsAllowed('queue.skip'), bad)
+    end
     if name == 'late' then
         Thread.Wait(0)
         local ok, why = pcall(arrival.Hold, arrival, 'Too late')
@@ -142,6 +146,36 @@ fn nobody_holding_lets_them_in_at_once_unheard() {
     arrival::endings(&mut host.runtime, &server.shared);
     turn(&mut host);
     assert!(seen(&mut host).is_empty());
+}
+
+#[test]
+fn the_acl_lists_tell_staff_apart_while_they_connect() {
+    let (server, _fixture, mut host) = world(4);
+    grant(&host, "add_principal identifier.account:acc7 group.admin");
+    grant(&host, "add_ace group.admin queue.skip allow");
+    // Allowed by one identifier, denied by the other: the deny wins, as for a player.
+    grant(&host, "add_ace identifier.romevi:8 queue.skip allow");
+    grant(&host, "add_ace identifier.account:acc8 queue.skip deny");
+    for (name, profile) in [("staff7", Some(7)), ("staff8", Some(8)), ("staff", None)] {
+        arrive(&server, &mut host, name, profile);
+    }
+    let staff = |name: &str, admin: bool, allowed: bool| {
+        vec![
+            json!("staff"),
+            json!(name),
+            json!(admin),
+            json!(allowed),
+            json!(false),
+        ]
+    };
+    assert_eq!(
+        seen(&mut host),
+        [
+            staff("staff7", true, true),
+            staff("staff8", false, false),
+            staff("staff", false, false),
+        ]
+    );
 }
 
 #[test]

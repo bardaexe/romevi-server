@@ -10,12 +10,14 @@
 //!   or stops the engine;
 //! - each input poll says whether the talk key is held ([`keys`]);
 //! - each frame says where everyone is and gets the sign to show ([`frame`], [`badge_shown`]);
-//! - an in-game function changes how this game plays another player ([`local`]).
+//! - an in-game function changes how this game plays another player ([`local`]);
+//! - the server's voice effects go to the engine as they come ([`receive_effects`]).
 //!
 //! The speech chain itself (noise suppression, levelling, the open microphone's gate) is
 //! [`speech`], under the GPL (each of its files names where it comes from).
 
 mod carrier;
+mod effects;
 mod report;
 mod run;
 mod scene;
@@ -33,6 +35,7 @@ use romevi_session::{PlayerId, Transform};
 use romevi_voice::state::{Sign, Voice};
 use serde_json::Value;
 
+pub(crate) use effects::receive as receive_effects;
 pub(crate) use run::start;
 pub(crate) use scene::Listener;
 
@@ -52,11 +55,12 @@ pub(crate) fn seated(lane: VoiceLane) {
     CARRIER.seated(lane);
 }
 
-/// The game left the server: nothing carries voice, and how it played that server's players
-/// is forgotten.
+/// The game left the server: nothing carries voice, and how it played that server's players and
+/// that server's effects are forgotten.
 pub(crate) fn left() {
     CARRIER.left();
     VOICE.forget_hearing();
+    VOICE.forget_effects();
 }
 
 /// One input poll: its virtual keys, whether the game is not in front (or its menu is open),

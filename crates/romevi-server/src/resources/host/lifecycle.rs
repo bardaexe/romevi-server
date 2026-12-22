@@ -49,8 +49,7 @@ impl Host {
             runtime.use_convars(Arc::clone(&shared.convars));
             runtime.use_permissions(Arc::clone(&shared.permissions));
         }
-        let db = storage::open(&database)?;
-        storage::install(&mut runtime, db, world.clone());
+        storage::install(&mut runtime, storage::open(&database)?, world.clone());
         let data = database.parent().unwrap_or(std::path::Path::new("."));
         files::install(&mut runtime, data.join(files::FOLDER));
         // Everything is installed before a resource starts: scripts see it from their first
@@ -85,8 +84,10 @@ impl Host {
             published: None,
             hashes: crate::resources::assets::hash_cache::HashCache::open(data),
             assets_published: None,
+            textures_told: Default::default(),
             listeners: BTreeMap::new(),
             in_world: std::collections::BTreeSet::new(),
+            told: Default::default(),
             book,
             entity_data,
             ui,
@@ -101,8 +102,7 @@ impl Host {
             #[cfg(test)]
             printed: Vec::new(),
         };
-        let starts = host.starts.clone();
-        let loaded = host.load(&starts);
+        let loaded = host.load(&host.starts.clone());
         host.start_loaded(loaded);
         Ok(host)
     }
@@ -136,7 +136,7 @@ impl Host {
                     self.bundles.push(bundle);
                 }
                 Err(reason) => {
-                    player::start_failed(&self.book, &name);
+                    self.stopped(&name);
                     self.failed.push((name, reason));
                 }
             }
@@ -287,7 +287,7 @@ impl Host {
                     self.bundles.push(bundle);
                 }
                 Err(why) => {
-                    player::start_failed(&self.book, &name);
+                    self.stopped(&name);
                     failures.push(format!("{name} did not start: {why}"));
                     self.failed.push((name, why));
                 }
@@ -359,7 +359,7 @@ impl Host {
         }
         if let Err(error) = self.runtime.start(&bundle.scripts) {
             let reason = romevi_script::describe_failure(name, &error);
-            player::start_failed(&self.book, name);
+            self.stopped(name);
             self.flag(name, &reason);
             anyhow::bail!("{name} did not start: {reason}");
         }
@@ -381,8 +381,10 @@ impl Host {
         self.failed.push((name.to_owned(), why.to_owned()));
     }
 
-    /// Resource `name` stopped: the peds and objects it made leave the world
-    /// (`World::resource_stopped`), and it lets go of the players it held while they connected.
+    /// Resource `name` stopped, or did not start after its scripts ran: what it took is given
+    /// back as at a stop (its interiors' sets, map parts, phone screens, pages, marks), the
+    /// peds and objects it made leave the world (`World::resource_stopped`), and it lets go of
+    /// the players it held while they connected.
     pub(super) fn stopped(&self, name: &str) {
         crate::resources::api::phone::lock(&self.phones).stopped(name);
         player::stopped(&self.book, name);

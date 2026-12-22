@@ -1,8 +1,8 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Parts of the game's own HUD taken off the screen: the cash, the bank, the stamina bar and the
-//! focus bar ([`Element`]).
+//! Parts of the game's own HUD taken off the screen: the cash, the bank, the health bar, the stamina
+//! bar and the focus bar ([`Element`]).
 //!
 //! The game's HUD manager keeps, per HUD element, a node of visibility rules. One rule of each
 //! node is an "any of" condition: the element shows while one of its conditions holds. The
@@ -77,6 +77,8 @@ pub enum Element {
     Cash,
     /// The bank balance.
     Bank,
+    /// The health bar.
+    Health,
     /// The stamina bar.
     Stamina,
     /// The focus bar (the player's special ability).
@@ -94,9 +96,10 @@ pub struct Layout {
 }
 
 impl Element {
-    pub const ALL: [Element; 4] = [
+    pub const ALL: [Element; 5] = [
         Element::Cash,
         Element::Bank,
+        Element::Health,
         Element::Stamina,
         Element::Focus,
     ];
@@ -106,6 +109,7 @@ impl Element {
         match self {
             Element::Cash => "cash",
             Element::Bank => "bank",
+            Element::Health => "health bar",
             Element::Stamina => "stamina bar",
             Element::Focus => "focus bar",
         }
@@ -116,6 +120,7 @@ impl Element {
         let (slot, rules, shown_by, conditions) = match self {
             Element::Cash => (5, 1, 0, 14),
             Element::Bank => (7, 2, 1, 13),
+            Element::Health => (62, 2, 1, 10),
             Element::Stamina => (63, 3, 2, 11),
             Element::Focus => (60, 3, 2, 9),
         };
@@ -278,6 +283,7 @@ mod tests {
         assert_eq!(change(cash, 14, State::Unknown), None);
         // Each element gives back its own count.
         assert_eq!(change(Element::Bank, 0, State::Shown), Some(13));
+        assert_eq!(change(Element::Health, 0, State::Shown), Some(10));
         assert_eq!(change(Element::Stamina, 0, State::Shown), Some(11));
         assert_eq!(change(Element::Focus, 0, State::Shown), Some(9));
     }

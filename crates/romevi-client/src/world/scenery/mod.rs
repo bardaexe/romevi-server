@@ -57,6 +57,11 @@ pub(crate) fn clear() {
     kept().give_back_all();
 }
 
+/// Whether a hide of a server is still kept (a given back one until it is gone).
+pub(crate) fn holds() -> bool {
+    !kept().hides.is_empty()
+}
+
 /// Once a frame: a few kept hides put right, for the local player at `me`.
 pub(crate) fn tick(game: &Game, me: Option<[f32; 3]>) {
     kept().step(&InGame(game), me, Instant::now());

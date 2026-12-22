@@ -95,6 +95,57 @@ impl Shown {
     }
 }
 
+/// The doors to open or shut where the server's `wanted` doors are taken up (`taken`, the doors
+/// its generation names): those the game shows otherwise (`has`), and no others.
+pub(super) fn doors_to_write(has: u8, wanted: u8, taken: u8) -> u8 {
+    (has ^ wanted) & taken & door::KNOWN
+}
+
+/// The longest a door this game was told to open or shut is reported as told before it reads
+/// so: a bound on a door's swing, not measured (in-game test QG-D1 looks at it).
+pub(super) const DOOR_SWING: Duration = Duration::from_secs(2);
+
+/// Doors this game opened or shut for the server that are still swinging: until each reads as
+/// told, or [`DOOR_SWING`] has passed, the report says what the server said, so no game sees a
+/// door go back while it moves.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct HeldDoors {
+    /// The doors held, as [`door`] bits, and what each was told (open or shut).
+    pub(super) doors: u8,
+    pub(super) told: u8,
+    /// When the latest was told.
+    pub(super) since: Option<Instant>,
+}
+
+impl HeldDoors {
+    /// Hold `doors`, told to be as `told` has them, from `now`.
+    pub(super) fn hold(&mut self, doors: u8, told: u8, now: Instant) {
+        if doors == 0 {
+            return;
+        }
+        self.told = (self.told & !doors) | (told & doors);
+        self.doors |= doors;
+        self.since = Some(now);
+    }
+
+    /// The doors to report when the game shows `read` at `now`: a held door as told; a door that
+    /// reads as told, or every door once the swing is over, is let go.
+    pub(super) fn report(&mut self, read: u8, now: Instant) -> u8 {
+        let over = self
+            .since
+            .is_none_or(|since| now.saturating_duration_since(since) >= DOOR_SWING);
+        if over {
+            *self = Self::default();
+            return read;
+        }
+        self.doors &= read ^ self.told;
+        if self.doors == 0 {
+            *self = Self::default();
+        }
+        (read & !self.doors) | (self.told & self.doors)
+    }
+}
+
 /// `flags` and `doors` in words, for the log.
 pub(crate) fn describe(flags: u16, doors: u8) -> String {
     let mut words: Vec<&str> = [

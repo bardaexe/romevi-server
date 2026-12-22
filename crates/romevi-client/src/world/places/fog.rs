@@ -219,7 +219,7 @@ pub(super) fn fog_of_war(game: &Game, done: &mut Done, revealed: bool) {
 }
 
 /// The fog of war reset: the map fogged again, places already visited included.
-fn reset_fog(game: &Game, done: &mut Done) {
+pub(super) fn reset_fog(game: &Game, done: &mut Done) {
     done.reveal = Reveal::Due;
     done.opened = false;
     tracing::info!("map: resetting the fog of war {FOG_ID:08X} (map_revealed off)");

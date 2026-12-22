@@ -17,6 +17,15 @@ pub const INSTRUCTIONS: usize = 100_000;
 /// The budget is charged this many instructions at a time; a counter below it is spent.
 const STEP: usize = 1000;
 
+/// The byte order mark a Windows editor may begin a UTF-8 file with. Lua reads it as a symbol
+/// it does not know, so it is left out of a script's text.
+const UTF8_BOM: &[u8] = &[0xEF, 0xBB, 0xBF];
+
+/// A script file's text as Lua compiles it: without a byte order mark at its start.
+pub fn script_text(source: &[u8]) -> &[u8] {
+    source.strip_prefix(UTF8_BOM).unwrap_or(source)
+}
+
 /// What a run that used its whole budget fails with. `ingame/mod.rs`, `failure.rs`,
 /// `manifest/` and `classes/exports.rs` look for these words.
 const LIMIT: &str = "resource instruction limit";
@@ -148,10 +157,10 @@ impl Sandbox {
         for name in REMOVED {
             globals.set(name, mlua::Nil)?;
         }
-        globals
-            .get::<mlua::Table>("string")?
-            .set("dump", mlua::Nil)?;
+        let string: mlua::Table = globals.get("string")?;
+        string.set("dump", mlua::Nil)?;
 
+        super::loops::install(&lua, &budget)?;
         let counter = Arc::clone(&budget);
         let spent = lua.create_function(move |_, ()| Ok(counter.load(Ordering::Relaxed) < STEP))?;
         let coroutine: mlua::Table = globals.get("coroutine")?;
@@ -297,7 +306,7 @@ impl Sandbox {
 
     /// `source` compiled as Lua text under the chunk name `chunk`; precompiled chunks fail.
     fn text_chunk(&self, source: &[u8], chunk: &str) -> mlua::Result<mlua::Function> {
-        let named = self.lua.load(source).set_name(chunk);
+        let named = self.lua.load(script_text(source)).set_name(chunk);
         named.set_mode(mlua::ChunkMode::Text).into_function()
     }
 }

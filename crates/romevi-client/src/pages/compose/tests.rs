@@ -57,8 +57,36 @@ fn a_frame_the_runtime_does_not_describe_fully_is_left_alone() {
     assert!(!drawn_lately());
 }
 
+/// The tests that count presented frames, one at a time.
+static FRAME_COUNT: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+fn described() -> Present {
+    // SAFETY: every field of `Present` may be zero (null pointers, no `keep`).
+    let mut described = unsafe { std::mem::zeroed::<Present>() };
+    described.size = std::mem::size_of::<Present>() as u32;
+    described.version = VERSION;
+    described
+}
+
+#[test]
+fn nothing_is_presented_and_no_frame_counted_with_the_drawing_layer_off() {
+    let _one = FRAME_COUNT.lock().unwrap_or_else(|e| e.into_inner());
+    crate::platform::settings::set_drawing_layer(false);
+    let frames = super::draw::frames();
+    let described = described();
+    // SAFETY: a struct of the right size and version; with the layer off nothing of it is read.
+    assert!(!unsafe { present(&described) });
+    assert_eq!(super::draw::frames(), frames, "no frame is counted");
+    assert!(
+        !crate::pages::host::start(),
+        "the pages' host is not started"
+    );
+    crate::platform::settings::set_drawing_layer(true);
+}
+
 #[test]
 fn nothing_is_drawn_while_the_join_hides_the_ui() {
+    let _one = FRAME_COUNT.lock().unwrap_or_else(|e| e.into_inner());
     crate::platform::join::set_loading(true);
     let frames = super::draw::frames();
     // SAFETY: a struct of the right size and version; hidden, nothing of it is read.

@@ -9,6 +9,8 @@ use crate::config::{Setting, Takes, Value};
 
 /// What a new account starts with when the owner sets nothing.
 const DEFAULT_START: i64 = 0;
+/// Whether the server keeps money when the owner sets nothing.
+const DEFAULT_ENABLED: bool = true;
 
 /// The settings of money.
 pub(crate) const SETTINGS: &[Setting] = &[
@@ -28,6 +30,12 @@ pub(crate) const SETTINGS: &[Setting] = &[
         FROM_GAME,
         Takes::Choice(FROM_GAME_WORDS),
         Value::Word("log"),
+        module_path!(),
+    ),
+    Setting::live(
+        "money_enabled",
+        Takes::Switch,
+        Value::Switch(DEFAULT_ENABLED),
         module_path!(),
     ),
 ];
@@ -63,13 +71,25 @@ impl FromGame {
     }
 }
 
-/// What the owner set (`set money_start_cash`, `money_start_bank`, `money_from_game`).
+/// Whether the server keeps money (`set money_enabled`): off, every balance is left as it is
+/// in the database, no change is made or heard, and the game's money HUD is off.
+fn enabled(convars: &BTreeMap<String, String>) -> bool {
+    convars
+        .get("money_enabled")
+        .and_then(|value| crate::config::switch(value))
+        .unwrap_or(DEFAULT_ENABLED)
+}
+
+/// What the owner set (`set money_start_cash`, `money_start_bank`, `money_from_game`,
+/// `money_enabled`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Settings {
     /// What an account the server sees for the first time starts with.
     pub start: Balances,
     /// Whether money the game itself hands out counts.
     pub from_game: FromGame,
+    /// Whether the server keeps money at all ([`enabled`]).
+    pub enabled: bool,
 }
 
 impl Settings {
@@ -90,6 +110,7 @@ impl Settings {
                 .get(FROM_GAME)
                 .and_then(|value| FromGame::parse(value))
                 .unwrap_or_default(),
+            enabled: enabled(convars),
         }
     }
 }

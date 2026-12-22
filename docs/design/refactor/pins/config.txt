@@ -21,6 +21,7 @@ Settings {
     ),
     blocked_names: [],
     license_key: None,
+    relay_secret: None,
     development: false,
     permissions: Permissions {
         aces: {
@@ -39,11 +40,55 @@ Settings {
             "200",
         ),
         (
+            "visibility",
+            "on",
+        ),
+        (
+            "visibility_lookahead_ms",
+            "750",
+        ),
+        (
+            "visibility_margin",
+            "3",
+        ),
+        (
+            "visibility_hold_ms",
+            "1500",
+        ),
+        (
+            "visibility_near",
+            "10",
+        ),
+        (
+            "visibility_rays",
+            "600",
+        ),
+        (
+            "hit_cover",
+            "log",
+        ),
+        (
+            "occlusion_map",
+            "occlusion.rvo",
+        ),
+        (
+            "occlusion_published",
+            "on",
+        ),
+        (
+            "visibility_cache_mb",
+            "64",
+        ),
+        (
             "population_crowd",
             "1",
         ),
         (
             "population_traffic",
+            "1",
+        ),
+        (
+            "vehicle_fuel_use",
             "1",
         ),
         (
@@ -79,6 +124,10 @@ Settings {
             "600",
         ),
         (
+            "map_object_reset_seconds",
+            "1800",
+        ),
+        (
             "routing_bucket_idle_seconds",
             "300",
         ),
@@ -89,10 +138,6 @@ Settings {
         (
             "map_revealed",
             "on",
-        ),
-        (
-            "map_idle_entry",
-            "off",
         ),
         (
             "gun_shops",
@@ -191,16 +236,16 @@ Settings {
             "on",
         ),
         (
+            "body_loot",
+            "on",
+        ),
+        (
+            "weapon_drops",
+            "on",
+        ),
+        (
             "personal_vehicles",
             "on",
-        ),
-        (
-            "body_poses",
-            "on",
-        ),
-        (
-            "body_pose_clips",
-            "off",
         ),
         (
             "phone",
@@ -213,10 +258,6 @@ Settings {
         (
             "weapon_wheel",
             "on",
-        ),
-        (
-            "character_wheel",
-            "off",
         ),
         (
             "emote_wheel",
@@ -335,15 +376,83 @@ Settings {
             "on",
         ),
         (
+            "health_hud",
+            "on",
+        ),
+        (
             "stamina",
             "on",
         ),
         (
-            "name_plates",
+            "game_hud",
             "on",
         ),
         (
+            "minimap",
+            "on",
+        ),
+        (
+            "death_filter",
+            "off",
+        ),
+        (
+            "minimap_auto_hide",
+            "off",
+        ),
+        (
+            "story_door_locks",
+            "off",
+        ),
+        (
             "combat_roll",
+            "off",
+        ),
+        (
+            "unlock_weapons",
+            "on",
+        ),
+        (
+            "unlock_weapon_attachments",
+            "on",
+        ),
+        (
+            "unlock_weapon_skins",
+            "on",
+        ),
+        (
+            "unlock_vehicle_parts",
+            "on",
+        ),
+        (
+            "unlock_vehicle_liveries",
+            "on",
+        ),
+        (
+            "unlock_vehicle_wheels",
+            "on",
+        ),
+        (
+            "unlock_vehicle_paints",
+            "on",
+        ),
+        (
+            "unlock_clothing",
+            "on",
+        ),
+        (
+            "unlock_hair",
+            "on",
+        ),
+        (
+            "unlock_makeup",
+            "on",
+        ),
+        (
+            "unlock_tattoos",
+            "on",
+        ),
+        (
+            "reduced_vehicle_damage",
             "off",
         ),
         (
@@ -411,6 +520,14 @@ Settings {
             "0",
         ),
         (
+            "money_from_game",
+            "on",
+        ),
+        (
+            "money_enabled",
+            "on",
+        ),
+        (
             "resource_entity_limit",
             "1024",
         ),
@@ -425,6 +542,14 @@ Settings {
         (
             "interaction_resource_limit",
             "256",
+        ),
+        (
+            "pause_page_limit",
+            "64",
+        ),
+        (
+            "pause_page_resource_limit",
+            "16",
         ),
         (
             "assets",
@@ -487,6 +612,7 @@ Settings {
             "off",
         ),
     ],
+    occluders: [],
 }
 listen: 127.0.0.1:46060
 listen warning: None

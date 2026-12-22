@@ -38,8 +38,19 @@ pub(crate) fn fire_hook(
     id: &str,
     args: MultiValue,
 ) -> (Said, Vec<String>) {
+    fire_hook_from(resource, (owner, id), args, None)
+}
+
+/// [`fire_hook`] for a resource's own event that resource `emitter` emitted: each handler's
+/// thread runs for it (`Resource.GetCaller`).
+fn fire_hook_from(
+    resource: &Resource,
+    (owner, id): (&str, &str),
+    args: MultiValue,
+    emitter: Option<&str>,
+) -> (Said, Vec<String>) {
     let mut errors = Vec::new();
-    match fire_in(resource, owner, id, args, &mut errors) {
+    match fire_in(resource, (owner, id), args, emitter, &mut errors) {
         Ok(said) => (said, errors),
         Err(error) => {
             errors.push(crate::failure::with_traceback(owner, id, &error));
@@ -68,9 +79,9 @@ struct Kind {
 
 pub(super) fn fire_in(
     resource: &Resource,
-    owner: &str,
-    id: &str,
+    (owner, id): (&str, &str),
     args: MultiValue,
+    emitter: Option<&str>,
     errors: &mut Vec<String>,
 ) -> mlua::Result<Said> {
     let lua = &resource.vm.lua;
@@ -111,7 +122,7 @@ pub(super) fn fire_in(
         if skipped(&entry, kind)? {
             continue;
         }
-        let ran = run_entry(resource, &primitives, &entry, args.clone(), kind)?;
+        let ran = run_entry(resource, (&primitives, &entry), args.clone(), kind, emitter)?;
         said = said.with(answer(resource, (owner, id), &entry, ran, kind, errors)?);
         // A resource's own event that a handler cancelled goes to no handler after it.
         if said.refused && kind.event {
@@ -183,16 +194,20 @@ fn answer(
 }
 
 /// Runs one handler on its own thread; a hook that may not wait runs it as if stopping. While
-/// it runs up to its first wait, `P.handling` names it, so `Event.Cancel` can cancel it.
+/// it runs up to its first wait, `P.handling` names it, so `Event.Cancel` can cancel it. A
+/// handler of a resource's own event runs for the resource that emitted it (`emitter`).
 fn run_entry(
     resource: &Resource,
-    primitives: &Table,
-    entry: &Table,
+    (primitives, entry): (&Table, &Table),
     args: MultiValue,
     kind: Kind,
+    emitter: Option<&str>,
 ) -> mlua::Result<Ran> {
     let lua = &resource.vm.lua;
     let thread = lua.create_thread(entry.get::<Function>("fn")?)?;
+    if let (true, Some(emitter)) = (kind.event, emitter) {
+        crate::classes::resource::set_caller(lua, &thread, emitter)?;
+    }
     if kind.nowait {
         primitives.set("stopping", true)?;
     } else {
@@ -274,7 +289,7 @@ impl Runtime {
 
     /// [`Runtime::fire`], and what the handlers said: for a hook where silence is no yes.
     pub fn ask(&mut self, id: &str, args: &[serde_json::Value]) -> Said {
-        self.ask_with(id, |_, lua| {
+        self.ask_with(id, None, |_, lua| {
             args.iter()
                 .map(|arg| crate::to_lua(lua, arg))
                 .collect::<mlua::Result<MultiValue>>()
@@ -287,12 +302,15 @@ impl Runtime {
         id: &str,
         args: impl FnMut(&str, &Lua) -> mlua::Result<MultiValue>,
     ) -> bool {
-        !self.ask_with(id, args).refused
+        !self.ask_with(id, None, args).refused
     }
 
+    /// What the handlers of hook `id` said; `emitter` is the resource that emitted it, for a
+    /// resource's own event.
     fn ask_with(
         &mut self,
         id: &str,
+        emitter: Option<&str>,
         mut args: impl FnMut(&str, &Lua) -> mlua::Result<MultiValue>,
     ) -> Said {
         let mut all = Said::default();
@@ -310,7 +328,7 @@ impl Runtime {
             }
             match args(&name, &resource.vm.lua) {
                 Ok(values) => {
-                    let (said, mut failed) = fire_hook(resource, &name, id, values);
+                    let (said, mut failed) = fire_hook_from(resource, (&name, id), values, emitter);
                     all = all.with(said);
                     errors.append(&mut failed);
                     // A cancelled event reaches no resource after this one.
@@ -341,7 +359,7 @@ impl Runtime {
         }
         for (origin, origin_lua, event, args) in queued {
             let alive = self.exports.alive(&origin);
-            self.fire_with(&format!("event {event}"), |target, lua| {
+            self.ask_with(&format!("event {event}"), Some(&origin), |target, lua| {
                 let n: usize = args.get("n")?;
                 let values = (1..=n)
                     .map(|index| args.raw_get::<Value>(index))
@@ -356,6 +374,7 @@ impl Runtime {
                     origin: &origin_lua,
                     target: lua,
                     alive,
+                    names: (&origin, target),
                 }
                 .values(values)
             });

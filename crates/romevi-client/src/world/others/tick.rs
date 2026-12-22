@@ -220,7 +220,7 @@ fn show(
         act_and_follow(
             game,
             stand_in,
-            (&name, guid),
+            (id, &name, guid),
             &ped,
             pose,
             (copies, round),
@@ -239,11 +239,11 @@ fn held_still(stand_in: &mut StandIn, told: &'static str) {
 }
 
 /// A live stand-in out of any shared vehicle: what it acts out of its player's flags, then moved
-/// after its player unless the game has it limp.
+/// after its player unless the game has it limp or what it is fastened to carries it.
 fn act_and_follow(
     game: &Game,
     stand_in: &mut StandIn,
-    (name, guid): (&str, u128),
+    (id, name, guid): (PlayerId, &str, u128),
     ped: &Value,
     pose: &Transform,
     (copies, round): (&[(u128, [f32; 3])], &mut Round),
@@ -263,6 +263,9 @@ fn act_and_follow(
         && game.bool(native!("IS_PED_RAGDOLL"), std::slice::from_ref(ped))
     {
         held_still(stand_in, "lie limp");
+    } else if registry::fastened(id) {
+        // Fastened here ([`super::fastened`]): what it is attached to carries it.
+        held_still(stand_in, "ride fastened");
     } else {
         follow(game, stand_in, ped, pose, copies, &mut round.starts, held);
     }

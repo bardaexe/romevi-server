@@ -48,6 +48,9 @@ struct Registry {
     kept: Vec<u128>,
     /// The streets say the player's routing bucket has no population: the game spawns none.
     streets_empty: bool,
+    /// The other players whose stand-ins resources fastened to something here: the attachment
+    /// moves them, not their samples.
+    fastened: Vec<u64>,
 }
 
 static REGISTRY: Mutex<Registry> = Mutex::new(Registry::new());
@@ -62,6 +65,7 @@ impl Registry {
             riders: BTreeMap::new(),
             kept: Vec::new(),
             streets_empty: false,
+            fastened: Vec::new(),
         }
     }
 }
@@ -185,7 +189,28 @@ pub(crate) fn write_streets_empty(empty: bool) {
     write(|registry| registry.streets_empty = empty);
 }
 
+/// The fastenings' entries: the players whose stand-ins are attached here (`world/others/fastened`).
+pub(crate) fn write_fastened(players: Vec<u64>) {
+    write(|registry| registry.fastened = players);
+}
+
+/// Whether `player`'s stand-in is attached to something here: it is not moved after its samples.
+pub(crate) fn fastened(player: PlayerId) -> bool {
+    read(false, |registry| registry.fastened.contains(&player.get()))
+}
+
 /// This game's entity for a shared vehicle, if it has its copy.
+/// Whether the registry lists any entity of a server: a copy, a stand-in or a kept car.
+pub(crate) fn any() -> bool {
+    REGISTRY.lock().is_ok_and(|registry| {
+        !registry.vehicles.is_empty()
+            || !registry.peds.is_empty()
+            || !registry.objects.is_empty()
+            || !registry.stand_ins.is_empty()
+            || !registry.kept.is_empty()
+    })
+}
+
 pub(crate) fn vehicle(id: EntityId) -> Option<u128> {
     read(None, |registry| live(&registry.vehicles, &id))
 }
@@ -202,7 +227,8 @@ pub(crate) fn vehicle_of(guid: u128) -> Option<EntityId> {
 }
 
 /// Every vehicle copy this game has: the shared vehicle, this game's entity, and whether this
-/// game simulates it.
+/// game simulates it. Test-only: the reference the copies are checked against.
+#[cfg(test)]
 pub(crate) fn vehicles() -> Vec<(EntityId, u128, bool)> {
     read(Vec::new(), |registry| made(&registry.vehicles))
 }
@@ -287,7 +313,7 @@ pub(crate) fn shared_local(id: romevi_session::entity::EntityId) -> Option<u128>
 
 /// This player's id on the server, while online.
 fn me() -> Option<romevi_session::PlayerId> {
-    match crate::platform::session::session()?.status() {
+    match crate::platform::session::current()?.status() {
         crate::platform::session::Status::Online { player } => {
             Some(romevi_session::PlayerId::new(player))
         }
@@ -400,6 +426,7 @@ mod tests {
             riders: BTreeMap::new(),
             kept: vec![0x50, 0x51],
             streets_empty: false,
+            fastened: Vec::new(),
         }
     }
 

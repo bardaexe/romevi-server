@@ -158,6 +158,13 @@ pub fn fault_checked(
     fault: crate::guard::Fault,
 ) -> Refused {
     let held = crate::lock::after_fault(image, before);
+    if let Some(crash) = crate::crashes::at(image.base, fault.at) {
+        tracing::error!(
+            "the fault is a known crash of the game, {}: {} (docs/framework/CRASHES.md)",
+            crash.id,
+            crash.what
+        );
+    }
     if let Some(handler) = ON_FAULT.get() {
         handler(id, fault, held);
     }

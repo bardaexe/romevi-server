@@ -35,6 +35,8 @@ base64.workspace = true
 # Photos of the frame for the server, as PNG files (pages/photo.rs).
 png.workspace = true
 hex.workspace = true
+# Names of the texture store files built from streamed textures (assets/textures).
+blake3 = { version = "1", features = ["pure"] }
 thiserror.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
@@ -57,6 +59,8 @@ windows = { workspace = true, features = [
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_WindowsAndMessaging",
     "Win32_System_LibraryLoader",
+    # The Scaleform probe's memory report: the process's private bytes (gfx/probe/memory.rs).
+    "Win32_System_ProcessStatus",
     "Win32_System_SystemInformation",
     # The threads that carry the pages' words run above normal (pages/host/process.rs).
     "Win32_System_Threading",

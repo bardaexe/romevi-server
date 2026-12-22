@@ -1,0 +1,66 @@
+# Examples of the entries pausemenu.api.toml describes, keyed by id: `ref:class/<Class>`,
+# `ref:function/<Class>.<Name>`, `ref:method/<Class>:<Name>`, `ref:property/<Class>.<Name>`,
+# `ref:hook/<Class>.<Name>` (`@ingame` after an in-game entry's id). Each is one table of a
+# `title` and the `lua` of a server script (and for a page example the page's JavaScript,
+# `page`), written as the examples brief says (section 10 of the scripting API's spec):
+#
+#     [["ref:function/Thread.Wait"]]
+#     title = "Print a line every second"
+#     lua = '''
+#     ...the server script...
+#     '''
+#
+# `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+
+[["ref:class/PauseMenu"]]
+title = "Give the game's store entry other words with a command"
+lua = '''
+Command.Register('renamestore', function()
+    PauseMenu.SetGameEntry('store', { label = 'Shop' })
+end)
+'''
+
+[["ref:function/PauseMenu.GetGameEntries"]]
+title = "Print which entries of the game can be changed"
+lua = '''
+for _, name in ipairs(PauseMenu.GetGameEntries()) do
+    print(name)
+end
+'''
+
+[["ref:function/PauseMenu.SetGameEntry"]]
+title = "Give the game's store entry other words"
+lua = '''
+local changed, why = PauseMenu.SetGameEntry('store', { label = 'Shop' })
+if not changed then
+    print('The store entry stays as it is:', why)
+end
+'''
+
+[["ref:function/PauseMenu.GetGameEntry"]]
+title = "Print the words the game's store entry was given"
+lua = '''
+PauseMenu.SetGameEntry('store', { label = 'Shop' })
+local entry = PauseMenu.GetGameEntry('store')
+print(entry.label)
+'''
+
+[["ref:function/PauseMenu.ResetGameEntries"]]
+title = "Give the store entry back with a command"
+lua = '''
+PauseMenu.SetGameEntry('store', { label = 'Shop' })
+
+Command.Register('storeback', function()
+    print(PauseMenu.ResetGameEntries())
+end)
+'''
+
+[["ref:function/PauseMenu.GetSupport"]]
+title = "Print whether a player's game can show pages"
+lua = '''
+Command.Register('canpages', function(player)
+    if not player then return end
+    print(PauseMenu.GetSupport(player).pages)
+end)
+'''

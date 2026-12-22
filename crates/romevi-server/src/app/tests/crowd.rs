@@ -26,6 +26,7 @@ use romevi_session::{Action, Deltas, Gait, Motion, Player, PlayerId, Transform, 
 use crate::world::entities::Lifetimes;
 use crate::world::motion::IdlePose;
 use crate::world::roster::Seat;
+use crate::world::sight::Settings;
 use crate::world::views::Viewer;
 use crate::world::{Moment, World};
 
@@ -211,13 +212,8 @@ fn crowd(players: usize, crowd: Crowd, held_back: bool) -> Row {
                 // As before: every view shows each player's newest pose.
                 world.seats.get_mut(&game.id).unwrap().idle = IdlePose::default();
             }
-            let view = synced.view;
-            let answer = game.viewer.view_of(
-                view.at,
-                (&view.others, &view.candidates),
-                view.header,
-                sync.ack,
-            );
+            let mut view = synced.view;
+            let answer = view.view(&mut game.viewer, &Settings::default(), sync.ack);
             let update = game.deltas.view(&answer).unwrap();
             let mut datagrams = datagram::Answer::default();
             datagrams

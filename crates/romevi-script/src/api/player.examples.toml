@@ -285,6 +285,12 @@ Command.Register('out', function(player)
     if not player then return end
     player:LeaveVehicle()
 end)
+
+Command.Register('bail', function(player)
+    if not player then return end
+    -- Out at once, the car going on without them.
+    player:LeaveVehicle({ jump = true })
+end)
 '''
 
 [["ref:method/Player:GetHealth"]]
@@ -523,6 +529,102 @@ Command.Register('burn', function(player)
 end)
 '''
 
+[["ref:method/Player:SetInvincible"]]
+title = "A safe zone where nobody can be hurt"
+lua = '''
+local zone = Area.CreateSphere(Vector3(-1000.0, -2700.0, 20.0), 80.0)
+
+Area.OnEntered(function(area, player)
+    if area == zone then player:SetInvincible(true) end
+end)
+
+Area.OnLeft(function(area, player)
+    if area == zone then player:SetInvincible(false) end
+end)
+'''
+
+[["ref:method/Player:IsInvincible"]]
+title = "Tell an admin whether a player is invincible"
+lua = '''
+Command.Register('godcheck', function(admin, args)
+    local target = Player.Get(args[1])
+    if not target then return end
+    local state = target:IsInvincible() and 'invincible' or 'not invincible'
+    print(target.Name .. ' is ' .. state)
+end, { params = { { name = 'id', type = 'integer' } }, restricted = true })
+'''
+
+[["ref:method/Player:SetFrozen"]]
+title = "An admin freezes a player, and lets them go"
+lua = '''
+Command.Register('freeze', function(admin, args)
+    local target = Player.Get(args[1])
+    if not target then return end
+    local ok, why = target:SetFrozen(not target:IsFrozen())
+    if not ok then print('Could not freeze: ' .. why) end
+end, { params = { { name = 'id', type = 'integer' } }, restricted = true })
+'''
+
+[["ref:method/Player:IsFrozen"]]
+title = "Hold a player for a five-second countdown before a race"
+lua = '''
+Command.Register('countdown', function(player)
+    if not player or player:IsFrozen() then return end
+    player:SetFrozen(true)
+    Thread.Create(function()
+        Thread.Wait(5000)
+        player:SetFrozen(false)
+    end)
+end)
+'''
+
+[["ref:method/Player:AttachTo"]]
+title = "Escort a player: they walk half a metre in front of you"
+lua = '''
+Command.Register('escort', function(player, args)
+    local target = Player.Get(args[1])
+    if not player or not target then return end
+    local ok, why = target:AttachTo(player, { offset = Vector3(0.0, 0.5, 0.0) })
+    if not ok then print('Could not escort: ' .. why) end
+end, { params = { { name = 'id', type = 'integer' } }, restricted = true })
+'''
+
+[["ref:method/Player:Detach"]]
+title = "Let go of whoever you are escorting"
+lua = '''
+Command.Register('release', function(player)
+    if not player then return end
+    for _, escorted in ipairs(player:GetAttached()) do
+        escorted:Detach()
+    end
+end)
+'''
+
+[["ref:method/Player:GetAttachedTo"]]
+title = "Tell a player what they are fastened to"
+lua = '''
+Command.Register('fastened', function(player)
+    if not player then return end
+    local target, options = player:GetAttachedTo()
+    if not target then
+        print(player.Name .. ' is free')
+    elseif Player.Is(target) then
+        print(player.Name .. ' is fastened to ' .. target.Name .. ' at bone ' .. tostring(options.bone))
+    else
+        print(player.Name .. ' is fastened to entity ' .. target.Id)
+    end
+end)
+'''
+
+[["ref:method/Player:GetAttached"]]
+title = "Count the players someone carries"
+lua = '''
+Command.Register('carrying', function(player)
+    if not player then return end
+    print(player.Name .. ' carries ' .. #player:GetAttached() .. ' players')
+end)
+'''
+
 [["ref:method/Player:SetGameSystem"]]
 title = "No phone and no weapon wheel until the player spawns"
 lua = '''
@@ -609,6 +711,18 @@ Player.OnDied(function(player, death)
     Timer.After(5000, function()
         player:Spawn(Vector3(-990.0, -2700.0, 20.0), 90.0)
     end)
+end)
+'''
+
+[["ref:hook/Player.OnDetached"]]
+title = "Say why an escorted player was let go"
+lua = '''
+Player.OnDetached(function(player, target, reason)
+    if reason == 'target-died' then
+        print(player.Name .. ' is free: their escort is down')
+    elseif reason == 'target-gone' then
+        print(player.Name .. ' is free: their escort is gone')
+    end
 end)
 '''
 

@@ -5,20 +5,16 @@
 //! (`player:GiveWeapon(weapon, { attachments = ... })`, `player:SetWeaponAttachments`; their Lua
 //! is `romevi-script`'s `api/player.lua`).
 //!
-//! The server keeps them with the weapon ([`super::Kit`]) and tells every game in the world
-//! (`Order::WeaponAttachments`): each puts them on that player's weapon object, the player's own
-//! and their stand-in elsewhere, and again whenever it finds one missing. A game that enters the
-//! world is sent every player's; a player's own are told again after each spawn. Taking the
-//! weapon, or the player leaving, tells every game the list is empty.
+//! The server keeps them with the weapon ([`super::Kit`]) and tells the games that show the
+//! player (`Order::WeaponAttachments`): each puts them on that player's weapon object, the
+//! player's own and their stand-in elsewhere, and again whenever it finds one missing. A game
+//! hears a player's as they come into its view; a player's own are told again after each spawn.
+//! Taking the weapon, or the player leaving, tells those games the list is empty.
 use super::{Book, Kit, Players, book, player_id};
 use romevi_script::mlua;
 use romevi_session::order::{Order, WeaponAttachments};
 use romevi_session::weapon_attachments;
 use std::sync::Arc;
-
-/// The most players one order carries: 40 attachments are under 500 bytes of text, so an order
-/// stays well under a packet's limit.
-pub(super) const ATTACHMENTS_PER_ORDER: usize = 64;
 
 fn order(players: Vec<(u64, u32, Vec<u32>)>) -> Order {
     Order::WeaponAttachments(WeaponAttachments { players })
@@ -78,8 +74,8 @@ impl Book {
             .unwrap_or_default()
     }
 
-    /// Player `player` spawned: every game hears their attachments again, and their game is
-    /// sent everyone's.
+    /// Player `player` spawned: the games that show them hear their attachments again. Their
+    /// game hears the others' as they come into its view (`resources::host::scope`).
     pub(super) fn show_attachments(&mut self, player: u64) {
         if let Some(kit) = self
             .kits
@@ -88,9 +84,6 @@ impl Book {
         {
             let told = order(vec![entry(player, kit)]);
             self.tell_all(&told);
-        }
-        for told in self.attachment_orders() {
-            self.order(player, told);
         }
     }
 
@@ -106,19 +99,14 @@ impl Book {
             self.tell_all(&told);
         }
     }
+}
 
-    /// Every player's attachments, as few orders as fit.
-    fn attachment_orders(&self) -> Vec<Order> {
-        let all: Vec<(u64, u32, Vec<u32>)> = self
-            .kits
-            .iter()
-            .filter(|(_, kit)| !kit.attachments.is_empty())
-            .map(|(player, kit)| entry(*player, kit))
-            .collect();
-        all.chunks(ATTACHMENTS_PER_ORDER)
-            .map(|chunk| order(chunk.to_vec()))
-            .collect()
-    }
+/// What a game that comes to show player `player` is told of their weapon's attachments: the
+/// list as it is now, empty for none (the game may keep one it was told before).
+pub(in crate::resources) fn attachments_of(players: &Players, player: u64) -> Order {
+    let book = book(players);
+    let kit = book.kits.get(&player).cloned().unwrap_or_default();
+    order(vec![entry(player, &kit)])
 }
 
 /// Integers from a script, as 32-bit attachment hashes (the Lua side hashed the names).

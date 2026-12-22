@@ -82,3 +82,27 @@ Fight:Function('SetFriendlyFire', function(enabled)
     api.Arg('Fight.SetFriendlyFire', 1, enabled, 'boolean', 'enabled')
     return send('Fight.SetFriendlyFire', { rule = 'friendly_fire', enabled = enabled })
 end)
+
+-- How far a weapon's shots are heard: the server's own range unless a resource set it.
+local SHOT_RANGE = 250
+-- The farthest a resource may make a weapon's shots heard.
+local MAX_LOUDNESS = 1000
+
+Fight:Function('SetWeaponLoudness', function(weapon, metres)
+    weapon = api.WeaponHash('Fight.SetWeaponLoudness', 1, weapon)
+    if metres ~= nil then
+        api.Arg('Fight.SetWeaponLoudness', 2, metres, 'number', 'metres')
+        if metres ~= metres or metres < 0 or metres > MAX_LOUDNESS then
+            api.Fail('Fight.SetWeaponLoudness: argument 2 (metres) must be 0 to %d, or nil', MAX_LOUDNESS)
+        end
+        metres = metres + 0.0
+    end
+    if not P.setWeaponLoudness then return false end
+    return P.setWeaponLoudness(weapon, metres)
+end)
+
+Fight:Function('GetWeaponLoudness', function(weapon)
+    weapon = api.WeaponHash('Fight.GetWeaponLoudness', 1, weapon)
+    if not P.weaponLoudness then return SHOT_RANGE end
+    return P.weaponLoudness(weapon)
+end)

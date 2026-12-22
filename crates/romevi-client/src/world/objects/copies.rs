@@ -47,6 +47,9 @@ pub(super) struct Copy {
     pub(super) applied: Option<ObjectDetail>,
     /// A door: open past [`OPENED`] when last looked at.
     pub(super) open: bool,
+    /// A door the server locks: the game's door (`_SET_DOOR_LOCK_STATE`'s first argument), so
+    /// the pass that opens the story's doors leaves it locked (`crate::world::systems`).
+    pub(super) locked_door: Option<u64>,
 }
 
 #[derive(Default)]
@@ -61,6 +64,18 @@ pub(super) struct Objects {
 }
 
 pub(super) static OBJECTS: LazyLock<Mutex<Objects>> = LazyLock::new(Mutex::default);
+
+/// The doors the server locks now, as the game names them.
+pub(crate) fn locked_doors() -> Vec<u64> {
+    let Ok(objects) = OBJECTS.lock() else {
+        return Vec::new();
+    };
+    objects
+        .copies
+        .values()
+        .filter_map(|copy| copy.locked_door)
+        .collect()
+}
 
 /// This feature's entries in the registry: the copies that are made, with their objects.
 pub(super) fn publish(objects: &Objects) {
@@ -140,13 +155,13 @@ pub(super) fn made(game: &Game, guid: u128, position: [f32; 3], heading: f32) {
 pub(super) fn apply(
     game: &Game,
     id: EntityId,
-    copy: &Copy,
+    copy: &mut Copy,
     model: u64,
     position: [f32; 3],
     detail: &ObjectDetail,
 ) -> bool {
-    let before = copy.applied.as_ref();
-    let changed = |flag: u8| before.is_none_or(|b| (b.flags ^ detail.flags) & flag != 0);
+    let before = copy.applied.as_ref().map(|before| before.flags);
+    let changed = |flag: u8| before.is_none_or(|flags| (flags ^ detail.flags) & flag != 0);
     match copy.body {
         Body::Door => {
             if changed(object_flag::LOCKED) {
@@ -154,6 +169,7 @@ pub(super) fn apply(
                     return false;
                 };
                 let locked = detail.flags & object_flag::LOCKED != 0;
+                copy.locked_door = door.as_i64().filter(|_| locked).map(|door| door as u64);
                 game.run(
                     native!("_SET_DOOR_LOCK_STATE"),
                     &[door, json!(i32::from(locked))],

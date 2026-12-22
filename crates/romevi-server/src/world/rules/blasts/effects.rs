@@ -103,7 +103,7 @@ impl<L: Sight> World<L> {
                 timing.moment.now,
             );
         }
-        for (victim, points) in self.explosion_victims(boom, &kind, timing) {
+        for (victim, points) in self.reached(boom, &kind, timing) {
             self.blast_harm(
                 decisions,
                 victim,
@@ -115,9 +115,30 @@ impl<L: Sight> World<L> {
         }
     }
 
-    /// The players an explosion hurts, and by how many points: each player alive in the world
-    /// of its bucket, where the claimer saw them (within the rewind window).
-    fn explosion_victims(&self, boom: &Boom, kind: &Kind, timing: Timing) -> Vec<(PlayerId, f32)> {
+    /// The players an explosion hurts, and by how many points: those near it that no occluder
+    /// box shields from its centre (`World::blast_reaches`; on doubt it reaches). The shielded
+    /// are counted for the console's `visibility`.
+    fn reached(&mut self, boom: &Boom, kind: &Kind, timing: Timing) -> Vec<(PlayerId, f32)> {
+        let near = self.explosion_victims(boom, kind, timing);
+        let count = near.len();
+        let reached: Vec<(PlayerId, f32)> = near
+            .into_iter()
+            .filter(|(_, then, _)| self.blast_reaches((boom.at, boom.bucket), *then, &timing.sight))
+            .map(|(victim, _, points)| (victim, points))
+            .collect();
+        self.sight.counts.shielded += (count - reached.len()) as u64;
+        reached
+    }
+
+    /// The players an explosion hurts unless cover stands between, where they were and by how
+    /// many points: each player alive in the world of its bucket, where the claimer saw them
+    /// (within the rewind window).
+    fn explosion_victims(
+        &self,
+        boom: &Boom,
+        kind: &Kind,
+        timing: Timing,
+    ) -> Vec<(PlayerId, [f32; 3], f32)> {
         let when = fights::rewound(boom.seen, timing.moment.clock, timing.window);
         self.seats
             .iter()
@@ -127,7 +148,7 @@ impl<L: Sight> World<L> {
                 let now = self.blast_place(*id, timing.moment.requires_spawn)?;
                 let then = seat.standing.history.at(when).unwrap_or(now);
                 let points = kind.points(distance(then, boom.at), boom.scale);
-                (points > 0.0).then_some((*id, points))
+                (points > 0.0).then_some((*id, then, points))
             })
             .collect()
     }
@@ -155,7 +176,7 @@ impl<L: Sight> World<L> {
         if self.blast_place(victim, requires_spawn).is_none() {
             return;
         }
-        if self.blast_spared(victim, attacker) {
+        if self.blast_spared(victim, attacker) || self.player_invincible(victim) {
             return;
         }
         if self

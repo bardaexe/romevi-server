@@ -12,12 +12,6 @@ exempt = [
 ]
 
 [[exception]]
-path = "crates/romevi-client/src/frame/schedule.rs"
-what = "fn tick"
-size = 72
-reason = "the per-frame order, in one place and pinned (docs/design/refactor/pins/frame.txt)"
-
-[[exception]]
 path = "crates/romevi-client/src/world/places/holds.rs"
 what = "fn holds"
 size = 130

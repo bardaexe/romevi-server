@@ -14,8 +14,9 @@ use std::sync::{Arc, Weak};
 /// `P.changeMoney(account, change, purse, amount, second, player)` (`change` `'set'`, `'add'`,
 /// `'remove'` of `purse`, `'deposit'`, `'withdraw'`, or `'both'` to `amount` and `second`;
 /// `player` when the account is a player's, which starts at the start amounts): `true`, or
-/// `false` and a reason. A reason `'storage'` is the database failing. Only with the server's
-/// world.
+/// `false` and a reason. A reason `'storage'` is the database failing, `'unsupported'` the
+/// server keeping no money (`set money_enabled off`: no balance is read or changed), which
+/// `P.moneyEnabled()` tells. Only with the server's world.
 pub(super) fn money(
     lua: &mlua::Lua,
     primitives: &mlua::Table,
@@ -24,6 +25,15 @@ pub(super) fn money(
     let Some(world) = world else {
         return Ok(());
     };
+    let hub = world.clone();
+    primitives.set(
+        "moneyEnabled",
+        lua.create_function(move |_, ()| {
+            Ok(hub
+                .upgrade()
+                .is_some_and(|shared| shared.money_settings().enabled))
+        })?,
+    )?;
     let hub = world.clone();
     primitives.set(
         "money",
@@ -57,12 +67,16 @@ pub(super) fn money(
     change_money(lua, primitives, world)
 }
 
-/// The server and the account's key, or the reason there are none.
+/// The server and the account's key, or the reason there are none (`unsupported` while the
+/// server keeps no money).
 fn money_account(
     hub: &Weak<crate::app::Hub>,
     account: &str,
 ) -> Result<(Arc<crate::app::Hub>, String), &'static str> {
     let shared = hub.upgrade().ok_or("gone")?;
+    if !shared.money_settings().enabled {
+        return Err(crate::world::money::Refusal::Unsupported.word());
+    }
     let key = crate::world::money::account_key(account)
         .ok_or("gone")?
         .to_owned();

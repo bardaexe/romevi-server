@@ -70,6 +70,19 @@ Arrival:Method('GetIdentifiers', function(self)
     return list
 end)
 
+-- What the server's ACE lists say of them, by their identifiers (they have no player id yet):
+-- the same answers `player:IsAdmin` and `player:IsAllowed` give once they are in.
+Arrival:Method('IsAdmin', function(self)
+    return P.identifiersAdmin(api.Data(self).identifiers) == true
+end)
+
+Arrival:Method('IsAllowed', function(self, object)
+    api.Arg('arrival:IsAllowed', 1, object, 'string', 'object')
+    local allowed, why = P.identifiersAllowed(api.Data(self).identifiers, object)
+    if allowed == nil then api.Fail('arrival:IsAllowed: %s', why) end
+    return allowed
+end)
+
 Arrival:Method('IsWaiting', function(self)
     return P.arrivalWaiting ~= nil and P.arrivalWaiting(id(self)) == true
 end)

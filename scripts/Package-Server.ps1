@@ -9,7 +9,8 @@ Packages a built dedicated server: a folder, and a zip of it beside the folder.
 Run after a release build of romevi-server (on Windows `cargo build --release`, for Linux the
 musl build, for example from scripts/Build-Linux.ps1). The package holds:
 
-- the program, the starter server.cfg.example and permissions.cfg.example;
+- the program, the relay an owner can host (romevi-relay), and the starter server.cfg.example,
+  permissions.cfg.example and relay.cfg.example;
 - LICENSE, NOTICE.md, ADDITIONAL-TERMS.md, the LICENSES folder and THIRD-PARTY-LICENSES.txt (made
   by cargo-about from Cargo.lock);
 - docs/HOSTING.md as README.md (the rest of the documentation lives on the docs site);
@@ -53,13 +54,18 @@ $platformName = $Platform.ToLowerInvariant()
 
 if ($Platform -eq 'Windows') {
     $program = Join-Path $repository 'target/release/romevi-server.exe'
+    $relay = Join-Path $repository 'target/release/romevi-relay.exe'
     $target = 'x86_64-pc-windows-msvc'
 } else {
     $program = Join-Path $repository 'target/x86_64-unknown-linux-musl/release/romevi-server'
+    $relay = Join-Path $repository 'target/x86_64-unknown-linux-musl/release/romevi-relay'
     $target = 'x86_64-unknown-linux-musl'
 }
 if (-not [System.IO.File]::Exists($program)) {
     throw "Build the $Platform server first."
+}
+if (-not [System.IO.File]::Exists($relay)) {
+    throw "Build the $Platform relay (romevi-relay) first."
 }
 
 if (-not $OutputDirectory) {
@@ -94,9 +100,10 @@ function Get-FilesBelow([string]$Folder) {
         Sort-Object -CaseSensitive
 }
 
-# The program, the starters and the license texts.
+# The programs, the starters and the license texts.
 Copy-PackageFile $program (Join-Path $package ([System.IO.Path]::GetFileName($program)))
-foreach ($name in 'server.cfg.example', 'permissions.cfg.example', 'LICENSE', 'NOTICE.md', 'ADDITIONAL-TERMS.md') {
+Copy-PackageFile $relay (Join-Path $package ([System.IO.Path]::GetFileName($relay)))
+foreach ($name in 'server.cfg.example', 'permissions.cfg.example', 'relay.cfg.example', 'LICENSE', 'NOTICE.md', 'ADDITIONAL-TERMS.md') {
     Copy-PackageFile (Join-Path $repository $name) (Join-Path $package $name)
 }
 $licenses = Join-Path $repository 'LICENSES'
@@ -171,7 +178,8 @@ if ([System.IO.Directory]::Exists($resources)) {
 # wins.
 $examples = Join-Path $repository 'examples/resources'
 if ([System.IO.Directory]::Exists($examples)) {
-    $allowed = '.lua', '.md', '.html', '.css', '.js', '.json', '.png', '.jpg', '.svg', '.woff2'
+    $allowed = '.lua', '.md', '.html', '.css', '.js', '.json', '.png', '.jpg', '.svg', '.woff2',
+        '.dds', '.pluto'
     foreach ($file in Get-FilesBelow $examples) {
         $relative = Get-RelativePath $examples $file
         # A .keep file only holds an empty folder in git, such as a resource's stream/ folder

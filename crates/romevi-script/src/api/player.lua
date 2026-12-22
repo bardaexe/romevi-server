@@ -347,11 +347,18 @@ Player:Method('PutInVehicle', function(self, vehicle, number)
     return api.Answer(where, P.putPlayerIn(id, vehicle.Id, number))
 end)
 
-Player:Method('LeaveVehicle', function(self)
-    vehicles('player:LeaveVehicle')
+Player:Method('LeaveVehicle', function(self, options)
+    local where = 'player:LeaveVehicle'
+    api.Arg(where, 1, options, 'table?', 'options')
+    local jump = false
+    for name, given in pairs(options or {}) do
+        if name ~= 'jump' then api.Unknown('A leave option', name, { 'jump' }) end
+        jump = api.Arg(where, 1, given, 'boolean', 'jump')
+    end
+    vehicles(where)
     local id, found = now(self)
     if not found then return false end
-    return P.takePlayerOut(id)
+    return P.takePlayerOut(id, jump)
 end)
 
 -- Health, armour and weapon ----------------------------------------------------------------------
@@ -484,7 +491,9 @@ end)
 -- Money ------------------------------------------------------------------------------------------
 -- The server's own, per portal account: P.money(account) an account's cash and bank (nil when
 -- the server never saw it), P.playerMoney(account) a player's (the start amounts the first time),
--- P.changeMoney(account, change, purse, amount, second, player) true, or false and a reason.
+-- P.changeMoney(account, change, purse, amount, second, player) true, or false and a reason;
+-- P.moneyEnabled() false while the server keeps no money (`set money_enabled off`): every
+-- change answers 'unsupported', the balances read as none.
 -- Without them (the runtime's own tests) there is no money, and asking for it raises.
 
 local MAX_MONEY = 2147483647
@@ -493,6 +502,11 @@ local function bank(where)
     if not (P.money and P.playerMoney and P.changeMoney) then
         api.Fail('%s: this server keeps no money', where)
     end
+end
+
+-- Whether the server keeps money now (`set money_enabled`).
+local function kept()
+    return P.moneyEnabled == nil or P.moneyEnabled()
 end
 
 -- A reason that is the database failing raises; any other is the answer.
@@ -533,6 +547,7 @@ end
 local function change(where, self, kind, purse, value)
     bank(where)
     local amount = whole(where, 1, value)
+    if not kept() then return false, 'unsupported' end
     local _, found = now(self)
     if not found then return false, 'gone' end
     if not found.account then return false, 'no-account' end
@@ -584,6 +599,7 @@ Player:Function('SetMoney', function(of, cash, money)
     local key = account(where, 1, of)
     local first, second = whole(where, 2, cash, 'cash'), whole(where, 3, money, 'bank')
     bank(where)
+    if not kept() then return false, 'unsupported' end
     if first == nil or second == nil then return false, 'invalid' end
     return answer(where, P.changeMoney(key, 'both', nil, first, second, false))
 end)
@@ -869,6 +885,117 @@ Player:Method('SetOnFire', function(self, owner)
     return out('player:SetOnFire', P.blastOrder({ blast = 'ignite', at = { 0, 0, 0 }, owner = blamed, player = id }))
 end)
 
+-- Invincible and frozen: one value per player that the server keeps with the seat and their game
+-- applies (P.setPlayerCondition(id, word, on), P.playerCondition(id, word); words 'invincible'
+-- and 'frozen'). Without the server's primitives a player reads as neither and is gone.
+local function setCondition(where, self, word, on)
+    api.Arg(where, 1, on, 'boolean', 'on')
+    local id, found = now(self)
+    if not found or not P.setPlayerCondition then return false, 'gone' end
+    return P.setPlayerCondition(id, word, on)
+end
+
+local function condition(self, word)
+    local id, found = now(self)
+    return found ~= nil and P.playerCondition ~= nil and P.playerCondition(id, word) == true
+end
+
+Player:Method('SetInvincible', function(self, on)
+    return setCondition('player:SetInvincible', self, 'invincible', on)
+end)
+
+Player:Method('IsInvincible', function(self) return condition(self, 'invincible') end)
+
+Player:Method('SetFrozen', function(self, on)
+    return setCondition('player:SetFrozen', self, 'frozen', on)
+end)
+
+Player:Method('IsFrozen', function(self) return condition(self, 'frozen') end)
+
+-- Attaching: the server keeps who is fastened to what and tells every game
+-- (P.attachPlayer(id, target, bone, ox, oy, oz, rx, ry, rz, collision) -> ok, why;
+-- P.detachPlayer(id) -> boolean; P.playerAttachedTo(id) -> target, bone, ox, oy, oz, rx, ry, rz,
+-- collision; P.playersAttachedTo(target) -> ids). A bone's name is sent as its hash (Hash.Of).
+local MAX_BONE = 0xFFFFFFFF
+
+local function attachTarget(where, value)
+    if api.Is(value, 'Player') then return value.Id end
+    if api.Is(value, 'Entity') then return api.Data(value).id end
+    if type(value) == 'table' then
+        api.Fail('%s: argument 1 (target) must be a Player, a Ped, a Vehicle or an Object, or its id', where)
+    end
+    return api.Arg(where, 1, value, 'integer', 'target')
+end
+
+local function bone(where, value)
+    if value == nil then return 0 end
+    if type(value) == 'string' then
+        if value == '' then api.Fail('%s: options.bone must not be empty', where) end
+        return P.hashOf(value)
+    end
+    if mathtype(value) ~= 'integer' or value < 0 or value > MAX_BONE then
+        api.Fail('%s: options.bone must be a bone\'s name or its tag (0 to %d), not %s', where, MAX_BONE,
+            tostring(value))
+    end
+    return value
+end
+
+local function attachOptions(where, options)
+    if options == nil then return 0, api.Vector(3, 0, 0, 0), api.Vector(3, 0, 0, 0), false end
+    api.Arg(where, 2, options, 'table', 'options')
+    local offset = options.offset == nil and api.Vector(3, 0, 0, 0)
+        or api.AsVector(3, where, 2, options.offset, 'options.offset')
+    local rotation = options.rotation == nil and api.Vector(3, 0, 0, 0)
+        or api.AsVector(3, where, 2, options.rotation, 'options.rotation')
+    local collision = options.collision
+    if collision ~= nil and type(collision) ~= 'boolean' then
+        api.Fail('%s: options.collision must be a boolean, not %s', where, type(collision))
+    end
+    return bone(where, options.bone), offset, rotation, collision == true
+end
+
+Player:Method('AttachTo', function(self, target, options)
+    local where = 'player:AttachTo'
+    local to = attachTarget(where, target)
+    local at, offset, rotation, collision = attachOptions(where, options)
+    local id, found = now(self)
+    if not found or not P.attachPlayer then return false, 'gone' end
+    local ok, why = P.attachPlayer(id, to, at, offset.x, offset.y, offset.z, rotation.x, rotation.y,
+        rotation.z, collision)
+    if ok then return true end
+    return false, why
+end)
+
+Player:Method('Detach', function(self)
+    local id, found = now(self)
+    if not found or not P.detachPlayer then return false end
+    return P.detachPlayer(id) == true
+end)
+
+Player:Method('GetAttachedTo', function(self)
+    local id, found = now(self)
+    if not found or not P.playerAttachedTo then return nil end
+    local target, at, ox, oy, oz, rx, ry, rz, collision = P.playerAttachedTo(id)
+    if target == nil then return nil end
+    return api.Occupant(target), {
+        bone = at ~= 0 and at or nil,
+        offset = api.Vector(3, ox, oy, oz),
+        rotation = api.Vector(3, rx, ry, rz),
+        collision = collision == true,
+    }
+end)
+
+Player:Method('GetAttached', function(self)
+    local id, found = now(self)
+    local list = {}
+    if not found or not P.playersAttachedTo then return list end
+    for _, attached in ipairs(P.playersAttachedTo(id)) do
+        local player = api.Player(attached)
+        if player then list[#list + 1] = player end
+    end
+    return list
+end)
+
 -- Game systems: the server gives P.setGameSystem(id, name, on), P.gameSystem(id, name) and
 -- P.gameSystems(id). A name that is no place type and no game system is a mistake in the script.
 local function gameSystems(where)
@@ -957,66 +1084,10 @@ local function looks(where)
     if not P.setPlayerLook then api.Fail('%s: this server keeps no skins', where) end
 end
 
--- A piece of a skin as its 32-bit hash, or nil.
-local function pieceOf(piece)
-    if type(piece) == 'string' and piece ~= '' then return P.hashOf(piece) end
-    if mathtype(piece) == 'integer' then return piece & 0xFFFFFFFF end
-    return nil
-end
-
--- A skin's colours: a piece then its key, again and again, each of a piece of `list`.
-local function coloursOf(where, index, variants, list)
-    if variants == nil then return {} end
-    if type(variants) ~= 'table' or api.ClassOf(variants) then
-        api.Fail('%s: argument %d (skin) needs variants, a table from a piece to a colour key', where, index)
-    end
-    local listed = {}
-    for _, piece in ipairs(list) do listed[piece] = true end
-    local colours = {}
-    for piece, key in pairs(variants) do
-        local hash = pieceOf(piece)
-        if hash == nil then
-            api.Fail('%s: a piece of the skin\'s variants must be a name or a 32-bit hash', where)
-        end
-        if not listed[hash] then
-            api.Fail('%s: variants has a colour for %s, which is not one of the skin\'s pieces', where, tostring(piece))
-        end
-        if mathtype(key) ~= 'integer' or key == 0 then
-            api.Fail('%s: the colour of %s must be a 32-bit key, not 0', where, tostring(piece))
-        end
-        colours[#colours + 1] = hash
-        colours[#colours + 1] = key & 0xFFFFFFFF
-    end
-    return colours
-end
-
--- A skin argument: its model's key, its pieces' hashes and its colours.
-local function lookOf(where, index, look)
-    api.Arg(where, index, look, 'table', 'skin')
-    for key in pairs(look) do
-        if key ~= 'model' and key ~= 'pieces' and key ~= 'variants' then
-            api.Unknown('A skin', key, { 'model', 'pieces', 'variants' })
-        end
-    end
-    local model = api.Model(where, index, look.model)
-    local pieces = look.pieces or {}
-    if type(pieces) ~= 'table' or api.ClassOf(pieces) then
-        api.Fail('%s: argument %d (skin) needs pieces, a list of hashes', where, index)
-    end
-    local list = {}
-    for i, piece in ipairs(pieces) do
-        list[i] = pieceOf(piece)
-        if list[i] == nil then
-            api.Fail('%s: piece %d of the skin must be a name or a 32-bit hash', where, i)
-        end
-    end
-    return model, list, coloursOf(where, index, look.variants, list)
-end
-
 Player:Method('SetSkin', function(self, look)
     local where = 'player:SetSkin'
     looks(where)
-    local model, pieces, colours = lookOf(where, 1, look)
+    local model, pieces, colours = api.Skin(where, 1, look)
     local id, found = now(self)
     if not found then return gone() end
     local token, why = P.setPlayerLook(id, model, pieces, colours)
@@ -1029,12 +1100,7 @@ Player:Method('GetSkin', function(self)
     if not found or not P.playerLook then return nil end
     local model, pieces, colours = P.playerLook(id)
     if model == nil then return nil end
-    local skin = { model = model, pieces = pieces }
-    if colours and #colours > 0 then
-        skin.variants = {}
-        for i = 1, #colours, 2 do skin.variants[colours[i]] = colours[i + 1] end
-    end
-    return skin
+    return api.SkinOf(model, pieces, colours)
 end)
 
 Player:Method('ClearSkin', function(self)
@@ -1049,7 +1115,7 @@ Player:Method('PreviewSkin', function(self, look, position, heading)
     local where = 'player:PreviewSkin'
     looks(where)
     local model, pieces, colours = 0, {}, {}
-    if look ~= nil then model, pieces, colours = lookOf(where, 1, look) end
+    if look ~= nil then model, pieces, colours = api.Skin(where, 1, look) end
     local h = 0.0
     if api.Is(position, 'Vector4') then h = position.w end
     if heading ~= nil then h = api.Arg(where, 3, heading, 'number', 'heading') end
@@ -1114,6 +1180,12 @@ Player:Hook('OnDamaged', { asks = true, from = function(id, hit)
         part = hit.part,
         cause = hit.cause,
     }
+end })
+
+Player:Hook('OnDetached', { from = function(id, target, reason)
+    local player = api.Player(id)
+    if not player then return end
+    return player, target ~= nil and api.Occupant(target) or nil, reason
 end })
 
 Player:Hook('OnDied', { from = function(id, death)

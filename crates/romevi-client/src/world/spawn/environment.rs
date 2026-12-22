@@ -72,9 +72,23 @@ pub(crate) fn clock(seconds: u32, elapsed: std::time::Duration, speed: f32) -> u
     ((f64::from(seconds) + advanced) % SECONDS_PER_DAY) as u32
 }
 
+/// How many times the game's own amount of fuel vehicles use: the server's word, and off a
+/// server the game's own again.
+pub(super) fn fuel_use(world: Option<&romevi_session::shared_world::Environment>) -> f32 {
+    world.map_or(romevi_game::fuel::GAME_USE, |world| world.fuel_use)
+}
+
+/// The server's world as it is now, its fuel use carried out first: that step also has to run
+/// when there is no server any more.
+fn world_and_fuel() -> Option<romevi_session::shared_world::Environment> {
+    let world = crate::platform::shared_world::current();
+    romevi_game::fuel::set_use(fuel_use(world.as_ref()));
+    world
+}
+
 /// Carry the server's world settings out; once a frame. Nothing before the server sent them.
 pub(crate) fn environment(game: &crate::game::Game) {
-    let Some(world) = crate::platform::shared_world::current() else {
+    let Some(world) = world_and_fuel() else {
         if let Ok(mut received) = RECEIVED.lock() {
             *received = None;
         }

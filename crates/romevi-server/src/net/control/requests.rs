@@ -14,6 +14,7 @@ use crate::{
 };
 use romevi_quic::Close;
 use romevi_session::entity::EntityId;
+use romevi_session::packet::ToServer;
 use romevi_session::{Duplex, Error, FREE_ROAM, MODE, PLAYER_ROLE, PlayerId, Wire};
 use std::{sync::atomic::Ordering, time::Instant};
 
@@ -145,8 +146,8 @@ impl Hub {
         if first == Some("RESOURCES") {
             return match self.resources.get() {
                 Some(service) => service.frame(asking.id, asking.connection, frame),
-                None if frame == "RESOURCES" => Ok("RESOURCES 0".to_owned()),
-                None => Err(Error::Resource),
+                None => romevi_session::resource::parse_request(frame)
+                    .map(|start| romevi_session::resource::answer(&[], start)),
             };
         }
         let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
@@ -221,7 +222,6 @@ impl Hub {
         member: &Requester,
         packet: &[u8],
     ) -> Option<Result<(), Error>> {
-        use romevi_session::packet::ToServer;
         let packet = ToServer::decode(packet).ok()?;
         // The resources' own are counted where they are taken.
         if !for_resources(&packet) && !self.within_budget(member.id, &packet) {
@@ -238,19 +238,19 @@ impl Hub {
                 return Some(judged.map(|decisions| self.dispatch(decisions)));
             }
             packet @ ToServer::Shot { .. } => self.shot_packet(member, packet),
-            packet @ (ToServer::Propose { .. } | ToServer::Seat { .. }) => {
-                self.vehicle_packet(member, packet)
-            }
+            packet @ (ToServer::Propose { .. }
+            | ToServer::Seat { .. }
+            | ToServer::Radio { .. }
+            | ToServer::Plate { .. }
+            | ToServer::Condition { .. }
+            | ToServer::Dirt { .. }) => self.vehicle_packet(member, packet),
             ToServer::Leave { entity } => self.decide(|world| world.left_vehicle(member, entity)),
-            ToServer::Radio { entity, station } => {
-                self.decide(|world| world.tuned_radio(member, (entity, station)))
-            }
             ToServer::Sit { sit } => {
                 let now = self.moment().now;
                 self.decide(|world| world.sat(member, sit, now))
             }
-            ToServer::TaskEnded { entity, number } => {
-                self.decide(|world| world.task_ended(member, entity, number))
+            packet @ (ToServer::TaskEnded { .. } | ToServer::RideSeat { .. }) => {
+                self.ped_packet(member, packet)
             }
             ToServer::Take { entity } => self.take_pickup(member, entity),
             ToServer::Lost { entity } => {
@@ -266,17 +266,17 @@ impl Hub {
                 self.game_money(member, cash, bank);
                 Ok(())
             }
+            ToServer::MapObject(report) => {
+                let moment = self.moment();
+                self.decide(|world| world.map_object_reported(member, report, moment))
+            }
             _ => return None,
         })
     }
 
     /// A game's shot: judged, and what it did carried out.
-    fn shot_packet(
-        &self,
-        member: &Requester,
-        packet: romevi_session::packet::ToServer,
-    ) -> Result<(), Error> {
-        let romevi_session::packet::ToServer::Shot {
+    fn shot_packet(&self, member: &Requester, packet: ToServer) -> Result<(), Error> {
+        let ToServer::Shot {
             seen,
             weapon,
             origin,
@@ -295,17 +295,54 @@ impl Hub {
             hit,
             shooter,
         };
-        let (moment, rules) = (self.moment(), self.shot_rules());
-        self.decide(|world| world.shot(member, claim, moment, rules))
+        let (moment, window) = (self.moment(), self.rewind_window());
+        let (sight, rules) = (self.sight_settings(), self.shot_rules());
+        self.decide(|world| world.shot(member, claim, moment, (window, &sight, rules)))
     }
 
-    /// A game's vehicle proposal or seat request: put to the resources, then settled.
-    fn vehicle_packet(
-        &self,
-        member: &Requester,
-        packet: romevi_session::packet::ToServer,
-    ) -> Result<(), Error> {
-        use romevi_session::packet::ToServer;
+    /// A game's word on a shared ped it simulates: a task ended, a seat for a ped that rides.
+    fn ped_packet(&self, member: &Requester, packet: ToServer) -> Result<(), Error> {
+        match packet {
+            ToServer::TaskEnded { entity, number } => {
+                self.decide(|world| world.task_ended(member, entity, number))
+            }
+            ToServer::RideSeat {
+                entity,
+                vehicle,
+                seat,
+            } => {
+                let now = self.moment().now;
+                self.decide(|world| world.ride_seat(member, (entity, vehicle, seat), now))
+            }
+            _ => Ok(()),
+        }
+    }
+
+    /// The parts of a car broken in the game that simulates it.
+    fn broken_parts(&self, member: &Requester, packet: ToServer) -> Result<(), Error> {
+        match packet {
+            ToServer::Condition {
+                entity,
+                doors: doors_off,
+                tyres: tyres_burst,
+                windows: windows_gone,
+                repairs,
+            } => {
+                let reading = romevi_session::condition::VehicleCondition {
+                    doors_off,
+                    tyres_burst,
+                    windows_gone,
+                    repairs,
+                };
+                self.decide(|world| world.read_condition(member, (entity, reading)))
+            }
+            _ => Ok(()),
+        }
+    }
+
+    /// A game's packet about a vehicle: a proposal or a seat request, put to the resources, then
+    /// settled; or what it says of a car (its radio, plate, broken parts or dirt).
+    fn vehicle_packet(&self, member: &Requester, packet: ToServer) -> Result<(), Error> {
         match packet {
             ToServer::Propose {
                 reference,
@@ -348,6 +385,17 @@ impl Hub {
                     seat,
                 });
                 Ok(())
+            }
+            ToServer::Radio { entity, station } => {
+                self.decide(|world| world.tuned_radio(member, (entity, station)))
+            }
+            ToServer::Plate { entity, plate } => {
+                self.decide(|world| world.read_plate(member, (entity, &plate)))
+            }
+            broken @ ToServer::Condition { .. } => self.broken_parts(member, broken),
+            ToServer::Dirt { entity, dirt } => {
+                let now = self.moment().now;
+                self.decide(|world| world.read_dirt(member, (entity, dirt), now))
             }
             _ => Ok(()),
         }

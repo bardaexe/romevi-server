@@ -13,6 +13,9 @@ use romevi_session::{Error, PlayerId};
 use crate::world::decisions::Decisions;
 use crate::world::fights::{self, Claim, Death, Fighter, Refusal, Shot, ShotRules, died};
 use crate::world::roster::{Requester, Sight};
+use crate::world::rules::shots::Fired;
+use crate::world::rules::sight::{judged_at, place_then};
+use crate::world::sight::{Settings, Subject, loud};
 use crate::world::{Moment, World};
 
 /// A shot's line is kept when it left this near who fired it (they may be in a fast vehicle).
@@ -35,15 +38,15 @@ impl<L: Sight> World<L> {
     }
 
     /// A shot from `member`'s game (`fight.shot`): its player's, or (`claim.shooter`) a shared
-    /// ped's that game simulates, judged with the hit-rewind `window` (ms) and the owner's
-    /// `rules` of shots. The target is a
-    /// player, or a shared ped by its entity id (`crate::world::peds`).
+    /// ped's that game simulates, judged with the hit-rewind `window` (ms), then the cover checks
+    /// of `sight` (`World::cover`) and the owner's `rules` of shots. The target is a player, or
+    /// a shared ped by its entity id (`crate::world::peds`).
     pub(crate) fn shot(
         &mut self,
         member: &Requester,
         claim: Claim,
         moment: Moment,
-        (window, rules): (u32, ShotRules),
+        (window, sight, rules): (u32, &Settings, ShotRules),
     ) -> Result<Decisions, Error> {
         let mut decisions = Decisions::default();
         let shooter = match claim.shooter {
@@ -51,10 +54,7 @@ impl<L: Sight> World<L> {
             Some(id) => Some(EntityId::new(u64::from(id)).ok_or(Error::BadFrame)?),
         };
         self.rate_shot(member, shooter, moment.now)?;
-        self.keep_ray(member.id, shooter, &claim, moment.now);
-        let fired = shooter
-            .is_none()
-            .then(|| self.fired(member.id, &claim, moment.now));
+        let fired = self.note_shot(member.id, shooter, &claim, moment.now);
         let Some(hit) = claim.hit else {
             return Ok(decisions);
         };
@@ -66,20 +66,22 @@ impl<L: Sight> World<L> {
             hit,
         };
         let attacker = shooter.map_or(member.id.get(), |ped| u64::from(ped.get()));
-        let verdict = self
+        let judged = self
             .verdict(member, shooter, &shot, moment.requires_spawn)
             .and_then(|(by, on)| {
-                fights::judge(&shot, moment.clock, window, &by, &on, &self.fight_rules)
+                let points =
+                    fights::judge(&shot, moment.clock, window, &by, &on, &self.fight_rules)?;
+                Ok((points, place_then(&on, judged_at(&shot, moment, window))))
             });
-        // What a hit of the player's own has to fit besides.
-        let verdict = match (verdict, fired) {
-            (Ok(points), Some(fired)) => {
-                let by = (member.id, fired);
-                self.shot_fits(&mut decisions, by, &shot, (moment, window), rules)
-                    .map(|()| points)
+        let verdict = judged.and_then(|(points, then)| {
+            let fits = (moment, window);
+            self.cover(member.id, &shot, then, (moment, window, sight))?;
+            // What a hit of the player's own has to fit besides.
+            if let Some(fired) = fired {
+                self.shot_fits(&mut decisions, (member.id, fired), &shot, fits, rules)?;
             }
-            (verdict, _) => verdict,
-        };
+            Ok(points)
+        });
         self.take_verdict(
             member.id,
             (attacker, claim.weapon),
@@ -186,6 +188,25 @@ impl<L: Sight> World<L> {
         decisions
     }
 
+    /// Take note of a shot before it is judged, hit or miss: its line, who hears it, and what
+    /// was looked at of a player's own.
+    fn note_shot(
+        &mut self,
+        player: PlayerId,
+        shooter: Option<EntityId>,
+        claim: &Claim,
+        now: Instant,
+    ) -> Option<Fired> {
+        self.keep_ray(player, shooter, claim, now);
+        let from = shooter.map_or(Subject::Player(player), Subject::Entity);
+        let range = self
+            .fight_rules
+            .loudness(claim.weapon)
+            .unwrap_or(loud::SHOT_RANGE);
+        self.sight.shots.fired(from, range, now);
+        shooter.is_none().then(|| self.fired(player, claim, now))
+    }
+
     /// A game shoots no faster than any weapon can: its player (`member`, holding their seat),
     /// and each of its peds (`shooter`).
     fn rate_shot(
@@ -269,6 +290,14 @@ impl<L: Sight> World<L> {
         }
     }
 
+    /// Whether the target of a hit, a shared ped (by its entity id) or a player, takes no harm.
+    fn invincible(&self, target: u64) -> bool {
+        match EntityId::new(target) {
+            Some(_) => crate::world::peds::invincible(&self.entities, target),
+            None => self.player_invincible(PlayerId::new(target)),
+        }
+    }
+
     /// Who fights whom in a shot, or why there is no such fight: the shooter (`member`'s
     /// player, or a ped their game simulates) and the target, both in the claiming game's
     /// routing bucket.
@@ -295,11 +324,7 @@ impl<L: Sight> World<L> {
         match (by, self.fighter(bucket, shot.hit.target, requires_spawn)) {
             (None, _) => Err(Refusal::Shooter),
             (_, None) => Err(Refusal::Target),
-            (Some(_), Some(_))
-                if crate::world::peds::invincible(&self.entities, shot.hit.target) =>
-            {
-                Err(Refusal::Invincible)
-            }
+            (Some(_), Some(_)) if self.invincible(shot.hit.target) => Err(Refusal::Invincible),
             (Some(by), Some(on)) => Ok((by, on)),
         }
     }

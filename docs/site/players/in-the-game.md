@@ -54,7 +54,8 @@ a moment after they do it.
 
 On servers with voice, you hear the players near you, from where they stand: louder when they
 are close, from the left or the right as they are around you. A server can also put you in
-channels, a radio or a call, where you hear its members from anywhere.
+channels, a radio or a call, where you hear its members from anywhere. It may also change how
+voices sound: thin as on a radio, dull from inside a closed car, with an echo.
 
 - **Hold N to talk** (push to talk). Choose another key, or a mouse button, in the launcher's
   **Settings › Voice**. While you talk, **MIC** shows in the bottom-left corner.

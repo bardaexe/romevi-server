@@ -53,6 +53,11 @@ pub(super) fn step(on: bool, police: Police) -> Step {
     }
 }
 
+/// Whether the wanted level is held at 0 for a server.
+pub(super) fn forced() -> bool {
+    POLICE.lock().is_ok_and(|police| police.forced)
+}
+
 /// Every second with the world's settings: the wanted level as the `police` switch says.
 pub(super) fn wanted(game: &Game, on: bool) {
     let Ok(mut police) = POLICE.lock() else {

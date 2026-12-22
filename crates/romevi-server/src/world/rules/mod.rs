@@ -7,20 +7,29 @@
 pub(crate) mod blasts;
 mod buckets;
 mod carries;
+#[cfg(test)]
+mod condition_tests;
+mod fastenings;
 mod fights;
 mod findings;
 mod happenings;
 pub(crate) mod harm;
 mod lost;
+mod map_objects;
 mod models;
 #[cfg(test)]
 mod models_tests;
 mod objects;
+mod ped_looks;
 pub(crate) mod peds;
+mod riders;
+#[cfg(test)]
+mod riders_tests;
 mod seats;
 mod shots;
 #[cfg(test)]
 mod shots_tests;
+pub(crate) mod sight;
 mod sits;
 mod spectators;
 #[cfg(test)]
@@ -33,5 +42,7 @@ mod vehicles;
 
 pub(crate) use happenings::told;
 
+#[cfg(test)]
+mod fastenings_tests;
 #[cfg(test)]
 mod tests;

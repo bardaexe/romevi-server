@@ -322,13 +322,15 @@ fn settings_read_as_the_owner_set_them() {
         Settings::from_convars(&convars(&[])),
         Settings {
             start: NONE,
-            from_game: FromGame::Log
+            from_game: FromGame::Log,
+            enabled: true
         }
     );
     let set = Settings::from_convars(&convars(&[
         ("money_start_cash", "2147483647"),
         ("money_start_bank", " 500 "),
         ("money_from_game", "off"),
+        ("money_enabled", "off"),
     ]));
     assert_eq!(
         set.start,
@@ -338,10 +340,12 @@ fn settings_read_as_the_owner_set_them() {
         }
     );
     assert_eq!(set.from_game, FromGame::Off);
+    assert!(!set.enabled);
     let odd = Settings::from_convars(&convars(&[
         ("money_start_cash", "2147483648"),
         ("money_start_bank", "-1"),
         ("money_from_game", "maybe"),
+        ("money_enabled", "sometimes"),
     ]));
     assert_eq!(odd, Settings::from_convars(&convars(&[])));
     // server.cfg takes the range and nothing past it.
@@ -357,6 +361,7 @@ fn settings_read_as_the_owner_set_them() {
         ("money_start_cash", "0"),
         ("money_start_bank", "0"),
         ("money_from_game", "log"),
+        ("money_enabled", "on"),
     ] {
         assert_eq!(crate::world::default_of(name).as_deref(), Some(default));
     }

@@ -65,7 +65,7 @@ fn pose(world: &mut World<()>, id: u64, pose: Transform, now: Instant) {
         transform: Some(pose),
     });
     let seat = world.seats.get_mut(&id).unwrap();
-    seat.standing.observe(pose, now, 10_000);
+    seat.standing.observe(pose, (now, 10_000), false);
 }
 
 /// Player 1 hits player 2 with `weapon` from `origin`, seen at `seen`.
@@ -96,7 +96,9 @@ fn hit(
         id: PlayerId::new(1),
         connection: 1,
     };
-    world.shot(&member, claim, moment, (200, rules)).unwrap()
+    world
+        .shot(&member, claim, moment, (200, &Default::default(), rules))
+        .unwrap()
 }
 
 /// Why the hit was refused; none when it was taken.

@@ -121,6 +121,8 @@ pub(crate) enum Refusal {
     Refused,
     /// The database failed (said in the log).
     Storage,
+    /// The server keeps no money (`set money_enabled off`).
+    Unsupported,
 }
 
 impl Refusal {
@@ -133,6 +135,7 @@ impl Refusal {
             Self::Unknown => "gone",
             Self::Refused => "refused",
             Self::Storage => "storage",
+            Self::Unsupported => "unsupported",
         }
     }
 }

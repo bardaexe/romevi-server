@@ -12,10 +12,12 @@ use crate::config::{
 const PARTS: &[&[Setting]] = &[
     super::service::SETTINGS,
     super::fights::SETTINGS,
+    super::sight::SETTINGS,
     super::blasts::SETTINGS,
     super::entities::LIFETIME_SETTINGS,
     super::entities::bounds::REPORT_SETTINGS,
     super::motion::SETTINGS,
+    super::objects::map::SETTINGS,
     super::buckets::SETTINGS,
     super::entities::LIMIT_SETTINGS,
     super::streets::SETTINGS,
@@ -24,6 +26,7 @@ const PARTS: &[&[Setting]] = &[
     super::radio::SETTINGS,
     super::money::SETTINGS,
     super::gameui::SETTINGS,
+    super::gameui::pause::SETTINGS,
     super::phone::SETTINGS,
     super::budgets::SETTINGS,
 ];

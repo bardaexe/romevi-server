@@ -73,6 +73,14 @@ pub(crate) fn of(packet: &ToServer) -> Option<Budget> {
         ToServer::Sit { .. } => budget("player.sit", 2.0, 20.0),
         // Tuning through every station.
         ToServer::Radio { .. } => budget("vehicle.radio", 5.0, 40.0),
+        // What changes on the vehicles a game simulates: a whole street's when it takes them over.
+        ToServer::Plate { .. } | ToServer::Condition { .. } | ToServer::Dirt { .. } => {
+            budget("vehicle.state", 40.0, 400.0)
+        }
+        // Asked again while a ped that rides has no seat.
+        ToServer::RideSeat { .. } => budget("ped.ride", 10.0, 80.0),
+        // A blast in a shop breaks everything on its shelves.
+        ToServer::MapObject(_) => budget("map.object", 20.0, 200.0),
         // One for each ped's task that ends, of a whole street's.
         ToServer::TaskEnded { .. } => budget("ped.task", 40.0, 200.0),
         // A batch every half a second while the streets fill, and the looks of the copies.
@@ -86,7 +94,11 @@ pub(crate) fn of(packet: &ToServer) -> Option<Budget> {
         | ToServer::UiMenuSelected { .. }
         | ToServer::UiMenuHighlighted { .. }
         | ToServer::UiMenuClosed { .. }
-        | ToServer::UiDialogAnswer { .. } => budget("ui", 60.0, 240.0),
+        | ToServer::UiDialogAnswer { .. }
+        | ToServer::UiPauseSelected { .. }
+        | ToServer::UiPauseChanged { .. }
+        | ToServer::UiPauseOpened { .. }
+        | ToServer::UiPauseClosed { .. } => budget("ui", 60.0, 240.0),
         ToServer::PhoneState { .. } | ToServer::PhoneEvent(_) => budget("phone", 20.0, 100.0),
         ToServer::AssetsState(_) => budget("assets.state", 4.0, 20.0),
         // Once a session each.
@@ -112,6 +124,10 @@ pub(crate) fn for_resources(packet: &ToServer) -> bool {
             | ToServer::UiMenuHighlighted { .. }
             | ToServer::UiMenuClosed { .. }
             | ToServer::UiDialogAnswer { .. }
+            | ToServer::UiPauseSelected { .. }
+            | ToServer::UiPauseChanged { .. }
+            | ToServer::UiPauseOpened { .. }
+            | ToServer::UiPauseClosed { .. }
             | ToServer::UiSupport(_)
             | ToServer::PhoneSupport(_)
             | ToServer::PhoneState { .. }

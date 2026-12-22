@@ -128,17 +128,41 @@ pub(super) fn tick(game: &Game, features: &Features, now: Instant) {
         if let Some(line) = line(name, on, last) {
             tracing::info!("{line}");
         }
-        for action in actions.iter() {
-            game.run(
-                native!("_MODIFY_PLAYER_UI_PROMPT"),
-                &[
-                    json!(player),
-                    json!(action),
-                    json!(PROMPT_MODE),
-                    json!(switch_argument(on)),
-                ],
-            );
-        }
+        switch(game, player, actions, on);
         told[index] = Some((on, now));
     }
+}
+
+/// Switch `actions` of the game's `player` on or off.
+fn switch(game: &Game, player: i64, actions: &[u32], on: bool) {
+    for action in actions {
+        game.run(
+            native!("_MODIFY_PLAYER_UI_PROMPT"),
+            &[
+                json!(player),
+                json!(action),
+                json!(PROMPT_MODE),
+                json!(switch_argument(on)),
+            ],
+        );
+    }
+}
+
+/// Leaving the server for another: each prompt switched off is switched on again and forgotten.
+pub(super) fn leave(game: &Game) {
+    let Ok(mut told) = TOLD.lock() else {
+        return;
+    };
+    let player = game.int(native!("PLAYER_ID"), &[]).unwrap_or(0);
+    for (index, (_, actions)) in PROMPTS.iter().enumerate() {
+        if matches!(told[index].take(), Some((false, _))) {
+            switch(game, player, actions, true);
+        }
+    }
+}
+
+/// Whether a prompt is switched off for a server.
+pub(super) fn holds() -> bool {
+    TOLD.lock()
+        .is_ok_and(|told| told.iter().any(|told| matches!(told, Some((false, _)))))
 }
