@@ -56,7 +56,7 @@ pub(super) fn door(game: &Game, model: u64, position: [f32; 3]) -> Option<Value>
 
 /// The game's side of one shared door.
 pub(super) struct GameDoors<'a> {
-    pub(super) game: &'a Game,
+    pub(super) game: &'a Game<'a>,
     pub(super) model: u64,
     pub(super) position: [f32; 3],
 }

@@ -17,7 +17,7 @@ use crate::game::local::ROTATION_ORDER;
 use crate::game::motion;
 use crate::game::native;
 use crate::game::{Game, entity as handle};
-use crate::platform::telemetry::{self, Entity, Record, decision};
+use crate::platform::telemetry::{self, Entity, Record};
 use crate::world::registry;
 
 use super::orders::Answer;
