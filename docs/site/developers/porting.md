@@ -59,30 +59,31 @@ the server, where the resource's one program runs.
 - **Units.** Headings are degrees, the game's own. Durations are milliseconds everywhere: a
   pickup's respawn time is `respawnMs`. Distances are metres, speeds metres per second. Seats are
   the game's numbers: -1 the driver's, 0 and up the passengers'.
-- **The manifest** is `manifest.lua`, its scripts are listed in `scripts`, and every key it does
-  not know stops the resource from starting.
-- **Standard Lua 5.4.** None of CfxLua's extras.
+- **The manifest** is `manifest.pluto` (`manifest.lua` is read too), its scripts are listed in
+  `scripts`, and every key it does not know stops the resource from starting.
+- **The language is Pluto 0.14**, a superset of Lua 5.5 ([The language: Pluto](pluto.md)). Of
+  CfxLua's extras, only the backtick hashes have no equivalent.
 - **Game names are GTA VI's.** Models, weapons, animations and natives are the game's own.
   Nothing translates GTA V's (see [below](#game-names-are-gta-vis)).
 
 ## The manifest
 
-`fxmanifest.lua` becomes `manifest.lua`. It takes eleven keys and nothing else:
+`fxmanifest.lua` becomes `manifest.pluto`. It takes fourteen keys and nothing else:
 
 | FiveM | ROME VI | Note |
 | --- | --- | --- |
 | `server_scripts` (`server_script`) | [`scripts`](ref:manifest/scripts) (`script`) | There is one kind of script. Paths in full, no wildcards. |
 | `shared_scripts` (`shared_script`) | [`scripts`](ref:manifest/scripts) | List them first. Nothing is shared with players. |
 | `client_scripts` (`client_script`) | none | Client scripts are gone: [move what they did](#moving-a-client-script). |
-| `files` (`file`) | [`files`](ref:manifest/files) (`file`) | The page's files, and data the scripts read with `Resource.LoadFile` (`.lua`, `.json`, `.txt`). |
+| `files` (`file`) | [`files`](ref:manifest/files) (`file`) | The page's files, and data the scripts read with `Resource.LoadFile` (`.pluto`, `.lua`, `.json`, `.txt`). |
 | `dependencies` (`dependency`) | [`dependencies`](ref:manifest/dependencies) (`dependency`) | |
 | `ui_page` | [`ui_page`](ref:manifest/ui_page) | |
 | `description`, `author`, `version` | [`description`](ref:manifest/description), [`author`](ref:manifest/author), [`version`](ref:manifest/version) | Text for people. |
 | `exports { ... }`, `server_exports { ... }` | none | Offer each function in the script: [`Resource.Export(name, fn)`](ref:function/Resource.Export). |
 | `stream/` folder | `stream/` folder | The game's own formats, checked and downloaded by hash: [Custom assets](custom-assets.md). A file that stands in for one of the game's own is listed in [`replace`](ref:manifest/replace). |
 | `data_file 'TYPE' 'path'` | [`data_file { file = 'path', as = 'game name' }`](ref:manifest/data_files) | Named by the game file it stands in for, not by a type. |
-| `this_is_a_map` and map files | [`maps`](ref:manifest/maps) | Placements are Lua files of `Map` entries. |
-| `fx_version`, `game`, `lua54`, `loadscreen`, `provide` and every other key | none | Delete the line. An unknown key stops the resource: `manifest.lua:2: unknown key 'game'`. |
+| `this_is_a_map` and map files | [`maps`](ref:manifest/maps) | Placements are script files of `Map` entries. |
+| `fx_version`, `game`, `lua54`, `loadscreen`, `provide` and every other key | none | Delete the line. An unknown key stops the resource: `manifest.pluto:2: unknown key 'game'`. |
 | `@resource/file.lua` in a list | none | No other resource's files: depend on that resource and use its exports. |
 
 The key [`ui_sites`](ref:manifest/ui_sites) lists the sites on the web a page may reach.
@@ -103,7 +104,7 @@ files { 'html/index.html', 'html/app.js' }
 ```lua
 description 'A small shop'
 version '1.0.0'
-scripts { 'config.lua', 'server.lua' }
+scripts { 'config.pluto', 'server.pluto' }
 ui_page 'html/index.html'
 files {
     'html/index.html',
@@ -111,7 +112,14 @@ files {
 }
 ```
 
-See [The manifest](manifest.md).
+Scripts end in `.pluto` or `.lua`; both are read the same way, so a script may keep its name.
+
+**Names that are keywords.** `switch`, `continue`, `enum`, `new`, `class`, `parent` and `export` are
+keywords of Pluto. Ported code often has `class`, `new` or `parent` as a variable: rename it, or write
+`compatible_mode 'on'` in the manifest, which makes the seven plain names. As a field (`t.new`) or a
+`goto` label (`::continue::`) they are fine either way.
+
+See [The manifest](manifest.md) and [The language: Pluto](pluto.md#keywords-and-compatible-mode).
 
 ## A before and after
 
@@ -531,7 +539,7 @@ end)
 
 Inside, only these: `Native`, `Thread.Wait`, `Timer.Now`, `Key.IsDown`, `Key.WasPressed`,
 `Key.WasReleased`, `Nui.Send`, `Nui.SetFocus`, `Nui.OnCallback`, `Server.Report`,
-`Server.OnMessage`, `Json`, `Hash`, the vectors, `Resource.Name` and Lua's own library. It
+`Server.OnMessage`, `Json`, `Hash`, the vectors, `Resource.Name` and the language's own library. It
 cannot use a local variable of the server script. Where a FiveM client sent `TriggerServerEvent`,
 an in-game function calls [`Server.Report(data)`](ref:function/Server.Report@ingame) and the
 server hears it with [`task:OnReport(fn)`](ref:method/Task:OnReport). What it reports is the
@@ -605,11 +613,11 @@ in-game function: the server keeps nothing of it, so there is no method.
 - **`GetGameMode`.** A game mode is a resource.
 - **`-1` for everyone.** Loop over `Player.All()`, or use `Nui.SendAll` and `fn:RunForAll`.
 - **State bags.** A table in the server script, keyed by the object.
-- **Other manifest keys.** Only the eleven above: no loading screens. Assets stream in the game's
+- **Other manifest keys.** Only the ones above: no loading screens. Assets stream in the game's
   own formats only; nothing converts GTA V's.
-- **CfxLua's extras.** Backtick hashes become `Hash.Of('name')`, `a += 1` becomes `a = a + 1`,
-  `a?.b` becomes `a and a.b`.
-- **JavaScript and C# resources.** Scripts are Lua; JavaScript runs only in a page.
+- **CfxLua's extras.** Backtick hashes become `Hash.Of('name')`. `a += 1` and `a?.b` are Pluto's
+  too and stay as they are.
+- **JavaScript and C# resources.** Scripts are Pluto; JavaScript runs only in a page.
 - **Frameworks** (ESX, QBCore, ox_lib). Port the framework first, or port the resource not to
   need it. Their client halves are most of what they are.
 
@@ -636,7 +644,7 @@ Replace each name with GTA VI's. Where GTA VI's is not known, leave the feature 
 1. Read the whole resource first: the manifest, every client script, every server script, the
    page. Sort what the client scripts do under the headings of
    [Moving a client script](#moving-a-client-script).
-2. Write `manifest.lua`: `scripts`, `files`, `ui_page`, `dependencies`; delete every other key.
+2. Write `manifest.pluto`: `scripts`, `files`, `ui_page`, `dependencies`; delete every other key.
 3. Move every decision to the server. Every event the client used to send was a place a player
    could lie: check the player, the price, the distance.
 4. Replace each call with its home from the tables above. Every name must be in the reference.
@@ -647,7 +655,7 @@ Replace each name with GTA VI's. Where GTA VI's is not known, leave the feature 
    `Nui.OnCallback` on the server.
 8. Put what must run every frame in an in-game function, with its values as arguments.
 9. Replace per-player client state with a table by player, cleared in `Player.OnLeft`.
-10. Rewrite CfxLua syntax and MySQL calls; check the SQL against SQLite.
+10. Rewrite backtick hashes and MySQL calls; check the SQL against SQLite.
 11. Replace GTA V names, hashes and flags with GTA VI's.
 12. Start the resource and read the console: it names the file and line of anything wrong. Test
     with a player in the game: only the game proves a native call.

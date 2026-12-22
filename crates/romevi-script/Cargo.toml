@@ -1,9 +1,9 @@
-# The resource runtime: Lua 5.4 states in a sandbox, their scheduler, exports and the API.
+# The resource runtime: Pluto states in a sandbox, their scheduler, exports and the API.
 lints.workspace = true
 
 [package]
 name = "romevi-script"
-description = "Sandboxed Lua 5.4 resources for ROME VI clients and servers"
+description = "Sandboxed Pluto resources for ROME VI clients and servers"
 license = "LicenseRef-ROMEVI-1.0"
 edition = { workspace = true }
 rust-version = { workspace = true }
@@ -11,8 +11,7 @@ version = { workspace = true }
 publish = { workspace = true }
 
 [dependencies]
-# Counts the loops of Lua's library functions, with a plain text search linear in the worst case.
-romevi-script-loops.path = "../romevi-script-loops"
+# Plain text searches, linear in the worst case.
 memchr = "2.8"
 # Bundles, manifests, packets and the words of the wire.
 romevi-session.path = "../romevi-session"
@@ -26,7 +25,8 @@ thiserror = { workspace = true }
 # Requests the `Http` class makes.
 ureq = "3"
 
-# Lua 5.4, built from source; tables map to serde values, and states move between threads.
-[dependencies.mlua]
-version = "0.11"
-features = ["send", "serialize", "vendored", "lua54"]
+# Pluto 0.14.0 through mlua's Lua 5.5 binding; tables map to serde values, and states move
+# between threads.
+mlua.workspace = true
+# Builds and links Pluto, and its compatible mode and C++ heap count.
+romevi-pluto.workspace = true

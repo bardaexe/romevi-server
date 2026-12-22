@@ -7,6 +7,7 @@ use std::{collections::BTreeMap, io::Read};
 use anyhow::{Context, bail};
 
 use super::client::{MAX_PACKAGE, Portal};
+use romevi_script::manifest;
 
 /// A resource's files, by path inside it.
 pub type Files = BTreeMap<String, Vec<u8>>;
@@ -70,8 +71,10 @@ pub(super) fn unpack(zip: &[u8]) -> anyhow::Result<Files> {
         }
         files.insert(path, bytes);
     }
-    if !files.contains_key("manifest.lua") {
-        bail!("the asset has no manifest.lua");
+    match manifest::find(|name| files.contains_key(name)) {
+        Ok(Some(_)) => {}
+        Ok(None) => bail!("the asset has no {}", manifest::FILE),
+        Err(both) => bail!("the asset {both}"),
     }
     Ok(files)
 }

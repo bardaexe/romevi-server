@@ -274,6 +274,9 @@ pub mod state;
 /// ([`order::SeatOrder`]'s `jump`).
 /// Protocol 37: a game tells the server what shared thing its player aims at (`fight.aim`,
 /// [`packet::ToServer::Aim`]), on a change.
+/// Protocol 38: in-game functions are Pluto 0.14.0 (they were Lua 5.4), `fn.define` says whether
+/// the resource is in Pluto's compatible mode (`compatible`), and a script's path may end in
+/// `.pluto`.
 /// Protocol 39: the order `takeWeapon` ([`order::TakeWeapon`]) takes a weapon out of the player's
 /// inventory.
 /// Only a game and a server that are both 39 talk.

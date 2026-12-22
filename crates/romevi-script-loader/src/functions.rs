@@ -141,7 +141,11 @@ fn refuse(why: &str, packets: Vec<ToClient>, callbacks: Vec<Callback>, turn: &mu
 fn hand_over(plugin: &mut Plugin, packets: Vec<ToClient>, turn: &mut Turn) {
     for packet in packets {
         let result = match &packet {
-            ToClient::Define { resource, function } => plugin.define(resource, function),
+            ToClient::Define {
+                resource,
+                function,
+                compatible,
+            } => plugin.define(resource, function, *compatible),
             ToClient::Forget { resource } => plugin.forget(resource),
             ToClient::Run {
                 resource,

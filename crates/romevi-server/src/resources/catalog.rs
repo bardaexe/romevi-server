@@ -86,11 +86,16 @@ pub(super) enum LoadError {
     )]
     Escapes(PathBuf),
     #[error(
-        "{} has no manifest.lua; every resource needs one, listing its scripts \
-         (scripts {{ 'server.lua' }})",
+        "{} has no manifest.pluto (or manifest.lua); every resource needs one, listing its \
+         scripts (scripts {{ 'server.pluto' }})",
         .0.display()
     )]
     NoManifest(PathBuf),
+    #[error("{} {both}", .folder.display())]
+    BothManifests {
+        folder: PathBuf,
+        both: manifest::Both,
+    },
     #[error("{0}")]
     Manifest(ManifestError),
     #[error("`{list}` names {path}, which does not exist in {folder}")]
@@ -130,8 +135,8 @@ pub(super) enum LoadError {
     PageSize(usize),
     #[error("its page could not be listed: {0}")]
     PageList(String),
-    #[error("`{0}` lists manifest.lua; leave it out: the server makes the players' copy itself")]
-    ManifestListed(&'static str),
+    #[error("`{list}` lists {file}; leave it out: the server makes the players' copy itself")]
+    ManifestListed { list: &'static str, file: String },
     #[error("it depends on `{name}`, which did not load: {reason}")]
     Dependency { name: String, reason: String },
     #[error(
@@ -342,16 +347,19 @@ impl Loader<'_, '_> {
 /// A resource's files by path.
 type Files = BTreeMap<String, Vec<u8>>;
 
-/// The files and scripts `manifest` lists, with the manifest's own `text`, and its page.
+/// The files and scripts `manifest` lists, with the manifest's own file and text, and its page.
 fn read_listed(
     source: &Source,
     manifest: &Manifest,
-    text: Vec<u8>,
+    (file, text): (&'static str, Vec<u8>),
 ) -> Result<(Files, Option<Ui>), LoadError> {
     let mut files = BTreeMap::new();
     for path in &manifest.files {
-        if path == manifest::FILE {
-            return Err(LoadError::ManifestListed("files"));
+        if manifest::is_manifest(path) {
+            return Err(LoadError::ManifestListed {
+                list: "files",
+                file: path.clone(),
+            });
         }
         files.insert(path.clone(), source.read("files", path)?);
     }
@@ -371,10 +379,13 @@ fn read_listed(
     } else {
         None
     };
-    files.insert(manifest::FILE.to_owned(), text);
+    files.insert(file.to_owned(), text);
     for path in &manifest.scripts {
-        if path == manifest::FILE {
-            return Err(LoadError::ManifestListed("scripts"));
+        if manifest::is_manifest(path) {
+            return Err(LoadError::ManifestListed {
+                list: "scripts",
+                file: path.clone(),
+            });
         }
         files.insert(path.clone(), source.read("scripts", path)?);
     }

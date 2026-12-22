@@ -106,6 +106,7 @@ local function choices(where, what, kind, value)
         return nil
     end
     plain(where, what, value)
+    api.WholeList(where, what, value)
     if #value < MIN_CHOICES or #value > MAX_CHOICES then
         api.Fail('%s: %s must be %d to %d texts, not %d', where, what, MIN_CHOICES, MAX_CHOICES, #value)
     end
@@ -186,6 +187,7 @@ end
 -- The sections, checked and copied, and their rows by id.
 local function sections(where, list)
     plain(where, 'sections', list)
+    api.WholeList(where, 'sections', list)
     if #list < 1 or #list > MAX_SECTIONS then
         api.Fail('%s: a page has 1 to %d sections, not %d', where, MAX_SECTIONS, #list)
     end
@@ -195,6 +197,7 @@ local function sections(where, list)
         plain(where, what, value)
         known('A pause page section', value, { 'id', 'title', 'rows' })
         plain(where, what .. ' rows', value.rows)
+        api.WholeList(where, what .. ' rows', value.rows)
         local section = {
             id = value.id and text(where, what .. ' id', value.id, 1, MAX_ID),
             title = value.title and text(where, what .. ' title', value.title, 0, MAX_TITLE) or '',
@@ -352,11 +355,11 @@ PausePage:Method('SetRow', function(self, id, change)
     local where = 'page:SetRow'
     local state = api.Data(self)
     local of = rowOf(where, state, id)
-    local new = changes(where, 'argument 2 (changes)', of, change, CHANGE_KEYS)
-    for key, value in pairs(new) do of[key] = value end
+    local changed = changes(where, 'argument 2 (changes)', of, change, CHANGE_KEYS)
+    for key, value in pairs(changed) do of[key] = value end
     if of.kind == 'choice' and of.value > #of.choices then of.value = #of.choices end
     local ok, why = push(self, where)
-    if ok and new.value ~= nil then ui(where).pausePageSetValue(state.id, nil, id, kept(of.kind, of.value)) end
+    if ok and changed.value ~= nil then ui(where).pausePageSetValue(state.id, nil, id, kept(of.kind, of.value)) end
     return ok, why
 end)
 

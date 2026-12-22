@@ -72,7 +72,7 @@ print('Started')
 a computed delay.
 
 A resource has at most 128 threads: those it created, its timers, and its handlers that are
-waiting. One more raises. A thread may run 100,000 Lua instructions between two waits; a loop
+waiting. One more raises. A thread may run 100,000 instructions between two waits; a loop
 that never waits is stopped (see [Server scripts](server-scripts.md)).
 
 ## Timer

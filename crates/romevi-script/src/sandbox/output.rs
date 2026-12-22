@@ -1,8 +1,8 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! `print` in a server resource: one line for the server's console, through the resource's
-//! queue. Never the process's own output.
+//! `print` and warnings in a server resource: one line for the server's console, through the
+//! resource's queue. Never the process's own output.
 use crate::runtime::{Outbound, Resource};
 use mlua::{Function, MultiValue, Value};
 use std::sync::Arc;
@@ -42,7 +42,25 @@ pub(crate) fn install(resource: &Resource, name: &str) -> mlua::Result<()> {
         });
         Ok(())
     })?;
-    lua.globals().set("print", print)
+    lua.globals().set("print", print)?;
+    // Pluto's compile warnings and `warn(...)`: `warning: file.pluto:12: text`.
+    let state = Arc::clone(&resource.state);
+    let prefix = format!("{name}/");
+    let owner = name.to_owned();
+    resource.vm.on_warning(Box::new(move |warning| {
+        let warning = warning.strip_prefix(&prefix).unwrap_or(&warning);
+        let mut line = String::from("warning: ");
+        add(&mut line, warning);
+        if let Ok(mut state) = state.lock()
+            && state.outgoing.len() < QUEUE
+        {
+            state.outgoing.push_back(Outbound::Log {
+                resource: owner.clone(),
+                message: line,
+            });
+        }
+    }));
+    Ok(())
 }
 
 /// One value as `print` writes it.

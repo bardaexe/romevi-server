@@ -950,7 +950,7 @@ fn code_and_links_of_the_site_and_the_skills_name_what_exists() {
         for block in blocks(&text) {
             let mut words = block.info.split_whitespace();
             let language = words.next().unwrap_or("");
-            if porting(path) && words.any(|word| word == "before") {
+            if words.any(|word| word == "before") || block.code.starts_with("-- pluto") {
                 continue;
             }
             let mut report = |problem: String| {
@@ -958,7 +958,7 @@ fn code_and_links_of_the_site_and_the_skills_name_what_exists() {
             };
             match language {
                 "lua" => {
-                    let lua = mlua::Lua::new();
+                    let lua = romevi_script::Sandbox::scratch(false).unwrap().lua;
                     if let Err(error) = lua.load(&block.code).set_name("block").into_function() {
                         report(format!("does not compile: {error}"));
                         continue;

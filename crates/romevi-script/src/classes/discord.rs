@@ -252,6 +252,9 @@ fn read(table: &mlua::Table) -> Result<Presence, String> {
     {
         mlua::Value::Nil => {}
         mlua::Value::Table(list) => {
+            if let Some(gap) = crate::gap(&list) {
+                return Err(format!("buttons: {gap}"));
+            }
             if list.raw_len() > 2 {
                 return Err("buttons: at most two".into());
             }

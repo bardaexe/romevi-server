@@ -114,7 +114,8 @@ impl World {
                     target: 1,
                     resource,
                     function,
-                } => self.game.define(&resource, &function),
+                    compatible,
+                } => self.game.define(&resource, &function, compatible),
                 Outbound::Forget { resource } => self.game.forget(&resource),
                 Outbound::Run {
                     player: 1,

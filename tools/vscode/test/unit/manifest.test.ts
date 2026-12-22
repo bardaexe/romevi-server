@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import { listFolder } from '../../src/folders';
 import { checkManifest } from '../../src/manifest/check';
 import { manifestLists, parseManifest, scriptKind } from '../../src/manifest/parse';
-import { covered, exampleResources, reference, tempTree } from './helpers';
+import { covered, exampleResources, manifestPath, reference, tempTree } from './helpers';
 
 function check(text: string, files?: string[]) {
   return checkManifest(parseManifest(text), reference(), files ? { files } : undefined);
@@ -18,7 +18,7 @@ test('the shipped examples have no problems', () => {
   const resources = exampleResources();
   assert.ok(resources.length >= 5);
   for (const dir of resources) {
-    const text = fs.readFileSync(path.join(dir, 'manifest.lua'), 'utf8');
+    const text = fs.readFileSync(manifestPath(dir), 'utf8');
     const findings = checkManifest(parseManifest(text), reference(), listFolder(dir));
     assert.deepEqual(findings, [], `${path.basename(dir)}: ${findings.map((f) => f.message).join('; ')}`);
   }
@@ -144,7 +144,7 @@ test("the reference's own example of every key has no problem", () => {
 test('paths and names follow the server rules', () => {
   assert.match(check("script '@other/x.lua'")[0]!.message, /names another resource's file/);
   assert.match(check("script '../x.lua'")[0]!.message, /uses `.` or `..`/);
-  assert.match(check("script 'x.js'")[0]!.message, /is not a .lua, .json or .txt file/);
+  assert.match(check("script 'x.js'")[0]!.message, /is not a .pluto, .lua, .json or .txt file/);
   assert.match(check("dependency 'Base'")[0]!.message, /has capital letters/);
   assert.match(check("script 'manifest.lua'")[0]!.message, /lists manifest.lua/);
   // The server takes a script listed in `files` too, and never sends it: no error.

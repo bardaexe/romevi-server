@@ -1,9 +1,11 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Lua, as tokens: the lexer, blocks, a call's arguments and the names a chunk declares.
+//! A script as tokens (the runtime's own lexer, `romevi_script::lex`), its blocks, a call's
+//! arguments and the names a chunk declares.
 
 use super::*;
+use romevi_script::lex::{self as script, Kind};
 use std::collections::BTreeSet;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -33,167 +35,65 @@ impl Token {
     }
 }
 
-/// `[`, any number of `=`, `[` at `at`: the level and where the text starts.
-pub(super) fn long_open(c: &[char], at: usize) -> Option<(usize, usize)> {
-    if c.get(at) != Some(&'[') {
-        return None;
-    }
-    let mut level = 0;
-    while c.get(at + 1 + level) == Some(&'=') {
-        level += 1;
-    }
-    (c.get(at + 1 + level) == Some(&'[')).then_some((level, at + 2 + level))
-}
-
-/// A long string's or comment's text from `from` to its `]==]`: the text, where it ends, its
-/// line breaks.
-pub(super) fn long_body(c: &[char], from: usize, level: usize) -> (String, usize, usize) {
-    let mut at = from;
-    while at < c.len() {
-        if c[at] == ']'
-            && (1..=level).all(|n| c.get(at + n) == Some(&'='))
-            && c.get(at + level + 1) == Some(&']')
-        {
-            let text: String = c[from..at].iter().collect();
-            let lines = text.matches('\n').count();
-            return (text, at + level + 2, lines);
-        }
-        at += 1;
-    }
-    let text: String = c[from..].iter().collect();
-    let lines = text.matches('\n').count();
-    (text, c.len(), lines)
-}
-
-/// Lua's symbols of two characters; every other symbol is one character, or `...`.
-const TWO_CHARACTER_SYMBOLS: [&str; 9] = ["..", "==", "~=", "<=", ">=", "//", "::", "<<", ">>"];
-/// The one symbol of three characters.
-const ELLIPSIS: &str = "...";
-/// How many characters `TWO_CHARACTER_SYMBOLS` have.
-const TWO_CHARACTERS: usize = 2;
-
-/// The tokens of `code`, and its comments with their lines.
+/// The tokens of `code`, and its comments (without their `--`) with their lines.
 pub(super) fn lex(code: &str) -> (Vec<Token>, Vec<(usize, String)>) {
-    let chars: Vec<char> = code.chars().collect();
-    let (mut tokens, mut comments) = (Vec::new(), Vec::new());
-    let (mut i, mut line) = (0, 1);
-    let push = |tokens: &mut Vec<Token>, kind, text: String, line| {
-        tokens.push(Token { kind, text, line });
-    };
-    while i < chars.len() {
-        let character = chars[i];
-        if character == '\n' {
-            line += 1;
-            i += 1;
-        } else if character.is_whitespace() {
-            i += 1;
-        } else if character == '-' && chars.get(i + 1) == Some(&'-') {
-            let (text, end, lines) = comment(&chars, i + 2);
-            comments.push((line, text));
-            line += lines;
-            i = end;
-        } else if let Some((level, from)) = long_open(&chars, i) {
-            let (text, end, lines) = long_body(&chars, from, level);
-            push(&mut tokens, TokenKind::Str, text, line);
-            line += lines;
-            i = end;
-        } else if character == '\'' || character == '"' {
-            let (text, end, lines) = quoted(&chars, i);
-            push(&mut tokens, TokenKind::Str, text, line);
-            line += lines;
-            i = end;
-        } else if character.is_ascii_digit()
-            || (character == '.' && chars.get(i + 1).is_some_and(char::is_ascii_digit))
-        {
-            let start = i;
-            i = number_end(&chars, i);
-            let number = chars[start..i].iter().collect();
-            push(&mut tokens, TokenKind::Num, number, line);
-        } else if character.is_alphabetic() || character == '_' {
-            let start = i;
-            while i < chars.len() && (chars[i].is_alphanumeric() || chars[i] == '_') {
-                i += 1;
+    let line = |at: usize| 1 + code[..at].matches('\n').count();
+    let tokens = script::tokens(code)
+        .into_iter()
+        .map(|token| {
+            let written = &code[token.start..token.end];
+            let (kind, text) = match token.kind {
+                Kind::Name => (TokenKind::Name, written.to_owned()),
+                Kind::Number => (TokenKind::Num, written.to_owned()),
+                Kind::Symbol => (TokenKind::Sym, written.to_owned()),
+                Kind::Text => (TokenKind::Str, string_text(written)),
+            };
+            Token {
+                kind,
+                text,
+                line: line(token.start),
             }
-            push(
-                &mut tokens,
-                TokenKind::Name,
-                chars[start..i].iter().collect(),
-                line,
-            );
-        } else {
-            let text = symbol(&chars, i);
-            i += text.chars().count();
-            push(&mut tokens, TokenKind::Sym, text, line);
-        }
-    }
+        })
+        .collect();
+    let comments = script::comments(code)
+        .into_iter()
+        .map(|(from, to)| (line(from), long_text(&code[from + 2..to]).to_owned()))
+        .collect();
     (tokens, comments)
 }
 
-/// The comment whose text starts at `from` (after its `--`): the text, where it ends, its line
-/// breaks. A short comment runs to the end of its line, and its line break is not its own.
-fn comment(chars: &[char], from: usize) -> (String, usize, usize) {
-    if let Some((level, start)) = long_open(chars, from) {
-        return long_body(chars, start, level);
-    }
-    let mut end = from;
-    while end < chars.len() && chars[end] != '\n' {
-        end += 1;
-    }
-    (chars[from..end].iter().collect(), end, 0)
-}
-
-/// The quoted string whose quote is at `start`: its text (escapes taken as the character they
-/// escape), where it ends, its line breaks.
-fn quoted(chars: &[char], start: usize) -> (String, usize, usize) {
-    let quote = chars[start];
-    let mut text = String::new();
-    let mut lines = 0;
-    let mut i = start + 1;
-    while i < chars.len() && chars[i] != quote {
-        if chars[i] == '\\' && i + 1 < chars.len() {
-            i += 1;
+/// What is inside a long bracket (`[==[ ... ]==]`), or all of `written` when it is not one.
+fn long_text(written: &str) -> &str {
+    let level = written
+        .strip_prefix('[')
+        .map(|rest| rest.bytes().take_while(|byte| *byte == b'=').count());
+    let bracket = level.map(|level| level + 2);
+    match bracket {
+        Some(bracket) if written[bracket - 1..].starts_with('[') => {
+            let end = written.len().saturating_sub(bracket).max(bracket);
+            written.get(bracket..end).unwrap_or_default()
         }
-        if chars[i] == '\n' {
-            lines += 1;
-        }
-        text.push(chars[i]);
-        i += 1;
-    }
-    (text, i + 1, lines)
-}
-
-/// The symbol at `at`: `...`, one of two characters, or the one character.
-fn symbol(chars: &[char], at: usize) -> String {
-    let three: String = chars[at..(at + ELLIPSIS.len()).min(chars.len())]
-        .iter()
-        .collect();
-    let two: String = chars[at..(at + TWO_CHARACTERS).min(chars.len())]
-        .iter()
-        .collect();
-    if three == ELLIPSIS {
-        three
-    } else if TWO_CHARACTER_SYMBOLS.contains(&two.as_str()) {
-        two
-    } else {
-        chars[at].to_string()
+        _ => written,
     }
 }
 
-/// Where the number starting at `start` of `chars` ends: digits, letters, `.`, `_`, and a sign
-/// after an exponent (`e`, or `p` in hex).
-fn number_end(chars: &[char], start: usize) -> usize {
-    let hex = chars[start] == '0' && matches!(chars.get(start + 1), Some('x' | 'X'));
-    let exponent = if hex { ['p', 'P'] } else { ['e', 'E'] };
-    let mut end = start + 1;
-    while end < chars.len() {
-        let next = chars[end];
-        let signed = (next == '+' || next == '-') && exponent.contains(&chars[end - 1]);
-        if !(next.is_ascii_alphanumeric() || next == '.' || next == '_' || signed) {
-            break;
-        }
-        end += 1;
+/// What a string holds: its escapes are taken as the character they escape.
+fn string_text(written: &str) -> String {
+    let quoted = written.trim_start_matches('$');
+    let Some(quote) = quoted.chars().next().filter(|first| *first != '[') else {
+        return long_text(quoted).to_owned();
+    };
+    let inner = quoted[1..].strip_suffix(quote).unwrap_or(&quoted[1..]);
+    let mut text = String::with_capacity(inner.len());
+    let mut chars = inner.chars();
+    while let Some(next) = chars.next() {
+        text.extend(if next == '\\' {
+            chars.next()
+        } else {
+            Some(next)
+        });
     }
-    end
+    text
 }
 
 /// Where the block a `function`, `if`, `do` or `repeat` at `start` opens ends.

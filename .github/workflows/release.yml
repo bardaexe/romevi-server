@@ -28,8 +28,8 @@ on:
       - crates/romevi-quic/**
       - crates/romevi-relay/**
       - crates/romevi-script/**
-      - crates/romevi-script-loops/**
       - crates/romevi-script-loader/**
+      - crates/romevi-pluto/**
       - crates/romevi-voice/**
       - crates/romevi-guard-api/**
       - Cargo.toml
@@ -187,17 +187,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      # A static (musl) binary runs on any 64-bit Linux, whatever its glibc.
-      - name: Install the musl tools
+      # A static (musl) binary runs on any 64-bit Linux, whatever its glibc. Zig is its C and C++
+      # compiler and its linker (the script runtime is C++, which musl-tools cannot build).
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Install Zig and cargo-zigbuild
         run: |
-          sudo apt-get update
-          sudo apt-get install -y musl-tools
+          pip install ziglang==0.17.1 cargo-zigbuild==0.25.1
           rustup target add x86_64-unknown-linux-musl
       - uses: Swatinem/rust-cache@v2
       - name: Build
         env:
           ROMEVI_SERVER_BUILD: ${{ needs.version.outputs.version }}
-        run: cargo build --release --target x86_64-unknown-linux-musl -p romevi-server --bin romevi-server -p romevi-relay --bin romevi-relay
+        run: cargo zigbuild --release --target x86_64-unknown-linux-musl -p romevi-server --bin romevi-server -p romevi-relay --bin romevi-relay
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-about

@@ -8,7 +8,7 @@ section: Scripting
 
 # Resources together
 
-Each resource runs in its own Lua state: two resources never see each other's variables. They
+Each resource runs in its own state: two resources never see each other's variables. They
 work together in three ways:
 
 - **Exports**: a resource offers functions, and others call them.
@@ -26,10 +26,10 @@ A resource `bank`, with this manifest:
 
 ```lua
 description 'Keeps players money'
-scripts { 'server.lua' }
+scripts { 'server.pluto' }
 ```
 
-and this `server.lua`:
+and this `server.pluto`:
 
 ```lua
 local balances = {}
@@ -47,7 +47,7 @@ A resource `shop`, which uses it:
 
 ```lua
 description 'Sells water'
-scripts { 'server.lua' }
+scripts { 'server.pluto' }
 dependencies { 'bank' }
 ```
 
@@ -73,7 +73,7 @@ end)
 
 ### What crosses
 
-Arguments and results cross between the two resources' Lua states:
+Arguments and results cross between the two resources' states:
 
 | Value | Arrives as |
 | --- | --- |
