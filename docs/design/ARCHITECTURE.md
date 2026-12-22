@@ -285,7 +285,7 @@ the wardrobe, for example) by adding to `romevi_session::Look` and these steps, 
   `world/vehicles/state.rs` and `state_plate.rs` (the decisions, over a `Workshop` the tests
   fake) and `state_game.rs` (the natives, and the plate in memory through
   `romevi_game::entities::number_plate`), run after the radios.
-- **Vehicle condition (protocol 46).** The broken doors, tyres and windows and a count of repairs
+- **Vehicle condition (protocol 34).** The broken doors, tyres and windows and a count of repairs
   (`romevi_session::condition::VehicleCondition`) are the last field of `VehicleDetail`. The
   server's rules are `world/rules/vehicles/condition.rs` (`set_condition`, `repair_vehicle`,
   `read_condition`), the primitives `resources/api/vehicle/condition.rs`, the event

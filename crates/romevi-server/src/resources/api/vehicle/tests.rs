@@ -524,7 +524,7 @@ fn the_valet_example_brings_parked_cars_back_and_keeps_its_rules() {
     host.stop_all();
 }
 
-/// A vehicle's broken parts (protocol 46) from scripts: what each method answers and raises.
+/// A vehicle's broken parts (protocol 34) from scripts: what each method answers and raises.
 #[test]
 fn resources_break_and_repair_parts() {
     let fixture = Fixture::new();

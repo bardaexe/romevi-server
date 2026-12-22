@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The parts of a shared vehicle that are broken (protocol 46): doors torn off, tyres burst and
+//! The parts of a shared vehicle that are broken (protocol 34): doors torn off, tyres burst and
 //! windows gone, as bits, and how often the vehicle was repaired.
 
 /// The doors a condition names: 0 to 5, the same six a body has open or shut

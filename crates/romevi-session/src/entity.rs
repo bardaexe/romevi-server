@@ -227,7 +227,7 @@ impl ObjectDetail {
 
 /// What the server decided of a vehicle besides its seats: the station its radio plays
 /// ([`crate::radio`], protocol 20), whether it is an emergency vehicle (protocol 27), and its
-/// engine lock, dirt and plate (protocol 29), and its broken parts (protocol 46). A vehicle with
+/// engine lock, dirt and plate (protocol 29), and its broken parts (protocol 34). A vehicle with
 /// nothing decided (every field at its default) has [`Detail::None`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct VehicleDetail {

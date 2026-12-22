@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! A vehicle's broken parts (protocol 46), the world's rules alone.
+//! A vehicle's broken parts (protocol 34), the world's rules alone.
 use std::time::Instant;
 
 use romevi_session::PlayerId;

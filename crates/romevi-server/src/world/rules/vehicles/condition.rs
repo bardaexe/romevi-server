@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! A vehicle's broken parts, which the server keeps in its detail (protocol 46): doors torn off,
+//! A vehicle's broken parts, which the server keeps in its detail (protocol 34): doors torn off,
 //! tyres burst and windows gone, and how often it was repaired.
 //!
 //! The game that simulates the vehicle says what broke (`vehicle.condition`); its readings only

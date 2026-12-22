@@ -38,7 +38,7 @@
 //!   engine is held off in every game, and the dirt and the number plate are the same in every
 //!   game; the game that simulates the car says how dirty it got and the plate the game made.
 //!   See `state` and `state_plate`.
-//! - **Broken parts.** Doors off, tyres burst and windows gone are the server's (protocol 46):
+//! - **Broken parts.** Doors off, tyres burst and windows gone are the server's (protocol 34):
 //!   broken or repaired on every copy, the simulated car too, where it is; the game that
 //!   simulates the car says what broke. See `condition`.
 //! - **Natives.** A resource's native call naming a shared vehicle reaches this game's copy

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The broken parts of the shared vehicles (protocol 46): doors off, tyres burst and windows
+//! The broken parts of the shared vehicles (protocol 34): doors off, tyres burst and windows
 //! gone, put on this game's copies as the views have them, and read back from the cars this game
 //! simulates. The decisions alone, over [`BodyShop`] (the game's natives, `condition_game`; the
 //! tests give a fake).

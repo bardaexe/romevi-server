@@ -9,7 +9,7 @@ use super::tests::car;
 use crate::entity::{EntityId, PackedEntity};
 
 /// Every combination of a vehicle's engine lock, dirt and plate (protocol 29), with and without
-/// broken parts (protocol 46), read back as written.
+/// broken parts (protocol 34), read back as written.
 #[test]
 fn a_vehicle_s_detail_round_trips_in_every_combination() {
     use crate::condition::VehicleCondition;

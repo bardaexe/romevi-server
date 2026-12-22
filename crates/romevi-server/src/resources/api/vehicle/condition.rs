@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! A vehicle's broken parts (protocol 46): `condition(id)` and `setCondition(id, doors, tyres,
+//! A vehicle's broken parts (protocol 34): `condition(id)` and `setCondition(id, doors, tyres,
 //! windows)`, each part a bit (`vehicle.lua` makes the lists), and `repair(id)`.
 
 use crate::app::Hub;

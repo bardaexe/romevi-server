@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! A shared vehicle's broken parts in a view (protocol 46): the doors, the tyres, the windows (two
+//! A shared vehicle's broken parts in a view (protocol 34): the doors, the tyres, the windows (two
 //! bytes) and the count of repairs.
 use super::packed::{Reader, Writer};
 use crate::Error;

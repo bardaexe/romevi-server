@@ -460,7 +460,7 @@ fn street_car() -> PackedEntity {
             engine_locked: true,
             dirt: Some(120),
             plate: Some(Plate::new("12ABC345").unwrap()),
-            // Its broken parts (protocol 46).
+            // Its broken parts (protocol 34).
             condition: VehicleCondition {
                 doors_off: 0b10,
                 tyres_burst: 0b1001,

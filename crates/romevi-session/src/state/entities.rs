@@ -182,7 +182,7 @@ fn write_detail(out: &mut Writer, entity: &PackedEntity) {
 
 /// What the server decided of a vehicle, after its seats: the radio's station, a byte of
 /// [`vehicle_part`] bits, then the dirt and the plate when known (protocol 29) and the condition
-/// when it is not whole and never repaired (protocol 46).
+/// when it is not whole and never repaired (protocol 34).
 fn write_vehicle(out: &mut Writer, vehicle: &crate::entity::VehicleDetail) {
     out.u32(vehicle.radio);
     let mut parts = 0;
@@ -269,7 +269,7 @@ mod vehicle_part {
     pub const DIRT: u8 = 1 << 2;
     /// A plate follows: its length (1 to 8), then its bytes.
     pub const PLATE: u8 = 1 << 3;
-    /// The broken parts follow (protocol 46, [`super::super::condition`]).
+    /// The broken parts follow (protocol 34, [`super::super::condition`]).
     pub const CONDITION: u8 = 1 << 4;
     pub const KNOWN: u8 = EMERGENCY | ENGINE_LOCKED | DIRT | PLATE | CONDITION;
 }
