@@ -178,12 +178,20 @@ fn handle(
             return true;
         }
         Request::Shutdown(done) => {
-            host.stop_all();
-            publish(server, host);
+            shut_down(server, host);
             let _ = done.send(());
         }
     }
     false
+}
+
+/// Every resource stops, dependants first, and what their stop handlers asked for is carried out
+/// and what failed in them is logged: the server closes as soon as this returns, and no turn
+/// follows to do it.
+pub(super) fn shut_down(server: &Hub, host: &mut host::Host) {
+    host.stop_all();
+    publish(server, host);
+    apply(server, host);
 }
 
 /// A player's text request, answered when their seat holds on that connection.

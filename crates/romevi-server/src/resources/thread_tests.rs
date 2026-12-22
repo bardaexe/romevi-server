@@ -156,3 +156,34 @@ fn a_held_join_hears_its_hold_then_its_seat_and_a_refusal_carries_its_text() {
     assert_eq!(error.to_string(), "Banned: cheating");
     assert_eq!(server.shared.connecting(), 0);
 }
+
+/// An error in a resource's `Resource.OnStopping` handler as the server stops is taken for the
+/// log before the shutdown is answered: the server closes right after that answer, so an error
+/// left for the next turn would never be said.
+#[test]
+fn an_error_in_a_stop_handler_is_logged_before_the_server_closes() {
+    let fixture = Fixture::new();
+    fixture.resource(
+        "bank",
+        "script 'server.lua'",
+        "
+        Resource.OnStopping(function(name)
+            if name == 'bank' then error('the last save failed') end
+        end)",
+    );
+    let server = crate::Server::bind(crate::ServerOptions {
+        listen: "127.0.0.1:0".parse().unwrap(),
+        capacity: 4,
+        key: String::new(),
+    })
+    .unwrap();
+    let mut host = fixture.host(&["bank"]);
+    assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
+    super::thread::shut_down(&server.shared, &mut host);
+    assert!(host.runtime.names().is_empty(), "every resource stopped");
+    assert!(
+        host.runtime.errors.is_empty(),
+        "left unsaid: {:?}",
+        host.runtime.errors
+    );
+}
