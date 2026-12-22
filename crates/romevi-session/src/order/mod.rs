@@ -19,6 +19,7 @@ mod names;
 mod tests;
 
 pub use crate::radio::Station;
+pub use crate::voice_effect::VoiceEffects;
 pub use bodies::{
     ATTRIBUTES, Animation, Appearances, Armour, AttributeRanks, Become, BlastRefused, Carries,
     Cause, Claim, Damage, Explosion, Fire, FlightRecord, GiveWeapon, InteriorSet, LookPreview,
@@ -150,4 +151,7 @@ pub enum Order {
     SceneryHide(SceneryHide),
     /// Take a photo of the game's frame and send it back (protocol 27, [`crate::photo`]).
     Photo(crate::photo::Ask),
+    /// Every voice effect resources defined (protocol 49, [`crate::voice_effect`]): when the push
+    /// stream opens, and when one is defined, changed or removed.
+    VoiceEffects(VoiceEffects),
 }

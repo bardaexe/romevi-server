@@ -196,3 +196,23 @@ fn a_script_mutes_or_turns_a_player_up_or_down_here() {
     voice.forget_hearing();
     assert!(voice.hearings().is_empty());
 }
+
+#[test]
+fn the_effects_are_replaced_whole_and_forgotten() {
+    use romevi_session::voice_effect::{VoiceEffect, VoiceEffects};
+    let voice = Voice::new();
+    assert_eq!(voice.effects().count(), 0);
+    let table = |ids: &[u8]| {
+        Table::new(&VoiceEffects {
+            effects: ids.iter().map(|id| VoiceEffect::neutral(*id)).collect(),
+        })
+    };
+    voice.set_effects(table(&[1, 2]));
+    voice.set_effects(table(&[3]));
+    assert_eq!(*voice.effects(), table(&[3]));
+    // Voice stopping and starting again on the same server keeps them.
+    voice.stopped();
+    assert_eq!(voice.effects().count(), 1);
+    voice.forget_effects();
+    assert_eq!(voice.effects().count(), 0);
+}

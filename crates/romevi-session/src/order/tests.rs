@@ -665,11 +665,24 @@ fn samples() -> Vec<(Order, Event)> {
             Order::Photo(crate::photo::Ask { id: 7, width: 640 }),
             old(PHOTO, vec![json!({"id": 7u64, "width": 640u32})]),
         ),
+        // New in protocol 49: no event carried it before; the sample's event is its fields.
+        (
+            Order::VoiceEffects(VoiceEffects {
+                effects: vec![crate::voice_effect::VoiceEffect::neutral(3)],
+            }),
+            old(
+                VOICE_EFFECTS,
+                vec![json!({"effects": [{
+                    "id": 3, "highpass": 0, "lowpass": 0, "drive": 0, "noise": 0, "squelch": 0,
+                    "reverb": 0, "room": 50, "fade": 100, "volume": 100,
+                }]})],
+            ),
+        ),
     ]
 }
 
 /// How many variants [`Order`] has.
-const VARIANTS: usize = 49;
+const VARIANTS: usize = 50;
 
 /// Every variant once: a new one does not compile until it has a sample above.
 fn covered(order: &Order) -> usize {
@@ -723,6 +736,7 @@ fn covered(order: &Order) -> usize {
         Order::MapPart(_) => 46,
         Order::SceneryHide(_) => 47,
         Order::Photo(_) => 48,
+        Order::VoiceEffects(_) => 49,
     }
 }
 

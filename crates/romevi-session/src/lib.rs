@@ -226,8 +226,11 @@ pub mod state;
 /// ([`Held`], again every [`HELD_EVERY`]) before `JOINED`, and refuses with
 /// `ERROR refused <text>`; a kick carries its reason (`ERROR kicked <text>`, and the connection's
 /// close reason `kicked <text>`). Texts travel escaped ([`text`]).
-/// Only a game and a server that are both 27 talk.
-pub const VERSION: &str = "27";
+/// Protocol 49: a relayed frame of speech carries the voice effect its listener hears it through
+/// ([`datagram::voice`]), and the order `voiceEffects` ([`voice_effect`]) gives every game the
+/// effects resources defined.
+/// Only a game and a server that are both 49 talk.
+pub const VERSION: &str = "49";
 pub mod datagram;
 pub mod discovery;
 pub mod features;
@@ -248,6 +251,7 @@ pub mod photo;
 pub mod push;
 pub mod radio;
 pub mod sit;
+pub mod voice_effect;
 pub use push::Pushed;
 mod wire;
 pub use wire::{Duplex, Wire};

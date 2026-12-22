@@ -213,9 +213,7 @@ pub(super) fn turn(
     }
     // What exists in this game: the map, the places. Kept for the main thread (`places`).
     crate::world::features(orders);
-    // The server's own radio station, played when a car near is tuned to it.
-    crate::pages::radio::receive(orders);
-    crate::pages::radio::tick();
+    heard(orders);
     // Photos of the frame the server asked for, once the player shares screenshots with it.
     crate::pages::photo::receive(orders);
     crate::world::orders(orders);
@@ -251,6 +249,15 @@ pub(super) fn turn(
         }
     }
     Ok(())
+}
+
+/// What the server's orders say this player hears.
+fn heard(orders: &[Order]) {
+    // The server's own radio station, played when a car near is tuned to it.
+    crate::pages::radio::receive(orders);
+    crate::pages::radio::tick();
+    // The voice effects resources defined: the frames of speech name them.
+    crate::voice::receive_effects(orders);
 }
 
 /// The parts of the photos the server asked for, a few at a time.

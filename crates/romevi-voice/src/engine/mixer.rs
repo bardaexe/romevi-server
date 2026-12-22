@@ -3,8 +3,9 @@
 
 //! The playback worker: decodes what arrives, keeps a short queue per speaker, and mixes every
 //! audible speaker into one stereo frame: a voice near the player placed by the scene and faded
-//! out at its range, a voice on a channel at full volume in the middle; each as loud as the
-//! server and this game's scripts say, and none a script muted here.
+//! out at its range, a voice on a channel at full volume in the middle; each through the effect
+//! the server names, as loud as the server and this game's scripts say, and none a script muted
+//! here.
 use std::{
     collections::{HashMap, VecDeque},
     sync::mpsc::{Receiver, RecvTimeoutError},
@@ -15,12 +16,14 @@ use std::{
 use super::{STALE, TICK, Worker};
 use crate::{
     FRAME_SAMPLES, VoiceError,
-    codec::{Decoder, gains},
+    codec::{Decoder, EVEN_CURVE, gains_curved},
     device::Speakers,
+    effects::{Chains, Table},
     packet::{Heard, Received, is_newer},
     stages::PlaybackStage,
     state::{Choice, Counters, Hearing, Scene},
 };
+use romevi_session::voice_effect::{EVEN_FADE, VoiceEffect};
 
 /// Frames kept per speaker to ride out uneven arrival; a fourth pushes out the oldest.
 const JITTER_FRAMES: usize = 3;
@@ -49,10 +52,14 @@ pub(crate) struct Arrival {
 struct Speaker {
     decoder: Decoder,
     last: Option<u32>,
+    /// When their last packet arrived.
+    arrived: Instant,
     /// How their last packet was heard.
     heard: Heard,
     /// How loud the server says this game hears them, in percent.
     volume: u8,
+    /// The effect their last packet is heard through, by id.
+    effect: u8,
     /// Decoded frames and when their packets arrived, oldest first.
     frames: VecDeque<(Instant, Vec<f32>)>,
 }
@@ -64,22 +71,73 @@ impl Speaker {
         }
         self.frames.push_back((at, frame));
     }
+
+    /// How loud they are on each side, as `hearing` and `scene` have it, their voice near
+    /// fading by `curve`; none when this game does not hear them.
+    fn loudness(
+        &self,
+        hearing: Hearing,
+        scene: &Scene,
+        place: Option<&[f32; 3]>,
+        curve: f32,
+    ) -> Option<[f32; 2]> {
+        if hearing.muted {
+            return None;
+        }
+        let sides = match self.heard {
+            Heard::Channel => [CHANNEL_GAIN; 2],
+            Heard::Near { range } => {
+                gains_curved((scene.position, scene.facing), *place?, range, curve)
+            }
+        };
+        let loudness = f32::from(self.volume) / PERCENT * f32::from(hearing.volume) / PERCENT;
+        let audible = loudness > 0.0 && sides.iter().any(|side| *side > 0.0);
+        audible.then(|| sides.map(|side| side * loudness))
+    }
 }
 
-/// One mixed stereo frame (left and right interleaved), and who is in it.
+/// How the volume of a voice heard near falls over distance: the exponent of `effect`'s fade.
+fn curve(effect: Option<&VoiceEffect>) -> f32 {
+    effect.map_or(EVEN_CURVE, |effect| {
+        f32::from(effect.fade) / f32::from(EVEN_FADE)
+    })
+}
+
+/// Adds `samples` to the `stereo` frame, as loud on each side as `sides` says.
+fn add(stereo: &mut [f32], samples: &[f32], [left, right]: [f32; 2]) {
+    for ([l, r], sample) in stereo.as_chunks_mut::<2>().0.iter_mut().zip(samples) {
+        *l += sample * left;
+        *r += sample * right;
+    }
+}
+
+/// One mixed stereo frame (left and right interleaved), and who speaks in it (not those of whom
+/// only an effect's tail is left).
 pub(crate) struct Mixed {
     pub(crate) stereo: Vec<f32>,
     pub(crate) speakers: Vec<u64>,
 }
 
-#[derive(Default)]
 pub(crate) struct Mixer {
     speakers: HashMap<u64, Speaker>,
+    /// The voices heard through an effect.
+    chains: Chains,
+}
+
+impl Default for Mixer {
+    /// Everything the effects need is set aside here, before any voice plays.
+    fn default() -> Self {
+        Self {
+            speakers: HashMap::new(),
+            chains: Chains::new(MAX_SPEAKERS),
+        }
+    }
 }
 
 impl Mixer {
+    /// Whether a frame waits, or an effect's tail is still to play.
     fn has_frames(&self) -> bool {
-        self.speakers.values().any(|s| !s.frames.is_empty())
+        self.chains.any() || self.speakers.values().any(|s| !s.frames.is_empty())
     }
 
     /// Takes one packet: decoded into its speaker's queue unless it is late, not newer than
@@ -99,6 +157,7 @@ impl Mixer {
             speaker,
             heard,
             volume,
+            effect,
             packet,
         } = arrival.received;
         if !self.speakers.contains_key(&speaker) {
@@ -109,8 +168,10 @@ impl Mixer {
             let fresh = Speaker {
                 decoder,
                 last: None,
+                arrived: arrival.at,
                 heard,
                 volume,
+                effect,
                 frames: VecDeque::new(),
             };
             self.speakers.insert(speaker, fresh);
@@ -136,8 +197,10 @@ impl Mixer {
             state.frames.clear();
         }
         state.last = Some(sequence);
+        state.arrived = arrival.at;
         state.heard = heard;
         state.volume = volume;
+        state.effect = effect;
         let frame = state.decoder.decode(&packet)?;
         state.queue(arrival.at, frame);
         Ok(())
@@ -177,6 +240,7 @@ impl Mixer {
             .collect();
         for id in gone {
             self.speakers.remove(&id);
+            self.chains.release(id);
             stage.forget(id);
         }
     }
@@ -187,6 +251,7 @@ impl Mixer {
         &mut self,
         scene: Option<&Scene>,
         hearings: &HashMap<u64, Hearing>,
+        effects: &Table,
         stage: &mut dyn PlaybackStage,
         now: Instant,
     ) -> Option<Mixed> {
@@ -194,42 +259,43 @@ impl Mixer {
             for speaker in self.speakers.values_mut() {
                 speaker.frames.clear();
             }
+            self.chains.release_all();
             return None;
         };
         self.forget_unplaced(scene, stage);
         let mut stereo = vec![0.0f32; FRAME_SAMPLES * 2];
         let mut speakers = Vec::new();
+        let mut audible = false;
         for (id, speaker) in &mut self.speakers {
             speaker
                 .frames
                 .retain(|(at, _)| now.saturating_duration_since(*at) < STALE);
-            let Some((_, mut frame)) = speaker.frames.pop_front() else {
+            let frame = speaker.frames.pop_front();
+            if frame.is_none() && !self.chains.holds(*id) {
                 continue;
-            };
+            }
             let hearing = hearings.get(id).copied().unwrap_or_default();
-            if hearing.muted {
+            let effect = effects.get(speaker.effect);
+            let place = scene.speakers.get(id);
+            let Some(sides) = speaker.loudness(hearing, scene, place, curve(effect)) else {
+                self.chains.release(*id);
                 continue;
-            }
-            let [left, right] = match speaker.heard {
-                Heard::Channel => [CHANNEL_GAIN; 2],
-                Heard::Near { range } => match scene.speakers.get(id) {
-                    Some(&position) => gains((scene.position, scene.facing), position, range),
-                    None => continue,
-                },
             };
-            let loudness =
-                f32::from(speaker.volume) / PERCENT * f32::from(hearing.volume) / PERCENT;
-            if (left <= 0.0 && right <= 0.0) || loudness <= 0.0 {
-                continue;
-            }
-            stage.speaker(*id, &mut frame);
-            speakers.push(*id);
-            for ([l, r], sample) in stereo.as_chunks_mut::<2>().0.iter_mut().zip(&frame) {
-                *l += sample * left * loudness;
-                *r += sample * right * loudness;
+            if let Some((_, mut frame)) = frame {
+                stage.speaker(*id, &mut frame);
+                self.chains.speak(*id, effect, &mut frame);
+                speakers.push(*id);
+                add(&mut stereo, &frame, sides);
+                audible = true;
+            } else if let Some(tail) = self
+                .chains
+                .tail(*id, now.saturating_duration_since(speaker.arrived))
+            {
+                add(&mut stereo, tail, sides);
+                audible = true;
             }
         }
-        (!speakers.is_empty()).then_some(Mixed { stereo, speakers })
+        audible.then_some(Mixed { stereo, speakers })
     }
 }
 
@@ -273,7 +339,9 @@ pub(super) fn play(
         let now = Instant::now();
         let scene = worker.voice.fresh_scene(now);
         let hearings = worker.voice.hearings();
-        let Some(mut mixed) = mixer.mix(scene.as_deref(), &hearings, stage.as_mut(), now) else {
+        let effects = worker.voice.effects();
+        let mixed = mixer.mix(scene.as_deref(), &hearings, &effects, stage.as_mut(), now);
+        let Some(mut mixed) = mixed else {
             if now.saturating_duration_since(last_audible) >= CLOSE_AFTER {
                 output = None;
             }

@@ -75,6 +75,7 @@ fn read(datagram: &[u8]) -> Option<Received> {
         speaker: frame.speaker,
         heard: frame.heard,
         volume: frame.volume,
+        effect: frame.effect,
         packet: Packet::new(frame.sequence, frame.speech.to_vec()).ok()?,
     })
 }
@@ -111,6 +112,7 @@ mod tests {
             heard: Heard::Near { range: 12.0 },
             sequence: 4,
             volume: 50,
+            effect: 7,
             speech: &[5, 6],
         };
         {
@@ -134,6 +136,7 @@ mod tests {
                 speaker: 9,
                 heard: Heard::Near { range: 12.0 },
                 volume: 50,
+                effect: 7,
                 packet: Packet::new(4, vec![5, 6]).unwrap(),
             }]
         );

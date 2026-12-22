@@ -10,6 +10,7 @@ use romevi_session::{
     order::{self, Order},
     phone,
     shared_world::Environment,
+    voice_effect::VoiceEffect,
 };
 
 /// One of each order of the server's.
@@ -292,6 +293,20 @@ pub(crate) fn orders() -> Vec<Order> {
         }),
         Order::PhoneModels(order::PhoneModels {
             players: vec![(3, romevi_session::phone::MODELS[0]), (4, 0)],
+        }),
+        Order::VoiceEffects(order::VoiceEffects {
+            effects: vec![VoiceEffect {
+                id: 3,
+                highpass: 350,
+                lowpass: 3_000,
+                drive: 35,
+                noise: 8,
+                squelch: 60,
+                reverb: 45,
+                room: 70,
+                fade: 50,
+                volume: 130,
+            }],
         }),
     ]
 }

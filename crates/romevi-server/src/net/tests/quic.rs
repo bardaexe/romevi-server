@@ -166,6 +166,67 @@ fn voice_reaches_near_players_and_channels_over_quic() {
     assert_eq!((frame.speaker, frame.heard), (one, Heard::Channel));
 }
 
+/// The next table of voice effects on a game's push stream, as the ids and drives in it.
+fn next_effects(stream: &romevi_link::Listener) -> Vec<(u8, u8)> {
+    use romevi_session::{Order, packet::ToClient};
+    let until = Instant::now() + WAIT;
+    loop {
+        if let Some(Pushed::Packets(packets)) = stream.wait(Duration::from_millis(100)) {
+            for packet in packets {
+                if let ToClient::Order(Order::VoiceEffects(table)) = packet {
+                    let drives = table.effects.iter();
+                    return drives.map(|effect| (effect.id, effect.drive)).collect();
+                }
+            }
+        }
+        assert!(Instant::now() < until, "no voice effects came");
+    }
+}
+
+#[test]
+fn voice_effects_reach_every_game_and_a_frame_names_its_own() {
+    use romevi_session::voice_effect::{NO_EFFECT, VoiceEffect};
+    let server = serve(4);
+    server.set_voice(30.0).unwrap();
+    let define = |name: &str, drive: u8| {
+        let effect = VoiceEffect {
+            drive,
+            ..VoiceEffect::neutral(NO_EFFECT)
+        };
+        let changed = server
+            .shared
+            .change_voice_effects(|effects| effects.define(name, effect).map(|()| true));
+        assert_eq!(changed, Some(Ok(true)));
+    };
+    define("radio", 10);
+    // Who joins after gets the table; a change reaches who is in; the last one gone, an empty one.
+    let first = enter(&server, "first", 0.0);
+    let stream = first.listen().unwrap();
+    assert_eq!(next_effects(&stream), [(1, 10)]);
+    define("phone", 20);
+    assert_eq!(next_effects(&stream), [(1, 10), (2, 20)]);
+
+    let mut second = enter(&server, "second", 900.0);
+    let (one, two) = (first.player_id.get(), second.player_id.get());
+    server.shared.voice_talk(|talk| {
+        assert!(talk.join(one, "taxi", Membership::Talk));
+        assert!(talk.join(two, "taxi", Membership::Listen));
+        talk.effects.set_channel("taxi", Some("phone")).unwrap();
+    });
+    let frame = heard_after(&first, &mut second, 1, 900.0);
+    let frame = voice::relayed(&frame).unwrap();
+    assert_eq!((frame.heard, frame.effect), (Heard::Channel, 2));
+
+    for (name, left) in [("radio", vec![(2, 20)]), ("phone", Vec::new())] {
+        server
+            .shared
+            .change_voice_effects(|effects| Ok::<_, ()>(effects.remove(name)))
+            .unwrap()
+            .unwrap();
+        assert_eq!(next_effects(&stream), left);
+    }
+}
+
 /// A voice worker waiting on the lane hears a frame as it arrives, and the game's syncs still
 /// get their views while it reads the connection's datagrams.
 #[test]
