@@ -540,6 +540,83 @@ higher one off.
 Parts, their removal and the upgrades are built on the server and in the game client, unit-tested,
 and **not tried in the game yet**; the names a preset or a part goes by depend on the game.
 
+## Fuel
+
+The server has no fuel of its own: fuel is a number a resource keeps, and how fast a car burns
+it is that resource's choice. Keep the level in the vehicle's [entity data](entity-data.md), so
+every resource reads the same number and a HUD hears each change with
+[`Entity.OnDataChanged`](ref:hook/Entity.OnDataChanged). The resource's own timer burns it while
+the engine runs.
+
+```lua
+-- Litres a second at a standstill with the engine on, and more for each metre a second.
+local IDLE_BURN, BURN_PER_SPEED = 0.01, 0.002
+
+Timer.Every(1000, function()
+    for _, vehicle in ipairs(Vehicle.All()) do
+        local level = vehicle:GetData('fuel')
+        if level and vehicle:IsEngineOn() then
+            level = math.max(0, level - IDLE_BURN - BURN_PER_SPEED * (vehicle:GetSpeed() or 0))
+            vehicle:SetData('fuel', level)
+        end
+    end
+end)
+```
+
+The game has a tank of its own, which a resource can set in the game that simulates the car if
+it wants the game's gauge and leaks to agree with its number:
+`VEHICLE._SET_PETROL_LEVEL_FRACTION(vehicle, fraction)`,
+`VEHICLE._SET_MIN_PETROL_LEVEL_FRACTION(vehicle, fraction)` and
+`VEHICLE._GET_VEHICLE_PETROL_CAPACITY_AND_LEVEL(vehicle, capacity, level)`; the tank's health is
+`GET_VEHICLE_PETROL_TANK_HEALTH` and `SET_VEHICLE_PETROL_TANK_HEALTH`. Whether the game burns its
+own tank by itself, and what a car does with an empty one, is not known yet: none of these is
+tried in the game.
+
+## Handling
+
+Handling acts only in the game that simulates the vehicle; every other game shows the car
+moving as that game drives it. So a resource calls the handling natives in the simulator's game,
+through [`player.Native`](ref:property/Player.Native), and again whenever another game takes the
+car over ([`Entity.OnSimulatorChanged`](ref:hook/Entity.OnSimulatorChanged)): the new simulator's
+game starts from the model's own handling.
+
+```lua
+local tuned = {}
+
+local function tune(vehicle)
+    local simulator = vehicle:GetSimulator()
+    if simulator then
+        simulator.Native.Vehicle.SET_VEHICLE_CHEAT_POWER_INCREASE(vehicle, 1.5)
+    end
+end
+
+Command.Register('tune', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return 'Not in a vehicle' end
+    tuned[vehicle] = true
+    tune(vehicle)
+end)
+
+Entity.OnSimulatorChanged(function(entity)
+    if tuned[entity] then tune(entity) end
+end)
+
+Entity.OnRemoved(function(entity)
+    tuned[entity] = nil
+end)
+```
+
+| To change | Native |
+| --- | --- |
+| Power | `VEHICLE.SET_VEHICLE_CHEAT_POWER_INCREASE(vehicle, value)` |
+| Top speed | `VEHICLE.MODIFY_VEHICLE_TOP_SPEED(vehicle, value)`, `VEHICLE.SET_VEHICLE_MAX_SPEED(vehicle, speed)`, `VEHICLE._OVERRIDE_VEHICLE_MAX_SPEED(vehicle, speed)`, `ENTITY.SET_ENTITY_MAX_SPEED(entity, speed)` |
+| Grip | `VEHICLE.SET_VEHICLE_REDUCE_GRIP(vehicle, toggle)` |
+
+What each value means, and its unit, is not known yet: none is tried in the game. No native is
+known yet for the handling's other fields (drive force, inertia, the drive and brake bias,
+steering, camber, wheel offsets, the game's nitrous).
+
 ## Natives on shared vehicles
 
 A vehicle given to a native in a player's game arrives as that game's own entity for it: see

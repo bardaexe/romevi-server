@@ -724,6 +724,53 @@ A `Player` is also accepted wherever an entity of their game is wanted: as a nat
 entity argument, as a ped's target, as an argument of an in-game function. There is no separate
 "player ped" to ask for.
 
+## Ragdoll, walk and other body states
+
+How a player's body falls, walks or crouches is their own game's: a resource calls the game's
+natives in that player's game through [`player.Native`](ref:property/Player.Native). The server
+stores none of it, so there are no methods for it.
+
+| To | Native |
+| --- | --- |
+| Know whether they are ragdolling | `PED.IS_PED_RAGDOLL(ped)`, `PED._IS_RAGDOLL_TIMER_ACTIVE_FOR_PED(ped)` |
+| Allow or forbid falling over | `PED.SET_PED_CAN_RAGDOLL(ped, toggle)`, `PED.SET_PED_CAN_RAGDOLL_FROM_PLAYER_IMPACT(ped, toggle)`, `PED._SET_PED_RAGDOLL_ON_COLLISION(ped, toggle)` |
+| Knock them down for a while | `TASK.TASK_KNOCKED_OUT(ped, duration, permanently)` |
+| Crouch | `TASK.TASK_DUCK(ped, duration)` |
+| Set or clear a walk style | `PED._SET_PED_WALK_STYLE(ped, walkStyle)`, `PED._CLEAR_PED_WALK_STYLE(ped)` |
+
+```lua
+Command.Register('steady', function(player)
+    if not player then return end
+    player.Native.Ped.SET_PED_CAN_RAGDOLL(player, false)
+end)
+
+Command.Register('isdown', function(player)
+    if not player then return end
+    return tostring(player.Native.Await.Ped.IS_PED_RAGDOLL(player))
+end)
+```
+
+- **Not known yet**: which numbers `_SET_PED_WALK_STYLE` takes and what each looks like, and how
+  to make a player ragdoll on demand (the game's `_REQUEST_RAGDOLL_FOR_PED` takes a struct whose
+  fields nobody has found). None of these natives is tried in the game yet.
+- **What the others see.** With the server's [`body_poses`](ref:setting/body_poses) on (the
+  default), the other games draw each player's body as their own game posed it, so a fall or a
+  walk shows without anything more. With it off, they show their own animation for the player's
+  movement instead.
+- **After a respawn.** Whether the game keeps a walk style through a respawn or a change of
+  model is not known yet; setting it again in [`Player.OnSpawned`](ref:hook/Player.OnSpawned)
+  is right either way.
+
+```lua
+local walkStyle = {}  -- player -> the number they chose
+
+Player.OnSpawned(function(player)
+    if walkStyle[player] then
+        player.Native.Ped._SET_PED_WALK_STYLE(player, walkStyle[player])
+    end
+end)
+```
+
 ## What every game sees of the others
 
 Each game sends its player's state 20 times a second: place, movement, model, vehicle and seat,

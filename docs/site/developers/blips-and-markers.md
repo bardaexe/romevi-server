@@ -107,6 +107,23 @@ end)
 The first native's name is one ROME VI proposes (it starts with `_`), and neither is **tried in
 the game yet**.
 
+**A route to a blip** is a waypoint where the blip is
+([`blip:GetPosition()`](ref:method/Blip:GetPosition)). For a blip that follows something, set the
+waypoint again as its target moves:
+
+```lua
+-- The native's last argument, as in the example above.
+local WAYPOINT_FLAGS = 0
+
+local function routeTo(player, blip)
+    local at = blip:GetPosition()
+    if at then player.Native.Task._SET_NEW_WAYPOINT_AT_COORD(at.x, at.y, at.z, WAYPOINT_FLAGS) end
+end
+```
+
+A route tied to one blip and drawn in its own colour, and a route through several points, are not
+known yet: the game's natives for them take structs whose fields nobody has found.
+
 ## Markers
 
 [`Marker.Create(position, options)`](ref:function/Marker.Create) draws a marker with its base at
