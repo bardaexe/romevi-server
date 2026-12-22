@@ -3,7 +3,7 @@
 
 //! Reading the lines of server.cfg and the files it runs: each line's directive, and the limits
 //! on nesting and size.
-use super::{Registry, Settings, retired, values, words};
+use super::{Registry, Settings, retired, text, values, words};
 use anyhow::{Context, bail};
 use romevi_session::resource;
 use std::{
@@ -130,9 +130,9 @@ impl Settings {
         if fs::metadata(&path)?.len() > MAX_FILE {
             bail!("config file exceeds 64 KiB");
         }
-        let text = fs::read_to_string(&path)?;
+        let bytes = fs::read(&path)?;
         // It may have grown since it was measured.
-        if text.len() as u64 > MAX_FILE {
+        if bytes.len() as u64 > MAX_FILE {
             bail!("config file exceeds 64 KiB");
         }
         // Errors name the file as the owner knows it: its place in server.cfg's folder.
@@ -141,6 +141,7 @@ impl Settings {
             .unwrap_or(&path)
             .display()
             .to_string();
+        let text = text::decode(&bytes).with_context(|| shown.clone())?;
         stack.push(path);
         let result = self.lines(registry, root, &shown, &text, stack);
         stack.pop();

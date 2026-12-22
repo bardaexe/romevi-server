@@ -39,6 +39,10 @@ ensure chat                        # start a resource
   `set sv_upnp on`. Variables for your resources still need `set`.
 - An unknown command stops the server with `unsupported directive; see server.cfg.example`.
 - `unset <name>` on the console puts a setting back to its default.
+- Save the file as UTF-8, with or without a byte order mark; lines may end the Windows way or
+  the Linux way. A file Windows PowerShell wrote with `>` or `>>` (UTF-16) is read too. A file
+  saved in an "ANSI" code page stops the server with the line that is not UTF-8: save it again
+  as UTF-8 in your editor.
 
 Below, "Console: live" means `set` on the console changes it at once. "Console: restart"
 means change it in `server.cfg` and restart the server.
