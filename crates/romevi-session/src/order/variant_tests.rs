@@ -6,7 +6,7 @@
 use super::Order;
 
 /// How many variants [`Order`] has.
-pub(super) const VARIANTS: usize = 56;
+pub(super) const VARIANTS: usize = 57;
 
 /// Every variant once: a new one does not compile until it has a sample (`tests.rs`).
 pub(super) fn covered(order: &Order) -> usize {
@@ -67,5 +67,6 @@ pub(super) fn covered(order: &Order) -> usize {
         Order::VoiceEffects(_) => 53,
         Order::Fastened(_) => 54,
         Order::TakeWeapon(_) => 55,
+        Order::Ammo(_) => 56,
     }
 }

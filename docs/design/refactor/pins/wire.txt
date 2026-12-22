@@ -30,6 +30,7 @@ packet.to_client.order.spawnHeld	{"t":"order","order":"spawnHeld","held":true}
 packet.to_client.order.carries	{"t":"order","order":"carries","pairs":[[2,5]]}
 packet.to_client.order.spectate	{"t":"order","order":"spectate","on":true,"at":[10.0,-20.5,31.0],"player":3,"entity":0}
 packet.to_client.order.sits	{"t":"order","order":"sits","players":[[3,{"scenario":195939070,"at":[1.5,-2.0,30.25],"heading":90.0}],[4,null]]}
+packet.to_client.order.ammo	{"t":"order","order":"ammo","fresh":true,"weapons":[[1668290678,30]],"types":[[195939070,-12]]}
 packet.to_client.order.money	{"t":"order","order":"money","cash":1500,"bank":20000}
 packet.to_client.order.mapPart	{"t":"order","order":"mapPart","part":15180641337967018013,"shown":false}
 packet.to_client.order.sceneryHide	{"t":"order","order":"sceneryHide","model":3013873767313607485,"at":[-990.25,-2700.0,20.5],"hidden":true}
@@ -84,7 +85,7 @@ packet.to_server.native_result	{"t":"native.result","id":3,"error":"refused","re
 packet.to_server.done	{"t":"fn.done","task":11,"results":[42]}
 packet.to_server.failed	{"t":"fn.failed","task":12,"error":"hud/server.lua:12: boom"}
 packet.to_server.report	{"t":"fn.report","task":11,"data":{"step":2}}
-packet.to_server.shot	{"t":"fight.shot","seen":1200,"weapon":453432689,"origin":[1.0,2.0,3.0],"direction":[0.0,1.0,0.0],"hit":{"target":4,"point":[1.0,12.0,3.5],"bone":31086},"shooter":1048600}
+packet.to_server.shot	{"t":"fight.shot","seen":1200,"weapon":453432689,"origin":[1.0,2.0,3.0],"direction":[0.0,1.0,0.0],"hit":{"target":4,"point":[1.0,12.0,3.5],"bone":31086},"shooter":1048600,"pull":3}
 packet.to_server.aim	{"t":"fight.aim","target":1048600}
 packet.to_server.propose	{"t":"vehicle.propose","reference":77,"model":305419896,"position":[100.0,-200.0,30.0],"rotation":[0.0,0.0,90.0],"velocity":[5.0,0.0,0.0],"engine":900.0,"body":750.0,"flags":3,"seat":-1}
 packet.to_server.seat	{"t":"vehicle.seat","entity":1048577,"seat":0}
@@ -122,6 +123,9 @@ packet.to_server.phone_event	{"t":"phone.event","kind":"selected","app":{"app":2
 packet.to_server.look_made	{"t":"look.made","token":7,"made":true,"missing":[2522272380],"heightless":true}
 packet.to_server.assets_state	{"t":"assets.state","state":"downloading","bytes":1048576,"total":4194304}
 packet.to_server.sit	{"t":"player.sit","sit":{"at":[1.5,-2.0,30.25],"heading":270.0}}
+packet.to_server.ammo_type	{"t":"ammo.type","weapon":1668290678,"ammo":195939070}
+packet.to_server.ammo_gained	{"t":"ammo.gained","ammo":195939070,"rounds":24}
+packet.to_server.ammo_report	{"t":"ammo.report","ammo":195939070,"rounds":0}
 packet.to_server.money_moved	{"t":"money.moved","cash":-250,"bank":250}
 packet.to_server.photo_part	{"t":"photo.part","id":7,"index":0,"count":1,"width":640,"height":360,"png":"iVBORw0KGgo="}
 packet.to_server.photo_failed	{"t":"photo.failed","id":8,"why":"the game draws in HDR"}

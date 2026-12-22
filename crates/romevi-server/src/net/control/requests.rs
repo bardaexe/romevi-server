@@ -266,6 +266,12 @@ impl Hub {
             ToServer::Appearance { entities } => {
                 self.decide(|world| world.street_appearance(member, &entities))
             }
+            packet @ (ToServer::AmmoType { .. }
+            | ToServer::AmmoGained { .. }
+            | ToServer::AmmoReport { .. }) => {
+                let moment = self.moment();
+                self.decide(|world| world.ammo_said(member, &packet, moment))
+            }
             ToServer::MoneyMoved { cash, bank } => {
                 self.game_money(member, cash, bank);
                 Ok(())
@@ -302,6 +308,7 @@ impl Hub {
             direction,
             hit,
             shooter,
+            pull,
         } = packet
         else {
             return Ok(());
@@ -313,6 +320,7 @@ impl Hub {
             direction,
             hit,
             shooter,
+            pull,
         };
         let (moment, window) = (self.moment(), self.rewind_window());
         let (sight, rules) = (self.sight_settings(), self.shot_rules());

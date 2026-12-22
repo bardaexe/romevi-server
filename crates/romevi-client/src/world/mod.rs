@@ -8,9 +8,7 @@
 //! [`requests`], [`reports`], [`clear`], [`moved`], [`features`], [`answers`]): each lists the
 //! features it reaches, in the order they always ran.
 
-use romevi_session::order::Spawned;
-use romevi_session::packet::ToServer;
-use romevi_session::{Order, entity::Report};
+use romevi_session::{Order, entity::Report, order::Spawned, packet::ToServer};
 
 pub(crate) mod animations;
 pub(crate) mod attachments;
@@ -49,8 +47,8 @@ pub(crate) use spawn::environment;
 /// server keeps (`others::carry::tick`), the looks resources gave shared vehicles
 /// (`vehicles::look::tick`), the attachments on players' weapons ([`attachments::tick`]), the
 /// player's attribute ranks ([`attributes::tick`]) and condition ([`condition::tick`]), the spectator's camera ([`spectate::tick`]),
-/// the player's sit ([`sitting::tick`]), the server's money in the game's own
-/// ([`money::tick`]), watched while the player is landed in the world and alive, the player's
+/// the player's sit ([`sitting::tick`]), the server's money ([`money::tick`]) and ammunition
+/// (`crate::combat::ammo::tick`) in the game's own while the player is landed and alive, the player's
 /// phone model ([`phone::model::tick`]), then the game's own map parts ([`map_parts::tick`])
 /// and scenery ([`scenery::tick`]) resources show or hide, the players resources fastened to
 /// something (`others::fastened::tick`), and a bake ([`occlusion_bake::tick`]).
@@ -79,6 +77,7 @@ pub(crate) unsafe fn tick(
     let alive = reading.is_some_and(|r| r.flags & romevi_session::action::DEAD == 0);
     let watching = in_world && spawn::landed() && alive;
     money::tick(&game, watching, look::body_changes());
+    crate::combat::ammo::tick(&game, watching);
     phone::model::tick(&game, view.me, in_world);
     map_parts::tick(&game);
     scenery::tick(&game, reading.map(|r| r.position));
@@ -138,8 +137,7 @@ pub(crate) fn reports() -> Vec<Report> {
 }
 
 /// A seat taken back starts outside the world again: everything the server ordered before is
-/// forgotten, the fight's, the game's UI's, the blasts' and the body poses' among it, in this
-/// order.
+/// forgotten, the fight's, the game's UI's and the blasts' among it, in this order.
 pub(crate) fn clear() {
     spawn::clear();
     look::clear();

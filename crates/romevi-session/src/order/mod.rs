@@ -27,8 +27,8 @@ mod variant_tests;
 pub use crate::radio::Station;
 pub use crate::voice_effect::VoiceEffects;
 pub use bodies::{
-    ATTRIBUTES, Animation, Appearances, Armour, AttributeRanks, Become, BlastRefused, Carries,
-    Cause, Claim, Condition, Damage, Explosion, Fastened, Fastening, Fire, FlightRecord,
+    ATTRIBUTES, Ammo, Animation, Appearances, Armour, AttributeRanks, Become, BlastRefused,
+    Carries, Cause, Claim, Condition, Damage, Explosion, Fastened, Fastening, Fire, FlightRecord,
     GiveWeapon, InteriorSet, LookPreview, Looks, MAX_ATTRIBUTE_RANK, MapObjects, MapPart, Money,
     PassThrough, PedLooks, PhoneModels, Pickup, Projectile, Proposal, Refused, Relationships,
     SceneryHide, Seat, SeatOrder, Sits, Spawn, SpawnHeld, SpawnTaken, Spawned, Spectate,
@@ -179,4 +179,7 @@ pub enum Order {
     /// Who is fastened to what, as resources attached them (protocol 36): to every game when it
     /// changes, all of it when the push stream opens.
     Fastened(Fastened),
+    /// The player's ammunition changes by the server's word (protocol 39): all of it when the push
+    /// stream opens, then what resources give and take, and what the game may not keep.
+    Ammo(Ammo),
 }

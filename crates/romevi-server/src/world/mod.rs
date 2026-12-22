@@ -9,6 +9,7 @@
 //! keeps it (`service`), the players' views (`views`), the motion checks (`motion`) and each
 //! feature's own parts sit beside it.
 pub(crate) mod allowance;
+pub(crate) mod ammo;
 pub(crate) mod blasts;
 pub(crate) mod body_poses;
 pub(crate) mod buckets;
@@ -120,6 +121,8 @@ pub(crate) struct World<L> {
     pub(crate) known_models: entities::known_models::KnownModels,
     /// The models resources let games bring in as vehicles, or do not: each resource's word.
     pub(crate) proposal_models: BTreeMap<u64, BTreeMap<String, bool>>,
+    /// The ammunition each weapon takes, as the players' games say.
+    pub(crate) ammo_types: ammo::Types,
     /// What is left of each player's packet budgets.
     pub(crate) budgets: budgets::Budgets,
     /// What the rules found lately, so the log gets one line for many.
@@ -162,6 +165,7 @@ impl<L> World<L> {
             map_objects: objects::map::MapObjects::default(),
             known_models: entities::known_models::KnownModels::default(),
             proposal_models: BTreeMap::new(),
+            ammo_types: ammo::Types::default(),
             budgets: budgets::Budgets::default(),
             findings: checks::Findings::default(),
             next_expiry: None,

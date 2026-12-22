@@ -747,6 +747,22 @@ fn samples() -> Vec<(Order, Event)> {
                 }]})],
             ),
         ),
+        // New in protocol 39: no event carried it before; the sample's event is its fields.
+        (
+            Order::Ammo(Ammo {
+                fresh: true,
+                weapons: vec![(0x6370_1876, 30)],
+                types: vec![(0x0BAD_CAFE, -12)],
+            }),
+            old(
+                AMMO,
+                vec![json!({
+                    "fresh": true,
+                    "weapons": [[0x6370_1876u32, 30]],
+                    "types": [[0x0BAD_CAFEu32, -12]],
+                })],
+            ),
+        ),
         super::fastened_tests::sample(),
     ]
 }

@@ -171,6 +171,10 @@ fn handle(
             let answer = host.money_asked(&proposal);
             let _ = server.settle_money(proposal, answer);
         }
+        Request::Ammo(gain) => {
+            let agreed = crate::resources::api::player::ammo::asked(&mut host.runtime, gain);
+            server.settle_gain(gain, agreed);
+        }
         Request::Harms(harms) => {
             let allowed = harms
                 .into_iter()

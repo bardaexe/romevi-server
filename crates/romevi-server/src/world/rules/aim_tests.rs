@@ -24,6 +24,7 @@ fn claim(hit: Option<Hit>, shooter: Option<u32>) -> Claim {
         direction: [1.0, 0.0, 0.0],
         hit,
         shooter,
+        pull: 0,
     }
 }
 

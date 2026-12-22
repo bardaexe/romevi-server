@@ -35,6 +35,13 @@
 ---| 'unknown' # There is no such entry.
 ---| 'unsupported' # The player's game cannot show this part of the game's own interface, the server has no voice (`set voice_radius` was never set), it keeps no money (`set money_enabled off`), or the player's game cannot give a skin's height.
 
+---What `Player.OnAmmoChanged` and `Player.OnAmmoChanging` hand over about one kind of ammunition.
+---@class AmmoChange
+---@field ammo integer The kind of ammunition, a 32-bit hash.
+---@field old integer Rounds before the change.
+---@field new integer Rounds after it.
+---@field cause 'script'|'gain' Why it changed.
+
 ---How `ped:PlayAnimation` plays a clip.
 ---@class AnimationOptions
 ---@field duration? integer Milliseconds; as long as the clip lasts if left out.
@@ -9055,6 +9062,9 @@ function Player_methods:SetArmour(armour) end
 ---one that does not (and the player's game logs it). Raises when the list has more than 40, a 0 or
 ---one twice.
 ---
+---`options.ammo` gives that many rounds of what the weapon takes, on top of what they have, as
+---`player:GiveAmmo` does. Without it the player keeps what the game itself gives the weapon with.
+---
 ---**Give every player who spawns a pistol with a suppressor**
 ---```lua
 ---Player.OnSpawned(function(player)
@@ -9064,7 +9074,7 @@ function Player_methods:SetArmour(armour) end
 ---end)
 ---```
 ---@param weapon string|integer|Weapon A weapon's `WEAPONSPEC_` name or its 32-bit hash, or a weapon a resource defined (`Weapon.Define`, or its name): their game holds its base weapon and the referee takes its values.
----@param options? table `attachments`: a list of up to 40 attachment names or hashes; none when left out.
+---@param options? table `attachments`: a list of up to 40 attachment names or hashes; none when left out. `ammo`: rounds to give with it, 0 to 9999.
 ---@return boolean
 ---@return reason?
 function Player_methods:GiveWeapon(weapon, options) end
@@ -9090,6 +9100,88 @@ function Player_methods:GiveWeapon(weapon, options) end
 ---@param weapon? Weapon|string|integer Which weapon; the one the server gave if left out.
 ---@return boolean # False once they left.
 function Player_methods:RemoveWeapon(weapon) end
+
+---Gives them rounds of the ammunition a weapon takes.
+---
+---The server holds every player's rounds, by the kind of ammunition and not by the weapon: two
+---weapons that take the same share them. It adds them first and then orders the game, so the player
+---fires at once. They stay through a death, a spawn and another routing bucket, and come back when a
+---player with a portal account joins this server again. The most of one kind is 9999.
+---
+---**Give a player who types /ammo 30 pistol rounds**
+---```lua
+---Command.Register('ammo', function(player)
+---    if not player then return end
+---    player:GiveAmmo('WEAPONSPEC_PISTOL_SERVICE_DEFAULT', 30)
+---end)
+---```
+---
+---See: ref:method/Player:SetAmmo, ref:method/Player:GetAmmo, ref:hook/Player.OnAmmoChanged
+---@param weapon string|integer A weapon's `WEAPONSPEC_` name or its 32-bit hash.
+---@param rounds integer 0 to 9999.
+---@return boolean
+---@return reason?
+function Player_methods:GiveAmmo(weapon, rounds) end
+
+---Takes rounds of the ammunition a weapon takes; no more than they have.
+---
+---**Take 10 pistol rounds from the player**
+---```lua
+---Command.Register('fee', function(player)
+---    if not player then return end
+---    player:RemoveAmmo('WEAPONSPEC_PISTOL_SERVICE_DEFAULT', 10)
+---end)
+---```
+---
+---See: ref:method/Player:GiveAmmo
+---@param weapon string|integer A weapon's `WEAPONSPEC_` name or its 32-bit hash.
+---@param rounds integer 0 to 9999.
+---@return boolean
+---@return reason?
+function Player_methods:RemoveAmmo(weapon, rounds) end
+
+---Sets how many rounds they have of the ammunition a weapon takes.
+---
+---**Start every spawn with 60 pistol rounds**
+---```lua
+---Player.OnSpawned(function(player)
+---    player:SetAmmo('WEAPONSPEC_PISTOL_SERVICE_DEFAULT', 60)
+---end)
+---```
+---
+---See: ref:method/Player:GiveAmmo
+---@param weapon string|integer A weapon's `WEAPONSPEC_` name or its 32-bit hash.
+---@param rounds integer 0 to 9999.
+---@return boolean
+---@return reason?
+function Player_methods:SetAmmo(weapon, rounds) end
+
+---How many rounds they have of the ammunition a weapon takes, the clip's with the rest.
+---
+---**Print the player's pistol rounds**
+---```lua
+---Command.Register('rounds', function(player)
+---    if not player then return end
+---    print(player.Name, 'has', player:GetAmmo('WEAPONSPEC_PISTOL_SERVICE_DEFAULT'), 'rounds')
+---end)
+---```
+---@param weapon string|integer A weapon's `WEAPONSPEC_` name or its 32-bit hash.
+---@return integer # 0 once they left.
+function Player_methods:GetAmmo(weapon) end
+
+---Every kind of ammunition they have, by its 32-bit hash.
+---
+---**Print every kind of ammunition the player has**
+---```lua
+---Command.Register('allrounds', function(player)
+---    if not player then return end
+---    for ammo, rounds in pairs(player:GetAllAmmo()) do
+---        print(ammo, rounds)
+---    end
+---end)
+---```
+---@return table # Rounds by kind of ammunition; empty when they have none.
+function Player_methods:GetAllAmmo() end
 
 ---Replaces the attachments on the weapon the server gave.
 ---
@@ -10848,6 +10940,39 @@ function Player.OnMoneyChanged(fn) end
 ---@return Handler # Remove it with `handler:Remove()`.
 function Player.OnMoneyChanging(fn) end
 
+---The rounds a player has changed other than by a shot.
+---
+---A resource gave or took them (`cause` `'script'`), or the game's own world gave them and the player kept them (`'gain'`). Shots are not told: they are many.
+---
+---**Print every change of a player's rounds**
+---```lua
+---Player.OnAmmoChanged(function(player, change)
+---    print(player.Name, change.old, '->', change.new, change.cause)
+---end)
+---```
+---@param fn fun(player: Player, change: AmmoChange) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Player.OnAmmoChanged(fn) end
+
+---The game's own world gave a player rounds; return `true` to let them keep these.
+---
+---Asked for what a shop of the game's, a crate or anything else in its world handed out. Unless a
+---handler returns `true`, and none returns `false`, the rounds are taken back. Not asked for what
+---resources give, for what the game gives a weapon of `player:GiveWeapon` with, nor for the few
+---rounds of a fallen shared ped's weapon, which the player keeps.
+---
+---**Let players keep up to 50 rounds the game hands out**
+---```lua
+---Player.OnAmmoChanging(function(player, change)
+---    return change.new - change.old <= 50
+---end)
+---```
+---
+---See: ref:method/Player:GiveAmmo
+---@param fn fun(player: Player, change: AmmoChange): boolean? The handler: return false to refuse.
+---@return Handler # Remove it with `handler:Remove()`.
+function Player.OnAmmoChanging(fn) end
+
 ---One player's phone: `player.Phone`.
 ---
 ---What the server puts in a player's phone: apps of resources (`PhoneApp`), pictures, the stock apps
@@ -12543,6 +12668,41 @@ function Vehicle_methods:GetEngineHealth() end
 ---@return boolean
 ---@return reason?
 function Vehicle_methods:SetEngineHealth(health) end
+
+---The rounds left of one of its own weapons.
+---
+---**Print the rounds left of a vehicle's weapon**
+---```lua
+---Command.Register('armed', function(player)
+---    if not player then return end
+---    local vehicle = player:GetVehicle()
+---    if vehicle then print(vehicle:GetWeaponAmmo('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')) end
+---end)
+---```
+---@param weapon string|integer The weapon's name or its 32-bit hash.
+---@return integer? # Nil when no resource set a number: it has no end of them.
+function Vehicle_methods:GetWeaponAmmo(weapon) end
+
+---Sets the rounds left of one of its own weapons.
+---
+---The server counts the shots down from it, whoever fires; with none left the weapon hurts nobody.
+---Until a resource sets a number a vehicle's weapon has no end of rounds. In this version of the
+---game the server cannot set the number the game itself shows, so the weapon may still be seen
+---firing.
+---
+---**Give a new vehicle's weapon 100 rounds**
+---```lua
+---Command.Register('arm', function(player)
+---    if not player then return end
+---    local vehicle = player:GetVehicle()
+---    if vehicle then vehicle:SetWeaponAmmo('WEAPONSPEC_PISTOL_SERVICE_DEFAULT', 100) end
+---end)
+---```
+---@param weapon string|integer The weapon's name or its 32-bit hash.
+---@param rounds? integer 0 to 9999; nil for no end of them.
+---@return boolean
+---@return reason?
+function Vehicle_methods:SetWeaponAmmo(weapon, rounds) end
 
 ---Its body's health: 0 to 1000.
 ---

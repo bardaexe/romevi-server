@@ -7,6 +7,7 @@
 //! the character attribute ranks resources set, `attribute_ranks`, and the anti-cheat's flags,
 //! `flags`).
 pub mod accounts;
+pub(crate) mod ammo;
 pub(crate) mod attribute_ranks;
 pub(crate) mod bans;
 pub(crate) mod files;

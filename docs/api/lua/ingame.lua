@@ -35,6 +35,13 @@
 ---| 'unknown' # There is no such entry.
 ---| 'unsupported' # The player's game cannot show this part of the game's own interface, the server has no voice (`set voice_radius` was never set), it keeps no money (`set money_enabled off`), or the player's game cannot give a skin's height.
 
+---What `Player.OnAmmoChanged` and `Player.OnAmmoChanging` hand over about one kind of ammunition.
+---@class AmmoChange
+---@field ammo integer The kind of ammunition, a 32-bit hash.
+---@field old integer Rounds before the change.
+---@field new integer Rounds after it.
+---@field cause 'script'|'gain' Why it changed.
+
 ---How `ped:PlayAnimation` plays a clip.
 ---@class AnimationOptions
 ---@field duration? integer Milliseconds; as long as the clip lasts if left out.

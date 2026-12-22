@@ -66,6 +66,26 @@ working.
 | [`player:RemoveWeapon(weapon)`](ref:method/Player:RemoveWeapon) | New: name a weapon to take that one, whoever gave it | Use it for a weapon a player picked up, or the old one after a second `GiveWeapon` |
 | [`ped:RemoveWeapon`](ref:method/Ped:RemoveWeapon) | The same for a shared person | Nothing |
 
+### Ammunition is the server's
+
+The server holds every player's rounds ([Weapons and ammunition](weapons-and-ammunition.md)). A shot
+without a round hurts nobody, a session starts with what the server holds, and rounds the game's
+own world hands out are taken back unless a resource agrees.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| Ammunition set with natives (`SET_PED_AMMO_BY_TYPE`, `SET_AMMO_IN_CLIP`...) | It does not last: the player's game goes back to what the server holds | Use [`player:GiveAmmo`](ref:method/Player:GiveAmmo), [`SetAmmo`](ref:method/Player:SetAmmo) and [`RemoveAmmo`](ref:method/Player:RemoveAmmo) |
+| [`player:GiveWeapon`](ref:method/Player:GiveWeapon) | New option `ammo`; without it the player keeps what the game gives the weapon with, as before | Nothing, or say how many rounds |
+| The game's own shops and crates | Their rounds need a yes | Return `true` in [`Player.OnAmmoChanging`](ref:hook/Player.OnAmmoChanging) for what players may keep |
+
+### Deaths: the server brings players back
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| A player's death | The server spawns a dead player by itself after 8 seconds ([`death_system`](ref:setting/death_system), on by default). Before, a dead player stayed dead until a resource spawned them | **A game mode with a downed state, or a wait longer than 8 seconds, calls `Bucket.Get(0):SetGameSystem('death_system', false)`** ([Respawning after a death](fights.md#respawning-after-a-death)). One that spawns its dead sooner changes nothing: its spawn comes first |
+| [`death_filter`](ref:setting/death_filter) | On by default: the game's own death look shows. It and `wasted_screen` count only with `death_system` on | Set it off to keep the look away |
+| [`minimap_auto_hide`](ref:setting/minimap_auto_hide) | On by default: hiding the minimap is the player's own choice again | Set it off to keep the minimap on for everyone |
+
 ## Moving to protocol 38: Pluto
 
 **Most resources need no change.** Start yours and read the console: a line that starts with
@@ -206,14 +226,6 @@ Shots and aiming for server scripts. Nothing you have stops working.
 | [`Player.OnShot`](ref:hook/Player.OnShot) | New: every shot a player's game reports, before it is judged | A resource that polled `IS_PED_SHOOTING` in every game and reported each shot listens here instead ([Shots and aiming](fights.md#shots-and-aiming)) |
 | [`player:IsAiming`](ref:method/Player:IsAiming), [`player:GetAimPosition`](ref:method/Player:GetAimPosition), [`player:GetAimTarget`](ref:method/Player:GetAimTarget), [`Player.OnAimingAt`](ref:hook/Player.OnAimingAt) | New: what a player aims at, as the shared player, ped, vehicle or object | Nothing |
 | Protocol | 36 | 37. Players need a game build of protocol 37 |
-
-### Deaths: the server brings players back
-
-| Where | What changed | What you do |
-| --- | --- | --- |
-| A player's death | The server spawns a dead player by itself after 8 seconds ([`death_system`](ref:setting/death_system), on by default). Before, a dead player stayed dead until a resource spawned them | **A game mode with a downed state, or a wait longer than 8 seconds, calls `Bucket.Get(0):SetGameSystem('death_system', false)`** ([Respawning after a death](fights.md#respawning-after-a-death)). One that spawns its dead sooner changes nothing: its spawn comes first |
-| [`death_filter`](ref:setting/death_filter) | On by default: the game's own death look shows. It and `wasted_screen` count only with `death_system` on | Set it off to keep the look away |
-| [`minimap_auto_hide`](ref:setting/minimap_auto_hide) | On by default: hiding the minimap is the player's own choice again | Set it off to keep the minimap on for everyone |
 
 ## What protocol 36 changes
 

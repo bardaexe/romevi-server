@@ -292,6 +292,9 @@ pub mod state;
 /// ([`entity::object_flag::NO_COLLISION`]), and a [`order::Fastening`]'s subject may be an entity.
 /// Protocol 39: the order `takeWeapon` ([`order::TakeWeapon`]) takes a weapon out of the player's
 /// inventory.
+/// Protocol 39: the server holds the player's ammunition: the order `ammo` ([`order::Ammo`]), the
+/// packets `ammo.type`, `ammo.gained` and `ammo.report`, and the number of the pull (`pull`) on a
+/// shot.
 /// Only a game and a server that are both 39 talk.
 pub const VERSION: &str = "39";
 pub mod condition;

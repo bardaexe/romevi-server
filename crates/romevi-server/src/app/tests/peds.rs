@@ -213,6 +213,7 @@ fn two_games_share_a_ped_its_task_its_simulation_its_death_and_a_pickup() {
                     bone: SKEL_HEAD,
                 }),
                 shooter: None,
+                pull: 0,
             })
             .unwrap();
     };
@@ -264,6 +265,7 @@ fn two_games_share_a_ped_its_task_its_simulation_its_death_and_a_pickup() {
                 bone: 0,
             }),
             shooter: None,
+            pull: 0,
         })
         .unwrap();
     assert_eq!(next(&b_stream, "refused")["code"], 10);

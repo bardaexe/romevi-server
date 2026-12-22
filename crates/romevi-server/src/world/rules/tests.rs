@@ -196,6 +196,7 @@ fn fights_a_shot_is_the_seat_holder_s_and_without_a_hit_is_only_heard() {
         direction: [1.0, 0.0, 0.0],
         hit: None,
         shooter: None,
+        pull: 0,
     };
     let stranger = Requester {
         id: PlayerId::new(1),

@@ -55,6 +55,7 @@ impl<L: Sight> World<L> {
         };
         self.rate_shot(member, shooter, moment.now)?;
         let fired = self.note_shot(member.id, shooter, &claim, moment.now);
+        self.keep_pouch(member.id, moment.now, false, &mut decisions);
         // Every shot of the player's own is heard by `Player.OnShot`, before it is judged; not one
         // of a spectator, or of a player out of the world.
         if shooter.is_none()

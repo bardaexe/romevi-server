@@ -291,10 +291,13 @@ player's own and their stand-in in every other game, again after each spawn and 
 finds one missing. The server does not check that an attachment fits the weapon; the game skips
 one that does not (and the player's game logs it). Raises when the list has more than 40, a 0 or
 one twice.
+
+`options.ammo` gives that many rounds of what the weapon takes, on top of what they have, as
+`player:GiveAmmo` does. Without it the player keeps what the game itself gives the weapon with.
 """
 params = [
     { name = "weapon", type = "string|integer|Weapon", doc = "A weapon's `WEAPONSPEC_` name or its 32-bit hash, or a weapon a resource defined (`Weapon.Define`, or its name): their game holds its base weapon and the referee takes its values." },
-    { name = "options", type = "table", optional = true, doc = "`attachments`: a list of up to 40 attachment names or hashes; none when left out." },
+    { name = "options", type = "table", optional = true, doc = "`attachments`: a list of up to 40 attachment names or hashes; none when left out. `ammo`: rounds to give with it, 0 to 9999." },
 ]
 returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["gone", "dead"]
@@ -314,6 +317,56 @@ Their game takes it within a moment, every copy of it. The ammunition is not tou
 """
 params = [{ name = "weapon", type = "Weapon|string|integer", optional = true, doc = "Which weapon; the one the server gave if left out." }]
 returns = [{ type = "boolean", doc = "False once they left." }]
+
+[[class.method]]
+name = "GiveAmmo"
+summary = "Gives them rounds of the ammunition a weapon takes."
+description = """
+The server holds every player's rounds, by the kind of ammunition and not by the weapon: two
+weapons that take the same share them. It adds them first and then orders the game, so the player
+fires at once. They stay through a death, a spawn and another routing bucket, and come back when a
+player with a portal account joins this server again. The most of one kind is 9999.
+"""
+params = [
+  { name = "weapon", type = "string|integer", doc = "A weapon's `WEAPONSPEC_` name or its 32-bit hash." },
+  { name = "rounds", type = "integer", doc = "0 to 9999." },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+see = ["ref:method/Player:SetAmmo", "ref:method/Player:GetAmmo", "ref:hook/Player.OnAmmoChanged"]
+
+[[class.method]]
+name = "RemoveAmmo"
+summary = "Takes rounds of the ammunition a weapon takes; no more than they have."
+params = [
+  { name = "weapon", type = "string|integer", doc = "A weapon's `WEAPONSPEC_` name or its 32-bit hash." },
+  { name = "rounds", type = "integer", doc = "0 to 9999." },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+see = ["ref:method/Player:GiveAmmo"]
+
+[[class.method]]
+name = "SetAmmo"
+summary = "Sets how many rounds they have of the ammunition a weapon takes."
+params = [
+  { name = "weapon", type = "string|integer", doc = "A weapon's `WEAPONSPEC_` name or its 32-bit hash." },
+  { name = "rounds", type = "integer", doc = "0 to 9999." },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+see = ["ref:method/Player:GiveAmmo"]
+
+[[class.method]]
+name = "GetAmmo"
+summary = "How many rounds they have of the ammunition a weapon takes, the clip's with the rest."
+params = [{ name = "weapon", type = "string|integer", doc = "A weapon's `WEAPONSPEC_` name or its 32-bit hash." }]
+returns = [{ type = "integer", doc = "0 once they left." }]
+
+[[class.method]]
+name = "GetAllAmmo"
+summary = "Every kind of ammunition they have, by its 32-bit hash."
+returns = [{ type = "table", doc = "Rounds by kind of ammunition; empty when they have none." }]
 
 [[class.method]]
 name = "SetWeaponAttachments"
@@ -1105,6 +1158,42 @@ asks = true
 args = [
   { name = "player", type = "Player" },
   { name = "change", type = "MoneyChange" },
+]
+
+[[class.hook]]
+name = "OnAmmoChanged"
+summary = "The rounds a player has changed other than by a shot."
+description = "A resource gave or took them (`cause` `'script'`), or the game's own world gave them and the player kept them (`'gain'`). Shots are not told: they are many."
+asks = false
+args = [
+  { name = "player", type = "Player" },
+  { name = "change", type = "AmmoChange" },
+]
+
+[[class.hook]]
+name = "OnAmmoChanging"
+summary = "The game's own world gave a player rounds; return `true` to let them keep these."
+description = """
+Asked for what a shop of the game's, a crate or anything else in its world handed out. Unless a
+handler returns `true`, and none returns `false`, the rounds are taken back. Not asked for what
+resources give, for what the game gives a weapon of `player:GiveWeapon` with, nor for the few
+rounds of a fallen shared ped's weapon, which the player keeps.
+"""
+asks = true
+args = [
+  { name = "player", type = "Player" },
+  { name = "change", type = "AmmoChange" },
+]
+see = ["ref:method/Player:GiveAmmo"]
+
+[[shape]]
+name = "AmmoChange"
+summary = "What `Player.OnAmmoChanged` and `Player.OnAmmoChanging` hand over about one kind of ammunition."
+fields = [
+  { name = "ammo", type = "integer", doc = "The kind of ammunition, a 32-bit hash." },
+  { name = "old", type = "integer", doc = "Rounds before the change." },
+  { name = "new", type = "integer", doc = "Rounds after it." },
+  { name = "cause", type = "'script'|'gain'", doc = "Why it changed." },
 ]
 
 [[shape]]

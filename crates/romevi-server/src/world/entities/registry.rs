@@ -132,6 +132,7 @@ impl Registry {
                 appearance: Default::default(),
                 dirt_decided: None,
                 lost: Vec::new(),
+                weapon_ammo: BTreeMap::new(),
                 track: Default::default(),
                 fastened: false,
             },

@@ -127,6 +127,7 @@ impl Server {
             money_was_off: Default::default(),
             player_data: Default::default(),
             attribute_ranks: Default::default(),
+            ammo: Default::default(),
             known_models: Default::default(),
             looks: Default::default(),
             guard: Default::default(),
@@ -225,6 +226,10 @@ impl Server {
         let ranks = crate::store::attribute_ranks::Store::open(path)?;
         if self.shared.attribute_ranks.set(ranks).is_err() {
             anyhow::bail!("the attribute ranks store is already configured");
+        }
+        let ammo = crate::store::ammo::Store::open(path)?;
+        if self.shared.ammo.set(ammo).is_err() {
+            anyhow::bail!("the ammunition store is already configured");
         }
         let models = crate::store::known_models::Store::open(path)?;
         self.shared.know_models(&models.load()?);

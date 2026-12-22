@@ -80,8 +80,8 @@ impl Hub {
     }
 
     /// The push stream of the seat `(id, connection)`: `LISTENING`, the relationship groups, the
-    /// texture replacements, the voice effects, the peds' looks, the player's money and their condition, then the
-    /// world's order whenever it is due and everything that comes on `pushed`, until the seat is
+    /// texture replacements, the voice effects, the peds' looks, the player's money, ammunition
+    /// and condition, then the world's order whenever it is due and everything that comes on `pushed`, until the seat is
     /// no longer this connection's or the channel closes. What belongs to a player or a vehicle
     /// the game may not see (looks, sits, carries, fastenings) comes with its view instead.
     pub(crate) fn serve_pushes<S: Duplex>(
@@ -109,6 +109,9 @@ impl Hub {
         }
         if let Some(money) = self.money_order(id) {
             write_orders(wire, [money])?;
+        }
+        if let Some(ammo) = self.ammo_order(id) {
+            write_orders(wire, [ammo])?;
         }
         // Whether resources made the player invincible or frozen: kept with the seat.
         if let Some(condition) = self.world(|world| world.condition_order(id)) {

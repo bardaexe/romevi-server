@@ -129,8 +129,11 @@ pub const MAP_OBJECTS: &str = "mapObjects";
 /// [`Order::VoiceEffects`]'s name.
 pub const VOICE_EFFECTS: &str = "voiceEffects";
 
+/// [`Order::Ammo`]'s name.
+pub const AMMO: &str = "ammo";
+
 /// Every order's name, in the order of [`Order`]'s variants.
-pub const NAMES: [&str; 56] = [
+pub const NAMES: [&str; 57] = [
     WORLD,
     FEATURES,
     SPAWN,
@@ -187,6 +190,7 @@ pub const NAMES: [&str; 56] = [
     MAP_OBJECTS,
     VOICE_EFFECTS,
     FASTENED,
+    AMMO,
 ];
 
 impl Order {
@@ -249,6 +253,7 @@ impl Order {
             Self::MapObjects(_) => MAP_OBJECTS,
             Self::VoiceEffects(_) => VOICE_EFFECTS,
             Self::Fastened(_) => FASTENED,
+            Self::Ammo(_) => AMMO,
         }
     }
 }

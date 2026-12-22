@@ -146,10 +146,21 @@ Without boxes nothing changes. `set hit_cover off` turns the hit and explosion c
 
 ## What changed in this build
 
-This build speaks **protocol 39**. Resources can hold a vehicle in place and make it invincible.
-They can put a prompt on every object of a model, and prompts on vehicles and people sit where the
-resource put them. They can put a prop in a player's hand and a car on a truck, the same for
-everyone. A weapon a resource takes from a player leaves their weapon wheel too. Players need a game build of protocol 39 to join; the launcher brings it.
+This build speaks **protocol 39**. Players need a game build of protocol 39 to join; the launcher
+brings it. Four things work differently without a change of yours:
+
+- **Dead players come back by themselves** after 8 seconds. A game mode with its own deaths sets
+  `set death_system off` (see [`death_system`](ref:setting/death_system)).
+- **The server holds every player's ammunition**, by kind of ammunition, and keeps it between
+  visits. Rounds from the game's own shops and crates need a resource's yes
+  ([Weapons and ammunition](../developers/weapons-and-ammunition.md)).
+- **A weapon a resource takes from a player** leaves their weapon wheel too.
+- **Prompts on vehicles and people** sit where the resource put them, and turn with them.
+
+New for resources: a person's height, vehicles held in place or invincible, prompts on every object
+of a model, a prop in a player's hand and a car on a truck, the same for everyone. The server keeps
+flags against players it or a resource doubts, and you can see and clear them
+([Anti-cheat](anti-cheat.md)).
 
 Since protocol 38, the build before, resources are written in Pluto, a superset of Lua 5.5
 (before: Lua 5.4). `server.cfg`, `permissions.cfg` and the database do not change, and nearly every

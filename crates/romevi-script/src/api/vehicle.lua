@@ -192,6 +192,28 @@ Vehicle:Method('Repair', function(self)
     return api.Answer(where, E(where).repair(found.id))
 end)
 
+-- The most rounds the server keeps of one kind (world/ammo).
+local MAX_ROUNDS = 9999
+
+Vehicle:Method('GetWeaponAmmo', function(self, weapon)
+    weapon = api.Weapon('vehicle:GetWeaponAmmo', 1, weapon)
+    local found = api.State(self)
+    return found and E('vehicle:GetWeaponAmmo').weaponAmmo(found.id, weapon) or nil
+end)
+
+Vehicle:Method('SetWeaponAmmo', function(self, weapon, rounds)
+    local where = 'vehicle:SetWeaponAmmo'
+    weapon = api.Weapon(where, 1, weapon)
+    rounds = api.Arg(where, 2, rounds, 'integer?', 'rounds')
+    if rounds ~= nil and (rounds < 0 or rounds > MAX_ROUNDS) then
+        api.Fail('%s: argument 2 (rounds) must be 0 to %d, or nil for no end of them, not %d', where,
+            MAX_ROUNDS, rounds)
+    end
+    local found = api.State(self)
+    if not found then return false, 'gone' end
+    return api.Answer(where, E(where).setWeaponAmmo(found.id, weapon, rounds))
+end)
+
 reader('IsLocked', 'locked', false)
 
 Vehicle:Method('SetLocked', function(self, locked)

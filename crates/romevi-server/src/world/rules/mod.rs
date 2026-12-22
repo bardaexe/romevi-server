@@ -5,6 +5,9 @@
 //! game, a resource or the console asked and the time, changes the world, and returns what it
 //! decided (`crate::world::decisions::Decisions`) for the server to carry out.
 mod aim;
+mod ammo;
+#[cfg(test)]
+mod ammo_tests;
 pub(crate) mod blasts;
 mod buckets;
 mod carries;

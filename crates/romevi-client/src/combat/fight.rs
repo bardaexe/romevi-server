@@ -67,6 +67,8 @@ pub(crate) struct Report {
     pub hit: Option<Hit>,
     /// The shared ped that shot; none: the local player.
     pub shooter: Option<EntityId>,
+    /// The pull of the trigger it belongs to (`crate::combat::ammo`); 0 for a shared ped's.
+    pub pull: u8,
 }
 
 /// The server's order, if it is a fight's and every value is one the game takes.
@@ -95,8 +97,9 @@ pub(crate) fn read(order: &romevi_session::Order) -> Option<Order> {
     }
 }
 
-/// From the session thread: the server's orders of one turn.
+/// From the session thread: the server's orders of one turn, the player's ammunition among them.
 pub(crate) fn orders(received: &[romevi_session::Order]) {
+    crate::combat::ammo::orders(received);
     let Ok(mut orders) = ORDERS.lock() else {
         return;
     };
@@ -153,6 +156,7 @@ pub(crate) fn reports(seen: impl Fn(Option<u64>) -> u32) -> Vec<ToServer> {
             direction: report.direction,
             hit: report.hit,
             shooter: report.shooter.map(|ped| ped.get()),
+            pull: report.pull,
         })
         .collect()
 }
@@ -167,6 +171,7 @@ fn target_entity(id: u64) -> Entity {
 
 /// The session ended: that server's orders and this game's reports to it are void.
 pub(crate) fn clear() {
+    crate::combat::ammo::clear();
     if let Ok(mut orders) = ORDERS.lock() {
         orders.clear();
     }
@@ -559,6 +564,7 @@ mod tests {
                 bone: 0,
             }),
             shooter: None,
+            pull: 3,
         });
         // Stamped with the moment its target (player 2) is drawn at.
         let sent = reports(|target| if target == Some(2) { 1234 } else { 99 });
@@ -568,6 +574,7 @@ mod tests {
                 seen: 1234,
                 weapon: 7,
                 hit: Some(_),
+                pull: 3,
                 ..
             }]
         ));

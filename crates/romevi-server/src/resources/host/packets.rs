@@ -169,7 +169,10 @@ impl Host {
             | ToServer::MoneyMoved { .. }
             | ToServer::MapObject(_)
             | ToServer::GuardNote { .. }
-            | ToServer::ScriptEffect { .. } => {}
+            | ToServer::ScriptEffect { .. }
+            | ToServer::AmmoType { .. }
+            | ToServer::AmmoGained { .. }
+            | ToServer::AmmoReport { .. } => {}
             // And these were taken before (`take`).
             ToServer::NuiCallback { .. }
             | ToServer::NuiReleased { .. }

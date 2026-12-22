@@ -567,3 +567,23 @@ Command.Register('istough', function(player)
     return vehicle:IsInvincible() and 'Nothing damages it' or 'It can be damaged'
 end)
 '''
+
+[["ref:method/Vehicle:SetWeaponAmmo"]]
+title = "Give a new vehicle's weapon 100 rounds"
+lua = '''
+Command.Register('arm', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if vehicle then vehicle:SetWeaponAmmo('WEAPONSPEC_PISTOL_SERVICE_DEFAULT', 100) end
+end)
+'''
+
+[["ref:method/Vehicle:GetWeaponAmmo"]]
+title = "Print the rounds left of a vehicle's weapon"
+lua = '''
+Command.Register('armed', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if vehicle then print(vehicle:GetWeaponAmmo('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')) end
+end)
+'''

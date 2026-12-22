@@ -93,6 +93,10 @@ pub(crate) fn of(packet: &ToServer) -> Option<Budget> {
         // Pools that ran full let many go at once.
         ToServer::Lost { .. } => budget("entity.lost", 10.0, 200.0),
         ToServer::MoneyMoved { .. } => budget("money.moved", 4.0, 40.0),
+        // Each weapon once, and each type's total a few times a second.
+        ToServer::AmmoType { .. } | ToServer::AmmoGained { .. } | ToServer::AmmoReport { .. } => {
+            budget("ammo", 16.0, 200.0)
+        }
         // A menu gone through with the key held down.
         ToServer::UiUsed { .. }
         | ToServer::UiMenuSelected { .. }

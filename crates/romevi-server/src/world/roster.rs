@@ -3,6 +3,7 @@
 
 //! The world side of a seat ([`Seat`]), who is asking ([`Requester`]) and what the world asks of
 //! the connection that holds a seat ([`Sight`]).
+use crate::world::ammo::Pouch;
 use crate::world::fights::Standing;
 use crate::world::motion::{IdlePose, MotionCheck};
 use crate::world::respawns::{Fallen, Place, Trail};
@@ -96,6 +97,8 @@ pub(crate) struct Seat<L> {
     /// The shared thing (a player's id or an entity's) their game last said they aim at, as the
     /// server took it (`crate::world::fights::aim`).
     pub(crate) aim: Option<u64>,
+    /// The player's ammunition.
+    pub(crate) pouch: Pouch,
     /// When a sync of this seat was last read.
     pub(crate) heard: Option<Instant>,
     /// The profile a sign-in ticket proved.
@@ -125,6 +128,7 @@ impl<L> Seat<L> {
             died_at: None,
             condition: 0,
             aim: None,
+            pouch: Pouch::default(),
             heard: None,
             profile: None,
             account: None,
@@ -147,6 +151,7 @@ impl<L> Seat<L> {
         fresh.trail = std::mem::take(&mut self.trail);
         fresh.died_at = self.died_at;
         fresh.condition = self.condition;
+        fresh.pouch = std::mem::take(&mut self.pouch);
         // The checker keeps what it learned of the player, only starting its watch again.
         fresh.motion = std::mem::take(&mut self.motion);
         fresh.motion.restart();

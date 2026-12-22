@@ -135,6 +135,8 @@ pub(crate) struct Life {
     pub last_hurt: Option<(u64, u32, Instant)>,
     /// Its shots in the current second.
     pub shots: Option<(Instant, u32)>,
+    /// Somebody took the rounds it left when it died.
+    pub looted: bool,
 }
 
 /// A pickup's own state.
@@ -184,6 +186,8 @@ pub(crate) struct Entity {
     pub dirt_decided: Option<Instant>,
     /// The games that lost it lately, and when (`Registry::lost`).
     pub(super) lost: Vec<(PlayerId, Instant)>,
+    /// The rounds left of a vehicle's own weapons, where a resource set a number.
+    pub weapon_ammo: BTreeMap<u32, u32>,
     /// How it was reported lately (`bounds`).
     pub(super) track: super::bounds::Track,
     /// Fastened to a player or an entity (`crate::world::fastenings`): nobody simulates it.

@@ -3,11 +3,12 @@
 
 //! Fights in this game: the local player's shots and hits ([`hits`]), the server's fight orders
 //! ([`fight`]) and how a damage order is shown ([`shown`]), and explosions, projectiles and fire
-//! ([`blasts`]).
+//! ([`blasts`]), and the player's ammunition, which the server holds ([`ammo`]).
 
 pub(crate) mod aim;
 #[cfg(test)]
 mod aim_tests;
+pub(crate) mod ammo;
 pub(crate) mod blasts;
 pub(crate) mod fight;
 pub(crate) mod hits;

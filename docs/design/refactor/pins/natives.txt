@@ -1,4 +1,10 @@
 src/combat/aim.rs::aimed_at: PLAYER_ID/0 GET_ENTITY_PLAYER_IS_FREE_AIMING_AT/2
+src/combat/ammo/game.rs::in_hand: GET_CURRENT_PED_WEAPON/4
+src/combat/ammo/game.rs::type_of: GET_PED_AMMO_TYPE_FROM_WEAPON/2
+src/combat/ammo/game.rs::rounds: GET_PED_AMMO_BY_TYPE/2
+src/combat/ammo/game.rs::set: SET_PED_AMMO_BY_TYPE/4
+src/combat/ammo/game.rs::empty: _REMOVE_ALL_PED_AMMO/1
+src/combat/ammo/game.rs::no_endless: VI_GET_PED_INFINITE_AMMO_CLIP SET_PED_INFINITE_AMMO_CLIP/2 VI_GET_PED_INFINITE_RESERVE_AMMO VI_SET_PED_INFINITE_RESERVE_AMMO/2
 src/combat/blasts/leave.rs::put_out: STOP_FIRE_IN_RANGE
 src/combat/blasts/tick.rs::burning: IS_ENTITY_ON_FIRE/1
 src/combat/blasts/tick.rs::explosion_args: ADD_OWNED_EXPLOSION ADD_EXPLOSION

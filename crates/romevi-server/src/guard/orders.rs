@@ -59,6 +59,7 @@ fn kind(order: &Order) -> Kind {
         | Order::WeaponAttachments(_)
         | Order::Armour(_)
         | Order::Money(_)
+        | Order::Ammo(_)
         | Order::Look(_)
         | Order::AttributeRanks(_)
         | Order::SeatOrder(_)
@@ -142,6 +143,7 @@ fn does(player: u64, order: &Order) -> Option<Fact> {
         Order::WeaponAttachments(_) => (effect::WEAPON, None),
         Order::Armour(_) => (effect::ARMOUR, None),
         Order::Money(_) => (effect::MONEY, None),
+        Order::Ammo(_) => (effect::AMMO, None),
         Order::Look(_) => (effect::MODEL, None),
         Order::AttributeRanks(_) => (effect::VELOCITY | effect::HEALTH, None),
         Order::SeatOrder(_) => (effect::MOVES | effect::VEHICLE, None),
