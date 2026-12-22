@@ -52,6 +52,17 @@ set voice_radius 30
 # so a player on a slow connection is not punished.
 set hit_rewind_ms 200
 
+# What a hit gets that does not fit the weapon in the shooter's hand or where they are: off, log
+# or refuse. Whether hits count with weapons your resources did not give: on, log or off.
+# set shot_check log
+# set weapons_from_game on
+
+# What a health above its limits gets (off, log or refuse), the most a player's maximum may be, and
+# how fast health may come back by itself, a second (0 to 100).
+# set player_health_check log
+# set player_max_health 200
+# set health_regen_from_game 5
+
 # What an explosion or a fire gets that a game reports far from its player and of no known cause,
 # or past the number a minute: off (not checked), log (taken, and logged) or refuse. Near is
 # within blast_claim_reach metres (0 to 1500).
@@ -85,6 +96,14 @@ set street_player_parked 64
 # within 300 m) stays, in seconds. 0 keeps them for ever.
 set ped_dead_remove_seconds 60
 set vehicle_abandon_seconds 600
+
+# What a vehicle or a pedestrian gets that a game brings in and whose model fewer than so many
+# accounts' games have (0 to 16; 0: every model is known): off, log or refuse.
+# set unknown_model_check log
+# set known_model_players 3
+
+# What a packet gets when a game sends far more of its kind than games do: off, log or refuse.
+# set packet_budget_check log
 
 # What games report of the vehicles, peds and objects they simulate, and of a player on foot after
 # a silence, when it could not be: off (not checked), log (taken, and logged) or refuse. Whether a
@@ -218,7 +237,7 @@ set money_start_bank 0
 
 # Whether money the game itself hands out (loot, a pawn shop's pay, a robbery) counts: on, log
 # (it does, and the log says when no resource agreed to it), spend (only when one agrees) or off.
-set money_from_game log
+# set money_from_game log
 
 # --- Resources --------------------------------------------------------------------------
 

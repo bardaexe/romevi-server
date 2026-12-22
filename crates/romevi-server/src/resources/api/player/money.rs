@@ -3,6 +3,7 @@
 
 //! The money primitives of `Player` and its money hooks.
 use super::hook;
+use crate::world::money::Answer;
 use romevi_script::{Runtime, mlua};
 use serde_json::{Value, json};
 use std::sync::{Arc, Weak};
