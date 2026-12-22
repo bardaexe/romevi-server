@@ -6,7 +6,9 @@
 // `mods/sixm/src/pose.rs` (`Bones`, `STEPS_TO_KNOW`, `bones_of`, `learned`). Changed by the ROME
 // VI contributors, 2026: the game's step is seen from its two entries (where it starts, and
 // where the pose is composed after it) instead of around it, so what was set before is kept by
-// skeleton until the compose; the bones' maps take the clock-free counters only; tests.
+// skeleton until the compose; the bones' maps take the clock-free counters only; tests. Commit
+// 7a200d82 (its pull request 1810) taken in 2026: a bone learned as driven is the animation's
+// again once an animation sets it for `STEPS_TO_RETURN` steps in a row (`Bones::saw`).
 
 //! What a rig's bones are, learned from the game's own steps.
 //!
@@ -15,14 +17,20 @@
 //! must never be sent nor written: the game works it out from the others, and a body whose
 //! driven bones were written tore apart. So before a pose of a rig is sent or shown, the game's
 //! steps are watched: a bone not set before the step and set after it is driven; a bone set
-//! before it is an animation's. After [`STEPS_TO_KNOW`] steps the rig is known.
+//! before it is an animation's. After [`STEPS_TO_KNOW`] steps the rig is known. A body lying or
+//! falling with no animation on its arms has them worked out by the game too, for as long as that
+//! lasts: a bone an animation sets again for [`STEPS_TO_RETURN`] steps in a row is the
+//! animation's again.
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 
 /// Steps watched before a rig's bones count as known.
 pub const STEPS_TO_KNOW: usize = 60;
+/// Steps in a row an animation must set a bone learned as driven before it is the animation's
+/// again.
+pub const STEPS_TO_RETURN: u8 = 60;
 /// The bones below this are the body's base: written on a stand-in unless driven, whether an
 /// animation was seen setting them or not.
 pub const BASE_BONES: usize = 4;
@@ -34,6 +42,8 @@ const MOST_WATCHED: usize = 64;
 pub struct Bones {
     driven: Vec<AtomicBool>,
     animated: Vec<AtomicBool>,
+    /// For a bone learned as driven: the steps in a row an animation has set it since.
+    back: Vec<AtomicU8>,
     seen: AtomicUsize,
 }
 
@@ -43,6 +53,7 @@ impl Bones {
         Bones {
             driven: none(),
             animated: none(),
+            back: (0..shared).map(|_| AtomicU8::new(0)).collect(),
             seen: AtomicUsize::new(0),
         }
     }
@@ -98,13 +109,31 @@ impl Bones {
     /// One step seen: for each bone, whether it was set before the step and after it.
     pub fn step(&self, before: &[bool], after: &[bool]) {
         for (bone, (&was, &now)) in before.iter().zip(after).enumerate().take(self.len()) {
-            if !now {
-                continue;
+            if now {
+                self.saw(bone, was);
             }
-            let which = if was { &self.animated } else { &self.driven };
-            which[bone].store(true, Ordering::Relaxed);
         }
         self.seen.fetch_add(1, Ordering::Relaxed);
+    }
+
+    /// Bone `bone` set in a step: by an animation (set `before` the game's own work) or by that
+    /// work. A bone learned as driven that an animation sets again, step after step, is the
+    /// animation's again; one the game always works out stays driven, as nothing writes a bone
+    /// known as driven.
+    fn saw(&self, bone: usize, before: bool) {
+        if !before {
+            self.driven[bone].store(true, Ordering::Relaxed);
+            self.back[bone].store(0, Ordering::Relaxed);
+            return;
+        }
+        self.animated[bone].store(true, Ordering::Relaxed);
+        if self.driven(bone) {
+            let steps = self.back[bone].load(Ordering::Relaxed).saturating_add(1);
+            self.back[bone].store(steps, Ordering::Relaxed);
+            if steps >= STEPS_TO_RETURN {
+                self.driven[bone].store(false, Ordering::Relaxed);
+            }
+        }
     }
 }
 
@@ -208,6 +237,37 @@ mod tests {
         assert!(bones.writable(3));
         assert!(!bones.writable(2));
         assert!(bones.writable(4) && !bones.writable(5));
+    }
+
+    #[test]
+    fn a_bone_the_game_worked_out_for_a_while_goes_back_to_the_animation() {
+        /// Set before the game's step (by an animation), and set by it.
+        const ANIMATION: [bool; 2] = [true, false];
+        /// Set by the game's step alone.
+        const GAME: [bool; 2] = [false, false];
+        const AFTER: [bool; 2] = [true, true];
+        let bones = Bones::new(2);
+        for _ in 0..STEPS_TO_KNOW {
+            bones.step(&ANIMATION, &AFTER);
+        }
+        assert!(bones.animated(0) && bones.writable(0) && bones.driven(1));
+        // Down on the ground with no animation on the arm: the game works it out.
+        bones.step(&GAME, &AFTER);
+        assert!(bones.driven(0) && !bones.writable(0));
+        // Now and then is not enough: it has to be step after step.
+        for _ in 0..3 {
+            for _ in 1..STEPS_TO_RETURN {
+                bones.step(&ANIMATION, &AFTER);
+            }
+            assert!(bones.driven(0));
+            bones.step(&GAME, &AFTER);
+        }
+        for _ in 0..STEPS_TO_RETURN {
+            bones.step(&ANIMATION, &AFTER);
+        }
+        assert!(!bones.driven(0) && bones.animated(0) && bones.writable(0));
+        // The bone the game always works out stays driven.
+        assert!(bones.driven(1) && !bones.writable(1));
     }
 
     #[test]

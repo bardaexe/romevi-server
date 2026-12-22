@@ -5803,6 +5803,7 @@ src/phone_model.rs: 0xE29260
 src/phone_model.rs: const PICK: Code = Code { name: "the phone model picker", rva: 0xE2_9260, bytes: "56 57 48 83 EC 38 48 89 D7", }
 src/phone_model.rs: const MOVED: usize = 6
 src/pose/bones.rs: const STEPS_TO_KNOW: usize = 60
+src/pose/bones.rs: const STEPS_TO_RETURN: u8 = 60
 src/pose/bones.rs: const BASE_BONES: usize = 4
 src/pose/bones.rs: const MOST_WATCHED: usize = 64
 src/pose/clips.rs: 0x6677CD8
