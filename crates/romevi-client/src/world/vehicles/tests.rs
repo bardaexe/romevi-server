@@ -59,9 +59,23 @@ fn the_server_s_answers_and_orders_are_read_and_nothing_else() {
         read(&event(SEAT_ORDER, json!({"entity": 1048577, "seat": null}))),
         Some(Order::Put {
             entity: EntityId::new(1_048_577).unwrap(),
-            seat: None
+            seat: None,
+            jump: false
         })
     );
+    assert_eq!(
+        read(&event(
+            SEAT_ORDER,
+            json!({"entity": 1048577, "seat": null, "jump": true})
+        )),
+        Some(Order::Put {
+            entity: EntityId::new(1_048_577).unwrap(),
+            seat: None,
+            jump: true
+        })
+    );
+    assert_eq!(super::orders::leave_flags(true), 16);
+    assert_eq!(super::orders::leave_flags(false), 0);
     // A player's id is not a vehicle's, and other events are not orders.
     assert_eq!(
         read(&event(SEAT_ORDER, json!({"entity": 3, "seat": 0}))),

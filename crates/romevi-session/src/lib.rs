@@ -263,8 +263,10 @@ pub mod state;
 /// effects resources defined.
 /// Protocol 34: a vehicle's broken doors, tyres and windows in its detail
 /// ([`condition::VehicleCondition`], after the plate); `vehicle.condition`.
-/// Only a game and a server that are both 34 talk.
-pub const VERSION: &str = "34";
+/// Protocol 35: the order `seatOrder` that takes a player out can have them jump out at once
+/// ([`order::SeatOrder`]'s `jump`).
+/// Only a game and a server that are both 35 talk.
+pub const VERSION: &str = "35";
 pub mod condition;
 pub mod datagram;
 pub mod dirt;

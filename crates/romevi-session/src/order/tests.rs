@@ -252,6 +252,7 @@ fn samples() -> Vec<(Order, Event)> {
             Order::SeatOrder(SeatOrder {
                 entity: 1_000_002,
                 seat: Some(0),
+                jump: false,
             }),
             old(
                 SEAT_ORDER,
@@ -262,6 +263,7 @@ fn samples() -> Vec<(Order, Event)> {
             Order::SeatOrder(SeatOrder {
                 entity: 1_000_002,
                 seat: None,
+                jump: false,
             }),
             old(
                 SEAT_ORDER,

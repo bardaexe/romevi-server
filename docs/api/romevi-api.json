@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "34",
+  "protocol": "35",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -34,7 +34,7 @@
     "principals": 7,
     "reasons": 23,
     "settings": 174,
-    "shapes": 69
+    "shapes": 70
   },
   "classes": [
     {
@@ -15765,8 +15765,16 @@
             "server"
           ],
           "summary": "Takes them out of their vehicle; their game is ordered to.",
-          "description": "`Vehicle.OnLeft` follows.",
-          "params": [],
+          "description": "They get out the game's own way: a moving vehicle they drive is brought to a stop first. With\n`{ jump = true }` they jump out at once and the vehicle goes on: from a fast car or from the air\nthey can be hurt or killed by the fall. `Vehicle.OnLeft` follows.",
+          "params": [
+            {
+              "name": "options",
+              "type": "PlayerLeaveOptions",
+              "optional": true,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
           "returns": [
             {
               "type": "boolean",
@@ -15780,7 +15788,7 @@
           "examples": [
             {
               "title": "Take the player out of their vehicle",
-              "lua": "Command.Register('out', function(player)\n    if not player then return end\n    player:LeaveVehicle()\nend)\n"
+              "lua": "Command.Register('out', function(player)\n    if not player then return end\n    player:LeaveVehicle()\nend)\n\nCommand.Register('bail', function(player)\n    if not player then return end\n    -- Out at once, the car going on without them.\n    player:LeaveVehicle({ jump = true })\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
@@ -29402,6 +29410,23 @@
           "type": "'explosion'|'fire'",
           "optional": true,
           "doc": "Nil for a hit; otherwise what hurt them."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/player.api.toml"
+    },
+    {
+      "id": "ref:shape/PlayerLeaveOptions",
+      "name": "PlayerLeaveOptions",
+      "summary": "What `player:LeaveVehicle` takes.",
+      "description": "",
+      "fields": [
+        {
+          "name": "jump",
+          "type": "boolean",
+          "optional": true,
+          "doc": "Jump out at once, the vehicle moving or not. False when left out: the vehicle stops first."
         }
       ],
       "since": null,

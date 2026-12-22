@@ -174,9 +174,11 @@ pub(crate) fn orders() -> Vec<Order> {
             granted: false,
             code: 2,
         }),
+        // Out of it, jumping out (protocol 35).
         Order::SeatOrder(order::SeatOrder {
             entity: 1_048_577,
             seat: None,
+            jump: true,
         }),
         Order::Relationships(order::Relationships {
             groups: BTreeMap::from([(1, "GUARDS".to_owned())]),

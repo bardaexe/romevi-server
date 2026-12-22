@@ -202,6 +202,7 @@ fn a_seat_is_asked_near_the_vehicle_and_taken_when_granted() {
     let out = Order::SeatOrder(SeatOrder {
         entity: vehicle.get(),
         seat: None,
+        jump: false,
     });
     pilot.heard(&out, at(asked + 5 + rest));
     assert_eq!(pilot.seated(), None);
@@ -211,6 +212,7 @@ fn a_seat_is_asked_near_the_vehicle_and_taken_when_granted() {
     let order = Order::SeatOrder(SeatOrder {
         entity: vehicle.get(),
         seat: Some(DRIVER),
+        jump: false,
     });
     pilot.heard(&order, at(asked + 7 + rest));
     assert_eq!(pilot.seated(), Some((vehicle, DRIVER)));
