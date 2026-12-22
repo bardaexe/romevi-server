@@ -230,7 +230,7 @@ impl Host {
         player::fire(&mut self.runtime, &self.book, event, source);
     }
 
-    /// `DropPlayer`: the player is removed (kicked) for `reason`.
+    /// `player:Kick`: the player is removed (kicked) for `reason`.
     pub(super) fn drop_player(&mut self, player: u64, reason: &str) {
         let Some(connection) = self
             .connections
@@ -240,7 +240,7 @@ impl Host {
         else {
             warn!(
                 "script",
-                "DropPlayer({player}) did nothing: no player {player} is connected"
+                "player:Kick did nothing: no player {player} is connected"
             );
             return;
         };

@@ -99,7 +99,7 @@ export function settingMarkdown(setting: ApiSetting, urls: DocUrls): string {
   if (choices.length && setting.type !== 'switch') facts.push(`One of: ${choices.join(', ')}`);
   if (setting.default !== null) facts.push(`Default: \`${setting.default}\``);
   facts.push(setting.live ? 'Changes take effect while the server runs' : 'Read when the server starts');
-  if (setting.convar) facts.push('Resources read it with `GetConvar`');
+  if (setting.convar) facts.push('Resources read it with `Server.GetSetting`');
   if (setting.status !== 'active') facts.push(`Status: ${setting.status}`);
   parts.push(facts.join(' · '));
   parts.push('```romevi-cfg\n' + setting.example + '\n```');

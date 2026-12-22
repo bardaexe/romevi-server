@@ -220,7 +220,7 @@ export class CfgFeatures implements vscode.Disposable {
     if (command.name === 'set') {
       const setting = this.ref.settings.get(line.words[1]?.value ?? '');
       params = [
-        { label: setting ? setting.name : '<name>', doc: 'A setting, or a variable resources read with GetConvar' },
+        { label: setting ? setting.name : '<name>', doc: 'A setting, or a variable resources read with Server.GetSetting' },
         { label: `<${setting ? setting.takes : 'value'}>`, doc: setting ? setting.summary : 'The value, in quotes' },
       ];
       if (setting) doc = setting.summary;

@@ -146,10 +146,17 @@ impl Host {
         }
     }
 
-    /// Stop every running resource, dependants first: before the server closes.
+    /// Stop every running resource, dependants first: before the server closes. What their stop
+    /// handlers ask for goes with the next step's outgoing, so the resources' pages stay known.
     pub fn stop_all(&mut self) {
-        for bundle in std::mem::take(&mut self.bundles).iter().rev() {
-            let name = &bundle.info.name;
+        let running: Vec<String> = self
+            .bundles
+            .iter()
+            .rev()
+            .map(|bundle| bundle.info.name.clone())
+            .filter(|name| self.running(name))
+            .collect();
+        for name in &running {
             match self.runtime.stop(name) {
                 Ok(()) => info!("resource", "{name} stopped"),
                 Err(error) => error!("resource", "{name} did not stop cleanly: {error}"),
