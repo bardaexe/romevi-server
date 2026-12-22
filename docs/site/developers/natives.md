@@ -71,6 +71,7 @@ front always tells them apart.
   resource cannot give either; and 24 that write at an index into a list whose length the game
   only knows while it runs (the managed light setters, `SET_ANIM_FILTER`,
   `_CLEAR_AMBIENT_SPAWN_GROUP_ENTRY` and the three natives that clear several flags at once).
+  Others are not available to resources.
   Each one's reference entry says it is refused.
 - A name that is built at run time is indexed, and what that gives is called as usual:
   `Native.Ped[name]` in an in-game function, `player.Native.Ped[name]` on the server.
@@ -408,9 +409,11 @@ errors you may see:
 - **Some natives only ROME VI calls.** A native ROME VI itself needs, but which takes something
   a resource cannot give safely, is refused to resources only: a call from a server script or
   an in-game function fails with an error saying only ROME VI's framework calls it, while ROME
-  VI's own calls, which build the argument themselves, still run. Today that is
+  VI's own calls, which build the argument themselves, still run. Today those are
   `_ADD_WEAPON_OBJECT_COMPONENTS` (it takes a list in the game's own form; ROME VI uses it to
-  put components on weapons in the world). Its reference entry says "Refused to resources".
+  put components on weapons in the world), `_CREATE_MARKER`, `_SET_ENTITY_ROBBERY_INFO` and
+  `VI_CREATE_PED_ASYNC` (create peds with `Ped.Create` instead). Their reference entries
+  say "Refused to resources".
 - **A handle must be one the game gave.** Volumes, item sets, prompts, interactions, cover
   points, scenario blocking areas, looped particle effects, shape tests, interiors, script
   instances, localized texts and the other numbered handles are found by the game in its own

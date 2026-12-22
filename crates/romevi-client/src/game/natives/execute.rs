@@ -295,12 +295,12 @@ mod tests {
         }
         // `Any` too; a string there is ROME VI's own pointer and goes through.
         let any = romevi_natives::table()
-            .find("_SET_UIAPP_EVENT_HANDLER")
+            .find("_CREATE_LOCALIZED_TEXT_FROM_LABEL_WITH_ARG")
             .unwrap();
         let asked = request(any.name, vec![json!(7), json!(0), json!(shared)]);
         assert!(matches!(
             laid_out(&mut scratch, &asked),
-            Err(Failed::Refused(error)) if error.contains("argument 3 (`Any handler`) from hud")
+            Err(Failed::Refused(error)) if error.contains("argument 3 (`Any arg`) from hud")
         ));
         let asked = request(any.name, vec![json!(7), json!(0), json!(250)]);
         assert!(laid_out(&mut scratch, &asked).is_ok());
