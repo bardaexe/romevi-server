@@ -269,7 +269,7 @@ romevi-client: SAFETY: valid pointers for the call.
 romevi-client: SAFETY: with no buffer the call gives the size.
 romevi-client: SAFETY: with no list the call only counts.
 romevi-client: SAFETY: with no list the call only counts.
-romevi-game: blocks 668, unsafe fn 404, unsafe impl 0
+romevi-game: blocks 669, unsafe fn 404, unsafe impl 0
 romevi-game: SAFETY: 32 bytes of committed memory the game may write (checked above), a part's words in the kit store; written on the script thread, under the native lock.
 romevi-game: SAFETY: TARGET is the scheduler's post-step in the supported build; it takes one u32.
 romevi-game: SAFETY: `F` is a function pointer (the caller's promise), the size of a usize.
@@ -720,6 +720,7 @@ romevi-game: SAFETY: the game hands the row whose table names this function.
 romevi-game: SAFETY: the game's aligned pointer slot, read above; no title thread runs yet.
 romevi-game: SAFETY: the game's check, stored before the call was replaced, with the caller's params.
 romevi-game: SAFETY: the game's creator, stored before the calls were replaced, with the caller's own arguments.
+romevi-game: SAFETY: the game's function this call went to (its call's bytes and target were checked when it was replaced), with the one argument the menu gave, on the menu's own thread.
 romevi-game: SAFETY: the game's function, on its thread, for a section of the tab being filled.
 romevi-game: SAFETY: the game's id -> thread lookup; it takes any id and returns null when unknown.
 romevi-game: SAFETY: the game's lookup, under its lock, asked as its own callers ask.
@@ -782,7 +783,7 @@ romevi-game: SAFETY: the runtime checks the call at the site goes to the peek; t
 romevi-game: SAFETY: the runtime checks the call at the site goes to the target; each replacement takes its target's arguments and gives its result, or "no" (nothing for the knock, whose caller reads no result).
 romevi-game: SAFETY: the runtime checks the call at the site goes to the target; the replacement takes the target's arguments and gives its result.
 romevi-game: SAFETY: the runtime checks the call at the site goes to the target; the replacement takes the target's arguments, and neither gives a result.
-romevi-game: SAFETY: the runtime checks the call at the site goes to the worker; the replacement takes nothing the worker took and gives the answer it gives while a load is pending.
+romevi-game: SAFETY: the runtime checks the call at the site goes to the worker; each replacement takes what the worker took and gives an answer the worker gives itself.
 romevi-game: SAFETY: the runtime checks the call at the site goes to the worker; the replacement takes the worker's arguments and gives its result, or 0 (no thread) for a refused start.
 romevi-game: SAFETY: the runtime checks the entry's bytes before patching; the hooks read only the game's own pose data and write only the slots of skeletons the framework named.
 romevi-game: SAFETY: the runtime checks the prologue bytes before patching; `damage` only reads the registers it is given and writes the two fields documented in `sites::field`.

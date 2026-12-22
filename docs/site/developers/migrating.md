@@ -136,6 +136,12 @@ scripts change only if they use safe zones, a player's look, a vehicle's look or
 [A vehicle's look is now its parts](#a-vehicles-look-is-now-its-parts) and
 [Names over heads are gone](#names-over-heads-are-gone)).
 
+### Telemetry has no setting
+
+| Where | What is new | What you do |
+| --- | --- | --- |
+| `set telemetry` | Gone: a server can no longer turn telemetry off. A line that still has it is skipped with a note, and the server starts as before ([Telemetry](../owners/server-cfg.md#telemetry)) | Remove the line |
+
 ## What protocol 37 adds
 
 Shots and aiming for server scripts. Nothing you have stops working.
@@ -168,12 +174,6 @@ Nothing you have stops working.
 | --- | --- | --- |
 | [`vehicle:SetFireproof`](ref:method/Vehicle:SetFireproof), [`vehicle:IsFireproof`](ref:method/Vehicle:IsFireproof) | New: a vehicle that breaks but neither burns nor blows up of itself | Nothing |
 | [`player:LeaveVehicle`](ref:method/Player:LeaveVehicle) | Takes `{ jump = true }`: they jump out at once and the vehicle goes on | Nothing: without it the vehicle still stops first |
-
-### Telemetry has no setting
-
-| Where | What is new | What you do |
-| --- | --- | --- |
-| `set telemetry` | Gone: a server can no longer turn telemetry off. A line that still has it is skipped with a note, and the server starts as before ([Telemetry](../owners/server-cfg.md#telemetry)) | Remove the line |
 
 ## What protocol 35 changes
 
