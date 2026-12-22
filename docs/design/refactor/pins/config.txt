@@ -376,6 +376,10 @@ Settings {
             "8000",
         ),
         (
+            "death_respawn_points",
+            "",
+        ),
+        (
             "wasted_screen",
             "on",
         ),
