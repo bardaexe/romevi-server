@@ -37,6 +37,31 @@ was added, and nothing else renamed.
 | [`player:GetGameSystems`](ref:method/Player:GetGameSystems) | The table has no `name_plates` and no `character_wheel` | Nothing, unless you read them: names over heads are never drawn and the character wheel is always disabled |
 | [`Server.GetSetting`](ref:function/Server.GetSetting) | The five names are no settings any more: it gives the default you pass | Don't ask for them |
 
+### Any number of resources, and the database
+
+Any number of resources on one server, and two fixes to `Database`. There is no longer a
+limit on how many resources a server runs (it was 64), so a full game mode with its libraries
+fits on one server. Nothing renamed; nothing you have stops working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| Resources on one server | No limit (before: 64, and `ensure` past it said `resource limit exceeded`) | Nothing |
+| A chain of dependencies | Any length (before: at most 64 deep, part of the old limit); a cycle is still refused, its error naming it | Nothing |
+| A nil at the end of `params` | Its `?` gets `NULL` (before: the value was lost, and the statement raised for too few values). So does a value forgotten at the end; with no `params` at all it still raises | Declare columns that must have a value `NOT NULL` |
+| `params` from `table.pack(...)` | Taken: its `n` counts the values, nils at the end included (before: the key `n` raised) | Nothing |
+| [`Database.HasTable`](ref:function/Database.HasTable), [`Database.Columns`](ref:function/Database.Columns) | New: whether a table is there, and its columns ([Tables and columns](storage.md#tables-and-columns)) | Use them where you wanted `PRAGMA table_info` or `sqlite_master`; pragmas stay refused |
+
+### Money methods may answer `unsupported`
+
+A server's owner can now turn the server's money off (`set money_enabled off`), for resources
+that keep their own. Nothing changes on a server that leaves it on, the default. On one that
+turns it off, the money methods (`SetCash`, `AddCash`, `RemoveCash`, `SetBank`, `AddBank`,
+`RemoveBank`, `Deposit`, `Withdraw`, `Player.SetMoney`) answer `false, 'unsupported'`,
+`player:GetCash()` and `player:GetBank()` give 0 and `Player.GetMoney` nil, and the money hooks
+are never heard. A resource that pays or charges should check the answer, or read
+`Server.GetSetting('money_enabled', true)` when it starts. See
+[Running your own money](money.md#running-your-own-money).
+
 ## What protocol 29 adds
 
 Every game speaks protocol 29 now: players need a game build of protocol 29.
@@ -218,21 +243,6 @@ balance back. Nothing renamed; nothing you have stops working.
 | [`Map.SetPartShown`](ref:function/Map.SetPartShown), [`Map.ResetPart`](ref:function/Map.ResetPart), [`Map.GetPartShown`](ref:function/Map.GetPartShown) | Shows or hides one of the game's map parts for every player, given back when the resource stops | Nothing |
 | [`Map.HideObject`](ref:function/Map.HideObject), [`Map.ShowObject`](ref:function/Map.ShowObject), [`Map.IsObjectHidden`](ref:function/Map.IsObjectHidden) | Hides one of the game's own scenery objects for every player, given back when the resource stops | Nothing |
 
-## What protocol 42 adds
-
-Any number of resources on one server, and two fixes to `Database`. There is no longer a
-limit on how many resources a server runs (it was 64), so a full game mode with its libraries
-fits on one server. Nothing renamed; nothing you have stops working.
-
-| Where | What changed | What you do |
-| --- | --- | --- |
-| Resources on one server | No limit (before: 64, and `ensure` past it said `resource limit exceeded`) | Nothing |
-| A chain of dependencies | Any length (before: at most 64 deep, part of the old limit); a cycle is still refused, its error naming it | Nothing |
-| A nil at the end of `params` | Its `?` gets `NULL` (before: the value was lost, and the statement raised for too few values). So does a value forgotten at the end; with no `params` at all it still raises | Declare columns that must have a value `NOT NULL` |
-| `params` from `table.pack(...)` | Taken: its `n` counts the values, nils at the end included (before: the key `n` raised) | Nothing |
-| [`Database.HasTable`](ref:function/Database.HasTable), [`Database.Columns`](ref:function/Database.Columns) | New: whether a table is there, and its columns ([Tables and columns](storage.md#tables-and-columns)) | Use them where you wanted `PRAGMA table_info` or `sqlite_master`; pragmas stay refused |
-| Protocol | 26 | 42. Players need a game build of protocol 42 |
-
 ## What protocol 26 adds
 
 The main world's weather and time, when the server's owner allows it. With
@@ -249,17 +259,6 @@ also tells how fast its clock runs and whether it stands still. Nothing renamed.
 | `SetWeather`, `SetTime`, `SetTimeFrozen` on bucket 0 | They still raise without the setting, with another message, which names `resources_set_weather_time`; with it on they work | Ask `Server.GetSetting('resources_set_weather_time', false)` first if your resource runs on any server |
 | A bucket that opens | Starts with bucket 0's time, weather, clock speed and stopped or running clock (before: its time and weather, running) | Nothing, unless you counted on a new bucket's clock running |
 | Protocol | 25 | 26. Players need a game build of protocol 26 |
-
-## Money methods may answer `unsupported`
-
-A server's owner can now turn the server's money off (`set money_enabled off`), for resources
-that keep their own. Nothing changes on a server that leaves it on, the default. On one that
-turns it off, the money methods (`SetCash`, `AddCash`, `RemoveCash`, `SetBank`, `AddBank`,
-`RemoveBank`, `Deposit`, `Withdraw`, `Player.SetMoney`) answer `false, 'unsupported'`,
-`player:GetCash()` and `player:GetBank()` give 0 and `Player.GetMoney` nil, and the money hooks
-are never heard. A resource that pays or charges should check the answer, or read
-`Server.GetSetting('money_enabled', true)` when it starts. See
-[Running your own money](money.md#running-your-own-money).
 
 ## What protocol 25 adds
 

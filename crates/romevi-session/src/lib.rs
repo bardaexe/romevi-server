@@ -161,7 +161,7 @@ pub mod state;
 /// Also 20: players' body poses ([`body_pose`]) on a datagram lane of
 /// their own (`BODY_POSE`): a game sends the bones its player's animation moved and the clips it
 /// played, and the server passes each player's newest on to the games near them, the nearest
-/// most often. (Until protocol 41 the order `features` said whether a server shared them and
+/// most often. (Until protocol 30 the order `features` said whether a server shared them and
 /// their clips; since, every server shares both.)
 /// Also 20: a shared vehicle's body carries what its driver's game shows and does: its
 /// headlights, high beams, brake lights, indicators and horn ([`entity::status`]), its open doors

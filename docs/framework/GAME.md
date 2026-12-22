@@ -154,7 +154,7 @@ begun, `romevi-client/src/world/systems/` carries them out from the frame (right
 places' step):
 
 - **Keys** (`controls.rs`): `phone`, `phone_camera`, `weapon_wheel` and `emote_wheel` off,
-  and the story's character wheel always (it is no game system since protocol 41), run
+  and the story's character wheel always (it is no game system since protocol 30), run
   `DISABLE_CONTROL_ACTION(0, action, true)` every frame for
   `INPUT_PHONE` (`0x4CF871D0`), `INPUT_PHONE_CAMERA_TAP` (`0x360F061B`), `INPUT_OPEN_WHEEL_MENU`
   (`0xAC4BD4F1`), `INPUT_CHARACTER_WHEEL` (`0x972F8D1E`) and `INPUT_OPEN_EMOTE_WHEEL`
