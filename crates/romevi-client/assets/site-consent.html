@@ -37,11 +37,11 @@
 <div id="veil">
   <div id="card" role="dialog" aria-modal="true" aria-labelledby="title">
     <button id="close" aria-label="Close">&#215;</button>
-    <h1 id="title">Let this server's pages reach the web?</h1>
+    <h1 id="title">Let this server reach these sites on the web?</h1>
     <p id="asks"></p>
     <ul id="sites"></ul>
     <p>Those sites see your IP address and anything the pages send them. Until you allow a site,
-      the pages cannot reach it.</p>
+      the server's pages cannot reach it and its radio station does not play from it.</p>
     <p class="small">Only your click here answers this: a server cannot answer it for you. You can
       take it back in the launcher, in Settings, General, Privacy.</p>
     <div class="buttons">
@@ -64,7 +64,8 @@
       .catch(function () { return null; });
   }
 
-  // "<server> has pages that load from these sites:" with the name in bold, as text.
+  // "<server> has pages or a radio station that load from these sites:" with the name in bold,
+  // as text.
   function show(prompt) {
     if (!prompt || typeof prompt.id !== 'string' || !Array.isArray(prompt.sites)) return;
     current = prompt;
@@ -73,7 +74,7 @@
     var name = document.createElement('b');
     name.textContent = String(prompt.server || '');
     line.appendChild(name);
-    line.appendChild(document.createTextNode(' has pages that load from these sites:'));
+    line.appendChild(document.createTextNode(' has pages or a radio station that load from these sites:'));
     var list = $('sites');
     list.textContent = '';
     prompt.sites.forEach(function (site) {
