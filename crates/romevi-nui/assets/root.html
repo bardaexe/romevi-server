@@ -25,6 +25,9 @@ window.__nui = (function () {
   // The frame that has the keys, by name: a page that loads after it was given them is a new
   // window, and is given them again once it is in.
   var frames = {}, top = 1, heard = {}, focused = null;
+  // The framework's own pages (its questions to the player) lie above every resource's, whichever
+  // was given the keys last: a page over one could have the player click what they do not see.
+  var OURS = '__romevi-', ABOVE = 1000000000;
   // At most this many messages wait for a page; past it the oldest go.
   var WAITING = 256;
   function deliver(name) {
@@ -113,7 +116,7 @@ window.__nui = (function () {
       frame.style.pointerEvents = focus && cursor ? 'auto' : 'none';
       if (focus) {
         focused = name;
-        frame.style.zIndex = String(++top);
+        frame.style.zIndex = String(++top + (name.indexOf(OURS) === 0 ? ABOVE : 0));
         try { frame.contentWindow.focus(); } catch (error) {}
       } else {
         if (focused === name) focused = null;

@@ -26,6 +26,11 @@ Who hears whom is also the server's: `Voice.SetMuted` stops one player's voice r
 another. In an in-game function, `Voice.SetLocalMuted` and `Voice.SetLocalVolume` change only how
 that player's own game plays another player. Players have no key or menu for any of this: a
 player can mute someone only where a resource offers it, as a command, a menu or a page.
+
+Every voice sounds as it is spoken unless a resource says otherwise. A resource can define
+**effects** (`Voice.SetEffect`: a radio's thin sound, a muffled voice, the echo of a hall) and give
+one to a channel, a speaker, a listener or a pair of players. An effect changes how a voice sounds,
+never who hears it: what must stay private is muted, or kept off the channel.
 """
 see = ["ref:setting/voice_radius"]
 
@@ -196,6 +201,247 @@ params = [
   { name = "speaker", type = "Player|integer" },
 ]
 returns = [{ type = "integer", doc = "100 unless a resource changed it." }]
+
+[[class.function]]
+side = "server"
+name = "IsTalking"
+summary = "Whether a player is talking."
+description = """
+Their voice reached the server in the last 300 ms. Talking is what the server hands on: a player
+the server does not take a voice from (one without a position yet) is not talking, and a player
+muted for everyone still is.
+"""
+params = [{ name = "player", type = "Player|integer" }]
+returns = [{ type = "boolean", doc = "False while the server has no voice." }]
+
+[[class.function]]
+side = "server"
+name = "GetTalking"
+summary = "Everyone talking now, by id."
+returns = [{ type = "Player[]" }]
+
+[[class.function]]
+side = "server"
+name = "GetHeardChannels"
+summary = "The channels a player's voice goes to when they talk."
+description = """
+The channels they are in to `talk`, and those they are on the `radio` of while transmitting
+(`Voice.SetTransmitting`). Near them they are always heard as well.
+"""
+params = [{ name = "player", type = "Player|integer" }]
+returns = [{ type = "string[]", doc = "Channel names, in order." }]
+
+[[class.function]]
+side = "server"
+name = "SetChannelVolume"
+summary = "How loud a listener hears a channel, in percent."
+description = """
+100 is as the channel's speakers come, 0 silent, 200 twice as loud. A voice heard on a channel
+plays at the listener's volume for that speaker (`Voice.SetVolume`) times the channel's volume,
+over 100, at most 200; when a speaker reaches them on several channels, the loudest counts. A
+listener near the speaker hears them as near, at the speaker's volume alone. Kept until changed or
+the listener leaves the server, also while they are out of the channel.
+"""
+params = [
+  { name = "listener", type = "Player|integer", doc = "Who hears." },
+  { name = "channel", type = "string", doc = "The channel's name." },
+  { name = "percent", type = "integer", doc = "0 to 200." },
+]
+returns = [{ type = "boolean" }, { type = "reason?", doc = "Why not." }]
+reasons = ["gone", "invalid", "unsupported"]
+
+[[class.function]]
+side = "server"
+name = "GetChannelVolume"
+summary = "How loud a listener hears a channel, in percent."
+params = [
+  { name = "listener", type = "Player|integer" },
+  { name = "channel", type = "string" },
+]
+returns = [{ type = "integer", doc = "100 unless a resource changed it." }]
+
+[[class.function]]
+side = "server"
+name = "GetChannelVolumes"
+summary = "Every channel volume a resource set for a listener."
+params = [{ name = "listener", type = "Player|integer" }]
+returns = [{ type = "table<string, integer>", doc = "Each channel's name and its percent; channels at 100 are left out." }]
+
+[[class.hook]]
+name = "OnTalkingChanged"
+side = "server"
+summary = "A player started or stopped talking."
+description = """
+Started: the first frame of their voice the server takes. Stopped: 300 ms after their last, so
+the pauses between words are not a stop. A player who leaves while talking gets no stop.
+"""
+asks = false
+args = [
+  { name = "player", type = "Player" },
+  { name = "talking", type = "boolean" },
+]
+
+[[class.function]]
+side = "server"
+name = "SetEffect"
+summary = "Makes a named voice effect, or replaces its numbers."
+description = """
+An effect does nothing until it is given to a channel, a player, a listener or a pair. The table is
+the whole definition: a number left out goes back to neutral. A change is heard at once by everyone
+who hears through the effect. A server has up to 64 effects; one more is an error, and so is an
+unknown key or a number out of its bounds.
+
+| Key | Values | Left out | What it does |
+| --- | --- | --- | --- |
+| `highpass` | 20 to 8,000 Hz, or 0 | 0 (off) | Cuts everything below: the thin sound of a small speaker. Below `lowpass` when both are set |
+| `lowpass` | 100 to 20,000 Hz, or 0 | 0 (off) | Cuts everything above: a wall, a closed car, a mask |
+| `drive` | 0 to 100 | 0 | Presses and distorts the voice, as a radio or a megaphone does |
+| `noise` | 0 to 100 | 0 | Static under the voice while it speaks |
+| `squelch` | 0 to 100 | 0 | A click when the voice starts, and a short burst of static when it stops |
+| `reverb` | 0 to 100 | 0 | How much of a room's echo is mixed in |
+| `room` | 0 to 100 | 50 | How long that room rings, about 0.3 to 2.5 seconds |
+| `fade` | 0.25 to 4 | 1 | How a voice heard near fades over its range: 1 evenly, below 1 it stays loud longer, above 1 it drops early |
+| `volume` | 0 to 200 percent | 100 | The effect's own loudness |
+"""
+params = [
+  { name = "name", type = "string", doc = "1 to 64 letters, digits or signs, no spaces." },
+  { name = "options", type = "table", doc = "The effect's numbers; one left out leaves the voice alone." },
+]
+returns = [{ type = "boolean" }, { type = "reason?", doc = "Why not." }]
+reasons = ["invalid", "unsupported"]
+
+[[class.function]]
+side = "server"
+name = "RemoveEffect"
+summary = "Takes a voice effect away."
+description = """
+Voices that played through it play as they are at once. What it was given to keeps its name: an
+effect made again under that name plays there again.
+"""
+params = [{ name = "name", type = "string" }]
+returns = [{ type = "boolean", doc = "False when there was no such effect." }]
+
+[[class.function]]
+side = "server"
+name = "GetEffect"
+summary = "A voice effect's numbers."
+params = [{ name = "name", type = "string" }]
+returns = [{ type = "table?", doc = "`highpass`, `lowpass`, `drive`, `noise`, `squelch`, `reverb`, `room`, `fade` and `volume`; nil when there is no such effect." }]
+
+[[class.function]]
+side = "server"
+name = "GetEffects"
+summary = "Every voice effect, by name."
+returns = [{ type = "table<string, table>", doc = "Each effect's `highpass`, `lowpass`, `drive`, `noise`, `squelch`, `reverb`, `room`, `fade` and `volume`." }]
+
+[[class.function]]
+side = "server"
+name = "SetChannelEffect"
+summary = "Plays every voice heard on a channel through an effect."
+description = """
+A radio, a phone call. Kept until cleared, also while the channel has no members, so it can be set
+when the resource starts. Up to 1,024 channels have an effect; one more is an error. A listener near
+the speaker hears them as near, without the channel's effect.
+"""
+params = [
+  { name = "channel", type = "string", doc = "The channel's name." },
+  { name = "effect", type = "string", optional = true, doc = "An effect's name; nil to clear." },
+]
+returns = [{ type = "boolean" }, { type = "reason?", doc = "Why not." }]
+reasons = ["invalid", "unsupported"]
+
+[[class.function]]
+side = "server"
+name = "GetChannelEffect"
+summary = "A channel's effect."
+params = [{ name = "channel", type = "string" }]
+returns = [{ type = "string?", doc = "Nil when it has none." }]
+
+[[class.function]]
+side = "server"
+name = "SetPlayerEffect"
+summary = "Plays a player's voice through an effect for everyone near them."
+description = """
+A megaphone, a mask. Kept until cleared or the player leaves. On a channel it does not count.
+"""
+params = [
+  { name = "player", type = "Player|integer", doc = "Who speaks." },
+  { name = "effect", type = "string", optional = true, doc = "An effect's name; nil to clear." },
+]
+returns = [{ type = "boolean" }, { type = "reason?", doc = "Why not." }]
+reasons = ["gone", "invalid", "unsupported"]
+
+[[class.function]]
+side = "server"
+name = "GetPlayerEffect"
+summary = "The effect a player's voice is heard through near them."
+params = [{ name = "player", type = "Player|integer" }]
+returns = [{ type = "string?", doc = "Nil when it has none." }]
+
+[[class.function]]
+side = "server"
+name = "SetListenerEffect"
+summary = "Plays every voice a player hears through an effect."
+description = """
+In a closed car, under water, knocked out. Kept until cleared or the player leaves. It comes before
+the speaker's own effect and, with `'all'`, before the channel's.
+"""
+params = [
+  { name = "listener", type = "Player|integer", doc = "Who hears." },
+  { name = "effect", type = "string", optional = true, doc = "An effect's name; nil to clear." },
+  { name = "scope", type = "'near'|'all'", optional = true, doc = "`'near'` (if left out): voices near them. `'all'`: voices on channels too." },
+]
+returns = [{ type = "boolean" }, { type = "reason?", doc = "Why not." }]
+reasons = ["gone", "invalid", "unsupported"]
+
+[[class.function]]
+side = "server"
+name = "GetListenerEffect"
+summary = "The effect a player hears voices through."
+params = [{ name = "listener", type = "Player|integer" }]
+returns = [{ type = "string?", doc = "Nil when they have none." }, { type = "string?", doc = "The scope: `'near'` or `'all'`." }]
+
+[[class.function]]
+side = "server"
+name = "SetPairEffect"
+summary = "How one player hears another near them, whatever else is set."
+description = """
+The exception: two players in one closed car hear each other as they are, whatever the others hear.
+One way only, near only, kept until cleared or one of them leaves.
+"""
+params = [
+  { name = "listener", type = "Player|integer", doc = "Who hears." },
+  { name = "speaker", type = "Player|integer", doc = "Who is heard." },
+  { name = "effect", type = "string|boolean", optional = true, doc = "An effect's name; false for the voice as it is; nil to clear." },
+]
+returns = [{ type = "boolean" }, { type = "reason?", doc = "Why not." }]
+reasons = ["gone", "invalid", "unsupported"]
+
+[[class.function]]
+side = "server"
+name = "GetPairEffect"
+summary = "What is set for one player hearing another near them."
+params = [
+  { name = "listener", type = "Player|integer", doc = "Who hears." },
+  { name = "speaker", type = "Player|integer", doc = "Who is heard." },
+]
+returns = [{ type = "string|boolean|nil", doc = "An effect's name, false for the voice as it is, nil when nothing is set." }]
+
+[[class.function]]
+side = "server"
+name = "GetHeardEffect"
+summary = "The effect a player would hear another through now."
+description = """
+One effect plays at a time. Near: the pair's, else the listener's, else the speaker's. On a channel:
+the listener's when its scope is `'all'`, else the channel's. When two players share several
+channels, the loudest for the listener counts (the first by name when they are as loud).
+"""
+params = [
+  { name = "listener", type = "Player|integer", doc = "Who hears." },
+  { name = "speaker", type = "Player|integer", doc = "Who is heard." },
+  { name = "channel", type = "string", optional = true, doc = "On this channel; near when left out." },
+]
+returns = [{ type = "string?", doc = "Nil for the voice as it is." }]
 
 [[class.function]]
 side = "ingame"

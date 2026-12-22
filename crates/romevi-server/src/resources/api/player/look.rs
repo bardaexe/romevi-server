@@ -20,7 +20,11 @@ pub(in crate::resources) const LOOK_MADE: &str = "romevi:lookMade";
 /// A look from a script's model key, pieces and colours (Lua integers: a key past the signed
 /// range reads negative; `colours` is a piece then its key, again and again), or why it is no
 /// look.
-fn look(model: i64, pieces: Vec<i64>, colours: Vec<i64>) -> Result<Look, String> {
+pub(in crate::resources) fn look(
+    model: i64,
+    pieces: Vec<i64>,
+    colours: Vec<i64>,
+) -> Result<Look, String> {
     let word =
         |value: i64| u32::try_from(value).map_err(|_| format!("{value} is not a 32-bit hash"));
     let pieces = pieces
@@ -41,7 +45,7 @@ fn look(model: i64, pieces: Vec<i64>, colours: Vec<i64>) -> Result<Look, String>
 }
 
 /// A look's colours as a script reads them: a piece then its key, again and again.
-fn colours(look: &Look) -> Vec<u32> {
+pub(in crate::resources) fn colours(look: &Look) -> Vec<u32> {
     look.variants
         .iter()
         .flat_map(|(piece, key)| [*piece, *key])

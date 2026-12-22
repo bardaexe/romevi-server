@@ -38,6 +38,8 @@ pub(crate) struct Hub {
     pub(crate) world_store: std::sync::OnceLock<world::Service>,
     /// The players' money, once set.
     pub(crate) money: std::sync::OnceLock<crate::app::money::Store>,
+    /// The server kept no money at the last look (`Hub::follow_money`).
+    pub(crate) money_was_off: AtomicBool,
     /// The players' persisted data (`player:SetData(.., { persist = true })`), once set.
     pub(crate) player_data: std::sync::OnceLock<crate::store::player_data::Store>,
     /// The character attribute ranks kept for accounts (`player:SetAttributeRank`), once set.
@@ -113,6 +115,10 @@ pub(crate) struct Hub {
     /// The players' newest body poses and what each game was passed of them. Its lock is taken
     /// alone: never under the world's lock or a viewer's.
     pub(crate) body_poses: Mutex<world::body_poses::board::Board>,
+    /// What each game was shown at its last view: the looks it is told follow it
+    /// (`world::views::Scope`). Its lock is taken last: under the world's, never with a
+    /// viewer's or the streams'.
+    pub(crate) scope: Mutex<world::views::Scope>,
     /// Explosions, projectiles and fires.
     /// Each player's push stream channel, with the number of the connection it belongs to.
     pub(crate) streams:
@@ -124,6 +130,8 @@ pub(crate) struct Hub {
     /// Reaching the server: the home network's port, the router's forward and the address
     /// outside.
     pub(crate) reach: crate::app::reach::Reachability,
+    /// The relays the owner hosts (`sv_relay`): each one's link, and where players connect.
+    pub(crate) owner_relays: crate::app::owner_relay::Relays,
 }
 
 /// The wall clock in whole Unix seconds; 0 before 1970.
@@ -415,7 +423,8 @@ impl Hub {
             .unwrap_or_default();
         // Voice is set once, before the first game joins.
         features.voice = self.voice.get().is_some();
-        features
+        // Without the server's money (`set money_enabled off`) there is no money HUD.
+        features.with_money(self.money_settings().enabled)
     }
 }
 

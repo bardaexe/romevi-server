@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use std::sync::{LazyLock, Mutex};
 use std::time::Instant;
 
-use romevi_session::entity::{Body as State, EntityId, PedDetail, Report, ped};
+use romevi_session::entity::{Body as State, EntityId, PedDetail, Report, Take, ped};
 use romevi_session::packet::ToServer;
 use serde_json::{Value, json};
 
@@ -20,6 +20,7 @@ use crate::platform::telemetry::{self, Entity, Record};
 use crate::world::registry;
 
 use super::orders::Relations;
+use super::riding::Riding;
 
 /// This game's copy of a shared ped.
 pub(super) struct Copy {
@@ -29,9 +30,9 @@ pub(super) struct Copy {
     pub(super) place: [f32; 3],
     pub(super) simulating: Option<bool>,
     pub(super) generation: u32,
-    /// The generation's health and armour are still to be set, once its ped may be written to
-    /// ([`Copy::settling`]).
-    pub(super) heal_due: bool,
+    /// Of the generation's health and armour, what is still to be set, once its ped may be
+    /// written to ([`Copy::settling`]).
+    pub(super) heal: Take,
     /// Its ped's wait before its health is written (`crate::game::settling`).
     pub(super) settling: Settling,
     /// The detail last applied.
@@ -46,6 +47,10 @@ pub(super) struct Copy {
     pub(super) tasked: Option<Instant>,
     /// The server's weapon, given to this game's ped or being given.
     pub(super) armed: Armed,
+    /// Riding with a player: the seats asked for and taken.
+    pub(super) riding: Riding,
+    /// The skin a resource gave it, as this game's ped is dressed in it.
+    pub(super) worn: super::skins::Worn,
 }
 
 #[derive(Default)]
@@ -94,7 +99,7 @@ pub(crate) fn adopt(game: &Game, id: EntityId, guid: u128, model: u64) -> bool {
         place: [0.0; 3],
         simulating: None,
         generation: 0,
-        heal_due: false,
+        heal: Take::NONE,
         settling: Settling::default(),
         applied: None,
         task: None,
@@ -102,6 +107,8 @@ pub(crate) fn adopt(game: &Game, id: EntityId, guid: u128, model: u64) -> bool {
         seated: None,
         tasked: None,
         armed: Armed::Unarmed,
+        riding: Riding::default(),
+        worn: None,
     });
     let adopted = match copy.body {
         making::Body::Loading { .. } | making::Body::Resting(_) => {

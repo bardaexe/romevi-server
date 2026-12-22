@@ -30,12 +30,13 @@ struct Boom {
     bucket: u32,
 }
 
-/// What a blast decision needs of the moment: the moment, and the hit-rewind window (ms) a
-/// claim is judged with.
+/// What a blast decision needs of the moment: the moment, the hit-rewind window (ms) a claim is
+/// judged with, and the settings of sight (an explosion's damage takes cover into account).
 #[derive(Clone, Copy)]
 pub(crate) struct Timing {
     pub(crate) moment: Moment,
     pub(crate) window: u32,
+    pub(crate) sight: crate::world::sight::Settings,
 }
 
 impl<L: Sight> World<L> {

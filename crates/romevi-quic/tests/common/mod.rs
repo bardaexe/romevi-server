@@ -46,6 +46,25 @@ pub fn serve_echo(endpoint: &Endpoint) {
     });
 }
 
+/// As [`serve_echo`], and every connection accepted is also handed to the receiver returned.
+pub fn serve_echo_reporting(endpoint: &Endpoint) -> std::sync::mpsc::Receiver<Connection> {
+    let (sender, receiver) = std::sync::mpsc::channel();
+    let accepting = endpoint.clone();
+    std::thread::spawn(move || {
+        while let Ok(connection) = accepting.accept(None) {
+            let _ = sender.send(connection.clone());
+            std::thread::spawn(move || echo_streams(connection));
+        }
+    });
+    let datagrams = endpoint.clone();
+    std::thread::spawn(move || {
+        while let Ok((connection, data)) = datagrams.recv_datagram(None) {
+            let _ = connection.send_datagram(&data);
+        }
+    });
+    receiver
+}
+
 fn echo_streams(connection: Connection) {
     while let Ok(stream) = connection.accept_bi(None) {
         std::thread::spawn(move || echo_stream(stream));

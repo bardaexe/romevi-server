@@ -61,6 +61,21 @@ pub(crate) fn open(path: &Path) -> anyhow::Result<Arc<Mutex<Connection>>> {
     Ok(Arc::new(Mutex::new(db)))
 }
 
+/// `values`, then `NULL` for each of `sql`'s placeholders past the last of them: a list written
+/// in a script loses the nils at its end (Lua keeps none there), so what it leaves out is nil.
+/// More values than placeholders stay as they are, for the statement to refuse.
+pub(crate) fn filled(
+    db: &Connection,
+    sql: &str,
+    mut values: Vec<SqlValue>,
+) -> rusqlite::Result<Vec<SqlValue>> {
+    let placeholders = db.prepare(sql)?.parameter_count();
+    if values.len() < placeholders {
+        values.resize(placeholders, SqlValue::Null);
+    }
+    Ok(values)
+}
+
 /// Run a statement to its end, whatever it returns.
 pub(crate) fn run(db: &Connection, sql: &str, values: &[SqlValue]) -> rusqlite::Result<()> {
     let mut stmt = db.prepare(sql)?;
@@ -159,6 +174,39 @@ pub(crate) fn query(
     } else {
         serde_json::Value::Array(list)
     })
+}
+
+/// The columns of the table `name`, in their order, each `{name, type, notNull, primaryKey}`
+/// (`type` left out when the column declares none); `None` when there is no such table (a view
+/// is not one). Read from the schema, not with a pragma, which scripts still cannot run.
+pub(crate) fn columns(db: &Connection, name: &str) -> anyhow::Result<Option<serde_json::Value>> {
+    if !db.table_exists(None, name)? {
+        return Ok(None);
+    }
+    // Prepared, never run: only the names of its columns are wanted.
+    let select = format!("SELECT * FROM \"{}\"", name.replace('"', "\"\""));
+    let names: Vec<String> = db
+        .prepare(&select)?
+        .column_names()
+        .into_iter()
+        .map(str::to_owned)
+        .collect();
+    let mut list = Vec::with_capacity(names.len());
+    for column in &names {
+        let (declared, _collation, not_null, primary_key, _counts_up) =
+            db.column_metadata(None, name, column.as_str())?;
+        let mut entry = serde_json::json!({
+            "name": column,
+            "notNull": not_null,
+            "primaryKey": primary_key,
+        });
+        let declared = declared.and_then(|text| text.to_str().ok());
+        if let Some(declared) = declared.filter(|text| !text.is_empty()) {
+            entry["type"] = serde_json::Value::String(declared.to_owned());
+        }
+        list.push(entry);
+    }
+    Ok(Some(serde_json::Value::Array(list)))
 }
 
 /// The connection's next work gets [`TIME`]: past it, SQLite interrupts it.

@@ -33,6 +33,7 @@ src/game/motion.rs::walk: GET_ENTITY_COORDS/2 GET_ENTITY_HEADING SET_ENTITY_HEAD
 src/game/natives/execute.rs::execute: PLAYER_PED_ID
 src/game/ped_flags.rs::get: GET_PED_CONFIG_FLAG/2
 src/game/ped_flags.rs::set: SET_PED_CONFIG_FLAG/3
+src/game/take_up.rs::place: SET_ENTITY_COORDS_NO_OFFSET/7 SET_ENTITY_ROTATION/5 SET_ENTITY_HEADING/2 SET_ENTITY_VELOCITY/2
 src/gameui/mod.rs::take_notices_down: _CLEAR_MESSAGE_REQUEST/2
 src/gameui/mod.rs::text_of: _CREATE_LOCALIZED_TEXT/3
 src/gameui/mod.rs::objective: _UILOG_CLEAR_CACHED_OBJECTIVE/0 UILOG_SET_CACHED_OBJECTIVE _UILOG_PRINT_CACHED_OBJECTIVE/1
@@ -75,6 +76,8 @@ src/world/attributes/game.rs::reset: _SET_ATTRIBUTE_BASE_RANK_TO_DEFAULT/2
 src/world/body_poses/show.rs::dying: IS_PED_DEAD_OR_DYING/2 IS_PED_RAGDOLL
 src/world/body_poses/show.rs::play: REQUEST_ANIM_DICT HAS_ANIM_DICT_LOADED/1 PLAY_ENTITY_SCRIPTED_ANIM
 src/world/body_poses/show.rs::stop_clip: STOP_ANIM_TASK/5
+src/world/condition/game.rs::invincible: SET_ENTITY_INVINCIBLE/2 PLAYER_ID/0 SET_PLAYER_INVINCIBLE/2
+src/world/condition/game.rs::freeze: FREEZE_ENTITY_POSITION/2
 src/world/interiors.rs::apply: GET_INTERIOR_AT_COORDS/1 IS_VALID_INTERIOR IS_INTERIOR_READY IS_INTERIOR_ENTITY_SET_ACTIVE/2 ACTIVATE_INTERIOR_ENTITY_SET/4 DEACTIVATE_INTERIOR_ENTITY_SET/3
 src/world/look/own.rs::player_place: GET_ENTITY_COORDS/2 GET_ENTITY_HEADING
 src/world/look/own.rs::making: SET_ENTITY_AS_MISSION_ENTITY/3 SET_ENTITY_VISIBLE/2 FREEZE_ENTITY_POSITION/2 SET_ENTITY_COLLISION/4
@@ -87,6 +90,8 @@ src/world/look/preview.rs::still: SET_ENTITY_AS_MISSION_ENTITY/3 SET_ENTITY_VISI
 src/world/look/vitals.rs::read: GET_ENTITY_HEALTH GET_ENTITY_MAX_HEALTH/2
 src/world/look/vitals.rs::set_max: SET_PED_MAX_HEALTH/2
 src/world/look/vitals.rs::set_health: SET_ENTITY_HEALTH/6
+src/world/map_objects/game.rs::give: _DAMAGE_OBJECT_FRAGMENT_BY_INDEX/2 BREAK_ENTITY_GLASS/8 _SET_ENTITY_FULLY_LOOTED/2
+src/world/map_objects/game.rs::restore: FIX_OBJECT_FRAGMENT _SET_ENTITY_FULLY_LOOTED/2
 src/world/map_parts.rs::shown: IS_IPL_ACTIVE_HASH/1
 src/world/map_parts.rs::set: REQUEST_IPL_HASH REMOVE_IPL_HASH
 src/world/marks/game.rs::add: BLIP_ADD_FOR_RADIUS/4 BLIP_ADD_FOR_COORDS/2
@@ -107,6 +112,9 @@ src/world/objects/doors.rs::door: _GET_DOOR_FROM_HASH/1 GET_CLOSEST_OBJECT_OF_TY
 src/world/objects/tick.rs::make: REQUEST_MODEL/2 HAS_MODEL_LOADED
 src/world/objects/tick.rs::simulate_or_follow: SET_ENTITY_ROTATION/5
 src/world/objects/tick.rs::watch_door: _GET_DOOR_OPEN_RATIO/1
+src/world/occlusion_bake/mod.rs::tick: CLEAR_FOCUS/0
+src/world/occlusion_bake/probe.rs::first_hit: START_EXPENSIVE_SYNCHRONOUS_SHAPE_TEST_LOS_PROBE/6 GET_SHAPE_TEST_RESULT_INCLUDING_MATERIAL/7
+src/world/occlusion_bake/run.rs::advance: SET_FOCUS_POS_AND_VEL/2 REQUEST_COLLISION_AT_COORD/1 HAS_COLLISION_LOADED_AROUND_POSITION/1
 src/world/others/carry.rs::confirmed: _GET_CARRIER_AS_PED/1
 src/world/others/carry.rs::ask: TASK_CARRIABLE/6
 src/world/others/carry.rs::hang_on: ATTACH_ENTITY_TO_ENTITY/11
@@ -137,16 +145,20 @@ src/world/peds/copies.rs::damaged: SET_ENTITY_HEALTH/6 SET_PED_ARMOUR/2
 src/world/peds/copies.rs::kill: SET_ENTITY_INVINCIBLE/2 SET_ENTITY_HEALTH/6
 src/world/peds/copies.rs::state: GET_ENTITY_COORDS/2 GET_ENTITY_HEADING GET_ENTITY_SPEED_VECTOR/2 GET_ENTITY_HEALTH IS_PED_DEAD_OR_DYING/2
 src/world/peds/detail.rs::apply: SET_PED_MAX_HEALTH/2 ADD_RELATIONSHIP_GROUP/1 SET_PED_RELATIONSHIP_GROUP_HASH/2 FREEZE_ENTITY_POSITION/2 SET_ENTITY_INVINCIBLE/2
-src/world/peds/tasks.rs::start: CLEAR_PED_TASKS/3 TASK_STAND_STILL/2 TASK_WANDER_STANDARD/3 TASK_LEAVE_VEHICLE/6 TASK_COMBAT_PED/6
+src/world/peds/riding.rs::board: SET_PED_INTO_VEHICLE/3
+src/world/peds/riding.rs::get_out: GET_VEHICLE_PED_IS_USING/2 TASK_LEAVE_VEHICLE/6
+src/world/peds/riding.rs::free_seat: GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS/1 IS_VEHICLE_SEAT_FREE/2
+src/world/peds/riding.rs::in_a_vehicle: IS_PED_IN_ANY_VEHICLE/4
+src/world/peds/tasks.rs::start: CLEAR_PED_TASKS/3 TASK_STAND_STILL/2 TASK_WANDER_STANDARD/3 TASK_LEAVE_VEHICLE/6 TASK_ACHIEVE_HEADING/3 TASK_COMBAT_PED/6
 src/world/peds/tasks.rs::go_to: TASK_GO_TO_COORD_ANY_MEANS/8
 src/world/peds/tasks.rs::follow: TASK_FOLLOW_TO_OFFSET_OF_ENTITY/12
 src/world/peds/tasks.rs::enter: TASK_ENTER_VEHICLE/7
 src/world/peds/tasks.rs::animate: DOES_ANIM_DICT_EXIST REQUEST_ANIM_DICT HAS_ANIM_DICT_LOADED/1 PLAY_ENTITY_SCRIPTED_ANIM
-src/world/peds/tasks.rs::ended: CLEAR_PED_SECONDARY_TASK CLEAR_PED_TASKS/3 GET_SCRIPT_TASK_STATUS/2 GET_SCRIPT_TASK_STATUS/2 IS_PED_IN_VEHICLE/6 IS_PED_IN_ANY_VEHICLE/4
+src/world/peds/tasks.rs::ended: CLEAR_PED_SECONDARY_TASK CLEAR_PED_TASKS/3 GET_SCRIPT_TASK_STATUS/2 GET_SCRIPT_TASK_STATUS/2 IS_PED_IN_VEHICLE/6 IS_PED_IN_ANY_VEHICLE/4 GET_ENTITY_HEADING
 src/world/peds/tick.rs::relate: ADD_RELATIONSHIP_GROUP/1 SET_RELATIONSHIP_BETWEEN_GROUPS/3
 src/world/peds/tick.rs::hand_over: SET_ENTITY_AS_MISSION_ENTITY/3 SET_BLOCKING_OF_NON_TEMPORARY_EVENTS/2 SET_PED_KEEP_TASK/2 SET_PED_CAN_RAGDOLL/2 CLEAR_PED_TASKS/3
 src/world/peds/tick.rs::seat: SET_PED_INTO_VEHICLE/3
-src/world/peds/tick.rs::simulate: SET_ENTITY_HEALTH/6 SET_PED_ARMOUR/2
+src/world/peds/tick.rs::take_health: SET_ENTITY_HEALTH/6 SET_PED_ARMOUR/2
 src/world/peds/tick.rs::walk_copy: SET_PED_ARMOUR/2
 src/world/phone/diagnostic.rs::opened: PLAYER_ID/0 PLAYER_PED_ID/0 VI_GET_PLAYER_CHARACTER_HASH/1 _IS_CURRENT_GAME_MODE_USING_AVATAR/0 GET_ENTITY_MODEL/1
 src/world/phone/model.rs::probe: _GET_MOBILE_PHONE_MODEL_FOR_PED/1
@@ -155,8 +167,6 @@ src/world/places/fog.rs::reset_fog: RESET/1
 src/world/places/fog.rs::start_fog: SHOULD_UPDATE/2
 src/world/places/own.rs::tick: _SET_HELD_LOCATION_CATEGORY/2
 src/world/places/tick.rs::radar_flag: SET_MINIMAP_HIDE_FOW/1
-src/world/plates.rs::on_screen: IS_ENTITY_ON_SCREEN IS_ENTITY_OCCLUDED
-src/world/plates.rs::project: GET_ENTITY_COORDS/2 GET_SCREEN_COORD_FROM_WORLD_COORD/3
 src/world/registry.rs::player_ped: PLAYER_PED_ID
 src/world/roll/game.rs::aiming: PLAYER_ID/0 IS_PLAYER_FREE_AIMING/1
 src/world/roll/game.rs::jump_pressed: IS_CONTROL_JUST_PRESSED/2
@@ -203,7 +213,7 @@ src/world/spectate.rs::render: RENDER_SCRIPT_CAMS
 src/world/streets/answers.rs::drive: TASK_VEHICLE_DRIVE_WANDER/6
 src/world/streets/answers.rs::dealt: HAS_ENTITY_BEEN_DAMAGED_BY_ENTITY/4
 src/world/streets/appearance.rs::appearance: _GET_EQUIPPED_OUTFIT_FOR_PED GET_VEHICLE_DIRT_LEVEL
-src/world/streets/appearance.rs::put_on: _SET_PRESET_OUTFIT_FOR_PED/2 SET_VEHICLE_DIRT_LEVEL/2
+src/world/streets/appearance.rs::put_on: _SET_PRESET_OUTFIT_FOR_PED/2
 src/world/streets/deletions.rs::check_deletions: SET_ENTITY_AS_MISSION_ENTITY/3
 src/world/streets/holding.rs::is_a_car: GET_ENTITY_MODEL IS_THIS_MODEL_A_CAR/1
 src/world/streets/holding.rs::attached_to: GET_ENTITY_ATTACHED_TO
@@ -216,6 +226,8 @@ src/world/streets/look.rs::propose: GET_ENTITY_MODEL
 src/world/streets/look.rs::sweep: IS_PED_IN_ANY_VEHICLE/5
 src/world/streets/look.rs::proposed_state: GET_ENTITY_COORDS/2 GET_ENTITY_ROTATION/2 GET_ENTITY_SPEED_VECTOR/2 GET_ENTITY_HEALTH
 src/world/streets/tick.rs::framework_known: GET_PLAYERS_LAST_VEHICLE/0
+src/world/systems/bodies.rs::is_down: IS_PED_DEAD_OR_DYING/2 IS_PED_INCAPACITATED
+src/world/systems/bodies.rs::census: _IS_ENTITY_FULLY_LOOTED _SET_ENTITY_FULLY_LOOTED/2
 src/world/systems/body.rs::stamina: _SET_STAMINA_DEPLETION_MULTIPLIER/2 _GET_STAMINA_DEPLETION_MULTIPLIER _SET_STAMINA_DEPLETION_MULTIPLIER/2 _GET_PED_MAX_STAMINA _GET_PED_STAMINA _RESTORE_PED_STAMINA/2
 src/world/systems/body.rs::focus_off: IS_SPECIAL_ABILITY_ENABLED/2 _SPECIAL_ABILITY_SET_DISABLED/3
 src/world/systems/controls.rs::calls: DISABLE_CONTROL_ACTION
@@ -230,9 +242,19 @@ src/world/vehicles/body.rs::driven: GET_PED_IN_VEHICLE_SEAT/2
 src/world/vehicles/body.rs::parked: GET_PED_IN_VEHICLE_SEAT/2
 src/world/vehicles/body.rs::place: SET_ENTITY_VELOCITY/2
 src/world/vehicles/body.rs::take_up: SET_VEHICLE_ENGINE_HEALTH/2 SET_VEHICLE_BODY_HEALTH/2 SET_VEHICLE_ENGINE_ON/4
+src/world/vehicles/body.rs::owned: SET_VEHICLE_HAS_BEEN_OWNED_BY_PLAYER/2 SET_VEHICLE_IS_STOLEN/2
 src/world/vehicles/body.rs::wreck: SET_ENTITY_INVINCIBLE/2 EXPLODE_VEHICLE/3
+src/world/vehicles/condition_game.rs::break_each: SET_VEHICLE_DOOR_BROKEN/3 SET_VEHICLE_TYRE_BURST/5 REMOVE_VEHICLE_WINDOW/2
+src/world/vehicles/condition_game.rs::invincible: SET_ENTITY_INVINCIBLE/2
+src/world/vehicles/condition_game.rs::door_off: _IS_VEHICLE_DOOR_BROKEN/2
+src/world/vehicles/condition_game.rs::any_tyre_burst: _IS_VEHICLE_ANY_TYRE_BURST/1
+src/world/vehicles/condition_game.rs::tyre_burst: IS_VEHICLE_TYRE_BURST/3
+src/world/vehicles/condition_game.rs::every_window_whole: _ARE_ALL_VEHICLE_WINDOWS_UNBROKEN/1
+src/world/vehicles/condition_game.rs::window_intact: IS_VEHICLE_WINDOW_INTACT/2
+src/world/vehicles/condition_game.rs::repair: SET_VEHICLE_FIXED SET_VEHICLE_ENGINE_HEALTH/2 SET_VEHICLE_BODY_HEALTH/2
 src/world/vehicles/emergency.rs::write: SET_VEHICLE_ACT_AS_IF_HAS_SIREN_ON/2
 src/world/vehicles/flight.rs::observe: GET_ENTITY_COORDS/2
+src/world/vehicles/follow.rs::wake: SET_VEHICLE_FORWARD_SPEED/3
 src/world/vehicles/follow.rs::air: SET_ENTITY_ANGULAR_VELOCITY/2
 src/world/vehicles/follow.rs::craft: IS_THIS_MODEL_A_HELI IS_THIS_MODEL_A_PLANE IS_THIS_MODEL_A_BOAT _IS_THIS_MODEL_A_JETSKI
 src/world/vehicles/follow.rs::keep_craft: SET_BOAT_ANCHOR/2 SET_BOAT_LOW_LOD_ANCHOR_DISTANCE/2 SET_HELI_BLADES_FULL_SPEED
@@ -241,7 +263,8 @@ src/world/vehicles/follow.rs::turn_to: SET_ENTITY_ROTATION/5
 src/world/vehicles/follow.rs::set_velocity: SET_ENTITY_VELOCITY/2
 src/world/vehicles/lights.rs::channel: _GET_LIGHTS_STATE/2
 src/world/vehicles/lights.rs::set_channel: _SET_LIGHTS_STATE/6
-src/world/vehicles/lights.rs::read: _IS_PED_PRESSING_HORN GET_VEHICLE_DOOR_ANGLE_RATIO/2
+src/world/vehicles/lights.rs::read: _IS_PED_PRESSING_HORN
+src/world/vehicles/lights.rs::doors: GET_VEHICLE_DOOR_ANGLE_RATIO/2
 src/world/vehicles/lights.rs::silence: _STOP_VEHICLE_HORN
 src/world/vehicles/lights.rs::write: SET_VEHICLE_ENGINE_ON/5 SET_VEHICLE_LIGHTS/2 SET_VEHICLE_SIREN/2
 src/world/vehicles/lights.rs::sound: _PLAY_VEHICLE_HORN_FOR_DURATION/2 _STOP_VEHICLE_HORN
@@ -258,6 +281,11 @@ src/world/vehicles/looks_game.rs::set_siren: SET_VEHICLE_SIREN/2
 src/world/vehicles/radio.rs::playing: _GET_ENTITY_RADIO_IS_ON/2 _GET_ENTITY_RADIO_STATION
 src/world/vehicles/radio.rs::tune: _TURN_ENTITY_RADIO_OFF/2 _TURN_ENTITY_RADIO_ON/2 _CHANGE_ENTITY_RADIO_STATION/5
 src/world/vehicles/seat.rs::seat: GET_VEHICLE_PED_IS_ENTERING/2 GET_SEAT_PED_IS_TRYING_TO_ENTER
+src/world/vehicles/state_game.rs::engine: _SET_VEHICLE_CAN_START_ENGINE/2 SET_VEHICLE_ENGINE_ON/4
+src/world/vehicles/state_game.rs::engine_running: GET_IS_VEHICLE_ENGINE_RUNNING/1
+src/world/vehicles/state_game.rs::dirt: GET_VEHICLE_DIRT_LEVEL/1
+src/world/vehicles/state_game.rs::set_dirt: SET_VEHICLE_DIRT_LEVEL/2
+src/world/vehicles/state_game.rs::wash: WASH_DECALS_FROM_VEHICLE/2
 src/world/vehicles/tick.rs::simulate_or_follow: SET_ENTITY_AS_MISSION_ENTITY/3 SET_ENTITY_INVINCIBLE/2
 src/world/vehicles/tick.rs::seat_riders: SET_PED_INTO_VEHICLE/3
 src/world/vehicles/tick.rs::seat_answered: TASK_LEAVE_VEHICLE/7 CLEAR_PED_TASKS/3

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Emergency vehicles, this game's side (protocol 27, `romevi_session::entity::vehicle_flag`).
+//! Emergency vehicles, this game's side (protocol 27, `romevi_session::entity::VehicleDetail::emergency`).
 //! A shared vehicle's view says whether a resource made it an emergency vehicle; this game sets
 //! the game's own "act as if it has its siren on" flag on its copy, and the game's traffic here
 //! pulls over or stops for it. No siren, light or horn is needed for that, and none is changed.
@@ -19,7 +19,7 @@
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
-use romevi_session::entity::{self, EntityId, vehicle_flag};
+use romevi_session::entity::{self, EntityId};
 use serde_json::json;
 
 use crate::game::native;
@@ -95,7 +95,7 @@ impl Yielding {
 /// copies of those that are no longer one or are gone from here.
 pub(super) fn keep(game: &Game, vehicles: &mut Vehicles, entities: &[entity::Shared]) {
     let wanted: BTreeMap<EntityId, u128> = vehicles_of(entities)
-        .filter(|shared| shared.detail.vehicle_flags() & vehicle_flag::EMERGENCY != 0)
+        .filter(|shared| shared.detail.vehicle_detail().emergency)
         .filter_map(|shared| {
             let copy = vehicles.copies.get(&shared.id)?.body.live()?;
             Some((shared.id, copy))

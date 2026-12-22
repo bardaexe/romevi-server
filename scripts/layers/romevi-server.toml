@@ -4,7 +4,7 @@
 # Layers of romevi-server for scripts/check-layers.py (docs/design/ARCHITECTURE.md, "Layers").
 
 [crate]
-uses = ["romevi-natives", "romevi-session", "romevi-link", "romevi-quic", "romevi-script", "romevi-voice", "romevi-guard-api"]
+uses = ["romevi-natives", "romevi-session", "romevi-link", "romevi-quic", "romevi-relay", "romevi-script", "romevi-voice", "romevi-guard-api"]
 
 [modules]
 log = []
@@ -23,8 +23,10 @@ world = ["log", "config", "world"]
 "world/fights" = ["log", "config", "world/decisions"]
 "world/entities" = ["log", "config", "world/decisions", "world/routing", "world/fights", "world/motion"]
 "world/happening" = ["log", "config", "world/decisions", "world/entities"]
-"world/views" = ["log", "config", "world/entities", "world/routing"]
-"world/roster" = ["log", "config", "world/decisions", "world/routing", "world/motion", "world/fights", "world/entities"]
+# What a player can see: the occluder boxes, the marks, the pairs and their verdicts.
+"world/sight" = ["log", "config"]
+"world/views" = ["log", "config", "world/entities", "world/routing", "world/sight"]
+"world/roster" = ["log", "config", "world/decisions", "world/routing", "world/motion", "world/fights", "world/entities", "world/sight"]
 "world/vehicles" = ["log", "config", "world/decisions", "world/routing", "world/motion", "world/fights", "world/entities", "world/happening", "world/views", "world/roster"]
 "world/peds" = ["log", "config", "world/decisions", "world/routing", "world/motion", "world/fights", "world/entities", "world/happening", "world/views", "world/roster"]
 "world/objects" = ["log", "config", "world/decisions", "world/routing", "world/motion", "world/fights", "world/entities", "world/happening", "world/views", "world/roster"]
@@ -44,6 +46,8 @@ world = ["log", "config", "world"]
 "world/phone" = ["log", "config"]
 # Where players sit: the checks of their games' reports, and what every game is told.
 "world/sits" = ["log", "config"]
+# Which of the game's textures show a streamed one instead: one map for the world.
+"world/textures" = ["log", "config", "world/decisions"]
 "world/sync" = ["log", "config", "world"]
 identity = ["log", "config", "store"]
 portal = ["log", "config", "identity"]

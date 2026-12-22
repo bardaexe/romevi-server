@@ -49,8 +49,7 @@ impl Host {
             runtime.use_convars(Arc::clone(&shared.convars));
             runtime.use_permissions(Arc::clone(&shared.permissions));
         }
-        let db = storage::open(&database)?;
-        storage::install(&mut runtime, db, world.clone());
+        storage::install(&mut runtime, storage::open(&database)?, world.clone());
         let data = database.parent().unwrap_or(std::path::Path::new("."));
         files::install(&mut runtime, data.join(files::FOLDER));
         // Everything is installed before a resource starts: scripts see it from their first
@@ -85,8 +84,10 @@ impl Host {
             published: None,
             hashes: crate::resources::assets::hash_cache::HashCache::open(data),
             assets_published: None,
+            textures_told: Default::default(),
             listeners: BTreeMap::new(),
             in_world: std::collections::BTreeSet::new(),
+            told: Default::default(),
             book,
             entity_data,
             ui,
@@ -101,8 +102,7 @@ impl Host {
             #[cfg(test)]
             printed: Vec::new(),
         };
-        let starts = host.starts.clone();
-        let loaded = host.load(&starts);
+        let loaded = host.load(&host.starts.clone());
         host.start_loaded(loaded);
         Ok(host)
     }

@@ -24,6 +24,14 @@ pub struct Builtin {
 
 /// The server the framework's own pages are from.
 const BUILTIN_SERVER: &str = "romevi";
+/// How the names of the framework's own pages start.
+const FRAMEWORK_PREFIX: &str = "__romevi-";
+
+/// Whether `resource` names one of the framework's own pages: a server's resource of that
+/// name is not shown, and what the server sends to it is dropped.
+pub fn is_framework_page(resource: &str) -> bool {
+    resource.starts_with(FRAMEWORK_PREFIX)
+}
 
 impl Builtin {
     fn index(&self) -> UiIndex {

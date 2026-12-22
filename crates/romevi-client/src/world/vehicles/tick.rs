@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::time::{Duration, Instant};
 
 use romevi_session::PlayerId;
-use romevi_session::entity::{self, EntityId, PackedBody, Report, status};
+use romevi_session::entity::{self, EntityId, PackedBody, Report, Take, status};
 use serde_json::{Value, json};
 
 use crate::game::local::Reading;
@@ -95,6 +95,8 @@ fn advance(
     }
     super::radio::radios(game, vehicles, me, entities, reading, Instant::now());
     super::emergency::keep(game, vehicles, entities);
+    super::state_game::states(game, vehicles, me, entities, Instant::now());
+    super::condition_game::conditions(game, vehicles, me, entities, reading, Instant::now());
 }
 
 /// The vehicles among the shared `entities`, read in place: the others are the peds' and the
@@ -222,6 +224,7 @@ fn new_copy(shared: &entity::Shared) -> Copy {
         simulating: None,
         generation: 0,
         wrecked: false,
+        held: Default::default(),
         following: Following::default(),
     }
 }
@@ -248,8 +251,12 @@ fn simulate_or_follow(
             &[vehicle.clone(), json!(!simulating)],
         );
         lights::silence(game, vehicle, &mut copy.following.shown);
+        if !copy.adopted && !shared.street {
+            super::body::owned(game, vehicle);
+        }
         // Its controls are this game's own now, or written again from the next body.
         copy.following.controls = Default::default();
+        copy.held = Default::default();
         if copy.simulating.is_some() {
             record(
                 decision::SIMULATION,
@@ -261,38 +268,81 @@ fn simulate_or_follow(
         copy.simulating = Some(simulating);
     }
     if simulating {
-        // A new generation (a hand-over, or a resource's change) is taken up once; the
-        // car this game brought in is where it is.
-        if copy.generation != shared.generation {
-            if copy.generation != 0 || !copy.adopted {
-                take_up(game, vehicle, &shared.body);
-            }
-            copy.generation = shared.generation;
-        }
-        if let Some(state) = state(game, vehicle, shared.body.flags)
-            && let Ok(body) = PackedBody::pack(&state)
-        {
-            lights::note_sent(&mut copy.following.shown, shared.id, &state, Instant::now());
-            reports.push(Report {
-                id: shared.id,
-                generation: shared.generation,
-                body,
-            });
-        }
+        simulate(game, copy, vehicle, shared, reports);
     } else {
         copy.generation = shared.generation;
         let now = Instant::now();
         follow(game, vehicle, copy, shared, now);
-        if shared.body.flags & status::DESTROYED != 0 {
-            if !copy.wrecked {
-                copy.wrecked = true;
-                lights::silence(game, vehicle, &mut copy.following.shown);
-                wreck(game, vehicle);
-            }
-        } else {
-            let shown = (&mut copy.following.shown, &mut copy.following.track);
-            lights::show(game, vehicle, shown, shared.id, &shared.body, now);
+        show_or_wreck(game, copy, vehicle, shared, now);
+    }
+}
+
+/// A copy another game simulates shows what its driver's car does, or is wrecked with it.
+fn show_or_wreck(
+    game: &Game,
+    copy: &mut Copy,
+    vehicle: &Value,
+    shared: &entity::Shared,
+    now: Instant,
+) {
+    if shared.body.flags & status::DESTROYED != 0 {
+        if !copy.wrecked {
+            copy.wrecked = true;
+            lights::silence(game, vehicle, &mut copy.following.shown);
+            wreck(game, vehicle);
         }
+    } else {
+        let shown = (&mut copy.following.shown, &mut copy.following.track);
+        let detail = shared.detail.vehicle_detail();
+        lights::show(
+            game,
+            vehicle,
+            shown,
+            (shared.id, &detail),
+            &shared.body,
+            now,
+        );
+    }
+}
+
+/// A copy this game simulates: a new generation (a hand-over, or a resource's change) taken up
+/// once, as far as the server names it, and its state read back for the report. The car this
+/// game brought in is where it is.
+fn simulate(
+    game: &Game,
+    copy: &mut Copy,
+    vehicle: &Value,
+    shared: &entity::Shared,
+    reports: &mut Vec<Report>,
+) {
+    let now = Instant::now();
+    // A door that is off is neither opened, shut nor said to be open.
+    let doors_there = !shared.detail.vehicle_detail().condition.doors_off;
+    if copy.generation != shared.generation {
+        if copy.generation != 0 || !copy.adopted {
+            // A copy new to this game starts from the whole of the server's state.
+            let mut take = if copy.generation == 0 {
+                Take::ALL
+            } else {
+                shared.take
+            };
+            take.doors &= doors_there;
+            let swinging = take_up(game, vehicle, &shared.body, take);
+            copy.held.hold(swinging, shared.body.doors, now);
+        }
+        copy.generation = shared.generation;
+    }
+    let Some(mut state) = state(game, vehicle, shared.body.flags) else {
+        return;
+    };
+    state.doors = copy.held.report(state.doors, now) & doors_there;
+    if let Ok(body) = PackedBody::pack(&state) {
+        lights::note_sent(&mut copy.following.shown, shared.id, &state, now);
+        reports.push(Report {
+            id: shared.id,
+            generation: shared.generation,
+            body,
+        });
     }
 }
 
@@ -400,6 +450,7 @@ fn proposal_answered(vehicles: &mut Vehicles, reference: u32, entity: Option<Ent
                     simulating: None,
                     generation: 0,
                     wrecked: false,
+                    held: Default::default(),
                     following: Following::default(),
                 },
             );

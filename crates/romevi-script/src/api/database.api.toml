@@ -8,14 +8,17 @@ name your tables after your resource (`bank_accounts`) so they do not meet anoth
 
 Every call returns at once, with its result: there is no callback and nothing to await. Values go
 in through `?` placeholders, one value each, in order: never put a player's text in the SQL
-itself.
+itself. Every `?` after the last value is `NULL`: Lua keeps no nil at the end of a list, so
+`{ 'a', nil }` still fills two. A list from `table.pack(...)` counts its own values (`n`), which
+must then match. A statement with `?`s and no values at all raises.
 
 - SQL is up to 64 KiB.
 - A statement has 100 ms; one that runs longer is stopped, and raises.
 - A query gives at most 4096 rows; more raises.
 - A value in or out is nil (SQL's `NULL`), a boolean (saved as 1 or 0), a number or a string.
   Blobs are not supported.
-- Attaching another database, pragmas and loading extensions are refused.
+- Attaching another database, pragmas and loading extensions are refused. `HasTable` and
+  `Columns` read the schema instead.
 - An SQL error raises, with SQLite's message. `pcall` catches it.
 """
 
@@ -25,7 +28,7 @@ summary = "Runs a query; its rows."
 description = "Each row is a table by column name; a column that is `NULL` is nil."
 params = [
   { name = "sql", type = "string", doc = "A statement, with `?` for each value." },
-  { name = "params", type = "any[]", optional = true, doc = "The values for the `?`s, in order." },
+  { name = "params", type = "any[]", optional = true, doc = "The values for the `?`s, in order; a `?` past the last is `NULL`." },
 ]
 returns = [{ type = "table[]", doc = "The rows; an empty list when there are none." }]
 
@@ -34,7 +37,7 @@ name = "Scalar"
 summary = "Runs a query; the first column of its first row."
 params = [
   { name = "sql", type = "string", doc = "A statement, with `?` for each value." },
-  { name = "params", type = "any[]", optional = true, doc = "The values for the `?`s, in order." },
+  { name = "params", type = "any[]", optional = true, doc = "The values for the `?`s, in order; a `?` past the last is `NULL`." },
 ]
 returns = [{ type = "any", doc = "Nil when there is no row, or the value is `NULL`." }]
 
@@ -43,7 +46,7 @@ name = "Insert"
 summary = "Runs an insert; the new row's id."
 params = [
   { name = "sql", type = "string", doc = "An `INSERT`, with `?` for each value." },
-  { name = "params", type = "any[]", optional = true, doc = "The values for the `?`s, in order." },
+  { name = "params", type = "any[]", optional = true, doc = "The values for the `?`s, in order; a `?` past the last is `NULL`." },
 ]
 returns = [{ type = "integer", doc = "The `rowid` of the row it made." }]
 
@@ -53,7 +56,7 @@ summary = "Runs any other statement; how many rows it changed."
 description = "For `UPDATE`, `DELETE` and the statements that make tables and indexes (which change none)."
 params = [
   { name = "sql", type = "string", doc = "A statement, with `?` for each value." },
-  { name = "params", type = "any[]", optional = true, doc = "The values for the `?`s, in order." },
+  { name = "params", type = "any[]", optional = true, doc = "The values for the `?`s, in order; a `?` past the last is `NULL`." },
 ]
 returns = [{ type = "integer" }]
 
@@ -67,10 +70,37 @@ error. They share one 100 ms.
 params = [{ name = "statements", type = "DatabaseStatement[]" }]
 returns = [{ type = "boolean", doc = "True." }]
 
+[[class.function]]
+name = "HasTable"
+summary = "Whether the database has a table of this name."
+description = "Names match without regard to case, as in SQL. A view is not a table."
+params = [{ name = "name", type = "string", doc = "The table's name." }]
+returns = [{ type = "boolean" }]
+
+[[class.function]]
+name = "Columns"
+summary = "A table's columns, in their order; nil when there is no such table."
+description = """
+Read from the database's schema, for a resource that checks its table before it changes it (a
+column a later version adds). A view is not a table: its columns are nil.
+"""
+params = [{ name = "table", type = "string", doc = "The table's name, matched without regard to case." }]
+returns = [{ type = "DatabaseColumn[]?", doc = "Nil when there is no table of that name." }]
+
+[[shape]]
+name = "DatabaseColumn"
+summary = "One column of a table, as `Database.Columns` gives it."
+fields = [
+  { name = "name", type = "string", doc = "The column's name, as the table spells it." },
+  { name = "type", type = "string", optional = true, doc = "Its declared type as written (`INTEGER`, `TEXT`); nil when it declares none." },
+  { name = "notNull", type = "boolean", doc = "Whether it is declared `NOT NULL`." },
+  { name = "primaryKey", type = "boolean", doc = "Whether it is part of the table's primary key." },
+]
+
 [[shape]]
 name = "DatabaseStatement"
 summary = "One statement of `Database.Transaction`."
 fields = [
   { name = "sql", type = "string", doc = "The statement, with `?` for each value." },
-  { name = "params", type = "any[]", optional = true, doc = "The values for the `?`s, in order." },
+  { name = "params", type = "any[]", optional = true, doc = "The values for the `?`s, in order; a `?` past the last is `NULL`." },
 ]

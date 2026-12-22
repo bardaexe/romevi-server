@@ -75,6 +75,7 @@ romevi-server bot --walk
 | `--vehicle <id>` | Go to this shared vehicle and ask for a seat in it (the id is the vehicle's server id, as your resources see it) |
 | `--seat <n>` | With `--vehicle`: the seat asked for, `-1` to drive, `0` and up for passengers. Default `0`. With `--count`, each further bot asks for the next seat |
 | `--tone` | Speak a beep on the bot's voice, half a second on and half off, so you can test hearing voice alone: stand near the bot and you hear it from where it stands. The server needs voice (`set voice_radius`) |
+| `--speech <file.wav>` | Speak a sound file on the bot's voice, over and over with a second's pause, so you can hear alone how speech sounds near, on a channel or through a voice effect. A mono 16-bit WAV file at 48,000 samples a second, up to 16 MiB. Not together with `--tone` |
 
 With none of `--walk`, `--path` or `--vehicle`, a bot stands where it was put. Each bot prints
 what happens to it: when it joined and its player id, where it was spawned, the seat it got or
@@ -89,6 +90,7 @@ romevi-server bot --count 4 --walk --seconds 300
 romevi-server bot --name rider --vehicle 1048577 --seat 0
 romevi-server bot --path fight.csv --from-spawn
 romevi-server bot --name speaker --walk --tone
+romevi-server bot --name speaker --speech hello.wav
 ```
 
 A bot moves as fast as a game may: a path or a vehicle far from it is reached quickly, in a

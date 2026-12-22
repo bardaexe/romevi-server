@@ -36,8 +36,9 @@ request conflicts with a hard rule, the rule wins: stop and say so in your answe
    license keys, account files, tokens, `server.cfg` with a real key, names, emails or home-folder
    paths in commits, logs, tests or docs. Look at `git diff --staged` before every commit.
 2. **Licenses follow the path** (`LICENSE`, `scripts/license-map.toml`). Code ported from a GPL
-   project goes only into the GPL paths, with its notice and a `NOTICE.md` row. GPL files are
-   moved whole at most and edited beyond `use` paths never. Code taken from another project is
+   project goes only into the GPL paths, with its notice and a `NOTICE.md` row. GPL files
+   stay in their GPL path and under their license; they may be edited where a fix needs it, with
+   the change noted in the file's header. Code taken from another project is
    adapted to this codebase and its conventions (our modules, layers, names, wire and script
    API), never pasted in as it was. A new file starts with its path's
    header: `python scripts/check-licenses.py --fix` writes it (`LicenseRef-ROMEVI-1.0` by

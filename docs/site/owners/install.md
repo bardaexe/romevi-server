@@ -129,6 +129,10 @@ The port is yours to choose.
 - Even with no port forwarded, most home routers let players in from the server list: the
   portal introduces their game and your server, and your server sends first (hole punching).
 
+**Hosting at home without an open port, and without showing your address?** Run a relay on a
+small machine with a public address: players connect to the relay, your server connects out
+to it, and nobody sees your home address. [Hosting behind a relay](relay.md) walks through it.
+
 ## 5. Start the server
 
 On Windows, double-click `romevi-server.exe`, or run it from PowerShell:

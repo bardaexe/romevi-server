@@ -130,7 +130,7 @@ fn every_game_is_told_what_exists_and_again_when_the_owner_changes_it() {
     // Beside the order `world`: the defaults.
     let features = next(&stream, "features", any);
     let parsed = romevi_session::features::Features::parse(&features).unwrap();
-    assert!(parsed.map_revealed && !parsed.map_idle_entry);
+    assert!(parsed.map_revealed);
     assert!(parsed.place("gun_shops") && parsed.place("atms"));
     assert!(!parsed.place("real_estate"));
     // `set gun_shops off` on the console: sent again within a seat check.

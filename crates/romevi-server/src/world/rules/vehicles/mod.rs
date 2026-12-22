@@ -4,10 +4,16 @@
 //! Shared vehicles (`crate::world::vehicles` names the events and the pending decisions): who is
 //! in the world, the entities' upkeep, what games ask (`proposals`) and what resources do with
 //! entities (`resources`).
+mod condition;
+#[cfg(test)]
+mod condition_tests;
 mod emergency;
 mod proposals;
 mod radio;
 mod resources;
+mod state;
+#[cfg(test)]
+mod state_tests;
 
 use std::time::Instant;
 
@@ -62,7 +68,9 @@ impl<L> World<L> {
             return Vec::new();
         }
         let presences = self.presences(now, requires_spawn);
-        self.entities.maintain(now, &presences, lifetimes())
+        let mut happenings = self.entities.maintain(now, &presences, lifetimes());
+        happenings.extend(self.keep_riders());
+        happenings
     }
 
     /// Where `player` is, if they hold their seat on `connection` and are in the world. A

@@ -68,6 +68,15 @@ pub(crate) enum Command {
     /// recorded path or sit in a vehicle: testing without a second person. The server needs
     /// `set development_mode on`; a bot never uses a license key or an account
     Bot(BotOptions),
+    /// Check an occlusion map the way the server checks one at start; with `--version`, print
+    /// the description the portal publishes with it
+    OcclusionMap {
+        /// The map's file (`occlusion.rvo`)
+        file: PathBuf,
+        /// The version to publish it as
+        #[arg(long)]
+        version: Option<u64>,
+    },
 }
 
 #[derive(Args, Debug)]
@@ -112,6 +121,10 @@ pub(crate) struct BotOptions {
     /// alone (the server needs `set voice_radius`)
     #[arg(long)]
     pub(crate) tone: bool,
+    /// Speak a sound file on the bot's voice, over and over with a second's pause: a mono 16-bit
+    /// WAV at 48,000 samples a second (the server needs `set voice_radius`)
+    #[arg(long, value_name = "FILE.WAV", conflicts_with = "tone")]
+    pub(crate) speech: Option<PathBuf>,
 }
 
 /// `x,y,z` in metres.

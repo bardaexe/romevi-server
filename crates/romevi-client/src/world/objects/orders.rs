@@ -7,6 +7,8 @@
 use romevi_session::entity::{EntityId, Report};
 use romevi_session::packet::ToServer;
 
+use crate::world::map_objects;
+
 use super::copies::OBJECTS;
 
 /// Answers kept between frames.
@@ -34,6 +36,7 @@ pub(crate) fn read(order: &romevi_session::Order) -> Option<Answer> {
 
 /// The session thread's share: the server's answers.
 pub(crate) fn orders(received: &[romevi_session::Order]) {
+    map_objects::orders(received);
     let Ok(mut objects) = OBJECTS.lock() else {
         return;
     };
@@ -47,10 +50,11 @@ pub(crate) fn orders(received: &[romevi_session::Order]) {
 
 /// For the session thread: the claims to send.
 pub(crate) fn requests() -> Vec<ToServer> {
-    OBJECTS
-        .lock()
-        .map(|mut objects| std::mem::take(&mut objects.outgoing))
-        .unwrap_or_default()
+    let mut asked = map_objects::requests();
+    if let Ok(mut objects) = OBJECTS.lock() {
+        asked.append(&mut objects.outgoing);
+    }
+    asked
 }
 
 /// For the session thread: the state of the props this game simulates.
@@ -63,6 +67,7 @@ pub(crate) fn reports() -> Vec<Report> {
 
 /// The session ended: that server's objects go with the next frame.
 pub(crate) fn clear() {
+    map_objects::clear();
     if let Ok(mut objects) = OBJECTS.lock() {
         objects.answers.clear();
         objects.outgoing.clear();

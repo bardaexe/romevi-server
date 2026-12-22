@@ -132,9 +132,9 @@ impl Pages {
                 }
             }
             for (name, version) in &running {
-                // The framework's own page's name is not a resource's to take.
+                // The framework's own pages' names are not a resource's to take.
                 if self.seen.get(name) != Some(version)
-                    && name != crate::pages::profile_prompt::RESOURCE
+                    && !crate::pages::host::is_framework_page(name)
                 {
                     files.ask(name, shown.get(name).cloned());
                 }
@@ -215,6 +215,7 @@ fn push_callbacks(connection: &mut Connection) -> Result<(), Error> {
         };
         // One that code in this game took is answered here, as is the profile prompt's.
         if crate::pages::profile_prompt::take_callback(&callback)
+            || crate::pages::site_consent::take_callback(&callback)
             || crate::ingame::mailbox::take_callback(&callback)
         {
             continue;
@@ -463,6 +464,10 @@ pub fn deliver(packets: Vec<ToClient>) {
             | ToClient::Send { .. }
             | ToClient::Cancel { .. }) => crate::ingame::mailbox::deliver(packet),
             packet => {
+                if for_framework_page(&packet) {
+                    tracing::debug!("the server's words for a framework page were dropped");
+                    continue;
+                }
                 let Some(packet) = crate::gameui::deliver(packet) else {
                     continue;
                 };
@@ -471,6 +476,17 @@ pub fn deliver(packets: Vec<ToClient>) {
                 }
             }
         }
+    }
+}
+
+/// Whether the server's `packet` is for one of the framework's own pages (the prompts): only
+/// the framework speaks to those, so a server cannot show or answer one.
+fn for_framework_page(packet: &ToClient) -> bool {
+    match packet {
+        ToClient::NuiMessage { resource, .. } | ToClient::NuiFocus { resource, .. } => {
+            crate::pages::host::is_framework_page(resource)
+        }
+        _ => false,
     }
 }
 

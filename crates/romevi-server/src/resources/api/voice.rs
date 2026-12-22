@@ -9,6 +9,9 @@ use crate::world::voice::{Membership, Talk};
 use romevi_script::mlua::{self, Lua, Table};
 use std::sync::Weak;
 
+mod effects;
+mod talking;
+
 /// Run `change` on what scripts set about voice; none while the server or its voice is gone.
 fn with<R>(world: Option<&Weak<Hub>>, change: impl FnOnce(&mut Talk) -> R) -> Option<R> {
     world.and_then(Weak::upgrade)?.voice_talk(change)
@@ -33,13 +36,31 @@ pub(in crate::resources) fn left(world: Option<&Weak<Hub>>, id: u64) {
 /// - `voiceJoin(id, channel, how)`, `voiceLeave(id, channel)`, `voicePlayerChannels(id)`,
 ///   `voiceChannel(channel)` (the members' ids, in order);
 /// - `voiceSetMuted(listener, speaker, muted)`, `voiceMuted(listener, speaker)`,
-///   `voiceSetVolume(listener, speaker, percent)`, `voiceVolume(listener, speaker)`.
+///   `voiceSetVolume(listener, speaker, percent)`, `voiceVolume(listener, speaker)`;
+/// - `voiceTalking(id)`, `voiceTalkers()` (ids), `voiceHeardChannels(id)` (names, in order);
+/// - `voiceSetChannelVolume(listener, channel, percent)`, `voiceChannelVolume(listener,
+///   channel)`, `voiceChannelVolumes(listener)` (by channel);
+/// - the effects' (`effects`).
 pub(in crate::resources) fn primitives(lua: &Lua, world: Option<&Weak<Hub>>) -> mlua::Result<()> {
     let table = romevi_script::primitives(lua)?;
     ranges(lua, &table, world)?;
     players(lua, &table, world)?;
     channels(lua, &table, world)?;
-    hearing(lua, &table, world)
+    hearing(lua, &table, world)?;
+    talking::primitives(lua, &table, world)?;
+    effects::primitives(lua, &table, world)
+}
+
+/// What the server told the resources about voice, as `Voice`'s hooks: a player started or
+/// stopped talking.
+pub(in crate::resources) fn hooks(
+    runtime: &mut romevi_script::Runtime,
+    event: &romevi_session::resource::Event,
+) {
+    const HOOK: &str = "Voice.OnTalkingChanged";
+    if event.name == crate::world::voice::TALKING && runtime.listens_to(HOOK) {
+        runtime.fire(HOOK, &event.args);
+    }
 }
 
 fn ranges(lua: &Lua, table: &Table, world: Option<&Weak<Hub>>) -> mlua::Result<()> {

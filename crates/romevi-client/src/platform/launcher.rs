@@ -251,6 +251,14 @@ pub enum Request {
         never_ask: bool,
         dismiss: bool,
     },
+    /// The player's answers about this server's pages reaching sites on the web (the
+    /// launcher's Settings › Privacy keeps them): answered `{server, allowed, refused}`, the
+    /// server's name and the sites (`https://host`) the player allowed and refused for it
+    /// (`crate::pages::site_consent`). An older launcher does not know it and refuses.
+    SiteConsent,
+    /// The player's answer about one site, given in the game: whether this server's pages may
+    /// reach it.
+    SiteAnswer { site: String, allow: bool },
     /// The server is reached through its router ([`Joined::punch`]): this is where the game's
     /// new socket is seen from outside (`ip:port`), for the launcher to give the portal, which
     /// has the server knock on it. Answered once the server has been asked. An older launcher

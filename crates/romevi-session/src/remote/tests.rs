@@ -104,6 +104,7 @@ fn entities_glide_between_views_and_decisions_apply_at_once() {
         },
         simulator: simulator.map(PlayerId::new),
         generation,
+        take: crate::entity::Take::ALL,
         seats: vec![],
         street: false,
         detail: crate::entity::Detail::None,

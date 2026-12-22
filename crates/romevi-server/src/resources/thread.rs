@@ -4,7 +4,7 @@
 //! The resource service's thread: its loop, a turn's requests handled one by one, and the
 //! world's side of each turn around them.
 
-use super::api::{arrival, bucket, entity};
+use super::api::{arrival, bucket, entity, voice};
 use super::exchange::{PlayerList, Seen, apply, publish};
 use super::service::{Heard, Request};
 use super::{hooks, host};
@@ -56,6 +56,9 @@ pub(super) fn run(
         seen.tell(&mut host);
         server.close_idle_buckets(Instant::now());
         server.follow_main_sky();
+        server.follow_money();
+        let quiet = server.voice_quiet(Instant::now());
+        tell_events(&server, &mut host, &mut entity_hooks, quiet);
         host.runtime.tick(started.elapsed(), TICK_BUDGET);
         // Before the roster is read again: an arrival let in is heard before its join.
         arrival::endings(&mut host.runtime, &server);
@@ -231,6 +234,7 @@ pub(super) fn tell_events(
     for (source, event) in events {
         host.lifecycle(&event, source);
         bucket::hooks(&mut host.runtime, &event);
+        voice::hooks(&mut host.runtime, &event);
         entity_hooks.told(&mut host.runtime, Some(server), &event, source);
         entity::data::told(&host.entity_data, &event);
     }

@@ -30,10 +30,12 @@ pub mod prompts;
 pub mod roll;
 pub mod script;
 pub mod stream;
+pub mod texture_store;
 pub mod ui;
+pub mod unlocks;
 pub mod vehicle_input;
 pub mod wasted_screen;
 
-pub use entities::{player, pools, script_pools, spawn};
+pub use entities::{map_objects, player, pools, script_pools, spawn};
 pub use image::{guard, lock, memory, repair};
 pub use script::{frame, holds, story};

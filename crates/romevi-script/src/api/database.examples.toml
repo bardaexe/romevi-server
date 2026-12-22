@@ -72,3 +72,26 @@ Command.Register('seed', function()
     })
 end)
 '''
+
+[["ref:function/Database.HasTable"]]
+title = "Make a table only when it is not there yet"
+lua = '''
+if not Database.HasTable('demo_visits') then
+    Database.Execute('CREATE TABLE demo_visits (name TEXT)')
+    print('Made demo_visits')
+end
+'''
+
+[["ref:function/Database.Columns"]]
+title = "Add a column a later version needs"
+lua = '''
+Database.Execute('CREATE TABLE IF NOT EXISTS demo_visits (name TEXT)')
+local found = false
+for _, column in ipairs(Database.Columns('demo_visits')) do
+    print(column.name, column.type, column.notNull, column.primaryKey)
+    if column.name == 'visited' then found = true end
+end
+if not found then
+    Database.Execute('ALTER TABLE demo_visits ADD COLUMN visited TEXT')
+end
+'''
