@@ -21,7 +21,8 @@ here run on every pull request (`.github/workflows/checks.yml`) and locally with
 | Crate | One job | May use (workspace crates) |
 |---|---|---|
 | `romevi-abi` | The runtime's contract with the client DLL | none |
-| `romevi-quic` | QUIC transport | none |
+| `romevi-quic` | QUIC transport, and (with its `server` feature) the sealed tunnel of an owner's relay | none |
+| `romevi-relay` | The relay an owner hosts (`romevi-relay` program): the players' port, the link to its game server, the flow table; the link's server side and the secret, which the server uses | `romevi-quic` |
 | `romevi-session` | The protocol as plain types and codecs. No sockets, no threads, no statics | none |
 | `romevi-natives` | The natives table (`data/natives.tsv`), name search, argument checks, call layout; which kind of item each of the game's unlock ids is (`data/unlock-kinds.bin`, `unlocks`) | `romevi-session` (the wire form of an entity or player argument, `native_args`) |
 | `romevi-link` | The protocol over QUIC: the game's connection, push stream, files stream, inspect, the in-memory pipe, the headless player (`headless/`: route, path, pilot, bot) | `romevi-session`, `romevi-quic` |
@@ -34,7 +35,7 @@ here run on every pull request (`.github/workflows/checks.yml`) and locally with
 | `romevi-script-loader` | Loads the Lua DLL | `romevi-session` |
 | `romevi-script-plugin` | The Lua DLL | `romevi-script`, `romevi-session`, `romevi-natives` |
 | `romevi-client` | The in-game framework | abi, game, prompts, natives, session, link, nui, script-loader, voice |
-| `romevi-server` | The dedicated server | natives, session, link, quic, script, voice |
+| `romevi-server` | The dedicated server | natives, session, link, quic, relay, script, voice |
 | `romevi-api` | The reference | server, script, session, natives |
 
 The release workflows of this repo and of the runtime repo build by crate name and output path:
@@ -93,7 +94,9 @@ src/
                       (what it publishes for the console)
   net/                connections and streams: accept, connection, control/ (join.rs,
                       held.rs: a join waiting for the resources, its HELD lines), push,
-                      files, datagrams, voice, discovery, load
+                      files, datagrams, voice, discovery, load, reach and owner_relay
+                      (their settings; `owner_relay` is the owner's relays, apart from
+                      voice's relay)
   console/            editor, completion, painting, commands/
   app/                the composition root: server.rs, hub.rs (what every thread shares),
                       dispatch.rs (carries decisions out), lobby.rs (a seat's connection side),
@@ -102,6 +105,8 @@ src/
                       calls of the rules), settings.rs (the convars the rules are given),
                       buckets.rs (bucket 0's sky), money/ (the balances' database),
                       arrivals.rs (the arrivals' desk: what each waiting join is told),
+                      reach.rs (the home network, UPnP, STUN and punches), owner_relay/ (each
+                      relay's link thread and what the hub keeps of it),
                       update.rs (the updater's worker), tests/ (the server's tests of the rules over loopback)
   reference.rs        typed tables for romevi-api
 ```

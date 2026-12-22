@@ -13,6 +13,7 @@
         - owners/install.md
         - owners/docker.md
         - owners/pterodactyl.md
+        - owners/relay.md
     - title: Configuration
       pages:
         - owners/server-cfg.md

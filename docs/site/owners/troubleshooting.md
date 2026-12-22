@@ -199,6 +199,29 @@ how the server is reached ([Reach](server-cfg.md#reach)):
   to the virtual network, and a network that carries no broadcasts (Tailscale) does not show the
   server in the list ([Virtual networks](server-cfg.md#reach)).
 
+**The relay is not linked.** `relays` on the console, and the log, say why:
+
+- `did not prove the secret`: server.cfg's `sv_relay_secret` and relay.cfg's `relay_secret`
+  are not the same. Copy the one from relay.cfg into server.cfg, exactly, and restart the
+  server.
+- `did not answer`: the relay is not running, `sv_relay` names the wrong address or port, or
+  the relay machine's firewall (or its provider's) blocks the link port, 46070 by default. Open
+  it for UDP.
+- `does not carry 1244-byte datagrams`: something between your server and the relay drops
+  large datagrams (some VPNs and tunnels do). Run the server without that VPN, or host the
+  relay where the path carries full-size packets.
+- `speaks another link version`: update the relay and the server to builds of the same time.
+
+**Listed through the relay, but nobody gets in.** The relay's players' port (46060 by default)
+is closed: open it for UDP in the relay machine's firewall and its provider's. If relay.cfg sets
+`relay_public`, that address must lead to the relay's players' port.
+
+**Players lag through the relay.** The relay adds the way from the player to the relay and from
+the relay to your server. `relays` shows the round trip between your server and the relay: put
+the relay closer to your server, or between your server and most players. If `relays` shows
+many refusals while real players are in, raise relay.cfg's limits (see
+[Hosting behind a relay](relay.md#relaycfg)).
+
 **Players wait about a minute on the loading screen at every join.** A player's game keeps its
 loading screen up until the server has spawned them, their character is made and the ground
 around them is loaded; past a minute it comes down all the same. When it takes the full minute

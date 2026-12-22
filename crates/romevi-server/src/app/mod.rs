@@ -15,6 +15,7 @@ pub(crate) mod looks;
 pub(crate) mod moderation;
 pub(crate) mod money;
 pub(crate) mod occlusion;
+pub(crate) mod owner_relay;
 mod players;
 mod portal;
 mod questions;

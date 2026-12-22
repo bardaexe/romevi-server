@@ -5665,6 +5665,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "romevi-relay"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "base64 0.22.1",
+ "clap",
+ "ctrlc",
+ "getrandom 0.3.4",
+ "hex",
+ "hkdf",
+ "hmac",
+ "romevi-quic",
+ "sha2 0.10.9",
+ "zeroize",
+]
+
+[[package]]
 name = "romevi-script"
 version = "0.1.0"
 dependencies = [
@@ -5732,6 +5749,7 @@ dependencies = [
  "romevi-link",
  "romevi-natives",
  "romevi-quic",
+ "romevi-relay",
  "romevi-script",
  "romevi-session",
  "romevi-voice",

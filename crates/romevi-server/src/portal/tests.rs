@@ -57,6 +57,58 @@ fn the_lease_names_the_server_id_when_it_is_one() {
     }
 }
 
+fn report(relayed: bool) -> Report {
+    Report {
+        hostname: "Relayed".to_owned(),
+        game_mode: "freeroam".to_owned(),
+        version: "1".to_owned(),
+        port: 46060,
+        max_players: 8,
+        key: "ab".repeat(32),
+        relayed,
+    }
+}
+
+#[test]
+fn a_relayed_server_runs_only_on_a_lease_that_says_relayed() {
+    let older = lease(&json!({ "max_players": 8 })).unwrap();
+    let newer = lease(&json!({ "max_players": 8, "relayed": true })).unwrap();
+    assert!(!older.relayed && newer.relayed);
+    let refused = honours_relays(&report(true), &older).unwrap_err();
+    assert!(matches!(refused, PortalError::RelaysUnsupported));
+    assert_eq!(
+        refused.to_string(),
+        "the portal does not support relays yet"
+    );
+    honours_relays(&report(true), &newer).unwrap();
+    honours_relays(&report(false), &older).unwrap();
+}
+
+#[test]
+fn a_relayed_server_says_so_and_names_its_relay_never_an_outside_port() {
+    let session = session_body("instance", &report(true), 0);
+    assert_eq!(session["relayed"], json!(true));
+    assert_eq!(
+        session_body("instance", &report(false), 0)["relayed"],
+        json!(false)
+    );
+    let relay: std::net::SocketAddr = "203.0.113.7:46060".parse().unwrap();
+    let behind = Reached {
+        outside_port: None,
+        relay: Some(relay),
+    };
+    let heartbeat = heartbeat_body("instance", (1, 8), &[], &behind);
+    assert_eq!(heartbeat["relay"], json!("203.0.113.7:46060"));
+    assert!(heartbeat["outside_port"].is_null());
+    let direct = Reached {
+        outside_port: Some(50000),
+        relay: None,
+    };
+    let heartbeat = heartbeat_body("instance", (1, 8), &[], &direct);
+    assert!(heartbeat["relay"].is_null());
+    assert_eq!(heartbeat["outside_port"], json!(50000));
+}
+
 #[test]
 fn instance_ids_are_uuids() {
     let id = instance_id();
