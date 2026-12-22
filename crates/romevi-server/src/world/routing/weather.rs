@@ -58,8 +58,13 @@ impl Weather {
 
     /// Change to `to` over `over` (at most [`MAX_BLEND_MS`]), from the weather that shows most
     /// now. At once when `over` is zero, when either side is the game's own weather (0), which
-    /// cannot be blended, or when it is the weather already showing.
+    /// cannot be blended, or when it is the weather already showing. Asked again for the weather
+    /// a change under way leads to (with an `over` that is not zero), that change goes on where
+    /// it is: a script that sets the same weather again and again does not start it over.
     pub(crate) fn change_to(&mut self, to: u32, over: Duration, now: Instant) {
+        if self.key == to && !over.is_zero() && self.blend(now).is_some() {
+            return;
+        }
         let from = self.showing(now);
         let over = over.min(Duration::from_millis(u64::from(MAX_BLEND_MS)));
         self.key = to;
@@ -112,6 +117,33 @@ mod tests {
         let mut late = weather;
         late.change_to(FOG, 30 * SECOND, start + 15 * SECOND);
         assert_eq!(late.blend(start + 15 * SECOND).unwrap().from, RAIN);
+    }
+
+    #[test]
+    fn asking_again_for_the_weather_a_change_leads_to_lets_it_go_on() {
+        let start = Instant::now();
+        let mut weather = Weather::holding(CLEAR);
+        weather.change_to(RAIN, 30 * SECOND, start);
+        let along =
+            |weather: &Weather, at| weather.blend(start + at).map(|b| (b.from, b.elapsed_ms));
+        // In the first half, where the old weather shows most, and in the second.
+        for asked in [10 * SECOND, 20 * SECOND] {
+            let mut again = weather;
+            again.change_to(RAIN, 30 * SECOND, start + asked);
+            assert_eq!(along(&again, asked), along(&weather, asked), "at {asked:?}");
+            assert_eq!(
+                again.blend(start + 30 * SECOND),
+                None,
+                "it ends when it would have"
+            );
+        }
+        // Asked for at once, it is at once; and once over, the weather simply holds.
+        let mut now = weather;
+        now.change_to(RAIN, Duration::ZERO, start + 10 * SECOND);
+        assert_eq!(now.blend(start + 10 * SECOND), None);
+        let mut after = weather;
+        after.change_to(RAIN, 30 * SECOND, start + 40 * SECOND);
+        assert_eq!(after.blend(start + 40 * SECOND), None);
     }
 
     #[test]
