@@ -63,7 +63,12 @@ giving weapons, starting a job, commands, seats, other players near it.
 
 | | A bot |
 | --- | --- |
-| Is spawned, moved, hurt, kicked by your resources | yes |
+| Is spawned, moved, frozen, put in a seat, kicked by your resources | yes: it is where you put it |
+| Health and armour | as a game reports them: 200 when it is spawned, then what the server says. `player:GetHealth()`, `SetHealth`, `SetArmour`, hits of other players and explosions all work on it |
+| Death | it lies where it died and does nothing until it is spawned again, by your resource or by the server's own respawn |
+| A weapon you give it | in its hand, with the rounds you gave; given without rounds, it has 30 |
+| Shoots | with `--shoot <player id>`: real shots at that player, which the server judges as it judges any player's |
+| Regains health by itself, falls, drowns, is hurt by the game's own world | no |
 | `player:GetIdentifiers()` | `romevi:<number>`, another one at each join |
 | [`player.Account`](ref:property/Player.Account) | `nil`: it has no portal account |
 | The server's money, data kept with `persist`, attribute ranks | none, as for any player without an account |
@@ -95,12 +100,14 @@ romevi-server bot --walk
 | `--from-spawn` | With `--path`: play the path from where the bot was put, not where it was recorded |
 | `--vehicle <id>` | Go to this shared vehicle and ask for a seat in it (the id is the vehicle's server id, as your resources see it) |
 | `--seat <n>` | With `--vehicle`: the seat asked for, `-1` to drive, `0` and up for passengers. Default `0`. With `--count`, each further bot asks for the next seat |
+| `--shoot <player>` | Shoot at this player (their player id), as long as the bot sees them, they are alive, and it has a weapon with rounds. Your resource gives the weapon |
+| `--every <seconds>` | With `--shoot`: the time between two shots, 0.05 to 3600. Default 1 |
 | `--tone` | Speak a beep on the bot's voice, half a second on and half off, so you can test hearing voice alone: stand near the bot and you hear it from where it stands. The server needs voice (`set voice_radius`) |
 | `--speech <file.wav>` | Speak a sound file on the bot's voice, over and over with a second's pause, so you can hear alone how speech sounds near, on a channel or through a voice effect. A mono 16-bit WAV file at 48,000 samples a second, up to 16 MiB. Not together with `--tone` |
 
 With none of `--walk`, `--path` or `--vehicle`, a bot stands where it was put. Each bot prints
 what happens to it: when it joined and its player id, where it was spawned, the seat it got or
-why it was refused.
+why it was refused, its health after each hit, the weapon it was given, and what its shots did.
 
 When a bot stops, its slot is kept for a little over a minute, as for any player whose
 connection ended, and then freed: the server's log says `bot1 (player 1) did not come back: the
@@ -110,6 +117,7 @@ seat is free`. Bots started again within that time take new player ids and new s
 romevi-server bot --count 4 --walk --seconds 300
 romevi-server bot --name rider --vehicle 1048577 --seat 0
 romevi-server bot --path fight.csv --from-spawn
+romevi-server bot --name shooter --shoot 1 --every 0.5
 romevi-server bot --name speaker --walk --tone
 romevi-server bot --name speaker --speech hello.wav
 ```
@@ -121,6 +129,32 @@ straight line (it is not a person walking there), and from then on it keeps the 
 game), goes to it, and asks for the seat from 3 m away. A refused seat is asked for again every
 5 seconds. Seated, it rides where the vehicle is; a resource can put it in another seat or take
 it out, as any player.
+
+**A fight.** A resource like this one gives everyone something to fight with:
+
+```lua
+Player.OnSpawned(function(player)
+    player:GiveWeapon('WEAPONSPEC_PISTOL_SERVICE_DEFAULT', { ammo = 100 })
+    player:SetArmour(50)
+end)
+
+Player.OnDied(function(player, death)
+    print(player.Name, 'died')
+end)
+```
+
+Start a bot to be shot at, read its player id in what it prints, and start a second one with
+`--shoot` and that id. Each shot goes through everything a player's does:
+[`Player.OnShot`](ref:hook/Player.OnShot), the server's checks,
+[`Player.OnDamaged`](ref:hook/Player.OnDamaged), the armour first and then the health, and
+[`Player.OnDied`](ref:hook/Player.OnDied) at the end. With your own player id it shoots at you.
+When a bot holds its fire it says why (no weapon, no rounds, the player is out of its sight or
+dead), and when the server refuses its hits it prints the code: 10 for an invincible player, 9 for
+a teammate, 11 for a weapon out of its range, 13 for cover in between, and 14 for a weapon that is
+not allowed, fires too fast or has no rounds.
+
+A bot aims at the middle of the player and never misses, does not shoot from a vehicle, and does
+not know the game's ammunition types: the type of its rounds has the weapon's own number.
 
 If the server does not let a bot in, it says why: a server that is not in development mode
 answers that it lets in signed-in players only; another build of the server answers that it

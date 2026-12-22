@@ -5,12 +5,14 @@
 //! server's newest view it says the pose to send and what to ask; given an order it says the
 //! answer. The time is an argument (from the bot's start), so tests run it step by step.
 
+use super::body::Body;
 use super::path::Path;
-use super::route::{Circle, Place, TICK, distance, toward};
+use super::route::{Circle, Place, TICK, distance, heading_of, toward};
+use super::trigger::{Fire, Trigger};
 use romevi_session::entity::{self, EntityId};
 use romevi_session::order::Spawned;
 use romevi_session::packet::ToServer;
-use romevi_session::{Action, Order, Ride, Transform, Update, action};
+use romevi_session::{Action, Order, PlayerId, Ride, Transform, Update, action};
 use std::time::Duration;
 
 /// How near a vehicle, in metres, a headless player asks for a seat in it (the server takes
@@ -51,7 +53,8 @@ pub struct Turn {
     pub send: Vec<ToServer>,
 }
 
-/// A headless player's mind: its plan, where it was put, where it is, and its seat.
+/// A headless player's mind: its plan, where it was put, where it is, its seat, its body, and
+/// whom it shoots at.
 #[derive(Clone, Debug)]
 pub struct Pilot {
     plan: Plan,
@@ -65,6 +68,10 @@ pub struct Pilot {
     /// The vehicle and seat it sits in, and the last ride it reported there.
     seated: Option<(EntityId, i8)>,
     ride: Option<Ride>,
+    /// Its player id, once it has a seat on the server.
+    me: Option<PlayerId>,
+    body: Body,
+    trigger: Option<Trigger>,
     /// What happened, for the bot's log; taken with [`Pilot::notes`].
     notes: Vec<String>,
 }
@@ -82,8 +89,39 @@ impl Pilot {
             asking: Asking::Free,
             seated: None,
             ride: None,
+            me: None,
+            body: Body::default(),
+            trigger: None,
             notes: Vec::new(),
         }
+    }
+
+    /// The same player, shooting as `fire` says once it has a weapon.
+    pub fn shooting(self, fire: Fire) -> Self {
+        Self {
+            trigger: Some(Trigger::new(fire)),
+            ..self
+        }
+    }
+
+    /// It is player `me` on the server: orders about that player are about it.
+    pub fn joined(&mut self, me: PlayerId) {
+        self.me = Some(me);
+    }
+
+    /// Its health, 0 when dead.
+    pub fn health(&self) -> u16 {
+        self.body.health()
+    }
+
+    /// Its armour.
+    pub fn armour(&self) -> f32 {
+        self.body.armour()
+    }
+
+    /// The weapon in its hand; 0 for none.
+    pub fn weapon(&self) -> u32 {
+        self.body.weapon()
     }
 
     /// Where it is now.
@@ -110,6 +148,7 @@ impl Pilot {
                     Place::standing(at, (spawn.heading as f32).to_radians()),
                     now,
                 );
+                self.body.spawned();
                 self.notes.push(format!("spawned at {}", shown(at)));
                 return vec![ToServer::Spawned(Spawned {
                     token: spawn.token.clone(),
@@ -122,9 +161,35 @@ impl Pilot {
             }
             Order::Seat(answer) => self.answered(answer, now),
             Order::SeatOrder(order) => self.ordered(order, now),
-            _ => {}
+            Order::Refused(refused) => {
+                if let Some(trigger) = &mut self.trigger {
+                    trigger.refused(refused.code, &mut self.notes);
+                }
+            }
+            other => {
+                self.struck(other);
+                return self.body.heard(other, self.me, now, &mut self.notes);
+            }
         }
         Vec::new()
+    }
+
+    /// A hit of its own that the server took.
+    fn struck(&mut self, order: &Order) {
+        let (Order::Damage(damage), Some(me)) = (order, self.me) else {
+            return;
+        };
+        if damage.attacker != me.get() || damage.target == me.get() {
+            return;
+        }
+        if let Some(trigger) = &mut self.trigger {
+            trigger.taken();
+        }
+        self.notes.push(if damage.dead {
+            format!("killed {}", damage.target)
+        } else {
+            format!("hit {}: {:.0} health left", damage.target, damage.health)
+        });
     }
 
     /// Put where the server says: the plan starts again from there.
@@ -180,12 +245,23 @@ impl Pilot {
     pub fn tick(&mut self, now: Duration, view: Option<&Update>) -> Turn {
         let step = self.last.map_or(TICK, |last| now.saturating_sub(last));
         self.last = Some(now);
-        let since = *self.since.get_or_insert(now);
-        let elapsed = now.saturating_sub(since);
-        if let Some((entity, seat)) = self.seated {
-            return self.riding(entity, seat, view);
+        let mut send = Vec::from_iter(self.body.first_load(now));
+        let since = self.since.get_or_insert(now);
+        if self.body.held() {
+            // The plan waits for as long as it cannot move.
+            *since += step;
         }
-        let mut send = Vec::new();
+        let elapsed = now.saturating_sub(*since);
+        if let Some((entity, seat)) = self.seated {
+            return Turn {
+                pose: self.riding(entity, seat, view),
+                send,
+            };
+        }
+        if self.body.held() {
+            self.place = Place::standing(self.place.position, self.place.heading);
+            return self.on_foot(now, view, send);
+        }
         let target = match &self.plan {
             Plan::Stand => self.home,
             Plan::Walk => Circle::through(self.home.position).at(elapsed),
@@ -218,10 +294,46 @@ impl Pilot {
             }
         };
         self.place = toward(self.place.position, &target, step);
+        self.on_foot(now, view, send)
+    }
+
+    /// The step's result on foot: its pose where it stands now, aiming and shooting when it has
+    /// whom to shoot at.
+    fn on_foot(&mut self, now: Duration, view: Option<&Update>, mut send: Vec<ToServer>) -> Turn {
+        let from = self.place.position;
+        let aim = match &mut self.trigger {
+            Some(trigger) if !self.body.dead() => {
+                trigger.step((from, now), &mut self.body, view, &mut self.notes)
+            }
+            _ => None,
+        };
+        let (mut flags, mut at) = (0, None);
+        if let Some(aim) = aim {
+            flags = action::AIMING;
+            at = Some(aim.at);
+            let line = std::array::from_fn(|axis| aim.at[axis] - from[axis]);
+            self.place.heading = heading_of(line).unwrap_or(self.place.heading);
+            if let Some(shot) = aim.shot {
+                flags |= action::SHOOTING;
+                send.push(shot);
+            }
+        }
         Turn {
-            pose: self.pose_on_foot(),
+            pose: self.fighting(self.pose_on_foot(), flags, at),
             send,
         }
+    }
+
+    /// `pose` with its health and weapon, doing what `flags` say besides and aiming at `aim`.
+    fn fighting(&self, pose: Transform, flags: u16, aim: Option<[f32; 3]>) -> Transform {
+        let mut motion = pose.action();
+        motion.flags |= flags;
+        if self.body.dead() {
+            motion.flags |= action::DEAD;
+        }
+        pose.with_action(motion)
+            .and_then(|pose| pose.with_combat(Some(self.body.combat(aim))))
+            .unwrap_or(pose)
     }
 
     /// Whether a seat may be asked for at `now`.
@@ -235,7 +347,7 @@ impl Pilot {
 
     /// Sitting in `seat` of `entity`: where the view has the vehicle (or the last ride, while
     /// it lists none).
-    fn riding(&mut self, entity: EntityId, seat: i8, view: Option<&Update>) -> Turn {
+    fn riding(&mut self, entity: EntityId, seat: i8, view: Option<&Update>) -> Transform {
         if let Some(vehicle) = vehicle(view, entity) {
             let body = vehicle.body;
             self.ride = Some(Ride {
@@ -260,10 +372,7 @@ impl Pilot {
             })
             .and_then(|pose| pose.with_ride(self.ride))
             .unwrap_or_else(|_| self.pose_on_foot());
-        Turn {
-            pose,
-            send: Vec::new(),
-        }
+        self.fighting(pose, 0, None)
     }
 
     /// The pose of its place on foot; where it was put if the place cannot be sent.

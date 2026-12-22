@@ -28,8 +28,9 @@ pub struct Bot {
 impl Bot {
     /// Enter the server's world on a seat `connection` just took: say the game is in free roam
     /// and open the push stream. `pilot` decides from then on.
-    pub fn enter(mut connection: Connection, pilot: Pilot) -> Result<Self, Error> {
+    pub fn enter(mut connection: Connection, mut pilot: Pilot) -> Result<Self, Error> {
         connection.report_loaded(0)?;
+        pilot.joined(connection.player_id);
         let pushes = connection.listen()?;
         Ok(Self {
             connection,

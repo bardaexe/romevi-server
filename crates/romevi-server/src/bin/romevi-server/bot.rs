@@ -5,9 +5,9 @@
 //! stepped every [`TICK`] with the real clock passed in, until their time is up or Ctrl+C.
 use anyhow::{Context, Result, bail};
 use romevi_link::Connection;
-use romevi_link::headless::{Bot, Path, Pilot, Plan, TICK};
+use romevi_link::headless::{Bot, Fire, Path, Pilot, Plan, TICK};
 use romevi_session::entity::EntityId;
-use romevi_session::{Error, MAX_SEAT, validate_name};
+use romevi_session::{Error, MAX_SEAT, PlayerId, validate_name};
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -43,12 +43,20 @@ pub(crate) fn run(options: BotOptions) -> Result<()> {
         .context("installing the Ctrl+C handler")?;
     let until = options.seconds.map(Duration::from_secs);
     let start = options.at.unwrap_or_default();
+    let fire = options.shoot.map(|target| Fire {
+        target: PlayerId::new(target),
+        every: Duration::from_secs_f32(options.every),
+    });
     let mut threads = Vec::new();
     for (index, name) in names.into_iter().enumerate() {
         let plan = plan_for(&base, index)?;
         let (stop, address, voice) = (Arc::clone(&stop), options.server, voice.clone());
         threads.push(std::thread::spawn(move || {
             let pilot = Pilot::new(plan, start);
+            let pilot = match fire {
+                Some(fire) => pilot.shooting(fire),
+                None => pilot,
+            };
             let result = one(address, &name, (pilot, voice), until, &stop);
             if let Err(error) = &result {
                 eprintln!("{name}: {error:#}");
