@@ -272,8 +272,10 @@ pub mod state;
 /// Protocol 36: a vehicle's detail says whether it is fireproof ([`entity::VehicleDetail`]).
 /// Protocol 36: the order `seatOrder` that takes a player out can have them jump out at once
 /// ([`order::SeatOrder`]'s `jump`).
-/// Only a game and a server that are both 36 talk.
-pub const VERSION: &str = "36";
+/// Protocol 37: a game tells the server what shared thing its player aims at (`fight.aim`,
+/// [`packet::ToServer::Aim`]), on a change.
+/// Only a game and a server that are both 37 talk.
+pub const VERSION: &str = "37";
 pub mod condition;
 pub mod datagram;
 pub mod dirt;
