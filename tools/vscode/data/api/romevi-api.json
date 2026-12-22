@@ -43579,7 +43579,7 @@
     "count": 6829,
     "callable": 6587,
     "fully_documented_rule": "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs (named, not refused), and every parameter and the result have a known type (no `Any`) and a real name (not a placeholder such as `p3`, `any0`, `b1` or `entity2`).",
-    "fully_documented": 4544,
+    "fully_documented": 4574,
     "refused_names": [
       {
         "name": "GET_VEHICLE_COLOURS",
@@ -52572,15 +52572,15 @@
         "hash": "0xE391F2AC5DB3E2CB",
         "params": [
           {
-            "name": "p0",
+            "name": "unused0",
             "type": "BOOL"
           },
           {
-            "name": "p1",
+            "name": "checkCamera1F13C983",
             "type": "BOOL"
           },
           {
-            "name": "p2",
+            "name": "checkState117F370",
             "type": "BOOL"
           }
         ],
@@ -52911,7 +52911,7 @@
             "type": "Vector3"
           },
           {
-            "name": "p6",
+            "name": "camFlag1",
             "type": "BOOL"
           }
         ],
@@ -52943,11 +52943,11 @@
             "type": "int"
           },
           {
-            "name": "p3",
+            "name": "renderOption",
             "type": "BOOL"
           },
           {
-            "name": "p4",
+            "name": "stopOption",
             "type": "BOOL"
           },
           {
@@ -52959,7 +52959,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/CAM.md",
         "examples": []
       },
@@ -53095,7 +53095,7 @@
             "type": "Vector3"
           },
           {
-            "name": "b2",
+            "name": "keepAboveGround",
             "type": "BOOL"
           }
         ],
@@ -53103,7 +53103,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/CAM.md",
         "examples": []
       },
@@ -53243,11 +53243,11 @@
             "type": "int"
           },
           {
-            "name": "p12",
+            "name": "camFlags2And3",
             "type": "BOOL"
           },
           {
-            "name": "p13",
+            "name": "camOption",
             "type": "BOOL"
           }
         ],
@@ -53255,7 +53255,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/CAM.md",
         "examples": []
       },
@@ -53279,7 +53279,7 @@
             "type": "int"
           },
           {
-            "name": "b3",
+            "name": "camFlag3",
             "type": "BOOL"
           }
         ],
@@ -53287,7 +53287,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/CAM.md",
         "examples": []
       },
@@ -53448,7 +53448,7 @@
             "type": "Cam"
           },
           {
-            "name": "p1",
+            "name": "immediate",
             "type": "BOOL"
           }
         ],
@@ -53456,7 +53456,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/CAM.md",
         "examples": []
       },
@@ -53468,7 +53468,7 @@
         "hash": "0xE785627253B5B4E5",
         "params": [
           {
-            "name": "b0",
+            "name": "shakeOption",
             "type": "BOOL"
           }
         ],
@@ -53488,7 +53488,7 @@
         "hash": "0x2FD87D99797956E1",
         "params": [
           {
-            "name": "b0",
+            "name": "hintOption",
             "type": "BOOL"
           }
         ],
@@ -53508,7 +53508,7 @@
         "hash": "0x6F049A061F21BC2D",
         "params": [
           {
-            "name": "p0",
+            "name": "immediate",
             "type": "BOOL"
           }
         ],
@@ -53516,7 +53516,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/CAM.md",
         "examples": []
       },
@@ -53532,15 +53532,15 @@
             "type": "BOOL"
           },
           {
-            "name": "p1",
+            "name": "catchUpValue",
             "type": "float"
           },
           {
-            "name": "p2",
+            "name": "catchUpFlags",
             "type": "int"
           },
           {
-            "name": "p3",
+            "name": "catchUpOption",
             "type": "BOOL"
           }
         ],
@@ -53548,7 +53548,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/CAM.md",
         "examples": []
       },
@@ -53564,11 +53564,11 @@
             "type": "Hash64"
           },
           {
-            "name": "b1",
+            "name": "bothLayers",
             "type": "BOOL"
           },
           {
-            "name": "b2",
+            "name": "associate",
             "type": "BOOL"
           }
         ],
@@ -53576,7 +53576,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/CAM.md",
         "examples": []
       },
@@ -53588,7 +53588,7 @@
         "hash": "0xAAAFF85ECD474B49",
         "params": [
           {
-            "name": "any0",
+            "name": "definition",
             "type": "Any*"
           }
         ],
@@ -53651,7 +53651,7 @@
             "type": "Entity"
           },
           {
-            "name": "b1",
+            "name": "groundFlag10",
             "type": "BOOL"
           },
           {
@@ -53659,7 +53659,7 @@
             "type": "int"
           },
           {
-            "name": "b3",
+            "name": "groundFlag18",
             "type": "BOOL"
           }
         ],
@@ -53667,7 +53667,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/CAM.md",
         "examples": []
       },
@@ -53699,15 +53699,15 @@
         "hash": "0xB33E8AB4585E4033",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "character",
+            "type": "Hash"
           },
           {
             "name": "characterSlot",
             "type": "int"
           },
           {
-            "name": "i2",
+            "name": "list",
             "type": "int"
           }
         ],
@@ -53715,7 +53715,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/CAM.md",
         "examples": []
       },
@@ -53767,7 +53767,7 @@
         "hash": "0xCF39A624A3C86232",
         "params": [
           {
-            "name": "i0",
+            "name": "account",
             "type": "int"
           },
           {
@@ -53791,7 +53791,7 @@
         "hash": "0x94072A1041DC457F",
         "params": [
           {
-            "name": "i0",
+            "name": "post",
             "type": "int"
           },
           {
@@ -53890,7 +53890,7 @@
         "hash": "0x85CF5CC01E0013D5",
         "params": [
           {
-            "name": "i0",
+            "name": "message",
             "type": "int"
           },
           {
@@ -54004,7 +54004,7 @@
         "hash": "0x5D51AD41BD033BA8",
         "params": [
           {
-            "name": "i0",
+            "name": "cam",
             "type": "int"
           }
         ],
@@ -54012,7 +54012,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/CAM.md",
         "examples": []
       },
@@ -54130,23 +54130,23 @@
             "type": "int"
           },
           {
-            "name": "i2",
+            "name": "fadeValue1C",
             "type": "int"
           },
           {
-            "name": "i3",
+            "name": "fadeValue20",
             "type": "int"
           },
           {
-            "name": "i4",
+            "name": "fadeValue24",
             "type": "int"
           },
           {
-            "name": "b5",
+            "name": "fadeFlag28",
             "type": "BOOL"
           },
           {
-            "name": "i6",
+            "name": "fadeValue2C",
             "type": "int"
           },
           {
@@ -54158,7 +54158,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/CAM.md",
         "examples": [
           {
@@ -54351,11 +54351,11 @@
             "type": "Ped"
           },
           {
-            "name": "b1",
+            "name": "slowcamFlag0",
             "type": "BOOL"
           },
           {
-            "name": "p1",
+            "name": "slowcamFlag1",
             "type": "BOOL"
           }
         ],
@@ -54365,7 +54365,7 @@
           "_REGISTER_HEADSHOT_EXECUTE_SLOWCAM_PED"
         ],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/CAM.md",
         "examples": []
       },
@@ -54381,19 +54381,19 @@
             "type": "Hash64"
           },
           {
-            "name": "b1",
+            "name": "secondLayer",
             "type": "BOOL"
           },
           {
-            "name": "i2",
+            "name": "flags",
             "type": "int"
           },
           {
-            "name": "i3",
+            "name": "values",
             "type": "int"
           },
           {
-            "name": "i4",
+            "name": "flagsToRelease",
             "type": "int"
           }
         ],
@@ -54401,7 +54401,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/CAM.md",
         "examples": []
       },
@@ -54802,11 +54802,11 @@
             "type": "Hash64"
           },
           {
-            "name": "f1",
+            "name": "swingValue",
             "type": "float"
           },
           {
-            "name": "b2",
+            "name": "swingFlag",
             "type": "BOOL"
           }
         ],
@@ -54814,7 +54814,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/CAM.md",
         "examples": []
       },
@@ -54830,11 +54830,11 @@
             "type": "Hash64"
           },
           {
-            "name": "f1",
+            "name": "swingValue",
             "type": "float"
           },
           {
-            "name": "b2",
+            "name": "swingFlag",
             "type": "BOOL"
           },
           {
@@ -54846,7 +54846,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/CAM.md",
         "examples": []
       },
@@ -54862,11 +54862,11 @@
             "type": "Hash64"
           },
           {
-            "name": "f1",
+            "name": "swingValue",
             "type": "float"
           },
           {
-            "name": "b2",
+            "name": "swingFlag",
             "type": "BOOL"
           }
         ],
@@ -54874,7 +54874,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/CAM.md",
         "examples": []
       },
@@ -54890,11 +54890,11 @@
             "type": "Hash64"
           },
           {
-            "name": "f1",
+            "name": "swingValue",
             "type": "float"
           },
           {
-            "name": "b2",
+            "name": "swingFlag",
             "type": "BOOL"
           }
         ],
@@ -54902,7 +54902,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/CAM.md",
         "examples": []
       },
@@ -54918,11 +54918,11 @@
             "type": "Hash64"
           },
           {
-            "name": "f1",
+            "name": "swingValue",
             "type": "float"
           },
           {
-            "name": "b2",
+            "name": "swingFlag",
             "type": "BOOL"
           },
           {
@@ -54934,7 +54934,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/CAM.md",
         "examples": []
       },
@@ -55005,19 +55005,19 @@
             "type": "BOOL"
           },
           {
-            "name": "f1",
+            "name": "catchUpValue",
             "type": "float"
           },
           {
-            "name": "i2",
+            "name": "catchUpFlags",
             "type": "int"
           },
           {
-            "name": "i3",
+            "name": "blendValue1",
             "type": "int"
           },
           {
-            "name": "i4",
+            "name": "blendValue2",
             "type": "int"
           }
         ],
@@ -55025,7 +55025,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/CAM.md",
         "examples": []
       },
@@ -55141,7 +55141,7 @@
         "hash": "0x06AE570AB66D82EB",
         "params": [
           {
-            "name": "b0",
+            "name": "immediate",
             "type": "BOOL"
           }
         ],
@@ -55221,11 +55221,11 @@
             "type": "float"
           },
           {
-            "name": "f2",
+            "name": "turnValue",
             "type": "float"
           },
           {
-            "name": "b3",
+            "name": "turnFlag",
             "type": "BOOL"
           }
         ],
@@ -55233,7 +55233,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/CAMERA.md",
         "examples": []
       },
@@ -55253,7 +55253,7 @@
             "type": "float"
           },
           {
-            "name": "f2",
+            "name": "turnValue",
             "type": "float"
           }
         ],
@@ -55261,7 +55261,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/CAMERA.md",
         "examples": []
       },
@@ -55277,11 +55277,11 @@
             "type": "float"
           },
           {
-            "name": "f1",
+            "name": "turnValue",
             "type": "float"
           },
           {
-            "name": "b2",
+            "name": "turnFlag2",
             "type": "BOOL"
           }
         ],
@@ -55289,7 +55289,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/CAMERA.md",
         "examples": []
       },
@@ -55496,7 +55496,7 @@
         "hash": "0x3F7352F891FCAF8B",
         "params": [
           {
-            "name": "b0",
+            "name": "resetOption",
             "type": "BOOL"
           }
         ],
@@ -55504,7 +55504,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/CAMERA.md",
         "examples": []
       },
@@ -55516,11 +55516,11 @@
         "hash": "0xD505EC79F6B13A40",
         "params": [
           {
-            "name": "b0",
+            "name": "force",
             "type": "BOOL"
           },
           {
-            "name": "b1",
+            "name": "directorFlag3F9",
             "type": "BOOL"
           }
         ],
@@ -55528,7 +55528,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/CAMERA.md",
         "examples": []
       },
@@ -55564,11 +55564,11 @@
             "type": "BOOL"
           },
           {
-            "name": "f1",
+            "name": "heading",
             "type": "float"
           },
           {
-            "name": "f2",
+            "name": "limitAngle",
             "type": "float"
           }
         ],
@@ -55576,7 +55576,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/CAMERA.md",
         "examples": []
       },
@@ -55588,11 +55588,11 @@
         "hash": "0xB701846E24BBE5E4",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "camera",
+            "type": "Hash"
           },
           {
-            "name": "i1",
+            "name": "cameraKey",
             "type": "int"
           }
         ],
@@ -55600,7 +55600,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/CAMERA.md",
         "examples": []
       },
@@ -55750,7 +55750,7 @@
         "hash": "0x86627FEF930149FE",
         "params": [
           {
-            "name": "i0",
+            "name": "hintValue",
             "type": "int"
           },
           {
@@ -55762,7 +55762,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/CAMERA.md",
         "examples": []
       },
@@ -55798,8 +55798,8 @@
         "hash": "0x7020758A01022391",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "shake",
+            "type": "Hash"
           },
           {
             "name": "amplitude",
@@ -55810,7 +55810,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/CAMERA.md",
         "examples": []
       },
@@ -55822,15 +55822,15 @@
         "hash": "0xDFA4DD96B0DE810E",
         "params": [
           {
-            "name": "i0",
+            "name": "cam",
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "bodyModel",
             "type": "int"
           },
           {
-            "name": "i2",
+            "name": "lensModel",
             "type": "int"
           }
         ],
@@ -55838,7 +55838,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/CAMERA.md",
         "examples": []
       },

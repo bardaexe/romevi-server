@@ -2637,11 +2637,11 @@ function Native_Cam.IS_CINEMATIC_IDLE_CAM_RENDERING() end
 function Native_Cam.IS_FIRST_PERSON_AIM_CAM_ACTIVE() end
 
 ---IS_FIRST_PERSON_CAMERA_ACTIVE `0xE391F2AC5DB3E2CB`. Name known: guide-order-conflict. [Reference](docs/natives/CAM.md)
----@param p0 boolean BOOL
----@param p1 boolean BOOL
----@param p2 boolean BOOL
+---@param unused0 boolean BOOL
+---@param checkCamera1F13C983 boolean BOOL
+---@param checkState117F370 boolean BOOL
 ---@return boolean # BOOL
-function Native_Cam.IS_FIRST_PERSON_CAMERA_ACTIVE(p0, p1, p2) end
+function Native_Cam.IS_FIRST_PERSON_CAMERA_ACTIVE(unused0, checkCamera1F13C983, checkState117F370) end
 
 ---IS_GAMEPLAY_CAM_LOOKING_BEHIND `0x02FB2A5D701F2DB0`. Name known: traced. [Reference](docs/natives/CAM.md)
 ---
@@ -2800,17 +2800,17 @@ function Native_Cam.POINT_CAM_AT_ENTITY(cam, entity, offset, isRelative) end
 ---@param ped romevi.native.Entity Ped
 ---@param boneIndex integer int
 ---@param coords Vector3 Vector3
----@param p6 boolean BOOL
-function Native_Cam.POINT_CAM_AT_PED_BONE(cam, ped, boneIndex, coords, p6) end
+---@param camFlag1 boolean BOOL
+function Native_Cam.POINT_CAM_AT_PED_BONE(cam, ped, boneIndex, coords, camFlag1) end
 
 ---RENDER_SCRIPT_CAMS `0x1B6BD1B0CCD7EE98`. Name known: traced. [Reference](docs/natives/CAM.md)
 ---@param render boolean BOOL
 ---@param ease boolean BOOL
 ---@param easeTime integer int
----@param p3 boolean BOOL
----@param p4 boolean BOOL
+---@param renderOption boolean BOOL
+---@param stopOption boolean BOOL
 ---@param renderingFlags integer int
-function Native_Cam.RENDER_SCRIPT_CAMS(render, ease, easeTime, p3, p4, renderingFlags) end
+function Native_Cam.RENDER_SCRIPT_CAMS(render, ease, easeTime, renderOption, stopOption, renderingFlags) end
 
 ---REQUEST_META_PED_COMPONENT `0x79066333149CF13C`. Name known: vise:named. [Reference](docs/natives/CAM.md)
 ---@param entity romevi.native.Entity Entity
@@ -2841,8 +2841,8 @@ function Native_Cam.SET_CAM_CONTROLS_MINI_MAP_HEADING(cam, toggle) end
 ---SET_CAM_COORD `0x611B6219061182BE`. Name known: traced. [Reference](docs/natives/CAM.md)
 ---@param cam integer Cam
 ---@param pos Vector3 Vector3
----@param b2 boolean BOOL
-function Native_Cam.SET_CAM_COORD(cam, pos, b2) end
+---@param keepAboveGround boolean BOOL
+function Native_Cam.SET_CAM_COORD(cam, pos, keepAboveGround) end
 
 ---SET_CAM_FAR_CLIP `0x09CFDEEEA1CD7E84`. Name known: traced. [Reference](docs/natives/CAM.md)
 ---@param cam integer Cam
@@ -2873,16 +2873,16 @@ function Native_Cam.SET_CAM_NEAR_CLIP(cam, nearClip) end
 ---@param graphType1 integer int
 ---@param graphType2 integer int
 ---@param rotationOrder integer int
----@param p12 boolean BOOL
----@param p13 boolean BOOL
-function Native_Cam.SET_CAM_PARAMS(cam, pos, rot, fieldOfView, duration, graphType1, graphType2, rotationOrder, p12, p13) end
+---@param camFlags2And3 boolean BOOL
+---@param camOption boolean BOOL
+function Native_Cam.SET_CAM_PARAMS(cam, pos, rot, fieldOfView, duration, graphType1, graphType2, rotationOrder, camFlags2And3, camOption) end
 
 ---SET_CAM_ROT `0xF52878E69C20597E`. Name known: traced. [Reference](docs/natives/CAM.md)
 ---@param cam integer Cam
 ---@param rotationRadians Vector3 Vector3
 ---@param rotationOrder integer int
----@param b3 boolean BOOL
-function Native_Cam.SET_CAM_ROT(cam, rotationRadians, rotationOrder, b3) end
+---@param camFlag3 boolean BOOL
+function Native_Cam.SET_CAM_ROT(cam, rotationRadians, rotationOrder, camFlag3) end
 
 ---SET_GAMEPLAY_CAM_SHAKE_AMPLITUDE `0x3B5BB7C7A8F1CA0A`. Name known: traced. [Reference](docs/natives/CAM.md)
 ---
@@ -2923,37 +2923,37 @@ function Native_Cam.STOP_CAM_POINTING(cam) end
 
 ---STOP_CAM_SHAKING `0x8F99EB4F48733B4B`. Name known: traced. [Reference](docs/natives/CAM.md)
 ---@param cam integer Cam
----@param p1 boolean BOOL
-function Native_Cam.STOP_CAM_SHAKING(cam, p1) end
+---@param immediate boolean BOOL
+function Native_Cam.STOP_CAM_SHAKING(cam, immediate) end
 
 ---STOP_CINEMATIC_CAM_SHAKING `0xE785627253B5B4E5`. Name known: vise:named. [Reference](docs/natives/CAM.md)
----@param b0 boolean BOOL
-function Native_Cam.STOP_CINEMATIC_CAM_SHAKING(b0) end
+---@param shakeOption boolean BOOL
+function Native_Cam.STOP_CINEMATIC_CAM_SHAKING(shakeOption) end
 
 ---STOP_CODE_GAMEPLAY_HINT `0x2FD87D99797956E1`. Name known: vise:named. [Reference](docs/natives/CAM.md)
----@param b0 boolean BOOL
-function Native_Cam.STOP_CODE_GAMEPLAY_HINT(b0) end
+---@param hintOption boolean BOOL
+function Native_Cam.STOP_CODE_GAMEPLAY_HINT(hintOption) end
 
 ---STOP_GAMEPLAY_CAM_SHAKING `0x6F049A061F21BC2D`. Name known: traced. [Reference](docs/natives/CAM.md)
----@param p0 boolean BOOL
-function Native_Cam.STOP_GAMEPLAY_CAM_SHAKING(p0) end
+---@param immediate boolean BOOL
+function Native_Cam.STOP_GAMEPLAY_CAM_SHAKING(immediate) end
 
 ---STOP_RENDERING_SCRIPT_CAMS_USING_CATCH_UP `0x30F1AEAC73838008`. Name known: traced. [Reference](docs/natives/CAM.md)
 ---@param render boolean BOOL
----@param p1 number float
----@param p2 integer int
----@param p3 boolean BOOL
-function Native_Cam.STOP_RENDERING_SCRIPT_CAMS_USING_CATCH_UP(render, p1, p2, p3) end
+---@param catchUpValue number float
+---@param catchUpFlags integer int
+---@param catchUpOption boolean BOOL
+function Native_Cam.STOP_RENDERING_SCRIPT_CAMS_USING_CATCH_UP(render, catchUpValue, catchUpFlags, catchUpOption) end
 
 ---_ASSOCIATE_DOOR_FLAGS_REQUEST_WITH_SCRIPT `0xB7D41A12927A624F`. Name known: traced. [Reference](docs/natives/CAM.md)
 ---@param door integer Hash64
----@param b1 boolean BOOL
----@param b2 boolean BOOL
-function Native_Cam._ASSOCIATE_DOOR_FLAGS_REQUEST_WITH_SCRIPT(door, b1, b2) end
+---@param bothLayers boolean BOOL
+---@param associate boolean BOOL
+function Native_Cam._ASSOCIATE_DOOR_FLAGS_REQUEST_WITH_SCRIPT(door, bothLayers, associate) end
 
 ---_CREATE_COMBAT_GROUP `0xAAAFF85ECD474B49`. Name known: traced. [Reference](docs/natives/CAM.md)
----@param any0 romevi.native.Out|romevi.native.Struct? Any*
-function Native_Cam._CREATE_COMBAT_GROUP(any0) end
+---@param definition romevi.native.Out|romevi.native.Struct? Any*
+function Native_Cam._CREATE_COMBAT_GROUP(definition) end
 
 ---_CREATE_SCRIPT_DATA_MANAGER `0x48850716AEC19525`. Name known: traced. [Reference](docs/natives/CAM.md)
 ---@return number # Any
@@ -2966,21 +2966,21 @@ function Native_Cam._CUT_GAMEPLAY_CAM_TO_RELATIVE_HEADING_AND_PITCH(heading, pit
 
 ---_DEFER_SET_VEHICLE_ON_GROUND_PROPERLY `0xC4E16243430F7907`. Name known: traced. [Reference](docs/natives/CAM.md)
 ---@param entity romevi.native.Entity Entity
----@param b1 boolean BOOL
+---@param groundFlag10 boolean BOOL
 ---@param itemset integer int
----@param b3 boolean BOOL
-function Native_Cam._DEFER_SET_VEHICLE_ON_GROUND_PROPERLY(entity, b1, itemset, b3) end
+---@param groundFlag18 boolean BOOL
+function Native_Cam._DEFER_SET_VEHICLE_ON_GROUND_PROPERLY(entity, groundFlag10, itemset, groundFlag18) end
 
 ---_DISABLE_CAM_ATTACHMENT `0x9302CBE369889FFA`. Name known: traced. [Reference](docs/natives/CAM.md)
 ---@param cam integer int
 function Native_Cam._DISABLE_CAM_ATTACHMENT(cam) end
 
 ---_GET_MESSAGE_FOR_CHARACTER `0xB33E8AB4585E4033`. Name known: traced. [Reference](docs/natives/CAM.md)
----@param i0 integer int
+---@param character integer|string Hash
 ---@param characterSlot integer int
----@param i2 integer int
+---@param list integer int
 ---@return integer # int
-function Native_Cam._GET_MESSAGE_FOR_CHARACTER(i0, characterSlot, i2) end
+function Native_Cam._GET_MESSAGE_FOR_CHARACTER(character, characterSlot, list) end
 
 ---_GET_OBJECT_FROM_DOOR_HASH `0x99F2649F4A35382E`. Name known: traced. [Reference](docs/natives/CAM.md)
 ---@param doorHash integer|string Hash
@@ -2993,16 +2993,16 @@ function Native_Cam._GET_OBJECT_FROM_DOOR_HASH(doorHash) end
 function Native_Cam._GET_SECONDS_FROM_SECONDS(seconds) end
 
 ---_GET_SOCIAL_MEDIA_ACCOUNT_DATA `0xCF39A624A3C86232`. Name known: traced. [Reference](docs/natives/CAM.md)
----@param i0 integer int
+---@param account integer int
 ---@param outData romevi.native.Out|romevi.native.Struct? Any*
 ---@return number # Any
-function Native_Cam._GET_SOCIAL_MEDIA_ACCOUNT_DATA(i0, outData) end
+function Native_Cam._GET_SOCIAL_MEDIA_ACCOUNT_DATA(account, outData) end
 
 ---_GET_SOCIAL_MEDIA_POST_DATA `0x94072A1041DC457F`. Name known: traced. [Reference](docs/natives/CAM.md)
----@param i0 integer int
+---@param post integer int
 ---@param outData romevi.native.Out|romevi.native.Struct? Any*
 ---@return number # Any
-function Native_Cam._GET_SOCIAL_MEDIA_POST_DATA(i0, outData) end
+function Native_Cam._GET_SOCIAL_MEDIA_POST_DATA(post, outData) end
 
 ---_GET_SOCIAL_MEDIA_POST_DATA_VERSION `0xC632EEABCBB403C9`. Name known: traced. [Reference](docs/natives/CAM.md)
 ---@return integer # int
@@ -3024,10 +3024,10 @@ function Native_Cam._GET_STATE_FLAGS_OF_CONTENT_LOCATION(contentLocation) end
 function Native_Cam._GET_SUB_ENTITY_OF_DOOR(door) end
 
 ---_GET_TEXT_MESSAGE_DATA `0x85CF5CC01E0013D5`. Name known: traced. [Reference](docs/natives/CAM.md)
----@param i0 integer int
+---@param message integer int
 ---@param outData romevi.native.Out|romevi.native.Struct? Any*
 ---@return number # Any
-function Native_Cam._GET_TEXT_MESSAGE_DATA(i0, outData) end
+function Native_Cam._GET_TEXT_MESSAGE_DATA(message, outData) end
 
 ---_GET_TEXT_MESSAGE_DATA_VERSION `0x6E4F3215992D8BC6`. Name known: traced. [Reference](docs/natives/CAM.md)
 ---@return integer # int
@@ -3053,9 +3053,9 @@ function Native_Cam._GET_TRACKED_CONTENT_COLLECTION_ITEMS(collection) end
 function Native_Cam._GET_YEAR_FROM_SECONDS(seconds) end
 
 ---_HAS_CAM_SCRIPT_RESOURCE `0x5D51AD41BD033BA8`. Name known: traced. [Reference](docs/natives/CAM.md)
----@param i0 integer int
+---@param cam integer int
 ---@return boolean # BOOL
-function Native_Cam._HAS_CAM_SCRIPT_RESOURCE(i0) end
+function Native_Cam._HAS_CAM_SCRIPT_RESOURCE(cam) end
 
 ---_HAS_CONTENT_COLLECTION_ITEM_FLAG `0x91F71D5FF7D9FD87`. Name known: traced. [Reference](docs/natives/CAM.md)
 ---@param collection integer int
@@ -3103,13 +3103,13 @@ function Native_Cam._HAS_QUEUED_DEEPLINK() end
 ---```
 ---@param owner integer|string Hash
 ---@param duration integer int
----@param i2 integer int
----@param i3 integer int
----@param i4 integer int
----@param b5 boolean BOOL
----@param i6 integer int
+---@param fadeValue1C integer int
+---@param fadeValue20 integer int
+---@param fadeValue24 integer int
+---@param fadeFlag28 boolean BOOL
+---@param fadeValue2C integer int
 ---@param kind integer int
-function Native_Cam._INITIATE_SCREEN_FADE_OUT(owner, duration, i2, i3, i4, b5, i6, kind) end
+function Native_Cam._INITIATE_SCREEN_FADE_OUT(owner, duration, fadeValue1C, fadeValue20, fadeValue24, fadeFlag28, fadeValue2C, kind) end
 
 ---_IS_AWAITING_DEEPLINK `0x3D5707022479A126`. Name known: traced. [Reference](docs/natives/CAM.md)
 ---@return boolean # BOOL
@@ -3155,17 +3155,17 @@ function Native_Cam._LOAD_CAMERA_DATA_DICT(cameraDictionary) end
 
 ---_REACTIVATE_PED_HEADSHOT_EXECUTE_SLOWCAM `0x11C1E06D679085AE`. Name known: traced. [Reference](docs/natives/CAM.md)
 ---@param ped romevi.native.Entity Ped
----@param b1 boolean BOOL
----@param p1 boolean BOOL
-function Native_Cam._REACTIVATE_PED_HEADSHOT_EXECUTE_SLOWCAM(ped, b1, p1) end
+---@param slowcamFlag0 boolean BOOL
+---@param slowcamFlag1 boolean BOOL
+function Native_Cam._REACTIVATE_PED_HEADSHOT_EXECUTE_SLOWCAM(ped, slowcamFlag0, slowcamFlag1) end
 
 ---_REQUEST_SET_DOOR_FLAGS `0x395269F19E3F424E`. Name known: traced. [Reference](docs/natives/CAM.md)
 ---@param door integer Hash64
----@param b1 boolean BOOL
----@param i2 integer int
----@param i3 integer int
----@param i4 integer int
-function Native_Cam._REQUEST_SET_DOOR_FLAGS(door, b1, i2, i3, i4) end
+---@param secondLayer boolean BOOL
+---@param flags integer int
+---@param values integer int
+---@param flagsToRelease integer int
+function Native_Cam._REQUEST_SET_DOOR_FLAGS(door, secondLayer, flags, values, flagsToRelease) end
 
 ---_REQUEST_UPDATE_CONTENT_LOCATION `0x817B0652BB38D9C2`. Name known: traced. [Reference](docs/natives/CAM.md)
 ---@param contentLocation integer int
@@ -3260,35 +3260,35 @@ function Native_Cam._SIGNAL_CONTENT_COLLECTION_ITEM_WITH_FLAG(collection, entity
 
 ---_START_DOOR_SWING_AWAY_FROM_PLAYER `0x47ED6DBD9052004A`. Name known: traced. [Reference](docs/natives/CAM.md)
 ---@param door integer Hash64
----@param f1 number float
----@param b2 boolean BOOL
-function Native_Cam._START_DOOR_SWING_AWAY_FROM_PLAYER(door, f1, b2) end
+---@param swingValue number float
+---@param swingFlag boolean BOOL
+function Native_Cam._START_DOOR_SWING_AWAY_FROM_PLAYER(door, swingValue, swingFlag) end
 
 ---_START_DOOR_SWING_AWAY_FROM_POSITION `0x560B2C8F98982057`. Name known: traced. [Reference](docs/natives/CAM.md)
 ---@param door integer Hash64
----@param f1 number float
----@param b2 boolean BOOL
+---@param swingValue number float
+---@param swingFlag boolean BOOL
 ---@param coords Vector3 Vector3
-function Native_Cam._START_DOOR_SWING_AWAY_FROM_POSITION(door, f1, b2, coords) end
+function Native_Cam._START_DOOR_SWING_AWAY_FROM_POSITION(door, swingValue, swingFlag, coords) end
 
 ---_START_DOOR_SWING_CLOCKWISE `0x20EC7702F599BCE0`. Name known: traced. [Reference](docs/natives/CAM.md)
 ---@param door integer Hash64
----@param f1 number float
----@param b2 boolean BOOL
-function Native_Cam._START_DOOR_SWING_CLOCKWISE(door, f1, b2) end
+---@param swingValue number float
+---@param swingFlag boolean BOOL
+function Native_Cam._START_DOOR_SWING_CLOCKWISE(door, swingValue, swingFlag) end
 
 ---_START_DOOR_SWING_COUNTERCLOCKWISE `0x3CE0D06D17E5230F`. Name known: traced. [Reference](docs/natives/CAM.md)
 ---@param door integer Hash64
----@param f1 number float
----@param b2 boolean BOOL
-function Native_Cam._START_DOOR_SWING_COUNTERCLOCKWISE(door, f1, b2) end
+---@param swingValue number float
+---@param swingFlag boolean BOOL
+function Native_Cam._START_DOOR_SWING_COUNTERCLOCKWISE(door, swingValue, swingFlag) end
 
 ---_START_DOOR_SWING_TOWARDS_POSITION `0x5372511E1F717AFE`. Name known: traced. [Reference](docs/natives/CAM.md)
 ---@param door integer Hash64
----@param f1 number float
----@param b2 boolean BOOL
+---@param swingValue number float
+---@param swingFlag boolean BOOL
 ---@param coords Vector3 Vector3
-function Native_Cam._START_DOOR_SWING_TOWARDS_POSITION(door, f1, b2, coords) end
+function Native_Cam._START_DOOR_SWING_TOWARDS_POSITION(door, swingValue, swingFlag, coords) end
 
 ---_START_NEW_STORY_MODE `0x0AA7656EB23C0C68`. Name known: traced. [Reference](docs/natives/CAM.md)
 function Native_Cam._START_NEW_STORY_MODE() end
@@ -3304,11 +3304,11 @@ function Native_Cam._START_UNLOADING_GUID_ASSET(entity) end
 
 ---_STOP_RENDERING_SCRIPT_CAMS_USING_BLEND `0xEE35B42DB169C5D0`. Name known: traced. [Reference](docs/natives/CAM.md)
 ---@param render boolean BOOL
----@param f1 number float
----@param i2 integer int
----@param i3 integer int
----@param i4 integer int
-function Native_Cam._STOP_RENDERING_SCRIPT_CAMS_USING_BLEND(render, f1, i2, i3, i4) end
+---@param catchUpValue number float
+---@param catchUpFlags integer int
+---@param blendValue1 integer int
+---@param blendValue2 integer int
+function Native_Cam._STOP_RENDERING_SCRIPT_CAMS_USING_BLEND(render, catchUpValue, catchUpFlags, blendValue1, blendValue2) end
 
 ---_UNLOAD_CAMERA_DATA_DICT `0x6C6C9CD486741BC3`. Name known: traced. [Reference](docs/natives/CAM.md)
 ---@param cameraDictionary integer|string Hash
@@ -3349,7 +3349,7 @@ function Native_Cam._UNLOAD_CAMERA_DATA_DICT(cameraDictionary) end
 ---@field IS_CINEMATIC_FIRST_PERSON_VEHICLE_INTERIOR_CAM_RENDERING fun()
 ---@field IS_CINEMATIC_IDLE_CAM_RENDERING fun()
 ---@field IS_FIRST_PERSON_AIM_CAM_ACTIVE fun()
----@field IS_FIRST_PERSON_CAMERA_ACTIVE fun(p0: boolean, p1: boolean, p2: boolean)
+---@field IS_FIRST_PERSON_CAMERA_ACTIVE fun(unused0: boolean, checkCamera1F13C983: boolean, checkState117F370: boolean)
 ---@field IS_GAMEPLAY_CAM_LOOKING_BEHIND fun()
 ---@field IS_GAMEPLAY_CAM_RENDERING fun()
 ---@field IS_GAMEPLAY_CAM_SHAKING fun()
@@ -3364,58 +3364,58 @@ function Native_Cam._UNLOAD_CAMERA_DATA_DICT(cameraDictionary) end
 ---@field IS_SPHERE_VISIBLE fun(coords: Vector3, radius: number)
 ---@field POINT_CAM_AT_COORD fun(cam: integer, coords: Vector3)
 ---@field POINT_CAM_AT_ENTITY fun(cam: integer, entity: romevi.native.Entity, offset: Vector3, isRelative: boolean)
----@field POINT_CAM_AT_PED_BONE fun(cam: integer, ped: romevi.native.Entity, boneIndex: integer, coords: Vector3, p6: boolean)
----@field RENDER_SCRIPT_CAMS fun(render: boolean, ease: boolean, easeTime: integer, p3: boolean, p4: boolean, renderingFlags: integer)
+---@field POINT_CAM_AT_PED_BONE fun(cam: integer, ped: romevi.native.Entity, boneIndex: integer, coords: Vector3, camFlag1: boolean)
+---@field RENDER_SCRIPT_CAMS fun(render: boolean, ease: boolean, easeTime: integer, renderOption: boolean, stopOption: boolean, renderingFlags: integer)
 ---@field REQUEST_META_PED_COMPONENT fun(entity: romevi.native.Entity, b1: boolean, b2: boolean, i3: integer)
 ---@field SET_CAM_ACTIVE fun(cam: integer, active: boolean)
 ---@field SET_CAM_ACTIVE_WITH_INTERP fun(camTo: integer, camFrom: integer, duration: integer, easeLocation: integer, easeRotation: integer)
 ---@field SET_CAM_CONTROLS_MINI_MAP_HEADING fun(cam: integer, toggle: boolean)
----@field SET_CAM_COORD fun(cam: integer, pos: Vector3, b2: boolean)
+---@field SET_CAM_COORD fun(cam: integer, pos: Vector3, keepAboveGround: boolean)
 ---@field SET_CAM_FAR_CLIP fun(cam: integer, farClip: number)
 ---@field SET_CAM_FOV fun(cam: integer, fieldOfView: number)
 ---@field SET_CAM_MOTION_BLUR_STRENGTH fun(cam: integer, strength: number)
 ---@field SET_CAM_NEAR_CLIP fun(cam: integer, nearClip: number)
----@field SET_CAM_PARAMS fun(cam: integer, pos: Vector3, rot: Vector3, fieldOfView: number, duration: integer, graphType1: integer, graphType2: integer, rotationOrder: integer, p12: boolean, p13: boolean)
----@field SET_CAM_ROT fun(cam: integer, rotationRadians: Vector3, rotationOrder: integer, b3: boolean)
+---@field SET_CAM_PARAMS fun(cam: integer, pos: Vector3, rot: Vector3, fieldOfView: number, duration: integer, graphType1: integer, graphType2: integer, rotationOrder: integer, camFlags2And3: boolean, camOption: boolean)
+---@field SET_CAM_ROT fun(cam: integer, rotationRadians: Vector3, rotationOrder: integer, camFlag3: boolean)
 ---@field SET_GAMEPLAY_CAM_SHAKE_AMPLITUDE fun(amplitude: number)
 ---@field SHAKE_CAM fun(cam: integer, type: integer, amplitude: number)
 ---@field SHAKE_CINEMATIC_CAM fun(shakeType: integer, amount: number)
 ---@field SHAKE_GAMEPLAY_CAM fun(shakeName: integer|string, intensity: number)
 ---@field SHAKE_SCRIPT_GLOBAL fun(shakeName: integer|string, intensity: number)
 ---@field STOP_CAM_POINTING fun(cam: integer)
----@field STOP_CAM_SHAKING fun(cam: integer, p1: boolean)
----@field STOP_CINEMATIC_CAM_SHAKING fun(b0: boolean)
----@field STOP_CODE_GAMEPLAY_HINT fun(b0: boolean)
----@field STOP_GAMEPLAY_CAM_SHAKING fun(p0: boolean)
----@field STOP_RENDERING_SCRIPT_CAMS_USING_CATCH_UP fun(render: boolean, p1: number, p2: integer, p3: boolean)
----@field _ASSOCIATE_DOOR_FLAGS_REQUEST_WITH_SCRIPT fun(door: integer, b1: boolean, b2: boolean)
----@field _CREATE_COMBAT_GROUP fun(any0: romevi.native.Out|romevi.native.Struct?)
+---@field STOP_CAM_SHAKING fun(cam: integer, immediate: boolean)
+---@field STOP_CINEMATIC_CAM_SHAKING fun(shakeOption: boolean)
+---@field STOP_CODE_GAMEPLAY_HINT fun(hintOption: boolean)
+---@field STOP_GAMEPLAY_CAM_SHAKING fun(immediate: boolean)
+---@field STOP_RENDERING_SCRIPT_CAMS_USING_CATCH_UP fun(render: boolean, catchUpValue: number, catchUpFlags: integer, catchUpOption: boolean)
+---@field _ASSOCIATE_DOOR_FLAGS_REQUEST_WITH_SCRIPT fun(door: integer, bothLayers: boolean, associate: boolean)
+---@field _CREATE_COMBAT_GROUP fun(definition: romevi.native.Out|romevi.native.Struct?)
 ---@field _CREATE_SCRIPT_DATA_MANAGER fun()
 ---@field _CUT_GAMEPLAY_CAM_TO_RELATIVE_HEADING_AND_PITCH fun(heading: number, pitch: number)
----@field _DEFER_SET_VEHICLE_ON_GROUND_PROPERLY fun(entity: romevi.native.Entity, b1: boolean, itemset: integer, b3: boolean)
+---@field _DEFER_SET_VEHICLE_ON_GROUND_PROPERLY fun(entity: romevi.native.Entity, groundFlag10: boolean, itemset: integer, groundFlag18: boolean)
 ---@field _DISABLE_CAM_ATTACHMENT fun(cam: integer)
----@field _GET_MESSAGE_FOR_CHARACTER fun(i0: integer, characterSlot: integer, i2: integer)
+---@field _GET_MESSAGE_FOR_CHARACTER fun(character: integer|string, characterSlot: integer, list: integer)
 ---@field _GET_OBJECT_FROM_DOOR_HASH fun(doorHash: integer|string)
 ---@field _GET_SECONDS_FROM_SECONDS fun(seconds: integer)
----@field _GET_SOCIAL_MEDIA_ACCOUNT_DATA fun(i0: integer, outData: romevi.native.Out|romevi.native.Struct?)
----@field _GET_SOCIAL_MEDIA_POST_DATA fun(i0: integer, outData: romevi.native.Out|romevi.native.Struct?)
+---@field _GET_SOCIAL_MEDIA_ACCOUNT_DATA fun(account: integer, outData: romevi.native.Out|romevi.native.Struct?)
+---@field _GET_SOCIAL_MEDIA_POST_DATA fun(post: integer, outData: romevi.native.Out|romevi.native.Struct?)
 ---@field _GET_SOCIAL_MEDIA_POST_DATA_VERSION fun()
 ---@field _GET_SPECIAL_TYPE_OF_CONTENT_LOCATION fun(contentLocation: integer)
 ---@field _GET_STATE_FLAGS_OF_CONTENT_LOCATION fun(contentLocation: integer)
 ---@field _GET_SUB_ENTITY_OF_DOOR fun(door: integer)
----@field _GET_TEXT_MESSAGE_DATA fun(i0: integer, outData: romevi.native.Out|romevi.native.Struct?)
+---@field _GET_TEXT_MESSAGE_DATA fun(message: integer, outData: romevi.native.Out|romevi.native.Struct?)
 ---@field _GET_TEXT_MESSAGE_DATA_VERSION fun()
 ---@field _GET_TEXT_MESSAGE_SLOT_COUNT fun()
 ---@field _GET_TEXT_MESSAGE_THREAD_PARTICIPANTS fun(thread: integer)
 ---@field _GET_TRACKED_CONTENT_COLLECTION_ITEMS fun(collection: integer)
 ---@field _GET_YEAR_FROM_SECONDS fun(seconds: integer)
----@field _HAS_CAM_SCRIPT_RESOURCE fun(i0: integer)
+---@field _HAS_CAM_SCRIPT_RESOURCE fun(cam: integer)
 ---@field _HAS_CONTENT_COLLECTION_ITEM_FLAG fun(collection: integer, entity: romevi.native.Entity, flag: integer)
 ---@field _HAS_CONTENT_LOADED fun()
 ---@field _HAS_DOOR_BEEN_REGISTERED fun(door: integer)
 ---@field _HAS_PENDING_DEEPLINK_FLAG fun(flag: integer)
 ---@field _HAS_QUEUED_DEEPLINK fun()
----@field _INITIATE_SCREEN_FADE_OUT fun(owner: integer|string, duration: integer, i2: integer, i3: integer, i4: integer, b5: boolean, i6: integer, kind: integer)
+---@field _INITIATE_SCREEN_FADE_OUT fun(owner: integer|string, duration: integer, fadeValue1C: integer, fadeValue20: integer, fadeValue24: integer, fadeFlag28: boolean, fadeValue2C: integer, kind: integer)
 ---@field _IS_AWAITING_DEEPLINK fun()
 ---@field _IS_BARRED_DOOR fun(door: integer)
 ---@field _IS_BREACHABLE_DOOR fun(door: integer)
@@ -3425,8 +3425,8 @@ function Native_Cam._UNLOAD_CAMERA_DATA_DICT(cameraDictionary) end
 ---@field _IS_IN_FULL_FIRST_PERSON_MODE fun()
 ---@field _IS_IN_GAMEPLAY_CAM_VIEW_MODE fun(viewMode: integer)
 ---@field _LOAD_CAMERA_DATA_DICT fun(cameraDictionary: integer|string)
----@field _REACTIVATE_PED_HEADSHOT_EXECUTE_SLOWCAM fun(ped: romevi.native.Entity, b1: boolean, p1: boolean)
----@field _REQUEST_SET_DOOR_FLAGS fun(door: integer, b1: boolean, i2: integer, i3: integer, i4: integer)
+---@field _REACTIVATE_PED_HEADSHOT_EXECUTE_SLOWCAM fun(ped: romevi.native.Entity, slowcamFlag0: boolean, slowcamFlag1: boolean)
+---@field _REQUEST_SET_DOOR_FLAGS fun(door: integer, secondLayer: boolean, flags: integer, values: integer, flagsToRelease: integer)
 ---@field _REQUEST_UPDATE_CONTENT_LOCATION fun(contentLocation: integer)
 ---@field _RESET_BUDDY_AREAS fun(ped: romevi.native.Entity)
 ---@field _RESET_DOOR_ACCESS_GROUP fun(door: integer)
@@ -3443,15 +3443,15 @@ function Native_Cam._UNLOAD_CAMERA_DATA_DICT(cameraDictionary) end
 ---@field _SET_CAM_FOCUS_DISTANCE fun(cam: integer, distance: number)
 ---@field _SIGNAL_CONTENT_COLLECTION_ITEM fun(collection: integer, entity: romevi.native.Entity)
 ---@field _SIGNAL_CONTENT_COLLECTION_ITEM_WITH_FLAG fun(collection: integer, entity: romevi.native.Entity, flag: integer)
----@field _START_DOOR_SWING_AWAY_FROM_PLAYER fun(door: integer, f1: number, b2: boolean)
----@field _START_DOOR_SWING_AWAY_FROM_POSITION fun(door: integer, f1: number, b2: boolean, coords: Vector3)
----@field _START_DOOR_SWING_CLOCKWISE fun(door: integer, f1: number, b2: boolean)
----@field _START_DOOR_SWING_COUNTERCLOCKWISE fun(door: integer, f1: number, b2: boolean)
----@field _START_DOOR_SWING_TOWARDS_POSITION fun(door: integer, f1: number, b2: boolean, coords: Vector3)
+---@field _START_DOOR_SWING_AWAY_FROM_PLAYER fun(door: integer, swingValue: number, swingFlag: boolean)
+---@field _START_DOOR_SWING_AWAY_FROM_POSITION fun(door: integer, swingValue: number, swingFlag: boolean, coords: Vector3)
+---@field _START_DOOR_SWING_CLOCKWISE fun(door: integer, swingValue: number, swingFlag: boolean)
+---@field _START_DOOR_SWING_COUNTERCLOCKWISE fun(door: integer, swingValue: number, swingFlag: boolean)
+---@field _START_DOOR_SWING_TOWARDS_POSITION fun(door: integer, swingValue: number, swingFlag: boolean, coords: Vector3)
 ---@field _START_NEW_STORY_MODE fun()
 ---@field _START_TRACKING_CONTENT_COLLECTION fun(collection: integer)
 ---@field _START_UNLOADING_GUID_ASSET fun(entity: romevi.native.Entity)
----@field _STOP_RENDERING_SCRIPT_CAMS_USING_BLEND fun(render: boolean, f1: number, i2: integer, i3: integer, i4: integer)
+---@field _STOP_RENDERING_SCRIPT_CAMS_USING_BLEND fun(render: boolean, catchUpValue: number, catchUpFlags: integer, blendValue1: integer, blendValue2: integer)
 ---@field _UNLOAD_CAMERA_DATA_DICT fun(cameraDictionary: integer|string)
 
 ---The game's natives of its CAMERA namespace.
@@ -3476,8 +3476,8 @@ function Native_Camera.SET_FOLLOW_PED_CAM_VIEW_MODE(viewMode) end
 function Native_Camera.SET_GAMEPLAY_CAM_MAX_MOTION_BLUR_STRENGTH_THIS_UPDATE(strength) end
 
 ---STOP_SCRIPT_GLOBAL_SHAKING `0x06AE570AB66D82EB`. Name known: vise:named. [Reference](docs/natives/CAMERA.md)
----@param b0 boolean BOOL
-function Native_Camera.STOP_SCRIPT_GLOBAL_SHAKING(b0) end
+---@param immediate boolean BOOL
+function Native_Camera.STOP_SCRIPT_GLOBAL_SHAKING(immediate) end
 
 ---_CAM_ATTACH_TO_ENTITY_AT_CURRENT_POSITION `0x1E4CF9F600CCF782`. Name known: traced. [Reference](docs/natives/CAMERA.md)
 ---@param cam integer int
@@ -3493,21 +3493,21 @@ function Native_Camera._CAM_ATTACH_TO_ENTITY_OFFSET(cam, entity, offset) end
 ---_CAM_SET_GAMEPLAY_HEADING_AND_PITCH `0xE18B647351886512`. Name known: traced. [Reference](docs/natives/CAMERA.md)
 ---@param heading number float
 ---@param pitch number float
----@param f2 number float
----@param b3 boolean BOOL
-function Native_Camera._CAM_SET_GAMEPLAY_HEADING_AND_PITCH(heading, pitch, f2, b3) end
+---@param turnValue number float
+---@param turnFlag boolean BOOL
+function Native_Camera._CAM_SET_GAMEPLAY_HEADING_AND_PITCH(heading, pitch, turnValue, turnFlag) end
 
 ---_CAM_SET_GAMEPLAY_RELATIVE_HEADING_AND_PITCH `0x9DE5429C2D9AB686`. Name known: traced. [Reference](docs/natives/CAMERA.md)
 ---@param heading number float
 ---@param pitch number float
----@param f2 number float
-function Native_Camera._CAM_SET_GAMEPLAY_RELATIVE_HEADING_AND_PITCH(heading, pitch, f2) end
+---@param turnValue number float
+function Native_Camera._CAM_SET_GAMEPLAY_RELATIVE_HEADING_AND_PITCH(heading, pitch, turnValue) end
 
 ---_CAM_SET_GAMEPLAY_WORLD_HEADING `0x224E1DBA852E7778`. Name known: traced. [Reference](docs/natives/CAMERA.md)
 ---@param heading number float
----@param f1 number float
----@param b2 boolean BOOL
-function Native_Camera._CAM_SET_GAMEPLAY_WORLD_HEADING(heading, f1, b2) end
+---@param turnValue number float
+---@param turnFlag2 boolean BOOL
+function Native_Camera._CAM_SET_GAMEPLAY_WORLD_HEADING(heading, turnValue, turnFlag2) end
 
 ---_CAM_SET_SCRIPTED_SCENE_MODE `0xB1C4929E3F0CECF8`. Name known: traced. [Reference](docs/natives/CAMERA.md)
 ---@param toggle boolean BOOL
@@ -3557,13 +3557,13 @@ function Native_Camera._CREATE_PHOTO_MODE_CAMERA() end
 function Native_Camera._CREATE_SCRIPTED_SHOT_LOCATION() end
 
 ---_DISPATCH_CAMERA_RESET `0x3F7352F891FCAF8B`. Name known: traced. [Reference](docs/natives/CAMERA.md)
----@param b0 boolean BOOL
-function Native_Camera._DISPATCH_CAMERA_RESET(b0) end
+---@param resetOption boolean BOOL
+function Native_Camera._DISPATCH_CAMERA_RESET(resetOption) end
 
 ---_FORCE_CINEMATIC_CAM_RENDERING `0xD505EC79F6B13A40`. Name known: traced. [Reference](docs/natives/CAMERA.md)
----@param b0 boolean BOOL
----@param b1 boolean BOOL
-function Native_Camera._FORCE_CINEMATIC_CAM_RENDERING(b0, b1) end
+---@param force boolean BOOL
+---@param directorFlag3F9 boolean BOOL
+function Native_Camera._FORCE_CINEMATIC_CAM_RENDERING(force, directorFlag3F9) end
 
 ---_FORCE_CINEMATIC_VEHICLE_CAM `0x3D071693B6654C41`. Name known: traced. [Reference](docs/natives/CAMERA.md)
 ---@param toggle boolean BOOL
@@ -3571,15 +3571,15 @@ function Native_Camera._FORCE_CINEMATIC_VEHICLE_CAM(toggle) end
 
 ---_FORCE_GAMEPLAY_CAM_HEADING_LIMITS `0x85DD325BCE8D9E28`. Name known: traced. [Reference](docs/natives/CAMERA.md)
 ---@param toggle boolean BOOL
----@param f1 number float
----@param f2 number float
-function Native_Camera._FORCE_GAMEPLAY_CAM_HEADING_LIMITS(toggle, f1, f2) end
+---@param heading number float
+---@param limitAngle number float
+function Native_Camera._FORCE_GAMEPLAY_CAM_HEADING_LIMITS(toggle, heading, limitAngle) end
 
 ---_GET_GAMEPLAY_CAM_STATE_FOR_HASH `0xB701846E24BBE5E4`. Name known: traced. [Reference](docs/natives/CAMERA.md)
----@param i0 integer int
----@param i1 integer int
+---@param camera integer|string Hash
+---@param cameraKey integer int
 ---@return integer # Hash
-function Native_Camera._GET_GAMEPLAY_CAM_STATE_FOR_HASH(i0, i1) end
+function Native_Camera._GET_GAMEPLAY_CAM_STATE_FOR_HASH(camera, cameraKey) end
 
 ---_GET_PLAYER_DEFAULT_CAMERA_FILTER_SETTINGS `0x27CA06ED6F004954`. Name known: traced. [Reference](docs/natives/CAMERA.md)
 ---@param outSettings romevi.native.Out|romevi.native.Struct? Any*
@@ -3613,9 +3613,9 @@ function Native_Camera._RESET_GAMEPLAY_CAM_MOTION_BLUR_SCALE() end
 function Native_Camera._SET_CAMERA_AIM_ZOOM_BLEND(blend) end
 
 ---_SET_DIRECTOR_HINT_PED `0x86627FEF930149FE`. Name known: traced. [Reference](docs/natives/CAMERA.md)
----@param i0 integer int
+---@param hintValue integer int
 ---@param ped romevi.native.Entity Ped
-function Native_Camera._SET_DIRECTOR_HINT_PED(i0, ped) end
+function Native_Camera._SET_DIRECTOR_HINT_PED(hintValue, ped) end
 
 ---_SET_GAMEPLAY_DIRECTOR_FLAG `0xE72CDC3C0B121FAC`. Name known: traced. [Reference](docs/natives/CAMERA.md)
 ---@param flag integer int
@@ -3623,15 +3623,15 @@ function Native_Camera._SET_DIRECTOR_HINT_PED(i0, ped) end
 function Native_Camera._SET_GAMEPLAY_DIRECTOR_FLAG(flag, toggle) end
 
 ---_SET_GAMEPLAY_DIRECTOR_SHAKE_AMPLITUDE `0x7020758A01022391`. Name known: traced. [Reference](docs/natives/CAMERA.md)
----@param i0 integer int
+---@param shake integer|string Hash
 ---@param amplitude number float
-function Native_Camera._SET_GAMEPLAY_DIRECTOR_SHAKE_AMPLITUDE(i0, amplitude) end
+function Native_Camera._SET_GAMEPLAY_DIRECTOR_SHAKE_AMPLITUDE(shake, amplitude) end
 
 ---_SET_LENS_MODEL_OF_CAM `0xDFA4DD96B0DE810E`. Name known: traced. [Reference](docs/natives/CAMERA.md)
----@param i0 integer int
----@param i1 integer int
----@param i2 integer int
-function Native_Camera._SET_LENS_MODEL_OF_CAM(i0, i1, i2) end
+---@param cam integer int
+---@param bodyModel integer int
+---@param lensModel integer int
+function Native_Camera._SET_LENS_MODEL_OF_CAM(cam, bodyModel, lensModel) end
 
 ---_SET_LOOK_SENSITIVITY_SCALE `0xD4A6336CBA38DA2B`. Name known: traced. [Reference](docs/natives/CAMERA.md)
 ---@param scale number float
@@ -3671,12 +3671,12 @@ function Native_Camera._UNFLAG_HEADSHOT_EXECUTE_SLOWCAM_PED(ped) end
 ---@field SET_CINEMATIC_CAM_SHAKE_AMPLITUDE fun(amplitude: number)
 ---@field SET_FOLLOW_PED_CAM_VIEW_MODE fun(viewMode: integer)
 ---@field SET_GAMEPLAY_CAM_MAX_MOTION_BLUR_STRENGTH_THIS_UPDATE fun(strength: number)
----@field STOP_SCRIPT_GLOBAL_SHAKING fun(b0: boolean)
+---@field STOP_SCRIPT_GLOBAL_SHAKING fun(immediate: boolean)
 ---@field _CAM_ATTACH_TO_ENTITY_AT_CURRENT_POSITION fun(cam: integer, entity: romevi.native.Entity)
 ---@field _CAM_ATTACH_TO_ENTITY_OFFSET fun(cam: integer, entity: romevi.native.Entity, offset: Vector3)
----@field _CAM_SET_GAMEPLAY_HEADING_AND_PITCH fun(heading: number, pitch: number, f2: number, b3: boolean)
----@field _CAM_SET_GAMEPLAY_RELATIVE_HEADING_AND_PITCH fun(heading: number, pitch: number, f2: number)
----@field _CAM_SET_GAMEPLAY_WORLD_HEADING fun(heading: number, f1: number, b2: boolean)
+---@field _CAM_SET_GAMEPLAY_HEADING_AND_PITCH fun(heading: number, pitch: number, turnValue: number, turnFlag: boolean)
+---@field _CAM_SET_GAMEPLAY_RELATIVE_HEADING_AND_PITCH fun(heading: number, pitch: number, turnValue: number)
+---@field _CAM_SET_GAMEPLAY_WORLD_HEADING fun(heading: number, turnValue: number, turnFlag2: boolean)
 ---@field _CAM_SET_SCRIPTED_SCENE_MODE fun(toggle: boolean)
 ---@field _CAM_SET_VIEW_MODE_LOCKED fun(toggle: boolean)
 ---@field _CLEAR_CAM_DOF_PARAMS fun(cam: integer)
@@ -3689,11 +3689,11 @@ function Native_Camera._UNFLAG_HEADSHOT_EXECUTE_SLOWCAM_PED(ped) end
 ---@field _CREATE_LETTER_BOX_REQUEST fun()
 ---@field _CREATE_PHOTO_MODE_CAMERA fun()
 ---@field _CREATE_SCRIPTED_SHOT_LOCATION fun()
----@field _DISPATCH_CAMERA_RESET fun(b0: boolean)
----@field _FORCE_CINEMATIC_CAM_RENDERING fun(b0: boolean, b1: boolean)
+---@field _DISPATCH_CAMERA_RESET fun(resetOption: boolean)
+---@field _FORCE_CINEMATIC_CAM_RENDERING fun(force: boolean, directorFlag3F9: boolean)
 ---@field _FORCE_CINEMATIC_VEHICLE_CAM fun(toggle: boolean)
----@field _FORCE_GAMEPLAY_CAM_HEADING_LIMITS fun(toggle: boolean, f1: number, f2: number)
----@field _GET_GAMEPLAY_CAM_STATE_FOR_HASH fun(i0: integer, i1: integer)
+---@field _FORCE_GAMEPLAY_CAM_HEADING_LIMITS fun(toggle: boolean, heading: number, limitAngle: number)
+---@field _GET_GAMEPLAY_CAM_STATE_FOR_HASH fun(camera: integer|string, cameraKey: integer)
 ---@field _GET_PLAYER_DEFAULT_CAMERA_FILTER_SETTINGS fun(outSettings: romevi.native.Out|romevi.native.Struct?)
 ---@field _GET_PLAYER_DEFAULT_CAMERA_LENS_SETTINGS fun(outSettings: romevi.native.Out|romevi.native.Struct?)
 ---@field _IS_VEHICLE_CAM_RENDERING fun()
@@ -3701,10 +3701,10 @@ function Native_Camera._UNFLAG_HEADSHOT_EXECUTE_SLOWCAM_PED(ped) end
 ---@field _OVERRIDE_NEXT_GAMEPLAY_CAM_HEADING_AND_PITCH fun(heading: number, pitch: number)
 ---@field _RESET_GAMEPLAY_CAM_MOTION_BLUR_SCALE fun()
 ---@field _SET_CAMERA_AIM_ZOOM_BLEND fun(blend: number)
----@field _SET_DIRECTOR_HINT_PED fun(i0: integer, ped: romevi.native.Entity)
+---@field _SET_DIRECTOR_HINT_PED fun(hintValue: integer, ped: romevi.native.Entity)
 ---@field _SET_GAMEPLAY_DIRECTOR_FLAG fun(flag: integer, toggle: boolean)
----@field _SET_GAMEPLAY_DIRECTOR_SHAKE_AMPLITUDE fun(i0: integer, amplitude: number)
----@field _SET_LENS_MODEL_OF_CAM fun(i0: integer, i1: integer, i2: integer)
+---@field _SET_GAMEPLAY_DIRECTOR_SHAKE_AMPLITUDE fun(shake: integer|string, amplitude: number)
+---@field _SET_LENS_MODEL_OF_CAM fun(cam: integer, bodyModel: integer, lensModel: integer)
 ---@field _SET_LOOK_SENSITIVITY_SCALE fun(scale: number)
 ---@field _SET_SCRIPTED_CAM_FLAG fun(cam: integer, flag: integer, toggle: boolean)
 ---@field _SET_SCRIPT_GLOBAL_SHAKE_AMPLITUDE fun(amplitude: number)

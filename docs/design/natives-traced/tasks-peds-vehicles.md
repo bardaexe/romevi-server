@@ -1534,3 +1534,81 @@ Six namespaces taken over from the world lane. What each handler does with the c
 |  | `vectorB` | `vec3` | the second vector handed on |
 |  | `vectorC` | `vec4` | the third |
 |  | `frustumValue` | `f5` | -1 takes the running camera's own (`+0x4EE7630`); the scripts pass 50 |
+
+## Cameras, doors and messages
+
+CAM and CAMERA, taken over from the world lane. What each handler does with the cell, read in the code; nothing here was tried in the game.
+
+| Native | Parameter | Was | Evidence |
+|---|---|---|---|
+| `_ASSOCIATE_DOOR_FLAGS_REQUEST_WITH_SCRIPT` | `bothLayers` | `b1` | TRUE also changes the second layer of requested flags, bit 5 beside bit 6 (`+0x3CEAFA0`); _REQUEST_SET_DOOR_FLAGS writes these layers |
+|  | `associate` | `b2` | the state the bits get; FALSE also forgets the script (`+0x3CEAFA0`) |
+| `_CAM_SET_GAMEPLAY_HEADING_AND_PITCH` | `turnValue` | `f2` | kept beside the heading and the pitch (`+0x1B43E50`, `+0x1B43DB0`); the scripts pass 0 to 4000 |
+|  | `turnFlag` | `b3` | kept beside it |
+| `_CAM_SET_GAMEPLAY_RELATIVE_HEADING_AND_PITCH` | `turnValue` | `f2` | as in _CAM_SET_GAMEPLAY_HEADING_AND_PITCH (`+0x422CE20`) |
+| `_CAM_SET_GAMEPLAY_WORLD_HEADING` | `turnValue` | `f1` | as in _CAM_SET_GAMEPLAY_HEADING_AND_PITCH (`+0x422CD30`) |
+|  | `turnFlag2` | `b2` | the second byte kept beside it (`+0x1B43E50`) |
+| `_CREATE_COMBAT_GROUP` | `definition` | `any0` | the block _GET_COMBAT_GROUP_DEFINITION fills (`+0x2E89200`) |
+| `_DEFER_SET_VEHICLE_ON_GROUND_PROPERLY` | `groundFlag10` | `b1` | kept at `+0x10` of the deferred entry (`+0x3CE3C50`) |
+|  | `groundFlag18` | `b3` | kept at `+0x18` of the same |
+| `_DISPATCH_CAMERA_RESET` | `resetOption` | `b0` | handed to every camera director's own reset (`+0x3CDA8C0`) |
+| `_FORCE_CINEMATIC_CAM_RENDERING` | `force` | `b0` | bit 0 of the director's `+0x3F7` (`+0x3CE3370`) |
+|  | `directorFlag3F9` | `b1` | bit 1 of the director's `+0x3F9` |
+| `_FORCE_GAMEPLAY_CAM_HEADING_LIMITS` | `heading` | `f1` | radians, wrapped (`+0x3CE3250`); 2 pi leaves it out; the scripts pass GET_ENTITY_HEADING's answer |
+|  | `limitAngle` | `f2` | radians; only below pi (`+0x3CE3250`) |
+| `_GET_GAMEPLAY_CAM_STATE_FOR_HASH` | `camera:Hash` | `i0` | compared with the hash at `+0x8` of each camera's metadata (`+0x358990`) |
+|  | `cameraKey` | `i1` | 0 for the first, else compared with what the camera's own function `+0xD0` gives (`+0x358990`) |
+| `_GET_MESSAGE_FOR_CHARACTER` | `character:Hash` | `i0` | binary search by it in the sorted characters (`+0x2F74850`) |
+|  | `list` | `i2` | 0, 1 or 2: which of the character's three lists (`+0x3CE1A00`) |
+| `_GET_SOCIAL_MEDIA_ACCOUNT_DATA` | `account` | `i0` | binary search by it in the sorted accounts (`+0x2F74AF0`) |
+| `_GET_SOCIAL_MEDIA_POST_DATA` | `post` | `i0` | the key of the table of posts (`+0x2F74B60`) |
+| `_GET_TEXT_MESSAGE_DATA` | `message` | `i0` | the key of the table of messages (`+0x1027E50`) |
+| `_HAS_CAM_SCRIPT_RESOURCE` | `cam` | `i0` | the id looked for among the script's resources of the kind 0x12 (`+0x3CE1770`) |
+| `_INITIATE_SCREEN_FADE_OUT` | `fadeValue1C` | `i2` | kept at `+0xC` of the fade's settings (`+0x3CDEF00`); the scripts pass three globals for this and the next two |
+|  | `fadeValue20` | `i3` | kept at `+0x10` of the same |
+|  | `fadeValue24` | `i4` | kept at `+0x14` of the same |
+|  | `fadeFlag28` | `b5` | kept at `+0x18` of the same |
+|  | `fadeValue2C` | `i6` | kept at `+0x1C` of the same |
+| `IS_FIRST_PERSON_CAMERA_ACTIVE` | `unused0` | `p0` | the function it is handed to reads nothing of it (`+0x3CE1230`) |
+|  | `checkCamera1F13C983` | `p1` | TRUE also asks the running camera whether it is of the kind 0x1F13C983 (`+0x3CE1230`) |
+|  | `checkState117F370` | `p2` | TRUE also answers yes when `+0x117F370` does |
+| `POINT_CAM_AT_PED_BONE` | `camFlag1` | `p6` | bit 1 of the camera's `+0x6B` numbers (`+0x3CE00D0`) |
+| `_REACTIVATE_PED_HEADSHOT_EXECUTE_SLOWCAM` | `slowcamFlag0` | `b1` | the low byte of the entry's two (`+0x3CDF8F0`) |
+|  | `slowcamFlag1` | `p1` | the high byte of them |
+| `RENDER_SCRIPT_CAMS` | `renderOption` | `p3` | handed on with the easing time (`+0x5B7EB50`) |
+|  | `stopOption` | `p4` | only with render FALSE: TRUE runs `+0x322ACB0` first, which STOP_RENDERING_SCRIPT_CAMS_USING_CATCH_UP runs too |
+| `_REQUEST_SET_DOOR_FLAGS` | `secondLayer` | `b1` | FALSE writes the first layer of requested flags and clears the same bits in the layers after it, TRUE writes the second (`+0x17CA540`, `+0x1360120`) |
+|  | `flags` | `i2` | which of the 27 door flags are asked for (`+0x1360120`) |
+|  | `values` | `i3` | the same bits: what each of them gets |
+|  | `flagsToRelease` | `i4` | bits whose request is taken back; they come before flags |
+| `SET_CAM_COORD` | `keepAboveGround` | `b2` | TRUE sets bit 2 of the camera's `+0xC4`; with it the camera is raised to stay above the ground (`+0x5DAD4B0`, `+0x322BC10`) |
+| `SET_CAM_PARAMS` | `camFlags2And3` | `p12` | bit 2 as SET_CAM_COORD's keepAboveGround and bit 3 as SET_CAM_ROT's switch (`+0x322AE00`) |
+|  | `camOption` | `p13` | handed to the camera's own function `+0x48` (`+0x322AE00`) |
+| `SET_CAM_ROT` | `camFlag3` | `b3` | TRUE sets bit 3 of the camera's `+0xC4` (`+0x5BD74D0`) |
+| `_SET_DIRECTOR_HINT_PED` | `hintValue` | `i0` | 16 bits kept at `+0xBFC` of the director; 0 takes the hint away (`+0x3CDE4A0`) |
+| `_SET_GAMEPLAY_DIRECTOR_SHAKE_AMPLITUDE` | `shake:Hash` | `i0` | compared with the hash at `+0x8` of each running shake's metadata (`+0x6C4A30`) |
+| `_SET_LENS_MODEL_OF_CAM` | `cam` | `i0` | the id the script camera is found by (`+0x1DD2290`) |
+|  | `bodyModel` | `i1` | 0 takes the camera's own from `+0x20` of its settings (`+0x3CDD840`) |
+|  | `lensModel` | `i2` | looked up in the table of lenses (`+0x15AE800`); 0 takes the camera's own from `+0x24` |
+| `_START_DOOR_SWING_AWAY_FROM_PLAYER` | `swingValue` | `f1` | kept at `+0x3C` of the door's swing after a factor of its own, its sign the way it turns (`+0x3AE7C20`) |
+|  | `swingFlag` | `b2` | bit 0 of the door's `+0x96` (`+0x3CDC4F0`) |
+| `_START_DOOR_SWING_AWAY_FROM_POSITION` | `swingValue` | `f1` | as in _START_DOOR_SWING_AWAY_FROM_PLAYER (`+0x3AE7C20`) |
+|  | `swingFlag` | `b2` | as in _START_DOOR_SWING_AWAY_FROM_PLAYER |
+| `_START_DOOR_SWING_CLOCKWISE` | `swingValue` | `f1` | as in _START_DOOR_SWING_AWAY_FROM_PLAYER (`+0x3CDC440`) |
+|  | `swingFlag` | `b2` | as in _START_DOOR_SWING_AWAY_FROM_PLAYER |
+| `_START_DOOR_SWING_COUNTERCLOCKWISE` | `swingValue` | `f1` | as in _START_DOOR_SWING_AWAY_FROM_PLAYER (`+0x3CDC3F0`) |
+|  | `swingFlag` | `b2` | as in _START_DOOR_SWING_AWAY_FROM_PLAYER |
+| `_START_DOOR_SWING_TOWARDS_POSITION` | `swingValue` | `f1` | as in _START_DOOR_SWING_AWAY_FROM_PLAYER (`+0x3AE7FF0`) |
+|  | `swingFlag` | `b2` | as in _START_DOOR_SWING_AWAY_FROM_PLAYER |
+| `STOP_CAM_SHAKING` | `immediate` | `p1` | TRUE takes the shake out at once (`+0x57F3760`), FALSE lets it run out (`+0x14EB7C0`) |
+| `STOP_CINEMATIC_CAM_SHAKING` | `shakeOption` | `b0` | handed to the camera's own stop function (virtual `+0x60`, `+0x3CDC0F0`) |
+| `STOP_CODE_GAMEPLAY_HINT` | `hintOption` | `b0` | FALSE only clears bit 1 of `+0x3F7` (`+0x3CDC0D0`) |
+| `STOP_GAMEPLAY_CAM_SHAKING` | `immediate` | `p0` | FALSE lets it run out, as in STOP_CAM_SHAKING (`+0x5DAD0F0`, `+0x14EB7C0`) |
+| `_STOP_RENDERING_SCRIPT_CAMS_USING_BLEND` | `catchUpValue` | `f1` | goes where STOP_RENDERING_SCRIPT_CAMS_USING_CATCH_UP has its own (`+0x3CDC0A0`, `+0x3CDBFD0`) |
+|  | `catchUpFlags` | `i2` | as there; the scripts pass 31 and 5 |
+|  | `blendValue1` | `i3` | 0 to 2 in the scripts; not used when both this and the next are 0 (`+0x3CDC0A0`) |
+|  | `blendValue2` | `i4` | 0 or 1 in the scripts |
+| `STOP_RENDERING_SCRIPT_CAMS_USING_CATCH_UP` | `catchUpValue` | `p1` | handed on (`+0x3CDBFD0`); the scripts pass 0, 0.35, 3, 4 and 5 |
+|  | `catchUpFlags` | `p2` | handed on; the scripts pass 31, 19, 5 and 3 |
+|  | `catchUpOption` | `p3` | handed on as one byte (`+0x3CDBFB0`) |
+| `STOP_SCRIPT_GLOBAL_SHAKING` | `immediate` | `b0` | FALSE lets it run out, as in STOP_CAM_SHAKING (`+0x3CDBF90`, `+0x14EB7C0`) |
