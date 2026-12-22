@@ -17,7 +17,7 @@ use crate::game::native;
 use crate::game::{Game, entity as handle};
 use crate::world::registry;
 
-use super::tasks::enter;
+use super::tasks::{ENTER_TIMEOUT, enter};
 
 /// A seat is asked for again after this, while the server gives none.
 const ASK_EVERY: Duration = Duration::from_secs(1);
@@ -27,8 +27,8 @@ const ASK_EVERY: Duration = Duration::from_secs(1);
 pub(super) struct Riding {
     /// The vehicle a seat was last asked for in, and when.
     asked: Option<(EntityId, Instant)>,
-    /// The seat it was last sent into.
-    boarding: Option<(EntityId, i8)>,
+    /// The seat it was last sent into, and when.
+    boarding: Option<(EntityId, i8, Instant)>,
     /// It was sent out of a vehicle the server no longer seats it in.
     leaving: bool,
 }
@@ -67,14 +67,28 @@ pub(super) fn step(
     }
 }
 
-/// Into the seat the server gave, once a seat.
+/// Into the seat the server gave: sent once a seat, and put there when it has not got in by
+/// [`ENTER_TIMEOUT`] (every other game shows it seated already).
 fn board(game: &Game, riding: &mut Riding, ped: &Value, (vehicle, seat): (EntityId, i8)) {
     riding.leaving = false;
-    if riding.boarding == Some((vehicle, seat)) {
+    let now = Instant::now();
+    let sent = riding
+        .boarding
+        .filter(|(car, place, _)| (*car, *place) == (vehicle, seat));
+    let late = sent.is_some_and(|(_, _, when)| when.elapsed() >= ENTER_TIMEOUT);
+    if sent.is_some() && !(late && !in_a_vehicle(game, ped)) {
         return;
     }
-    if let Some(car) = registry::vehicle(vehicle) {
-        riding.boarding = Some((vehicle, seat));
+    let Some(car) = registry::vehicle(vehicle) else {
+        return;
+    };
+    riding.boarding = Some((vehicle, seat, now));
+    if late {
+        game.run(
+            native!("SET_PED_INTO_VEHICLE"),
+            &[ped.clone(), handle(car), json!(seat)],
+        );
+    } else {
         enter(game, ped.clone(), car, seat);
     }
 }

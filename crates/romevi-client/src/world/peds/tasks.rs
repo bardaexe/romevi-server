@@ -34,6 +34,8 @@ const WANDER_FLAGS: i32 = 10;
 const HUNDREDTHS: f32 = 100.0;
 /// `TASK_ENTER_VEHICLE`'s `timeout`, in milliseconds.
 const ENTER_TIMEOUT_MS: i32 = 20_000;
+/// The same, as a time.
+pub(super) const ENTER_TIMEOUT: Duration = Duration::from_millis(ENTER_TIMEOUT_MS as u64);
 /// `TASK_COMBAT_PED`'s `combatFlags`.
 const COMBAT_FLAGS: i32 = 16;
 /// `TASK_ACHIEVE_HEADING`'s `timeout`, in milliseconds: a turn is given up after it.

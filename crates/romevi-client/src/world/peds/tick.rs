@@ -194,15 +194,9 @@ fn show(
     arm(game, guid, detail.weapon, &mut copy.armed, &mut round.gives);
     seat(game, copy, entities, &this);
     if this.simulating {
-        ride_along(game, &mut peds.outgoing, copy, entities, &this);
-        simulate(
-            game,
-            &mut peds.outgoing,
-            copy,
-            me,
-            &this,
-            &mut round.reports,
-        );
+        let outgoing = &mut peds.outgoing;
+        ride_along(game, outgoing, copy, entities, &this);
+        simulate(game, outgoing, copy, me, &this, &mut round.reports);
     } else {
         walk_copy(game, copy, &this);
     }

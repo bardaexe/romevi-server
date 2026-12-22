@@ -11,7 +11,7 @@ use romevi_session::{DRIVER, Error, PlayerId};
 
 use crate::world::World;
 use crate::world::decisions::Decisions;
-use crate::world::entities::{Happening, Refusal, holder};
+use crate::world::entities::{Happening, Refusal, SEAT_REACH, distance, holder};
 use crate::world::roster::{Requester, Sight};
 use crate::world::rules::told;
 
@@ -52,7 +52,8 @@ impl<L: Sight> World<L> {
     }
 
     /// Whether `simulator`'s game may seat ped `id` in `vehicle`: it simulates the ped, whose
-    /// task is to ride with a player sitting in that vehicle.
+    /// task is to ride with a player sitting in that vehicle, and the ped is within
+    /// [`SEAT_REACH`] of it, as a player must be (every game shows it seated at once).
     fn rider_may_sit(&self, simulator: PlayerId, id: EntityId, vehicle: EntityId) -> bool {
         let Some(ped) = self.entities.get(id) else {
             return false;
@@ -60,7 +61,11 @@ impl<L: Sight> World<L> {
         let Some(Task::Ride { player }) = ped.ped().map(|detail| &detail.task) else {
             return false;
         };
-        ped.simulator == Some(simulator)
+        let near = self
+            .entities
+            .get(vehicle)
+            .is_some_and(|car| distance(ped.position(), car.position()) <= SEAT_REACH);
+        near && ped.simulator == Some(simulator)
             && self
                 .entities
                 .seat_of(PlayerId::new(*player))

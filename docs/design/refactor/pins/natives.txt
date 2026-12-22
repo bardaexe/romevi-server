@@ -137,6 +137,7 @@ src/world/peds/copies.rs::damaged: SET_ENTITY_HEALTH/6 SET_PED_ARMOUR/2
 src/world/peds/copies.rs::kill: SET_ENTITY_INVINCIBLE/2 SET_ENTITY_HEALTH/6
 src/world/peds/copies.rs::state: GET_ENTITY_COORDS/2 GET_ENTITY_HEADING GET_ENTITY_SPEED_VECTOR/2 GET_ENTITY_HEALTH IS_PED_DEAD_OR_DYING/2
 src/world/peds/detail.rs::apply: SET_PED_MAX_HEALTH/2 ADD_RELATIONSHIP_GROUP/1 SET_PED_RELATIONSHIP_GROUP_HASH/2 FREEZE_ENTITY_POSITION/2 SET_ENTITY_INVINCIBLE/2
+src/world/peds/riding.rs::board: SET_PED_INTO_VEHICLE/3
 src/world/peds/riding.rs::get_out: GET_VEHICLE_PED_IS_USING/2 TASK_LEAVE_VEHICLE/6
 src/world/peds/riding.rs::free_seat: GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS/1 IS_VEHICLE_SEAT_FREE/2
 src/world/peds/riding.rs::in_a_vehicle: IS_PED_IN_ANY_VEHICLE/4

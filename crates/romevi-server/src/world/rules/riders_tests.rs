@@ -8,7 +8,7 @@ use romevi_session::entity::{Body, EntityId, Task};
 use romevi_session::{DRIVER, Error, PlayerId};
 
 use crate::world::World;
-use crate::world::entities::{Refusal, holder};
+use crate::world::entities::{Refusal, SEAT_REACH, holder};
 use crate::world::rules::tests::{LIMITS, MODEL, member, world};
 
 /// A world with player 1, a ped and a car beside them; the ped rides with player 1, and
@@ -49,6 +49,14 @@ fn a_riding_ped_takes_a_free_passenger_seat_only_in_its_player_s_vehicle() {
     assert_eq!(world.entities.seat_of(holder(ped)), None);
     ride(&mut world, ped, car, 0).unwrap();
     assert_eq!(world.entities.seat_of(holder(ped)), Some((car, 0)));
+    // Too far to walk in: no seat, as for a player.
+    world.entities.leave(holder(ped));
+    world
+        .place_entity(ped, [2.0 + SEAT_REACH + 1.0, 0.0, 0.0], now)
+        .unwrap();
+    world.give_task(ped, Task::Ride { player: 1 }, now).unwrap();
+    ride(&mut world, ped, car, 0).unwrap();
+    assert_eq!(world.entities.seat_of(holder(ped)), None);
     // A stranger's game is not asked.
     assert!(matches!(
         world.ride_seat(&member(2), (ped.get(), car.get(), 1), now),
