@@ -3364,6 +3364,70 @@ src/hooks/starts.rs: 0x00
 src/hooks/starts.rs: 0x00
 src/hooks/starts.rs: const SITE: u64 = 0x3DD_F4AB
 src/hooks/starts.rs: const WORKER: u64 = 0x3DD_F4F0
+src/hooks/weapon_drops.rs: 0x1A4C6C0
+src/hooks/weapon_drops.rs: 0x5BB2250
+src/hooks/weapon_drops.rs: 0x14FD3BE
+src/hooks/weapon_drops.rs: 0x1A4BFDC
+src/hooks/weapon_drops.rs: 0x43C185E
+src/hooks/weapon_drops.rs: 0x25236E1
+src/hooks/weapon_drops.rs: 0x56
+src/hooks/weapon_drops.rs: 0x57
+src/hooks/weapon_drops.rs: 0x53
+src/hooks/weapon_drops.rs: 0x48
+src/hooks/weapon_drops.rs: 0x83
+src/hooks/weapon_drops.rs: 0xEC
+src/hooks/weapon_drops.rs: 0x20
+src/hooks/weapon_drops.rs: 0x48
+src/hooks/weapon_drops.rs: 0x8B
+src/hooks/weapon_drops.rs: 0x05
+src/hooks/weapon_drops.rs: 0xFA
+src/hooks/weapon_drops.rs: 0x1B
+src/hooks/weapon_drops.rs: 0x5E
+src/hooks/weapon_drops.rs: 0x08
+src/hooks/weapon_drops.rs: 0x89
+src/hooks/weapon_drops.rs: 0xCF
+src/hooks/weapon_drops.rs: 0x41
+src/hooks/weapon_drops.rs: 0x57
+src/hooks/weapon_drops.rs: 0x41
+src/hooks/weapon_drops.rs: 0x56
+src/hooks/weapon_drops.rs: 0x56
+src/hooks/weapon_drops.rs: 0x57
+src/hooks/weapon_drops.rs: 0x53
+src/hooks/weapon_drops.rs: 0x48
+src/hooks/weapon_drops.rs: 0x81
+src/hooks/weapon_drops.rs: 0xEC
+src/hooks/weapon_drops.rs: 0xD0
+src/hooks/weapon_drops.rs: 0x01
+src/hooks/weapon_drops.rs: 0x00
+src/hooks/weapon_drops.rs: 0x00
+src/hooks/weapon_drops.rs: 0xC5
+src/hooks/weapon_drops.rs: 0xF8
+src/hooks/weapon_drops.rs: 0xE8
+src/hooks/weapon_drops.rs: 0xFD
+src/hooks/weapon_drops.rs: 0xF2
+src/hooks/weapon_drops.rs: 0x54
+src/hooks/weapon_drops.rs: 0x00
+src/hooks/weapon_drops.rs: 0xE8
+src/hooks/weapon_drops.rs: 0xDF
+src/hooks/weapon_drops.rs: 0x06
+src/hooks/weapon_drops.rs: 0x00
+src/hooks/weapon_drops.rs: 0x00
+src/hooks/weapon_drops.rs: 0xE8
+src/hooks/weapon_drops.rs: 0x5D
+src/hooks/weapon_drops.rs: 0xAE
+src/hooks/weapon_drops.rs: 0x68
+src/hooks/weapon_drops.rs: 0xFD
+src/hooks/weapon_drops.rs: 0xE8
+src/hooks/weapon_drops.rs: 0x6A
+src/hooks/weapon_drops.rs: 0xEB
+src/hooks/weapon_drops.rs: 0x68
+src/hooks/weapon_drops.rs: 0x03
+src/hooks/weapon_drops.rs: const MAY_DROP: u64 = 0x1A4_C6C0
+src/hooks/weapon_drops.rs: const KNOCK_FROM_HAND: u64 = 0x5BB_2250
+src/hooks/weapon_drops.rs: const REQUEST: u64 = 0x14F_D3BE
+src/hooks/weapon_drops.rs: const DROP: u64 = 0x1A4_BFDC
+src/hooks/weapon_drops.rs: const CARRY_OUT: u64 = 0x43C_185E
+src/hooks/weapon_drops.rs: const KNOCKED_FROM_HAND: u64 = 0x252_36E1
 src/hud.rs: 0x78AEED0
 src/hud.rs: 0x61B0E60
 src/hud.rs: 0x20

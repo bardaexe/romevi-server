@@ -605,6 +605,8 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
         ("stamina", "off"),
         ("rentals", "off"),
         ("trunk_loot", "off"),
+        ("body_loot", "off"),
+        ("weapon_drops", "off"),
         ("personal_vehicles", "off"),
         ("vehicle_call_prompt", "off"),
         ("trunk_prompt", "off"),
