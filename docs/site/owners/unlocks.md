@@ -99,9 +99,9 @@ the start. Some shows may talk about things that happen in the story.
 
 The radio is the one unlock that changes something in the player's game: it is opened when the
 player is in your world and locked again, exactly as far as it was opened, when the setting is
-off or the player leaves. A game on a ROME VI server refuses its own requests to save, so that
-this does not stay with the player. If a player's game cannot refuse them, the radio is left as it
-is, and `framework.log` says so. **Not checked in the game yet:** that the save folder stays empty.
+off or the player leaves. A game on a ROME VI server also refuses to save the story, so this does
+not stay with the player. If a player's game cannot refuse that, the radio is left as it is, and
+`framework.log` says so. **Not checked in the game yet.**
 
 ## Changing a setting while the server runs
 

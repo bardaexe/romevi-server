@@ -270,9 +270,11 @@ places' step):
   hides it from the wheel (radios of places); its track lists' count is at `+0x3C`, 12 bytes each
   from `+0x40`. A track list's flags, at `+1` of its data, are 1 in bits 0 and 1 when locked. In a
   memory image of the game in free roam: 141 stations, 23 not hidden, one of them locked, and 66 locked
-  lists on the others. Unlocking a list also puts its hash in a list of the audio's own, which
-  is likely what a save keeps (read from the code, not proven), so nothing is opened unless the
-  save requests are refused (`romevi_game::saves::refused`).
+  lists on the others. Unlocking a list also puts its hash
+  in an array of the audio's own (count at `+0x75A0E3C`, pointer at `+0x75A0E40`); the audio's
+  reset (`+0x2430230`) locks each of them again and empties it, and no other code was found to
+  read it. All the same, nothing is opened unless the game's story saves are refused
+  (`romevi_game::saves::refused`).
 - **Bodies** (`bodies.rs`, at each census of the ped pool): `body_loot` off marks everyone dead
   (`IS_PED_DEAD_OR_DYING`) or knocked out (`IS_PED_INCAPACITATED`) as fully looted
   (`_SET_ENTITY_FULLY_LOOTED`, bit 16 of the entity's `+0xEC`, which about 25 places of the game's

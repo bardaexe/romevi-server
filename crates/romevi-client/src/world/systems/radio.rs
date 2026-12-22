@@ -6,11 +6,11 @@
 //! what reads locked is unlocked, and exactly that is locked again when the system is off,
 //! outside the server's world and on the way to another server.
 //!
-//! Unlike the other unlocks this changes the game's state. The game also puts each opened track
-//! list in a list of the audio's own; that a save keeps it is likely from the code, not proven.
-//! So nothing is opened unless the game's save requests are refused
-//! ([`romevi_game::saves::refused`] says which those are), and the log says so once. A save the
-//! game would start by itself, without such a request, has not been looked for.
+//! Unlike the other unlocks this changes the game's state: the lock bits in its audio data. The
+//! game keeps the opened lists in an array of its own, which its audio's reset locks again and
+//! empties (`+0x2430230`); nothing else was found to read it, so no sign that a save holds it.
+//! That is a reading of the code, not a test, so nothing is opened unless the game's story saves
+//! are refused ([`romevi_game::saves::refused`]), and the log says so once.
 
 use std::collections::BTreeSet;
 use std::sync::Mutex;
