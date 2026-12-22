@@ -130,6 +130,79 @@ is kept in that game only, until the player leaves the server; the server does n
 A server volume and an in-game volume multiply: 50 percent on the server and 50 percent in the
 game play a speaker at a quarter. A speaker muted either way is not heard.
 
+## A volume per channel
+
+A listener can also hear a whole channel louder or quieter: a radio volume knob, a quiet
+dispatch line.
+
+| Function | Returns | What it does |
+| --- | --- | --- |
+| [`Voice.SetChannelVolume(listener, channel, percent)`](ref:function/Voice.SetChannelVolume) | `boolean, reason?` | How loud `listener` hears `channel`: 0 to 200 percent, 100 as it comes. Kept until changed or they leave, also while they are out of the channel. |
+| [`Voice.GetChannelVolume(listener, channel)`](ref:function/Voice.GetChannelVolume) | `integer` | That volume, 100 unless changed. |
+| [`Voice.GetChannelVolumes(listener)`](ref:function/Voice.GetChannelVolumes) | `table<string, integer>` | Every channel volume set for them, by channel. |
+
+A voice heard on a channel plays at the listener's volume for that speaker times the channel's
+volume, over 100, at most 200: a speaker at 50 percent on a channel at 30 percent plays at 15.
+When the speaker reaches the listener on several channels, the loudest counts. A listener near
+the speaker hears them as near, at the speaker's volume alone, whatever the channel.
+
+A radio knob each player keeps, saved with the player so it comes back when they join again:
+
+```lua
+Command.Register('radiovolume', function(player, args)
+    local percent = args[1]
+    if not player or not percent or percent < 0 or percent > 200 then return end
+    if Voice.SetChannelVolume(player, 'police', percent) then
+        player:SetData('radioVolume', percent, { persist = true })
+    end
+end, { params = { { name = 'percent', type = 'integer' } } })
+
+Player.OnSpawned(function(player)
+    local percent = player:GetData('radioVolume')
+    if percent then Voice.SetChannelVolume(player, 'police', percent) end
+end)
+```
+
+## Who is talking
+
+The server knows who talks: a player is talking while their voice reaches the server, and stops
+300 ms after their last word, so the pauses between words do not count.
+
+| Function | Returns | What it does |
+| --- | --- | --- |
+| [`Voice.IsTalking(player)`](ref:function/Voice.IsTalking) | `boolean` | Whether they are talking now. |
+| [`Voice.GetTalking()`](ref:function/Voice.GetTalking) | `Player[]` | Everyone talking now, by id. |
+| [`Voice.GetHeardChannels(player)`](ref:function/Voice.GetHeardChannels) | `string[]` | The channels their voice goes to when they talk: those they are in to `talk`, and those they are on the `radio` of while transmitting. Near them they are always heard too. |
+| [`Voice.OnTalkingChanged(fn)`](ref:hook/Voice.OnTalkingChanged) | `Handler` | `fn(player, talking)`: they started, or stopped. |
+
+Talking is what the server hands on: a player without a place in the world yet is not talking,
+and a player muted for everyone still is (they speak, nobody hears them). The game's own "MIC"
+for the local player stays as it is; an indicator for everyone else is yours to draw, on a
+[page](pages.md). A talking list for every player's page:
+
+```lua
+Voice.OnTalkingChanged(function()
+    local names = {}
+    for _, player in ipairs(Voice.GetTalking()) do names[#names + 1] = player.Name end
+    Nui.SendAll({ talking = names })
+end)
+```
+
+And a radio light for the speaker's own page while their voice goes out on a radio:
+
+```lua
+Voice.OnTalkingChanged(function(player, talking)
+    local onRadio = false
+    if talking then
+        local how = Voice.GetPlayerChannels(player)
+        for _, channel in ipairs(Voice.GetHeardChannels(player)) do
+            if how[channel] == 'radio' then onRadio = true end
+        end
+    end
+    Nui.Send(player, { radio = onRadio })
+end)
+```
+
 ## What players hear and say
 
 Players talk while they hold their talk key (N unless they chose another in the launcher), or,
@@ -143,7 +216,7 @@ change those or the talk key.
 ## What lasts
 
 Ranges and channels belong to the server, not to the resource that made them: they stay when it
-stops, and any resource may change them. A player's range, transmitting, channels, mutes and volumes go when they leave the server. Nothing of it is saved across restarts: set your ranges when your resource
+stops, and any resource may change them. A player's range, transmitting, channels, mutes, volumes and channel volumes go when they leave the server. Nothing of it is saved across restarts: set your ranges when your resource
 starts.
 
 ## Limits
