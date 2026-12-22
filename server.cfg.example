@@ -268,6 +268,8 @@ set unlock_clothing on
 set unlock_hair on
 set unlock_makeup on
 set unlock_tattoos on
+# The radio station and the songs and shows the story adds later.
+set unlock_radio on
 
 # On: the vehicle a player drives takes less damage. The player's own game setting has no effect.
 set reduced_vehicle_damage off

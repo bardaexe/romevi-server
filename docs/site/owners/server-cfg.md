@@ -493,6 +493,7 @@ and what stays locked.
 | [`set unlock_hair on\|off`](ref:setting/unlock_hair) | Hair, facial hair and eyebrows, and their colours | on | live |
 | [`set unlock_makeup on\|off`](ref:setting/unlock_makeup) | Make-up | on | live |
 | [`set unlock_tattoos on\|off`](ref:setting/unlock_tattoos) | Every tattoo | on | live |
+| [`set unlock_radio on\|off`](ref:setting/unlock_radio) | The radio station and the songs and shows the story adds later. Not checked in the game yet | on | live |
 
 ```cfg
 # A server where players earn their weapon looks and liveries.

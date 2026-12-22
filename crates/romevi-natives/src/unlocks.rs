@@ -185,9 +185,11 @@ mod tests {
 
     #[test]
     fn every_kind_is_a_game_system_that_is_on_by_default() {
+        // The radio's locks are the audio's own, not ids of this table.
+        const RADIO: &str = "unlock_radio";
         let unlocks: Vec<(&str, bool)> = romevi_session::features::SYSTEMS
             .into_iter()
-            .filter(|(name, _)| name.starts_with("unlock_"))
+            .filter(|(name, _)| name.starts_with("unlock_") && *name != RADIO)
             .collect();
         assert_eq!(unlocks, Kind::ALL.map(|kind| (kind.setting(), true)));
     }

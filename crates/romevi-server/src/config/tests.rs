@@ -684,6 +684,7 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
         ("unlock_hair", "off"),
         ("unlock_makeup", "off"),
         ("unlock_tattoos", "off"),
+        ("unlock_radio", "off"),
         ("reduced_vehicle_damage", "on"),
         ("game_hud", "off"),
         ("minimap", "off"),

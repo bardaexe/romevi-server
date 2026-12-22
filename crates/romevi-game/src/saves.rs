@@ -32,7 +32,7 @@
 //! Each call's five bytes are checked before it is replaced. The development probe's counting
 //! hooks on the handlers' first bytes stay as they are.
 
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use crate::image::Image;
 
@@ -58,6 +58,20 @@ const NOT_NOW: u64 = 0;
 
 /// The menu's worker in the mapped game, for its loads; 0 before [`install`].
 static MENU_WORKER_AT: AtomicU64 = AtomicU64::new(0);
+
+/// Every starter of a story save is refused.
+static REFUSED: AtomicBool = AtomicBool::new(false);
+
+/// Whether every starter of a story save is refused ([`install`]), the pause menu's among them.
+/// What this game changes in its state is then in no story save.
+pub fn refused() -> bool {
+    REFUSED.load(Ordering::Acquire)
+}
+
+/// Whether nothing of `replaced` was left as the game has it.
+fn all_in(replaced: &[(&str, Replaced)]) -> bool {
+    !replaced.is_empty() && replaced.iter().all(|(_, one)| *one == Replaced::In)
+}
 
 /// What the two natives reach instead of their worker.
 extern "C" fn no_save() -> u64 {
@@ -123,7 +137,7 @@ fn sites() -> [Site; 3] {
 pub fn install(image: &Image) -> [(&'static str, Replaced); 3] {
     let host = image.host();
     MENU_WORKER_AT.store(image.at(MENU_WORKER), Ordering::Release);
-    sites().map(|(name, call, worker, bytes, instead)| {
+    let replaced = sites().map(|(name, call, worker, bytes, instead)| {
         if image.read::<5>(image.at(call)) != Some(bytes) {
             return (name, Replaced::NotThisBuild);
         }
@@ -138,12 +152,32 @@ pub fn install(image: &Image) -> [(&'static str, Replaced); 3] {
                 Replaced::Refused(code)
             },
         )
-    })
+    });
+    REFUSED.store(all_in(&replaced), Ordering::Release);
+    replaced
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_saves_are_refused_only_when_every_starter_is() {
+        let names = sites().map(|(name, ..)| name);
+        assert!(all_in(&names.map(|name| (name, Replaced::In))));
+        for left in names {
+            for outcome in [Replaced::NotThisBuild, Replaced::Refused(-3)] {
+                let replaced =
+                    names.map(|name| (name, if name == left { outcome } else { Replaced::In }));
+                assert!(!all_in(&replaced), "{left}");
+            }
+        }
+        assert!(!all_in(&[]));
+        assert!(
+            !refused(),
+            "nothing is refused before the calls are replaced"
+        );
+    }
 
     #[test]
     fn each_call_reaches_its_worker() {

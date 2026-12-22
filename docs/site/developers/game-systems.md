@@ -153,6 +153,7 @@ of the kind is open; off, the game's own locks count.
 | `unlock_hair` | Only the hair styles a new game leaves open are open. |
 | `unlock_makeup` | Only the make-up a new game leaves open are open. |
 | `unlock_tattoos` | Only the tattoos a new game leaves open are open. |
+| `unlock_radio` | The radio plays what a new game has: the station and the songs and shows the story adds later are locked again. |
 
 **The game's prompts:** each turns off the game's own prompt for one of its player actions, and
 the action behind it. All are on by default, and a prompt nobody turns off is never touched.

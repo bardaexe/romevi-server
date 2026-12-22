@@ -80,6 +80,7 @@ pub const SYSTEMS: [(&str, bool); 58] = [
     ("unlock_hair", true),
     ("unlock_makeup", true),
     ("unlock_tattoos", true),
+    ("unlock_radio", true),
     ("reduced_vehicle_damage", false),
     ("game_hud", true),
     ("minimap", true),

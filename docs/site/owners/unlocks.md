@@ -28,6 +28,7 @@ the server runs.
 | [`unlock_hair`](ref:setting/unlock_hair) | Hair, facial hair and eyebrows, and their colours |
 | [`unlock_makeup`](ref:setting/unlock_makeup) | Make-up |
 | [`unlock_tattoos`](ref:setting/unlock_tattoos) | Every tattoo |
+| [`unlock_radio`](ref:setting/unlock_radio) | The radio station and the songs and shows the story adds later |
 
 ```cfg
 # Players earn their tattoos and their weapon looks here.
@@ -87,15 +88,27 @@ has complete examples.
 | --- | --- |
 | What comes with a paid edition of the game, an early order or a subscription | It is bought, not earned by playing. The game decides it for each player as it always does. |
 | The game's features and story steps, such as the bank's savings account, the phone's locked parts, ammunition crafting and the tools for stealing cars | They are not items of these kinds, and some of them would do harm: one freezes the player's bank account. |
-| Radio stations the story adds later | Not opened by these settings. |
 | The special ability | Always off on a server: it slows time, which players share. |
 | The story's characters, their contacts and messages | They belong to the story, which a server does not run. |
+
+## The radio
+
+A new game has 22 stations on its radio wheel. One more station, and some of the songs and shows of
+most stations, come only as the story goes on. With `unlock_radio on` every player has them from
+the start. Some shows may talk about things that happen in the story.
+
+The radio is the one unlock that changes something in the player's game: it is opened when the
+player is in your world and locked again, exactly as far as it was opened, when the setting is
+off or the player leaves. A game on a ROME VI server also refuses to save the story, so this does
+not stay with the player. If a player's game cannot refuse that, the radio is left as it is, and
+`framework.log` says so. **Not checked in the game yet.**
 
 ## Changing a setting while the server runs
 
 `set unlock_clothing off` on the console reaches every game within a moment; nobody has to join
 again. A list a player has open may have to be closed and opened once. When a player leaves, their
-game has its own locks again: nothing is written to the game, and nothing gets into a save.
+game has its own locks again. Apart from the radio, nothing in the game is changed for an
+unlock, so there is nothing a save could keep.
 
 A player's `framework.log` names the kinds that are open (`unlocks: open: ...`). If it says that
 the game build is not known, the settings do nothing in that game until ROME VI is updated for it.
