@@ -1,17 +1,32 @@
 ---
-title: Moving to protocol 26
-description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25 and 26, and what stays the same.
+title: Moving to protocol 42
+description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25, 26 and 42, and what stays the same.
 audience: developers
 order: 26
 section: Moving over
 ---
 
-# Moving to protocol 26
+# Moving to protocol 42
 
-This build of ROME VI speaks protocol 26. **Your manifests do not change, and your Lua changes
+This build of ROME VI speaks protocol 42. **Your manifests do not change, and your Lua changes
 only if it uses safe zones, a player's look or a vehicle's look** (see
 [Safe zones are gone](#safe-zones-are-gone), [Looks are now skins](#looks-are-now-skins) and
 [A vehicle's look is now its parts](#a-vehicles-look-is-now-its-parts)).
+
+## What protocol 42 adds
+
+Any number of resources on one server, and two fixes to `Database`. There is no longer a
+limit on how many resources a server runs (it was 64), so a full game mode with its libraries
+fits on one server. Nothing renamed; nothing you have stops working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| Resources on one server | No limit (before: 64, and `ensure` past it said `resource limit exceeded`) | Nothing |
+| A chain of dependencies | Any length (before: at most 64 deep, part of the old limit); a cycle is still refused, its error naming it | Nothing |
+| A nil at the end of `params` | Its `?` gets `NULL` (before: the value was lost, and the statement raised for too few values). So does a value forgotten at the end; with no `params` at all it still raises | Declare columns that must have a value `NOT NULL` |
+| `params` from `table.pack(...)` | Taken: its `n` counts the values, nils at the end included (before: the key `n` raised) | Nothing |
+| [`Database.HasTable`](ref:function/Database.HasTable), [`Database.Columns`](ref:function/Database.Columns) | New: whether a table is there, and its columns ([Tables and columns](storage.md#tables-and-columns)) | Use them where you wanted `PRAGMA table_info` or `sqlite_master`; pragmas stay refused |
+| Protocol | 26 | 42. Players need a game build of protocol 42 |
 
 ## What protocol 26 adds
 
