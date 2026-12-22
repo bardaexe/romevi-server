@@ -10,6 +10,8 @@ src/combat/shown.rs::set_health: SET_ENTITY_HEALTH/6
 src/combat/shown.rs::set_armour: SET_PED_ARMOUR/2
 src/combat/shown.rs::dying: IS_PED_DEAD_OR_DYING/2
 src/combat/shown.rs::show_on_stand_in: SET_ENTITY_INVINCIBLE/2 SET_ENTITY_INVINCIBLE/2
+src/frame/event_probe.rs::time_scale: _GET_SCRIPT_TIME_SCALE/0
+src/frame/event_probe.rs::owned: GET_ENTITY_SCRIPT/1
 src/frame/join_hold/mod.rs::facts: GET_IS_LOADING_SCREEN_ACTIVE/0
 src/frame/join_hold/mod.rs::release: SHUTDOWN_LOADING_SCREEN/0 _IS_CUTSCENE_PLAYING/0
 src/frame/player_group.rs::keep_player_group: GET_PED_RELATIONSHIP_GROUP_HASH SET_PED_RELATIONSHIP_GROUP_HASH/2

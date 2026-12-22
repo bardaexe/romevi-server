@@ -35,6 +35,7 @@ static FREE_ROAM: Mutex<FreeRoam> = Mutex::new(FreeRoam {
 pub(super) fn free_roam(game: &Game, verified: Verified, owner: u32, session: &Session) -> bool {
     let roaming = end_story(game.image(), verified, owner, session);
     keep_player_group(game, roaming, Instant::now());
+    super::event_probe::watch(game, Instant::now());
     roaming
 }
 
@@ -76,7 +77,7 @@ fn end_story(image: &Image, verified: Verified, owner: u32, session: &Session) -
                     "free roam: script {hash:08X} could not be asked to exit; ended at once"
                 );
             }
-            probe_log();
+            probe_log(image);
             for hash in romevi_game::hooks::starts::refused() {
                 tracing::info!(
                     "free roam: start of script {hash:08X} refused ({} refused so far)",

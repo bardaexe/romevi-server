@@ -53,15 +53,7 @@ pub(super) fn attach(host: &HostV1) -> Result<(), String> {
     guard(image);
     // The development probe (never on for players): settled before the start hook is in place.
     configure_probe(image);
-    // Free roam refuses the game's later script starts, hooks or not.
-    match romevi_game::hooks::starts::install(image) {
-        0 => tracing::info!(
-            "free roam: the game's script starts are watched (only the story script and Photo Mode start once free roam begins)"
-        ),
-        code => tracing::warn!(
-            "free roam: script starts are not refused on this build (the runtime answered {code}); a script that starts in free roam is asked to leave instead"
-        ),
-    }
+    watch_script_starts(image);
     // The server's `unlock_...` settings: nothing is open until a server says so.
     install_unlocks(image);
     // Weapons fall as the game has it until a server's `weapon_drops` says otherwise.
@@ -84,6 +76,22 @@ pub(super) fn attach(host: &HostV1) -> Result<(), String> {
         image.size
     );
     Ok(())
+}
+
+/// Free roam refuses the game's later script starts, hooks or not.
+fn watch_script_starts(image: &Image) {
+    if romevi_game::probe::no_start_hook() {
+        tracing::warn!("world probe: the hook on the script starts is left out, as asked");
+        return;
+    }
+    match romevi_game::hooks::starts::install(image) {
+        0 => tracing::info!(
+            "free roam: the game's script starts are watched (only the story script and Photo Mode start once free roam begins)"
+        ),
+        code => tracing::warn!(
+            "free roam: script starts are not refused on this build (the runtime answered {code}); a script that starts in free roam is asked to leave instead"
+        ),
+    }
 }
 
 /// The answers to the game's own questions about unlocks, which open nothing until a server's
@@ -282,10 +290,11 @@ fn configure_probe(image: &Image) {
     let probe = romevi_game::probe::configure(settings::text(romevi_game::probe::ENV).as_deref());
     if probe.on() {
         tracing::warn!(
-            "world probe on ({}): starts logged {}, saves counted {}, unlocks counted {}, scripts allowed in free roam: {}",
+            "world probe on ({}): starts logged {}, saves counted {}, street events run {}, unlocks counted {}, scripts allowed in free roam: {}",
             romevi_game::probe::ENV,
             probe.starts,
             probe.saves,
+            probe.events,
             probe.unlocks,
             if probe.allowed.is_empty() {
                 "none".to_owned()
