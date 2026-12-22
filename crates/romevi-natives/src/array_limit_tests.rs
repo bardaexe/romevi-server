@@ -34,7 +34,7 @@ const HELD: &[(&str, &str, Option<f64>, Option<f64>)] = &[
     ),
     (
         "_IS_SCRIPT_STATE_BIT_OF_COMPOUND_SET",
-        "i1",
+        "bit",
         Some(0.0),
         Some(31.0),
     ),
@@ -356,8 +356,8 @@ fn a_framework_only_native_is_refused_to_resources_but_not_to_the_framework() {
 /// each is a pointer now, so a number is refused and the game gets a zeroed buffer instead.
 const READ_THROUGH: &[(&str, &str)] = &[
     ("_GET_PED_FLAG_FOR_ITEM_INTERACTION", "outData"),
-    ("_GET_LAST_END_POINT_OF_ROUTE_IN_GPS_SLOT", "any2"),
-    ("_GET_LAST_END_POINT_OF_ROUTE_IN_GPS_SLOT", "any3"),
+    ("_GET_LAST_END_POINT_OF_ROUTE_IN_GPS_SLOT", "outCoords"),
+    ("_GET_LAST_END_POINT_OF_ROUTE_IN_GPS_SLOT", "outDirection"),
     ("_GET_LIST_ENTRY_OF_FACTION", "outEntry"),
     ("_INVENTORY_TRY_GET_ITEMS_BY_PATHSET", "outItems"),
     ("_INVENTORY_TRY_GET_ITEMS_BY_PATHSET_DEEP", "outItems"),
@@ -376,8 +376,8 @@ const READ_THROUGH: &[(&str, &str)] = &[
     ("_TASK_SETUP_ROBBERY_FIXTURE", "outFixture"),
     ("_SET_ENTITY_OWNER", "owner"),
     ("_CREATE_LOCALIZED_TEXT", "args"),
-    ("_IS_POINT_IN_AREA_TYPE", "any0"),
-    ("_CALCULATE_OBJECT_PATH", "any1"),
+    ("_IS_POINT_IN_AREA_TYPE", "coords"),
+    ("_CALCULATE_OBJECT_PATH", "pathParams"),
     ("_SET_SPORTS_PED_DATA", "data"),
     ("_ADD_BUDDY_AREA", "area"),
     ("_CREATE_PED_POPULATION_SET", "any6"),

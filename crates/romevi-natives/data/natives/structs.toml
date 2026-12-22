@@ -28,7 +28,7 @@ fields = [
 
 [[struct]]
 native = "ATTACH_ENTITY_TO_ENTITY_PHYSICALLY"
-parameter = "p18"
+parameter = "args"
 fields = [
     { offset = 0x08, kind = "entity" },
     { offset = 0x18, kind = "vector3" },
@@ -379,7 +379,7 @@ fields = [
 # What is attached (`+0x3C2A94F`, `+0x130D450`).
 [[struct]]
 native = "_QUERY_ENTITY_ATTACHED_AT_SLOT"
-parameter = "outEntity"
+parameter = "outAttachment"
 fields = [
     { offset = 0x00, kind = "int", note = "the first dword of the attachment's +0 object, 0 without one" },
     { offset = 0x04, kind = "entity", name = "entity", note = "the attached entity" },
@@ -639,4 +639,415 @@ fields = [
     { offset = 0xD0, kind = "byte", note = "1: attach to the entity at 0x80" },
     { offset = 0xD1, kind = "byte" },
     { offset = 0xD2, kind = "byte" },
+]
+
+[[struct]]
+native = "_GET_NORMALIZED_SCREEN_SIZE_OF_ENTITY"
+parameter = "outSize"
+fields = [
+    { offset = 0x00, kind = "float", name = "width" },
+    { offset = 0x04, kind = "float", name = "height" },
+]
+
+[[struct]]
+native = "_GET_FISHING_LINE_DATA"
+parameter = "outData"
+fields = [
+    { offset = 0x00, kind = "float" },
+    { offset = 0x04, kind = "float" },
+    { offset = 0x08, kind = "float", name = "length", note = "0 or more" },
+]
+
+[[struct]]
+native = "_GET_ENTITY_COLLIDING_ENTITY"
+parameter = "outModel"
+fields = [
+    { offset = 0x00, kind = "int64", name = "model", note = "the 64-bit model key, 0 without an entity" },
+]
+
+[[struct]]
+native = "_GET_LIST_ENTRY_OF_FACTION"
+parameter = "outEntry"
+fields = [
+    { offset = 0x00, kind = "int", name = "entryIndex" },
+    { offset = 0x04, kind = "int" },
+    { offset = 0x08, kind = "int" },
+    { offset = 0x0C, kind = "int" },
+    { offset = 0x10, kind = "int" },
+    { offset = 0x14, kind = "int" },
+    { offset = 0x18, kind = "int" },
+]
+
+[[struct]]
+native = "_GET_PROGRESS_DATA_OF_COMPOUND"
+parameter = "outData"
+fields = [
+    { offset = 0x00, kind = "int" },
+    { offset = 0x04, kind = "int" },
+    { offset = 0x08, kind = "int", name = "flags" },
+]
+
+[[struct]]
+native = "_CONDITION_GET_DATA"
+parameter = "outData"
+fields = [
+    { offset = 0x00, kind = "hash", name = "condition" },
+    { offset = 0x04, kind = "int" },
+    { offset = 0x08, kind = "int" },
+]
+
+[[struct]]
+native = "_CONDITION_ACTIVATE"
+parameter = "condition"
+fields = [
+    { offset = 0x00, kind = "hash", name = "condition" },
+    { offset = 0x04, kind = "hash", note = "checked together with the condition" },
+    { offset = 0x0C, kind = "int", note = "counts above 0" },
+    { offset = 0x10, kind = "int", note = "counts when not 0" },
+    { offset = 0x14, kind = "hash", note = "kept with the condition when not 0" },
+]
+
+[[struct]]
+native = "_COMMIT_COMPOUND_SLOT_DATA"
+parameter = "data"
+fields = [
+    { offset = 0x00, kind = "int64", note = "a resource can't fill this struct: what the game does with its values was not followed" },
+    { offset = 0x08, kind = "byte" },
+    { offset = 0x09, kind = "byte" },
+]
+
+[[struct]]
+native = "_FETCH_COMPOUND_SLOT_DATA"
+parameter = "outData"
+fields = [
+    { offset = 0x00, kind = "int64" },
+    { offset = 0x08, kind = "byte" },
+    { offset = 0x09, kind = "byte" },
+]
+
+[[struct]]
+native = "_GET_LOCK_CODE_INFO"
+parameter = "outData"
+fields = [
+    { offset = 0x08, kind = "int" },
+    { offset = 0x0C, kind = "int", name = "digit1" },
+    { offset = 0x10, kind = "int", name = "digit2" },
+    { offset = 0x14, kind = "int", name = "digit3" },
+    { offset = 0x18, kind = "int", name = "digit4" },
+    { offset = 0x1C, kind = "int", name = "digit5" },
+    { offset = 0x20, kind = "int", name = "digit6" },
+    { offset = 0x24, kind = "int", name = "digit7" },
+    { offset = 0x28, kind = "int", name = "digit8" },
+    { offset = 0x2C, kind = "int", name = "digitCount", note = "how many of the numbers before it are set" },
+]
+
+[[struct]]
+native = "_GET_PLAYER_PERSCHAR_DIRT_INFO_FOR_ZONE"
+parameter = "outData"
+fields = [
+    { offset = 0x00, kind = "int64" },
+    { offset = 0x08, kind = "float" },
+    { offset = 0x0C, kind = "int" },
+]
+
+[[struct]]
+native = "_GET_SCRIPT_AREA_INFO"
+parameter = "outInfo"
+fields = [
+    { offset = 0x00, kind = "vector3", name = "coords" },
+    { offset = 0x10, kind = "int" },
+    { offset = 0x14, kind = "int" },
+    { offset = 0x18, kind = "int" },
+    { offset = 0x1C, kind = "int" },
+    { offset = 0x20, kind = "int" },
+    { offset = 0x24, kind = "int" },
+    { offset = 0x28, kind = "byte" },
+]
+
+[[struct]]
+native = "_GET_ENTITY_MOST_RECENT_OWNER_DATA"
+parameter = "outData"
+fields = [
+    { offset = 0x08, kind = "entity", name = "owner" },
+    { offset = 0x18, kind = "byte" },
+    { offset = 0x1C, kind = "int", note = "0 to 63" },
+    { offset = 0x20, kind = "int" },
+    { offset = 0x24, kind = "int" },
+    { offset = 0x28, kind = "int" },
+    { offset = 0x30, kind = "int", name = "minutes", note = "minutes since" },
+]
+
+[[struct]]
+native = "_SET_ENTITY_OWNER"
+parameter = "owner"
+fields = [
+    { offset = 0x08, kind = "entity", name = "owner", note = "none: nothing happens" },
+    { offset = 0x18, kind = "byte", note = "0: the game's own choice" },
+    { offset = 0x1C, kind = "byte", note = "only the lowest six bits" },
+    { offset = 0x20, kind = "int", note = "0: the game's own choice" },
+    { offset = 0x24, kind = "int" },
+    { offset = 0x28, kind = "int", note = "0: the game's own choice" },
+    { offset = 0x30, kind = "int", name = "minutes", note = "0: the game's own choice" },
+]
+
+[[struct]]
+native = "_SYNC_GET_DATA_BY_HASH"
+parameter = "outData"
+fields = [
+    { offset = 0x00, kind = "entity", name = "entity" },
+    { offset = 0x10, kind = "int64", note = "always 0" },
+    { offset = 0x18, kind = "byte" },
+]
+
+[[struct]]
+native = "_SYNC_GET_DATA_AS_PLACEMENT"
+parameter = "outData"
+fields = [
+    { offset = 0x00, kind = "vector3" },
+    { offset = 0x10, kind = "vector3", name = "coords" },
+    { offset = 0x20, kind = "int" },
+    { offset = 0x24, kind = "hash", note = "which of the property's places this is" },
+    { offset = 0x28, kind = "int" },
+    { offset = 0x2C, kind = "int" },
+    { offset = 0x30, kind = "int" },
+]
+
+[[struct]]
+native = "_SYNC_GET_REGISTERED_ENTITY_BY_KEY"
+parameter = "key"
+fields = [
+    { offset = 0x00, kind = "int64", name = "key", note = "as _LOAD_GUID_ASSET returns it" },
+]
+
+[[struct]]
+native = "_TRY_GET_LOCATION_TYPE_DATA"
+parameter = "outData"
+fields = [
+    { offset = 0x00, kind = "int" },
+    { offset = 0x08, kind = "int64" },
+]
+
+[[struct]]
+native = "_TRY_GET_LOCATION_ASSET"
+parameter = "outAsset"
+fields = [
+    { offset = 0x00, kind = "int64", name = "assetKey" },
+    { offset = 0x08, kind = "int" },
+    { offset = 0x0C, kind = "int" },
+    { offset = 0x10, kind = "int" },
+    { offset = 0x14, kind = "int" },
+    { offset = 0x20, kind = "vector3" },
+    { offset = 0x30, kind = "int" },
+    { offset = 0x34, kind = "int" },
+    { offset = 0x38, kind = "int" },
+    { offset = 0x3C, kind = "int" },
+]
+
+[[struct]]
+native = "_TRY_GET_DISPLAY_MEDIA_INFO"
+parameter = "outInfo"
+fields = [
+    { offset = 0x00, kind = "pointer", note = "a text the game makes" },
+    { offset = 0x08, kind = "pointer", note = "a text the game makes" },
+    { offset = 0x10, kind = "pointer", note = "made by the game" },
+    { offset = 0x18, kind = "hash", name = "media" },
+    { offset = 0x1C, kind = "float" },
+]
+
+[[struct]]
+native = "_TRY_GET_DISPLAY_MEDIA_TAGS"
+parameter = "outTags"
+fields = [
+    { offset = 0x00, kind = "pointer", note = "a text the game makes" },
+    { offset = 0x08, kind = "pointer", note = "a text the game makes" },
+    { offset = 0x10, kind = "pointer", note = "made by the game" },
+]
+
+[[struct]]
+native = "_GET_SCRIPT_AREA_SPAWN_POINT"
+parameter = "outData"
+fields = [
+    { offset = 0x00, kind = "int" },
+    { offset = 0x04, kind = "int", name = "kinds", note = "the first 32 bits of the point's mask of kinds" },
+    { offset = 0x10, kind = "vector3", name = "coords" },
+    { offset = 0x20, kind = "float", note = "kept beside the place" },
+    { offset = 0x30, kind = "pointer", note = "a script array the game makes" },
+    { offset = 0x38, kind = "pointer", note = "a script array the game makes" },
+    { offset = 0x40, kind = "entity", name = "scenarioPoint" },
+    { offset = 0x50, kind = "vector3" },
+    { offset = 0x60, kind = "vector3" },
+    { offset = 0x70, kind = "vector3" },
+    { offset = 0x80, kind = "vector3" },
+    { offset = 0x90, kind = "float" },
+    { offset = 0xA0, kind = "int" },
+    { offset = 0xB0, kind = "vector3" },
+    { offset = 0xC0, kind = "vector3" },
+    { offset = 0xD0, kind = "float" },
+    { offset = 0xE0, kind = "int" },
+    { offset = 0xE4, kind = "int" },
+    { offset = 0xE8, kind = "int" },
+    { offset = 0xEC, kind = "int" },
+    { offset = 0xF0, kind = "int" },
+    { offset = 0xF4, kind = "int", note = "the second 32 bits of the mask" },
+    { offset = 0xF8, kind = "int" },
+    { offset = 0xFC, kind = "int" },
+]
+
+[[struct]]
+native = "_CALCULATE_OBJECT_PATH"
+parameter = "pathParams"
+fields = [
+    { offset = 0x08, kind = "byte" },
+    { offset = 0x0C, kind = "int" },
+    { offset = 0x10, kind = "entity" },
+    { offset = 0x28, kind = "vector3" },
+    { offset = 0x38, kind = "float" },
+    { offset = 0x3C, kind = "entity" },
+    { offset = 0x4C, kind = "float" },
+    { offset = 0x50, kind = "float" },
+    { offset = 0x54, kind = "float" },
+    { offset = 0x58, kind = "vector3" },
+]
+
+[[struct]]
+native = "_INSERT_INCIDENT_LOCATION"
+parameter = "data"
+fields = [
+    { offset = 0x00, kind = "vector3", name = "coords", note = "the incident's locations are told apart by it" },
+]
+
+[[struct]]
+native = "_SET_EXTRA_ITEM_FOR_CARRIABLE"
+parameter = "item"
+fields = [
+    { offset = 0x00, kind = "int64", note = "0: the entity's own; a resource can't fill this struct: what the game does with its values was not followed" },
+    { offset = 0x08, kind = "int" },
+    { offset = 0x10, kind = "int" },
+    { offset = 0x14, kind = "int" },
+    { offset = 0x18, kind = "int" },
+    { offset = 0x1C, kind = "int" },
+    { offset = 0x20, kind = "int" },
+    { offset = 0x24, kind = "int" },
+]
+
+[[struct]]
+native = "_SET_EXTRA_ITEM_FOR_ENTITY"
+parameter = "item"
+fields = [
+    { offset = 0x00, kind = "int64", note = "0: the entity's own; a resource can't fill this struct: what the game does with its values was not followed" },
+    { offset = 0x08, kind = "int" },
+    { offset = 0x10, kind = "int" },
+    { offset = 0x14, kind = "int" },
+    { offset = 0x18, kind = "int" },
+    { offset = 0x1C, kind = "int" },
+    { offset = 0x20, kind = "int" },
+    { offset = 0x24, kind = "int" },
+    { offset = 0x28, kind = "int", note = "left alone when 0" },
+    { offset = 0x2C, kind = "int", name = "flags" },
+]
+
+[[struct]]
+native = "_ADD_SCRIPT_AREA_SETTINGS"
+parameter = "settings"
+fields = [
+    { offset = 0x00, kind = "int64", note = "a resource can't fill this struct: what the game does with its values was not followed" },
+    { offset = 0x08, kind = "int64" },
+    { offset = 0x10, kind = "byte" },
+    { offset = 0x11, kind = "byte" },
+    { offset = 0x13, kind = "byte" },
+    { offset = 0x14, kind = "byte" },
+    { offset = 0x18, kind = "float" },
+    { offset = 0x1C, kind = "int" },
+    { offset = 0x20, kind = "int" },
+    { offset = 0x30, kind = "int64" },
+    { offset = 0x38, kind = "int64" },
+]
+
+[[struct]]
+native = "_OVERRIDE_CURRENT_GAME_MODE_DATA"
+parameter = "data"
+fields = [
+    { offset = 0x00, kind = "hash", note = "a known mode's: nothing happens; a resource can't fill this struct: what the game does with its values was not followed" },
+    { offset = 0x04, kind = "int" },
+    { offset = 0x08, kind = "int" },
+    { offset = 0x0C, kind = "int" },
+    { offset = 0x10, kind = "int" },
+]
+
+[[struct]]
+native = "_GET_ELEMENTS_OF_OUTFIT"
+parameter = "outElements"
+fields = [
+    { offset = 0x00, kind = "pointer", note = "a script array the game makes" },
+    { offset = 0x08, kind = "int" },
+    { offset = 0x0C, kind = "int" },
+    { offset = 0x10, kind = "int" },
+    { offset = 0x14, kind = "int" },
+]
+
+[[struct]]
+native = "_SC_INBOX_RETRIEVE_MESSAGE_AT_INDEX"
+parameter = "outMessage"
+fields = [
+    { offset = 0x00, kind = "entity", name = "messageId", note = "16 bytes, not an entity" },
+    { offset = 0x10, kind = "pointer", note = "a text the game makes" },
+    { offset = 0x18, kind = "pointer", note = "a text the game makes" },
+    { offset = 0x20, kind = "pointer", note = "a text the game makes" },
+    { offset = 0x28, kind = "pointer", note = "a text the game makes" },
+    { offset = 0x30, kind = "pointer" },
+    { offset = 0x38, kind = "pointer" },
+    { offset = 0x40, kind = "int" },
+    { offset = 0x44, kind = "int" },
+    { offset = 0x48, kind = "pointer" },
+    { offset = 0x50, kind = "int" },
+    { offset = 0x54, kind = "int" },
+    { offset = 0x58, kind = "int" },
+    { offset = 0x5C, kind = "int" },
+    { offset = 0x60, kind = "int" },
+    { offset = 0x64, kind = "int" },
+    { offset = 0x68, kind = "int64" },
+    { offset = 0x70, kind = "int" },
+    { offset = 0x74, kind = "int" },
+    { offset = 0x78, kind = "int" },
+    { offset = 0x7C, kind = "int" },
+    { offset = 0x80, kind = "int" },
+    { offset = 0x84, kind = "byte" },
+]
+
+[[struct]]
+native = "_GET_CHARGE_REPORT_FOR_PED"
+parameter = "outReport"
+fields = [
+    { offset = 0x08, kind = "int64" },
+    { offset = 0x18, kind = "vector3", name = "coords" },
+    { offset = 0x28, kind = "int" },
+    { offset = 0x2C, kind = "int" },
+    { offset = 0x30, kind = "int" },
+    { offset = 0x34, kind = "int" },
+    { offset = 0x38, kind = "int" },
+    { offset = 0x3C, kind = "int" },
+    { offset = 0x40, kind = "int" },
+    { offset = 0x44, kind = "int" },
+    { offset = 0x48, kind = "int" },
+    { offset = 0x4C, kind = "int" },
+    { offset = 0x50, kind = "int" },
+    { offset = 0x54, kind = "int" },
+    { offset = 0x58, kind = "int" },
+    { offset = 0x5C, kind = "int" },
+    { offset = 0x60, kind = "int" },
+    { offset = 0x64, kind = "int" },
+    { offset = 0x68, kind = "int" },
+    { offset = 0x6C, kind = "int" },
+    { offset = 0x70, kind = "int" },
+    { offset = 0x74, kind = "int" },
+    { offset = 0x78, kind = "int" },
+    { offset = 0x7C, kind = "int" },
+    { offset = 0x80, kind = "int" },
+    { offset = 0x84, kind = "int" },
+    { offset = 0x88, kind = "int" },
+    { offset = 0x8C, kind = "int" },
+    { offset = 0x97, kind = "byte" },
+    { offset = 0x98, kind = "byte" },
+    { offset = 0x99, kind = "byte" },
+    { offset = 0x9A, kind = "byte" },
 ]
