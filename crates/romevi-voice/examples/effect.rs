@@ -90,7 +90,7 @@ fn effect(arguments: &[String]) -> Result<VoiceEffect, Box<dyn Error>> {
 fn through(mut sound: Vec<f32>, effect: &VoiceEffect) -> Vec<f32> {
     let mut chains = Chains::new(1);
     sound.resize(sound.len().next_multiple_of(FRAME_SAMPLES), 0.0);
-    for frame in sound.chunks_exact_mut(FRAME_SAMPLES) {
+    for frame in sound.as_chunks_mut::<FRAME_SAMPLES>().0 {
         chains.speak(SPEAKER, Some(effect), frame);
     }
     while let Some(tail) = chains.tail(SPEAKER, STOPPED_AFTER) {
