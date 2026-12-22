@@ -148,8 +148,9 @@ fn blocks() -> OcclusionMap {
     for (number, layer) in tile.layers.iter_mut().enumerate() {
         for y in 0..COLUMNS {
             for x in 0..COLUMNS {
-                let inside =
-                    x % BLOCK < HOUSE && y % BLOCK < HOUSE && (x / BLOCK + y / BLOCK) % 2 == 0;
+                let inside = x % BLOCK < HOUSE
+                    && y % BLOCK < HOUSE
+                    && (x / BLOCK + y / BLOCK).is_multiple_of(2);
                 if !inside {
                     continue;
                 }

@@ -205,3 +205,17 @@ fn a_carry_is_told_while_the_game_shows_both_players() {
     assert!(left.players_left && !left.is_empty());
     assert_eq!(scope.carries(VIEWER, &all), Some(carries(&[(1, 2)])));
 }
+
+#[test]
+fn nothing_is_to_tell_of_a_view_until_a_look_a_sit_or_a_carry_was_decided() {
+    let mut scope = Scope::default();
+    let entered = scope.shows(VIEWER, players(&[2]), BTreeSet::new());
+    assert!(!scope.may_tell(&entered));
+    scope.note(&looks(&[2]));
+    assert!(!scope.may_tell(&entered), "players' looks come another way");
+    // A sit decided while 2 was not shown: the view that shows them has something to tell.
+    scope.note(&sits(&[(2, Some(BENCH))]));
+    assert!(scope.may_tell(&entered));
+    let same = scope.shows(VIEWER, players(&[2]), BTreeSet::new());
+    assert!(!scope.may_tell(&same), "nothing came or went");
+}

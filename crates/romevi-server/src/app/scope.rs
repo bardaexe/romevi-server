@@ -40,16 +40,21 @@ impl Hub {
     }
 
     /// `viewer`'s view showed `players` and `entities`: the looks of the vehicles that came
-    /// into it, where its new players sit and the carries it shows now are sent to its game. Called with the viewer's lock let go.
+    /// into it, where its new players sit and the carries it shows now are sent to its game.
+    /// Called with the viewer's lock let go.
     pub(crate) fn scope_view(
         &self,
         viewer: PlayerId,
         (players, entities): (BTreeSet<PlayerId>, BTreeSet<EntityId>),
     ) {
-        let entered = self.scope().shows(viewer, players, entities);
-        if entered.is_empty() {
-            return;
-        }
+        let entered = {
+            let mut scope = self.scope();
+            let entered = scope.shows(viewer, players, entities);
+            if !scope.may_tell(&entered) {
+                return;
+            }
+            entered
+        };
         self.world(|world| {
             let looks = &world.vehicle_looks;
             let look = |id| looks.get(id).map(|look| (look.preset, look.parts.clone()));
@@ -93,6 +98,9 @@ impl Hub {
             .map(|streams| streams.keys().copied().collect())
             .unwrap_or_default();
         let mut scope = self.scope();
+        for order in &everyone {
+            scope.note(order);
+        }
         let mut each: Vec<(PlayerId, Order)> = orders
             .into_iter()
             .filter_map(|(id, order)| Some((id, scope.scoped(id, order)?)))

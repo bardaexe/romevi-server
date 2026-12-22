@@ -23,6 +23,9 @@ use romevi_session::{Order, PlayerId};
 #[derive(Debug, Default)]
 pub(crate) struct Scope {
     games: BTreeMap<PlayerId, Given>,
+    /// Whether a vehicle's look, a sit or a carry was ever decided on this server: until then
+    /// nothing can have to be told of what comes into a view.
+    decided: bool,
 }
 
 /// One game's part.
@@ -55,6 +58,21 @@ impl Entered {
 }
 
 impl Scope {
+    /// `order` was decided for every game. Called before the order is cut for any of them, so a
+    /// view that did not yet show its subject then sees that there is something to tell.
+    pub(crate) fn note(&mut self, order: &Order) {
+        self.decided |= matches!(
+            order,
+            Order::VehicleLooks(_) | Order::Sits(_) | Order::Carries(_)
+        );
+    }
+
+    /// Whether a game may have to be told something of a view where this `entered` (or left):
+    /// what it is told is read from the world, under its lock.
+    pub(crate) fn may_tell(&self, entered: &Entered) -> bool {
+        self.decided && !entered.is_empty()
+    }
+
     /// `viewer`'s view shows `players` and `entities` now: what came into it.
     pub(crate) fn shows(
         &mut self,

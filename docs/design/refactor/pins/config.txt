@@ -39,6 +39,46 @@ Settings {
             "200",
         ),
         (
+            "visibility",
+            "on",
+        ),
+        (
+            "visibility_lookahead_ms",
+            "750",
+        ),
+        (
+            "visibility_margin",
+            "3",
+        ),
+        (
+            "visibility_hold_ms",
+            "1500",
+        ),
+        (
+            "visibility_near",
+            "10",
+        ),
+        (
+            "visibility_rays",
+            "600",
+        ),
+        (
+            "hit_cover",
+            "log",
+        ),
+        (
+            "occlusion_map",
+            "occlusion.rvo",
+        ),
+        (
+            "occlusion_published",
+            "on",
+        ),
+        (
+            "visibility_cache_mb",
+            "64",
+        ),
+        (
             "population_crowd",
             "1",
         ),
@@ -495,6 +535,7 @@ Settings {
             "off",
         ),
     ],
+    occluders: [],
 }
 listen: 127.0.0.1:46060
 listen warning: None
