@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The console's `money`, which players allowed `command.money` may run too.
-use super::Store;
 use crate::app::Hub;
 use crate::world::money::{Balances, Cause, Change, MAX, Purse, Refusal, account_key, dollars};
 
@@ -44,14 +43,14 @@ pub(crate) fn command(shared: &Hub, args: &[&str], by: &str) -> Result<String, S
                 dollars(balances.bank)
             ))
         }
-        [purse, action, amount] => change(store, (key, start), &who, (purse, action, amount), by),
+        [purse, action, amount] => change(shared, (key, start), &who, (purse, action, amount), by),
         _ => Err(USAGE.to_owned()),
     }
 }
 
 /// `money <player> cash|bank set|add|remove <amount>`: the change made, or why not.
 fn change(
-    store: &Store,
+    shared: &Hub,
     (key, start): (&str, Balances),
     who: &str,
     (purse, action, amount): (&str, &str, &str),
@@ -72,7 +71,8 @@ fn change(
         _ => return Err(USAGE.to_owned()),
     };
     let what = purse.name();
-    match store.change(key, Some(start), change, Cause::Console) {
+    let store = shared.money();
+    match shared.change_money(key, Some(start), change, Cause::Console) {
         Ok((old, new)) => {
             info!(
                 "money",

@@ -20,10 +20,12 @@ mod tests;
 
 pub use crate::radio::Station;
 pub use bodies::{
-    Animation, Appearances, Armour, Become, BlastRefused, Cause, Claim, Damage, Explosion, Fire,
-    FlightRecord, GiveWeapon, InteriorSet, LookPreview, Looks, PassThrough, Pickup, Projectile,
-    Proposal, Refused, Relationships, Seat, SeatOrder, Spawn, SpawnHeld, SpawnTaken, Spawned,
-    StreetAnswer, Streets, Teleport, VehicleLooks, WeaponAttachments,
+    ATTRIBUTES, Animation, Appearances, Armour, AttributeRanks, Become, BlastRefused, Carries,
+    Cause, Claim, Damage, Explosion, Fire, FlightRecord, GiveWeapon, InteriorSet, LookPreview,
+    Looks, MAX_ATTRIBUTE_RANK, MapPart, Money, PassThrough, PhoneModels, Pickup, Projectile,
+    Proposal, Refused, Relationships, SceneryHide, Seat, SeatOrder, Sits, Spawn, SpawnHeld,
+    SpawnTaken, Spawned, Spectate, StreetAnswer, Streets, Teleport, VehicleLooks,
+    WeaponAttachments,
 };
 pub use marks::{BlipDrop, BlipMove, BlipPut, MarkerDrop, MarkerPut, MarksClear};
 pub use names::*;
@@ -122,4 +124,30 @@ pub enum Order {
     WeaponAttachments(WeaponAttachments),
     /// Whether a resource holds this player's spawn (protocol 24): when it changes.
     SpawnHeld(SpawnHeld),
+    /// The player's character attribute ranks the server keeps (protocol 27): at a join, after
+    /// each spawn and skin, and when a resource changes one.
+    AttributeRanks(AttributeRanks),
+    /// Who carries whom (protocol 27): when the push stream opens and when it changes.
+    Carries(Carries),
+    /// A resource made the player a spectator, moved their feed, or let them go (protocol 27).
+    Spectate(Spectate),
+    /// Where players sit (protocol 27): all of them when the push stream opens, one player's
+    /// when their sit starts or ends.
+    Sits(Sits),
+    /// The server's cash and bank for this player (protocol 27), which the game shows as its
+    /// own money: when the push stream opens and whenever one of them changes, also after a
+    /// change the game reported, made or refused.
+    Money(Money),
+    /// The phone each player takes out (protocol 27): every player's when the game says what
+    /// its phone can do, one player's when it changes or the player leaves.
+    PhoneModels(PhoneModels),
+    /// A map part of the game's own world is shown, hidden or given back (protocol 27): when a
+    /// resource changes it, when its last holder stops, and each held one when the player spawns.
+    MapPart(MapPart),
+    /// One of the game's own scenery objects is hidden or given back (protocol 27): when a
+    /// resource changes it, when its last holder stops, and each hidden one when the player
+    /// spawns.
+    SceneryHide(SceneryHide),
+    /// Take a photo of the game's frame and send it back (protocol 27, [`crate::photo`]).
+    Photo(crate::photo::Ask),
 }

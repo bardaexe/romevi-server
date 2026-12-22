@@ -1,8 +1,10 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! A game's control stream: `JOIN` or `RESUME` first, then its requests. The seat it holds is a
+//! A game's control stream: `JOIN` (perhaps held by the resources first) or `RESUME` first,
+//! then its requests. The seat it holds is a
 //! [`Member`] until the stream ends.
+mod held;
 mod join;
 mod requests;
 mod resume;
@@ -87,7 +89,7 @@ impl Hub {
         let taken = if hello.split_whitespace().next() == Some("RESUME") {
             self.resume(hello)
         } else {
-            self.join(hello)
+            self.join_over(&mut wire, hello)
         };
         let (member, token) = match taken {
             Ok(taken) => taken,

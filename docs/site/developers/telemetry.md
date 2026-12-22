@@ -2,7 +2,7 @@
 title: Telemetry
 description: What players' games record and send to ROME VI, how your resources show up in it, and what a server can and cannot do about it.
 audience: developers
-order: 30
+order: 31
 section: Going further
 ---
 

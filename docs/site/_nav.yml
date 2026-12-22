@@ -12,6 +12,7 @@
         - owners/index.md
         - owners/install.md
         - owners/docker.md
+        - owners/pterodactyl.md
     - title: Configuration
       pages:
         - owners/server-cfg.md
@@ -55,10 +56,12 @@
     - title: The shared world
       pages:
         - developers/players.md
+        - developers/joining.md
         - developers/emotes-and-item-animations.md
         - developers/characters.md
         - developers/money.md
         - developers/player-data.md
+        - developers/entity-data.md
         - developers/player-profiles.md
         - developers/fights.md
         - developers/vehicles.md
@@ -80,6 +83,7 @@
       pages:
         - developers/example-game-mode.md
         - developers/debugging.md
+        - developers/ai-dev-server.md
         - developers/security.md
         - developers/discord-presence.md
         - developers/telemetry.md

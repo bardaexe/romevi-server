@@ -171,6 +171,7 @@ has every argument and result.
 | `GetConvar(name, default)`, `GetConvarInt(name, default)` | [`Server.GetSetting(name, default?)`](ref:function/Server.GetSetting) | The result has the default's type: a number default gives a number. |
 | `GetCurrentResourceName()` | [`Resource.Name`](ref:property/Resource.Name) | A property. Also in an in-game function. |
 | `LoadResourceFile(GetCurrentResourceName(), path)` | [`Resource.LoadFile(path)`](ref:function/Resource.LoadFile) | This resource's own files only. |
+| `SaveResourceFile(GetCurrentResourceName(), path, text, -1)` | [`Files.Write(name, text)`](ref:function/Files.Write), read back with [`Files.Read(name)`](ref:function/Files.Read) | A folder of files apart from the resource's own; `Resource.LoadFile` never sees them. |
 | `exports('Balance', fn)` | [`Resource.Export('Balance', fn)`](ref:function/Resource.Export) | |
 | `exports.bank:Balance(player)` | [`Resource.Import('bank').Balance(player)`](ref:function/Resource.Import) | A dot, no `self`. List `bank` under `dependencies`. |
 | `AddEventHandler(name, fn)` for a resource's own event | [`Event.On(name, fn)`](ref:function/Event.On) | The server's events are hooks ([below](#events)). |
@@ -205,6 +206,7 @@ has every argument and result.
 | `TaskLeaveVehicle` on a player's ped | [`player:LeaveVehicle()`](ref:method/Player:LeaveVehicle) | |
 | `GetPlayerRoutingBucket`, `SetPlayerRoutingBucket` | [`player:GetBucket()`](ref:method/Player:GetBucket), [`player:SetBucket(bucket)`](ref:method/Player:SetBucket) | A `Bucket`, or its number. |
 | `SetLocalPlayerAsGhost`, `SetEntityNoCollisionEntity` between players | [`player:SetCollidesWithPlayers(false)`](ref:method/Player:SetCollidesWithPlayers), [`player:SetCollidesWith(other, false)`](ref:method/Player:SetCollidesWith) | Kept by the server and shown in every game; the nine nearest players at a time. Damage is a `Fight` rule. |
+| `NetworkSetInSpectatorMode`, a scripted camera that follows another player | [`player:Spectate(target, look?)`](ref:method/Player:Spectate), [`player:StopSpectating()`](ref:method/Player:StopSpectating) | Kept by the server: the camera follows a player, an entity or sits at a place, the body stays parked, and what the spectator's game is sent follows the camera. |
 | `DoScreenFadeOut`, `DoScreenFadeIn` | [`_INITIATE_SCREEN_FADE_OUT`](ref:native/_INITIATE_SCREEN_FADE_OUT) and [`_REVOKE_SCREEN_FADE_OUT`](ref:native/_REVOKE_SCREEN_FADE_OUT) in an in-game function | A request with an owner of your choosing; revoke it with the same owner. |
 
 ### Commands and keys
@@ -326,8 +328,12 @@ and turning each saved look into a skin: a model and a list of pieces.
 Time and weather are each bucket's, kept by the server and sent to its players' games:
 [`bucket:SetWeather('CLEAR')`](ref:method/Bucket:SetWeather),
 [`bucket:SetTime(hour, minute)`](ref:method/Bucket:SetTime),
-[`bucket:SetTimeFrozen(frozen)`](ref:method/Bucket:SetTimeFrozen). A resource that synced the
-weather and the time to every game becomes those three calls. A bucket nobody is in closes after
+[`bucket:SetTimeFrozen(frozen)`](ref:method/Bucket:SetTimeFrozen), and
+[`bucket:SetTimeSpeed(speed)`](ref:method/Bucket:SetTimeSpeed) for a script that set how long a
+game minute lasts. A resource that synced the weather and the time to every game becomes those
+calls on `Bucket.Get(0)`, the main world, which the server's owner allows with
+[`set resources_set_weather_time on`](ref:setting/resources_set_weather_time) (without it, the
+main world keeps the server's clock and weather, and the calls raise). A bucket nobody is in closes after
 a while, and its entities are deleted; [`Bucket.OnClosed`](ref:hook/Bucket.OnClosed) says when.
 See [Routing buckets](routing-buckets.md).
 
