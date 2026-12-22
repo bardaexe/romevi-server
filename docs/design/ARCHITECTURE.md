@@ -21,6 +21,7 @@ here run on every pull request (`.github/workflows/checks.yml`) and locally with
 | Crate | One job | May use (workspace crates) |
 |---|---|---|
 | `romevi-abi` | The runtime's contract with the client DLL | none |
+| `romevi-guard-api` | The interface to the separate anti-cheat: its records, pipe messages and C functions, and the stub in its place | none |
 | `romevi-quic` | QUIC transport, and (with its `server` feature) the sealed tunnel of an owner's relay | none |
 | `romevi-relay` | The relay an owner hosts (`romevi-relay` program): the players' port, the link to its game server, the flow table; the link's server side and the secret, which the server uses | `romevi-quic` |
 | `romevi-session` | The protocol as plain types and codecs. No sockets, no threads, no statics | none |
@@ -35,7 +36,7 @@ here run on every pull request (`.github/workflows/checks.yml`) and locally with
 | `romevi-script-loader` | Loads the Lua DLL | `romevi-session` |
 | `romevi-script-plugin` | The Lua DLL | `romevi-script`, `romevi-session`, `romevi-natives` |
 | `romevi-client` | The in-game framework | abi, game, prompts, natives, session, link, nui, script-loader, voice |
-| `romevi-server` | The dedicated server | natives, session, link, quic, relay, script, voice |
+| `romevi-server` | The dedicated server | natives, session, link, quic, relay, script, voice, guard-api |
 | `romevi-api` | The reference | server, script, session, natives |
 
 The release workflows of this repo and of the runtime repo build by crate name and output path:
@@ -85,6 +86,7 @@ src/
   identity/           who may join and act: auth, tickets, tokens, launcher, moderation,
                       permissions, arrivals.rs (players connecting while resources hold
                       them: pure, the cap and the clock given)
+  guard/              what the server says while it runs without the anti-cheat
   portal/             the license lease, the server list, profile calls, the published
                       occlusion map (`occlusion.rs`; `app/occlusion.rs` loads a map at start)
   update/             newer server builds: the portal's newest, checked, staged in

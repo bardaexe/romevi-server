@@ -48,6 +48,8 @@ ROME VI portal; the reference is generated from the code into `docs/api`.
 - `crates/romevi-api`: the developer reference (`docs/api`), generated from the code.
 - `crates/romevi-nui`: the program that runs resources' pages beside the game (`romevi-nui.exe`).
 - `crates/romevi-voice`: proximity voice.
+- `crates/romevi-guard-api`: the interface to the anti-cheat, which is a separate program and not
+  in this repository. A server built from here runs without it, and says so at start.
 - `resources/`: your Lua 5.4 resources (not tracked by git). Each has a `manifest.lua`; a broken
   one is reported and left out, never stopping the server.
 - [Hosting](docs/HOSTING.md): configuration, persistence, modes and deployment.
@@ -107,7 +109,7 @@ Some paths are under other licenses, listed in the root `LICENSE`:
 - the key-prompt code (`crates/romevi-prompts/` and the files that hook it into the game) is
   free software under the GNU General Public License 3.0 or later, with the additional terms
   in `ADDITIONAL-TERMS.md`;
-- the examples, the script API definitions, `crates/romevi-abi/`, `docs/api/` and the editor
+- the examples, the script API definitions, `crates/romevi-abi/`, `crates/romevi-guard-api/`, `docs/api/` and the editor
   extension are under the MIT License, so you can copy from them freely;
 - the native table and the native pages are under CC BY 4.0.
 
