@@ -1,7 +1,7 @@
 -- Copyright (c) 2026 ROME VI and the ROME VI contributors.
 -- SPDX-License-Identifier: MIT
 
--- PauseMenu (3.43): the game's own entries in its pause (Esc) menu, the few a resource may hide or
+-- PauseMenu (3.45): the game's own entries in its pause (Esc) menu, the few a resource may hide or
 -- give other words, and what a player's game can do of all this. The server keeps the changes
 -- (`P.ui`) and gives them back when the resource stops.
 local api, P = ...

@@ -1944,7 +1944,7 @@ server's `world/sight`). Boxes are the owner's (`occluder` in server.cfg) and th
 
 ### 3.43 `PausePage`
 
-A page of sections and rows in the game's own pause (Esc) menu. **New (protocol 48).**
+A page of sections and rows in the game's own pause (Esc) menu. **New (protocol 35).**
 
 ```lua
 local page = PausePage.Create({ title = 'Garage', sections = {
@@ -1982,7 +1982,7 @@ end)
 
 ### 3.44 `PauseEntry`
 
-An entry in the pause menu with one to six pages, a tab each. **New (protocol 48).**
+An entry in the pause menu with one to six pages, a tab each. **New (protocol 35).**
 
 - `PauseEntry.Create({ label, pages, enabled, visibleTo, inSettings })`: the entry, or `false` and
   `'limit'` (four are shown to everyone already) or `'invalid'` (a label that starts with
@@ -1995,7 +1995,7 @@ An entry in the pause menu with one to six pages, a tab each. **New (protocol 48
 
 ### 3.45 `PauseMenu`
 
-The game's own entries, the few a player can do without (now `'store'`). **New (protocol 48).**
+The game's own entries, the few a player can do without (now `'store'`). **New (protocol 35).**
 
 - `PauseMenu.SetGameEntry(name, { hidden, label })`: `true`, or `false` and `'protected'` or
   `'unknown'`. `GetGameEntries()`, `GetGameEntry(name)`, `ResetGameEntries()`. The later resource

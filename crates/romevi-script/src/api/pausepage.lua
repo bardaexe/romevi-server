@@ -1,7 +1,7 @@
 -- Copyright (c) 2026 ROME VI and the ROME VI contributors.
 -- SPDX-License-Identifier: MIT
 
--- PausePage (3.41): a page of sections and rows in the game's own pause (Esc) menu. The server
+-- PausePage (3.43): a page of sections and rows in the game's own pause (Esc) menu. The server
 -- keeps the page, each player's own version of a row and the values they set (`P.ui`); a game is
 -- sent only what its player sees, and what it reports is checked against that before a hook runs.
 --

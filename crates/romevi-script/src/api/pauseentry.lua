@@ -1,7 +1,7 @@
 -- Copyright (c) 2026 ROME VI and the ROME VI contributors.
 -- SPDX-License-Identifier: MIT
 
--- PauseEntry (3.42): an entry of a resource in the game's own pause (Esc) menu, which opens its
+-- PauseEntry (3.44): an entry of a resource in the game's own pause (Esc) menu, which opens its
 -- pages (PausePage). The server keeps it and decides who sees it (`P.ui`); where it is shown is
 -- the player's game to say.
 --
