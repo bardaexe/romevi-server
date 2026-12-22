@@ -411,7 +411,9 @@ mod tests {
             }
         );
         assert_eq!(rule.stage(), Stage::Shown);
+        // The limit counts from the join, seen in the first step.
         let mut late = Rule::for_switch(start);
+        assert_eq!(late.step(not_landed, start), Step::Wait);
         assert!(matches!(
             late.step(not_landed, start + JOIN_HOLD_LIMIT),
             Step::ReleaseLate { .. }
