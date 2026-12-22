@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "33",
+  "protocol": "34",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -28,13 +28,13 @@
     "convars": 133,
     "globals": 2,
     "manifest": 12,
-    "members": 731,
+    "members": 735,
     "natives": 6829,
     "page": 4,
     "principals": 7,
     "reasons": 23,
     "settings": 174,
-    "shapes": 68
+    "shapes": 69
   },
   "classes": [
     {
@@ -23556,6 +23556,109 @@
           "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
         },
         {
+          "id": "ref:method/Vehicle:GetCondition",
+          "name": "GetCondition",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its broken parts as the server holds them: doors off, tyres burst, windows gone.",
+          "description": "Each list has the game's part numbers in rising order, and is empty when none is broken. A part\nthat breaks as the car is driven is added within about a second. Empty lists for a vehicle that is\ngone. Dents and scratches are not among them.",
+          "params": [],
+          "returns": [
+            {
+              "type": "VehicleCondition",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say how many tyres of the car you sit in are burst",
+              "lua": "Command.Register('tyres', function(player)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if not vehicle then return end\n    return #vehicle:GetCondition().tyresBurst .. ' tyres burst'\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:SetCondition",
+          "name": "SetCondition",
+          "sides": [
+            "server"
+          ],
+          "summary": "Sets which of its parts are broken, in every player's game.",
+          "description": "Exactly the listed parts are broken; a list left out is empty. When a part that was broken is not\nlisted, the whole car is repaired first, as `Repair` does (the game cannot put one door or window\nback), and then the listed parts break again. A driven car keeps its place and speed. A part the\nmodel does not have changes nothing in the games. Raises for a number that is not a part.",
+          "params": [
+            {
+              "name": "condition",
+              "type": "VehicleCondition",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "destroyed"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Give a car back as damaged as it was stored",
+              "lua": "local stored\n\nCommand.Register('store', function(player)\n    local vehicle = player and player:GetVehicle()\n    if not vehicle then return end\n    stored = { model = vehicle.Model, condition = vehicle:GetCondition() }\n    vehicle:Delete()\nend)\n\nCommand.Register('fetch', function(player)\n    if not player or not stored then return end\n    local vehicle = Vehicle.Create(stored.model, player:GetPosition())\n    vehicle:SetCondition(stored.condition)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:Repair",
+          "name": "Repair",
+          "sides": [
+            "server"
+          ],
+          "summary": "Repairs it in every player's game.",
+          "description": "No part broken, no dents, engine and body health full. A driven car keeps its place and speed. A\nwreck stays a wreck.",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "destroyed"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Repair the car you sit in",
+              "lua": "Command.Register('repair', function(player)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if not vehicle then return end\n    local ok, reason = vehicle:Repair()\n    if not ok then return 'Not repaired: ' .. reason end\n    return 'Repaired'\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
           "id": "ref:method/Vehicle:IsLocked",
           "name": "IsLocked",
           "sides": [
@@ -24351,6 +24454,49 @@
             {
               "title": "Log every plate change",
               "lua": "Vehicle.OnPlateChanged(function(vehicle, plate, previous)\n    print(('Vehicle %d: plate %s (was %s)'):format(vehicle.Id, plate, previous or 'none'))\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:hook/Vehicle.OnConditionChanged",
+          "name": "OnConditionChanged",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "vehicle",
+              "type": "Vehicle",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "condition",
+              "type": "VehicleCondition",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "previous",
+              "type": "VehicleCondition",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": false,
+          "summary": "A vehicle's broken parts changed.",
+          "description": "When a part broke in the game that simulates it, or when a resource changed them (`SetCondition`,\n`Repair`).",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Log every door that comes off",
+              "lua": "Vehicle.OnConditionChanged(function(vehicle, condition, previous)\n    if #condition.doorsOff > #previous.doorsOff then\n        print(('Vehicle %d lost a door'):format(vehicle.Id))\n    end\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
@@ -29418,6 +29564,35 @@
       "since": null,
       "see": [],
       "defined_in": "crates/romevi-script/src/api/streets.api.toml"
+    },
+    {
+      "id": "ref:shape/VehicleCondition",
+      "name": "VehicleCondition",
+      "summary": "A vehicle's broken parts, by the game's numbers. Read, all three lists are there.",
+      "description": "",
+      "fields": [
+        {
+          "name": "doorsOff",
+          "type": "integer[]",
+          "optional": true,
+          "doc": "The doors that are off: 0 to 5."
+        },
+        {
+          "name": "tyresBurst",
+          "type": "integer[]",
+          "optional": true,
+          "doc": "The wheels whose tyre is burst: 0 to 5."
+        },
+        {
+          "name": "windowsGone",
+          "type": "integer[]",
+          "optional": true,
+          "doc": "The windows that are gone: 0 to 11."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
     },
     {
       "id": "ref:shape/VehicleInduction",
