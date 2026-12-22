@@ -41,13 +41,15 @@ pub(crate) struct Timing {
 
 impl<L: Sight> World<L> {
     /// Whether `id` is in the server's world (its seat taken, its game in the world, spawned
-    /// where the server spawns).
+    /// where the server spawns) and no spectator: a spectator's parked body neither sets off
+    /// nor takes explosions and fires.
     fn blast_in_world(&self, id: PlayerId, requires_spawn: bool) -> bool {
-        self.seats.get(&id).is_some_and(|seat| {
-            seat.left.is_none()
-                && seat.loaded == Some(self.world_epoch)
-                && (!requires_spawn || seat.spawned)
-        })
+        !self.spectating(id)
+            && self.seats.get(&id).is_some_and(|seat| {
+                seat.left.is_none()
+                    && seat.loaded == Some(self.world_epoch)
+                    && (!requires_spawn || seat.spawned)
+            })
     }
 
     /// Where `id` is now, when in the world.

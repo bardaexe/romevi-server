@@ -501,7 +501,8 @@ player. Nothing of the spectator's moves with it.
 - **Nothing is put on their game.** While they spectate, their game simulates no shared vehicle,
   ped or object (what it simulated goes to the next nearest player's game, and so does a ped
   their game let go), fills no street with pedestrians and traffic, and has no car it brings in,
-  seat or pickup taken. They neither shoot nor are shot.
+  seat or pickup taken. They neither shoot nor are shot, and explosions and fires neither come
+  from their game nor hurt them.
 - **One resource holds a spectator**: another one is answered [`'not-yours'`](ref:reason/not-yours)
   until the first lets go or stops. A resource that stops lets its spectators go.
 - `Spectate` returns `true`, or `false` and a reason: [`'not-spawned'`](ref:reason/not-spawned),

@@ -8830,9 +8830,9 @@ function Player_methods:GetCarried() end
 ---and entities near it, not near their body. Call it again to move the feed; nothing of theirs
 ---moves with it.
 ---
----While they spectate, nobody is shown their body, they neither shoot nor are shot, and the
----server picks no other game near them for anything: their game simulates no shared vehicle,
----ped or object (what it did goes to the next nearest game), populates no street and has no
+---While they spectate, nobody is shown their body, they neither shoot nor are shot, no explosion
+---or fire their game reports is taken and none hurts them, and the server picks no other game near
+---them for anything: their game simulates no shared vehicle, ped or object (what it did goes to the next nearest game), populates no street and has no
 ---proposal, seat or pickup taken. They leave their vehicle when they start.
 ---
 ---The resource that made them a spectator holds them: another one is refused (`not-yours`) until
