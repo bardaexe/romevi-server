@@ -1,17 +1,31 @@
 ---
-title: Moving to protocol 28
-description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25 and 28, and what stays the same.
+title: Moving to protocol 46
+description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25, 28 and 46, and what stays the same.
 audience: developers
 order: 26
 section: Moving over
 ---
 
-# Moving to protocol 28
+# Moving to protocol 46
 
-This build of ROME VI speaks protocol 28. **Your manifests do not change, and your Lua changes
+This build of ROME VI speaks protocol 46. **Your manifests do not change, and your Lua changes
 only if it uses safe zones, a player's look or a vehicle's look** (see
 [Safe zones are gone](#safe-zones-are-gone), [Looks are now skins](#looks-are-now-skins) and
 [A vehicle's look is now its parts](#a-vehicles-look-is-now-its-parts)).
+
+## What protocol 46 adds
+
+A car's torn-off doors, burst tyres and missing windows, the same in every player's game and set
+by resources (see [Vehicles](vehicles.md#broken-doors-tyres-and-windows)). Nothing renamed;
+nothing you have stops working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`vehicle:GetCondition()`](ref:method/Vehicle:GetCondition), [`vehicle:SetCondition(condition)`](ref:method/Vehicle:SetCondition) | New: the parts that are broken, and a resource's own for every game | Save and restore a car's damage with them |
+| [`vehicle:Repair()`](ref:method/Vehicle:Repair) | New: the whole car repaired in every game | Use it instead of the repair native in one player's game: parts repaired there break again |
+| [`Vehicle.OnConditionChanged`](ref:hook/Vehicle.OnConditionChanged) | New: a part broke or came back | Nothing, unless you want to hear it |
+| The reason `'destroyed'` | New: a wreck is neither broken nor repaired | Handle it where you repair cars |
+| Protocol | 28 | 46. Players need a game build of protocol 46 |
 
 ## What protocol 28 adds
 

@@ -176,6 +176,12 @@ and a resource's word replaces them; a dirt reading within three seconds of a re
 taken. A locked engine is kept off in what the server holds, whatever a game reports, and every
 game stops it again on its copy.
 
+**A vehicle's broken parts are the server's too** (protocol 46): doors off, tyres burst, windows
+gone. The simulating game says what broke, and the server adds it; nothing a game says mends a
+part. A repair is a resource's word and is counted, so a reading that crossed it is let go. Each
+game, the simulating one included, breaks or repairs its live copy where it is: the change never
+hands the simulating game a body to take up, so a moving car is not set back.
+
 ### 3.4 Explosions, projectiles, fire
 
 A game reports that its player's grenade, rocket or destroyed vehicle exploded. The server

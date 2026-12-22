@@ -138,7 +138,10 @@ nothing.
 
 ## What changed in this build
 
-This build speaks **protocol 28**. A vehicle's number plate, its dirt and a locked engine are now
+This build speaks **protocol 46**. A door torn off a car, a burst tyre and a missing window are
+now the same in every player's game, and resources can set and repair them.
+
+Protocol 28 came before it. A vehicle's number plate, its dirt and a locked engine are now
 the same in every player's game, and resources can set them (for keys, car washes and their own
 plates). Protocol 21 adds blips' own names and colours on the map, and players passing through
 each other where a resource says so. Protocol 20, the build before, adds the game
@@ -177,8 +180,8 @@ not held up behind a lost packet; and resources can give players voice ranges an
 ([Voice](../developers/voice.md)). `set voice_radius` works as before and is the range of every
 player a resource gave none.
 
-Players need a game build made for protocol 28: a game of an
-older protocol cannot join this server, and a protocol 28 game cannot join an older server. See
+Players need a game build made for protocol 46: a game of an
+older protocol cannot join this server, and a protocol 46 game cannot join an older server. See
 [Which games can join which servers](#which-games-can-join-which-servers).
 
 New for testing: a **development server** (`set development_mode on`) that runs on your own PC
@@ -196,7 +199,7 @@ Your files keep working:
   `set master_directory`, `sv_description` and the others): see
   [Lines that are gone](server-cfg.md#lines-that-are-gone).
 - Resources need no change: their Lua and their `manifest.lua` work as they are. Their
-  authors find the details in [Moving to protocol 28](../developers/migrating.md).
+  authors find the details in [Moving to protocol 46](../developers/migrating.md).
 - No database needs a reset.
 
 What changed for you is on the console. `server.cfg` and the console now share one list of
@@ -264,7 +267,7 @@ Before you update a server that runs resources you did not write, ask their auth
 versions written for this API. Keep the old server build and its `resources` folder until
 they are ready.
 
-This version's session protocol is 28 (see below): players need this version's game client
+This version's session protocol is 46 (see below): players need this version's game client
 to join, and a server of this version does not talk to older clients, nor this version's
 clients to older servers.
 
@@ -283,8 +286,8 @@ when it goes from Dev to Release.
 ## Which games can join which servers
 
 A game and a server talk only when both speak the same **protocol**: the version of the
-conversation between them. This server build speaks protocol 28, so it needs a game build of
-protocol 28 as well: games of an older protocol cannot join it, nor can this build's games join
+conversation between them. This server build speaks protocol 46, so it needs a game build of
+protocol 46 as well: games of an older protocol cannot join it, nor can this build's games join
 an older server. A game of another protocol, older or newer, is refused when it joins, and the player
 is told the protocol does not match.
 
