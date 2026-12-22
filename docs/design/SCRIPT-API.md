@@ -935,8 +935,8 @@ here works on all four. Players are not entities. Server scripts only.
 | `entity:SetPosition(position)` | `boolean, reason?` | Puts it there in every game. |
 | `entity:GetHeading()` | `number?` | Its heading. |
 | `entity:SetHeading(heading)` | `boolean, reason?` | Turns it; pitch and roll stay. |
-| `entity:GetRotation()` | `Vector3?` | Pitch (`x`), roll (`y`) and heading (`z`), degrees from -180 to 180 (the game's order 2). **New (protocol 43).** |
-| `entity:SetRotation(rotation)` | `boolean, reason?` | Turns it whole in every game; each part brought into -180 to 180. A ped shows its heading only. **New (protocol 43).** |
+| `entity:GetRotation()` | `Vector3?` | Pitch (`x`), roll (`y`) and heading (`z`), degrees from -180 to 180 (the game's order 2). **New (protocol 31).** |
+| `entity:SetRotation(rotation)` | `boolean, reason?` | Turns it whole in every game; each part brought into -180 to 180. A ped shows its heading only. **New (protocol 31).** |
 | `entity:GetVelocity()` | `Vector3?` | Its velocity. |
 | `entity:SetVelocity(velocity)` | `boolean, reason?` | Sets it. |
 | `entity:GetSpeed()` | `number?` | Its speed. |
@@ -1007,9 +1007,9 @@ it.
 | `vehicle:Destroy()` | `boolean` | Wrecks it; it stays in the world as a wreck. |
 | `vehicle:IsDestroyed()` | `boolean` | Whether it is a wreck. |
 | `vehicle:GetOccupant(seat)` | `Player\|Ped\|nil` | Who sits in a seat. |
-| `vehicle:IsDoorOpen(door)` | `boolean` | Whether the server has door `door` (0 to 5) open. **New (protocol 43).** |
-| `vehicle:GetOpenDoors()` | `integer[]` | The open doors, rising. **New (protocol 43).** |
-| `vehicle:SetDoorOpen(door, open)` | `boolean, reason?` | Opens or shuts one door in every game; `destroyed` for a wreck. The driving game takes up that door alone. **New (protocol 43).** |
+| `vehicle:IsDoorOpen(door)` | `boolean` | Whether the server has door `door` (0 to 5) open. **New (protocol 31).** |
+| `vehicle:GetOpenDoors()` | `integer[]` | The open doors, rising. **New (protocol 31).** |
+| `vehicle:SetDoorOpen(door, open)` | `boolean, reason?` | Opens or shuts one door in every game; `destroyed` for a wreck. The driving game takes up that door alone. **New (protocol 31).** |
 | `vehicle:SetParts({ preset, parts })` | `boolean, reason?` | A version of its model and the game's own parts, fitted in every game when it stands still and empty; a part a new list leaves out comes off. A name's `vehiclemod_` / `vehiclepreset_` prefix is dropped. **New.** |
 | `vehicle:GetParts()` | `{ preset, parts }?` | The parts a resource gave it. |
 | `vehicle:ClearParts()` | `boolean` | Forgets the parts; every game takes off the parts it fitted (the version stays). |

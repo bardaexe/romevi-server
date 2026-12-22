@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! What a simulating game takes up of the server's body at a new generation (protocol 43): the
+//! What a simulating game takes up of the server's body at a new generation (protocol 31): the
 //! parts, as bits, and [`Take`], the parts and the doors a view names.
 
 use super::door;
@@ -24,7 +24,7 @@ pub const ENGINE: u8 = 1 << 6;
 pub const ALL: u8 = (1 << 7) - 1;
 
 /// What a simulating game takes up of the server's body when the generation it simulates rises
-/// (protocol 43): all of it when the entity is handed to it, otherwise only what the server
+/// (protocol 31): all of it when the entity is handed to it, otherwise only what the server
 /// changed since the game last reported, so the rest of its own simulation goes on (a car
 /// whose door a resource opens at speed is not set back to where the server last had it).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]

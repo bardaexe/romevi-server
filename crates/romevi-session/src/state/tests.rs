@@ -247,7 +247,7 @@ fn an_entity_at_rest_costs_nothing_and_a_change_only_its_part() {
     assert!(read_entity(&mut Reader::new(&out.0), None).is_err());
 }
 
-/// What a simulating game takes up travels with the generation (protocol 43), and a take the
+/// What a simulating game takes up travels with the generation (protocol 31), and a take the
 /// protocol does not know is not a state.
 #[test]
 fn what_the_simulator_takes_up_travels_with_its_generation() {

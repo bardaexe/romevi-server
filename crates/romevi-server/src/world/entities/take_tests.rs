@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! What a simulating game takes up at a new generation (protocol 43): a resource's change names
+//! What a simulating game takes up at a new generation (protocol 31): a resource's change names
 //! only its own parts, so a moving car is never put back where the server last had it.
 
 use std::time::Instant;

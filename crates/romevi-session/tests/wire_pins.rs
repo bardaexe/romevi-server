@@ -382,7 +382,7 @@ fn car(x: f32) -> PackedEntity {
         body: body([x, 2.0, 3.0], 90.0),
         simulator: 4,
         generation: 2,
-        // A resource turned it and opened its boot: what its simulator takes up (protocol 43).
+        // A resource turned it and opened its boot: what its simulator takes up (protocol 31).
         take: romevi_session::entity::Take {
             parts: romevi_session::entity::take::HEADING,
             doors: 1 << 5,

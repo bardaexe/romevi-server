@@ -19,7 +19,7 @@ const ROTATION_BYTES: usize = 6;
 const VELOCITY_BYTES: usize = 6 + 4;
 /// The bytes of a status: engine, body and flags, two each, and the doors, one.
 const STATUS_BYTES: usize = 7;
-/// The bytes of what a simulating game takes up (protocol 43): its parts and its doors, one each.
+/// The bytes of what a simulating game takes up (protocol 31): its parts and its doors, one each.
 const TAKE_BYTES: usize = 2;
 use crate::entity::{EntityId, PackedBody, PackedEntity};
 use crate::inputs::PackedInputs;

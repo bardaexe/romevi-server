@@ -27,7 +27,7 @@
 //!   fight between its peds). A death stays one.
 //! - **Generations.** Each hand-over, and each change a resource makes to its state, raises the
 //!   generation; a report carrying an older one is dropped. What the simulating game takes up at
-//!   a new generation ([`Take`](romevi_session::entity::Take), protocol 43) is the whole body at
+//!   a new generation ([`Take`](romevi_session::entity::Take), protocol 31) is the whole body at
 //!   a hand-over, and otherwise only the parts resources changed since its last report: a car
 //!   whose door, heading or engine a resource changes drives on where it is.
 //! - **Wrecks.** A vehicle's health and wreck are its simulating game's word, from its reports

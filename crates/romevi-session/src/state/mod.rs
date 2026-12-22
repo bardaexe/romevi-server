@@ -69,7 +69,7 @@ pub mod entity_part {
     /// Engine and body health, the status flags and the doors.
     pub const STATUS: u8 = 1 << 4;
     /// The simulating player, the generation and what the simulating game takes up at it
-    /// ([`crate::entity::Take`], protocol 43).
+    /// ([`crate::entity::Take`], protocol 31).
     pub const CONTROL: u8 = 1 << 5;
     /// What the server decided beside the body: a vehicle's seats, a ped's or an object's
     /// detail ([`crate::entity::Detail`]).
