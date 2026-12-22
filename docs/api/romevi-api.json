@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "30",
+  "protocol": "32",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -22,19 +22,19 @@
     "shape": "A plain table with named fields: ref:shape/CommandOptions"
   },
   "counts": {
-    "aces": 37,
-    "classes": 63,
-    "commands": 40,
-    "convars": 130,
+    "aces": 39,
+    "classes": 64,
+    "commands": 42,
+    "convars": 139,
     "globals": 2,
     "manifest": 12,
-    "members": 709,
+    "members": 731,
     "natives": 6829,
     "page": 4,
     "principals": 7,
     "reasons": 22,
-    "settings": 168,
-    "shapes": 64
+    "settings": 177,
+    "shapes": 66
   },
   "classes": [
     {
@@ -16686,7 +16686,7 @@
             "server"
           ],
           "summary": "Turns one game system or place type on or off in this player's game only.",
-          "description": "`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,\n`emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,\n`police`, `robberies`, `money_hud`, `health_hud`, `stamina`, `rentals`, `trunk_loot`,\n`personal_vehicles`, `combat_roll`, the unlocks such as `unlock_vehicle_liveries`, the prompts such\nas `trunk_prompt`) or a place type\n(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.cfg and over their\nbucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this resource's rule back.\nTheir game is told at once.\n\nA name that is neither is a mistake in the script: the call raises an error that names the\nclosest one. A system the game cannot turn on yet (`robberies`, the place types whose places\nare not open yet) takes the value and changes nothing in the game until it can.\n\nThe rule is this resource's: when another resource sets the same name for this player, the later\ncall wins, and when one takes its rule back or stops, the other's counts again. It keeps while\ntheir game reconnects and goes when they leave or the resource stops.",
+          "description": "`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,\n`emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,\n`police`, `robberies`, `world_events_crimes`, `world_events_encounters`, `world_events_police`,\n`world_events_ambient`, `money_hud`, `health_hud`, `stamina`, `rentals`, `trunk_loot`,\n`personal_vehicles`, `combat_roll`, the unlocks such as `unlock_vehicle_liveries`, the prompts such\nas `trunk_prompt`) or a place type\n(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.cfg and over their\nbucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this resource's rule back.\nTheir game is told at once.\n\nA name that is neither is a mistake in the script: the call raises an error that names the\nclosest one. A system the game cannot turn on yet (`robberies`, the street events' kinds, the place types whose places\nare not open yet) takes the value and changes nothing in the game until it can.\n\nThe rule is this resource's: when another resource sets the same name for this player, the later\ncall wins, and when one takes its rule back or stops, the other's counts again. It keeps while\ntheir game reconnects and goes when they leave or the resource stops.",
           "params": [
             {
               "name": "name",
@@ -26487,6 +26487,726 @@
         }
       ],
       "defined_in": "crates/romevi-script/src/api/world.api.toml"
+    },
+    {
+      "id": "ref:class/WorldEvent",
+      "name": "WorldEvent",
+      "kind": "class",
+      "sides": [
+        "server"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "One of the game's own street events: a mugging, an accident, a stranger with a problem.",
+      "description": "One player's game runs each event, and the server keeps it: who hosts it, the people, vehicles and\nthings it made, and who takes part. An object names one event; what it says is read from the\nserver each time, and once the event is over `IsRunning` is false.\n\nNot yet active: no street event starts on a server yet, whatever `world_events` says. Resources can\nbe written against it already.",
+      "call": null,
+      "operators": [],
+      "properties": [
+        {
+          "id": "ref:property/WorldEvent.Id",
+          "name": "Id",
+          "type": "integer",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its number. Never given to another event while the server runs.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print the number of an event that begins",
+              "lua": "WorldEvent.OnStarted(function(event)\n    print('Event number', event.Id)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/worldevent.api.toml"
+        },
+        {
+          "id": "ref:property/WorldEvent.Name",
+          "name": "Name",
+          "type": "string",
+          "sides": [
+            "server"
+          ],
+          "summary": "The game's own name of it, such as `carcrash`.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print the name of an event that begins",
+              "lua": "WorldEvent.OnStarted(function(event)\n    print('The game calls it', event.Name)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/worldevent.api.toml"
+        },
+        {
+          "id": "ref:property/WorldEvent.Kind",
+          "name": "Kind",
+          "type": "'crimes'|'encounters'|'police'|'robberies'|'activities'",
+          "sides": [
+            "server"
+          ],
+          "summary": "What it is about.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say when a crime happens",
+              "lua": "WorldEvent.OnStarted(function(event)\n    if event.Kind == 'crimes' then print('A crime:', event.Name) end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/worldevent.api.toml"
+        }
+      ],
+      "functions": [
+        {
+          "id": "ref:function/WorldEvent.Is",
+          "name": "Is",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a value is a `WorldEvent`.",
+          "description": "",
+          "params": [
+            {
+              "name": "value",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "Anything."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Tell an event from anything else",
+              "lua": "Command.Register('isevent', function(player)\n    local event = WorldEvent.All()[1]\n    print(WorldEvent.Is(event), WorldEvent.Is('carcrash'))\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/worldevent.api.toml"
+        },
+        {
+          "id": "ref:function/WorldEvent.All",
+          "name": "All",
+          "sides": [
+            "server"
+          ],
+          "summary": "Every running event.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "WorldEvent[]",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "List the running events",
+              "lua": "Command.Register('events', function(player)\n    for _, event in ipairs(WorldEvent.All()) do\n        print(event.Id, event.Name)\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/worldevent.api.toml"
+        },
+        {
+          "id": "ref:function/WorldEvent.Get",
+          "name": "Get",
+          "sides": [
+            "server"
+          ],
+          "summary": "The running event with this id.",
+          "description": "",
+          "params": [
+            {
+              "name": "id",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "WorldEvent?",
+              "doc": "Nil when no such event runs."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Find a running event by its id",
+              "lua": "Command.Register('event', function(player, args)\n    local event = WorldEvent.Get(math.tointeger(tonumber(args[1])) or 0)\n    print(event and event.Name or 'no such event runs')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/worldevent.api.toml"
+        },
+        {
+          "id": "ref:function/WorldEvent.GetNames",
+          "name": "GetNames",
+          "sides": [
+            "server"
+          ],
+          "summary": "Every event the server knows, by the game's own names.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "WorldEventName[]",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "List the events that may run here",
+              "lua": "Command.Register('eventnames', function(player)\n    for _, known in ipairs(WorldEvent.GetNames()) do\n        if known.available then print(known.kind, known.name) end\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/worldevent.api.toml"
+        },
+        {
+          "id": "ref:function/WorldEvent.SetAllowed",
+          "name": "SetAllowed",
+          "sides": [
+            "server"
+          ],
+          "summary": "Your resource's rule for one event: whether it may start.",
+          "description": "`false` keeps the event from starting on this server; `true` or nil takes your resource's rule back.\nIt starts only when no resource keeps it from it. The rule goes when your resource stops, and an\nevent that runs already goes on. A name the server does not know is a mistake in the script: the\ncall raises an error that names the closest one.",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "The game's own name of the event, as `GetNames` lists it: `'carcrash'`."
+            },
+            {
+              "name": "allowed",
+              "type": "boolean",
+              "optional": true,
+              "variadic": false,
+              "doc": "Nil: takes your rule back."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Keep one event off this server",
+              "lua": "if WorldEvent.SetAllowed('vehiclehitsquad', false) then\n    print('No hit squads here')\nend\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/worldevent.api.toml"
+        },
+        {
+          "id": "ref:function/WorldEvent.AddFreeZone",
+          "name": "AddFreeZone",
+          "sides": [
+            "server"
+          ],
+          "summary": "Keeps a sphere of the map free of street events.",
+          "description": "None starts in it, and an event is cancelled when it runs there or one of its people, vehicles or\nthings gets into it. The zone is your resource's own: another resource, and the server's owner, may\nhave one of the same name. Adding a name again moves the zone. It goes when your resource stops.",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "1 to 64 bytes."
+            },
+            {
+              "name": "position",
+              "type": "Vector3|Vector4",
+              "optional": false,
+              "variadic": false,
+              "doc": "Its middle."
+            },
+            {
+              "name": "radius",
+              "type": "number",
+              "optional": false,
+              "variadic": false,
+              "doc": "1 to 10,000 metres."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "No street events around the spawn",
+              "lua": "local spawn = Vector3(-990.0, -2700.0, 20.0)\nWorldEvent.AddFreeZone('spawn', spawn, 150.0)\nprint('No street events within 150 metres of the spawn')\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/worldevent.api.toml"
+        },
+        {
+          "id": "ref:function/WorldEvent.RemoveFreeZone",
+          "name": "RemoveFreeZone",
+          "sides": [
+            "server"
+          ],
+          "summary": "Takes back a zone your resource added.",
+          "description": "",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when your resource has none of that name."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Free the arena of events only during a match",
+              "lua": "Command.Register('matchstart', function(player)\n    WorldEvent.AddFreeZone('arena', Vector3(-990.0, -2700.0, 20.0), 200.0)\nend)\nCommand.Register('matchend', function(player)\n    print('Zone removed:', WorldEvent.RemoveFreeZone('arena'))\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/worldevent.api.toml"
+        }
+      ],
+      "methods": [
+        {
+          "id": "ref:method/WorldEvent:GetHost",
+          "name": "GetHost",
+          "sides": [
+            "server"
+          ],
+          "summary": "The player whose game runs it.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Player?",
+              "doc": "Nil once it is over."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print whose game runs an event",
+              "lua": "WorldEvent.OnStarted(function(event)\n    print(event:GetHost().Name, 'hosts', event.Name)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/worldevent.api.toml"
+        },
+        {
+          "id": "ref:method/WorldEvent:GetBucket",
+          "name": "GetBucket",
+          "sides": [
+            "server"
+          ],
+          "summary": "The routing bucket it runs in.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Bucket?",
+              "doc": "Nil once it is over."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print the routing bucket of an event",
+              "lua": "WorldEvent.OnStarted(function(event)\n    print(event.Name, 'runs in bucket', event:GetBucket().Id)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/worldevent.api.toml"
+        },
+        {
+          "id": "ref:method/WorldEvent:GetPosition",
+          "name": "GetPosition",
+          "sides": [
+            "server"
+          ],
+          "summary": "The middle of its people, vehicles and things; where its host stood until it has any.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Vector3?",
+              "doc": "Nil once it is over."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print where an event begins",
+              "lua": "WorldEvent.OnStarted(function(event)\n    print(event.Name, 'at', event:GetPosition())\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/worldevent.api.toml"
+        },
+        {
+          "id": "ref:method/WorldEvent:GetEntities",
+          "name": "GetEntities",
+          "sides": [
+            "server"
+          ],
+          "summary": "The peds, vehicles and objects it made or took over.",
+          "description": "Empty once it is over: its people and vehicles are the streets' then.",
+          "params": [],
+          "returns": [
+            {
+              "type": "Entity[]",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Count what an event made",
+              "lua": "Command.Register('eventsize', function(player)\n    for _, event in ipairs(WorldEvent.All()) do\n        print(event.Name, #event:GetEntities())\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/worldevent.api.toml"
+        },
+        {
+          "id": "ref:method/WorldEvent:GetPlayers",
+          "name": "GetPlayers",
+          "sides": [
+            "server"
+          ],
+          "summary": "Who has taken part in it.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Player[]",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Pay everyone who took part when an event is over",
+              "lua": "local helpers = {}\nWorldEvent.OnPlayerTookPart(function(event, player)\n    helpers[event.Id] = event:GetPlayers()\nend)\nWorldEvent.OnEnded(function(event, reason)\n    for _, player in ipairs(helpers[event.Id] or {}) do\n        if reason == 'finished' then player:AddCash(100) end\n    end\n    helpers[event.Id] = nil\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/worldevent.api.toml"
+        },
+        {
+          "id": "ref:method/WorldEvent:IsRunning",
+          "name": "IsRunning",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether it still runs.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Look whether an event still runs after a minute",
+              "lua": "WorldEvent.OnStarted(function(event)\n    Thread.Wait(60000)\n    print(event.Name, event:IsRunning() and 'still runs' or 'is over')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/worldevent.api.toml"
+        },
+        {
+          "id": "ref:method/WorldEvent:Cancel",
+          "name": "Cancel",
+          "sides": [
+            "server"
+          ],
+          "summary": "Ends it: its script is told to leave.",
+          "description": "Its people and vehicles join the streets where they are, and its things are removed.",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "End every street event with a command",
+              "lua": "Command.Register('endevents', function(player)\n    for _, event in ipairs(WorldEvent.All()) do event:Cancel() end\nend, { restricted = true })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/worldevent.api.toml"
+        }
+      ],
+      "hooks": [
+        {
+          "id": "ref:hook/WorldEvent.OnStarting",
+          "name": "OnStarting",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "event",
+              "type": "WorldEvent",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": "Whose game runs it."
+            }
+          ],
+          "asks": true,
+          "summary": "A player's game began an event; return `false` to refuse it.",
+          "description": "Nothing of a refused event is shared: nobody but its host can have seen its first moment.",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "No events for a player in a car",
+              "lua": "WorldEvent.OnStarting(function(event, player)\n    if player:GetVehicle() then return false end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/worldevent.api.toml"
+        },
+        {
+          "id": "ref:hook/WorldEvent.OnStarted",
+          "name": "OnStarted",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "event",
+              "type": "WorldEvent",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": false,
+          "summary": "An event runs.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Tell everyone in the game that an event began",
+              "lua": "WorldEvent.OnStarted(function(event)\n    for _, player in ipairs(Player.All()) do\n        player:Notify('Something is going on in the city.')\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/worldevent.api.toml"
+        },
+        {
+          "id": "ref:hook/WorldEvent.OnPlayerTookPart",
+          "name": "OnPlayerTookPart",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "event",
+              "type": "WorldEvent",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "how",
+              "type": "'near'|'hit'|'vehicle'",
+              "optional": false,
+              "variadic": false,
+              "doc": "They came within 15 metres of one of its own, hurt one of its people or were hurt by one, or sat in one of its vehicles."
+            }
+          ],
+          "asks": false,
+          "summary": "A player takes part in an event for the first time.",
+          "description": "The host counts like any other player: running the event alone is not taking part.",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say how a player came into an event",
+              "lua": "WorldEvent.OnPlayerTookPart(function(event, player, how)\n    print(player.Name, 'is in', event.Name, 'by', how)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/worldevent.api.toml"
+        },
+        {
+          "id": "ref:hook/WorldEvent.OnRewarding",
+          "name": "OnRewarding",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "event",
+              "type": "WorldEvent",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "reward",
+              "type": "WorldEventReward",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": true,
+          "summary": "A player is about to gain cash from an event; return `false` to pay nothing.",
+          "description": "Asked for cash the game hands a player who takes part in an event, or did up to 30 seconds after it\nended, within the owner's `world_event_reward_limit`. `Player.OnMoneyChanging` is asked next. To pay\nanother amount, return `false` and give it with `player:AddCash`.",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Events pay half",
+              "lua": "WorldEvent.OnRewarding(function(event, player, reward)\n    player:AddCash(reward.amount // 2)\n    return false\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/worldevent.api.toml"
+        },
+        {
+          "id": "ref:hook/WorldEvent.OnEnded",
+          "name": "OnEnded",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "event",
+              "type": "WorldEvent",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "reason",
+              "type": "'finished'|'cancelled'|'host-left'|'refused'|'zone'",
+              "optional": false,
+              "variadic": false,
+              "doc": "Its script came to its end, a resource, the owner or a rule of the server ended it, its host left, a resource did not let it start, or it ran into a zone kept free of events."
+            }
+          ],
+          "asks": false,
+          "summary": "An event is over.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print why an event ended",
+              "lua": "WorldEvent.OnEnded(function(event, reason)\n    print(event.Name, 'ended:', reason)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/worldevent.api.toml"
+        }
+      ],
+      "since": null,
+      "see": [],
+      "examples": [
+        {
+          "title": "Say in the console which street events begin and end",
+          "lua": "WorldEvent.OnStarted(function(event)\n    print(event.Name, 'begins near', event:GetHost().Name)\nend)\nWorldEvent.OnEnded(function(event, reason)\n    print(event.Name, 'is over:', reason)\nend)\n"
+        }
+      ],
+      "defined_in": "crates/romevi-script/src/api/worldevent.api.toml"
     }
   ],
   "shapes": [
@@ -27536,6 +28256,12 @@
           "type": "'script'|'purchase'|'transfer'|'gain'|'spend'|'console'",
           "optional": false,
           "doc": "Why it changed."
+        },
+        {
+          "name": "event",
+          "type": "WorldEvent?",
+          "optional": false,
+          "doc": "In `Player.OnMoneyChanging`, for cash from one of the game's street events: which one."
         }
       ],
       "since": null,
@@ -28626,6 +29352,58 @@
       "defined_in": "crates/romevi-script/src/api/wardrobe.api.toml"
     },
     {
+      "id": "ref:shape/WorldEventName",
+      "name": "WorldEventName",
+      "summary": "One event `WorldEvent.GetNames` lists.",
+      "description": "",
+      "fields": [
+        {
+          "name": "name",
+          "type": "string",
+          "optional": false,
+          "doc": "The game's own name."
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "optional": false,
+          "doc": "What it is about, as `event.Kind`."
+        },
+        {
+          "name": "available",
+          "type": "boolean",
+          "optional": false,
+          "doc": "Whether it may run on this version of the server."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/worldevent.api.toml"
+    },
+    {
+      "id": "ref:shape/WorldEventReward",
+      "name": "WorldEventReward",
+      "summary": "What `WorldEvent.OnRewarding` hands over.",
+      "description": "",
+      "fields": [
+        {
+          "name": "amount",
+          "type": "integer",
+          "optional": false,
+          "doc": "The dollars about to be paid."
+        },
+        {
+          "name": "total",
+          "type": "integer",
+          "optional": false,
+          "doc": "What the player gained from the event before."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/worldevent.api.toml"
+    },
+    {
       "id": "ref:shape/WorldExplosion",
       "name": "WorldExplosion",
       "summary": "What `World.OnExplosion` hands over.",
@@ -29190,6 +29968,68 @@
       "example": "add_principal identifier.account:3f2a-77 group.admin",
       "see": [
         "ref:principal/group.admin"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:command/add_world_event_free_zone",
+      "name": "add_world_event_free_zone",
+      "aliases": [],
+      "contexts": [
+        "server.cfg",
+        "console",
+        "resource"
+      ],
+      "group": "Settings",
+      "summary": "Keeps a sphere of the map free of the game's street events: none starts in it. Not yet active, as `world_events`.",
+      "description": "A zone of the same name is replaced. The radius is 1 to 10,000 metres, and a server keeps up to 256 zones. On the console it counts until the server restarts.",
+      "usage": "add_world_event_free_zone <name> <x> <y> <z> <radius>",
+      "params": [
+        {
+          "name": "name",
+          "type": "string",
+          "optional": false,
+          "choices": [],
+          "doc": "Your name for the zone"
+        },
+        {
+          "name": "x",
+          "type": "number",
+          "optional": false,
+          "choices": [],
+          "doc": "Its middle"
+        },
+        {
+          "name": "y",
+          "type": "number",
+          "optional": false,
+          "choices": [],
+          "doc": "Its middle"
+        },
+        {
+          "name": "z",
+          "type": "number",
+          "optional": false,
+          "choices": [],
+          "doc": "Its middle"
+        },
+        {
+          "name": "radius",
+          "type": "number",
+          "optional": false,
+          "choices": [],
+          "doc": "Metres, 1 to 10000"
+        }
+      ],
+      "options": [],
+      "ace": "command.add_world_event_free_zone",
+      "status": "active",
+      "default": null,
+      "live": true,
+      "console": null,
+      "example": "add_world_event_free_zone spawn 250.0 -1200.0 8.0 150",
+      "see": [
+        "ref:setting/world_events"
       ],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
@@ -29960,6 +30800,38 @@
       "live": true,
       "console": null,
       "example": "remove_principal identifier.account:3f2a-77 group.admin",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:command/remove_world_event_free_zone",
+      "name": "remove_world_event_free_zone",
+      "aliases": [],
+      "contexts": [
+        "server.cfg",
+        "console",
+        "resource"
+      ],
+      "group": "Settings",
+      "summary": "Takes back a zone `add_world_event_free_zone` added.",
+      "description": "",
+      "usage": "remove_world_event_free_zone <name>",
+      "params": [
+        {
+          "name": "name",
+          "type": "string",
+          "optional": false,
+          "choices": [],
+          "doc": "As it was added"
+        }
+      ],
+      "options": [],
+      "ace": "command.remove_world_event_free_zone",
+      "status": "active",
+      "default": null,
+      "live": true,
+      "console": null,
+      "example": "remove_world_event_free_zone spawn",
       "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
@@ -33589,10 +34461,125 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/world_event_cooldown",
+      "name": "world_event_cooldown",
+      "summary": "How many seconds pass before the same player's game may run another street event. Not yet active, as `world_events`.",
+      "description": "",
+      "type": "whole",
+      "takes": "a whole number from 0 to 3600",
+      "range": {
+        "min": 0.0,
+        "max": 3600.0,
+        "unit": null
+      },
+      "default": "180",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set world_event_cooldown \"180\"",
+      "see": [
+        "ref:setting/world_events"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/world_event_entities",
+      "name": "world_event_entities",
+      "summary": "How many shared people, vehicles and things one street event may hold. Not yet active, as `world_events`.",
+      "description": "",
+      "type": "whole",
+      "takes": "a whole number from 1 to 64",
+      "range": {
+        "min": 1.0,
+        "max": 64.0,
+        "unit": null
+      },
+      "default": "24",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set world_event_entities \"24\"",
+      "see": [
+        "ref:setting/world_events"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/world_event_limit",
+      "name": "world_event_limit",
+      "summary": "How many street events run at once in one routing bucket. 0: none. Not yet active, as `world_events`.",
+      "description": "",
+      "type": "whole",
+      "takes": "a whole number from 0 to 64",
+      "range": {
+        "min": 0.0,
+        "max": 64.0,
+        "unit": null
+      },
+      "default": "8",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set world_event_limit \"8\"",
+      "see": [
+        "ref:setting/world_events"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/world_event_reward_limit",
+      "name": "world_event_reward_limit",
+      "summary": "How much cash one player may gain from one street event. 0: events pay nothing. Not yet active, as `world_events`.",
+      "description": "",
+      "type": "whole",
+      "takes": "a whole number from 0 to 2147483647",
+      "range": {
+        "min": 0.0,
+        "max": 2147483647.0,
+        "unit": null
+      },
+      "default": "10000",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set world_event_reward_limit \"10000\"",
+      "see": [
+        "ref:setting/world_events"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/world_event_spacing",
+      "name": "world_event_spacing",
+      "summary": "How many metres lie between two running street events. Not yet active, as `world_events`.",
+      "description": "",
+      "type": "whole",
+      "takes": "a whole number from 50 to 1000",
+      "range": {
+        "min": 50.0,
+        "max": 1000.0,
+        "unit": null
+      },
+      "default": "200",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set world_event_spacing \"200\"",
+      "see": [
+        "ref:setting/world_events"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/world_events",
       "name": "world_events",
-      "summary": "The game's random street events in every player's game. Off by default. Not yet active.",
-      "description": "",
+      "summary": "The game's own street events (muggings, accidents, strangers with a problem) in the shared world. Off by default. Not yet active: no event starts whatever this says.",
+      "description": "Which kinds there are is set with `world_events_crimes`, `world_events_encounters`, `world_events_police` and `world_events_ambient`.",
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
       "range": null,
@@ -33602,7 +34589,86 @@
       "convar": true,
       "status": "active",
       "example": "set world_events \"on\"",
-      "see": [],
+      "see": [
+        "ref:setting/world_events_crimes",
+        "ref:setting/world_event_limit"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/world_events_ambient",
+      "name": "world_events_ambient",
+      "summary": "What the people and drivers on the streets do by themselves: run across the road, drive recklessly, commit crimes, be chased by police. Not yet active: the game does this whatever this says.",
+      "description": "",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set world_events_ambient \"off\"",
+      "see": [
+        "ref:setting/world_events"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/world_events_crimes",
+      "name": "world_events_crimes",
+      "summary": "Street events that are crimes: muggings, robberies of passers-by, carjackings, gang attacks. Not yet active, as `world_events`.",
+      "description": "A resource can set it for one player or one routing bucket with `SetGameSystem`.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set world_events_crimes \"off\"",
+      "see": [
+        "ref:setting/world_events"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/world_events_encounters",
+      "name": "world_events_encounters",
+      "summary": "Street events with strangers, accidents and oddities. Not yet active, as `world_events`.",
+      "description": "",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set world_events_encounters \"off\"",
+      "see": [
+        "ref:setting/world_events"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/world_events_police",
+      "name": "world_events_police",
+      "summary": "Street events with police in them. They have officers of their own, so they are there with `police off` too. Not yet active, as `world_events`.",
+      "description": "",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set world_events_police \"off\"",
+      "see": [
+        "ref:setting/world_events"
+      ],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
@@ -34674,12 +35740,84 @@
       "setting": "ref:setting/weather_change_seconds"
     },
     {
+      "id": "ref:convar/world_event_cooldown",
+      "name": "world_event_cooldown",
+      "summary": "How many seconds pass before the same player's game may run another street event. Not yet active, as `world_events`.",
+      "type": "whole",
+      "default": "180",
+      "setting": "ref:setting/world_event_cooldown"
+    },
+    {
+      "id": "ref:convar/world_event_entities",
+      "name": "world_event_entities",
+      "summary": "How many shared people, vehicles and things one street event may hold. Not yet active, as `world_events`.",
+      "type": "whole",
+      "default": "24",
+      "setting": "ref:setting/world_event_entities"
+    },
+    {
+      "id": "ref:convar/world_event_limit",
+      "name": "world_event_limit",
+      "summary": "How many street events run at once in one routing bucket. 0: none. Not yet active, as `world_events`.",
+      "type": "whole",
+      "default": "8",
+      "setting": "ref:setting/world_event_limit"
+    },
+    {
+      "id": "ref:convar/world_event_reward_limit",
+      "name": "world_event_reward_limit",
+      "summary": "How much cash one player may gain from one street event. 0: events pay nothing. Not yet active, as `world_events`.",
+      "type": "whole",
+      "default": "10000",
+      "setting": "ref:setting/world_event_reward_limit"
+    },
+    {
+      "id": "ref:convar/world_event_spacing",
+      "name": "world_event_spacing",
+      "summary": "How many metres lie between two running street events. Not yet active, as `world_events`.",
+      "type": "whole",
+      "default": "200",
+      "setting": "ref:setting/world_event_spacing"
+    },
+    {
       "id": "ref:convar/world_events",
       "name": "world_events",
-      "summary": "The game's random street events in every player's game. Off by default. Not yet active.",
+      "summary": "The game's own street events (muggings, accidents, strangers with a problem) in the shared world. Off by default. Not yet active: no event starts whatever this says.",
       "type": "switch",
       "default": "off",
       "setting": "ref:setting/world_events"
+    },
+    {
+      "id": "ref:convar/world_events_ambient",
+      "name": "world_events_ambient",
+      "summary": "What the people and drivers on the streets do by themselves: run across the road, drive recklessly, commit crimes, be chased by police. Not yet active: the game does this whatever this says.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/world_events_ambient"
+    },
+    {
+      "id": "ref:convar/world_events_crimes",
+      "name": "world_events_crimes",
+      "summary": "Street events that are crimes: muggings, robberies of passers-by, carjackings, gang attacks. Not yet active, as `world_events`.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/world_events_crimes"
+    },
+    {
+      "id": "ref:convar/world_events_encounters",
+      "name": "world_events_encounters",
+      "summary": "Street events with strangers, accidents and oddities. Not yet active, as `world_events`.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/world_events_encounters"
+    },
+    {
+      "id": "ref:convar/world_events_police",
+      "name": "world_events_police",
+      "summary": "Street events with police in them. They have officers of their own, so they are there with `police off` too. Not yet active, as `world_events`.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/world_events_police"
     }
   ],
   "manifest": [
@@ -34887,6 +36025,13 @@
       "command": "ref:command/add_principal"
     },
     {
+      "id": "ref:ace/command.add_world_event_free_zone",
+      "object": "command.add_world_event_free_zone",
+      "summary": "Run the console command `add_world_event_free_zone` from a resource's `Command.Run`.",
+      "allowed_by_default": [],
+      "command": "ref:command/add_world_event_free_zone"
+    },
+    {
       "id": "ref:ace/command.admin",
       "object": "command.admin",
       "summary": "Run the console command `admin` from a resource's `Command.Run`.",
@@ -35025,6 +36170,13 @@
       "summary": "Run the console command `remove_principal` from a resource's `Command.Run`.",
       "allowed_by_default": [],
       "command": "ref:command/remove_principal"
+    },
+    {
+      "id": "ref:ace/command.remove_world_event_free_zone",
+      "object": "command.remove_world_event_free_zone",
+      "summary": "Run the console command `remove_world_event_free_zone` from a resource's `Command.Run`.",
+      "allowed_by_default": [],
+      "command": "ref:command/remove_world_event_free_zone"
     },
     {
       "id": "ref:ace/command.resources",
