@@ -96,7 +96,7 @@ match = [
     "tools/vscode/data/api/lua/natives.lua",
 ]
 
-# Pluto 0.14.0 and Soup inside it, vendored unmodified; ROME VI's one patch is applied to a copy
+# Pluto 0.14.0 and Soup inside it, vendored unmodified; ROME VI's patches are applied to copies
 # when building (crates/romevi-pluto/patches/) (crates/romevi-pluto/pluto/LICENSE and
 # its vendor/Soup/LICENCE).
 [[paths]]
