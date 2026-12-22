@@ -122,12 +122,19 @@ See [HTTP](http.md).
 it used more than 16 MiB of memory; keep less in Lua tables
 ```
 
+**Finalizers.** `__gc` is not available: a metatable may have the field, but it is never called. Free
+what you hold when your code is done with it, or in
+[`Resource.OnStopping`](ref:hook/Resource.OnStopping).
+
 **Instructions.** A thread may run 100,000 Lua instructions between two waits: the top level, a
 handler, a command, a timer's call or a thread. A loop that never waits is stopped with:
 
 ```text
 a script ran too long without returning (100,000 Lua instructions); move long work into Thread.Create and Thread.Wait between steps
 ```
+
+A script stopped by the limit does not run its error handler (the second argument of `xpcall`); for
+every other error it runs as always. The same holds in in-game functions.
 
 Split long work into steps and wait between them:
 
