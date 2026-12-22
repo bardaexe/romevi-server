@@ -944,16 +944,37 @@ example = "off"
 see = ["ref:setting/game_hud", "ref:setting/minimap_auto_hide"]
 
 [[setting]]
+name = "death_system"
+summary = "What happens when a player dies. On (the default): they see the game's own death screen and come back to life by themselves after `death_respawn_ms`. Off: neither; a resource does everything, and a dead player stays dead until it spawns them."
+description = "A resource that spawns a dead player first (`player:Spawn`) always wins: the automatic respawn is then dropped. A game mode with respawns of its own turns this off for its players (`bucket:SetGameSystem('death_system', false)`), with no change here. Off, the game's whole HUD is not drawn while a player is dead, as with `wasted_screen` off. Not checked in the game yet."
+example = "off"
+see = ["ref:setting/death_respawn_ms", "ref:setting/death_respawn_points", "ref:method/Bucket:SetGameSystem"]
+
+[[setting]]
+name = "death_respawn_ms"
+summary = "How long a player lies dead before they come back by themselves, in milliseconds: 0 to 600000, 8000 by default. Only with `death_system` on."
+example = "5000"
+see = ["ref:setting/death_system"]
+
+[[setting]]
+name = "death_respawn_points"
+summary = "Where players come back after a death: `x y z` or `x y z heading` (degrees) for each place, separated by commas, at most 256. The nearest to the death counts. Only with `death_system` on."
+description = "Without any, a player comes back where they last stood safely on foot, 25 to 300 metres from where they died, or where they died when there is no such place. An entry that is not a place is left out."
+example = "-990 -2700 20 90, 512 -1840 18.5"
+see = ["ref:setting/death_system"]
+
+[[setting]]
 name = "death_filter"
-summary = "The game's grey death look in every player's game. Off (the default): it is stopped while the player is dead and for 5 seconds after, so a respawn shows the world as it is."
-description = "Which of the game's screen effects make the death look is still being confirmed in the game: a player may see part of it for a moment."
-example = "on"
+summary = "The game's grey death look, a part of the death screen (`death_system`). Off: it is stopped while the player is dead and for 5 seconds after, and the rest of the death screen stays."
+description = "Counts only with `death_system` on. Which of the game's screen effects make the death look is still being confirmed in the game: a player may see part of it for a moment."
+example = "off"
+see = ["ref:setting/death_system"]
 
 [[setting]]
 name = "minimap_auto_hide"
-summary = "The game hides the minimap when the player stands still, if the player's own setting says so. Off (the default): the minimap stays on."
+summary = "Whether the minimap hides when a player stands still is each player's own choice in the game's settings. On (the default): it stays so. Off: your server keeps the minimap on for everyone."
 description = "A player who turned the minimap off in the game's settings keeps it off either way."
-example = "on"
+example = "off"
 see = ["ref:setting/minimap"]
 
 [[setting]]
@@ -1116,8 +1137,8 @@ example = "off"
 
 [[setting]]
 name = "wasted_screen"
-summary = "The game's own Wasted screen in every player's game: its text and its red screen while the player is dead. Off: neither is shown, for a server with its own downed and respawn screens."
-description = "While it is hidden the game's whole HUD phase is skipped, so the minimap, the wheels and the pause menu are not drawn either until the player lives again; the death sound and the camera stay. Not checked in the game yet."
+summary = "The game's own Wasted screen, a part of the death screen (`death_system`): its text and its red screen while the player is dead. Off: neither is shown, and players still come back by themselves."
+description = "Counts only with `death_system` on. While it is hidden the game's whole HUD phase is skipped, so the minimap, the wheels and the pause menu are not drawn either until the player lives again; the death sound and the camera stay. Not checked in the game yet."
 example = "off"
 
 [[setting]]

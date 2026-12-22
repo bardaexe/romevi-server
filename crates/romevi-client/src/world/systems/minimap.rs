@@ -1,7 +1,8 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! `minimap_auto_hide` off (the default) keeps the minimap on when the player stands still: the
+//! `minimap_auto_hide` on (the default) leaves the minimap to the player's own setting in the
+//! game. Off, for a server that wants it so, keeps the minimap on when the player stands still: the
 //! game is told `_SET_SHOW_MINIMAP_OVERRIDE(true)` on the change and again every
 //! [`MINIMAP_EVERY`], since its own scripts may clear it. On again, it is told `false` once. A
 //! player whose own minimap setting is off ([`romevi_game::screens::MINIMAP_OFF`]) is left as

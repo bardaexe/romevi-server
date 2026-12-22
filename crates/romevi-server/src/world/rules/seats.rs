@@ -49,6 +49,7 @@ impl<L> World<L> {
     pub(crate) fn despawned(&mut self, id: PlayerId) {
         if let Some(seat) = self.seats.get_mut(&id) {
             seat.spawned = false;
+            seat.fallen.handled();
             seat.motion.restart();
         }
         if let Some(player) = self.players.get_mut(&id) {

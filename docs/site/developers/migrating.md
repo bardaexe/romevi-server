@@ -25,6 +25,14 @@ Shots and aiming for server scripts. Nothing you have stops working.
 | [`player:IsAiming`](ref:method/Player:IsAiming), [`player:GetAimPosition`](ref:method/Player:GetAimPosition), [`player:GetAimTarget`](ref:method/Player:GetAimTarget), [`Player.OnAimingAt`](ref:hook/Player.OnAimingAt) | New: what a player aims at, as the shared player, ped, vehicle or object | Nothing |
 | Protocol | 36 | 37. Players need a game build of protocol 37 |
 
+### Deaths: the server brings players back
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| A player's death | The server spawns a dead player by itself after 8 seconds ([`death_system`](ref:setting/death_system), on by default). Before, a dead player stayed dead until a resource spawned them | **A game mode with a downed state, or a wait longer than 8 seconds, calls `Bucket.Get(0):SetGameSystem('death_system', false)`** ([Respawning after a death](fights.md#respawning-after-a-death)). One that spawns its dead sooner changes nothing: its spawn comes first |
+| [`death_filter`](ref:setting/death_filter) | On by default: the game's own death look shows. It and `wasted_screen` count only with `death_system` on | Set it off to keep the look away |
+| [`minimap_auto_hide`](ref:setting/minimap_auto_hide) | On by default: hiding the minimap is the player's own choice again | Set it off to keep the minimap on for everyone |
+
 ## What protocol 36 changes
 
 Every game speaks protocol 36 now: players need a game build of protocol 36.

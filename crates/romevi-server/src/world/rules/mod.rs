@@ -19,6 +19,9 @@ mod map_objects;
 mod objects;
 mod ped_looks;
 pub(crate) mod peds;
+mod respawns;
+#[cfg(test)]
+mod respawns_tests;
 mod riders;
 #[cfg(test)]
 mod riders_tests;

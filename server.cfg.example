@@ -202,7 +202,12 @@ set surrender_prompt on
 set hand_over_weapon_prompt on
 set photo_studio_prompt on
 set security_system_prompt on
-# Off: no Wasted text or red screen while the player is dead.
+# On: a dead player sees the game's own death screen and comes back by themselves after
+# death_respawn_ms, at the nearest of death_respawn_points ("x y z heading, x y z heading") or
+# near where they died. Off: a resource does all of it.
+set death_system on
+set death_respawn_ms 8000
+# Off, with death_system on: no Wasted text or red screen while the player is dead.
 set wasted_screen on
 # Off: the cash and bank leave the HUD.
 set money_hud on
@@ -213,10 +218,10 @@ set stamina on
 # Off: the game's own HUD or its minimap leaves the screen whole.
 set game_hud on
 set minimap on
-# On: the game's grey death look stays on screen while the player is dead.
-set death_filter off
-# On: the minimap hides when the player stands still, as the player's own setting says.
-set minimap_auto_hide off
+# Off, with death_system on: no grey death look while the player is dead.
+set death_filter on
+# On: whether the minimap hides when a player stands still is their own choice. Off: always shown.
+set minimap_auto_hide on
 # On: the doors the game's story keeps locked stay locked. Off opens them, but never a door a
 # resource locks.
 set story_door_locks off

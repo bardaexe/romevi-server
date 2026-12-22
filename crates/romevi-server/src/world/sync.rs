@@ -16,6 +16,7 @@ use romevi_session::{Error, Motion, PlayerId, Transform, action};
 use crate::world::decisions::Decisions;
 use crate::world::entities::{self, Happening, Lifetimes};
 use crate::world::fights::Death;
+use crate::world::respawns::Place;
 use crate::world::rules::told;
 use crate::world::sight::pairs::Lens;
 use crate::world::sight::points::Eye;
@@ -195,6 +196,11 @@ impl<L> World<L> {
             seat.idle.update(transform, moment.now);
             if let Some(pose) = transform {
                 seat.model = pose.model();
+                seat.trail.walked(pose);
+                seat.died_at = Some(Place {
+                    position: pose.position(),
+                    heading: pose.heading(),
+                });
                 let invincible = seat.condition & player_flag::INVINCIBLE != 0;
                 death = seat
                     .standing

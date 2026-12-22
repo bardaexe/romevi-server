@@ -288,8 +288,7 @@ fn the_log_line_names_every_switch() {
     // The defaults turn only these off.
     assert!(
         line.ends_with(
-            "systems off: police, robberies, combat_roll, reduced_vehicle_damage, death_filter, \
-             minimap_auto_hide, story_door_locks"
+            "systems off: police, robberies, combat_roll, reduced_vehicle_damage, story_door_locks"
         ),
         "{line}"
     );

@@ -1,7 +1,8 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! `death_filter` off (the default) keeps the game's death look off the screen: while the local
+//! `death_filter` off, or the whole `death_system` off (both are on by default, and the game's
+//! own look shows), keeps the game's death look off the screen: while the local
 //! player is dead, and for [`DEATH_FILTER_TAIL`] after, every frame each running effect of the
 //! death look is stopped ([`romevi_game::effects`]). Which effects those are is still to confirm
 //! in the game; at each death the running effects are logged once, so the table can be put
@@ -17,6 +18,8 @@ use crate::game::{Game, native};
 
 /// The system's name.
 pub(super) const SYSTEM: &str = "death_filter";
+/// The whole of the game's death screen and the server's respawn after it.
+pub(super) const DEATH_SYSTEM: &str = "death_system";
 /// After the player lives again, the look is still stopped this long (the game fades it out).
 pub(super) const DEATH_FILTER_TAIL: Duration = Duration::from_secs(5);
 
@@ -25,6 +28,11 @@ pub(super) const DEATH_FILTER_TAIL: Duration = Duration::from_secs(5);
 pub(super) fn stopping(off: bool, dead: bool, last_dead: Option<Instant>, now: Instant) -> bool {
     off && (dead
         || last_dead.is_some_and(|at| now.saturating_duration_since(at) < DEATH_FILTER_TAIL))
+}
+
+/// Whether the part `system` of the game's death screen shows: `death_system` on, and its own.
+pub(super) fn shows(features: &Features, system: &str) -> bool {
+    features.system(DEATH_SYSTEM) && features.system(system)
 }
 
 struct Death {
@@ -60,7 +68,7 @@ pub(super) fn tick(game: &Game, features: &Features, now: Instant) {
     } else {
         death.logged = false;
     }
-    if !stopping(!features.system(SYSTEM), dead, death.last_dead, now) {
+    if !stopping(!shows(features, SYSTEM), dead, death.last_dead, now) {
         return;
     }
     for effect in effects::running(game.image()) {

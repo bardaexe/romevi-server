@@ -36,7 +36,8 @@ The server keeps each player's armour as it keeps their health: a resource sets 
 [`player:SetArmour`](ref:method/Player:SetArmour), and every hit, explosion and fire the server
 deals **takes the armour first, until it is empty, and the rest comes off the health**. A hit of
 40 on a player with 25 armour leaves them no armour and 15 less health. Armour never kills: at
-zero health the player is dead until a resource spawns them again, and a death takes the armour.
+zero health the player is dead until a spawn, a resource's or [the server's
+own](#respawning-after-a-death), and a death takes the armour.
 
 The game's own share of a blow between armour and health may differ from this rule; on a server
 the server's rule is the one that counts, and the player's game is set to the server's armour
@@ -362,9 +363,15 @@ end)
 
 ## Respawning after a death
 
-A dead player stays dead until a resource spawns them. A handler runs as its own thread, so it
-can wait with [`Thread.Wait`](ref:function/Thread.Wait) and then call
-[`player:Spawn`](ref:method/Player:Spawn):
+By default the server does it. A dead player sees the game's own death screen and comes back by
+themselves 8 seconds later, near where they died or at the nearest of the owner's respawn points
+([`death_system`](ref:setting/death_system), [`death_respawn_ms`](ref:setting/death_respawn_ms),
+[`death_respawn_points`](ref:setting/death_respawn_points)). Health is full again, armour is gone
+as after any death, and weapons and money stay.
+
+**Your resource always wins.** Any [`player:Spawn`](ref:method/Player:Spawn) for a dead player ends
+the server's wait, so nobody is spawned twice: a revive is a spawn where they lie, and a spawn
+elsewhere is a respawn. A handler runs as its own thread, so it can wait first:
 
 ```lua
 Player.OnDied(function(player, death)
@@ -372,6 +379,30 @@ Player.OnDied(function(player, death)
     player:Spawn(Vector4(-990.0, -2700.0, 20.0, 90.0))
 end)
 ```
+
+**A game mode with deaths of its own** (a downed state, a spectator round, a wait longer than the
+server's) says so, and the server leaves the dead alone:
+
+```lua
+-- Everyone in the main world. The rule ends when your resource stops.
+Bucket.Get(0):SetGameSystem('death_system', false)
+```
+
+Set it for the buckets your mode uses, or for one player with
+[`player:SetGameSystem`](ref:method/Player:SetGameSystem). With it off there is no death screen
+either, and a dead player stays dead until you spawn them. **Without this line, a mode that waits
+longer than the server finds its players already back.**
+
+| When a player dies | What the server's respawn does |
+| --- | --- |
+| In a vehicle, in the water or falling | They come back on foot where they last stood safely, 25 to 300 metres away |
+| While carried or fastened | The spawn lets them go, as every spawn does |
+| And loses the connection | The wait goes on, and they come back once their game is in the world again |
+| And leaves | Nothing: the wait ends with the seat |
+| While they spectate | It waits until they no longer do |
+| And your resource takes them out with `player:Despawn` | Nothing: they are yours |
+
+The automatic respawn is **not checked in the game yet**.
 
 A spawn brings the player back with full health. A player who left during the wait is no
 problem: `player:Spawn` then does nothing and returns `false`.

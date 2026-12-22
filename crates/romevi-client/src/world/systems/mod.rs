@@ -26,7 +26,7 @@
 //! - **The game's screens** ([`screens`]): `game_hud` and `minimap` off take the game's HUD movie
 //!   or its minimap off the screen whole, and put them back when on again or once the session
 //!   has ended.
-//! - **The death look** ([`effects`]): `death_filter` off stops the game's death look while the
+//! - **The death look** ([`effects`]): `death_filter` off, or `death_system` off, stops the game's death look while the
 //!   player is dead and shortly after.
 //! - **The minimap kept on** ([`minimap`]): `minimap_auto_hide` off keeps the minimap on when the
 //!   player stands still.

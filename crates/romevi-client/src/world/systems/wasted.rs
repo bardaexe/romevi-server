@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! `wasted_screen` off: no Wasted text and no red screen while the player is dead, for a server
+//! `wasted_screen` off, or the whole `death_system` off: no Wasted text and no red screen while the player is dead, for a server
 //! with its own downed and respawn screens. While the player is dead the game's HUD phase is
 //! skipped ([`romevi_game::wasted_screen`]) and its screen effects are stopped every frame; the
 //! frame they live again, or the switch is on again, or free roam ends, the HUD is drawn as the
@@ -24,12 +24,12 @@ static SAID: AtomicBool = AtomicBool::new(false);
 /// Whether the screen is hidden now: the switch is off and the player is dead. Alive, or on:
 /// the game's own.
 pub(super) fn hides(features: &Features, dead: bool) -> bool {
-    dead && !features.system(SYSTEM)
+    dead && !super::effects::shows(features, SYSTEM)
 }
 
 /// Once a frame in free roam.
 pub(super) fn tick(game: &Game, features: &Features) {
-    if features.system(SYSTEM) {
+    if super::effects::shows(features, SYSTEM) {
         romevi_game::wasted_screen::hide(false);
         return;
     }

@@ -146,8 +146,9 @@ end)
 - The game confirms the spawn with the spawn's one-time token. Only then is the player shown to
   everyone, and resources hear [`Player.OnSpawned`](ref:hook/Player.OnSpawned). A wrong, old or
   reused token is refused.
-- A spawn brings a dead player back, with full health. A dead player stays dead until a resource
-  spawns them (see [Fights and damage](fights.md#respawning-after-a-death)).
+- A spawn brings a dead player back, with full health. The server spawns a dead
+  player by itself after a while, unless your resource does it first or turns that off (see
+  [Fights and damage](fights.md#respawning-after-a-death)).
 - [`player:IsSpawned()`](ref:method/Player:IsSpawned) is true from the game's confirmation until
   the player is taken out. It is false after `player:Despawn()`, while a new spawn is on its way,
   and after their game reconnects. A dead player is still spawned.

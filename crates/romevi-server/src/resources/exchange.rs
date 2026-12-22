@@ -125,9 +125,22 @@ pub(super) fn apply(server: &Hub, host: &mut host::Host) {
     for (player, prepared) in confirmed {
         host.entered(player, &prepared);
     }
+    respawn(server, host);
     host.flush();
     // Everything of this step ran: what failed in it is logged, once.
     host.log_errors();
+}
+
+/// The default death system (`crate::world::respawns`): the players whose wait is over are
+/// spawned, the same way a resource spawns one. After the step's own spawns, which end a wait.
+fn respawn(server: &Hub, host: &mut host::Host) {
+    if !server.world(|world| world.anyone_fallen()) {
+        return;
+    }
+    let rule = server.respawn_rule();
+    for (player, place) in server.world(|world| world.respawns_due(&rule, Instant::now())) {
+        host.spawn(player.get(), place.position, place.heading);
+    }
 }
 
 /// A resource spawned or moved `player`: what they were fastened to lets them go.
