@@ -31,6 +31,8 @@ struct Mailbox {
     local: BTreeSet<(String, String)>,
     /// The session was taken back: the runtime starts over.
     reset: bool,
+    /// What the server was told the resources' code does to this player.
+    effects: super::effects::Said,
 }
 
 static MAILBOX: Mutex<Option<Mailbox>> = Mutex::new(None);
@@ -133,6 +135,17 @@ pub fn deliver(packet: ToClient) {
             );
         }
         mailbox.packets.push_back(packet);
+    });
+}
+
+/// From the game's frame: an in-game function of `resource` runs `native` now. The server is told
+/// what that does to this player, when it is news.
+pub(super) fn ran(resource: &str, native: &romevi_natives::Native) {
+    let now = std::time::Instant::now();
+    with(|mailbox| {
+        if let Some(news) = mailbox.effects.note(resource, native.effects(), now) {
+            push_answer(mailbox, news);
+        }
     });
 }
 

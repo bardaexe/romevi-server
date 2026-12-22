@@ -7,23 +7,24 @@
 //! runs here.
 
 use std::collections::BTreeMap;
-use std::sync::Mutex;
 use std::time::Instant;
 
-use romevi_natives::Native;
 use romevi_natives::effects::Effects;
 use romevi_session::guard::EFFECT_AGAIN;
 use romevi_session::packet::ToServer;
 
 /// What was said of each resource, and since when it counts.
 #[derive(Default)]
-struct Said(BTreeMap<String, (Instant, Effects)>);
-
-static SAID: Mutex<Said> = Mutex::new(Said(BTreeMap::new()));
+pub(super) struct Said(BTreeMap<String, (Instant, Effects)>);
 
 impl Said {
     /// Code of `resource` had `effects` at `now`: the word for the server, when it is news.
-    fn note(&mut self, resource: &str, effects: Effects, now: Instant) -> Option<ToServer> {
+    pub(super) fn note(
+        &mut self,
+        resource: &str,
+        effects: Effects,
+        now: Instant,
+    ) -> Option<ToServer> {
         if effects.is_none() {
             return None;
         }
@@ -43,17 +44,6 @@ impl Said {
             resource: resource.to_owned(),
             effects: all.0,
         })
-    }
-}
-
-/// An in-game function of `resource` runs `native` now.
-pub(super) fn ran(resource: &str, native: &Native) {
-    let news = SAID
-        .lock()
-        .ok()
-        .and_then(|mut said| said.note(resource, native.effects(), Instant::now()));
-    if let Some(news) = news {
-        super::mailbox::said(vec![news], Vec::new());
     }
 }
 

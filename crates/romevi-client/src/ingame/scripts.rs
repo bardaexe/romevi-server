@@ -145,7 +145,7 @@ fn run(resource: &str, hash: u64, args: &[Value]) -> Result<Vec<Value>, String> 
             .map_err(|failure| failure.to_string())?;
         return Err("natives run only from the game's frame".into());
     }
-    crate::ingame::effects::ran(resource, native);
+    crate::ingame::mailbox::ran(resource, native);
     // SAFETY: `IMAGE` is set on this thread only inside `tick`, whose caller promises the
     // scope, and the reference outlives it.
     unsafe { crate::game::natives::execute(&*image, resource, native, args) }
