@@ -408,6 +408,12 @@ Vehicle:Hook('OnPlateChanged', { from = function(ref, plate, previous)
     return vehicle, plate, previous
 end })
 
+Vehicle:Hook('OnFilledUp', { from = function(ref, player, fillUp)
+    local vehicle, who = vehicleOf(ref), api.Player(player)
+    if vehicle == nil or who == nil or type(fillUp) ~= 'table' then return end
+    return vehicle, who, fillUp
+end })
+
 Vehicle:Hook('OnConditionChanged', { from = function(ref, condition, previous)
     local vehicle = vehicleOf(ref)
     if vehicle == nil or type(condition) ~= 'table' then return end

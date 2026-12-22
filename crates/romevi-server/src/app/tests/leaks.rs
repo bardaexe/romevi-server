@@ -93,6 +93,7 @@ pub(crate) fn reveals(order: &Order) -> Reveal {
         Order::Animation(animation) => Ids(vec![animation.player]),
         Order::BlastRefused(refused) => Ids(vec![refused.id]),
         Order::Proposal(proposal) => Ids(vec![u64::from(proposal.entity)]),
+        Order::Tank(tank) => Ids(vec![u64::from(tank.entity)]),
         Order::Seat(seat) => Ids(vec![u64::from(seat.entity)]),
         Order::SeatOrder(order) => Ids(vec![u64::from(order.entity)]),
         Order::Pickup(pickup) => Ids(vec![u64::from(pickup.entity)]),

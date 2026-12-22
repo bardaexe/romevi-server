@@ -4,6 +4,7 @@
 //! The requests of a control stream whose seat it holds.
 use crate::world::budgets::for_resources;
 use crate::world::fights::Claim;
+use crate::world::money::{Balances, FillUp};
 use crate::world::vehicles::Pending;
 use crate::{
     app::{Hub, Lobby, Requester},
@@ -243,6 +244,7 @@ impl Hub {
             | ToServer::Radio { .. }
             | ToServer::Plate { .. }
             | ToServer::Condition { .. }
+            | ToServer::FilledUp { .. }
             | ToServer::Dirt { .. }) => self.vehicle_packet(member, packet),
             ToServer::Leave { entity } => self.decide(|world| world.left_vehicle(member, entity)),
             packet @ (ToServer::Sit { .. } | ToServer::Aim { .. }) => {
@@ -252,11 +254,7 @@ impl Hub {
                 self.ped_packet(member, packet)
             }
             ToServer::Take { entity } => self.take_pickup(member, entity),
-            ToServer::Lost { entity } => {
-                let now = self.moment().now;
-                let check = self.sync_rules().entities.place;
-                self.decide(|world| world.lost_entity(member, entity, now, check))
-            }
+            ToServer::Lost { entity } => self.lost_packet(member, entity),
             ToServer::Street { entities } => self.propose_street(member, &entities),
             ToServer::Appearance { entities } => {
                 self.decide(|world| world.street_appearance(member, &entities))
@@ -354,6 +352,13 @@ impl Hub {
         }
     }
 
+    /// A shared entity's copy is gone from the game that simulates it.
+    fn lost_packet(&self, member: &Requester, entity: u32) -> Result<(), Error> {
+        let now = self.moment().now;
+        let check = self.sync_rules().entities.place;
+        self.decide(|world| world.lost_entity(member, entity, now, check))
+    }
+
     /// A game's packet about a vehicle: a proposal or a seat request, put to the resources, then
     /// settled; or what it says of a car (its radio, plate, broken parts or dirt).
     fn vehicle_packet(&self, member: &Requester, packet: ToServer) -> Result<(), Error> {
@@ -407,6 +412,25 @@ impl Hub {
                 self.decide(|world| world.read_plate(member, (entity, &plate)))
             }
             broken @ ToServer::Condition { .. } => self.broken_parts(member, broken),
+            ToServer::FilledUp {
+                entity,
+                from,
+                to,
+                cash,
+                bank,
+            } => {
+                let price = Balances { cash, bank };
+                self.filled_up(
+                    member,
+                    FillUp {
+                        vehicle: entity,
+                        from,
+                        to,
+                        price,
+                    },
+                );
+                Ok(())
+            }
             ToServer::Dirt { entity, dirt } => {
                 let now = self.moment().now;
                 self.decide(|world| world.read_dirt(member, (entity, dirt), now))

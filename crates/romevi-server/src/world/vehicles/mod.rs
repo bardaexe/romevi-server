@@ -27,7 +27,8 @@
 //! generation}`, `romevi:vehicleDestroyed` `{vehicle}`, `romevi:vehiclePlateChanged`
 //! `{vehicle, plate, previous}` (`previous` null the first time) and
 //! `romevi:vehicleConditionChanged` `{vehicle, condition, previous}` (each `{doorsOff,
-//! tyresBurst, windowsGone}`, lists of part numbers).
+//! tyresBurst, windowsGone}`, lists of part numbers), and `romevi:vehicleFilledUp`
+//! `{vehicle, from, to, cost}` (its source the player who filled it up).
 //!
 //! Here: what a game asks that the resources are asked about first ([`Pending`]) and the events
 //! named above (`events`); the `World` methods are `world::rules::vehicles`, and what the registry did
@@ -48,4 +49,5 @@ pub(crate) const REMOVED: &str = "romevi:entityRemoved";
 pub(crate) const SIMULATOR: &str = "romevi:entitySimulatorChanged";
 pub(crate) const DESTROYED: &str = "romevi:vehicleDestroyed";
 pub(crate) const PLATE_CHANGED: &str = "romevi:vehiclePlateChanged";
+pub(crate) const FILLED_UP: &str = "romevi:vehicleFilledUp";
 pub(crate) const CONDITION_CHANGED: &str = "romevi:vehicleConditionChanged";

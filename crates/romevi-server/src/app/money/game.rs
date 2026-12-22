@@ -97,6 +97,7 @@ impl Hub {
                 account: key.to_owned(),
                 change,
                 cause,
+                fill_up: None,
             });
         }
     }

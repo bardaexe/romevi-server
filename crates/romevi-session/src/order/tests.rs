@@ -685,6 +685,14 @@ fn samples() -> Vec<(Order, Event)> {
             Order::Condition(Condition { flags: 3 }),
             old(CONDITION, vec![json!({"flags": 3u8})]),
         ),
+        // New in protocol 39: no event carried it before; the sample's event is its fields.
+        (
+            Order::Tank(Tank {
+                entity: 7,
+                level: 0.25,
+            }),
+            old(TANK, vec![json!({"entity": 7u32, "level": 0.25})]),
+        ),
         // New in protocol 29: no event carried it before; the sample's event is its fields. The
         // key above 2^53 keeps all 64 bits.
         (

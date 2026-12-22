@@ -67,6 +67,7 @@ mod shown;
 mod state;
 mod state_game;
 mod state_plate;
+pub(crate) mod tank;
 mod tick;
 mod track;
 mod turn;

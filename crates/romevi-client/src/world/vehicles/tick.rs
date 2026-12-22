@@ -45,6 +45,7 @@ pub(crate) fn tick(
     if let Ok(vehicles) = VEHICLES.lock() {
         publish(&vehicles);
     }
+    super::tank::tick(game, shown);
 }
 
 /// The frame's work of [`tick`], in its steps.

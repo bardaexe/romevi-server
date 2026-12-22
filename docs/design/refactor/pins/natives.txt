@@ -312,6 +312,7 @@ src/world/vehicles/state_game.rs::fireproof: SET_DISABLE_VEHICLE_ENGINE_FIRES/2 
 src/world/vehicles/state_game.rs::dirt: GET_VEHICLE_DIRT_LEVEL/1
 src/world/vehicles/state_game.rs::set_dirt: SET_VEHICLE_DIRT_LEVEL/2
 src/world/vehicles/state_game.rs::wash: WASH_DECALS_FROM_VEHICLE/2
+src/world/vehicles/tank.rs::tick: _SET_PETROL_LEVEL_FRACTION/2
 src/world/vehicles/tick.rs::simulate_or_follow: SET_ENTITY_AS_MISSION_ENTITY/3 SET_ENTITY_INVINCIBLE/2
 src/world/vehicles/tick.rs::seat_riders: SET_PED_INTO_VEHICLE/3
 src/world/vehicles/tick.rs::seat_answered: TASK_LEAVE_VEHICLE/7 CLEAR_PED_TASKS/3

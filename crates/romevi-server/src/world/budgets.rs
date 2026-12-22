@@ -79,6 +79,8 @@ pub(crate) fn of(packet: &ToServer) -> Option<Budget> {
         ToServer::Plate { .. } | ToServer::Condition { .. } | ToServer::Dirt { .. } => {
             budget("vehicle.state", 40.0, 400.0)
         }
+        // A pump takes seconds to fill a tank.
+        ToServer::FilledUp { .. } => budget("vehicle.filled", 1.0, 10.0),
         // Asked again while a ped that rides has no seat.
         ToServer::RideSeat { .. } => budget("ped.ride", 10.0, 80.0),
         // A blast in a shop breaks everything on its shelves.

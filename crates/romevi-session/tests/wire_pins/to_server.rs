@@ -84,6 +84,13 @@ pub(crate) fn to_server() -> Vec<ToServer> {
             windows: 0x801,
             repairs: 3,
         },
+        ToServer::FilledUp {
+            entity: 1_048_577,
+            from: 0.25,
+            to: 1.0,
+            cash: 40,
+            bank: 0,
+        },
         ToServer::TaskEnded {
             entity: 1_048_578,
             number: 3,

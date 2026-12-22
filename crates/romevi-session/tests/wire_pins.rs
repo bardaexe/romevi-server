@@ -112,6 +112,7 @@ fn to_server_name(packet: &ToServer) -> &'static str {
         ToServer::Dirt { .. } => "dirt",
         ToServer::Plate { .. } => "plate",
         ToServer::Condition { .. } => "condition",
+        ToServer::FilledUp { .. } => "filled_up",
         ToServer::TaskEnded { .. } => "task_ended",
         ToServer::RideSeat { .. } => "ride_seat",
         ToServer::Take { .. } => "take",

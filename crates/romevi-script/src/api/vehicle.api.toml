@@ -434,6 +434,30 @@ args = [
   { name = "previous", type = "VehicleCondition" },
 ]
 
+[[class.hook]]
+name = "OnFilledUp"
+summary = "A player filled a vehicle up at one of the game's gas stations."
+description = """
+After it was paid: the price is the game's own, and `Player.OnMoneyChanging` was asked first, with
+the cause `purchase`. A refused payment fills nothing: the tank goes back to what it held, and this
+hook is not heard. It is free, with a cost of 0, for a player without a portal account and on a
+server that keeps no money."""
+asks = false
+args = [
+  { name = "vehicle", type = "Vehicle" },
+  { name = "player", type = "Player" },
+  { name = "fillUp", type = "VehicleFillUp" },
+]
+
+[[shape]]
+name = "VehicleFillUp"
+summary = "A fill-up: the tank before and after, and what it cost."
+fields = [
+  { name = "from", type = "number", doc = "How full the tank was: 0 is empty, 1 is full." },
+  { name = "to", type = "number", doc = "How full it is now." },
+  { name = "cost", type = "integer", doc = "What the player paid, in whole dollars, cash and bank together." },
+]
+
 [[shape]]
 name = "VehicleCondition"
 summary = "A vehicle's broken parts, by the game's numbers. Read, all three lists are there."

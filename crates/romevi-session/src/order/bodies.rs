@@ -487,6 +487,14 @@ pub struct Condition {
     pub flags: u8,
 }
 
+/// How much shared vehicle `entity`'s tank holds from now on (protocol 39), 0.0 empty to 1.0
+/// full.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Tank {
+    pub entity: u32,
+    pub level: f32,
+}
+
 /// The most replacements of the game's textures a server keeps.
 pub const MAX_TEXTURE_REPLACEMENTS: usize = 4096;
 /// The longest name of a streamed texture (the stem of its `.dds` file, at most the asset name's

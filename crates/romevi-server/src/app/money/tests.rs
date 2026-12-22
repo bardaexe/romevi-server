@@ -521,6 +521,7 @@ fn proposal(change: Change, cause: Cause) -> Proposal {
         account: "acc1".into(),
         change,
         cause,
+        fill_up: None,
     }
 }
 

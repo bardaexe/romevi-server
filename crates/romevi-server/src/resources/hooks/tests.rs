@@ -44,6 +44,7 @@ fn each_entity_event_is_read_into_the_notice_of_its_hook() {
             json!({}),
             "Vehicle.OnConditionChanged",
         ),
+        ("romevi:vehicleFilledUp", json!({}), "Vehicle.OnFilledUp"),
         ("romevi:pedDamaged", json!({}), "Ped.OnDamaged"),
         ("romevi:pedDied", json!({}), "Ped.OnDied"),
         ("romevi:pedTaskEnded", json!({}), "Ped.OnTaskEnded"),

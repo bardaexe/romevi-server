@@ -8,6 +8,9 @@ mod condition;
 #[cfg(test)]
 mod condition_tests;
 mod emergency;
+mod fill_up;
+#[cfg(test)]
+mod fill_up_tests;
 mod proposals;
 mod radio;
 mod resources;

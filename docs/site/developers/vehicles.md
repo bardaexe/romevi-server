@@ -244,8 +244,23 @@ tank, down to empty. How fast is the server owner's
 game that simulates a vehicle uses its fuel. The level is not shared: when another player's game
 takes a vehicle over, it goes on from the level its own copy has.
 
-The game's gas stations fill no tank on a server yet, so a resource does it, with the game's own
-call in the game that simulates the vehicle:
+**At the game's gas stations** (the owner's [`gas_stations`](ref:setting/gas_stations), on by
+default) a player fills the car up as in the game, at the game's own price. The server takes the
+money: [`Player.OnMoneyChanging`](ref:hook/Player.OnMoneyChanging) is asked first, with the cause
+`'purchase'`. When a resource refuses it, or the player has less than it costs, nothing is paid and
+the tank goes back to what it held. It costs nothing on a server that keeps no money and for a
+player without a portal account. [`Vehicle.OnFilledUp`](ref:hook/Vehicle.OnFilledUp) hears each
+one that went through:
+
+```lua
+Vehicle.OnFilledUp(function(vehicle, player, fillUp)
+    -- from and to: 0 is an empty tank, 1 a full one. cost: whole dollars.
+    print(('%s filled up from %.2f to %.2f for $%d'):format(player.Name, fillUp.from, fillUp.to, fillUp.cost))
+end)
+```
+
+**A resource can fill a tank itself**, with the game's own call in the game that simulates the
+vehicle. That costs nothing and `OnFilledUp` does not hear it:
 
 ```lua
 Command.Register('refuel', function(player)
@@ -253,15 +268,37 @@ Command.Register('refuel', function(player)
     local vehicle = player:GetVehicle()
     local simulator = vehicle and vehicle:GetSimulator()
     if simulator then
-        -- 0.0 is an empty tank, 1.0 a full one.
         simulator.Native.Vehicle._SET_PETROL_LEVEL_FRACTION(vehicle, 1.0)
     end
 end)
 ```
 
-A resource with a fuel system of its own keeps its number on the vehicle
-([data on entities](entity-data.md)), and its server sets `vehicle_fuel_use 0` so the game's tank
-does not empty beside it. None of this is checked in the game yet.
+`_SET_MIN_PETROL_LEVEL_FRACTION` keeps a tank from falling below a level, and
+`_GET_VEHICLE_PETROL_CAPACITY_AND_LEVEL` reads it, both in that game too. What a car does with an
+empty tank is not checked in the game yet, nor is anything else in this section.
+
+### A fuel system of your own
+
+Set `vehicle_fuel_use 0`, so the game's tank does not empty beside yours, and turn `gas_stations`
+off when your resource has pumps of its own. Keep the level in the vehicle's
+[entity data](entity-data.md), so every resource reads the same number and a HUD hears each change
+with [`Entity.OnDataChanged`](ref:hook/Entity.OnDataChanged). The resource's own timer burns it
+while the engine runs:
+
+```lua
+-- Litres a second at a standstill with the engine on, and more for each metre a second.
+local IDLE_BURN, BURN_PER_SPEED = 0.01, 0.002
+
+Timer.Every(1000, function()
+    for _, vehicle in ipairs(Vehicle.All()) do
+        local level = vehicle:GetData('fuel')
+        if level and vehicle:IsEngineOn() then
+            level = math.max(0, level - IDLE_BURN - BURN_PER_SPEED * (vehicle:GetSpeed() or 0))
+            vehicle:SetData('fuel', level)
+        end
+    end
+end)
+```
 
 ## Seats
 
@@ -734,38 +771,6 @@ higher one off.
 
 Parts, their removal and the upgrades are built on the server and in the game client, unit-tested,
 and **not tried in the game yet**; the names a preset or a part goes by depend on the game.
-
-## Fuel
-
-The server has no fuel of its own: fuel is a number a resource keeps, and how fast a car burns
-it is that resource's choice. Keep the level in the vehicle's [entity data](entity-data.md), so
-every resource reads the same number and a HUD hears each change with
-[`Entity.OnDataChanged`](ref:hook/Entity.OnDataChanged). The resource's own timer burns it while
-the engine runs.
-
-```lua
--- Litres a second at a standstill with the engine on, and more for each metre a second.
-local IDLE_BURN, BURN_PER_SPEED = 0.01, 0.002
-
-Timer.Every(1000, function()
-    for _, vehicle in ipairs(Vehicle.All()) do
-        local level = vehicle:GetData('fuel')
-        if level and vehicle:IsEngineOn() then
-            level = math.max(0, level - IDLE_BURN - BURN_PER_SPEED * (vehicle:GetSpeed() or 0))
-            vehicle:SetData('fuel', level)
-        end
-    end
-end)
-```
-
-The game has a tank of its own, which a resource can set in the game that simulates the car if
-it wants the game's gauge and leaks to agree with its number:
-`VEHICLE._SET_PETROL_LEVEL_FRACTION(vehicle, fraction)`,
-`VEHICLE._SET_MIN_PETROL_LEVEL_FRACTION(vehicle, fraction)` and
-`VEHICLE._GET_VEHICLE_PETROL_CAPACITY_AND_LEVEL(vehicle, capacity, level)`; the tank's health is
-`GET_VEHICLE_PETROL_TANK_HEALTH` and `SET_VEHICLE_PETROL_TANK_HEALTH`. Whether the game burns its
-own tank by itself, and what a car does with an empty one, is not known yet: none of these is
-tried in the game.
 
 ## Handling
 

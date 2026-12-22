@@ -422,6 +422,7 @@ fn a_handler_may_refuse_a_change_the_game_made() {
             account: "acc1".into(),
             change,
             cause,
+            fill_up: None,
         };
         let answer = host.money_asked(&proposal);
         turn(host);
@@ -557,6 +558,7 @@ fn a_handler_that_returns_true_agrees_and_silence_does_not() {
             account: "acc1".into(),
             change: Change::Add(Purse::Cash, amount),
             cause: Cause::Gain,
+            fill_up: None,
         };
         let answer = host.money_asked(&proposal);
         (answer.refused, answer.agreed)
@@ -626,6 +628,7 @@ fn with_money_off_nothing_is_read_changed_or_heard_and_the_balances_stay() {
         account: "acc1".into(),
         change: Change::Add(Purse::Cash, 40),
         cause: Cause::Gain,
+        fill_up: None,
     });
     turn(&mut host);
     assert!(seen(&mut host).is_empty());

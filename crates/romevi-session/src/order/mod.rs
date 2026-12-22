@@ -32,7 +32,7 @@ pub use bodies::{
     GiveWeapon, InteriorSet, LookPreview, Looks, MAX_ATTRIBUTE_RANK, MapObjects, MapPart, Money,
     PassThrough, PedLooks, PhoneModels, Pickup, Projectile, Proposal, Refused, Relationships,
     SceneryHide, Seat, SeatOrder, Sits, Spawn, SpawnHeld, SpawnTaken, Spawned, Spectate,
-    StreetAnswer, Streets, Teleport, TextureReplacement, TextureReplacements, VehicleLooks,
+    StreetAnswer, Streets, Tank, Teleport, TextureReplacement, TextureReplacements, VehicleLooks,
     WeaponAttachments,
 };
 pub use bodies::{MAX_TEXTURE_NAME, MAX_TEXTURE_REPLACEMENTS};
@@ -165,6 +165,9 @@ pub enum Order {
     /// Whether this player is invincible and frozen, as resources set it (protocol 28): when it
     /// changes, and when the push stream opens while either is on.
     Condition(Condition),
+    /// A shared vehicle's tank holds this much again (protocol 39): the server refused the
+    /// fill-up this game reported.
+    Tank(Tank),
     /// Which of the game's textures show a streamed one instead (protocol 29): the whole map,
     /// when the push stream opens and when it changes.
     TextureReplacements(TextureReplacements),
