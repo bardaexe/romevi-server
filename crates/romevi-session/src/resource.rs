@@ -15,8 +15,9 @@ pub use requests::{
 
 /// The most bytes an event's arguments may take, as JSON.
 pub const MAX_PAYLOAD: usize = 4096;
-/// The most events the server queues for one player; a full queue drops its oldest.
-pub const MAX_PENDING: usize = 32;
+/// The most orders the server queues for one player whose game does not take them; a full queue
+/// drops its oldest. A refresh gives every resource's orders at once.
+pub const MAX_PENDING: usize = 1024;
 /// The most answers to spawns (`spawned`) one player's game may send in any one second.
 pub const MAX_ANSWERS_PER_SECOND: usize = 20;
 /// The most a resource's script or data file may weigh.

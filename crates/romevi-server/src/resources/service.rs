@@ -11,8 +11,7 @@ use romevi_session::{Error, PlayerId};
 use std::{
     collections::BTreeSet,
     sync::{Arc, RwLock, mpsc},
-    thread,
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 /// What the owner allows of streamed assets, for the files streams' pace.
@@ -20,14 +19,10 @@ pub(crate) use super::assets::Rules as AssetRules;
 /// The pace of one connection's asset downloads, for the files streams.
 pub(crate) use super::assets::pacing::Bucket as AssetPace;
 
-/// How many requests wait for the resource service at most.
-pub(super) const QUEUE: usize = 128;
+use super::queue::{NotTaken, Queue};
 
 /// How long a caller waits for the service's answer.
 const ANSWER_WITHIN: Duration = Duration::from_secs(2);
-
-/// How long `send_within` waits between two tries.
-const RETRY: Duration = Duration::from_millis(5);
 
 /// What the resource service is asked.
 pub(super) enum Request {
@@ -57,6 +52,51 @@ pub(super) enum Request {
     Console(String),
     /// Stop every resource, then answer.
     Shutdown(mpsc::SyncSender<()>),
+}
+
+impl Request {
+    /// About how much memory it takes up while it waits.
+    pub(super) fn weight(&self) -> usize {
+        let held = match self {
+            Request::Push(_, _, bytes, _) => bytes.len(),
+            Request::Frame(_, _, frame, _) => frame.len(),
+            Request::Console(line) => line.len(),
+            Request::Events(events) => events.iter().map(|(_, event)| event_weight(event)).sum(),
+            Request::Street(asked) => size_of_val(asked.proposals.as_slice()),
+            Request::Harms(harms) => size_of_val(harms.as_slice()),
+            _ => 0,
+        };
+        size_of::<Request>() + held
+    }
+
+    /// The player whose game sent it, when a game did and may send it again.
+    pub(super) fn game(&self) -> Option<u64> {
+        match self {
+            Request::Frame(player, ..) | Request::Push(player, ..) => Some(*player),
+            _ => None,
+        }
+    }
+}
+
+/// About how much memory an event takes up.
+fn event_weight(event: &romevi_session::resource::Event) -> usize {
+    let args: usize = event.args.iter().map(value_weight).sum();
+    size_of_val(event) + event.name.len() + args
+}
+
+/// About how much memory a value takes up.
+fn value_weight(value: &serde_json::Value) -> usize {
+    use serde_json::Value;
+    let held = match value {
+        Value::String(text) => text.len(),
+        Value::Array(entries) => entries.iter().map(value_weight).sum(),
+        Value::Object(fields) => fields
+            .iter()
+            .map(|(name, value)| name.len() + value_weight(value))
+            .sum(),
+        Value::Null | Value::Bool(_) | Value::Number(_) => 0,
+    };
+    size_of::<Value>() + held
 }
 
 /// The hooks other threads ask about before they queue a request (whether a join waits for
@@ -92,7 +132,7 @@ impl Heard {
 
 /// The handle to the resource service: the sending side of its queue, and what it listens to.
 pub(crate) struct Service {
-    pub(super) requests: mpsc::SyncSender<Request>,
+    pub(super) requests: Queue,
     pub(super) heard: Arc<Heard>,
 }
 
@@ -102,9 +142,9 @@ impl Service {
         self.heard.contains(hook)
     }
 
-    /// Put a connecting player to the resources. False when their queue is full.
+    /// Put a connecting player to the resources. False when no more can wait.
     pub fn arrive(&self, arrival: u64) -> bool {
-        self.requests.try_send(Request::Arrive(arrival)).is_ok()
+        self.requests.put(Request::Arrive(arrival)).is_ok()
     }
 
     /// Answer a player's text request (`RESOURCES`, `UI`) for the seat `id` that
@@ -120,7 +160,7 @@ impl Service {
     ) -> Result<T, Error> {
         let (reply, answer) = mpsc::sync_channel(1);
         self.requests
-            .try_send(build(reply))
+            .put(build(reply))
             .map_err(|_| Error::Resource)?;
         answer
             .recv_timeout(ANSWER_WITHIN)
@@ -142,41 +182,41 @@ impl Service {
         send: mpsc::Sender<Outgoing>,
     ) -> Result<(), Error> {
         self.requests
-            .try_send(Request::Listen(id.get(), connection, send))
+            .put(Request::Listen(id.get(), connection, send))
             .map_err(|_| Error::Resource)
     }
 
-    /// Tell the resources what the server did or saw. False when their queue is full.
+    /// Tell the resources what the server did or saw. False when no more can wait.
     pub fn events(&self, events: Vec<(u64, romevi_session::resource::Event)>) -> bool {
-        events.is_empty() || self.requests.try_send(Request::Events(events)).is_ok()
+        events.is_empty() || self.requests.put(Request::Events(events)).is_ok()
     }
 
     /// Ask the resources about a decision; it is settled once they answered. False (the
-    /// decision is handed back) when their queue is full.
+    /// decision is handed back) when no more can wait.
     pub fn decide(&self, pending: Pending) -> Result<(), Pending> {
         self.requests
-            .try_send(Request::Decide(pending))
-            .map_err(|error| match error {
-                mpsc::TrySendError::Full(Request::Decide(pending))
-                | mpsc::TrySendError::Disconnected(Request::Decide(pending)) => pending,
+            .put(Request::Decide(pending))
+            .map_err(NotTaken::request)
+            .map_err(|request| match request {
+                Request::Decide(pending) => pending,
                 _ => unreachable!("the request sent is handed back"),
             })
     }
 
     /// Ask the resources about a game's street proposals; they are settled once the resources
-    /// answered. The proposals are handed back when the resources' queue is full.
+    /// answered. The proposals are handed back when no more can wait.
     pub(crate) fn street(&self, asked: Asked) -> Result<(), Asked> {
         self.requests
-            .try_send(Request::Street(asked))
-            .map_err(|error| match error {
-                mpsc::TrySendError::Full(Request::Street(asked))
-                | mpsc::TrySendError::Disconnected(Request::Street(asked)) => asked,
+            .put(Request::Street(asked))
+            .map_err(NotTaken::request)
+            .map_err(|request| match request {
+                Request::Street(asked) => asked,
                 _ => unreachable!("the request sent is handed back"),
             })
     }
 
     /// Ask the resources about a change a player's game made to its own money; it is settled
-    /// once they answered. It is handed back when the resources' queue is full.
+    /// once they answered. It is handed back when no more can wait.
     #[allow(
         dead_code,
         reason = "the players' games report their own changes later"
@@ -186,38 +226,38 @@ impl Service {
         proposal: crate::world::money::Proposal,
     ) -> Result<(), crate::world::money::Proposal> {
         self.requests
-            .try_send(Request::Money(proposal))
-            .map_err(|error| match error {
-                mpsc::TrySendError::Full(Request::Money(proposal))
-                | mpsc::TrySendError::Disconnected(Request::Money(proposal)) => proposal,
+            .put(Request::Money(proposal))
+            .map_err(NotTaken::request)
+            .map_err(|request| match request {
+                Request::Money(proposal) => proposal,
                 _ => unreachable!("the request sent is handed back"),
             })
     }
 
     /// Ask the resources about rounds a game's own world gave (`Player.OnAmmoChanging`); it is
-    /// settled once they answered. False when their queue is full.
+    /// settled once they answered. False when no more can wait.
     pub(crate) fn ammo(&self, gain: crate::world::ammo::Gain) -> bool {
-        self.requests.try_send(Request::Ammo(gain)).is_ok()
+        self.requests.put(Request::Ammo(gain)).is_ok()
     }
 
     /// Ask the resources about damage to players (`Player.OnDamaged`); what they allow is dealt
-    /// once they answered. The harms are handed back when the resources' queue is full.
+    /// once they answered. The harms are handed back when no more can wait.
     pub(crate) fn harms(
         &self,
         harms: Vec<crate::world::decisions::Harm>,
     ) -> Result<(), Vec<crate::world::decisions::Harm>> {
         self.requests
-            .try_send(Request::Harms(harms))
-            .map_err(|error| match error {
-                mpsc::TrySendError::Full(Request::Harms(harms))
-                | mpsc::TrySendError::Disconnected(Request::Harms(harms)) => harms,
+            .put(Request::Harms(harms))
+            .map_err(NotTaken::request)
+            .map_err(|request| match request {
+                Request::Harms(harms) => harms,
                 _ => unreachable!("the request sent is handed back"),
             })
     }
 
-    /// Tell the resources of a flag; it is dealt with after them. False when their queue is full.
+    /// Tell the resources of a flag; it is dealt with after them. False when no more can wait.
     pub(crate) fn flagged(&self, flagged: crate::guard::flagged::Flagged) -> bool {
-        self.requests.try_send(Request::Flagged(flagged)).is_ok()
+        self.requests.put(Request::Flagged(flagged)).is_ok()
     }
 
     /// A packet from the player's game.
@@ -228,34 +268,14 @@ impl Service {
 
     /// A console line for the resources (start, stop, kick, a resource's command...).
     pub fn console(&self, line: String) -> bool {
-        self.requests.try_send(Request::Console(line)).is_ok()
+        self.requests.put(Request::Console(line)).is_ok()
     }
 
-    /// Stops every resource, waiting at most `timeout`. False when they did not all stop in time.
+    /// Stops every resource, before all that waits in the queue, waiting at most `timeout`. False
+    /// when they did not all stop in time.
     pub fn shutdown(&self, timeout: Duration) -> bool {
         let (send, receive) = mpsc::sync_channel(1);
-        send_within(&self.requests, Request::Shutdown(send), timeout)
-            && receive.recv_timeout(timeout).is_ok()
-    }
-}
-
-/// Queue `request`, trying again until `timeout` passed: false when the service is gone or its
-/// queue stayed full.
-fn send_within(send: &mpsc::SyncSender<Request>, request: Request, timeout: Duration) -> bool {
-    let deadline = Instant::now() + timeout;
-    let mut request = request;
-    loop {
-        match send.try_send(request) {
-            Ok(()) => return true,
-            Err(mpsc::TrySendError::Disconnected(_)) => return false,
-            Err(mpsc::TrySendError::Full(back)) => {
-                if Instant::now() >= deadline {
-                    return false;
-                }
-                request = back;
-                // The service empties its queue every few milliseconds.
-                thread::sleep(RETRY);
-            }
-        }
+        self.requests.close(send);
+        receive.recv_timeout(timeout).is_ok()
     }
 }

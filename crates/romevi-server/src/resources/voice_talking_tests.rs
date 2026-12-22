@@ -14,7 +14,6 @@ use romevi_link::Connection;
 use romevi_session::Transform;
 use romevi_session::datagram::voice;
 use serde_json::json;
-use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 /// How long the test waits for the server.
@@ -55,7 +54,7 @@ fn a_game_s_speech_starts_talking_and_the_moved_clock_stops_it() {
     let _listener = enter(&server, "listener", 2.0);
     let id = speaker.player_id.get();
     // The resources' queue, read by this test instead of the resources' thread.
-    let (sender, requests) = mpsc::sync_channel(64);
+    let (sender, requests) = super::queue::queue();
     let service = Service {
         requests: sender,
         heard: Default::default(),
@@ -68,7 +67,7 @@ fn a_game_s_speech_starts_talking_and_the_moved_clock_stops_it() {
             .unwrap();
     }
     let started = loop {
-        let request = requests.recv_timeout(WAIT).expect("the start is told");
+        let request = requests.next(WAIT).expect("the start is told");
         let talking = matches!(&request, Request::Events(events)
             if events.iter().any(|(_, event)| event.name == crate::world::voice::TALKING));
         if talking {

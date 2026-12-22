@@ -102,9 +102,9 @@ impl Hub {
         if let Some(service) = self.resources.get()
             && !service.events(resources)
         {
-            warn!(
+            error!(
                 "server",
-                "the resources' queue is full; a server event was dropped"
+                "too much waits for the resources; a server event was dropped"
             );
         }
         if !worlds.is_empty()

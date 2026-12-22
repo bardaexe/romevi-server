@@ -177,8 +177,7 @@ impl Hub {
         talking_events(stopped.into_iter().map(|id| (id, false)))
     }
 
-    /// Tells the resources who started talking; a full queue drops the hook (what the readers
-    /// answer stays right).
+    /// Tells the resources who started talking.
     fn tell_talking(&self, changes: &[(u64, bool)]) {
         if let Some(service) = self.resources.get() {
             service.events(talking_events(changes.iter().copied()));

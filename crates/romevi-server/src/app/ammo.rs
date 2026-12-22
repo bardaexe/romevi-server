@@ -51,7 +51,7 @@ impl Hub {
     }
 
     /// Rounds the games' own worlds gave: put to the resources, which may let the player keep
-    /// them. Without resources, or with their queue full, they are taken back.
+    /// them. Without resources, or with too much waiting for them, they are taken back.
     pub(crate) fn put_gains(&self, gains: Vec<Gain>) {
         for gain in gains {
             let asked = self
