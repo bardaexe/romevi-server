@@ -191,7 +191,7 @@ mod tests {
     /// out of a hand is counted.
     static KNOCKS: AtomicU64 = AtomicU64::new(0);
     unsafe extern "C" fn even(ped: u64) -> u64 {
-        u64::from(ped % 2 == 0)
+        u64::from(ped.is_multiple_of(2))
     }
     unsafe extern "C" fn count(_: u64, _: u64, _: u64, _: u64) {
         KNOCKS.fetch_add(1, Ordering::Relaxed);
