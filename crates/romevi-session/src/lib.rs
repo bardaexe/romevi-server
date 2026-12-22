@@ -161,8 +161,8 @@ pub mod state;
 /// Also 20: players' body poses ([`body_pose`]) on a datagram lane of
 /// their own (`BODY_POSE`): a game sends the bones its player's animation moved and the clips it
 /// played, and the server passes each player's newest on to the games near them, the nearest
-/// most often; the order `features` says whether a server shares them (`bodyPoses`) and their
-/// clips (`bodyPoseClips`).
+/// most often. (Until protocol 41 the order `features` said whether a server shared them and
+/// their clips; since, every server shares both.)
 /// Also 20: a shared vehicle's body carries what its driver's game shows and does: its
 /// headlights, high beams, brake lights, indicators and horn ([`entity::status`]), its open doors
 /// ([`entity::door`], with the status) and its driver's steering, throttle, brake and handbrake
@@ -199,8 +199,10 @@ pub mod state;
 /// `{"struct": "<hex>"}` (`romevi_natives`); `Native.Out` takes `guid`.
 /// Protocol 26: the order `world` carries the clock's speed ([`shared_world::Environment`]'s
 /// `speed`, absent when it is 30), and bucket 0's sky may be a resource's.
-/// Protocol 41: the game system `name_plates` is gone from the order `features`; the game no
-/// longer draws names over players' heads.
+/// Protocol 41: the game systems `name_plates` and `character_wheel` are gone from the order
+/// `features`, and so are its `mapIdleEntry`, `bodyPoses` and `bodyPoseClips`: the game no longer
+/// draws names over players' heads, its "Explore Leonida" map entry is always removed, players'
+/// body poses and their clips are always shared and the character wheel is always disabled.
 /// Only a game and a server that are both 41 talk.
 pub const VERSION: &str = "41";
 pub mod datagram;

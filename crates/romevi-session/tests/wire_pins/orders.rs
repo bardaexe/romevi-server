@@ -37,7 +37,6 @@ pub(crate) fn orders() -> Vec<Order> {
         schema: features::SCHEMA,
         revision: 3,
         map_revealed: true,
-        map_idle_entry: false,
         places: BTreeMap::from([("banks".to_owned(), true), ("gun_shops".to_owned(), false)]),
         activities: true,
         world_events: false,
@@ -45,8 +44,6 @@ pub(crate) fn orders() -> Vec<Order> {
             ("phone".to_owned(), false),
             ("weapon_wheel".to_owned(), true),
         ]),
-        body_poses: true,
-        body_pose_clips: false,
         voice: true,
     };
     assert_eq!(features.clone().checked().unwrap(), features);

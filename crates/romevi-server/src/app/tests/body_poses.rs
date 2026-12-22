@@ -111,14 +111,16 @@ fn a_player_s_pose_is_passed_to_the_game_near_them() {
 }
 
 #[test]
-fn with_the_switch_off_no_pose_is_passed_on() {
+fn poses_are_passed_on_whatever_the_old_switches_say() {
     let (server, mut sender, mut watcher, mut sequence) = two_games();
-    server
-        .shared
-        .convars
-        .write()
-        .unwrap()
-        .insert("body_poses".to_owned(), "off".to_owned());
-    assert!(watch(&mut sender, &mut watcher, &mut sequence).is_empty());
-    assert_eq!(server.shared.body_poses.lock().unwrap().players(), 0);
+    for name in ["body_poses", "body_pose_clips"] {
+        server
+            .shared
+            .convars
+            .write()
+            .unwrap()
+            .insert(name.to_owned(), "off".to_owned());
+    }
+    assert!(!watch(&mut sender, &mut watcher, &mut sequence).is_empty());
+    assert_eq!(server.shared.body_poses.lock().unwrap().players(), 1);
 }

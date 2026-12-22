@@ -153,8 +153,9 @@ name (`romevi_session::features::SYSTEMS` lists them with their defaults). Once 
 begun, `romevi-client/src/world/systems/` carries them out from the frame (right after the
 places' step):
 
-- **Keys** (`controls.rs`): `phone`, `phone_camera`, `weapon_wheel`, `character_wheel` and
-  `emote_wheel` off run `DISABLE_CONTROL_ACTION(0, action, true)` every frame for
+- **Keys** (`controls.rs`): `phone`, `phone_camera`, `weapon_wheel` and `emote_wheel` off,
+  and the story's character wheel always (it is no game system since protocol 41), run
+  `DISABLE_CONTROL_ACTION(0, action, true)` every frame for
   `INPUT_PHONE` (`0x4CF871D0`), `INPUT_PHONE_CAMERA_TAP` (`0x360F061B`), `INPUT_OPEN_WHEEL_MENU`
   (`0xAC4BD4F1`), `INPUT_CHARACTER_WHEEL` (`0x972F8D1E`) and `INPUT_OPEN_EMOTE_WHEEL`
   (`0xE2B557A3`): each the joaat hash of the action's name. The game UI for resources disables

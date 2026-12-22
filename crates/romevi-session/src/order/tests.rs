@@ -43,7 +43,6 @@ fn samples() -> Vec<(Order, Event)> {
         schema: crate::features::SCHEMA,
         revision: 3,
         map_revealed: true,
-        map_idle_entry: false,
         places: BTreeMap::from([("banks".to_owned(), true), ("gun_shops".to_owned(), false)]),
         activities: true,
         world_events: false,
@@ -51,8 +50,6 @@ fn samples() -> Vec<(Order, Event)> {
             ("phone".to_owned(), false),
             ("weapon_wheel".to_owned(), true),
         ]),
-        body_poses: true,
-        body_pose_clips: false,
         voice: true,
     };
     let (x, y, z, heading) = (1.25f32, -2.1f32, 30.0f32, 0.5f32);
@@ -74,11 +71,11 @@ fn samples() -> Vec<(Order, Event)> {
             old(
                 FEATURES,
                 vec![json!({
-                    "schema": 2, "revision": 3, "mapRevealed": true, "mapIdleEntry": false,
+                    "schema": 2, "revision": 3, "mapRevealed": true,
                     "places": {"banks": true, "gun_shops": false},
                     "activities": true, "worldEvents": false,
                     "systems": {"phone": false, "weapon_wheel": true},
-                    "bodyPoses": true, "bodyPoseClips": false, "voice": true,
+                    "voice": true,
                 })],
             ),
         ),

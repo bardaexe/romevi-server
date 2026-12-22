@@ -236,6 +236,30 @@ summary = "Skipped with a note: the game no longer draws other players' names ov
 example = "off"
 
 [[setting]]
+name = "map_idle_entry"
+status = "ignored"
+summary = "Skipped with a note: the game's own \"Explore Leonida\" entry is always removed from the map."
+example = "off"
+
+[[setting]]
+name = "body_poses"
+status = "ignored"
+summary = "Skipped with a note: other players' bodies are always shown as their own games drew them."
+example = "on"
+
+[[setting]]
+name = "body_pose_clips"
+status = "ignored"
+summary = "Skipped with a note: the clips each player's body plays always go with its pose."
+example = "on"
+
+[[setting]]
+name = "character_wheel"
+status = "ignored"
+summary = "Skipped with a note: the story's character switch wheel is always disabled."
+example = "off"
+
+[[setting]]
 name = "sv_description"
 status = "ignored"
 summary = "Skipped with a note: the server's page is set in the portal."
@@ -448,11 +472,6 @@ summary = "The whole map uncovered in every player's game: no fog on the radar o
 example = "off"
 
 [[setting]]
-name = "map_idle_entry"
-summary = "Keeps the game's own \"Explore Leonida\" entry on the pause map. Off (the default) removes it."
-example = "on"
-
-[[setting]]
 name = "gun_shops"
 summary = "Gun shops in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update."
 example = "off"
@@ -561,20 +580,6 @@ example = "on"
 name = "world_events"
 summary = "The game's random street events in every player's game. Off by default. Not yet active."
 example = "on"
-
-[[setting]]
-name = "body_poses"
-summary = "Other players' bodies as their own games drew them: each game sends its player's pose and the server passes it to the games near them. On by default."
-description = "The nearest players' poses go to a game with every view it is sent, farther players' less often, and none past 150 metres. Off: each stand-in animates itself from how its player moves, and nothing of the poses is sent or passed on. Status counts their bytes as `body_poses`."
-example = "off"
-see = ["ref:setting/body_pose_clips"]
-
-[[setting]]
-name = "body_pose_clips"
-summary = "With the body poses, the clips each player's body plays, played on their stand-ins at the same point. Off by default."
-description = "A clip played on a stand-in may hold its walk back for a moment, so it is off until you try it. Without `body_poses` it does nothing."
-example = "on"
-see = ["ref:setting/body_poses"]
 
 [[setting]]
 name = "phone"
@@ -689,11 +694,6 @@ see = ["ref:method/PlayerPhone:SetApp"]
 name = "weapon_wheel"
 summary = "The weapon wheel in every player's game. Off: the key that opens it does nothing; the weapon in hand stays."
 example = "off"
-
-[[setting]]
-name = "character_wheel"
-summary = "The story's character switch wheel in every player's game. Off by default: switching the story's characters has no meaning on a server."
-example = "on"
 
 [[setting]]
 name = "emote_wheel"

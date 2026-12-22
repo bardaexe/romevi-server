@@ -4,8 +4,9 @@
 //! The game systems the server's owner (or a resource, for this player) switched on or off
 //! ([`romevi_session::features::Features::systems`]), carried out once free roam has begun:
 //!
-//! - **Keys** ([`controls`]): `phone`, `phone_camera`, `weapon_wheel`, `character_wheel` and
-//!   `emote_wheel` off disable the game's action that opens each, every frame.
+//! - **Keys** ([`controls`]): `phone`, `phone_camera`, `weapon_wheel` and `emote_wheel` off
+//!   disable the game's action that opens each, every frame; the story's character wheel is
+//!   disabled so on every server.
 //! - **Law and stunts** ([`law`]): `police_incidents` and `stunt_jumps` off tell the game so once
 //!   a second; turned on again, the game is told the opposite once.
 //! - **The character** ([`body`]): `stamina` off keeps stamina from running out (on again, the

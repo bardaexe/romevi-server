@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "26",
+  "protocol": "41",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -25,7 +25,7 @@
     "aces": 34,
     "classes": 59,
     "commands": 37,
-    "convars": 86,
+    "convars": 81,
     "globals": 2,
     "manifest": 12,
     "members": 612,
@@ -14565,7 +14565,7 @@
             "server"
           ],
           "summary": "Turns one game system or place type on or off in this player's game only.",
-          "description": "`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,\n`character_wheel`, `emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,\n`police`, `robberies`, `money_hud`, `stamina`, `name_plates`) or a place type (`atms`, `gun_shops`, `banks`, ...). What you\nset here wins over what the owner set in server.cfg, for this player alone; `nil` gives it back\nto the owner's setting. Their game is told at once.\n\nA name that is neither is a mistake in the script: the call raises an error that names the\nclosest one. A system the game cannot turn on yet (`robberies`, the place types whose places\nare not open yet) takes the value and changes nothing in the game until it can.\n\nWhat a player was set keeps while their game reconnects and goes when they leave. It belongs to\nno resource: the last call wins, and a resource that stops does not undo it.",
+          "description": "`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,\n`emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`, `police`,\n`robberies`, `money_hud`, `stamina`) or a place type (`atms`, `gun_shops`, `banks`, ...). What you\nset here wins over what the owner set in server.cfg, for this player alone; `nil` gives it back\nto the owner's setting. Their game is told at once.\n\nA name that is neither is a mistake in the script: the call raises an error that names the\nclosest one. A system the game cannot turn on yet (`robberies`, the place types whose places\nare not open yet) takes the value and changes nothing in the game until it can.\n\nWhat a player was set keeps while their game reconnects and goes when they leave. It belongs to\nno resource: the last call wins, and a resource that stops does not undo it.",
           "params": [
             {
               "name": "name",
@@ -26897,39 +26897,35 @@
     {
       "id": "ref:setting/body_pose_clips",
       "name": "body_pose_clips",
-      "summary": "With the body poses, the clips each player's body plays, played on their stand-ins at the same point. Off by default.",
-      "description": "A clip played on a stand-in may hold its walk back for a moment, so it is off until you try it. Without `body_poses` it does nothing.",
-      "type": "switch",
-      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "summary": "Skipped with a note: the clips each player's body plays always go with its pose.",
+      "description": "",
+      "type": "text",
+      "takes": "text",
       "range": null,
-      "default": "off",
-      "live": true,
-      "console": "set",
-      "convar": true,
-      "status": "active",
+      "default": null,
+      "live": false,
+      "console": null,
+      "convar": false,
+      "status": "ignored",
       "example": "set body_pose_clips \"on\"",
-      "see": [
-        "ref:setting/body_poses"
-      ],
+      "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
       "id": "ref:setting/body_poses",
       "name": "body_poses",
-      "summary": "Other players' bodies as their own games drew them: each game sends its player's pose and the server passes it to the games near them. On by default.",
-      "description": "The nearest players' poses go to a game with every view it is sent, farther players' less often, and none past 150 metres. Off: each stand-in animates itself from how its player moves, and nothing of the poses is sent or passed on. Status counts their bytes as `body_poses`.",
-      "type": "switch",
-      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "summary": "Skipped with a note: other players' bodies are always shown as their own games drew them.",
+      "description": "",
+      "type": "text",
+      "takes": "text",
       "range": null,
-      "default": "on",
-      "live": true,
-      "console": "set",
-      "convar": true,
-      "status": "active",
-      "example": "set body_poses \"off\"",
-      "see": [
-        "ref:setting/body_pose_clips"
-      ],
+      "default": null,
+      "live": false,
+      "console": null,
+      "convar": false,
+      "status": "ignored",
+      "example": "set body_poses \"on\"",
+      "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
@@ -26969,17 +26965,17 @@
     {
       "id": "ref:setting/character_wheel",
       "name": "character_wheel",
-      "summary": "The story's character switch wheel in every player's game. Off by default: switching the story's characters has no meaning on a server.",
+      "summary": "Skipped with a note: the story's character switch wheel is always disabled.",
       "description": "",
-      "type": "switch",
-      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "type": "text",
+      "takes": "text",
       "range": null,
-      "default": "off",
-      "live": true,
-      "console": "set",
-      "convar": true,
-      "status": "active",
-      "example": "set character_wheel \"on\"",
+      "default": null,
+      "live": false,
+      "console": null,
+      "convar": false,
+      "status": "ignored",
+      "example": "set character_wheel \"off\"",
       "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
@@ -27325,17 +27321,17 @@
     {
       "id": "ref:setting/map_idle_entry",
       "name": "map_idle_entry",
-      "summary": "Keeps the game's own \"Explore Leonida\" entry on the pause map. Off (the default) removes it.",
+      "summary": "Skipped with a note: the game's own \"Explore Leonida\" entry is always removed from the map.",
       "description": "",
-      "type": "switch",
-      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "type": "text",
+      "takes": "text",
       "range": null,
-      "default": "off",
-      "live": true,
-      "console": "set",
-      "convar": true,
-      "status": "active",
-      "example": "set map_idle_entry \"on\"",
+      "default": null,
+      "live": false,
+      "console": null,
+      "convar": false,
+      "status": "ignored",
+      "example": "set map_idle_entry \"off\"",
       "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
@@ -27478,16 +27474,16 @@
     {
       "id": "ref:setting/name_plates",
       "name": "name_plates",
-      "summary": "Other players' names over their heads in every player's game: the four nearest within 50 m that the player can see. Off: no names are drawn.",
+      "summary": "Skipped with a note: the game no longer draws other players' names over their heads; a resource draws its own with natives.",
       "description": "",
-      "type": "switch",
-      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "type": "text",
+      "takes": "text",
       "range": null,
-      "default": "on",
-      "live": true,
-      "console": "set",
-      "convar": true,
-      "status": "active",
+      "default": null,
+      "live": false,
+      "console": null,
+      "convar": false,
+      "status": "ignored",
       "example": "set name_plates \"off\"",
       "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
@@ -28887,36 +28883,12 @@
       "setting": "ref:setting/bars"
     },
     {
-      "id": "ref:convar/body_pose_clips",
-      "name": "body_pose_clips",
-      "summary": "With the body poses, the clips each player's body plays, played on their stand-ins at the same point. Off by default.",
-      "type": "switch",
-      "default": "off",
-      "setting": "ref:setting/body_pose_clips"
-    },
-    {
-      "id": "ref:convar/body_poses",
-      "name": "body_poses",
-      "summary": "Other players' bodies as their own games drew them: each game sends its player's pose and the server passes it to the games near them. On by default.",
-      "type": "switch",
-      "default": "on",
-      "setting": "ref:setting/body_poses"
-    },
-    {
       "id": "ref:convar/car_washes",
       "name": "car_washes",
       "summary": "Car washes in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/car_washes"
-    },
-    {
-      "id": "ref:convar/character_wheel",
-      "name": "character_wheel",
-      "summary": "The story's character switch wheel in every player's game. Off by default: switching the story's characters has no meaning on a server.",
-      "type": "switch",
-      "default": "off",
-      "setting": "ref:setting/character_wheel"
     },
     {
       "id": "ref:convar/clothing_shops",
@@ -29023,14 +28995,6 @@
       "setting": "ref:setting/liquor_stores"
     },
     {
-      "id": "ref:convar/map_idle_entry",
-      "name": "map_idle_entry",
-      "summary": "Keeps the game's own \"Explore Leonida\" entry on the pause map. Off (the default) removes it.",
-      "type": "switch",
-      "default": "off",
-      "setting": "ref:setting/map_idle_entry"
-    },
-    {
       "id": "ref:convar/map_revealed",
       "name": "map_revealed",
       "summary": "The whole map uncovered in every player's game: no fog on the radar or the pause map. Turned off, the map is fogged again, places already visited included.",
@@ -29077,14 +29041,6 @@
       "type": "whole",
       "default": "0",
       "setting": "ref:setting/money_start_cash"
-    },
-    {
-      "id": "ref:convar/name_plates",
-      "name": "name_plates",
-      "summary": "Other players' names over their heads in every player's game: the four nearest within 50 m that the player can see. Off: no names are drawn.",
-      "type": "switch",
-      "default": "on",
-      "setting": "ref:setting/name_plates"
     },
     {
       "id": "ref:convar/pawn_shops",

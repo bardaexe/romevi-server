@@ -138,10 +138,18 @@ nothing.
 
 ## What changed in this build
 
-This build speaks **protocol 26**. Resources can run the main world's weather and time when you
+This build speaks **protocol 41**. Five switches are gone, and what they did is now the same on
+every server: the game draws no names over players' heads (`name_plates`; a resource draws its
+own), its "Explore Leonida" map entry is always removed (`map_idle_entry`), other players' bodies
+always show as their own games drew them, with the clips each body plays (`body_poses`,
+`body_pose_clips`), and the story's character wheel is always disabled (`character_wheel`). A
+`server.cfg` that still sets one starts as before, with a one-line note in the log for each such
+line; remove them (see [Lines that are gone](server-cfg.md#lines-that-are-gone)). Players need a
+game build of protocol 41 to join; the launcher brings it.
+
+Protocol 26, the build before, lets resources run the main world's weather and time when you
 allow it: [`set resources_set_weather_time on`](server-cfg.md#world). It is off by default, so
-the main world keeps the server's clock and `world_weather` until you turn it on. Players need a
-game build of protocol 26 to join; the launcher brings it.
+the main world keeps the server's clock and `world_weather` until you turn it on.
 
 Protocol 21, an earlier build, adds blips' own names and colours on the map, and players
 passing through each other where a resource says so. Protocol 20, the build before, adds the game
@@ -286,9 +294,9 @@ when it goes from Dev to Release.
 ## Which games can join which servers
 
 A game and a server talk only when both speak the same **protocol**: the version of the
-conversation between them. This server build speaks protocol 26, so it needs a game build of
-protocol 26 as well: protocol 25 games cannot join it, nor can this build's games join a protocol
-25 server. A game of another protocol, older or newer, is refused when it joins, and the player
+conversation between them. This server build speaks protocol 41, so it needs a game build of
+protocol 41 as well: protocol 26 games cannot join it, nor can this build's games join a protocol
+26 server. A game of another protocol, older or newer, is refused when it joins, and the player
 is told the protocol does not match.
 
 In practice:

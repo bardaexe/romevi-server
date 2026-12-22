@@ -73,7 +73,6 @@ end)
 | `phone` | The phone key is disabled: no phone. One already in hand stays until it is put away. |
 | `phone_camera` | The phone's camera key is disabled. |
 | `weapon_wheel` | The key that opens the weapon wheel is disabled. |
-| `character_wheel` | The story's character switch wheel is disabled (off by default). |
 | `emote_wheel` | The key that opens the emote wheel is disabled. |
 | `stunt_jumps` | Stunt jumps do not trigger; their icons leave the map. |
 | `collectibles` | The collectibles' icons leave the map. |
@@ -91,8 +90,15 @@ end)
 machines, property, and the shops once every shop type is off: the game has one map category for
 all its shops). The places themselves open in a later update.
 
-The map's switches (`map_revealed`, `map_idle_entry`), `activities` and `world_events` are the
-owner's alone: they are not names a resource can set for one player.
+The map's switch (`map_revealed`), `activities` and `world_events` are the owner's alone: they
+are not names a resource can set for one player.
+
+Some parts of the game are the same on every server and are no game system at all, so no
+resource can turn them on or off: the story's character switch wheel is always disabled, the
+game's "Explore Leonida" map entry is always removed, other players' bodies always show as their
+own games drew them, with the clips each body plays, and the game draws no names over players'
+heads. `player:SetGameSystem('character_wheel', true)` raises the same error as any other name
+that is no game system.
 
 A name that is neither a game system nor a kind of place is a mistake in the script: the call
 raises an error that names the closest one (`'phnoe' is no game system or place type (did you

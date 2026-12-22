@@ -282,7 +282,6 @@ street events. Each is a switch: `on` or `off` (also `1`/`0`, `true`/`false`, `y
 | Command | What it does | Default | Console |
 | --- | --- | --- | --- |
 | [`set map_revealed on\|off`](ref:setting/map_revealed) | The whole map uncovered: no fog on the radar or the pause map. Off fogs the map again, places already visited included | on | live |
-| [`set map_idle_entry on\|off`](ref:setting/map_idle_entry) | Keeps the game's own "Explore Leonida" entry on the map. Off removes it | off | live |
 
 **Places.** One switch per kind of place. A place that is on is open: it has its blip and its
 door, counter or menu works. A place that is off keeps its building, but it has no blip and
@@ -312,8 +311,6 @@ nothing happens there; a resource can still build its own shop in it.
 | [`set real_estate on\|off`](ref:setting/real_estate) | Property for sale | off | live |
 | [`set activities on\|off`](ref:setting/activities) | The game's activities: gym, golf, races, shooting range and the like | off | live |
 | [`set world_events on\|off`](ref:setting/world_events) | The game's random street events | off | live |
-| [`set body_poses on\|off`](ref:setting/body_poses) | Other players' bodies as their own games drew them | on | live |
-| [`set body_pose_clips on\|off`](ref:setting/body_pose_clips) | With them, the clips each body plays | off | live |
 
 ```cfg
 # The whole map, no gun shops, no cash machines.
@@ -328,9 +325,9 @@ A change on the console reaches every game within a few seconds.
 is in the world: it walks the map in the first seconds and lifts the fog wherever it is still
 there, on the radar and the pause map alike. It does so once per session, and again when you turn
 the setting on. Turned off, the map is fogged again within a few seconds, and that includes the
-places the player has already visited: they are uncovered again by going there. With
-`map_idle_entry off` the game's "Explore Leonida" entry, which the game shows when it has nothing
-else on offer, is not on the map. Each game checks the game's own code first and changes nothing
+places the player has already visited: they are uncovered again by going there. The game's
+"Explore Leonida" entry, which the game shows when it has nothing else on offer, is never on the
+map: there is no switch for it. Each game checks the game's own code first and changes nothing
 it does not recognise. Its log (`framework.log`) says what it did in `map:` lines, such as
 `map: fog of war revealed (… regions opened, … points checked)`.
 
@@ -363,25 +360,20 @@ buying a home needs the server to keep who owns which house, which is a feature 
 
 ## Other players' bodies
 
-With `body_poses on` (the default) each player's game reads how its player's body is posed (the
-arms, the legs, the spine, the head: the bones the game's animation moves) and sends it to your
-server about twenty times a second while another player is within 300 metres. The server passes
+Each player's game reads how its player's body is posed (the arms, the legs, the spine, the
+head: the bones the game's animation moves) and sends it to your server about twenty times a
+second while another player is within 300 metres. The server passes
 each pose on to the games near that player: the four nearest within 40 metres with every view,
 the next ten within 60 metres every other view, the next twenty within 150 metres every third,
 and no one farther. Each game shows it on that player's stand-in, a moment behind as it shows
 where the player is, so a player who aims, waves, leans or sits looks the same to everyone.
 
+Each pose also carries the clips its body plays (an emote, a dance, a phone call), and each game
+plays them on the stand-ins at the same point.
+
 A pose takes at most about a kilobyte. Your console's `status` counts them as `body_poses`.
-With many players close together this is the largest part of what your server sends; turn it
-off and each stand-in animates itself from how its player moves, as before.
-
-```cfg
-set body_poses off
-```
-
-`body_pose_clips on` also sends the clips each body plays (an emote, a dance, a phone call) and
-plays them on the stand-ins at the same point. It is off by default: a clip played on a stand-in
-can hold its walk back for a moment, so try it on your server before you leave it on.
+With many players close together this is the largest part of what your server sends. Every
+server shares the poses and their clips: there is no switch for either.
 
 A game shows a pose only on a stand-in whose body is built like the player's own (the same
 model), and never during the moment a hit is shown on it: the flinch is the game's. Its log
@@ -390,7 +382,8 @@ model), and never during the moment a hit is shown on it: the flinch is the game
 ## Game systems
 
 Parts of the game every player has, each a switch like the places'. Defaults keep the game as
-players know it, except the story's character wheel. A resource can turn any of them (and any
+players know it. The story's character switch wheel is always disabled: switching the story's
+characters has no meaning on a server, so it has no switch. A resource can turn any of them (and any
 kind of place) on or off for one player alone with `player:SetGameSystem`; what it sets wins over
 your switch for that player.
 
@@ -399,7 +392,6 @@ your switch for that player.
 | [`set phone on\|off`](ref:setting/phone) | The phone key is disabled: the phone cannot be taken out. One already in hand stays until the player puts it away | on | live |
 | [`set phone_camera on\|off`](ref:setting/phone_camera) | The phone's camera key is disabled | on | live |
 | [`set weapon_wheel on\|off`](ref:setting/weapon_wheel) | The key that opens the weapon wheel is disabled; the weapon in hand stays | on | live |
-| [`set character_wheel on\|off`](ref:setting/character_wheel) | The story's character switch wheel is disabled. Off by default: switching the story's characters has no meaning on a server | off | live |
 | [`set emote_wheel on\|off`](ref:setting/emote_wheel) | The key that opens the emote wheel is disabled | on | live |
 | [`set stunt_jumps on\|off`](ref:setting/stunt_jumps) | Stunt jumps do not trigger, and their icons leave the map | on | live |
 | [`set collectibles on\|off`](ref:setting/collectibles) | The collectibles' icons leave the map | on | live |
@@ -650,6 +642,19 @@ settings above (such as `population_crowd`) can be read the same way. Which vari
 resource reads is up to its author.
 
 ## Lines that are gone
+
+These switches are gone, and what they did is now the same on every server. A line that still
+sets one is skipped with a one-line note in the log, such as
+`server.cfg: body_poses was removed (other players' bodies are always shown as their own games
+drew them); remove the line`, and the server starts as before. Remove the lines.
+
+| Line | What every server does now |
+| --- | --- |
+| `set map_idle_entry` | The game's own "Explore Leonida" entry is never on the map |
+| `set body_poses` | Other players' bodies show as their own games drew them |
+| `set body_pose_clips` | The clips each body plays go with its pose |
+| `set character_wheel` | The story's character switch wheel is disabled |
+| `set name_plates` | The game draws no names over players' heads; a resource draws its own |
 
 These once did something and now stop the server with
 `<name> is no longer a server.cfg setting; see server.cfg.example`: `portal_url`,

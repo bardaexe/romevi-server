@@ -9,19 +9,31 @@ section: Moving over
 # Moving to protocol 41
 
 This build of ROME VI speaks protocol 41. **Your manifests do not change, and your Lua changes
-only if it uses safe zones, a player's look, a vehicle's look or the `name_plates` game system**
-(see [Safe zones are gone](#safe-zones-are-gone), [Looks are now skins](#looks-are-now-skins),
+only if it uses safe zones, a player's look, a vehicle's look or the `name_plates` or
+`character_wheel` game systems** (see [Safe zones are gone](#safe-zones-are-gone),
+[Looks are now skins](#looks-are-now-skins),
 [A vehicle's look is now its parts](#a-vehicles-look-is-now-its-parts) and
 [Names over heads are gone](#names-over-heads-are-gone)).
 
 ## What protocol 41 changes
 
-The game no longer draws other players' names over their heads. Nothing else changed.
+Five of the owner's switches are gone, and what they did is now fixed on every server. Nothing
+was added, and nothing else renamed.
+
+| What is gone | What every server does now |
+| --- | --- |
+| `name_plates` | The game draws no names over other players' heads; a resource draws its own ([below](#names-over-heads-are-gone)) |
+| `map_idle_entry` | The game's own "Explore Leonida" entry is never on the map |
+| `body_poses` | Other players' bodies show as their own games drew them |
+| `body_pose_clips` | The clips each player's body plays go with its pose and play on their stand-ins |
+| `character_wheel` | The story's character switch wheel is disabled, always: no resource can turn it on |
 
 | Where | What changed | What you do |
 | --- | --- | --- |
-| `set name_plates` | Removed: a line that still sets it is skipped with a note in the log | Remove the line |
-| [`player:SetGameSystem`](ref:method/Player:SetGameSystem) | `'name_plates'` is no game system any more: the call raises an error | Take the call out; draw names yourself ([below](#names-over-heads-are-gone)) |
+| `set name_plates`, `set map_idle_entry`, `set body_poses`, `set body_pose_clips`, `set character_wheel` | Removed: a line that still sets one is skipped with a one-line note in the log, and the server starts as before | Remove the lines |
+| [`player:SetGameSystem`](ref:method/Player:SetGameSystem), [`player:IsGameSystemEnabled`](ref:method/Player:IsGameSystemEnabled) | `'name_plates'` and `'character_wheel'` are no game systems any more: the call raises an error that names the closest one | Take the call out; draw names yourself ([below](#names-over-heads-are-gone)) |
+| [`player:GetGameSystems`](ref:method/Player:GetGameSystems) | The table has no `name_plates` and no `character_wheel` | Nothing, unless you read them: names over heads are never drawn and the character wheel is always disabled |
+| [`Server.GetSetting`](ref:function/Server.GetSetting) | The five names are no settings any more: it gives the default you pass | Don't ask for them |
 | Protocol | 26 | 41. Players need a game build of protocol 41 |
 
 ## What protocol 26 adds

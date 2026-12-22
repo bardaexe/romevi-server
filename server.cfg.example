@@ -85,10 +85,8 @@ set weather_change_seconds 0
 
 # --- Map and places ---------------------------------------------------------------------
 
-# The whole map uncovered (no fog), and whether the game's own "Explore Leonida" entry stays
-# on the map.
+# The whole map uncovered (no fog). The game's own "Explore Leonida" entry is always removed.
 set map_revealed on
-set map_idle_entry off
 
 # Each kind of place, on or off. Not yet active: places open in a later update.
 set gun_shops on
@@ -114,18 +112,14 @@ set real_estate off
 set activities off
 set world_events off
 
-# Other players' bodies as their own games drew them (on), and the clips each body plays (off).
-set body_poses on
-set body_pose_clips off
-
 # --- Game systems -----------------------------------------------------------------------
 
 # Parts of the game every player has, on or off. A resource can change one for one player
-# (player:SetGameSystem). robberies is not yet active.
+# (player:SetGameSystem). robberies is not yet active. The story's character wheel is always
+# disabled, and other players' bodies always show as their own games drew them.
 set phone on
 set phone_camera on
 set weapon_wheel on
-set character_wheel off
 set emote_wheel on
 set stunt_jumps on
 set collectibles on
