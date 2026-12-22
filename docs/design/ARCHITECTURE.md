@@ -348,7 +348,7 @@ the wardrobe, for example) by adding to `romevi_session::Look` and these steps, 
   only with the developer switch `ROMEVI_POPULATION_AT_SOURCE` (`platform/settings.rs`); the pure
   `refuses(rule, ...)` decides. The client's `world/streets/source.rs` builds the `Rule` from the
   streets' state each tick and logs the hooks' counts beside the streets' deletions.
-- **Broken and looted map objects (protocol 40).** `romevi_session::map_object` (`MapObject`:
+- **Broken and looted map objects (protocol 32).** `romevi_session::map_object` (`MapObject`:
   model, position, state bits `BROKEN`/`LOOTED`; the packet `map.object`, the order
   `mapObjects`). The server holds them per bucket in `world/objects/map.rs` (`MapObjects`: held
   objects, who was told what, each player's report allowance); `world/rules/map_objects.rs`

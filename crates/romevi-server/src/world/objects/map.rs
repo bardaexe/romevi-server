@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The map's broken and looted objects the server holds (protocol 40): a display case smashed,
+//! The map's broken and looted objects the server holds (protocol 32): a display case smashed,
 //! a till emptied. A map object has no id; it is named by its routing bucket, its model and the
 //! place it stands (the map gives every game the same floats, so the place's bits are its
 //! key). A game reports one that changed near its player (`map.object`); what is held is told

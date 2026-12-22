@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The map's broken and looted objects in this game (protocol 40): the game's own objects of
+//! The map's broken and looted objects in this game (protocol 32): the game's own objects of
 //! the map (a display case, a till) near the player are watched from the object pool
 //! (`romevi_game::map_objects`). One that turns broken or looted here is reported
 //! (`map.object`), named by its model and the place it was first seen at; one the server holds

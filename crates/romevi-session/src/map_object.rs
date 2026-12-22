@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! An object of the game's own map (a display case, a till, a crate) that is broken or looted
-//! (protocol 40). It has no id: it is named by its model and the place it stands in the map,
+//! (protocol 32). It has no id: it is named by its model and the place it stands in the map,
 //! which every game's map gives as the same floats. A game reports one that turned broken or
 //! looted near its player (the packet `map.object`); the server keeps it and orders the games
 //! near it to give their own object of that model at that place the same state (the order

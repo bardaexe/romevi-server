@@ -19,6 +19,8 @@ mod names;
 mod tests;
 #[cfg(test)]
 mod texture_tests;
+#[cfg(test)]
+mod variant_tests;
 
 pub use crate::radio::Station;
 pub use bodies::{
@@ -162,7 +164,7 @@ pub enum Order {
     /// Which of the game's textures show a streamed one instead (protocol 29): the whole map,
     /// when the push stream opens and when it changes.
     TextureReplacements(TextureReplacements),
-    /// Give each of these objects of the map the state named (protocol 40): sent to the games
+    /// Give each of these objects of the map the state named (protocol 32): sent to the games
     /// near one when it changes, and to a game that comes near held ones. State 0 puts one back.
     MapObjects(MapObjects),
 }
