@@ -101,7 +101,7 @@ fn a_spawn_tells_everyone_again_and_a_leaving_player_takes_theirs_off() {
 #[test]
 fn a_weapon_taken_leaves_the_game_s_inventory_and_another_leaves_the_kit_alone() {
     let players = Arc::new(Mutex::new(Book::default()));
-    let lua = romevi_script::mlua::Lua::new();
+    let lua = romevi_script::Sandbox::scratch(false).unwrap().lua;
     let table = lua.create_table().unwrap();
     super::attachments::primitives(&lua, &table, &players).unwrap();
     lua.globals().set("P", table).unwrap();
