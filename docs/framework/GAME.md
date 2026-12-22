@@ -76,6 +76,37 @@ Natives must run inside a game script. The previous framework started one of its
 6. Leave (`+0x65FD0(&saved)`) and check the current thread id is the one remembered in step 4.
    A mismatch stops every native tick for the rest of the session.
 
+## Starting as a continued game
+
+Each online run gets a fresh, empty save folder from the runtime, so the game's save provider
+reports no save and every join starts the story as a **new game** (the manager's address text
+`americas://Story000/startContent?MODE=Current&NEWGAME#Code`); the story's opening mission is
+then ended as the next section says.
+
+The content manager's start `+0x1B6B6B0` (the manager in `rsi`) reads the launch kind
+(`call +0x5946390`, dword `+0x694A030`) and the save count (dword `+0x9DF77D0`). Only with kind
+1 and a save does it set the manager's "continue" byte `[mgr+0x1B1]` and, through `+0x2AFD480`,
+the load-on-start byte `+0x78B27F0`. It builds the start address with `+0x2AFD3E0(out,
+"Story000", newgame = [mgr+0x1B1] ^ 1, 1)` and starts the content with the same flag
+(`+0x2AFC890` at `+0x1B6B7A7`). The manager's update (`+0x2AFE6FA`) starts a save load when
+`+0x78B27F0`, `[mgr+0x100]` or `[mgr+0x199]` is set, and otherwise goes on without one.
+
+- **The continued start** (crash guard `forced-save-continue`, `romevi-game/src/guards/forced_save.rs`):
+  the 14 bytes at `+0x1B6B6FB` (`cmp eax,1; jne +0x1B6B717; cmp dword [+0x9DF77D0],0; jle
+  +0x1B6B717`) become a jump to `cmp eax,1; jne; mov byte [rsi+0x1B1],1; jmp +0x1B6B717`. The
+  continue byte is set whatever the save count, the load-on-start call is skipped, so the
+  address has no `&NEWGAME` and no load is asked for. **On only with the development probe's word
+  `forced-save`** (`ROMEVI_WORLD_PROBE`) until the in-game tests show the join completes as
+  before: what the story script does without `&NEWGAME` and with no save data cannot be read
+  statically. Without the word the log says the guard is skipped for that reason.
+- **No saves written** (`romevi-game/src/saves.rs`, always): `_REQUEST_AUTO_SAVE`'s call to its
+  worker (`+0x4460FCE`, `E8 8D 0C 02 00` to `+0x4481C60`) and `_REQUEST_SCRIPT_SAVE`'s
+  (`+0x446119E`, `E8 4D 06 02 00` to `+0x44817F0`) are replaced by one that answers 0, what the
+  workers answer while a load is pending (the byte `+0x9DF77C0`). The game asks for no save and
+  writes none. The log says `saves: _REQUEST_AUTO_SAVE answers "not now"`.
+- The story's ending below stays: it makes free roam whatever the story script does, and it is
+  the fallback while the continued start is off.
+
 ## Free roam: ending the game's story
 
 A fresh online save starts the game's story. The previous framework's `story_isolation.rs`

@@ -41,17 +41,14 @@ pub(super) fn attach(host: &HostV1) -> Result<(), String> {
     frame::install(image, tick).map_err(|e| e.to_string())?;
     // A native that faults may hold the game's native lock: the game ends, naming it.
     romevi_game::natives::on_fault(crate::game::natives::native_fault);
-    // The game's own bug a resource's `GET_CLOSEST_VEHICLE` would reach is repaired, hooks or not.
-    match romevi_game::repair::install(image) {
-        0 => tracing::info!("GET_CLOSEST_VEHICLE is repaired for vehicles without seats"),
-        code => tracing::warn!(
-            "GET_CLOSEST_VEHICLE could not be repaired (the runtime answered {code}): it can end the game near a vehicle without seats"
-        ),
-    }
+    repair_closest_vehicle(image);
+    // No save is ever written, hooks or not.
+    refuse_saves(image);
+    // The development probe (never on for players): settled before the start hook and the crash
+    // guards are in place (one guard is the probe's).
+    configure_probe(image);
     // The game's own crash guards and the shared clock's hooks, hooks or not.
     guard(image);
-    // The development probe (never on for players): settled before the start hook is in place.
-    configure_probe(image);
     watch_script_starts(image);
     // The join's loading screen held until the player is in place, unless the switch is off.
     install_join_hold(image);
@@ -83,6 +80,16 @@ fn watch_script_starts(image: &Image) {
         ),
         code => tracing::warn!(
             "free roam: script starts are not refused on this build (the runtime answered {code}); a script that starts in free roam is asked to leave instead"
+        ),
+    }
+}
+
+/// The game's own bug a resource's `GET_CLOSEST_VEHICLE` would reach is repaired, hooks or not.
+fn repair_closest_vehicle(image: &Image) {
+    match romevi_game::repair::install(image) {
+        0 => tracing::info!("GET_CLOSEST_VEHICLE is repaired for vehicles without seats"),
+        code => tracing::warn!(
+            "GET_CLOSEST_VEHICLE could not be repaired (the runtime answered {code}): it can end the game near a vehicle without seats"
         ),
     }
 }
@@ -226,16 +233,31 @@ fn set_environment(home: Option<&Path>) {
     }
 }
 
+/// The game's save requests answer "not now" (`romevi_game::saves`), so no save is written.
+fn refuse_saves(image: &Image) {
+    for (native, replaced) in romevi_game::saves::install(image) {
+        match replaced {
+            romevi_game::saves::Replaced::In => {
+                tracing::info!("saves: {native} answers \"not now\": no save is written")
+            }
+            other => tracing::warn!(
+                "saves: {native} is not held on this build ({other:?}): the game may write saves"
+            ),
+        }
+    }
+}
+
 /// The development probe's setting read and told in the log, and its counters installed.
 fn configure_probe(image: &Image) {
     let probe = romevi_game::probe::configure(settings::text(romevi_game::probe::ENV).as_deref());
     if probe.on() {
         tracing::warn!(
-            "world probe on ({}): starts logged {}, saves counted {}, street events run {}, scripts allowed in free roam: {}",
+            "world probe on ({}): starts logged {}, saves counted {}, street events run {}, continued start {}, scripts allowed in free roam: {}",
             romevi_game::probe::ENV,
             probe.starts,
             probe.saves,
             probe.events,
+            probe.forced_save,
             if probe.allowed.is_empty() {
                 "none".to_owned()
             } else {
