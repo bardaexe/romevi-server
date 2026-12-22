@@ -172,16 +172,16 @@ impl Packed {
 pub(crate) struct Writer(pub Vec<u8>);
 
 impl Writer {
-    pub(super) fn u8(&mut self, v: u8) {
+    pub(crate) fn u8(&mut self, v: u8) {
         self.0.push(v);
     }
-    pub(super) fn u16(&mut self, v: u16) {
+    pub(crate) fn u16(&mut self, v: u16) {
         self.0.extend_from_slice(&v.to_le_bytes());
     }
     pub(super) fn i16(&mut self, v: i16) {
         self.0.extend_from_slice(&v.to_le_bytes());
     }
-    pub(super) fn u32(&mut self, v: u32) {
+    pub(crate) fn u32(&mut self, v: u32) {
         self.0.extend_from_slice(&v.to_le_bytes());
     }
     pub(super) fn u64(&mut self, v: u64) {
@@ -219,16 +219,16 @@ impl<'a> Reader<'a> {
         self.0 = rest;
         head.try_into().map_err(|_| Error::BadFrame)
     }
-    pub(super) fn u8(&mut self) -> Result<u8, Error> {
+    pub(crate) fn u8(&mut self) -> Result<u8, Error> {
         Ok(self.take::<1>()?[0])
     }
-    pub(super) fn u16(&mut self) -> Result<u16, Error> {
+    pub(crate) fn u16(&mut self) -> Result<u16, Error> {
         self.take().map(u16::from_le_bytes)
     }
     pub(super) fn i16(&mut self) -> Result<i16, Error> {
         self.take().map(i16::from_le_bytes)
     }
-    pub(super) fn u32(&mut self) -> Result<u32, Error> {
+    pub(crate) fn u32(&mut self) -> Result<u32, Error> {
         self.take().map(u32::from_le_bytes)
     }
     pub(super) fn u64(&mut self) -> Result<u64, Error> {

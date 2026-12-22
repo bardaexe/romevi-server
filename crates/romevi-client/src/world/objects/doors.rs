@@ -1,8 +1,9 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! A shared door found among the game's own.
+//! A shared door found among the game's own, and what [`super::held`] needs of the game.
 
+use romevi_game::doors::LOCKED_FLAG;
 use serde_json::{Value, json};
 
 use crate::game::motion;
@@ -51,4 +52,54 @@ pub(super) fn door(game: &Game, model: u64, position: [f32; 3]) -> Option<Value>
         ],
     )?;
     found(game.call(native!("_GET_DOOR_FROM_ENTITY"), &[object]))
+}
+
+/// The game's side of one shared door.
+pub(super) struct GameDoors<'a> {
+    pub(super) game: &'a Game<'a>,
+    pub(super) model: u64,
+    pub(super) position: [f32; 3],
+}
+
+impl super::held::Doors for GameDoors<'_> {
+    fn find(&mut self) -> Option<i64> {
+        door(self.game, self.model, self.position)?.as_i64()
+    }
+
+    fn open(&mut self, door: i64) -> Option<f32> {
+        self.game
+            .float(native!("_GET_DOOR_OPEN_RATIO"), &[json!(door)])
+    }
+
+    fn goal(&mut self, door: i64) -> Option<f32> {
+        self.game
+            .float(native!("_GET_DOOR_TARGET_OPEN_RATIO"), &[json!(door)])
+    }
+
+    fn put(&mut self, door: i64, open: f32, at_once: bool) {
+        /// What the game's scripts give with a door they open: who asked, as it seems.
+        const BY_SCRIPT: i32 = 0;
+        self.game.run(
+            native!("_SET_DOOR_OPEN_RATIO"),
+            &[json!(door), json!(open), json!(at_once), json!(BY_SCRIPT)],
+        );
+    }
+
+    fn lock(&mut self, door: i64, locked: bool) {
+        self.game.run(
+            native!("_SET_DOOR_LOCK_STATE"),
+            &[json!(door), json!(i32::from(locked))],
+        );
+    }
+
+    fn story_locked(&mut self, door: i64) -> bool {
+        self.game.bool(native!("_IS_LOCKED_DOOR"), &[json!(door)])
+    }
+
+    fn story_lock(&mut self, door: i64, locked: bool) {
+        self.game.run(
+            native!("_SET_DOOR_FLAG_ENABLED"),
+            &[json!(door), json!(LOCKED_FLAG), json!(locked)],
+        );
+    }
 }

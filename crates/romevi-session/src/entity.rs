@@ -214,6 +214,8 @@ pub struct ObjectDetail {
     /// (a hash of the name `Door.Add` gave it); 0 for an object that is not a
     /// door. The door itself is the map's: its model (the entity's) near its position.
     pub door: u32,
+    /// A door the server holds open or shut (protocol 40); none: opening it is each game's own.
+    pub held: Option<crate::held_door::Held>,
 }
 
 impl ObjectDetail {
@@ -223,6 +225,7 @@ impl ObjectDetail {
             role,
             flags,
             door: 0,
+            held: None,
         }
     }
 }

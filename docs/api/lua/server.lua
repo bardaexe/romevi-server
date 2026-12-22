@@ -169,6 +169,10 @@
 ---@field smallText? string The small image's hover text, 2 to 128 characters.
 ---@field buttons? DiscordButton[] Up to two buttons.
 
+---How `door:SetOpen` moves a door.
+---@class DoorOptions
+---@field seconds? number How long it takes, 0 (at once) to 60. Left out: as the game moves such a door.
+
 ---What `Entity.OnDataChanged` hands over about one key.
 ---@class EntityDataChange
 ---@field key string The key.
@@ -2617,7 +2621,7 @@ function Discord.ClearPresence(player) end
 ---```
 function Discord.ClearDefaultPresence() end
 
----A door of the map that the server keeps locked or unlocked for everyone.
+---A door of the map that the server keeps locked, or holds open, for everyone.
 ---
 ---A resource names its doors; the names are its own, so two resources can each have a door called
 ---`'gate'`. Opening an unlocked door is each game's own. A resource's doors go back to the game
@@ -2660,6 +2664,44 @@ function Door_methods:IsLocked() end
 ---@return reason?
 function Door_methods:SetLocked(locked) end
 
+---How far open the server holds it, or is moving it to.
+---
+---**Open a shut gate, shut an open one**
+---```lua
+---Command.Register('gateswitch', function(player)
+---    local door = Door.Get('gate')
+---        or Door.Add('gate', 'prop_am_gate_compound_02b_l', Vector3(-990.0, -2700.0, 20.0))
+---    door:SetOpen((door:GetOpen() or 0) == 0, { seconds = 4 })
+---end)
+---```
+---@return number? # 0 shut to 1 wide open (below 0 the other way); nil when `SetOpen` does not hold it.
+function Door_methods:GetOpen() end
+
+---Opens or shuts it and holds it there, for everyone.
+---
+---For doors that swing and doors that slide: garage doors, gates, vault doors. With `seconds` every
+---game moves it evenly over that time; without, the game moves it with its own speed and sound. It
+---stays where it is held: the game does not shut it behind people, and who comes later finds it so.
+---
+---A locked door can be opened this way, and only this way: its lock counts again once it is shut.
+---`SetOpen()` lets go of it: it shuts, and opening it is each game's own again.
+---
+---**Open the gate slowly and shut it after ten seconds**
+---```lua
+---Command.Register('gateopen', function(player)
+---    local door = Door.Add('gate', 'prop_am_gate_compound_02b_l', Vector3(-990.0, -2700.0, 20.0))
+---    door:SetLocked(true)
+---    door:SetOpen(true, { seconds = 4 })
+---    Thread.Wait(10000)
+---    door:SetOpen(false, { seconds = 4 })
+---end)
+---```
+---@param open? boolean|number `true` or 1 wide open, `false` or 0 shut, or a share between; below 0 a hinged door opens the other way. Nothing: it is not held any more.
+---@param options? DoorOptions
+---@return boolean
+---@return reason?
+function Door_methods:SetOpen(open, options) end
+
 ---Gives the door back to the game.
 ---
 ---**Give the gate back to the game**
@@ -2672,7 +2714,7 @@ function Door_methods:SetLocked(locked) end
 ---@return boolean # False when it was already removed.
 function Door_methods:Remove() end
 
----A door of the map that the server keeps locked or unlocked for everyone.
+---A door of the map that the server keeps locked, or holds open, for everyone.
 ---@class romevi.class.Door
 Door = {}
 

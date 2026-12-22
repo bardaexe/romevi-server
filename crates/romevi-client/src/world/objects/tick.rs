@@ -24,7 +24,7 @@ use super::copies::{
     Body, Copy, LOAD_FRAMES, OBJECTS, Objects, STARTS_PER_FRAME, apply, create, made, publish,
     record, state,
 };
-use super::doors::{DOOR_NEAR, OPENED, distance, door};
+use super::doors::{DOOR_NEAR, GameDoors, OPENED, distance, door};
 
 /// The local player claims a pickup from within this (the server allows a little more).
 pub(crate) const REACH: f32 = 1.5;
@@ -77,23 +77,17 @@ fn advance(
         };
         let copy = copy_of(&mut objects.copies, shared, detail);
         make(game, copy, shared, &mut starts);
-        if copy.applied.as_ref() != Some(detail)
-            && apply(
-                game,
-                shared.id,
-                copy,
-                shared.model,
-                shared.body.position,
-                detail,
-            )
-        {
+        if copy.applied.as_ref() != Some(detail) && apply(game, copy, detail) {
             copy.applied = Some(*detail);
         }
         match copy.body {
             Body::Live(guid) => {
                 simulate_or_follow(game, copy, guid, me, shared, detail, &mut reports);
             }
-            Body::Door => watch_door(game, copy, shared, detail, reading),
+            Body::Door => {
+                move_door(game, copy, shared, detail, now);
+                watch_door(game, copy, shared, detail, reading);
+            }
             Body::Loading(_) | Body::Creating(_) | Body::Failed => {}
         }
         claim(objects, shared, detail, reading, now);
@@ -107,9 +101,7 @@ fn advance(
 /// Every copy goes: the session ended, or the player is not in the server's world.
 pub(super) fn drop_copies(game: &Game, objects: &mut Objects) {
     for (_, copy) in std::mem::take(&mut objects.copies) {
-        if let Body::Live(guid) = copy.body {
-            game.delete(guid);
-        }
+        give_up(game, copy);
     }
     objects.reports.clear();
     objects.claimed = None;
@@ -149,12 +141,8 @@ fn drop_gone(game: &Game, objects: &mut Objects, entities: &[entity::Shared]) {
         .copied()
         .collect();
     for id in gone {
-        if let Some(Copy {
-            body: Body::Live(guid),
-            ..
-        }) = objects.copies.remove(&id)
-        {
-            game.delete(guid);
+        if let Some(copy) = objects.copies.remove(&id) {
+            give_up(game, copy);
         }
     }
 }
@@ -176,7 +164,7 @@ fn copy_of<'a>(
         generation: 0,
         applied: None,
         open: false,
-        locked_door: None,
+        door: Default::default(),
     })
 }
 
@@ -282,6 +270,39 @@ fn simulate_or_follow(
                 json!(true),
             ],
         );
+    }
+}
+
+/// The server's lock and hold on a door.
+fn move_door(
+    game: &Game,
+    copy: &mut Copy,
+    shared: &entity::Shared,
+    detail: &ObjectDetail,
+    now: Instant,
+) {
+    let mut doors = GameDoors {
+        game,
+        model: shared.model,
+        position: shared.body.position,
+    };
+    if let Some(locked) = copy.door.step(&mut doors, detail, now) {
+        let value = if locked { 1.0 } else { 0.0 };
+        record(decision::DOOR_STATE, shared.id, value, 0);
+    }
+}
+
+/// A copy leaves this game: a prop goes, a door is the game's own again.
+fn give_up(game: &Game, copy: Copy) {
+    match copy.body {
+        Body::Live(guid) => game.delete(guid),
+        Body::Door => copy.door.give_back(&mut GameDoors {
+            game,
+            // Never looked for again: what the door already has is enough.
+            model: 0,
+            position: [0.0; 3],
+        }),
+        Body::Loading(_) | Body::Creating(_) | Body::Failed => {}
     }
 }
 

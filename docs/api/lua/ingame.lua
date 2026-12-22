@@ -169,6 +169,10 @@
 ---@field smallText? string The small image's hover text, 2 to 128 characters.
 ---@field buttons? DiscordButton[] Up to two buttons.
 
+---How `door:SetOpen` moves a door.
+---@class DoorOptions
+---@field seconds? number How long it takes, 0 (at once) to 60. Left out: as the game moves such a door.
+
 ---What `Entity.OnDataChanged` hands over about one key.
 ---@class EntityDataChange
 ---@field key string The key.

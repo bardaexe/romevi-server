@@ -125,6 +125,7 @@ impl Registry {
                 detail,
                 life: Life::default(),
                 pickup: Pickup::default(),
+                door_move: None,
                 reported: None,
                 idle_since: None,
                 dead_since: None,

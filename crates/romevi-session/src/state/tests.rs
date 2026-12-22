@@ -426,6 +426,13 @@ fn peds_and_objects_carry_their_detail_and_a_change_of_task_costs_only_the_detai
             role: Role::Door,
             flags,
             door: 0xD00D,
+            held: (flags & object_flag::LOCKED == 0).then_some(crate::held_door::Held {
+                open: 100,
+                pace: crate::held_door::Pace::Timed {
+                    from: 20,
+                    left: 3200,
+                },
+            }),
         }),
     };
     let tasks = [
@@ -496,7 +503,7 @@ fn peds_and_objects_carry_their_detail_and_a_change_of_task_costs_only_the_detai
             .unwrap()
             .street
     );
-    // Known, then told to stand still and unlocked: only the details travel.
+    // Known, then told to stand still, and unlocked and opened: only the details travel.
     let known = View {
         number: 1,
         time: 0,
@@ -528,7 +535,9 @@ fn peds_and_objects_carry_their_detail_and_a_change_of_task_costs_only_the_detai
     let bytes = next.encode(Some(&known));
     let header = 34 + 2;
     let ped_entry = 3 + 1 + (4 + 4 + 2 + 1 + 2 + 1);
-    let door_entry = 3 + 1 + 2 + 4;
+    // Its role, flags and hash, then how it is held (protocol 40): the pace, how far, from where
+    // and the time left.
+    let door_entry = 3 + 1 + 2 + 4 + (1 + 1 + 1 + 2);
     assert_eq!(bytes.len(), header + ped_entry + door_entry);
     let read = View::decode(&bytes, |n| (n == 1).then(|| known.clone())).unwrap();
     assert_eq!(read, next);

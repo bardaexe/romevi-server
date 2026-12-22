@@ -32,6 +32,15 @@ Nothing you have stops working.
 | --- | --- | --- |
 | [`vehicle:SetHandling`](ref:method/Vehicle:SetHandling), [`vehicle:GetHandling`](ref:method/Vehicle:GetHandling) | New: power, top speed and grip of one vehicle, in percent, for every driver | Use it instead of running handling natives in the driver's game and again at each `Entity.OnSimulatorChanged` ([Handling](vehicles.md#handling)) |
 
+### Doors the server holds open
+
+Nothing you have stops working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`door:SetOpen`](ref:method/Door:SetOpen), [`door:GetOpen`](ref:method/Door:GetOpen) | New: a door, gate or garage door opened, shut and held there for everyone, over a time you choose | Use it instead of moving a door in each player's game ([Garage doors, gates and vaults](peds-and-objects.md#garage-doors-gates-and-vaults)) |
+| [`door:Remove`](ref:method/Door:Remove) | A door that was locked is unlocked again when it goes back to the game | Nothing |
+
 ## What protocol 39 changes
 
 ### How tall a person stands

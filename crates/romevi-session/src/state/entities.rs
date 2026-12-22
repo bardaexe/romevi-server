@@ -174,7 +174,7 @@ fn write_detail(out: &mut Writer, entity: &PackedEntity) {
             out.u8(object.role.code());
             out.u8(object.flags);
             if object.role == crate::entity::Role::Door {
-                out.u32(object.door);
+                crate::held_door::write(out, object.door, object.held);
             }
         }
     }
@@ -259,9 +259,12 @@ pub(super) fn read_detail(input: &mut Reader<'_>, entity: &mut PackedEntity) -> 
         Kind::Object => {
             let role = Role::from_code(input.u8()?).ok_or(Error::BadFrame)?;
             let flags = input.u8()?;
-            let door = if role == Role::Door { input.u32()? } else { 0 };
+            let mut detail = ObjectDetail::new(role, flags);
+            if role == Role::Door {
+                (detail.door, detail.held) = crate::held_door::read(input)?;
+            }
             entity.seats.clear();
-            entity.detail = Detail::Object(ObjectDetail { role, flags, door });
+            entity.detail = Detail::Object(detail);
         }
     }
     Ok(())

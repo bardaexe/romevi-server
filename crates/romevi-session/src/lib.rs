@@ -299,6 +299,8 @@ pub mod state;
 /// which it answers with `model.facts` ([`packet::ToServer::Model`]).
 /// Protocol 40: a vehicle's detail says how a resource changed the way it drives
 /// ([`handling::Handling`]), behind a second byte of what it has.
+/// Protocol 40: a door says how far the server holds it open, and how it gets there
+/// ([`held_door`]).
 /// Only a game and a server that are both 40 talk.
 pub const VERSION: &str = "40";
 pub mod condition;
@@ -310,6 +312,7 @@ pub mod files;
 pub use files::Files;
 pub mod guard;
 pub mod handling;
+pub mod held_door;
 pub mod look;
 pub mod map_object;
 pub mod model;

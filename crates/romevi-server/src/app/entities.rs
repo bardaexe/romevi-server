@@ -239,6 +239,21 @@ impl Hub {
         self.world(|world| world.lock_door(hash, locked))
     }
 
+    /// `door:SetOpen`: hold door `hash` `open` percent open, there after `lasts`.
+    pub(crate) fn hold_door(
+        &self,
+        hash: u32,
+        open: Option<i8>,
+        lasts: Option<Duration>,
+    ) -> Result<(), Refusal> {
+        self.world(|world| world.hold_door(hash, (open, lasts), Instant::now()))
+    }
+
+    /// How far open door `hash` is held, in percent; none when it is not.
+    pub(crate) fn door_held(&self, hash: u32) -> Option<i8> {
+        self.world(|world| world.door_held(hash))
+    }
+
     /// Set or clear `flag` of object `id` (of `role`, when given).
     pub(crate) fn set_object_flag(
         &self,

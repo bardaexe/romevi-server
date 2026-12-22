@@ -130,8 +130,14 @@ src/world/marks/game.rs::remove: _REMOVE_MARKER/1
 src/world/models.rs::tick: REQUEST_MODEL/2 HAS_MODEL_LOADED SET_MODEL_AS_NO_LONGER_NEEDED
 src/world/objects/copies.rs::state: GET_ENTITY_COORDS/2 GET_ENTITY_ROTATION/2 GET_ENTITY_SPEED_VECTOR/2
 src/world/objects/copies.rs::made: SET_ENTITY_AS_MISSION_ENTITY/3
-src/world/objects/copies.rs::apply: _SET_DOOR_LOCK_STATE/2 FREEZE_ENTITY_POSITION/2 SET_ENTITY_VISIBLE/2 SET_ENTITY_COLLISION/4
+src/world/objects/copies.rs::apply: FREEZE_ENTITY_POSITION/2 SET_ENTITY_VISIBLE/2 SET_ENTITY_COLLISION/4
 src/world/objects/doors.rs::door: _GET_DOOR_FROM_HASH/1 GET_CLOSEST_OBJECT_OF_TYPE/7 _GET_DOOR_FROM_ENTITY/1
+src/world/objects/doors.rs::open: _GET_DOOR_OPEN_RATIO/1
+src/world/objects/doors.rs::goal: _GET_DOOR_TARGET_OPEN_RATIO/1
+src/world/objects/doors.rs::put: _SET_DOOR_OPEN_RATIO/4
+src/world/objects/doors.rs::lock: _SET_DOOR_LOCK_STATE/2
+src/world/objects/doors.rs::story_locked: _IS_LOCKED_DOOR/1
+src/world/objects/doors.rs::story_lock: _SET_DOOR_FLAG_ENABLED/3
 src/world/objects/tick.rs::make: REQUEST_MODEL/2 HAS_MODEL_LOADED
 src/world/objects/tick.rs::simulate_or_follow: SET_ENTITY_ROTATION/5
 src/world/objects/tick.rs::watch_door: _GET_DOOR_OPEN_RATIO/1

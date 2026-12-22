@@ -407,6 +407,13 @@ fn objects_pickups_doors_and_relationship_groups() {
         assert(Door.Get('gate') == gate and gate.Name == 'gate' and tostring(gate) == 'Door gate')
         assert(not gate:IsLocked() and gate:SetLocked(true) and gate:IsLocked())
         assert(Door.Add('gate', 0x66, Vector3(4.0, 5.0, 7.0)) == gate and not gate:IsLocked(), 'moved')
+        -- Held open: a share of its way, whoever locks it; let go, nobody holds it.
+        assert(gate:GetOpen() == nil and gate:SetOpen(true, { seconds = 4 }) and gate:GetOpen() == 1)
+        assert(gate:SetOpen(-0.25) and gate:GetOpen() == -0.25)
+        assert(gate:SetOpen(false, { seconds = 0 }) and gate:GetOpen() == 0)
+        assert(not pcall(gate.SetOpen, gate, 1.5) and not pcall(gate.SetOpen, gate, 1, { seconds = 61 }))
+        assert(not pcall(gate.SetOpen, gate, true, { speed = 1 }))
+        assert(gate:SetOpen() and gate:GetOpen() == nil)
         local back = Door.Add('back', 0x66, Vector3(9.0, 5.0, 7.0))
         local doors = Door.All()
         assert(#doors == 2 and doors[1] == back and doors[2] == gate)

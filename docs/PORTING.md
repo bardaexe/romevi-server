@@ -312,6 +312,7 @@ textures, props, head blends, overlays or colour indexes. A player's look is the
 | `CreatePickup` | `Pickup.Create(model, position, respawnMs?)` | The respawn time in milliseconds. `Pickup.OnCollected` says who took it. |
 | `AddDoorToSystem(hash, model, x, y, z, ...)` | `Door.Add(name, model, position)` | A name of the resource's choosing, not a hash. |
 | `DoorSystemSetDoorState`, `DoorSystemGetDoorState` | `door:SetLocked(locked)`, `door:IsLocked()` | A boolean. |
+| `DoorSystemSetOpenRatio`, `DoorSystemSetHoldOpen`, `DoorSystemSetAutomaticRate`, `SetEntityHeading` on a vault door | `door:SetOpen(open, { seconds })` | On the server, the same for everyone; late joiners find it so. The game does not shut it by itself. |
 | `IsDoorRegisteredWithSystem(hash)` | `Door.Get(name) ~= nil` | |
 | `RemoveDoorFromSystem(hash)` | `door:Remove()` | |
 

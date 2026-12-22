@@ -1,8 +1,8 @@
 -- Copyright (c) 2026 ROME VI and the ROME VI contributors.
 -- SPDX-License-Identifier: MIT
 
--- Door (3.8): a door of the map that the server keeps locked or unlocked for everyone. A
--- resource names its doors; the names are its own (the server knows a door by a hash of the
+-- Door (3.8): a door of the map that the server keeps locked or unlocked, and can hold open or
+-- shut, for everyone. A resource names its doors; the names are its own (the server knows a door by a hash of the
 -- resource's name and the door's). Its helpers are in entity.lua.
 local api, P = ...
 local pairs, sort = pairs, table.sort
@@ -75,6 +75,31 @@ Door:Method('SetLocked', function(self, locked)
     api.Arg('door:SetLocked', 1, locked, 'boolean', 'locked')
     if not present(self) then return false, 'gone' end
     return api.Answer('door:SetLocked', E('door:SetLocked').lockDoor(api.Data(self).hash, locked))
+end)
+
+-- The longest a door may take, in seconds (romevi_session::held_door::LONGEST_MS), and a door's
+-- whole way in percent.
+local LONGEST_SECONDS, MS_PER_SECOND, WIDE = 60, 1000, 100
+
+Door:Method('GetOpen', function(self)
+    if not present(self) then return nil end
+    local percent = E('door:GetOpen').doorHeld(api.Data(self).hash)
+    return percent and percent / WIDE or nil
+end)
+
+Door:Method('SetOpen', function(self, open, options)
+    local where = 'door:SetOpen'
+    if type(open) == 'boolean' then open = open and 1 or 0 end
+    if open ~= nil then open = api.Number(where, 1, open, -1, 1, 'open') end
+    options = api.Arg(where, 2, options, 'table?', 'options') or {}
+    for key in pairs(options) do
+        if key ~= 'seconds' then api.Unknown('A door option', key, { 'seconds' }) end
+    end
+    local seconds = options.seconds
+    if seconds ~= nil then seconds = api.Number(where, 2, seconds, 0, LONGEST_SECONDS, 'options.seconds') end
+    if not present(self) then return false, 'gone' end
+    return api.Answer(where, E(where).holdDoor(api.Data(self).hash,
+        open and math.floor(open * WIDE + 0.5), seconds and math.floor(seconds * MS_PER_SECOND + 0.5)))
 end)
 
 Door:Method('Remove', function(self)
