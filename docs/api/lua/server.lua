@@ -342,7 +342,7 @@
 
 ---What `Player.OnDied` hands over about a death.
 ---@class PlayerDeath
----@field killer? Player|Ped The player or the ped who last hit them in the 10 seconds before; nil for nobody (their own fall, a resource's `player:SetHealth(0)`). A killer who has left the server since is still named, as a player who left: their properties still read, their methods find nothing.
+---@field killer? Player|Ped The player or the ped whose hit last took health or armour from them in the 10 seconds before; nil for nobody (their own fall, a resource's `player:SetHealth(0)`). A killer who has left the server since is still named, as a player who left: their properties still read, their methods find nothing.
 ---@field weapon integer The killing weapon's 32-bit hash; 0 for none.
 ---@field bone integer The killing blow's bone tag; 0 when unknown.
 ---@field part? 'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot' The killing blow's body part; nil when unknown.
