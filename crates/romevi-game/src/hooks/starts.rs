@@ -120,7 +120,10 @@ extern "C" fn start_by_name(hash: u64, args: u64, entry: u64, r9: u64) -> u64 {
     // The name hash is `ecx`: the upper half of the register is not part of it.
     let name = hash as u32;
     let begun = story::begun();
-    let allowed = story::start_allowed(name, begun);
+    // One program runs every kind of shop: only its argument says it is a gas station.
+    let gas_station =
+        || std::panic::catch_unwind(|| crate::gas_probe::may_start(name, args)).unwrap_or(false);
+    let allowed = story::start_allowed(name, begun) || gas_station();
     // Only with the development probe on (`crate::probe`): every start in free roam, for the log.
     let tell = |thread: u32, allowed: bool| {
         if begun {
