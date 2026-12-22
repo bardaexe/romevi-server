@@ -14,6 +14,7 @@ pub mod camera;
 pub mod clock;
 pub mod entities;
 pub mod every_style;
+pub mod gfx;
 pub mod guards;
 pub mod hooks;
 pub mod hud;
