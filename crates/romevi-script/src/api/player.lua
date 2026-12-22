@@ -475,7 +475,9 @@ end)
 -- Money ------------------------------------------------------------------------------------------
 -- The server's own, per portal account: P.money(account) an account's cash and bank (nil when
 -- the server never saw it), P.playerMoney(account) a player's (the start amounts the first time),
--- P.changeMoney(account, change, purse, amount, second, player) true, or false and a reason.
+-- P.changeMoney(account, change, purse, amount, second, player) true, or false and a reason;
+-- P.moneyEnabled() false while the server keeps no money (`set money_enabled off`): every
+-- change answers 'unsupported', the balances read as none.
 -- Without them (the runtime's own tests) there is no money, and asking for it raises.
 
 local MAX_MONEY = 2147483647
@@ -484,6 +486,11 @@ local function bank(where)
     if not (P.money and P.playerMoney and P.changeMoney) then
         api.Fail('%s: this server keeps no money', where)
     end
+end
+
+-- Whether the server keeps money now (`set money_enabled`).
+local function kept()
+    return P.moneyEnabled == nil or P.moneyEnabled()
 end
 
 -- A reason that is the database failing raises; any other is the answer.
@@ -524,6 +531,7 @@ end
 local function change(where, self, kind, purse, value)
     bank(where)
     local amount = whole(where, 1, value)
+    if not kept() then return false, 'unsupported' end
     local _, found = now(self)
     if not found then return false, 'gone' end
     if not found.account then return false, 'no-account' end
@@ -575,6 +583,7 @@ Player:Function('SetMoney', function(of, cash, money)
     local key = account(where, 1, of)
     local first, second = whole(where, 2, cash, 'cash'), whole(where, 3, money, 'bank')
     bank(where)
+    if not kept() then return false, 'unsupported' end
     if first == nil or second == nil then return false, 'invalid' end
     return answer(where, P.changeMoney(key, 'both', nil, first, second, false))
 end)

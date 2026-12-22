@@ -851,6 +851,16 @@ server's through the game's own transactions (a deposit, as far as its tiers hav
 removal from its stacks, a few at a time), and reports its own changes (`money.moved`, read as transfer, gain or spend); a refused one is
 put back by telling the game the balances again.
 
+`set money_enabled off` (live, default on) turns the server's money off for resources that keep
+their own: the changing methods answer `false, 'unsupported'`, `GetCash`/`GetBank` give 0 and
+`Player.GetMoney` nil, `Player.OnMoneyChanged` and `Player.OnMoneyChanging` are never heard
+(the game's own changes are refused unasked), no account is first seen and no start amounts
+are given, and the console's `money` answers "Money is off on this server (set money_enabled
+on)." The stored balances stay untouched in `world.sqlite`. The features order lays
+`money_hud = false` over what every player is sent, whatever the owner or `player:SetGameSystem`
+set; the order differs, so it is sent again at once. Resources read it with
+`Server.GetSetting('money_enabled', true)`; no new method.
+
 #### 3.1.3 Data
 
 Named values per player that every resource shares, on the server only. **New.**

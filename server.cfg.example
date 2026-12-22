@@ -213,6 +213,9 @@ set money_start_bank 0
 # Whether money the game itself hands out (loot, a pawn shop's pay, a robbery) counts.
 set money_from_game on
 
+# Off: the server keeps no money (for resources that keep their own); the balances stay.
+set money_enabled on
+
 # --- Resources --------------------------------------------------------------------------
 
 # How many vehicles, peds and objects one resource may have at once, and how many of them

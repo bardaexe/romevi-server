@@ -38,6 +38,8 @@ pub(crate) struct Hub {
     pub(crate) world_store: std::sync::OnceLock<world::Service>,
     /// The players' money, once set.
     pub(crate) money: std::sync::OnceLock<crate::app::money::Store>,
+    /// The server kept no money at the last look (`Hub::follow_money`).
+    pub(crate) money_was_off: AtomicBool,
     /// The players' persisted data (`player:SetData(.., { persist = true })`), once set.
     pub(crate) player_data: std::sync::OnceLock<crate::store::player_data::Store>,
     /// The character attribute ranks kept for accounts (`player:SetAttributeRank`), once set.
@@ -415,7 +417,8 @@ impl Hub {
             .unwrap_or_default();
         // Voice is set once, before the first game joins.
         features.voice = self.voice.get().is_some();
-        features
+        // Without the server's money (`set money_enabled off`) there is no money HUD.
+        features.with_money(self.money_settings().enabled)
     }
 }
 

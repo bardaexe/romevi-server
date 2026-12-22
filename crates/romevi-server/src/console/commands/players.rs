@@ -131,7 +131,7 @@ pub(super) const TABLE: Table = Table {
             name: "money",
             aliases: &[],
             group: GROUP,
-            help: "A player's cash and bank, or change one",
+            help: "A player's cash and bank, or change one, while the server keeps money",
             params: &[
                 Param::new(
                     "player",

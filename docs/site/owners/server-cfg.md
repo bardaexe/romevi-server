@@ -411,7 +411,7 @@ back or stops.
 | [`set police_incidents on\|off`](ref:setting/police_incidents) | The game is told to start none of its own police incidents, investigations or police that appear on their own | on | live |
 | [`set police on\|off`](ref:setting/police) | Off: no player is ever wanted. On: each player's game runs its own police (see below) | off | live |
 | [`set robberies on\|off`](ref:setting/robberies) | The game's own robberies (cash machines, stores, armored cars). Not yet active | off | live |
-| [`set money_hud on\|off`](ref:setting/money_hud) | The cash and the bank leave the HUD, for a server whose resources show money their own way | on | live |
+| [`set money_hud on\|off`](ref:setting/money_hud) | The cash and the bank leave the HUD, for a server whose resources show money their own way. Always off with `money_enabled off` | on | live |
 | [`set health_hud on\|off`](ref:setting/health_hud) | The health bar leaves the HUD, for a server whose resources show health their own way | on | live |
 | [`set stamina on\|off`](ref:setting/stamina) | Stamina never runs out, and its bar leaves the HUD | on | live |
 | [`set rentals on\|off`](ref:setting/rentals) | The game's scooter rentals stay held, like a kind of place whose switch is off: their icons leave the map | on | live |
@@ -630,6 +630,7 @@ like anyone else; there is no setting to require telemetry. See the player's vie
 | [`set money_start_cash n`](ref:setting/money_start_cash) | The cash of a portal account your server sees for the first time, 0 to 2147483647 dollars | 0 | live |
 | [`set money_start_bank n`](ref:setting/money_start_bank) | Its bank balance, 0 to 2147483647 dollars | 0 | live |
 | [`set money_from_game on\|off`](ref:setting/money_from_game) | Whether money the game itself hands out (loot, a pawn shop's pay, a robbery) counts | on | live |
+| [`set money_enabled on\|off`](ref:setting/money_enabled) | Whether your server keeps money at all. Off for resources that keep their own | on | live |
 
 ```cfg
 set money_start_cash 500
@@ -652,6 +653,15 @@ folder when moving the server.
 - With `money_from_game off`, money the game hands out is refused and the player keeps the
   balance your server has (their game is given it back); money the game takes and moves between
   cash and bank still counts.
+- With `money_enabled off`, your server keeps no money: nothing is given or changed, your
+  resources' money methods answer `unsupported`, the console's `money` says money is off, and
+  the cash and bank leave every player's HUD (`money_hud` is off whatever you set). The
+  balances your server already keeps stay in `db/world.sqlite` and are back when you turn it on
+  again. Use it when your resources keep money their own way, and turn `banks` and `atms` off
+  with it: the game's own banks and cash machines would still run the game's own money.
+  Set it in `server.cfg`: when you turn it off while players are in, their HUD follows at once,
+  and the rest of their game once they join again. Turned on, every game is told its player's
+  balances at once.
 
 ## Updates
 

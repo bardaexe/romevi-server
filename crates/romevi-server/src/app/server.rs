@@ -112,6 +112,7 @@ impl Server {
             account_only: AtomicBool::new(account_only),
             world_store: Default::default(),
             money: Default::default(),
+            money_was_off: Default::default(),
             player_data: Default::default(),
             attribute_ranks: Default::default(),
             looks: Default::default(),

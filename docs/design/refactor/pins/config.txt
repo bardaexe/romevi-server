@@ -463,6 +463,10 @@ Settings {
             "on",
         ),
         (
+            "money_enabled",
+            "on",
+        ),
+        (
             "resource_entity_limit",
             "1024",
         ),
