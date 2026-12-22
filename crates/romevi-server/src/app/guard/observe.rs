@@ -4,7 +4,7 @@
 //! What the anti-cheat is told: the players' samples and connections, their packets and what
 //! became of those, what the server orders their games, and what became of their seats. While
 //! nobody listens nothing is made ready.
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::time::{Duration, Instant};
 
 use romevi_guard_api::Fact;
@@ -101,14 +101,30 @@ impl Hub {
                     held.fastened,
                     effect::MOVES | effect::VELOCITY | effect::COLLISION,
                 ),
+                (held.tuned, effect::VELOCITY),
             ] {
                 effects |= if on { does } else { 0 };
             }
             (player.get(), effects)
         });
-        let effects = effects.collect();
-        let news = self.guard.holds().whole(Key::Vehicle, &effects);
+        let effects: BTreeMap<u64, u32> = effects.collect();
+        let (before, news) = {
+            let mut holds = self.guard.holds();
+            let before = holds.of(Key::Vehicle);
+            (before, holds.whole(Key::Vehicle, &effects))
+        };
         self.observe_all(news);
+        // What was moving faster goes on rolling a while.
+        let moving = |all: &BTreeMap<u64, u32>, player: &u64| {
+            all.get(player)
+                .is_some_and(|effects| effects & effect::VELOCITY != 0)
+        };
+        for player in before.keys() {
+            if moving(&before, player) && !moving(&effects, player) {
+                let rolling = effect::VELOCITY | effect::VEHICLE;
+                self.observe_effects(PlayerId::new(*player), rolling, None);
+            }
+        }
     }
 
     /// Whether what a rule decided changes whom held vehicles and fastened entities concern.

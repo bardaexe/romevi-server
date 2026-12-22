@@ -25,6 +25,7 @@ use crate::Server;
 use crate::app::Hub;
 use crate::guard::NOTICE;
 use crate::guard::host::{self, Heard, Program};
+use crate::guard::rates::Lane;
 use crate::world::decisions::Outgoing;
 
 /// How often exemptions are looked at for their end, and players for having left.
@@ -120,8 +121,17 @@ impl Hub {
         self.observe_all(holds);
     }
 
-    /// The anti-cheat's words for a player's PC, passed on unread.
+    /// The anti-cheat's words for a player's PC, passed on unread. Past their rate they are
+    /// dropped, as the PC's own are.
     fn guard_ask(&self, player: u64, connection: u32, body: &[u8]) {
+        let most = romevi_session::guard::MAX_NOTES_PER_SECOND;
+        let within = self
+            .guard
+            .rates()
+            .take(player, Lane::Asks, Instant::now(), most);
+        if !within {
+            return;
+        }
         let packet = romevi_session::guard::wrap(body)
             .and_then(|data| ToClient::GuardAsk { data }.encode().ok());
         let Some(packet) = packet else {

@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 
 use romevi_session::PlayerId;
 use romevi_session::entity::{EntityId, Kind};
+use romevi_session::handling::Handling;
 
 use crate::world::World;
 
@@ -20,11 +21,13 @@ pub(crate) struct Held {
     pub(crate) unharmed: bool,
     /// One is fastened to something, and goes where that goes.
     pub(crate) fastened: bool,
+    /// One drives otherwise than its model: faster, slower, or with another grip.
+    pub(crate) tuned: bool,
 }
 
 impl Held {
     fn any(self) -> bool {
-        self.frozen || self.unharmed || self.fastened
+        self.frozen || self.unharmed || self.fastened || self.tuned
     }
 }
 
@@ -41,6 +44,7 @@ impl<L> World<L> {
                 frozen: state.frozen,
                 unharmed: state.invincible || state.fireproof,
                 fastened: false,
+                tuned: state.handling != Handling::default(),
             };
             (entity, held)
         });
@@ -64,6 +68,7 @@ impl<L> World<L> {
                 all.frozen |= held.frozen;
                 all.unharmed |= held.unharmed;
                 all.fastened |= held.fastened;
+                all.tuned |= held.tuned;
             }
         }
         concerned

@@ -12,7 +12,8 @@ use base64::engine::general_purpose::STANDARD;
 
 /// The longest note or question, in bytes.
 pub const MAX_NOTE: usize = 1024;
-/// The most notes a game sends in a second; the server drops the rest.
+/// The most notes a game sends in a second, and the most questions the server passes on to it; the
+/// server drops the rest.
 pub const MAX_NOTES_PER_SECOND: usize = 4;
 /// How often a game says again that a resource's natives go on having an effect
 /// (`script.effect`).

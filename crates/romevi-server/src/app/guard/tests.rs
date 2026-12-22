@@ -370,3 +370,45 @@ fn held_and_fastened_vehicles_follow_who_rides_in_them_and_who_simulates_them() 
     hub.set_vehicle_fireproof(car, false).unwrap();
     assert_eq!(effects(hub), 0);
 }
+
+#[test]
+fn a_car_that_drives_faster_is_told_while_it_does_and_while_it_rolls_on() {
+    let (server, id, _) = playing();
+    let hub = &server.shared;
+    let body = romevi_session::entity::Body::at([0.0; 3], 0.0);
+    let car = hub.create_vehicle("test", 0x1234, &body).unwrap();
+    hub.world(|world| world.entities.hand(car, Some(id)));
+    hub.guard.feed.open();
+    let faster = romevi_session::handling::Handling {
+        power: 50,
+        ..Default::default()
+    };
+    hub.set_vehicle_handling(car, faster).unwrap();
+    let effects = effect::VEHICLE | effect::VELOCITY;
+    let facts = told(hub);
+    assert!(
+        matches!(facts[..], [(player, Fact::Holding { effects: told, on: true, .. })]
+            if player == id.get() && told == effects),
+        "{facts:?}"
+    );
+    hub.set_vehicle_handling(car, Default::default()).unwrap();
+    let facts: Vec<Fact> = told(hub).into_iter().map(|(_, fact)| fact).collect();
+    assert!(matches!(facts[0], Fact::Holding { on: false, .. }));
+    assert_eq!(facts[1..], [orders::expected(effects, None)]);
+}
+
+#[test]
+fn the_anti_cheat_s_questions_go_out_no_faster_than_they_may() {
+    let (server, id, _) = playing();
+    let hub = &server.shared;
+    let connection = hub.world(|world| world.seats[&id].connection);
+    let (send, sent) = std::sync::mpsc::channel();
+    hub.streams.lock().unwrap().insert(id, (connection, send));
+    for _ in 0..10 {
+        hub.guard_ask(id.get(), connection as u32, &[1, 2]);
+    }
+    let most = romevi_session::guard::MAX_NOTES_PER_SECOND;
+    let passed = sent.try_iter().count();
+    // A second may go by while they are asked.
+    assert!((most..=2 * most).contains(&passed), "{passed}");
+}
