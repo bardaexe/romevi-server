@@ -35,10 +35,16 @@
 //! resource's explosion or fire, its owner's (bucket 0 without one). Only the games of that
 //! bucket are ordered, hurt or set alight, and a player who changes bucket stops burning.
 //!
+//! - **Causes** ([`causes`]). An explosion or a fire a game reports is near its player, or has a
+//!   cause the server knows of: the end of their projectile, one of their shots, a vehicle their
+//!   game simulates, or a blast before it. One without, and one past the owner's number a
+//!   minute, is logged or refused (`blast_claim_check`).
+//!
 //! Basic sanity only, as for hits: places are finite and near the claimer, a detonation is no
 //! farther from its launch than the projectile could fly, at most [`MAX_CLAIMS_PER_SECOND`]
 //! claims a second (past it, `ERROR rate`).
 mod book;
+pub(crate) mod causes;
 mod claims;
 pub(crate) mod kinds;
 pub(crate) mod orders;
@@ -49,6 +55,7 @@ mod tests;
 use std::time::Duration;
 
 pub(crate) use book::Book;
+pub(crate) use causes::{ClaimRules, SETTINGS};
 pub(crate) use kinds::Kind;
 pub(crate) use rules::Rules;
 

@@ -126,6 +126,10 @@ pub enum Refusal {
     Target = 7,
     /// A shared vehicle the server does not let this game explode or set alight.
     Vehicle = 8,
+    /// Far from the claimer, with no shot, projectile, vehicle or earlier blast behind it.
+    Cause = 9,
+    /// More explosions and fires in a minute than the server's owner lets a game report.
+    Budget = 10,
 }
 
 #[cfg(test)]

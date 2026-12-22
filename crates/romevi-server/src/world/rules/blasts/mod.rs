@@ -4,6 +4,9 @@
 //! The blast referee (`crate::world::blasts` holds the rules, the book and the orders): claims
 //! are judged here (`claims`), and what was decided is ordered to the games in range and told
 //! to resources (`effects`).
+mod causes;
+#[cfg(test)]
+mod causes_tests;
 mod claims;
 mod effects;
 
@@ -11,6 +14,7 @@ use romevi_session::blast::Refusal;
 use romevi_session::entity::{EntityId, Kind};
 use romevi_session::{Error, PlayerId};
 
+use crate::world::blasts::ClaimRules;
 use crate::world::roster::{Requester, Sight};
 use crate::world::{Moment, World};
 
@@ -30,12 +34,13 @@ struct Boom {
     bucket: u32,
 }
 
-/// What a blast decision needs of the moment: the moment, and the hit-rewind window (ms) a
-/// claim is judged with.
+/// What a blast decision needs of the moment: the moment, the hit-rewind window (ms) a claim is
+/// judged with, and the owner's rules of what a game may report.
 #[derive(Clone, Copy)]
 pub(crate) struct Timing {
     pub(crate) moment: Moment,
     pub(crate) window: u32,
+    pub(crate) claims: ClaimRules,
 }
 
 impl<L: Sight> World<L> {

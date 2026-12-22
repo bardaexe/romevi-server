@@ -10,8 +10,8 @@ use romevi_session::blast::{Burning, Explosion, Ignition, Launch, Refusal};
 
 use super::book::{Book, Flight};
 use super::{
-    CLAIM_REACH, FLIGHT_LIFE, FLIGHT_SLACK, FLIGHTS_PER_PLAYER, LAUNCH_SLACK,
-    MAX_CLAIMS_PER_SECOND, MAX_PROJECTILE_SPEED, MIN_FLIGHT_SPEED, TARGET_REACH, distance, finite,
+    CLAIM_REACH, FLIGHT_LIFE, FLIGHTS_PER_PLAYER, LAUNCH_SLACK, MAX_CLAIMS_PER_SECOND,
+    MAX_PROJECTILE_SPEED, TARGET_REACH, distance, finite,
 };
 
 impl Book {
@@ -52,9 +52,7 @@ impl Book {
                     .iter()
                     .find(|(_, f)| f.owner == claimer && f.launch == launch)
                     .ok_or(Refusal::Projectile)?;
-                let elapsed = now.saturating_duration_since(flight.launched).as_secs_f32();
-                let speed = distance(flight.velocity, [0.0; 3]).max(MIN_FLIGHT_SPEED);
-                if distance(claim.at, flight.at) > speed * (elapsed + 1.0) + FLIGHT_SLACK {
+                if !flight.reaches(claim.at, now) {
                     return Err(Refusal::Flight);
                 }
                 Some((id, *flight))

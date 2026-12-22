@@ -209,6 +209,7 @@ impl<L: Sight> World<L> {
                     // The owner's bucket; bucket 0 without one.
                     bucket: self.blast_bucket(attacker),
                 };
+                self.blasts.trace(at, boom.bucket, timing.moment.now);
                 self.explode(&mut decisions, &boom, None, timing);
             }
             Blast::Ignite { at, owner, player } => {
@@ -249,6 +250,7 @@ impl<L: Sight> World<L> {
             }
             None => {
                 let bucket = self.blast_bucket(owner);
+                self.blasts.trace(at, bucket, now);
                 self.blasts.add_fire_in(at, bucket, owner, 0, now);
                 self.fire_orders(
                     decisions,

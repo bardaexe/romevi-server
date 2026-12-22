@@ -36,6 +36,7 @@
 //! games and tells resources (`orders`); the weapon table is [`weapons`].
 mod history;
 pub(crate) mod orders;
+mod rays;
 mod rules;
 mod shot;
 mod standing;
@@ -48,8 +49,9 @@ mod variant_tests;
 
 pub(crate) use history::History;
 pub(crate) use orders::{died, part};
+pub(crate) use rays::Rays;
 pub(crate) use rules::{Owners, Rules};
-pub(crate) use shot::{Claim, Fighter, Refusal, Shot, judge, rewound};
+pub(crate) use shot::{Claim, Fighter, Refusal, Shot, distance, judge, rewound};
 pub(crate) use standing::{Dealt, Death, Standing, deal};
 
 use std::time::Duration;

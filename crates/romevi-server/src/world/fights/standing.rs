@@ -4,7 +4,7 @@
 //! One player's health, armour and fight state as the server keeps it.
 use super::{
     DEFAULT_MAX_HEALTH, History, KILL_CREDIT, MAX_ARMOUR, MAX_SHOTS_PER_SECOND, REGEN_PER_SECOND,
-    SET_GRACE,
+    Rays, SET_GRACE,
 };
 use romevi_session::{Combat, PlayerId, Transform, action};
 use std::time::{Duration, Instant};
@@ -76,6 +76,8 @@ pub(crate) struct Standing {
     attacker: Option<(PlayerId, u32, Instant)>,
     /// The current one-second window of shots: when it started and how many it has.
     shots: Option<(Instant, u32)>,
+    /// The latest shots their game reported.
+    pub(crate) rays: Rays,
     /// When a resource last set the health.
     set_at: Option<Instant>,
 }

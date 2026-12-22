@@ -216,6 +216,7 @@ fn blasts_a_resource_s_explosion_is_shown_near_it_and_told() {
     let timing = Timing {
         moment: moment(now),
         window: 200,
+        claims: Default::default(),
     };
     let blast = Blast::Explode {
         at: [1.0, 0.0, 0.0],

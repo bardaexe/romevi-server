@@ -12,6 +12,7 @@ use crate::config::{
 const PARTS: &[&[Setting]] = &[
     super::service::SETTINGS,
     super::fights::SETTINGS,
+    super::blasts::SETTINGS,
     super::entities::LIFETIME_SETTINGS,
     super::entities::bounds::REPORT_SETTINGS,
     super::motion::SETTINGS,

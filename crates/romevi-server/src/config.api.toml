@@ -372,6 +372,32 @@ summary = "How far back a shot is judged against where its target was, in millis
 example = "200"
 
 [[setting]]
+name = "blast_claim_check"
+summary = "What an explosion or a fire a game reports gets when the server knows no cause of it: `off` (not checked), `log` (taken, and logged) or `refuse`."
+description = """
+Near the player (`blast_claim_reach`) a blast needs no cause. Farther away the server looks for
+one: the end of the player's own projectile, one of their shots, a shared vehicle their game
+simulates, or another blast near there just before. A fire on another player has to be near the
+one who reports it. More than `blast_claims_per_minute` gets the same. The log has at most one
+line every 10 seconds for each player.
+"""
+example = "refuse"
+see = ["ref:setting/blast_claim_reach", "ref:setting/blast_claims_per_minute", "ref:hook/World.OnExplosion"]
+
+[[setting]]
+name = "blast_claim_reach"
+summary = "How near its player an explosion or a fire a game reports needs no cause the server knows of, in metres."
+example = "150"
+see = ["ref:setting/blast_claim_check"]
+
+[[setting]]
+name = "blast_claims_per_minute"
+summary = "How many explosions and fires one game may report in a minute; 0 for no limit."
+description = "`blast_claim_check` says what one more gets. Whatever this is, a game reports at most 20 a second."
+example = "120"
+see = ["ref:setting/blast_claim_check"]
+
+[[setting]]
 name = "vehicle_abandon_seconds"
 summary = "How long a vehicle nobody sits in, with no player within 300 m, stays before it leaves the world; 0 for ever."
 example = "600"

@@ -20,9 +20,15 @@ game yet.
 
 ## What the server checks
 
-The player is in the world, the place is near them, a detonation is no farther from its launch than
-the projectile could fly, and a game reports at most 20 a second. A refused report is shown only in
-the game that made it, and hurts nobody.
+The player is in the world, a detonation is no farther from its launch than the projectile could
+fly, and a game reports at most 20 a second. An explosion or a fire is near the player who reports
+it, or has a cause the server knows of: the end of their projectile, one of their shots, a shared
+vehicle their game simulates, or another blast near there just before. The server's owner says how
+near is near, how many a game may report in a minute, and whether one outside that is only logged
+(the default) or refused: [`blast_claim_check`](ref:setting/blast_claim_check). A refused report is
+shown only in the game that made it, and hurts nobody.
+
+`reporter` in the hooks below is always the player whose game reported it, also when `owner` is nil.
 
 ## Explosion types
 

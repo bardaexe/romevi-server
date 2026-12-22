@@ -534,6 +534,27 @@ set the rest of the rules (damage, teams); see the developer guide's
 set hit_rewind_ms 250
 ```
 
+### Explosions and fires games report
+
+| Command | What it does | Default | Console |
+| --- | --- | --- | --- |
+| [`set blast_claim_check off\|log\|refuse`](ref:setting/blast_claim_check) | What an explosion or a fire a game reports gets when the server knows no cause of it: not checked, taken and logged, or refused | log | live |
+| [`set blast_claim_reach n`](ref:setting/blast_claim_reach) | How near its player a blast needs no cause, 0 to 1500 m | 150 | live |
+| [`set blast_claims_per_minute n`](ref:setting/blast_claims_per_minute) | How many explosions and fires one game may report in a minute, 0 (no limit) to 1200 | 120 | live |
+
+An explosion or a fire far from the player whose game reports it should have a cause the server
+knows of: the end of the player's own projectile, one of their shots, a shared vehicle their game
+simulates, or another blast near there just before. With `log` nothing changes for your players
+and the server's log says what `refuse` would have refused, at most one line every 10 seconds for
+each player:
+
+```text
+player 3: an explosion 412 m from them, of no known cause (blast_claim_check: taken, would be refused)
+```
+
+Play for a while with `log`. When ordinary play gives no such lines, set `refuse`: a refused blast
+is seen only in the game that reported it, and hurts nobody.
+
 ## Vehicles and entities
 
 | Command | What it does | Default | Console |

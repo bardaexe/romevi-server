@@ -64,7 +64,7 @@ impl<'a> Fighter<'a> {
 }
 
 /// The straight-line distance between two points, in metres.
-fn distance(a: [f32; 3], b: [f32; 3]) -> f32 {
+pub(crate) fn distance(a: [f32; 3], b: [f32; 3]) -> f32 {
     (0..3).map(|i| (a[i] - b[i]).powi(2)).sum::<f32>().sqrt()
 }
 
