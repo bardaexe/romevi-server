@@ -3363,3 +3363,20 @@ Read on game build 1.0.2.1 (offsets from the image base) with a disassembler; no
   animation's height variables. While a check on the ped's ragdoll holds it does nothing, so a
   height is set on a ped that is up.
 - `+0x24A60B0`, which puts one ped in another's place, hands the old one's scale to the new one.
+
+## A model's size and bones
+
+- **The archetype of a model key** (`+0xBF810`, what `GET_MODEL_DIMENSIONS` calls): a hash table of
+  buckets at `+0x76D5CD0` (count at `+0x76D5CD4`), then a pool by the id's low 22 bits. Its box is
+  the two vectors at `+0x30` and `+0x40`.
+- **The skeleton data** is reached without an entity: an archetype of kind 1 (low three bits of
+  `+0x84`) names a fragment at `+0x58`; the fragment's drawable is at `+0x18` and the drawable's
+  skeleton data at `+0x18`. It is there only while the model is loaded.
+- **Bones have names in memory**: skeleton data has the count (u16) at `+0x6C`, the parents (i16) at
+  `*(+0x40)` and 0x50 bytes a bone at `*(+0x28)`: the turn from the parent (a quaternion) at 0, the
+  place from it at `+0x10`, the name at `*(+0x30)`. The natives look a bone up by the hash of that
+  name (`GET_ENTITY_BONE_INDEX_BY_NAME`).
+- Followed in a dump of the running game: every live vehicle's, ped's and object's model key led to
+  the same archetype and skeleton data as the entity itself.
+- **Not every model has each name**: a car has `boot` or `bonnet` only when it has that part. On
+  peds `PH_R_Hand` and `PH_L_Hand` are the points props are held by; `SKEL_R_Hand` is the wrist.

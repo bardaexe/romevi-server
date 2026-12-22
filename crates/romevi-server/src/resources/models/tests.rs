@@ -5,7 +5,7 @@
 //! asked of a game, and what the game says reaches the script and turns with the entity.
 
 use crate::resources::host::Host;
-use crate::resources::tests::{Fixture, player, seen_named};
+use crate::resources::tests::{Fixture, SEEN, player, seen_named};
 use romevi_session::Order;
 use romevi_session::model::{Ask, Bone, Facts};
 use romevi_session::packet::ToServer;
@@ -48,7 +48,7 @@ fn asked(host: &Host) -> Vec<u64> {
 #[test]
 fn a_model_is_learned_from_a_game_and_its_bones_turn_with_the_car() {
     let fixture = Fixture::new();
-    fixture.resource("trunk", "script 'server.lua'", SCRIPT);
+    fixture.resource("trunk", "script 'server.lua'", &format!("{SEEN}\n{SCRIPT}"));
     let server = crate::Server::bind(crate::ServerOptions {
         listen: "127.0.0.1:0".parse().unwrap(),
         capacity: 4,
@@ -64,6 +64,10 @@ fn a_model_is_learned_from_a_game_and_its_bones_turn_with_the_car() {
     .unwrap();
     assert!(host.failed.is_empty(), "{:?}", host.failed);
     let before = vec![json!(false), json!(true), json!(true)];
+    // What a script printed comes with what it sent.
+    host.outgoing();
+    let errors = &host.runtime.errors;
+    assert!(errors.is_empty(), "{errors:?}");
     assert_eq!(seen_named(&mut host), [("before".to_owned(), before)]);
     host.players(vec![player(1)]);
     host.models_maintain(Instant::now());
@@ -95,6 +99,8 @@ fn a_model_is_learned_from_a_game_and_its_bones_turn_with_the_car() {
         let found = seen.iter().find(|(seen, _)| seen == name);
         found.map(|(_, values)| values.clone()).unwrap_or_default()
     };
+    let errors = &host.runtime.errors;
+    assert!(errors.is_empty(), "{errors:?}");
     assert_eq!(all("learned"), [json!(true)], "{seen:?}");
     assert_eq!(
         all("size"),
