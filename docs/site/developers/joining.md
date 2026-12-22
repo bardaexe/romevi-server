@@ -67,6 +67,8 @@ heard when a game takes its seat back within that time.
 | [`arrival.Name`](ref:property/Arrival.Name) | The name they will have. |
 | [`arrival.Account`](ref:property/Arrival.Account) | Their portal account (`account:3f2a-77`); nil without one. |
 | [`arrival:GetIdentifiers()`](ref:method/Arrival:GetIdentifiers) | Their identifiers, the account first, as a player's are. |
+| [`arrival:IsAdmin()`](ref:method/Arrival:IsAdmin) | Whether they are in `group.admin`, by their identifiers: what `player:IsAdmin()` will say once they are in. |
+| [`arrival:IsAllowed(object)`](ref:method/Arrival:IsAllowed) | Whether they are allowed an ACE object, by their identifiers, so staff can be let past a queue or a closed server. Rules written for `player.<id>` do not count yet: they have no id. |
 | [`arrival:IsWaiting()`](ref:method/Arrival:IsWaiting) | True until they are let in, refused, or gone. |
 | [`arrival:Hold(message?, progress?)`](ref:method/Arrival:Hold) | This resource holds them. `message` is 1 to 128 bytes; `progress` is 0 to 1, or nil for no bar. |
 | [`arrival:SetMessage(message, progress?)`](ref:method/Arrival:SetMessage) | Changes what this resource shows them. Their game is told at most four times a second; the latest wins. |

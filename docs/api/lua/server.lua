@@ -879,6 +879,51 @@ local Arrival_methods = {}
 ---@return string[]
 function Arrival_methods:GetIdentifiers() end
 
+---Whether they are in `group.admin`, by their identifiers.
+---
+---What `player:IsAdmin()` will say once they are in, asked before they have a player id: the
+---server's owner, or an account or profile `add_principal` made a member. Rules written for
+---`player.<id>` do not count yet.
+---
+---**Keep the server closed to everyone but its admins**
+---```lua
+---local closed = true
+---
+---Player.OnConnecting(function(arrival)
+---    if closed and not arrival:IsAdmin() then
+---        return arrival:Refuse('The server is closed for maintenance. Try again later.')
+---    end
+---end)
+---```
+---
+---See: ref:method/Player:IsAdmin
+---@return boolean
+function Arrival_methods:IsAdmin() end
+
+---Whether they are allowed an ACE object, by their identifiers.
+---
+---What `player:IsAllowed(object)` will say once they are in, asked before they have a player id, so
+---a resource can let staff past a queue or a closed server. Their identifiers' principals count
+---together: a deny on any of them wins. Rules written for `player.<id>` do not count yet.
+---
+---**Let staff past a full queue**
+---```lua
+---Player.OnConnecting(function(arrival)
+---    if arrival:IsAllowed('queue.skip') then
+---        print(arrival.Name, 'skips the queue')
+---        return
+---    end
+---    if #Player.All() >= 30 then
+---        return arrival:Refuse('The server is full. Try again in a few minutes.')
+---    end
+---end)
+---```
+---
+---See: ref:method/Player:IsAllowed
+---@param object string Such as `'command.kick'`.
+---@return boolean
+function Arrival_methods:IsAllowed(object) end
+
 ---Whether they still wait: true until they are let in, refused or gone.
 ---
 ---**Count how many players still wait**
