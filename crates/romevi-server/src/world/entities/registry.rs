@@ -109,6 +109,7 @@ impl Registry {
                 body,
                 seats: BTreeMap::new(),
                 locked: false,
+                lock_anchor: None,
                 // Peds and objects stay until deleted or their resource stops (a guard far from
                 // every player is still there when one comes); vehicles leave when abandoned.
                 orphan: if kind != Kind::Vehicle {
@@ -367,7 +368,9 @@ impl Registry {
     }
 
     pub(crate) fn set_locked(&mut self, id: EntityId, locked: bool) -> Result<(), Refusal> {
-        self.entities.get_mut(&id).ok_or(Refusal::Unknown)?.locked = locked;
+        let entity = self.entities.get_mut(&id).ok_or(Refusal::Unknown)?;
+        entity.locked = locked;
+        entity.lock_anchor = locked.then(|| entity.position());
         Ok(())
     }
 

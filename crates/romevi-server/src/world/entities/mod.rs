@@ -117,6 +117,9 @@ pub(crate) const HANDOVER_DISTANCE: f32 = 200.0;
 pub(crate) const RELEVANT_RADIUS: f32 = 300.0;
 /// A player whose game sent nothing for this long loses what it simulated and its seat.
 pub(crate) const SILENT: Duration = Duration::from_secs(2);
+/// A locked vehicle nobody drives goes no farther than this, in metres, from where it was locked
+/// or its driver left it: its simulating game may push it about, never take it away.
+pub(crate) const LOCKED_REACH: f32 = 15.0;
 /// A seat is asked for, and a vehicle proposed, from within this of it.
 pub(crate) const SEAT_REACH: f32 = 10.0;
 /// After a seat is given, its player has this long to get in.
@@ -143,6 +146,8 @@ pub(crate) const SPREAD_MARGIN: usize = 4;
 /// The most of the streets' own handed over in one round only to spread them.
 pub(crate) const SPREAD_PER_ROUND: usize = 16;
 
+#[cfg(test)]
+mod lock_tests;
 #[cfg(test)]
 mod lost_tests;
 #[cfg(test)]

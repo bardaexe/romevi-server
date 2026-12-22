@@ -12,6 +12,7 @@ use romevi_session::entity::{
 };
 use romevi_session::{DRIVER, PlayerId};
 
+use super::{LOCKED_REACH, distance};
 use crate::world::fights::History;
 
 /// What becomes of an entity nobody uses (`entity:SetLifetime`'s modes).
@@ -150,6 +151,9 @@ pub(crate) struct Entity {
     pub body: PackedBody,
     pub seats: BTreeMap<i8, PlayerId>,
     pub locked: bool,
+    /// While locked: where it was locked, or where its driver left it since (a locked vehicle
+    /// nobody drives stays within [`LOCKED_REACH`] of it).
+    pub lock_anchor: Option<[f32; 3]>,
     pub orphan: Orphan,
     /// A resource set its orphan mode (`SetEntityOrphanMode`): only then does
     /// [`Orphan::Keep`] keep it past its resource's stop and a ped past its death.
@@ -175,6 +179,21 @@ pub(crate) struct Entity {
 impl Entity {
     pub(crate) fn position(&self) -> [f32; 3] {
         self.body.position()
+    }
+
+    /// Whether its simulating game's report taking it to `to` may be taken: a locked vehicle that
+    /// a player drives goes anywhere (and its anchor follows), one nobody drives stays within
+    /// [`LOCKED_REACH`] of its anchor.
+    pub(super) fn locked_motion(&mut self, to: [f32; 3]) -> bool {
+        if !self.locked {
+            return true;
+        }
+        if self.player_driver().is_some() {
+            self.lock_anchor = Some(to);
+            return true;
+        }
+        self.lock_anchor
+            .is_none_or(|anchor| distance(anchor, to) <= LOCKED_REACH)
     }
 
     /// Who has the driver's seat: a player, or a ped by its id.

@@ -109,6 +109,12 @@ impl Registry {
                 (body.engine, body.body, body.flags) = (kept.engine, kept.body, kept.flags);
             }
         }
+        // A locked vehicle taken too far: its game takes the server's place up again.
+        if entity.kind == Kind::Vehicle && !entity.locked_motion(body.position()) {
+            entity.generation = entity.generation.wrapping_add(1).max(1);
+            entity.reported = None;
+            return false;
+        }
         if entity.kind != Kind::Vehicle {
             // Doors and a driver's controls are a vehicle's: a ped's or an object's report has
             // none to relay.
