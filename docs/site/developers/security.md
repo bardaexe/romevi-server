@@ -107,7 +107,9 @@ Anything their game sends:
 - what they type: a command's arguments and options;
 - a car their game proposes, and the pedestrians and traffic of their streets.
 
-Treat each as a request, never as a fact.
+Treat each as a request, never as a fact. When a page or a game says what an honest one cannot,
+refuse it, and tell the [anti-cheat](anti-cheat.md) with
+[`AntiCheat.Report`](ref:function/AntiCheat.Report).
 
 ## What a game is told of other players
 

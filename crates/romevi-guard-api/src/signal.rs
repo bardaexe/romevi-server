@@ -5,10 +5,10 @@
 //! to listen to. The code says nothing to a server; its category and level are what an owner and
 //! their resources work with.
 
-use crate::codec::{Malformed, Reader, Writer};
+use crate::codec::{Field, Malformed, Reader, Writer};
 
 /// The record's schema.
-const SCHEMA: u16 = 1;
+pub(crate) const SCHEMA: u16 = 1;
 /// The longest context, in bytes.
 pub const CONTEXT_MAX: usize = 64;
 /// Codes from here up are a server's own resources'.
@@ -25,16 +25,22 @@ macro_rules! wire_enum {
         impl $name {
             /// Every one, in the order of their numbers.
             pub const ALL: &[Self] = &[$(Self::$variant),+];
+        }
 
-            fn read(read: &mut Reader) -> Result<Self, Malformed> {
+        impl $crate::codec::Field for $name {
+            fn write(&self, out: &mut $crate::codec::Writer) {
+                out.u8(*self as u8);
+            }
+            fn read(read: &mut $crate::codec::Reader) -> Result<Self, $crate::Malformed> {
                 match read.u8()? {
                     $($number => Ok(Self::$variant),)+
-                    _ => Err(Malformed::Form),
+                    _ => Err($crate::Malformed::Form),
                 }
             }
         }
     };
 }
+pub(crate) use wire_enum;
 
 wire_enum! {
     /// Who said it.
@@ -191,35 +197,37 @@ fn evidence(read: &mut Reader) -> Result<Option<EvidenceRef>, Malformed> {
     }))
 }
 
+/// One with every field set, for the tests.
+#[cfg(test)]
+pub(crate) fn sample() -> Signal {
+    Signal {
+        id: [3; 16],
+        source: Source::Resource,
+        code: RESOURCE_CODES + 5,
+        category: Category::Resource,
+        level: Level::Note,
+        account: 11,
+        seat: 22,
+        connection: 33,
+        at: 44,
+        server_at: 55,
+        count: 66,
+        window_ms: 77,
+        prevented: true,
+        evidence: Some(EvidenceRef {
+            id: [8; 16],
+            sha256: [9; 32],
+            size: 10,
+        }),
+        detector_version: 88,
+        config_version: 99,
+        context: vec![1, 2, 3],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn sample() -> Signal {
-        Signal {
-            id: [3; 16],
-            source: Source::Resource,
-            code: RESOURCE_CODES + 5,
-            category: Category::Resource,
-            level: Level::Note,
-            account: 11,
-            seat: 22,
-            connection: 33,
-            at: 44,
-            server_at: 55,
-            count: 66,
-            window_ms: 77,
-            prevented: true,
-            evidence: Some(EvidenceRef {
-                id: [8; 16],
-                sha256: [9; 32],
-                size: 10,
-            }),
-            detector_version: 88,
-            config_version: 99,
-            context: vec![1, 2, 3],
-        }
-    }
 
     #[test]
     fn a_signal_comes_back_as_it_went() {

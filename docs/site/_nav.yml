@@ -22,6 +22,7 @@
         - owners/permissions.md
         - owners/characters.md
         - owners/visibility.md
+        - owners/anti-cheat.md
     - title: Running a server
       pages:
         - owners/console.md
@@ -90,6 +91,7 @@
         - developers/debugging.md
         - developers/ai-dev-server.md
         - developers/security.md
+        - developers/anti-cheat.md
         - developers/discord-presence.md
         - developers/telemetry.md
 

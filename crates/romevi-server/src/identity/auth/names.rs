@@ -15,6 +15,9 @@ use std::sync::Mutex;
 
 use serde_json::Value;
 
+use super::portal::Account;
+use super::tests_here::Tests;
+
 /// The most accounts whose names are kept; past it, the first ones kept go.
 const MAX_KEPT: usize = 4096;
 /// The longest username or nickname taken, in characters.
@@ -81,9 +84,19 @@ impl Proved {
 #[derive(Default)]
 pub struct Names {
     kept: Mutex<(BTreeMap<String, Proved>, Vec<String>)>,
+    /// Those of them whose session is one of ROME VI's own tests.
+    pub(crate) tests: Tests,
 }
 
 impl Names {
+    /// `account` signed in: the names its ticket proved, and whether it is here for a test.
+    pub(crate) fn signed_in(&self, account: &Account) {
+        if let Some(proved) = account.proved.clone() {
+            self.keep(&account.id, proved);
+        }
+        self.tests.signed_in(&account.id, account.test_on.clone());
+    }
+
     /// Account `account` signed in, proving `proved`.
     pub(crate) fn keep(&self, account: &str, proved: Proved) {
         let Ok(mut kept) = self.kept.lock() else {

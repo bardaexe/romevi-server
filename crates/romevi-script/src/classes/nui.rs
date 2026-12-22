@@ -47,6 +47,7 @@ pub(crate) fn here(state: &State, id: i64) -> bool {
 /// A page's call reaches `Nui.OnCallback` through [`Runtime::nui_hook`].
 pub(crate) fn primitives(resource: &Resource, primitives: &Table) -> mlua::Result<()> {
     nui_send(resource, primitives)?;
+    nui_tripwire(resource, primitives)?;
     nui_focus(resource, primitives)?;
     nui_limit(resource, primitives)
 }
@@ -68,6 +69,20 @@ fn nui_limit(resource: &Resource, primitives: &Table) -> mlua::Result<()> {
                 Ok(())
             },
         )?,
+    )
+}
+
+/// `nuiTripwire(name)`: the resource's page never calls callback `name`.
+fn nui_tripwire(resource: &Resource, primitives: &Table) -> mlua::Result<()> {
+    let lua = &resource.vm.lua;
+    let state = Arc::clone(&resource.state);
+    primitives.set(
+        "nuiTripwire",
+        lua.create_function(move |_, name: String| {
+            callback_name(&name)?;
+            super::lock(&state)?.tripwires.insert(name);
+            Ok(())
+        })?,
     )
 }
 
@@ -154,6 +169,23 @@ fn nui_focus(resource: &Resource, primitives: &Table) -> mlua::Result<()> {
 }
 
 impl Runtime {
+    /// Whether `resource` answers its page's callback `name`.
+    pub fn answers_callback(&self, resource: &str, name: &str) -> bool {
+        let hook = format!("Nui.OnCallback {name}");
+        self.resources.get(resource).is_some_and(|running| {
+            let state = running.state.lock();
+            state.is_ok_and(|state| state.listening.contains_key(&hook))
+        })
+    }
+
+    /// Whether `resource` says its page never calls `name`.
+    pub fn is_tripwire(&self, resource: &str, name: &str) -> bool {
+        self.resources.get(resource).is_some_and(|running| {
+            let state = running.state.lock();
+            state.is_ok_and(|state| state.tripwires.contains(name))
+        })
+    }
+
     /// A player's page called `name` and resource `resource` hears it with `Nui.OnCallback`:
     /// its handlers run as threads, and the first to finish answers the page (200 with what it
     /// returned, 500 when it failed). False when the resource has no such handler, so that the

@@ -1,0 +1,169 @@
+# Examples of the entries anticheat.api.toml describes, keyed by id. Each is one table of a
+# `title` and the `lua` of a server script, written as the examples brief says (section 10 of the
+# scripting API's spec).
+#
+# `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:class/AntiCheat"]]
+title = "Tell the admins when a player's flag rises"
+lua = '''
+AntiCheat.OnFlag(function(player, flag)
+    for _, admin in ipairs(Player.All()) do
+        if admin:IsAdmin() then
+            admin:Notify(player.Name .. ': ' .. flag.category .. ' is ' .. flag.state)
+        end
+    end
+end)
+'''
+
+[["ref:function/AntiCheat.IsDetecting"]]
+title = "Say at start whether the anti-cheat runs"
+lua = '''
+Command.Register('guarded', function()
+    print(AntiCheat.IsDetecting() and 'the anti-cheat runs' or 'only the server\'s own rules apply')
+end)
+'''
+
+[["ref:function/AntiCheat.GetFlags"]]
+title = "List a player's flags"
+lua = '''
+Command.Register('flags', function(player)
+    for category, state in pairs(AntiCheat.GetFlags(player)) do
+        print(player.Name, category, state)
+    end
+end)
+'''
+
+[["ref:function/AntiCheat.GetFlag"]]
+title = "Keep a suspected player out of a race with prizes"
+lua = '''
+Command.Register('joinrace', function(player)
+    local state = AntiCheat.GetFlag(player, 'movement')
+    if state == 'suspect' or state == 'confirmed' then
+        player:Notify('You cannot join this race.')
+        return
+    end
+    player:Notify('You are in.')
+end)
+'''
+
+[["ref:function/AntiCheat.Clear"]]
+title = "Clear a player's movement flag after a look at them"
+lua = '''
+-- server.cfg: add_ace resource.<this resource> anticheat.clear allow
+Command.Register('clearmovement', function(admin, args)
+    local player = Player.Get(tonumber(args[1]) or 0)
+    if player and AntiCheat.Clear(player, 'movement') then
+        admin:Notify(player.Name .. ' has no movement flag any more.')
+    end
+end)
+'''
+
+[["ref:hook/AntiCheat.OnFlag"]]
+title = "Log every flag that rises"
+lua = '''
+AntiCheat.OnFlag(function(player, flag)
+    print(player.Name, flag.category, flag.state)
+end)
+'''
+
+[["ref:function/AntiCheat.Report"]]
+title = "Report a purchase the shop never offered"
+lua = '''
+local PRICES = { water = 5, bread = 8 }
+
+Nui.OnCallback('buy', function(player, data)
+    local item = type(data) == 'table' and data.item
+    if not PRICES[item] then
+        AntiCheat.Report(player, 'unknown item', { details = { item = tostring(item):sub(1, 64) } })
+        return false
+    end
+    return true
+end)
+'''
+
+[["ref:function/AntiCheat.SetTripwire"]]
+title = "A callback the page never calls"
+lua = '''
+-- No file of this resource's page contains this name.
+AntiCheat.SetTripwire('addMoney')
+'''
+
+[["ref:function/AntiCheat.Exempt"]]
+title = "Let a player fly for ten seconds after a jump pad"
+lua = '''
+local pad = Area.CreateSphere(Vector3(-990.0, -2700.0, 20.0), 3.0)
+
+Area.OnEntered(function(area, player)
+    if area == pad then
+        AntiCheat.Exempt(player, 'flight', { duration = 10000 })
+    end
+end)
+'''
+
+[["ref:function/AntiCheat.ExemptArea"]]
+title = "A zone where everyone may fly"
+lua = '''
+local zone = Area.CreateSphere(Vector3(-990.0, -2700.0, 100.0), 200.0)
+AntiCheat.ExemptArea(zone, 'flight')
+'''
+
+[["ref:function/AntiCheat.GetExemptions"]]
+title = "See how many exemptions a player has"
+lua = '''
+Command.Register('exemptions', function(player)
+    print(player.Name, #AntiCheat.GetExemptions(player))
+end)
+'''
+
+[["ref:class/Exemption"]]
+title = "Exempt a player during a flight and end it after"
+lua = '''
+local flying = {}
+
+Command.Register('fly', function(player)
+    local exemption = flying[player.Id]
+    if exemption and exemption:IsActive() then
+        exemption:End()
+        flying[player.Id] = nil
+    else
+        flying[player.Id] = AntiCheat.Exempt(player, 'movement')
+    end
+end)
+'''
+
+[["ref:function/Exemption.Is"]]
+title = "Check whether a value is an exemption"
+lua = '''
+Command.Register('exempt', function(player)
+    local exemption = AntiCheat.Exempt(player, 'speed', { duration = 1000 })
+    print(Exemption.Is(exemption), Exemption.Is('speed'))
+end)
+'''
+
+[["ref:method/Exemption:End"]]
+title = "End an exemption with the race"
+lua = '''
+local racers = {}
+
+Command.Register('startrace', function(player)
+    racers[player.Id] = AntiCheat.Exempt(player, 'speed')
+end)
+
+Command.Register('endrace', function()
+    for id, exemption in pairs(racers) do
+        exemption:End()
+        racers[id] = nil
+    end
+end)
+'''
+
+[["ref:method/Exemption:IsActive"]]
+title = "Say when a player's exemption is over"
+lua = '''
+Command.Register('boost', function(player)
+    local exemption = AntiCheat.Exempt(player, 'speed', { duration = 5000 })
+    while exemption and exemption:IsActive() do Thread.Wait(500) end
+    print(player.Name, 'may not speed any more')
+end)
+'''

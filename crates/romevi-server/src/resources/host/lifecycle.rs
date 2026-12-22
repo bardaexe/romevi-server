@@ -397,6 +397,7 @@ impl Host {
             shared.dispatch(shared.world(|world| world.resource_stopped(name)));
             // Those it held while they connected: let in when nobody else holds them.
             shared.arrivals_stopped(name);
+            shared.guard_resource_stopped(name);
         }
     }
 }

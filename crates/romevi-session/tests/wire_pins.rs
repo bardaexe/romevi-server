@@ -87,6 +87,7 @@ fn to_client_name(packet: &ToClient) -> &'static str {
         ToClient::UiNoticeClear { .. } => "ui_notice_clear",
         ToClient::UiObjective { .. } => "ui_objective",
         ToClient::Order(_) => "order",
+        ToClient::GuardAsk { .. } => "guard_ask",
     }
 }
 
@@ -135,6 +136,8 @@ fn to_server_name(packet: &ToServer) -> &'static str {
         ToServer::PhotoPart(_) => "photo_part",
         ToServer::PhotoFailed(_) => "photo_failed",
         ToServer::MapObject(_) => "map_object",
+        ToServer::GuardNote { .. } => "guard_note",
+        ToServer::ScriptEffect { .. } => "script_effect",
     }
 }
 
@@ -279,6 +282,9 @@ fn to_client() -> Vec<ToClient> {
         },
         ToClient::UiObjective {
             text: Some("Find the car".into()),
+        },
+        ToClient::GuardAsk {
+            data: "AQID".into(),
         },
     ]
 }

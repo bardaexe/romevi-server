@@ -291,7 +291,7 @@ pub(super) fn status(shared: &Hub) {
             .voice_radius()
             .map_or("off".to_owned(), |radius| format!("{radius} m"))
     ));
-    say(&format!("  anti-cheat  {}", crate::guard::STATUS));
+    say(&format!("  anti-cheat  {}", shared.guard.describe()));
     say(&format!(
         "  up for      {}h {:02}m {:02}s",
         up / SECONDS_PER_HOUR,

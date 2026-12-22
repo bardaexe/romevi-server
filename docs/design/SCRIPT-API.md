@@ -1942,6 +1942,28 @@ server's `world/sight`). Boxes are the owner's (`occluder` in server.cfg) and th
   now, for a resource that sends places itself.
 - With `hit_cover` (`log` by default, `refuse`, `off`) a hit is checked against the boxes (3.10).
 
+### 3.43 `AntiCheat` and `Exemption`
+
+A player's flags, a resource's own word, and what a resource lets a player do. **New.** The flags
+and their rules are the server's (`guard/`); a script sees a flag's category and state only.
+
+- `AntiCheat.IsDetecting()`; `AntiCheat.GetFlags(player)` (`{ movement = 'suspect' }`),
+  `AntiCheat.GetFlag(player, category)` (`'clean'` without one);
+  `AntiCheat.OnFlag(fn(player, { category, state }))`: a state rose; does not ask, and runs before
+  the server's own action. `AntiCheat.Clear(player, category?)` needs the ACE `anticheat.clear`.
+- `AntiCheat.Report(player, name, { level, details })`: category `'resource'`, at most
+  `'suspicion'` unless the owner trusts the resource (`anticheat_trust_strong`, `_proof`); 20 a
+  minute a player. `AntiCheat.SetTripwire(name)`: a page callback the page never calls; a call is a
+  report.
+- `AntiCheat.Exempt(player, what, { duration })` and `AntiCheat.ExemptArea(area, what)` give an
+  `Exemption` (`End()`, `IsActive()`); `what` is `'movement'`, `'flight'`, `'speed'`,
+  `'teleport'`, `'health'`, `'weapons'`, `'combat'` or `'all'`.
+  `AntiCheat.GetExemptions(player)`. An exemption speaks to the anti-cheat only, never to the
+  server's rules, and ends with its resource.
+- The API's own actions need none: every order to a game, every native a resource sends and every
+  in-game function it runs is told to the anti-cheat by what it does (`guard/orders.rs`,
+  `romevi_natives::effects`). A new order does not compile until it is given its kind there.
+
 ## 4. Natives
 
 The game's own script functions. ROME VI's classes cover what the server keeps and decides; natives

@@ -1,0 +1,193 @@
+[[class]]
+name = "AntiCheat"
+kind = "group"
+sides = ["server"]
+summary = "The players' anti-cheat flags, a resource's own reports, and what a resource lets a player do."
+description = """
+The server holds a flag against a player in each category it was given reason to: `'movement'`,
+`'combat'`, `'entity'`, `'economy'`, `'protocol'`, `'integrity'`, `'environment'` or `'resource'`
+(what the server's own resources reported). A flag's state is `'watch'`, `'suspect'` or
+`'confirmed'`; without one a player is `'clean'`. A resource reads the category and the state,
+never what led to them, and should not tell a player that they are flagged.
+
+A flag belongs to the player's account on this server and lasts across visits. By default the
+server only records: no flag is raised until its owner sets `anticheat_mode live`.
+
+What the script API does to a player is never held against them: `player:Teleport`,
+`player:SetInvincible`, a native a resource runs in their game or an in-game function with such
+natives need no exemption. `AntiCheat.Exempt` is for what the server cannot see: a player whom
+your resource lets do something its rules would find strange.
+"""
+see = ["ref:setting/anticheat_mode", "ref:command/anticheat", "ref:class/Exemption"]
+
+[[class.function]]
+name = "IsDetecting"
+summary = "Whether the anti-cheat runs beside this server now."
+description = """
+Without it the server goes by its own rules alone. Reports, flags from them and exemptions work
+either way.
+"""
+returns = [{ type = "boolean" }]
+
+[[class.function]]
+name = "GetFlags"
+summary = "A player's flags: each flagged category's state."
+params = [{ name = "player", type = "Player|integer", doc = "The player, or their id." }]
+returns = [{ type = "table", doc = "`{ movement = 'suspect' }`; empty when they have no flag." }]
+
+[[class.function]]
+name = "GetFlag"
+summary = "How a player stands in one category."
+params = [
+  { name = "player", type = "Player|integer", doc = "The player, or their id." },
+  { name = "category", type = "'movement'|'combat'|'entity'|'economy'|'protocol'|'integrity'|'environment'|'resource'" },
+]
+returns = [{ type = "'clean'|'watch'|'suspect'|'confirmed'" }]
+
+[[class.function]]
+name = "Clear"
+summary = "Clears a player's flags, or the one of a category."
+description = """
+For an admin's decision made in your resource. The resource needs the ACE `anticheat.clear`:
+`add_ace resource.<name> anticheat.clear allow` in server.cfg; without it this raises. It does
+not lift a ban.
+"""
+params = [
+  { name = "player", type = "Player|integer", doc = "The player, or their id." },
+  { name = "category", type = "string", optional = true, doc = "One category; every one when left out." },
+]
+returns = [{ type = "boolean", doc = "False when they had no such flag." }]
+
+[[class.hook]]
+name = "OnFlag"
+summary = "A player's flag rose to a higher state."
+description = """
+Heard only while the server raises flags (`anticheat_mode live`), before the server does what its
+owner set for that state (`anticheat_on_suspect`, `anticheat_on_confirmed`). Not heard for a
+player who has left.
+"""
+asks = false
+args = [
+  { name = "player", type = "Player" },
+  { name = "flag", type = "AntiCheatFlag" },
+]
+see = ["ref:setting/anticheat_on_confirmed"]
+
+[[class.function]]
+name = "Report"
+summary = "Your resource's own word about a player: recorded, and counted towards their `'resource'` flag."
+description = """
+For what only your resource can know, such as a purchase its shop never offered. The server logs
+the name and the details, keeps them for 90 days, and never shows them to the player.
+
+However sure you say you are, a resource counts for no more than `'suspicion'`, which puts the
+player on `'watch'`, until the owner trusts it further (`anticheat_trust_strong`,
+`anticheat_trust_proof`). At most 20 reports a minute about one player.
+"""
+params = [
+  { name = "player", type = "Player|integer", doc = "The player, or their id." },
+  { name = "name", type = "string", doc = "What happened, 1 to 48 bytes." },
+  { name = "options", type = "AntiCheatReportOptions", optional = true },
+]
+returns = [
+  { type = "boolean", doc = "Whether it was taken." },
+  { type = "string?", doc = "Why not: `'gone'` (no such player), `'rate'` (too many) or `'busy'`." },
+]
+
+[[class.function]]
+name = "SetTripwire"
+summary = "Names a page callback that your page never calls: a call of it is a report about the player."
+description = """
+Give it a name that looks worth calling and that no file of your page contains. Your page never
+calls it, so whoever does was not using your page. The call is a report as `AntiCheat.Report`
+makes, of level `'suspicion'`. It needs no `Nui.OnCallback`; with one, the handler runs too.
+"""
+params = [{ name = "name", type = "string", doc = "The callback's name, as `Nui.OnCallback` takes it." }]
+see = ["ref:hook/Nui.OnCallback", "ref:function/AntiCheat.Report"]
+
+[[class.function]]
+name = "Exempt"
+summary = "Tells the anti-cheat that a player may do something, for a time or until you end it."
+description = """
+For flying as an admin, a jetpack, a game mode with rules of its own. It says so to the anti-cheat
+and to nothing else: the server's own rules still refuse what they refused before.
+
+What it covers: `'movement'` (going anywhere, through anything), `'flight'`, `'speed'`,
+`'teleport'`, `'health'` (healing, armour and taking no harm), `'weapons'` (having any weapon and
+ammunition), `'combat'` (fighting by other rules) or `'all'`. Exempt as little as you need, for as
+short as you need it. The exemption ends with `exemption:End()`, after `duration`, when the player
+leaves and when the resource stops; a resource holds at most 4,096.
+"""
+params = [
+  { name = "player", type = "Player|integer", doc = "The player, or their id." },
+  { name = "what", type = "'movement'|'flight'|'speed'|'teleport'|'health'|'weapons'|'combat'|'all'" },
+  { name = "options", type = "AntiCheatExemptOptions", optional = true },
+]
+returns = [{ type = "Exemption?", doc = "Nil when the player is not here." }]
+see = ["ref:function/AntiCheat.ExemptArea"]
+
+[[class.function]]
+name = "ExemptArea"
+summary = "Exempts every player while they are inside one of your areas."
+description = """
+Those inside now, and everyone who comes in, until they go out. It ends with `exemption:End()`,
+when the area is deleted and when the resource stops.
+"""
+params = [
+  { name = "area", type = "Area", doc = "An area of this resource." },
+  { name = "what", type = "string", doc = "As `AntiCheat.Exempt` takes it." },
+]
+returns = [{ type = "Exemption" }]
+see = ["ref:function/AntiCheat.Exempt", "ref:class/Area"]
+
+[[class.function]]
+name = "GetExemptions"
+summary = "A player's exemptions now, any resource's and the console's."
+params = [{ name = "player", type = "Player|integer", doc = "The player, or their id." }]
+returns = [{ type = "Exemption[]" }]
+
+[[class]]
+name = "Exemption"
+kind = "class"
+sides = ["server"]
+summary = "What a resource lets a player, or everyone in an area, do (`AntiCheat.Exempt`, `AntiCheat.ExemptArea`)."
+see = ["ref:function/AntiCheat.Exempt"]
+
+[[class.function]]
+name = "Is"
+summary = "Whether a value is an `Exemption`."
+params = [{ name = "value", type = "any", doc = "Anything." }]
+returns = [{ type = "boolean" }]
+
+[[class.method]]
+name = "End"
+summary = "Ends it."
+returns = [{ type = "boolean", doc = "False when it had ended already, or is another resource's." }]
+
+[[class.method]]
+name = "IsActive"
+summary = "Whether it still holds."
+returns = [{ type = "boolean" }]
+
+[[shape]]
+name = "AntiCheatFlag"
+summary = "A flag as `AntiCheat.OnFlag` hands it over."
+fields = [
+  { name = "category", type = "string", doc = "`'movement'`, `'combat'`, `'entity'`, `'economy'`, `'protocol'`, `'integrity'`, `'environment'` or `'resource'`." },
+  { name = "state", type = "string", doc = "`'watch'`, `'suspect'` or `'confirmed'`." },
+]
+
+[[shape]]
+name = "AntiCheatReportOptions"
+summary = "What `AntiCheat.Report` takes about a report."
+fields = [
+  { name = "level", type = "string", optional = true, doc = "`'note'` (recorded only), `'suspicion'` (the default), `'strong'` or `'proof'`." },
+  { name = "details", type = "any", optional = true, doc = "Data for the record, up to 1 KiB as JSON." },
+]
+
+[[shape]]
+name = "AntiCheatExemptOptions"
+summary = "What `AntiCheat.Exempt` takes about an exemption."
+fields = [
+  { name = "duration", type = "integer", optional = true, doc = "Milliseconds until it ends by itself, at most a week; until you end it when left out." },
+]

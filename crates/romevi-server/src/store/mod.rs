@@ -4,11 +4,13 @@
 //! What the server keeps on disk: the profile store, its bans and the names it gives out
 //! (`accounts`, `bans`, `names`), the resources' database (`scripts`) and their own files
 //! (`files`), and the world file (`world`, and in it the players' persisted data, `player_data`,
-//! and the character attribute ranks resources set, `attribute_ranks`).
+//! the character attribute ranks resources set, `attribute_ranks`, and the anti-cheat's flags,
+//! `flags`).
 pub mod accounts;
 pub(crate) mod attribute_ranks;
 pub(crate) mod bans;
 pub(crate) mod files;
+pub(crate) mod flags;
 pub mod names;
 pub(crate) mod player_data;
 pub(crate) mod scripts;

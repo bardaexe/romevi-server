@@ -4,6 +4,7 @@
 //! What resources do with entities, the server's side: an entity read or changed directly under
 //! the world's lock (nothing to decide or tell), and the `World` rules resources call, each given
 //! the time and the owner's limits and carried out.
+use romevi_guard_api::facts::effect;
 use romevi_session::PlayerId;
 use std::time::{Duration, Instant};
 
@@ -43,15 +44,18 @@ impl Hub {
         take: Take,
         edit: impl FnOnce(&mut Body),
     ) -> Result<(), Refusal> {
-        let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
-        lobby.entities.change(id, take, edit)
+        self.world(|world| world.entities.change(id, take, edit))?;
+        self.observe_entity(id, effect::MOVES | effect::VELOCITY, None);
+        Ok(())
     }
 
     /// `entity:SetPosition`: entity `id` at `position`, taken up by its simulating game; a ped
     /// walking about stands there.
     pub(crate) fn place_entity(&self, id: EntityId, position: [f32; 3]) -> Result<(), Refusal> {
         let now = Instant::now();
-        self.decide(|world| world.place_entity(id, position, now))
+        self.decide(|world| world.place_entity(id, position, now))?;
+        self.observe_entity(id, effect::MOVES | effect::VELOCITY, Some(position));
+        Ok(())
     }
 
     pub(crate) fn lock_vehicle(&self, id: EntityId, locked: bool) -> Result<(), Refusal> {
@@ -91,7 +95,9 @@ impl Hub {
 
     /// `vehicle:Repair`: vehicle `id` is whole again in every game.
     pub(crate) fn repair_vehicle(&self, id: EntityId) -> Result<(), Refusal> {
-        self.decide(|world| world.repair_vehicle(id))
+        self.decide(|world| world.repair_vehicle(id))?;
+        self.observe_entity(id, effect::VEHICLE, None);
+        Ok(())
     }
 
     /// `vehicle:SetDirt`: vehicle `id`'s dirt for every game; the views carry it.

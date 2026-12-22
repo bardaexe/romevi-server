@@ -44,6 +44,10 @@ pub(crate) struct Hub {
     pub(crate) player_data: std::sync::OnceLock<crate::store::player_data::Store>,
     /// The character attribute ranks kept for accounts (`player:SetAttributeRank`), once set.
     pub(crate) attribute_ranks: std::sync::OnceLock<crate::store::attribute_ranks::Store>,
+    /// What the server keeps for the anti-cheat, and its process.
+    pub(crate) guard: Arc<crate::guard::Guard>,
+    /// The records of the anti-cheat's flags, once set.
+    pub(crate) flag_store: std::sync::OnceLock<crate::store::flags::Store>,
     /// The looks kept for accounts, once set.
     pub(crate) looks: std::sync::OnceLock<crate::app::looks::Store>,
     /// Every seat needs a live launcher lease. Never turned off once serving (a development

@@ -1,0 +1,290 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! The anti-cheat through the hub, with a signed-in player: what it is told, and what its word
+//! does under the owner's settings.
+use std::sync::Arc;
+
+use romevi_guard_api::facts::{Asked, effect};
+use romevi_guard_api::signal::{Category, Level, Source};
+use romevi_guard_api::{Fact, Signal};
+use romevi_session::order::{Condition, Refused, Teleport};
+use romevi_session::packet::ToServer;
+use romevi_session::{Error, Order, VERSION};
+
+use super::*;
+use crate::ServerOptions;
+use crate::guard::flags::Who;
+use crate::guard::holds::What;
+use crate::guard::orders;
+use crate::identity::auth::{Auth, portal::testing};
+use crate::identity::ticket::Key;
+use crate::store::accounts::Store;
+use crate::world::decisions::Decisions;
+
+/// The portal account of the player.
+const ACCOUNT: &str = "account-one";
+
+/// A server with one signed-in player: it, their id and their profile.
+fn playing() -> (Server, PlayerId, u64) {
+    let server = Server::bind_accounts(ServerOptions {
+        listen: "127.0.0.1:0".parse().unwrap(),
+        capacity: 4,
+        key: String::new(),
+    })
+    .unwrap();
+    let store = Store::in_memory();
+    let profile = store.sign_in(ACCOUNT, "One", 1).unwrap().id;
+    let ticket = Key::stored_in(&store).unwrap().issue(profile, u64::MAX / 2);
+    server.set_accounts(Auth::new(store, testing::keys()).unwrap());
+    let hub = &server.shared;
+    let lease = hub.launchers.issue(Some(profile)).unwrap();
+    let (id, _, _) = {
+        let (member, _) = hub
+            .join(&format!("JOIN {VERSION} guest One - {ticket} {lease}"))
+            .unwrap();
+        let seat = (member.id, member.connection, ());
+        // The seat stays held after the control stream's part of the test is over.
+        std::mem::forget(member);
+        seat
+    };
+    (server, id, profile)
+}
+
+fn set(hub: &Hub, name: &str, value: &str) {
+    let mut variables = hub.convars.write().unwrap();
+    variables.insert(name.to_owned(), value.to_owned());
+}
+
+fn signal(number: u8, seat: PlayerId, account: u64, level: Level) -> Signal {
+    Signal {
+        id: [number; 16],
+        source: Source::ServerDetector,
+        code: 9,
+        category: Category::Movement,
+        level,
+        account,
+        seat: seat.get(),
+        connection: 1,
+        at: 1000,
+        server_at: 0,
+        count: 1,
+        window_ms: 0,
+        prevented: false,
+        evidence: None,
+        detector_version: 1,
+        config_version: 1,
+        context: Vec::new(),
+    }
+}
+
+/// What the anti-cheat was told since the feed opened, by player.
+fn told(hub: &Hub) -> Vec<(u64, Fact)> {
+    let records = hub.guard.feed.next().unwrap();
+    let read = |record| (Fact::of(record).unwrap().unwrap(), record.player);
+    records
+        .iter()
+        .map(read)
+        .map(|(fact, player)| (player, fact))
+        .collect()
+}
+
+#[test]
+fn a_new_server_records_what_it_is_told_and_flags_and_bans_nobody() {
+    let (server, id, profile) = playing();
+    let hub = &server.shared;
+    hub.library_signal(signal(1, id, profile, Level::Proof));
+    assert_eq!(hub.flag_store().signals(profile).len(), 1);
+    assert!(hub.flags_of(Who::Account(profile)).is_empty());
+    let accounts = hub.accounts.get().unwrap();
+    assert!(!accounts.store().is_banned(profile, 1).unwrap());
+    assert!(hub.world(|world| world.seats.contains_key(&id)));
+}
+
+#[test]
+fn a_confirmed_player_is_banned_from_the_server_and_an_owner_may_undo_it() {
+    let (server, id, profile) = playing();
+    let hub = &server.shared;
+    set(hub, "anticheat_mode", "live");
+    hub.library_signal(signal(1, id, profile, Level::Strong));
+    let who = Who::Account(profile);
+    assert_eq!(hub.flags_of(who), [("movement", "suspect")]);
+    let here = || hub.world(|world| world.seats.contains_key(&id));
+    assert!(here(), "nothing is done to a suspect by default");
+
+    let connection = hub.world(|world| world.seats[&id].connection);
+    hub.library_signal(signal(2, id, profile, Level::Proof));
+    assert_eq!(hub.flags_of(who), [("movement", "confirmed")]);
+    let store = hub.accounts.get().unwrap().store();
+    assert!(store.is_banned(profile, 1).unwrap() && !here());
+    // Their game hears that they are banned, and no more.
+    assert!(matches!(hub.removals.take(connection), Some(Error::Banned)));
+
+    assert_eq!(hub.clear_flags(who, None), 1);
+    assert!(store.unban_account(profile).unwrap());
+    assert!(hub.flag_store().flags().unwrap().is_empty());
+}
+
+#[test]
+fn one_who_left_before_the_word_came_is_banned_all_the_same() {
+    let (server, id, profile) = playing();
+    let hub = &server.shared;
+    set(hub, "anticheat_mode", "live");
+    hub.world(|world| world.remove(id));
+    hub.library_signal(signal(1, id, profile, Level::Proof));
+    let store = hub.accounts.get().unwrap().store();
+    assert!(store.is_banned(profile, 1).unwrap());
+}
+
+#[test]
+fn a_kick_says_nothing_of_the_reason() {
+    let (server, id, profile) = playing();
+    let hub = &server.shared;
+    set(hub, "anticheat_mode", "live");
+    set(hub, "anticheat_on_confirmed", "kick");
+    let connection = hub.world(|world| world.seats[&id].connection);
+    hub.library_signal(signal(1, id, profile, Level::Proof));
+    let Some(Error::Kicked(Some(shown))) = hub.removals.take(connection) else {
+        panic!("not kicked");
+    };
+    assert_eq!(shown, "Removed by the server.");
+}
+
+#[test]
+fn a_signal_about_someone_else_or_in_another_s_name_is_dropped() {
+    let (server, id, profile) = playing();
+    let hub = &server.shared;
+    set(hub, "anticheat_mode", "live");
+    hub.library_signal(signal(1, id, profile + 1, Level::Strong));
+    for source in [Source::Resource, Source::Admin, Source::Portal] {
+        hub.library_signal(Signal {
+            source,
+            ..signal(2, id, profile, Level::Strong)
+        });
+    }
+    assert!(hub.guard.flags().everyone().is_empty());
+}
+
+#[test]
+fn flags_are_there_again_after_a_restart() {
+    let folder = std::env::temp_dir().join(format!("romevi-guard-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let path = folder.join("world.sqlite");
+    let (server, id, profile) = playing();
+    server.shared.open_flags(&path).unwrap();
+    set(&server.shared, "anticheat_mode", "live");
+    server
+        .shared
+        .library_signal(signal(1, id, profile, Level::Suspicion));
+    drop(server);
+    let (server, ..) = playing();
+    server.shared.open_flags(&path).unwrap();
+    let flags = server.shared.flags_of(Who::Account(profile));
+    assert_eq!(flags, [("movement", "watch")]);
+    drop(server);
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn what_the_server_does_to_a_player_is_told_with_what_it_explains() {
+    let (server, id, _) = playing();
+    let hub = &server.shared;
+    hub.guard.feed.open();
+    let position = [1.0, 2.0, 3.0];
+    let mut decisions = Decisions::default();
+    decisions.order([id], &Order::Teleport(Teleport { position }));
+    decisions.order([id], &Order::Refused(Refused { target: 5, code: 4 }));
+    let invincible = romevi_session::entity::player_flag::INVINCIBLE;
+    decisions.order([id], &Order::Condition(Condition { flags: invincible }));
+    hub.dispatch(decisions);
+    let me = id.get();
+    let facts = told(hub);
+    assert_eq!(
+        facts[0],
+        (me, orders::expected(effect::MOVES, Some(position)))
+    );
+    let answer = Fact::Answered {
+        what: Asked::Hit,
+        target: 5,
+        code: 4,
+    };
+    assert_eq!(facts[1], (me, answer));
+    assert!(matches!(facts[2].1, Fact::Holding { on: true, .. }));
+
+    // One that starts anew hears who is here and what still goes on for them.
+    hub.exempt((me, What::Flight), None, None).unwrap();
+    hub.guard.feed.open();
+    hub.guard_began();
+    let facts = told(hub);
+    assert!(matches!(
+        facts[0].1,
+        Fact::Seat {
+            stage: Stage::Joined,
+            ..
+        }
+    ));
+    let stated = |fact: &(u64, Fact)| matches!(fact.1, Fact::Holding { stated: true, .. });
+    assert_eq!(facts.len(), 3);
+    assert_eq!(facts.iter().filter(|fact| stated(fact)).count(), 1);
+}
+
+#[test]
+fn words_of_the_player_s_pc_pass_through_unread_and_no_faster_than_they_may() {
+    let (server, id, _) = playing();
+    let hub = &server.shared;
+    hub.guard.feed.open();
+    let data = romevi_session::guard::wrap(&[1, 2, 3]).unwrap();
+    for _ in 0..10 {
+        hub.guard_packet(id, &ToServer::GuardNote { data: data.clone() });
+    }
+    let facts = told(hub);
+    let most = romevi_session::guard::MAX_NOTES_PER_SECOND;
+    // A second may go by while they are sent.
+    assert!((most..=2 * most).contains(&facts.len()), "{}", facts.len());
+    let body = vec![1, 2, 3];
+    assert_eq!(facts[0], (id.get(), Fact::Note { body }));
+}
+
+#[test]
+fn an_exemption_ends_with_its_time_and_with_its_player() {
+    let (server, id, _) = playing();
+    let hub = &server.shared;
+    let me = id.get();
+    let lasts = Some(Duration::from_secs(5));
+    let one = hub.exempt((me, What::Speed), Some("a"), lasts).unwrap();
+    let two = hub.exempt((me, What::Health), Some("a"), None).unwrap();
+    assert_eq!(hub.exemptions_of(me), [(one, "speed"), (two, "health")]);
+    assert!(!hub.end_exemption(two, "b"));
+    let mut known = BTreeSet::new();
+    let later = Instant::now() + Duration::from_secs(6);
+    hub.guard_upkeep(&mut known, later);
+    assert!(!hub.exemption_active(one) && hub.exemption_active(two));
+    hub.world(|world| world.remove(id));
+    hub.guard_upkeep(&mut known, later);
+    assert!(!hub.exemption_active(two));
+    assert_eq!(hub.exempt((me, What::Speed), None, None), Err("gone"));
+}
+
+#[test]
+fn a_test_session_is_one_only_on_the_server_its_ticket_names() {
+    let (server, ..) = playing();
+    let hub = &server.shared;
+    let ours = "0b8b1c5e-3a51-4c3a-9c55-3f1f0a9d7e21";
+    let tests = &hub.accounts.get().unwrap().names.tests;
+    tests.signed_in(ACCOUNT, Some(ours.to_owned()));
+    assert!(!hub.test_session(Some(ACCOUNT)), "a server with no id yet");
+    hub.set_portal_id(Some(ours.to_owned()));
+    assert!(hub.test_session(Some(ACCOUNT)));
+    assert!(!hub.test_session(Some("another")) && !hub.test_session(None));
+    tests.signed_in(ACCOUNT, Some("another-server".to_owned()));
+    assert!(!hub.test_session(Some(ACCOUNT)));
+}
+
+#[test]
+fn the_guard_is_shared_with_its_thread_and_stops_with_the_server() {
+    let (server, ..) = playing();
+    let guard = Arc::clone(&server.shared.guard);
+    guard.feed.open();
+    drop(server);
+    assert!(!guard.feed.is_open());
+}

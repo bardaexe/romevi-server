@@ -62,6 +62,7 @@ impl Hub {
             worlds,
             harms,
         } = decisions;
+        self.observe_orders(&orders, &everyone);
         // The looks go only to the games that show what they are of.
         let (orders, everyone) = self.scope_orders(orders, everyone);
         if !orders.is_empty()

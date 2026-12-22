@@ -235,5 +235,12 @@ pub(crate) fn to_server() -> Vec<ToServer> {
             position: [12.5, -40.25, 30.0],
             state: romevi_session::map_object::map_object_state::LOOTED,
         }),
+        ToServer::GuardNote {
+            data: "AQID".into(),
+        },
+        ToServer::ScriptEffect {
+            resource: "hud".into(),
+            effects: 3,
+        },
     ]
 }

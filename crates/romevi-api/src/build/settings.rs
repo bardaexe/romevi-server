@@ -269,6 +269,17 @@ pub(super) fn takes_text(takes: Takes) -> (String, String, Option<model::Range>)
             "on or off (also 1/0, true/false, yes/no)".into(),
             None,
         ),
+        // Text as the editor reads its words: `off`, `log` or `refuse`.
+        Takes::Choice(words) => ("text".into(), choices_text(words), None),
         Takes::Text => ("text".into(), "text".into(), None),
+    }
+}
+
+/// The words of a setting that takes one of a few: `` `off`, `log` or `refuse` ``.
+fn choices_text(words: &[&str]) -> String {
+    let quoted: Vec<String> = words.iter().map(|word| format!("`{word}`")).collect();
+    match quoted.as_slice() {
+        [rest @ .., last] if !rest.is_empty() => format!("{} or {last}", rest.join(", ")),
+        _ => quoted.concat(),
     }
 }

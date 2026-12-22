@@ -83,6 +83,7 @@ fn main() -> Result<()> {
             Ok(())
         }
         Some(Command::Inspect { server, server_key }) => inspect(server, server_key),
+        Some(Command::GuardHost { library }) => Ok(romevi_server::guard::run_host(&library)?),
         Some(Command::Bot(options)) => bot::run(options),
         Some(Command::OcclusionMap { file, version }) => occlusion::occlusion_map(&file, version),
     }

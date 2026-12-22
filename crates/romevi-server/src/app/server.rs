@@ -128,6 +128,8 @@ impl Server {
             player_data: Default::default(),
             attribute_ranks: Default::default(),
             looks: Default::default(),
+            guard: Default::default(),
+            flag_store: Default::default(),
             // Account servers want the launcher from the start.
             require_launcher: AtomicBool::new(account_only),
             development: AtomicBool::new(false),
@@ -197,8 +199,8 @@ impl Server {
         Ok(())
     }
 
-    /// The shared world, the players' money, their kept looks, their persisted data and their
-    /// attribute ranks, all in the database at `path`.
+    /// The shared world, the players' money, their kept looks, their persisted data, their
+    /// attribute ranks and their flags, all in the database at `path`.
     pub fn set_world(&self, path: &std::path::Path, weather: Option<u32>) -> anyhow::Result<()> {
         let wall = crate::app::hub::wall_clock();
         let stored = crate::store::world::open(path, weather, wall, world::service::NOON)?;
@@ -210,6 +212,7 @@ impl Server {
         if self.shared.money.set(money).is_err() {
             anyhow::bail!("the money store is already configured");
         }
+        self.shared.open_flags(path)?;
         let looks = crate::app::looks::Store::open(path)?;
         if self.shared.looks.set(looks).is_err() {
             anyhow::bail!("the looks store is already configured");
@@ -296,6 +299,7 @@ impl Closer {
 /// A server dropped (a test's end) closes its connections.
 impl Drop for Server {
     fn drop(&mut self) {
+        self.shared.guard.stop();
         self.shared
             .endpoint
             .close(Close::Stopping.code(), word(Close::Stopping));

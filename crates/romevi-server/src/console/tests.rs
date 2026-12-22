@@ -165,6 +165,7 @@ fn commands_change_a_running_server() {
         let name = setting.name;
         let taken = match setting.takes {
             crate::config::Takes::Whole(lowest, ..) => lowest.max(1).to_string(),
+            crate::config::Takes::Choice(words) => words[0].to_owned(),
             _ => "1".to_owned(),
         };
         execute(&shared, &format!("set {name} {taken}"));

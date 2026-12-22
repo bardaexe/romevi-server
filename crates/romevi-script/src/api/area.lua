@@ -157,6 +157,7 @@ Area:Method('Delete', function(self)
     if not present(self) then return false end
     local id = api.Data(self).id
     mine[id] = nil
+    if api.AreaDeleted then api.AreaDeleted(self) end
     return P.areaDelete(id)
 end)
 

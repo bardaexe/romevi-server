@@ -16,6 +16,7 @@ mod commands;
 mod flush;
 mod frames;
 mod gameui;
+mod guard;
 mod lifecycle;
 mod looks;
 mod marks;

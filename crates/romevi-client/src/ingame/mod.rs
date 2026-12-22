@@ -5,5 +5,6 @@
 //! the server sends them and what they give back; [`scripts`] runs them in the Lua runtime in
 //! the framework's tick.
 
+mod effects;
 pub(crate) mod mailbox;
 pub(crate) mod scripts;

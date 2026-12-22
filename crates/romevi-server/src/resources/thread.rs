@@ -172,6 +172,10 @@ fn handle(
                 .collect();
             server.settle_harms(allowed);
         }
+        Request::Flagged(flagged) => {
+            host.flagged(&flagged);
+            server.deal_with(&flagged);
+        }
         Request::Arrive(id) => arrival::connecting(&mut host.runtime, server, id),
         Request::Console(line) => {
             run_console(host, &line);

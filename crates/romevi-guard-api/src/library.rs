@@ -9,7 +9,7 @@
 //! first and calls nothing else of a library that speaks another one.
 
 use crate::codec::Malformed;
-use crate::{INTERFACE_VERSION, Observation, RECORD_MAX, Signal};
+use crate::{INTERFACE_VERSION, Observation, RECORD_MAX, Reply};
 
 /// The names the functions are exported under.
 pub mod names {
@@ -39,7 +39,7 @@ pub struct Functions {
     pub init: unsafe extern "C" fn(config: *const u8, length: usize) -> i32,
     /// Takes one encoded [`Observation`]: [`OK`] or an error.
     pub feed: unsafe extern "C" fn(record: *const u8, length: usize) -> i32,
-    /// Writes the next encoded [`Signal`] to `out`: its length, 0 when there is none, or an
+    /// Writes the next encoded [`Reply`] to `out`: its length, 0 when there is none, or an
     /// error. A buffer of [`RECORD_MAX`] bytes always suffices.
     pub poll: unsafe extern "C" fn(out: *mut u8, capacity: usize) -> i32,
     /// Ends it. Only `version` and `init` may be called after.
@@ -74,8 +74,8 @@ impl std::error::Error for StartError {}
 pub enum CallError {
     /// The library's own answer.
     Code(i32),
-    /// It wrote something that is not a signal.
-    Signal(Malformed),
+    /// It wrote something that is not a reply.
+    Reply(Malformed),
 }
 
 /// A started library. Dropping it shuts the library down.
@@ -117,8 +117,8 @@ impl Library {
         }
     }
 
-    /// The next signal, or none for now.
-    pub fn poll(&mut self) -> Result<Option<Signal>, CallError> {
+    /// The library's next reply, or none for now.
+    pub fn poll(&mut self) -> Result<Option<Reply>, CallError> {
         let (out, capacity) = (self.buffer.as_mut_ptr(), self.buffer.len());
         // SAFETY: `start`'s caller vouches for the function, which writes within `capacity`.
         let written = unsafe { (self.functions.poll)(out, capacity) };
@@ -129,8 +129,8 @@ impl Library {
         let record = self
             .buffer
             .get(..length)
-            .ok_or(CallError::Signal(Malformed::Form))?;
-        Signal::decode(record).map(Some).map_err(CallError::Signal)
+            .ok_or(CallError::Reply(Malformed::Form))?;
+        Reply::decode(record).map(Some).map_err(CallError::Reply)
     }
 }
 
@@ -191,7 +191,7 @@ mod tests {
     }
 
     #[test]
-    fn what_is_not_a_signal_is_an_error() {
+    fn what_is_not_a_reply_is_an_error() {
         let polls: [unsafe extern "C" fn(*mut u8, usize) -> i32; 2] = [too_long, nonsense];
         for poll in polls {
             let functions = Functions {
@@ -199,7 +199,7 @@ mod tests {
                 ..stub::FUNCTIONS
             };
             let mut library = start(functions).ok().unwrap();
-            assert_eq!(library.poll(), Err(CallError::Signal(Malformed::Form)));
+            assert_eq!(library.poll(), Err(CallError::Reply(Malformed::Form)));
         }
     }
 }

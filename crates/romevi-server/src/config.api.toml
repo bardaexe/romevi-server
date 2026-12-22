@@ -1334,3 +1334,103 @@ summary = "The most files one resource may keep with `Files`."
 description = "1 to 10000: each write counts the resource's files."
 example = "1000"
 see = ["ref:class/Files", "ref:setting/files_max_resource_mb"]
+
+[[setting]]
+name = "anticheat_mode"
+summary = "Whether what the anti-cheat says raises flags (`live`), or is only recorded (`record`)."
+description = """
+While it only records, no player gets a flag, no resource hears of one and nobody is removed.
+There is no value that turns it off.
+"""
+example = "record"
+see = ["ref:command/anticheat", "ref:class/AntiCheat", "ref:setting/anticheat_on_confirmed"]
+
+[[setting]]
+name = "anticheat_movement"
+summary = "While `anticheat_mode` is `live`: whether the category `movement` (how players move) raises flags or is only recorded."
+example = "live"
+see = ["ref:setting/anticheat_mode"]
+
+[[setting]]
+name = "anticheat_combat"
+summary = "While `anticheat_mode` is `live`: whether the category `combat` (how players fight) raises flags or is only recorded."
+example = "live"
+see = ["ref:setting/anticheat_mode"]
+
+[[setting]]
+name = "anticheat_entity"
+summary = "While `anticheat_mode` is `live`: whether the category `entity` (the shared vehicles, people and objects games simulate) raises flags or is only recorded."
+example = "live"
+see = ["ref:setting/anticheat_mode"]
+
+[[setting]]
+name = "anticheat_economy"
+summary = "While `anticheat_mode` is `live`: whether the category `economy` (money) raises flags or is only recorded."
+example = "live"
+see = ["ref:setting/anticheat_mode"]
+
+[[setting]]
+name = "anticheat_protocol"
+summary = "While `anticheat_mode` is `live`: whether the category `protocol` (what games send the server) raises flags or is only recorded."
+example = "live"
+see = ["ref:setting/anticheat_mode"]
+
+[[setting]]
+name = "anticheat_integrity"
+summary = "While `anticheat_mode` is `live`: whether the category `integrity` (the player's game and PC) raises flags or is only recorded."
+example = "live"
+see = ["ref:setting/anticheat_mode"]
+
+[[setting]]
+name = "anticheat_environment"
+summary = "While `anticheat_mode` is `live`: whether the category `environment` (where and how the game runs) raises flags or is only recorded."
+example = "live"
+see = ["ref:setting/anticheat_mode"]
+
+[[setting]]
+name = "anticheat_resource"
+summary = "While `anticheat_mode` is `live`: whether the category `resource` (what the server's own resources report) raises flags or is only recorded."
+example = "live"
+see = ["ref:setting/anticheat_mode"]
+
+[[setting]]
+name = "anticheat_on_suspect"
+summary = "What the server does itself when a player's flag becomes `suspect`."
+description = "Resources hear of the flag (`AntiCheat.OnFlag`) before it, whatever this is. The player is not told why."
+example = "none"
+see = ["ref:setting/anticheat_on_confirmed", "ref:hook/AntiCheat.OnFlag"]
+
+[[setting]]
+name = "anticheat_on_confirmed"
+summary = "What the server does itself when a player's flag is `confirmed`."
+description = """
+`ban` bans the account from this server, for ever or for `anticheat_ban_days`; `unban` lifts it.
+Resources hear of the flag (`AntiCheat.OnFlag`) before it. The player is not told why. A ban by
+ROME VI holds on every server, whatever this is.
+"""
+example = "ban"
+see = ["ref:setting/anticheat_ban_days", "ref:setting/anticheat_on_suspect"]
+
+[[setting]]
+name = "anticheat_ban_days"
+summary = "How many days the ban of `anticheat_on_confirmed` lasts; 0 for ever."
+example = "0"
+see = ["ref:setting/anticheat_on_confirmed"]
+
+[[setting]]
+name = "anticheat_trust_strong"
+summary = "The resources whose reports (`AntiCheat.Report`) may make a player `suspect`."
+description = "Their names, with spaces between. A resource named nowhere makes a player `watch` at most."
+takes = "resource names"
+default = "none"
+example = "shop bank"
+see = ["ref:function/AntiCheat.Report", "ref:setting/anticheat_trust_proof"]
+
+[[setting]]
+name = "anticheat_trust_proof"
+summary = "The resources whose reports (`AntiCheat.Report`) may make a player `confirmed`."
+description = "Their names, with spaces between. By default the server bans a confirmed player: name only resources whose code you know."
+takes = "resource names"
+default = "none"
+example = "bank"
+see = ["ref:function/AntiCheat.Report", "ref:setting/anticheat_on_confirmed"]

@@ -9,13 +9,19 @@ use anyhow::bail;
 use romevi_session::PlayerId;
 
 use crate::app::Hub;
+use crate::guard::flagged::Flagged;
+use crate::guard::flags::Who;
+use crate::guard::settings::Action as Answer;
 use crate::identity::moderation::{Action, Command, Removal, spoken_length};
 use crate::store::bans::Reason;
+
+/// What a player the anti-cheat had removed is shown: never why.
+const REMOVED: &str = "Removed by the server.";
 
 impl Hub {
     /// Carry out `command`: the message for the administrator, or why it failed.
     pub(crate) fn moderate(&self, command: Command) -> anyhow::Result<String> {
-        let Ok(mut lobby) = self.lobby.lock() else {
+        let Ok(lobby) = self.lobby.lock() else {
             bail!("session unavailable");
         };
         // The console acts as account 0; a player only while their seat is still theirs.
@@ -44,19 +50,12 @@ impl Hub {
             Removal::Ban => Some(self.ban_seat(seat.profile, administrator, &reason, length)?),
             Removal::Kick | Removal::Story => None,
         };
-        let Ok(mut pending) = self.removals.0.lock() else {
-            bail!("disconnect notifications unavailable");
-        };
         // A kick's reason is shown to the player; a ban's game shows the ban's own words.
         let shown = match removal {
             Removal::Kick => crate::identity::moderation::shown_reason(&reason),
             Removal::Ban | Removal::Story => None,
         };
-        pending.insert(connection, (removal, shown.clone()));
-        drop(pending);
-        lobby.remove(PlayerId::new(target));
-        drop(lobby);
-        self.hang_up_saying(connection, removal.close(), shown.as_deref());
+        self.take_seat(lobby, (target, connection), removal, shown)?;
 
         let by = if administrator == 0 {
             String::from("the console")
@@ -81,6 +80,75 @@ impl Hub {
             reason.text()
         );
         Ok(message)
+    }
+
+    /// Take seat `target` from the connection that holds it: its game hears the removal, and the
+    /// text to show with it.
+    fn take_seat(
+        &self,
+        mut lobby: std::sync::MutexGuard<'_, crate::app::Lobby>,
+        (target, connection): (u64, u64),
+        removal: Removal,
+        shown: Option<String>,
+    ) -> anyhow::Result<()> {
+        let Ok(mut pending) = self.removals.0.lock() else {
+            bail!("disconnect notifications unavailable");
+        };
+        pending.insert(connection, (removal, shown.clone()));
+        drop(pending);
+        lobby.remove(PlayerId::new(target));
+        drop(lobby);
+        self.hang_up_saying(connection, removal.close(), shown.as_deref());
+        Ok(())
+    }
+
+    /// Remove a player at a flag of the anti-cheat, as the owner's settings have it: a ban holds
+    /// for their account whether they are still here or not. The log and the ban's record name
+    /// the flag; the player is told no reason.
+    pub(crate) fn remove_flagged(&self, flagged: &Flagged, action: Answer) -> anyhow::Result<()> {
+        let words = flagged.words();
+        let Some(reason) = Reason::parse(&words) else {
+            bail!("the reason cannot be kept");
+        };
+        let Ok(lobby) = self.lobby.lock() else {
+            bail!("session unavailable");
+        };
+        let connection = lobby
+            .seats
+            .get(&PlayerId::new(flagged.seat))
+            .filter(|seat| seat.left.is_none() && seat.connection != 0)
+            .map(|seat| seat.connection);
+        let (removal, shown, what) = match action {
+            Answer::Kick => (Removal::Kick, Some(REMOVED.to_owned()), "kicked".to_owned()),
+            Answer::Ban(length) => {
+                let profile = match flagged.who {
+                    Who::Account(profile) => Some(profile),
+                    Who::Seat(_) => None,
+                };
+                self.ban_seat(profile, 0, &reason, length)?;
+                let lasting = length.map_or_else(String::new, |seconds| {
+                    format!(" for {}", spoken_length(seconds))
+                });
+                (Removal::Ban, None, format!("banned{lasting}"))
+            }
+        };
+        match connection {
+            Some(connection) => {
+                self.take_seat(lobby, (flagged.seat, connection), removal, shown)?;
+            }
+            // Gone already: a kick has nobody to remove.
+            None if matches!(action, Answer::Kick) => return Ok(()),
+            None => {}
+        }
+        let account = match flagged.who {
+            Who::Account(profile) => format!(" (account {profile})"),
+            Who::Seat(_) => String::new(),
+        };
+        info!(
+            "admin",
+            "player {}{account} {what} by the anti-cheat · {words}", flagged.seat
+        );
+        Ok(())
     }
 
     /// Ban the account of a seat (`profile`) for `length` seconds (`None`: for ever), and end

@@ -22,9 +22,8 @@ doesn't need to simulate everything to run. It just needs to manage."
   player drives, and whatever else the server assigned to it. The other games show copies.
 - **The server stays a small machine with no game on it.** No game runs on a server, and
   there are no referee machines.
-- **Anti-cheat is not developed now.** Everything that exists only to catch cheaters is
-  collected in section 9 for later. What is built now is the telemetry it will need
-  (section 8).
+- **Anti-cheat is a program of its own.** Everything that exists only to catch cheaters is
+  section 9; the telemetry it needs is section 8.
 - **Designed for optimisation from the start**, though a server holds 8 players for now:
   only what is near you, compact binary updates, deltas.
 - **The game's own network layer is being studied** (`docs/design/GAME-NETWORK.md`, written
@@ -672,10 +671,15 @@ How it travels:
 A batch that cannot be sent is dropped after a bounded number of tries: telemetry never
 delays the game or the session.
 
-## 9. Later: anti-cheat
+## 9. Anti-cheat
 
-Not developed now. Everything whose only purpose is catching cheaters waits here, so the
-phases above stay small:
+Judging players is a program of its own, not in this repository. The server's side is built
+(`guard/`, `app/guard/`): it runs that program in a process beside itself, tells it what it sees and
+does, keeps the flags that come back by the owner's settings, and goes on by its own rules
+when there is none. What an API action does to a player is told with it. A server records by
+default and raises no flag.
+
+What stays a rule of the server, or waits:
 
 - **Walls**: built (`world/sight/`). The server keeps out of each game what its player cannot
   see behind the occluder boxes and the baked occlusion map, and checks a hit against them
@@ -694,9 +698,8 @@ phases above stay small:
 - **What happens to a cheater**: reported to the portal, and banned globally, not server by
   server.
 
-Until then a cheat can do to other players whatever a game's reports can express within the
-rules above, and `SECURITY.md`'s statement stands: there is no anti-cheat. The telemetry of
-section 8 is what this work will be built on.
+Until that program ships, a cheat can do to other players whatever a game's reports can express
+within the rules above. The telemetry of section 8 is what this work is built on.
 
 ## 10. Decisions
 

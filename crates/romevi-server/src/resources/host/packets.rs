@@ -65,8 +65,14 @@ impl Host {
                 self.native_answered(source, id, error.as_deref(), &results);
             }
             // Likewise a run's end: only for a run of this player's game that is going.
-            ToServer::Done { task, results } => self.runtime.function_done(source, task, &results),
-            ToServer::Failed { task, error } => self.runtime.function_failed(source, task, &error),
+            ToServer::Done { task, results } => {
+                self.run_over(source, task);
+                self.runtime.function_done(source, task, &results);
+            }
+            ToServer::Failed { task, error } => {
+                self.run_over(source, task);
+                self.runtime.function_failed(source, task, &error);
+            }
             ToServer::Report { task, data } => self.report(source, task, &data),
             ToServer::Ended {
                 reason,
@@ -94,29 +100,9 @@ impl Host {
             ToServer::AssetsState(report) => self.assets_state(source, report),
             ToServer::PhotoPart(part) => self.photo_part(source, &part),
             ToServer::PhotoFailed(failed) => self.photo_failed(source, &failed),
-            // The server takes these itself, before the resources see them (`Hub::own_packet`).
-            ToServer::Shot { .. }
-            | ToServer::Propose { .. }
-            | ToServer::Street { .. }
-            | ToServer::Appearance { .. }
-            | ToServer::Seat { .. }
-            | ToServer::Leave { .. }
-            | ToServer::Radio { .. }
-            | ToServer::Dirt { .. }
-            | ToServer::Condition { .. }
-            | ToServer::Plate { .. }
-            | ToServer::Sit { .. }
-            | ToServer::TaskEnded { .. }
-            | ToServer::RideSeat { .. }
-            | ToServer::Take { .. }
-            | ToServer::Lost { .. }
-            | ToServer::Explosion(_)
-            | ToServer::Projectile(_)
-            | ToServer::Fire(_)
-            | ToServer::Burning { .. }
-            | ToServer::Hooks { .. }
-            | ToServer::MoneyMoved { .. }
-            | ToServer::MapObject(_) => {}
+            // The server takes the rest itself, before the resources see them
+            // (`Hub::own_packet`).
+            _ => {}
         }
         Ok(())
     }
@@ -177,6 +163,7 @@ impl Host {
         if self.bundle(resource)?.ui.is_none() {
             return Err(Error::Resource);
         }
+        self.told_callback(source, (resource, name), body);
         self.runtime
             .nui_callback(resource, name, (source, id), body);
         Ok(())
@@ -286,6 +273,7 @@ impl Host {
         }
         // A run that never reaches the game fails, rather than waiting forever.
         for (id, task) in lost {
+            self.run_over(id, task);
             self.runtime.function_failed(
                 id,
                 task,

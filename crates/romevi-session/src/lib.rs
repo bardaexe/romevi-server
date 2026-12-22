@@ -263,8 +263,11 @@ pub mod state;
 /// effects resources defined.
 /// Protocol 34: a vehicle's broken doors, tyres and windows in its detail
 /// ([`condition::VehicleCondition`], after the plate); `vehicle.condition`.
-/// Only a game and a server that are both 34 talk.
-pub const VERSION: &str = "34";
+/// Protocol 52: the anti-cheat's opaque words between a player's PC and the server (`guard.note`,
+/// `guard.ask`, [`guard`]), and what a resource's in-game functions did to the player
+/// (`script.effect`).
+/// Only a game and a server that are both 52 talk.
+pub const VERSION: &str = "52";
 pub mod condition;
 pub mod datagram;
 pub mod dirt;
@@ -272,6 +275,7 @@ pub mod discovery;
 pub mod features;
 pub mod files;
 pub use files::Files;
+pub mod guard;
 pub mod look;
 pub mod map_object;
 pub mod native_args;

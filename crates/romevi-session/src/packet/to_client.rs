@@ -125,6 +125,10 @@ pub enum ToClient {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         text: Option<String>,
     },
+    /// The anti-cheat's words for the player's PC, which the server and the framework pass on
+    /// unread ([`crate::guard`], protocol 52).
+    #[serde(rename = "guard.ask")]
+    GuardAsk { data: String },
 }
 
 impl ToClient {

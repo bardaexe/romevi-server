@@ -105,6 +105,10 @@ impl<'a> Reader<'a> {
         }
     }
 
+    pub(crate) fn f32(&mut self) -> Result<f32, Malformed> {
+        self.array().map(f32::from_le_bytes)
+    }
+
     /// Everything left, at most `most` bytes.
     pub(crate) fn rest(&mut self, most: usize) -> Result<Vec<u8>, Malformed> {
         if self.0.len() > most {
@@ -116,5 +120,66 @@ impl<'a> Reader<'a> {
     /// The record ends here.
     pub(crate) fn end(&self) -> Result<(), Malformed> {
         self.0.is_empty().then_some(()).ok_or(Malformed::Form)
+    }
+}
+
+/// A value that travels as a field of a record.
+pub(crate) trait Field: Sized {
+    fn write(&self, out: &mut Writer);
+    fn read(read: &mut Reader) -> Result<Self, Malformed>;
+}
+
+macro_rules! number_fields {
+    ($($type:ident),+) => {$(
+        impl Field for $type {
+            fn write(&self, out: &mut Writer) {
+                out.bytes(&self.to_le_bytes());
+            }
+            fn read(read: &mut Reader) -> Result<Self, Malformed> {
+                read.$type()
+            }
+        }
+    )+};
+}
+
+number_fields!(u16, u32, u64, f32);
+
+impl Field for bool {
+    fn write(&self, out: &mut Writer) {
+        out.u8((*self).into());
+    }
+    fn read(read: &mut Reader) -> Result<Self, Malformed> {
+        read.bool()
+    }
+}
+
+impl Field for [f32; 3] {
+    fn write(&self, out: &mut Writer) {
+        self.iter().for_each(|axis| axis.write(out));
+    }
+    fn read(read: &mut Reader) -> Result<Self, Malformed> {
+        Ok([read.f32()?, read.f32()?, read.f32()?])
+    }
+}
+
+impl<T: Field> Field for Option<T> {
+    fn write(&self, out: &mut Writer) {
+        self.is_some().write(out);
+        if let Some(value) = self {
+            value.write(out);
+        }
+    }
+    fn read(read: &mut Reader) -> Result<Self, Malformed> {
+        read.bool()?.then(|| T::read(read)).transpose()
+    }
+}
+
+/// Bytes take all that is left: only a record's last field may be this.
+impl Field for Vec<u8> {
+    fn write(&self, out: &mut Writer) {
+        out.bytes(self);
+    }
+    fn read(read: &mut Reader) -> Result<Self, Malformed> {
+        read.rest(crate::RECORD_MAX)
     }
 }

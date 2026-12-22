@@ -32,6 +32,8 @@ romevi-script = { path = "../romevi-script" }
 romevi-voice = { path = "../romevi-voice" }
 # The interface to the anti-cheat, a separate library this server runs without.
 romevi-guard-api.workspace = true
+# Loads the anti-cheat library, in the process of its own that `guard-host` is.
+libloading = "0.8"
 rusqlite = { version = "0.38", features = ["bundled", "hooks", "limits"] }
 getrandom = "0.3"
 hmac = "0.12"
