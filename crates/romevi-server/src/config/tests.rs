@@ -3,7 +3,6 @@
 
 use super::*;
 use crate::console::REGISTRY;
-use romevi_session::resource;
 
 /// A folder of its own under the system's temporary folder, removed when dropped.
 struct Scratch(PathBuf);
@@ -115,15 +114,15 @@ fn resources_start_in_the_order_first_named() {
         assert!(fails(directive).contains(&format!("{directive} takes one resource name")));
         assert!(run(&mut settings, &format!("{directive} a b")).is_err());
     }
+    // No count is too many: 300 names start, each once, in order.
+    const MANY: usize = 300;
     let mut settings = Settings::default();
-    for n in 0..resource::MAX_RESOURCES {
+    for n in 0..MANY {
         run(&mut settings, &format!("ensure r{n}")).unwrap();
     }
-    // A name already there is still fine; a new one is not.
     run(&mut settings, "ensure r0").unwrap();
-    let error = format!("{:#}", run(&mut settings, "ensure one-more").unwrap_err());
-    assert!(error.contains("resource limit exceeded"), "{error}");
-    assert_eq!(settings.starts.len(), resource::MAX_RESOURCES);
+    assert_eq!(settings.starts.len(), MANY);
+    assert_eq!(settings.starts[MANY - 1], format!("r{}", MANY - 1));
 }
 
 #[test]

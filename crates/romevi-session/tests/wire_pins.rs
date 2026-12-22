@@ -760,6 +760,20 @@ fn pin_control(pins: &mut Pins) {
     pins.text("limit.frame", FRAME_LIMIT.to_string());
     pins.text("limit.roster", romevi_session::ROSTER_LIMIT.to_string());
     pins.text(
+        "limit.resources",
+        format!("per answer {}", resource::PER_ANSWER),
+    );
+    // The running resources, a page of them, as `RESOURCES <start>` asks for them.
+    let list: Vec<resource::ResourceInfo> = ["hud", "chat"]
+        .iter()
+        .map(|name| resource::ResourceInfo {
+            name: (*name).to_owned(),
+            version_hash: resource::hash(name.as_bytes()),
+        })
+        .collect();
+    pins.text("control.resources.request", resource::request(1));
+    pins.text("control.resources", resource::answer(&list, 1));
+    pins.text(
         "limit.players",
         format!(
             "floor {} ceiling {} default {}",

@@ -93,7 +93,9 @@ script 'server.lua'
 
 Each dependency starts before this resource, exactly once, however many resources name it. If
 one fails to start, this one does not start either. Dependencies that go round in a cycle are
-refused. Name every resource whose exports you import
+refused, and the error names the cycle (`a → b → a`). A chain of dependencies may be as long as
+you like, and a server runs any number of resources. Name every resource whose exports you
+import
 ([`Resource.Import`](ref:function/Resource.Import)) here.
 
 ## Page and sites

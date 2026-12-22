@@ -199,8 +199,12 @@ pub mod state;
 /// `{"struct": "<hex>"}` (`romevi_natives`); `Native.Out` takes `guid`.
 /// Protocol 26: the order `world` carries the clock's speed ([`shared_world::Environment`]'s
 /// `speed`, absent when it is 30), and bucket 0's sky may be a resource's.
-/// Only a game and a server that are both 26 talk.
-pub const VERSION: &str = "26";
+/// Protocol 42: a server runs any number of resources. A game asks for the running ones a page
+/// at a time (`RESOURCES <start>`); each answer (`RESOURCES <total> <start> <list hash>
+/// <name>:<version>...`) holds up to [`resource::PER_ANSWER`] of them and fits one frame
+/// ([`resource::answer`], [`resource::Gathered`]).
+/// Only a game and a server that are both 42 talk.
+pub const VERSION: &str = "42";
 pub mod datagram;
 pub mod discovery;
 pub mod features;
