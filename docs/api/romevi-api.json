@@ -32207,7 +32207,7 @@
       ],
       "status": "read",
       "summary": "The sites on the web the pages (`ui_page`, `dui_pages`) may reach; none by default.",
-      "description": "Each entry is `https://` and a host name, with a port if not 443; `https://*.example.com` is\nexample.com and every name under it. No path, no `http://`, no address in digits, nothing on the\nplayer's own network. A request anywhere else fails as if the site were down.",
+      "description": "Each entry is `https://` and a host name, with a port if not 443; `https://*.example.com` is\nexample.com and every name under it. No path, no `http://`, no address in digits, nothing on the\nplayer's own network. A request anywhere else fails as if the site were down.\n\nEach player decides: their game asks them once whether this server's pages may reach the sites\nlisted, and a site they have not allowed (or refused) fails as if it were down. They can take a\nyes back in the launcher.",
       "takes": "list",
       "example": "ui_sites { 'https://example.com' }",
       "see": [],

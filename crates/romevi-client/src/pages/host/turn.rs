@@ -134,7 +134,7 @@ impl Nui {
                     pages
                         .get(&resource)
                         .filter(|shown| !shown.held)
-                        .map(|shown| (shown.message(), !shown.page.index.sites.is_empty()))
+                        .map(|shown| (shown.message(), !shown.sites().is_empty()))
                 });
                 let page = page.or_else(|| self.builtin_shown(&resource));
                 match page {
