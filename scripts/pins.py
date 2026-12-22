@@ -245,11 +245,13 @@ UPSTREAM_COMMIT = re.compile(r"^\| Commit \| `([0-9a-f]{40})` \|$", re.M)
 
 
 def pluto() -> list[str]:
-    files = sorted(p for p in PLUTO.rglob("*") if p.is_file() and p.relative_to(PLUTO).as_posix() != PLUTO_OURS)
+    # Sorted by the paths' text: paths themselves sort without regard to case on Windows only.
+    files = sorted(p.relative_to(PLUTO).as_posix() for p in PLUTO.rglob("*") if p.is_file())
+    files.remove(PLUTO_OURS)
     digest = hashlib.sha256()
-    for path in files:
-        name = path.relative_to(PLUTO).as_posix().encode("utf-8")
-        content = path.read_bytes()
+    for file in files:
+        name = file.encode("utf-8")
+        content = (PLUTO / file).read_bytes()
         # Each file as its path, its length and its bytes, so no two trees hash alike.
         digest.update(name + b"\0" + str(len(content)).encode("ascii") + b"\0" + content)
     commit = UPSTREAM_COMMIT.search((PLUTO / PLUTO_OURS).read_text(encoding="utf-8"))

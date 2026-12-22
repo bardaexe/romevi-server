@@ -150,12 +150,12 @@ fn voice_reaches_another_relayed_player() {
     listed(&server, &relay);
     let speaker = enter(&server, &relay, "speaker", 0.0);
     let mut listener = enter(&server, &relay, "listener", 2.0);
-    speaker
-        .voice_lane()
-        .send(&voice::speak(1, b"opus").unwrap())
-        .unwrap();
+    // Voice is not sent again when it is lost, so the speaker talks until one frame is heard.
+    let (lane, mut spoken) = (speaker.voice_lane(), 0);
     let mut sequence = 10;
     let frame = eventually("the voice", || {
+        spoken += 1;
+        lane.send(&voice::speak(spoken, b"opus").unwrap()).unwrap();
         sequence += 1;
         listener.synchronize(0, sequence, pose(2.0)).unwrap();
         listener.voice_lane().take().pop()
