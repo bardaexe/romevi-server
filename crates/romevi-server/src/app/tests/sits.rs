@@ -57,10 +57,7 @@ fn next_sits(stream: &romevi_link::Listener) -> Option<Vec<(u64, Option<Sit>)>> 
 }
 
 /// The next `sits` order on a push stream, if one comes within `wait`.
-fn sits_within(
-    stream: &romevi_link::Listener,
-    wait: Duration,
-) -> Option<Vec<(u64, Option<Sit>)>> {
+fn sits_within(stream: &romevi_link::Listener, wait: Duration) -> Option<Vec<(u64, Option<Sit>)>> {
     let until = Instant::now() + wait;
     while Instant::now() < until {
         let Some(Pushed::Packets(packets)) = stream.wait(Duration::from_millis(50)) else {

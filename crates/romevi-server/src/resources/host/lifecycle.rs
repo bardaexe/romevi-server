@@ -102,8 +102,7 @@ impl Host {
             #[cfg(test)]
             printed: Vec::new(),
         };
-        let starts = host.starts.clone();
-        let loaded = host.load(&starts);
+        let loaded = host.load(&host.starts.clone());
         host.start_loaded(loaded);
         Ok(host)
     }
