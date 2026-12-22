@@ -767,6 +767,15 @@ src/every_style/store.rs: const PART_BYTES: u64 = 184
 src/every_style/store.rs: const PART_WORDS: u64 = 8
 src/every_style/store.rs: const WORDS_BYTES: usize = 32
 src/every_style/store.rs: const MOST_PARTS: u32 = 16
+src/fuel.rs: 0x4B570
+src/fuel.rs: 0x4B510
+src/fuel.rs: 0x211536A
+src/fuel.rs: 0x4A900
+src/fuel.rs: 0x4A840
+src/fuel.rs: const TAKE: u64 = 0x4_B570
+src/fuel.rs: const LEAK: u64 = 0x4_A900
+src/fuel.rs: const LEAK_SITE: u64 = 0x4_A840
+src/fuel.rs: const GAME_USE: f32 = 1.0
 src/guards/code.rs: 0xFF
 src/guards/code.rs: 0x25
 src/guards/code.rs: 0x7F

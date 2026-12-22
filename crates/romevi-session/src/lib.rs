@@ -233,8 +233,10 @@ pub mod state;
 /// gave shared peds (`ped:SetSkin`), so each game dresses its copy of the ped in it.
 /// Protocol 28: the order `condition` ([`order::Condition`]) tells a game whether a resource
 /// made its player invincible or frozen ([`entity::player_flag`]).
-/// Only a game and a server that are both 28 talk.
-pub const VERSION: &str = "28";
+/// Protocol 51: the order `world` says how much fuel vehicles use
+/// ([`shared_world::Environment::fuel_use`]).
+/// Only a game and a server that are both 51 talk.
+pub const VERSION: &str = "51";
 pub mod datagram;
 pub mod discovery;
 pub mod features;

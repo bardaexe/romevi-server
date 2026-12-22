@@ -504,6 +504,7 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
     let good = [
         ("population_crowd", "0.5"),
         ("population_traffic", "1.5"),
+        ("vehicle_fuel_use", "0.5"),
         ("telemetry", "off"),
         ("hit_rewind_ms", "250"),
         ("vehicle_abandon_seconds", "0"),
@@ -632,6 +633,7 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
     for (key, value) in [
         ("population_crowd", "2"),
         ("population_traffic", "lots"),
+        ("vehicle_fuel_use", "11"),
         ("telemetry", "maybe"),
         ("hit_rewind_ms", "1001"),
         ("vehicle_abandon_seconds", "-1"),

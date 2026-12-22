@@ -862,6 +862,7 @@ no other files. The console takes the same commands while the server runs, where
 | `add_blocked_name word` | A word player names may not contain, besides the built-in ones; a line each | restart |
 | `set verbosity level` | How much the log shows | `verbosity` |
 | `set population_crowd n`, `set population_traffic n` | The streets' pedestrians and traffic, 0 to 1.5 (1) | `set` |
+| `set vehicle_fuel_use n` | How much fuel vehicles use, 0 (none) to 10 (1, the game's own) | `set` |
 | `set telemetry on\|off` | Players' telemetry to the portal (on) | `set` |
 | `set hit_rewind_ms n` | How far back a shot is judged, 0 to 1000 ms (200) | `set` |
 | `set vehicle_abandon_seconds n` | An abandoned vehicle stays, 0 (for ever) to 604800 s (600) | `set` |

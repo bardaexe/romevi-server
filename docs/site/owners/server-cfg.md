@@ -329,6 +329,11 @@ set atms off
 
 A change on the console reaches every game within a few seconds.
 
+**Gas stations.** With `gas_stations off` there is no refuelling, no prompt and no payment at the
+game's gas stations; the pumps stay where they are, as props. Until this kind of place opens on
+servers, that is so with the switch on too: nothing at a pump fills a tank yet. See
+[Fuel](#fuel) for what that means for your players' cars.
+
 **The map works today.** With `map_revealed on` each game uncovers the whole map once the player
 is in the world: it walks the map in the first seconds and lifts the fog wherever it is still
 there, on the radar and the pause map alike. It does so once per session, and again when you turn
@@ -540,6 +545,7 @@ set hit_rewind_ms 250
 
 | Command | What it does | Default | Console |
 | --- | --- | --- | --- |
+| [`set vehicle_fuel_use n`](ref:setting/vehicle_fuel_use) | How much fuel vehicles use, 0 to 10. 1 is the game's own amount, 0 none (see [Fuel](#fuel)) | 1 | live |
 | [`set vehicle_abandon_seconds n`](ref:setting/vehicle_abandon_seconds) | How long a vehicle nobody is near stays, 0 (for ever) to 604800 s | 600 | live |
 | [`set ped_dead_remove_seconds n`](ref:setting/ped_dead_remove_seconds) | How long a dead ped or a street wreck stays, 0 (for ever) to 604800 s | 60 | live |
 | [`set routing_bucket_idle_seconds n`](ref:setting/routing_bucket_idle_seconds) | How long a routing bucket nobody is in stays open, 0 (until a resource closes it) to 604800 s | 300 | live |
@@ -553,6 +559,25 @@ set hit_rewind_ms 250
 set vehicle_abandon_seconds 900
 set resource_entity_limit 512
 ```
+
+### Fuel
+
+The game has fuel of its own: an engine that runs, electric or not, slowly empties its vehicle's
+tank. `vehicle_fuel_use` says how fast, for every vehicle on your server: `1` is the game's own
+amount, `0.5` half of it, `2` twice, up to `10`. At `0` a tank never drops: engines use nothing,
+and a tank that was shot does not run empty either (it still drips, and can still burn).
+
+The game's gas stations do not fill a tank on a server yet, whatever `gas_stations` says. So
+either let a resource refuel cars (the developer guide shows how, in
+[Vehicles](../developers/vehicles.md#fuel)), or set the use to `0`:
+
+```cfg
+# Nobody runs dry.
+set vehicle_fuel_use 0
+```
+
+A change reaches every game within a few seconds. Off your server the game uses fuel as it always
+does. Not checked in the game yet.
 
 ### The server's radio station
 

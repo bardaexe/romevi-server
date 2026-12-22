@@ -50,6 +50,7 @@ pub(super) fn attach(host: &HostV1) -> Result<(), String> {
     }
     // The game's own crash guards and the shared clock's hooks, hooks or not.
     guard(image);
+    install_fuel(image);
     // The development probe (never on for players): settled before the start hook is in place.
     configure_probe(image);
     // Free roam refuses the game's later script starts, hooks or not.
@@ -77,6 +78,16 @@ pub(super) fn attach(host: &HostV1) -> Result<(), String> {
         image.size
     );
     Ok(())
+}
+
+/// How much fuel vehicles use, the server's to say: the game's own until one does.
+fn install_fuel(image: &Image) {
+    match romevi_game::fuel::install(image) {
+        0 => tracing::info!("fuel: a server can set how much vehicles use"),
+        code => tracing::warn!(
+            "fuel: vehicles use the game's own amount on this build, whatever the server says (the runtime answered {code})"
+        ),
+    }
 }
 
 /// The game's own phone for server resources and the phone model the server keeps, unless the
