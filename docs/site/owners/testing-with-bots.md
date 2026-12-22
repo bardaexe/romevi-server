@@ -54,6 +54,27 @@ Everything else is your normal server: your resources, your `permissions.cfg`, y
 database in `db/`. A spawn resource spawns bots as it spawns everyone; a bot answers the spawn as
 a game does and starts where it was put.
 
+## What a bot can and cannot do
+
+A bot has a **temporary profile**: your resources see it as a player with one identifier,
+`romevi:` and a number, new each time the bot joins. So everything that follows a spawn can be
+tested without the game: [`Player.OnSpawned`](ref:hook/Player.OnSpawned), loading a character,
+giving weapons, starting a job, commands, seats, other players near it.
+
+| | A bot |
+| --- | --- |
+| Is spawned, moved, hurt, kicked by your resources | yes |
+| `player:GetIdentifiers()` | `romevi:<number>`, another one at each join |
+| [`player.Account`](ref:property/Player.Account) | `nil`: it has no portal account |
+| The server's money, data kept with `persist`, attribute ranks | none, as for any player without an account |
+| A ban | refused; kick it instead |
+| Runs natives, in-game functions and pages | no: there is no game behind it |
+
+The server itself writes nothing down about a bot. A resource that keeps players in its own
+tables by identifier does: it makes a new player there at each join of a bot, so test with a
+database you can throw away. Only a development server gives such profiles; a server with a
+license lets in signed-in players only.
+
 ## Starting bots
 
 Run the bot command from a second terminal while the development server runs:

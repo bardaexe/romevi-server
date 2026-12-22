@@ -156,3 +156,93 @@ fn a_held_join_hears_its_hold_then_its_seat_and_a_refusal_carries_its_text() {
     assert_eq!(error.to_string(), "Banned: cheating");
     assert_eq!(server.shared.connecting(), 0);
 }
+
+/// A development server's bot, a player without an account: a resource spawns it as anyone, by
+/// a temporary identifier, and nothing of it is written down. The same server without
+/// development mode lets no such player in.
+#[test]
+fn a_bot_on_a_development_server_is_spawned_and_leaves_nothing_behind() {
+    use romevi_link::Connection;
+    use romevi_session::{Pushed, order};
+    use std::time::Duration;
+    let fixture = Fixture::new();
+    fixture.resource(
+        "spawner",
+        "script 'server.lua'",
+        "Player.OnJoining(function(player) player:Spawn(Vector3(5.0, 6.0, 7.0), 0.0) end)",
+    );
+    let server = crate::Server::bind_accounts(crate::ServerOptions {
+        listen: "127.0.0.1:0".parse().unwrap(),
+        capacity: 4,
+        key: String::new(),
+    })
+    .unwrap();
+    server.set_accounts(
+        crate::identity::auth::Auth::new(
+            crate::store::accounts::Store::in_memory(),
+            crate::identity::auth::portal::testing::keys(),
+        )
+        .unwrap(),
+    );
+    server
+        .set_resource_list(
+            fixture.0.clone(),
+            fixture.0.join("framework.sqlite"),
+            vec!["spawner".into()],
+        )
+        .unwrap();
+    server.serve_in_background();
+    let address = server.local_addr().unwrap();
+    assert!(matches!(
+        Connection::join(address, "bot", ""),
+        Err(romevi_session::Error::Ticket)
+    ));
+    server.develop().unwrap();
+    let mut bot = Connection::join(address, "bot", "").unwrap();
+    let listener = bot.listen().unwrap();
+    // The orders come in their own time; a server that sends none ends the wait here.
+    let hear = |name: &str| loop {
+        match listener.wait(Duration::from_secs(30)) {
+            Some(Pushed::Packets(packets)) => {
+                let orders = crate::heard::orders(packets);
+                if let Some(order) = orders.into_iter().find(|order| order.name == name) {
+                    return order;
+                }
+            }
+            Some(Pushed::Closed(error)) => panic!("the push stream ended: {error}"),
+            None => panic!("no {name} arrived"),
+        }
+    };
+    bot.report_loaded(0).unwrap();
+    let token = hear(order::SPAWN).args[0]["token"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    bot.push(&romevi_session::packet::ToServer::Spawned(order::Spawned {
+        token,
+    }))
+    .unwrap();
+    hear(order::SPAWN_TAKEN);
+    let hub = &server.shared;
+    let (spawned, profile, account) = hub.world(|world| {
+        let seat = &world.seats[&bot.player_id];
+        (seat.spawned, seat.profile.unwrap(), seat.account.clone())
+    });
+    assert!(spawned && crate::identity::temporary::is(profile));
+    assert_eq!(account, None);
+    // A ban is refused, and no store knows the profile.
+    let player = bot.player_id.get();
+    let connection = hub.world(|world| world.seats[&bot.player_id].connection);
+    let command = crate::identity::moderation::parse(
+        &format!("ban {player} test"),
+        0,
+        &[(player, connection)].into(),
+    )
+    .unwrap()
+    .unwrap();
+    let refused = hub.moderate(command).unwrap_err().to_string();
+    assert!(refused.contains("no account to ban"), "{refused}");
+    let store = hub.accounts.get().unwrap().store();
+    assert!(store.profile(profile).unwrap().is_none());
+    assert!(!store.is_banned(profile, 0).unwrap());
+}

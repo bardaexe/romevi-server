@@ -13,6 +13,7 @@ use crate::guard::flagged::Flagged;
 use crate::guard::flags::Who;
 use crate::guard::settings::Action as Answer;
 use crate::identity::moderation::{Action, Command, Removal, spoken_length};
+use crate::identity::temporary;
 use crate::store::bans::Reason;
 
 /// What a player the anti-cheat had removed is shown: never why.
@@ -160,6 +161,9 @@ impl Hub {
         reason: &Reason,
         length: Option<u64>,
     ) -> anyhow::Result<u64> {
+        if profile.is_some_and(temporary::is) {
+            bail!("a bot has no account to ban; kick it instead");
+        }
         let Some(profile) = profile else {
             bail!("target has no authenticated account");
         };

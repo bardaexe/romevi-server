@@ -89,7 +89,8 @@ impl Hub {
         }
         let Some((connection, profile, account)) = self.world(|world| {
             let seat = world.seats.get(&id)?;
-            Some((seat.connection, seat.profile, seat.account.clone()))
+            let profile = crate::identity::temporary::lasting(seat.profile);
+            Some((seat.connection, profile, seat.account.clone()))
         }) else {
             return;
         };
