@@ -234,6 +234,18 @@
 ---@field title? string At most 60 bytes: for `'card'`, `'big'` and `'banner'`.
 ---@field duration? integer 1000 to 30000 milliseconds. The kind's own if left out.
 
+---What `Occluder.CreateBox` takes about a box.
+---@class OccluderBoxOptions
+---@field heading? number Degrees, -360 to 360, as an entity's heading. 0 when left out.
+---@field bucket? Bucket|integer The only routing bucket it blocks sight in. Every bucket when left out.
+
+---What `occluder:GetShape` gives.
+---@class OccluderShape
+---@field center Vector3 Its middle.
+---@field size Vector3 Its full sides, in metres.
+---@field heading number Degrees.
+---@field bucket? Bucket|integer Its bucket; nil for every bucket.
+
 ---How a ped died.
 ---@class PedDeath
 ---@field killer? Player|Ped The player or ped who killed it, or nil.

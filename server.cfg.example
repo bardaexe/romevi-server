@@ -54,6 +54,8 @@ set hit_rewind_ms 200
 # wall you want to count (centre, full sides in metres, heading in degrees). Without boxes,
 # everything in range is sent.
 # occluder warehouse -1010.0 -2690.0 25.0 40.0 30.0 15.0
+# Takes a box away again, for a box of a file this one runs with exec.
+# occluder_remove warehouse
 set visibility on
 # How far ahead (ms) and how far round (m) the server looks before it hides someone, how long a
 # player stays shown after they were seen (ms), and the distance within which all is shown (m).
