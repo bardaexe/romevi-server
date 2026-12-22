@@ -292,7 +292,7 @@ such as `requestFlag5` says where the value is kept and nothing more: what reads
 |  | `positionFlag4` | `b6` | the last switch of the native |
 | `_SET_ANIMPOSTFX_TRANSITION_PARAMS` | `transitionValue` | `f3` | kept in the effect's record at `+0x30` (`+0x2911910`) |
 | `_SET_ATMOSPHERE_TIMECYCLE_PARAM` | `layer:Hash` | `i0` | looked up by hash in the atmosphere's table (`+0x494D20`) |
-| `_SET_BINK_MOVIE_FROM_HASH` | `movieOption1` | `b1` | kept in the request at `+0xA` (`+0x3A15F00`) |
+| `_SET_BINK_MOVIE_FROM_HASH` | `alwaysNew` | `b1` | FALSE gives back the slot of a movie of this hash that is already there, TRUE always asks for a new one (`+0x3A15F00`) |
 |  | `movieOption2` | `b2` | handed to the movie's request (`+0x3C284A0`) |
 |  | `movieValue3` | `i3` | handed to the movie's request |
 |  | `movieOption4` | `b4` | handed to the movie's request |
@@ -687,7 +687,7 @@ such as `requestFlag5` says where the value is kept and nothing more: what reads
 | `_GET_TABLE_INDEX_OF_HASH` | `hash:Hash` | `i0` | looked up in a sorted table of hashes (`+0x4483080`) |
 | `_RELEASE_ITEM_ASSET` | `item:Hash` | `i0` | looked up by hash in the loaded item assets (`+0x3815240`) |
 | `_REMOVE_CONFLICTING_OUTFIT_COLLECTION_ITEMS` | `items` | `any1` | a script array (`+0x3E99FC0`) |
-| `_REMOVE_OUTFIT_COLLECTION_TAGGED_ITEMS` | `alsoUntagged` | `b1` | TRUE goes through one more list of the collection (`+0x3E99E10`) |
+| `_REMOVE_OUTFIT_COLLECTION_TAGGED_ITEMS` | `insertReplacements` | `b1` | TRUE puts a second list of items in once the tagged ones are out, with the source 0x44E21C90 (`+0x3E99E10`) |
 | `_RESOLVE_OUTFIT_COLLECTION_FROM_PED` | `resolveFlags` | `i1` | handed to the search (`+0x27C65E0`) |
 |  | `numbers` | `outData` | read, not written: a script array of numbers other than 0 (`+0x3E97020`) |
 | `_SET_SAVED_PERSCHAR_OUTFIT_SOURCE` | `perschar:Hash` | `i0` | looked up in the sorted table of characters (`+0x3E958F0`) |

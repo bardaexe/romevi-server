@@ -43579,7 +43579,7 @@
     "count": 6829,
     "callable": 6587,
     "fully_documented_rule": "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs (named, not refused), and every parameter and the result have a known type (no `Any`) and a real name (not a placeholder such as `p3`, `any0`, `b1` or `entity2`).",
-    "fully_documented": 4100,
+    "fully_documented": 4317,
     "refused_names": [
       {
         "name": "GET_VEHICLE_COLOURS",
@@ -59889,11 +59889,11 @@
             "type": "BOOL"
           },
           {
-            "name": "p12",
+            "name": "unused12",
             "type": "BOOL"
           },
           {
-            "name": "p13",
+            "name": "scaleByTimeStep",
             "type": "BOOL"
           }
         ],
@@ -59901,7 +59901,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -59937,7 +59937,7 @@
             "type": "BOOL"
           },
           {
-            "name": "p8",
+            "name": "applyToChildren",
             "type": "BOOL"
           }
         ],
@@ -59945,7 +59945,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -59977,7 +59977,7 @@
             "type": "Vector3"
           },
           {
-            "name": "p9",
+            "name": "attachFlag",
             "type": "BOOL"
           },
           {
@@ -60002,7 +60002,7 @@
         "aliases": [],
         "refused": null,
         "limit": "A resource may not give `rotationOrder` less than 0 or more than 5: there are six rotation orders, and the game reads the one given from its table without checking it.",
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": [
           {
@@ -60023,7 +60023,7 @@
             "type": "Entity"
           },
           {
-            "name": "p18",
+            "name": "args",
             "type": "Any*",
             "buffer": "A struct the native reads: fill up to 0x60 bytes with `Native.Struct`. The native checks its class (size 0x60): the call makes it, give no class."
           }
@@ -60034,7 +60034,7 @@
         "refused": null,
         "structs": [
           {
-            "parameter": "p18",
+            "parameter": "args",
             "fields": [
               {
                 "offset": 8,
@@ -60151,11 +60151,11 @@
             "type": "Hash64"
           },
           {
-            "name": "b3",
+            "name": "swapFlag4",
             "type": "BOOL"
           },
           {
-            "name": "p5",
+            "name": "lazy",
             "type": "BOOL"
           }
         ],
@@ -60163,7 +60163,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -60187,7 +60187,7 @@
             "type": "Hash64"
           },
           {
-            "name": "p5",
+            "name": "swapFlag4",
             "type": "BOOL"
           }
         ],
@@ -60195,7 +60195,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -60223,7 +60223,7 @@
             "type": "Hash64"
           },
           {
-            "name": "p6",
+            "name": "swapFlag4",
             "type": "BOOL"
           }
         ],
@@ -60231,7 +60231,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -60400,7 +60400,7 @@
             "type": "Entity"
           },
           {
-            "name": "p1",
+            "name": "updateWay",
             "type": "BOOL"
           }
         ],
@@ -60408,7 +60408,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -60519,7 +60519,7 @@
             "type": "Hash"
           },
           {
-            "name": "i1",
+            "name": "recordByte",
             "type": "int"
           }
         ],
@@ -60885,7 +60885,7 @@
             "type": "Entity"
           },
           {
-            "name": "b1",
+            "name": "includeWater",
             "type": "BOOL"
           }
         ],
@@ -60893,7 +60893,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -61330,7 +61330,7 @@
             "type": "int"
           },
           {
-            "name": "p3",
+            "name": "flags",
             "type": "int"
           },
           {
@@ -61338,7 +61338,7 @@
             "type": "Hash64"
           },
           {
-            "name": "p5",
+            "name": "name",
             "type": "ScriptString"
           }
         ],
@@ -61347,7 +61347,7 @@
         "aliases": [],
         "refused": null,
         "limit": "`volume` takes a handle the game gave: any other number is refused. `itemSet` takes a handle the game gave: any other number is refused.",
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -61613,11 +61613,11 @@
             "type": "Entity"
           },
           {
-            "name": "p2",
+            "name": "includeDrivenVehicle",
             "type": "BOOL"
           },
           {
-            "name": "p3",
+            "name": "includeLinkedEntity",
             "type": "BOOL"
           }
         ],
@@ -61625,7 +61625,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -61645,7 +61645,7 @@
             "type": "Vector3"
           },
           {
-            "name": "b2",
+            "name": "losFlag24Off",
             "type": "BOOL"
           },
           {
@@ -61657,7 +61657,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -61677,7 +61677,7 @@
             "type": "Entity"
           },
           {
-            "name": "b2",
+            "name": "losFlag24Off",
             "type": "BOOL"
           },
           {
@@ -61689,7 +61689,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -61892,11 +61892,11 @@
             "type": "Vector3"
           },
           {
-            "name": "p7",
+            "name": "drawDebug",
             "type": "BOOL"
           },
           {
-            "name": "p8",
+            "name": "checkHeight",
             "type": "BOOL"
           },
           {
@@ -61908,7 +61908,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -61932,11 +61932,11 @@
             "type": "Vector3"
           },
           {
-            "name": "p5",
+            "name": "drawDebug",
             "type": "BOOL"
           },
           {
-            "name": "p6",
+            "name": "checkHeight",
             "type": "BOOL"
           },
           {
@@ -61948,7 +61948,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -62097,11 +62097,11 @@
             "type": "Vector3"
           },
           {
-            "name": "p7",
+            "name": "drawDebug",
             "type": "BOOL"
           },
           {
-            "name": "p8",
+            "name": "checkHeight",
             "type": "BOOL"
           },
           {
@@ -62113,7 +62113,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -62496,7 +62496,7 @@
             "type": "Entity"
           },
           {
-            "name": "p1",
+            "name": "longGroundProbe",
             "type": "BOOL"
           }
         ],
@@ -62504,7 +62504,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -62548,7 +62548,7 @@
             "type": "Hash64"
           },
           {
-            "name": "p5",
+            "name": "lazy",
             "type": "BOOL"
           }
         ],
@@ -62556,7 +62556,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -62584,7 +62584,7 @@
             "type": "Hash64"
           },
           {
-            "name": "p6",
+            "name": "lazy",
             "type": "BOOL"
           }
         ],
@@ -62592,7 +62592,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -63015,15 +63015,15 @@
             "type": "Entity"
           },
           {
-            "name": "b1",
-            "type": "BOOL"
-          },
-          {
             "name": "toggle",
             "type": "BOOL"
           },
           {
-            "name": "keepPhysics",
+            "name": "collisionOption2",
+            "type": "BOOL"
+          },
+          {
+            "name": "collisionOption3",
             "type": "BOOL"
           }
         ],
@@ -63031,7 +63031,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -63100,7 +63100,7 @@
             "type": "BOOL"
           },
           {
-            "name": "f6",
+            "name": "vehicleGroundProbe",
             "type": "float"
           }
         ],
@@ -63108,7 +63108,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -63140,7 +63140,7 @@
             "type": "BOOL"
           },
           {
-            "name": "f5",
+            "name": "vehicleGroundProbe",
             "type": "float"
           }
         ],
@@ -63148,7 +63148,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -63259,11 +63259,11 @@
             "type": "Entity"
           },
           {
-            "name": "b3",
+            "name": "keepProtected",
             "type": "BOOL"
           },
           {
-            "name": "b4",
+            "name": "healthOption4",
             "type": "BOOL"
           }
         ],
@@ -63271,7 +63271,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": [
           {
@@ -63704,7 +63704,7 @@
             "type": "int"
           },
           {
-            "name": "p5",
+            "name": "warp",
             "type": "BOOL"
           }
         ],
@@ -63712,7 +63712,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -63838,14 +63838,14 @@
         "params": [
           {
             "name": "object",
-            "type": "Any*"
+            "type": "Entity*"
           }
         ],
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -63858,14 +63858,14 @@
         "params": [
           {
             "name": "ped",
-            "type": "Any*"
+            "type": "Entity*"
           }
         ],
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -63878,14 +63878,14 @@
         "params": [
           {
             "name": "vehicle",
-            "type": "Any*"
+            "type": "Entity*"
           }
         ],
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -64059,7 +64059,7 @@
             "type": "Entity"
           },
           {
-            "name": "i2",
+            "name": "listValue",
             "type": "int"
           }
         ],
@@ -64067,7 +64067,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -64289,7 +64289,7 @@
             "type": "int"
           },
           {
-            "name": "b2",
+            "name": "breakOption",
             "type": "BOOL"
           }
         ],
@@ -64297,7 +64297,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -64559,35 +64559,35 @@
             "type": "BOOL"
           },
           {
-            "name": "p3",
+            "name": "trailValue1",
             "type": "float"
           },
           {
-            "name": "p4",
+            "name": "trailValue2",
             "type": "float"
           },
           {
-            "name": "p5",
+            "name": "trailFlag",
             "type": "BOOL"
           },
           {
-            "name": "p6",
+            "name": "trailValue3",
             "type": "float"
           },
           {
-            "name": "p7",
+            "name": "trailValue4",
             "type": "float"
           },
           {
-            "name": "p8",
+            "name": "trailValue5",
             "type": "float"
           },
           {
-            "name": "p9",
+            "name": "trailRate",
             "type": "float"
           },
           {
-            "name": "p10",
+            "name": "trailStart",
             "type": "BOOL"
           },
           {
@@ -64601,7 +64601,7 @@
           "_CREATE_TRACK_TRAIL_FOR_ENTITY"
         ],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -64614,14 +64614,14 @@
         "params": [
           {
             "name": "entity",
-            "type": "Any*"
+            "type": "Entity*"
           }
         ],
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -64679,11 +64679,11 @@
             "type": "Entity"
           },
           {
-            "name": "b1",
+            "name": "toggle",
             "type": "BOOL"
           },
           {
-            "name": "b2",
+            "name": "clearPriorityFlag1",
             "type": "BOOL"
           }
         ],
@@ -64691,7 +64691,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -64839,7 +64839,7 @@
             "type": "Any*"
           },
           {
-            "name": "i2",
+            "name": "maxAgeMs",
             "type": "int"
           }
         ],
@@ -64863,15 +64863,15 @@
             "type": "int"
           },
           {
-            "name": "any1",
-            "type": "Any"
+            "name": "setKey",
+            "type": "Hash64"
           },
           {
-            "name": "i2",
+            "name": "entityTypes",
             "type": "int"
           },
           {
-            "name": "ref3",
+            "name": "filter",
             "type": "Any*"
           }
         ],
@@ -65011,11 +65011,11 @@
             "type": "Entity"
           },
           {
-            "name": "i1",
+            "name": "type",
             "type": "int"
           },
           {
-            "name": "hash2",
+            "name": "slot",
             "type": "Hash"
           }
         ],
@@ -65098,7 +65098,7 @@
             "type": "ItemSet"
           },
           {
-            "name": "p5",
+            "name": "entityType",
             "type": "int"
           }
         ],
@@ -65107,7 +65107,7 @@
         "aliases": [],
         "refused": null,
         "limit": "`itemSet` takes a handle the game gave: any other number is refused.",
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -65235,7 +65235,7 @@
             "type": "Entity*"
           },
           {
-            "name": "ref2",
+            "name": "outModel",
             "type": "Any*"
           }
         ],
@@ -65625,7 +65625,7 @@
             "type": "Entity"
           },
           {
-            "name": "b3",
+            "name": "usePosition",
             "type": "BOOL"
           }
         ],
@@ -65633,7 +65633,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -65649,7 +65649,7 @@
             "type": "int"
           },
           {
-            "name": "b1",
+            "name": "secondTextures",
             "type": "BOOL"
           }
         ],
@@ -65657,7 +65657,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -65712,11 +65712,11 @@
             "type": "int"
           },
           {
-            "name": "p2",
+            "name": "fromDrawnSkeleton",
             "type": "BOOL"
           },
           {
-            "name": "p3",
+            "name": "rotationOrder",
             "type": "int"
           }
         ],
@@ -65726,7 +65726,7 @@
           "_GET_WORLD_ROTATION_OF_ENTITY_BONE"
         ],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -65810,19 +65810,19 @@
             "type": "Entity"
           },
           {
-            "name": "ref1",
+            "name": "outAmount",
             "type": "int*"
           },
           {
-            "name": "any2",
-            "type": "Any*"
+            "name": "outGuid",
+            "type": "InventoryGuid*"
           }
         ],
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -65842,23 +65842,23 @@
             "type": "int"
           },
           {
-            "name": "ref2",
-            "type": "Any*"
+            "name": "outCoords",
+            "type": "Vector3*"
           },
           {
-            "name": "ref3",
-            "type": "Any*"
+            "name": "outBoxSize",
+            "type": "Vector3*"
           },
           {
-            "name": "ref4",
-            "type": "Any*"
+            "name": "outIsBox",
+            "type": "BOOL*"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -65886,7 +65886,7 @@
             "type": "Vector3*"
           },
           {
-            "name": "b4",
+            "name": "transformWay",
             "type": "BOOL"
           }
         ],
@@ -65894,7 +65894,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -65950,7 +65950,7 @@
             "type": "Entity"
           },
           {
-            "name": "b1",
+            "name": "includeFlag23",
             "type": "BOOL"
           }
         ],
@@ -65958,7 +65958,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -66098,15 +66098,15 @@
             "type": "Entity"
           },
           {
-            "name": "ref2",
-            "type": "int*"
+            "name": "outDamageType",
+            "type": "Hash*"
           }
         ],
         "returns": "float",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -66166,7 +66166,7 @@
             "type": "Hash"
           },
           {
-            "name": "i2",
+            "name": "maxAgeMs",
             "type": "int"
           }
         ],
@@ -66174,7 +66174,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -66218,19 +66218,19 @@
             "type": "int"
           },
           {
-            "name": "b2",
+            "name": "fromDrawnSkeleton",
             "type": "BOOL"
           },
           {
-            "name": "i3",
+            "name": "rotationOrder",
             "type": "int"
           }
         ],
-        "returns": "Entity",
+        "returns": "Vector3",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -66246,19 +66246,19 @@
             "type": "int"
           },
           {
-            "name": "any1",
+            "name": "distance",
             "type": "float*"
           },
           {
-            "name": "any2",
-            "type": "Any*"
+            "name": "outCoords",
+            "type": "Vector3*"
           },
           {
-            "name": "any3",
-            "type": "Any*"
+            "name": "outDirection",
+            "type": "Vector3*"
           },
           {
-            "name": "i4",
+            "name": "routeFlag",
             "type": "int"
           }
         ],
@@ -66402,11 +66402,11 @@
             "type": "int"
           },
           {
-            "name": "any4",
+            "name": "modelKey",
             "type": "Hash64"
           },
           {
-            "name": "str5",
+            "name": "modelName",
             "type": "ScriptString"
           }
         ],
@@ -66415,7 +66415,7 @@
         "aliases": [],
         "refused": null,
         "limit": "`itemSet` takes a handle the game gave: any other number is refused.",
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -66455,11 +66455,11 @@
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "entityTypes",
             "type": "int"
           },
           {
-            "name": "ref2",
+            "name": "filter",
             "type": "Any*"
           }
         ],
@@ -66529,11 +66529,11 @@
             "type": "Entity"
           },
           {
-            "name": "i1",
+            "name": "ownershipKind",
             "type": "int"
           },
           {
-            "name": "b2",
+            "name": "ownershipFlag40",
             "type": "BOOL"
           }
         ],
@@ -66541,7 +66541,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -66621,7 +66621,7 @@
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "targetIndex",
             "type": "int"
           }
         ],
@@ -66629,7 +66629,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -66689,7 +66689,7 @@
             "type": "int"
           },
           {
-            "name": "i2",
+            "name": "damageClass",
             "type": "int"
           }
         ],
@@ -66697,7 +66697,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -66721,15 +66721,15 @@
             "type": "int"
           },
           {
-            "name": "i3",
+            "name": "maxAgeMs",
             "type": "int"
           },
           {
-            "name": "b4",
+            "name": "includeDrivenVehicle",
             "type": "BOOL"
           },
           {
-            "name": "b5",
+            "name": "includeLinkedEntity",
             "type": "BOOL"
           }
         ],
@@ -66737,7 +66737,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -66757,7 +66757,7 @@
             "type": "int"
           },
           {
-            "name": "b2",
+            "name": "usePosition",
             "type": "BOOL"
           }
         ],
@@ -66765,7 +66765,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -67176,11 +67176,11 @@
             "type": "Entity"
           },
           {
-            "name": "b2",
+            "name": "includeDrivenVehicle",
             "type": "BOOL"
           },
           {
-            "name": "b3",
+            "name": "includeLinkedEntity",
             "type": "BOOL"
           }
         ],
@@ -67188,7 +67188,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -67294,7 +67294,7 @@
             "type": "Vector3"
           },
           {
-            "name": "f2",
+            "name": "angleDegrees",
             "type": "float"
           }
         ],
@@ -67304,7 +67304,7 @@
           "GET_DISTANCE_ENTITY_TO_COORD"
         ],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -67388,11 +67388,11 @@
             "type": "Entity"
           },
           {
-            "name": "vec1",
+            "name": "pinValue",
             "type": "Vector3"
           },
           {
-            "name": "i2",
+            "name": "pinKind",
             "type": "int"
           }
         ],
@@ -67400,7 +67400,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -67416,7 +67416,7 @@
             "type": "Entity"
           },
           {
-            "name": "b1",
+            "name": "longGroundProbe",
             "type": "BOOL"
           }
         ],
@@ -67424,7 +67424,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -67468,7 +67468,7 @@
             "type": "Hash"
           },
           {
-            "name": "outEntity",
+            "name": "outAttachment",
             "type": "Any*"
           }
         ],
@@ -67478,7 +67478,7 @@
         "refused": null,
         "structs": [
           {
-            "parameter": "outEntity",
+            "parameter": "outAttachment",
             "fields": [
               {
                 "offset": 0,
@@ -67664,11 +67664,11 @@
         "hash": "0xE7140EE413B80B9F",
         "params": [
           {
-            "name": "ref0",
-            "type": "Any*"
+            "name": "entity",
+            "type": "Entity*"
           },
           {
-            "name": "b1",
+            "name": "evenRecent",
             "type": "BOOL"
           }
         ],
@@ -67676,7 +67676,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -67738,19 +67738,19 @@
             "type": "int"
           },
           {
-            "name": "b2",
+            "name": "allSlots",
             "type": "BOOL"
           },
           {
-            "name": "i3",
-            "type": "int"
+            "name": "slot",
+            "type": "Hash"
           }
         ],
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -67810,7 +67810,7 @@
             "type": "Entity"
           },
           {
-            "name": "b2",
+            "name": "extraStep",
             "type": "BOOL"
           }
         ],
@@ -67818,7 +67818,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -67898,11 +67898,11 @@
             "type": "Entity"
           },
           {
-            "name": "i1",
+            "name": "ownershipKind",
             "type": "int"
           },
           {
-            "name": "b2",
+            "name": "ownershipFlag40",
             "type": "BOOL"
           }
         ],
@@ -67910,7 +67910,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -68246,11 +68246,11 @@
             "type": "Hash"
           },
           {
-            "name": "i1",
+            "name": "attachKind",
             "type": "int"
           },
           {
-            "name": "i2",
+            "name": "attachHandle",
             "type": "int"
           }
         ],
@@ -68258,7 +68258,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -68278,23 +68278,23 @@
             "type": "Vector3"
           },
           {
-            "name": "f2",
+            "name": "positionValue",
             "type": "float"
           },
           {
-            "name": "b3",
+            "name": "positionFlag1",
             "type": "BOOL"
           },
           {
-            "name": "b4",
+            "name": "positionFlag2",
             "type": "BOOL"
           },
           {
-            "name": "b5",
+            "name": "positionFlag3",
             "type": "BOOL"
           },
           {
-            "name": "b6",
+            "name": "positionFlag4",
             "type": "BOOL"
           }
         ],
@@ -68302,7 +68302,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -68326,7 +68326,7 @@
             "type": "Hash64"
           },
           {
-            "name": "f3",
+            "name": "transitionValue",
             "type": "float"
           }
         ],
@@ -68346,8 +68346,8 @@
         "hash": "0x547E6D1C1BBD6D88",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "layer",
+            "type": "Hash"
           },
           {
             "name": "index",
@@ -68363,7 +68363,7 @@
         "aliases": [],
         "refused": null,
         "limit": "A resource may not give `index` less than 0 or more than 3: the parameter is a vector of four floats, and the game writes the one given into a copy on its own stack without checking it.",
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -68432,23 +68432,23 @@
             "type": "int"
           },
           {
-            "name": "b1",
+            "name": "alwaysNew",
             "type": "BOOL"
           },
           {
-            "name": "b2",
+            "name": "movieOption2",
             "type": "BOOL"
           },
           {
-            "name": "i3",
+            "name": "movieValue3",
             "type": "int"
           },
           {
-            "name": "b4",
+            "name": "movieOption4",
             "type": "BOOL"
           },
           {
-            "name": "f5",
+            "name": "movieValue5",
             "type": "float"
           }
         ],
@@ -68456,7 +68456,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -68612,11 +68612,11 @@
             "type": "Entity"
           },
           {
-            "name": "b1",
+            "name": "bScriptHostObject",
             "type": "BOOL"
           },
           {
-            "name": "b2",
+            "name": "bGrabFromOtherScript",
             "type": "BOOL"
           }
         ],
@@ -68624,7 +68624,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -68673,11 +68673,11 @@
             "type": "Entity"
           },
           {
-            "name": "f2",
+            "name": "volume",
             "type": "float"
           },
           {
-            "name": "b3",
+            "name": "absolute",
             "type": "BOOL"
           }
         ],
@@ -68686,7 +68686,7 @@
         "aliases": [],
         "refused": null,
         "limit": "A resource may not give `binkMovie` less than -1: the game reads the movie from a table and lets values below -1 through.",
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -68794,7 +68794,7 @@
             "type": "BOOL"
           },
           {
-            "name": "f5",
+            "name": "vehicleGroundProbe",
             "type": "float"
           }
         ],
@@ -68802,7 +68802,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -68830,11 +68830,11 @@
             "type": "BOOL"
           },
           {
-            "name": "p6",
+            "name": "warp",
             "type": "BOOL"
           },
           {
-            "name": "f5",
+            "name": "vehicleGroundProbe",
             "type": "float"
           }
         ],
@@ -68842,7 +68842,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -68866,15 +68866,15 @@
             "type": "float"
           },
           {
-            "name": "b3",
+            "name": "xAxis",
             "type": "BOOL"
           },
           {
-            "name": "b4",
+            "name": "warp",
             "type": "BOOL"
           },
           {
-            "name": "f5",
+            "name": "vehicleGroundProbe",
             "type": "float"
           }
         ],
@@ -68882,7 +68882,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -68902,19 +68902,19 @@
             "type": "Vector3"
           },
           {
-            "name": "b2",
+            "name": "xAxis",
             "type": "BOOL"
           },
           {
-            "name": "b3",
+            "name": "yAxis",
             "type": "BOOL"
           },
           {
-            "name": "b4",
+            "name": "zAxis",
             "type": "BOOL"
           },
           {
-            "name": "f5",
+            "name": "vehicleGroundProbe",
             "type": "float"
           }
         ],
@@ -68922,7 +68922,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -69189,7 +69189,7 @@
             "type": "BOOL"
           },
           {
-            "name": "b3",
+            "name": "secondSwitches",
             "type": "BOOL"
           }
         ],
@@ -69197,7 +69197,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -69539,7 +69539,7 @@
             "type": "Hash"
           },
           {
-            "name": "b2",
+            "name": "interactionFlag13",
             "type": "BOOL"
           }
         ],
@@ -69591,23 +69591,23 @@
             "type": "Vector3"
           },
           {
-            "name": "f2",
+            "name": "quaternionX",
             "type": "float"
           },
           {
-            "name": "f3",
+            "name": "quaternionY",
             "type": "float"
           },
           {
-            "name": "f4",
+            "name": "quaternionZ",
             "type": "float"
           },
           {
-            "name": "f5",
+            "name": "quaternionW",
             "type": "float"
           },
           {
-            "name": "f6",
+            "name": "targetValue40",
             "type": "float"
           }
         ],
@@ -69615,7 +69615,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -69677,23 +69677,23 @@
         "hash": "0xF710FD0F34B47934",
         "params": [
           {
-            "name": "f0",
+            "name": "maskValue1",
             "type": "float"
           },
           {
-            "name": "f1",
+            "name": "maskValue2",
             "type": "float"
           },
           {
-            "name": "f2",
+            "name": "maskValue3",
             "type": "float"
           },
           {
-            "name": "f3",
+            "name": "maskValue4",
             "type": "float"
           },
           {
-            "name": "f4",
+            "name": "maskValue5",
             "type": "float"
           }
         ],
@@ -69701,7 +69701,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -69765,7 +69765,7 @@
             "type": "Entity"
           },
           {
-            "name": "any1",
+            "name": "targetIds",
             "type": "Any*"
           },
           {
@@ -69773,23 +69773,23 @@
             "type": "int"
           },
           {
-            "name": "any3",
+            "name": "secondIds",
             "type": "Any*"
           },
           {
-            "name": "any4",
+            "name": "thirdIds",
             "type": "Any"
           },
           {
-            "name": "i5",
+            "name": "count",
             "type": "int"
           },
           {
-            "name": "b6",
+            "name": "targetFlag1",
             "type": "BOOL"
           },
           {
-            "name": "b7",
+            "name": "targetFlag2",
             "type": "BOOL"
           }
         ],
@@ -69821,7 +69821,7 @@
             "type": "Vector3"
           },
           {
-            "name": "p7",
+            "name": "warp",
             "type": "BOOL"
           }
         ],
@@ -69829,7 +69829,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -69901,7 +69901,7 @@
             "type": "int"
           },
           {
-            "name": "p2",
+            "name": "alsoBaseTier",
             "type": "BOOL"
           }
         ],
@@ -69909,7 +69909,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -69953,7 +69953,7 @@
             "type": "Any*"
           },
           {
-            "name": "i2",
+            "name": "itemCount",
             "type": "int"
           },
           {
@@ -70005,11 +70005,11 @@
             "type": "Entity"
           },
           {
-            "name": "f1",
+            "name": "level",
             "type": "float"
           },
           {
-            "name": "f2",
+            "name": "liquidValue90",
             "type": "float"
           }
         ],
@@ -70017,7 +70017,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -70139,12 +70139,12 @@
             "type": "Entity"
           },
           {
-            "name": "i1",
+            "name": "componentIndex",
             "type": "int"
           },
           {
-            "name": "i2",
-            "type": "int"
+            "name": "variable",
+            "type": "Hash"
           },
           {
             "name": "value",
@@ -70155,7 +70155,8 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "limit": "A resource may not give `componentIndex` less than 0 or more than 4: an entity names five looks beside its first, and the game follows the one given without checking it.",
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -70199,7 +70200,7 @@
             "type": "int"
           },
           {
-            "name": "outData",
+            "name": "outGuid",
             "type": "Any*"
           }
         ],
@@ -70224,7 +70225,7 @@
           },
           {
             "name": "outEntity",
-            "type": "Any*"
+            "type": "Entity*"
           }
         ],
         "returns": "BOOL",
@@ -70248,7 +70249,7 @@
           },
           {
             "name": "outEntity",
-            "type": "Any*"
+            "type": "Entity*"
           }
         ],
         "returns": "BOOL",
@@ -93790,7 +93791,7 @@
             "type": "Vector3*"
           },
           {
-            "name": "p4",
+            "name": "onlySlow",
             "type": "BOOL"
           },
           {
@@ -93802,7 +93803,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -94004,19 +94005,19 @@
         "hash": "0x3BD7DA745495FB31",
         "params": [
           {
-            "name": "vec0",
+            "name": "lineStart",
             "type": "Vector3"
           },
           {
-            "name": "vec1",
+            "name": "lineEnd",
             "type": "Vector3"
           },
           {
-            "name": "vec2",
+            "name": "planePoint",
             "type": "Vector3"
           },
           {
-            "name": "vec3",
+            "name": "planeNormal",
             "type": "Vector3"
           },
           {
@@ -94028,7 +94029,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -94125,10 +94126,10 @@
           },
           {
             "name": "outProjectile",
-            "type": "Any*"
+            "type": "Entity*"
           },
           {
-            "name": "p5",
+            "name": "onlySlow",
             "type": "BOOL"
           },
           {
@@ -94408,27 +94409,27 @@
             "type": "Entity"
           },
           {
-            "name": "b1",
+            "name": "hitOption1",
             "type": "BOOL"
           },
           {
-            "name": "b2",
+            "name": "hitOption2",
             "type": "BOOL"
           },
           {
-            "name": "ref3",
+            "name": "outHitValue1",
             "type": "int*"
           },
           {
-            "name": "ref4",
+            "name": "outHitValue2",
             "type": "int*"
           },
           {
-            "name": "ref5",
+            "name": "outHitValue3",
             "type": "int*"
           },
           {
-            "name": "ref6",
+            "name": "outHitValue4",
             "type": "int*"
           }
         ],
@@ -94456,7 +94457,7 @@
             "type": "Vector3"
           },
           {
-            "name": "b2",
+            "name": "checkBuildings",
             "type": "BOOL"
           },
           {
@@ -94468,19 +94469,19 @@
             "type": "BOOL"
           },
           {
-            "name": "b5",
+            "name": "checkObjects",
             "type": "BOOL"
           },
           {
-            "name": "b6",
+            "name": "searchFlag",
             "type": "BOOL"
           },
           {
-            "name": "entity",
+            "name": "ignoreEntity",
             "type": "Entity"
           },
           {
-            "name": "b8",
+            "name": "ignoreDeadPeds",
             "type": "BOOL"
           }
         ],
@@ -94565,7 +94566,7 @@
             "type": "float"
           },
           {
-            "name": "p4",
+            "name": "checkBuildings",
             "type": "BOOL"
           },
           {
@@ -94577,11 +94578,11 @@
             "type": "BOOL"
           },
           {
-            "name": "p7",
+            "name": "checkObjects",
             "type": "BOOL"
           },
           {
-            "name": "p8",
+            "name": "searchFlag",
             "type": "BOOL"
           },
           {
@@ -94589,7 +94590,7 @@
             "type": "Entity"
           },
           {
-            "name": "p10",
+            "name": "ignoreDeadPeds",
             "type": "BOOL"
           }
         ],
@@ -94597,7 +94598,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -94800,7 +94801,7 @@
             "type": "int"
           },
           {
-            "name": "b1",
+            "name": "sendToOthers",
             "type": "BOOL"
           }
         ],
@@ -94951,7 +94952,7 @@
         "hash": "0x1354C38D91A58041",
         "params": [
           {
-            "name": "p0",
+            "name": "onlyAllowed",
             "type": "BOOL"
           },
           {
@@ -94963,7 +94964,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -95070,11 +95071,11 @@
             "type": "Hash"
           },
           {
-            "name": "p1",
+            "name": "changeNow",
             "type": "BOOL"
           },
           {
-            "name": "p2",
+            "name": "persist",
             "type": "BOOL"
           },
           {
@@ -95086,11 +95087,11 @@
             "type": "float"
           },
           {
-            "name": "b5",
+            "name": "weatherFlag",
             "type": "BOOL"
           },
           {
-            "name": "p5",
+            "name": "resetValues",
             "type": "BOOL"
           }
         ],
@@ -95098,7 +95099,7 @@
         "confidence": "verified-high",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -95167,7 +95168,7 @@
             "type": "int"
           },
           {
-            "name": "p7",
+            "name": "bulletFlag1",
             "type": "BOOL"
           },
           {
@@ -95187,7 +95188,7 @@
             "type": "float"
           },
           {
-            "name": "p13",
+            "name": "bulletFlag12",
             "type": "BOOL"
           }
         ],
@@ -95219,7 +95220,7 @@
             "type": "int"
           },
           {
-            "name": "p7",
+            "name": "bulletFlag1",
             "type": "BOOL"
           },
           {
@@ -95235,7 +95236,7 @@
             "type": "BOOL"
           },
           {
-            "name": "f7",
+            "name": "speed",
             "type": "float"
           },
           {
@@ -95247,7 +95248,7 @@
             "type": "Entity"
           },
           {
-            "name": "p14",
+            "name": "secondEntity",
             "type": "Entity"
           }
         ],
@@ -95255,7 +95256,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -95279,7 +95280,7 @@
             "type": "int"
           },
           {
-            "name": "p7",
+            "name": "bulletFlag1",
             "type": "BOOL"
           },
           {
@@ -95303,19 +95304,19 @@
             "type": "Entity"
           },
           {
-            "name": "p14",
+            "name": "bulletFlag12",
             "type": "BOOL"
           },
           {
-            "name": "p15",
+            "name": "bulletOption3",
             "type": "BOOL"
           },
           {
-            "name": "p17",
+            "name": "bulletOption4",
             "type": "BOOL"
           },
           {
-            "name": "p20",
+            "name": "secondEntity",
             "type": "Entity"
           }
         ],
@@ -95323,7 +95324,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -95506,15 +95507,15 @@
         "hash": "0xB08642659114809D",
         "params": [
           {
-            "name": "i0",
+            "name": "goalContext",
             "type": "Hash"
           },
           {
-            "name": "i1",
+            "name": "childContext",
             "type": "Hash"
           },
           {
-            "name": "i2",
+            "name": "priority",
             "type": "int"
           }
         ],
@@ -95586,15 +95587,15 @@
         "hash": "0x5DCA159AAD62EEAB",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "content",
+            "type": "Hash"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "tag",
+            "type": "Hash"
           },
           {
-            "name": "b2",
+            "name": "tagFlag",
             "type": "BOOL"
           }
         ],
@@ -95602,7 +95603,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -95637,15 +95638,15 @@
         "hash": "0xD66CDDD3B29DCF00",
         "params": [
           {
-            "name": "i0",
+            "name": "event",
+            "type": "Hash"
+          },
+          {
+            "name": "eventValue1",
             "type": "int"
           },
           {
-            "name": "i1",
-            "type": "int"
-          },
-          {
-            "name": "f2",
+            "name": "hours",
             "type": "float"
           },
           {
@@ -95653,27 +95654,27 @@
             "type": "Vector3"
           },
           {
-            "name": "i4",
+            "name": "eventValue8",
             "type": "int"
           },
           {
-            "name": "i5",
+            "name": "eventValue9",
             "type": "int"
           },
           {
-            "name": "i6",
+            "name": "eventValue10",
             "type": "int"
           },
           {
-            "name": "i7",
+            "name": "eventValue0",
             "type": "int"
           },
           {
-            "name": "i8",
+            "name": "listEntry1",
             "type": "int"
           },
           {
-            "name": "i9",
+            "name": "listEntry2",
             "type": "int"
           }
         ],
@@ -95681,7 +95682,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -95693,35 +95694,35 @@
         "hash": "0xEB259A73699446F5",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "location",
+            "type": "Hash"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "requestId",
+            "type": "Hash"
           },
           {
             "name": "entitySetName",
             "type": "Hash"
           },
           {
-            "name": "i3",
+            "name": "priority",
             "type": "int"
           },
           {
-            "name": "b4",
+            "name": "applyNow",
             "type": "BOOL"
           },
           {
-            "name": "b5",
+            "name": "requestFlag19",
             "type": "BOOL"
           },
           {
-            "name": "f6",
+            "name": "durationSeconds",
             "type": "float"
           },
           {
-            "name": "i7",
+            "name": "keepTime",
             "type": "int"
           }
         ],
@@ -95729,7 +95730,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -95817,11 +95818,11 @@
             "type": "Hash"
           },
           {
-            "name": "i1",
+            "name": "snapshot",
             "type": "int"
           },
           {
-            "name": "i2",
+            "name": "flags",
             "type": "int"
           }
         ],
@@ -95829,7 +95830,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -95842,14 +95843,14 @@
         "params": [
           {
             "name": "coords",
-            "type": "Any*"
+            "type": "Vector3*"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -95861,23 +95862,23 @@
         "hash": "0xA87140F904F2F433",
         "params": [
           {
-            "name": "b0",
+            "name": "activityKind",
             "type": "BOOL"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "activity",
+            "type": "Hash"
           },
           {
-            "name": "i2",
-            "type": "int"
+            "name": "variation",
+            "type": "Hash"
           }
         ],
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -95889,15 +95890,15 @@
         "hash": "0x652BC3636B839F7A",
         "params": [
           {
-            "name": "b0",
+            "name": "activityKind",
             "type": "BOOL"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "activity",
+            "type": "Hash"
           },
           {
-            "name": "i2",
+            "name": "variation",
             "type": "Hash"
           }
         ],
@@ -95905,7 +95906,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -95953,15 +95954,15 @@
             "type": "Vector3"
           },
           {
-            "name": "b3",
+            "name": "attachFlag64",
             "type": "BOOL"
           },
           {
-            "name": "b4",
+            "name": "attachFlag65",
             "type": "BOOL"
           },
           {
-            "name": "i5",
+            "name": "boneIndex",
             "type": "int"
           }
         ],
@@ -95969,7 +95970,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -95989,15 +95990,15 @@
             "type": "Entity"
           },
           {
-            "name": "b2",
+            "name": "attachFlag64",
             "type": "BOOL"
           },
           {
-            "name": "b3",
+            "name": "attachFlag65",
             "type": "BOOL"
           },
           {
-            "name": "i4",
+            "name": "boneIndex",
             "type": "int"
           }
         ],
@@ -96005,7 +96006,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -96121,7 +96122,7 @@
             "type": "int"
           },
           {
-            "name": "b2",
+            "name": "callFlag",
             "type": "BOOL"
           }
         ],
@@ -96129,7 +96130,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -96191,15 +96192,15 @@
         "hash": "0x1AF16A33F5E8CA9A",
         "params": [
           {
-            "name": "any0",
-            "type": "Any"
+            "name": "modelKey",
+            "type": "Hash64"
           },
           {
             "name": "entity",
             "type": "Entity"
           },
           {
-            "name": "entity2",
+            "name": "lootedEntity",
             "type": "Entity"
           }
         ],
@@ -96278,15 +96279,15 @@
             "type": "int"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "event",
+            "type": "Hash"
           }
         ],
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -96302,7 +96303,7 @@
             "type": "Ped"
           },
           {
-            "name": "b1",
+            "name": "secondRecord",
             "type": "BOOL"
           }
         ],
@@ -96310,7 +96311,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -96492,15 +96493,15 @@
             "type": "int"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "trigger",
+            "type": "Hash"
           }
         ],
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -96720,7 +96721,7 @@
         "hash": "0xCE775B6F898FBB90",
         "params": [
           {
-            "name": "i0",
+            "name": "volume",
             "type": "int"
           },
           {
@@ -96732,7 +96733,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -96759,15 +96760,15 @@
         "hash": "0x643DD00429F52E8E",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "hash",
+            "type": "Hash"
           }
         ],
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -96807,7 +96808,7 @@
         "hash": "0xDB9375109C264048",
         "params": [
           {
-            "name": "any0",
+            "name": "condition",
             "type": "Any*"
           }
         ],
@@ -96984,15 +96985,15 @@
             "type": "int"
           },
           {
-            "name": "i2",
+            "name": "outcomeValue1",
             "type": "int"
           },
           {
-            "name": "i3",
+            "name": "outcomeValue2",
             "type": "int"
           },
           {
-            "name": "i4",
+            "name": "outcomeValue3",
             "type": "int"
           }
         ],
@@ -97000,7 +97001,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -97012,23 +97013,23 @@
         "hash": "0x62DA3479F92C2A34",
         "params": [
           {
-            "name": "i0",
+            "name": "instance",
+            "type": "Hash"
+          },
+          {
+            "name": "outcome",
+            "type": "Hash"
+          },
+          {
+            "name": "outcomeValue1",
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "outcomeValue2",
             "type": "int"
           },
           {
-            "name": "i2",
-            "type": "int"
-          },
-          {
-            "name": "i3",
-            "type": "int"
-          },
-          {
-            "name": "i4",
+            "name": "outcomeValue3",
             "type": "int"
           }
         ],
@@ -97036,7 +97037,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -97087,11 +97088,11 @@
         "hash": "0x2BA2D5BE6349EA8C",
         "params": [
           {
-            "name": "i0",
+            "name": "modeState",
             "type": "int"
           },
           {
-            "name": "b1",
+            "name": "active",
             "type": "BOOL"
           }
         ],
@@ -97099,7 +97100,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -97226,11 +97227,11 @@
         "hash": "0x62B782D3EC007F84",
         "params": [
           {
-            "name": "any0",
+            "name": "keys",
             "type": "Any*"
           },
           {
-            "name": "i1",
+            "name": "count",
             "type": "int"
           }
         ],
@@ -97250,8 +97251,8 @@
         "hash": "0x3B648C6FCA9BB8DD",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "nameHash",
+            "type": "Hash"
           },
           {
             "name": "shape",
@@ -97405,7 +97406,7 @@
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "snapshot",
             "type": "int"
           }
         ],
@@ -97413,7 +97414,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -97450,7 +97451,7 @@
             "type": "int"
           },
           {
-            "name": "b1",
+            "name": "removeArea",
             "type": "BOOL"
           }
         ],
@@ -97458,7 +97459,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -97676,15 +97677,15 @@
             "type": "int"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "type",
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -97789,11 +97790,11 @@
             "type": "float"
           },
           {
-            "name": "f2",
+            "name": "from",
             "type": "float"
           },
           {
-            "name": "f3",
+            "name": "to",
             "type": "float"
           }
         ],
@@ -97802,7 +97803,7 @@
         "aliases": [],
         "refused": null,
         "limit": "A resource may not give `curve` less than 0 or more than 41: there are 42 easing curves, and the game calls the code of the one given without checking it.",
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -97818,23 +97819,23 @@
             "type": "int"
           },
           {
-            "name": "f1",
+            "name": "value",
             "type": "float"
           },
           {
-            "name": "f2",
+            "name": "inFrom",
             "type": "float"
           },
           {
-            "name": "f3",
+            "name": "inTo",
             "type": "float"
           },
           {
-            "name": "f4",
+            "name": "outFrom",
             "type": "float"
           },
           {
-            "name": "f5",
+            "name": "outTo",
             "type": "float"
           }
         ],
@@ -97843,7 +97844,7 @@
         "aliases": [],
         "refused": null,
         "limit": "A resource may not give `curve` less than 0 or more than 41: there are 42 easing curves, and the game calls the code of the one given without checking it.",
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -97975,19 +97976,19 @@
             "type": "int"
           },
           {
-            "name": "any1",
+            "name": "otherCollections",
             "type": "Any*"
           },
           {
-            "name": "any2",
+            "name": "entries1",
             "type": "Any*"
           },
           {
-            "name": "any3",
+            "name": "entries2",
             "type": "Any*"
           },
           {
-            "name": "b4",
+            "name": "fillOption",
             "type": "BOOL"
           },
           {
@@ -98019,15 +98020,15 @@
             "type": "int"
           },
           {
-            "name": "any1",
+            "name": "otherCollections",
             "type": "Any*"
           },
           {
-            "name": "any2",
+            "name": "entries",
             "type": "Any*"
           },
           {
-            "name": "b3",
+            "name": "fillOption",
             "type": "BOOL"
           },
           {
@@ -98075,15 +98076,15 @@
         "hash": "0xC362C39E29C959CE",
         "params": [
           {
-            "name": "i0",
+            "name": "respawnValue1",
             "type": "int"
           },
           {
-            "name": "f1",
+            "name": "respawnValue2",
             "type": "float"
           },
           {
-            "name": "i2",
+            "name": "respawnValue3",
             "type": "int"
           },
           {
@@ -98171,19 +98172,19 @@
             "type": "int"
           },
           {
-            "name": "b3",
+            "name": "useFlag",
             "type": "BOOL"
           },
           {
-            "name": "b4",
+            "name": "flag",
             "type": "BOOL"
           },
           {
-            "name": "i5",
+            "name": "maxCount",
             "type": "int"
           },
           {
-            "name": "any6",
+            "name": "outLocations",
             "type": "Any"
           }
         ],
@@ -98215,19 +98216,19 @@
             "type": "int"
           },
           {
-            "name": "i3",
+            "name": "flagMask",
             "type": "int"
           },
           {
-            "name": "i4",
+            "name": "flagValues",
             "type": "int"
           },
           {
-            "name": "i5",
+            "name": "maxCount",
             "type": "int"
           },
           {
-            "name": "any6",
+            "name": "outLocations",
             "type": "Any"
           }
         ],
@@ -98287,7 +98288,7 @@
             "type": "int"
           },
           {
-            "name": "b3",
+            "name": "flag",
             "type": "BOOL"
           }
         ],
@@ -98295,7 +98296,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -98319,11 +98320,11 @@
             "type": "int"
           },
           {
-            "name": "i3",
+            "name": "flagMask",
             "type": "int"
           },
           {
-            "name": "i4",
+            "name": "flagValues",
             "type": "int"
           }
         ],
@@ -98331,7 +98332,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -98397,19 +98398,19 @@
             "type": "Vector3"
           },
           {
-            "name": "f3",
+            "name": "radius",
             "type": "float"
           },
           {
-            "name": "i4",
+            "name": "spawnFlags",
             "type": "int"
           },
           {
-            "name": "b5",
+            "name": "nearest",
             "type": "BOOL"
           },
           {
-            "name": "b6",
+            "name": "spawnOption",
             "type": "BOOL"
           },
           {
@@ -98460,11 +98461,11 @@
             "type": "Ped"
           },
           {
-            "name": "any3",
+            "name": "override1",
             "type": "Hash64"
           },
           {
-            "name": "any4",
+            "name": "override2",
             "type": "Hash64"
           },
           {
@@ -98476,7 +98477,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -98613,15 +98614,15 @@
         "hash": "0x2FF1B85A20BAE9E1",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "group",
+            "type": "Hash"
           }
         ],
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -98653,15 +98654,15 @@
         "hash": "0xD27A19DCD53DA5DB",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "location",
+            "type": "Hash"
           }
         ],
         "returns": "Hash",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -98703,8 +98704,8 @@
         "hash": "0x57231A401EEB48B5",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "type",
+            "type": "Hash"
           },
           {
             "name": "outScenes",
@@ -98751,12 +98752,12 @@
         "hash": "0x2A61DAEA1893CA35",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "character",
+            "type": "Hash"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "category",
+            "type": "Hash"
           },
           {
             "name": "outValues",
@@ -98904,14 +98905,14 @@
           },
           {
             "name": "outValue",
-            "type": "Any*"
+            "type": "Hash*"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -99035,7 +99036,7 @@
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "slotIndex",
             "type": "int"
           }
         ],
@@ -99043,7 +99044,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -99055,15 +99056,15 @@
         "hash": "0xB7C49838D170D6A7",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "media",
+            "type": "Hash"
           }
         ],
         "returns": "Entity",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -99075,15 +99076,15 @@
         "hash": "0x205E220513E8BBD1",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "media",
+            "type": "Hash"
           }
         ],
         "returns": "Entity",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -99095,15 +99096,15 @@
         "hash": "0x6CE28DBD0B767812",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "media",
+            "type": "Hash"
           }
         ],
         "returns": "Entity",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -99123,7 +99124,7 @@
             "type": "int"
           },
           {
-            "name": "any2",
+            "name": "outBalls",
             "type": "Any*"
           }
         ],
@@ -99211,7 +99212,7 @@
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "slotIndex",
             "type": "int"
           }
         ],
@@ -99219,7 +99220,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -99307,7 +99308,7 @@
             "type": "Any*"
           },
           {
-            "name": "b2",
+            "name": "secondRecord",
             "type": "BOOL"
           }
         ],
@@ -99355,15 +99356,15 @@
             "type": "int"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "item",
+            "type": "Hash"
           }
         ],
         "returns": "Entity",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -99538,8 +99539,8 @@
             "type": "int"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "entry",
+            "type": "Hash"
           },
           {
             "name": "outData",
@@ -99675,8 +99676,8 @@
         "hash": "0x9887ABBBBA8F8913",
         "params": [
           {
-            "name": "arg",
-            "type": "int"
+            "name": "argument",
+            "type": "Hash"
           },
           {
             "name": "outValue",
@@ -99699,12 +99700,12 @@
         "hash": "0xE56563B97106A934",
         "params": [
           {
-            "name": "arg",
-            "type": "int"
+            "name": "argument",
+            "type": "Hash"
           },
           {
             "name": "outGuid",
-            "type": "Any*"
+            "type": "InventoryGuid*"
           }
         ],
         "returns": "BOOL",
@@ -99723,8 +99724,8 @@
         "hash": "0xFF0AA891B3A969D9",
         "params": [
           {
-            "name": "arg",
-            "type": "int"
+            "name": "argument",
+            "type": "Hash"
           },
           {
             "name": "outValue",
@@ -99747,8 +99748,8 @@
         "hash": "0x382121B2748F00E4",
         "params": [
           {
-            "name": "arg",
-            "type": "int"
+            "name": "argument",
+            "type": "Hash"
           },
           {
             "name": "outValue",
@@ -99775,7 +99776,7 @@
             "type": "int*"
           },
           {
-            "name": "ref1",
+            "name": "outSecondValue",
             "type": "int*"
           }
         ],
@@ -99783,7 +99784,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -99878,7 +99879,7 @@
         "hash": "0xAB0C12C0A0139DE5",
         "params": [
           {
-            "name": "i0",
+            "name": "detector",
             "type": "int"
           },
           {
@@ -100062,7 +100063,7 @@
             "type": "Any*"
           },
           {
-            "name": "i2",
+            "name": "flags",
             "type": "int"
           }
         ],
@@ -100397,7 +100398,7 @@
             "type": "Hash*"
           },
           {
-            "name": "p1",
+            "name": "overrideWeather",
             "type": "Hash*"
           }
         ],
@@ -100407,7 +100408,7 @@
           "_GET_WEATHER_OVERRIDE"
         ],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -101311,7 +101312,7 @@
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "slotIndex",
             "type": "int"
           }
         ],
@@ -101319,7 +101320,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -101331,8 +101332,8 @@
         "hash": "0x0D3B02C0A1B2C9A8",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "lock",
+            "type": "Hash"
           },
           {
             "name": "outData",
@@ -101359,7 +101360,7 @@
             "type": "int"
           },
           {
-            "name": "b1",
+            "name": "otherOwner",
             "type": "BOOL"
           }
         ],
@@ -101643,11 +101644,11 @@
             "type": "Entity"
           },
           {
-            "name": "p1",
+            "name": "countWay",
             "type": "BOOL"
           },
           {
-            "name": "p2",
+            "name": "skipSecondList",
             "type": "BOOL"
           }
         ],
@@ -101655,7 +101656,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -101675,7 +101676,7 @@
             "type": "int"
           },
           {
-            "name": "i2",
+            "name": "event",
             "type": "int"
           }
         ],
@@ -101683,7 +101684,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -102130,8 +102131,8 @@
         "hash": "0x7F8ADB0301DBABC2",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "perschar",
+            "type": "Hash"
           },
           {
             "name": "zone",
@@ -102184,23 +102185,23 @@
             "type": "Hash"
           },
           {
-            "name": "ref1",
-            "type": "Any*"
+            "name": "outKit",
+            "type": "Hash*"
           },
           {
-            "name": "ref2",
-            "type": "Any*"
+            "name": "outValue",
+            "type": "int*"
           },
           {
-            "name": "ref3",
-            "type": "Any*"
+            "name": "outTimeLeft",
+            "type": "int*"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -102264,7 +102265,7 @@
         "hash": "0xCFAA3941C99C273E",
         "params": [
           {
-            "name": "ref0",
+            "name": "property",
             "type": "Any*"
           }
         ],
@@ -102509,7 +102510,7 @@
         "hash": "0xD33A36F05720C2D7",
         "params": [
           {
-            "name": "i0",
+            "name": "lookupKey",
             "type": "int"
           },
           {
@@ -102517,8 +102518,8 @@
             "type": "Entity"
           },
           {
-            "name": "i2",
-            "type": "int"
+            "name": "responseGroup",
+            "type": "Hash"
           },
           {
             "name": "outAreas",
@@ -103023,8 +103024,8 @@
         "hash": "0x78C1E91A6EC215A7",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "hash",
+            "type": "Hash"
           }
         ],
         "returns": "Any",
@@ -103062,7 +103063,7 @@
             "type": "Hash"
           },
           {
-            "name": "i1",
+            "name": "stat",
             "type": "int"
           }
         ],
@@ -103259,15 +103260,15 @@
             "type": "float*"
           },
           {
-            "name": "ref4",
+            "name": "outTemperature",
             "type": "float*"
           },
           {
-            "name": "ref5",
+            "name": "outNextTemperature",
             "type": "float*"
           },
           {
-            "name": "b6",
+            "name": "localUnits",
             "type": "BOOL"
           }
         ],
@@ -103275,7 +103276,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -103396,7 +103397,7 @@
             "type": "int"
           },
           {
-            "name": "b1",
+            "name": "localUnits",
             "type": "BOOL"
           }
         ],
@@ -103406,7 +103407,7 @@
           "GET_EVENT_EXISTS"
         ],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -103418,8 +103419,8 @@
         "hash": "0x85225889AB617288",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "areaDefinition",
+            "type": "Hash"
           },
           {
             "name": "outData",
@@ -103533,7 +103534,7 @@
             "type": "float"
           },
           {
-            "name": "f2",
+            "name": "sideOffset",
             "type": "float"
           },
           {
@@ -103581,11 +103582,11 @@
         "hash": "0x9E1672BF38BA217A",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "stage",
+            "type": "Hash"
           },
           {
-            "name": "i1",
+            "name": "stageValue",
             "type": "int"
           }
         ],
@@ -103593,7 +103594,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -103781,7 +103782,7 @@
             "type": "BOOL"
           },
           {
-            "name": "f3",
+            "name": "durationSeconds",
             "type": "float"
           },
           {
@@ -103789,7 +103790,7 @@
             "type": "int"
           },
           {
-            "name": "b5",
+            "name": "orderFlag",
             "type": "BOOL"
           }
         ],
@@ -103797,7 +103798,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -103821,7 +103822,7 @@
             "type": "BOOL"
           },
           {
-            "name": "f3",
+            "name": "durationSeconds",
             "type": "float"
           },
           {
@@ -103833,7 +103834,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -103857,7 +103858,7 @@
             "type": "BOOL"
           },
           {
-            "name": "f3",
+            "name": "durationSeconds",
             "type": "float"
           },
           {
@@ -103869,7 +103870,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -103893,7 +103894,7 @@
             "type": "BOOL"
           },
           {
-            "name": "f3",
+            "name": "durationSeconds",
             "type": "float"
           },
           {
@@ -103901,7 +103902,7 @@
             "type": "int"
           },
           {
-            "name": "b5",
+            "name": "orderFlag",
             "type": "BOOL"
           }
         ],
@@ -103909,7 +103910,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -103956,11 +103957,11 @@
         "hash": "0x0D225FE03F489D7F",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "collection",
+            "type": "Hash"
           },
           {
-            "name": "entity",
+            "name": "item",
             "type": "Entity"
           }
         ],
@@ -103968,7 +103969,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -104205,15 +104206,15 @@
             "type": "int"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "item",
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -104229,7 +104230,7 @@
             "type": "Entity"
           },
           {
-            "name": "i1",
+            "name": "conditionValue",
             "type": "int"
           }
         ],
@@ -104237,7 +104238,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -104253,7 +104254,7 @@
             "type": "Entity"
           },
           {
-            "name": "i1",
+            "name": "conditionValue",
             "type": "int"
           },
           {
@@ -104265,7 +104266,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -104316,8 +104317,8 @@
         "hash": "0xEF7CC25AAD09B971",
         "params": [
           {
-            "name": "any0",
-            "type": "Any*"
+            "name": "coords",
+            "type": "Vector3*"
           },
           {
             "name": "areaType",
@@ -104379,15 +104380,15 @@
             "type": "int"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "trigger",
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -104403,7 +104404,7 @@
             "type": "Hash"
           },
           {
-            "name": "i1",
+            "name": "bit",
             "type": "int"
           }
         ],
@@ -104413,7 +104414,7 @@
           "_IS_SCRIPT_FLAG_OF_COMPOUND_SET"
         ],
         "refused": null,
-        "limit": "A resource may not give `i1` less than 0 or more than 31: each flag set of a compound is one 32-bit word, and the game changes the bit given without checking it.",
+        "limit": "A resource may not give `bit` less than 0 or more than 31: each flag set of a compound is one 32-bit word, and the game changes the bit given without checking it.",
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -104586,11 +104587,11 @@
         "hash": "0xDF219CE5868C4DD8",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "reward",
+            "type": "Hash"
           },
           {
-            "name": "b1",
+            "name": "moreChecks",
             "type": "BOOL"
           }
         ],
@@ -104598,7 +104599,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -104706,15 +104707,15 @@
         "hash": "0xEC53DB2D723600CC",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "gameMode",
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -104726,15 +104727,15 @@
         "hash": "0xEC2A81094EF254A1",
         "params": [
           {
-            "name": "vec0",
+            "name": "boxCentre",
             "type": "Vector3"
           },
           {
-            "name": "vec1",
+            "name": "boxRotation",
             "type": "Vector3"
           },
           {
-            "name": "vec2",
+            "name": "boxSize",
             "type": "Vector3"
           },
           {
@@ -104758,7 +104759,7 @@
             "type": "float*"
           },
           {
-            "name": "b8",
+            "name": "lineOption",
             "type": "BOOL"
           },
           {
@@ -104770,7 +104771,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -104782,19 +104783,19 @@
         "hash": "0x1CCE7A09C5E0E660",
         "params": [
           {
-            "name": "vec0",
+            "name": "capsuleCentre",
             "type": "Vector3"
           },
           {
-            "name": "vec1",
+            "name": "capsuleRotation",
             "type": "Vector3"
           },
           {
-            "name": "f2",
+            "name": "halfLength",
             "type": "float"
           },
           {
-            "name": "f3",
+            "name": "radius",
             "type": "float"
           },
           {
@@ -104818,7 +104819,7 @@
             "type": "float*"
           },
           {
-            "name": "b9",
+            "name": "withinSegment",
             "type": "BOOL"
           },
           {
@@ -104830,7 +104831,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -104870,11 +104871,11 @@
             "type": "float*"
           },
           {
-            "name": "b7",
+            "name": "lineOption",
             "type": "BOOL"
           },
           {
-            "name": "b8",
+            "name": "withinSegment",
             "type": "BOOL"
           }
         ],
@@ -104882,7 +104883,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -105339,7 +105340,7 @@
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "entry",
             "type": "int"
           }
         ],
@@ -105347,7 +105348,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -105363,7 +105364,7 @@
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "entry",
             "type": "int"
           }
         ],
@@ -105371,7 +105372,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -105407,7 +105408,7 @@
             "type": "int"
           },
           {
-            "name": "b1",
+            "name": "placeWay",
             "type": "BOOL"
           }
         ],
@@ -105415,7 +105416,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -105451,7 +105452,7 @@
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "operationValue",
             "type": "int"
           }
         ],
@@ -105459,7 +105460,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -105471,11 +105472,11 @@
         "hash": "0x505C1435D0F8B556",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "gameMode",
+            "type": "Hash"
           },
           {
-            "name": "i1",
+            "name": "requestByte",
             "type": "int"
           }
         ],
@@ -105483,7 +105484,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -105903,12 +105904,12 @@
         "hash": "0xE96C16314B175F9B",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "compound",
+            "type": "Hash"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "event",
+            "type": "Hash"
           },
           {
             "name": "task",
@@ -105919,7 +105920,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -105979,11 +105980,11 @@
             "type": "int"
           },
           {
-            "name": "any1",
+            "name": "firstCallback",
             "type": "Any*"
           },
           {
-            "name": "any2",
+            "name": "secondCallback",
             "type": "Any"
           }
         ],
@@ -106039,7 +106040,7 @@
             "type": "Entity"
           },
           {
-            "name": "i4",
+            "name": "triggerValue",
             "type": "int"
           }
         ],
@@ -106047,7 +106048,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -106067,7 +106068,7 @@
             "type": "Entity"
           },
           {
-            "name": "f2",
+            "name": "triggerValue1",
             "type": "float"
           },
           {
@@ -106075,15 +106076,15 @@
             "type": "int"
           },
           {
-            "name": "f4",
+            "name": "triggerValue2",
             "type": "float"
           },
           {
-            "name": "f5",
+            "name": "triggerValue3",
             "type": "float"
           },
           {
-            "name": "f6",
+            "name": "triggerValue4",
             "type": "float"
           }
         ],
@@ -106091,7 +106092,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -106107,11 +106108,11 @@
             "type": "int"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "tag",
+            "type": "Hash"
           },
           {
-            "name": "f2",
+            "name": "triggerValue1",
             "type": "float"
           },
           {
@@ -106119,15 +106120,15 @@
             "type": "Hash"
           },
           {
-            "name": "f4",
+            "name": "triggerValue2",
             "type": "float"
           },
           {
-            "name": "f5",
+            "name": "triggerValue3",
             "type": "float"
           },
           {
-            "name": "f6",
+            "name": "triggerValue4",
             "type": "float"
           }
         ],
@@ -106135,7 +106136,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -106219,15 +106220,15 @@
         "hash": "0xC75AFFF3EE78692B",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "item",
+            "type": "Hash"
           }
         ],
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -106327,15 +106328,15 @@
             "type": "int"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "childContext",
+            "type": "Hash"
           }
         ],
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -106351,7 +106352,7 @@
             "type": "int"
           },
           {
-            "name": "any1",
+            "name": "items",
             "type": "Any*"
           }
         ],
@@ -106371,15 +106372,15 @@
         "hash": "0xE52EA7D1124F58AF",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
-          },
-          {
-            "name": "i1",
+            "name": "location",
             "type": "Hash"
           },
           {
-            "name": "b2",
+            "name": "requestId",
+            "type": "Hash"
+          },
+          {
+            "name": "applyNow",
             "type": "BOOL"
           }
         ],
@@ -106479,7 +106480,7 @@
             "type": "int"
           },
           {
-            "name": "b1",
+            "name": "insertReplacements",
             "type": "BOOL"
           }
         ],
@@ -106487,7 +106488,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -106523,7 +106524,7 @@
             "type": "Hash"
           },
           {
-            "name": "i1",
+            "name": "snapshot",
             "type": "int"
           }
         ],
@@ -106531,7 +106532,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -106609,11 +106610,11 @@
             "type": "Ped"
           },
           {
-            "name": "i1",
+            "name": "resolveFlags",
             "type": "int"
           },
           {
-            "name": "outData",
+            "name": "numbers",
             "type": "Any*"
           }
         ],
@@ -106637,23 +106638,23 @@
             "type": "Hash"
           },
           {
-            "name": "i1",
+            "name": "state",
             "type": "int"
           },
           {
-            "name": "i2",
+            "name": "robberyValue1",
             "type": "int"
           },
           {
-            "name": "i3",
+            "name": "robberyValue2",
             "type": "int"
           },
           {
-            "name": "i4",
+            "name": "robberySetting10",
             "type": "int"
           },
           {
-            "name": "b5",
+            "name": "robberySetting11",
             "type": "BOOL"
           }
         ],
@@ -106661,7 +106662,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -106693,23 +106694,23 @@
         "hash": "0x68679A54F36E038F",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "shop1",
+            "type": "Hash"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "shop2",
+            "type": "Hash"
           },
           {
-            "name": "i2",
-            "type": "int"
+            "name": "shop3",
+            "type": "Hash"
           }
         ],
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -106858,14 +106859,14 @@
           },
           {
             "name": "guid",
-            "type": "Any*"
+            "type": "InventoryGuid*"
           }
         ],
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -106881,11 +106882,11 @@
             "type": "Hash"
           },
           {
-            "name": "i1",
+            "name": "recordByte",
             "type": "int"
           },
           {
-            "name": "i2",
+            "name": "level",
             "type": "int"
           }
         ],
@@ -106893,7 +106894,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -107005,7 +107006,7 @@
             "type": "int"
           },
           {
-            "name": "b2",
+            "name": "overrideFlag",
             "type": "BOOL"
           }
         ],
@@ -107013,7 +107014,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -107503,15 +107504,15 @@
             "type": "int"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "responseGroup",
+            "type": "Hash"
           }
         ],
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -107543,23 +107544,23 @@
         "hash": "0x5DEA1F1A979DE4FB",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "perschar",
+            "type": "Hash"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "outfit",
+            "type": "Hash"
           },
           {
-            "name": "i2",
-            "type": "int"
+            "name": "source",
+            "type": "Hash"
           }
         ],
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -107571,23 +107572,23 @@
         "hash": "0xF33E27C8D1F03DC0",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "perschar",
+            "type": "Hash"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "outfit",
+            "type": "Hash"
           },
           {
-            "name": "i2",
-            "type": "int"
+            "name": "type",
+            "type": "Hash"
           }
         ],
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -107863,15 +107864,15 @@
         "hash": "0xAD8AF72A3A7F5A90",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "variation",
+            "type": "Hash"
           }
         ],
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -107955,7 +107956,7 @@
             "type": "Hash"
           },
           {
-            "name": "i1",
+            "name": "count",
             "type": "int"
           }
         ],
@@ -107963,7 +107964,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -108199,7 +108200,7 @@
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "timeMs",
             "type": "int"
           },
           {
@@ -108211,7 +108212,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -108375,19 +108376,19 @@
         "hash": "0xEDE645B8F66C2A6D",
         "params": [
           {
-            "name": "location",
-            "type": "int"
+            "name": "hash",
+            "type": "Hash"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "otherHash",
+            "type": "Hash"
           }
         ],
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -108563,15 +108564,15 @@
         "hash": "0xC3485200EFB3AAFE",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "location",
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -108591,7 +108592,7 @@
             "type": "int"
           },
           {
-            "name": "b2",
+            "name": "callFlag",
             "type": "BOOL"
           }
         ],
@@ -108599,7 +108600,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -108611,8 +108612,8 @@
         "hash": "0xE88811CD02DE54CE",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "key",
+            "type": "Hash"
           },
           {
             "name": "outData",
@@ -108635,19 +108636,19 @@
         "hash": "0xAC4B7EBCA298778F",
         "params": [
           {
-            "name": "any0",
+            "name": "matchValue1",
             "type": "Any"
           },
           {
-            "name": "any1",
+            "name": "outMatch",
             "type": "int*"
           },
           {
-            "name": "any2",
+            "name": "matchValue2",
             "type": "Any"
           },
           {
-            "name": "any3",
+            "name": "matchData",
             "type": "Any*"
           }
         ],
@@ -108667,12 +108668,12 @@
         "hash": "0x6A0BD979BF17687F",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "key",
+            "type": "Hash"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "block",
+            "type": "Hash"
           },
           {
             "name": "outData",
@@ -108862,7 +108863,7 @@
         "hash": "0x4B199C58F61C802A",
         "params": [
           {
-            "name": "hash0",
+            "name": "eventType",
             "type": "Hash"
           },
           {
@@ -108874,7 +108875,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -108910,7 +108911,7 @@
             "type": "int"
           },
           {
-            "name": "b1",
+            "name": "keepOpen",
             "type": "BOOL"
           }
         ],
@@ -108918,7 +108919,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -109046,8 +109047,8 @@
             "type": "Hash"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "reason",
+            "type": "Hash"
           }
         ],
         "returns": "void",
@@ -109066,11 +109067,11 @@
         "hash": "0xD6AF14D882D375C4",
         "params": [
           {
-            "name": "hash0",
+            "name": "flag",
             "type": "Hash"
           },
           {
-            "name": "b1",
+            "name": "toggle",
             "type": "BOOL"
           }
         ],
@@ -109078,7 +109079,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -109090,11 +109091,11 @@
         "hash": "0xB5B47C81DEFFDD2D",
         "params": [
           {
-            "name": "hash0",
+            "name": "moveType",
             "type": "Hash"
           },
           {
-            "name": "i1",
+            "name": "mode",
             "type": "Hash"
           }
         ],
@@ -109194,8 +109195,8 @@
         "hash": "0x4A08B8D89855593D",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "shop",
+            "type": "Hash"
           },
           {
             "name": "entity",
@@ -109206,7 +109207,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -109257,7 +109258,7 @@
             "type": "Entity"
           },
           {
-            "name": "i1",
+            "name": "state",
             "type": "Hash"
           }
         ],
@@ -109265,7 +109266,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -109301,15 +109302,15 @@
             "type": "Entity"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "checkpoint",
+            "type": "Hash"
           }
         ],
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -109345,8 +109346,8 @@
             "type": "Entity"
           },
           {
-            "name": "any1",
-            "type": "Any"
+            "name": "activityValue",
+            "type": "Hash64"
           }
         ],
         "returns": "void",
@@ -109738,12 +109739,12 @@
         "hash": "0x3F78690E9BF05522",
         "params": [
           {
-            "name": "ref0",
+            "name": "statusData",
             "type": "Any*"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "location",
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
@@ -109790,15 +109791,15 @@
             "type": "Entity"
           },
           {
-            "name": "i1",
+            "name": "lockType",
             "type": "int"
           },
           {
-            "name": "b2",
+            "name": "listLocks",
             "type": "BOOL"
           },
           {
-            "name": "ref3",
+            "name": "outLocks",
             "type": "Any*"
           }
         ],
@@ -109823,14 +109824,14 @@
           },
           {
             "name": "outExpiryTime",
-            "type": "Any*"
+            "type": "int*"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -109842,8 +109843,8 @@
         "hash": "0xE7A071149A73631C",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "media",
+            "type": "Hash"
           },
           {
             "name": "outInfo",
@@ -109866,8 +109867,8 @@
         "hash": "0xA438C806B972B667",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "media",
+            "type": "Hash"
           },
           {
             "name": "outTags",
@@ -109895,14 +109896,14 @@
           },
           {
             "name": "outPriority",
-            "type": "Any*"
+            "type": "int*"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -109919,14 +109920,14 @@
           },
           {
             "name": "outHandle",
-            "type": "Any*"
+            "type": "int*"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -109938,8 +109939,8 @@
         "hash": "0x69BA2F8A74D8585D",
         "params": [
           {
-            "name": "any0",
-            "type": "Any"
+            "name": "assetKey",
+            "type": "Hash64"
           },
           {
             "name": "outAsset",
@@ -110106,19 +110107,19 @@
         "hash": "0x1709ABE3666B28F6",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "hash",
+            "type": "Hash"
           },
           {
             "name": "outGuid",
-            "type": "Any*"
+            "type": "InventoryGuid*"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -110130,11 +110131,11 @@
         "hash": "0x8FA3EB75D0CF4B5B",
         "params": [
           {
-            "name": "any0",
+            "name": "tags1",
             "type": "Any"
           },
           {
-            "name": "any1",
+            "name": "tags2",
             "type": "Any"
           },
           {
@@ -110158,11 +110159,11 @@
         "hash": "0x8B0CFD21E25B51C4",
         "params": [
           {
-            "name": "any0",
+            "name": "tags1",
             "type": "Any*"
           },
           {
-            "name": "any1",
+            "name": "tags2",
             "type": "Any*"
           },
           {
@@ -110170,23 +110171,23 @@
             "type": "int"
           },
           {
-            "name": "i3",
+            "name": "filterValue1",
             "type": "int"
           },
           {
-            "name": "i4",
+            "name": "filterValue2",
             "type": "int"
           },
           {
-            "name": "any5",
+            "name": "mediaList",
             "type": "Any*"
           },
           {
-            "name": "any6",
+            "name": "outData",
             "type": "Any*"
           },
           {
-            "name": "b7",
+            "name": "filterOption",
             "type": "BOOL"
           }
         ],
@@ -110206,11 +110207,11 @@
         "hash": "0x50C39669FE3B360B",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "id",
+            "type": "Hash"
           },
           {
-            "name": "i1",
+            "name": "type",
             "type": "int"
           },
           {
@@ -110222,7 +110223,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -110238,19 +110239,19 @@
             "type": "Entity"
           },
           {
-            "name": "i1",
+            "name": "spawnType",
             "type": "int"
           },
           {
-            "name": "ref2",
+            "name": "outPointValue",
             "type": "int*"
           },
           {
-            "name": "ref3",
+            "name": "outCoords",
             "type": "Vector3*"
           },
           {
-            "name": "ref4",
+            "name": "outPointValue2",
             "type": "int*"
           }
         ],
@@ -110258,7 +110259,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -110278,11 +110279,11 @@
             "type": "int*"
           },
           {
-            "name": "ref2",
+            "name": "outState1",
             "type": "BOOL*"
           },
           {
-            "name": "ref3",
+            "name": "outState2",
             "type": "BOOL*"
           }
         ],
@@ -110290,7 +110291,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -110302,19 +110303,19 @@
         "hash": "0x05A39E4AC2EB3F37",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "status",
+            "type": "Hash"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "location",
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -110326,15 +110327,15 @@
         "hash": "0x34F5EF7DD059B814",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "locationSet",
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -110734,15 +110735,15 @@
         "hash": "0x8EB367D7044B2F79",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "location",
+            "type": "Hash"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -110774,19 +110775,19 @@
         "hash": "0x8BB3AB79D08FB71F",
         "params": [
           {
-            "name": "i0",
+            "name": "compound",
+            "type": "Hash"
+          },
+          {
+            "name": "event",
+            "type": "Hash"
+          },
+          {
+            "name": "task",
             "type": "int"
           },
           {
-            "name": "i1",
-            "type": "int"
-          },
-          {
-            "name": "i2",
-            "type": "int"
-          },
-          {
-            "name": "i3",
+            "name": "time",
             "type": "int"
           }
         ],
@@ -110796,7 +110797,7 @@
           "_WRITE_TERRITORY_EVENT_TIME"
         ],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -113615,11 +113616,11 @@
             "type": "Vector3"
           },
           {
-            "name": "b3",
+            "name": "networkFlag1",
             "type": "BOOL"
           },
           {
-            "name": "b4",
+            "name": "networkFlag2",
             "type": "BOOL"
           },
           {
@@ -113627,11 +113628,11 @@
             "type": "int"
           },
           {
-            "name": "b6",
+            "name": "requestFlag3",
             "type": "BOOL"
           },
           {
-            "name": "i7",
+            "name": "requestValue",
             "type": "int"
           },
           {
@@ -113671,11 +113672,11 @@
             "type": "Hash"
           },
           {
-            "name": "p5",
+            "name": "pickupValue102",
             "type": "int"
           },
           {
-            "name": "p6",
+            "name": "isNetworked",
             "type": "BOOL"
           },
           {
@@ -113683,11 +113684,11 @@
             "type": "Hash64"
           },
           {
-            "name": "p8",
+            "name": "pickupValue108",
             "type": "int"
           },
           {
-            "name": "p9",
+            "name": "pickupValue110",
             "type": "float"
           },
           {
@@ -113695,7 +113696,7 @@
             "type": "Entity"
           },
           {
-            "name": "p10",
+            "name": "pickupValue20",
             "type": "int"
           }
         ],
@@ -113703,7 +113704,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/OBJECT.md",
         "examples": []
       },
@@ -113727,11 +113728,11 @@
             "type": "Vector3"
           },
           {
-            "name": "hash3",
+            "name": "flags",
             "type": "Hash"
           },
           {
-            "name": "i4",
+            "name": "pickupValue102",
             "type": "int"
           },
           {
@@ -113739,7 +113740,7 @@
             "type": "int"
           },
           {
-            "name": "b6",
+            "name": "isNetworked",
             "type": "BOOL"
           },
           {
@@ -113747,11 +113748,11 @@
             "type": "Hash64"
           },
           {
-            "name": "i8",
+            "name": "pickupValue108",
             "type": "int"
           },
           {
-            "name": "f9",
+            "name": "pickupValue110",
             "type": "float"
           },
           {
@@ -113759,7 +113760,7 @@
             "type": "Entity"
           },
           {
-            "name": "i11",
+            "name": "pickupValue20",
             "type": "int"
           }
         ],
@@ -113812,7 +113813,7 @@
             "type": "Hash64"
           },
           {
-            "name": "p5",
+            "name": "requirePhysics",
             "type": "BOOL"
           }
         ],
@@ -113820,7 +113821,7 @@
         "confidence": "corroborated",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/OBJECT.md",
         "examples": []
       },
@@ -113943,7 +113944,7 @@
             "type": "BOOL"
           },
           {
-            "name": "p5",
+            "name": "networkCheck",
             "type": "BOOL"
           },
           {
@@ -113955,7 +113956,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/OBJECT.md",
         "examples": []
       },
@@ -113971,11 +113972,11 @@
             "type": "Object"
           },
           {
-            "name": "p0",
+            "name": "countWay",
             "type": "BOOL"
           },
           {
-            "name": "p1",
+            "name": "excludeRootPart",
             "type": "BOOL"
           }
         ],
@@ -113983,7 +113984,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/OBJECT.md",
         "examples": []
       },
@@ -114267,11 +114268,11 @@
             "type": "Object"
           },
           {
-            "name": "b1",
+            "name": "widerGroundTypes",
             "type": "BOOL"
           },
           {
-            "name": "p1",
+            "name": "probeFlag46",
             "type": "BOOL"
           }
         ],
@@ -114279,7 +114280,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/OBJECT.md",
         "examples": []
       },
@@ -114295,11 +114296,11 @@
             "type": "Object"
           },
           {
-            "name": "p1",
+            "name": "toggle",
             "type": "BOOL"
           },
           {
-            "name": "p2",
+            "name": "secondFlag",
             "type": "BOOL"
           }
         ],
@@ -114307,7 +114308,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/OBJECT.md",
         "examples": []
       },
@@ -114370,15 +114371,15 @@
             "type": "Object"
           },
           {
-            "name": "f1",
+            "name": "targetHeading",
             "type": "float"
           },
           {
-            "name": "f2",
+            "name": "maxStep",
             "type": "float"
           },
           {
-            "name": "b3",
+            "name": "unused3",
             "type": "BOOL"
           }
         ],
@@ -114561,7 +114562,7 @@
             "type": "Object"
           },
           {
-            "name": "f1",
+            "name": "physicsScale1D8",
             "type": "float"
           }
         ],
@@ -114591,23 +114592,23 @@
             "type": "float"
           },
           {
-            "name": "p2",
+            "name": "physicsValue78",
             "type": "float"
           },
           {
-            "name": "vec3",
+            "name": "linearDamping",
             "type": "Vector3"
           },
           {
-            "name": "vec4",
+            "name": "angularDamping",
             "type": "Vector3"
           },
           {
-            "name": "p9",
+            "name": "collisionMargin",
             "type": "float"
           },
           {
-            "name": "p10",
+            "name": "physicsValue98",
             "type": "float"
           },
           {
@@ -114619,7 +114620,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/OBJECT.md",
         "examples": []
       },
@@ -114795,11 +114796,11 @@
             "type": "Vector3"
           },
           {
-            "name": "b3",
+            "name": "networkFlag1",
             "type": "BOOL"
           },
           {
-            "name": "b4",
+            "name": "networkFlag2",
             "type": "BOOL"
           },
           {
@@ -114807,15 +114808,15 @@
             "type": "int"
           },
           {
-            "name": "b6",
+            "name": "requestFlag3",
             "type": "BOOL"
           },
           {
-            "name": "b7",
+            "name": "requestFlag4",
             "type": "BOOL"
           },
           {
-            "name": "i8",
+            "name": "requestValue",
             "type": "int"
           },
           {
@@ -114927,7 +114928,7 @@
             "type": "Vector3"
           },
           {
-            "name": "i20",
+            "name": "value20",
             "type": "int"
           },
           {
@@ -114983,7 +114984,7 @@
             "type": "Object"
           },
           {
-            "name": "any1",
+            "name": "pathParams",
             "type": "Any*"
           }
         ],
@@ -115007,7 +115008,7 @@
             "type": "Hash64"
           },
           {
-            "name": "b1",
+            "name": "highPriority",
             "type": "BOOL"
           }
         ],
@@ -115015,7 +115016,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/OBJECT.md",
         "examples": []
       },
@@ -115076,11 +115077,11 @@
             "type": "Hash64"
           },
           {
-            "name": "b1",
+            "name": "atOnce",
             "type": "BOOL"
           },
           {
-            "name": "i2",
+            "name": "doorByte101",
             "type": "int"
           }
         ],
@@ -115088,7 +115089,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/OBJECT.md",
         "examples": []
       },
@@ -115104,7 +115105,7 @@
             "type": "Object"
           },
           {
-            "name": "f1",
+            "name": "distance",
             "type": "float"
           }
         ],
@@ -115132,11 +115133,11 @@
             "type": "Vector3"
           },
           {
-            "name": "vec2",
+            "name": "rotationRadians",
             "type": "Vector3"
           },
           {
-            "name": "b3",
+            "name": "requestFlag",
             "type": "BOOL"
           },
           {
@@ -115176,7 +115177,7 @@
             "type": "Vector3"
           },
           {
-            "name": "i20",
+            "name": "value20",
             "type": "int"
           },
           {
@@ -115287,11 +115288,11 @@
             "type": "Ped"
           },
           {
-            "name": "b1",
+            "name": "immediately",
             "type": "BOOL"
           },
           {
-            "name": "b2",
+            "name": "clearValue464",
             "type": "BOOL"
           }
         ],
@@ -115299,7 +115300,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/OBJECT.md",
         "examples": []
       },
@@ -115657,7 +115658,7 @@
         "hash": "0x874FA571DF2E3C4B",
         "params": [
           {
-            "name": "i0",
+            "name": "distanceIndex",
             "type": "int"
           }
         ],
@@ -115665,7 +115666,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/OBJECT.md",
         "examples": []
       },
@@ -116071,15 +116072,15 @@
         "hash": "0xAA9383B0DA81FB6C",
         "params": [
           {
-            "name": "ref0",
-            "type": "Any*"
+            "name": "entity",
+            "type": "Entity*"
           }
         ],
         "returns": "int",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/OBJECT.md",
         "examples": []
       },
@@ -116095,12 +116096,12 @@
             "type": "Entity"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "keyHigh",
+            "type": "Hash"
           },
           {
-            "name": "i2",
-            "type": "int"
+            "name": "keyLow",
+            "type": "Hash"
           },
           {
             "name": "outValue",
@@ -116127,12 +116128,12 @@
             "type": "Entity"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "keyHigh",
+            "type": "Hash"
           },
           {
-            "name": "i2",
-            "type": "int"
+            "name": "keyLow",
+            "type": "Hash"
           },
           {
             "name": "outValue",
@@ -116155,15 +116156,15 @@
         "hash": "0x24F3F576C9731D15",
         "params": [
           {
-            "name": "ref0",
-            "type": "Any*"
+            "name": "entity",
+            "type": "Entity*"
           }
         ],
         "returns": "int",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/OBJECT.md",
         "examples": []
       },
@@ -116203,11 +116204,11 @@
         "hash": "0x8E1A2837A38068D9",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "hash",
+            "type": "Hash"
           },
           {
-            "name": "i1",
+            "name": "storeByte",
             "type": "int"
           }
         ],
@@ -116215,7 +116216,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/OBJECT.md",
         "examples": []
       },
@@ -116355,7 +116356,7 @@
             "type": "Hash64"
           },
           {
-            "name": "f1",
+            "name": "tolerance",
             "type": "float"
           }
         ],
@@ -116363,7 +116364,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/OBJECT.md",
         "examples": []
       },
@@ -116590,11 +116591,11 @@
             "type": "Entity"
           },
           {
-            "name": "b1",
+            "name": "widerGroundTypes",
             "type": "BOOL"
           },
           {
-            "name": "b2",
+            "name": "probeFlag46",
             "type": "BOOL"
           }
         ],
@@ -116602,7 +116603,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/OBJECT.md",
         "examples": []
       },
@@ -116614,7 +116615,7 @@
         "hash": "0x214E627E7B9B21F8",
         "params": [
           {
-            "name": "b0",
+            "name": "skipChecks",
             "type": "BOOL"
           }
         ],
@@ -116622,7 +116623,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/OBJECT.md",
         "examples": []
       },
@@ -116638,15 +116639,15 @@
             "type": "Entity"
           },
           {
-            "name": "b1",
+            "name": "propFlag5",
             "type": "BOOL"
           },
           {
-            "name": "b2",
+            "name": "propFlag6",
             "type": "BOOL"
           },
           {
-            "name": "b3",
+            "name": "updateNow",
             "type": "BOOL"
           }
         ],
@@ -116654,7 +116655,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/OBJECT.md",
         "examples": []
       },
@@ -116686,7 +116687,7 @@
         "hash": "0x7B825B109C4BF96D",
         "params": [
           {
-            "name": "any0",
+            "name": "entities",
             "type": "Any*"
           }
         ],
@@ -116706,7 +116707,7 @@
         "hash": "0x3A790A69AA5B1055",
         "params": [
           {
-            "name": "hash0",
+            "name": "inbox",
             "type": "Hash"
           },
           {
@@ -116734,7 +116735,7 @@
             "type": "Entity"
           },
           {
-            "name": "b1",
+            "name": "moreChecks",
             "type": "BOOL"
           }
         ],
@@ -116742,7 +116743,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/OBJECT.md",
         "examples": []
       },
@@ -116758,7 +116759,7 @@
             "type": "Hash"
           },
           {
-            "name": "b1",
+            "name": "dropWay",
             "type": "BOOL"
           }
         ],
@@ -116766,7 +116767,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/OBJECT.md",
         "examples": []
       },
@@ -116842,11 +116843,11 @@
             "type": "Hash"
           },
           {
-            "name": "i1",
+            "name": "viewedCount",
             "type": "int"
           },
           {
-            "name": "any2",
+            "name": "messages",
             "type": "Any*"
           }
         ],
@@ -116930,11 +116931,11 @@
             "type": "Entity"
           },
           {
-            "name": "b1",
+            "name": "report",
             "type": "BOOL"
           },
           {
-            "name": "i2",
+            "name": "requestTime",
             "type": "int"
           }
         ],
@@ -116942,7 +116943,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/OBJECT.md",
         "examples": []
       },
@@ -116986,7 +116987,7 @@
             "type": "Any*"
           },
           {
-            "name": "b3",
+            "name": "skipTexts",
             "type": "BOOL"
           }
         ],
@@ -117039,11 +117040,11 @@
             "type": "Hash64"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "accessGroup",
+            "type": "Hash"
           },
           {
-            "name": "i2",
+            "name": "resetWhen",
             "type": "int"
           }
         ],
@@ -117051,7 +117052,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/OBJECT.md",
         "examples": []
       },
@@ -117067,15 +117068,15 @@
             "type": "Hash64"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "accessType",
+            "type": "Hash"
           }
         ],
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/OBJECT.md",
         "examples": []
       },
@@ -117195,11 +117196,11 @@
             "type": "float"
           },
           {
-            "name": "b2",
+            "name": "atOnce",
             "type": "BOOL"
           },
           {
-            "name": "i3",
+            "name": "doorByte101",
             "type": "int"
           }
         ],
@@ -117207,7 +117208,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/OBJECT.md",
         "examples": []
       },
@@ -117223,19 +117224,19 @@
             "type": "Hash64"
           },
           {
-            "name": "f1",
+            "name": "ratio",
             "type": "float"
           },
           {
-            "name": "b2",
+            "name": "atOnce",
             "type": "BOOL"
           },
           {
-            "name": "vec3",
+            "name": "position",
             "type": "Vector3"
           },
           {
-            "name": "i4",
+            "name": "doorByte101",
             "type": "int"
           }
         ],
@@ -117243,7 +117244,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/OBJECT.md",
         "examples": []
       },
@@ -117263,11 +117264,11 @@
             "type": "float"
           },
           {
-            "name": "b2",
+            "name": "atOnce",
             "type": "BOOL"
           },
           {
-            "name": "i3",
+            "name": "doorByte101",
             "type": "int"
           }
         ],
@@ -117275,7 +117276,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/OBJECT.md",
         "examples": []
       },
@@ -117295,11 +117296,11 @@
             "type": "float"
           },
           {
-            "name": "b2",
+            "name": "atOnce",
             "type": "BOOL"
           },
           {
-            "name": "i3",
+            "name": "doorByte101",
             "type": "int"
           }
         ],
@@ -117307,7 +117308,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/OBJECT.md",
         "examples": []
       },
@@ -117323,19 +117324,19 @@
             "type": "Hash64"
           },
           {
-            "name": "f1",
+            "name": "ratio",
             "type": "float"
           },
           {
-            "name": "b2",
+            "name": "atOnce",
             "type": "BOOL"
           },
           {
-            "name": "vec3",
+            "name": "position",
             "type": "Vector3"
           },
           {
-            "name": "i4",
+            "name": "doorByte101",
             "type": "int"
           }
         ],
@@ -117343,7 +117344,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/OBJECT.md",
         "examples": []
       },
@@ -117355,7 +117356,7 @@
         "hash": "0x2F6158CF3B9BB53C",
         "params": [
           {
-            "name": "b0",
+            "name": "toggle",
             "type": "BOOL"
           }
         ],
@@ -117363,7 +117364,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/OBJECT.md",
         "examples": []
       },
@@ -117504,15 +117505,15 @@
         "hash": "0xA63E7E095D355162",
         "params": [
           {
-            "name": "ref0",
-            "type": "Any*"
+            "name": "entity",
+            "type": "Entity*"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "extension",
+            "type": "Hash"
           },
           {
-            "name": "b2",
+            "name": "updateNow",
             "type": "BOOL"
           }
         ],
@@ -117520,7 +117521,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/OBJECT.md",
         "examples": []
       },
@@ -117640,12 +117641,12 @@
             "type": "Entity"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "keyHigh",
+            "type": "Hash"
           },
           {
-            "name": "i2",
-            "type": "int"
+            "name": "keyLow",
+            "type": "Hash"
           },
           {
             "name": "value",
@@ -117656,7 +117657,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/OBJECT.md",
         "examples": []
       },
@@ -117672,12 +117673,12 @@
             "type": "Entity"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "keyHigh",
+            "type": "Hash"
           },
           {
-            "name": "i2",
-            "type": "int"
+            "name": "keyLow",
+            "type": "Hash"
           },
           {
             "name": "value",
@@ -117688,7 +117689,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/OBJECT.md",
         "examples": []
       },
@@ -117704,12 +117705,12 @@
             "type": "Entity"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "keyHigh",
+            "type": "Hash"
           },
           {
-            "name": "i2",
-            "type": "int"
+            "name": "keyLow",
+            "type": "Hash"
           },
           {
             "name": "value",
@@ -117720,7 +117721,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/OBJECT.md",
         "examples": []
       },
@@ -117882,11 +117883,11 @@
             "type": "Object"
           },
           {
-            "name": "p1",
+            "name": "toggle",
             "type": "BOOL"
           },
           {
-            "name": "p2",
+            "name": "focusFlag",
             "type": "BOOL"
           }
         ],
@@ -117894,7 +117895,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/OBJECT.md",
         "examples": []
       },
@@ -118055,14 +118056,14 @@
           },
           {
             "name": "outGuid",
-            "type": "Any*"
+            "type": "InventoryGuid*"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/OBJECT.md",
         "examples": []
       },

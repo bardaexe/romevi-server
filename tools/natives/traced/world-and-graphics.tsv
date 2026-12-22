@@ -139,7 +139,7 @@ BA6669384FF81113				effect:Hash,attachKind:int,attachHandle:int
 8D49840EF45D8215				effect:Hash,coords:Vector3,positionValue:float,positionFlag1:BOOL,positionFlag2:BOOL,positionFlag3:BOOL,positionFlag4:BOOL	
 51E810D95B44FFF6				effect:Hash,floats1:Hash64,floats2:Hash64,transitionValue:float	
 547E6D1C1BBD6D88				layer:Hash,index:int,value:float	
-41A3B779106F0024				movieHash:int,movieOption1:BOOL,movieOption2:BOOL,movieValue3:int,movieOption4:BOOL,movieValue5:float	
+41A3B779106F0024				movieHash:int,alwaysNew:BOOL,movieOption2:BOOL,movieValue3:int,movieOption4:BOOL,movieValue5:float	
 F8D32A3691B174F6				binkMovie:int,entity:Entity,volume:float,absolute:BOOL	
 F710FD0F34B47934				maskValue1:float,maskValue2:float,maskValue3:float,maskValue4:float,maskValue5:float	
 1490BD4CB4A1F498				entity:Entity,targetIds:Any*,unused3:int,secondIds:Any*,thirdIds:Any,count:int,targetFlag1:BOOL,targetFlag2:BOOL	
@@ -307,7 +307,7 @@ E88811CD02DE54CE				key:Hash,outData:Any*
 78C1E91A6EC215A7				hash:Hash	
 C75AFFF3EE78692B				item:Hash	
 24B7F84B4D189D25				collection:int,items:Any*	
-E5F19E66941F1B31				collection:int,alsoUntagged:BOOL	
+E5F19E66941F1B31				collection:int,insertReplacements:BOOL	
 18BF4B8DCC2DA693				ped:Ped,resolveFlags:int,numbers:Any*	
 5DEA1F1A979DE4FB				perschar:Hash,outfit:Hash,source:Hash	
 F33E27C8D1F03DC0				perschar:Hash,outfit:Hash,type:Hash	
