@@ -158,6 +158,15 @@ impl Relay {
         Ok(listeners)
     }
 
+    /// How loud `listener` hears `speaker`'s frame, in percent: near, their pair volume; on a
+    /// channel, that times the loudest shared channel's volume for them, over 100.
+    pub(crate) fn volume(&self, listener: u64, speaker: u64, how: &Heard) -> u8 {
+        match how {
+            Heard::Near { .. } => self.talk.volume(listener, speaker),
+            Heard::Channel => self.talk.channel_hearing(listener, speaker),
+        }
+    }
+
     /// Counts a frame of `from`, within the rate and in order. A speaker new to the relay, or
     /// one who changed world or bucket, starts afresh.
     fn take(&mut self, from: &Presence, sequence: u32, now: Instant) -> Result<(), VoiceError> {

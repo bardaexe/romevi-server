@@ -213,6 +213,10 @@ end)
   API object arrives as the hearing resource's object for the same thing; a function can be
   called back but cannot wait. A value that cannot cross (a `Timer`, a `Handler`) raises in the
   script that emits it. See [Resources together](resources-together.md).
+- **Who emitted it.** In the handler, [`Resource.GetCaller()`](ref:function/Resource.GetCaller)
+  names the resource that emitted the event (this one's own name for its own). Any resource can
+  emit any name, so a handler that trusts an event checks it. See
+  [Who is calling](resources-together.md#who-is-calling).
 - **Cancelling.** A handler that calls [`Event.Cancel()`](ref:function/Event.Cancel) before it
   first waits stops the event there: no handler after it hears it, in this resource or in the
   resources started after it. What a handler returns is ignored, and the resource that emitted

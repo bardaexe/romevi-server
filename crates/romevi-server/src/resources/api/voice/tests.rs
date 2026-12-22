@@ -155,3 +155,102 @@ fn scripts_set_ranges_and_channels_on_the_servers_voice() {
     assert_eq!(kept(2), (None, false, false));
     host.stop_all();
 }
+
+const TALKING: &str = r#"
+    local function r(ok, why) if ok == nil then return 'nil' end return ok and 'ok' or why end
+    Voice.OnTalkingChanged(function(player, talking) seen('changed', player.Id, talking) end)
+    Command.Register('quiet', function()
+        seen('quiet', Voice.IsTalking(1), #Voice.GetTalking(), r(Voice.SetChannelVolume(1, 'police', 30)),
+            Voice.GetChannelVolume(1, 'police'))
+    end)
+    Command.Register('talking', function()
+        local ids = {}
+        for _, player in ipairs(Voice.GetTalking()) do ids[#ids + 1] = player.Id end
+        Voice.JoinChannel(1, 'police')
+        Voice.JoinChannel(1, 'taxi', 'radio')
+        seen('talking', Voice.IsTalking(1), Voice.IsTalking(2), ids, Voice.GetHeardChannels(1))
+    end)
+    Command.Register('volumes', function()
+        seen('volumes', r(Voice.SetChannelVolume(2, 'police', 30)), r(Voice.SetChannelVolume(2, 'taxi', 200)),
+            r(Voice.SetChannelVolume(2, 'taxi', 100)), Voice.GetChannelVolume(2, 'police'),
+            Voice.GetChannelVolume(2, 'taxi'), Voice.GetChannelVolumes(2),
+            (pcall(Voice.SetChannelVolume, 2, 'police', 201)), r(Voice.SetChannelVolume(9, 'police', 50)))
+    end)
+"#;
+
+#[test]
+fn scripts_read_who_is_talking_and_set_a_volume_per_channel() {
+    let fixture = Fixture::new();
+    fixture.resource("talk", "script 'server.lua'", &format!("{SEEN}\n{TALKING}"));
+    let server = crate::Server::bind(crate::ServerOptions {
+        listen: "127.0.0.1:0".parse().unwrap(),
+        capacity: 4,
+        key: String::new(),
+    })
+    .unwrap();
+    let mut host = Host::with_world(
+        fixture.0.clone(),
+        fixture.0.join("framework.sqlite"),
+        vec!["talk".into()],
+        Some(std::sync::Arc::downgrade(&server.shared)),
+    )
+    .unwrap();
+    assert!(host.failed.is_empty(), "{:?}", host.failed);
+    host.players(vec![player(1), player(2)]);
+    assert_eq!(
+        run(&mut host, "quiet"),
+        [vec![
+            json!("quiet"),
+            json!(false),
+            json!(0),
+            json!("unsupported"),
+            json!(100)
+        ]]
+    );
+    server.set_voice(30.0).unwrap();
+    let now = std::time::Instant::now();
+    let talk = |change: &dyn Fn(&mut crate::world::voice::Talk) -> bool| {
+        server.shared.voice_talk(|talk| change(talk)).unwrap()
+    };
+    assert!(talk(&|talk| talk.heard(1, now)));
+    assert_eq!(
+        run(&mut host, "talking"),
+        [vec![
+            json!("talking"),
+            json!(true),
+            json!(false),
+            json!([1]),
+            json!(["police"]),
+        ]]
+    );
+    assert_eq!(
+        run(&mut host, "volumes"),
+        [vec![
+            json!("volumes"),
+            json!("ok"),
+            json!("ok"),
+            json!("ok"),
+            json!(30),
+            json!(100),
+            json!({ "police": 30 }),
+            json!(false),
+            json!("gone"),
+        ]]
+    );
+    // The stop: once the clock is past the hang, the hook hears it.
+    assert!(server.shared.voice_quiet(now).is_empty());
+    let quiet = server
+        .shared
+        .voice_quiet(now + crate::world::voice::TALKING_HANG);
+    assert_eq!(quiet.len(), 1);
+    for (_, event) in &quiet {
+        super::hooks(&mut host.runtime, event);
+    }
+    host.outgoing();
+    assert_eq!(
+        seen(&mut host),
+        [vec![json!("changed"), json!(1), json!(false)]]
+    );
+    assert!(!talk(&|talk| talk.is_talking(1)));
+    host.stop_all();
+}

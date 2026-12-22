@@ -37,26 +37,14 @@ pub(super) fn no_specials(pattern: &[u8]) -> bool {
     !pattern.iter().any(|c| SPECIALS.contains(c))
 }
 
-/// `pattern` as plain text in `src` from `from`, counting the positions looked at.
+/// `pattern` as plain text in `src` from `from`, in time linear in the two lengths.
 pub(super) fn find_plain(
     meter: &mut Meter,
     src: &[u8],
     from: usize,
     pattern: &[u8],
 ) -> Step<Option<usize>> {
-    if pattern.is_empty() {
-        return Ok(Some(from));
-    }
-    if pattern.len() > src.len() - from {
-        return Ok(None);
-    }
-    for start in from..=src.len() - pattern.len() {
-        meter.step()?;
-        if src[start] == pattern[0] && src[start..start + pattern.len()] == *pattern {
-            return Ok(Some(start));
-        }
-    }
-    Ok(None)
+    Ok(search(meter, &src[from..], pattern)?.map(|at| from + at))
 }
 
 pub(super) fn failed(error: String) -> mlua::Error {
