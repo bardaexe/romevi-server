@@ -305,12 +305,11 @@ says it hit, or nil), `position` (where, or nil), and `bone` and `part` as in a 
 the game's word, as an explosion a game reports is. The damage is still
 [`Player.OnDamaged`](ref:hook/Player.OnDamaged)'s and [`Ped.OnDamaged`](ref:hook/Ped.OnDamaged)'s:
 `OnShot` hears a shot the referee then refuses too. It is not heard for the shots of peds a
-player's game simulates, from a spectator, or from a player out of the world. A game sends no
-faster than its weapon fires, and the server drops shots that come faster.
+player's game simulates, from a spectator, or from a player out of the world.
 
-What a player aims at comes from their game, which says what it points at; the server takes it
-when the target is in their routing bucket and within 300 m, and lets it go when they stop
-aiming, die, despawn, or the target goes.
+What a player aims at comes from their game, which says what it points at. It is something near
+them in their routing bucket, and it is let go when they stop aiming, die, despawn, or the target
+goes.
 
 ```lua
 Player.OnAimingAt(function(player, target, previous)
