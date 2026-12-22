@@ -136,12 +136,14 @@ args = [
 [[class.hook]]
 name = "OnStarted"
 summary = "An event runs."
+asks = false
 args = [{ name = "event", type = "WorldEvent" }]
 
 [[class.hook]]
 name = "OnPlayerTookPart"
 summary = "A player takes part in an event for the first time."
 description = "The host counts like any other player: running the event alone is not taking part."
+asks = false
 args = [
   { name = "event", type = "WorldEvent" },
   { name = "player", type = "Player" },
@@ -166,6 +168,7 @@ args = [
 [[class.hook]]
 name = "OnEnded"
 summary = "An event is over."
+asks = false
 args = [
   { name = "event", type = "WorldEvent" },
   { name = "reason", type = "'finished'|'cancelled'|'host-left'|'refused'|'zone'", doc = "Its script came to its end, a resource, the owner or a rule of the server ended it, its host left, a resource did not let it start, or it ran into a zone kept free of events." },
