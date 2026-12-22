@@ -307,7 +307,7 @@ impl Server {
     /// The zones server.cfg keeps free of the game's street events.
     pub fn set_event_zones(&self, zones: Vec<crate::config::EventZone>) {
         for zone in zones {
-            self.shared.add_event_zone(zone);
+            self.shared.add_event_zone(crate::app::events::OWNER, zone);
         }
     }
 

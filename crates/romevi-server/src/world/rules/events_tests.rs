@@ -6,13 +6,14 @@
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
+use romevi_session::entity::Kind;
 use romevi_session::order::{EventAnswer, WorldEvents};
 use romevi_session::{Motion, Order, Player, PlayerId, Transform};
 
 use crate::config::EventZone;
 use crate::world::decisions::Decisions;
-use crate::world::entities::Lifetimes;
-use crate::world::events::{EndReason, LOOK_EVERY, Refusal, Rules, Start};
+use crate::world::entities::{Lifetimes, Origin};
+use crate::world::events::{EndReason, How, LOOK_EVERY, OWNER, Refusal, Rules, Start};
 use crate::world::features::{Features, rules::Scope};
 use crate::world::roster::{Requester, Seat};
 use crate::world::routing::Sky;
@@ -52,6 +53,8 @@ pub(super) struct Stage {
     pub(super) world: World<()>,
     pub(super) now: Instant,
     pub(super) settings: EventSettings,
+    /// What the resources answer to a start.
+    pub(super) allow: bool,
 }
 
 pub(super) fn id(player: u64) -> PlayerId {
@@ -72,6 +75,7 @@ impl Stage {
             world: World::new(),
             now: Instant::now(),
             settings: settings(|_| {}),
+            allow: true,
         };
         for (player, at) in players {
             stage.world.players.insert(
@@ -155,10 +159,16 @@ impl Stage {
         };
         let settings = self.settings;
         let moment = self.moment();
-        let decisions = self
-            .world
-            .event_started(&member(player), start, &settings, moment)
-            .unwrap();
+        let (asked, mut decisions) =
+            self.world
+                .event_started(&member(player), start, &settings, moment);
+        if let Some(asked) = asked {
+            assert_eq!(asked.player, id(player));
+            let settled = self
+                .world
+                .event_settled(asked.id, self.allow, &settings, moment);
+            decisions.extend(settled);
+        }
         let answer = decisions
             .orders
             .iter()
@@ -267,15 +277,15 @@ fn a_zone_keeps_events_out_and_ends_one_it_is_laid_over() {
         radius,
     };
     let mut stage = Stage::new(&[(1, HERE)]);
-    stage.world.event_zones.add(zone(50.0));
+    stage.world.event_zones.add(OWNER, zone(50.0));
     assert!(!word(&stage.round(), 1).unwrap().may_host);
     assert_eq!(stage.refused(1, CAR_CRASH, PLACE), Refusal::Zone as u32);
-    stage.world.event_zones.remove("spawn");
+    stage.world.event_zones.remove(OWNER, "spawn");
     assert!(word(&stage.round(), 1).unwrap().may_host);
     stage.start(1, CAR_CRASH, PLACE);
     stage.round();
     assert_eq!(stage.running(), 1);
-    stage.world.event_zones.add(zone(50.0));
+    stage.world.event_zones.add(OWNER, zone(50.0));
     assert_eq!(told_end(&stage.round(), 1).as_deref(), Some("zone"));
     assert_eq!(stage.running(), 0);
 }
@@ -396,4 +406,78 @@ fn a_game_that_connects_again_is_told_again() {
     assert_eq!(word(&stage.round(), 1), None);
     stage.world.event_support(&member(1), true);
     assert!(word(&stage.round(), 1).unwrap().may_host);
+}
+
+#[test]
+fn an_event_that_is_over_pays_for_half_a_minute() {
+    const LIMIT: i64 = 100;
+    let mut stage = Stage::new(&[(1, HERE)]);
+    stage.round();
+    let event = stage.start(1, CAR_CRASH, PLACE).event.unwrap();
+    let events = &mut stage.world.world_events;
+    assert_eq!(events.reward(id(1), LIMIT, stage.now), None);
+    events.take_part(event, id(1), How::Near);
+    events.paid(event, id(1), 40);
+    let left = |stage: &Stage, after: Duration| {
+        let reward = stage
+            .world
+            .world_events
+            .reward(id(1), LIMIT, stage.now + after)?;
+        assert_eq!((reward.event, reward.total), (event, 40));
+        Some(reward.left)
+    };
+    assert_eq!(left(&stage, Duration::ZERO), Some(60));
+    stage.ended(1);
+    assert_eq!(left(&stage, Duration::from_secs(30)), Some(60));
+    assert_eq!(left(&stage, Duration::from_secs(31)), None);
+    assert_eq!(
+        stage.world.world_events.reward(id(2), LIMIT, stage.now),
+        None
+    );
+}
+
+#[test]
+fn a_start_a_resource_refused_costs_its_game_nothing() {
+    let mut stage = Stage::new(&[(1, HERE)]);
+    stage.round();
+    stage.allow = false;
+    assert_eq!(stage.refused(1, CAR_CRASH, PLACE), Refusal::Resource as u32);
+    assert_eq!(stage.running(), 0);
+    // No rest: the game may host at once.
+    stage.allow = true;
+    assert!(stage.start(1, CAR_CRASH, PLACE).event.is_some());
+}
+
+#[test]
+fn a_player_an_event_s_person_hurts_takes_part() {
+    let mut stage = Stage::new(&[(1, HERE)]);
+    stage.round();
+    let event = stage.start(1, CAR_CRASH, PLACE).event.unwrap();
+    let mut told = Decisions::default();
+    // By another player, or by a person of no event: no.
+    stage.world.hurt_in_event(id(1), Some(2), &mut told);
+    stage.world.hurt_in_event(id(1), None, &mut told);
+    assert!(told.resources.is_empty());
+    let body = romevi_session::entity::Body {
+        position: HERE,
+        rotation: [0.0; 3],
+        velocity: [0.0; 3],
+        engine: 200.0,
+        body: 0.0,
+        flags: 0,
+        doors: 0,
+        inputs: Default::default(),
+    };
+    let origin = Origin::Event { event, host: id(1) };
+    let thug = stage
+        .world
+        .entities
+        .create(Kind::Ped, 0xBEEF, &body, origin)
+        .unwrap();
+    for _ in 0..2 {
+        let attacker = Some(u64::from(thug.get()));
+        stage.world.hurt_in_event(id(1), attacker, &mut told);
+    }
+    assert_eq!(told.resources.len(), 1, "once");
+    assert_eq!(told.resources[0].1.args[2], "hit");
 }

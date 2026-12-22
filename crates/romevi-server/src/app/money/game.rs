@@ -66,6 +66,7 @@ impl Hub {
                 account: key.to_owned(),
                 change,
                 cause,
+                event: None,
             });
         }
     }

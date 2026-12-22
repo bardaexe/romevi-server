@@ -1,0 +1,189 @@
+[[class]]
+name = "WorldEvent"
+kind = "class"
+sides = ["server"]
+summary = "One of the game's own street events: a mugging, an accident, a stranger with a problem."
+description = """
+One player's game runs each event, and the server keeps it: who hosts it, the people, vehicles and
+things it made, and who takes part. An object names one event; what it says is read from the
+server each time, and once the event is over `IsRunning` is false.
+
+Not yet active: no street event starts on a server yet, whatever `world_events` says. Resources can
+be written against it already.
+"""
+
+[[class.function]]
+name = "Is"
+summary = "Whether a value is a `WorldEvent`."
+params = [{ name = "value", type = "any", doc = "Anything." }]
+returns = [{ type = "boolean" }]
+
+[[class.function]]
+name = "All"
+summary = "Every running event."
+returns = [{ type = "WorldEvent[]" }]
+
+[[class.function]]
+name = "Get"
+summary = "The running event with this id."
+params = [{ name = "id", type = "integer" }]
+returns = [{ type = "WorldEvent?", doc = "Nil when no such event runs." }]
+
+[[class.function]]
+name = "GetNames"
+summary = "Every event the server knows, by the game's own names."
+returns = [{ type = "WorldEventName[]" }]
+
+[[class.function]]
+name = "SetAllowed"
+summary = "Your resource's rule for one event: whether it may start."
+description = """
+`false` keeps the event from starting on this server; `true` or nil takes your resource's rule back.
+It starts only when no resource keeps it from it. The rule goes when your resource stops, and an
+event that runs already goes on. A name the server does not know is a mistake in the script: the
+call raises an error that names the closest one.
+"""
+params = [
+  { name = "name", type = "string", doc = "The game's own name of the event, as `GetNames` lists it: `'carcrash'`." },
+  { name = "allowed", type = "boolean", optional = true, doc = "Nil: takes your rule back." },
+]
+returns = [{ type = "boolean" }]
+
+[[class.function]]
+name = "AddFreeZone"
+summary = "Keeps a sphere of the map free of street events."
+description = """
+None starts in it, and an event is cancelled when it runs there or one of its people, vehicles or
+things gets into it. The zone is your resource's own: another resource, and the server's owner, may
+have one of the same name. Adding a name again moves the zone. It goes when your resource stops.
+"""
+params = [
+  { name = "name", type = "string", doc = "1 to 64 bytes." },
+  { name = "position", type = "Vector3|Vector4", doc = "Its middle." },
+  { name = "radius", type = "number", doc = "1 to 10,000 metres." },
+]
+returns = [{ type = "boolean" }]
+
+[[class.function]]
+name = "RemoveFreeZone"
+summary = "Takes back a zone your resource added."
+params = [{ name = "name", type = "string" }]
+returns = [{ type = "boolean", doc = "False when your resource has none of that name." }]
+
+[[class.property]]
+name = "Id"
+type = "integer"
+summary = "Its number. Never given to another event while the server runs."
+
+[[class.property]]
+name = "Name"
+type = "string"
+summary = "The game's own name of it, such as `carcrash`."
+
+[[class.property]]
+name = "Kind"
+type = "'crimes'|'encounters'|'police'|'robberies'|'activities'"
+summary = "What it is about."
+
+[[class.method]]
+name = "GetHost"
+summary = "The player whose game runs it."
+returns = [{ type = "Player?", doc = "Nil once it is over." }]
+
+[[class.method]]
+name = "GetBucket"
+summary = "The routing bucket it runs in."
+returns = [{ type = "Bucket?", doc = "Nil once it is over." }]
+
+[[class.method]]
+name = "GetPosition"
+summary = "The middle of its people, vehicles and things; where its host stood until it has any."
+returns = [{ type = "Vector3?", doc = "Nil once it is over." }]
+
+[[class.method]]
+name = "GetEntities"
+summary = "The peds, vehicles and objects it made or took over."
+description = "Empty once it is over: its people and vehicles are the streets' then."
+returns = [{ type = "Entity[]" }]
+
+[[class.method]]
+name = "GetPlayers"
+summary = "Who has taken part in it."
+returns = [{ type = "Player[]" }]
+
+[[class.method]]
+name = "IsRunning"
+summary = "Whether it still runs."
+returns = [{ type = "boolean" }]
+
+[[class.method]]
+name = "Cancel"
+summary = "Ends it: its script is told to leave."
+description = "Its people and vehicles join the streets where they are, and its things are removed."
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.hook]]
+name = "OnStarting"
+summary = "A player's game began an event; return `false` to refuse it."
+description = "Nothing of a refused event is shared: nobody but its host can have seen its first moment."
+asks = true
+args = [
+  { name = "event", type = "WorldEvent" },
+  { name = "player", type = "Player", doc = "Whose game runs it." },
+]
+
+[[class.hook]]
+name = "OnStarted"
+summary = "An event runs."
+args = [{ name = "event", type = "WorldEvent" }]
+
+[[class.hook]]
+name = "OnPlayerTookPart"
+summary = "A player takes part in an event for the first time."
+description = "The host counts like any other player: running the event alone is not taking part."
+args = [
+  { name = "event", type = "WorldEvent" },
+  { name = "player", type = "Player" },
+  { name = "how", type = "'near'|'hit'|'vehicle'", doc = "They came within 15 metres of one of its own, hurt one of its people or were hurt by one, or sat in one of its vehicles." },
+]
+
+[[class.hook]]
+name = "OnRewarding"
+summary = "A player is about to gain cash from an event; return `false` to pay nothing."
+description = """
+Asked for cash the game hands a player who takes part in an event, or did up to 30 seconds after it
+ended, within the owner's `world_event_reward_limit`. `Player.OnMoneyChanging` is asked next. To pay
+another amount, return `false` and give it with `player:AddCash`.
+"""
+asks = true
+args = [
+  { name = "event", type = "WorldEvent" },
+  { name = "player", type = "Player" },
+  { name = "reward", type = "WorldEventReward" },
+]
+
+[[class.hook]]
+name = "OnEnded"
+summary = "An event is over."
+args = [
+  { name = "event", type = "WorldEvent" },
+  { name = "reason", type = "'finished'|'cancelled'|'host-left'|'refused'|'zone'", doc = "Its script came to its end, a resource, the owner or a rule of the server ended it, its host left, a resource did not let it start, or it ran into a zone kept free of events." },
+]
+
+[[shape]]
+name = "WorldEventName"
+summary = "One event `WorldEvent.GetNames` lists."
+fields = [
+  { name = "name", type = "string", doc = "The game's own name." },
+  { name = "kind", type = "string", doc = "What it is about, as `event.Kind`." },
+  { name = "available", type = "boolean", doc = "Whether it may run on this version of the server." },
+]
+
+[[shape]]
+name = "WorldEventReward"
+summary = "What `WorldEvent.OnRewarding` hands over."
+fields = [
+  { name = "amount", type = "integer", doc = "The dollars about to be paid." },
+  { name = "total", type = "integer", doc = "What the player gained from the event before." },
+]

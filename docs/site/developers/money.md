@@ -230,6 +230,9 @@ end)
 Refused, the server's balances stay as they were, and the player's game is given them back: the
 cash it handed out leaves the wallet again.
 
+For cash from one of the game's own street events, `change.event` is the
+[`WorldEvent`](world-events.md) it is from. The server has cut it to the owner's limit by then.
+
 A transfer asks once for each balance it moves; refusing either refuses both. As with every hook
 that asks, the answer is what the handler returns before it first waits.
 

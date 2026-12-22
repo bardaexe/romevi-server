@@ -422,6 +422,7 @@ fn a_handler_may_refuse_a_change_the_game_made() {
             account: "acc1".into(),
             change,
             cause,
+            event: None,
         };
         let allowed = host.money_asked(&proposal);
         turn(host);

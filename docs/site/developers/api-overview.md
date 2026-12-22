@@ -17,7 +17,7 @@ A script sees three kinds of names that ROME VI adds, and nothing else:
 
 | Kind | What it is | Called as | Names |
 | --- | --- | --- | --- |
-| Class | Something with objects: a player, a vehicle, a promise. | `Class.Function(...)` to find or make one, `object:Method(...)` on one. | `Player`, `Entity`, `Vehicle`, `Ped`, `Object`, `Pickup`, `Bucket`, `Door`, `RelationshipGroup`, `Interaction`, `Menu`, `Area`, `InGameFunction`, `Promise`, `Timer`, `Vector2`, `Vector3`, `Vector4` |
+| Class | Something with objects: a player, a vehicle, a promise. | `Class.Function(...)` to find or make one, `object:Method(...)` on one. | `Player`, `Entity`, `Vehicle`, `Ped`, `Object`, `Pickup`, `Bucket`, `Door`, `RelationshipGroup`, `WorldEvent`, `Interaction`, `Menu`, `Area`, `InGameFunction`, `Promise`, `Timer`, `Vector2`, `Vector3`, `Vector4` |
 | Group | Functions with no object. | `Group.Function(...)` | `Server`, `Resource`, `Event`, `Command`, `Permission`, `Storage`, `Files`, `Database`, `Json`, `Hash`, `Thread`, `Http`, `Nui`, `Discord`, `Fight`, `World`, `Streets`, `Key`, `Dialog`, `Voice` |
 | Natives | The game's own functions, by domain. | `player.Native.Ped.NAME(...)` on the server, `Native.Ped.NAME(...)` in an in-game function | `Native` |
 
@@ -234,10 +234,11 @@ handler = Player.OnSpawned(function(player)
 end)
 ```
 
-**Hooks that ask.** Seven hooks are questions: [`Vehicle.OnProposed`](ref:hook/Vehicle.OnProposed),
+**Hooks that ask.** Nine hooks are questions: [`Vehicle.OnProposed`](ref:hook/Vehicle.OnProposed),
 [`Vehicle.OnEntering`](ref:hook/Vehicle.OnEntering), [`Pickup.OnPickingUp`](ref:hook/Pickup.OnPickingUp),
 [`Streets.OnProposed`](ref:hook/Streets.OnProposed), [`Player.OnMoneyChanging`](ref:hook/Player.OnMoneyChanging),
-[`Player.OnDamaged`](ref:hook/Player.OnDamaged) and [`Player.OnConnecting`](ref:hook/Player.OnConnecting). A handler that returns `false`
+[`Player.OnDamaged`](ref:hook/Player.OnDamaged), [`WorldEvent.OnStarting`](ref:hook/WorldEvent.OnStarting),
+[`WorldEvent.OnRewarding`](ref:hook/WorldEvent.OnRewarding) and [`Player.OnConnecting`](ref:hook/Player.OnConnecting). A handler that returns `false`
 refuses; any other result allows. One refusal is enough, and every handler still runs. The
 answer is what the handler returns before it first waits: a handler that waits first has
 allowed.

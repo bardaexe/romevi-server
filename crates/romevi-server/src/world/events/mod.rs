@@ -14,12 +14,16 @@
 //!   already taken in its bucket and how much an event may share.
 //! - **The start** ([`accept`]). The game asks its hook; the hook decides at once from what it was
 //!   told and the game says so (`event.report`). The server checks the same again with its own state
-//!   and answers with the order `eventAnswer`: the event's id, or a [`Refusal`]'s code.
+//!   and answers with the order `eventAnswer`: the event's id, or a [`Refusal`]'s code. The
+//!   resources are asked in between (`WorldEvent.OnStarting`); nothing of the event is shared
+//!   before.
 //! - **What it makes** ([`share`]). The host proposes the people, vehicles and things its script
 //!   owns, a few at a time. Each is an entity like any other ([`Origin::Event`](crate::world::entities::Origin::Event)) that the host's
 //!   game simulates for as long as the event runs, whoever is nearer: its script moves it. Only a
 //!   player who takes the wheel of its car takes it from the event. One the host's game removes is
 //!   gone for everyone.
+//! - **Who takes part** ([`parts`]) and what it pays them ([`rewards`]): cash only, through the
+//!   server, up to the owner's limit for each player and event.
 //! - **The end** ([`ends`]). The host says its script is over, or the server ends the event
 //!   ([`EndReason`]) and tells the host with the order `eventEnd`. Its people and vehicles join the
 //!   streets where they stand, so nothing goes in front of a player; its things are removed.
@@ -30,7 +34,9 @@
 mod accept;
 mod ends;
 mod hosts;
+mod parts;
 mod programs;
+mod rewards;
 mod share;
 mod table;
 mod zones;
@@ -38,11 +44,13 @@ mod zones;
 pub(crate) use accept::{Refusal, Start};
 pub(crate) use ends::EndReason;
 pub(crate) use hosts::{Asker, Kinds};
-pub(crate) use programs::{Kind, Program, program};
+pub(crate) use parts::{How, attackers, beside};
+pub(crate) use programs::{Kind, Program, by_name, every, program};
+pub(crate) use rewards::Reward;
 pub(crate) use share::{Shared, claim, of, release, seat, settle};
-pub(crate) use zones::{Added, Zones};
+pub(crate) use zones::{Added, OWNER, Zones};
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::time::{Duration, Instant};
 
 use romevi_session::PlayerId;
@@ -130,6 +138,12 @@ pub(crate) struct Running {
     pub(crate) started: Instant,
     /// Where its host stood when it started.
     pub(crate) at: [f32; 3],
+    /// The resources let it start (`WorldEvent.OnStarting`): until then only its place is taken.
+    pub(crate) accepted: bool,
+    /// Who takes part, and by what.
+    pub(crate) parts: BTreeMap<PlayerId, How>,
+    /// What each gained from it, in dollars.
+    paid: BTreeMap<PlayerId, i64>,
     /// Since when its host is far from there.
     far_since: Option<Instant>,
     /// Since when its host is not heard from.
@@ -155,6 +169,10 @@ pub(crate) struct Events {
     /// What each game was told last.
     told: BTreeMap<PlayerId, WorldEvents>,
     looked: Option<Instant>,
+    /// The events over lately, which may still pay.
+    over: Vec<rewards::Over>,
+    /// The events resources keep from starting, by program, and which resources do.
+    refusers: BTreeMap<u32, BTreeSet<String>>,
     /// How many starts were refused, by reason, since the server started.
     refused: BTreeMap<Refusal, u64>,
 }
@@ -171,14 +189,25 @@ impl Events {
         due
     }
 
-    /// The running events, by id.
+    /// The events that run, by id: not those the resources are still asked about.
     pub(crate) fn running(&self) -> impl Iterator<Item = (u32, &Running)> {
-        self.running.iter().map(|(id, running)| (*id, running))
+        self.running
+            .iter()
+            .filter(|(_, running)| running.accepted)
+            .map(|(id, running)| (*id, running))
+    }
+
+    /// Event `id`, while it runs.
+    pub(crate) fn get(&self, id: u32) -> Option<&Running> {
+        self.running.get(&id).filter(|running| running.accepted)
     }
 
     /// The event `player`'s game hosts.
     pub(crate) fn hosted_by(&self, player: PlayerId) -> Option<(u32, &Running)> {
-        self.running().find(|(_, running)| running.host == player)
+        self.running
+            .iter()
+            .find(|(_, running)| running.host == player)
+            .map(|(id, running)| (*id, running))
     }
 
     /// The events that run in `bucket`.

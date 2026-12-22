@@ -936,6 +936,7 @@ fields = [
   { name = "old", type = "integer", doc = "Before the change." },
   { name = "new", type = "integer", doc = "After the change." },
   { name = "cause", type = "'script'|'purchase'|'transfer'|'gain'|'spend'|'console'", doc = "Why it changed." },
+  { name = "event", type = "WorldEvent?", doc = "In `Player.OnMoneyChanging`, for cash from one of the game's street events: which one." },
 ]
 
 [[shape]]

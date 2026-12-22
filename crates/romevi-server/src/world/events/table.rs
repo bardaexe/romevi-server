@@ -9,7 +9,7 @@ use super::programs::{Kind, Program, State, row};
 /// Every event of the table, in the order of its hash: helpers, which only an event starts, are
 /// not among them.
 #[rustfmt::skip]
-pub(super) const PROGRAMS: [Program; 131] = [
+pub(super) static PROGRAMS: [Program; 131] = [
     row(0x0043_4CC1, "cashiercooperates", Kind::Encounters, State::Held),
     row(0x0474_30EA, "gym", Kind::Activities, State::Held),
     row(0x07DE_3DEE, "bustedcheater", Kind::Encounters, State::Held),

@@ -37,6 +37,8 @@ The story's missions never start on a server, and nothing is written to a player
 
 The four kinds count only while `world_events` is on. A resource can turn a kind on or off for one
 player or one routing bucket: see [Game systems per player and bucket](../developers/game-systems.md).
+It can also refuse single events, keep places of its own free of them and hear who took part: see
+[Street events from a resource](../developers/world-events.md).
 
 ## How many and how often
 

@@ -4,7 +4,7 @@
 //! The resource service's thread: its loop, a turn's requests handled one by one, and the
 //! world's side of each turn around them.
 
-use super::api::{arrival, bucket, entity, voice};
+use super::api::{arrival, bucket, entity, voice, worldevent};
 use super::exchange::{PlayerList, Seen, apply, publish};
 use super::service::{Heard, Request};
 use super::{hooks, host};
@@ -171,6 +171,12 @@ fn handle(
                 .collect();
             server.settle_harms(allowed);
         }
+        Request::Event(asked) => {
+            let allowed = server.event_named(asked.id).is_some_and(|event| {
+                worldevent::starting(&mut host.runtime, &event, asked.player.get())
+            });
+            server.settle_event(asked.id, allowed);
+        }
         Request::Arrive(id) => arrival::connecting(&mut host.runtime, server, id),
         Request::Console(line) => {
             run_console(host, &line);
@@ -234,6 +240,7 @@ pub(super) fn tell_events(
         host.lifecycle(&event, source);
         bucket::hooks(&mut host.runtime, &event);
         voice::hooks(&mut host.runtime, &event);
+        worldevent::hooks(&mut host.runtime, &event);
         entity_hooks.told(&mut host.runtime, Some(server), &event, source);
         entity::data::told(&host.entity_data, &event);
     }

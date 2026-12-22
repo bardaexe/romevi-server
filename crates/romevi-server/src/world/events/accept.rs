@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! A game started an event: whether the server takes it.
+use std::collections::BTreeMap;
 use std::time::Instant;
 
 use super::{Asker, Events, Program, Rules, Running, Zones, program};
@@ -78,6 +79,9 @@ impl Events {
         let program = program(start.program)
             .filter(|program| program.may_run())
             .ok_or(Refusal::Unknown)?;
+        if self.refusers.contains_key(&program.hash) {
+            return Err(Refusal::Resource);
+        }
         if !asker.kinds.allows(program.kind) {
             return Err(Refusal::Kind);
         }
@@ -95,7 +99,8 @@ impl Events {
         Ok(program)
     }
 
-    /// Take the event of `start`, which [`check`](Self::check) let through: its id.
+    /// Take the event of `start`, which [`check`](Self::check) let through, until the resources
+    /// were asked ([`allowed`](Self::allowed)): its id.
     pub(crate) fn accept(
         &mut self,
         asker: &Asker,
@@ -112,11 +117,42 @@ impl Events {
             bucket: asker.bucket,
             started: now,
             at: asker.at,
+            accepted: false,
+            parts: BTreeMap::new(),
+            paid: BTreeMap::new(),
             far_since: None,
             silent_since: None,
         };
         self.running.insert(self.issued, running);
         self.issued
+    }
+
+    /// The resources let event `id` start: whether it still waited for that.
+    pub(crate) fn allowed(&mut self, id: u32) -> bool {
+        self.running
+            .get_mut(&id)
+            .is_some_and(|running| !std::mem::replace(&mut running.accepted, true))
+    }
+
+    /// `resource` keeps event `program` from starting, or takes that back.
+    pub(crate) fn set_allowed(&mut self, resource: &str, program: u32, allowed: bool) {
+        let refusers = self.refusers.entry(program).or_default();
+        if allowed {
+            refusers.remove(resource);
+        } else {
+            refusers.insert(resource.to_owned());
+        }
+        if refusers.is_empty() {
+            self.refusers.remove(&program);
+        }
+    }
+
+    /// `resource` stopped: its rules go.
+    pub(crate) fn stopped(&mut self, resource: &str) {
+        self.refusers.retain(|_, refusers| {
+            refusers.remove(resource);
+            !refusers.is_empty()
+        });
     }
 
     /// Count a start refused for `why`.

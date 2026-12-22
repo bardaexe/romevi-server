@@ -4,7 +4,10 @@
 //! Where none of the game's street events starts: the zones, until the server restarts.
 use super::super::paint::{done, fail};
 use crate::{
-    app::{Hub, events::Added},
+    app::{
+        Hub,
+        events::{Added, OWNER},
+    },
     config::{Command, EventZone, MAX_EVENT_ZONES, Param, Runs, Table, When},
 };
 use romevi_script::ParamKind;
@@ -55,7 +58,7 @@ pub(super) fn add_zone(shared: &Hub, args: &[&str]) {
         Err(why) => return fail(&why),
     };
     let name = zone.name.clone();
-    match shared.add_event_zone(zone) {
+    match shared.add_event_zone(OWNER, zone) {
         Added::New => done(&format!(
             "zone {name} added (until the server restarts; put the line in server.cfg to keep it)"
         )),
@@ -68,7 +71,7 @@ pub(super) fn add_zone(shared: &Hub, args: &[&str]) {
 
 /// `remove_world_event_free_zone`.
 pub(super) fn remove_zone(shared: &Hub, name: &str) {
-    if shared.remove_event_zone(name) {
+    if shared.remove_event_zone(OWNER, name) {
         done(&format!("zone {name} removed"));
     } else {
         fail(&format!("there is no world event free zone {name}"));

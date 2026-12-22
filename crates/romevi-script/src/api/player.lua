@@ -1134,12 +1134,15 @@ Player:Hook('OnCarryEnded', { from = function(carrier, carried, reason)
     if one and other then return one, other, reason end
 end })
 
--- A balance of the player's account: `change = { account, old, new, cause }`, `account` 'cash'
--- or 'bank'.
+-- A balance of the player's account: `change = { account, old, new, cause, event }`, `account`
+-- 'cash' or 'bank', `event` the street event the cash is from (worldevent.lua).
 local function moneyChange(id, change)
     local player = api.Player(id)
     if not player or type(change) ~= 'table' then return end
-    return player, { account = change.account, old = change.old, new = change.new, cause = change.cause }
+    return player, {
+        account = change.account, old = change.old, new = change.new, cause = change.cause,
+        event = change.event and api.WorldEvent(change.event) or nil,
+    }
 end
 
 Player:Hook('OnMoneyChanged', { from = moneyChange })

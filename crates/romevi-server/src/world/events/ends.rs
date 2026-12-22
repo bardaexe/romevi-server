@@ -28,6 +28,8 @@ pub(crate) enum EndReason {
     HostLeft,
     /// It ran into a zone kept free of events.
     Zone,
+    /// A resource did not let it start.
+    Refused,
 }
 
 impl EndReason {
@@ -38,6 +40,7 @@ impl EndReason {
             Self::Cancelled => "cancelled",
             Self::HostLeft => "host-left",
             Self::Zone => "zone",
+            Self::Refused => "refused",
         }
     }
 }
@@ -46,9 +49,15 @@ impl Events {
     /// Event `id` is over at `now`: it, if it ran. Its host rests from now.
     pub(crate) fn end(&mut self, id: u32, now: Instant) -> Option<Running> {
         let running = self.running.remove(&id)?;
-        if let Some(host) = self.hosts.get_mut(&running.host) {
+        // One that never started costs its game no rest.
+        if let Some(host) = self
+            .hosts
+            .get_mut(&running.host)
+            .filter(|_| running.accepted)
+        {
             host.rested = Some(now);
         }
+        self.remember(id, &running, now);
         Some(running)
     }
 

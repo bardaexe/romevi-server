@@ -32,3 +32,4 @@ pub(super) mod streets;
 pub(super) mod vehicle;
 pub(super) mod voice;
 pub(super) mod wardrobe;
+pub(super) mod worldevent;

@@ -165,9 +165,9 @@ end)
 - Handlers run in the order they were registered, the resources in the order they started. Each
   runs until it ends or first waits, then the next one starts. An error in one is logged with the
   resource, the hook and the traceback, and the others still run.
-- **Hooks that ask.** Seven hooks are questions: `Vehicle.OnProposed`, `Vehicle.OnEntering`,
-  `Pickup.OnPickingUp`, `Streets.OnProposed`, `Player.OnMoneyChanging`, `Player.OnDamaged` and
-  `Player.OnConnecting` (3.1.4). A
+- **Hooks that ask.** Nine hooks are questions: `Vehicle.OnProposed`, `Vehicle.OnEntering`,
+  `Pickup.OnPickingUp`, `Streets.OnProposed`, `Player.OnMoneyChanging`, `Player.OnDamaged`,
+  `WorldEvent.OnStarting`, `WorldEvent.OnRewarding` (3.12.1) and `Player.OnConnecting` (3.1.4). A
   handler that returns `false`, or calls `Event.Cancel()`, refuses; any other result allows. One refusal is enough, and every handler still runs. The answer is what the
   handler returns before it first waits: a handler that waits first has allowed (the debug log
   says so).
@@ -1215,6 +1215,38 @@ The game's own traffic and pedestrians, which each player's game proposes to sha
 | Hook | Handler | When |
 | --- | --- | --- |
 | `Streets.OnProposed(fn)` | `fn(player, proposal)` | **Asks.** A player's game proposes a pedestrian or a car of the streets. `proposal = { model, kind, position }`, `kind` `'vehicle'` or `'ped'`. Return `false` to keep it out. Raised only while a resource has a handler. |
+
+### 3.12.1 `WorldEvent`
+
+One of the game's own street events. One player's game runs its script; the server keeps the event,
+its host, what it made and who takes part, so every method here stores, decides or reads on the
+server. No event is on yet.
+
+| Function | Returns | Meaning |
+| --- | --- | --- |
+| `WorldEvent.All()` | `WorldEvent[]` | Every running event. |
+| `WorldEvent.Get(id)` | `WorldEvent?` | The running event with this id. |
+| `WorldEvent.GetNames()` | `table[]` | Every event the server knows: `{ name, kind, available }`. |
+| `WorldEvent.SetAllowed(name, allowed?)` | `boolean` | The resource's rule for one event by the game's own name; gone when it stops. |
+| `WorldEvent.AddFreeZone(name, position, radius)` | `boolean` | A sphere where none starts and none may enter; the resource's own. |
+| `WorldEvent.RemoveFreeZone(name)` | `boolean` | Takes it back. |
+
+| Property or method | Returns | Meaning |
+| --- | --- | --- |
+| `event.Id`, `event.Name`, `event.Kind` | | Its id, the game's own name, what it is about. |
+| `event:GetHost()` | `Player?` | Whose game runs it. |
+| `event:GetBucket()`, `event:GetPosition()` | `Bucket?`, `Vector3?` | Where it runs. |
+| `event:GetEntities()`, `event:GetPlayers()` | `Entity[]`, `Player[]` | What it made, and who has taken part. |
+| `event:IsRunning()` | `boolean` | False once it is over. |
+| `event:Cancel()` | `boolean, reason?` | Ends it. `gone`. |
+
+| Hook | Handler | When |
+| --- | --- | --- |
+| `WorldEvent.OnStarting(fn)` | `fn(event, player)` | **Asks.** A player's game began it. |
+| `WorldEvent.OnStarted(fn)` | `fn(event)` | It runs. |
+| `WorldEvent.OnPlayerTookPart(fn)` | `fn(event, player, how)` | Once a player: `'near'`, `'hit'` or `'vehicle'`. |
+| `WorldEvent.OnRewarding(fn)` | `fn(event, player, reward)` | **Asks.** Cash from it, `{ amount, total }`, before `Player.OnMoneyChanging` (whose `change.event` names it). To pay another amount a handler refuses and pays itself: a hook that asks answers yes or no. |
+| `WorldEvent.OnEnded(fn)` | `fn(event, reason)` | `'finished'`, `'cancelled'`, `'host-left'`, `'refused'`, `'zone'`. |
 
 ### 3.13 `Server`
 

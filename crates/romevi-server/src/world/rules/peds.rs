@@ -195,6 +195,8 @@ impl<L> World<L> {
         let mut decisions = self.spectators_stopped(name);
         told(happenings, &mut decisions);
         self.system_rules_stopped(name, &mut decisions);
+        self.world_events.stopped(name);
+        self.event_zones.stopped(name);
         self.stop_carries_of(name, &mut decisions);
         decisions
     }

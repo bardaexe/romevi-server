@@ -16,7 +16,7 @@ use super::events_tests::{
 use crate::config::EventZone;
 use crate::world::decisions::Decisions;
 use crate::world::entities::{Origin, Refusal};
-use crate::world::events::{EndReason, LOOK_EVERY, of};
+use crate::world::events::{EndReason, LOOK_EVERY, OWNER, of};
 
 const PED_MODEL: u64 = 0xBEEF;
 const CAR_MODEL: u64 = 0xC0F_FEE;
@@ -349,14 +349,14 @@ fn an_entity_in_a_free_zone_ends_the_event() {
     };
     // One made there.
     let (mut stage, event) = Stage::hosting();
-    stage.world.event_zones.add(zone.clone());
+    stage.world.event_zones.add(OWNER, zone.clone());
     let (answer, told) = stage.share_told(event, &[ped(1, 70.0)], &[]);
     assert_eq!(answer.unwrap().accepted, []);
     assert_eq!(told_end(&told, 1).as_deref(), Some("zone"));
     // One that was there when the zone came.
     let (mut stage, event) = Stage::hosting();
     stage.share(event, &[ped(1, 70.0)]);
-    stage.world.event_zones.add(zone);
+    stage.world.event_zones.add(OWNER, zone);
     assert_eq!(told_end(&stage.round(), 1).as_deref(), Some("zone"));
 }
 

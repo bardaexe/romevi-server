@@ -109,7 +109,7 @@ def game_table(programs: list[tuple[int, str, str, str, str]]) -> str:
 
 def server_table(programs: list[tuple[int, str, str, str, str]]) -> str:
     events = [program for program in programs if program[4] == "event"]
-    lines = [f"pub(super) const PROGRAMS: [Program; {len(events)}] = [\n"]
+    lines = [f"pub(super) static PROGRAMS: [Program; {len(events)}] = [\n"]
     for value, name, kind, state, _ in events:
         digits = f"0x{value >> 16:04X}_{value & 0xFFFF:04X}"
         lines.append(f'    row({digits}, "{name}", Kind::{KINDS[kind]}, State::{state}),\n')

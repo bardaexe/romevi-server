@@ -65,6 +65,11 @@ Ped.OnDied(function(ped, death)
 end)
 ```
 
+The people and cars of one of the game's own [street events](world-events.md) belong to that event
+while it runs. When it ends they join the streets where they stand: from then on
+[`entity:IsFromStreets()`](ref:method/Entity:IsFromStreets) is true for them, and they go once
+nobody is near. `Streets.OnProposed` is not asked about them.
+
 ## Keeping a model out
 
 [`Streets.SetModelAllowed(model, allowed)`](ref:function/Streets.SetModelAllowed) keeps a model

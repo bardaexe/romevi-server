@@ -6,12 +6,15 @@
 use romevi_session::entity::EntityId;
 use romevi_session::order::{EventAnswer, EventEnd, EventEntities, Order};
 use romevi_session::packet::{Ambient, MAX_EVENT_PROPOSALS};
+use romevi_session::resource::Event;
 use romevi_session::{Error, PlayerId};
+use serde_json::{Value, json};
 
 use crate::world::decisions::Decisions;
 use crate::world::entities;
 use crate::world::events::{
-    Asker, EndReason, Kind, Kinds, Refusal, Rules, Shared, Start, claim, release, seat, settle,
+    Asker, EndReason, How, Kind, Kinds, LOOK_EVERY, Program, Refusal, Rules, Shared, Start,
+    attackers, beside, claim, release, seat, settle,
 };
 use crate::world::features::Features;
 use crate::world::roster::Requester;
@@ -39,52 +42,81 @@ impl<L> World<L> {
         self.world_events.supports(member.id, supported);
     }
 
-    /// `member`'s game started an event: taken or refused, and answered; the other games of
-    /// the bucket hear that its place is taken.
+    /// `member`'s game started an event: its place taken until the resources were asked
+    /// ([`event_settled`](Self::event_settled)), or refused and answered.
     pub(crate) fn event_started(
         &mut self,
         member: &Requester,
         start: Start,
         settings: &EventSettings,
         moment: Moment,
-    ) -> Result<Decisions, Error> {
+    ) -> (Option<EventAsked>, Decisions) {
         let asker = self
             .member_at(member.id, member.connection, moment.requires_spawn)
             .ok()
             .and_then(|_| self.event_asker(member.id, settings, moment));
-        let checked = match &asker {
+        let checked = match asker {
             None => Err(Refusal::NotHost),
             Some(asker) => {
                 let rules = (&settings.rules, &self.event_zones);
-                self.world_events.check(asker, start, rules, moment.now)
+                self.world_events
+                    .check(&asker, start, rules, moment.now)
+                    .map(|program| (asker, program))
             }
         };
-        let mut decisions = Decisions::default();
-        let mut answer = EventAnswer {
-            reference: start.reference,
-            event: None,
-            code: 0,
-        };
-        match (checked, asker) {
-            (Ok(program), Some(asker)) => {
+        match checked {
+            Ok((asker, program)) => {
                 let id = self.world_events.accept(&asker, start, program, moment.now);
-                info!(
-                    "world",
-                    "street event {id} ({}) runs in {}'s game",
-                    program.name,
-                    self.name(member.id)
-                );
-                answer.event = Some(id);
+                let asked = EventAsked {
+                    id,
+                    player: member.id,
+                };
+                (Some(asked), Decisions::default())
             }
-            (Err(why), _) => {
+            Err(why) => {
                 self.world_events.refuse(why);
-                answer.code = why as u32;
+                let mut decisions = Decisions::default();
+                answer(&mut decisions, member.id, start.reference, Err(why));
+                (None, decisions)
             }
-            (Ok(_), None) => {}
         }
-        decisions.order([member.id], &Order::EventAnswer(answer));
+    }
+
+    /// The resources were asked about event `id` (`allowed`: none refused it): it runs, or its
+    /// script is told to leave.
+    pub(crate) fn event_settled(
+        &mut self,
+        id: u32,
+        allowed: bool,
+        settings: &EventSettings,
+        moment: Moment,
+    ) -> Decisions {
+        let mut decisions = Decisions::default();
+        if !allowed {
+            if self.end_event(id, EndReason::Refused, moment, &mut decisions) {
+                self.world_events.refuse(Refusal::Resource);
+            }
+            return decisions;
+        }
+        if !self.world_events.allowed(id) {
+            return decisions;
+        }
+        if let Some(running) = self.world_events.get(id) {
+            info!(
+                "world",
+                "street event {id} ({}) runs in {}'s game",
+                running.program.name,
+                self.name(running.host)
+            );
+            answer(&mut decisions, running.host, running.reference, Ok(id));
+            tell(
+                &mut decisions,
+                STARTED,
+                vec![described(id, running.program)],
+            );
+        }
         decisions.extend(self.tell_events(settings, moment));
-        Ok(decisions)
+        decisions
     }
 
     /// `member`'s game says its event numbered `reference` is over.
@@ -119,13 +151,19 @@ impl<L> World<L> {
             running.program.name,
             reason.name()
         );
-        if reason != EndReason::Finished {
+        if !running.accepted {
+            // Its host has no id for it yet: it hears it is refused.
+            let refused = Err(Refusal::Resource);
+            answer(decisions, running.host, running.reference, refused);
+        } else if reason != EndReason::Finished {
             let end = EventEnd {
                 event: id,
                 reason: reason.name().into(),
             };
             decisions.order([running.host], &Order::EventEnd(end));
         }
+        let ended = vec![described(id, running.program), json!(reason.name())];
+        tell(decisions, ENDED, ended);
         told(release(&mut self.entities, id), decisions);
         true
     }
@@ -231,8 +269,62 @@ impl<L> World<L> {
         for (id, reason) in over {
             self.end_event(id, reason, moment, &mut decisions);
         }
+        self.take_parts(&askers, moment, &mut decisions);
         decisions.extend(self.tell_events(&settings, moment));
         decisions
+    }
+
+    /// Who came to take part in an event since the last round: near or in what is its own, or by
+    /// hurting its people.
+    fn take_parts(&mut self, askers: &[Asker], moment: Moment, decisions: &mut Decisions) {
+        let mut parts: Vec<(u32, PlayerId, How)> = Vec::new();
+        for asker in askers {
+            let beside = beside(&self.entities, asker);
+            parts.extend(
+                beside
+                    .into_iter()
+                    .map(|(event, how)| (event, asker.id, how)),
+            );
+        }
+        let since = moment.now.checked_sub(LOOK_EVERY * 2).unwrap_or(moment.now);
+        for (event, _) in self.world_events.running() {
+            let hitters = attackers(&self.entities, event, since);
+            parts.extend(hitters.into_iter().map(|player| (event, player, How::Hit)));
+        }
+        for (event, player, how) in parts {
+            self.takes_part(event, player, how, decisions);
+        }
+    }
+
+    /// `player` takes part in event `event`, by `how`: told to the resources the first time.
+    fn takes_part(&mut self, event: u32, player: PlayerId, how: How, decisions: &mut Decisions) {
+        if !self.world_events.take_part(event, player, how) {
+            return;
+        }
+        if let Some(running) = self.world_events.get(event) {
+            let args = vec![
+                described(event, running.program),
+                json!(player.get()),
+                json!(how.name()),
+            ];
+            tell(decisions, TOOK_PART, args);
+        }
+    }
+
+    /// Player `victim` was hurt by `attacker` (a player's or an entity's id): by one of an
+    /// event's own, they take part in it.
+    pub(crate) fn hurt_in_event(
+        &mut self,
+        victim: PlayerId,
+        attacker: Option<u64>,
+        decisions: &mut Decisions,
+    ) {
+        let event = attacker
+            .and_then(EntityId::new)
+            .and_then(|entity| self.entities.get(entity)?.event());
+        if let Some(event) = event {
+            self.takes_part(event, victim, How::Hit, decisions);
+        }
     }
 
     /// Tell each game that can host what changed for it.
@@ -277,6 +369,46 @@ impl<L> World<L> {
             kinds: kinds(&settings.features.with(&self.system_overrides(id))),
         })
     }
+}
+
+/// Told to the resources: an event began to run `[event]`, a player takes part
+/// `[event, player, how]`, an event is over `[event, reason]`; the event as `{id, name, kind}`.
+pub(crate) const STARTED: &str = "romevi:worldEventStarted";
+pub(crate) const TOOK_PART: &str = "romevi:worldEventTookPart";
+pub(crate) const ENDED: &str = "romevi:worldEventEnded";
+
+/// An event the resources are asked about (`WorldEvent.OnStarting`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct EventAsked {
+    pub(crate) id: u32,
+    /// Its host.
+    pub(crate) player: PlayerId,
+}
+
+/// The answer to the event `host`'s game numbered `reference`: its id, or why not.
+fn answer(
+    decisions: &mut Decisions,
+    host: PlayerId,
+    reference: u32,
+    outcome: Result<u32, Refusal>,
+) {
+    let answer = EventAnswer {
+        reference,
+        event: outcome.ok(),
+        code: outcome.err().map_or(0, |why| why as u32),
+    };
+    decisions.order([host], &Order::EventAnswer(answer));
+}
+
+fn tell(decisions: &mut Decisions, name: &str, args: Vec<Value>) {
+    if let Ok(event) = Event::new(name, args) {
+        decisions.resources.push((0, event));
+    }
+}
+
+/// Event `id` as resources hear of it.
+fn described(id: u32, program: &Program) -> Value {
+    json!({ "id": id, "name": program.name, "kind": program.kind.name() })
 }
 
 /// The kinds of event `features` has on.

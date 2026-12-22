@@ -1,0 +1,211 @@
+# Examples of the entries worldevent.api.toml describes, keyed by id: `ref:class/<Class>`,
+# `ref:function/<Class>.<Name>`, `ref:method/<Class>:<Name>`, `ref:property/<Class>.<Name>`,
+# `ref:hook/<Class>.<Name>`. Each is one table of a `title` and the `lua` of a server script,
+# written as the examples brief says (section 10 of the scripting API's spec).
+#
+# `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:class/WorldEvent"]]
+title = "Say in the console which street events begin and end"
+lua = '''
+WorldEvent.OnStarted(function(event)
+    print(event.Name, 'begins near', event:GetHost().Name)
+end)
+WorldEvent.OnEnded(function(event, reason)
+    print(event.Name, 'is over:', reason)
+end)
+'''
+
+[["ref:function/WorldEvent.Is"]]
+title = "Tell an event from anything else"
+lua = '''
+Command.Register('isevent', function(player)
+    local event = WorldEvent.All()[1]
+    print(WorldEvent.Is(event), WorldEvent.Is('carcrash'))
+end)
+'''
+
+[["ref:function/WorldEvent.All"]]
+title = "List the running events"
+lua = '''
+Command.Register('events', function(player)
+    for _, event in ipairs(WorldEvent.All()) do
+        print(event.Id, event.Name)
+    end
+end)
+'''
+
+[["ref:function/WorldEvent.Get"]]
+title = "Find a running event by its id"
+lua = '''
+Command.Register('event', function(player, args)
+    local event = WorldEvent.Get(math.tointeger(tonumber(args[1])) or 0)
+    print(event and event.Name or 'no such event runs')
+end)
+'''
+
+[["ref:function/WorldEvent.GetNames"]]
+title = "List the events that may run here"
+lua = '''
+Command.Register('eventnames', function(player)
+    for _, known in ipairs(WorldEvent.GetNames()) do
+        if known.available then print(known.kind, known.name) end
+    end
+end)
+'''
+
+[["ref:function/WorldEvent.SetAllowed"]]
+title = "Keep one event off this server"
+lua = '''
+WorldEvent.SetAllowed('vehiclehitsquad', false)
+'''
+
+[["ref:function/WorldEvent.AddFreeZone"]]
+title = "No street events around the spawn"
+lua = '''
+WorldEvent.AddFreeZone('spawn', Vector3(250.0, -1200.0, 8.0), 150.0)
+'''
+
+[["ref:function/WorldEvent.RemoveFreeZone"]]
+title = "Free the arena of events only during a match"
+lua = '''
+Command.Register('matchstart', function(player)
+    WorldEvent.AddFreeZone('arena', Vector3(-990.0, -2700.0, 20.0), 200.0)
+end)
+Command.Register('matchend', function(player)
+    print('Zone removed:', WorldEvent.RemoveFreeZone('arena'))
+end)
+'''
+
+[["ref:property/WorldEvent.Id"]]
+title = "Print the number of an event that begins"
+lua = '''
+WorldEvent.OnStarted(function(event)
+    print('Event number', event.Id)
+end)
+'''
+
+[["ref:property/WorldEvent.Name"]]
+title = "Print the name of an event that begins"
+lua = '''
+WorldEvent.OnStarted(function(event)
+    print('The game calls it', event.Name)
+end)
+'''
+
+[["ref:property/WorldEvent.Kind"]]
+title = "Say when a crime happens"
+lua = '''
+WorldEvent.OnStarted(function(event)
+    if event.Kind == 'crimes' then print('A crime:', event.Name) end
+end)
+'''
+
+[["ref:method/WorldEvent:GetHost"]]
+title = "Print whose game runs an event"
+lua = '''
+WorldEvent.OnStarted(function(event)
+    print(event:GetHost().Name, 'hosts', event.Name)
+end)
+'''
+
+[["ref:method/WorldEvent:GetBucket"]]
+title = "Print the routing bucket of an event"
+lua = '''
+WorldEvent.OnStarted(function(event)
+    print(event.Name, 'runs in bucket', event:GetBucket().Id)
+end)
+'''
+
+[["ref:method/WorldEvent:GetPosition"]]
+title = "Print where an event begins"
+lua = '''
+WorldEvent.OnStarted(function(event)
+    print(event.Name, 'at', event:GetPosition())
+end)
+'''
+
+[["ref:method/WorldEvent:GetEntities"]]
+title = "Count what an event made"
+lua = '''
+Command.Register('eventsize', function(player)
+    for _, event in ipairs(WorldEvent.All()) do
+        print(event.Name, #event:GetEntities())
+    end
+end)
+'''
+
+[["ref:method/WorldEvent:GetPlayers"]]
+title = "Pay everyone who took part when an event is over"
+lua = '''
+local helpers = {}
+WorldEvent.OnPlayerTookPart(function(event, player)
+    helpers[event.Id] = event:GetPlayers()
+end)
+WorldEvent.OnEnded(function(event, reason)
+    for _, player in ipairs(helpers[event.Id] or {}) do
+        if reason == 'finished' then player:AddCash(100) end
+    end
+    helpers[event.Id] = nil
+end)
+'''
+
+[["ref:method/WorldEvent:IsRunning"]]
+title = "Look whether an event still runs after a minute"
+lua = '''
+WorldEvent.OnStarted(function(event)
+    Thread.Wait(60000)
+    print(event.Name, event:IsRunning() and 'still runs' or 'is over')
+end)
+'''
+
+[["ref:method/WorldEvent:Cancel"]]
+title = "End every street event with a command"
+lua = '''
+Command.Register('endevents', function(player)
+    for _, event in ipairs(WorldEvent.All()) do event:Cancel() end
+end, { restricted = true })
+'''
+
+[["ref:hook/WorldEvent.OnStarting"]]
+title = "No events for a player in a car"
+lua = '''
+WorldEvent.OnStarting(function(event, player)
+    if player:GetVehicle() then return false end
+end)
+'''
+
+[["ref:hook/WorldEvent.OnStarted"]]
+title = "Tell everyone in the game that an event began"
+lua = '''
+WorldEvent.OnStarted(function(event)
+    for _, player in ipairs(Player.All()) do
+        player:Notify('Something is going on in the city.')
+    end
+end)
+'''
+
+[["ref:hook/WorldEvent.OnPlayerTookPart"]]
+title = "Say how a player came into an event"
+lua = '''
+WorldEvent.OnPlayerTookPart(function(event, player, how)
+    print(player.Name, 'is in', event.Name, 'by', how)
+end)
+'''
+
+[["ref:hook/WorldEvent.OnRewarding"]]
+title = "Events pay half"
+lua = '''
+WorldEvent.OnRewarding(function(event, player, reward)
+    player:AddCash(reward.amount // 2)
+    return false
+end)
+'''
+
+[["ref:hook/WorldEvent.OnEnded"]]
+title = "Print why an event ended"
+lua = '''
+WorldEvent.OnEnded(function(event, reason)
+    print(event.Name, 'ended:', reason)
+end)
+'''

@@ -15,6 +15,17 @@ pub(crate) enum Kind {
 }
 
 impl Kind {
+    /// Its name, for resources.
+    pub(crate) const fn name(self) -> &'static str {
+        match self {
+            Kind::Crimes => "crimes",
+            Kind::Encounters => "encounters",
+            Kind::Police => "police",
+            Kind::Robberies => "robberies",
+            Kind::Activities => "activities",
+        }
+    }
+
     /// The owner's setting that switches it.
     pub(crate) const fn setting(self) -> &'static str {
         match self {
@@ -51,6 +62,11 @@ pub(crate) struct Program {
 }
 
 impl Program {
+    /// Whether it was tried on a server and may run in any game.
+    pub(crate) fn available(&self) -> bool {
+        self.state == State::On
+    }
+
     /// Whether a game may run it: the game itself starts one on trial only for development.
     pub(crate) fn may_run(&self) -> bool {
         self.state != State::Held
@@ -65,6 +81,16 @@ pub(super) const fn row(hash: u32, name: &'static str, kind: Kind, state: State)
         kind,
         state,
     }
+}
+
+/// Every event the server knows.
+pub(crate) fn every() -> &'static [Program] {
+    &PROGRAMS
+}
+
+/// The event of the game's own name `name`, if the server knows it.
+pub(crate) fn by_name(name: &str) -> Option<&'static Program> {
+    PROGRAMS.iter().find(|program| program.name == name)
 }
 
 /// The event `hash`, if the server knows it.

@@ -7,7 +7,7 @@
 use super::{Host, WorldAction};
 use crate::identity::moderation;
 use crate::resources::{
-    api::{player, voice},
+    api::{player, voice, worldevent},
     entry,
 };
 use romevi_script::ScriptPlayer;
@@ -367,7 +367,17 @@ impl Host {
         let Ok(new) = proposal.change.apply(old) else {
             return true;
         };
-        player::money_asked(&mut self.runtime, proposal.player, old, new, proposal.cause)
+        let gained = proposal
+            .event
+            .and_then(|gained| Some((shared.event_named(gained.event)?, gained.total)));
+        if let (Some((event, total)), crate::world::money::Change::Add(_, amount)) =
+            (&gained, proposal.change)
+            && !worldevent::rewarding(&mut self.runtime, event, proposal.player, (amount, *total))
+        {
+            return false;
+        }
+        let event = gained.map(|(event, _)| event);
+        player::money_asked(&mut self.runtime, proposal, (old, new), event.as_ref())
     }
 
     /// The answer to a command: the console logs it; resources show a player theirs

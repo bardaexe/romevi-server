@@ -6,16 +6,62 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use romevi_session::Error;
 use romevi_session::packet::EventReport;
+use romevi_session::{Error, PlayerId};
 
 use crate::app::{Hub, Requester};
 use crate::config::EventZone;
-pub(crate) use crate::world::events::Added;
+use crate::world::decisions::Decisions;
+pub(crate) use crate::world::events::{Added, OWNER};
 use crate::world::events::{
-    DEFAULT_COOLDOWN, DEFAULT_ENTITIES, DEFAULT_LIMIT, DEFAULT_SPACING, Rules, Start,
+    DEFAULT_COOLDOWN, DEFAULT_ENTITIES, DEFAULT_LIMIT, DEFAULT_REWARD_LIMIT, DEFAULT_SPACING,
+    EndReason, Program, Reward, Rules, Start, by_name, every, of,
 };
-use crate::world::rules::events::EventSettings;
+use crate::world::rules::events::{EventAsked, EventSettings};
+
+/// An event as resources name it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Named {
+    pub(crate) id: u32,
+    pub(crate) name: &'static str,
+    pub(crate) kind: &'static str,
+}
+
+impl Named {
+    fn new(id: u32, program: &'static Program) -> Self {
+        Self {
+            id,
+            name: program.name,
+            kind: program.kind.name(),
+        }
+    }
+}
+
+/// What resources read of an event that runs.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct EventView {
+    pub(crate) host: u64,
+    pub(crate) bucket: u32,
+    /// The middle of its entities; where its host stood until it has any.
+    pub(crate) position: [f32; 3],
+    pub(crate) entities: Vec<u32>,
+    pub(crate) players: Vec<u64>,
+}
+
+/// Every event the server knows: its name, its kind, and whether it may run.
+pub(crate) fn names() -> Vec<(&'static str, &'static str, bool)> {
+    every()
+        .iter()
+        .map(|program| (program.name, program.kind.name(), program.available()))
+        .collect()
+}
+
+/// The middle of the places of `own`; none when there are none.
+fn middle(own: &[(u32, [f32; 3])]) -> Option<[f32; 3]> {
+    let count = own.len() as f32;
+    let along = |axis: usize| own.iter().map(|(_, at)| at[axis]).sum::<f32>() / count;
+    (!own.is_empty()).then(|| std::array::from_fn(along))
+}
 
 impl Hub {
     /// The owner's settings for the street events.
@@ -63,7 +109,13 @@ impl Hub {
                     entry: *entry,
                 };
                 let settings = self.event_settings();
-                self.decide(|world| world.event_started(member, start, &settings, moment))
+                let (asked, decisions) =
+                    self.world(|world| world.event_started(member, start, &settings, moment));
+                self.dispatch(decisions);
+                if let Some(asked) = asked {
+                    self.ask_event(asked);
+                }
+                Ok(())
             }
             EventReport::Ended { reference } => {
                 self.decide(|world| world.event_ended(member, *reference, moment))
@@ -83,14 +135,115 @@ impl Hub {
         }
     }
 
-    /// Keep the part of the map `zone` free of the game's street events; what that did.
-    pub(crate) fn add_event_zone(&self, zone: EventZone) -> Added {
-        self.world(|world| world.event_zones.add(zone))
+    /// The resources are asked whether an event may start (`WorldEvent.OnStarting`); without any
+    /// it starts at once, and with their queue full it does not.
+    fn ask_event(&self, asked: EventAsked) {
+        match self.resources.get() {
+            Some(service) => {
+                if !service.event(asked) {
+                    self.settle_event(asked.id, false);
+                }
+            }
+            None => self.settle_event(asked.id, true),
+        }
     }
 
-    /// Take the zone `name` back; whether there was one.
-    pub(crate) fn remove_event_zone(&self, name: &str) -> bool {
-        self.world(|world| world.event_zones.remove(name))
+    /// The resources answered: event `id` runs, or its game is told to end it.
+    pub(crate) fn settle_event(&self, id: u32, allowed: bool) {
+        let (settings, moment) = (self.event_settings(), self.moment());
+        let decisions = self.world(|world| world.event_settled(id, allowed, &settings, moment));
+        self.dispatch(decisions);
+    }
+
+    /// The event cash `player` gains now is from, if they take part in one, with what
+    /// `world_event_reward_limit` leaves of it.
+    pub(crate) fn event_reward(&self, player: PlayerId) -> Option<Reward> {
+        let limit = self
+            .convars
+            .read()
+            .ok()
+            .and_then(|convars| {
+                let limit = convars.get("world_event_reward_limit")?;
+                limit.trim().parse::<u64>().ok()
+            })
+            .unwrap_or(DEFAULT_REWARD_LIMIT);
+        let limit = i64::try_from(limit).unwrap_or(i64::MAX);
+        let now = self.moment().now;
+        self.world(|world| world.world_events.reward(player, limit, now))
+    }
+
+    /// `player` gained `amount` from event `id`.
+    pub(crate) fn event_paid(&self, id: u32, player: PlayerId, amount: i64) {
+        self.world(|world| world.world_events.paid(id, player, amount));
+    }
+
+    /// The events that run, by id.
+    pub(crate) fn running_events(&self) -> Vec<Named> {
+        self.world(|world| {
+            let running = world.world_events.running();
+            running
+                .map(|(id, running)| Named::new(id, running.program))
+                .collect()
+        })
+    }
+
+    /// Event `id` by name: one that runs, waits for the resources or was over lately.
+    pub(crate) fn event_named(&self, id: u32) -> Option<Named> {
+        let program = self.world(|world| world.world_events.program_of(id))?;
+        Some(Named::new(id, program))
+    }
+
+    /// Event `id` as it is now, while it runs.
+    pub(crate) fn event_view(&self, id: u32) -> Option<EventView> {
+        self.world(|world| {
+            let running = world.world_events.get(id)?;
+            let own: Vec<(u32, [f32; 3])> = of(&world.entities, id)
+                .map(|entity| (entity.id.get(), entity.position()))
+                .collect();
+            Some(EventView {
+                host: running.host.get(),
+                bucket: running.bucket,
+                position: middle(&own).unwrap_or(running.at),
+                entities: own.iter().map(|(entity, _)| *entity).collect(),
+                players: running.parts.keys().map(|player| player.get()).collect(),
+            })
+        })
+    }
+
+    /// End event `id`; whether it ran.
+    pub(crate) fn cancel_event(&self, id: u32) -> bool {
+        let moment = self.moment();
+        let mut decisions = Decisions::default();
+        let ran = self.world(|world| {
+            world.world_events.get(id).is_some()
+                && world.end_event(id, EndReason::Cancelled, moment, &mut decisions)
+        });
+        self.dispatch(decisions);
+        ran
+    }
+
+    /// `resource` keeps the event `name` from starting, or takes that back; whether there is one.
+    pub(crate) fn allow_event(&self, resource: &str, name: &str, allowed: bool) -> bool {
+        let Some(program) = by_name(name) else {
+            return false;
+        };
+        self.world(|world| {
+            world
+                .world_events
+                .set_allowed(resource, program.hash, allowed);
+        });
+        true
+    }
+
+    /// Keep the part of the map `zone`, `whose` own, free of the game's street events; what that
+    /// did.
+    pub(crate) fn add_event_zone(&self, whose: &str, zone: EventZone) -> Added {
+        self.world(|world| world.event_zones.add(whose, zone))
+    }
+
+    /// Take `whose` zone `name` back; whether there was one.
+    pub(crate) fn remove_event_zone(&self, whose: &str, name: &str) -> bool {
+        self.world(|world| world.event_zones.remove(whose, name))
     }
 
     /// The street events for `status`: how many run in each bucket and whose games host them,

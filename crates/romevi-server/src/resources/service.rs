@@ -47,6 +47,8 @@ pub(super) enum Request {
     Money(crate::world::money::Proposal),
     /// Damage to players the referee took, before it is dealt.
     Harms(Vec<crate::world::decisions::Harm>),
+    /// A street event a player's game began.
+    Event(crate::world::rules::events::EventAsked),
     /// A player connecting, by arrival number: `Player.OnConnecting`.
     Arrive(u64),
     /// A console line.
@@ -188,6 +190,12 @@ impl Service {
                 | mpsc::TrySendError::Disconnected(Request::Money(proposal)) => proposal,
                 _ => unreachable!("the request sent is handed back"),
             })
+    }
+
+    /// Ask the resources whether a street event may start (`WorldEvent.OnStarting`); it is settled
+    /// once they answered. False when their queue is full.
+    pub(crate) fn event(&self, asked: crate::world::rules::events::EventAsked) -> bool {
+        self.requests.try_send(Request::Event(asked)).is_ok()
     }
 
     /// Ask the resources about damage to players (`Player.OnDamaged`); what they allow is dealt

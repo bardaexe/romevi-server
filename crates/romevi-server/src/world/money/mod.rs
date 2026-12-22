@@ -62,6 +62,17 @@ pub(crate) struct Proposal {
     pub account: String,
     pub change: Change,
     pub cause: Cause,
+    /// The street event the cash is from.
+    pub event: Option<Gained>,
+}
+
+/// Cash from one of the game's street events (`crate::world::events`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Gained {
+    /// The event's id.
+    pub event: u32,
+    /// What the player gained from it before, in dollars.
+    pub total: i64,
 }
 
 /// `$1,234,567`.

@@ -61,6 +61,7 @@ impl<L: Sight> World<L> {
             armour: Some(dealt.armour),
         });
         decisions.order(watchers, &order);
+        self.hurt_in_event(harm.victim, harm.attacker, &mut decisions);
         if dealt.killed {
             fights::died(
                 &mut decisions,

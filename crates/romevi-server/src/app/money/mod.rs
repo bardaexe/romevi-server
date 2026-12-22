@@ -15,9 +15,11 @@ mod tests;
 pub(crate) use command::command;
 pub(crate) use store::Store;
 
+use romevi_session::PlayerId;
+
 use crate::app::Hub;
 use crate::world::money::{
-    Balances, Cause, Change, Proposal, Refusal, Settings, account_key, dollars,
+    Balances, Cause, Change, Gained, Proposal, Purse, Refusal, Settings, account_key, dollars,
 };
 
 impl Hub {
@@ -74,6 +76,9 @@ impl Hub {
             let _ = self.settle_money(proposal, true);
             return;
         }
+        let Some(proposal) = self.of_event(proposal) else {
+            return;
+        };
         match self.resources.get() {
             Some(service) => {
                 if let Err(proposal) = service.money(proposal) {
@@ -88,6 +93,29 @@ impl Hub {
                 let _ = self.settle_money(proposal, false);
             }
         }
+    }
+
+    /// Cash the game handed out to a player who takes part in one of its street events is that
+    /// event's: cut to what the owner's limit leaves of it. None when nothing is left, and the
+    /// change is refused.
+    fn of_event(&self, mut proposal: Proposal) -> Option<Proposal> {
+        let (Cause::Gain, Change::Add(Purse::Cash, amount)) = (proposal.cause, proposal.change)
+        else {
+            return Some(proposal);
+        };
+        let Some(reward) = self.event_reward(PlayerId::new(proposal.player)) else {
+            return Some(proposal);
+        };
+        if reward.left == 0 {
+            let _ = self.settle_money(proposal, true);
+            return None;
+        }
+        proposal.change = Change::Add(Purse::Cash, amount.min(reward.left));
+        proposal.event = Some(Gained {
+            event: reward.event,
+            total: reward.total,
+        });
+        Some(proposal)
     }
 
     /// The resources answered `proposal` (`refused` when one did): make it, or keep the server's
@@ -109,6 +137,11 @@ impl Hub {
                 proposal.cause,
             )
         };
+        if let (Ok(_), Some(gained), Change::Add(_, amount)) =
+            (&made, proposal.event, proposal.change)
+        {
+            self.event_paid(gained.event, PlayerId::new(proposal.player), amount);
+        }
         if let Err(why) = made {
             debug!(
                 "money",
