@@ -154,6 +154,7 @@ impl Host {
             | ToServer::Dirt { .. }
             | ToServer::Condition { .. }
             | ToServer::Plate { .. }
+            | ToServer::FilledUp { .. }
             | ToServer::Sit { .. }
             | ToServer::TaskEnded { .. }
             | ToServer::RideSeat { .. }

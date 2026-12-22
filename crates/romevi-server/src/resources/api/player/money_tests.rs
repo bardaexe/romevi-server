@@ -558,6 +558,7 @@ fn a_handler_that_returns_true_agrees_and_silence_does_not() {
             account: "acc1".into(),
             change: Change::Add(Purse::Cash, amount),
             cause: Cause::Gain,
+            fill_up: None,
         };
         let answer = host.money_asked(&proposal);
         (answer.refused, answer.agreed)

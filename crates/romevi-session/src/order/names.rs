@@ -130,7 +130,7 @@ pub const MAP_OBJECTS: &str = "mapObjects";
 pub const VOICE_EFFECTS: &str = "voiceEffects";
 
 /// Every order's name, in the order of [`Order`]'s variants.
-pub const NAMES: [&str; 55] = [
+pub const NAMES: [&str; 56] = [
     WORLD,
     FEATURES,
     SPAWN,
