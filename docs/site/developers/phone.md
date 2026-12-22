@@ -120,11 +120,43 @@ in: the tile gets a dot, and the player opens Contacts to answer.
 and [`Phone.OnStateChanged`](ref:hook/Phone.OnStateChanged) hear the changes. Other players see a
 phone in the player's hand when they are on foot.
 
+## Which phone the player holds
+
+The game has five phones and gives the player one of them, often another each time it comes out.
+[`phone:SetModel(model)`](ref:method/PlayerPhone:SetModel) keeps one for the player: their game
+always gives them that phone, and every other player sees the same one in their hand.
+[`Phone.GetModels()`](ref:function/Phone.GetModels) lists the five by their model keys (in this
+order they look blue-grey, black with a home button, all screen with a camera hole, black and
+silver, and long and thin); a key that is not one of them raises. `nil` lets the game pick again.
+
+```lua
+local SILVER = Phone.GetModels()[4]
+
+Player.OnSpawned(function(player)
+    player.Phone:SetModel(SILVER)
+end)
+```
+
+The server keeps the phone while the player is here, and gives it to every game, those that join
+later too. [`phone:GetModel()`](ref:method/PlayerPhone:GetModel) says which one it keeps. When the
+resource that set it stops, the player's phone goes back to the game's pick; a resource that sets
+another replaces it.
+
+## A page on the phone's screen
+
+A resource can show one of its pages on the phone's own screen in place of the game's: an
+in-game function makes a page in the world of 512 by 1024 pixels and puts it on the phone with
+`dui:SetOnPhone(true)`. While it is there, the phone under it opens none of its apps, and the
+in-game function passes the phone's keys on to the page. The page can keep one stock app ready
+under it, such as the camera, that the player's next Enter opens once the page lets it
+(`dui:SetPhoneApp`, `dui:OpenPhoneApp`). The section "On the phone's screen" of
+[Pages in the world](world-pages.md) shows how.
+
 ## When the phone cannot
 
 [`phone:CanAddApps()`](ref:method/PlayerPhone:CanAddApps) says whether a player's phone takes a
 resource's apps: `false, 'off'` while the `phone` game system is off for them (see
-[Game systems per player](game-systems.md)), `false, 'unsupported'` when their game's build does
+[Game systems per player and bucket](game-systems.md)), `false, 'unsupported'` when their game's build does
 not have what the phone needs. Then the phone is the game's own, and the methods answer the same
 words. What a resource asked for stays, and shows again when the phone is on.
 

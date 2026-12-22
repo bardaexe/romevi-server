@@ -6,7 +6,8 @@
 //! jumps to). Each is held to the array's real size, read from the game's own code as in
 //! [`super::indexes`]. The evidence per family is in `docs/design/NATIVES-TRACED.md`, batch 42
 //! (the content location groups and the atmosphere parameter: batch 44, found once the scan also
-//! followed conditional jumps out of a function).
+//! followed conditional jumps out of a function; the rotation orders: batch 56, found by the
+//! table's other users once the attach native's was read).
 
 use super::Limit;
 use super::indexes::index;
@@ -115,6 +116,14 @@ const COMPONENTS: f64 = 4.0;
 const COMPONENT: &str = "the parameter is a vector of four floats, and the game writes the one \
                          given into a copy on its own stack without checking it";
 
+/// Rotation orders: the game turns a rotation into a quaternion with the sign masks of the
+/// order's 32-byte entry in the table at `+0x66FDDB0`, six entries followed by code addresses
+/// (`movsxd`, `shl 5` and no compare: `+0x3C36ACB`, `+0x58C46EE`, `+0x4C20979`). The game's
+/// scripts pass 2, or 0.
+const ROTATION_ORDERS: f64 = 6.0;
+const ROTATION_ORDER: &str = "there are six rotation orders, and the game reads the one given \
+                              from its table without checking it";
+
 /// Every limit of this file: `(native, parameter, count)` through [`index`].
 pub const ARRAY_LIMITS: &[Limit] = &[
     index("_ENABLE_FLOOR_OF_ELEVATOR", 1, WORD_BITS, FLOOR),
@@ -189,4 +198,17 @@ pub const ARRAY_LIMITS: &[Limit] = &[
         CONTENT,
     ),
     index("_SET_ATMOSPHERE_TIMECYCLE_PARAM", 1, COMPONENTS, COMPONENT),
+    index(
+        "ATTACH_ENTITY_TO_ENTITY",
+        9,
+        ROTATION_ORDERS,
+        ROTATION_ORDER,
+    ),
+    index(
+        "_ATTACH_VOLUME_TO_ENTITY",
+        4,
+        ROTATION_ORDERS,
+        ROTATION_ORDER,
+    ),
+    index("CREATE_PICKUP_ROTATE", 5, ROTATION_ORDERS, ROTATION_ORDER),
 ];

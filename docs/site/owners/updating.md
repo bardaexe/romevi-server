@@ -138,10 +138,30 @@ nothing.
 
 ## What changed in this build
 
-This build speaks **protocol 26**. Resources can run the main world's weather and time when you
+This build speaks **protocol 29**. A vehicle's number plate, its dirt and a locked engine are now
+the same in every player's game, and resources can set them (for keys, car washes and their own
+plates). What the game keeps locked until its story is played, such as weapons, vehicle parts,
+clothes and hairstyles, is open to everyone on your server, with
+[a setting for each kind](unlocks.md). Players need a game build of protocol 29 to join; the
+launcher brings it.
+
+Protocol 28, the build before, lets resources dress the peds they make in skins that every
+player sees, turn a ped to face a way, and have one go along with a player, on foot and in their
+vehicle. They can also make a player invincible or hold them in place, kept by the server.
+
+Protocol 27, an earlier build, has the server keep more of what every game shows: a player's
+armour, their character's attribute ranks, who carries whom, spectators, who sits where, the phone
+each player holds, emergency vehicles, and the game's own map parts and scenery objects that
+resources show or hide. A player's game shows the server's cash and bank as its own money, and
+resources can ask for a photo of a player's game while that player shares screenshots with your
+server. Resources can hold players while they join (a check, a queue) and refuse them with their
+own words; a kick shows the player its reason. There are new switches in `server.cfg`: the game's
+rentals, trunk loot, personal vehicles, its prompts for player actions, the Wasted screen and a
+combat roll (see [Game systems](server-cfg.md#game-systems)).
+
+Protocol 26, an earlier build, lets resources run the main world's weather and time when you
 allow it: [`set resources_set_weather_time on`](server-cfg.md#world). It is off by default, so
-the main world keeps the server's clock and `world_weather` until you turn it on. Players need a
-game build of protocol 26 to join; the launcher brings it.
+the main world keeps the server's clock and `world_weather` until you turn it on.
 
 Protocol 21, an earlier build, adds blips' own names and colours on the map, and players
 passing through each other where a resource says so. Protocol 20, the build before, adds the game
@@ -180,8 +200,8 @@ not held up behind a lost packet; and resources can give players voice ranges an
 ([Voice](../developers/voice.md)). `set voice_radius` works as before and is the range of every
 player a resource gave none.
 
-Players need a game build made for protocol 21: a game of
-protocol 20 cannot join this server, and a protocol 21 game cannot join an older server. See
+Players need a game build made for protocol 29: a game of an
+older protocol cannot join this server, and a protocol 29 game cannot join an older server. See
 [Which games can join which servers](#which-games-can-join-which-servers).
 
 New for testing: a **development server** (`set development_mode on`) that runs on your own PC
@@ -199,7 +219,7 @@ Your files keep working:
   `set master_directory`, `sv_description` and the others): see
   [Lines that are gone](server-cfg.md#lines-that-are-gone).
 - Resources need no change: their Lua and their `manifest.lua` work as they are. Their
-  authors find the details in [Moving to protocol 21](../developers/migrating.md).
+  authors find the details in [Moving to protocol 29](../developers/migrating.md).
 - No database needs a reset.
 
 What changed for you is on the console. `server.cfg` and the console now share one list of
@@ -230,7 +250,7 @@ What follows from that:
 
 ## This version listens on one UDP port
 
-Servers of this version speak protocol 21: everything (players' games, their launchers, voice
+Servers since protocol 21 speak over one port: everything (players' games, their launchers, voice
 and the portal's check) goes over one **UDP** port. Nothing listens on TCP any more. When you
 update a server from an earlier version:
 
@@ -267,7 +287,7 @@ Before you update a server that runs resources you did not write, ask their auth
 versions written for this API. Keep the old server build and its `resources` folder until
 they are ready.
 
-This version's session protocol is 21 (see below): players need this version's game client
+This version's session protocol is 28 (see below): players need this version's game client
 to join, and a server of this version does not talk to older clients, nor this version's
 clients to older servers.
 
@@ -286,9 +306,9 @@ when it goes from Dev to Release.
 ## Which games can join which servers
 
 A game and a server talk only when both speak the same **protocol**: the version of the
-conversation between them. This server build speaks protocol 26, so it needs a game build of
-protocol 26 as well: protocol 25 games cannot join it, nor can this build's games join a protocol
-25 server. A game of another protocol, older or newer, is refused when it joins, and the player
+conversation between them. This server build speaks protocol 29, so it needs a game build of
+protocol 29 as well: protocol 28 games cannot join it, nor can this build's games join a protocol
+28 server. A game of another protocol, older or newer, is refused when it joins, and the player
 is told the protocol does not match.
 
 In practice:

@@ -101,6 +101,73 @@ Nui.onMessage((data) => {
 
 The package's example resources include this one as `world-clock`.
 
+## On the phone's screen
+
+A DUI can also be shown on the game phone's own screen, in place of the game's screen, on every
+phone. [`dui:SetOnPhone(true)`](ref:method/Dui:SetOnPhone) puts it there from the next time the
+player takes the phone out; `false`, `dui:Delete()` or the end of the run gives the screen back
+from the next time after that.
+
+- The DUI is 512 by 1024 pixels: the phone's screen is twice as tall as it is wide, and the page
+  fills it. Another size raises.
+- One DUI is on the phone at a time. Another of the same resource replaces it; another
+  resource's raises until the screen is free again.
+- While the page is on the screen, the phone under it opens none of its apps (the player cannot
+  see them): the resource's in-game function decides what the phone's keys do, and passes them
+  on to the page.
+
+```lua
+local PhoneScreen = InGameFunction(function()
+    local screen = Dui.Create('ui/phone.html', { width = 512, height = 1024 })
+    screen:SetOnPhone(true)
+    while true do
+        for _, key in ipairs({ 'UP', 'DOWN', 'LEFT', 'RIGHT', 'RETURN', 'BACK' }) do
+            if Key.WasPressed(key) then
+                screen:Send({ key = key })
+            end
+        end
+        Thread.Wait(0)
+    end
+end)
+
+PhoneScreen:RunForAll()
+```
+
+The page hears each key in its `Nui.onMessage` handler. The page on the phone's screen is new
+and still needs checking in the game.
+
+### A stock app under the page
+
+The page can keep one of the phone's stock apps ready under it, such as the game's camera, for
+a camera app that shows its own buttons:
+
+- [`dui:SetPhoneApp('camera')`](ref:method/Dui:SetPhoneApp) keeps that app selected on the
+  hidden home screen. It still does not open on its own.
+- [`dui:OpenPhoneApp()`](ref:method/Dui:OpenPhoneApp) lets the player's next Enter open it. While
+  it is open the phone works as usual; when it goes back to its home screen, or the phone is put
+  away, the phone is held under the page again, and the next opening needs `dui:OpenPhoneApp`
+  again.
+- Both need the DUI on the phone's screen; the kept app goes when the DUI leaves it. The server
+  hears the app open as `Phone.OnAppOpened` with its word (`'camera'`).
+
+```lua
+local CameraApp = InGameFunction(function()
+    local screen = Dui.Create('ui/camera.html', { width = 512, height = 1024 })
+    screen:SetOnPhone(true)
+    screen:SetPhoneApp('camera')
+    while true do
+        if Key.WasPressed('E') then
+            screen:OpenPhoneApp()
+        end
+        Thread.Wait(0)
+    end
+end)
+
+CameraApp:RunForAll()
+```
+
+The stock app under the page is new and still needs checking in the game.
+
 ## The page side
 
 A page drawn into the world has the same `Nui` object as the page over the screen
@@ -114,6 +181,45 @@ Messages wait for the page, as they do for the page over the screen: what `dui:S
 before the page listens reaches it once it does. `Nui.call` from a page in the world goes to the
 resource's callbacks, as the page over the screen's calls do. A page in the world cannot be
 clicked or typed into yet.
+
+## Text over a place or a player
+
+A sign or a fixed label is a page on a surface, as above. Text that must face the camera and
+keep its size at any distance (a name over a player, a label over a door) is drawn by the
+resource's page over the screen instead: an in-game function finds where each place is on the
+screen every frame and sends the screen places to the page, which puts its labels there.
+
+- `GRAPHICS.GET_SCREEN_COORD_FROM_WORLD_COORD(position, Native.Out('float'), Native.Out('float'))`
+  gives whether the place is on the screen, then its `x` and `y`, each from 0 to 1.
+- For an entity, `ENTITY.IS_ENTITY_ON_SCREEN(entity)` and `ENTITY.IS_ENTITY_OCCLUDED(entity)` say
+  whether it is in view and whether something hides it, and `ENTITY.GET_ENTITY_COORDS(entity,
+  true)` where it is. A `Player` given as the function's argument arrives as their ped.
+
+```lua
+Labels = InGameFunction(function(targets)
+    -- How far above a player's feet the label goes, in metres; 0 ms waits one frame.
+    local LABEL_HEIGHT, FRAME_MS = 1.1, 0
+    while true do
+        local shown = {}
+        for name, ped in pairs(targets) do
+            if ped and Native.Entity.IS_ENTITY_ON_SCREEN(ped)
+                and not Native.Entity.IS_ENTITY_OCCLUDED(ped) then
+                local at = Native.Entity.GET_ENTITY_COORDS(ped, true)
+                local onScreen, x, y = Native.Graphics.GET_SCREEN_COORD_FROM_WORLD_COORD(
+                    Vector3(at.x, at.y, at.z + LABEL_HEIGHT), Native.Out('float'), Native.Out('float'))
+                if onScreen then shown[#shown + 1] = { text = name, x = x, y = y } end
+            end
+        end
+        Nui.Send({ labels = shown })
+        Thread.Wait(FRAME_MS)
+    end
+end)
+```
+
+The server runs it in a player's game with the players to label, by name
+(`Labels:Run(viewer, { [other.Name] = other })`), and the page places each label at `x * 100` %
+across and `y * 100` % down. Sending every frame is the most a page takes; a label that may lag
+a little can be sent less often. These natives are not tried in the game yet.
 
 ## How it is drawn
 

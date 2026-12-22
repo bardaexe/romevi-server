@@ -13,6 +13,7 @@
 //! `0x04EFCAA0`) reads a larger section as whole blocks plus a tail, and a loose file with a
 //! tail crashed the game.
 
+use super::dds::{Dds, DdsProblem};
 use super::limits::MAX_TEXT_DATA;
 
 /// `RSC8` as a little-endian word: the first four bytes of every game resource.
@@ -59,6 +60,8 @@ pub enum HeaderProblem {
     TextTooLarge,
     #[error("it does not look like XML (it must start with `<`)")]
     NotXml,
+    #[error("{0}")]
+    Texture(#[from] DdsProblem),
 }
 
 /// What a resource header says.
@@ -146,4 +149,9 @@ pub fn check_text(bytes: &[u8]) -> Result<&str, HeaderProblem> {
         return Err(HeaderProblem::NotXml);
     }
     Ok(text)
+}
+
+/// Check a streamed texture (`.dds`), read whole: the rules of [`super::dds`].
+pub fn check_texture(bytes: &[u8]) -> Result<Dds, HeaderProblem> {
+    Ok(super::dds::check(bytes)?)
 }

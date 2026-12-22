@@ -220,8 +220,12 @@ with in-game functions:
   error back, not that one); an in-game function's run then fails;
 - 100,000 instructions for each run of a thread or a handler (`Nui.OnCallback`,
   `Server.OnMessage`), after which that thread is discarded (the hook yields, which `pcall`
-  cannot hold back); 2 ms a frame for all resources' threads together, the rest waiting for
+  cannot hold back). A thread stopped so does not run its `xpcall` handler, and `__gc` is not
+  available to scripts. 2 ms a frame for all resources' threads together, the rest waiting for
   the next frame;
+- library functions that do much in one call (`table.insert`, `remove`, `move`, `concat`,
+  `unpack`, `sort`, `string.rep`, `string.find` for plain text) count toward the same limit, on the
+  server too;
 - `string.find`, `match`, `gmatch` and `gsub` run on a matcher of ROME VI's own
   (`romevi-script/src/sandbox/pattern.rs`, Lua 5.4's, step for step) that counts each step
   against the same instruction budget: any pattern runs, none can hold the game, and one

@@ -99,18 +99,22 @@ By the type the reference gives each parameter:
 | `Hash`, `Hash32` | The 32-bit hash, or the name (hashed as [`Hash.Of`](ref:function/Hash.Of)). | The hash. |
 | `Hash64` named `modelKey` | The model's 64-bit key, or its name (as [`Hash.Model`](ref:function/Hash.Model)). | The key. |
 | Any other `Hash64` | The 64-bit number. | The number. |
-| `ScriptString` | A string (up to 4,096 bytes, no NUL character). | (No native returns one.) |
+| `ScriptString` | A string (up to 4,096 bytes, no NUL character). The game gets it as its own script string. | `true` when the game made one (the text stays in the game). |
+| `const char*` | A string (up to 4,096 bytes, no NUL character). The game gets the plain characters and a zero byte. | (No native returns one.) |
 | `Vector3` | A `Vector3` (three numbers in a row are accepted too). | A `Vector3`. |
 | `Entity`, `Ped`, `Vehicle`, `Object`, `Pickup` | A handle of that game, or an API object: a `Player`, `Ped`, `Vehicle`, `Object` or `Pickup`. | A handle of that game. |
 | `Cam`, `Blip`, `Volume`, `Prompt`, `Interior`, `ScrHandle` and the game's other handles | What an earlier native returned. | The handle. |
 | `Any` | A number, a boolean or a handle. | A number. |
-| A pointer (`int*`, `Vector3*`, `Any*`...) | `Native.Out(kind)`, a [`Native.Struct`](#structs), or a handle where the native takes a GUID's address (`InventoryGuid*`). | What the native wrote, after its own result; a struct comes back filled. |
+| A pointer (`int*`, `Vector3*`, `Any*`...) | `Native.Out(kind)`, a [`Native.Struct`](#structs), or a handle where the native takes a GUID's address (`InventoryGuid*`). Never a string. | What the native wrote, after its own result; a struct comes back filled. |
 | `void` | | Nothing. |
 
 Text is handed to the game in the form the game's own scripts use, so
-`Native.Misc.GET_HASH_KEY('adder')` works as written. A string given for an `Any` or a pointer
-parameter is handed over as plain characters, except where the native's reference says the
-parameter takes a struct or a GUID: there a string is refused.
+`Native.Misc.GET_HASH_KEY('adder')` works as written. A string given for an `Any` is handed over
+as plain characters. A pointer parameter (`Any*` included) never takes a string: no native of this
+build reads its pointer as text, so the characters would be read as the fields of a struct, and a
+field the game follows as an address would be made of letters. The call is refused with an error
+that names the argument; give a [`Native.Struct`](#structs) or `Native.Out(kind)` instead. The
+natives that do read text say so in their type: `ScriptString` or `const char*`.
 
 **Handles.** What a native returns for an entity is that game's own handle for it: an opaque value
 that means something only in that one player's game, and only while the entity lives. It can be
@@ -296,6 +300,51 @@ travels back: up to about half a second, and 10 seconds at most before the await
 - For every-frame work, write an [in-game function](in-game-functions.md). It calls natives
   directly in the game, with no round trip.
 
+## Asking a game what the server cannot know
+
+The server has no game of its own: it knows what the games tell it, and no more. A model's size
+or where a bone of a car is, the server asks of a player's game with the awaiting form, and
+keeps the answer if it does not change.
+
+A model's size is the same in every game, so one answer per model is kept for good:
+
+```lua
+local sizes = Storage.Get('sizes') or {}
+
+-- The model's two corners as the game gives them, a minimum and a maximum; nil if not known.
+local function sizeOf(player, model)
+    local known = sizes[tostring(model)]
+    if known then return known end
+    local answer = table.pack(player.Native.Await.Misc.GET_MODEL_DIMENSIONS(
+        model, Native.Out('vector3'), Native.Out('vector3')))
+    -- What the two Native.Out got comes last.
+    local minimum, maximum = answer[answer.n - 1], answer[answer.n]
+    if not minimum then return nil end
+    sizes[tostring(model)] = { minimum = minimum, maximum = maximum }
+    Storage.Set('sizes', sizes)
+    return sizes[tostring(model)]
+end
+
+Command.Register('size', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return 'Not in a vehicle' end
+    local size = sizeOf(player, vehicle.Model)
+    return size and ('%.2f m long'):format(size.maximum.y - size.minimum.y) or 'not known'
+end)
+```
+
+A bone moves with its entity, so its place is asked when it is needed, of a game that has the
+entity: the one that simulates it ([`entity:GetSimulator()`](ref:method/Entity:GetSimulator)) or
+any player near it. `ENTITY.GET_ENTITY_BONE_INDEX_BY_NAME(entity, boneName)` gives the bone's
+index and `ENTITY.GET_WORLD_POSITION_OF_ENTITY_BONE(entity, boneIndex)` its place now; for a ped,
+`PED.GET_PED_BONE_INDEX(ped, boneTag)` and `PED.GET_PED_BONE_COORDS(ped, boneTag, offset)`. The
+names of this game's bones are not known yet. Where a bone matters every frame (a prompt drawn
+on a car's door), ask it in the [in-game function](in-game-functions.md) that draws it, with no
+round trip.
+
+None of these natives is tried in the game yet.
+
 ## Numbers, memory and why some calls are refused
 
 A script never hands the game an address. These rules make sure of it, and they explain the
@@ -380,6 +429,12 @@ errors you may see:
   everyone. `1.0` and above are given to the game as usual. The game's own slow motion (its menus,
   the focus ability, slow motion at death) stays off too while a player is on a server, and the
   pause menu and the map do not pause the world.
+- **Some natives take only the player's own person.**
+  [`GET_VEHICLE_PED_IS_ENTERING`](ref:native/GET_VEHICLE_PED_IS_ENTERING) and
+  [`IS_PED_GETTING_INTO_A_VEHICLE`](ref:native/IS_PED_GETTING_INTO_A_VEHICLE) fault inside the game
+  when asked about anyone else (another player or a person of the street), and the game would
+  stand still soon after. A call with someone else is refused, with an error naming the native and
+  your resource. Ask them about `PLAYER_PED_ID()` only.
 
 ## Trust
 

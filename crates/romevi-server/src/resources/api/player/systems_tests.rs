@@ -101,6 +101,27 @@ fn a_resource_sets_one_player_s_game_systems() {
 }
 
 #[test]
+fn an_unlock_reaches_only_its_player_and_ends_with_the_resource() {
+    let server = server();
+    let fixture = Fixture::new(SCRIPT);
+    let mut host = fixture.host(Some(Arc::downgrade(&server.shared)));
+    host.players(vec![player(1), player(2)]);
+    turn(&mut host);
+    run(&mut host, "set 1 unlock_vehicle_liveries off");
+    let hub = &server.shared;
+    let liveries = |number| {
+        hub.features_for(PlayerId::new(number))
+            .switch("unlock_vehicle_liveries")
+    };
+    assert_eq!((liveries(1), liveries(2)), (Some(false), Some(true)));
+    // The other kinds are as the owner set them.
+    let theirs = hub.features_for(PlayerId::new(1));
+    assert_eq!(theirs.switch("unlock_vehicle_parts"), Some(true));
+    host.stop_all();
+    assert_eq!((liveries(1), liveries(2)), (Some(true), Some(true)));
+}
+
+#[test]
 fn mistakes_in_the_arguments_raise_and_a_player_who_left_is_gone() {
     let server = server();
     let fixture = Fixture::new(SCRIPT);
@@ -146,4 +167,51 @@ fn mistakes_in_the_arguments_raise_and_a_player_who_left_is_gone() {
             json!(true)
         ]]
     );
+}
+
+#[test]
+fn a_bucket_s_game_systems_and_a_stopped_resource_s_rules() {
+    let server = server();
+    let fixture = Fixture::new(
+        r#"
+        Command.Register('match', function()
+            local bucket = Bucket.Get(0)
+            seen('match', bucket:SetGameSystem('phone', false), bucket:SetGameSystem('atms', false),
+                Player.Get(1):SetGameSystem('phone', true))
+            seen('read', bucket:IsGameSystemEnabled('phone'), bucket:GetGameSystems().atms,
+                Player.Get(1):IsGameSystemEnabled('phone'), Player.Get(2):IsGameSystemEnabled('phone'))
+            local _, unknown = pcall(bucket.SetGameSystem, bucket, 'phnoe', false)
+            seen('unknown', tostring(unknown))
+        end)
+    "#,
+    );
+    let mut host = fixture.host(Some(Arc::downgrade(&server.shared)));
+    host.players(vec![player(1), player(2)]);
+    turn(&mut host);
+    run(&mut host, "match");
+    let saw = seen(&mut host);
+    assert_eq!(
+        saw[0],
+        [json!("match"), json!(true), json!(true), json!(true)]
+    );
+    assert_eq!(
+        saw[1],
+        [
+            json!("read"),
+            json!(false),
+            json!(false),
+            json!(true),
+            json!(false)
+        ]
+    );
+    assert!(
+        saw[2][1].as_str().unwrap().contains("did you mean 'phone'"),
+        "{:?}",
+        saw[2]
+    );
+    // The resource stops: every rule it set goes, and the owner's switches hold again.
+    host.stop_all();
+    let hub = &server.shared;
+    assert_eq!(hub.features_for(PlayerId::new(1)), hub.features());
+    assert_eq!(hub.features_in_bucket(0), hub.features());
 }

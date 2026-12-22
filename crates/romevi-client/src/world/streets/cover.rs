@@ -3,9 +3,10 @@
 
 //! This game's own kept until a copy stands for it. What the game's population made in a cell
 //! another game populates, and what the server refused because the shared streets have one there
-//! already (a double, the cell full, another game's cell), is deleted only once a copy of the
-//! streets' own of the same lane is made in that cell here, or after [`COPY_WAIT`]: the street
-//! does not empty while the other game's copies are still on their way.
+//! already (a double, the cell full, another game's cell), goes only once a copy of the streets'
+//! own of the same lane is made in that cell here, or after [`COPY_WAIT`]: the street does not
+//! empty while the other game's copies are still on their way. Then it is queued to go, and a car
+//! goes once nothing holds on to it (`super::leaving`).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::{Duration, Instant};
@@ -14,10 +15,9 @@ use romevi_session::entity::{self, EntityId, Kind, status};
 
 use crate::world::registry;
 
-use super::deletions::delete;
+use super::leaving::{Leaving, leave};
 use super::state::{Streets, cell_of};
 use super::tick::Census;
-use crate::game::Game;
 
 /// The longest one of this game's own waits for a copy to stand for it: then it goes anyway, so
 /// that what one player sees and the others do not stays brief.
@@ -111,7 +111,7 @@ impl Cleared {
 pub(super) enum Wait {
     /// It is gone, or back in this game's cells: forgotten.
     Forget,
-    /// A copy stands for it, or it waited [`COPY_WAIT`]: deleted.
+    /// A copy stands for it, or it waited [`COPY_WAIT`]: it goes (`super::leaving`).
     Delete,
     Keep,
 }
@@ -132,10 +132,9 @@ pub(super) fn wait(
     }
 }
 
-/// Every one waiting dealt with at a census: forgotten, kept, or deleted with its riders. With
-/// `all`, each still there is deleted now (an empty routing bucket).
+/// Every one waiting dealt with at a census: forgotten, kept, or queued to go with its riders
+/// (`super::leaving`). With `all`, each still there goes now (an empty routing bucket).
 pub(super) fn clear(
-    game: &Game,
     streets: &mut Streets,
     census: &Census,
     covered: &BTreeSet<((i32, i32), Lane)>,
@@ -162,17 +161,22 @@ pub(super) fn clear(
                 } else {
                     streets.cleared.waited = streets.cleared.waited.saturating_add(1);
                 }
-                for (rider, guid) in &clearing.riders {
-                    delete(game, streets, *rider, *guid, now);
-                }
-                delete(game, streets, handle, clearing.guid, now);
+                let kind = match clearing.lane {
+                    Lane::Walking => Kind::Ped,
+                    Lane::Driving | Lane::Parked => Kind::Vehicle,
+                };
+                let leaving = Leaving {
+                    riders: clearing.riders,
+                    ..Leaving::new(clearing.guid, kind, now)
+                };
+                leave(streets, handle, leaving);
             }
         }
     }
     let after = streets.cleared;
     if after.worth_telling(before) {
         tracing::info!(
-            "streets: of the game's own in another game's cells or refused as already shared, {} deleted once a copy stood for them, {} after waiting {} s without one; {} wait now",
+            "streets: of the game's own in another game's cells or refused as already shared, {} went once a copy stood for them, {} after waiting {} s without one; {} wait now",
             after.by_copy,
             after.waited,
             COPY_WAIT.as_secs(),

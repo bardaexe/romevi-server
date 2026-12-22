@@ -165,11 +165,16 @@ Your server learns a player's address only when that player joins it.
 | --- | --- | --- |
 | [`sv_maxclients n`](ref:command/sv_maxclients) | Player slots, 1 to 2048. 8 when not set | live |
 | [`set voice_radius m`](ref:setting/voice_radius) | How far proximity voice carries, 1 to 100 metres. Off when not set. Resources may give players other ranges and voice channels | live |
+| [`set sv_connecting_max n`](ref:setting/sv_connecting_max) | The most players resources may hold while they connect (a check, a queue), 0 to 2048. 128 when not set; 0 turns holding off. One more is not held | live |
 
 ```cfg
 sv_maxclients 32
 set voice_radius 30
+set sv_connecting_max 200
 ```
+
+A player that a resource holds while they connect takes no slot of `sv_maxclients`: a queue
+can hold more players than the server has slots. `status` counts them (`· 3 connecting`).
 
 What more players cost the server is measured under [Population](#population).
 
@@ -239,7 +244,7 @@ holds at most 2048 street entities in all, half of the world's 4096, so resource
 A player's game keeps its own pedestrians and cars in a square another game fills until that
 game's copies have arrived (10 seconds at most), so a street does not empty while they come. A
 car that moves with nobody in it, the game's traffic before it got its driver, is never shared,
-and one that still drives itself close to the player after 6 seconds is removed. When a game
+and the game's own population takes it away (it is never removed by force). When a game
 loses a pedestrian or car it simulates (the game removed it), another player's game near it takes
 it over, never straight back to the game that lost it.
 
@@ -348,8 +353,8 @@ leave the map whatever the story does, and come back when you turn the switch on
 - `activities off` (the default) holds the activities' locations and the basketball courts: their
   icons are gone, as the activities themselves cannot start on a server yet. Turn `activities on`
   to show them.
-- The collectibles, the stunt jumps and the photo ops follow their own switches, in
-  [Game systems](#game-systems) below.
+- The collectibles, the stunt jumps, the photo ops and the scooter rentals follow their own
+  switches, in [Game systems](#game-systems) below.
 
 The game's log says what was held and what was lifted in `places:` lines, such as
 `places: holding atms (1C7A8485) (own): atms off`.
@@ -383,6 +388,12 @@ set body_poses off
 plays them on the stand-ins at the same point. It is off by default: a clip played on a stand-in
 can hold its walk back for a moment, so try it on your server before you leave it on.
 
+Sitting is shared with `body_poses` on or off: a player who sits on a seat of the game's is sat
+on that seat in every game, by the game's own scenario, instead of being
+drawn sitting in the air above it. A game says where its player sits only when that changes, and
+your server takes a seat only within two metres of where the player is, at most four new seats
+in ten seconds a player.
+
 A game shows a pose only on a stand-in whose body is built like the player's own (the same
 model), and never during the moment a hit is shown on it: the flinch is the game's. Its log
 (`framework.log`) says what it does in `body poses:` lines.
@@ -391,8 +402,9 @@ model), and never during the moment a hit is shown on it: the flinch is the game
 
 Parts of the game every player has, each a switch like the places'. Defaults keep the game as
 players know it, except the story's character wheel. A resource can turn any of them (and any
-kind of place) on or off for one player alone with `player:SetGameSystem`; what it sets wins over
-your switch for that player.
+kind of place) on or off for one player with `player:SetGameSystem`, or for one routing bucket
+with `bucket:SetGameSystem`; what it sets wins over your switch there until the resource takes it
+back or stops.
 
 | Command | What off does | Default | Console |
 | --- | --- | --- | --- |
@@ -408,14 +420,62 @@ your switch for that player.
 | [`set police on\|off`](ref:setting/police) | Off: no player is ever wanted. On: each player's game runs its own police (see below) | off | live |
 | [`set robberies on\|off`](ref:setting/robberies) | The game's own robberies (cash machines, stores, armored cars). Not yet active | off | live |
 | [`set money_hud on\|off`](ref:setting/money_hud) | The cash and the bank leave the HUD, for a server whose resources show money their own way | on | live |
+| [`set health_hud on\|off`](ref:setting/health_hud) | The health bar leaves the HUD, for a server whose resources show health their own way | on | live |
 | [`set stamina on\|off`](ref:setting/stamina) | Stamina never runs out, and its bar leaves the HUD | on | live |
+| [`set rentals on\|off`](ref:setting/rentals) | The game's scooter rentals stay held, like a kind of place whose switch is off: their icons leave the map | on | live |
+| [`set trunk_loot on\|off`](ref:setting/trunk_loot) | The items the game stocks in cars' trunks are taken away, so players cannot pick up the game's goods outside your economy. The trunk still opens. A car emptied stays empty when you turn it on again | on | live |
 | [`set name_plates on\|off`](ref:setting/name_plates) | Other players' names over their heads: the four nearest within 50 m that the player can see. Off: no names | on | live |
+| [`set personal_vehicles on\|off`](ref:setting/personal_vehicles) | The game's own personal-vehicle system is held, as the cash machines are with `atms` off. Not checked in the game yet | on | live |
+| [`set wasted_screen on\|off`](ref:setting/wasted_screen) | No Wasted text and no red screen while a player is dead, for a server with its own downed and respawn screens. The rest of the HUD is not drawn either until they live again. Not checked in the game yet | on | live |
+| [`set combat_roll on\|off`](ref:setting/combat_roll) | A dodge roll the game itself does not have. On: Jump while aiming rolls the player the way they move (see below). Off by default | off | live |
 
 ```cfg
 # No phone and no weapon wheel; the stunt jumps' icons gone.
 set phone off
 set weapon_wheel off
 set stunt_jumps off
+```
+
+What the game locks behind the story's progress is open to every player; each kind has its own
+switch. Off: the game's own locks count again. [Unlocks](unlocks.md) says what that looks like
+and what stays locked.
+
+| Command | What it opens | Default | Console |
+| --- | --- | --- | --- |
+| [`set unlock_weapons on\|off`](ref:setting/unlock_weapons) | Every weapon, weapon kit and weapon variant | on | live |
+| [`set unlock_weapon_attachments on\|off`](ref:setting/unlock_weapon_attachments) | Optics, muzzles, stocks, barrels, magazines, grips and the other parts fitted to a weapon | on | live |
+| [`set unlock_weapon_skins on\|off`](ref:setting/unlock_weapon_skins) | A weapon's looks: decorations, patterns, tints and finishes | on | live |
+| [`set unlock_vehicle_parts on\|off`](ref:setting/unlock_vehicle_parts) | Every vehicle part that is not a livery, a wheel or a paint: body kits, bumpers, exhausts, spoilers, engine and other upgrades, lights, interiors | on | live |
+| [`set unlock_vehicle_liveries on\|off`](ref:setting/unlock_vehicle_liveries) | Every livery, in both of the layers a vehicle can wear | on | live |
+| [`set unlock_vehicle_wheels on\|off`](ref:setting/unlock_vehicle_wheels) | Every rim, wheel and tyre | on | live |
+| [`set unlock_vehicle_paints on\|off`](ref:setting/unlock_vehicle_paints) | Every respray, wheel colour and interior colour | on | live |
+| [`set unlock_clothing on\|off`](ref:setting/unlock_clothing) | Every garment, shoe, hat, pair of glasses, piece of jewellery, accessory and costume | on | live |
+| [`set unlock_hair on\|off`](ref:setting/unlock_hair) | Hair, facial hair and eyebrows, and their colours | on | live |
+| [`set unlock_makeup on\|off`](ref:setting/unlock_makeup) | Make-up | on | live |
+| [`set unlock_tattoos on\|off`](ref:setting/unlock_tattoos) | Every tattoo | on | live |
+
+```cfg
+# A server where players earn their weapon looks and liveries.
+set unlock_weapon_skins off
+set unlock_vehicle_liveries off
+```
+
+The game's own prompts for its player actions are switches too, each on by default; off switches
+the prompt and its action off in every player's game. A prompt you never turn off is never
+touched. **Not checked in the game yet:** which value of the game's switch means off is not known
+for certain: if a prompt still shows while off, a later build fixes the switch.
+
+| Command | The game's prompt for | Default | Console |
+| --- | --- | --- | --- |
+| [`set vehicle_call_prompt on\|off`](ref:setting/vehicle_call_prompt) | Calling, finding and towing a personal vehicle | on | live |
+| [`set trunk_prompt on\|off`](ref:setting/trunk_prompt) | A trunk's loadout, its long guns and its storage | on | live |
+| `rob_prompt`, `loot_prompt`, `pickup_prompt`, `seat_rest_prompt`, `order_food_prompt`, `tip_prompt`, `lift_prompt`, `hold_hands_prompt`, `restrain_prompt`, `talk_prompt`, `hail_prompt`, `pick_lock_prompt`, `clone_key_prompt`, `revive_prompt`, `surrender_prompt`, `hand_over_weapon_prompt`, `photo_studio_prompt`, `security_system_prompt` | Robbing, looting, picking up, resting on a seat, ordering food, tipping, lifting, holding hands, restraining, talking, hailing, picking a lock, cloning a key, reviving, surrendering, handing a weapon over, the photo studio, a security system | on | live |
+
+```cfg
+# No personal vehicles of the game's own: the system, the call and the trunk.
+set personal_vehicles off
+set vehicle_call_prompt off
+set trunk_prompt off
 ```
 
 The phone's stock apps have switches of their own; off hides an app (a resource can still show,
@@ -442,7 +502,7 @@ its log (`framework.log`) in `systems:` lines, such as
 on a server: in a shared world no player may slow time for the others. There is no switch for
 it, and a resource cannot give it to a player. Its bar never shows.
 
-**The HUD.** `money_hud` and `stamina` off take their part off the game's own HUD in each
+**The HUD.** `money_hud`, `health_hud` and `stamina` off take their part off the game's own HUD in each
 player's game, within a second of the change and again whenever the game makes its HUD
 anew. Turned on again, the game shows them as it always does. The cash and bank on the pause
 map's pages stay. A game that cannot find a part of its HUD where it expects it leaves it alone
@@ -450,12 +510,29 @@ and says so in its log (`systems: hud: bank not reached yet: ...`).
 
 **Police.** With `police off` (the default) no player is ever wanted: your resources decide what a
 crime costs, if anything. `police on` gives each player's game the game's own wanted level and
-chases back. That police is not shared: other players do not see the officers chasing someone,
+chases back. A car your resources make for a player is a player's own car to that police, never
+a stolen one: driving it is no crime. That police is not shared: other players do not see the officers chasing someone,
 and your server does not know anyone's wanted level, so a resource cannot read or change it. Use
 it for a server where that is good enough; for police that every player sees, build it in a
 resource. `police_incidents` is a separate switch: it is about the game's own police life on the
 streets, not about a player's wanted level. Each game is told on its own, so with the streets
 shared, what one game's police do is not shared with the others either way.
+
+**The combat roll.** `combat_roll on` gives every player a dodge roll the game itself does not
+have: pressing Jump while aiming rolls them about three metres along the way they move (or face,
+when they stand), in about a second, their weapon still pointed where they aimed. The roll stops
+early at walls, glass, cars and people, at a step higher than 0.45 m, a drop deeper than 0.7 m and
+wherever the ground is not known, and a hit ends it. There is no grapple during a roll. It needs
+`body_poses` on (the default): the tumble is the player's own body pose, so the other players see
+it with the rest of their pose. Each game first learns which bones its character's body moves,
+so for a moment after a player joins or changes their look, Jump stays a jump. Each game writes
+`combat roll:` lines to its log (`framework.log`): when a roll started, why it ended or why it
+could not start.
+
+```cfg
+# A server for shooting: everyone may roll.
+set combat_roll on
+```
 
 **Not yet active.** `robberies` is read and sent to every game, and a resource can set it for
 one player, but it changes nothing in the game yet: the game's robberies cannot run on a server
@@ -575,9 +652,12 @@ folder when moving the server.
 - Your resources read and change the money, and may refuse what a player's game does with it.
   The console's [`money`](ref:command/money) command shows and changes a player's balances; see
   [The console](console.md#money).
+- The players' games show the server's cash and bank as their own (a game's bank may have room
+  for less), and report what they do with
+  money by themselves (pickups, shops, robberies, cash machines).
 - With `money_from_game off`, money the game hands out is refused and the player keeps the
-  balance your server has; money the game takes and moves between cash and bank still counts.
-  Players' games do not report money of their own yet, so for now this setting changes nothing.
+  balance your server has (their game is given it back); money the game takes and moves between
+  cash and bank still counts.
 
 ## Updates
 

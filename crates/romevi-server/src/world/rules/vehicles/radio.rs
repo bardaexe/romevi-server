@@ -4,7 +4,7 @@
 //! Car radios (`romevi_session::radio`): the station the driver's game says its player tuned
 //! (`vehicle.radio`), and the station a resource tunes. Both are kept in the vehicle's detail,
 //! which the views carry to every game near; nothing is ordered.
-use romevi_session::entity::{Detail, EntityId, Kind};
+use romevi_session::entity::{Detail, EntityId, Kind, VehicleDetail};
 use romevi_session::{DRIVER, Error, radio};
 
 use crate::world::World;
@@ -56,7 +56,11 @@ impl<L> World<L> {
         if self.radio_of(id).is_none() {
             return Err(Refusal::Unknown);
         }
-        self.entities
-            .set_detail(id, |detail| *detail = Detail::with_radio(station))
+        self.entities.set_detail(id, |detail| {
+            *detail = Detail::vehicle(VehicleDetail {
+                radio: station,
+                ..detail.vehicle_detail()
+            })
+        })
     }
 }

@@ -195,7 +195,7 @@ page: HTML, CSS, JavaScript, images, fonts) and its **streamed assets** (the fil
 | Setting | Default | What it does |
 | --- | --- | --- |
 | [`assets`](ref:setting/assets) | `on` | Whether resources may stream assets at all. |
-| [`assets_replace`](ref:setting/assets_replace) | `on` | Whether a resource may replace the game's own assets. |
+| [`assets_replace`](ref:setting/assets_replace) | `on` | Whether a resource may replace the game's own assets, its textures among them (`replace`, `Textures.Replace`). |
 | [`assets_max_file_mb`](ref:setting/assets_max_file_mb) | `256` | The largest file, in MiB (at most 2048). |
 | [`assets_max_resource_mb`](ref:setting/assets_max_resource_mb) | `2048` | The most one resource streams, in MiB. |
 | [`assets_max_total_mb`](ref:setting/assets_max_total_mb) | `8192` | The most every running resource streams together, in MiB. |
@@ -277,6 +277,24 @@ A new version of an asset loads at the next server start.
 Resources save into `db/framework.sqlite` (SQLite), with small values kept by name or with SQL.
 There is no database server to set up. Back it up with the rest of the `db` folder; see
 [Install](install.md#back-up).
+
+Resources can also keep their own files, such as maps and saved layouts, in `db/files/`, one
+folder per resource (`db/files/race/`). They are apart from the resource's own folder, so
+updating or replacing a resource keeps them; deleting a resource's folder there deletes its
+files. A resource reaches only its own folder, with plain names, and these limits hold:
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| [`files_max_file_mb`](ref:setting/files_max_file_mb) | `4` | The largest file, in MiB (at most 8). |
+| [`files_max_resource_mb`](ref:setting/files_max_resource_mb) | `256` | The most one resource keeps, every file together, in MiB. |
+| [`files_max_count`](ref:setting/files_max_count) | `1000` | The most files one resource keeps (at most 10000). |
+
+```cfg
+set files_max_resource_mb 1024
+```
+
+A write past a limit fails in the resource's script, which is told which limit; the files
+already kept stay as they were.
 
 ## Next
 

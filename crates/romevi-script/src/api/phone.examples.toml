@@ -349,3 +349,31 @@ Command.Register('noapps', function(player)
     end
 end)
 '''
+
+[["ref:function/Phone.GetModels"]]
+title = "List the game's phones"
+lua = '''
+for i, model in ipairs(Phone.GetModels()) do
+    print(i, string.format('0x%016x', model))
+end
+'''
+
+[["ref:method/PlayerPhone:SetModel"]]
+title = "Give every player the same phone when they spawn"
+lua = '''
+local SILVER = Phone.GetModels()[4]
+
+Player.OnSpawned(function(player)
+    player.Phone:SetModel(SILVER)
+end)
+'''
+
+[["ref:method/PlayerPhone:GetModel"]]
+title = "Tell a player whether the server keeps their phone"
+lua = '''
+Command.Register('myphone', function(player)
+    if not player then return end
+    local model = player.Phone:GetModel()
+    player:Notify(model and string.format('Your phone: 0x%016x', model) or 'The game picks your phone.')
+end)
+'''

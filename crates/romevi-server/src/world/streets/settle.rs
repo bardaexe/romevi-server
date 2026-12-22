@@ -6,8 +6,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Instant;
 
-use romevi_session::entity::{Body, Detail, EntityId, Kind, PedDetail, Task};
+use romevi_session::entity::{
+    Body, Detail, EntityId, Kind, PedDetail, Task, VehicleDetail, dirt_steps,
+};
 use romevi_session::packet::{Ambient, Appearance};
+use romevi_session::plate::Plate;
 use romevi_session::{DRIVER, MAX_SEAT, PlayerId};
 
 use super::{DRIVERLESS_SPEED, DUPLICATE, MAX_STREETS, REACH};
@@ -108,10 +111,11 @@ fn settle_one(
     ) {
         return Err(Refusal::Limit);
     }
-    let detail = street_detail(kind, seat.is_some());
+    let appearance = appearance_of(kind, proposal.appearance.clone());
+    let detail = street_detail(kind, seat.is_some(), &appearance);
     let id = registry.create_with(kind, proposal.model, &body, Origin::Street(player), detail)?;
     if let Some(entity) = registry.get_mut(id) {
-        entity.appearance = appearance_of(kind, proposal.appearance);
+        entity.appearance = appearance;
     }
     registry.hand(id, Some(player));
     if let Some((vehicle, seat)) = seat
@@ -213,24 +217,33 @@ fn full(
 }
 
 /// A pedestrian walks about; a driver is left to drive (its simulating game has it drive
-/// about, and nothing is ordered).
-fn street_detail(kind: Kind, seated: bool) -> Detail {
+/// about, and nothing is ordered). A car has the dirt its game proposed (`appearance`, checked).
+fn street_detail(kind: Kind, seated: bool, appearance: &Appearance) -> Detail {
     match kind {
         Kind::Ped => Detail::Ped(PedDetail {
             task: if seated { Task::Stand } else { Task::Wander },
             ..PedDetail::default()
         }),
-        _ => Detail::None,
+        Kind::Vehicle => Detail::vehicle(VehicleDetail {
+            dirt: appearance.dirt.map(dirt_steps),
+            plate: appearance
+                .plate
+                .as_deref()
+                .and_then(|plate| Plate::new(plate).ok()),
+            ..VehicleDetail::default()
+        }),
+        Kind::Object => Detail::None,
     }
 }
 
 /// What is kept of a proposal's appearance: what is one, and only what its kind has (an outfit
-/// for a pedestrian, dirt for a car).
+/// for a pedestrian, dirt and a plate for a car).
 fn appearance_of(kind: Kind, proposed: Appearance) -> Appearance {
     let checked = proposed.checked();
     match kind {
         Kind::Ped => Appearance {
             dirt: None,
+            plate: None,
             ..checked
         },
         Kind::Vehicle => Appearance {

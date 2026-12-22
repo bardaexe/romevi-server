@@ -4,7 +4,7 @@
 //! Finding the home router (UPnP's SSDP search) and its port-forwarding service (its device
 //! description). The router is whoever answers on the home network, so it is held to that: only
 //! a home address is spoken to, only the one that answered, and only short replies are read.
-use super::{Router, soap::tag};
+use super::{Router, local_toward, soap::tag};
 use romevi_session::lan::is_home;
 use std::{
     net::{IpAddr, Ipv4Addr, SocketAddr, SocketAddrV4, UdpSocket},
@@ -40,7 +40,7 @@ const HTTP: &str = "http://";
 /// The first router that answers a search sent to `search`, within `wait`: its control address
 /// and service.
 pub(crate) fn find(search: SocketAddr, wait: Duration) -> Option<Router> {
-    let socket = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)).ok()?;
+    let socket = UdpSocket::bind(local_toward(search.ip())).ok()?;
     for searched in SEARCHED {
         let message = format!(
             "M-SEARCH * HTTP/1.1\r\nHOST: {SEARCH_ADDRESS}\r\nMAN: \"ssdp:discover\"\r\nMX: {ANSWER_WITHIN_SECONDS}\r\nST: {searched}\r\n\r\n"

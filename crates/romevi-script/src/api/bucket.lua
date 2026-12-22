@@ -183,6 +183,38 @@ Bucket:Method('SetTimeSpeed', function(self, speed)
     return asked(where, P.bucketSetSpeed(id(self), speed))
 end)
 
+-- Game systems: the server gives P.bucketSetGameSystem(number, name, on), P.bucketGameSystem(number,
+-- name) and P.bucketGameSystems(number). A name that is no place type and no game system is a
+-- mistake in the script.
+local function unknownSystem(where, name, closest)
+    api.Fail("%s: argument 1 (name) '%s' is no game system or place type (did you mean '%s'?)",
+        where, name, closest)
+end
+
+Bucket:Method('SetGameSystem', function(self, name, enabled)
+    local where = 'bucket:SetGameSystem'
+    api.Arg(where, 1, name, 'string', 'name')
+    api.Arg(where, 2, enabled, 'boolean?', 'enabled')
+    server(where)
+    local ok, closest = P.bucketSetGameSystem(id(self), name, enabled)
+    if not ok then unknownSystem(where, name, closest) end
+    return true
+end)
+
+Bucket:Method('IsGameSystemEnabled', function(self, name)
+    local where = 'bucket:IsGameSystemEnabled'
+    api.Arg(where, 1, name, 'string', 'name')
+    server(where)
+    local on, closest = P.bucketGameSystem(id(self), name)
+    if closest then unknownSystem(where, name, closest) end
+    return on == true
+end)
+
+Bucket:Method('GetGameSystems', function(self)
+    server('bucket:GetGameSystems')
+    return P.bucketGameSystems(id(self))
+end)
+
 Bucket:Method('Close', function(self)
     notZero(self, 'bucket:Close')
     server('bucket:Close')

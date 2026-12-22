@@ -13,6 +13,11 @@ use super::setup::attach;
 
 static ATTACHED: AtomicBool = AtomicBool::new(false);
 
+/// The build's session protocol, kept in the DLL's data for the launcher to read from the file
+/// before it starts the game (`romevi_session::mark`). Nothing reads it in the game.
+#[used]
+static PROTOCOL_MARK: romevi_session::mark::Mark = romevi_session::PROTOCOL_MARK;
+
 /// Results the runtime understands.
 const OK: i32 = 0;
 const REFUSED: i32 = -1;

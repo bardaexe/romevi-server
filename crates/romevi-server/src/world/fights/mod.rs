@@ -9,6 +9,11 @@
 //!   [`REGEN_PER_SECOND`] allows, or all of it after a respawn. Others are shown the server's
 //!   value. A resource sets it with `SetPlayerHealth` ([`Standing::set`]), and the games are
 //!   ordered to show it like damage.
+//! - **Armour.** The server keeps every player's armour too ([`Standing::armour`]): a resource
+//!   sets it (`player:SetArmour`, [`Standing::set_armour`]), the server's damage lowers it, a
+//!   death takes it, and a spawn keeps it. The game never reports armour (this build has no
+//!   native that reads it), so the server's value is the only one: it goes to the player's game
+//!   with every damage order, and again after each spawn.
 //! - **Hits.** The shooter's game reports each shot (`fight.shot`) with what it hit. The server
 //!   judges the hit against where the target was when the shooter saw it ([`History`]), looking
 //!   back at most the hit-rewind window (`hit_rewind_ms`, [`DEFAULT_REWIND_MS`]): a shooter on a
@@ -17,8 +22,10 @@
 //!   leaves near the shooter, a blow lands within reach, and a game does not shoot faster than
 //!   any weapon can (`ERROR rate` past [`MAX_SHOTS_PER_SECOND`]).
 //! - **Damage** comes from the server's weapon table ([`weapons`]), then the resources' rules
-//!   ([`Rules`]: weapon damage, friendly fire between teams, defined weapons). The server lowers the
-//!   health it keeps and orders every game concerned to show it; at zero the player is dead.
+//!   ([`Rules`]: weapon damage, friendly fire between teams, defined weapons). The armour takes
+//!   it first, until it is empty, and the rest comes off the health (`standing::split`); the server
+//!   orders every game concerned to show it, and at zero health the player is dead. Whether the
+//!   game shares a blow between armour and health the same way is not checked in the game yet.
 //! - **Coming back** is `player:Spawn` only ([`Standing::respawn`]).
 //!
 //! The server keeps no wanted level: police are off in every game, and what stars mean is the
@@ -43,7 +50,7 @@ pub(crate) use history::History;
 pub(crate) use orders::{died, part};
 pub(crate) use rules::{Owners, Rules};
 pub(crate) use shot::{Claim, Fighter, Refusal, Shot, judge, rewound};
-pub(crate) use standing::{Death, Standing};
+pub(crate) use standing::{Dealt, Death, Standing, deal};
 
 use std::time::Duration;
 
@@ -83,5 +90,7 @@ pub(crate) const MAX_SHOTS_PER_SECOND: u32 = 30;
 pub(crate) const KILL_CREDIT: Duration = Duration::from_secs(10);
 /// The maximum health assumed until a game reports its own.
 const DEFAULT_MAX_HEALTH: f32 = 200.0;
+/// The most armour a player has, in the game's units (what `player:SetArmour` takes).
+pub(crate) const MAX_ARMOUR: f32 = 100.0;
 /// The most health may rise per second of server time without a respawn, in the game's units.
 pub(crate) const REGEN_PER_SECOND: f32 = 5.0;

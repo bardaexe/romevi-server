@@ -34,14 +34,26 @@ const REMOVED: [&str; 8] = [
     "collectgarbage",
 ];
 
+/// Where the API's own code finds an `xpcall` and a `setmetatable` for its own handlers and
+/// metatables (`P.xpcall`, `P.setmetatable`): with only the checks they need, so that a promise
+/// costs a script about what it always did. Scripts cannot reach the registry.
+pub(crate) const API_XPCALL: &str = "romevi.api.xpcall";
+pub(crate) const API_SETMETATABLE: &str = "romevi.api.setmetatable";
+
 /// Once a run is out of instructions, a script must not catch that and go on. The hook raises
 /// an error wherever the script is (a forced yield is lost where Lua cannot yield, inside a
 /// callback of a C function such as `table.sort`'s comparator, and the loop would go on), and
 /// these wrappers take over from anything that catches errors: while the budget is spent they
 /// yield the coroutine where it can yield, else raise the error again, so the run unwinds to
 /// the host whatever the script wrapped around it.
+///
+/// Two things of a script Lua runs without the hook, so neither is left to it: the message handler
+/// of the limit's own error, which `xpcall` does not call, and finalizers, which `setmetatable`
+/// leaves out (Lua looks for `__gc` at that moment only; the field stays in the metatable).
 const GUARDS: &str = r#"
 local spent, error, isyieldable, yield, pcall, xpcall, resume, close, wrap = ...
+local type, select, rawget, rawset, setmetatable, getmetatable =
+    type, select, rawget, rawset, setmetatable, getmetatable
 local function guard(...)
     if spent() then
         if isyieldable() then yield() end
@@ -50,12 +62,50 @@ local function guard(...)
     return ...
 end
 _G.pcall = function(...) return guard(pcall(...)) end
-_G.xpcall = function(...) return guard(xpcall(...)) end
+_G.xpcall = function(f, handler, ...)
+    if type(handler) ~= 'function' then return guard(xpcall(f, handler, ...)) end
+    local function handle(...)
+        if spent() then return (...) end
+        return handler(...)
+    end
+    return guard(xpcall(f, handle, ...))
+end
+-- Every other call: Lua's own errors, and a `__gc` that Lua does not get to see.
+local function setAny(t, count, meta)
+    if type(t) ~= 'table' then
+        error("bad argument #1 to 'setmetatable' (table expected, got " .. (t == nil and 'no value' or type(t)) .. ')', 3)
+    end
+    if count == 0 or meta ~= nil and type(meta) ~= 'table' then
+        error("bad argument #2 to 'setmetatable' (nil or table expected)", 3)
+    end
+    local finalizer = meta and rawget(meta, '__gc')
+    if finalizer ~= nil then rawset(meta, '__gc', nil) end
+    local ok, result = pcall(setmetatable, t, meta)
+    if finalizer ~= nil then rawset(meta, '__gc', finalizer) end
+    -- Only a protected metatable is left to refuse.
+    if not ok then error(result, 3) end
+    return result
+end
+_G.setmetatable = function(t, ...)
+    local meta = ...
+    -- The usual call, in as few steps as can be: a list or an object, and a plain metatable.
+    if type(t) == 'table' and type(meta) == 'table' and rawget(meta, '__gc') == nil
+        and getmetatable(t) == nil then
+        return setmetatable(t, meta)
+    end
+    local result = setAny(t, select('#', ...), meta)
+    return result
+end
 coroutine.resume = function(...) return guard(resume(...)) end
 coroutine.close = function(...) return guard(close(...)) end
 coroutine.wrap = function(...)
     local wrapped = wrap(...)
     return function(...) return guard(wrapped(...)) end
+end
+-- The API's own two, with `__gc` left out as well.
+return function(...) return guard(xpcall(...)) end, function(t, meta)
+    if rawget(meta, '__gc') ~= nil then rawset(meta, '__gc', nil) end
+    return setmetatable(t, meta)
 end
 "#;
 
@@ -98,14 +148,15 @@ impl Sandbox {
         for name in REMOVED {
             globals.set(name, mlua::Nil)?;
         }
-        globals
-            .get::<mlua::Table>("string")?
-            .set("dump", mlua::Nil)?;
+        let string: mlua::Table = globals.get("string")?;
+        string.set("dump", mlua::Nil)?;
 
+        super::loops::install(&lua, &budget)?;
         let counter = Arc::clone(&budget);
         let spent = lua.create_function(move |_, ()| Ok(counter.load(Ordering::Relaxed) < STEP))?;
         let coroutine: mlua::Table = globals.get("coroutine")?;
-        lua.load(GUARDS).set_name("=api/sandbox").call::<()>((
+        let guards = lua.load(GUARDS).set_name("=api/sandbox");
+        let (api_xpcall, api_setmetatable) = guards.call::<(mlua::Function, mlua::Function)>((
             spent,
             globals.get::<mlua::Function>("error")?,
             coroutine.get::<mlua::Function>("isyieldable")?,
@@ -116,6 +167,8 @@ impl Sandbox {
             coroutine.get::<mlua::Function>("close")?,
             coroutine.get::<mlua::Function>("wrap")?,
         ))?;
+        lua.set_named_registry_value(API_XPCALL, api_xpcall)?;
+        lua.set_named_registry_value(API_SETMETATABLE, api_setmetatable)?;
 
         // Every thread made afterwards, and every coroutine those make, inherits the hook.
         let counter = Arc::clone(&budget);
@@ -166,9 +219,10 @@ impl Sandbox {
             }
             Ok(memory)
         })?;
-        lua.load(
-            r#"
-            local out_of_memory, pcall, xpcall, resume, close, error = ...
+        let api_xpcall = lua
+            .load(
+                r#"
+            local out_of_memory, pcall, xpcall, resume, close, error, api_xpcall = ...
             local function check(ok, ...)
                 if not ok and out_of_memory((...)) then error((...), 0) end
                 return ok, ...
@@ -177,21 +231,24 @@ impl Sandbox {
             _G.xpcall = function(...) return check(xpcall(...)) end
             coroutine.resume = function(...) return check(resume(...)) end
             coroutine.close = function(...) return check(close(...)) end
+            return function(...) return check(api_xpcall(...)) end
             "#,
-        )
-        .set_name("=sandbox")
-        .call::<()>((
-            out_of_memory,
-            lua.globals().get::<mlua::Function>("pcall")?,
-            lua.globals().get::<mlua::Function>("xpcall")?,
-            lua.globals()
-                .get::<mlua::Table>("coroutine")?
-                .get::<mlua::Function>("resume")?,
-            lua.globals()
-                .get::<mlua::Table>("coroutine")?
-                .get::<mlua::Function>("close")?,
-            lua.globals().get::<mlua::Function>("error")?,
-        ))?;
+            )
+            .set_name("=sandbox")
+            .call::<mlua::Function>((
+                out_of_memory,
+                lua.globals().get::<mlua::Function>("pcall")?,
+                lua.globals().get::<mlua::Function>("xpcall")?,
+                lua.globals()
+                    .get::<mlua::Table>("coroutine")?
+                    .get::<mlua::Function>("resume")?,
+                lua.globals()
+                    .get::<mlua::Table>("coroutine")?
+                    .get::<mlua::Function>("close")?,
+                lua.globals().get::<mlua::Function>("error")?,
+                lua.named_registry_value::<mlua::Function>(API_XPCALL)?,
+            ))?;
+        lua.set_named_registry_value(API_XPCALL, api_xpcall)?;
         sandbox.exhausted = Some(exhausted);
         Ok(sandbox)
     }
@@ -245,9 +302,123 @@ impl Sandbox {
     }
 }
 
+/// Give the API's code its own `xpcall` and `setmetatable` ([`API_XPCALL`]).
+pub(crate) fn give_api_functions(lua: &Lua, primitives: &mlua::Table) -> mlua::Result<()> {
+    let xpcall: mlua::Function = lua.named_registry_value(API_XPCALL)?;
+    let setmetatable: mlua::Function = lua.named_registry_value(API_SETMETATABLE)?;
+    primitives.set("xpcall", xpcall)?;
+    primitives.set("setmetatable", setmetatable)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::{sync::mpsc, time::Duration};
+
+    /// How long a case may take: far more than any needs, so only one that never ends meets it.
+    const HANGS: Duration = Duration::from_secs(60);
+
+    /// Run `case`; when it has not ended after [`HANGS`], say its name and end the process, so
+    /// that a loop no limit stops fails the run instead of holding it.
+    fn bounded<T>(name: &str, case: impl FnOnce() -> T) -> T {
+        let (ended, waits) = mpsc::channel::<()>();
+        let hung = name.to_owned();
+        let watchdog = std::thread::spawn(move || {
+            if waits.recv_timeout(HANGS) == Err(mpsc::RecvTimeoutError::Timeout) {
+                eprintln!("no limit stopped it: {hung}");
+                std::process::abort();
+            }
+        });
+        let result = case();
+        drop(ended);
+        watchdog.join().unwrap();
+        result
+    }
+
+    /// A server's sandbox and a game's.
+    fn both() -> [(&'static str, Sandbox); 2] {
+        let budget = || Arc::new(AtomicUsize::new(INSTRUCTIONS));
+        [
+            ("server", Sandbox::with_budget(budget()).unwrap()),
+            ("game", Sandbox::for_game(budget()).unwrap()),
+        ]
+    }
+
+    #[test]
+    fn a_run_the_limit_stops_does_not_run_its_message_handler() {
+        for (side, sandbox) in both() {
+            let code = b"local function f() while true do end end xpcall(f, f)";
+            let stopped = bounded(side, || sandbox.exec(code, "=main.lua")).unwrap_err();
+            assert!(stopped.to_string().contains(LIMIT), "{side}: {stopped}");
+            // Every other error reaches the handler as before, with arguments and results.
+            sandbox
+                .exec(
+                    br#"
+                    local ok, why = xpcall(function(a) error('x' .. a, 0) end,
+                        function(why) return why .. '!' end, 1)
+                    assert(not ok and why == 'x1!')
+                    local same = function(...) return ... end
+                    assert(select('#', xpcall(same, same, 1, nil)) == 3)
+                    assert(not pcall(xpcall, same))
+                    "#,
+                    "=main.lua",
+                )
+                .unwrap();
+        }
+    }
+
+    #[test]
+    fn a_metatable_works_as_before_but_its_gc_is_never_called() {
+        for (side, sandbox) in both() {
+            let code = br#"
+                local meta = { __index = { a = 1 }, __gc = function() while true do end end }
+                local t = setmetatable({}, meta)
+                assert(t.a == 1 and getmetatable(t) == meta and meta.__gc)
+                for i = 1, 100 do setmetatable({}, meta) end
+                assert(getmetatable(setmetatable(t, nil)) == nil)
+                kept = setmetatable({}, meta)
+                local shut = setmetatable({}, { __metatable = 'no' })
+                local ok, why = pcall(setmetatable, shut, meta)
+                assert(not ok and why:find('protected metatable') and meta.__gc)
+                for _, call in ipairs({
+                    function() setmetatable(1, meta) end,
+                    function() setmetatable({}) end,
+                    function() setmetatable({}, 1) end,
+                }) do
+                    local ok, why = pcall(call)
+                    assert(not ok and why:find('^main.lua:%d+: bad argument'), why)
+                end
+            "#;
+            bounded(side, || {
+                sandbox.exec(code, "=main.lua").unwrap();
+                sandbox.lua.gc_collect().unwrap();
+                sandbox.lua.gc_collect().unwrap();
+                // A state that closes calls what finalizers are left.
+                drop(sandbox);
+            });
+        }
+    }
+
+    #[test]
+    fn the_api_s_own_setmetatable_leaves_a_gc_out() {
+        for (side, sandbox) in both() {
+            let lua = &sandbox.lua;
+            let primitives = lua.create_table().unwrap();
+            give_api_functions(lua, &primitives).unwrap();
+            lua.globals().set("P", primitives).unwrap();
+            let code = br#"
+                called = false
+                local meta = { __index = { a = 1 } }
+                assert(P.setmetatable({}, meta).a == 1)
+                meta.__gc = function() called = true end
+                assert(P.setmetatable({}, meta).a == 1 and meta.__gc == nil)
+            "#;
+            sandbox.exec(code, "=main.lua").unwrap();
+            lua.gc_collect().unwrap();
+            lua.gc_collect().unwrap();
+            assert!(!lua.globals().get::<bool>("called").unwrap(), "{side}");
+        }
+    }
 
     #[test]
     fn a_game_has_no_os_nor_ways_to_load_code_and_running_out_of_memory_stops_the_thread() {

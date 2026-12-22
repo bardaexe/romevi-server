@@ -16,8 +16,10 @@ mod install;
 pub(crate) mod map;
 pub(crate) mod natives;
 pub(crate) mod nui;
+pub(crate) mod photo;
 pub(crate) mod player;
 pub mod profile;
+pub(crate) mod resource;
 mod server;
 #[cfg(test)]
 mod tests;

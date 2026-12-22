@@ -246,3 +246,138 @@ fn what_was_changed_is_kept_per_character() {
     );
     assert_eq!(body::NO_DRAIN, 0.0);
 }
+
+/// Each car of the census is emptied once, a few at a census; cars gone from the census are
+/// forgotten, and a new one is emptied.
+#[test]
+fn each_car_s_trunk_is_emptied_once_a_few_at_a_time() {
+    use super::trunks::{MOST_AT_ONCE, fresh};
+    let mut done = std::collections::BTreeSet::new();
+    let census: Vec<u32> = (1..=40).collect();
+    assert_eq!(fresh(&mut done, &census).len(), MOST_AT_ONCE);
+    assert_eq!(fresh(&mut done, &census), (33..=40).collect::<Vec<_>>());
+    assert!(fresh(&mut done, &census).is_empty(), "each car once");
+    assert_eq!(fresh(&mut done, &[1, 41]), [41]);
+    assert_eq!(done.len(), 2);
+}
+
+/// The new switches default to on: a game the server does not name them to leaves the rentals
+/// and the trunks as the game has them.
+#[test]
+fn rentals_and_trunk_loot_are_on_unless_the_server_turns_them_off() {
+    let unnamed = features(&[]);
+    assert!(unnamed.system("rentals") && unnamed.system("trunk_loot"));
+    let off = features(&[("rentals", false), ("trunk_loot", false)]);
+    assert!(!off.system("rentals") && !off.system("trunk_loot"));
+    assert!(
+        SYSTEMS
+            .iter()
+            .any(|(name, on)| *name == "trunk_loot" && *on)
+    );
+}
+
+#[test]
+fn every_prompt_is_a_game_system_that_is_on_by_default() {
+    use super::prompts::{PROMPTS, switch_argument};
+    let mut seen = std::collections::BTreeSet::new();
+    for (name, actions) in PROMPTS {
+        assert!(SYSTEMS.contains(&(name, true)), "{name}");
+        assert!(!actions.is_empty(), "{name}");
+        for action in actions {
+            assert_ne!(*action, 0, "{name}");
+            assert!(
+                seen.insert(*action),
+                "{name}: {action:08X} is in two prompts"
+            );
+        }
+    }
+    // A server that names none leaves every prompt on, so nothing is ever switched.
+    let defaults = features(&[]);
+    assert!(PROMPTS.iter().all(|(name, _)| defaults.system(name)));
+    assert_ne!(switch_argument(true), switch_argument(false));
+}
+
+#[test]
+fn a_prompt_change_is_logged_once_and_the_unchecked_value_is_noted_first() {
+    use super::prompts::line;
+    let now = Instant::now();
+    let first = line("trunk_prompt", false, None).unwrap();
+    assert!(first.starts_with("systems: trunk_prompt off (") && first.contains("unchecked"));
+    assert_eq!(
+        line("trunk_prompt", true, Some((false, now))).as_deref(),
+        Some("systems: trunk_prompt on")
+    );
+    assert_eq!(line("trunk_prompt", false, Some((false, now))), None);
+}
+
+#[test]
+fn the_wasted_screen_is_hidden_only_while_dead_and_switched_off() {
+    use super::wasted::{SYSTEM, hides};
+    assert!(SYSTEMS.contains(&(SYSTEM, true)), "on by default");
+    let off = features(&[(SYSTEM, false)]);
+    let on = features(&[]);
+    assert!(hides(&off, true));
+    assert!(!hides(&off, false), "alive: the game's own HUD");
+    assert!(
+        !hides(&on, true),
+        "dead, switch on: Wasted as the game draws it"
+    );
+    assert!(!hides(&on, false));
+}
+
+#[test]
+fn the_unlock_kinds_follow_the_server_and_end_with_its_world() {
+    use super::unlocks::{clear, describe, follow, kinds, received};
+    use romevi_game::unlocks::open;
+    use romevi_natives::unlocks::Kind;
+    let every = Kind::ALL.iter().fold(0, |set, kind| set | kind.bit());
+    // On unless the server says otherwise, each by its own name.
+    assert_eq!(kinds(&features(&[])), every);
+    for kind in Kind::ALL {
+        let off = features(&[(kind.setting(), false)]);
+        assert_eq!(kinds(&off), every & !kind.bit(), "{}", kind.setting());
+    }
+    // Nothing before the server's word, nothing outside its world.
+    clear();
+    assert!(!follow(true));
+    received(Some(&features(&[("unlock_hair", false)])));
+    assert_eq!((follow(false), open()), (false, 0));
+    assert_eq!((follow(true), open()), (true, every & !Kind::Hair.bit()));
+    assert!(!follow(true), "nothing changed");
+    assert!(!describe(open()).contains("unlock_hair"));
+    assert!(describe(open()).starts_with("unlocks: open: unlock_weapons, "));
+    // Out of the world, then the session's end.
+    assert_eq!((follow(false), open()), (true, 0));
+    follow(true);
+    clear();
+    assert_eq!((open(), follow(true)), (0, false));
+    assert!(describe(open()).starts_with("unlocks: none open"));
+}
+
+#[test]
+fn the_probe_counts_what_the_game_and_the_server_unlocked() {
+    use super::unlocks::{Counted, count};
+    use romevi_game::unlocks::table::Entry;
+    use romevi_natives::joaat;
+    use romevi_natives::unlocks::Kind;
+    let entry = |name: &str, flags: u8| Entry {
+        id: joaat(name),
+        flags,
+    };
+    let entries = [
+        entry("weaponspec_shotgun_pumpaction_default", 0x84),
+        entry("weaponspec_pistol_service_default", 0x02),
+        entry("vehiclemod_rim_donk_001", 0x00),
+        entry("unlock_bank_frozen", 0x00),
+    ];
+    let row = |in_table, by_the_game, answered| Counted {
+        in_table,
+        by_the_game,
+        answered,
+    };
+    let rows = count(&entries, Kind::Weapons.bit());
+    assert_eq!(rows[Kind::Weapons as usize], row(2, 1, 2));
+    assert_eq!(rows[Kind::VehicleWheels as usize], row(1, 0, 0));
+    assert_eq!(rows[Kind::ALL.len()], row(1, 0, 0), "of no kind");
+    assert_eq!(rows[Kind::Tattoos as usize], Counted::default());
+}
