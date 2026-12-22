@@ -21,7 +21,7 @@ here run on every pull request (`.github/workflows/checks.yml`) and locally with
 | Crate | One job | May use (workspace crates) |
 |---|---|---|
 | `romevi-abi` | The runtime's contract with the client DLL | none |
-| `romevi-guard-api` | The interface to the separate anti-cheat: the facts it is told, its replies, the messages with its process and with a player's PC, its C functions, and the stub in its place | none |
+| `romevi-guard-api` | The interface to the separate anti-cheat: the facts it is told, its replies, the messages with its process and with a player's PC and the questions a game answers there, its C functions, and the stub in its place | none |
 | `romevi-quic` | QUIC transport, and (with its `server` feature) the sealed tunnel of an owner's relay | none |
 | `romevi-relay` | The relay an owner hosts (`romevi-relay` program): the players' port, the link to its game server, the flow table; the link's server side and the secret, which the server uses | `romevi-quic` |
 | `romevi-session` | The protocol as plain types and codecs. No sockets, no threads, no statics | none |
@@ -35,7 +35,7 @@ here run on every pull request (`.github/workflows/checks.yml`) and locally with
 | `romevi-script` | The script runtime (Pluto) and the API's classes | `romevi-session`, `romevi-natives`, `romevi-pluto` |
 | `romevi-script-loader` | Loads the Lua DLL | `romevi-session` |
 | `romevi-script-plugin` | The Lua DLL | `romevi-script`, `romevi-session`, `romevi-natives` |
-| `romevi-client` | The in-game framework | abi, game, prompts, natives, session, link, nui, script-loader, voice |
+| `romevi-client` | The in-game framework | abi, game, prompts, natives, session, link, nui, script-loader, voice, guard-api |
 | `romevi-server` | The dedicated server | natives, session, link, quic, relay, script, voice, guard-api |
 | `romevi-api` | The reference | server, script, session, natives |
 

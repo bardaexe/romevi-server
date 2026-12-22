@@ -220,6 +220,7 @@ run	the frame's own, the same on every server	romevi-client: static WATCH: Mutex
 run	a developer's probe, the same on every server	romevi-client: static WATCH: Mutex<Watch> = Mutex::new(Watch::new())
 server	others	romevi-client: static WEAPON_GROUPS: Mutex<Option<WeaponGroups>> = Mutex::new(None)
 run	the drawing device and the page host	romevi-client: static WINDOW: Mutex<Option<Window>> = Mutex::new(None)
+server	guard words	romevi-client: static WORDS: Mutex<Words> = Mutex::new(Words::new())
 run	the key prompts, the same on every server	romevi-client: static XBOX: AtomicU64 = AtomicU64::new(0)
 run	game knowledge, hooks and the game's own threads	romevi-game: static ACCEPTED: AtomicU64 = AtomicU64::new(0)
 run	the game hooks, installed once	romevi-game: static ACTIVE: AtomicBool = AtomicBool::new(false)

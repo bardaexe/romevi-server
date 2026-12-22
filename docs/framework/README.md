@@ -23,7 +23,9 @@ script natives. `tools/framework-re` holds the scripts used to study the previou
 1. The player picks a server in the launcher.
 2. The launcher starts the game with the runtime, this DLL (`ROMEVI_CLIENT_DLL`), the server
    (`ROMEVI_SERVER`, as `host:port`) and a private pipe back to itself (`ROMEVI_LAUNCHER_PIPE`,
-   `ROMEVI_LAUNCHER_SECRET`).
+   `ROMEVI_LAUNCHER_SECRET`). When it started the anti-cheat beside the game, a separate program, it also
+   names the pipe on which the DLL answers that (`ROMEVI_GUARD_PIPE`,
+   `crates/romevi-client/src/platform/guard.rs`); without it the game runs the same.
 3. The runtime calls `romevi_storage_context_v1` with the save scope, then `romevi_attach_host_v1`
    before the game starts. The DLL checks it knows this game build, fills in the settings the
    launcher left out and installs its frame driver.

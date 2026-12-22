@@ -187,7 +187,8 @@ impl Pages {
     pub fn talk(&mut self, connection: &mut Connection) -> Result<(), Error> {
         self.talk_now(connection)?;
         push_function_answers(connection)?;
-        push_native_answers(connection)
+        push_native_answers(connection)?;
+        push_guard_note(connection)
     }
 
     /// What the pages have to say to the server: their callbacks, and the pages the player
@@ -249,6 +250,17 @@ fn push_released(connection: &mut Connection) -> Result<(), Error> {
         }
     }
     Ok(())
+}
+
+/// The anti-cheat's next words for its side on the server.
+fn push_guard_note(connection: &mut Connection) -> Result<(), Error> {
+    let Some(note) = crate::platform::guard::note() else {
+        return Ok(());
+    };
+    match connection.push(&note) {
+        Ok(()) | Err(Error::Rate | Error::Resource | Error::BadFrame) => Ok(()),
+        Err(error) => Err(error),
+    }
 }
 
 /// What in-game functions gave back.
@@ -458,6 +470,7 @@ pub fn deliver(packets: Vec<ToClient>) {
                 args,
                 resource,
             } => crate::natives::request(id, name, args, resource),
+            ToClient::GuardAsk { data } => crate::platform::guard::asked(&data),
             packet @ (ToClient::Define { .. }
             | ToClient::Forget { .. }
             | ToClient::Run { .. }

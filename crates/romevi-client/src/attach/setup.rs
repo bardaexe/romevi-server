@@ -24,6 +24,8 @@ pub(super) fn attach(host: &HostV1) -> Result<(), String> {
 
     set_environment(home.as_deref());
     settle_drawing_layer();
+    // Answers the anti-cheat, when the launcher started one beside this game.
+    crate::platform::guard::start();
 
     let verified = Verified::check(image);
     let missing = verified.missing();
