@@ -12,7 +12,7 @@
 //! Taking the weapon, or the player leaving, tells those games the list is empty.
 use super::{Book, Kit, Players, book, player_id};
 use romevi_script::mlua;
-use romevi_session::order::{Order, WeaponAttachments};
+use romevi_session::order::{GiveWeapon, Order, WeaponAttachments};
 use romevi_session::weapon_attachments;
 use std::sync::Arc;
 
@@ -55,6 +55,13 @@ impl Book {
     /// The weapon the server gave player `player`.
     fn weapon(&self, player: u64) -> Option<u32> {
         self.kits.get(&player)?.weapon
+    }
+
+    /// The order that gives player `id`'s game the weapon it should have.
+    pub(super) fn kit_orders(&mut self, id: u64) {
+        if let Some(weapon) = self.weapon(id) {
+            self.order(id, Order::GiveWeapon(GiveWeapon { weapon }));
+        }
     }
 
     /// The attachments on player `player`'s kept weapon are `attachments` now. `Err(None)` when
@@ -148,7 +155,7 @@ pub(super) fn primitives(
                 // Given, or taken: then the server no longer gives it, and the player's game
                 // takes it out of their inventory.
                 let told = weapon
-                    .map(|weapon| Order::GiveWeapon(romevi_session::order::GiveWeapon { weapon }))
+                    .map(|weapon| Order::GiveWeapon(GiveWeapon { weapon }))
                     .or(had.map(take));
                 if let Some(told) = told {
                     book.order(player, told);

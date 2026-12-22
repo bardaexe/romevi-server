@@ -3,7 +3,7 @@
 
 //! Every variant of [`Order`] by its number, for the samples of `tests.rs`.
 
-use super::Order;
+use super::{AttributeRanks, Order};
 
 /// How many variants [`Order`] has.
 pub(super) const VARIANTS: usize = 57;
@@ -69,4 +69,12 @@ pub(super) fn covered(order: &Order) -> usize {
         Order::TakeWeapon(_) => 55,
         Order::Ammo(_) => 56,
     }
+}
+
+#[test]
+fn attribute_ranks_out_of_range_are_left_out() {
+    let told = AttributeRanks {
+        ranks: vec![(0, 0), (40, 100), (41, 50), (12, 101)],
+    };
+    assert_eq!(told.checked(), vec![(0, 0), (40, 100)]);
 }

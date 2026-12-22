@@ -5,7 +5,10 @@
 //! rules and teams, blasts (the fixture in `tests.rs`).
 use super::tests::{Fixture, player, run, seen, tick, turn};
 use crate::resources::host::{Host, WorldAction};
+use crate::world::fights::Rules;
+use romevi_natives::joaat;
 use romevi_script::FightRule;
+use romevi_session::PlayerId;
 use romevi_session::resource::Event;
 use serde_json::{Value, json};
 
@@ -462,4 +465,42 @@ fn a_damage_handler_refuses_a_hit_by_returning_false_or_cancelling() {
         "refused by Event.Cancel"
     );
     assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
+}
+
+const RIFLE: &str = "WEAPONSPEC_AUTORIFLE_ASSAULT_DEFAULT";
+const PISTOL: &str = "WEAPONSPEC_PISTOL_SERVICE_DEFAULT";
+
+/// Which weapons count as given (`weapons_from_game`): a second weapon leaves the first in the
+/// wheel, still given, and each is given until it is taken by name or as the one in hand.
+#[test]
+fn a_weapon_is_given_until_it_is_taken_the_one_in_the_wheel_too() {
+    let fixture = Fixture::new(
+        "Command.Register('give', function(_, args)
+            assert(Player.Get(1):GiveWeapon(args[1]))
+        end)
+        Command.Register('take', function(_, args)
+            assert(Player.Get(1):RemoveWeapon(args[1]))
+        end)",
+    );
+    let mut host = fixture.host(None);
+    host.players(vec![player(1)]);
+    turn(&mut host);
+    let mut rules = Rules::default();
+    // Whether the rifle and the pistol are given, after `line`.
+    let mut given = |line: &str| {
+        for action in run(&mut host, line) {
+            if let WorldAction::Fight(resource, rule) = action {
+                rules.change(&resource, rule);
+            }
+        }
+        assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
+        [RIFLE, PISTOL].map(|weapon| rules.gave(PlayerId::new(1), joaat(weapon)))
+    };
+    assert_eq!(given(&format!("give {RIFLE}")), [true, false]);
+    // The first stays in the wheel.
+    assert_eq!(given(&format!("give {PISTOL}")), [true, true]);
+    // By name, not the one in hand: the one in hand stays given.
+    assert_eq!(given(&format!("take {RIFLE}")), [false, true]);
+    assert_eq!(given("take"), [false, false]);
+    assert_eq!(given(&format!("give {RIFLE}")), [true, false]);
 }

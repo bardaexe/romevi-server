@@ -14,7 +14,7 @@ const SKEL_HEAD: u32 = 0x34C5_3E77;
 const PISTOL: u32 = 0x1B06_D571;
 /// A street people's male body model, past the signed 64-bit range.
 const MALE_BODY: u64 = 0xF696_E2E6_6386_F821;
-/// Two of that body's pieces: a head and its eyes.
+/// Its head and eyes.
 const HEAD: u32 = 0xE90B_86E6;
 const EYES: u32 = 0x9656_D27C;
 /// The hash of the game's cash machine blip icon, `blip_ambient_atm`.
@@ -22,8 +22,7 @@ const ATM_ICON: u32 = 0xB3A9_1E6D;
 /// The hash of the game's colour name `color_red`.
 const RED: u32 = 0x333F_C632;
 
-/// A sample of each order, with the event protocol 18 carried it as (the same `json!` as the
-/// hand-written code the orders replaced): protocol 19's packet carries the same fields.
+/// A sample of each order, with the event protocol 18 carried it as: the packet has its fields.
 fn samples() -> Vec<(Order, Event)> {
     let old = |name: &str, args: Vec<Value>| Event::new(name, args).unwrap();
     let world = Environment {
@@ -897,12 +896,4 @@ fn the_answer_to_a_look_is_its_token_and_what_the_game_refused() {
         let bytes = serde_json::to_vec(&wrong).unwrap();
         assert!(ToServer::decode(&bytes).is_err(), "{wrong}");
     }
-}
-
-#[test]
-fn attribute_ranks_out_of_range_are_left_out() {
-    let told = AttributeRanks {
-        ranks: vec![(0, 0), (40, 100), (41, 50), (12, 101)],
-    };
-    assert_eq!(told.checked(), vec![(0, 0), (40, 100)]);
 }

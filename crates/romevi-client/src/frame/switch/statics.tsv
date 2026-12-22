@@ -170,6 +170,7 @@ run	set once for the game run	romevi-client: static STARTED: std::sync::Once = s
 server	look	romevi-client: static STATE: LazyLock<Mutex<State>> = LazyLock::new(Mutex::default)
 server	map objects	romevi-client: static STATE: LazyLock<Mutex<State>> = LazyLock::new(Mutex::default)
 server	streets	romevi-client: static STATE: LazyLock<Mutex<Streets>> = LazyLock::new(Mutex::default)
+server	combat	romevi-client: static STATE: Mutex<Option<State>> = Mutex::new(None)
 server	gameui	romevi-client: static STATE: Mutex<Option<State>> = Mutex::new(None)
 server	session	romevi-client: static STATE: Mutex<Option<State>> = Mutex::new(None)
 server	site consent	romevi-client: static STATE: Mutex<Option<State>> = Mutex::new(None)

@@ -10,16 +10,14 @@
 //!   (their game confirmed a spawn, until they are despawned, spawned again or their game
 //!   reconnects), their team, and the weapon resources gave them. The weapon is ordered to the
 //!   player's game at once (`Order::GiveWeapon`) and again after each spawn it confirms, so a
-//!   game that reconnected or respawned has it; it stays until a resource takes it. A player who
-//!   left is kept a while by name and account (`departed.rs`), so a hit or a death reported after
-//!   its player left still names them.
+//!   game that reconnected or respawned has it; it stays until a resource takes it. Who left is
+//!   kept a while by name and account (`departed.rs`): a late hit or death still names them.
 //! - **Health and armour** are the world's, as the fight referee keeps them
 //!   (`crate::world::fights::Standing`): `setPlayerHealth`, `playerArmour` and
 //!   `setPlayerArmour` ask the world ([`set_health`], [`set_armour`]). The world orders the
 //!   armour to the player's game (`Order::Armour`), and again after each spawn it confirms
 //!   (`Host::entered`); damage lowers it and a death takes it.
-//! - **The primitives** the class files build on, added to each server resource's `P`
-//!   ([`install`]).
+//! - **The primitives** the class files build on, added to each resource's `P` ([`install`]).
 //! - **The hooks** ([`fire`], [`street`]): what the server tells resources as the old events is
 //!   also fired as the new hooks, `Player.OnDied`, `World.OnExplosion` and the rest;
 //!   `Player.OnDamaged` is asked before the damage is dealt ([`damage_asked`]).
@@ -28,7 +26,7 @@ use crate::world::carries::{CARRY_ENDED, CARRY_STARTED};
 use crate::world::fights::orders::PLAYER_DIED;
 use crate::world::objects::map::MAP_OBJECT_CHANGED;
 use romevi_script::{Runtime, ScriptPlayer, mlua};
-use romevi_session::order::{GiveWeapon, Order};
+use romevi_session::order::Order;
 use romevi_session::resource::Event;
 use serde_json::{Value, json};
 use std::{
@@ -90,8 +88,6 @@ mod departed_tests;
 mod fastening;
 #[cfg(test)]
 mod fastening_tests;
-#[cfg(test)]
-mod given_tests;
 #[cfg(test)]
 mod health_tests;
 pub(in crate::resources) mod look;
@@ -195,13 +191,6 @@ impl Book {
     fn give_back_world_of(&mut self, name: &str) {
         self.stop_map_parts_of(name);
         self.stop_scenery_of(name);
-    }
-
-    /// The order that gives player `id`'s game the weapon it should have.
-    fn kit_orders(&mut self, id: u64) {
-        if let Some(weapon) = self.kits.get(&id).and_then(|kit| kit.weapon) {
-            self.order(id, Order::GiveWeapon(GiveWeapon { weapon }));
-        }
     }
 }
 
