@@ -1065,14 +1065,15 @@ end)
 -- Skins ------------------------------------------------------------------------------------------
 -- Who the player is drawn as: a skin is { model = a model's name or 64-bit key, pieces = { the
 -- 32-bit hashes (or names) of pieces of that model's own wardrobe }, variants = { [piece] = the
--- 32-bit colour key of a piece not worn in its normal colour } }. The server orders the
+-- 32-bit colour key of a piece not worn in its normal colour }, height = centimetres }. The server
+-- orders the
 -- player's game (P.setPlayerLook, P.clearPlayerLook, P.previewPlayerLook give the order's token)
 -- and the game's answer settles the promise through the internal hook `romevi:lookMade`.
 
 local lookWaiting = {}   -- token -> promise, this resource's
 local lookListening = false
 
-local function lookSettled(token, made, missing, why, replaced)
+local function lookSettled(token, made, missing, why, replaced, heightless)
     local promise = lookWaiting[token]
     if promise == nil then return end
     lookWaiting[token] = nil
@@ -1081,7 +1082,8 @@ local function lookSettled(token, made, missing, why, replaced)
         if why == 'gone' then api.Data(promise).handled = true end
         api.Reject(promise, why)
     else
-        api.Resolve(promise, { made = made, missing = missing or {}, replaced = replaced == true })
+        api.Resolve(promise, { made = made, missing = missing or {}, replaced = replaced == true,
+            reason = heightless and 'unsupported' or nil })
     end
 end
 
@@ -1109,10 +1111,10 @@ end
 Player:Method('SetSkin', function(self, look)
     local where = 'player:SetSkin'
     looks(where)
-    local model, pieces, colours = api.Skin(where, 1, look)
+    local model, pieces, colours, height = api.Skin(where, 1, look)
     local id, found = now(self)
     if not found then return gone() end
-    local token, why = P.setPlayerLook(id, model, pieces, colours)
+    local token, why = P.setPlayerLook(id, model, pieces, colours, height)
     if not token then api.Fail('%s: %s', where, why) end
     return lookPromise(where, token)
 end)
@@ -1120,9 +1122,9 @@ end)
 Player:Method('GetSkin', function(self)
     local id, found = now(self)
     if not found or not P.playerLook then return nil end
-    local model, pieces, colours = P.playerLook(id)
+    local model, pieces, colours, height = P.playerLook(id)
     if model == nil then return nil end
-    return api.SkinOf(model, pieces, colours)
+    return api.SkinOf(model, pieces, colours, height)
 end)
 
 Player:Method('ClearSkin', function(self)
@@ -1136,8 +1138,8 @@ end)
 Player:Method('PreviewSkin', function(self, look, position, heading)
     local where = 'player:PreviewSkin'
     looks(where)
-    local model, pieces, colours = 0, {}, {}
-    if look ~= nil then model, pieces, colours = api.Skin(where, 1, look) end
+    local model, pieces, colours, height = 0, {}, {}, 0
+    if look ~= nil then model, pieces, colours, height = api.Skin(where, 1, look) end
     local h = 0.0
     if api.Is(position, 'Vector4') then h = position.w end
     if heading ~= nil then h = api.Arg(where, 3, heading, 'number', 'heading') end
@@ -1158,7 +1160,8 @@ Player:Method('PreviewSkin', function(self, look, position, heading)
         api.Fail('%s: argument 2 (position) is needed: the player has no position yet', where)
     end
     local radians = (h % 360.0) * pi / 180.0
-    local token, why = P.previewPlayerLook(id, model, pieces, colours, at.x, at.y, at.z, radians)
+    local token, why = P.previewPlayerLook(id, model, pieces, colours, height, at.x, at.y, at.z,
+        radians)
     if not token then api.Fail('%s: %s', where, why) end
     return lookPromise(where, token)
 end)

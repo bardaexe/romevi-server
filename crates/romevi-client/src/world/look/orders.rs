@@ -10,13 +10,15 @@ use std::sync::Mutex;
 use romevi_session::packet::ToServer;
 
 /// A look to be made: a model, its pieces and their colours (`(piece, key)`, for the pieces not
-/// in their normal one); model 0 is the game's own character.
+/// in their normal one) and its height in centimetres (0: the model's own); model 0 is the game's
+/// own character.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Wanted {
     pub(crate) token: u32,
     pub(crate) model: u64,
     pub(crate) pieces: Vec<u32>,
     pub(crate) variants: Vec<(u32, u32)>,
+    pub(crate) height: u16,
 }
 
 /// A preview person to show: a look at a place, facing `heading` (radians).
@@ -58,6 +60,7 @@ pub(super) fn read(order: &romevi_session::Order) -> Option<Reading> {
             model: look.model,
             pieces: look.pieces.clone(),
             variants: look.variants.clone(),
+            height: look.height,
         })),
         romevi_session::Order::LookPreview(preview) => {
             let numbers = preview.position.iter().all(|value| value.is_finite())
@@ -69,6 +72,7 @@ pub(super) fn read(order: &romevi_session::Order) -> Option<Reading> {
                         model: preview.model,
                         pieces: preview.pieces.clone(),
                         variants: preview.variants.clone(),
+                        height: preview.height,
                     },
                     position: preview.position,
                     heading: preview.heading,
@@ -97,11 +101,13 @@ pub(super) fn keep(inbox: &mut Inbox, reading: Reading) {
             "look: order {} replaced by a newer one before it was carried out",
             replaced.token
         );
-        answer_into(inbox, replaced.token, false, Vec::new());
+        answer_into(inbox, replaced.token, (false, Vec::new(), false));
     }
 }
 
-fn answer_into(inbox: &mut Inbox, token: u32, made: bool, missing: Vec<u32>) {
+/// `answer`: whether it was made, the pieces missing, and whether its height could not be given.
+fn answer_into(inbox: &mut Inbox, token: u32, answer: (bool, Vec<u32>, bool)) {
+    let (made, missing, heightless) = answer;
     if inbox.answers.len() >= KEPT_ANSWERS {
         inbox.answers.remove(0);
     }
@@ -109,6 +115,7 @@ fn answer_into(inbox: &mut Inbox, token: u32, made: bool, missing: Vec<u32>) {
         token,
         made,
         missing,
+        heightless,
     });
 }
 
@@ -132,7 +139,13 @@ pub(super) fn take_preview() -> Option<Shown> {
 
 /// From the main thread: look order `token` was carried out (`made`), or not.
 pub(super) fn answer(token: u32, made: bool, missing: Vec<u32>) {
-    answer_into(&mut inbox(), token, made, missing);
+    answer_into(&mut inbox(), token, (made, missing, false));
+}
+
+/// From the main thread: look order `token` was carried out, with the pieces `missing`; `heightless`
+/// when this game could not give its height.
+pub(super) fn answer_made(token: u32, missing: Vec<u32>, heightless: bool) {
+    answer_into(&mut inbox(), token, (true, missing, heightless));
 }
 
 /// From the session thread: the answers to send.

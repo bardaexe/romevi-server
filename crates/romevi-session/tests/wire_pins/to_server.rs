@@ -225,6 +225,7 @@ pub(crate) fn to_server() -> Vec<ToServer> {
             token: 7,
             made: true,
             missing: vec![0x9656_D27C],
+            heightless: true,
         },
         ToServer::AssetsState(romevi_session::assets::state::Report {
             state: romevi_session::assets::state::State::Downloading,

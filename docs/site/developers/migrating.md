@@ -11,6 +11,19 @@ section: Moving over
 This build of ROME VI speaks protocol 38. Scripts and in-game functions run on **Pluto 0.14**, a
 superset of Lua 5.5; before, they ran on Lua 5.4.
 
+## What protocol 39 changes
+
+### How tall a person stands
+
+A skin may say how tall the person stands (see [Height and
+build](characters.md#height-and-build)). Skins without a height are as before.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| The shape [`Skin`](ref:shape/Skin) | New field `height`: 162 to 192 centimetres in steps of 5 | A clothing menu that builds a new skin from the player's copies `height` too, or they go back to the model's own |
+| The shape [`SkinResult`](ref:shape/SkinResult) | New field `reason`: `'unsupported'` when their game could not give the height | Nothing, unless you want to tell them |
+| Three natives | They set a height, not dirt: `_SET_MISSION_ENTITY_DIRT_PRESET` is now [`_SET_PED_HEIGHT_IN_CENTIMETRES`](ref:native/_SET_PED_HEIGHT_IN_CENTIMETRES), `_SET_MISSION_ENTITY_DIRT_LEVEL` is [`_SET_PED_HEIGHT_IN_FEET_AND_INCHES`](ref:native/_SET_PED_HEIGHT_IN_FEET_AND_INCHES), `_SET_DIRT_PRESET_ON_OUTFIT_COLLECTION` is [`_SET_HEIGHT_OF_OUTFIT_COLLECTION`](ref:native/_SET_HEIGHT_OF_OUTFIT_COLLECTION) | Use the new names; for a height everyone sees, use the skin |
+
 ## Moving to protocol 38: Pluto
 
 **Most resources need no change.** Start yours and read the console: a line that starts with

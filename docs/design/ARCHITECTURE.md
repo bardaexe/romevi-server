@@ -302,6 +302,9 @@ the wardrobe, for example) by adding to `romevi_session::Look` and these steps, 
 - **The value.** `romevi_session::Look`: a ped model key (u64) and up to `MAX_LOOK_PIECES` (64)
   wardrobe pieces (u32 hashes), in the order they are put on. `Look::check` is the one rule of
   what a look may be; the server checks a script's look with it, the game every order.
+  A look's `height` is one of `LOOK_HEIGHTS`; the client's `game/height.rs` gives it to each ped it
+  dressed with the game's own native, reads it back once a second, and answers `heightless` when the
+  game has none. A height is taken away only by making the person again.
 - **Server, pure rules.** `world/looks/` (`Looks`): each player's current look, the orders
   waiting for an answer (by token, with a deadline), the spawn holds by (player, resource),
   and the previews by resource. `answers.rs` ends orders (answer, deadline, a game gone);

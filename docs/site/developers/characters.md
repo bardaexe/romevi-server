@@ -1,6 +1,6 @@
 ---
 title: Characters and clothing
-description: How GTA VI makes a person (a model and wardrobe pieces), players' skins kept by each server for each account, finding pieces in the catalog, listing what a model can wear for a clothing menu, tattoos, hair and make-up, the natives for appearance, the spawn hold and the preview person.
+description: How GTA VI makes a person (a model and wardrobe pieces), players' skins kept by each server for each account, finding pieces in the catalog, listing what a model can wear for a clothing menu, how tall a person stands, tattoos, hair and make-up, the natives for appearance, the spawn hold and the preview person.
 audience: developers
 order: 17
 section: The shared world
@@ -45,11 +45,14 @@ colour keys: the same piece in another colour, which a skin carries in `variants
 | [`player:SetSpawnHold(held)`](ref:method/Player:SetSpawnHold) | `boolean` | Holds their spawn while your resource needs it. |
 
 A skin is a model and up to 64 pieces of the model's own wardrobe, as their hashes or names,
-and the colour keys of the pieces worn in another colour than their normal one: see the shape
+the colour keys of the pieces worn in another colour than their normal one, and how tall the
+person stands ([Height and build](#height-and-build)): see the shape
 [`Skin`](ref:shape/Skin). The promises resolve with a
 [`SkinResult`](ref:shape/SkinResult) once their game made the person: `made`, and `missing`, the
 pieces the game refused (the person is made without those) and the pieces it put on in their
-normal colour because it has not the colour the skin asked for. They reject with
+normal colour because it has not the colour the skin asked for. `reason` is
+[`'unsupported'`](ref:reason/unsupported) when the person was made but their game could not give
+the skin's height. They reject with
 [`'gone'`](ref:reason/gone) when the player leaves first and with
 [`'timeout'`](ref:reason/timeout) when their game does not answer within 60 seconds.
 
@@ -84,7 +87,7 @@ What to know:
 - Two changes of a player's own person are at least 8 seconds apart in their game. A newer skin
   replaces one not made yet: the older promise resolves with `made = false`.
 - A skin raises an error at once when it is no skin: no model, more than 64 pieces, a piece 0 or
-  the same piece twice.
+  the same piece twice, or a height the game does not have.
 - The server keeps the skin a player was made in its own database, under their portal account,
   and makes it again at their next join before they spawn. Skins belong to the server: another
   server never sees this one's, and the portal keeps none. A player without a portal account
@@ -211,6 +214,56 @@ local function nextColour(player, piece)
     variants[piece] = colours[now + 1]
     player:SetSkin({ model = skin.model, pieces = skin.pieces, variants = variants })
 end
+```
+
+## Height and build
+
+A skin's `height` is how tall the person stands, in centimetres. The game has a table of heights
+for people, and a skin takes one of its grown-up ones: **162, 167, 172, 177, 182, 187 or 192**.
+Anything else raises. Without a `height`, a person is as tall as the game makes the model: a
+man of the city usually 182 cm and a woman 172.
+
+```lua
+Command.Register('height', function(player, args)
+    if not player then return end
+    local skin = player:GetSkin()
+    if not skin then return player:Notify('Choose a skin first') end
+    skin.height = math.tointeger(tonumber(args[1])) -- none: the model's own height
+    local ok, why = pcall(player.SetSkin, player, skin)
+    if not ok then player:Notify('162 to 192, in steps of 5') end
+end, { help = 'How tall you stand, in centimetres' })
+```
+
+- **It is part of the skin.** The server checks it, keeps it with the skin for the account and
+  gives it to every game: whoever joins later or comes near sees the same height. A shared ped
+  takes it the same way ([`ped:SetSkin`](ref:method/Ped:SetSkin)), and so does the
+  [preview person](#a-preview-person).
+- **The whole body grows or shrinks**: the body, its clothes, its collision and the shapes that
+  shots hit, together. The range is the one the game's own grown-up people have, so walking,
+  seats, cover and clothes work as they do for them.
+- **Hits.** The shooter's game sees the target at the skin's height and its shots hit the body
+  drawn there: a shot over a short person's head misses. The server then judges the hit as any
+  other, by where the target stood, how far the weapon reaches and what covers them; it lets a hit
+  be up to 2.5 metres from the target's middle, far more than the 20 cm a height can change. Damage
+  does not depend on height.
+- **A change of height only** is quick on other players' screens: nobody is dressed again. The
+  player's own game makes their person again, as for every new skin (8 seconds apart). Taking a
+  height away makes the person again everywhere.
+- **It ends with the skin.** `ClearSkin`, leaving and switching servers bring back the game's own
+  character at its own height, and nothing goes into the player's own save.
+- A game that cannot give the height makes the person without it, and the result's `reason` is
+  `'unsupported'`.
+
+**Weight and muscle.** The game has no slider for them, and no way to change one part of a body. It
+has body shapes for its two story characters only, and they are pieces of category `0x1E047664`:
+three for the man (model `0xFBF1DAE41545B75D`) and two for the woman (`0x6B13B6B43F959856`). List one
+in the skin's `pieces` like any other piece; whether it shows in every outfit is not yet confirmed
+in the game. The street bodies have none.
+
+```lua
+-- The body shapes a model has: empty for the street bodies.
+local BODY_SHAPE = 0x1E047664
+print(#Wardrobe.GetPieces(0xFBF1DAE41545B75D, BODY_SHAPE))
 ```
 
 ## Tattoos

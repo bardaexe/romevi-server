@@ -161,6 +161,8 @@ resource runs as it is. After the update:
 
 Players need a game build of protocol 38 to join; the launcher brings it.
 
+Resources can also say how tall a player or a ped stands, the same in every player's game.
+
 Protocol 37, the build before, lets resources hear every shot a player fires and see what a
 player aims at.
 

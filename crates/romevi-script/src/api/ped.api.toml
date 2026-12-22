@@ -142,14 +142,15 @@ returns = [{ type = "integer?", doc = "Nil when it holds none." }]
 
 [[class.method]]
 name = "SetSkin"
-summary = "Dresses it in a skin's pieces and colours, in every game."
+summary = "Dresses it in a skin's pieces and colours and gives it the skin's height, in every game."
 description = """
 The skin's model must be the ped's own (create the ped with that model). Every game that has the
 ped dresses its copy in the skin's pieces, in their colours, and every game that sees the ped
 later is given it too, so all players see the same person. A new call replaces the skin. It goes
 with the ped. The same skin a player wears (`player:SetSkin`, `Wardrobe`) fits a ped of its model.
 Raises when the skin is no skin (no model, more than 64 pieces, a piece 0 or twice, a colour for a
-piece it does not list or a colour 0) or its model is not the ped's.
+piece it does not list or a colour 0, a height that is not one of the game's) or its model is not
+the ped's. A ped whose game cannot give the height keeps its own in that game.
 """
 params = [{ name = "skin", type = "Skin" }]
 returns = [{ type = "boolean" }, { type = "reason?" }]

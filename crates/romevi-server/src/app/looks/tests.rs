@@ -40,6 +40,23 @@ impl Drop for Folder {
 }
 
 #[test]
+fn a_height_is_kept_and_one_no_look_has_makes_the_row_damaged() {
+    let folder = Folder::new();
+    let store = Store::open(&folder.world()).unwrap();
+    let tall = Look::new(BODY, vec![HEAD]).with_height(192);
+    store.save("acc1", &tall).unwrap();
+    assert_eq!(store.load("acc1"), Ok(Some(tall)));
+    store.save("acc1", &Look::new(BODY, vec![HEAD])).unwrap();
+    assert_eq!(store.load("acc1").unwrap().unwrap().height, 0);
+    let db = Connection::open(folder.world()).unwrap();
+    for wrong in [-1i64, 100, 70_000] {
+        db.execute("UPDATE looks SET height = ?1", params![wrong])
+            .unwrap();
+        assert_eq!(store.load("acc1"), Ok(None), "{wrong} centimetres");
+    }
+}
+
+#[test]
 fn a_look_is_kept_replaced_and_cleared_per_account() {
     let store = Store::memory().unwrap();
     assert_eq!(store.load("acc1"), Ok(None));

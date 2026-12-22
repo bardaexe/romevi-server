@@ -107,11 +107,7 @@ impl Host {
                 native,
             } => self.ended(source, &reason, resource.as_deref(), native.as_deref()),
             ToServer::Spawned(spawned) => self.spawned(source, &spawned)?,
-            ToServer::LookMade {
-                token,
-                made,
-                missing,
-            } => self.look_made(source, token, made, missing),
+            packet @ ToServer::LookMade { .. } => self.look_made(source, packet),
             packet => self.take_shown(source, packet),
         }
         Ok(())

@@ -292,8 +292,12 @@ impl Dresser {
         for (&ped, job) in &mut self.jobs {
             if !job.stripped {
                 job.stripped = true;
-                // A change that takes nothing off strips nothing.
-                let nothing_off = job.may_go.as_ref().is_some_and(Vec::is_empty);
+                // A change that takes nothing off strips nothing, and a look without pieces is
+                // the model as the game makes it: its own clothes stay on.
+                let nothing_off = job
+                    .may_go
+                    .as_ref()
+                    .map_or(job.pieces.is_empty(), Vec::is_empty);
                 let stripped = (!nothing_off).then(|| wardrobe.strip(ped, job.may_go.as_deref()));
                 match stripped {
                     None => {}

@@ -314,10 +314,11 @@ fn a_ped_wears_a_skin_of_its_own_model_until_it_is_taken_away() {
         r#"
         local guard = Ped.Create(0x1234, Vector3(10.0, 20.0, 1.0))
         assert(guard:GetSkin() == nil)
-        assert(guard:SetSkin({ model = 0x1234, pieces = { 'jacket', 7 }, variants = { jacket = 3 } }))
+        assert(guard:SetSkin({ model = 0x1234, pieces = { 'jacket', 7 }, variants = { jacket = 3 }, height = 172 }))
         local skin = guard:GetSkin()
         assert(skin.model == 0x1234 and #skin.pieces == 2 and skin.pieces[1] == Hash.Of('jacket'))
         assert(skin.variants[Hash.Of('jacket')] == 3)
+        assert(skin.height == 172)
         -- Another model's skin, and no skin, raise.
         assert(not pcall(guard.SetSkin, guard, { model = 0x5678, pieces = { 7 } }))
         assert(not pcall(guard.SetSkin, guard, { model = 0x1234, pieces = { 7, 7 } }))

@@ -18,10 +18,10 @@ use std::time::{Duration, Instant};
 use romevi_game::outfit::Source;
 use serde_json::{Value, json};
 
-use super::orders::{Wanted, answer, take_become};
+use super::orders::{Wanted, answer, answer_made, take_become};
 use super::{leftovers, vitals};
 use crate::game::making::{Body, step};
-use crate::game::{Game, entity, every_style, native};
+use crate::game::{Game, entity, every_style, height, native};
 
 /// The least time between two changes of the player's ped. Four changes in 14 seconds froze
 /// and crashed the game, so changes are 8 seconds apart.
@@ -51,6 +51,7 @@ struct Made {
     model: u64,
     pieces: Vec<u32>,
     variants: Vec<(u32, u32)>,
+    height: u16,
 }
 
 /// The token of a look made again by the framework itself (no script waits for it).
@@ -263,6 +264,8 @@ fn dressing(game: &Game, own: &mut Own, wanted: Wanted, ped: u128, now: Instant)
             wanted.pieces.len()
         );
     }
+    // Out of sight and without collision still, so nothing is pushed by the body's new size.
+    let heightless = !height::give_now(game, ped, wanted.height);
     if !dressed.done || bare || !move_in(game, own, ped, now) {
         leftovers::retire(game, ped, now);
         tracing::warn!(
@@ -283,8 +286,11 @@ fn dressing(game: &Game, own: &mut Own, wanted: Wanted, ped: u128, now: Instant)
         model: wanted.model,
         pieces: wanted.pieces,
         variants: wanted.variants,
+        height: wanted.height,
     });
-    answer_unless_own(wanted.token, true, dressed.told());
+    if wanted.token != NO_TOKEN {
+        answer_made(wanted.token, dressed.told(), heightless);
+    }
     Stage::Idle
 }
 
@@ -455,6 +461,7 @@ fn keep(game: &Game, own: &mut Own, now: Instant) {
                 model: made.model,
                 pieces: made.pieces,
                 variants: made.variants,
+                height: made.height,
             });
         }
     }

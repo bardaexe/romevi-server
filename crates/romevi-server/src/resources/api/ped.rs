@@ -23,20 +23,21 @@ pub(super) fn peds(name: &str, lua: &Lua, table: &Table, world: &Weak<Hub>) -> m
     tasks(lua, table, world)
 }
 
-/// A ped's look: `setSkin(id, model, pieces, colours)` (model 0 takes it away; `colours` a piece
-/// then its key, again and again) and `skin(id)` (`model, pieces, colours`, or nothing).
+/// A ped's look: `setSkin(id, model, pieces, colours, height)` (model 0 takes it away; `colours` a
+/// piece then its key, again and again; `height` 0: the model's own) and `skin(id)` (`model,
+/// pieces, colours, height`, or nothing).
 fn skin(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
     let hub = world.clone();
     set(
         lua,
         table,
         "setSkin",
-        lua.create_function(move |_, args: (i64, i64, Vec<i64>, Vec<i64>)| {
-            let (id, model, pieces, colours) = args;
+        lua.create_function(move |_, args: (i64, i64, Vec<i64>, Vec<i64>, i64)| {
+            let (id, model, pieces, colours, height) = args;
             let Some(id) = id_of(id) else { return Ok(GONE) };
             let skin = match model {
                 0 => None,
-                _ => match look(model, pieces, colours) {
+                _ => match look(model, pieces, colours, height) {
                     Ok(skin) => Some(skin),
                     Err(_) => return Ok((false, Some("state"))),
                 },
@@ -51,15 +52,16 @@ fn skin(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
         "skin",
         lua.create_function(move |_, id: i64| {
             let Some(id) = id_of(id) else {
-                return Ok((None, None, None));
+                return Ok((None, None, None, 0));
             };
             Ok(match server(&hub)?.ped_look(id) {
                 Some(skin) => (
                     Some(skin.model as i64),
                     Some(skin.pieces.clone()),
                     Some(colours(&skin)),
+                    skin.height,
                 ),
-                None => (None, None, None),
+                None => (None, None, None, 0),
             })
         })?,
     )

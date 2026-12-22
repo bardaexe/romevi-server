@@ -301,7 +301,11 @@ fn shown_entity(given: &Given, id: u32) -> bool {
 
 /// A `looks` order with only the players `shows` takes.
 fn players_looks(looks: Looks, shows: impl Fn(u64) -> bool) -> Option<Order> {
-    let Looks { looks, variants } = looks;
+    let Looks {
+        looks,
+        variants,
+        heights,
+    } = looks;
     let looks: Vec<_> = looks
         .into_iter()
         .filter(|(player, ..)| shows(*player))
@@ -310,5 +314,13 @@ fn players_looks(looks: Looks, shows: impl Fn(u64) -> bool) -> Option<Order> {
         .into_iter()
         .filter(|(player, _)| shows(*player))
         .collect();
-    (!looks.is_empty() || !variants.is_empty()).then_some(Order::Looks(Looks { looks, variants }))
+    let heights: Vec<_> = heights
+        .into_iter()
+        .filter(|(player, _)| shows(*player))
+        .collect();
+    (!looks.is_empty() || !variants.is_empty()).then_some(Order::Looks(Looks {
+        looks,
+        variants,
+        heights,
+    }))
 }

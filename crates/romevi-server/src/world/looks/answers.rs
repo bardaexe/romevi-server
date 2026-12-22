@@ -32,8 +32,7 @@ impl Looks {
         &mut self,
         player: u64,
         token: u32,
-        made: bool,
-        mut missing: Vec<u32>,
+        (made, mut missing, heightless): (bool, Vec<u32>, bool),
     ) -> Option<Settled> {
         if self.pending.get(&token)?.player != player {
             return None;
@@ -68,7 +67,11 @@ impl Looks {
             outcome: if replaced {
                 Outcome::Replaced
             } else {
-                Outcome::Answered { made, missing }
+                Outcome::Answered {
+                    made,
+                    missing,
+                    heightless,
+                }
             },
             changed,
         })

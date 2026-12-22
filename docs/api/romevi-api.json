@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "38",
+  "protocol": "39",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -13374,8 +13374,8 @@
           "sides": [
             "server"
           ],
-          "summary": "Dresses it in a skin's pieces and colours, in every game.",
-          "description": "The skin's model must be the ped's own (create the ped with that model). Every game that has the\nped dresses its copy in the skin's pieces, in their colours, and every game that sees the ped\nlater is given it too, so all players see the same person. A new call replaces the skin. It goes\nwith the ped. The same skin a player wears (`player:SetSkin`, `Wardrobe`) fits a ped of its model.\nRaises when the skin is no skin (no model, more than 64 pieces, a piece 0 or twice, a colour for a\npiece it does not list or a colour 0) or its model is not the ped's.",
+          "summary": "Dresses it in a skin's pieces and colours and gives it the skin's height, in every game.",
+          "description": "The skin's model must be the ped's own (create the ped with that model). Every game that has the\nped dresses its copy in the skin's pieces, in their colours, and every game that sees the ped\nlater is given it too, so all players see the same person. A new call replaces the skin. It goes\nwith the ped. The same skin a player wears (`player:SetSkin`, `Wardrobe`) fits a ped of its model.\nRaises when the skin is no skin (no model, more than 64 pieces, a piece 0 or twice, a colour for a\npiece it does not list or a colour 0, a height that is not one of the game's) or its model is not\nthe ped's. A ped whose game cannot give the height keeps its own in that game.",
           "params": [
             {
               "name": "skin",
@@ -19747,7 +19747,7 @@
             "server"
           ],
           "summary": "Makes them this person, in their game and for everyone; this server keeps it for their account once made.",
-          "description": "Their game makes a person of the skin's model where they stand, dressed in its pieces, and they\nplay as that person. The promise resolves once their game made it, with what it refused. Once\nmade, every other player sees them as that person, and this server keeps the skin in its own\ndatabase under their account: at their next join on this server it is made again before they\nspawn. Skins belong to the server: another server never sees this one's, and the portal keeps\nnone. A player without a portal account keeps it for this visit only. Two changes are at least\n8 seconds apart in their game; a newer skin replaces one not made yet (the older one resolves\nwith `made = false`). Raises when the skin is no skin (no model, more than 64 pieces, a piece 0\nor twice, a colour for a piece it does not list or a colour 0).",
+          "description": "Their game makes a person of the skin's model where they stand, dressed in its pieces, and they\nplay as that person. The promise resolves once their game made it, with what it refused. Once\nmade, every other player sees them as that person, and this server keeps the skin in its own\ndatabase under their account: at their next join on this server it is made again before they\nspawn. Skins belong to the server: another server never sees this one's, and the portal keeps\nnone. A player without a portal account keeps it for this visit only. Two changes are at least\n8 seconds apart in their game; a newer skin replaces one not made yet (the older one resolves\nwith `made = false`). Raises when the skin is no skin (no model, more than 64 pieces, a piece 0\nor twice, a colour for a piece it does not list or a colour 0, a height that is not one of the\ngame's).",
           "params": [
             {
               "name": "skin",
@@ -32732,7 +32732,7 @@
     {
       "id": "ref:shape/Skin",
       "name": "Skin",
-      "summary": "A person: a model and the pieces of its own wardrobe put on it, some in another colour than their normal one.",
+      "summary": "A person: a model, the pieces of its own wardrobe put on it, some in another colour than their normal one, and how tall they stand.",
       "description": "",
       "fields": [
         {
@@ -32752,6 +32752,12 @@
           "type": "table<string|integer, integer>",
           "optional": true,
           "doc": "The colour of a piece worn in another colour than its normal one: a piece of `pieces` (name or hash) to its 32-bit colour key (`Wardrobe.GetVariants`). `GetSkin` gives it only when there are some, keyed by the piece's hash. A key the game does not have for that piece puts it on in its normal colour, and the piece is in `missing`."
+        },
+        {
+          "name": "height",
+          "type": "integer",
+          "optional": true,
+          "doc": "How tall they stand, in centimetres: 162, 167, 172, 177, 182, 187 or 192, the heights the game has for grown-up people. The whole body is scaled, with its collision and what shots hit. Left out: the height the game gives the model. `GetSkin` gives it only when the skin has one."
         }
       ],
       "since": null,
@@ -32781,6 +32787,12 @@
           "type": "integer[]",
           "optional": false,
           "doc": "The pieces the game refused (the person is made without them), and the pieces it put on in their normal colour because it has not the colour the skin asked for."
+        },
+        {
+          "name": "reason",
+          "type": "reason?",
+          "optional": false,
+          "doc": "`'unsupported'` when the person was made but their game cannot give the skin's `height`: they stand as tall as the game made them. Nil otherwise."
         }
       ],
       "since": null,
@@ -33409,7 +33421,7 @@
     {
       "id": "ref:reason/unsupported",
       "name": "unsupported",
-      "summary": "The player's game cannot show this part of the game's own interface, the server has no voice (`set voice_radius` was never set), or it keeps no money (`set money_enabled off`).",
+      "summary": "The player's game cannot show this part of the game's own interface, the server has no voice (`set voice_radius` was never set), it keeps no money (`set money_enabled off`), or the player's game cannot give a skin's height.",
       "defined_in": "crates/romevi-script/src/api/class.api.toml"
     }
   ],
@@ -40543,7 +40555,7 @@
     "count": 6829,
     "callable": 6587,
     "fully_documented_rule": "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs (named, not refused), and every parameter and the result have a known type (no `Any`) and a real name (not a placeholder such as `p3`, `any0`, `b1` or `entity2`).",
-    "fully_documented": 4099,
+    "fully_documented": 4100,
     "refused_names": [
       {
         "name": "GET_VEHICLE_COLOURS",
@@ -136884,58 +136896,6 @@
         "examples": []
       },
       {
-        "id": "ref:native/_SET_MISSION_ENTITY_DIRT_LEVEL",
-        "name": "_SET_MISSION_ENTITY_DIRT_LEVEL",
-        "namespace": "PED",
-        "domain": "Ped",
-        "hash": "0xE87223F8BC3B8547",
-        "params": [
-          {
-            "name": "ped",
-            "type": "Ped"
-          },
-          {
-            "name": "i1",
-            "type": "int"
-          },
-          {
-            "name": "i2",
-            "type": "int"
-          }
-        ],
-        "returns": "BOOL",
-        "confidence": "traced",
-        "aliases": [],
-        "refused": null,
-        "fully_documented": false,
-        "docs_page": "docs/natives/PED.md",
-        "examples": []
-      },
-      {
-        "id": "ref:native/_SET_MISSION_ENTITY_DIRT_PRESET",
-        "name": "_SET_MISSION_ENTITY_DIRT_PRESET",
-        "namespace": "PED",
-        "domain": "Ped",
-        "hash": "0x895DCFB4698674C9",
-        "params": [
-          {
-            "name": "ped",
-            "type": "Ped"
-          },
-          {
-            "name": "preset",
-            "type": "int"
-          }
-        ],
-        "returns": "BOOL",
-        "confidence": "traced",
-        "aliases": [],
-        "refused": null,
-        "fully_documented": true,
-        "docs_page": "docs/natives/PED.md",
-        "examples": []
-      },
-      {
         "id": "ref:native/_SET_MISSION_TUNING_PRESET",
         "name": "_SET_MISSION_TUNING_PRESET",
         "namespace": "PED",
@@ -138236,6 +138196,58 @@
           }
         ],
         "returns": "void",
+        "confidence": "traced",
+        "aliases": [],
+        "refused": null,
+        "fully_documented": true,
+        "docs_page": "docs/natives/PED.md",
+        "examples": []
+      },
+      {
+        "id": "ref:native/_SET_PED_HEIGHT_IN_CENTIMETRES",
+        "name": "_SET_PED_HEIGHT_IN_CENTIMETRES",
+        "namespace": "PED",
+        "domain": "Ped",
+        "hash": "0x895DCFB4698674C9",
+        "params": [
+          {
+            "name": "ped",
+            "type": "Ped"
+          },
+          {
+            "name": "centimetres",
+            "type": "int"
+          }
+        ],
+        "returns": "BOOL",
+        "confidence": "traced",
+        "aliases": [],
+        "refused": null,
+        "fully_documented": true,
+        "docs_page": "docs/natives/PED.md",
+        "examples": []
+      },
+      {
+        "id": "ref:native/_SET_PED_HEIGHT_IN_FEET_AND_INCHES",
+        "name": "_SET_PED_HEIGHT_IN_FEET_AND_INCHES",
+        "namespace": "PED",
+        "domain": "Ped",
+        "hash": "0xE87223F8BC3B8547",
+        "params": [
+          {
+            "name": "ped",
+            "type": "Ped"
+          },
+          {
+            "name": "feet",
+            "type": "int"
+          },
+          {
+            "name": "inches",
+            "type": "int"
+          }
+        ],
+        "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
@@ -153110,34 +153122,6 @@
         "examples": []
       },
       {
-        "id": "ref:native/_SET_DIRT_PRESET_ON_OUTFIT_COLLECTION",
-        "name": "_SET_DIRT_PRESET_ON_OUTFIT_COLLECTION",
-        "namespace": "PLAYER",
-        "domain": "Player",
-        "hash": "0xC564DBE7301F124C",
-        "params": [
-          {
-            "name": "collection",
-            "type": "int"
-          },
-          {
-            "name": "preset",
-            "type": "int"
-          },
-          {
-            "name": "modelKey",
-            "type": "Hash64"
-          }
-        ],
-        "returns": "BOOL",
-        "confidence": "traced",
-        "aliases": [],
-        "refused": null,
-        "fully_documented": true,
-        "docs_page": "docs/natives/PLAYER.md",
-        "examples": []
-      },
-      {
         "id": "ref:native/_SET_DISABLE_PLAYER_WANTED_LEVEL",
         "name": "_SET_DISABLE_PLAYER_WANTED_LEVEL",
         "namespace": "PLAYER",
@@ -153420,6 +153404,34 @@
           }
         ],
         "returns": "void",
+        "confidence": "traced",
+        "aliases": [],
+        "refused": null,
+        "fully_documented": true,
+        "docs_page": "docs/natives/PLAYER.md",
+        "examples": []
+      },
+      {
+        "id": "ref:native/_SET_HEIGHT_OF_OUTFIT_COLLECTION",
+        "name": "_SET_HEIGHT_OF_OUTFIT_COLLECTION",
+        "namespace": "PLAYER",
+        "domain": "Player",
+        "hash": "0xC564DBE7301F124C",
+        "params": [
+          {
+            "name": "collection",
+            "type": "int"
+          },
+          {
+            "name": "centimetres",
+            "type": "int"
+          },
+          {
+            "name": "modelKey",
+            "type": "Hash64"
+          }
+        ],
+        "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
