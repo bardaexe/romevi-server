@@ -2488,7 +2488,7 @@ src/guards/parts.rs: const RECORD_EMPTY: usize = 0x4FE_1AB0
 src/guards/patch.rs: 0x4
 src/guards/patch.rs: 0x0008
 src/guards/patch.rs: 0x0002
-src/guards/patch.rs: 0x0800
+src/guards/patch.rs: 0x00100000
 src/guards/patch.rs: 0x40
 src/guards/patch.rs: 0x100001
 src/guards/patch.rs: 0x4D0
@@ -2499,9 +2499,10 @@ src/guards/patch.rs: const INVALID_HANDLE: Handle = -1isize as Handle
 src/guards/patch.rs: const SNAPSHOT_THREADS: u32 = 0x4
 src/guards/patch.rs: const THREAD_GET_CONTEXT: u32 = 0x0008
 src/guards/patch.rs: const THREAD_SUSPEND_RESUME: u32 = 0x0002
-src/guards/patch.rs: const THREAD_QUERY_LIMITED_INFORMATION: u32 = 0x0800
+src/guards/patch.rs: const THREAD_SYNCHRONIZE: u32 = 0x0010_0000
 src/guards/patch.rs: const ERROR_INVALID_PARAMETER: u32 = 87
-src/guards/patch.rs: const STILL_ACTIVE: u32 = 259
+src/guards/patch.rs: const WAIT_OBJECT_0: u32 = 0
+src/guards/patch.rs: const ENDING_WAIT_MS: u32 = 50
 src/guards/patch.rs: const SUSPEND_FAILED: u32 = u32::MAX
 src/guards/patch.rs: const PAGE_EXECUTE_READWRITE: u32 = 0x40
 src/guards/patch.rs: const CONTEXT_CONTROL: u32 = 0x10_0001

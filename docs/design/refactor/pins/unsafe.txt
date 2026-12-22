@@ -312,7 +312,7 @@ romevi-game: SAFETY: a fresh writable page of ours, 4096 bytes.
 romevi-game: SAFETY: a function of the row's own table, which the game runs on each new row too (+0x239E6A2).
 romevi-game: SAFETY: a guarded call inside a guarded call; the inner one faults.
 romevi-game: SAFETY: a handle this opened with the right to stop it.
-romevi-game: SAFETY: a handle this opened, and a code of ours.
+romevi-game: SAFETY: a handle this opened with the right to wait for it.
 romevi-game: SAFETY: a live definition the store holds.
 romevi-game: SAFETY: a live network keeps its component.
 romevi-game: SAFETY: a new mapping at a free fixed address, or a null if it is not free.

@@ -6,7 +6,9 @@
 // `mods/sixm/src/code_patch.rs`. Changed by the ROME VI contributors, 2026: the code is read
 // with the reader the caller gives (the game image's guarded read in the game), the
 // Windows functions are declared here rather than taken from a crate, and one patch is written
-// at a time (`PATCHING`).
+// at a time (`PATCHING`). Commit f88ea510 (its pull request 1742) taken in 2026: a thread that
+// refuses to be stopped or read is given up to `ENDING_WAIT_MS` to end before the patch is given
+// up, as one that is just ending refuses while it still reports itself running.
 
 //! Install title guards while peer threads are stopped. Never overwrite an instruction a
 //! suspended thread is about to resume within.
@@ -81,11 +83,16 @@ mod os {
     const SNAPSHOT_THREADS: u32 = 0x4;
     const THREAD_GET_CONTEXT: u32 = 0x0008;
     const THREAD_SUSPEND_RESUME: u32 = 0x0002;
-    const THREAD_QUERY_LIMITED_INFORMATION: u32 = 0x0800;
+    /// The right to wait for a thread to end.
+    const THREAD_SYNCHRONIZE: u32 = 0x0010_0000;
     /// What `OpenThread` fails with for a thread that exited after the snapshot.
     const ERROR_INVALID_PARAMETER: u32 = 87;
-    /// What `GetExitCodeThread` gives for a thread that still runs.
-    const STILL_ACTIVE: u32 = 259;
+    /// What `WaitForSingleObject` gives when the thread has ended.
+    const WAIT_OBJECT_0: u32 = 0;
+    /// How long a thread that refuses to be stopped or read is given to end, in milliseconds.
+    /// One that is just ending refuses already and still reports itself running, and is over
+    /// well under a millisecond later; one still running after this keeps the patch out.
+    const ENDING_WAIT_MS: u32 = 50;
     /// What `SuspendThread` gives when it fails.
     const SUSPEND_FAILED: u32 = u32::MAX;
     const PAGE_EXECUTE_READWRITE: u32 = 0x40;
@@ -128,7 +135,7 @@ mod os {
         fn OpenThread(access: u32, inherit: i32, thread: u32) -> Handle;
         fn SuspendThread(thread: Handle) -> u32;
         fn ResumeThread(thread: Handle) -> u32;
-        fn GetExitCodeThread(thread: Handle, code: *mut u32) -> i32;
+        fn WaitForSingleObject(handle: Handle, milliseconds: u32) -> u32;
         fn GetThreadContext(thread: Handle, context: *mut AlignedContext) -> i32;
     }
 
@@ -151,11 +158,12 @@ mod os {
         }
     }
 
-    /// Whether a thread that could not be stopped or read has exited meanwhile.
-    fn exited(handle: Handle) -> bool {
-        let mut exit = STILL_ACTIVE;
-        // SAFETY: a handle this opened, and a code of ours.
-        unsafe { GetExitCodeThread(handle, &mut exit) != 0 && exit != STILL_ACTIVE }
+    /// Whether a thread that could not be stopped or read has ended, or ends within
+    /// [`ENDING_WAIT_MS`]. The kernel is ending such a thread, so it waits for no stopped peer;
+    /// the wait neither allocates nor takes a lock.
+    pub(super) fn exited(handle: Handle) -> bool {
+        // SAFETY: a handle this opened with the right to wait for it.
+        unsafe { WaitForSingleObject(handle, ENDING_WAIT_MS) == WAIT_OBJECT_0 }
     }
 
     /// Every other thread of this process, opened.
@@ -180,8 +188,7 @@ mod os {
         let (process, current) = unsafe { (GetCurrentProcessId(), GetCurrentThreadId()) };
         while more != 0 {
             if entry.process == process && entry.thread != current {
-                let access =
-                    THREAD_GET_CONTEXT | THREAD_SUSPEND_RESUME | THREAD_QUERY_LIMITED_INFORMATION;
+                let access = THREAD_GET_CONTEXT | THREAD_SUSPEND_RESUME | THREAD_SYNCHRONIZE;
                 // SAFETY: opens a thread by id; checked below.
                 let handle = unsafe { OpenThread(access, 0, entry.thread) };
                 if handle.is_null() {
@@ -375,6 +382,25 @@ pub(crate) mod tests {
             kernel::free(p);
         }
         stop.store(true, std::sync::atomic::Ordering::Relaxed);
+        peer.join().unwrap();
+    }
+
+    #[test]
+    fn a_thread_counts_as_ended_only_once_it_has_ended() {
+        use std::os::windows::io::AsRawHandle;
+        /// Waits for the peer to end before the test gives up: enough for a loaded machine.
+        const TRIES: usize = 200;
+        let (go, wait) = std::sync::mpsc::channel::<()>();
+        let peer = std::thread::spawn(move || {
+            let _ = wait.recv();
+        });
+        let handle = peer.as_raw_handle();
+        assert!(!os::exited(handle), "a thread still running has not ended");
+        go.send(()).unwrap();
+        assert!(
+            (0..TRIES).any(|_| os::exited(handle)),
+            "a thread that returned has ended"
+        );
         peer.join().unwrap();
     }
 
