@@ -156,18 +156,13 @@ impl Auth {
             .portal
             .verify(join_ticket, &self.public_key(), server_key, now)
             .inspect_err(|word| info!("player", "a sign-in was refused: {word}"))?;
-        let profile = self
-            .store
-            .sign_in(&account.id, &account.name, now)
-            .map_err(|error| {
-                error!("player", "could not keep a profile: {error:#}");
-                "server"
-            })?;
-        if self
-            .store
-            .is_banned(profile.id, now)
-            .map_err(|_| "server")?
-        {
+        let kept = self.store.sign_in(&account.id, &account.name, now);
+        let profile = kept.map_err(|error| {
+            error!("player", "could not keep a profile: {error:#}");
+            "server"
+        })?;
+        let banned = self.store.is_banned(profile.id, now);
+        if banned.map_err(|_| "server")? {
             return Err("banned");
         }
         if let Some(proved) = account.proved.clone() {
