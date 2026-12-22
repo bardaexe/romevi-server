@@ -112,6 +112,9 @@ the game yet**.
 waypoint again as its target moves:
 
 ```lua
+-- The native's last argument, as in the example above.
+local WAYPOINT_FLAGS = 0
+
 local function routeTo(player, blip)
     local at = blip:GetPosition()
     if at then player.Native.Task._SET_NEW_WAYPOINT_AT_COORD(at.x, at.y, at.z, WAYPOINT_FLAGS) end

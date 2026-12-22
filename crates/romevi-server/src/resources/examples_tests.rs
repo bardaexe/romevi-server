@@ -181,6 +181,7 @@ fn the_chat_example_sends_lines_answers_commands_and_keeps_its_limits() {
     heard(&mut host, 2);
     send(&mut host, "later");
     assert!(heard(&mut host, 2).contains(&("line".into(), "later".into())));
+    assert!(heard(&mut host, 1).contains(&("line".into(), "later".into())));
     // A command they may not run: the server's answer shows in their page only.
     send(&mut host, "/kick 2 no");
     let mut answered = Vec::new();
