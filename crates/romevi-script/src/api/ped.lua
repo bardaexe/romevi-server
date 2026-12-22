@@ -181,6 +181,21 @@ end)
 
 Ped:Method('LeaveVehicle', function(self) return order(self, 'ped:LeaveVehicle', 'leaveVehicle') end)
 
+Ped:Method('TurnTo', function(self, heading)
+    local where = 'ped:TurnTo'
+    heading = api.Number(where, 1, heading, -1e9, 1e9, 'heading')
+    return order(self, where, 'turn', heading)
+end)
+
+Ped:Method('RideWith', function(self, player)
+    local where = 'ped:RideWith'
+    local id = api.PlayerId(player)
+    if id == nil then
+        api.Fail('%s: argument 1 (player) must be a Player or its id', where)
+    end
+    return order(self, where, 'ride', id)
+end)
+
 local ANIMATION_OPTIONS = {
     'duration', 'flags', 'aiFlags', 'ikFlags', 'blendInDuration', 'blendOutDuration',
 }

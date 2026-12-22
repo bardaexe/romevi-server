@@ -285,6 +285,26 @@ Command.Register('flank', function(player)
 end)
 '''
 
+[["ref:method/Ped:TurnTo"]]
+title = "Turn a new ped to face north"
+lua = '''
+Command.Register('faceped', function(player)
+    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+    ped:TurnTo(0.0)
+end)
+'''
+
+[["ref:method/Ped:RideWith"]]
+title = "A new ped goes everywhere with the player, by car too"
+lua = '''
+Command.Register('escort', function(player)
+    if not player then return end
+    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+    local ok, why = ped:RideWith(player)
+    if not ok then print('no escort:', why) end
+end)
+'''
+
 [["ref:method/Ped:EnterVehicle"]]
 title = "Order a new ped into an airbus"
 lua = '''

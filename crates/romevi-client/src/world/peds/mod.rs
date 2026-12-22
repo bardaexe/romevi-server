@@ -29,6 +29,7 @@
 mod copies;
 mod detail;
 mod orders;
+mod riding;
 mod tasks;
 mod tick;
 

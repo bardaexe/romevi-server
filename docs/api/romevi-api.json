@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "27",
+  "protocol": "28",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -28,7 +28,7 @@
     "convars": 115,
     "globals": 2,
     "manifest": 12,
-    "members": 659,
+    "members": 661,
     "natives": 6829,
     "page": 4,
     "principals": 7,
@@ -4285,7 +4285,7 @@
             "server"
           ],
           "summary": "Puts it there in every game.",
-          "description": "",
+          "description": "A ped that wanders, goes somewhere, follows or rides stands there instead: its order ends.",
           "params": [
             {
               "name": "position",
@@ -11030,6 +11030,91 @@
           "defined_in": "crates/romevi-script/src/api/ped.api.toml"
         },
         {
+          "id": "ref:method/Ped:TurnTo",
+          "name": "TurnTo",
+          "sides": [
+            "server"
+          ],
+          "summary": "Orders it to turn on the spot to face a heading, then stand.",
+          "description": "Kept by the server: a game that simulates it later turns it again until it faces that way.",
+          "params": [
+            {
+              "name": "heading",
+              "type": "number",
+              "optional": false,
+              "variadic": false,
+              "doc": "Degrees, the game's heading."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "dead"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Turn a new ped to face north",
+              "lua": "Command.Register('faceped', function(player)\n    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)\n    ped:TurnTo(0.0)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
+          "id": "ref:method/Ped:RideWith",
+          "name": "RideWith",
+          "sides": [
+            "server"
+          ],
+          "summary": "Orders it to go with a player: on foot after them, and along in the vehicle they are in.",
+          "description": "Until another order. On foot it follows the player. When the player is in a vehicle, the game that\nsimulates the ped finds it a free passenger seat there and the server gives it that seat (every\ngame shows it in it); when the player gets out or into another vehicle, the ped gets out too. It\nnever takes the driver's seat. The player must be in the ped's routing bucket.",
+          "params": [
+            {
+              "name": "player",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The player, or their id."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "dead",
+            "bucket"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "A new ped goes everywhere with the player, by car too",
+              "lua": "Command.Register('escort', function(player)\n    if not player then return end\n    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)\n    local ok, why = ped:RideWith(player)\n    if not ok then print('no escort:', why) end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
           "id": "ref:method/Ped:PlayAnimation",
           "name": "PlayAnimation",
           "sides": [
@@ -11169,7 +11254,7 @@
             "server"
           ],
           "summary": "Its task: its name, its number and whether it ended.",
-          "description": "The name is `'stand'`, `'wander'`, `'goTo'`, `'follow'`, `'enterVehicle'`, `'leaveVehicle'`,\n`'animation'` or `'combat'`; the number counts the orders it was given. Nil before its first\norder.",
+          "description": "The name is `'stand'`, `'wander'`, `'goTo'`, `'follow'`, `'enterVehicle'`, `'leaveVehicle'`,\n`'animation'`, `'combat'`, `'turn'` or `'ride'`; the number counts the orders it was given. Nil\nbefore its first order.",
           "params": [],
           "returns": [
             {

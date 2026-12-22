@@ -13,6 +13,17 @@ only if it uses safe zones, a player's look or a vehicle's look** (see
 [Safe zones are gone](#safe-zones-are-gone), [Looks are now skins](#looks-are-now-skins) and
 [A vehicle's look is now its parts](#a-vehicles-look-is-now-its-parts)).
 
+## What protocol 28 adds
+
+### A ped's turn and ride
+
+[`ped:TurnTo(heading)`](ref:method/Ped:TurnTo) turns a ped on the spot, and
+[`ped:RideWith(player)`](ref:method/Ped:RideWith) has it go with a player, on foot and in the
+vehicle they are in. One change to what you have:
+[`entity:SetPosition`](ref:method/Entity:SetPosition) on a ped that wanders, goes somewhere or
+follows now ends that order, and the ped stands where it was put. Give the order again after
+`SetPosition` if it should go on.
+
 ## What protocol 27 adds
 
 Protocol 27 brings more of what every game shows under the server: armour, attribute ranks,

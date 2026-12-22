@@ -13,6 +13,9 @@ pub(crate) mod harm;
 mod lost;
 mod objects;
 pub(crate) mod peds;
+mod riders;
+#[cfg(test)]
+mod riders_tests;
 mod seats;
 mod sits;
 mod spectators;

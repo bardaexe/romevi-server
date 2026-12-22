@@ -3,7 +3,7 @@
 
 //! What a resource tells a ped to do ([`Task`]), as it travels.
 
-use super::{EntityId, HUNDREDTHS, MAP_LIMIT, centi};
+use super::{ENTITY_BASE, EntityId, FULL_TURN_DEGREES, HUNDREDTHS, MAP_LIMIT, centi};
 
 /// The longest animation dictionary or clip name a task carries: the game's longest dictionary
 /// name is 120 characters and its longest clip name 108.
@@ -53,6 +53,11 @@ pub enum Task {
     },
     /// Fight a player (their id) or a ped (its id).
     Combat { target: u64 },
+    /// Turn on the spot to face `heading` (degrees, the game's heading, as f32 bits), then stand.
+    Turn { heading: u32 },
+    /// Go with a player (their id): follow them on foot, ride in a free seat of the vehicle they
+    /// are in (the server gives the seat), get out when they do.
+    Ride { player: u64 },
 }
 
 impl Task {
@@ -66,6 +71,8 @@ impl Task {
             Self::LeaveVehicle { .. } => 5,
             Self::Animation { .. } => 6,
             Self::Combat { .. } => 7,
+            Self::Turn { .. } => 8,
+            Self::Ride { .. } => 9,
         }
     }
 
@@ -80,6 +87,8 @@ impl Task {
             Self::LeaveVehicle { .. } => "leaveVehicle",
             Self::Animation { .. } => "animation",
             Self::Combat { .. } => "combat",
+            Self::Turn { .. } => "turn",
+            Self::Ride { .. } => "ride",
         }
     }
 
@@ -100,11 +109,30 @@ impl Task {
         })
     }
 
+    /// Turn to face `heading` degrees; `None` for one that is not a number.
+    pub fn turn(heading: f32) -> Option<Self> {
+        heading.is_finite().then(|| Self::Turn {
+            heading: heading.rem_euclid(FULL_TURN_DEGREES).to_bits(),
+        })
+    }
+
+    /// Whether the task moves the ped about on its own: walking somewhere, after someone or
+    /// about. A place a resource gives it ends such a task.
+    pub const fn moves(&self) -> bool {
+        matches!(
+            self,
+            Self::Wander | Self::GoTo { .. } | Self::Follow { .. } | Self::Ride { .. }
+        )
+    }
+
     /// Whether every part stands for a real task.
     pub fn valid(&self) -> bool {
         match self {
             Self::GoTo { to, .. } => on_map(to.map(f32::from_bits)),
             Self::Follow { target, .. } | Self::Combat { target } => *target != 0,
+            Self::Turn { heading } => f32::from_bits(*heading).is_finite(),
+            // A player's id, never an entity's.
+            Self::Ride { player } => *player != 0 && *player < u64::from(ENTITY_BASE),
             Self::EnterVehicle { seat, .. } => (crate::DRIVER..=crate::MAX_SEAT).contains(seat),
             Self::Animation {
                 dictionary,

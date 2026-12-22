@@ -46,6 +46,13 @@ impl Hub {
         lobby.entities.change(id, edit)
     }
 
+    /// `entity:SetPosition`: entity `id` at `position`, taken up by its simulating game; a ped
+    /// walking about stands there.
+    pub(crate) fn place_entity(&self, id: EntityId, position: [f32; 3]) -> Result<(), Refusal> {
+        let now = Instant::now();
+        self.decide(|world| world.place_entity(id, position, now))
+    }
+
     pub(crate) fn lock_vehicle(&self, id: EntityId, locked: bool) -> Result<(), Refusal> {
         let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
         lobby.entities.set_locked(id, locked)
