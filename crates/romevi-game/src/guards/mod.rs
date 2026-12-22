@@ -7,7 +7,7 @@
 // the ROME VI contributors, 2026: the guards are put in from the game image ROME VI attached,
 // and what came of each is returned for the framework's log.
 
-//! Guards for faults in the game itself: about thirty places where the game reads through a
+//! Guards for faults in the game itself: about forty places where the game reads through a
 //! pointer without looking, each found in crash reports with other players' people and cars
 //! about (FasterMP's notes, December 2026). Each place's code is replaced by a jump to a stub
 //! that makes the check the game leaves out and, where the pointer is missing, takes the
@@ -31,6 +31,8 @@
 pub mod code;
 #[cfg(all(windows, target_arch = "x86_64"))]
 pub(crate) mod kernel;
+mod owners;
+mod parts;
 pub mod patch;
 pub mod place;
 mod scan_list;
@@ -67,7 +69,9 @@ pub fn install(image: &Image) -> Vec<(&'static str, Outcome)> {
         done.push((site.name, put(&read, &site)));
     }
     if helpers.locks == 0 {
-        done.push(("contacts given back", Outcome::Skipped(NO_LOCKS)));
+        for name in ["contacts given back", "owner map", "owner map reader"] {
+            done.push((name, Outcome::Skipped(NO_LOCKS)));
+        }
     }
     done.push(("target-scan list", scan_list::install(base, &read)));
     done
@@ -110,12 +114,13 @@ mod os {
         }
     }
 
-    /// The contact lists' locks: zeroed memory of their own, for as long as the game runs.
+    /// The guards' locks (the contact lists', the owner map's): zeroed memory of their own, for
+    /// as long as the game runs.
     pub(super) fn locks() -> usize {
         if sleep() == 0 {
             return 0;
         }
-        let size = super::world::CONTACTS_LOCKS * size_of::<u32>();
+        let size = super::sites::LOCK_WORDS * size_of::<u32>();
         // New memory of our own, zeroed by the system, never freed.
         kernel::allocate(size, READWRITE) as usize
     }
