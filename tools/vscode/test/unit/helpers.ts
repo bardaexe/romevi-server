@@ -25,12 +25,23 @@ export function exampleResources(): string[] {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       if (!entry.isDirectory()) continue;
       const full = path.join(dir, entry.name);
-      if (fs.existsSync(path.join(full, 'manifest.lua'))) out.push(full);
+      if (fs.existsSync(manifestPath(full))) out.push(full);
       else walk(full);
     }
   };
   walk(EXAMPLES);
   return out;
+}
+
+/** The path of an example's manifest, whichever name it has. */
+export function manifestPath(dir: string): string {
+  return scriptPath(dir, 'manifest');
+}
+
+/** An example's file by its name without the extension: `.pluto`, else `.lua`. */
+export function scriptPath(dir: string, stem: string): string {
+  const pluto = path.join(dir, `${stem}.pluto`);
+  return fs.existsSync(pluto) ? pluto : path.join(dir, `${stem}.lua`);
 }
 
 /** A temporary folder with these files (path → text), removed by the caller. */
