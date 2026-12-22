@@ -202,8 +202,11 @@ pub mod state;
 /// (engine locked, dirt known, plate known), then the dirt (0 to [`entity::DIRT_STEPS`]) and the
 /// plate ([`plate::Plate`]: its length, 1 to 8, and its bytes) when known; a street proposal's
 /// appearance carries the car's plate (`plate`).
-/// Only a game and a server that are both 28 talk.
-pub const VERSION: &str = "28";
+/// Protocol 46: a vehicle's broken doors, tyres and windows in its detail
+/// ([`condition::VehicleCondition`], after the plate); `vehicle.condition`.
+/// Only a game and a server that are both 46 talk.
+pub const VERSION: &str = "46";
+pub mod condition;
 pub mod datagram;
 pub mod dirt;
 pub mod discovery;

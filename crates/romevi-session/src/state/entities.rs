@@ -175,7 +175,8 @@ fn write_detail(out: &mut Writer, entity: &PackedEntity) {
 }
 
 /// What the server decided of a vehicle, after its seats: the radio's station, a byte of
-/// [`vehicle_part`] bits, then the dirt and the plate when known (protocol 28).
+/// [`vehicle_part`] bits, then the dirt and the plate when known (protocol 28) and the condition
+/// when it is not whole and never repaired (protocol 46).
 fn write_vehicle(out: &mut Writer, vehicle: &crate::entity::VehicleDetail) {
     out.u32(vehicle.radio);
     let mut parts = 0;
@@ -188,6 +189,10 @@ fn write_vehicle(out: &mut Writer, vehicle: &crate::entity::VehicleDetail) {
     if vehicle.plate.is_some() {
         parts |= vehicle_part::PLATE;
     }
+    let condition = vehicle.condition;
+    if condition != Default::default() {
+        parts |= vehicle_part::CONDITION;
+    }
     out.u8(parts);
     if let Some(dirt) = vehicle.dirt {
         out.u8(dirt.min(crate::entity::DIRT_STEPS));
@@ -196,9 +201,29 @@ fn write_vehicle(out: &mut Writer, vehicle: &crate::entity::VehicleDetail) {
         out.u8(plate.len() as u8);
         out.0.extend_from_slice(plate.as_str().as_bytes());
     }
+    if parts & vehicle_part::CONDITION != 0 {
+        out.u8(condition.doors_off);
+        out.u8(condition.tyres_burst);
+        out.u16(condition.windows_gone);
+        out.u8(condition.repairs);
+    }
 }
 
-/// [`write_vehicle`]'s inverse; a bit, a dirt or a plate that is not one is a bad frame.
+/// A vehicle's condition as [`write_vehicle`] writes it; a bit that names no part is a bad frame.
+fn read_condition(input: &mut Reader<'_>) -> Result<crate::condition::VehicleCondition, Error> {
+    let condition = crate::condition::VehicleCondition {
+        doors_off: input.u8()?,
+        tyres_burst: input.u8()?,
+        windows_gone: input.u16()?,
+        repairs: input.u8()?,
+    };
+    if !condition.valid() {
+        return Err(Error::BadFrame);
+    }
+    Ok(condition)
+}
+
+/// [`write_vehicle`]'s inverse; a bit, a dirt, a plate or a condition that is not one is a bad frame.
 fn read_vehicle(input: &mut Reader<'_>) -> Result<crate::entity::VehicleDetail, Error> {
     let radio = input.u32()?;
     let parts = input.u8()?;
@@ -232,11 +257,17 @@ fn read_vehicle(input: &mut Reader<'_>) -> Result<crate::entity::VehicleDetail, 
     } else {
         None
     };
+    let condition = if parts & vehicle_part::CONDITION != 0 {
+        read_condition(input)?
+    } else {
+        Default::default()
+    };
     Ok(crate::entity::VehicleDetail {
         radio,
         engine_locked: parts & vehicle_part::ENGINE_LOCKED != 0,
         dirt,
         plate,
+        condition,
     })
 }
 
@@ -248,7 +279,10 @@ mod vehicle_part {
     pub const DIRT: u8 = 1 << 1;
     /// A plate follows: its length (1 to 8), then its bytes.
     pub const PLATE: u8 = 1 << 2;
-    pub const KNOWN: u8 = ENGINE_LOCKED | DIRT | PLATE;
+    /// A condition follows (protocol 46): the doors, the tyres, the windows (two bytes), the
+    /// repairs.
+    pub const CONDITION: u8 = 1 << 3;
+    pub const KNOWN: u8 = ENGINE_LOCKED | DIRT | PLATE | CONDITION;
 }
 
 /// A ped's task's own fields, after its code.

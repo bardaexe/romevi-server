@@ -21,7 +21,9 @@ use std::collections::BTreeMap;
 
 use romevi_session::{
     Action, Combat, DRIVER, Error, FRAME_LIMIT, Gait, MAX_DATA, PlayerId, Ride, Transform, VERSION,
-    action, blast, datagram,
+    action, blast,
+    condition::VehicleCondition,
+    datagram,
     discovery::{self, Info},
     entity::{
         self, Body, Detail, EntityId, Kind, ObjectDetail, PackedBody, PackedEntity, PedDetail,
@@ -100,6 +102,7 @@ fn to_server_name(packet: &ToServer) -> &'static str {
         ToServer::Radio { .. } => "radio",
         ToServer::Dirt { .. } => "dirt",
         ToServer::Plate { .. } => "plate",
+        ToServer::Condition { .. } => "condition",
         ToServer::TaskEnded { .. } => "task_ended",
         ToServer::Take { .. } => "take",
         ToServer::Street { .. } => "street",
@@ -338,6 +341,13 @@ fn to_server() -> Vec<ToServer> {
         ToServer::Plate {
             entity: 1_048_577,
             plate: "ROME VI".into(),
+        },
+        ToServer::Condition {
+            entity: 1_048_577,
+            doors: 0b10,
+            tyres: 0b1001,
+            windows: 0x801,
+            repairs: 3,
         },
         ToServer::TaskEnded {
             entity: 1_048_578,
@@ -631,6 +641,13 @@ fn street_car() -> PackedEntity {
             engine_locked: true,
             dirt: Some(120),
             plate: Some(Plate::new("12ABC345").unwrap()),
+            // Its broken parts (protocol 46).
+            condition: VehicleCondition {
+                doors_off: 0b10,
+                tyres_burst: 0b1001,
+                windows_gone: 0x801,
+                repairs: 3,
+            },
         }),
     }
 }

@@ -345,7 +345,7 @@ impl ObjectDetail {
 }
 
 /// What the server decided of a vehicle besides its seats: the station its radio plays
-/// ([`crate::radio`], protocol 20), and its engine lock, dirt and plate (protocol 28). A vehicle
+/// ([`crate::radio`], protocol 20), its engine lock, dirt and plate (protocol 28), and its broken parts (protocol 46). A vehicle
 /// with nothing decided (every field at its default) has [`Detail::None`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct VehicleDetail {
@@ -357,16 +357,20 @@ pub struct VehicleDetail {
     pub dirt: Option<u8>,
     /// The plate's text; none: not known yet.
     pub plate: Option<crate::plate::Plate>,
+    /// Its broken doors, tyres and windows, and how often it was repaired.
+    pub condition: crate::condition::VehicleCondition,
 }
 
 impl Default for VehicleDetail {
-    /// Nothing decided: the radio unknown, the engine free, no dirt or plate known.
+    /// Nothing decided: the radio unknown, the engine free, no dirt or plate known,
+    /// every part whole and never repaired.
     fn default() -> Self {
         Self {
             radio: crate::radio::UNKNOWN,
             engine_locked: false,
             dirt: None,
             plate: None,
+            condition: crate::condition::VehicleCondition::default(),
         }
     }
 }
@@ -374,7 +378,7 @@ impl Default for VehicleDetail {
 pub use crate::dirt::{DIRT_STEPS, dirt_level, dirt_steps};
 
 /// What views carry of an entity beside its body: a vehicle's seats are
-/// ([`PackedEntity::seats`]); its radio, engine lock, dirt and plate, when any was decided, are
+/// ([`PackedEntity::seats`]); its radio, engine lock, dirt, plate and condition, when any was decided, are
 /// [`Detail::Vehicle`].
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum Detail {

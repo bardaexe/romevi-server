@@ -106,6 +106,18 @@ pub enum ToServer {
     /// first it is told, and every game puts it on its copy.
     #[serde(rename = "vehicle.plate")]
     Plate { entity: u32, plate: String },
+    /// Shared vehicle `entity`, which this game simulates, has these parts broken in this game
+    /// (`crate::condition`'s bits, protocol 46), read while the views said it was repaired
+    /// `repairs` times: sent when a part broke that the views do not have. The server adds them
+    /// to the vehicle's detail; a reading from before its last repair is let go.
+    #[serde(rename = "vehicle.condition")]
+    Condition {
+        entity: u32,
+        doors: u8,
+        tyres: u8,
+        windows: u16,
+        repairs: u8,
+    },
     /// The task numbered `number` of shared ped `entity`, which this game simulates, ended
     /// (reached its point, finished its animation, lost its target).
     #[serde(rename = "ped.task")]

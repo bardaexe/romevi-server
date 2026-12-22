@@ -781,10 +781,11 @@ fn a_view_written_in_two_steps_is_byte_equal_to_the_old_encoding() {
     }
 }
 
-/// Every combination of a vehicle's engine lock, dirt and plate (protocol 28), read back as
-/// written.
+/// Every combination of a vehicle's engine lock, dirt and plate (protocol 28), with and without a
+/// condition (protocol 46), read back as written.
 #[test]
 fn a_vehicle_s_detail_round_trips_in_every_combination() {
+    use crate::condition::VehicleCondition;
     use crate::entity::{DIRT_STEPS, Detail, VehicleDetail};
     use crate::plate::Plate;
     let id = EntityId::new(u64::from(crate::entity::ENTITY_BASE) + 1).unwrap();
@@ -793,15 +794,33 @@ fn a_vehicle_s_detail_round_trips_in_every_combination() {
         Some(Plate::new("A").unwrap()),
         Some(Plate::new("        ").unwrap()),
     ];
+    let conditions = [
+        VehicleCondition::default(),
+        VehicleCondition {
+            repairs: 1,
+            ..Default::default()
+        },
+        VehicleCondition {
+            doors_off: 0x3F,
+            tyres_burst: 0x3F,
+            windows_gone: 0xFFF,
+            repairs: u8::MAX,
+        },
+    ];
+    let combinations = plates
+        .iter()
+        .flat_map(|plate| conditions.map(|condition| (*plate, condition)))
+        .collect::<Vec<_>>();
     for radio in [crate::radio::UNKNOWN, crate::radio::OFF] {
         for engine_locked in [false, true] {
             for dirt in [None, Some(0), Some(DIRT_STEPS)] {
-                for plate in plates {
+                for (plate, condition) in combinations.iter().copied() {
                     let vehicle = VehicleDetail {
                         radio,
                         engine_locked,
                         dirt,
                         plate,
+                        condition,
                     };
                     let entity = PackedEntity {
                         detail: Detail::vehicle(vehicle),
@@ -861,6 +880,12 @@ fn a_vehicle_s_detail_that_is_not_one_is_refused() {
         &[4, 2, b'A', 0],
         &[4, 2, b'A', 0x7F],
         &[4, 3, b'A', b'B'],
+        // An unknown bit, then a condition cut short and one that names a part there is not.
+        &[16],
+        &[8, 0, 0, 0, 0],
+        &[8, 0x40, 0, 0, 0, 0],
+        &[8, 0, 0x40, 0, 0, 0],
+        &[8, 0, 0, 0, 0x10, 0],
     ] {
         assert!(read(bad).is_err(), "{bad:?}");
     }
