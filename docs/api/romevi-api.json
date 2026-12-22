@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "39",
+  "protocol": "40",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -23,18 +23,18 @@
   },
   "counts": {
     "aces": 39,
-    "classes": 68,
+    "classes": 69,
     "commands": 42,
     "convars": 173,
     "globals": 2,
     "manifest": 14,
-    "members": 848,
+    "members": 862,
     "natives": 6829,
     "page": 4,
     "principals": 7,
     "reasons": 27,
     "settings": 223,
-    "shapes": 86
+    "shapes": 89
   },
   "classes": [
     {
@@ -3946,7 +3946,7 @@
       ],
       "extends": null,
       "global": true,
-      "summary": "A door of the map that the server keeps locked or unlocked for everyone.",
+      "summary": "A door of the map that the server keeps locked, or holds open, for everyone.",
       "description": "A resource names its doors; the names are its own, so two resources can each have a door called\n`'gate'`. Opening an unlocked door is each game's own. A resource's doors go back to the game\nwhen it stops.",
       "call": null,
       "operators": [],
@@ -4184,6 +4184,81 @@
             {
               "title": "Unlock the gate for everyone",
               "lua": "Command.Register('opengate', function(player)\n    local door = Door.Add('gate', 'prop_am_gate_compound_02b_l', Vector3(-990.0, -2700.0, 20.0))\n    door:SetLocked(false)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/door.api.toml"
+        },
+        {
+          "id": "ref:method/Door:GetOpen",
+          "name": "GetOpen",
+          "sides": [
+            "server"
+          ],
+          "summary": "How far open the server holds it, or is moving it to.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "number?",
+              "doc": "0 shut to 1 wide open (below 0 the other way); nil when `SetOpen` does not hold it."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Open a shut gate, shut an open one",
+              "lua": "Command.Register('gateswitch', function(player)\n    local door = Door.Get('gate')\n        or Door.Add('gate', 'prop_am_gate_compound_02b_l', Vector3(-990.0, -2700.0, 20.0))\n    door:SetOpen((door:GetOpen() or 0) == 0, { seconds = 4 })\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/door.api.toml"
+        },
+        {
+          "id": "ref:method/Door:SetOpen",
+          "name": "SetOpen",
+          "sides": [
+            "server"
+          ],
+          "summary": "Opens or shuts it and holds it there, for everyone.",
+          "description": "For doors that swing and doors that slide: garage doors, gates, vault doors. With `seconds` every\ngame moves it evenly over that time; without, the game moves it with its own speed and sound. It\nstays where it is held: the game does not shut it behind people, and who comes later finds it so.\n\nA locked door can be opened this way, and only this way: its lock counts again once it is shut.\n`SetOpen()` lets go of it: it shuts, and opening it is each game's own again.",
+          "params": [
+            {
+              "name": "open",
+              "type": "boolean|number",
+              "optional": true,
+              "variadic": false,
+              "doc": "`true` or 1 wide open, `false` or 0 shut, or a share between; below 0 a hinged door opens the other way. Nothing: it is not held any more."
+            },
+            {
+              "name": "options",
+              "type": "DoorOptions",
+              "optional": true,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Open the gate slowly and shut it after ten seconds",
+              "lua": "Command.Register('gateopen', function(player)\n    local door = Door.Add('gate', 'prop_am_gate_compound_02b_l', Vector3(-990.0, -2700.0, 20.0))\n    door:SetLocked(true)\n    door:SetOpen(true, { seconds = 4 })\n    Thread.Wait(10000)\n    door:SetOpen(false, { seconds = 4 })\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/door.api.toml"
@@ -5491,6 +5566,151 @@
             }
           ],
           "defined_in": "crates/romevi-script/src/api/attach.api.toml"
+        },
+        {
+          "id": "ref:method/Entity:GetSize",
+          "name": "GetSize",
+          "sides": [
+            "server"
+          ],
+          "summary": "The box around its model: the lowest and the highest corner.",
+          "description": "In metres from the entity's position, in its own frame (`Model.GetSize`).",
+          "params": [],
+          "returns": [
+            {
+              "type": "Vector3?",
+              "name": "lowest",
+              "doc": "Nil when it is gone, and while the server does not know its model."
+            },
+            {
+              "type": "Vector3?",
+              "name": "highest",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say how wide the car you sit in is",
+              "lua": "Command.Register('width', function(player)\n    local vehicle = player and player:GetVehicle()\n    if not vehicle then return end\n    local lowest, highest = vehicle:GetSize()\n    return lowest and ('%.2f m'):format(highest.x - lowest.x) or 'Ask again'\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/model.api.toml"
+        },
+        {
+          "id": "ref:method/Entity:GetBones",
+          "name": "GetBones",
+          "sides": [
+            "server"
+          ],
+          "summary": "The names of its model's bones.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "string[]?",
+              "doc": "Nil when it is gone, and while the server does not know its model."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say whether the car you sit in has a boot",
+              "lua": "Command.Register('hasboot', function(player)\n    local vehicle = player and player:GetVehicle()\n    local bones = vehicle and vehicle:GetBones()\n    if not bones then return 'Ask again' end\n    return table.contains(bones, 'boot') and 'It has' or 'It has not'\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/model.api.toml"
+        },
+        {
+          "id": "ref:method/Entity:GetBonePosition",
+          "name": "GetBonePosition",
+          "sides": [
+            "server"
+          ],
+          "summary": "Where one of its bones is in the world, and how it is turned, by the place the server has it at.",
+          "description": "Answered at once, without a game: the entity's place and rotation with the bone where the model rests.\nSo an open door's handle is where the shut door's is, and a person's hand is not where an animation\nholds it: ask the game with `entity:AskBone` for that.",
+          "params": [
+            {
+              "name": "bone",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "The bone's name, in any case."
+            },
+            {
+              "name": "offset",
+              "type": "Vector3",
+              "optional": true,
+              "variadic": false,
+              "doc": "Metres from the bone, in its frame."
+            }
+          ],
+          "returns": [
+            {
+              "type": "Vector3?",
+              "name": "position",
+              "doc": "Nil when it is gone, has no such bone, or the server does not know its model yet."
+            },
+            {
+              "type": "Vector3?",
+              "name": "rotation",
+              "doc": "Degrees, as `entity:GetRotation` gives them."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Open the boot of a car whose back you stand at",
+              "lua": "-- The boot's door, and how near to it you must stand, in metres.\nlocal BOOT, REACH = 5, 1.5\n\nCommand.Register('openboot', function(player)\n    if not player then return end\n    for _, car in ipairs(Vehicle.All()) do\n        local at = car:GetBonePosition('boot')\n        if at and at:Distance(player:GetPosition()) < REACH then\n            car:SetDoorOpen(BOOT, true)\n        end\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/model.api.toml"
+        },
+        {
+          "id": "ref:method/Entity:AskBone",
+          "name": "AskBone",
+          "sides": [
+            "server"
+          ],
+          "summary": "Asks the game that simulates it where one of its bones is now.",
+          "description": "With its doors as they are and the animation it plays. It takes a few messages to that player's game\nand back, and the answer is that game's word: for showing something, not for deciding who gets what.",
+          "params": [
+            {
+              "name": "bone",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "The bone's name, in any case."
+            }
+          ],
+          "returns": [
+            {
+              "type": "Promise",
+              "doc": "Resolves with `{ position, rotation }`, two `Vector3`; rejects with why not: nobody simulates it, no such bone, the player left."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:method/Entity:GetSimulator"
+          ],
+          "examples": [
+            {
+              "title": "Print where the open door of a car is now",
+              "lua": "Command.Register('doorat', function(player)\n    local vehicle = player and player:GetVehicle()\n    if not vehicle then return end\n    local door = vehicle:AskBone('door_dside_f'):Await()\n    return tostring(door.position)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/model.api.toml"
         },
         {
           "id": "ref:method/Entity:SetAlwaysShown",
@@ -10449,6 +10669,226 @@
       "defined_in": "crates/romevi-script/src/api/menu.api.toml"
     },
     {
+      "id": "ref:class/Model",
+      "name": "Model",
+      "kind": "group",
+      "sides": [
+        "server"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "What a model is: how large, and which bones it has where.",
+      "description": "A bone is a named point of a model: a car's `boot`, `bonnet`, `engine` or `door_dside_f`, a person's\n`SKEL_Head` or `PH_R_Hand` (where a thing in the right hand goes).\n\nThe server has no game files. The first time a script asks about a model, the server asks one\nplayer's game for it and keeps the answer until it stops; a second game is asked to confirm it. Until\nthen these functions answer nil: `Model.Learn` waits for it. With no player in the world nothing is\nlearned.",
+      "call": null,
+      "operators": [],
+      "properties": [],
+      "functions": [
+        {
+          "id": "ref:function/Model.IsKnown",
+          "name": "IsKnown",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether the server knows the model already; it asks a game from now on when it does not.",
+          "description": "",
+          "params": [
+            {
+              "name": "model",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The model's name or its 64-bit key."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "Also false for a model no game has."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Have a model learned before it is needed",
+              "lua": "Player.OnSpawned(function()\n    if not Model.IsKnown('airbus') then\n        print('A game is asked for it now')\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/model.api.toml"
+        },
+        {
+          "id": "ref:function/Model.Learn",
+          "name": "Learn",
+          "sides": [
+            "server"
+          ],
+          "summary": "Waits until the server knows the model.",
+          "description": "",
+          "params": [
+            {
+              "name": "model",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The model's name or its 64-bit key."
+            }
+          ],
+          "returns": [
+            {
+              "type": "Promise",
+              "doc": "Resolves with true once it is known; with false when no game has it, or none answered within 30 seconds."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Wait for a model's size",
+              "lua": "Thread.Create(function()\n    if Model.Learn('prop_am_barrier_rope_01c'):Await() then\n        local lowest, highest = Model.GetSize('prop_am_barrier_rope_01c')\n        print('It is', highest.z - lowest.z, 'm high')\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/model.api.toml"
+        },
+        {
+          "id": "ref:function/Model.GetSize",
+          "name": "GetSize",
+          "sides": [
+            "server"
+          ],
+          "summary": "The box around the model: its lowest and its highest corner.",
+          "description": "In metres from the model's origin: `x` to its right, `y` to its front, `z` up.",
+          "params": [
+            {
+              "name": "model",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The model's name or its 64-bit key."
+            }
+          ],
+          "returns": [
+            {
+              "type": "Vector3?",
+              "name": "lowest",
+              "doc": "The left, rear, lowest corner; nil while it is not known."
+            },
+            {
+              "type": "Vector3?",
+              "name": "highest",
+              "doc": "The right, front, highest corner."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print how long a bus is",
+              "lua": "Command.Register('buslength', function()\n    local lowest, highest = Model.GetSize('airbus')\n    if not lowest then return 'Not known yet: try again in a moment' end\n    return ('%.1f m'):format(highest.y - lowest.y)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/model.api.toml"
+        },
+        {
+          "id": "ref:function/Model.GetBones",
+          "name": "GetBones",
+          "sides": [
+            "server"
+          ],
+          "summary": "The names of the model's bones.",
+          "description": "",
+          "params": [
+            {
+              "name": "model",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The model's name or its 64-bit key."
+            }
+          ],
+          "returns": [
+            {
+              "type": "string[]?",
+              "doc": "Nil while it is not known; empty for a model without any."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print the bones of a model",
+              "lua": "Command.Register('bones', function()\n    local bones = Model.GetBones('airbus')\n    if not bones then return 'Not known yet: try again in a moment' end\n    return table.concat(bones, ' ')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/model.api.toml"
+        },
+        {
+          "id": "ref:function/Model.GetBone",
+          "name": "GetBone",
+          "sides": [
+            "server"
+          ],
+          "summary": "One bone of the model, where it rests.",
+          "description": "",
+          "params": [
+            {
+              "name": "model",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The model's name or its 64-bit key."
+            },
+            {
+              "name": "bone",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "The bone's name, in any case."
+            }
+          ],
+          "returns": [
+            {
+              "type": "ModelBone?",
+              "doc": "Nil while the model is not known, and when it has no such bone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say what a car's engine hangs from",
+              "lua": "Command.Register('enginebone', function()\n    local engine = Model.GetBone('airbus', 'engine')\n    if not engine then return 'Not known yet, or it has none' end\n    return ('%s, on %s'):format(engine.name, engine.parent)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/model.api.toml"
+        }
+      ],
+      "methods": [],
+      "hooks": [],
+      "since": null,
+      "see": [
+        "ref:method/Entity:GetBonePosition",
+        "ref:method/Entity:AskBone",
+        "ref:shape/ModelBone"
+      ],
+      "examples": [
+        {
+          "title": "Print where a car's boot is on its model",
+          "lua": "Thread.Create(function()\n    if not Model.Learn('airbus'):Await() then return end\n    local boot = Model.GetBone('airbus', 'boot')\n    print(boot and boot.offset or 'It has no boot')\nend)\n"
+        }
+      ],
+      "defined_in": "crates/romevi-script/src/api/model.api.toml"
+    },
+    {
       "id": "ref:class/Native",
       "name": "Native",
       "kind": "group",
@@ -11332,7 +11772,7 @@
           "examples": [
             {
               "title": "Put a barrier in the player's hand",
-              "lua": "-- The hand's bone: try others in the game.\nlocal HAND = 'SKEL_R_Hand'\n\nCommand.Register('hold', function(player)\n    local at = player and player:GetPosition()\n    if not at then return end\n    local prop = Object.Create('prop_am_barrier_rope_01c', at)\n    local ok, why = prop:AttachTo(player, { bone = HAND })\n    if not ok then print('Not held:', why) end\nend)\n"
+              "lua": "-- Where the game's own props sit in a right hand.\nlocal HAND = 'PH_R_Hand'\n\nCommand.Register('hold', function(player)\n    local at = player and player:GetPosition()\n    if not at then return end\n    local prop = Object.Create('prop_am_barrier_rope_01c', at)\n    local ok, why = prop:AttachTo(player, { bone = HAND })\n    if not ok then print('Not held:', why) end\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/attach.api.toml"
@@ -21659,6 +22099,41 @@
           "defined_in": "crates/romevi-script/src/api/ingamefunction.api.toml"
         },
         {
+          "id": "ref:method/Player:AskBone",
+          "name": "AskBone",
+          "sides": [
+            "server"
+          ],
+          "summary": "Asks the player's game where one of their bones is now.",
+          "description": "Their hand or head as they stand, run or play an animation, in their own game's word.",
+          "params": [
+            {
+              "name": "bone",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "The bone's name, in any case: `SKEL_Head`, `SKEL_R_Hand`, `PH_R_Hand`."
+            }
+          ],
+          "returns": [
+            {
+              "type": "Promise",
+              "doc": "Resolves with `{ position, rotation }`, two `Vector3`; rejects with why not."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print where a player's right hand is",
+              "lua": "Command.Register('hand', function(player)\n    if not player then return end\n    local hand = player:AskBone('SKEL_R_Hand'):Await()\n    return tostring(hand.position)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/model.api.toml"
+        },
+        {
           "id": "ref:method/Player:Notify",
           "name": "Notify",
           "sides": [
@@ -27669,6 +28144,74 @@
           "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
         },
         {
+          "id": "ref:method/Vehicle:GetHandling",
+          "name": "GetHandling",
+          "sides": [
+            "server"
+          ],
+          "summary": "How a resource changed the way it drives.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "VehicleHandling?",
+              "doc": "All 0 when it drives as its model does; nil when it is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say how much stronger the car you sit in is",
+              "lua": "Command.Register('tuned', function(player)\n    local car = player and player:GetVehicle()\n    if not car then return end\n    return ('%d %% more power'):format(car:GetHandling().power)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:SetHandling",
+          "name": "SetHandling",
+          "sides": [
+            "server"
+          ],
+          "summary": "Changes how it drives, for whoever drives it: its power, its top speed and its grip.",
+          "description": "In percent of what its model does. The parts left out are the model's own again, so `SetHandling()`\ntakes every change away. The server keeps it as long as the vehicle is in the world, and every game\nputs it on its copy: the next driver has it from the first metre.\n\nThe server's own checks of how fast something moves (`entity_report_check` and the motion check) take\na raised top speed into account.",
+          "params": [
+            {
+              "name": "handling",
+              "type": "VehicleHandling",
+              "optional": true,
+              "variadic": false,
+              "doc": "What is changed; nothing: as its model."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Tune the car you sit in",
+              "lua": "Command.Register('tune', function(player)\n    local car = player and player:GetVehicle()\n    if not car then return 'Get into a car first' end\n    car:SetHandling({ power = 40, topSpeed = 15 })\n    return 'Tuned'\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
           "id": "ref:method/Vehicle:GetPlate",
           "name": "GetPlate",
           "sides": [
@@ -32587,6 +33130,23 @@
       "defined_in": "crates/romevi-script/src/api/discord.api.toml"
     },
     {
+      "id": "ref:shape/DoorOptions",
+      "name": "DoorOptions",
+      "summary": "How `door:SetOpen` moves a door.",
+      "description": "",
+      "fields": [
+        {
+          "name": "seconds",
+          "type": "number",
+          "optional": true,
+          "doc": "How long it takes, 0 (at once) to 60. Left out: as the game moves such a door."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/door.api.toml"
+    },
+    {
       "id": "ref:shape/EntityDataChange",
       "name": "EntityDataChange",
       "summary": "What `Entity.OnDataChanged` hands over about one key.",
@@ -33169,6 +33729,47 @@
       "since": null,
       "see": [],
       "defined_in": "crates/romevi-script/src/api/menu.api.toml"
+    },
+    {
+      "id": "ref:shape/ModelBone",
+      "name": "ModelBone",
+      "summary": "A bone of a model, with no door open and no animation played.",
+      "description": "",
+      "fields": [
+        {
+          "name": "name",
+          "type": "string",
+          "optional": false,
+          "doc": "Its name as the model has it."
+        },
+        {
+          "name": "index",
+          "type": "integer",
+          "optional": false,
+          "doc": "Its number, from 0, as the game's natives take it for an entity of this model."
+        },
+        {
+          "name": "parent",
+          "type": "string",
+          "optional": true,
+          "doc": "The bone it hangs from; nil for the root."
+        },
+        {
+          "name": "offset",
+          "type": "Vector3",
+          "optional": false,
+          "doc": "From the model's origin: right, front, up, in metres."
+        },
+        {
+          "name": "rotation",
+          "type": "Vector3",
+          "optional": false,
+          "doc": "How it is turned against the model, in degrees."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/model.api.toml"
     },
     {
       "id": "ref:shape/MoneyBalances",
@@ -34552,6 +35153,35 @@
           "type": "integer[]",
           "optional": true,
           "doc": "The windows that are gone: 0 to 11."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+    },
+    {
+      "id": "ref:shape/VehicleHandling",
+      "name": "VehicleHandling",
+      "summary": "How a vehicle drives, in whole percent of what its model does.",
+      "description": "",
+      "fields": [
+        {
+          "name": "power",
+          "type": "number",
+          "optional": true,
+          "doc": "How much stronger its engine pulls: 0 to 200. 0 if left out."
+        },
+        {
+          "name": "topSpeed",
+          "type": "number",
+          "optional": true,
+          "doc": "How much faster or slower it can go: -90 to 100. 0 if left out. A faster one also pulls a little stronger."
+        },
+        {
+          "name": "grip",
+          "type": "number",
+          "optional": true,
+          "doc": "Below 0 its tyres hold as if wet and worn, at -100 the worst; above 0 they lose less of their grip in the rain, at 100 none. 0 if left out."
         }
       ],
       "since": null,
