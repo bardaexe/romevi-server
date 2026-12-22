@@ -101,6 +101,73 @@ Nui.onMessage((data) => {
 
 The package's example resources include this one as `world-clock`.
 
+## On the phone's screen
+
+A DUI can also be shown on the game phone's own screen, in place of the game's screen, on every
+phone. [`dui:SetOnPhone(true)`](ref:method/Dui:SetOnPhone) puts it there from the next time the
+player takes the phone out; `false`, `dui:Delete()` or the end of the run gives the screen back
+from the next time after that.
+
+- The DUI is 512 by 1024 pixels: the phone's screen is twice as tall as it is wide, and the page
+  fills it. Another size raises.
+- One DUI is on the phone at a time. Another of the same resource replaces it; another
+  resource's raises until the screen is free again.
+- While the page is on the screen, the phone under it opens none of its apps (the player cannot
+  see them): the resource's in-game function decides what the phone's keys do, and passes them
+  on to the page.
+
+```lua
+local PhoneScreen = InGameFunction(function()
+    local screen = Dui.Create('ui/phone.html', { width = 512, height = 1024 })
+    screen:SetOnPhone(true)
+    while true do
+        for _, key in ipairs({ 'UP', 'DOWN', 'LEFT', 'RIGHT', 'RETURN', 'BACK' }) do
+            if Key.WasPressed(key) then
+                screen:Send({ key = key })
+            end
+        end
+        Thread.Wait(0)
+    end
+end)
+
+PhoneScreen:RunForAll()
+```
+
+The page hears each key in its `Nui.onMessage` handler. The page on the phone's screen is new
+and still needs checking in the game.
+
+### A stock app under the page
+
+The page can keep one of the phone's stock apps ready under it, such as the game's camera, for
+a camera app that shows its own buttons:
+
+- [`dui:SetPhoneApp('camera')`](ref:method/Dui:SetPhoneApp) keeps that app selected on the
+  hidden home screen. It still does not open on its own.
+- [`dui:OpenPhoneApp()`](ref:method/Dui:OpenPhoneApp) lets the player's next Enter open it. While
+  it is open the phone works as usual; when it goes back to its home screen, or the phone is put
+  away, the phone is held under the page again, and the next opening needs `dui:OpenPhoneApp`
+  again.
+- Both need the DUI on the phone's screen; the kept app goes when the DUI leaves it. The server
+  hears the app open as `Phone.OnAppOpened` with its word (`'camera'`).
+
+```lua
+local CameraApp = InGameFunction(function()
+    local screen = Dui.Create('ui/camera.html', { width = 512, height = 1024 })
+    screen:SetOnPhone(true)
+    screen:SetPhoneApp('camera')
+    while true do
+        if Key.WasPressed('E') then
+            screen:OpenPhoneApp()
+        end
+        Thread.Wait(0)
+    end
+end)
+
+CameraApp:RunForAll()
+```
+
+The stock app under the page is new and still needs checking in the game.
+
 ## The page side
 
 A page drawn into the world has the same `Nui` object as the page over the screen

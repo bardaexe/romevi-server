@@ -27,15 +27,20 @@
 //! made again after [`stand_in::REMAKE_FRAMES`]; a new one is put where its player is once it
 //! is made; it waits a moment for a sample that names its player's model before falling back to
 //! the story player's, and follows its player's model when it changes. It holds a phone as its
-//! player holds theirs ([`phone`]). `framework.log` says
+//! player holds theirs, the phone the server keeps for that player ([`phone`]). `framework.log` says
 //! when one is removed, when it is gone and made again (each making has its number), and has a
 //! check line for each 10 s after it is made and then once a minute ([`check::check_line`]).
 //!
 //! Each stand-in wears its player's look (the server's `looks`, [`look`]).
 //!
-//! The player passes through the other players resources say ([`pass_through`]).
+//! A stand-in whose player sits on a seat (the server's `sits`) plays the game's own scenario
+//! there instead of following its player's place ([`sit`]).
+//!
+//! The player passes through the other players resources say ([`pass_through`]), and every
+//! carry the server keeps is shown with the game's own carry ([`carry`]).
 
 mod acts;
+pub(crate) mod carry;
 mod check;
 mod follow;
 mod guns;
@@ -43,12 +48,17 @@ pub(crate) mod look;
 mod model;
 pub(crate) mod pass_through;
 mod perform;
-mod phone;
+pub(crate) mod phone;
+pub(crate) mod sit;
 mod stand_in;
 mod tick;
 
 #[cfg(test)]
 mod acts_tests;
+#[cfg(test)]
+mod carry_tests;
+#[cfg(test)]
+mod sit_tests;
 #[cfg(test)]
 mod tests;
 

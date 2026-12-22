@@ -37,7 +37,10 @@ pub fn read<S: Duplex>(wire: &mut Wire<S>) -> Result<Pushed, Error> {
                 .collect::<Result<Vec<_>, _>>()?;
             Ok(Pushed::Packets(packets))
         }
-        Some("ERROR") => Err(Error::from_code(fields.next().ok_or(Error::BadFrame)?)),
+        Some("ERROR") => match frame.strip_prefix("ERROR ") {
+            Some(rest) => Err(Error::from_answer(rest)),
+            None => Err(Error::BadFrame),
+        },
         _ => Err(Error::BadFrame),
     }
 }

@@ -185,6 +185,7 @@ fn a_launcher_that_shows_prompts_hears_its_players_profile_asks() {
             fields: vec!["nickname".into()],
             account: Some(format!("{player}")),
             prompt: true,
+            known: Default::default(),
         });
     }
     let start = Instant::now();

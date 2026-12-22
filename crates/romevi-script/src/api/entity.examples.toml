@@ -255,3 +255,56 @@ Command.Register('invehicle', function(player)
     print(player.Name, 'is in a vehicle:', Entity.Is(player:GetVehicle()))
 end)
 '''
+
+[["ref:method/Entity:SetData"]]
+title = "Mark a car as rented by the player who asked for it"
+lua = '''
+Command.Register('rent', function(player)
+    if not player then return end
+    local car = Vehicle.Create('airbus', player:GetPosition())
+    local ok, reason = car:SetData('renter', player.Account)
+    print(ok and ('Car ' .. car.Id .. ' rented') or ('Not rented: ' .. reason))
+end)
+'''
+
+[["ref:method/Entity:GetData"]]
+title = "Say who rented the car a player gets into"
+lua = '''
+Vehicle.OnEntered(function(vehicle, player, seat)
+    local renter = vehicle:GetData('renter')
+    if renter then
+        print(player.Name, 'got into a car rented by', renter)
+    end
+end)
+'''
+
+[["ref:method/Entity:GetAllData"]]
+title = "List every value kept on an entity"
+lua = '''
+Command.Register('entitydata', function(player, args)
+    local entity = Entity.Get(args[1])
+    if not entity then return 'no such entity' end
+    for key, value in pairs(entity:GetAllData()) do
+        print(key, Json.Encode(value))
+    end
+end, { params = { { name = 'id', type = 'integer' } } })
+'''
+
+[["ref:method/Entity:ClearData"]]
+title = "Return a rented car: forget everything kept on it"
+lua = '''
+Command.Register('return', function(player, args)
+    local car = Vehicle.Get(args[1])
+    if not car then return 'no such car' end
+    local ok, reason = car:ClearData()
+    print(ok and 'Car returned' or ('Not returned: ' .. reason))
+end, { params = { { name = 'id', type = 'integer' } } })
+'''
+
+[["ref:hook/Entity.OnDataChanged"]]
+title = "Print every change to the data kept on entities"
+lua = '''
+Entity.OnDataChanged(function(entity, change)
+    print(entity, change.key, Json.Encode(change.old), '->', Json.Encode(change.value), 'by', change.resource)
+end)
+'''

@@ -55,6 +55,8 @@ pub struct Account {
     pub id: String,
     /// The display name (the nickname, else the username).
     pub name: String,
+    /// The names every server gets (`names`), when the ticket carries a username.
+    pub proved: Option<super::names::Proved>,
 }
 
 pub struct PortalKeys {
@@ -295,6 +297,7 @@ fn account_of(claims: &Value) -> Result<(Account, &str), &'static str> {
     let account = Account {
         id: id.to_owned(),
         name: name.to_owned(),
+        proved: super::names::proved(claims),
     };
     Ok((account, jti))
 }
@@ -410,7 +413,12 @@ mod tests {
             account,
             Account {
                 id: ACCOUNT.into(),
-                name: "Autumn Leaf".into()
+                name: "Autumn Leaf".into(),
+                proved: Some(super::super::names::Proved {
+                    username: "autumn".into(),
+                    nickname: "Autumn Leaf".into(),
+                    avatar: None,
+                }),
             }
         );
         assert_eq!(keys.verify(&ticket, AUD, None, 1011), Err("replayed"));

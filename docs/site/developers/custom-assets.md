@@ -1,6 +1,6 @@
 ---
 title: Custom assets
-description: Streaming your own textures, props, models and data files to players' games, kind by kind, what each player's game does with them, and the Assets class.
+description: Streaming your own textures, props, models and data files to players' games, kind by kind, what each player's game does with them, map placements, the game's own map parts and scenery, and the Assets class.
 audience: developers
 order: 15
 section: In players' games
@@ -230,6 +230,45 @@ which one.
 `name` is the path in the manifest (`maps/garage.lua`) or the file's name without `.lua`
 (`garage`). The game's own map files (`.zmap`) are not placed this way: a resource can stream
 them, and the game does not take them yet.
+
+## The game's own map parts and scenery
+
+The game's world is built from map parts: named sections it ships and shows or keeps hidden (a
+building in its other state, a road that is closed, the shell of an interior a mission opens). A
+resource can show or hide one for every player, and hide a single scenery object the game placed
+itself (a bench, a lamp post, a fence). The server keeps what each resource asked for, every game
+in the world applies it, a player who joins later too, and it is given back when the resource
+stops.
+
+```lua
+-- Show a part for everyone (a placeholder name), and take a rope barrier the game placed away.
+Map.SetPartShown('your_map_part', true)
+Map.HideObject('prop_am_barrier_rope_01c', Vector3(-990.0, -2700.0, 20.0))
+```
+
+| Function | What it does |
+| --- | --- |
+| [`Map.SetPartShown(part, shown)`](ref:function/Map.SetPartShown) | Shows or hides a map part for every player. |
+| [`Map.ResetPart(part)`](ref:function/Map.ResetPart) | Lets go of it: back to what another resource asked, or to the game's own. |
+| [`Map.GetPartShown(part)`](ref:function/Map.GetPartShown) | Whether it is shown as resources hold it; nil when none does. |
+| [`Map.HideObject(model, position)`](ref:function/Map.HideObject) | Hides one of the game's scenery objects for every player. |
+| [`Map.ShowObject(model, position)`](ref:function/Map.ShowObject) | Shows it again. |
+| [`Map.IsObjectHidden(model, position)`](ref:function/Map.IsObjectHidden) | Whether a resource hides it. |
+
+- **A part** is its name or its 64-bit key. When several resources change the same part, the one
+  that changed it last is what players see; when it stops or resets the part, the one before it
+  is in charge again. When no running resource holds a part any more, each game puts it back as
+  it was before the server first changed it: a part the game showed stays shown, a part it kept
+  hidden is hidden again. A game that could not say whether it showed a part leaves it as it is.
+- **A scenery object** is named the way the game places it: its model and its place, kept to the
+  centimetre. Use the object's own origin (where the game puts the model), not a point on its
+  surface. Objects a resource or a map file made are never taken this way. A player's game hides
+  it while they are within 500 m of it. It shows again when the last resource that hid it shows
+  it or stops.
+- A resource whose start fails gives back what its scripts changed before it failed.
+- The server keeps at most 1024 parts and 1024 hidden objects for all resources together; past
+  that the call returns `false, 'limit'`.
+- Map parts and hidden objects are the same in every routing bucket.
 
 ## Interiors
 

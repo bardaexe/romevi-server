@@ -25,9 +25,11 @@ pub(crate) enum Removal {
 }
 
 impl Removal {
-    fn error(self) -> Error {
+    /// The error the removed game is answered with; a kick carries its `reason` when one was
+    /// given.
+    fn error(self, reason: Option<String>) -> Error {
         match self {
-            Removal::Kick => Error::Kicked,
+            Removal::Kick => Error::Kicked(reason),
             Removal::Ban => Error::Banned,
             Removal::Story => Error::Story,
         }
@@ -42,21 +44,23 @@ impl Removal {
     }
 }
 
-/// The removal each connection is still to be told of, by connection.
+/// The removal each connection is still to be told of, by connection, with the reason its
+/// player is shown (a kick's, when one was given).
 #[derive(Default)]
-pub(crate) struct Pending(pub(crate) Mutex<BTreeMap<u64, Removal>>);
+pub(crate) struct Pending(pub(crate) Mutex<BTreeMap<u64, (Removal, Option<String>)>>);
 
 impl Pending {
     /// The error the connection's next request is answered with, once.
     pub(crate) fn take(&self, connection: u64) -> Option<Error> {
-        self.0.lock().ok()?.remove(&connection).map(Removal::error)
+        let (removal, reason) = self.0.lock().ok()?.remove(&connection)?;
+        Some(removal.error(reason))
     }
 
     /// Tell the connection why its seat is gone, on its next request (if one comes before the
     /// connection is closed with the same reason).
-    pub(crate) fn remove(&self, connection: u64, removal: Removal) {
+    pub(crate) fn remove(&self, connection: u64, removal: Removal, reason: Option<String>) {
         if let Ok(mut pending) = self.0.lock() {
-            pending.insert(connection, removal);
+            pending.insert(connection, (removal, reason));
         }
     }
 
@@ -101,6 +105,12 @@ const NOT_CONNECTED: &str = "Player is not connected.";
 const BAD_REASON: &str = "The reason must contain 1 to 256 bytes without control characters.";
 const SOURCE_GONE: &str = "Administrator is no longer connected.";
 const DEFAULT_REASON: &str = "Removed by an administrator.";
+
+/// What a removed player is shown of `reason`: none for the reason given when none was (their
+/// game shows its own general words then).
+pub(crate) fn shown_reason(reason: &Reason) -> Option<String> {
+    (reason.text() != DEFAULT_REASON).then(|| reason.text().to_owned())
+}
 
 /// `line` as a moderation command from `source`, with `connections` the connection of every
 /// player connected now (0: none). `None` when it is not one of these commands; a command with
@@ -252,14 +262,14 @@ mod tests {
     #[test]
     fn a_pending_removal_is_told_once() {
         let pending = Pending::default();
-        pending.remove(1, Removal::Kick);
-        pending.remove(2, Removal::Ban);
-        pending.remove(3, Removal::Story);
-        assert!(matches!(pending.take(1), Some(Error::Kicked)));
+        pending.remove(1, Removal::Kick, Some("Spam".into()));
+        pending.remove(2, Removal::Ban, None);
+        pending.remove(3, Removal::Story, None);
+        assert!(matches!(pending.take(1), Some(Error::Kicked(Some(text))) if text == "Spam"));
         assert!(pending.take(1).is_none());
         assert!(matches!(pending.take(2), Some(Error::Banned)));
         assert!(matches!(pending.take(3), Some(Error::Story)));
-        pending.remove(4, Removal::Kick);
+        pending.remove(4, Removal::Kick, None);
         pending.forget(4);
         assert!(pending.take(4).is_none());
         pending.forget(5);

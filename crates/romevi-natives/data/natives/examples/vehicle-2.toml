@@ -385,3 +385,77 @@ Command.Register('car', function(player)
     player.Native.Vehicle.STOP_BRINGING_VEHICLE_TO_HALT(vehicle)
 end)
 '''
+
+[["ref:native/_RESET_VEHICLE_NUMBER_PLATE_TEXT"]]
+title = "Give the car a new random plate"
+lua = '''
+-- The game makes a new random text for the plate; it is not the plate the car had before.
+Command.Register('newplate', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle._RESET_VEHICLE_NUMBER_PLATE_TEXT(vehicle)
+end)
+'''
+
+[["ref:native/IS_VEHICLE_WINDOW_INTACT"]]
+title = "Check whether the car's front left window is whole"
+lua = '''
+-- False for a window the car's model does not have, as for a broken one.
+Command.Register('window', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    print(player.Native.Await.Vehicle.IS_VEHICLE_WINDOW_INTACT(vehicle, 0))
+end)
+'''
+
+[["ref:native/SET_VEHICLE_DOOR_BROKEN"]]
+title = "Break the car's front left door off"
+lua = '''
+-- Does nothing to a door that is already broken off.
+Command.Register('breakdoor', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_DOOR_BROKEN(vehicle, 0, false)
+end)
+'''
+
+[["ref:native/_SET_VEHICLE_CAN_START_ENGINE"]]
+title = "Keep the car's engine from starting"
+lua = '''
+Command.Register('noengine', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle._SET_VEHICLE_CAN_START_ENGINE(vehicle, false)
+end)
+'''
+
+[["ref:native/SET_VEHICLE_TYRE_BURST"]]
+title = "Burst the car's front left tyre"
+lua = '''
+-- A car has wheels 0 to 7.
+Command.Register('burst', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_TYRE_BURST(vehicle, 0, false, 1000.0)
+end)
+'''
+
+[["ref:native/IS_VEHICLE_TYRE_BURST"]]
+title = "Check whether the car's front left tyre is burst"
+lua = '''
+Command.Register('tyre', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    print(player.Native.Await.Vehicle.IS_VEHICLE_TYRE_BURST(vehicle, 0, false))
+end)
+'''
+
+[["ref:native/SET_VEHICLE_TYRE_FIXED"]]
+title = "Fix the car's front left tyre"
+lua = '''
+Command.Register('fixtyre', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_TYRE_FIXED(vehicle, 0)
+end)
+'''

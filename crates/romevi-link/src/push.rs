@@ -158,7 +158,7 @@ mod tests {
         }
         assert!(matches!(
             listener.wait(second),
-            Some(Pushed::Closed(Error::Kicked))
+            Some(Pushed::Closed(Error::Kicked(_)))
         ));
         side.join().unwrap();
     }

@@ -201,6 +201,23 @@ places' step):
   (an answer counts for 500 ms); the point 1.1 m over the stand-in is projected with
   `GET_SCREEN_COORD_FROM_WORLD_COORD`. Each name is painted once with GDI into a small picture
   and blended over the frame under the pages. The names come from the server's list of players.
+- **Combat roll** (`world/roll/`, GPL, with the pose in `romevi_game::roll`): `combat_roll` on
+  (off by default) makes Jump while aiming (`IS_PLAYER_FREE_AIMING`, `IS_CONTROL_JUST_PRESSED`
+  of `INPUT_JUMP`) a one-second roll. The body glides along the way it moves (or faces), moved
+  with `SET_ENTITY_COORDS_NO_OFFSET` each frame; eleven lines ahead of it
+  (`START_EXPENSIVE_SYNCHRONOUS_SHAPE_TEST_LOS_PROBE`, `GET_SHAPE_TEST_RESULT`) and the ground
+  (`GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD`) stop it at walls, steps over 0.45 m, drops over
+  0.7 m and unknown ground. Jump, attack, sprint and crouch are disabled through the roll, aim
+  for its first 72 %, while the body is turned back to where it aimed and the aim flag is held
+  up for the others. The tumble is worked out from the local skeleton's own bones (legs, arms,
+  spine and the bone shared by the torso and hips found by their lengths) and handed to the pose
+  hooks as the local player's own target with the stand-ins' (`world/body_poses/show.rs`), so it
+  needs `body_poses` on and the rig learned (the roll has the hooks watch the local skeleton
+  every second). A Jump kept for a queued roll that is then refused is given back with
+  `TASK_JUMP`. None of it has been checked in the game yet: the actions' hashes for sprint and
+  crouch, the headings' unit, the line test's out-arguments, and whether the pose data's
+  base bone turns the whole body (the post-compose correction of the code it was ported from is
+  not taken).
 - **Police** (`world/spawn/police.rs`, with the world's settings each second): `police` off holds
   the wanted level at 0 (`SET_MAX_WANTED_LEVEL(0)`, and `CLEAR_PLAYER_WANTED_LEVEL` with the
   local player's ped: this game's wanted natives take the player's ped, not a player index). The
@@ -216,6 +233,12 @@ places' step):
   `_SPECIAL_ABILITY_SET_DISABLED(ped, slot, true)`, every frame (the owner's decision: no
   player may slow a shared world; the shared clock keeps time at full speed besides). Kept per ped: a new ped starts as the game made it. The underscored
   names are proposed ones; their effect needs checking in the game.
+- **Trunks** (`trunks.rs`, at each census of the vehicle pool, `game/census.rs`): `trunk_loot`
+  off gives every car the census finds, once (by pool handle), the loot table `joaat("empty")`
+  (`0xBBD57BED`) with `SCRIPT_OVERRIDE_ENTITY_LOOT_TABLE_PERMANENT`, at most 32 cars a census,
+  through the car's script value (`hooks::entity_value`). Permanent for that car; on again, the
+  cars seen are forgotten. That the table exists and keeps a trunk empty needs checking in the
+  game.
 - **The HUD** (`hud.rs`, once a second, with `romevi-game/src/hud.rs`): `money_hud` off hides the
   cash and the bank, `stamina` off the stamina bar; the focus bar is always hidden. The HUD manager
   (pointer at image `+0x78AEED0`) holds a node of visibility rules per element (pointers at
@@ -225,6 +248,23 @@ places' step):
   element are KeepMyHUD v1.0.1's (cash 5/1/0/14, bank 7/2/1/13, stamina 63/3/2/11, focus
   60/3/2/9). Every pointer, kind, slot, count and the vtable are checked first, and only the
   game's count or 0 is ever changed. The pause map's cash and bank are not touched.
+
+- **The game's prompts** (`prompts.rs`, once a second): each `*_prompt` system off runs
+  `_MODIFY_PLAYER_UI_PROMPT(PLAYER_ID(), action, 0, true)` for each of the game's player-action
+  ids it names (calling a vehicle `00E75FEE 9AF25B12 7E51FE40`, a trunk's thirteen, ...: the
+  table is in the file); on again, the same with `false` once. Never touched while never off.
+  The natives table names the last argument `disabled`; which value means off, and what the
+  third argument chooses, are unchecked in the game.
+- **Personal vehicles** (with the places' holds, `world/places/categories.rs`):
+  `personal_vehicles` off holds the category `C7C927AF` (the hash of "playervehicles") as the
+  framework holds the cash machines'; what that takes away in free roam is unchecked.
+- **The Wasted screen** (`wasted.rs`, every frame, with `romevi-game/src/wasted_screen.rs`):
+  `wasted_screen` off, while `IS_PED_DEAD_OR_DYING(PLAYER_PED_ID(), true)`, sets the switch of a
+  hook put in at attach on the function that runs each render phase (`+0x43C3890`, entry
+  `8B 51 18 48 8B 41 08`): the entry jumps to a stub near the title that returns at once for the
+  HUD's phase (30, the record's `+0x1C`) while the switch is set, and otherwise runs the moved
+  bytes and goes on. `ANIMPOSTFX_STOP_ALL` takes the red screen. Cleared the frame the player
+  lives, the switch is on, or free roam ends. Ported from FasterMP; unchecked in ROME VI.
 
 `robberies` is carried in the order but changes nothing yet: the robberies are programs of their
 own, which free roam refuses.
@@ -256,11 +296,12 @@ them in free roam; the places' step releases each in the story thread's own scop
 | collectibles | `9E20C73C` | `collectibles` |
 | stunts | `84ED18E1` | `stunt_jumps` |
 | photoops | `ACEB78B8` | `photo_ops` |
+| rentals | `2C71251F` | `rentals` |
 
 is not released, and is held by the framework's own thread too (`world/places/own.rs`), in its
 own scope, once; turned on again, that hold is released once. The names are ours: the joaat hash
-of each word matches the category. The other six categories the story holds (`255E422A`,
-`C8D95C91`, `676EB230`, `47D19306`, `D52D0355`, `2C71251F`) have no name and are released as
+of each word matches the category. The other five categories the story holds (`255E422A`,
+`C8D95C91`, `676EB230`, `47D19306`, `D52D0355`) have no name and are released as
 before. The holders' read every 5 s sets the framework's own entries aside from the story's (its
 thread id is the framework's) and notes them: an own hold a later read no longer lists (a new
 session, the thread started again) is made again. Logged as `places: holding atms (1C7A8485)
