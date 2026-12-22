@@ -109,7 +109,7 @@ run	the drawing device and the page host	romevi-client: static ORIGINAL_VIEW: At
 run	the drawing device and the page host	romevi-client: static OURS: AtomicUsize = AtomicUsize::new(0)
 run	the switch itself	romevi-client: static OUTBOX: Mutex<VecDeque<(u64, &'static str, Option<String>)>> = Mutex::new(VecDeque::new())
 server	body poses	romevi-client: static OUTGOING: Mutex<Option<Vec<u8>>> = Mutex::new(None)
-server	look	romevi-client: static OWN: Mutex<Own> = Mutex::new(Own { stage: Stage::Idle, made: None, story: None, last_change: None, kept: None, settling: None, })
+server	look	romevi-client: static OWN: Mutex<Own> = Mutex::new(Own { stage: Stage::Idle, made: None, story: None, last_change: None, kept: None, settling: None, body_changes: 0, })
 server	resources	romevi-client: static PAGE: AtomicBool = AtomicBool::new(false)
 run	set once for the game run	romevi-client: static PAGE: Builtin = Builtin { resource: RESOURCE, files: &[( "index.html", include_bytes!("../../assets/profile-prompt.html"), )], sites: Vec::new, }
 run	set once for the game run	romevi-client: static PAGE: Builtin = Builtin { resource: RESOURCE, files: &[( "index.html", include_bytes!("../../assets/server-radio.html"), )], sites, }

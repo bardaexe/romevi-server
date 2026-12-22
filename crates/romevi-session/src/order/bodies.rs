@@ -302,7 +302,7 @@ pub struct Seat {
 }
 
 /// A resource put the player in `seat` of `entity`; none: out of it. Out with `jump`
-/// (protocol 35), they jump out at once, the vehicle moving or not, instead of the vehicle
+/// (protocol 36), they jump out at once, the vehicle moving or not, instead of the vehicle
 /// stopping first.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SeatOrder {

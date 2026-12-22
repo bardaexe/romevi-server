@@ -175,7 +175,7 @@ pub(crate) fn orders() -> Vec<Order> {
             granted: false,
             code: 2,
         }),
-        // Out of it, jumping out (protocol 35).
+        // Out of it, jumping out (protocol 36).
         Order::SeatOrder(order::SeatOrder {
             entity: 1_048_577,
             seat: None,
