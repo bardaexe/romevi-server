@@ -1,0 +1,155 @@
+# Copyright (c) 2026 ROME VI and the ROME VI contributors.
+# SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+#
+# The game's own street events and activities, as one reviewed table: which of its script programs
+# may run on a server. generate.py writes the code's tables from it; edit this file, never those.
+# A program that is not here never starts: the story's missions and everything that belongs to
+# them are left out on purpose, and so is what nobody has looked at yet.
+#
+# hash    the program's (the game's hash of the name)
+# name    the game's own name of the program
+# kind    crimes, encounters, police: the switches world_events_<kind>; robberies, activities:
+#         the switches of those names
+# state   on: it may start; held: not yet, and `why` says what it waits for
+# role    event: the game's chooser starts it; helper: another event starts it while it runs
+# why     untried: not tried on a server yet
+#         time: changes the clock, the weather or the speed of time
+#         scene: takes the camera or the controls for long, which only one player would see
+#         partner: needs the story's second character
+#         objectives: uses the missions' own screen
+#         shop: happens inside a shop, and shops are not open yet
+#         robbery: a robbery the player leads
+#         long: long and in many stages
+#         activity: a minigame with its own camera and score
+#hash	name	kind	state	role	why
+D565C1BF	alleyambush	crimes	held	event	long
+9055121A	atmmugging	crimes	held	event	untried
+D5258221	backseatholdup	crimes	held	event	scene
+9DE1E5F8	blockingvehiclegang	crimes	held	event	untried
+12EB4CC4	carjackingadvancedai	crimes	held	event	untried
+AB0000A4	carjackingcat	crimes	held	event	untried
+5B7112B4	carjackingfightback	crimes	held	event	untried
+3D093AE9	carthieffail	crimes	held	event	untried
+3382CC09	conveniencestorerobbery_aggressive	crimes	held	event	shop
+9D877D9E	conveniencestorerobbery_banana	crimes	held	event	shop
+D7327FBB	conveniencestorerobbery_strungout	crimes	held	event	shop
+7E299CB7	copscatter	crimes	held	event	scene
+CA6D261C	criminalfail	crimes	held	event	untried
+AA9685BB	dogthief	crimes	held	event	untried
+EFA57AFC	drivebyplayer	crimes	held	event	untried
+A29B7E66	drunkthiefbeergrab	crimes	held	event	untried
+9513BB24	emergentrobbery	crimes	held	event	untried
+1BD90394	flashrobbery	crimes	held	event	untried
+315F9C5F	freeroamrobbery	crimes	held	event	partner
+394F3921	gangcarfollow	crimes	held	event	untried
+BD8809A2	gangescape	crimes	held	event	partner
+C9BD000B	gangexecution	crimes	held	event	long
+F0E8FC3E	ganginitiation	crimes	held	event	untried
+1A704378	hopoutambush	crimes	held	event	partner
+41882CB2	hopoutattack_kingfishers	crimes	held	event	untried
+6981A5D5	hopoutattack_san4san	crimes	held	event	untried
+AB4596F9	mistakenvalet	crimes	held	event	untried
+E94F3148	muggingmobilityscooter	crimes	held	event	untried
+2DAA3DE8	nighttimeunloading	crimes	held	event	untried
+82159DAF	playervehiclecarjacking	crimes	held	event	untried
+7A8EE38D	smashandgrab	crimes	held	event	scene
+D4BFF336	vanloadrobbery	crimes	held	event	untried
+64101D5D	vehiclehitsquad	crimes	held	event	untried
+F6D60699	bangsonwindow	encounters	held	event	untried
+51656EA9	beachinfluencer	encounters	held	event	untried
+D75EBAA9	boatdisaster	encounters	held	event	untried
+E29ED539	bridgejumpers	encounters	held	event	scene
+07DE3DEE	bustedcheater	encounters	held	event	partner
+72708A7D	carcrash	encounters	held	event	untried
+00434CC1	cashiercooperates	encounters	held	event	partner
+8B655C1C	cashierquits	encounters	held	event	shop
+63A03A9C	cashierselfie	encounters	held	event	shop
+EA776004	conveniencestoregator	encounters	held	event	shop
+E5B42696	couchloader	encounters	held	event	scene
+2AF71DD2	drivebyai	encounters	held	event	scene
+5CC8BB14	drivethrumeltdown	encounters	held	event	partner
+3A4319F1	dumpsterped	encounters	held	event	untried
+6F90AE82	emergentgunowner	encounters	held	event	partner
+FA5110C5	emergentmeleeexpert	encounters	held	event	untried
+48313B4A	emergentmeleeexpertsparring	encounters	held	event	untried
+D232246D	emergentmobilityscooterrace	encounters	held	event	long
+F33E13F9	emergentslapoff	encounters	held	event	untried
+E0A21F1F	feralpethouse	encounters	held	event	untried
+E27526D0	freewaychallenge	encounters	held	event	untried
+2687E54E	freewaychase	encounters	held	event	untried
+91AEEEBB	freewayprotests	encounters	held	event	objectives
+4688E4A2	gasfillup	encounters	held	event	untried
+DE580022	gasfillupconfrontation	encounters	held	event	untried
+CDC14107	hauntedfreeway	encounters	held	event	scene
+B72410B4	hauntedfreewaybackseathaunting	encounters	held	event	untried
+7F6F5CF3	hauntedfreewaycarfire	encounters	held	event	untried
+1A152111	hauntedfreewaytrunkhaunting	encounters	held	event	untried
+BA93C454	highwayheistaccident	encounters	held	event	untried
+8D822471	huntingaccident	encounters	held	event	objectives
+AB797626	iecarcrashtrappedinfire	encounters	held	event	untried
+CB3A3310	killerkarenconfrontation	encounters	held	event	untried
+781A4398	nakedjohn	encounters	held	event	scene
+DEA69078	nervousclerk	encounters	held	event	shop
+71BD9CF7	nieauthored	encounters	held	event	scene
+8588F643	nodrunkpassengers	encounters	held	event	partner
+D72B258A	overpassidiots	encounters	held	event	untried
+536326CA	passedouthungover	encounters	held	event	untried
+9CA8F4B6	pianist	encounters	held	event	partner
+981C2EB3	pilotcar	encounters	held	event	untried
+9BFD44E8	quickquestionmoneyforadvice	encounters	held	event	untried
+EB012729	quickquestionpartygirl	encounters	held	event	untried
+F6A77E46	runawaycow	encounters	held	event	untried
+2AD783BD	seniorvigilante	encounters	held	event	objectives
+F37467E0	separatedcouple	encounters	held	event	scene
+B0AA0DAC	stalkedhiker	encounters	held	event	untried
+E50F05DA	stalledwatercraft	encounters	held	event	scene
+2AE53D60	stuckvehicle	encounters	held	event	scene
+D9D7F78E	touristphoto	encounters	held	event	scene
+FEBEBB22	towerinfluencer	encounters	held	event	untried
+41671DD4	trunkopenpython	encounters	held	event	untried
+57E655D9	ufoabductionabandonedcar	encounters	held	event	time
+0AB5C84D	ufoabductionescapeufo	encounters	held	event	time
+709D0CD9	ufoabductionretrievealien	encounters	held	event	time
+7E32D3BD	vehicleinfluencer	encounters	held	event	untried
+4B533079	voiceinfield	encounters	held	event	time
+645A1B58	weedcannon	encounters	held	event	time
+6853100B	yardsale	encounters	held	event	long
+354022B2	coppatdown	police	held	event	scene
+CA62933D	duisobrietytestdragqueen	police	held	event	untried
+B4D0C0E0	duisobrietytestrichgirl	police	held	event	untried
+448DB034	duitractor	police	held	event	long
+AB5CA883	escapetime	police	held	event	untried
+8833C1BC	policechopperhunt	police	held	event	time
+83742D90	roguedeputyplayerkidnapping	police	held	event	time
+E4122B41	swatraid	police	held	event	scene
+80B1DD74	swatraidgarage	police	held	event	untried
+6A20753B	armoredcarrobbery	robberies	held	event	robbery
+84386A09	atmrobbery	robberies	held	event	robbery
+EDB403DF	ambientgolf	activities	held	event	activity
+21193D88	arcadegamehunter	activities	held	event	activity
+6C653E50	arcadegamepuzzleadventure	activities	held	event	activity
+C8A2CAC4	arcadegamesurvivor	activities	held	event	activity
+A21D5243	arcadegametwinstickshooter	activities	held	event	activity
+513A67D9	backyardwrestlingringfight	activities	held	event	activity
+52118BD8	basketballchallengedowntown	activities	held	event	activity
+350F056C	bodybuilderfemaledumbbell	activities	held	event	activity
+176EA50D	bodybuilderhenchmanahenchmanblegpress	activities	held	event	activity
+30CBD02C	bodybuilderhenchmanaleaderbenchpress	activities	held	event	activity
+96780152	bodybuilderhenchmanasquat	activities	held	event	activity
+53144C8A	bodybuilderhenchmanbdips	activities	held	event	activity
+BA8933E4	bodybuilderleaderdeadlift	activities	held	event	activity
+0E59C2C1	bodybuilderworkout	activities	held	event	activity
+77F08DCA	dronerace	activities	held	event	activity
+D934E3EC	droneracinghub	activities	held	event	activity
+D8EAD8ED	fightchallenge	activities	held	event	activity
+417E172D	gettattoo	activities	held	event	activity
+047430EA	gym	activities	held	event	activity
+FA5C5AC6	hightechfishing	activities	held	event	activity
+88766808	leaflinkscountryclub	activities	held	event	activity
+3B13D5CD	meditationminigame	activities	held	event	activity
+31E7EC5F	minigolf	activities	held	event	activity
+DA956BAB	pool	activities	held	event	activity
+DAC40147	psychic	activities	held	event	activity
+FF992F08	shootingrange	activities	held	event	activity
+ED912B03	streetracermeet	activities	held	event	activity
+3B87E6A5	vehicleracing	activities	held	event	activity

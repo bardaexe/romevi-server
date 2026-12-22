@@ -3,7 +3,7 @@
 
 //! Reading the lines of server.cfg and the files it runs: each line's directive, and the limits
 //! on nesting and size.
-use super::{Registry, Settings, retired, values, words};
+use super::{EventZone, MAX_EVENT_ZONES, Registry, Settings, retired, values, words};
 use anyhow::{Context, bail};
 use romevi_session::resource;
 use std::{
@@ -73,6 +73,13 @@ impl Settings {
             }
             "add_ace" | "remove_ace" | "add_principal" | "remove_principal" => {
                 self.permission(&args.join(" "))?
+            }
+            "add_world_event_free_zone" => self.add_event_zone(rest)?,
+            "remove_world_event_free_zone" => {
+                let [zone] = rest else {
+                    bail!("remove_world_event_free_zone takes one name");
+                };
+                self.event_zones.retain(|known| known.name != *zone);
             }
             "endpoint_add_udp" => self.udp = Some(endpoint(name, rest, self.udp)?),
             "endpoint_add_tcp" => self.tcp = Some(endpoint(name, rest, self.tcp)?),
@@ -193,6 +200,17 @@ impl Settings {
         if let Err(why) = self.permissions.apply(&change) {
             warn!("setting", "server.cfg: {line}: {why}");
         }
+        Ok(())
+    }
+
+    /// `add_world_event_free_zone`: a zone, in the place of an earlier one of its name.
+    fn add_event_zone(&mut self, words: &[String]) -> anyhow::Result<()> {
+        let zone = EventZone::parse(words).map_err(anyhow::Error::msg)?;
+        self.event_zones.retain(|known| known.name != zone.name);
+        if self.event_zones.len() >= MAX_EVENT_ZONES {
+            bail!("at most {MAX_EVENT_ZONES} world event free zones");
+        }
+        self.event_zones.push(zone);
         Ok(())
     }
 

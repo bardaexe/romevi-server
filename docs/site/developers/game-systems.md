@@ -120,6 +120,8 @@ end)
 | `police_incidents` | The game is told to start none of its own police incidents, investigations or police that appear on their own. |
 | `police` | No wanted level (off by default). On: this player's game runs its own police, which no other player sees. |
 | `robberies` | The game's own robberies. Not yet active. |
+| `world_events_crimes`, `world_events_encounters`, `world_events_police` | The game's own street events of that kind do not start in this player's game. Not yet active: no street event starts on a server yet. |
+| `world_events_ambient` | The reckless drivers, street crimes and chases of the game's own street population. Not yet active: the game has them whatever this says. |
 | `money_hud` | The cash and the bank leave the HUD. |
 | `health_hud` | The health bar leaves the HUD. Health itself works as before. |
 | `stamina` | Stamina never runs out; its bar leaves the HUD. On again: the game's own stamina. |
@@ -169,7 +171,8 @@ machines, property, and the shops once every shop type is off: the game has one 
 all its shops). The places themselves open in a later update.
 
 The map's switches (`map_revealed`, `map_idle_entry`), `activities` and `world_events` are the
-owner's alone: they are not names a resource can set for one player.
+owner's alone: they are not names a resource can set for one player. The kinds of street event
+(`world_events_crimes` and the others) are names it can set.
 
 A name that is neither a game system nor a kind of place is a mistake in the script: the call
 raises an error that names the closest one (`'phnoe' is no game system or place type (did you

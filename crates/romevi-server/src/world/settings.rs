@@ -16,6 +16,7 @@ const PARTS: &[&[Setting]] = &[
     super::buckets::SETTINGS,
     super::entities::LIMIT_SETTINGS,
     super::streets::SETTINGS,
+    super::events::SETTINGS,
     &super::features::SETTINGS,
     super::radio::SETTINGS,
     super::money::SETTINGS,

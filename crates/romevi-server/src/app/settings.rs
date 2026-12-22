@@ -5,10 +5,12 @@
 use std::time::Duration;
 
 use crate::app::Hub;
+use crate::config::EventZone;
 use crate::world::buckets::{
     DEFAULT_IDLE, MAX_WEATHER_CHANGE_SECONDS, MainSky, RESOURCES_SET_WEATHER_TIME,
 };
 use crate::world::entities::{self, limits::Limits};
+pub(crate) use crate::world::events::Added;
 use crate::world::fights;
 use crate::world::rules::blasts::Timing;
 use crate::world::rules::peds::ResourceLimits;
@@ -18,6 +20,16 @@ use crate::world::streets::{
 };
 
 impl Hub {
+    /// Keep the part of the map `zone` free of the game's street events; what that did.
+    pub(crate) fn add_event_zone(&self, zone: EventZone) -> Added {
+        self.world(|world| world.event_zones.add(zone))
+    }
+
+    /// Take the zone `name` back; whether there was one.
+    pub(crate) fn remove_event_zone(&self, name: &str) -> bool {
+        self.world(|world| world.event_zones.remove(name))
+    }
+
     /// The hit-rewind window: `hit_rewind_ms` (0 to 1000), 200 when not set.
     pub(crate) fn rewind_window(&self) -> u32 {
         self.convars

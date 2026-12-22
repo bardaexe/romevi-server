@@ -4,6 +4,8 @@
 //! The game's script threads: finding them, the framework's own, the frame it runs in, the
 //! story it ends, and what it holds.
 
+pub mod event_table;
+pub mod events;
 pub mod frame;
 pub mod holds;
 // The folder is named after its main file.
