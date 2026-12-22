@@ -397,6 +397,18 @@ pub struct Looks {
     pub variants: Vec<(u64, Vec<(u32, u32)>)>,
 }
 
+/// What these shared peds are drawn as (protocol 28): `(entity, model, pieces)`, a
+/// [`crate::Look`] a resource gave the ped. An entry with model 0 or no pieces: the ped has no
+/// look of a resource's any more (it went, or its look was cleared), and is drawn in its model's
+/// own look. `variants`: `(entity, colours)` for the peds of `looks` with pieces in another colour
+/// than their normal one; a ped not in it has none.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PedLooks {
+    pub looks: Vec<(u32, u64, Vec<u32>)>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub variants: Vec<(u32, Vec<(u32, u32)>)>,
+}
+
 /// What these shared vehicles look like: `(entity, preset, parts)` (a
 /// [`crate::VehicleLook`]'s fields). An entry with preset 0 and no parts: the vehicle has no
 /// look of a resource's any more (it went, or its look was cleared).

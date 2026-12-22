@@ -377,3 +377,36 @@ Player.OnDamaged(function(player, hit)
     end
 end)
 '''
+
+[["ref:method/Ped:SetSkin"]]
+title = "Make a guard who wears the skin of the player who calls /guard"
+lua = '''
+Command.Register('guard', function(player)
+    if not player then return end
+    local skin = player:GetSkin()
+    if not skin then return print('Wear a skin first') end
+    local guard = Ped.Create(skin.model, player:GetPosition())
+    print(guard:SetSkin(skin))
+end)
+'''
+
+[["ref:method/Ped:GetSkin"]]
+title = "Print how many pieces a ped wears"
+lua = '''
+Command.Register('pedskin', function(player, args)
+    local ped = Ped.Get(tonumber(args[1]))
+    local skin = ped and ped:GetSkin()
+    if not skin then return print('No skin given') end
+    print('Model', skin.model, 'with', #skin.pieces, 'pieces')
+end)
+'''
+
+[["ref:method/Ped:ClearSkin"]]
+title = "Take a ped's skin away with /plain"
+lua = '''
+Command.Register('plain', function(player, args)
+    local ped = Ped.Get(tonumber(args[1]))
+    if not ped then return print('No such ped') end
+    print(ped:ClearSkin())
+end)
+'''

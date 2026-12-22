@@ -181,6 +181,23 @@ impl Hub {
         self.world(|world| world.vehicle_looks.get(id).cloned())
     }
 
+    /// Give ped `id` a look (`None`: take its look away); every game is told.
+    pub(crate) fn set_ped_look(
+        &self,
+        id: EntityId,
+        look: Option<romevi_session::Look>,
+    ) -> Result<(), Refusal> {
+        self.decide(|world| match look {
+            Some(look) => world.set_ped_look(id, look),
+            None => world.clear_ped_look(id),
+        })
+    }
+
+    /// Ped `id`'s look, none when it has none.
+    pub(crate) fn ped_look(&self, id: EntityId) -> Option<romevi_session::Look> {
+        self.world(|world| world.ped_looks.get(id).cloned())
+    }
+
     /// Wreck vehicle `id` by the server's word.
     pub(crate) fn wreck_vehicle(&self, id: EntityId) -> Result<(), Refusal> {
         self.decide(|world| world.wreck_vehicle(id))

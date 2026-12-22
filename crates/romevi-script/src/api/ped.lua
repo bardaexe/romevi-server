@@ -97,6 +97,33 @@ end)
 
 reader('GetWeapon', 'weapon', nil)
 
+Ped:Method('SetSkin', function(self, skin)
+    local where = 'ped:SetSkin'
+    local model, pieces, colours = api.Skin(where, 1, skin)
+    local found = api.State(self)
+    if not found then return false, 'gone' end
+    local ok, why = E(where).setSkin(found.id, model, pieces, colours)
+    if not ok and why == 'state' then
+        api.Fail("%s: the skin's model is not this ped's; create the ped with it", where)
+    end
+    return api.Answer(where, ok, why)
+end)
+
+Ped:Method('GetSkin', function(self)
+    local found = api.State(self)
+    if not found then return nil end
+    local model, pieces, colours = E('ped:GetSkin').skin(found.id)
+    if model == nil then return nil end
+    return api.SkinOf(model, pieces, colours)
+end)
+
+Ped:Method('ClearSkin', function(self)
+    local where = 'ped:ClearSkin'
+    local found = api.State(self)
+    if not found then return false, 'gone' end
+    return api.Answer(where, E(where).setSkin(found.id, 0, {}, {}))
+end)
+
 Ped:Method('GetGroup', function(self)
     local found = api.State(self)
     if not found then return nil end

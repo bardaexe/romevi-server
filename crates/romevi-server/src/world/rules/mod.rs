@@ -12,6 +12,7 @@ mod happenings;
 pub(crate) mod harm;
 mod lost;
 mod objects;
+mod ped_looks;
 pub(crate) mod peds;
 mod seats;
 mod sits;

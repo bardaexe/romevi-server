@@ -75,6 +75,12 @@ impl<L> World<L> {
         {
             decisions.everyone.push(gone);
         }
+        if let Some(gone) = self
+            .ped_looks
+            .forget_gone(|ped| entities.get(ped).is_some())
+        {
+            decisions.everyone.push(gone);
+        }
         self.follow_sits(id, &mut decisions);
         Ok(Synced {
             decisions,

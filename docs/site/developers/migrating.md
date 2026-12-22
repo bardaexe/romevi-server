@@ -1,17 +1,27 @@
 ---
-title: Moving to protocol 27
-description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25, 26 and 27, and what stays the same.
+title: Moving to protocol 28
+description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25, 26, 27 and 28, and what stays the same.
 audience: developers
 order: 26
 section: Moving over
 ---
 
-# Moving to protocol 27
+# Moving to protocol 28
 
-This build of ROME VI speaks protocol 27. **Your manifests do not change, and your Lua changes
+This build of ROME VI speaks protocol 28. **Your manifests do not change, and your Lua changes
 only if it uses safe zones, a player's look or a vehicle's look** (see
 [Safe zones are gone](#safe-zones-are-gone), [Looks are now skins](#looks-are-now-skins) and
 [A vehicle's look is now its parts](#a-vehicles-look-is-now-its-parts)).
+
+## What protocol 28 adds
+
+Skins on shared peds: a ped a resource made can wear a skin, as a player does, and every player
+sees it dressed the same. Nothing renamed, nothing you have changes.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`ped:SetSkin`](ref:method/Ped:SetSkin), [`ped:GetSkin`](ref:method/Ped:GetSkin), [`ped:ClearSkin`](ref:method/Ped:ClearSkin) | New: a skin of the ped's own model, its pieces and colours, kept by the server and worn in every game | Use it where you dressed a ped with natives in one player's game ([Skins](peds-and-objects.md#skins)) |
+| Protocol | 27 | 28. Players need a game build of protocol 28 |
 
 ## What protocol 27 adds
 

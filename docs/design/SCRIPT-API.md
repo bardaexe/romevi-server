@@ -1022,6 +1022,9 @@ A shared ped the server keeps: its health, armour, weapon and task. An `Entity`.
 | `ped:GiveWeapon(weapon)` | `boolean` | The weapon it holds: one. |
 | `ped:RemoveWeapon()` | `boolean` | Takes it. |
 | `ped:GetWeapon()` | `integer?` | The hash of the weapon it holds, or nil. |
+| `ped:SetSkin(skin)` | `boolean, reason?` | A skin of its own model, worn in every game (kept by the server). **New (protocol 28).** |
+| `ped:GetSkin()` | `Skin?` | The skin a resource gave it. **New (protocol 28).** |
+| `ped:ClearSkin()` | `boolean, reason?` | Takes the skin away. **New (protocol 28).** |
 | `ped:GetGroup()` | `RelationshipGroup?` | Its relationship group. |
 | `ped:SetGroup(group)` | `boolean` | Puts it in a group: a `RelationshipGroup` or a group's name. |
 | `ped:GetVehicle()` | `Vehicle?` | The vehicle it sits in. |

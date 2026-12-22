@@ -46,6 +46,8 @@ pub(super) struct Copy {
     pub(super) tasked: Option<Instant>,
     /// The server's weapon, given to this game's ped or being given.
     pub(super) armed: Armed,
+    /// The skin a resource gave it, as this game's ped is dressed in it.
+    pub(super) worn: super::skins::Worn,
 }
 
 #[derive(Default)]
@@ -102,6 +104,7 @@ pub(crate) fn adopt(game: &Game, id: EntityId, guid: u128, model: u64) -> bool {
         seated: None,
         tasked: None,
         armed: Armed::Unarmed,
+        worn: None,
     });
     let adopted = match copy.body {
         making::Body::Loading { .. } | making::Body::Resting(_) => {

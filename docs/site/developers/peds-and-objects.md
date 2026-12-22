@@ -68,6 +68,31 @@ A value out of range is a mistake and raises. A dead ped lies there for
 [`ped_dead_remove_seconds`](ref:setting/ped_dead_remove_seconds) (60 unless the owner changes it;
 `0` for ever), then leaves the world. `ped:SetLifetime('forever')` keeps it.
 
+### Skins
+
+A ped can wear a skin, as a player does: a skin of the ped's own model, its pieces and their
+colours ([`Wardrobe`](ref:class/Wardrobe) lists what a model can wear). The server keeps it, and
+every game that has the ped dresses its copy in it, so every player sees the same person; a game
+that sees the ped later is given it too. A new skin replaces the one before; the skin goes with
+the ped. A skin of another model raises: create the ped with the skin's model.
+
+| Method | Returns | What it does |
+| --- | --- | --- |
+| [`ped:SetSkin(skin)`](ref:method/Ped:SetSkin) | `boolean, reason?` | Dresses it in `skin` in every game. `gone`. |
+| [`ped:GetSkin()`](ref:method/Ped:GetSkin) | `Skin?` | The skin a resource gave it, nil for none. |
+| [`ped:ClearSkin()`](ref:method/Ped:ClearSkin) | `boolean, reason?` | Takes the skin away: every game makes its copy again in its model's own look. |
+
+```lua
+-- A guard dressed as the player who asks for one.
+Command.Register('guard', function(player)
+    if not player then return end
+    local skin = player:GetSkin()
+    if not skin then return print('Wear a skin first') end
+    local guard = Ped.Create(skin.model, player:GetPosition())
+    guard:SetSkin(skin)
+end)
+```
+
 ### Seats
 
 | Method | Returns | Meaning |
