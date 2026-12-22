@@ -17,10 +17,12 @@
 //! game, which is told its game systems, shows none of the setup until it is on again.
 //!
 //! Here: the settings and the words of refusal; `registry`: each phone and what resources ask
-//! of it; `reports`: what the games report; `stock`: the stock apps; `filling`, `parts`,
-//! `stories`: the parts the server fills in place of stock apps.
+//! of it; `models`: the phone each player takes out; `reports`: what the games report; `stock`:
+//! the stock apps; `filling`, `parts`, `stories`: the parts the server fills in place of stock
+//! apps.
 
 mod filling;
+mod models;
 mod part_hooks;
 mod parts;
 mod pictures;

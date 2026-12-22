@@ -77,6 +77,15 @@ Vehicle:Method('SetLocked', function(self, locked)
     return api.Answer('vehicle:SetLocked', E('vehicle:SetLocked').setLocked(found.id, locked))
 end)
 
+reader('IsEmergency', 'emergency', false)
+
+Vehicle:Method('SetEmergency', function(self, on)
+    api.Arg('vehicle:SetEmergency', 1, on, 'boolean', 'on')
+    local found = api.State(self)
+    if not found then return false, 'gone' end
+    return api.Answer('vehicle:SetEmergency', E('vehicle:SetEmergency').setEmergency(found.id, on))
+end)
+
 Vehicle:Method('GetRadioStation', function(self)
     local found = api.State(self)
     if not found then return nil end

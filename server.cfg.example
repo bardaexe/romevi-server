@@ -38,6 +38,10 @@ endpoint_add_udp "127.0.0.1:46060"
 # Player slots, 1 to 2048. Every server may use them all: the portal has no paid plans.
 sv_maxclients 8
 
+# How many players may wait to join at once while a resource holds them (a queue, a check
+# of their account), 0 to 2048; 0 lets nobody wait. 128 when this is left out.
+# set sv_connecting_max 128
+
 # Words no player's name may contain, besides the server's short default list.
 # add_blocked_name admin
 
@@ -54,6 +58,8 @@ set hit_rewind_ms 200
 # wall you want to count (centre, full sides in metres, heading in degrees). Without boxes,
 # everything in range is sent.
 # occluder warehouse -1010.0 -2690.0 25.0 40.0 30.0 15.0
+# Takes a box away again, for a box of a file this one runs with exec.
+# occluder_remove warehouse
 set visibility on
 # How far ahead (ms) and how far round (m) the server looks before it hides someone, how long a
 # player stays shown after they were seen (ms), and the distance within which all is shown (m).
@@ -132,6 +138,10 @@ set garages on
 set real_estate off
 set activities off
 set world_events off
+# The game's scooter rentals, the goods in cars' trunks and its personal vehicles.
+set rentals on
+set trunk_loot on
+set personal_vehicles on
 
 # Other players' bodies as their own games drew them (on), and the clips each body plays (off).
 set body_poses on
@@ -153,12 +163,37 @@ set police_incidents on
 # On: each player's game runs its own police, not shared with the others.
 set police off
 set robberies off
+# The game's own prompts; off switches the action behind one off.
+set vehicle_call_prompt on
+set trunk_prompt on
+set rob_prompt on
+set loot_prompt on
+set pickup_prompt on
+set seat_rest_prompt on
+set order_food_prompt on
+set tip_prompt on
+set lift_prompt on
+set hold_hands_prompt on
+set restrain_prompt on
+set talk_prompt on
+set hail_prompt on
+set pick_lock_prompt on
+set clone_key_prompt on
+set revive_prompt on
+set surrender_prompt on
+set hand_over_weapon_prompt on
+set photo_studio_prompt on
+set security_system_prompt on
+# Off: no Wasted text or red screen while the player is dead.
+set wasted_screen on
 # Off: the cash and bank leave the HUD.
 set money_hud on
 # Off: stamina never runs out and its bar leaves the HUD.
 set stamina on
 # Other players' names over their heads: the four nearest within 50 m.
 set name_plates on
+# On: Jump while aiming rolls (a dodge roll the game does not have). Needs body_poses on.
+set combat_roll off
 # The phone's stock apps; off hides one. Contacts' tile opens nothing (or a resource's contacts).
 set phone_contacts on
 set phone_app_messages on
@@ -218,6 +253,12 @@ set assets_max_files 4096
 # How fast one player and every player together download them, in KiB a second; 0 no limit.
 set assets_download_kib_player 0
 set assets_download_kib_total 0
+
+# Resources' own files (Files), kept in db/files/<resource>/: the largest file (MiB, at most 8),
+# the most one resource keeps together (MiB), and how many files one resource keeps.
+set files_max_file_mb 4
+set files_max_resource_mb 256
+set files_max_count 1000
 
 # Resources start in the order listed. `ensure [category]` starts every resource in a
 # [category] folder.

@@ -22,6 +22,16 @@ after the server checked it against what it sent their game: a hook about an app
 """
 see = ["ref:class/PlayerPhone", "ref:class/PhoneApp"]
 
+[[class.function]]
+name = "GetModels"
+summary = "The phones the game gives players, by their model keys: what `phone:SetModel` takes."
+description = """
+Five phones, the same list on every server of this game build. In this order they look blue-grey,
+black with a home button, all screen with a camera hole, black and silver, and long and thin (the
+looks still need checking in the game).
+"""
+returns = [{ type = "integer[]" }]
+
 [[class.hook]]
 name = "OnOpened"
 summary = "A player took their phone out."
@@ -266,6 +276,25 @@ params = [
 ]
 returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["gone"]
+
+[[class.method]]
+name = "SetModel"
+summary = "The phone this player takes out, kept by the server and shown to everyone; nil lets the game pick again."
+description = """
+Without it, the game gives the player one of its phones and may pick another each time it comes
+out. With it, the player's game always gives them this one, and every other player sees the same
+phone in their hand. The server keeps it while the player is here; it goes back to the game's pick
+when this resource stops or another resource sets another. Raises when the model is not one of
+`Phone.GetModels()`.
+"""
+params = [{ name = "model", type = "integer", optional = true, doc = "One of `Phone.GetModels()`." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "GetModel"
+summary = "The phone the server keeps for this player; nil when the game picks it."
+returns = [{ type = "integer?" }]
 
 [[class]]
 name = "PhoneApp"

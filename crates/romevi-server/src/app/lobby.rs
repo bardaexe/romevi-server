@@ -29,10 +29,6 @@ pub(crate) struct SeatLink {
     pub(crate) launcher: Option<String>,
     /// The token that takes the seat back (`RESUME`). Compared in constant time, never logged.
     pub(crate) token: String,
-    /// The place types and game systems resources set for this player alone: laid over the
-    /// owner's switches in what their game is sent. Kept when the seat is taken back on another
-    /// connection, gone with the seat.
-    pub(crate) game_systems: world::features::Overrides,
 }
 
 impl SeatLink {
@@ -43,7 +39,6 @@ impl SeatLink {
             viewer: Arc::default(),
             launcher,
             token,
-            game_systems: Default::default(),
         }
     }
 }

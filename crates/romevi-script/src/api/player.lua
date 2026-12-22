@@ -10,7 +10,8 @@
 --
 -- For the other files: api.Player(id) is the Player with this id while they are connected, or
 -- nil; api.PlayerId(value) the id of a Player or of an id, or nil; api.Actor(id) a player's or an
--- entity's id into its object; api.WeaponHash(where, index, value) a weapon argument (a name or
+-- entity's id into its object; api.Hitter(id) the same, a player who left a short while ago
+-- included (who hit or killed); api.WeaponHash(where, index, value) a weapon argument (a name or
 -- a hash) into its hash. An object's private state is
 -- `{ id, name, account }`. api.Entity(id), when the entity classes set it, turns an entity's id
 -- into its object (a ped that hurt a player, a vehicle that exploded).
@@ -62,6 +63,18 @@ function api.Actor(id)
     if type(id) ~= 'number' or id == 0 then return nil end
     if id >= ENTITY_BASE then return api.Entity(id) end
     return api.Player(id)
+end
+
+-- Who hit or killed, as the server hands their id: api.Actor's object, or, for a player who left
+-- a short while ago and whom the server still names, that player's object (properties kept,
+-- methods find nothing; the same object a resource kept). Nil for nobody.
+function api.Hitter(id)
+    local found = api.Actor(id)
+    if found ~= nil or P.playerLeft == nil or type(id) ~= 'number' then return found end
+    id = math.tointeger(id)
+    if not id or id <= 0 or id >= ENTITY_BASE then return nil end
+    local name, account = P.playerLeft(id)
+    if name ~= nil then return object(id, name, account) end
 end
 
 -- `self`'s id, and what the server lists of them now (nil once they left).
@@ -116,6 +129,15 @@ Player:Function('All', function()
 end)
 
 Player:Function('Count', function() return #P.playerIds() end)
+
+-- Everyone connecting now (`Player.OnConnecting`), the oldest first (P.arrivals, which the
+-- server adds: a list of `{ id, name, account, identifiers }`).
+Player:Function('GetArrivals', function()
+    local list = {}
+    if not P.arrivals then return list end
+    for i, state in ipairs(P.arrivals()) do list[i] = api.Arrival(state) end
+    return list
+end)
 
 -- Properties -------------------------------------------------------------------------------------
 
@@ -357,15 +379,16 @@ Player:Method('IsDead', function(self)
 end)
 
 local function kit(id)
-    if not P.playerKit then return nil, 0 end
+    if not P.playerKit then return nil end
     return P.playerKit(id)
 end
 
+-- The armour is the server's, as the health is: the world keeps it, damage lowers it.
 Player:Method('GetArmour', function(self)
     local id, found = now(self)
-    if not found then return 0 end
-    local _, armour = kit(id)
-    return armour
+    if not found or not P.playerArmour then return 0 end
+    local armour = P.playerArmour(id) or 0
+    return math.tointeger(armour) or armour
 end)
 
 Player:Method('SetArmour', function(self, armour)
@@ -374,10 +397,9 @@ Player:Method('SetArmour', function(self, armour)
         api.Fail('player:SetArmour: argument 1 (armour) must be 0 to 100, not %s', tostring(armour))
     end
     local id, found = now(self)
-    if not found then return false, 'gone' end
+    if not found or not P.setPlayerArmour then return false, 'gone' end
     if found.dead then return false, 'dead' end
-    P.setPlayerArmour(id, math.floor(armour + 0.5))
-    return true
+    return P.setPlayerArmour(id, math.floor(armour + 0.5) + 0.0)
 end)
 
 -- A list of weapon attachments (names or 32-bit hashes) as hashes; the server checks the count,
@@ -617,6 +639,57 @@ Player:Method('IsDataPersisted', function(self, key)
     return persisted == true
 end)
 
+-- Attribute ranks -------------------------------------------------------------------------------
+-- The server's own, kept per portal account on this server: P.playerAttributeRank(id, attribute)
+-- the kept rank or nil; P.setPlayerAttributeRank(id, attribute, rank) (rank nil: the game's own
+-- again) true, or false and a reason. Without the server there are no kept ranks.
+
+-- The game's attributes are numbered 0 to ATTRIBUTES - 1, ranks 0 to MAX_RANK (romevi_session's
+-- order::ATTRIBUTES and MAX_ATTRIBUTE_RANK).
+local ATTRIBUTES, MAX_RANK = 41, 100
+
+local function ranks(where)
+    if not (P.playerAttributeRank and P.setPlayerAttributeRank) then
+        api.Fail('%s: attribute ranks need the server', where)
+    end
+end
+
+-- A whole number from 0 to `most`, as an integer; raises naming the argument otherwise.
+local function upTo(where, index, value, name, most)
+    value = api.Arg(where, index, value, 'number', name)
+    if value ~= value or value < 0 or value > most or value ~= math.floor(value) then
+        api.Fail('%s: argument %d (%s) must be a whole number from 0 to %d, not %s', where, index,
+            name, most, tostring(value))
+    end
+    return math.tointeger(value)
+end
+
+Player:Method('GetAttributeRank', function(self, attribute)
+    local where = 'player:GetAttributeRank'
+    attribute = upTo(where, 1, attribute, 'attribute', ATTRIBUTES - 1)
+    ranks(where)
+    return P.playerAttributeRank(api.Data(self).id, attribute)
+end)
+
+Player:Method('SetAttributeRank', function(self, attribute, rank)
+    local where = 'player:SetAttributeRank'
+    attribute = upTo(where, 1, attribute, 'attribute', ATTRIBUTES - 1)
+    rank = upTo(where, 2, rank, 'rank', MAX_RANK)
+    ranks(where)
+    local id, found = now(self)
+    if not found then return false, 'gone' end
+    return answer(where, P.setPlayerAttributeRank(id, attribute, rank))
+end)
+
+Player:Method('ClearAttributeRank', function(self, attribute)
+    local where = 'player:ClearAttributeRank'
+    attribute = upTo(where, 1, attribute, 'attribute', ATTRIBUTES - 1)
+    ranks(where)
+    local id, found = now(self)
+    if not found then return false, 'gone' end
+    return answer(where, P.setPlayerAttributeRank(id, attribute, nil))
+end)
+
 -- Fights -----------------------------------------------------------------------------------------
 
 Player:Method('SetTeam', function(self, team)
@@ -676,6 +749,100 @@ end)
 
 Player:Method('HasCollisionWithPlayers', function(self)
     return P.collidesWithPlayers(api.Data(self).id)
+end)
+
+-- Carrying -------------------------------------------------------------------------------------
+
+Player:Method('Carry', function(self, other)
+    local where = 'player:Carry'
+    local otherId = api.PlayerId(other)
+    if not otherId or otherId <= 0 then
+        api.Fail('%s: argument 1 (player) must be a Player or a player\'s id', where)
+    end
+    local id, found = now(self)
+    if otherId == id then api.Fail('%s: a player cannot carry themselves', where) end
+    if not found or not info(otherId) or not P.carryPlayer then return false, 'gone' end
+    local ok, why = P.carryPlayer(id, otherId)
+    if ok then return true end
+    return false, why
+end)
+
+Player:Method('Drop', function(self)
+    local id, found = now(self)
+    if not found or not P.dropCarry then return false end
+    return P.dropCarry(id)
+end)
+
+-- The carry the player is in: their id, the carrier's and the carried player's.
+local function carryOf(self)
+    local id, found = now(self)
+    if not found or not P.playerCarry then return id end
+    return id, P.playerCarry(id)
+end
+
+Player:Method('GetCarrier', function(self)
+    local id, carrier = carryOf(self)
+    if carrier == nil or carrier == id then return nil end
+    return api.Player(carrier)
+end)
+
+Player:Method('GetCarried', function(self)
+    local id, carrier, carried = carryOf(self)
+    if carrier ~= id or carried == nil then return nil end
+    return api.Player(carried)
+end)
+
+-- Spectating: the server gives P.spectate(id, feed), P.stopSpectating(id) and
+-- P.playerSpectating(id) (`resources/api/player/spectate.rs`). A feed is a place (with what it
+-- looks at), another Player or a shared entity.
+local function spectating(where)
+    if not (P.spectate and P.stopSpectating and P.playerSpectating) then
+        api.Fail('%s: this server has no spectating', where)
+    end
+end
+
+local function feedOf(where, id, target, look)
+    if api.Is(target, 'Player') then
+        if look ~= nil then api.Fail('%s: argument 2 (look) is only for a position', where) end
+        local other = api.Data(target).id
+        if other == id then api.Fail('%s: a player cannot spectate themselves', where) end
+        return { player = other }
+    end
+    if api.Is(target, 'Entity') then
+        if look ~= nil then api.Fail('%s: argument 2 (look) is only for a position', where) end
+        return { entity = target.Id }
+    end
+    if not (api.Is(target, 'Vector3') or api.Is(target, 'Vector4')) then
+        api.Fail('%s: argument 1 (target) must be a Player, an entity or a position', where)
+    end
+    local at = place(where, 1, target)
+    local feed = { point = { at.x, at.y, at.z } }
+    if look ~= nil then
+        local towards = place(where, 2, look)
+        feed.look = { towards.x, towards.y, towards.z }
+    end
+    return feed
+end
+
+Player:Method('Spectate', function(self, target, look)
+    local where = 'player:Spectate'
+    spectating(where)
+    local id, found = now(self)
+    local feed = feedOf(where, id, target, look)
+    if not found then return false, 'gone' end
+    return P.spectate(id, feed)
+end)
+
+Player:Method('StopSpectating', function(self)
+    spectating('player:StopSpectating')
+    local id, found = now(self)
+    if not found then return false, 'gone' end
+    return P.stopSpectating(id)
+end)
+
+Player:Method('IsSpectating', function(self)
+    local id, found = now(self)
+    return found ~= nil and P.playerSpectating ~= nil and P.playerSpectating(id) == true
 end)
 
 Player:Method('SetOnFire', function(self, owner)
@@ -928,10 +1095,12 @@ Player:Hook('OnDamaged', { asks = true, from = function(id, hit)
     local player = api.Player(id)
     if not player or type(hit) ~= 'table' then return end
     return player, {
-        attacker = api.Actor(hit.attacker),
+        attacker = api.Hitter(hit.attacker),
         weapon = hit.weapon,
         damage = hit.damage,
         health = hit.health,
+        armourDamage = hit.armourDamage or 0,
+        armour = hit.armour or 0,
         bone = hit.bone or 0,
         part = hit.part,
         cause = hit.cause,
@@ -942,11 +1111,27 @@ Player:Hook('OnDied', { from = function(id, death)
     local player = api.Player(id)
     if not player or type(death) ~= 'table' then return end
     return player, {
-        killer = api.Actor(death.killer),
+        killer = api.Hitter(death.killer),
         weapon = death.weapon or 0,
         bone = death.bone or 0,
         part = death.part,
     }
+end })
+
+Player:Hook('OnCarried', { from = function(carrier, carried)
+    local one, other = api.Player(carrier), api.Player(carried)
+    if one and other then return one, other end
+end })
+
+-- One side of a carry that ended, `{ id, name, account }`: their object, also once they left.
+local function side(party)
+    if type(party) ~= 'table' or mathtype(party.id) ~= 'integer' then return nil end
+    return object(party.id, party.name, party.account)
+end
+
+Player:Hook('OnCarryEnded', { from = function(carrier, carried, reason)
+    local one, other = side(carrier), side(carried)
+    if one and other then return one, other, reason end
 end })
 
 -- A balance of the player's account: `change = { account, old, new, cause }`, `account` 'cash'
@@ -969,6 +1154,18 @@ Player:Hook('OnDataChanged', { from = function(id, change)
         key = change.key, value = change.value, old = change.old,
         persisted = change.persisted == true, resource = change.resource,
     }
+end })
+
+-- A player connecting, before their seat: `arrival = { id, name, account, identifiers }`.
+Player:Hook('OnConnecting', { asks = true, from = function(arrival)
+    if type(arrival) ~= 'table' then return end
+    return api.Arrival(arrival)
+end })
+
+-- How their wait ended: `outcome` 'joined' (with the player they became), 'refused' or 'left'.
+Player:Hook('OnConnectingEnded', { from = function(arrival, outcome)
+    if type(arrival) ~= 'table' then return end
+    return api.Arrival(arrival), outcome
 end })
 
 Player:ToString(function(self)

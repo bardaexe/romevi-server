@@ -12,6 +12,7 @@ mod leaks;
 mod objects;
 mod occlusion;
 mod peds;
+mod sits;
 mod streets;
 mod streets_load;
 mod vehicles;
