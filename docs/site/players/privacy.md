@@ -94,8 +94,16 @@ Names and your folders are removed before anything is sent.
 ## Discord
 
 With **Show what I'm playing on Discord** on, the launcher tells the Discord app on your PC (and
-only it) what you play, and the server may add its own text, pictures and links. Turn it off in
-**Settings › General › Privacy**.
+only it) what you play. Discord shows it to others as your Discord privacy settings allow.
+
+With **Show the server on Discord and let friends join** on as well, a server from the server list
+also shows its name, its logo and how many play there, with a **Join** button, and the server may
+add its own text and pictures. Anyone who sees the button can join the same server without asking
+you: Discord passes on only the server's public id, never an address or anything of your account.
+A server that is not in the server list, such as one on your PC or your home network, is not
+named.
+
+Turn either off in **Settings › General › Privacy**.
 
 ## Deleting your data
 

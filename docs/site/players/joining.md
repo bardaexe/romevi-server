@@ -144,3 +144,19 @@ of ROME VI, the portal out of reach): the launcher says so at once, and the game
 
 A server that does not show up in the list is not running, not listed by its owner, or cannot
 reach ROME VI. Only its owner can fix that.
+
+## Joining through Discord
+
+While a friend plays on a server from the server list, their Discord profile shows a **Join**
+button. Press it, and your ROME VI launcher opens and joins that server at once. It is the same as
+pressing **Join** in the launcher: you need to be signed in, with ROME VI installed, and a server
+that is full or closed to you says so.
+
+- To invite someone, press **+** beside the message box in a Discord chat and pick the invite to
+  ROME VI. Whoever presses **Join** on it joins the server you play on.
+- If you are playing on another server, the launcher asks before you leave it.
+- The button is missing while the server is full, and on servers that are not in the server list.
+- The first time, open the ROME VI launcher once before you press **Join**, so Discord can find it.
+
+You decide whether your own profile shows the server and the button: **Settings › General ›
+Privacy › Show the server on Discord and let friends join**.
