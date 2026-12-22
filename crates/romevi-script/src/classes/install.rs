@@ -133,6 +133,7 @@ pub(crate) fn install(resource: &Resource, context: Context) -> mlua::Result<()>
     lua.set_named_registry_value(PRIMITIVES, &primitives)?;
     core(lua, &primitives, context.name)?;
     primitives.set("quiet", crate::failure::QUIET)?;
+    crate::sandbox::give_api_functions(lua, &primitives)?;
     part(lua, "the core's threads", || threads(resource, &primitives))?;
     part(lua, "the core's server", || {
         server(resource, &primitives, &context)
