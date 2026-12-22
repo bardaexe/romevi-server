@@ -120,9 +120,10 @@ fn turn(
 /// Who asked, when the name the runtime gives is no resource's.
 const SCRIPT: &str = "an in-game function";
 
-/// The bridge's operations: run a native, and call the game's voice.
+/// The bridge's operations: run a native, call the game's voice, call a game movie.
 const NATIVE: u32 = 1;
 const VOICE: u32 = 2;
+const GFX: u32 = 3;
 
 /// What a script's native call comes to: checked against the table, laid out, run.
 fn run(resource: &str, hash: u64, args: &[Value]) -> Result<Vec<Value>, String> {
@@ -145,8 +146,8 @@ fn run(resource: &str, hash: u64, args: &[Value]) -> Result<Vec<Value>, String> 
 /// The Lua runtime's way into the game (`romevi_script_plugin::native::NativeBridge`):
 /// operation 1 runs the native `value` names for a resource, with `{"resource": …, "args":
 /// […]}` as `input`, and writes its results to `output` as a JSON array, or `{"error": …}`
-/// with the game's reason. Operation 2 is the game's voice call `value`, the same way. Nothing
-/// else is offered.
+/// with the game's reason. Operation 2 is the game's voice call `value`, the same way, and
+/// operation 3 the game movie call `value` (`crate::gfx::local`). Nothing else is offered.
 unsafe extern "C" fn bridge(
     operation: u32,
     value: u64,
@@ -173,6 +174,7 @@ unsafe extern "C" fn bridge(
         output,
         |resource, value, args| match operation {
             VOICE => crate::voice::local(value, args),
+            GFX => crate::gfx::local(resource, value, args),
             _ => run(resource, value, args),
         },
     )
@@ -192,7 +194,7 @@ fn answer(
         args: Vec<Value>,
     }
     let (resource, args) = match operation {
-        NATIVE | VOICE => match serde_json::from_slice::<Named>(input) {
+        NATIVE | VOICE | GFX => match serde_json::from_slice::<Named>(input) {
             // The name is only a label for errors and the log; one that is not a resource's
             // name is not used.
             Ok(named) => match romevi_session::resource::check_name(&named.resource) {

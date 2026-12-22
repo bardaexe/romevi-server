@@ -21,7 +21,7 @@ body_poses::tick
 plates::tick
 indoors::tick
 resources_ui
-dui::tick
+drawn_over
 hits::tick
 hooks::ordered
 fight::tick

@@ -28,11 +28,13 @@ use std::{
 
 mod dui;
 mod dui_phone;
+mod gfx;
 mod install;
 mod keyboard;
 mod space;
 
 use dui::*;
+use gfx::*;
 use install::*;
 use keyboard::*;
 use space::*;
@@ -79,6 +81,8 @@ pub struct Runner {
     reports: Arc<Mutex<VecDeque<Duration>>>,
     /// The pages drawn into the world, all resources together.
     duis: Arc<Mutex<Duis>>,
+    /// The game movies, all resources together.
+    gfxs: Arc<Mutex<Gfxs>>,
     turn: Turn,
     cursor: usize,
     /// Frames counted, and how many of them ran out of time with runs left to resume: said in
@@ -115,6 +119,7 @@ impl Runner {
         Self {
             spaces: BTreeMap::new(),
             budget: Arc::new(AtomicUsize::new(crate::sandbox::INSTRUCTIONS)),
+            gfxs: Arc::new(Mutex::new(Gfxs::new(game.clone()))),
             game,
             now: Duration::ZERO,
             keys: Arc::default(),
@@ -191,7 +196,8 @@ impl Runner {
         crate::classes::part(lua, "ingame/game.rs", || {
             self.install_api(&primitives, &shared, &resource, name)?;
             install_page(lua, &primitives, &shared, name)?;
-            install_dui(lua, &primitives, &shared, &self.duis, name)
+            install_dui(lua, &primitives, &shared, &self.duis, name)?;
+            install_gfx(lua, &primitives, &shared, &self.gfxs, name)
         })?;
         crate::classes::load_game(&resource)?;
         let built_in = lua
@@ -203,6 +209,7 @@ impl Runner {
             resource,
             shared,
             duis: Arc::clone(&self.duis),
+            gfxs: Arc::clone(&self.gfxs),
             functions: BTreeMap::new(),
             broken: BTreeMap::new(),
             built_in,
@@ -265,6 +272,9 @@ impl Runner {
     /// callbacks are the server's again.
     pub fn forget(&mut self, resource: &str) {
         if self.spaces.remove(resource).is_some() {
+            if let Ok(mut gfxs) = self.gfxs.lock() {
+                gfxs.end(resource, None);
+            }
             if let Ok(mut duis) = self.duis.lock() {
                 let gone = duis.end(resource, None);
                 self.turn

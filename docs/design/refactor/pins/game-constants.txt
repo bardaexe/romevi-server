@@ -767,6 +767,232 @@ src/every_style/store.rs: const PART_BYTES: u64 = 184
 src/every_style/store.rs: const PART_WORDS: u64 = 8
 src/every_style/store.rs: const WORDS_BYTES: usize = 32
 src/every_style/store.rs: const MOST_PARTS: u32 = 16
+src/gfx/builtin.rs: 0x60
+src/gfx/builtin.rs: 0x68
+src/gfx/builtin.rs: 0x18
+src/gfx/builtin.rs: 0x08
+src/gfx/builtin.rs: 0x38
+src/gfx/builtin.rs: 0x40
+src/gfx/builtin.rs: 0x44
+src/gfx/builtin.rs: 0x60
+src/gfx/builtin.rs: 0x120
+src/gfx/builtin.rs: 0x08
+src/gfx/builtin.rs: 0x3FFFFF
+src/gfx/builtin.rs: const REQUESTS: u64 = 0x60
+src/gfx/builtin.rs: const REQUEST_COUNT: u64 = 0x68
+src/gfx/builtin.rs: const REQUEST_BYTES: u64 = 0x18
+src/gfx/builtin.rs: const REQUEST_RECORD: u64 = 0x08
+src/gfx/builtin.rs: const POOL_ENTRIES: u64 = 0x38
+src/gfx/builtin.rs: const POOL_ENTRY_SIZE: u64 = 0x40
+src/gfx/builtin.rs: const POOL_CAPACITY: u64 = 0x44
+src/gfx/builtin.rs: const POOL_USED: u64 = 0x60
+src/gfx/builtin.rs: const ENTRY_BYTES: u32 = 0x120
+src/gfx/builtin.rs: const ENTRY_DEFINITION: u64 = 0x08
+src/gfx/builtin.rs: const SLOT_BITS: u32 = 0x3F_FFFF
+src/gfx/builtin.rs: const MOST_REQUESTS: u64 = 1024
+src/gfx/draw.rs: 0x18
+src/gfx/draw.rs: 0x98
+src/gfx/draw.rs: 0xA0
+src/gfx/draw.rs: 0x74F76B0
+src/gfx/draw.rs: 0x74F76AC
+src/gfx/draw.rs: 0x40
+src/gfx/draw.rs: 0x48
+src/gfx/draw.rs: 0x50
+src/gfx/draw.rs: 0x51
+src/gfx/draw.rs: 0x58
+src/gfx/draw.rs: 0x78
+src/gfx/draw.rs: 0x80
+src/gfx/draw.rs: 0xC8
+src/gfx/draw.rs: 0xD0
+src/gfx/draw.rs: 0xC0
+src/gfx/draw.rs: 0xE8
+src/gfx/draw.rs: 0xF0
+src/gfx/draw.rs: const SLOT_KIND: u64 = 0x18
+src/gfx/draw.rs: const SLOT_BUILD: u64 = 0x98
+src/gfx/draw.rs: const SLOT_SIZE: u64 = 0xA0
+src/gfx/draw.rs: const TABLE_SLOTS: usize = (SLOT_SIZE / WORD) as usize + 1
+src/gfx/draw.rs: const WORD: u64 = 8
+src/gfx/draw.rs: const LIST: u64 = 0x74F_76B0
+src/gfx/draw.rs: const LIST_COUNT: u64 = 0x74F_76AC
+src/gfx/draw.rs: const KEY: u64 = 0x40
+src/gfx/draw.rs: const KEY_ORDER: u64 = 0x48
+src/gfx/draw.rs: const KEY_SCREEN: u64 = 0x50
+src/gfx/draw.rs: const KEY_SECOND: u64 = 0x51
+src/gfx/draw.rs: const ORDER: u64 = 0x58
+src/gfx/draw.rs: const HOLDER: u64 = 0x78
+src/gfx/draw.rs: const CONTROL: u64 = 0x80
+src/gfx/draw.rs: const LAYER: u64 = 0xC8
+src/gfx/draw.rs: const BYTES: u64 = 0xD0
+src/gfx/draw.rs: const HOLDER_MOVIE: u64 = 0xC0
+src/gfx/draw.rs: const HOLDER_CAPTURE: u64 = 0xE8
+src/gfx/draw.rs: const HOLDER_BYTES: u64 = 0xF0
+src/gfx/draw.rs: const LAYER: u64 = 2
+src/gfx/draw.rs: const ON_SCREEN: u32 = 1
+src/gfx/draw.rs: const MOST_LISTED: u32 = 64
+src/gfx/known.rs: 0x5A99D30
+src/gfx/known.rs: 0x102D7C0
+src/gfx/known.rs: 0x102D8E0
+src/gfx/known.rs: 0x542F330
+src/gfx/known.rs: 0x55AAD00
+src/gfx/known.rs: 0x4E73670
+src/gfx/known.rs: 0x525FC10
+src/gfx/known.rs: 0xD07710
+src/gfx/known.rs: 0x503E5B0
+src/gfx/known.rs: 0x503E5C0
+src/gfx/known.rs: 0xEAEC00
+src/gfx/known.rs: 0x59D4A0
+src/gfx/known.rs: 0xCAB820
+src/gfx/known.rs: 0x1723240
+src/gfx/known.rs: 0x999ABA8
+src/gfx/known.rs: 0x92D7924
+src/gfx/known.rs: 0xAB42F70
+src/gfx/known.rs: 0x6636AC0
+src/gfx/known.rs: 0x663E450
+src/gfx/known.rs: 0x66366F0
+src/gfx/known.rs: 0x61B4FA0
+src/gfx/known.rs: 0x66364D0
+src/gfx/known.rs: 0x08
+src/gfx/known.rs: 0x552D230
+src/gfx/known.rs: 0x60
+src/gfx/known.rs: 0x13CBCA0
+src/gfx/known.rs: 0xB0
+src/gfx/known.rs: 0x51889F0
+src/gfx/known.rs: 0xB8
+src/gfx/known.rs: 0x5159190
+src/gfx/known.rs: 0xC8
+src/gfx/known.rs: 0x5F1AF30
+src/gfx/known.rs: 0xD8
+src/gfx/known.rs: 0x5E577D0
+src/gfx/known.rs: 0x100
+src/gfx/known.rs: 0x20FFB00
+src/gfx/known.rs: 0x150
+src/gfx/known.rs: 0x150
+src/gfx/known.rs: 0x45BCF80
+src/gfx/known.rs: 0x188
+src/gfx/known.rs: 0x1BE5200
+src/gfx/known.rs: 0x190
+src/gfx/known.rs: 0x124A7B0
+src/gfx/known.rs: 0x1C8
+src/gfx/known.rs: 0x45F7ED0
+src/gfx/known.rs: 0x48
+src/gfx/known.rs: 0x552D210
+src/gfx/known.rs: 0xC0
+src/gfx/known.rs: 0x1723320
+src/gfx/known.rs: 0x18
+src/gfx/known.rs: 0xEAAE80
+src/gfx/known.rs: 0x10
+src/gfx/known.rs: 0x45BBC80
+src/gfx/known.rs: const LOAD: Code = Code { name: "the Scaleform movie loader", rva: 0x5A9_9D30, bytes: "4D 85 C0 74 1D 41 80 38 00", }
+src/gfx/known.rs: const REGISTER: Code = Code { name: "the movie draw list's add", rva: 0x102_D7C0, bytes: "41 56 56 57 53 48 83 EC 38", }
+src/gfx/known.rs: const UNREGISTER: Code = Code { name: "the movie draw list's remove", rva: 0x102_D8E0, bytes: "56 57 48 83 EC 28 48 89 CE", }
+src/gfx/known.rs: const BUILD: Code = Code { name: "the movie draw command builder", rva: 0x542_F330, bytes: "56 57 48 83 EC 28 48 8B 41 78", }
+src/gfx/known.rs: const COMMAND_SIZE: Code = Code { name: "the movie draw command size", rva: 0x55A_AD00, bytes: "B8 30 00 00 00 C3", }
+src/gfx/known.rs: const THREAD_ID: Code = Code { name: "the player's thread id", rva: 0x4E7_3670, bytes: "56 48 83 EC 20 65 48 8B 04", }
+src/gfx/known.rs: const MOVIE_RELEASE: Code = Code { name: "a movie instance's release", rva: 0x525_FC10, bytes: "56 57 48 83 EC 28 F0 FF 49 08", }
+src/gfx/known.rs: const DEFINITION_RELEASE: Code = Code { name: "a movie definition's release", rva: 0xD0_7710, bytes: "56 48 83 EC 20 F0 FF 49 08", }
+src/gfx/known.rs: const ADD_REF: Code = Code { name: "a player object's added reference", rva: 0x503_E5B0, bytes: "F0 FF 41 08 C3", }
+src/gfx/known.rs: const STATE_RELEASE: Code = Code { name: "a player state's release", rva: 0x503_E5C0, bytes: "F0 FF 49 08 74 01 C3", }
+src/gfx/known.rs: const VALUE_RELEASE: Code = Code { name: "a player value's release", rva: 0xEA_EC00, bytes: "56 57 48 83 EC 28 B8 8F 00 00 00", }
+src/gfx/known.rs: const MANAGER_GETTER: Code = Code { name: "the Scaleform manager's getter", rva: 0x59_D4A0, bytes: "48 8B 05 01 D7 3F 09 C3", }
+src/gfx/known.rs: const UI_SIZE_GETTER: Code = Code { name: "the UI size getter", rva: 0xCA_B820, bytes: "8B 05 FE C0 62 08 89 02 8B 05 FA C0 62 08 41 89 00 C3", }
+src/gfx/known.rs: const REQUEST_SLOT: Code = Code { name: "a movie request's store slot", rva: 0x172_3240, bytes: "41 56 56 57 53 48 83 EC 38 48 8D 79", }
+src/gfx/known.rs: const MANAGER: u64 = 0x999_ABA8
+src/gfx/known.rs: const UI_SIZE: u64 = 0x92D_7924
+src/gfx/known.rs: const STORE: u64 = 0xAB4_2F70
+src/gfx/known.rs: const MOVIE_TABLE: u64 = 0x663_6AC0
+src/gfx/known.rs: const ROOT_TABLE: u64 = 0x663_E450
+src/gfx/known.rs: const DEFINITION_TABLE: u64 = 0x663_66F0
+src/gfx/known.rs: const DRAWABLE_TABLE: u64 = 0x61B_4FA0
+src/gfx/known.rs: const LOADER_TABLE: u64 = 0x663_64D0
+src/gfx/known.rs: const MOVIE_DEFINITION: Slot = slot("movie: definition", MOVIE_TABLE, 0x08, 0x552_D230)
+src/gfx/known.rs: const MOVIE_SET_VIEWPORT: Slot = slot("movie: set viewport", MOVIE_TABLE, 0x60, 0x13C_BCA0)
+src/gfx/known.rs: const MOVIE_ADVANCE: Slot = slot("movie: advance", MOVIE_TABLE, 0xB0, 0x518_89F0)
+src/gfx/known.rs: const MOVIE_CAPTURE: Slot = slot("movie: capture", MOVIE_TABLE, 0xB8, 0x515_9190)
+src/gfx/known.rs: const MOVIE_CAPTURE_THREAD: Slot = slot("movie: capture thread", MOVIE_TABLE, 0xC8, 0x5F1_AF30)
+src/gfx/known.rs: const MOVIE_SHUTDOWN: Slot = slot("movie: shut rendering down", MOVIE_TABLE, 0xD8, 0x5E5_77D0)
+src/gfx/known.rs: const MOVIE_BACKGROUND_ALPHA: Slot = slot("movie: background alpha", MOVIE_TABLE, 0x100, 0x20F_FB00)
+src/gfx/known.rs: const MOVIE_SETTING: Slot = slot("movie: setting 0x150", MOVIE_TABLE, 0x150, 0x45B_CF80)
+src/gfx/known.rs: const ROOT_SET: Slot = slot("root: set variable", ROOT_TABLE, 0x188, 0x1BE_5200)
+src/gfx/known.rs: const ROOT_GET: Slot = slot("root: get variable", ROOT_TABLE, 0x190, 0x124_A7B0)
+src/gfx/known.rs: const ROOT_INVOKE: Slot = slot("root: invoke", ROOT_TABLE, 0x1C8, 0x45F_7ED0)
+src/gfx/known.rs: const DEFINITION_FRAME_RATE: Slot = slot("definition: frame rate", DEFINITION_TABLE, 0x48, 0x552_D210)
+src/gfx/known.rs: const DEFINITION_CREATE: Slot = slot( "definition: create instance", DEFINITION_TABLE, 0xC0, 0x172_3320, )
+src/gfx/known.rs: const LOADER_STATE: Slot = slot("loader: state", LOADER_TABLE, 0x18, 0xEA_AE80)
+src/gfx/known.rs: const DRAWABLE_BUILD: Slot = slot( "drawable: build", DRAWABLE_TABLE, super::draw::SLOT_BUILD, BUILD.rva, )
+src/gfx/known.rs: const DRAWABLE_SIZE: Slot = slot( "drawable: size", DRAWABLE_TABLE, super::draw::SLOT_SIZE, COMMAND_SIZE.rva, )
+src/gfx/known.rs: const MOVIE_TABLE_SLOT_CHECK: Slot = slot("movie: release slot", MOVIE_TABLE, 0x10, 0x45B_BC80)
+src/gfx/movie/calls.rs: const ON_CHANGE_ONLY: u8 = 1
+src/gfx/movie/calls.rs: const MOST_ARGUMENTS: usize = 10
+src/gfx/movie/mod.rs: 0x18
+src/gfx/movie/mod.rs: 0x20
+src/gfx/movie/mod.rs: 0x48
+src/gfx/movie/mod.rs: 0x88
+src/gfx/movie/mod.rs: 0x98
+src/gfx/movie/mod.rs: 0xB8
+src/gfx/movie/mod.rs: 0x08
+src/gfx/movie/mod.rs: 0x18
+src/gfx/movie/mod.rs: 0x50
+src/gfx/movie/mod.rs: 0x48
+src/gfx/movie/mod.rs: 0x10
+src/gfx/movie/mod.rs: 0x34
+src/gfx/movie/mod.rs: 0x00
+src/gfx/movie/mod.rs: 0x04
+src/gfx/movie/mod.rs: 0x08
+src/gfx/movie/mod.rs: 0x04
+src/gfx/movie/mod.rs: 0x08
+src/gfx/movie/mod.rs: 0x0C
+src/gfx/movie/mod.rs: 0x08
+src/gfx/movie/mod.rs: 0x10
+src/gfx/movie/mod.rs: 0x10
+src/gfx/movie/mod.rs: 0x18
+src/gfx/movie/mod.rs: 0x18
+src/gfx/movie/mod.rs: 0x20
+src/gfx/movie/mod.rs: 0x18
+src/gfx/movie/mod.rs: 0x20
+src/gfx/movie/mod.rs: 0x20
+src/gfx/movie/mod.rs: 0x40
+src/gfx/movie/mod.rs: 0x28
+src/gfx/movie/mod.rs: 0x48
+src/gfx/movie/mod.rs: 0x40
+src/gfx/movie/mod.rs: 0x48
+src/gfx/movie/mod.rs: 0x48
+src/gfx/movie/mod.rs: 0x50
+src/gfx/movie/mod.rs: const ROOT: u64 = 0x18
+src/gfx/movie/mod.rs: const AVM_VERSION: u64 = 0x20
+src/gfx/movie/mod.rs: const AS3: u8 = 2
+src/gfx/movie/mod.rs: const MANAGER_HEAP_SETTINGS: u64 = 0x48
+src/gfx/movie/mod.rs: const MANAGER_LOADER: u64 = 0x88
+src/gfx/movie/mod.rs: const MANAGER_QUEUE: u64 = 0x98
+src/gfx/movie/mod.rs: const STORE_LOADER: u64 = 0xB8
+src/gfx/movie/mod.rs: const HOLDER_LOADER: u64 = 0x08
+src/gfx/movie/mod.rs: const HOLDER_FLAGS: u64 = 0x18
+src/gfx/movie/mod.rs: const ACTION_CONTROL: u32 = 3
+src/gfx/movie/mod.rs: const CATCH_UP_FRAMES: u32 = 2
+src/gfx/movie/mod.rs: const SET_STICKY: u32 = 1
+src/gfx/movie/mod.rs: const HEAP_SETTINGS_BYTES: usize = 0x50
+src/gfx/movie/mod.rs: const PARAMS_BYTES: usize = 0x48
+src/gfx/movie/mod.rs: const PARAMS_THIRD_WORD: u64 = 0x10
+src/gfx/movie/mod.rs: const NO_STORE_SLOT: i64 = -1
+src/gfx/movie/mod.rs: const _: () = assert!(std::mem::size_of::<Viewport>() == 0x34)
+src/gfx/value.rs: 0x40
+src/gfx/value.rs: 0x0F
+src/gfx/value.rs: 0x30
+src/gfx/value.rs: 0x18
+src/gfx/value.rs: 0x20
+src/gfx/value.rs: const UNDEFINED: u32 = 0
+src/gfx/value.rs: const NULL: u32 = 1
+src/gfx/value.rs: const BOOLEAN: u32 = 2
+src/gfx/value.rs: const INTEGER: u32 = 3
+src/gfx/value.rs: const UNSIGNED: u32 = 4
+src/gfx/value.rs: const NUMBER: u32 = 5
+src/gfx/value.rs: const STRING: u32 = 6
+src/gfx/value.rs: const MANAGED: u32 = 0x40
+src/gfx/value.rs: const KIND_BITS: u32 = 0x0F
+src/gfx/value.rs: const UNLINKED: u64 = u64::MAX
+src/gfx/value.rs: const MOST_TEXT: usize = 1024
+src/gfx/value.rs: const _: () = assert!(std::mem::size_of::<Value>() == 0x30)
+src/gfx/value.rs: const _: () = assert!(std::mem::offset_of!(Value, kind) == 0x18)
+src/gfx/value.rs: const _: () = assert!(std::mem::offset_of!(Value, data) == 0x20)
 src/guards/code.rs: 0xFF
 src/guards/code.rs: 0x25
 src/guards/code.rs: 0x7F

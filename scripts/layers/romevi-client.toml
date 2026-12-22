@@ -15,6 +15,8 @@ platform = ["gameui"]
 # (game, world/objects, world/others) ask it whether a streamed model is live yet.
 assets = ["platform"]
 game = ["platform", "assets"]
+# Game movies in the game's own Scaleform player, and its development probe.
+gfx = ["platform"]
 natives = ["platform", "game", "world/registry"]
 # world/mod.rs alone (every feature under it is its own unit): the session's lists (`orders`,
 # `requests`, `clear`) name the fight's, the blasts' and the game UI's steps among the world's
@@ -56,7 +58,8 @@ combat = ["platform", "game", "world/registry", "world/others", "world/peds"]
 # Exception: a page's callback taken by an in-game function is answered to the page by the
 # mailbox (`pages::host::deliver`, `pages::host::fail`).
 # The in-game `Voice` calls go to the game's voice (`voice::local`), through the runtime's bridge.
-ingame = ["platform", "game", "world/registry", "pages", "voice!"]
+# The in-game `Gfx` calls go to the game movies (`gfx::local`), through the runtime's bridge.
+ingame = ["platform", "game", "world/registry", "pages", "voice!", "gfx"]
 # Exception: gameui/mod.rs (GPL, not edited) asks the key prompts whether the game's own UI is
 # up (`prompts::native_ui`).
 gameui = ["platform", "game", "world/registry", "prompts"]
@@ -66,13 +69,14 @@ prompts = ["platform", "game", "world/registry"]
 # it also sends the natives' answers back and clears their queue after a reconnect.
 # pages/dui reads the game's camera (`game::native`) in its frame step, to place the pages drawn
 # into the world.
-pages = ["platform", "game", "ingame", "prompts", "natives", "gameui", "assets"]
+# The game movies come with a resource's page files (`gfx::arrived`, `gfx::gone`).
+pages = ["platform", "game", "ingame", "prompts", "natives", "gameui", "assets", "gfx"]
 # Proximity voice: the engine's life, its talk key and its scene. Pages and voice do not use each
 # other: the frame and the input export carry values between them.
 voice = ["platform"]
 net = ["platform", "world!", "combat!", "pages!", "gameui!", "voice!"]
-frame = ["platform", "assets", "game", "natives", "world", "combat", "ingame", "gameui", "prompts", "pages", "net", "voice"]
-attach = ["platform", "assets", "game", "natives", "world", "combat", "ingame", "gameui", "prompts", "pages", "net", "frame", "voice"]
+frame = ["platform", "assets", "game", "natives", "world", "combat", "ingame", "gameui", "prompts", "pages", "net", "voice", "gfx"]
+attach = ["platform", "assets", "game", "natives", "world", "combat", "ingame", "gameui", "prompts", "pages", "net", "frame", "voice", "gfx"]
 
 # Where today's modules go (plan section 2.4). An entry leaves when its module has moved.
 [plan]

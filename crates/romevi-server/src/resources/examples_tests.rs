@@ -65,6 +65,7 @@ fn every_example_resource_starts_without_an_error() {
             "compound",
             "emotes",
             "garage-props",
+            "gfx-hud",
             "hud-demo",
             "nui-demo",
             "phone-demo",

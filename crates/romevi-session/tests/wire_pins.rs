@@ -705,6 +705,13 @@ fn pin_control(pins: &mut Pins) {
     assert_eq!(UiIndex::parse(&bytes).unwrap(), index);
     pins.text("ui.index", String::from_utf8(bytes.clone()).unwrap());
     pins.text("ui.index.hash", resource::hash(&bytes));
+    // A resource's game movies (`gfx_movies`), alone: an index with no page.
+    let files = BTreeMap::from([("hud/speed.gfx".to_owned(), b"GFX".to_vec())]);
+    let movies = ["hud/speed.gfx".to_owned()];
+    let index = UiIndex::build_with_movies(None, &[], &movies, &files).unwrap();
+    let bytes = index.encode().unwrap();
+    assert_eq!(UiIndex::parse(&bytes).unwrap(), index);
+    pins.text("ui.index.gfx_movies", String::from_utf8(bytes).unwrap());
 }
 
 #[test]

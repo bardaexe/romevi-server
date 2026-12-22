@@ -45,6 +45,7 @@ impl Builtin {
                 .collect(),
             sites: (self.sites)(),
             dui_pages: Vec::new(),
+            gfx_movies: Vec::new(),
         }
     }
 

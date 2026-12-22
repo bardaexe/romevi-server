@@ -181,6 +181,19 @@ pub trait Game: Send + Sync {
         let _ = (resource, which, args);
         Err("this game has no voice".to_owned())
     }
+
+    /// A game movie's call (the in-game `Gfx` of `resource`): `which` of
+    /// `romevi_session::gfx::calls`, with `args`; its answer or why not. A game that draws no
+    /// game movies refuses.
+    fn gfx(
+        &self,
+        resource: &str,
+        which: u64,
+        args: Vec<serde_json::Value>,
+    ) -> Result<Vec<serde_json::Value>, String> {
+        let _ = (resource, which, args);
+        Err("this game draws no game movies".to_owned())
+    }
 }
 
 impl Runtime {
