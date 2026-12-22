@@ -23,6 +23,7 @@ pub(super) fn attach(host: &HostV1) -> Result<(), String> {
     let image = Image::attach(host).map_err(|e| e.to_string())?;
 
     set_environment(home.as_deref());
+    settle_drawing_layer();
 
     let verified = Verified::check(image);
     let missing = verified.missing();
@@ -318,4 +319,14 @@ fn configure_probe(image: &Image) {
 /// The folder this DLL was loaded from.
 fn dll_dir() -> Option<PathBuf> {
     settings::client_dll().and_then(|p| p.parent().map(PathBuf::from))
+}
+
+/// Read the drawing layer's switch once, and say so when it is off.
+fn settle_drawing_layer() {
+    if !settings::settle_drawing_layer() {
+        tracing::warn!(
+            "safe start ({}=0): the drawing layer is off; nothing is drawn over the game and the pages' host is not started",
+            settings::DRAWING_LAYER
+        );
+    }
 }
