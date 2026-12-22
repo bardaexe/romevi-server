@@ -143,6 +143,21 @@ pub(super) fn take_up(game: &Game, vehicle: &Value, state: &State) {
     );
 }
 
+/// A vehicle the server made (a resource's, for a player) is a player's own car to the game, never
+/// a stolen one: with the game's own police on (`police on`), driving it brings no wanted level.
+/// Run when a copy is made and when its simulator changes. A car a player brought in from the
+/// street is left to the game.
+pub(super) fn owned(game: &Game, vehicle: &Value) {
+    game.run(
+        native!("SET_VEHICLE_HAS_BEEN_OWNED_BY_PLAYER"),
+        &[vehicle.clone(), json!(true)],
+    );
+    game.run(
+        native!("SET_VEHICLE_IS_STOLEN"),
+        &[vehicle.clone(), json!(false)],
+    );
+}
+
 /// A copy of a vehicle the server has as a wreck is wrecked here too, by an explosion neither
 /// seen nor heard (what is seen and heard of it came as the explosion's own order), run as an
 /// order so no one claims it. Only with the hooks, which withhold its blast from the local

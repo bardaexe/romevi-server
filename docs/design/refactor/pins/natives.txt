@@ -230,6 +230,7 @@ src/world/vehicles/body.rs::driven: GET_PED_IN_VEHICLE_SEAT/2
 src/world/vehicles/body.rs::parked: GET_PED_IN_VEHICLE_SEAT/2
 src/world/vehicles/body.rs::place: SET_ENTITY_VELOCITY/2
 src/world/vehicles/body.rs::take_up: SET_VEHICLE_ENGINE_HEALTH/2 SET_VEHICLE_BODY_HEALTH/2 SET_VEHICLE_ENGINE_ON/4
+src/world/vehicles/body.rs::owned: SET_VEHICLE_HAS_BEEN_OWNED_BY_PLAYER/2 SET_VEHICLE_IS_STOLEN/2
 src/world/vehicles/body.rs::wreck: SET_ENTITY_INVINCIBLE/2 EXPLODE_VEHICLE/3
 src/world/vehicles/emergency.rs::write: SET_VEHICLE_ACT_AS_IF_HAS_SIREN_ON/2
 src/world/vehicles/flight.rs::observe: GET_ENTITY_COORDS/2
