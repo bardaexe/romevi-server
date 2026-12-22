@@ -1873,7 +1873,7 @@ The game's own entries, the few a player can do without (now `'store'`). **New (
 - `PauseMenu.SetGameEntry(name, { hidden, label })`: `true`, or `false` and `'protected'` or
   `'unknown'`. `GetGameEntries()`, `GetGameEntry(name)`, `ResetGameEntries()`. The later resource
   wins; a stopped resource's change is taken back.
-- `PauseMenu.IsSupportedFor(player)`: `{ pages, entries, gameEntries }`.
+- `PauseMenu.GetSupport(player)`: `{ pages, entries, gameEntries }`.
 
 ## 4. Natives
 

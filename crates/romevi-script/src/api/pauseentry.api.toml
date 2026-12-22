@@ -33,7 +33,7 @@ for a label that starts with `ROME VI`, or has nothing to show. Raises when an o
 it should be.
 """
 params = [{ name = "options", type = "PauseEntryOptions" }]
-returns = [{ type = "PauseEntry|false" }, { type = "reason?" }]
+returns = [{ type = "PauseEntry|boolean", doc = "The entry, or false when it cannot be made." }, { type = "reason?" }]
 reasons = ["limit", "invalid"]
 
 [[class.function]]
