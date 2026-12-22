@@ -6099,10 +6099,20 @@ src/saves.rs: 0x4D
 src/saves.rs: 0x06
 src/saves.rs: 0x02
 src/saves.rs: 0x00
+src/saves.rs: 0x2351A26
+src/saves.rs: 0x28BBCF0
+src/saves.rs: 0xE8
+src/saves.rs: 0xC5
+src/saves.rs: 0xA2
+src/saves.rs: 0x56
+src/saves.rs: 0x00
 src/saves.rs: const AUTO_SAVE_CALL: u64 = 0x446_0FCE
 src/saves.rs: const AUTO_SAVE_WORKER: u64 = 0x448_1C60
 src/saves.rs: const SCRIPT_SAVE_CALL: u64 = 0x446_119E
 src/saves.rs: const SCRIPT_SAVE_WORKER: u64 = 0x448_17F0
+src/saves.rs: const MENU_CALL: u64 = 0x235_1A26
+src/saves.rs: const MENU_WORKER: u64 = 0x28B_BCF0
+src/saves.rs: const MENU_SAVES: u32 = 0
 src/saves.rs: const NOT_NOW: u64 = 0
 src/screens.rs: 0x74F76A8
 src/screens.rs: 0x0

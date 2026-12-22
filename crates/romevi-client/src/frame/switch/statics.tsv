@@ -300,6 +300,7 @@ run	game knowledge, hooks and the game's own threads	romevi-game: static MADE_CO
 run	game knowledge, hooks and the game's own threads	romevi-game: static MAKE_ROW_AT: AtomicU64 = AtomicU64::new(0)
 run	game knowledge, hooks and the game's own threads	romevi-game: static MAY_BE_MADE_AT: AtomicU64 = AtomicU64::new(0)
 run	the game hooks, installed once	romevi-game: static MAY_DROP_AT: AtomicU64 = AtomicU64::new(0)
+run	game knowledge, hooks and the game's own threads	romevi-game: static MENU_WORKER_AT: AtomicU64 = AtomicU64::new(0)
 run	game knowledge, hooks and the game's own threads	romevi-game: static NATIVE_TARGET_AT: AtomicU64 = AtomicU64::new(0)
 run	game knowledge, hooks and the game's own threads	romevi-game: static NEXT_ADD_TAB: Next = Next::new()
 run	game knowledge, hooks and the game's own threads	romevi-game: static NEXT_ATTACH: Next = Next::new()
