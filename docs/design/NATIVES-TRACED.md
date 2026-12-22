@@ -22,6 +22,15 @@ it is and rewrites `docs/natives/`, for when the sources are not at hand. A row'
 still marks it unproven); `traced-descriptive` means the native had no name and the name given
 says what the handler was seen doing, nothing more.
 
+Rows read since December 22 are in `tools/natives/traced/`, one file per part of the natives, with
+the evidence in [natives-traced/](natives-traced/) under the same name:
+[tasks, peds and vehicles](natives-traced/tasks-peds-vehicles.md),
+[the world and graphics](natives-traced/world-and-graphics.md),
+[players, scripts and the interface](natives-traced/players-scripts-ui.md). They are applied after
+`traced.tsv`: a field that is not empty replaces the one there, and a native that gets another
+name keeps the earlier one as an alias. Two of the files that give the same field different values
+stop the generator.
+
 ## How a handler reads its cells
 
 A handler takes a context in `rcx`. `[ctx+0]` points to the argument cells, which are 8 bytes

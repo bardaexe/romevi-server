@@ -254,24 +254,50 @@ def correct(natives):
 # empty field keeps what the sources say; `-` in flags clears a `deny`; `framework-only` refuses
 # the native to resources only. Applied after CORRECTIONS.
 TRACED = Path(__file__).resolve().parent / "traced.tsv"
+# The same rows, one file per part of the natives worked on at the same time (evidence in
+# docs/design/natives-traced/, one page each). Applied after traced.tsv: a field that is not
+# empty replaces the one there, and a new name keeps the one it replaces as an alias. The files
+# have no order among themselves, so two that give one field two values stop the run.
+TRACED_PARTS = Path(__file__).resolve().parent / "traced"
 COLUMNS = "# hash\trva\tnamespace\tname\tconfidence\treturn\tparameters\taliases\tflags\tlayout\tpools"
 TRACED_FIELDS = ("name", "confidence", "returns", "parameters", "flags")
 
 
-def load_traced():
+def read_traced(path):
+    """The rows of one traced file, by hash."""
     rows = {}
-    if not TRACED.exists():
-        return rows
-    for line in TRACED.read_text(encoding="utf-8").splitlines():
+    for line in path.read_text(encoding="utf-8").splitlines():
         if not line.strip() or line.startswith("#"):
             continue
         fields = line.split("\t")
         if len(fields) != 1 + len(TRACED_FIELDS):
-            sys.exit(f"traced.tsv: {fields[0]}: {1 + len(TRACED_FIELDS)} columns are expected")
+            sys.exit(f"{path.name}: {fields[0]}: {1 + len(TRACED_FIELDS)} columns are expected")
         key = int(fields[0], 16)
         if key in rows:
-            sys.exit(f"traced.tsv: 0x{key:016X} is there twice")
+            sys.exit(f"{path.name}: 0x{key:016X} is there twice")
         rows[key] = dict(zip(TRACED_FIELDS, fields[1:]))
+    return rows
+
+
+def load_traced(first=TRACED, parts=TRACED_PARTS):
+    """The rows of traced.tsv with those of every file of traced/ put over them."""
+    rows = read_traced(first) if first.exists() else {}
+    given = {}
+    for path in sorted(parts.glob("*.tsv")):
+        for key, row in read_traced(path).items():
+            merged = rows.setdefault(key, dict.fromkeys(TRACED_FIELDS, ""))
+            for field, value in row.items():
+                if not value:
+                    continue
+                other, before = given.setdefault((key, field), (path.name, value))
+                if before != value:
+                    sys.exit(
+                        f"0x{key:016X}: traced/{other} and traced/{path.name} change its {field} differently:\n"
+                        f"  {other}: {before}\n  {path.name}: {value}"
+                    )
+                if field == "name":
+                    merged.setdefault("replaces", merged["name"])
+                merged[field] = value
     return rows
 
 
@@ -378,6 +404,19 @@ def parse_parameters(text):
     return [tuple(p.split(":", 1)) for p in text.split(",") if p]
 
 
+def rename(native, name, replaced):
+    """Give a native its name; `replaced`, the name it had until now, stays one of its aliases."""
+    aliases = native["aliases"]
+    if replaced and not UNNAMED.match(replaced):
+        aliases = aliases + [replaced]
+    native["name"] = name
+    kept = {}
+    for alias in aliases:
+        if squash(alias) != squash(name):
+            kept.setdefault(squash(alias), alias)
+    native["aliases"] = list(kept.values())
+
+
 def apply_traced(natives):
     """Give the read handlers' names, confidences, results, parameters and flags to the table."""
     for key, row in load_traced().items():
@@ -392,7 +431,8 @@ def apply_traced(natives):
         if row["name"]:
             if not NAME.match(row["name"]):
                 sys.exit(f"traced.tsv: {row['name']}: not a native's name")
-            native["name"] = row["name"]
+            # A name of traced/ replaces the one traced.tsv or else the sources give.
+            rename(native, row["name"], (row["replaces"] or native["name"]) if "replaces" in row else None)
         if row["confidence"]:
             native["confidence"] = row["confidence"]
         if row["returns"]:
@@ -450,7 +490,7 @@ def clean(name, index):
 
 
 def table_only(out, docs):
-    """Apply traced.tsv to the table as it is (its sources not at hand), and rewrite the docs."""
+    """Apply the traced rows to the table as it is (its sources not at hand), and rewrite the docs."""
     header, natives = read_table(out)
     # The refused earlier names, as the last full generation listed them.
     by_name = {n["name"]: n for n in natives.values()}
@@ -497,7 +537,7 @@ def write_table(out, header, rows):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--table-only", action="store_true",
-                        help="apply traced.tsv to the table as written, without the sources")
+                        help="apply traced.tsv and traced/ to the table as written, without the sources")
     parser.add_argument("--nova", type=Path)
     parser.add_argument("--vise", type=Path)
     parser.add_argument("--hashdb", type=Path)

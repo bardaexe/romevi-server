@@ -1,0 +1,2 @@
+# Natives whose handlers were read in this build (docs/design/natives-traced/players-scripts-ui.md). Read by generate.py after traced.tsv.
+# hash	name	confidence	return	parameters	flags
