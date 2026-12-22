@@ -5,8 +5,10 @@
 //! server keeps them) is put in the game's wallet and bank, so its HUD, its ATMs and its shops
 //! show the server's money, and what the game does with money by itself is reported (`money.moved`) for
 //! the server to make or refuse ([`keep`]). The game's money code is behind [`game`]; when this
-//! build's is not there, nothing is read, written or reported.
+//! build's is not there, nothing is read, written or reported. A new body is left alone a
+//! moment, then given the server's money ([`body`]).
 
+mod body;
 mod game;
 mod keep;
 
@@ -25,6 +27,8 @@ const MOST_REPORTS: usize = 16;
 #[derive(Default)]
 struct State {
     keeper: keep::Keeper,
+    /// The player's ped, by its handle as natives take it.
+    body: body::BodyWatch<serde_json::Value>,
     outbox: Vec<ToServer>,
 }
 
@@ -58,13 +62,20 @@ pub(crate) fn clear() {
     with(|state| *state = State::default());
 }
 
-/// Once a frame. `watching`: the player is in the server's world, landed and alive.
-pub(crate) fn tick(game: &crate::game::Game, watching: bool) {
+/// Once a frame. `watching`: the player is in the server's world, landed and alive. `reading`:
+/// what was read of the player this frame (its ped is the body followed).
+pub(crate) fn tick(
+    game: &crate::game::Game,
+    watching: bool,
+    reading: Option<&crate::game::local::Reading>,
+) {
     let image = game.image();
     let watching = watching && romevi_game::money::available(image);
     let mut wallet = game::GameWallet::new(image);
+    let now = Instant::now();
     with(|state| {
-        let report = state.keeper.frame(&mut wallet, watching, Instant::now());
+        let settled = state.body.settled(reading.map(|r| r.ped.clone()), now);
+        let report = state.keeper.frame(&mut wallet, watching && settled, now);
         if let Some(report) = report
             && state.outbox.len() < MOST_REPORTS
         {

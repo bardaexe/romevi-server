@@ -76,7 +76,7 @@ pub(crate) unsafe fn tick(
     spectate::tick(&game, in_world);
     sitting::tick(&game, in_world, reading);
     let alive = reading.is_some_and(|r| r.flags & romevi_session::action::DEAD == 0);
-    money::tick(&game, in_world && spawn::landed() && alive);
+    money::tick(&game, in_world && spawn::landed() && alive, reading);
     phone::model::tick(&game, view.me, in_world);
     map_parts::tick(&game);
     scenery::tick(&game, reading.map(|r| r.position));
