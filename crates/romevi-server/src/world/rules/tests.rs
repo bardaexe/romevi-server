@@ -509,6 +509,50 @@ fn condition_is_ordered_to_the_player_s_game_alone_on_change_and_kept_with_the_s
 }
 
 #[test]
+fn condition_never_sets_a_moving_player_back() {
+    use romevi_session::entity::player_flag::{FROZEN, INVINCIBLE};
+    use romevi_session::order::{Condition, Order};
+    let now = Instant::now();
+    let mut world = world(&[(1, [0.0; 3]), (2, [1.0, 0.0, 0.0])], now);
+    let one = PlayerId::new(1);
+    // Running east, a metre every tenth of a second; what the server keeps after each sample.
+    let run = |world: &mut World<()>, sequence: u32| {
+        let at = f32::from(u16::try_from(sequence).unwrap());
+        let sync = Sync {
+            epoch: world.world_epoch,
+            sequence,
+            ack: 0,
+            base: 0,
+            sample: Some(romevi_session::state::Packed::pack(
+                Transform::new([at, 0.0, 0.0], 0.0).unwrap(),
+            )),
+            reports: Vec::new(),
+        };
+        let later = now + Duration::from_millis(100) * sequence;
+        let synced = world
+            .take_sync(one, &sync, moment(later), Lifetimes::default)
+            .unwrap();
+        // Nothing for their game: no place, no body, no correction.
+        assert!(synced.decisions.orders.is_empty() && synced.decisions.everyone.is_empty());
+        world.pose(one).unwrap().position()[0]
+    };
+    assert_eq!(run(&mut world, 2), 2.0);
+    for (flag, on) in [(FROZEN, true), (INVINCIBLE, true), (FROZEN, false)] {
+        let decisions = world.set_player_condition(one, flag, on).unwrap();
+        // The one targeted order to their own game, and nothing else: their body stays theirs.
+        let flags = world.player_condition(one);
+        assert_eq!(
+            decisions.orders,
+            [(one, Order::Condition(Condition { flags }))]
+        );
+        assert!(decisions.everyone.is_empty() && decisions.worlds.is_empty());
+    }
+    // The next samples go on from where their game has them.
+    assert_eq!(run(&mut world, 3), 3.0);
+    assert_eq!(run(&mut world, 4), 4.0);
+}
+
+#[test]
 fn fights_an_invincible_player_refuses_a_hit_and_takes_no_blast_but_a_resource_s_health_counts() {
     use romevi_session::entity::player_flag::INVINCIBLE;
     use romevi_session::order::Order;
