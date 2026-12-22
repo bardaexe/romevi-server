@@ -261,38 +261,56 @@ fn simulate_or_follow(
         copy.simulating = Some(simulating);
     }
     if simulating {
-        // A new generation (a hand-over, or a resource's change) is taken up once; the
-        // car this game brought in is where it is.
-        if copy.generation != shared.generation {
-            if copy.generation != 0 || !copy.adopted {
-                take_up(game, vehicle, &shared.body);
-            }
-            copy.generation = shared.generation;
+        simulated(game, copy, vehicle, shared, reports);
+    } else {
+        followed(game, copy, vehicle, shared);
+    }
+}
+
+/// A copy this game simulates: a new generation taken up once, and its state read back for
+/// the report.
+fn simulated(
+    game: &Game,
+    copy: &mut Copy,
+    vehicle: &Value,
+    shared: &entity::Shared,
+    reports: &mut Vec<Report>,
+) {
+    // A new generation (a hand-over, or a resource's change) is taken up once; the
+    // car this game brought in is where it is.
+    if copy.generation != shared.generation {
+        if copy.generation != 0 || !copy.adopted {
+            take_up(game, vehicle, &shared.body);
         }
-        if let Some(state) = state(game, vehicle, shared.body.flags)
-            && let Ok(body) = PackedBody::pack(&state)
-        {
-            lights::note_sent(&mut copy.following.shown, shared.id, &state, Instant::now());
-            reports.push(Report {
-                id: shared.id,
-                generation: shared.generation,
-                body,
-            });
+        copy.generation = shared.generation;
+    }
+    if let Some(state) = state(game, vehicle, shared.body.flags)
+        && let Ok(body) = PackedBody::pack(&state)
+    {
+        lights::note_sent(&mut copy.following.shown, shared.id, &state, Instant::now());
+        reports.push(Report {
+            id: shared.id,
+            generation: shared.generation,
+            body,
+        });
+    }
+}
+
+/// A copy another game simulates, or none: put where the views have it, and wrecked with the
+/// server's.
+fn followed(game: &Game, copy: &mut Copy, vehicle: &Value, shared: &entity::Shared) {
+    copy.generation = shared.generation;
+    let now = Instant::now();
+    follow(game, vehicle, copy, shared, now);
+    if shared.body.flags & status::DESTROYED != 0 {
+        if !copy.wrecked {
+            copy.wrecked = true;
+            lights::silence(game, vehicle, &mut copy.following.shown);
+            wreck(game, vehicle);
         }
     } else {
-        copy.generation = shared.generation;
-        let now = Instant::now();
-        follow(game, vehicle, copy, shared, now);
-        if shared.body.flags & status::DESTROYED != 0 {
-            if !copy.wrecked {
-                copy.wrecked = true;
-                lights::silence(game, vehicle, &mut copy.following.shown);
-                wreck(game, vehicle);
-            }
-        } else {
-            let shown = (&mut copy.following.shown, &mut copy.following.track);
-            lights::show(game, vehicle, shown, shared.id, &shared.body, now);
-        }
+        let shown = (&mut copy.following.shown, &mut copy.following.track);
+        lights::show(game, vehicle, shown, shared.id, &shared.body, now);
     }
 }
 
