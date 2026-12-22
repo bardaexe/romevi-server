@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "32",
+  "protocol": "33",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -28,7 +28,7 @@
     "convars": 133,
     "globals": 2,
     "manifest": 12,
-    "members": 718,
+    "members": 731,
     "natives": 6829,
     "page": 4,
     "principals": 7,
@@ -24377,7 +24377,7 @@
       "extends": null,
       "global": true,
       "summary": "How far each player's voice carries, and channels whose members hear each other anywhere.",
-      "description": "Players hear the players near them, in their own routing bucket, as far as each speaker's voice\ncarries: the server's own radius (`set voice_radius`), or a **range** a resource set for the\nspeaker. A resource names as many ranges as it likes (`'whisper'`, `'shout'`, `'megaphone'`), each\na distance in metres, and gives a player one; changing a range's metres changes it for everyone\nwho has it.\n\nA **channel** is a radio, a phone call or a dispatch line: its members hear each other wherever\nthey are in the world, whatever their bucket, at full volume. A player is in a channel to `talk`\n(heard whenever they speak), on the `radio` (heard only while transmitting), or to `listen` (never\nheard on it). There is no limit on the number of ranges or channels, nor on how many channels a\nplayer is in.\n\nThe server decides everything: a player's game cannot choose its own range or channel. While the\nserver has no voice (`set voice_radius` was never set) each change answers `false, 'unsupported'`\nand nothing is kept. Ranges and channels belong to the server, not to the resource that made\nthem: they stay when it stops. A player's range, transmitting and channels go when they leave.\n\nWho hears whom is also the server's: `Voice.SetMuted` stops one player's voice reaching another\n(the server no longer sends it), and `Voice.SetVolume` makes one player louder or quieter for\nanother. In an in-game function, `Voice.SetLocalMuted` and `Voice.SetLocalVolume` change only how\nthat player's own game plays another player. Players have no key or menu for any of this: a\nplayer can mute someone only where a resource offers it, as a command, a menu or a page.",
+      "description": "Players hear the players near them, in their own routing bucket, as far as each speaker's voice\ncarries: the server's own radius (`set voice_radius`), or a **range** a resource set for the\nspeaker. A resource names as many ranges as it likes (`'whisper'`, `'shout'`, `'megaphone'`), each\na distance in metres, and gives a player one; changing a range's metres changes it for everyone\nwho has it.\n\nA **channel** is a radio, a phone call or a dispatch line: its members hear each other wherever\nthey are in the world, whatever their bucket, at full volume. A player is in a channel to `talk`\n(heard whenever they speak), on the `radio` (heard only while transmitting), or to `listen` (never\nheard on it). There is no limit on the number of ranges or channels, nor on how many channels a\nplayer is in.\n\nThe server decides everything: a player's game cannot choose its own range or channel. While the\nserver has no voice (`set voice_radius` was never set) each change answers `false, 'unsupported'`\nand nothing is kept. Ranges and channels belong to the server, not to the resource that made\nthem: they stay when it stops. A player's range, transmitting and channels go when they leave.\n\nWho hears whom is also the server's: `Voice.SetMuted` stops one player's voice reaching another\n(the server no longer sends it), and `Voice.SetVolume` makes one player louder or quieter for\nanother. In an in-game function, `Voice.SetLocalMuted` and `Voice.SetLocalVolume` change only how\nthat player's own game plays another player. Players have no key or menu for any of this: a\nplayer can mute someone only where a resource offers it, as a command, a menu or a page.\n\nEvery voice sounds as it is spoken unless a resource says otherwise. A resource can define\n**effects** (`Voice.SetEffect`: a radio's thin sound, a muffled voice, the echo of a hall) and give\none to a channel, a speaker, a listener or a pair of players. An effect changes how a voice sounds,\nnever who hears it: what must stay private is muted, or kept off the channel.",
       "call": null,
       "operators": [],
       "properties": [],
@@ -25343,6 +25343,565 @@
             {
               "title": "List a player's channel volumes",
               "lua": "Command.Register('volumes', function(player)\n    if not player then return end\n    for channel, percent in pairs(Voice.GetChannelVolumes(player)) do\n        print(player.Name, channel, percent .. '%')\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/voice.api.toml"
+        },
+        {
+          "id": "ref:function/Voice.SetEffect",
+          "name": "SetEffect",
+          "sides": [
+            "server"
+          ],
+          "summary": "Makes a named voice effect, or replaces its numbers.",
+          "description": "An effect does nothing until it is given to a channel, a player, a listener or a pair. The table is\nthe whole definition: a number left out goes back to neutral. A change is heard at once by everyone\nwho hears through the effect. A server has up to 64 effects; one more is an error, and so is an\nunknown key or a number out of its bounds.\n\n| Key | Values | Left out | What it does |\n| --- | --- | --- | --- |\n| `highpass` | 20 to 8,000 Hz, or 0 | 0 (off) | Cuts everything below: the thin sound of a small speaker. Below `lowpass` when both are set |\n| `lowpass` | 100 to 20,000 Hz, or 0 | 0 (off) | Cuts everything above: a wall, a closed car, a mask |\n| `drive` | 0 to 100 | 0 | Presses and distorts the voice, as a radio or a megaphone does |\n| `noise` | 0 to 100 | 0 | Static under the voice while it speaks |\n| `squelch` | 0 to 100 | 0 | A click when the voice starts, and a short burst of static when it stops |\n| `reverb` | 0 to 100 | 0 | How much of a room's echo is mixed in |\n| `room` | 0 to 100 | 50 | How long that room rings, about 0.3 to 2.5 seconds |\n| `fade` | 0.25 to 4 | 1 | How a voice heard near fades over its range: 1 evenly, below 1 it stays loud longer, above 1 it drops early |\n| `volume` | 0 to 200 percent | 100 | The effect's own loudness |",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "1 to 64 letters, digits or signs, no spaces."
+            },
+            {
+              "name": "options",
+              "type": "table",
+              "optional": false,
+              "variadic": false,
+              "doc": "The effect's numbers; one left out leaves the voice alone."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": "Why not."
+            }
+          ],
+          "reasons": [
+            "invalid",
+            "unsupported"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Make a radio sound and give it to a channel",
+              "lua": "Voice.SetEffect('radio', { highpass = 350, lowpass = 3000, drive = 35, noise = 8, squelch = 60 })\nVoice.SetChannelEffect('police', 'radio')\n\nPlayer.OnSpawned(function(player)\n    Voice.JoinChannel(player, 'police', 'radio')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/voice.api.toml"
+        },
+        {
+          "id": "ref:function/Voice.RemoveEffect",
+          "name": "RemoveEffect",
+          "sides": [
+            "server"
+          ],
+          "summary": "Takes a voice effect away.",
+          "description": "Voices that played through it play as they are at once. What it was given to keeps its name: an\neffect made again under that name plays there again.",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when there was no such effect."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Take an effect away",
+              "lua": "Command.Register('plainradio', function()\n    print(Voice.RemoveEffect('radio') and 'the radio sounds plain now' or 'there was no radio effect')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/voice.api.toml"
+        },
+        {
+          "id": "ref:function/Voice.GetEffect",
+          "name": "GetEffect",
+          "sides": [
+            "server"
+          ],
+          "summary": "A voice effect's numbers.",
+          "description": "",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "table?",
+              "doc": "`highpass`, `lowpass`, `drive`, `noise`, `squelch`, `reverb`, `room`, `fade` and `volume`; nil when there is no such effect."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print an effect's numbers",
+              "lua": "Voice.SetEffect('muffled', { lowpass = 700, volume = 80 })\nlocal muffled = Voice.GetEffect('muffled')\nif muffled then\n    print('cuts above', muffled.lowpass, 'Hz at', muffled.volume .. '%')\nend\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/voice.api.toml"
+        },
+        {
+          "id": "ref:function/Voice.GetEffects",
+          "name": "GetEffects",
+          "sides": [
+            "server"
+          ],
+          "summary": "Every voice effect, by name.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "table<string, table>",
+              "doc": "Each effect's `highpass`, `lowpass`, `drive`, `noise`, `squelch`, `reverb`, `room`, `fade` and `volume`."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "List every effect",
+              "lua": "for name in pairs(Voice.GetEffects()) do\n    print(name)\nend\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/voice.api.toml"
+        },
+        {
+          "id": "ref:function/Voice.SetChannelEffect",
+          "name": "SetChannelEffect",
+          "sides": [
+            "server"
+          ],
+          "summary": "Plays every voice heard on a channel through an effect.",
+          "description": "A radio, a phone call. Kept until cleared, also while the channel has no members, so it can be set\nwhen the resource starts. Up to 1,024 channels have an effect; one more is an error. A listener near\nthe speaker hears them as near, without the channel's effect.",
+          "params": [
+            {
+              "name": "channel",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "The channel's name."
+            },
+            {
+              "name": "effect",
+              "type": "string",
+              "optional": true,
+              "variadic": false,
+              "doc": "An effect's name; nil to clear."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": "Why not."
+            }
+          ],
+          "reasons": [
+            "invalid",
+            "unsupported"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "A phone call that sounds like one",
+              "lua": "Voice.SetEffect('phone', { highpass = 300, lowpass = 3400, drive = 10 })\n\nCommand.Register('call', function(player, args)\n    local other = Player.Get(args[1])\n    if not player or not other then return end\n    local call = 'call-' .. player.Id\n    Voice.SetChannelEffect(call, 'phone')\n    Voice.JoinChannel(player, call)\n    Voice.JoinChannel(other, call)\nend, { params = { { name = 'id', type = 'integer' } } })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/voice.api.toml"
+        },
+        {
+          "id": "ref:function/Voice.GetChannelEffect",
+          "name": "GetChannelEffect",
+          "sides": [
+            "server"
+          ],
+          "summary": "A channel's effect.",
+          "description": "",
+          "params": [
+            {
+              "name": "channel",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "string?",
+              "doc": "Nil when it has none."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say what a channel sounds like",
+              "lua": "Command.Register('policesound', function()\n    print('police:', Voice.GetChannelEffect('police') or 'plain')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/voice.api.toml"
+        },
+        {
+          "id": "ref:function/Voice.SetPlayerEffect",
+          "name": "SetPlayerEffect",
+          "sides": [
+            "server"
+          ],
+          "summary": "Plays a player's voice through an effect for everyone near them.",
+          "description": "A megaphone, a mask. Kept until cleared or the player leaves. On a channel it does not count.",
+          "params": [
+            {
+              "name": "player",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "Who speaks."
+            },
+            {
+              "name": "effect",
+              "type": "string",
+              "optional": true,
+              "variadic": false,
+              "doc": "An effect's name; nil to clear."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": "Why not."
+            }
+          ],
+          "reasons": [
+            "gone",
+            "invalid",
+            "unsupported"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "A megaphone",
+              "lua": "Voice.SetRange('megaphone', 80)\nVoice.SetEffect('megaphone', { highpass = 500, lowpass = 4000, drive = 55, fade = 0.5, volume = 130 })\n\nCommand.Register('megaphone', function(player)\n    if not player then return end\n    local on = Voice.GetPlayerEffect(player) ~= 'megaphone'\n    Voice.SetPlayerRange(player, on and 'megaphone' or nil)\n    Voice.SetPlayerEffect(player, on and 'megaphone' or nil)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/voice.api.toml"
+        },
+        {
+          "id": "ref:function/Voice.GetPlayerEffect",
+          "name": "GetPlayerEffect",
+          "sides": [
+            "server"
+          ],
+          "summary": "The effect a player's voice is heard through near them.",
+          "description": "",
+          "params": [
+            {
+              "name": "player",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "string?",
+              "doc": "Nil when it has none."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print a player's own effect",
+              "lua": "Command.Register('myvoice', function(player)\n    if player then print(player.Name, Voice.GetPlayerEffect(player) or 'plain') end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/voice.api.toml"
+        },
+        {
+          "id": "ref:function/Voice.SetListenerEffect",
+          "name": "SetListenerEffect",
+          "sides": [
+            "server"
+          ],
+          "summary": "Plays every voice a player hears through an effect.",
+          "description": "In a closed car, under water, knocked out. Kept until cleared or the player leaves. It comes before\nthe speaker's own effect and, with `'all'`, before the channel's.",
+          "params": [
+            {
+              "name": "listener",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "Who hears."
+            },
+            {
+              "name": "effect",
+              "type": "string",
+              "optional": true,
+              "variadic": false,
+              "doc": "An effect's name; nil to clear."
+            },
+            {
+              "name": "scope",
+              "type": "'near'|'all'",
+              "optional": true,
+              "variadic": false,
+              "doc": "`'near'` (if left out): voices near them. `'all'`: voices on channels too."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": "Why not."
+            }
+          ],
+          "reasons": [
+            "gone",
+            "invalid",
+            "unsupported"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Everything sounds dull while a player is down",
+              "lua": "Voice.SetEffect('dull', { lowpass = 500, volume = 60 })\n\nPlayer.OnDied(function(player)\n    Voice.SetListenerEffect(player, 'dull', 'all')\nend)\n\nPlayer.OnSpawned(function(player)\n    Voice.SetListenerEffect(player, nil)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/voice.api.toml"
+        },
+        {
+          "id": "ref:function/Voice.GetListenerEffect",
+          "name": "GetListenerEffect",
+          "sides": [
+            "server"
+          ],
+          "summary": "The effect a player hears voices through.",
+          "description": "",
+          "params": [
+            {
+              "name": "listener",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "string?",
+              "doc": "Nil when they have none."
+            },
+            {
+              "type": "string?",
+              "doc": "The scope: `'near'` or `'all'`."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print what a player hears through",
+              "lua": "Command.Register('myears', function(player)\n    if not player then return end\n    local effect, scope = Voice.GetListenerEffect(player)\n    print(player.Name, effect or 'plain', scope)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/voice.api.toml"
+        },
+        {
+          "id": "ref:function/Voice.SetPairEffect",
+          "name": "SetPairEffect",
+          "sides": [
+            "server"
+          ],
+          "summary": "How one player hears another near them, whatever else is set.",
+          "description": "The exception: two players in one closed car hear each other as they are, whatever the others hear.\nOne way only, near only, kept until cleared or one of them leaves.",
+          "params": [
+            {
+              "name": "listener",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "Who hears."
+            },
+            {
+              "name": "speaker",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "Who is heard."
+            },
+            {
+              "name": "effect",
+              "type": "string|boolean",
+              "optional": true,
+              "variadic": false,
+              "doc": "An effect's name; false for the voice as it is; nil to clear."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": "Why not."
+            }
+          ],
+          "reasons": [
+            "gone",
+            "invalid",
+            "unsupported"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Two players who hear each other plain",
+              "lua": "Command.Register('clear', function(player, args)\n    local other = Player.Get(args[1])\n    if not player or not other then return end\n    Voice.SetPairEffect(player, other, false)\n    Voice.SetPairEffect(other, player, false)\nend, { params = { { name = 'id', type = 'integer' } } })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/voice.api.toml"
+        },
+        {
+          "id": "ref:function/Voice.GetPairEffect",
+          "name": "GetPairEffect",
+          "sides": [
+            "server"
+          ],
+          "summary": "What is set for one player hearing another near them.",
+          "description": "",
+          "params": [
+            {
+              "name": "listener",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "Who hears."
+            },
+            {
+              "name": "speaker",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "Who is heard."
+            }
+          ],
+          "returns": [
+            {
+              "type": "string|boolean|nil",
+              "doc": "An effect's name, false for the voice as it is, nil when nothing is set."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say what is set for a pair",
+              "lua": "Command.Register('pair', function(player, args)\n    local other = Player.Get(args[1])\n    if not player or not other then return end\n    local effect = Voice.GetPairEffect(player, other)\n    print(effect == nil and 'nothing set' or effect == false and 'plain' or effect)\nend, { params = { { name = 'id', type = 'integer' } } })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/voice.api.toml"
+        },
+        {
+          "id": "ref:function/Voice.GetHeardEffect",
+          "name": "GetHeardEffect",
+          "sides": [
+            "server"
+          ],
+          "summary": "The effect a player would hear another through now.",
+          "description": "One effect plays at a time. Near: the pair's, else the listener's, else the speaker's. On a channel:\nthe listener's when its scope is `'all'`, else the channel's. When two players share several\nchannels, the loudest for the listener counts (the first by name when they are as loud).",
+          "params": [
+            {
+              "name": "listener",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "Who hears."
+            },
+            {
+              "name": "speaker",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "Who is heard."
+            },
+            {
+              "name": "channel",
+              "type": "string",
+              "optional": true,
+              "variadic": false,
+              "doc": "On this channel; near when left out."
+            }
+          ],
+          "returns": [
+            {
+              "type": "string?",
+              "doc": "Nil for the voice as it is."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Check what a player hears another through",
+              "lua": "Command.Register('hears', function(player, args)\n    local other = Player.Get(args[1])\n    if not player or not other then return end\n    print('near:', Voice.GetHeardEffect(player, other) or 'plain')\n    print('on the police channel:', Voice.GetHeardEffect(player, other, 'police') or 'plain')\nend, { params = { { name = 'id', type = 'integer' } } })\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/voice.api.toml"
