@@ -35,8 +35,8 @@ const REMOVED: [&str; 8] = [
 ];
 
 /// Where the API's own code finds an `xpcall` and a `setmetatable` for its own handlers and
-/// metatables (`P.xpcall`, `P.setmetatable`): without the checks a script's need, so that a promise
-/// costs a script what it always did. Scripts cannot reach the registry.
+/// metatables (`P.xpcall`, `P.setmetatable`): with only the checks they need, so that a promise
+/// costs a script about what it always did. Scripts cannot reach the registry.
 pub(crate) const API_XPCALL: &str = "romevi.api.xpcall";
 pub(crate) const API_SETMETATABLE: &str = "romevi.api.setmetatable";
 
@@ -102,7 +102,11 @@ coroutine.wrap = function(...)
     local wrapped = wrap(...)
     return function(...) return guard(wrapped(...)) end
 end
-return function(...) return guard(xpcall(...)) end
+-- The API's own two, with `__gc` left out as well.
+return function(...) return guard(xpcall(...)) end, function(t, meta)
+    if rawget(meta, '__gc') ~= nil then rawset(meta, '__gc', nil) end
+    return setmetatable(t, meta)
+end
 "#;
 
 #[derive(Clone)]
@@ -151,12 +155,8 @@ impl Sandbox {
         let counter = Arc::clone(&budget);
         let spent = lua.create_function(move |_, ()| Ok(counter.load(Ordering::Relaxed) < STEP))?;
         let coroutine: mlua::Table = globals.get("coroutine")?;
-        lua.set_named_registry_value(
-            API_SETMETATABLE,
-            globals.get::<mlua::Function>("setmetatable")?,
-        )?;
         let guards = lua.load(GUARDS).set_name("=api/sandbox");
-        let api_xpcall = guards.call::<mlua::Function>((
+        let (api_xpcall, api_setmetatable) = guards.call::<(mlua::Function, mlua::Function)>((
             spent,
             globals.get::<mlua::Function>("error")?,
             coroutine.get::<mlua::Function>("isyieldable")?,
@@ -168,6 +168,7 @@ impl Sandbox {
             coroutine.get::<mlua::Function>("wrap")?,
         ))?;
         lua.set_named_registry_value(API_XPCALL, api_xpcall)?;
+        lua.set_named_registry_value(API_SETMETATABLE, api_setmetatable)?;
 
         // Every thread made afterwards, and every coroutine those make, inherits the hook.
         let counter = Arc::clone(&budget);
@@ -395,6 +396,27 @@ mod tests {
                 // A state that closes calls what finalizers are left.
                 drop(sandbox);
             });
+        }
+    }
+
+    #[test]
+    fn the_api_s_own_setmetatable_leaves_a_gc_out() {
+        for (side, sandbox) in both() {
+            let lua = &sandbox.lua;
+            let primitives = lua.create_table().unwrap();
+            give_api_functions(lua, &primitives).unwrap();
+            lua.globals().set("P", primitives).unwrap();
+            let code = br#"
+                called = false
+                local meta = { __index = { a = 1 } }
+                assert(P.setmetatable({}, meta).a == 1)
+                meta.__gc = function() called = true end
+                assert(P.setmetatable({}, meta).a == 1 and meta.__gc == nil)
+            "#;
+            sandbox.exec(code, "=main.lua").unwrap();
+            lua.gc_collect().unwrap();
+            lua.gc_collect().unwrap();
+            assert!(!lua.globals().get::<bool>("called").unwrap(), "{side}");
         }
     }
 

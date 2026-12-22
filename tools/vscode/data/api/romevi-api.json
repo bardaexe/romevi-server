@@ -48931,7 +48931,7 @@
             "type": "BOOL"
           },
           {
-            "name": "vertexIndex",
+            "name": "rotationOrder",
             "type": "int"
           }
         ],
@@ -48939,9 +48939,15 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `rotationOrder` less than 0 or more than 5: there are six rotation orders, and the game reads the one given from its table without checking it.",
         "fully_documented": false,
         "docs_page": "docs/natives/ENTITY.md",
-        "examples": []
+        "examples": [
+          {
+            "title": "Attach the player's ped on top of their vehicle",
+            "lua": "-- boneIndex -1 is the vehicle itself. The last argument is the rotation order, 0 to 5: the\n-- game's own scripts pass 2. The four BOOLs set attachment flags (p9 0x10, or 0x20 when only\n-- the target is a ped; useSoftPinning 0x40, collision 0x200, isPed 0x400).\nCommand.Register('attachtop', function(player)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if not vehicle then return end\n    player.Native.Entity.ATTACH_ENTITY_TO_ENTITY(player, vehicle, -1, Vector3(0.0, 0.0, 1.5),\n        Vector3(0.0, 0.0, 0.0), false, false, false, true, 2)\nend)\n"
+          }
+        ]
       },
       {
         "id": "ref:native/ATTACH_ENTITY_TO_ENTITY_PHYSICALLY",
@@ -48990,7 +48996,8 @@
               },
               {
                 "offset": 76,
-                "kind": "int"
+                "kind": "int",
+                "note": "the rotation order of the vector at 0x28, 0 to 5: the game reads it from a table of six without checking it"
               },
               {
                 "offset": 80,
@@ -102666,7 +102673,7 @@
             "type": "int"
           },
           {
-            "name": "i5",
+            "name": "rotationOrder",
             "type": "int"
           },
           {
@@ -102698,6 +102705,7 @@
         "confidence": "cross-title-identity",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `rotationOrder` less than 0 or more than 5: there are six rotation orders, and the game reads the one given from its table without checking it.",
         "fully_documented": false,
         "docs_page": "docs/natives/OBJECT.md",
         "examples": []
@@ -118339,7 +118347,7 @@
             "type": "Vector3"
           },
           {
-            "name": "p8",
+            "name": "rotationOrder",
             "type": "int"
           },
           {
@@ -118351,7 +118359,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "`volume` takes a handle the game gave: any other number is refused.",
+        "limit": "A resource may not give `rotationOrder` less than 0 or more than 5: there are six rotation orders, and the game reads the one given from its table without checking it. `volume` takes a handle the game gave: any other number is refused.",
         "fully_documented": false,
         "docs_page": "docs/natives/PED.md",
         "examples": []
