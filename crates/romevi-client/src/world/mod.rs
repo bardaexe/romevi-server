@@ -192,6 +192,7 @@ pub(crate) fn features(received: &[Order]) {
     }
     let after = crate::platform::features::current();
     places::received(before.as_ref(), after.as_ref());
+    systems::received(after.as_ref());
 }
 
 /// The answers to the server's spawn orders this game carried out.

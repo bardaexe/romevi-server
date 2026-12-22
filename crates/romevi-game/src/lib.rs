@@ -31,6 +31,7 @@ pub mod roll;
 pub mod script;
 pub mod stream;
 pub mod ui;
+pub mod unlocks;
 pub mod vehicle_input;
 pub mod wasted_screen;
 

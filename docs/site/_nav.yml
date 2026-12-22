@@ -16,6 +16,7 @@
     - title: Configuration
       pages:
         - owners/server-cfg.md
+        - owners/unlocks.md
         - owners/resources.md
         - owners/permissions.md
         - owners/characters.md

@@ -3,7 +3,8 @@
 What the game executable does when something is hurt, explodes, is launched or burns, where the
 framework hooks it, and what is proven so far. Two more hooks live beside them: free roam's
 refusal of later script starts (`hooks/starts.rs`, section 6) and the join's held loading screen
-(`hooks/loading.rs`, section 8). Code:
+(`hooks/loading.rs`, section 8), and the answers to the game's questions about unlocks
+(`unlocks/`, section 9). Code:
 `crates/romevi-game/src/hooks/` (addresses in `sites.rs`, decoding in `decode.rs`, the policy in
 `policy.rs`) and `crates/romevi-client/src/combat/hits.rs` (the fight's use of them).
 
@@ -387,3 +388,51 @@ What the game must confirm: that the ped field is the population type (the misma
 0 in `observe`); that no join hangs and no stand-in car without texture stays in `empty`; that
 the streets look as full from a second game in `cells`, with the "cleared after a copy / after
 waiting" counts near 0.
+
+## 10. Unlocks
+
+What the game locks behind story progress (weapons, parts, clothes, styles and also features and
+story steps) is one table: the object at the pointer `+0xA922F90`.
+
+| Offset | Field |
+| --- | --- |
+| `+0x00`, `+0x04` | capacity (a power of two) and count (u32 each) |
+| `+0x08` | the slots, 16 bytes each, open addressing by `id & (capacity - 1)`: the id (u32, 0 = empty), at `+8` a pointer to its flags byte |
+| `+0x28` | a lock |
+| `+0x48` | a state byte |
+
+The flags: `0x01` new, `0x02` unlocked, `0x04` visible, `0x08` granted, `0x10` lootable, `0x80` has
+a "new" mark (the mask each `UNLOCK_...` native's worker passes). An id is the 32-bit hash of an
+item's name. In the memory of a running game (free roam, build 1.0.2.1) the table held 28,028 ids,
+and every one of them is the hash of a name in the game's own name table: 23,752
+of them are vehicle, weapon, clothing and style items of a known kind, the rest awards,
+collectibles, fees, goods, story steps (`unlock_flow_...`) and features (`unlock_...`). A vehicle part is there as its shop item
+(`vehiclemod_<part>`): none of the 41,469 part keys is an id, and all of the 12,477 known shop
+items are. 24,842 ids were already unlocked; of those of a known kind, 1,344 were not.
+
+`test(table, id, mask)` exists twice: `+0x93E920` (the natives and the outfit code) and
+`+0x6132B0` (the game's own code), the same but for `je`/`jle`. Each calls the finder `+0x93E950` at its
+`+0x0E` and tests the byte it gives; null answers no, and an empty table answers yes for
+unlocked and visible. Both calls are replaced (`unlocks/site.rs`): for an id whose kind the
+server's `unlock_...` settings open, the test reads a static byte of ours, the game's flags with
+`0x02 | 0x04`. Everything else goes through.
+
+- The table is never written: there is nothing to give back, and the next question after a
+  setting changes, a session ends or a resource stops is answered by the game's byte.
+- No native writes the table either. The one setter (`+0x93EA00`) is called by the grant function
+  (`+0x93E830`, which uses the finder itself and the test with mask 8), from the award code and
+  the save's loaders. The save's writer (`+0x2B263C0`) does not use the test.
+- Before anything is replaced, both tests' first 19 bytes and the finder's first 16 are compared;
+  one difference and nothing is.
+- The kind of an id is `romevi_natives::unlocks` (generated, `tools/unlocks/generate.py`). An id
+  of no kind is never answered. That matters: the same test decides features and entitlements.
+  `unlock_gtaplus` (asked at `+0x101200` and `+0x15A7D80`) and the paid editions
+  (`+0x2F20310`) are ids of this table, and so are `unlock_bank_frozen`, the cheats
+  (`unlock_cheat_...`) and payments made (`..._paid`). "Everything" must never be answered.
+- Callers of the finder that neither test covers: `+0x609C60` (a lookup of the whole byte, one
+  caller, `+0x609A20`), and the table's own upkeep at `+0x1DF7560`, `+0x2B24DC0`, `+0x2B253D0` and
+  `+0x2B26130`.
+
+To confirm in the game: which lists show an opened item, and whether unfinished items appear.
+The probe word `unlocks` (`ROMEVI_WORLD_PROBE`) logs the counts per kind and the first 64 ids of
+no kind the game asks about.

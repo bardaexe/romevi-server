@@ -68,6 +68,7 @@ mod structs;
 mod table;
 #[cfg(test)]
 mod table_tests;
+pub mod unlocks;
 
 pub use call::{CALL_CELLS, Call, Failure, RESULT_CELLS, marshal};
 pub use fill::{GUID, HANDLE, STRUCT};

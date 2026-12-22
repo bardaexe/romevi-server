@@ -18,6 +18,8 @@
 //!   off switch the game's own player actions they name off, once a second.
 //! - **The Wasted screen** ([`wasted`]): `wasted_screen` off hides its text and its red screen
 //!   while the player is dead.
+//! - **Unlocks** ([`unlocks`]): `unlock_weapons`, `unlock_clothing` and the others open what the
+//!   game locks behind story progress; off, the game's own locks count.
 //!
 //! The map categories some systems govern (`collectibles`, `photo_ops`, `personal_vehicles`, the
 //! stunt jumps' icons, `rentals`) are held by the places' own step (`crate::world::places`). `police` is carried out with the
@@ -30,6 +32,7 @@ mod hud;
 mod law;
 mod prompts;
 mod trunks;
+mod unlocks;
 mod wasted;
 
 #[cfg(test)]
@@ -37,12 +40,15 @@ mod tests;
 
 use std::time::Instant;
 
+use romevi_session::features::Features;
+
 use crate::game::Game;
 use crate::game::census::Population;
 
 /// Once a frame, after the places' step. `free_roam`: the story is ended and the player is in
 /// the server's world.
 pub(crate) fn tick(game: &Game, free_roam: bool) {
+    unlocks::tick(game.image(), free_roam);
     if !free_roam {
         wasted::release();
         return;
@@ -74,11 +80,17 @@ pub(crate) fn census(game: &Game, free_roam: bool, population: Option<&Populatio
     trunks::tick(game, features.system("trunk_loot"), vehicles);
 }
 
+/// The server's features arrived, on the session's thread.
+pub(crate) fn received(features: Option<&Features>) {
+    unlocks::received(features);
+}
+
 /// The session ended: the next server says again what it wants. What the law step told the game
 /// stays told until then (an off is told again within a second, an on given back once); the
 /// log names the keys again.
 pub(crate) fn clear() {
     controls::clear();
     trunks::clear();
+    unlocks::clear();
     wasted::release();
 }

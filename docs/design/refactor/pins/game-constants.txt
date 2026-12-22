@@ -4855,6 +4855,86 @@ src/ui/notice.rs: const SECONDS: usize = 0x4C
 src/ui/notice.rs: const MOST_SECONDS: f32 = 30.0
 src/ui/notice.rs: const MOST_TEXT: usize = 200
 src/ui/prompt.rs: const MOST_WORDS: usize = 60
+src/unlocks/asked.rs: const MOST: usize = 64
+src/unlocks/mod.rs: 0x02
+src/unlocks/mod.rs: 0x04
+src/unlocks/mod.rs: const UNLOCKED: u8 = 0x02
+src/unlocks/mod.rs: const VISIBLE: u8 = 0x04
+src/unlocks/site.rs: 0x93E920
+src/unlocks/site.rs: 0x6132B0
+src/unlocks/site.rs: 0x93E950
+src/unlocks/site.rs: 0x53
+src/unlocks/site.rs: 0x48
+src/unlocks/site.rs: 0x83
+src/unlocks/site.rs: 0xEC
+src/unlocks/site.rs: 0x20
+src/unlocks/site.rs: 0x83
+src/unlocks/site.rs: 0x79
+src/unlocks/site.rs: 0x04
+src/unlocks/site.rs: 0x00
+src/unlocks/site.rs: 0x44
+src/unlocks/site.rs: 0x89
+src/unlocks/site.rs: 0xC3
+src/unlocks/site.rs: 0x74
+src/unlocks/site.rs: 0x0E
+src/unlocks/site.rs: 0xE8
+src/unlocks/site.rs: 0x1D
+src/unlocks/site.rs: 0x00
+src/unlocks/site.rs: 0x00
+src/unlocks/site.rs: 0x00
+src/unlocks/site.rs: 0x53
+src/unlocks/site.rs: 0x48
+src/unlocks/site.rs: 0x83
+src/unlocks/site.rs: 0xEC
+src/unlocks/site.rs: 0x20
+src/unlocks/site.rs: 0x83
+src/unlocks/site.rs: 0x79
+src/unlocks/site.rs: 0x04
+src/unlocks/site.rs: 0x00
+src/unlocks/site.rs: 0x44
+src/unlocks/site.rs: 0x89
+src/unlocks/site.rs: 0xC3
+src/unlocks/site.rs: 0x7E
+src/unlocks/site.rs: 0x0E
+src/unlocks/site.rs: 0xE8
+src/unlocks/site.rs: 0x8D
+src/unlocks/site.rs: 0xB6
+src/unlocks/site.rs: 0x32
+src/unlocks/site.rs: 0x00
+src/unlocks/site.rs: 0x56
+src/unlocks/site.rs: 0x57
+src/unlocks/site.rs: 0x53
+src/unlocks/site.rs: 0x48
+src/unlocks/site.rs: 0x83
+src/unlocks/site.rs: 0xEC
+src/unlocks/site.rs: 0x20
+src/unlocks/site.rs: 0x48
+src/unlocks/site.rs: 0x8D
+src/unlocks/site.rs: 0x71
+src/unlocks/site.rs: 0x28
+src/unlocks/site.rs: 0x48
+src/unlocks/site.rs: 0x89
+src/unlocks/site.rs: 0xCB
+src/unlocks/site.rs: 0x89
+src/unlocks/site.rs: 0xD7
+src/unlocks/site.rs: const FIRST_TEST: u64 = 0x93_E920
+src/unlocks/site.rs: const SECOND_TEST: u64 = 0x61_32B0
+src/unlocks/site.rs: const FINDER: u64 = 0x93_E950
+src/unlocks/site.rs: const CALL_IN_TEST: u64 = 14
+src/unlocks/site.rs: const CALL: usize = 5
+src/unlocks/site.rs: const TEST_BYTES: usize = CALL_IN_TEST as usize + CALL
+src/unlocks/table.rs: 0xA922F90
+src/unlocks/table.rs: 0x00
+src/unlocks/table.rs: 0x04
+src/unlocks/table.rs: 0x08
+src/unlocks/table.rs: const TABLE: u64 = 0xA92_2F90
+src/unlocks/table.rs: const CAPACITY: u64 = 0x00
+src/unlocks/table.rs: const COUNT: u64 = 0x04
+src/unlocks/table.rs: const SLOTS: u64 = 0x08
+src/unlocks/table.rs: const SLOT: usize = 16
+src/unlocks/table.rs: const FLAGS_AT: usize = 8
+src/unlocks/table.rs: const MOST_SLOTS: u32 = 1 << 20
+src/unlocks/table.rs: const SLOTS_AT_ONCE: usize = 4096
 src/vehicle_input/sites.rs: 0x04EC2D10
 src/vehicle_input/sites.rs: 0x89
 src/vehicle_input/sites.rs: 0xC8

@@ -101,6 +101,27 @@ fn a_resource_sets_one_player_s_game_systems() {
 }
 
 #[test]
+fn an_unlock_reaches_only_its_player_and_ends_with_the_resource() {
+    let server = server();
+    let fixture = Fixture::new(SCRIPT);
+    let mut host = fixture.host(Some(Arc::downgrade(&server.shared)));
+    host.players(vec![player(1), player(2)]);
+    turn(&mut host);
+    run(&mut host, "set 1 unlock_vehicle_liveries off");
+    let hub = &server.shared;
+    let liveries = |number| {
+        hub.features_for(PlayerId::new(number))
+            .switch("unlock_vehicle_liveries")
+    };
+    assert_eq!((liveries(1), liveries(2)), (Some(false), Some(true)));
+    // The other kinds are as the owner set them.
+    let theirs = hub.features_for(PlayerId::new(1));
+    assert_eq!(theirs.switch("unlock_vehicle_parts"), Some(true));
+    host.stop_all();
+    assert_eq!((liveries(1), liveries(2)), (Some(true), Some(true)));
+}
+
+#[test]
 fn mistakes_in_the_arguments_raise_and_a_player_who_left_is_gone() {
     let server = server();
     let fixture = Fixture::new(SCRIPT);

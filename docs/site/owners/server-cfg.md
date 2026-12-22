@@ -436,6 +436,30 @@ set weapon_wheel off
 set stunt_jumps off
 ```
 
+What the game locks behind the story's progress is open to every player; each kind has its own
+switch. Off: the game's own locks count again. [Unlocks](unlocks.md) says what that looks like
+and what stays locked.
+
+| Command | What it opens | Default | Console |
+| --- | --- | --- | --- |
+| [`set unlock_weapons on\|off`](ref:setting/unlock_weapons) | Every weapon, weapon kit and weapon variant | on | live |
+| [`set unlock_weapon_attachments on\|off`](ref:setting/unlock_weapon_attachments) | Optics, muzzles, stocks, barrels, magazines, grips and the other parts fitted to a weapon | on | live |
+| [`set unlock_weapon_skins on\|off`](ref:setting/unlock_weapon_skins) | A weapon's looks: decorations, patterns, tints and finishes | on | live |
+| [`set unlock_vehicle_parts on\|off`](ref:setting/unlock_vehicle_parts) | Every vehicle part that is not a livery, a wheel or a paint: body kits, bumpers, exhausts, spoilers, engine and other upgrades, lights, interiors | on | live |
+| [`set unlock_vehicle_liveries on\|off`](ref:setting/unlock_vehicle_liveries) | Every livery, in both of the layers a vehicle can wear | on | live |
+| [`set unlock_vehicle_wheels on\|off`](ref:setting/unlock_vehicle_wheels) | Every rim, wheel and tyre | on | live |
+| [`set unlock_vehicle_paints on\|off`](ref:setting/unlock_vehicle_paints) | Every respray, wheel colour and interior colour | on | live |
+| [`set unlock_clothing on\|off`](ref:setting/unlock_clothing) | Every garment, shoe, hat, pair of glasses, piece of jewellery, accessory and costume | on | live |
+| [`set unlock_hair on\|off`](ref:setting/unlock_hair) | Hair, facial hair and eyebrows, and their colours | on | live |
+| [`set unlock_makeup on\|off`](ref:setting/unlock_makeup) | Make-up | on | live |
+| [`set unlock_tattoos on\|off`](ref:setting/unlock_tattoos) | Every tattoo | on | live |
+
+```cfg
+# A server where players earn their weapon looks and liveries.
+set unlock_weapon_skins off
+set unlock_vehicle_liveries off
+```
+
 The game's own prompts for its player actions are switches too, each on by default; off switches
 the prompt and its action off in every player's game. A prompt you never turn off is never
 touched. **Not checked in the game yet:** which value of the game's switch means off is not known

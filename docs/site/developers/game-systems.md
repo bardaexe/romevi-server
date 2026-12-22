@@ -130,6 +130,23 @@ end)
 | `wasted_screen` | No Wasted text and no red screen while the player is dead, for your own downed and respawn screens. While they are dead the game's whole HUD is not drawn (the minimap, the wheels, the pause menu); everything is back the moment they live again. The death sound and the camera stay. Not checked in the game yet. |
 | `combat_roll` | No combat roll (off by default). On: Jump while aiming rolls the player along the way they move, their aim kept. |
 
+**Unlocks:** what the game locks behind the story's progress. All are on by default, so everything
+of the kind is open; off, the game's own locks count.
+
+| Name | Off means |
+| --- | --- |
+| `unlock_weapons` | Only the weapons a new game leaves open are open. |
+| `unlock_weapon_attachments` | Only the weapon parts a new game leaves open are open. |
+| `unlock_weapon_skins` | Only the weapon looks a new game leaves open are open. |
+| `unlock_vehicle_parts` | Only the vehicle parts a new game leaves open are open. |
+| `unlock_vehicle_liveries` | Only the liveries a new game leaves open are open. |
+| `unlock_vehicle_wheels` | Only the wheels a new game leaves open are open. |
+| `unlock_vehicle_paints` | Only the paints a new game leaves open are open. |
+| `unlock_clothing` | Only the clothes a new game leaves open are open. |
+| `unlock_hair` | Only the hair styles a new game leaves open are open. |
+| `unlock_makeup` | Only the make-up a new game leaves open are open. |
+| `unlock_tattoos` | Only the tattoos a new game leaves open are open. |
+
 **The game's prompts:** each turns off the game's own prompt for one of its player actions, and
 the action behind it. All are on by default, and a prompt nobody turns off is never touched.
 
@@ -174,6 +191,35 @@ owner's alone: they are not names a resource can set for one player.
 A name that is neither a game system nor a kind of place is a mistake in the script: the call
 raises an error that names the closest one (`'phnoe' is no game system or place type (did you
 mean 'phone'?)`).
+
+## Liveries a player has to earn
+
+On a server where upgrades are earned, the owner writes `set unlock_vehicle_liveries off` in
+`server.cfg`. A resource then opens the kind for each player who has earned it:
+
+```lua
+Command.Register('licence', function(player)
+    if not player then return end
+    player:SetGameSystem('unlock_vehicle_liveries', true)
+end)
+```
+
+The other way round works too: with the owner's setting on, a bucket for a race of standard cars
+turns the parts off for whoever is in it.
+
+```lua
+local STOCK_RACE = Bucket.Get(200)
+STOCK_RACE:SetGameSystem('unlock_vehicle_parts', false)
+STOCK_RACE:SetGameSystem('unlock_vehicle_wheels', false)
+```
+
+An unlock decides what the game's own lists offer that player. It does not take off a part a
+vehicle already has, and it does not stop your own scripts: what a resource gives with
+`vehicle:SetParts` or `player:GiveWeapon` was never locked. The rule lasts as long as the
+player is here and your resource runs, so set it again when they join. To ask what a player's
+game thinks of one item, call the game's own native:
+`player.Native.Await.Unlock.UNLOCK_IS_UNLOCKED(item, 0)`, with the item's name hash (a vehicle
+part's is its shop item's, `vehiclemod_...`).
 
 ## A roll for one team
 
