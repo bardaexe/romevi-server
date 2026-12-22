@@ -11,14 +11,18 @@ use serde_json::{Value, json};
 /// The layouts of the table (`tools/natives/layouts.tsv`), as the layout audit and the hand
 /// reading found them (docs/design/NATIVES-TRACED.md, batch "native buffers"). A new row
 /// fails this list, so that it is looked at.
-const LAYOUTS: [(&str, &str, &str); 65] = [
+const LAYOUTS: [(&str, &str, &str); 69] = [
     ("TASK_FOLLOW_NAV_MESH_TO_COORD", "args", "at8,in78,ptr70"),
     (
         "ATTACH_ENTITY_TO_ENTITY_PHYSICALLY",
         "p18",
         "at8,in60,size60",
     ),
-    ("_CONSTRAIN_ENTITY_TO_ENTITY", "any1", "at8,in48,size40"),
+    (
+        "_CONSTRAIN_ENTITY_TO_ENTITY",
+        "constraint",
+        "at8,in48,size40",
+    ),
     ("_REPORT_PED_CRIME_WITH_ID", "any1", "at8,in50,ptr20"),
     ("REPORT_CRIME", "ref0", "at8,ina0"),
     ("_MAKE_PED_REPORT_CRIME", "ref1", "at8,ina0"),
@@ -107,6 +111,11 @@ const LAYOUTS: [(&str, &str, &str); 65] = [
     // Batch 40: two more read structs (structs.toml).
     ("CAN_START_ITEM_INTERACTION", "args", "in48"),
     ("_ROPE_ADD_ATTACHMENT", "attachment", "ind8"),
+    // Four more read structs of values only (structs.toml).
+    ("_TASK_CHECK_ITEM_INTERACTION_STATE", "conditions", "in14"),
+    ("_TASK_WANDER_WITH_SPEED", "speedSettings", "in14"),
+    ("_UPDATE_PED_TASK_TRAVEL_SPEED", "speedSettings", "in14"),
+    ("_TASK_LEAD_PED_WITH_SPEED", "speedSettings", "in14"),
 ];
 
 const SPHERE: u32 = 0xD6B1_6E1E;

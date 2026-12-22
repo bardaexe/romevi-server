@@ -24,7 +24,7 @@ D5FD8059A5ADD7F7	params	in80	audit	candidate (clean read-only): 3C390CD 3C39123 
 C19A80D20BE2AE9D	guid	in10	audit	10FF7B0 10FF7B6 10FF7B9 10FF7C8
 080ED752EDC9FB6E	guid	in10	audit	10FF7B0 10FF7B6 10FF7B9 10FF7C8
 D7FA81D97726E299	guid	in10	audit	10FF7B0 10FF7B6 10FF7B9 10FF7C8
-FE05D47DDFE3E5D4	any1	at8,in48,size40	hand	+0x3C35CFA cmp word [class+0x70], 0x40; fields to +0x48
+FE05D47DDFE3E5D4	constraint	at8,in48,size40	hand	+0x3C35CFA cmp word [class+0x70], 0x40; fields to +0x48
 3B648C6FCA9BB8DD	shape	at8,in70,classD6B16E1E|2E7790AD|9227B471|E62146FC|CE2030E3|ED547FD8	hand	+0x3C1C5D0 switch on [class+0x18]; 0x149E6988 (a script array at +8) left out
 C465D7B835ECEA3C	args	in98	audit	candidate (clean read-only): 3C35643 3C35645 3C3564A 3C3564D
 C1250C5A07910E4B	guid	in10	audit	10FF7B0 10FF7B6 10FF7B9 10FF7C8
@@ -66,3 +66,7 @@ D323463F4E179BC7	guid	in10	audit	10FF7B0 10FF7B6 10FF7B9 10FF7C8
 ABA16E88DDC31078	args	in60,ptr48	hand	+0x44EC7D0 (+0x44EC8F0): +0x48 a script GUID's address, followed (+0x10FF7B0) only when not 0 (kept zero), else the 16 bytes at +0x50; +0x18 16 bytes copied as a value; other fields ints, floats, bytes
 09D93418D2E643B2	args	in48	hand	+0x44F7E60: reads +0x0/+0x4/+0xC/+0x34 dwords and +0x3E-+0x41 bytes into a request (+0x24AF720, read only); writes +0x4 back only when the script left it 0 (looked up from +0x0, +0x24B7390, a binary search); no field followed
 F5DC24FD0C884394	attachment	ind8	hand	+0x4480F40 with +0x4480AF0 (+0x24) and +0x4480C70 (+0x80): flag bytes, dwords, floats passed as dword bits (+0x43A42A0), a 16-byte entity handle at +0x80 (+0x350170), vectors at +0xB0/+0xC0 (vmovaps, 16-aligned at0); +0x78 switch bounded 1..4 (+0x447F6FC); no field followed; read only
+FE7761FB8EF77B8C	conditions	in14	hand	+0x44F7C20: four floats at +0x0 to +0xC compared, the flag bits at +0x10 tested; no field followed, nothing written
+4ADD532BD741B248	speedSettings	in14	hand	reads +0x8 (a float), +0xC (above 0, else nothing) and +0x10 into a value of its own (+0x31C7FD0); no field followed
+8852786E0E699005	speedSettings	in14	hand	reads +0x8 (a float), +0xC (above 0, else nothing) and +0x10 into a value of its own (+0x31C7FD0); no field followed
+593B20376E51EA4A	speedSettings	in14	hand	reads +0x8 (a float), +0xC (above 0, else nothing) and +0x10 into a value of its own (+0x31C7FD0); no field followed

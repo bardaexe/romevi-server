@@ -43579,7 +43579,7 @@
     "count": 6829,
     "callable": 6587,
     "fully_documented_rule": "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs (named, not refused), and every parameter and the result have a known type (no `Any`) and a real name (not a placeholder such as `p3`, `any0`, `b1` or `entity2`).",
-    "fully_documented": 4492,
+    "fully_documented": 4544,
     "refused_names": [
       {
         "name": "GET_VEHICLE_COLOURS",
@@ -70471,15 +70471,15 @@
             "type": "Vector3"
           },
           {
-            "name": "eventSetting0",
+            "name": "lifeTime",
             "type": "float"
           },
           {
-            "name": "eventSetting1",
+            "name": "rangeA",
             "type": "float"
           },
           {
-            "name": "eventSetting2",
+            "name": "rangeB",
             "type": "float"
           },
           {
@@ -70541,15 +70541,15 @@
             "type": "Vector3"
           },
           {
-            "name": "eventSetting0",
+            "name": "lifeTime",
             "type": "float"
           },
           {
-            "name": "eventSetting1",
+            "name": "rangeA",
             "type": "float"
           },
           {
-            "name": "eventSetting2",
+            "name": "rangeB",
             "type": "float"
           },
           {
@@ -92365,19 +92365,19 @@
             "type": "Entity"
           },
           {
-            "name": "hash2",
+            "name": "blipKey",
             "type": "Hash"
           },
           {
-            "name": "i3",
+            "name": "blipValue10",
             "type": "int"
           },
           {
-            "name": "vec4",
+            "name": "blipVector20",
             "type": "Vector3"
           },
           {
-            "name": "b5",
+            "name": "flashing",
             "type": "BOOL"
           }
         ],
@@ -92385,7 +92385,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MAP.md",
         "examples": []
       },
@@ -92409,7 +92409,7 @@
             "type": "float"
           },
           {
-            "name": "b3",
+            "name": "blipFlag18",
             "type": "BOOL"
           }
         ],
@@ -92492,7 +92492,7 @@
         "hash": "0x0F729B8EE9DD1766",
         "params": [
           {
-            "name": "hash0",
+            "name": "region",
             "type": "Hash"
           },
           {
@@ -92548,11 +92548,11 @@
             "type": "float"
           },
           {
-            "name": "i3",
+            "name": "propValue18",
             "type": "int"
           },
           {
-            "name": "p4",
+            "name": "propValue",
             "type": "int"
           }
         ],
@@ -92572,11 +92572,11 @@
         "hash": "0xD53B89EF900F8F54",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "location",
+            "type": "Hash"
           },
           {
-            "name": "i1",
+            "name": "blip",
             "type": "int"
           }
         ],
@@ -92584,7 +92584,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MAP.md",
         "examples": []
       },
@@ -92604,11 +92604,11 @@
             "type": "int"
           },
           {
-            "name": "b2",
+            "name": "areaFlag28",
             "type": "BOOL"
           },
           {
-            "name": "b3",
+            "name": "blipFlag18",
             "type": "BOOL"
           }
         ],
@@ -92616,7 +92616,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MAP.md",
         "examples": []
       },
@@ -92640,11 +92640,11 @@
             "type": "Vector3"
           },
           {
-            "name": "b3",
+            "name": "areaFlag28",
             "type": "BOOL"
           },
           {
-            "name": "b4",
+            "name": "blipFlag18",
             "type": "BOOL"
           }
         ],
@@ -92652,7 +92652,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MAP.md",
         "examples": []
       },
@@ -92692,7 +92692,7 @@
             "type": "Volume"
           },
           {
-            "name": "b2",
+            "name": "blipFlag18",
             "type": "BOOL"
           }
         ],
@@ -92701,7 +92701,7 @@
         "aliases": [],
         "refused": null,
         "limit": "`volume` takes a handle the game gave: any other number is refused.",
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MAP.md",
         "examples": []
       },
@@ -92789,11 +92789,11 @@
             "type": "int"
           },
           {
-            "name": "b1",
+            "name": "override",
             "type": "BOOL"
           },
           {
-            "name": "b2",
+            "name": "flashing",
             "type": "BOOL"
           }
         ],
@@ -92801,7 +92801,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MAP.md",
         "examples": []
       },
@@ -92817,7 +92817,7 @@
             "type": "int"
           },
           {
-            "name": "b1",
+            "name": "override",
             "type": "BOOL"
           },
           {
@@ -92829,7 +92829,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MAP.md",
         "examples": []
       },
@@ -92849,15 +92849,15 @@
             "type": "Entity"
           },
           {
-            "name": "i2",
-            "type": "float"
+            "name": "blipKey",
+            "type": "Hash"
           },
           {
-            "name": "i3",
+            "name": "blipValue10",
             "type": "int"
           },
           {
-            "name": "b4",
+            "name": "flashing",
             "type": "BOOL"
           }
         ],
@@ -92949,7 +92949,7 @@
         "hash": "0x70FC2BB90F213B00",
         "params": [
           {
-            "name": "i0",
+            "name": "waypointList",
             "type": "int"
           }
         ],
@@ -92957,7 +92957,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MAP.md",
         "examples": []
       },
@@ -93004,8 +93004,8 @@
         "hash": "0x29CCF77C6C3D946A",
         "params": [
           {
-            "name": "any0",
-            "type": "Any"
+            "name": "poi",
+            "type": "Hash64"
           }
         ],
         "returns": "void",
@@ -93093,7 +93093,7 @@
             "type": "Vector3"
           },
           {
-            "name": "hash1",
+            "name": "area",
             "type": "Hash"
           }
         ],
@@ -93101,7 +93101,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MAP.md",
         "examples": []
       },
@@ -93132,7 +93132,7 @@
             "type": "int*"
           },
           {
-            "name": "ref1",
+            "name": "linkedHandle",
             "type": "Any*"
           }
         ],
@@ -93294,7 +93294,7 @@
             "type": "BOOL"
           },
           {
-            "name": "p1",
+            "name": "area",
             "type": "Hash"
           }
         ],
@@ -93302,7 +93302,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MAP.md",
         "examples": []
       },
@@ -93344,7 +93344,7 @@
             "type": "float"
           },
           {
-            "name": "b2",
+            "name": "mapFlag485",
             "type": "BOOL"
           }
         ],
@@ -93352,7 +93352,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MAP.md",
         "examples": []
       },
@@ -118784,7 +118784,7 @@
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "flags",
             "type": "int"
           }
         ],
@@ -118792,7 +118792,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PATH.md",
         "examples": []
       },
@@ -118844,7 +118844,7 @@
         "hash": "0x4194D89441A3EFEF",
         "params": [
           {
-            "name": "any0",
+            "name": "args",
             "type": "Any*"
           }
         ],
@@ -118956,11 +118956,11 @@
             "type": "int"
           },
           {
-            "name": "ref1",
+            "name": "pointIndex",
             "type": "Any*"
           },
           {
-            "name": "any2",
+            "name": "outCoords",
             "type": "Vector3*"
           }
         ],
@@ -119024,7 +119024,7 @@
             "type": "BOOL"
           },
           {
-            "name": "b3",
+            "name": "nodeOption",
             "type": "BOOL"
           },
           {
@@ -119036,7 +119036,7 @@
             "type": "Vector3*"
           },
           {
-            "name": "outCoords",
+            "name": "outNode",
             "type": "Any*"
           }
         ],
@@ -119080,7 +119080,7 @@
             "type": "int"
           },
           {
-            "name": "b1",
+            "name": "inMilesPerHour",
             "type": "BOOL"
           }
         ],
@@ -119088,7 +119088,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PATH.md",
         "examples": []
       },
@@ -119214,7 +119214,7 @@
             "type": "Vector3"
           },
           {
-            "name": "b1",
+            "name": "roadOption",
             "type": "BOOL"
           }
         ],
@@ -119222,7 +119222,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PATH.md",
         "examples": []
       },
@@ -119234,19 +119234,15 @@
         "hash": "0x37E7EAF72A7ECC79",
         "params": [
           {
-            "name": "f0",
-            "type": "float"
-          },
-          {
-            "name": "unused1",
-            "type": "int"
+            "name": "coords",
+            "type": "Vector3"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PATH.md",
         "examples": []
       },
@@ -119278,8 +119274,8 @@
         "hash": "0xD43C85B2C1B32EA3",
         "params": [
           {
-            "name": "any0",
-            "type": "Any"
+            "name": "name",
+            "type": "Hash64"
           },
           {
             "name": "coords",
@@ -119350,7 +119346,7 @@
             "type": "int"
           },
           {
-            "name": "f1",
+            "name": "routePosition",
             "type": "float"
           },
           {
@@ -119378,7 +119374,7 @@
         "hash": "0x4099BB3CF947ADCE",
         "params": [
           {
-            "name": "ref0",
+            "name": "args",
             "type": "Any*"
           }
         ],
@@ -119470,11 +119466,11 @@
             "type": "Vector3"
           },
           {
-            "name": "vec1",
+            "name": "size",
             "type": "Vector3"
           },
           {
-            "name": "p6",
+            "name": "heading",
             "type": "float"
           },
           {
@@ -119490,7 +119486,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PATHFIND.md",
         "examples": []
       },
@@ -119640,23 +119636,23 @@
             "type": "BOOL"
           },
           {
-            "name": "p6",
+            "name": "outEnd",
             "type": "Vector3*"
           },
           {
-            "name": "p7",
+            "name": "outStart",
             "type": "Vector3*"
           },
           {
-            "name": "p8",
+            "name": "outLink1A",
             "type": "int*"
           },
           {
-            "name": "p9",
+            "name": "outLink1B",
             "type": "int*"
           },
           {
-            "name": "p10",
+            "name": "outLinkC",
             "type": "float*"
           },
           {
@@ -119668,7 +119664,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PATHFIND.md",
         "examples": []
       },
@@ -119897,7 +119893,7 @@
             "type": "Vector3"
           },
           {
-            "name": "p3",
+            "name": "side",
             "type": "int"
           },
           {
@@ -119909,7 +119905,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PATHFIND.md",
         "examples": []
       },
@@ -119925,7 +119921,7 @@
             "type": "Entity"
           },
           {
-            "name": "any1",
+            "name": "propKey",
             "type": "Any"
           }
         ],
@@ -119957,7 +119953,7 @@
             "type": "BOOL"
           },
           {
-            "name": "p5",
+            "name": "nodeOption",
             "type": "BOOL"
           },
           {
@@ -119977,7 +119973,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PATHFIND.md",
         "examples": []
       },
@@ -120319,11 +120315,11 @@
             "type": "Vector3"
           },
           {
-            "name": "vec2",
+            "name": "size",
             "type": "Vector3"
           },
           {
-            "name": "p7",
+            "name": "heading",
             "type": "float"
           },
           {
@@ -120335,7 +120331,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PATHFIND.md",
         "examples": []
       },
@@ -120372,8 +120368,8 @@
         "hash": "0xEA14A239DDF47B1B",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "faction",
+            "type": "Hash"
           },
           {
             "name": "compound",
@@ -120384,7 +120380,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PATHFIND.md",
         "examples": []
       },
@@ -120396,8 +120392,8 @@
         "hash": "0x95A9533DC8877A64",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "faction",
+            "type": "Hash"
           },
           {
             "name": "compound",
@@ -120408,7 +120404,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PATHFIND.md",
         "examples": []
       },
@@ -120420,15 +120416,15 @@
         "hash": "0x84A07D673D6789C5",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "faction",
+            "type": "Hash"
           },
           {
             "name": "compound",
             "type": "int"
           },
           {
-            "name": "i2",
+            "name": "target",
             "type": "int"
           }
         ],
@@ -120436,7 +120432,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PATHFIND.md",
         "examples": []
       },
@@ -120448,11 +120444,11 @@
         "hash": "0xB735284B7A23BA3C",
         "params": [
           {
-            "name": "i0",
+            "name": "estateFlags",
             "type": "int"
           },
           {
-            "name": "b1",
+            "name": "exact",
             "type": "BOOL"
           }
         ],
@@ -120702,15 +120698,15 @@
         "hash": "0xAEC2F0891F05374F",
         "params": [
           {
-            "name": "i0",
+            "name": "estateFlags",
             "type": "int"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "characterHash",
+            "type": "Hash"
           },
           {
-            "name": "b2",
+            "name": "exact",
             "type": "BOOL"
           }
         ],
@@ -120730,15 +120726,15 @@
         "hash": "0x8CAFBB99DFF17B5F",
         "params": [
           {
-            "name": "i0",
+            "name": "estateFlags",
             "type": "int"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "characterHash",
+            "type": "Hash"
           },
           {
-            "name": "b2",
+            "name": "exact",
             "type": "BOOL"
           }
         ],
@@ -121701,27 +121697,27 @@
             "type": "Entity"
           },
           {
-            "name": "wellValue80",
+            "name": "minDistance",
             "type": "float"
           },
           {
-            "name": "wellValue84",
+            "name": "maxDistance",
             "type": "float"
           },
           {
-            "name": "wellValue88",
+            "name": "strength",
             "type": "float"
           },
           {
-            "name": "wellValue8C",
+            "name": "strength2",
             "type": "float"
           },
           {
-            "name": "wellValue90",
+            "name": "strength3",
             "type": "float"
           },
           {
-            "name": "wellValue98",
+            "name": "maxPull",
             "type": "float"
           },
           {
@@ -145211,11 +145207,11 @@
             "type": "Vector3"
           },
           {
-            "name": "p1",
+            "name": "breakValue",
             "type": "float"
           },
           {
-            "name": "vec3",
+            "name": "direction",
             "type": "Vector3"
           },
           {
@@ -145223,11 +145219,11 @@
             "type": "float"
           },
           {
-            "name": "p9",
+            "name": "breakType",
             "type": "int"
           },
           {
-            "name": "p10",
+            "name": "onlySetGlobal",
             "type": "BOOL"
           }
         ],
@@ -145235,7 +145231,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PHYSICS.md",
         "examples": []
       },
@@ -145324,7 +145320,7 @@
             "type": "Entity"
           },
           {
-            "name": "any1",
+            "name": "constraint",
             "type": "Any*",
             "buffer": "A struct the native reads: fill up to 0x48 bytes with `Native.Struct`. The native checks its class (size 0x40): the call makes it, give no class."
           }
@@ -145335,7 +145331,7 @@
         "refused": null,
         "structs": [
           {
-            "parameter": "any1",
+            "parameter": "constraint",
             "fields": [
               {
                 "offset": 8,
@@ -145661,7 +145657,7 @@
             "type": "Entity"
           },
           {
-            "name": "ref1",
+            "name": "position",
             "type": "Any*"
           }
         ],
@@ -145681,7 +145677,7 @@
         "hash": "0x30732038B243CD3B",
         "params": [
           {
-            "name": "any0",
+            "name": "args",
             "type": "Any*"
           }
         ],
@@ -145745,8 +145741,8 @@
             "type": "Entity"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "ropeKey",
+            "type": "Hash"
           },
           {
             "name": "toggle",
@@ -145757,7 +145753,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PHYSICS.md",
         "examples": []
       },
@@ -145797,8 +145793,8 @@
             "type": "Entity"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "ropeKey",
+            "type": "Hash"
           },
           {
             "name": "outRopes",
@@ -145829,15 +145825,15 @@
             "type": "int"
           },
           {
-            "name": "i2",
-            "type": "int"
+            "name": "ropeKey",
+            "type": "Hash"
           }
         ],
         "returns": "Entity",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PHYSICS.md",
         "examples": []
       },
@@ -145849,8 +145845,8 @@
         "hash": "0xDD43AF1BE485C025",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "ropeKey",
+            "type": "Hash"
           },
           {
             "name": "outRopes",
@@ -145873,19 +145869,19 @@
         "hash": "0xE17F9516415B48A3",
         "params": [
           {
-            "name": "i0",
+            "name": "index",
             "type": "int"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "ropeKey",
+            "type": "Hash"
           }
         ],
         "returns": "Entity",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PHYSICS.md",
         "examples": []
       },
@@ -146008,7 +146004,7 @@
             "type": "Entity"
           },
           {
-            "name": "i1",
+            "name": "end",
             "type": "int"
           }
         ],
@@ -146016,7 +146012,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PHYSICS.md",
         "examples": []
       },
@@ -146056,11 +146052,11 @@
             "type": "Entity"
           },
           {
-            "name": "any1",
+            "name": "length",
             "type": "Any*"
           },
           {
-            "name": "i2",
+            "name": "end",
             "type": "int"
           }
         ],
@@ -146068,7 +146064,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `i2` less than 0 or more than 1: a rope has two ends, and the game writes the one given without checking it.",
+        "limit": "A resource may not give `end` less than 0 or more than 1: a rope has two ends, and the game writes the one given without checking it.",
         "fully_documented": false,
         "docs_page": "docs/natives/PHYSICS.md",
         "examples": []
@@ -172488,8 +172484,8 @@
         "hash": "0x072D43FA5D8F67C2",
         "params": [
           {
-            "name": "i0",
-            "type": "int"
+            "name": "shot",
+            "type": "Hash"
           }
         ],
         "returns": "void",
@@ -172583,15 +172579,15 @@
             "type": "Entity"
           },
           {
-            "name": "i1",
+            "name": "forcedEvent",
             "type": "int"
           },
           {
-            "name": "entity2",
+            "name": "secondEntity",
             "type": "Entity"
           },
           {
-            "name": "i3",
+            "name": "claimValue30",
             "type": "int"
           }
         ],
@@ -172599,7 +172595,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/STREAMING.md",
         "examples": []
       },
@@ -172718,7 +172714,7 @@
             "type": "int"
           },
           {
-            "name": "b1",
+            "name": "entryFlagA9",
             "type": "BOOL"
           }
         ],
@@ -172726,7 +172722,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/STREAMING.md",
         "examples": []
       },
@@ -172742,7 +172738,7 @@
             "type": "int"
           },
           {
-            "name": "b1",
+            "name": "entryFlagA9",
             "type": "BOOL"
           },
           {
@@ -172755,7 +172751,7 @@
         "aliases": [],
         "refused": null,
         "limit": "`volume` takes a handle the game gave: any other number is refused.",
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/STREAMING.md",
         "examples": []
       },
@@ -172771,7 +172767,7 @@
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "linkedArea",
             "type": "int"
           }
         ],
@@ -172779,7 +172775,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/STREAMING.md",
         "examples": []
       },
@@ -172795,7 +172791,7 @@
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "flags",
             "type": "int"
           }
         ],
@@ -172803,7 +172799,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/STREAMING.md",
         "examples": []
       },
@@ -172815,11 +172811,11 @@
         "hash": "0x24F432657ED52B5A",
         "params": [
           {
-            "name": "any0",
-            "type": "Any"
+            "name": "groupKey",
+            "type": "Hash64"
           },
           {
-            "name": "any1",
+            "name": "info",
             "type": "Any*"
           }
         ],
@@ -172839,11 +172835,11 @@
         "hash": "0xC2195EB4C8D8B319",
         "params": [
           {
-            "name": "i0",
+            "name": "group",
             "type": "int"
           },
           {
-            "name": "any1",
+            "name": "state",
             "type": "int*"
           }
         ],
@@ -172976,11 +172972,11 @@
             "type": "Object"
           },
           {
-            "name": "i3",
+            "name": "handoffIndex",
             "type": "int"
           },
           {
-            "name": "b4",
+            "name": "handoffOption",
             "type": "BOOL"
           }
         ],
@@ -173008,11 +173004,11 @@
             "type": "Entity"
           },
           {
-            "name": "b2",
+            "name": "handoffOption",
             "type": "BOOL"
           },
           {
-            "name": "any3",
+            "name": "outResult",
             "type": "Any*"
           }
         ],
@@ -173077,11 +173073,11 @@
         "hash": "0xCA35EE86ED344EC8",
         "params": [
           {
-            "name": "any0",
+            "name": "frustum",
             "type": "Any"
           },
           {
-            "name": "i1",
+            "name": "frustumValue",
             "type": "int"
           }
         ],
@@ -173101,7 +173097,7 @@
         "hash": "0xB1F9F3E4F917063E",
         "params": [
           {
-            "name": "any0",
+            "name": "frustum",
             "type": "Any*"
           }
         ],
@@ -173121,7 +173117,7 @@
         "hash": "0x08E7C6BC9F842D48",
         "params": [
           {
-            "name": "ref0",
+            "name": "frustum",
             "type": "Any*"
           },
           {
@@ -173213,11 +173209,11 @@
             "type": "Ped"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "site",
+            "type": "Hash"
           },
           {
-            "name": "i2",
+            "name": "roleFlags",
             "type": "int"
           }
         ],
@@ -173225,7 +173221,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/STREAMING.md",
         "examples": []
       },
@@ -173241,7 +173237,7 @@
             "type": "Ped"
           },
           {
-            "name": "i1",
+            "name": "roleFlags",
             "type": "int"
           }
         ],
@@ -173249,7 +173245,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/STREAMING.md",
         "examples": []
       },
@@ -173300,15 +173296,15 @@
         "hash": "0x7A6B9C85D0AEC247",
         "params": [
           {
-            "name": "i0",
+            "name": "gamemode",
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "content",
             "type": "int"
           },
           {
-            "name": "b2",
+            "name": "activeOption",
             "type": "BOOL"
           }
         ],
@@ -173316,7 +173312,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/STREAMING.md",
         "examples": []
       },
@@ -173332,11 +173328,11 @@
             "type": "Ped"
           },
           {
-            "name": "i1",
-            "type": "int"
+            "name": "site",
+            "type": "Hash"
           },
           {
-            "name": "b2",
+            "name": "checkGroup184",
             "type": "BOOL"
           }
         ],
@@ -173344,7 +173340,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/STREAMING.md",
         "examples": []
       },
@@ -173378,7 +173374,7 @@
         "hash": "0x17DD3CABB194332B",
         "params": [
           {
-            "name": "any0",
+            "name": "frustum",
             "type": "Any"
           }
         ],
@@ -173413,15 +173409,15 @@
         "hash": "0x7191C011FD1040FD",
         "params": [
           {
-            "name": "i0",
+            "name": "gamemode",
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "content",
             "type": "int"
           },
           {
-            "name": "i2",
+            "name": "loadKey",
             "type": "int"
           }
         ],
@@ -173429,7 +173425,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/STREAMING.md",
         "examples": []
       },
@@ -173533,7 +173529,7 @@
         "hash": "0xB2880CF59A968B44",
         "params": [
           {
-            "name": "any0",
+            "name": "assets",
             "type": "Any*"
           }
         ],
@@ -173553,7 +173549,7 @@
         "hash": "0x2FAD4E388F044CC2",
         "params": [
           {
-            "name": "any0",
+            "name": "frustum",
             "type": "Any"
           }
         ],
@@ -173573,15 +173569,15 @@
         "hash": "0x0E65466DBDACA6B2",
         "params": [
           {
-            "name": "any0",
+            "name": "callback",
             "type": "Any"
           },
           {
-            "name": "any1",
+            "name": "models",
             "type": "Any*"
           },
           {
-            "name": "i2",
+            "name": "callbackValue18",
             "type": "int"
           }
         ],
@@ -173700,15 +173696,15 @@
         "hash": "0xEC8FD993D6AB21EF",
         "params": [
           {
-            "name": "f0",
+            "name": "x",
             "type": "float"
           },
           {
-            "name": "f1",
+            "name": "y",
             "type": "float"
           },
           {
-            "name": "f2",
+            "name": "radius",
             "type": "float"
           }
         ],
@@ -173716,7 +173712,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/STREAMING.md",
         "examples": []
       },
@@ -173812,11 +173808,11 @@
             "type": "Hash"
           },
           {
-            "name": "i2",
+            "name": "requestValueC",
             "type": "int"
           },
           {
-            "name": "i3",
+            "name": "requestValue8",
             "type": "int"
           }
         ],
@@ -173824,7 +173820,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/STREAMING.md",
         "examples": []
       },
@@ -173848,7 +173844,7 @@
             "type": "BOOL"
           },
           {
-            "name": "b3",
+            "name": "restrictionFlag",
             "type": "BOOL"
           }
         ],
@@ -173856,7 +173852,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/STREAMING.md",
         "examples": []
       },
@@ -173880,7 +173876,7 @@
             "type": "BOOL"
           },
           {
-            "name": "b3",
+            "name": "restrictionFlag",
             "type": "BOOL"
           }
         ],
@@ -173889,7 +173885,7 @@
         "aliases": [],
         "refused": null,
         "limit": "`volume` takes a handle the game gave: any other number is refused.",
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/STREAMING.md",
         "examples": []
       },
@@ -173905,7 +173901,7 @@
             "type": "Vector3"
           },
           {
-            "name": "i1",
+            "name": "focusValue",
             "type": "int"
           }
         ],
@@ -173913,7 +173909,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/STREAMING.md",
         "examples": []
       },
@@ -173989,7 +173985,7 @@
             "type": "Object"
           },
           {
-            "name": "ref1",
+            "name": "info",
             "type": "Any*"
           }
         ],
@@ -174009,15 +174005,15 @@
         "hash": "0x2E10519A07E5E22B",
         "params": [
           {
-            "name": "hash0",
+            "name": "site",
             "type": "Hash"
           },
           {
-            "name": "i1",
+            "name": "fixtureIndex",
             "type": "int"
           },
           {
-            "name": "ref2",
+            "name": "info",
             "type": "Any*"
           }
         ],
@@ -174101,7 +174097,7 @@
         "hash": "0xA88707D5ED8AB5BA",
         "params": [
           {
-            "name": "ref0",
+            "name": "args",
             "type": "Any*"
           }
         ],
@@ -174184,7 +174180,7 @@
             "type": "Entity"
           },
           {
-            "name": "i2",
+            "name": "renderValue",
             "type": "int"
           }
         ],
@@ -174192,7 +174188,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/STREAMING.md",
         "examples": []
       },
@@ -174244,15 +174240,15 @@
         "hash": "0xB0584804833510A0",
         "params": [
           {
-            "name": "i0",
+            "name": "gamemode",
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "content",
             "type": "int"
           },
           {
-            "name": "i2",
+            "name": "loadKey",
             "type": "int"
           }
         ],
@@ -174260,7 +174256,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/STREAMING.md",
         "examples": []
       },
@@ -174292,27 +174288,27 @@
         "hash": "0x719237E0C685CB26",
         "params": [
           {
-            "name": "b0",
+            "name": "updateFirst",
             "type": "BOOL"
           },
           {
-            "name": "b1",
+            "name": "updateSecond",
             "type": "BOOL"
           },
           {
-            "name": "vec2",
+            "name": "coords",
             "type": "Vector3"
           },
           {
-            "name": "vec3",
+            "name": "vectorB",
             "type": "Vector3"
           },
           {
-            "name": "vec4",
+            "name": "vectorC",
             "type": "Vector3"
           },
           {
-            "name": "f5",
+            "name": "frustumValue",
             "type": "float"
           }
         ],
@@ -174320,7 +174316,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/STREAMING.md",
         "examples": []
       },
@@ -180120,7 +180116,7 @@
             "type": "float"
           },
           {
-            "name": "reactionValue",
+            "name": "secondTime",
             "type": "float"
           },
           {
@@ -188097,13 +188093,51 @@
           },
           {
             "name": "conditions",
-            "type": "Any*"
+            "type": "Any*",
+            "buffer": "A struct the native reads: fill up to 0x14 bytes with `Native.Struct`."
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "conditions",
+            "fields": [
+              {
+                "offset": 0,
+                "kind": "float",
+                "name": "minTime",
+                "note": "least time in the state; 0 or less: any"
+              },
+              {
+                "offset": 4,
+                "kind": "float",
+                "name": "maxTime",
+                "note": "most time in the state; 0 or less: any"
+              },
+              {
+                "offset": 8,
+                "kind": "float",
+                "name": "minProgress",
+                "note": "0 or less: any"
+              },
+              {
+                "offset": 12,
+                "kind": "float",
+                "name": "maxProgress",
+                "note": "0 or less: any"
+              },
+              {
+                "offset": 16,
+                "kind": "int",
+                "name": "flags",
+                "note": "2, 4, 0x10 and 0x20 are each one more test"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/TASK.md",
         "examples": []
@@ -189097,13 +189131,38 @@
           },
           {
             "name": "speedSettings",
-            "type": "Any*"
+            "type": "Any*",
+            "buffer": "A struct the native reads: fill up to 0x14 bytes with `Native.Struct`."
           }
         ],
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "speedSettings",
+            "fields": [
+              {
+                "offset": 8,
+                "kind": "float",
+                "name": "speed",
+                "note": "a move blend ratio for kind 1, held to 0..1 for kind 2"
+              },
+              {
+                "offset": 12,
+                "kind": "int",
+                "name": "kind",
+                "note": "1 or more; 0 leaves the settings out"
+              },
+              {
+                "offset": 16,
+                "kind": "int",
+                "note": "handed on beside the speed"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/TASK.md",
         "examples": []
@@ -190910,7 +190969,8 @@
           },
           {
             "name": "speedSettings",
-            "type": "Any*"
+            "type": "Any*",
+            "buffer": "A struct the native reads: fill up to 0x14 bytes with `Native.Struct`."
           },
           {
             "name": "heading",
@@ -190925,6 +190985,30 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "speedSettings",
+            "fields": [
+              {
+                "offset": 8,
+                "kind": "float",
+                "name": "speed",
+                "note": "a move blend ratio for kind 1, held to 0..1 for kind 2"
+              },
+              {
+                "offset": 12,
+                "kind": "int",
+                "name": "kind",
+                "note": "1 or more; 0 leaves the settings out"
+              },
+              {
+                "offset": 16,
+                "kind": "int",
+                "note": "handed on beside the speed"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/TASK.md",
         "examples": []
@@ -191018,13 +191102,38 @@
           },
           {
             "name": "speedSettings",
-            "type": "Any*"
+            "type": "Any*",
+            "buffer": "A struct the native reads: fill up to 0x14 bytes with `Native.Struct`."
           }
         ],
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "speedSettings",
+            "fields": [
+              {
+                "offset": 8,
+                "kind": "float",
+                "name": "speed",
+                "note": "a move blend ratio for kind 1, held to 0..1 for kind 2"
+              },
+              {
+                "offset": 12,
+                "kind": "int",
+                "name": "kind",
+                "note": "1 or more; 0 leaves the settings out"
+              },
+              {
+                "offset": 16,
+                "kind": "int",
+                "note": "handed on beside the speed"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/TASK.md",
         "examples": []
@@ -211022,15 +211131,15 @@
             "type": "Vector3"
           },
           {
-            "name": "b1",
+            "name": "volumeOption",
             "type": "BOOL"
           },
           {
-            "name": "hash2",
+            "name": "volumeKind",
             "type": "Hash"
           },
           {
-            "name": "i3",
+            "name": "volumeKind2",
             "type": "int"
           }
         ],
@@ -211038,7 +211147,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/VOLUME.md",
         "examples": []
       },
@@ -211058,7 +211167,7 @@
             "type": "float"
           },
           {
-            "name": "any2",
+            "name": "volumeKinds",
             "type": "Any*"
           }
         ],
@@ -211082,7 +211191,7 @@
             "type": "Any*"
           },
           {
-            "name": "b1",
+            "name": "volumeOption",
             "type": "BOOL"
           }
         ],
@@ -211127,11 +211236,11 @@
         "hash": "0x4F7A7C3A9D5F296E",
         "params": [
           {
-            "name": "any0",
+            "name": "args",
             "type": "Any*"
           },
           {
-            "name": "any1",
+            "name": "outVolumes",
             "type": "Any*"
           }
         ],
@@ -211334,11 +211443,11 @@
         "hash": "0xFF3177629E5EACA0",
         "params": [
           {
-            "name": "i0",
+            "name": "instance",
             "type": "int"
           },
           {
-            "name": "i1",
+            "name": "releaseFlags",
             "type": "int"
           }
         ],
@@ -211346,7 +211455,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/VOLUME.md",
         "examples": []
       },
@@ -211410,7 +211519,7 @@
             "type": "Ped"
           },
           {
-            "name": "b2",
+            "name": "ownerOption",
             "type": "BOOL"
           }
         ],
@@ -211419,7 +211528,7 @@
         "aliases": [],
         "refused": null,
         "limit": "`volume` takes a handle the game gave: any other number is refused.",
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/VOLUME.md",
         "examples": []
       },
@@ -211443,7 +211552,7 @@
             "type": "BOOL"
           },
           {
-            "name": "b3",
+            "name": "restrictionFlag",
             "type": "BOOL"
           }
         ],
@@ -211451,7 +211560,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/VOLUME.md",
         "examples": []
       },
@@ -211475,7 +211584,7 @@
             "type": "BOOL"
           },
           {
-            "name": "b3",
+            "name": "restrictionFlag",
             "type": "BOOL"
           }
         ],
@@ -211484,7 +211593,7 @@
         "aliases": [],
         "refused": null,
         "limit": "`volume` takes a handle the game gave: any other number is refused.",
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/VOLUME.md",
         "examples": []
       },
@@ -211500,11 +211609,11 @@
             "type": "int"
           },
           {
-            "name": "b1",
+            "name": "enabled",
             "type": "BOOL"
           },
           {
-            "name": "b2",
+            "name": "disabledValue",
             "type": "BOOL"
           }
         ],
@@ -211513,7 +211622,7 @@
         "aliases": [],
         "refused": null,
         "limit": "`volume` takes a handle the game gave: any other number is refused.",
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/VOLUME.md",
         "examples": []
       },

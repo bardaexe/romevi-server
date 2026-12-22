@@ -43,7 +43,7 @@ fields = [
 
 [[struct]]
 native = "_CONSTRAIN_ENTITY_TO_ENTITY"
-parameter = "any1"
+parameter = "constraint"
 fields = [
     { offset = 0x08, kind = "entity" },
     { offset = 0x18, kind = "vector3" },
@@ -639,4 +639,42 @@ fields = [
     { offset = 0xD0, kind = "byte", note = "1: attach to the entity at 0x80" },
     { offset = 0xD1, kind = "byte" },
     { offset = 0xD2, kind = "byte" },
+]
+
+[[struct]]
+native = "_TASK_CHECK_ITEM_INTERACTION_STATE"
+parameter = "conditions"
+fields = [
+    { offset = 0x00, kind = "float", name = "minTime", note = "least time in the state; 0 or less: any" },
+    { offset = 0x04, kind = "float", name = "maxTime", note = "most time in the state; 0 or less: any" },
+    { offset = 0x08, kind = "float", name = "minProgress", note = "0 or less: any" },
+    { offset = 0x0C, kind = "float", name = "maxProgress", note = "0 or less: any" },
+    { offset = 0x10, kind = "int", name = "flags", note = "2, 4, 0x10 and 0x20 are each one more test" },
+]
+
+[[struct]]
+native = "_TASK_WANDER_WITH_SPEED"
+parameter = "speedSettings"
+fields = [
+    { offset = 0x08, kind = "float", name = "speed", note = "a move blend ratio for kind 1, held to 0..1 for kind 2" },
+    { offset = 0x0C, kind = "int", name = "kind", note = "1 or more; 0 leaves the settings out" },
+    { offset = 0x10, kind = "int", note = "handed on beside the speed" },
+]
+
+[[struct]]
+native = "_UPDATE_PED_TASK_TRAVEL_SPEED"
+parameter = "speedSettings"
+fields = [
+    { offset = 0x08, kind = "float", name = "speed", note = "a move blend ratio for kind 1, held to 0..1 for kind 2" },
+    { offset = 0x0C, kind = "int", name = "kind", note = "1 or more; 0 leaves the settings out" },
+    { offset = 0x10, kind = "int", note = "handed on beside the speed" },
+]
+
+[[struct]]
+native = "_TASK_LEAD_PED_WITH_SPEED"
+parameter = "speedSettings"
+fields = [
+    { offset = 0x08, kind = "float", name = "speed", note = "a move blend ratio for kind 1, held to 0..1 for kind 2" },
+    { offset = 0x0C, kind = "int", name = "kind", note = "1 or more; 0 leaves the settings out" },
+    { offset = 0x10, kind = "int", note = "handed on beside the speed" },
 ]

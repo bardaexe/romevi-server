@@ -356,7 +356,7 @@ Read in the C a decompiler makes of the handlers and of what they call, each nam
 |  | `coverFlag3` | `p16` | TRUE sets bit 3 of the same flags |
 | `_TASK_RAPPEL_DOWN_WALL` | `rope:Entity` | `entity2` | the 16 bytes the rappel's anchor is looked up with (`+0x447F870`); nothing happens when it is not found |
 | `TASK_REACT` | `reactionTime` | `p6` | seconds; -1 for no end (`+0x44DF710`) |
-|  | `reactionValue` | `p7` | times 1000, a whole number of the reaction's settings |
+|  | `secondTime` | `p7` | seconds, made whole milliseconds (`+0x44DF710`); what it times was not found |
 |  | `reactionType` | `p8` | 1 to 4 pick one of four kinds, anything else none (`+0x3410D20`) |
 | `TASK_SEEK_CLEAR_LOS_TO_ENTITY` | `stoppingRange` | `p2` | the task keeps going while the distance is above it (`+0x144`, squared, `+0x3502A50`) |
 |  | `clearLosTime` | `p3` | seconds the target must have been in sight before it ends (`+0x164` against the sum of frame times `+0x1A4`) |
@@ -618,12 +618,12 @@ What each handler does with the cell, read in the code; nothing here was tried i
 |  | `cloneOption3` | `b4` | given to the shared clone call |
 | `_COUNT_RELATIONSHIP_GROUP_MEMBERS_IN_AREA` | `includeState1` | `b3` | TRUE also counts members with bit 1 of `+0x2C` set, not only bit 2 (`+0x1B7E840`) |
 | `_COUNT_RELATIONSHIP_GROUP_MEMBERS_IN_COMBAT_IN_AREA` | `checkState` | `b3` | TRUE looks at the member's state first (`+0x24D1800`) |
-| `CREATE_GRAVITY_WELL` | `wellValue80` | `f2` | kept in the well at `+0x80` (`+0x3C4FF60`) |
-|  | `wellValue84` | `f3` | kept at `+0x84` |
-|  | `wellValue88` | `f4` | kept at `+0x88` |
-|  | `wellValue8C` | `f5` | kept at `+0x8C` |
-|  | `wellValue90` | `f6` | kept at `+0x90` |
-|  | `wellValue98` | `f7` | kept at `+0x98` |
+| `CREATE_GRAVITY_WELL` | `minDistance` | `f2` | nearer than this the well does not pull (`+0x3C4CDC0`) |
+|  | `maxDistance` | `f3` | farther than this it does not pull (`+0x3C4CDC0`) |
+|  | `strength` | `f4` | the pull per metre of distance (`+0x3C4CC10`); 0 or less takes strength2 |
+|  | `strength2` | `f5` | taken when strength is not above 0; 0 or less takes strength3 |
+|  | `strength3` | `f6` | taken when neither of the other two is above 0 |
+|  | `maxPull` | `f7` | the pull is held to this; 0 or less uses another formula without it (`+0x3C4CCF0`) |
 |  | `wellFlag` | `b8` | kept in the well's settings (`+0x3C37550`) |
 |  | `zoneType:Hash` | `i0` | looked up in the table of zone types (`+0x50F80C0`), as _GET_ALL_ZONES_OF_TYPE_AT_COORD's zoneType |
 | `_CREATE_PED_GROUP_WITH_FORMATION` | `formationAnd04:Hash64` | `ref0` | two numbers by value, kept at `+0x4B4` and `+0x4BC` of the group (`+0x127F2F0`, `+0x127F300`) |
@@ -1123,9 +1123,9 @@ What each handler does with the cell, read in the code; nothing here was tried i
 |  | `restrictionValue` | `i6` | the worker's last argument |
 | `_ADD_MODEL_TO_EVENT_MONITOR` | `monitorFlag10` | `p1` | the byte at `+0x10` of the model's entry (`+0x1BBA720`) |
 |  | `monitorFlag11` | `p2` | the byte at `+0x11` of the model's entry |
-| `ADD_SHOCKING_EVENT_AT_POSITION` | `eventSetting0` | `f2` | first of the event's eight numbers, in the order of its settings (`+0x3C37EC0`) |
-|  | `eventSetting1` | `f3` | second of them |
-|  | `eventSetting2` | `f4` | third of them |
+| `ADD_SHOCKING_EVENT_AT_POSITION` | `lifeTime` | `f2` | seconds until the event is over (`+0xFC`, `+0x522F810`); below 0 the event's own, 0 never |
+|  | `rangeA` | `f3` | the first of the event's two ranges, at most 50 (`+0x4C`, `+0x60D540`); the event reaches as far as the larger (`+0x872780`); below 0 its own |
+|  | `rangeB` | `f4` | the second of the two ranges, at most 50 (`+0x50`, `+0x60D320`); below 0 its own |
 |  | `eventSetting3` | `f5` | fourth of them |
 |  | `eventSetting4` | `f6` | fifth of them |
 |  | `eventSetting5` | `f7` | sixth of them |
@@ -1134,9 +1134,9 @@ What each handler does with the cell, read in the code; nothing here was tried i
 |  | `eventSetting7` | `f10` | eighth of them |
 |  | `eventValue74` | `i11` | kept in the event at `+0x74` |
 |  | `eventValue78` | `i12` | kept in the event at `+0x78` |
-| `ADD_SHOCKING_EVENT_FOR_ENTITY` | `eventSetting0` | `f2` | as in ADD_SHOCKING_EVENT_AT_POSITION (`+0x3C37C50`) |
-|  | `eventSetting1` | `f3` | as in ADD_SHOCKING_EVENT_AT_POSITION |
-|  | `eventSetting2` | `f4` | as in ADD_SHOCKING_EVENT_AT_POSITION |
+| `ADD_SHOCKING_EVENT_FOR_ENTITY` | `lifeTime` | `f2` | as in ADD_SHOCKING_EVENT_AT_POSITION |
+|  | `rangeA` | `f3` | as in ADD_SHOCKING_EVENT_AT_POSITION |
+|  | `rangeB` | `f4` | as in ADD_SHOCKING_EVENT_AT_POSITION |
 |  | `eventSetting3` | `f5` | as in ADD_SHOCKING_EVENT_AT_POSITION |
 |  | `eventSetting4` | `f6` | as in ADD_SHOCKING_EVENT_AT_POSITION |
 |  | `eventSetting5` | `f7` | as in ADD_SHOCKING_EVENT_AT_POSITION |
@@ -1295,18 +1295,18 @@ The types that could not be made narrower, and why. Not the full list of what is
 | `_FIND_CLOSEST_VEHICLE_NODE` | `args` | 0x50 bytes seen read |
 | `_GET_ITEM_INTERACTION_TARGET_DATA` | `outData` | 0x40 bytes seen written |
 | `_START_ITEM_INTERACTION` | `args` | `in60,ptr48` in `layouts.tsv` |
-| `_TASK_CHECK_ITEM_INTERACTION_STATE` | `conditions` | 0x14 bytes seen read |
+| `_TASK_CHECK_ITEM_INTERACTION_STATE` | `conditions` | `in14` in `layouts.tsv` |
 | `_TASK_DROP_ENTITY` | `args` | 0x80 bytes seen read |
 | `_TASK_ENTER_NEAREST_VEHICLE` | `pedAndVehicle` | 0x20 bytes seen read |
 | `_TASK_ENTITY_INTERACTION` | `args` | 0x5C bytes seen read |
 | `_TASK_HANDOVER` | `args` | 0x60 bytes seen read |
-| `_TASK_LEAD_PED_WITH_SPEED` | `speedSettings` | 0x14 bytes seen read |
+| `_TASK_LEAD_PED_WITH_SPEED` | `speedSettings` | `in14` in `layouts.tsv` |
 | `_TASK_VEHICLE_DOOR_INTERACT` | `args` | 0x60 bytes seen read |
 | `_TASK_VEHICLE_ENTRY_INTERACT` | `args` | 0x60 bytes seen read |
 | `_TASK_VEHICLE_STORAGE_INTERACTION` | `args` | 0x5C bytes seen read |
 | `_TASK_VEHICLE_TRANSFER_INVENTORY_ITEM` | `args` | 0x60 bytes seen read |
-| `_TASK_WANDER_WITH_SPEED` | `speedSettings` | 0x14 bytes seen read |
-| `_UPDATE_PED_TASK_TRAVEL_SPEED` | `speedSettings` | 0x14 bytes seen read |
+| `_TASK_WANDER_WITH_SPEED` | `speedSettings` | `in14` in `layouts.tsv` |
+| `_UPDATE_PED_TASK_TRAVEL_SPEED` | `speedSettings` | `in14` in `layouts.tsv` |
 | `_GET_VEHICLE_MAKE_TEXT_INFO_FROM_MODEL` | `outMakeText` | 0x8 bytes seen written |
 | `_PICK_VEHICLE_MODEL_FROM_POPULATION_SET` | `outModelKey` | 0x8 bytes seen written |
 | `_RECORD_VEHICLE_DAMAGE_EVENT` | `damageInfo` | 0x58 bytes seen read |
@@ -1374,3 +1374,163 @@ Every name that rested on a called function was read again: what that function d
 | Native | Parameter | Was | Evidence |
 |---|---|---|---|
 | `GET_CLOSEST_PED` | `anyTask` | `pedType` | TRUE takes a ped whatever task it runs, FALSE one with its default task (`+0x4BEBA70`) |
+
+## Streaming, map, paths, physics and volumes
+
+Six namespaces taken over from the world lane. What each handler does with the cell, read in the code; nothing here was tried in the game.
+
+| Native | Parameter | Was | Evidence |
+|---|---|---|---|
+| `_ADD_NAVMESH_BLOCKING_AREA` | `flags` | `i1` | bits 0, 1, 2, 4, 11 and 13 and more are taken apart; without any of 0x20017 the lowest three are set (`+0x4BEF8A0`) |
+| `ADD_NAVMESH_BLOCKING_OBJECT` | `size` | `vec1` | kept beside the position (`+0x5B50A80`); the scripts pass a volume's scale |
+|  | `heading` | `p6` | kept beside them; the scripts pass GET_ENTITY_HEADING's answer |
+| `_ADD_PROP_TO_MINIMAP` | `propValue18` | `i3` | kept at `+0x18` of the prop and handed on with its sign turned (`+0x1B628E0`) |
+|  | `propValue` | `p4` | handed to the same worker |
+| `_ATTACH_BLIP_TO_LOCATION` | `location:Hash` | `i0` | the key the location is found by (`+0x2823AC0`) |
+|  | `blip` | `i1` | put into the location's list of blips once; 0 does nothing (`+0x451BEB0`) |
+| `BLIP_ADD_FOR_ENTITY` | `blipKey:Hash` | `hash2` | the blip's key among the entity's own blips (`+0xC1B710`) |
+|  | `blipValue10` | `i3` | kept at `+0x10` of the entity's blip entry (`+0x29E97C0`) |
+|  | `blipVector20` | `vec4` | kept at `+0x20` of the same (`+0x29E97C0`) |
+|  | `flashing` | `b5` | the field _BLIP_OVERRIDE_FLASHING writes (`+0xA8` of the entry) |
+| `_BLIP_ADD_FOR_MAP_AREA` | `areaFlag28` | `b2` | kept at `+0x28` of the blip's area (`+0x5BB8EF0`) |
+|  | `blipFlag18` | `b3` | kept at `+0x18` of the request (`+0x5BB8B70`) |
+| `_BLIP_ADD_FOR_MAP_AREA_AT_COORDS` | `areaFlag28` | `b3` | as in _BLIP_ADD_FOR_MAP_AREA |
+|  | `blipFlag18` | `b4` | as in _BLIP_ADD_FOR_MAP_AREA |
+| `BLIP_ADD_FOR_RADIUS` | `blipFlag18` | `b3` | kept at `+0x18` of the request (`+0x44F8C50`) |
+| `_BLIP_ADD_FOR_VOLUME` | `blipFlag18` | `b2` | kept at `+0x18` of the request (`+0x1D54B90`) |
+| `_BLIP_OVERRIDE_FLASHING` | `override` | `b1` | FALSE takes the override away (`+0x44F8A30`) |
+|  | `flashing` | `b2` | the value it gets instead (`+0xA8` of the blip's entry) |
+| `_BLIP_OVERRIDE_POSITION` | `override` | `b1` | FALSE takes the override away (`+0x29E9BF0`) |
+| `_BLIP_SET_ATTACHED_ENTITY` | `blipKey:Hash` | `i2` | the blip's key among the entity's own blips, as BLIP_ADD_FOR_ENTITY's (`+0x29E99E0`, `+0xC1B710`) |
+|  | `blipValue10` | `i3` | kept at `+0x10` of the entity's blip entry, as in BLIP_ADD_FOR_ENTITY |
+|  | `flashing` | `b4` | the field _BLIP_OVERRIDE_FLASHING writes (`+0xA8` of the entry) |
+| `BREAK_ENTITY_GLASS` | `breakValue` | `p1` | handed to `+0x390D650` beside the position; the scripts pass 30 |
+|  | `direction` | `vec3` | the scripts pass the entity's forward vector; handed on as a vector (`+0x4BAC770`) |
+|  | `breakType` | `p9` | below a count the game loaded, else nothing (`+0x4BAC770`) |
+|  | `onlySetGlobal` | `p10` | TRUE sets one global number and breaks nothing (`+0x451A100`) |
+| `_CLAIM_FORCED_EVENT_PROP` | `forcedEvent` | `i1` | the key the forced event is looked up by (`+0x2DFB680`) |
+|  | `secondEntity` | `entity2` | 16 bytes handed on with the first entity (`+0x4487E60`); what they are for was not found |
+|  | `claimValue30` | `i3` | kept at `+0x30` of the claim (`+0x4487E60`) |
+| `_CLEAR_ACTIVE_WAYPOINTS` | `waypointList` | `i0` | 0 or 1: which of the two lists of waypoints is emptied (`+0x451BC10`) |
+| `_CLEAR_GENERATED_POPULATION_IN_SCRIPT_AREA` | `entryFlagA9` | `b1` | kept at `+0xA9` of the clearing request; one with the same area and the same flag is used again (`+0x4487DF0`) |
+| `_CLEAR_GENERATED_POPULATION_IN_VOLUME` | `entryFlagA9` | `b1` | as in _CLEAR_GENERATED_POPULATION_IN_SCRIPT_AREA (`+0x58A7B50`) |
+| `_CLEAR_GENERATED_POPULATION_LINK_AREA` | `linkedArea` | `i1` | put into the first area's own list once (`+0x4487D10`) |
+| `_CLEAR_GENERATED_SCENARIOS_IN_SCRIPT_AREA` | `flags` | `i1` | its low 10 bits are kept for the area; 0 of them takes the area out (`+0x1B0BF10`) |
+| `_CLEAR_GROUP_POI_INFO` | `groupKey:Hash64` | `any0` | 64 bits hashed and compared as the key of the table of groups (`+0x4487D00`) |
+|  | `info` | `any1` | 16 bytes copied into the group's entry (`+0x4487D00`) |
+| `_CLEAR_GROUP_POI_STATE` | `group` | `i0` | the key of the table of group states (`+0x4487CF0`) |
+|  | `state` | `any1` | goes with the group's entry (`+0x4487CF0`) |
+| `_CLEAR_HANDOFF_OBJECT_FOR_POINT` | `handoffIndex` | `i3` | compared with the handoff's own number at `+0xC`, beside its point (`+0x33EE5B0`) |
+|  | `handoffOption` | `b4` | handed to the search for the handoff (`+0x18EC060`) |
+| `_CLEAR_HANDOFF_PARKED_VEHICLE` | `handoffOption` | `b2` | handed to `+0x2B21D30` and the search for the vehicle (`+0x2B22760`) |
+|  | `outResult` | `any3` | one byte: 0 at the start, 1 from one of the ways out (`+0x4487A90`) |
+| `_COMPLETE_POI_VISIT` | `poi:Hash64` | `any0` | 64 bits hashed and compared as the key of the table of points; 0 does nothing (`+0x44879F0`) |
+| `_CONFIGURE_PREFETCH_FRUSTUM` | `frustum` | `any0` | what _ADD_PREFETCH_FRUSTUM returns, found among the frustums by it (`+0x1AB1580`) |
+|  | `frustumValue` | `i1` | written into the frustum (`+0x3C35F10`); the scripts pass 1, 3 and 4 |
+| `_CONSTRAIN_ENTITY_TO_ENTITY` | `constraint` | `any1` | the block that describes it (`+0x3C35CF0`) |
+| `_CREATE_ROAD_SPAWN_SEARCH` | `args` | `any0` | a script block (`+0x15A8D30`) |
+| `_DELETE_FOCUS_FRUSTUM` | `frustum` | `any0` | the frustum's handle, read and then emptied (`+0x3C35320`) |
+| `_DELETE_FOCUS_FRUSTUM_AFTER_TIME` | `frustum` | `ref0` | the frustum's handle, read and then emptied (`+0x3C35330`) |
+| `_DOES_ANY_VOLUME_CONTAIN_COORDS` | `volumeOption` | `b1` | handed to the search (`+0x5E8C260`) |
+|  | `volumeKind:Hash` | `hash2` | what the search is narrowed to; 0 takes volumeKind2 (`+0x5E8C260`) |
+|  | `volumeKind2` | `i3` | taken when volumeKind is 0, with the search's bit 14 set; 0 for any (`+0x5E8C260`) |
+| `_DOES_VOLUME_EXIST_IN_AREA` | `volumeKinds` | `any2` | a script array of 32-bit numbers (`+0x1A20F20`) |
+| `_DOES_VOLUME_WITH_ARGS_EXIST` | `volumeOption` | `b1` | handed to the search with the block (`+0x4AB6670`) |
+| `_FACTION_COMPOUND_METRIC_COMPLETED` | `faction:Hash` | `i0` | first value of the metric, as in _FACTION_COMPOUND_METRIC_EVENT (`+0x332E850`) |
+| `_FACTION_COMPOUND_METRIC_PROGRESS` | `faction:Hash` | `i0` | first value of the metric, as in _FACTION_COMPOUND_METRIC_EVENT (`+0x332E820`) |
+| `_FACTION_COMPOUND_METRIC_TARGET` | `faction:Hash` | `i0` | first value of the metric, as in _FACTION_COMPOUND_METRIC_EVENT (`+0x332E880`) |
+|  | `target` | `i2` | the metric's own number (`+0x332E880`) |
+| `_GET_ALL_ESTATES` | `estateFlags` | `i0` | its low 5 bits are compared with each estate's own; 0 for all (`+0x14D9D80`) |
+|  | `exact` | `b1` | TRUE wants the same bits, FALSE any of them (`+0x14D9D80`) |
+| `_GET_ALL_MATCHING_VOLUMES` | `args` | `any0` | the block _DOES_VOLUME_WITH_ARGS_EXIST takes (`+0x1D5B2D0`) |
+|  | `outVolumes` | `any1` | a script array, made anew (`+0x5B224C0`) |
+| `GET_CLOSEST_ROAD` | `outEnd` | `p6` | the position of the road's second node (`+0x4485E80`) |
+|  | `outStart` | `p7` | the position of its first node |
+|  | `outLink1A` | `p8` | the byte `+0x1A` of the link between the two nodes |
+|  | `outLink1B` | `p9` | the byte `+0x1B` of the link |
+|  | `outLinkC` | `p10` | the float at `+0xC` of the link |
+| `_GET_OWNED_ESTATE_HASHES_FOR_CHARACTER` | `estateFlags` | `i0` | as in _GET_ALL_ESTATES |
+|  | `characterHash:Hash` | `i1` | binary search by it in the sorted owners (`+0x2B21960`); the scripts pass VI_GET_PLAYER_CHARACTER_HASH's answer |
+|  | `exact` | `b2` | as in _GET_ALL_ESTATES |
+| `_GET_OWNED_ESTATE_LOTS_FOR_CHARACTER` | `estateFlags` | `i0` | as in _GET_ALL_ESTATES |
+|  | `characterHash:Hash` | `i1` | as in _GET_OWNED_ESTATE_HASHES_FOR_CHARACTER |
+|  | `exact` | `b2` | as in _GET_ALL_ESTATES |
+| `_GET_POINT_OF_ROUTE_IN_GPS_SLOT` | `pointIndex` | `ref1` | a 32-bit number read: 0 or more and below the route's points (`+0x2A778F0`) |
+|  | `outCoords` | `any2` | 16 bytes of the point (`+0x2A77910`) |
+| `GET_POSITION_BY_SIDE_OF_ROAD` | `side` | `p3` | 0 one side, 1 the other, anything else picks by itself (`+0x1A95C70`); the scripts pass 0, 1 and -1 |
+| `GET_PROP_FOR_SCENARIO_POINT` | `propKey` | `any1` | compared with each prop of the point (`+0x1DC3540`); what it is was not found |
+| `GET_RANDOM_VEHICLE_NODE` | `nodeOption` | `p5` | a node found before is used again when this is the same (`+0x1B6F800`) |
+| `_GET_RANDOM_WATER_NODE` | `nodeOption` | `b3` | as in GET_RANDOM_VEHICLE_NODE |
+|  | `outNode` | `outCoords` | the node's 32-bit id, not coordinates (`+0x20F3660`) |
+| `_GET_ROAD_NODE_SPEED_LIMIT` | `inMilesPerHour` | `b1` | TRUE multiplies the limit by 2.237, metres a second to miles an hour (`+0x4483670`) |
+| `_HAS_PED_ROBBERY_SITE_ROLE_FLAG` | `site:Hash` | `i1` | binary search by it in the sorted table of robbery sites (`+0x20F2EA0`), where _SET_FIXTURE_ROBBERY_INFO looks its own up |
+|  | `roleFlags` | `i2` | the bits asked for in the ped's role, as in _HAS_PED_ROBBERY_SITE_ROLE_FLAG_ANY_SITE |
+| `_HAS_PED_ROBBERY_SITE_ROLE_FLAG_ANY_SITE` | `roleFlags` | `i1` | any of these bits in `+0x18` of the ped's role is enough (`+0x2E00840`) |
+| `_IS_GAMEMODE_CONTENT_ACTIVE` | `gamemode` | `i0` | compared with the content's `+0x28`; 0 finds it by its content alone (`+0x1580B20`) |
+|  | `content` | `i1` | compared with the content's `+0x40` (`+0x1580B20`) |
+|  | `activeOption` | `b2` | FALSE takes another way to the answer (`+0x3C1E3A0`) |
+| `_IS_LOCATION_REVEALED_IN_FOW_AREA` | `area:Hash` | `hash1` | the key the fog of war's area is found by (`+0x1701E60`) |
+| `_IS_MEMBER_OF_ROBBERY_SITE` | `site:Hash` | `i1` | binary search by it in the sorted table of robbery sites (`+0x446C880`) |
+|  | `checkGroup184` | `b2` | TRUE also asks the object behind the site's `+0x184` about the ped (`+0x2DFE0C0`) |
+| `_IS_POINT_NEAR_ROAD` | `roadOption` | `b1` | handed to `+0x3FC0D0`; FALSE also sets bit 3 of the search's flags (`+0x4482C00`) |
+| `_IS_PREFETCH_FRUSTUM_VALID` | `frustum` | `any0` | as in _CONFIGURE_PREFETCH_FRUSTUM (`+0x1AB1580`) |
+| `_IS_ROAD_NODE_REGION_LOADED` | `coords:Vector3` | `f0, unused1` | x and y are read from the two halves of the first cell (`+0x445FF80`), each turned into the number of a road region (`+0x5E523F0`) |
+| `_LOAD_GAMEMODE_CONTENT` | `gamemode` | `i0` | as in _IS_GAMEMODE_CONTENT_ACTIVE (`+0x1580B20`) |
+|  | `content` | `i1` | as in _IS_GAMEMODE_CONTENT_ACTIVE |
+|  | `loadKey` | `i2` | kept with the two others as one entry; _UNLOAD_GAMEMODE_CONTENT finds the entry by all three; 0 does nothing (`+0x3C1E150`) |
+| `MAP_ENABLE_REGION_BLIP` | `region:Hash` | `hash0` | hashed and compared as the key of the table of regions (`+0x44F8520`) |
+| `_NAVMESH_SWAP_IS_LOADED_AT_COORDS` | `name:Hash64` | `any0` | compared with each swap's name (`+0x19F1620`), as _NAVMESH_ACTIVATE_SWAP's name |
+| `_PREFETCH_STREAMING_ASSETS` | `assets` | `any0` | a script array: count at 8, item size at `+0x10`, items from `+0x28` (`+0x4481F90`) |
+| `_REFRESH_PREFETCH_FRUSTUM` | `frustum` | `any0` | as in _CONFIGURE_PREFETCH_FRUSTUM (`+0x1AB1580`) |
+| `_REGISTER_MODELS_LOADED_CALLBACK` | `callback` | `any0` | kept as what is called when they are loaded (`+0x16F5CF0`) |
+|  | `models` | `any1` | a script array of 64-bit model keys, copied (`+0x16F5CF0`) |
+|  | `callbackValue18` | `i2` | kept at `+0x18` of the callback's entry |
+| `_RELEASE_LOCK_VOLUMES_FOR_INSTANCE` | `instance` | `i0` | compared with the instance each lock was asked for by (`+0x159FE20`) |
+|  | `releaseFlags` | `i1` | only bit 0 is tested (`+0x186A110`), where _RELEASE_LOCK_VOLUME's worker has it |
+| `_REMOVE_BLIP_AND_LINKED_HANDLE` | `linkedHandle` | `ref1` | the handle the calling script holds beside the blip, read and given back (`+0x44F1FF0`) |
+| `_REMOVE_PREFETCH_AREA` | `x` | `f0` | made into a position with the next (`+0x3C29680`) |
+|  | `y` | `f1` | the position's second part |
+|  | `radius` | `f2` | compared with each prefetch area beside the position (`+0x2FEB500`); the scripts pass 30 |
+| `_REQUEST_SCENARIO_TYPE_FOR_PED` | `requestValueC` | `i2` | a request with the same type, value and value is used again (`+0x33F4370`, `+0xC` of it) |
+|  | `requestValue8` | `i3` | `+0x8` of the same request |
+| `_RESET_VOLUME_RESTRICTION_FLAG` | `restrictionFlag` | `b3` | kept with the restriction (`+0x446BA00`) |
+| `_RESET_VOLUME_RESTRICTION_TYPE` | `restrictionFlag` | `b3` | kept with the restriction (`+0x446B950`) |
+| `_ROPE_BREAK` | `position` | `ref1` | a block that says where on the rope (`+0x4480E10`) |
+| `_ROPE_CREATE` | `args` | `any0` | a script block (`+0x44801F0`) |
+| `_ROPE_ENABLE_ENTITY_ROPE` | `ropeKey:Hash` | `i1` | hashed and compared as the key of the entity's ropes (`+0x2E7CC60`) |
+| `_ROPE_GET_ENTITY_ROPES` | `ropeKey:Hash` | `i1` | as in _ROPE_ENABLE_ENTITY_ROPE (`+0x2E7CC60`) |
+| `_ROPE_GET_ENTITY_ROPE_AT_INDEX` | `ropeKey:Hash` | `i2` | as in _ROPE_ENABLE_ENTITY_ROPE (`+0x2E7CC60`) |
+| `_ROPE_GET_WORLD_ROPES` | `ropeKey:Hash` | `i0` | the key of the world's ropes (`+0x2E7CC60`) |
+| `_ROPE_GET_WORLD_ROPE_AT_INDEX` | `index` | `i0` | the same place as in _ROPE_GET_ENTITY_ROPE_AT_INDEX (`+0x2E7CD60`) |
+|  | `ropeKey:Hash` | `i1` | as in _ROPE_ENABLE_ENTITY_ROPE (`+0x2E7CC60`) |
+| `_ROPE_RELEASE_FROM_END` | `end` | `i1` | 0 for one end; the scripts pass 1 (`+0x447F8F0`) |
+| `_ROPE_SET_LENGTH` | `length` | `any1` | a block that says how the length is given (`+0x447F6F0`) |
+|  | `end` | `i2` | 0 or 1: which end the rope is let out or taken in at (`+0x696050`) |
+| `_SETUP_STREAMING_FOCUS` | `focusValue` | `i1` | kept beside the focus's position (`+0x27601D0`); the scripts pass -1 |
+| `_SET_ENTITY_ROBBERY_INFO` | `info` | `ref1` | the block _GET_ENTITY_ROBBERY_INFO fills |
+| `_SET_FIXTURE_ROBBERY_INFO` | `site:Hash` | `hash0` | binary search by it in the sorted table of robbery sites (`+0x446B550`) |
+|  | `fixtureIndex` | `i1` | below the count of the site's fixtures, else nothing (`+0x55D640`) |
+|  | `info` | `ref2` | a script object, its class told apart by its hash (`+0x446B550`) |
+| `_SET_MINIMAP_FOW_SHOULD_UPDATE` | `area:Hash` | `p1` | the key of the fog of war's area; 0 for every one (`+0x44EDEB0`) |
+| `_SET_PAUSEMAP_COORDS_WITH_RADIUS` | `mapFlag485` | `b2` | kept at `+0x485` of the pause map (`+0x22C9D80`) |
+| `SET_PLAYER_SWITCH_ESTABLISHING_SHOT` | `shot:Hash` | `i0` | compared with the first number of each establishing shot in the game's table (`+0x265ACE0`) |
+| `_SET_VOLUME_OWNER_PED` | `ownerOption` | `b2` | TRUE runs one more step before (`+0x266D4B0`) |
+| `_SET_VOLUME_RESTRICTION_FLAG` | `restrictionFlag` | `b3` | kept with the restriction (`+0x446B150`) |
+| `_SET_VOLUME_RESTRICTION_TYPE` | `restrictionFlag` | `b3` | kept at `+0x3D` of the restriction (`+0x5E51850`) |
+| `_SIMULATED_ROUTE_GET_COORD_AND_DIRECTION` | `routePosition` | `f1` | handed with the route to the search for the point (`+0x447E450`) |
+| `_START_SCRIPTED_GPS_ROUTE` | `args` | `ref0` | a script block (`+0x3C22860`) |
+| `_START_SHORT_SWITCH` | `args` | `ref0` | a block: two entities at 0 and `+0x10`, one more number at `+0x20` (`+0x447D230`) |
+| `_STREAMING_PRESET_RENDER_CHARACTER` | `renderValue` | `i2` | its low byte goes with the preset and the entity (`+0x3C224B0`) |
+| `_SUB_VOLUME_SET_ENABLED` | `enabled` | `b1` | FALSE writes the reason, TRUE takes it away (`+0x447B570`) |
+|  | `disabledValue` | `b2` | 1 or 2 is written while it is off (`+0x447B570`) |
+| `_UNLOAD_GAMEMODE_CONTENT` | `gamemode` | `i0` | as in _IS_GAMEMODE_CONTENT_ACTIVE (`+0x1580B20`) |
+|  | `content` | `i1` | as in _IS_GAMEMODE_CONTENT_ACTIVE |
+|  | `loadKey` | `i2` | what _LOAD_GAMEMODE_CONTENT got; the entry is found by all three (`+0x3C1C340`) |
+| `UPDATE_NAVMESH_BLOCKING_OBJECT` | `size` | `vec2` | as in ADD_NAVMESH_BLOCKING_OBJECT (`+0x17872D0`) |
+|  | `heading` | `p7` | as in ADD_NAVMESH_BLOCKING_OBJECT |
+| `_UPDATE_SCRIPTED_STREAMING_FRUSTUM` | `updateFirst` | `b0` | TRUE gives the three vectors to `+0x3108CC0` |
+|  | `updateSecond` | `b1` | TRUE gives them to `+0x3B6C4F0` |
+|  | `coords` | `vec2` | the position the map's grid cell is taken from (`+0x3CDB250`, `+0x4DECE80`) |
+|  | `vectorB` | `vec3` | the second vector handed on |
+|  | `vectorC` | `vec4` | the third |
+|  | `frustumValue` | `f5` | -1 takes the running camera's own (`+0x4EE7630`); the scripts pass 50 |

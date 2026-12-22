@@ -122,7 +122,7 @@ const HELD: &[(&str, &str, Option<f64>, Option<f64>)] = &[
         Some(7.0),
     ),
     ("_RECORD_MESSAGE_HISTORY_ENTRY", "i1", Some(0.0), Some(49.0)),
-    ("_ROPE_SET_LENGTH", "i2", Some(0.0), Some(1.0)),
+    ("_ROPE_SET_LENGTH", "end", Some(0.0), Some(1.0)),
     ("_SET_POOL_TABLE_BALL_OBJECT", "ball", Some(0.0), Some(15.0)),
     ("_SET_POOL_BALL_POSITION", "ball", Some(0.0), Some(15.0)),
     (
@@ -385,8 +385,8 @@ const READ_THROUGH: &[(&str, &str)] = &[
     ("_CREATE_PED_WITH_FLAGS", "tags"),
     ("_SET_ATTENTION_TARGETS_FOR_PED", "targets"),
     ("_CREATE_SCRIPT_ARGUMENT_PACKET", "any0"),
-    ("_CLEAR_GROUP_POI_INFO", "any1"),
-    ("_CLEAR_GROUP_POI_STATE", "any1"),
+    ("_CLEAR_GROUP_POI_INFO", "info"),
+    ("_CLEAR_GROUP_POI_STATE", "state"),
     ("_TASK_VEHICLE_DOOR_INTERACT", "args"),
     ("_TASK_VEHICLE_ENTRY_INTERACT", "args"),
 ];
