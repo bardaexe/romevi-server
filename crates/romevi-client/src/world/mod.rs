@@ -52,7 +52,8 @@ pub(crate) use spawn::environment;
 /// the player's sit ([`sitting::tick`]), the server's money in the game's own
 /// ([`money::tick`]), watched while the player is landed in the world and alive, the player's
 /// phone model ([`phone::model::tick`]), then the game's own map parts ([`map_parts::tick`])
-/// and scenery ([`scenery::tick`]) resources show or hide, and a bake ([`occlusion_bake::tick`]).
+/// and scenery ([`scenery::tick`]) resources show or hide, the players resources fastened to
+/// something (`others::fastened::tick`), and a bake ([`occlusion_bake::tick`]).
 ///
 /// # Safety
 /// As [`spawn::tick`]: inside the framework's script scope, on the game's main thread.
@@ -82,6 +83,7 @@ pub(crate) unsafe fn tick(
     scenery::tick(&game, reading.map(|r| r.position));
     condition::tick(&game, reading, in_world);
     occlusion_bake::tick(&game);
+    others::fastened::tick(&game, view.me, reading, in_world);
 }
 
 /// The server's orders in `events`, read by each feature that takes some, in this order (the

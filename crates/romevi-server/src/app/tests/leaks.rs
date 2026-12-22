@@ -135,6 +135,11 @@ pub(crate) fn reveals(order: &Order) -> Reveal {
             .iter()
             .flat_map(|(carrier, carried)| [*carrier, *carried])
             .collect()),
+        Order::Fastened(fastened) => Ids(fastened
+            .all
+            .iter()
+            .flat_map(|fastening| [fastening.subject, fastening.target])
+            .collect()),
         Order::Sits(sits) => place(
             sits.players.iter().map(|(player, _)| *player).collect(),
             sits.players
@@ -180,7 +185,7 @@ pub(crate) fn reveals(order: &Order) -> Reveal {
 /// Orders that may name a hidden player and why (`docs/site/owners/visibility.md`, "What stays
 /// visible"): the ids of the players the viewer passes through (its own collisions; ids only),
 /// and the phone models resources gave players (an id and a model). The players' looks, weapon
-/// attachments, sits and carries and the vehicles' looks follow the view.
+/// attachments, sits, carries and fastenings and the vehicles' looks follow the view.
 fn kept(order: &Order) -> bool {
     matches!(order, Order::PassThrough(_) | Order::PhoneModels(_))
 }

@@ -131,6 +131,10 @@ src/world/others/carry.rs::ask: TASK_CARRIABLE/6
 src/world/others/carry.rs::hang_on: ATTACH_ENTITY_TO_ENTITY/11
 src/world/others/carry.rs::put_down: _REMOVE_TASK_CARRIABLE GET_ENTITY_ATTACHED_TO DETACH_ENTITY/3
 src/world/others/check.rs::check: GET_ENTITY_COORDS/2 IS_ENTITY_A_MISSION_ENTITY IS_ENTITY_VISIBLE IS_ENTITY_ON_SCREEN GET_ENTITY_ALPHA GET_ENTITY_HEALTH _GET_EQUIPPED_OUTFIT_FOR_PED
+src/world/others/fastened/game.rs::bone_index: GET_PED_BONE_INDEX/2 GET_ENTITY_BONE_INDEX_BY_NAME/2
+src/world/others/fastened/game.rs::attached: IS_ENTITY_ATTACHED_TO_ENTITY/2
+src/world/others/fastened/game.rs::attach: ATTACH_ENTITY_TO_ENTITY/11
+src/world/others/fastened/game.rs::detach: DETACH_ENTITY/3
 src/world/others/follow.rs::seat_driver: SET_ENTITY_AS_MISSION_ENTITY/3 SET_PED_INTO_VEHICLE/3 SET_ENTITY_VELOCITY/2
 src/world/others/follow.rs::ride_along: SET_PED_INTO_VEHICLE/3
 src/world/others/follow.rs::on_foot: CLEAR_PED_TASKS_IMMEDIATELY/3

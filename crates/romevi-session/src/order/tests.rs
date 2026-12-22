@@ -736,6 +736,7 @@ fn samples() -> Vec<(Order, Event)> {
                 }]})],
             ),
         ),
+        super::fastened_tests::sample(),
     ]
 }
 

@@ -267,8 +267,10 @@ pub mod state;
 /// ([`gameui::pause`]): the packets `ui.pause.*`, and what a game can do of it in `ui.support`.
 /// Protocol 35: the order `world` says how much fuel vehicles use
 /// ([`shared_world::Environment::fuel_use`]).
-/// Only a game and a server that are both 35 talk.
-pub const VERSION: &str = "35";
+/// Protocol 36: the order `fastened` ([`order::Fastened`]) tells a game which players resources
+/// attached to which player or shared entity, at which bone and offset, of those it shows.
+/// Only a game and a server that are both 36 talk.
+pub const VERSION: &str = "36";
 pub mod condition;
 pub mod datagram;
 pub mod dirt;

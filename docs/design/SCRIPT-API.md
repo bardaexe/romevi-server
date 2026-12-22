@@ -812,6 +812,11 @@ A player connected to the server. Server scripts only.
 | `player:IsInvincible()` | `boolean` | False once they left. **New.** |
 | `player:SetFrozen(on)` | `boolean, reason?` | Their game holds them in place, and the vehicle they drive. Kept like `SetInvincible`; the server does not police the motion. `gone`. **New (protocol 28).** |
 | `player:IsFrozen()` | `boolean` | False once they left. **New.** |
+| `player:AttachTo(target, options?)` | `boolean, reason?` | Fastens them to a `Player`, `Ped`, `Vehicle` or `Object` (or its id); every game shows it; replaces what they had. `options`: `bone` (a name or a 32-bit tag; nil the origin), `offset`, `rotation` (`Vector3`), `collision` (false). `gone`, `not-spawned`, `dead`, `bucket`, `too-far` (50 m), `invalid` (themselves, a ring). **New (protocol 31).** |
+| `player:Detach()` | `boolean` | Lets them go where they are; false when fastened to nothing. **New.** |
+| `player:GetAttachedTo()` | `Player\|Entity?, AttachOptions?` | What they are fastened to and how. **New.** |
+| `player:GetAttached()` | `Player[]` | The players fastened to this player. **New.** |
+| `Player.OnDetached(fn)` | `Handler` | `fn(player, target, reason)`: `detached`, `target-gone` (target nil), `target-died`, `bucket`, `spawned`, `moved`. Their own death keeps it; their leaving is `Player.OnLeft` alone. While fastened their game takes no seat (`attached`); `PutInVehicle` lets go first. Chains up to 8 deep. **New.** |
 
 A `Player` is also accepted wherever an entity of their game is wanted: as a native's ped or
 entity argument, as a ped's target, as an argument of an in-game function. There is no separate

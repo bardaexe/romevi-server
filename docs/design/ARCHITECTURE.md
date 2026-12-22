@@ -68,7 +68,8 @@ src/
     happening.rs      what happened to an entity, and how it is told
     roster.rs         players and the world side of a seat
     rules/            the World methods, one file a feature: seats, fights, blasts/,
-                      vehicles/, peds, objects, streets, buckets, happenings, sight
+                      vehicles/, peds, objects, streets, buckets, happenings, sight,
+                      fastenings
     sync.rs           a game's sync taken: motion, reports, what the view is made of
     motion.rs  routing.rs  features.rs  service.rs
     entities/  views/  fights/  blasts/  vehicles/  peds/  objects/  streets/  buckets/
@@ -83,6 +84,8 @@ src/
                       (`views/seeing.rs`), `views/grid.rs` finds the players near a viewer,
                       `views/scope.rs` cuts the looks to what each game shows, and
                       `rules/sight.rs` is its rules (boxes, marks, hit and blast cover)
+    fastenings/       players resources fastened to a player or an entity: the table, the
+                      cycle and depth checks, the orders (`rules/fastenings.rs` checks and ends)
   identity/           who may join and act: auth, tickets, tokens, launcher, moderation,
                       permissions, arrivals.rs (players connecting while resources hold
                       them: pure, the cap and the clock given)

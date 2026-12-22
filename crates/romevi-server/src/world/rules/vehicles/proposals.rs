@@ -101,6 +101,10 @@ impl<L> World<L> {
                 }
                 Ok(())
             }
+            // A fastened player's game takes no seat: a resource lets them go first.
+            Pending::Seat { player, .. } if self.fastened_to(*player).is_some() => {
+                Err(Refusal::Attached)
+            }
             Pending::Seat {
                 player,
                 entity,

@@ -1,24 +1,37 @@
 ---
-title: Moving to protocol 35
-description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34 and 35, and what stays the same.
+title: Moving to protocol 36
+description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35 and 36, and what stays the same.
 audience: developers
 order: 26
 section: Moving over
 ---
 
-# Moving to protocol 35
+# Moving to protocol 36
 
-This build of ROME VI speaks protocol 35. **Your manifests do not change, and your Lua changes
+This build of ROME VI speaks protocol 36. **Your manifests do not change, and your Lua changes
 only if it uses safe zones, a player's look, a vehicle's look or the `name_plates` or
 `character_wheel` game systems** (see [Safe zones are gone](#safe-zones-are-gone),
 [Looks are now skins](#looks-are-now-skins),
 [A vehicle's look is now its parts](#a-vehicles-look-is-now-its-parts) and
 [Names over heads are gone](#names-over-heads-are-gone)).
 
+## What protocol 36 changes
+
+Every game speaks protocol 36 now: players need a game build of protocol 36.
+
+### Attaching a player
+
+Attaching a player to a player, a ped, a vehicle or an object, held by the server. Nothing you
+have stops working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`player:AttachTo`](ref:method/Player:AttachTo), [`player:Detach`](ref:method/Player:Detach), [`player:GetAttachedTo`](ref:method/Player:GetAttachedTo), [`player:GetAttached`](ref:method/Player:GetAttached), [`Player.OnDetached`](ref:hook/Player.OnDetached) | New: every game shows the fastened player on the target, and the server lets them go when the target dies, leaves or changes bucket | A resource that ran `ATTACH_ENTITY_TO_ENTITY` in every game (an escort, a carry) calls `player:AttachTo` once instead ([Attaching a player](players.md#attaching-a-player)) |
+| Seats | A fastened player's game is refused a seat (`attached`) | Let them go before seating them, or use `player:PutInVehicle`, which does |
+
 ## What protocol 35 changes
 
-Every game speaks protocol 35 now: players need a game build of protocol 35. Nothing renamed;
-nothing you have stops working.
+Nothing renamed; nothing you have stops working.
 
 ### Entries and pages in the pause menu
 

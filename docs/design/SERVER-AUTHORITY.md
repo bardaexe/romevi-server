@@ -147,6 +147,17 @@ The game (`world/condition/`) applies `SET_ENTITY_INVINCIBLE` and `SET_PLAYER_IN
 `FREEZE_ENTITY_POSITION` on the ped and the vehicle it drives, every 250 ms and on a new ped.
 Frozen motion is not policed by the server (that is anti-cheat, section 9).
 
+**Fastened players** (protocol 31): `player:AttachTo` is a table by subject in the world
+(`world/fastenings/`, checked and ended in `rules/fastenings.rs`), told to each game
+(`fastened`, always the whole list) of the players and targets it shows (`views/scope.rs`), on a
+change and when one comes into its view. It is settled at each of the
+subject's syncs: a target gone, dead (a player or a ped) or in another bucket lets go, and
+`Player.OnDetached` hears why; a resource's spawn, move or seat lets go first. A fastened
+player's motion is not judged for speed (the target carries them), nor for two seconds after;
+their game's seat requests are refused (`attached`). Each game (`world/others/fastened/`) attaches the
+subject's ped or stand-in to the target's copy once both are there, every 250 ms, and a stand-in
+fastened there is not moved after its samples.
+
 ### 3.2 Fighting: hits, damage, death
 
 1. The shooter's game reports each shot (its ray: origin and direction, the weapon) and, when

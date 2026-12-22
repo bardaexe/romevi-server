@@ -572,6 +572,53 @@ Command.Register('countdown', function(player)
 end)
 '''
 
+[["ref:method/Player:AttachTo"]]
+title = "Escort a player: they walk half a metre in front of you"
+lua = '''
+Command.Register('escort', function(player, args)
+    local target = Player.Get(args[1])
+    if not player or not target then return end
+    local ok, why = target:AttachTo(player, { offset = Vector3(0.0, 0.5, 0.0) })
+    if not ok then print('Could not escort: ' .. why) end
+end, { params = { { name = 'id', type = 'integer' } }, restricted = true })
+'''
+
+[["ref:method/Player:Detach"]]
+title = "Let go of whoever you are escorting"
+lua = '''
+Command.Register('release', function(player)
+    if not player then return end
+    for _, escorted in ipairs(player:GetAttached()) do
+        escorted:Detach()
+    end
+end)
+'''
+
+[["ref:method/Player:GetAttachedTo"]]
+title = "Tell a player what they are fastened to"
+lua = '''
+Command.Register('fastened', function(player)
+    if not player then return end
+    local target, options = player:GetAttachedTo()
+    if not target then
+        print(player.Name .. ' is free')
+    elseif Player.Is(target) then
+        print(player.Name .. ' is fastened to ' .. target.Name .. ' at bone ' .. tostring(options.bone))
+    else
+        print(player.Name .. ' is fastened to entity ' .. target.Id)
+    end
+end)
+'''
+
+[["ref:method/Player:GetAttached"]]
+title = "Count the players someone carries"
+lua = '''
+Command.Register('carrying', function(player)
+    if not player then return end
+    print(player.Name .. ' carries ' .. #player:GetAttached() .. ' players')
+end)
+'''
+
 [["ref:method/Player:SetGameSystem"]]
 title = "No phone and no weapon wheel until the player spawns"
 lua = '''
@@ -658,6 +705,18 @@ Player.OnDied(function(player, death)
     Timer.After(5000, function()
         player:Spawn(Vector3(-990.0, -2700.0, 20.0), 90.0)
     end)
+end)
+'''
+
+[["ref:hook/Player.OnDetached"]]
+title = "Say why an escorted player was let go"
+lua = '''
+Player.OnDetached(function(player, target, reason)
+    if reason == 'target-died' then
+        print(player.Name .. ' is free: their escort is down')
+    elseif reason == 'target-gone' then
+        print(player.Name .. ' is free: their escort is gone')
+    end
 end)
 '''
 

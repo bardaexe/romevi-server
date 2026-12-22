@@ -532,3 +532,31 @@ fn texture_name(name: &str) -> bool {
 pub struct MapObjects {
     pub objects: Vec<crate::map_object::MapObject>,
 }
+
+/// One player fastened to a target (protocol 31): `subject` (a player's id; the shape lets an
+/// entity be one later) is attached to `target` (a player's id, or a shared entity's above
+/// `ENTITY_BASE`) at `bone` (the game's bone tag or name hash; 0 for the target's origin),
+/// `offset` metres and `rotation` degrees in that bone's space, colliding with nothing unless
+/// `collision`.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Fastening {
+    pub subject: u64,
+    pub target: u64,
+    #[serde(default)]
+    pub bone: u32,
+    #[serde(default)]
+    pub offset: [f32; 3],
+    #[serde(default)]
+    pub rotation: [f32; 3],
+    #[serde(default)]
+    pub collision: bool,
+}
+
+/// Who is fastened to what (protocol 31): always the whole list of what the game is told of, the
+/// subjects and targets it shows (its own player among them). A subject no longer listed is let
+/// go.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Fastened {
+    #[serde(default)]
+    pub all: Vec<Fastening>,
+}

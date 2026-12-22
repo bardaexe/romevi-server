@@ -330,6 +330,16 @@ pub(crate) fn orders() -> Vec<Order> {
                 volume: 130,
             }],
         }),
+        Order::Fastened(order::Fastened {
+            all: vec![order::Fastening {
+                subject: 2,
+                target: 3,
+                bone: 0x0000_5C01,
+                offset: [0.0, 0.5, 0.25],
+                rotation: [0.0, 0.0, 180.0],
+                collision: false,
+            }],
+        }),
     ]
 }
 

@@ -37,11 +37,13 @@
 //! there instead of following its player's place ([`sit`]).
 //!
 //! The player passes through the other players resources say ([`pass_through`]), and every
-//! carry the server keeps is shown with the game's own carry ([`carry`]).
+//! carry the server keeps is shown with the game's own carry ([`carry`]). A player a resource
+//! fastened to something is attached to it here ([`fastened`]).
 
 mod acts;
 pub(crate) mod carry;
 mod check;
+pub(crate) mod fastened;
 mod follow;
 mod guns;
 mod leave;
@@ -67,12 +69,13 @@ pub(crate) use leave::{holds, leave};
 pub(crate) use stand_in::kill;
 pub(crate) use tick::{Seen, tick};
 
-/// The server's orders about the other players: their looks, passing through them, carries and
-/// phones (their sits are read later in the frame's list, [`sit::orders`]).
+/// The server's orders about the other players: their looks, passing through them, carries,
+/// fastenings and phones (their sits are read later in the frame's list, [`sit::orders`]).
 pub(super) fn orders(received: &[romevi_session::Order]) {
     look::orders(received);
     pass_through::orders(received);
     carry::orders(received);
+    fastened::orders(received);
     phone::orders(received);
 }
 
@@ -81,5 +84,6 @@ pub(super) fn clear() {
     look::clear();
     pass_through::clear();
     carry::clear();
+    fastened::clear();
     phone::clear();
 }

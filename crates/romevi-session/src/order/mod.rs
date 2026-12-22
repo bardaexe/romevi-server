@@ -13,6 +13,8 @@
 //! What the server tells the resources' hooks is no order: those stay the server's own events.
 
 mod bodies;
+#[cfg(test)]
+mod fastened_tests;
 pub mod marks;
 mod names;
 #[cfg(test)]
@@ -26,11 +28,12 @@ pub use crate::radio::Station;
 pub use crate::voice_effect::VoiceEffects;
 pub use bodies::{
     ATTRIBUTES, Animation, Appearances, Armour, AttributeRanks, Become, BlastRefused, Carries,
-    Cause, Claim, Condition, Damage, Explosion, Fire, FlightRecord, GiveWeapon, InteriorSet,
-    LookPreview, Looks, MAX_ATTRIBUTE_RANK, MapObjects, MapPart, Money, PassThrough, PedLooks,
-    PhoneModels, Pickup, Projectile, Proposal, Refused, Relationships, SceneryHide, Seat,
-    SeatOrder, Sits, Spawn, SpawnHeld, SpawnTaken, Spawned, Spectate, StreetAnswer, Streets,
-    Teleport, TextureReplacement, TextureReplacements, VehicleLooks, WeaponAttachments,
+    Cause, Claim, Condition, Damage, Explosion, Fastened, Fastening, Fire, FlightRecord,
+    GiveWeapon, InteriorSet, LookPreview, Looks, MAX_ATTRIBUTE_RANK, MapObjects, MapPart, Money,
+    PassThrough, PedLooks, PhoneModels, Pickup, Projectile, Proposal, Refused, Relationships,
+    SceneryHide, Seat, SeatOrder, Sits, Spawn, SpawnHeld, SpawnTaken, Spawned, Spectate,
+    StreetAnswer, Streets, Teleport, TextureReplacement, TextureReplacements, VehicleLooks,
+    WeaponAttachments,
 };
 pub use bodies::{MAX_TEXTURE_NAME, MAX_TEXTURE_REPLACEMENTS};
 pub use marks::{BlipDrop, BlipMove, BlipPut, MarkerDrop, MarkerPut, MarksClear};
@@ -171,4 +174,7 @@ pub enum Order {
     /// Every voice effect resources defined (protocol 33, [`crate::voice_effect`]): when the push
     /// stream opens, and when one is defined, changed or removed.
     VoiceEffects(VoiceEffects),
+    /// Who is fastened to what, as resources attached them (protocol 31): to every game when it
+    /// changes, all of it when the push stream opens.
+    Fastened(Fastened),
 }
