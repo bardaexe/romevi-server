@@ -38,6 +38,18 @@ impl Endpoint {
     /// `connect_timeout`). With [`Trust::Loopback`] a non-loopback address is refused before any
     /// packet is sent.
     pub fn connect(&self, server: SocketAddr, trust: Trust) -> Result<Connection, Reason> {
+        let alpn = lock(&self.shared().state).config.alpn.clone();
+        self.connect_as(server, trust, &alpn)
+    }
+
+    /// [`Endpoint::connect`] offering another ALPN than the endpoint's own: a game server's
+    /// endpoint dials its relay's link (`romevi-relay/1`) from the socket its players use.
+    pub fn connect_as(
+        &self,
+        server: SocketAddr,
+        trust: Trust,
+        alpn: &[u8],
+    ) -> Result<Connection, Reason> {
         if trust == Trust::Loopback && !server.ip().to_canonical().is_loopback() {
             return Err(Reason::NotLoopback);
         }
@@ -47,13 +59,8 @@ impl Endpoint {
             if state.closing || state.stopped {
                 return Err(Reason::Stopped);
             }
-            let tls = client_tls(
-                trust,
-                &state.config.alpn,
-                state.config.keylog.as_deref(),
-                seen.clone(),
-            )
-            .map_err(|error| Reason::Transport(error.to_string()))?;
+            let tls = client_tls(trust, alpn, state.config.keylog.as_deref(), seen.clone())
+                .map_err(|error| Reason::Transport(error.to_string()))?;
             let crypto = QuicClientConfig::try_from(Arc::new(tls))
                 .map_err(|error| Reason::Transport(error.to_string()))?;
             let mut client = quinn_proto::ClientConfig::new(Arc::new(crypto));
@@ -82,6 +89,12 @@ impl Endpoint {
                 Err(reason)
             }
         }
+    }
+
+    /// Lets `address` (a relay's link) reach this endpoint's QUIC whatever [`crate::Direct`]
+    /// says. Set before dialling it.
+    pub fn direct_peer(&self, address: SocketAddr) {
+        lock(&self.shared().state).direct_peers.insert(address);
     }
 
     /// The next connection whose handshake finished (server), waiting for one.
