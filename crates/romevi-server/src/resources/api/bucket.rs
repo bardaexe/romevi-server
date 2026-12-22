@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! Routing buckets (`crate::world::buckets`) for scripts: the `Bucket` class
-//! (`romevi-script/src/api/bucket.lua`) builds on [`primitives`]. Bucket 0 is the default world
-//! and follows the server's time and weather; it cannot be deleted.
+//! (`romevi-script/src/api/bucket.lua`) builds on [`primitives`]. Bucket 0 is the default world:
+//! it cannot be deleted, and it follows the server's time and weather unless the owner lets
+//! resources set them (`resources_set_weather_time`).
 
 use std::sync::Weak;
 use std::time::Duration;
@@ -22,12 +23,17 @@ const SECONDS_PER_MINUTE: u32 = 60;
 
 /// The primitives of the `Bucket` class (`romevi-script/src/api/bucket.lua`): what it needs of
 /// the routing buckets, by number. The class checks its arguments; these trust them.
-pub(in crate::resources) fn primitives(lua: &Lua, world: &Weak<Hub>) -> mlua::Result<()> {
+pub(in crate::resources) fn primitives(
+    resource: &str,
+    lua: &Lua,
+    world: &Weak<Hub>,
+) -> mlua::Result<()> {
     let primitives = romevi_script::primitives(lua)?;
     listing(lua, &primitives, world)?;
-    sky(lua, &primitives, world)?;
+    weather(lua, &primitives, world)?;
+    clock(lua, &primitives, world)?;
     membership(lua, &primitives, world)?;
-    Ok(())
+    systems::primitives(resource, lua, &primitives, world)
 }
 
 /// The open buckets, and who and what is in one.
@@ -76,8 +82,17 @@ fn listing(lua: &Lua, primitives: &Table, world: &Weak<Hub>) -> mlua::Result<()>
     Ok(())
 }
 
-/// A bucket's weather and time.
-fn sky(lua: &Lua, primitives: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
+/// What a setter of a bucket's sky gives the class: true, or false and why the server refused
+/// (bucket 0 while it is the server's), which the class raises.
+fn done(result: Result<(), &'static str>) -> (bool, Option<&'static str>) {
+    match result {
+        Ok(()) => (true, None),
+        Err(why) => (false, Some(why)),
+    }
+}
+
+/// A bucket's weather.
+fn weather(lua: &Lua, primitives: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
     let hub = world.clone();
     primitives.set(
         "bucketWeather",
@@ -91,12 +106,17 @@ fn sky(lua: &Lua, primitives: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
                 let over = seconds
                     .filter(|seconds| seconds.is_finite() && *seconds >= 0.0)
                     .map(Duration::from_secs_f64);
-                server(&hub)?
-                    .set_bucket_weather(number, weather, over)
-                    .map_err(mlua::Error::runtime)
+                Ok(done(
+                    server(&hub)?.set_bucket_weather(number, weather, over),
+                ))
             },
         )?,
     )?;
+    Ok(())
+}
+
+/// A bucket's clock: its time, whether it stands still, and its speed.
+fn clock(lua: &Lua, primitives: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
     let hub = world.clone();
     primitives.set(
         "bucketTime",
@@ -112,21 +132,32 @@ fn sky(lua: &Lua, primitives: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
     primitives.set(
         "bucketSetTime",
         lua.create_function(move |_, (number, hour, minute): (u32, u32, u32)| {
-            server(&hub)?
-                .set_bucket_time(
-                    number,
-                    hour * SECONDS_PER_HOUR + minute * SECONDS_PER_MINUTE,
-                )
-                .map_err(mlua::Error::runtime)
+            let seconds = hour * SECONDS_PER_HOUR + minute * SECONDS_PER_MINUTE;
+            Ok(done(server(&hub)?.set_bucket_time(number, seconds)))
         })?,
+    )?;
+    let hub = world.clone();
+    primitives.set(
+        "bucketFrozen",
+        lua.create_function(move |_, number: u32| Ok(server(&hub)?.bucket_sky(number).frozen))?,
     )?;
     let hub = world.clone();
     primitives.set(
         "bucketFreeze",
         lua.create_function(move |_, (number, frozen): (u32, bool)| {
-            server(&hub)?
-                .freeze_bucket_time(number, frozen)
-                .map_err(mlua::Error::runtime)
+            Ok(done(server(&hub)?.freeze_bucket_time(number, frozen)))
+        })?,
+    )?;
+    let hub = world.clone();
+    primitives.set(
+        "bucketSpeed",
+        lua.create_function(move |_, number: u32| Ok(server(&hub)?.bucket_sky(number).speed))?,
+    )?;
+    let hub = world.clone();
+    primitives.set(
+        "bucketSetSpeed",
+        lua.create_function(move |_, (number, speed): (u32, f32)| {
+            Ok(done(server(&hub)?.set_bucket_speed(number, speed)))
         })?,
     )?;
     Ok(())
@@ -191,6 +222,8 @@ pub(in crate::resources) fn hooks(
         runtime.fire("Bucket.OnClosed", &event.args);
     }
 }
+
+mod systems;
 
 #[cfg(test)]
 mod calls_tests;

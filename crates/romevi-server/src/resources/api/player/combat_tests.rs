@@ -10,30 +10,28 @@ use romevi_session::resource::Event;
 use serde_json::{Value, json};
 
 #[test]
-fn players_are_hurt_killed_and_lose_their_armour_with_their_life() {
+fn players_are_hurt_and_killed() {
     let fixture = Fixture::new(
         r#"
         Player.OnDamaged(function(player, hit)
             seen('hurt', player.Id, hit.attacker and hit.attacker.Id, hit.weapon, hit.damage,
-                hit.health, hit.bone, hit.part, hit.cause)
+                hit.health, hit.bone, hit.part, hit.cause, hit.armourDamage, hit.armour)
         end)
         Player.OnDied(function(player, death)
             Thread.Wait(1)
             seen('died', player.Id, death.killer and death.killer.Id, death.weapon, death.bone,
-                death.part, player:GetArmour())
+                death.part)
         end)
-        Command.Register('armour', function() assert(Player.Get(2):SetArmour(50)) end)
         "#,
     );
     let mut host = fixture.host(None);
     host.players(vec![player(1), player(2), player(3)]);
     turn(&mut host);
-    run(&mut host, "armour");
     crate::resources::api::player::damage_asked(
         &mut host.runtime,
         2,
         json!({"attacker": 3, "weapon": 7, "damage": 50.0, "health": 150.0,
-                "bone": 31086, "part": "head"}),
+                "armourDamage": 20.0, "armour": 0.0, "bone": 31086, "part": "head"}),
     );
     crate::resources::api::player::damage_asked(
         &mut host.runtime,
@@ -64,6 +62,8 @@ fn players_are_hurt_killed_and_lose_their_armour_with_their_life() {
                 json!(31086),
                 json!("head"),
                 Value::Null,
+                json!(20.0),
+                json!(0.0),
             ],
             vec![
                 json!("hurt"),
@@ -75,6 +75,8 @@ fn players_are_hurt_killed_and_lose_their_armour_with_their_life() {
                 json!(0),
                 Value::Null,
                 json!("fire"),
+                json!(0),
+                json!(0),
             ],
             vec![
                 json!("died"),
@@ -83,7 +85,6 @@ fn players_are_hurt_killed_and_lose_their_armour_with_their_life() {
                 json!(7),
                 json!(31086),
                 json!("head"),
-                json!(0),
             ],
         ]
     );

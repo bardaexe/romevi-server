@@ -104,8 +104,8 @@ wait with `Thread.Wait`.
 
 **Files.** A script reads only its own resource's files, and only those the manifest lists in
 `files`, with [`Resource.LoadFile`](ref:function/Resource.LoadFile). It gives the text, or nil
-for any other path. There is no way to write a file: keep what must last in
-[Storage](storage.md).
+for any other path, and never changes them. A resource writes its own files apart from them,
+with [`Files`](ref:class/Files) ([Storage, files and the database](storage.md#files)).
 
 ```lua
 local text = Resource.LoadFile('data/items.json')
@@ -214,4 +214,4 @@ and `:`, and its value one line of up to 1024 characters. A variable whose name 
 
 - [Threads and timers](threads-and-timers.md): waiting, repeating and promises.
 - [Events](events.md) and [Commands](commands.md): what reaches your script.
-- [Storage](storage.md), [HTTP](http.md) and [Resources together](resources-together.md).
+- [Storage, files and the database](storage.md), [HTTP](http.md) and [Resources together](resources-together.md).

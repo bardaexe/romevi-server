@@ -9,9 +9,11 @@
 //! `look:`, so one log tells what happened. Other players' looks are `world::others`'.
 
 mod change;
+mod leftovers;
 mod orders;
 mod own;
 mod preview;
+mod vitals;
 
 #[cfg(test)]
 mod tests;
@@ -26,12 +28,13 @@ use romevi_game::outfit::Source;
 use crate::game::{Game, dress, every_style};
 use orders::Wanted;
 
-/// Once a frame, on the main thread: the player's own look, the preview person, the styles
-/// brought in and fitted, then the dresser's one step.
+/// Once a frame, on the main thread: the player's own look, the preview person, the people given
+/// up on (`leftovers`), the styles brought in and fitted, then the dresser's one step.
 pub(crate) fn tick(game: &Game, in_world: bool) {
     let now = Instant::now();
     own::tick(game, in_world, now);
     preview::tick(game, in_world, now);
+    leftovers::tick(game, now);
     every_style::step(game);
     dress::step(game);
 }

@@ -5,7 +5,7 @@
 //! logged.
 
 use super::{Host, MAX_PASSES, WorldAction};
-use crate::resources::api::player;
+use crate::resources::api::{entity, player};
 use romevi_script::Outbound;
 use romevi_session::{
     order::{Order, Teleport},
@@ -25,11 +25,13 @@ impl Host {
             let orders = player::orders(&self.book);
             let changes = self.money_changes();
             let data = player::data::changes(&self.book);
+            let entity_data = entity::data::changes(&self.entity_data);
             let phoned = self.phone_outgoing();
             if drained.is_empty()
                 && orders.is_empty()
                 && changes.is_empty()
                 && data.is_empty()
+                && entity_data.is_empty()
                 && !phoned
             {
                 break;
@@ -39,6 +41,9 @@ impl Host {
             }
             for change in &data {
                 player::data::changed(&mut self.runtime, change);
+            }
+            for change in &entity_data {
+                entity::data::changed(&mut self.runtime, change);
             }
             for (player, event) in orders {
                 self.enqueue(player, event);
@@ -158,6 +163,9 @@ impl Host {
             Outbound::Profile {
                 player, id, fields, ..
             } => self.profile(player, id, fields),
+            Outbound::Photo {
+                player, id, width, ..
+            } => self.photo(player, id, width),
         }
     }
 

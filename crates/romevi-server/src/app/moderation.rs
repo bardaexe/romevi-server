@@ -46,11 +46,16 @@ impl Hub {
         let Ok(mut pending) = self.removals.0.lock() else {
             bail!("disconnect notifications unavailable");
         };
-        pending.insert(connection, removal);
+        // A kick's reason is shown to the player; a ban's game shows the ban's own words.
+        let shown = match removal {
+            Removal::Kick => crate::identity::moderation::shown_reason(&reason),
+            Removal::Ban | Removal::Story => None,
+        };
+        pending.insert(connection, (removal, shown.clone()));
         drop(pending);
         lobby.remove(PlayerId::new(target));
         drop(lobby);
-        self.hang_up(connection, removal.close());
+        self.hang_up_saying(connection, removal.close(), shown.as_deref());
 
         let by = if administrator == 0 {
             String::from("the console")

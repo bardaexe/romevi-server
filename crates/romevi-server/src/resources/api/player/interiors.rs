@@ -17,11 +17,11 @@ use std::sync::Arc;
 pub(super) const MAX_INTERIOR_SETS: usize = 1024;
 
 /// A place rounded to whole centimetres, as a key.
-type Spot = [i32; 3];
+pub(super) type Spot = [i32; 3];
 /// Centimetres in a metre, for [`Spot`].
-const CENTIMETRES: f32 = 100.0;
+pub(super) const CENTIMETRES: f32 = 100.0;
 
-fn spot(at: [f32; 3]) -> Spot {
+pub(super) fn spot(at: [f32; 3]) -> Spot {
     at.map(|metres| (metres * CENTIMETRES).round() as i32)
 }
 

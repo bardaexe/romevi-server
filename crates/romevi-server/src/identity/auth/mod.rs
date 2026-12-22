@@ -28,7 +28,9 @@ use x25519_dalek::{PublicKey, StaticSecret};
 use crate::identity::ticket::Key;
 use crate::store::accounts::Store;
 
+pub mod names;
 pub mod portal;
+pub use names::Names;
 pub use portal::PortalKeys;
 
 /// What the sign-in key is derived for.
@@ -53,6 +55,8 @@ pub struct Auth {
     public: [u8; KEY_LEN],
     portal: PortalKeys,
     server_key: OnceLock<String>,
+    /// The names the accounts that signed in proved.
+    pub(crate) names: Names,
 }
 
 /// Why a sign-in was refused: the word after `ERROR`.
@@ -68,6 +72,7 @@ impl Auth {
             public,
             portal,
             server_key: OnceLock::new(),
+            names: Names::default(),
         })
     }
 
@@ -160,6 +165,9 @@ impl Auth {
             })?;
         if self.store.is_banned(profile.id).map_err(|_| "server")? {
             return Err("banned");
+        }
+        if let Some(proved) = account.proved.clone() {
+            self.names.keep(&account.id, proved);
         }
         let key = Key::stored_in(&self.store).map_err(|_| "server")?;
         let ticket = key.issue(profile.id, now.saturating_add(TICKET_LIFE.as_secs()));
@@ -270,6 +278,7 @@ mod tests {
             public: server,
             portal: testing::keys(),
             server_key: OnceLock::new(),
+            names: Names::default(),
         };
         let sealed = auth
             .cipher(theirs, INFO)

@@ -235,33 +235,28 @@ fn checked(
             json!({"x": x, "y": y, "z": z})
         }
         Kind::Text | Kind::ScriptString => text(native, index, value)?,
-        Kind::Pointer(declared) => pointer(native, index, parameter, declared, value)?,
+        Kind::Pointer(declared) => pointer(native, index, declared, value)?,
     })
 }
 
-/// A pointer argument: a struct, a GUID or a handle (put in the wire's form), `Native.Out`, nil,
-/// or a string where the native places no buffer.
+/// What a pointer parameter takes, said when something else is given.
+pub(super) const POINTER_TAKES: &str =
+    "a Native.Struct, Native.Out(kind) or nil, never a string or an address";
+
+/// A pointer argument: a struct, a GUID or a handle (put in the wire's form), `Native.Out` or
+/// nil. Never a string: no pointer parameter of the table is read as characters (the game's
+/// text parameters are `ScriptString`), so a string's bytes would only be read as the
+/// buffer's fields, and a field the game follows as an address would be made of characters.
 fn pointer(
     native: &Native,
     index: usize,
-    parameter: &Parameter,
     declared: Pointee,
     value: Value,
 ) -> Result<Value, String> {
     if let Some(normalized) = fill::normalize(native, index, &value)? {
         return Ok(normalized);
     }
-    if let Value::String(_) = &value
-        && parameter.layout.is_none()
-    {
-        return text(native, index, value);
-    }
-    let expected = if parameter.layout.is_some() {
-        "a Native.Struct, Native.Out(kind) or nil, never a string or an address"
-    } else {
-        "a string, a Native.Struct or Native.Out(kind), never an address"
-    };
-    out(&value, declared)?.ok_or_else(|| mistake(native, index, expected))?;
+    out(&value, declared)?.ok_or_else(|| mistake(native, index, POINTER_TAKES))?;
     fill::plain_allowed(native, index)?;
     Ok(value)
 }

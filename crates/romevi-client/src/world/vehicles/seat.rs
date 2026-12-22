@@ -15,6 +15,7 @@ use crate::game::local::Reading;
 use crate::game::native;
 use crate::game::{Game, entity as handle};
 
+use super::board;
 use super::body::state;
 use super::copies::{Vehicles, guid};
 use super::tick::vehicles_of;
@@ -72,6 +73,11 @@ pub(super) fn seat(
         .map(|(id, _)| *id);
     match shared {
         Some(id) => {
+            // The game's enter heading for another player's seat: a passenger seat instead.
+            if inside.is_none() && beside(game, vehicles, (reading, me), entities, (id, car, seat))
+            {
+                return;
+            }
             let asked_now = vehicles.asked.is_some_and(|(asked, at, when)| {
                 (asked, at) == (id, seat) && now.saturating_duration_since(when) < ASK_AGAIN
             });
@@ -89,6 +95,28 @@ pub(super) fn seat(
         }
         None => {}
     }
+}
+
+/// The local player getting into `seat` of shared vehicle `id` (copy `car`): true when it is
+/// another player's seat, and a passenger seat is asked for instead (`board::instead`).
+fn beside(
+    game: &Game,
+    vehicles: &mut Vehicles,
+    (reading, me): (&Reading, PlayerId),
+    entities: &[entity::Shared],
+    (id, car, seat): (EntityId, u128, i8),
+) -> bool {
+    vehicles_of(entities)
+        .find(|shared| shared.id == id)
+        .is_some_and(|shared| {
+            board::instead(
+                game,
+                vehicles,
+                (&reading.ped, me),
+                (shared, car, seat),
+                Instant::now(),
+            )
+        })
 }
 
 /// The player out of every vehicle: the server is told, once and after [`OUT_FOR`], if it still
