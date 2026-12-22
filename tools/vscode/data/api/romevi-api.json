@@ -43687,7 +43687,7 @@
             "type": "Entity"
           },
           {
-            "name": "excludeLeaving",
+            "name": "checkEntryState",
             "type": "BOOL"
           }
         ],
@@ -57129,7 +57129,7 @@
         "hash": "0x848A876352892F16",
         "params": [
           {
-            "name": "notify",
+            "name": "setGlobalByte",
             "type": "BOOL"
           }
         ],
@@ -121353,7 +121353,7 @@
             "type": "BOOL"
           },
           {
-            "name": "includeProtected",
+            "name": "includeFlagED",
             "type": "BOOL"
           },
           {
@@ -122142,11 +122142,11 @@
             "type": "float"
           },
           {
-            "name": "includeOnFoot",
+            "name": "includeKinds1To5",
             "type": "BOOL"
           },
           {
-            "name": "includeFlagged",
+            "name": "includeKinds6And7",
             "type": "BOOL"
           },
           {
@@ -122154,19 +122154,19 @@
             "type": "Ped*"
           },
           {
-            "name": "includeMission",
+            "name": "includeKindBit1",
             "type": "BOOL"
           },
           {
-            "name": "includeDead",
+            "name": "includeTask38",
             "type": "BOOL"
           },
           {
-            "name": "includeBusy",
+            "name": "includeScenarioUsers",
             "type": "BOOL"
           },
           {
-            "name": "pedType",
+            "name": "anyTask",
             "type": "BOOL"
           }
         ],
@@ -123378,7 +123378,7 @@
             "type": "Ped"
           },
           {
-            "name": "runNow",
+            "name": "commandOption",
             "type": "BOOL"
           },
           {
@@ -124686,7 +124686,7 @@
             "type": "Ped"
           },
           {
-            "name": "excludeRidePoints",
+            "name": "checkState928",
             "type": "BOOL"
           }
         ],
@@ -125468,7 +125468,7 @@
             "type": "Ped"
           },
           {
-            "name": "addToTargetList",
+            "name": "updateKnowledge",
             "type": "BOOL"
           }
         ],
@@ -125586,7 +125586,7 @@
             "type": "Ped"
           },
           {
-            "name": "playExit",
+            "name": "exitOption",
             "type": "BOOL"
           },
           {
@@ -129850,7 +129850,7 @@
             "type": "BOOL"
           },
           {
-            "name": "includeProtected",
+            "name": "includeFlagED",
             "type": "BOOL"
           },
           {
@@ -133116,7 +133116,7 @@
             "type": "Ped"
           },
           {
-            "name": "includeAttached",
+            "name": "lookAtCarried",
             "type": "BOOL"
           },
           {
@@ -134063,7 +134063,7 @@
             "type": "BOOL"
           },
           {
-            "name": "excludeCurrent",
+            "name": "beyondScenarioPoint",
             "type": "BOOL"
           }
         ],
@@ -135182,7 +135182,7 @@
             "type": "Ped"
           },
           {
-            "name": "includeFollowers",
+            "name": "includeFollowerLinks",
             "type": "BOOL"
           }
         ],
@@ -136962,7 +136962,7 @@
         "hash": "0x98CB030ADFD471EF",
         "params": [
           {
-            "name": "keepPending",
+            "name": "clearByte10",
             "type": "BOOL"
           }
         ],
@@ -137335,11 +137335,11 @@
             "type": "Ped"
           },
           {
-            "name": "removeItem",
+            "name": "clearFlag7C",
             "type": "BOOL"
           },
           {
-            "name": "resetHands",
+            "name": "itemOption",
             "type": "BOOL"
           }
         ],
@@ -162104,7 +162104,7 @@
             "type": "Entity"
           },
           {
-            "name": "keepEntities",
+            "name": "entityCleanup",
             "type": "BOOL"
           },
           {
@@ -176144,7 +176144,7 @@
             "type": "float"
           },
           {
-            "name": "immediate",
+            "name": "rateFlag10",
             "type": "BOOL"
           }
         ],
@@ -176780,7 +176780,7 @@
             "type": "Ped"
           },
           {
-            "name": "playSound",
+            "name": "alternateClip",
             "type": "BOOL"
           }
         ],
@@ -177452,7 +177452,7 @@
             "type": "Vehicle"
           },
           {
-            "name": "onlyFleeing",
+            "name": "onlyPlayers",
             "type": "BOOL"
           }
         ],
@@ -183011,7 +183011,7 @@
             "type": "Ped"
           },
           {
-            "name": "keepMovementMode",
+            "name": "resetCrouch",
             "type": "BOOL"
           },
           {
@@ -183019,11 +183019,11 @@
             "type": "BOOL"
           },
           {
-            "name": "clearSecondary",
+            "name": "clearPrimary",
             "type": "BOOL"
           },
           {
-            "name": "clearRemembered",
+            "name": "clearSecondary",
             "type": "BOOL"
           },
           {
@@ -183055,7 +183055,7 @@
             "type": "int"
           },
           {
-            "name": "urgent",
+            "name": "endOption",
             "type": "BOOL"
           }
         ],
@@ -183714,7 +183714,7 @@
             "type": "Ped"
           },
           {
-            "name": "immediate",
+            "name": "exitFlag0",
             "type": "BOOL"
           }
         ],
@@ -183738,7 +183738,7 @@
             "type": "Ped"
           },
           {
-            "name": "urgent",
+            "name": "exitReason1C",
             "type": "BOOL"
           },
           {
@@ -184402,7 +184402,7 @@
             "type": "Entity"
           },
           {
-            "name": "ignoreCarryState",
+            "name": "withoutFirstTest",
             "type": "BOOL"
           }
         ],
@@ -184761,7 +184761,7 @@
             "type": "Ped"
           },
           {
-            "name": "includeInactive",
+            "name": "anyState3164",
             "type": "BOOL"
           }
         ],
@@ -185873,7 +185873,7 @@
             "type": "Entity"
           },
           {
-            "name": "includeReserved",
+            "name": "includeUseCount",
             "type": "BOOL"
           }
         ],
@@ -186615,7 +186615,7 @@
             "type": "int"
           },
           {
-            "name": "immediate",
+            "name": "modeOption2",
             "type": "BOOL"
           }
         ],
@@ -187944,7 +187944,7 @@
             "type": "float"
           },
           {
-            "name": "skipApproach",
+            "name": "taskFlag1C0",
             "type": "BOOL"
           }
         ],
@@ -188120,7 +188120,7 @@
             "type": "Ped"
           },
           {
-            "name": "keepItem",
+            "name": "interactionFlag4",
             "type": "BOOL"
           },
           {
@@ -189457,7 +189457,7 @@
             "type": "int"
           },
           {
-            "name": "skipFirstApproach",
+            "name": "scheduleFlag430",
             "type": "BOOL"
           }
         ],
@@ -192551,7 +192551,7 @@
             "type": "Vehicle"
           },
           {
-            "name": "includeReserved",
+            "name": "excludeFlaggedSeats",
             "type": "BOOL"
           }
         ],
@@ -197987,7 +197987,7 @@
             "type": "BOOL"
           },
           {
-            "name": "atOnce",
+            "name": "doorFlag3",
             "type": "BOOL"
           }
         ],
@@ -200520,7 +200520,7 @@
             "type": "Entity"
           },
           {
-            "name": "attachAtOnce",
+            "name": "attachOption",
             "type": "BOOL"
           },
           {
@@ -200993,7 +200993,7 @@
             "type": "Vehicle"
           },
           {
-            "name": "stopEffect",
+            "name": "fullCleanup",
             "type": "BOOL"
           }
         ],
@@ -201721,7 +201721,7 @@
             "type": "Entity"
           },
           {
-            "name": "alertVehicle",
+            "name": "setDoorsLocked1",
             "type": "BOOL"
           }
         ],
@@ -202888,7 +202888,7 @@
             "type": "Vehicle"
           },
           {
-            "name": "inOtherUnit",
+            "name": "inMilesPerHour",
             "type": "BOOL"
           }
         ],
@@ -204075,7 +204075,7 @@
             "type": "Vehicle"
           },
           {
-            "name": "ignoreOccupants",
+            "name": "includeFlaggedSeats",
             "type": "BOOL"
           }
         ],
@@ -204587,11 +204587,11 @@
             "type": "Vehicle"
           },
           {
-            "name": "outFacingWrongWay",
+            "name": "outMoving",
             "type": "BOOL*"
           },
           {
-            "name": "outMovingWrongWay",
+            "name": "outBackwards",
             "type": "BOOL*"
           }
         ],

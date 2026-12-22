@@ -24,12 +24,12 @@ Read in the C a decompiler makes of the handlers and of what they call, each nam
 |  | `secondStrength` | `f1` | held to 0..1 |
 | `_BREACH_DOOR` | `breachType` | `i2` | 1 takes another way in than the rest (`+0x44F8090`) |
 | `CAN_START_ITEM_INTERACTION` | `args` | `ref1` | the block _START_ITEM_INTERACTION takes (`args` there), read up to 0x48 bytes |
-| `_CLEAR_PED_TASKS_ADVANCED` | `keepMovementMode` | `b1` | TRUE resets the crouch mode when it is not 3 (`+0x9C4A90`), only with b5 |
-|  | `clearSecondary` | `b3` | passed to `+0x5C79E80`, where FALSE keeps a running secondary task |
-|  | `clearRemembered` | `b4` | FALSE stops there; TRUE also empties what the ped's component remembers (`+0x44F74C0`) |
-|  | `resetMovement` | `b5` | needed for keepMovementMode to matter |
+| `_CLEAR_PED_TASKS_ADVANCED` | `resetCrouch` | `b1` | goes where CLEAR_PED_TASKS puts its resetCrouch (`+0x44F74C0`, `+0x9C4A90`); only with resetMovement |
+|  | `clearPrimary` | `b3` | the second argument of `+0x5C79E80`: CLEAR_PED_TASKS passes TRUE, CLEAR_PED_SECONDARY_TASK FALSE |
+|  | `clearSecondary` | `b4` | its third argument: both of those natives pass TRUE, and it is all CLEAR_PED_SECONDARY_TASK asks for |
+|  | `resetMovement` | `b5` | resets the ped's movement component (`+0x5419180`); needed for resetCrouch to matter |
 | `CLEAR_PED_TASKS_IMMEDIATELY` | `removeFromVehicle` | `p1` | worker `+0x1C97B40` calls `+0x5D0E900` only when set: it takes the ped out of the vehicle or off the mount it is on (component `+0x4DD7540`), and every occupant of its own seats |
-| `_CLEAR_SCRIPT_TASK` | `urgent` | `b2` | the first argument of the task's own can-it-end test (virtual `+0x30`), called at `+0x44F73B0` before the task is taken away |
+| `_CLEAR_SCRIPT_TASK` | `endOption` | `b2` | the first argument of the task's own can-it-end test (virtual `+0x30`, called at `+0x44F73B0`) |
 | `_CONFIGURE_CLOTHING_HEAT` | `heatValue` | `i0` | kept as the entry's `+4` (`+0x5806260`) |
 |  | `item:Hash` | `i1` | the entry's key, added when it is new (`+0x2637350`) |
 |  | `active` | `b2` | kept as the entry's `+8` |
@@ -91,8 +91,8 @@ Read in the C a decompiler makes of the handlers and of what they call, each nam
 | `_DISABLE_PED_ITEM_INTERACTION` | `disable` | `b1` | sets or clears bit 45 of the interaction's flags `+0x530` (`+0x308A8B0`) |
 | `DOES_SCRIPTED_COVER_POINT_EXIST_AT_COORDS` | `requireTagA` | `p2` | also asks for the vehicle's tag 0x9D9049B2 (`+0x4C0C2E0`) |
 |  | `requireTagB` | `p3` | also asks for the vehicle's tag 0x25C77B1E |
-| `_EASE_PED_OUT_OF_INTIMIDATED_TASK` | `immediate` | `b1` | sets bit 0 of the task's `+0x2F0` in place of bit 7 (`+0x44F6F20`) |
-| `_EASE_PED_OUT_OF_SCENARIO_TOWARDS_COORD` | `urgent` | `b1` | the exit request's reason is 0x1C in place of 0x27 (`+0x5E536B0`) |
+| `_EASE_PED_OUT_OF_INTIMIDATED_TASK` | `exitFlag0` | `b1` | TRUE sets bit 0 of the task's `+0x2F0`, FALSE bit 7 (`+0x44F6F20`) |
+| `_EASE_PED_OUT_OF_SCENARIO_TOWARDS_COORD` | `exitReason1C` | `b1` | the exit request's reason is 0x1C with TRUE, 0x27 with FALSE (`+0x5E536B0`) |
 | `_FACTION_COMPOUND_METRIC_EVENT` | `faction:Hash` | `i0` | first value of the metric event (`+0x332E600`), beside the compound |
 |  | `metricValue` | `i2` | third value of the metric event (`+0x18`) |
 | `_FACTION_COMPOUND_METRIC_UPDATE` | `faction:Hash` | `i0` | first value of the metric event, as in _FACTION_COMPOUND_METRIC_EVENT |
@@ -118,11 +118,11 @@ Read in the C a decompiler makes of the handlers and of what they call, each nam
 | `_GET_AVAILABLE_ITEM_INTERACTION` | `filterA` | `i1` | the first of the two filters of the search (`+0x44F63C0`) |
 |  | `filterB` | `i2` | the second, looked up at `+0x24AF920` |
 | `_GET_IS_CARRIABLE_BLOCKED_FOR_PED` | `carriable:Entity` | `entity2` | resolved as any entity (`+0x44F6110`) |
-|  | `ignoreCarryState` | `b2` | TRUE leaves out the test that it can be carried now (`+0x51D0D80`) |
+|  | `withoutFirstTest` | `b2` | TRUE leaves out the test `+0x51D0D80` of the carriable |
 | `_GET_ITEM_INTERACTION_ITEM_COUNT` | `current` | `b1` | as in GET_ITEM_INTERACTION_ITEM_ID (`+0x44F5E60`) |
 | `GET_ITEM_INTERACTION_ITEM_ID` | `current` | `b1` | TRUE: the interaction running now (`+0x4F3E9A0`); FALSE: only while two overlap, the second of them (`+0x558120`) |
 | `GET_ITEM_INTERACTION_PROMPT_PROGRESS` | `current` | `b1` | as in GET_ITEM_INTERACTION_ITEM_ID (`+0x44F5DC0`) |
-| `_GET_PED_RIDING_VEHICLE` | `includeInactive` | `b1` | FALSE also wants the byte `+0x3164` of the ped's riding state to be 1 (`+0x44F56F0`) |
+| `_GET_PED_RIDING_VEHICLE` | `anyState3164` | `b1` | FALSE also wants the byte `+0x3164` of the ped's riding state to be 1 (`+0x44F56F0`) |
 | `_GET_POSITION_ALONG_ROUTE` | `distance` | `f1` | added to the route's own position to find the point (`+0x55B0E10`) |
 | `_GET_SCENARIO_POINT_PED_IS_USING` | `secondSlot` | `p1` | picks the second of the ped's two scenario point slots (`+0x5130F70`) |
 | `_GIVE_PED_GETUP_OVERRIDE` | `animItem` | `i1` | the first entry of a weighted list with weight 1.0, as _CREATE_ANIM_ITEM_NODE's (`+0x1BA5CC0`) |
@@ -134,7 +134,7 @@ Read in the C a decompiler makes of the handlers and of what they call, each nam
 | `IS_PED_EXITING_SCENARIO` | `includeEarlyExit` | `p1` | `+0x20F3280`: TRUE also counts a scenario task told to leave early (`+0x6A0 & 0x13DCC`) and its state 15; without it only states 14 and 16 to 18 count |
 | `_IS_PED_RUNNING_ITEM_USE_TASK` | `onlyInteracting` | `b1` | TRUE also wants the item interaction to be in its state 11 (`+0x44F4010`) |
 | `IS_PED_RUNNING_TASK_ITEM_INTERACTION` | `started` | `b1` | TRUE also wants the interaction to be in its state 2 (`+0x20F44F0`) |
-| `_IS_SCENARIO_OCCUPIED` | `includeReserved` | `b1` | lets the point's own busy test (`+0x53B7C50`) count |
+| `_IS_SCENARIO_OCCUPIED` | `includeUseCount` | `b1` | TRUE also answers yes when the point's own number at `+0x1E` is not 0 (`+0x53B7C50`) |
 | `_IS_WORLD_ITEM_INTERACTED_BY_PED` | `ped:Ped` | `entity` | resolved as a ped, whose item interaction is looked at (`+0x44F3930`) |
 |  | `worldItem:Object` | `entity2` | resolved as any entity and tested to be an object (`+0x30` is 4) |
 | `_IS_WORLD_ITEM_USED_BY_PED` | `ped:Ped` | `entity` | resolved as a ped (`+0x44F3870`) |
@@ -165,8 +165,8 @@ Read in the C a decompiler makes of the handlers and of what they call, each nam
 |  | `excludedItems` | `ref16` | a script array: count at 8, item size at `+0x10`, items from `+0x28`; a zeroed buffer is an empty one |
 |  | `condition100` | `i17` | kept at `+0x100` |
 | `SET_ANIM_RATE` | `parameter:Hash` | `i1` | compared with the names of the emitter's parameters (`+0x4ED6360`) |
-|  | `immediate` | `b3` | sets the byte beside the parameter's new value (`+0x4ED6360`) |
-| `_SET_DESIRED_ITEM_INTERACTION_MODE` | `immediate` | `b2` | sets the request's option 2 beside the mode (`+0x580`, `+0x44EEFF0`) |
+|  | `rateFlag10` | `b3` | TRUE sets the byte at 16 of the parameter's entry, beside its value and time (`+0x4ED6360`) |
+| `_SET_DESIRED_ITEM_INTERACTION_MODE` | `modeOption2` | `b2` | sets the request's option 2 beside the mode (`+0x580`, `+0x44EEFF0`) |
 | `_SET_EFFECTS_PREVIEW_FOR_ITEMS` | `items` | `any0` | a script array of item hashes (`+0x44EEE80`) |
 | `SET_ENABLE_SPEED_RESTRAIN_FOR_WAYPOINT_RECORDING_LEADER` | `waypointRecording` | `i0` | looked up in the waypoint recordings (`+0x2AA6C00`); bit 5 of the recording's `+0x21B` is the toggle |
 | `_SET_ENTITY_LIST_MENU_HIGHLIGHT` | `menuEntry` | `i0` | posted as it is to the menu's queue (`+0x44EED10`) |
@@ -206,7 +206,7 @@ Read in the C a decompiler makes of the handlers and of what they call, each nam
 |  | `lootObject:Entity` | `entity2` | an object given beside the site's key (`+0x447B930`) |
 |  | `otherPed:Entity` | `entity3` | resolved as a ped and given to the task (`+0x3444220`) |
 |  | `animation:Hash` | `hash7` | kept at `+0x158` of the task when not 0 (`+0x3444450`) |
-|  | `skipApproach` | `b9` | kept at `+0x1C0` of the task (`+0x344A4D0`) |
+|  | `taskFlag1C0` | `b9` | kept at `+0x1C0` of the task; TRUE also sets `+0x1D8` (`+0x344A4D0`) |
 | `_STUFF_ROBBERY_ITEM_FROM_OBJECT` | `siteGroup` | `i2` | as in _STUFF_ROBBERY_ITEM_FOR_PED |
 |  | `itemIndex` | `i3` | as in _STUFF_ROBBERY_ITEM_FOR_PED |
 |  | `lootObject:Object` | `entity2` | resolved as an object (`+0x133BBD0`) |
@@ -214,11 +214,11 @@ Read in the C a decompiler makes of the handlers and of what they call, each nam
 | `TASK_ANIMAL_ALERTED` | `durationMs` | `p2` | times 0.001 into both ends of the task's random duration (`+0x6C8`, `+0x6CC`, drawn at `+0x1A90170`); the scripts pass -1 |
 | `TASK_ANIMAL_UNALERTED` | `taskFlag21C` | `p3` | kept at `+0x21C` of the task; nothing but the copy of the task that reads it was found |
 |  | `withoutModelSettings` | `p4` | `+0x381`: TRUE as when the animal has no settings of its own (`+0x19A6D20`) |
-| `TASK_BARK` | `playSound` | `b2` | TRUE takes another clip hash and is kept at `+0x144` (`+0x4A2E290`) |
+| `TASK_BARK` | `alternateClip` | `b2` | TRUE takes the clip 0x08322EB1, FALSE 0x2C823F84 (`+0x4A2E290`) |
 | `_TASK_BOARD_VEHICLE` | `seat:Hash` | `p3` | compared with the names of the vehicle's seats (`+0x1CA78D0`); 0 for any |
 |  | `moveBlendRatio` | `f4` | kept as the boarding request's walk speed (`+0x59BAB00`) |
 | `_TASK_CHECK_ITEM_INTERACTION_STATE` | `conditions` | `any1` | a block: least and most time in the state at 0 and 4, least and most progress at 8 and 12 (0 or less skips each), flag bits at 16 (`+0x44F7C20`) |
-| `_TASK_CLEAR_ITEM_INTERACTION` | `keepItem` | `b1` | FALSE sets bit 0 of the interaction's `+0x518`, TRUE bit 4 (`+0x44F7900`) |
+| `_TASK_CLEAR_ITEM_INTERACTION` | `interactionFlag4` | `b1` | TRUE sets bit 4 of the interaction's `+0x518`, FALSE bit 0 (`+0x44F7900`) |
 |  | `releaseEntity` | `b2` | runs the same release as _TAKE_ITEM_INTERACTION_ENTITY (`+0x308B920`) |
 |  | `fromFinishedInteraction` | `b3` | picks the interaction by `+0x114EB90` in place of the running one |
 | `_TASK_CLEAR_ITEM_INTERACTION_SECONDARY` | `keepItem` | `b1` | as in _TASK_CLEAR_ITEM_INTERACTION (`+0x44F79C0`) |
@@ -250,7 +250,7 @@ Read in the C a decompiler makes of the handlers and of what they call, each nam
 | `_TASK_ENTER_NEAREST_VEHICLE` | `pedAndVehicle` | `ref0` | two entities: the ped at 0, the vehicle at `+0x10`; empty for the nearest (`+0x4BFC2E0`) |
 | `_TASK_ENTITY_INTERACTION` | `args` | `ref1` | the block _TASK_VEHICLE_STORAGE_INTERACTION takes (`+0x44D60B0`) |
 | `TASK_EVASIVE_ANIM` | `flags` | `p2` | masked to 21 bits into the task's flags `+0x280` (bits 1, 2, 4, 8, 0x10, 0x20, 0x40, 0x100 tested) |
-| `TASK_EVERYONE_LEAVE_VEHICLE` | `onlyFleeing` | `b1` | TRUE skips every occupant for whom `+0x4E52850` is false |
+| `TASK_EVERYONE_LEAVE_VEHICLE` | `onlyPlayers` | `b1` | TRUE skips every occupant that is not a player, by IS_PED_A_PLAYER's own test (`+0x4E52850`) |
 | `_TASK_FACTION_PEDS_IN_AREA_WALK_AWAY` | `radius` | `f2` | squared and compared with distances (`+0x4BDE1D0`) |
 | `_TASK_FLEE_COORD_ADVANCED` | `fleeDistance` | `f4` | held to 10000; 0 or less for none (`+0x734`, `+0xD179E0`) |
 |  | `fleeTime` | `i5` | milliseconds (`+0x12C`, `+0x134`); below 1 becomes -1, no end (`+0xD170D0`) |
@@ -397,7 +397,7 @@ Read in the C a decompiler makes of the handlers and of what they call, each nam
 |  | `blendInRate` | `p8` | kept at `+0xAC8` of the scenario task |
 |  | `skipIntro` | `b9` | bit 40 of the scenario task's flags |
 |  | `wrapTask` | `p9` | TRUE gives the scenario task inside another task (`+0x44DC850`) |
-| `_TASK_USE_SCHEDULE` | `skipFirstApproach` | `b2` | kept at `+0x430` of the schedule task, used once and cleared (`+0xE00A80`, `+0xE00F80`) |
+| `_TASK_USE_SCHEDULE` | `scheduleFlag430` | `b2` | kept at `+0x430` of the schedule task; the first use sets the request's `+0x22` and clears it (`+0xE00A80`) |
 | `_TASK_VEHICLE_AUTOPILOT_MISSION_COORS_TARGET` | `navigationMode` | `i4` | 0 to 9 (`+0x3F0`), as in TASK_VEHICLE_DRIVE_TO_DESTINATION |
 |  | `stoppingRange` | `f5` | 0 or more, in the mission's distance field (`+0x44DBA00`) |
 | `_TASK_VEHICLE_AUTOPILOT_MISSION_PED_TARGET` | `navigationMode` | `i4` | 0 to 9, as in _TASK_VEHICLE_AUTOPILOT_MISSION_COORS_TARGET (`+0x44DBA00`) |
@@ -596,10 +596,10 @@ What each handler does with the cell, read in the code; nothing here was tried i
 | `_CAN_PERSCHAR_OWNERSHIP_BE_CLAIMED` | `priority` | `i1` | TRUE when nobody owns the character or this is below the owner's priority (`+0x2145D90`) |
 | `_CHANGE_PED_DEFERRED_VALUE` | `flag` | `b2` | kept beside the value (`+0x4BEED80`) |
 | `_CLEAR_ALL_PED_POPULATION` | `clearPeds` | `b0` | FALSE leaves out the first pass (`+0x2673540`) |
-|  | `includeProtected` | `b1` | FALSE keeps the peds with bit 0 of `+0xED` set |
+|  | `includeFlagED` | `b1` | FALSE keeps the peds with bit 0 of `+0xED` set |
 |  | `includeComponentPeds` | `b2` | FALSE looks at one more component before a ped goes (`+0x4DE6230`) |
 | `CLEAR_AREA_OF_PEDS` | `clearNow` | `b2` | FALSE leaves out the loop that removes the peds (`+0x5B84460`) |
-|  | `includeProtected` | `b3` | FALSE keeps the peds with bit 0 of `+0xED` set (`+0x5B84460`) |
+|  | `includeFlagED` | `b3` | FALSE keeps the peds with bit 0 of `+0xED` set (`+0x5B84460`) |
 |  | `unused6` | `b4` | handed over, not among the arguments the worker reads (`+0x5B84460`) |
 | `CLEAR_FLOATING_HELP` | `helpId:Hash` | `i0` | looked up in the table of floating helps (`+0x19BAD0`) |
 |  | `clearMode` | `i1` | given to the clearing call with the help (`+0x4BEEA00`) |
@@ -669,25 +669,25 @@ What each handler does with the cell, read in the code; nothing here was tried i
 | `FORCE_PED_AI_AND_ANIMATION_UPDATE` | `secondUpdate` | `p1` | picks another of the two updates (`+0x4BEC7B0`) |
 | `_FORCE_SET_PED_ARMOUR_ON_BODY_PART` | `onlyWhenEmpty` | `b3` | TRUE changes it only when the part has no armour (`+0x4BE2490`) |
 | `_GET_BEST_ROUTE_TO_COORD_EXISTS` | `routeValue` | `f2` | the last value of the route search (`+0x433B2C0`) |
-| `GET_CLOSEST_PED` | `includeOnFoot` | `p4` | first of the checks each ped goes through (`+0x4BEBA70`) |
-|  | `includeFlagged` | `p5` | FALSE leaves out peds whose `+0xE8` bits 19 to 21 are 3 (`+0x4BEBA70`) |
-|  | `includeMission` | `p7` | FALSE leaves out peds of the kind bit 1 of the entity kinds marks (`+0x4E238F0`) |
-|  | `includeDead` | `p8` | FALSE leaves out fatally injured peds (`+0x4E23920`, IS_PED_FATALLY_INJURED's test) |
-|  | `includeBusy` | `p9` | TRUE takes peds whatever task they run (`+0x4BEBA70`) |
+| `GET_CLOSEST_PED` | `includeKinds1To5` | `p4` | FALSE leaves out peds whose kind (`+0xE8`, bits 18 to 21) is 1 to 5 (`+0x4BEBA70`) |
+|  | `includeKinds6And7` | `p5` | FALSE leaves out peds whose kind there is 6 or 7 |
+|  | `includeKindBit1` | `p7` | FALSE leaves out the entities `+0x4E238F0` answers yes for: bit 1 of the entity's byte in a table |
+|  | `includeTask38` | `p8` | TRUE also takes a ped whose running task is the one its task manager keeps at `+0x38`; dead peds are always left out |
+|  | `includeScenarioUsers` | `p9` | FALSE leaves out peds using a scenario point (`+0x4FEB630`, IS_PED_USING_SCENARIO_HASH's function) and those of kind 3 or 4 |
 | `_GET_DEGREE_OF_PED_FOCUS_ON_ENTITY` | `focusOption` | `b3` | the worker's last argument (`+0x4AB2AB0`) |
 | `_GET_EXTENDED_PED_CUFFED_STATE` | `otherState` | `b1` | FALSE reads bit 3 of the ped's `+0x10` (`+0x4BEB610`) |
 | `GET_GROUP_SIZE` | `outHasLeader` | `p1` | 1 when the group has a leader, else 0 (`+0x4BEB500`) |
 | `_GET_OWNING_THREAD_OF_PERSCHAR` | `outThreadId` | `ref1` | the owning script's id, 0 for none (`+0x1310390`) |
 |  | `outPriority:int*` | `ref2` | the owner's priority as a number, -1 for none (`+0x1310390`) |
 | `GET_PED_ATTITUDE` | `otherGroup:Hash` | `i1` | hashed and looked up in the ped's table of attitudes (`+0x4BEA770`) |
-| `_GET_PED_HAS_ANY_CARRIED_ENTITY` | `includeAttached` | `b1` | TRUE also looks at what is attached to the ped (`+0x4BE9B30`) |
+| `_GET_PED_HAS_ANY_CARRIED_ENTITY` | `lookAtCarried` | `b1` | TRUE looks at up to six entities of the ped (`+0x522CFA0`); FALSE always answers FALSE (`+0x4BE9B30`) |
 | `_GET_PED_HAS_INTERACTED_WITH_PLAYER` | `entryIndex` | `i1` | below the count of entries, else nothing (`+0x53AAEA0`) |
 | `_GET_PED_KILLER` | `outWeapon` | `any1` | the weapon or cause beside the killer (`+0x37FFA10`) |
 | `_GET_POINT_FOR_PED_ITEM_INTERACTION` | `secondPoint` | `b2` | picks the second of the interaction's two points, 0x80 further on (`+0x308A050`) |
 | `_GET_PROSPECTIVE_ENTRY_VEHICLE` | `includeRidePoints` | `b0` | the first switch of the search (`+0x5282ED0`) |
-|  | `excludeCurrent` | `b1` | only matters with the first (`+0x4BE9110`) |
+|  | `beyondScenarioPoint` | `b1` | only with includeRidePoints: FALSE answers by the vehicle of the scenario point the ped uses alone (`+0x4BE9110`, `+0x5282ED0`) |
 | `_GET_TIME_SINCE_PED_LAST_NOTICED` | `secondTimer` | `b1` | picks the second of two times, 4 bytes further on (`+0x4BE8B60`) |
-| `GIVE_PED_HASH_COMMAND` | `runNow` | `b1` | TRUE also runs it at once (`+0x4BE8B40`) |
+| `GIVE_PED_HASH_COMMAND` | `commandOption` | `b1` | TRUE also runs `+0x2FE6860` and `+0xD30180` on the ped; the command is kept either way |
 |  | `command:Hash` | `i2` | kept at `+0x78` of the ped's component; 0 takes a default |
 | `GIVE_PED_PICKUP_OBJECT` | `pickupFlag4Off` | `b2` | FALSE sets bit 4 of the pickup's `+0x100` (`+0x4BE8AF0`) |
 | `_HAS_ENTITY_BEEN_DAMAGED_BY_ENTITY_RECENTLY` | `minDamage` | `f3` | 0 for any (`+0x4BE8A80`) |
@@ -705,8 +705,8 @@ What each handler does with the cell, read in the code; nothing here was tried i
 | `IS_PED_IN_GROUP` | `includeFollowers` | `b1` | TRUE also looks at the ped's follower links (`+0x4BE7780`, `+0x4F93220`) |
 | `_IS_PED_IN_POINT` | `perceptionOption` | `p5` | given to the shared can-perceive test (`+0xCAD6D0`) |
 | `IS_PED_IN_VEHICLE` | `includeExiting` | `b3` | as in IS_PED_IN_ANY_VEHICLE (`+0x14A1BE0`) |
-| `_IS_PED_LEADING_ANY_GROUP` | `includeFollowers` | `b1` | TRUE goes on when the ped has no group (`+0x4BE75B0`) |
-| `IS_PED_ON_VEHICLE` | `excludeRidePoints` | `p1` | TRUE looks at the ped's `+0x928` as well (`+0x4C069B0`) |
+| `_IS_PED_LEADING_ANY_GROUP` | `includeFollowerLinks` | `b1` | TRUE also answers by the ped's follower links when it leads no group (`+0x4BE75B0`) |
+| `IS_PED_ON_VEHICLE` | `checkState928` | `p1` | TRUE also compares the ped's position with the entry at `+0x928` of its state (`+0x4C069B0`) |
 | `IS_PED_PERFORMING_MELEE_ACTION` | `action` | `p2` | not 0: must be the running action's `+0x10` (`+0x4BE73C0`) |
 | `_IS_PED_RIDING_ON_ENTITY` | `checkRideState` | `b1` | TRUE also looks at what the found place is (`+0x21449E0`) |
 | `IS_PED_RUNNING_MOBILE_PHONE_TASK` | `includeState5` | `b1` | FALSE leaves out the task's state 5 (`+0x2144990`) |
@@ -735,8 +735,8 @@ What each handler does with the cell, read in the code; nothing here was tried i
 | `REGISTER_HATED_TARGETS_AROUND_PED` | `registerFlag` | `b2` | given to the shared search (`+0x3CDF980`) |
 | `REGISTER_HATED_TARGETS_IN_AREA` | `registerFlag` | `b3` | given to the shared search (`+0x3CDF980`) |
 | `_REGISTER_PEDS_IN_AREA_AS_TARGETS` | `allPeds` | `b4` | TRUE goes over every ped found, by the flags (`+0x3CDF570`) |
-| `REGISTER_TARGET` | `addToTargetList` | `p2` | TRUE also adds it to the ped's list of targets (`+0x1289CA0`) |
-| `_RELEASE_DEEPLINK` | `keepPending` | `b0` | TRUE only clears the link's ready byte (`+0x5B3CFB0`) |
+| `REGISTER_TARGET` | `updateKnowledge` | `p2` | TRUE also runs `+0x1289CA0` for the target, the function of _UPDATE_ENTITY_KNOWLEDGE_FOR_PED |
+| `_RELEASE_DEEPLINK` | `clearByte10` | `b0` | TRUE also clears the byte at 16 of the pending link (`+0x5B3CFB0`) |
 | `_RELEASE_PERSCHAR_OWNERSHIP` | `threadId` | `i1` | compared with the owner's id (`+0x1310340`) |
 |  | `priority` | `i2` | compared with the owner's priority |
 |  | `newThreadId` | `i3` | not 0: who gets it next (`+0x54BFED0`) |
@@ -747,9 +747,9 @@ What each handler does with the cell, read in the code; nothing here was tried i
 | `_REMOVE_FROM_PED_BLACKBOARD_KEY_LISTENERS` | `listener:Hash64` | `any1` | what _ADD_LISTENER_TO_PED_BLACKBOARD_KEY returns: hashed whole and compared as the key of the listener table (`+0x1BED9F0`) |
 | `_REMOVE_MEMBER_FROM_AI_GROUP` | `resetMember` | `b2` | TRUE also resets the member's group state (`+0x1A987A0`) |
 | `_REMOVE_MEMBER_FROM_AI_GROUPS` | `resetMember` | `b1` | as in _REMOVE_MEMBER_FROM_AI_GROUP |
-| `_REMOVE_PED_ACTIVE_ITEM` | `removeItem` | `b1` | TRUE takes the item away (`+0x4BE5870`) |
-|  | `resetHands` | `b2` | TRUE resets the ped's hands (`+0xD303A0`) |
-| `REMOVE_PED_FROM_MOUNT` | `playExit` | `p1` | TRUE only counts when the mount is not in the task it checks (`+0x4BE55B0`) |
+| `_REMOVE_PED_ACTIVE_ITEM` | `clearFlag7C` | `b1` | TRUE clears bits of the item component's `+0x7C` (`+0xD30130`) |
+|  | `itemOption` | `b2` | TRUE runs `+0xD303A0`, which RESURRECT_PED runs too |
+| `REMOVE_PED_FROM_MOUNT` | `exitOption` | `p1` | handed to `+0x2DB3FC0` and `+0x3855CE0`, where FALSE looks at two more components |
 |  | `exitFlag2` | `p2` | bit 2 of the exit's flags (`+0x2DB3FC0`) |
 | `_REPORT_EVENT_TO_PED` | `eventValueC8` | `hash4` | kept in the event at `+0xC8` when not 0 (`+0x3C29520`) |
 |  | `eventSubtype:Hash` | `i5` | `+0xC4`, compared with the event kind's list of hashes (`+0x1325D0`) |
@@ -833,11 +833,11 @@ What each handler does with the cell, read in the code; nothing here was tried i
 |  | `checkFlag3` | `b5` | third of them |
 |  | `warpNodeCount` | `i6` | not 0, else nothing; one byte kept at `+0x31` (`+0x4ABDCA0`) |
 | `_ADD_VEHICLE_TO_STORED_STATES` | `detailed` | `b1` | FALSE keeps less of the vehicle's state (`+0x4ABDC30`) |
-| `ARE_ANY_VEHICLE_SEATS_FREE` | `includeReserved` | `b1` | FALSE does not count seats somebody is on the way to (`+0x575ED60`) |
+| `ARE_ANY_VEHICLE_SEATS_FREE` | `excludeFlaggedSeats` | `b1` | TRUE does not count a seat with bit 3 of its `+0x31` set (`+0x575ED60`) |
 | `ATTACH_ENTITY_TO_CARGOBOB` | `cargobob:Vehicle` | `entity` | resolved as a vehicle (`+0x4ABD210`) |
 |  | `cargo` | `entity2` | resolved as any entity and tested for its kind |
 | `_ATTACH_ENTITY_TO_TOW_TRUCK` | `target` | `entity2` | resolved as any entity (`+0x4ABD150`) |
-|  | `attachAtOnce` | `b2` | picks another way of attaching |
+|  | `attachOption` | `b2` | TRUE calls the attach function `+0x388D450`; FALSE first looks for the tow and hook components and answers 1 to 4 when one is missing (`+0x4ABD150`) |
 |  | `hookIndex` | `i3` | below the count of hooks (`+0x388D5A0`) |
 |  | `attachPart` | `i4` | 0 finds the part itself (`+0x18927B0`) |
 | `ATTACH_VEHICLE_ON_TO_TRAILER` | `attachPoint` | `i2` | -1 takes the vehicle's own (`+0x1B2BCC0`) |
@@ -859,13 +859,13 @@ What each handler does with the cell, read in the code; nothing here was tried i
 | `_CLEAR_CARGO_FROM_VEHICLE` | `clearAttached` | `b1` | TRUE also goes over what is attached (`+0x4ABBA30`) |
 | `_CLEAR_NAMED_VEHICLE_CONTROL_INPUT` | `timing` | `i2` | 0 at once, 1 after a random time up to the last value, 2 after exactly it; more counts as 0 (`+0x6C4F0`, `+0x6D1B0`) |
 |  | `delayMs` | `i3` | the time timing 1 and 2 use |
-| `_CLEAR_VEHICLE_SMOULDERING` | `stopEffect` | `b1` | TRUE also stops the running effect (`+0x4ABB6A0`) |
+| `_CLEAR_VEHICLE_SMOULDERING` | `fullCleanup` | `b1` | TRUE also runs `+0xF190C0` and `+0xF96B70` on the vehicle, which STOP_ENTITY_FIRE reaches too |
 | `_CREATE_TRAIN_ASYNC` | `unused1:int` | `any1` | no function reads the cell |
 | `DELETE_MISSION_TRAIN` | `train:Entity*` | `train` | the train's 16 bytes, read and then emptied (`+0x4AB7140`), as DELETE_ENTITY's |
 | `DETACH_ENTITY_FROM_CARGOBOB` | `cargobob:Vehicle` | `entity` | resolved as a vehicle (`+0x4AB7050`) |
 |  | `cargo` | `entity2` | resolved as any entity |
 | `_FLAG_VEHICLE_FOR_DELETION` | `vehicle:Entity*` | `ref0` | the vehicle's 16 bytes, read and then emptied (`+0x4AB5E20`) |
-| `_FORCE_VEHICLE_THEFT_BY_PED` | `alertVehicle` | `b2` | TRUE also runs `+0xFC5030` on the vehicle (`+0x4AB5A20`) |
+| `_FORCE_VEHICLE_THEFT_BY_PED` | `setDoorsLocked1` | `b2` | TRUE also sets the doors' lock state 1, with SET_VEHICLE_DOORS_LOCKED's function (`+0xFC5030`) |
 | `_GET_ALL_STORED_VEHICLE_STATES` | `detailed` | `b1` | picks which of the states count (`+0x4AB5700`) |
 | `_GET_DEPENDENT_PARTS_FOR_VEHICLE_MOD_ITEM` | `item:Hash` | `i1` | binary search by hash in the sorted items; 0 does nothing (`+0x4C08A50`) |
 |  | `outSecondParts` | `ref2` | a script array that gets the second list |
@@ -891,7 +891,7 @@ What each handler does with the cell, read in the code; nothing here was tried i
 | `_GET_RESULT_OF_VEHICLE_QUERY_ASYNC` | `query` | `i1` | kept at `+0x4` of the request (`+0x582FD40`) |
 |  | `queryFlag0` | `b2` | bit 0 of the request's flags |
 |  | `queryFlag1` | `b3` | bit 1 of the request's flags |
-| `_GET_SEGMENT_SPEED_LIMIT_FOR_VEHICLE` | `inOtherUnit` | `b1` | TRUE converts the limit when there is one (`+0x4AACE10`) |
+| `_GET_SEGMENT_SPEED_LIMIT_FOR_VEHICLE` | `inMilesPerHour` | `b1` | TRUE multiplies the limit by 2.237, metres a second to miles an hour (`+0x127B340`) |
 | `_GET_VEHICLE_DOORWAY_POSITION` | `option` | `b1` | given to the vehicle's own position call (`+0x4AABEF0`) |
 | `_GET_VEHICLE_MAKE_TEXT_INFO_FROM_MODEL` | `outMakeText` | `ref1` | gets 8 bytes, the make's text ids (`+0x4AAB580`) |
 |  | `outModelText:int*` | `ref2` | one 32-bit number written (`+0x4AAB580`) |
@@ -903,14 +903,14 @@ What each handler does with the cell, read in the code; nothing here was tried i
 | `_GET_VEHICLE_PRESET_MAKE_ITEM` | `preset:Hash` | `i0` | binary search by hash in the sorted presets (`+0x4AAA790`) |
 | `_GET_VEHICLE_TOWING_VEHICLE` | `outVehicle:Entity*` | `outVehicle` | an entity's 16 bytes written (`+0x2A6520`) |
 | `GET_VEHICLE_TRAILER_VEHICLE` | `trailer:Entity*` | `trailer` | an entity's 16 bytes written (`+0x2A6520`) |
-| `_HAS_SEAT_FREE_IN_VEHICLE` | `ignoreOccupants` | `b1` | TRUE counts the seats another way than by who sits there (`+0x4AA9430`) |
+| `_HAS_SEAT_FREE_IN_VEHICLE` | `includeFlaggedSeats` | `b1` | FALSE does not count a seat with bit 7 of its `+0x34` set (`+0x13F8170`) |
 | `_IS_BOAT_GROUNDED` | `minSpeed` | `f1` | compared at the end; below 0 it counts as none (`+0x4AA8A30`) |
 |  | `depth` | `f2` | 0 or more, the distance given to the boat's own test |
 | `IS_HELI_PART_BROKEN` | `firstRotor` | `p1` | looks at the first rotor (`+0x3DDA50`) |
 |  | `secondRotor` | `p2` | looks at the second rotor (`+0x3DDA80`) |
 |  | `tailPart` | `p3` | looks at a part of the body found by its bone (`+0x3DDAB0`) |
-| `_IS_ROUTE_VEHICLE_GOING_WRONG_WAY` | `outFacingWrongWay` | `any1` | one of the two answers (`+0x4AA7DC0`) |
-|  | `outMovingWrongWay` | `any2` | the other |
+| `_IS_ROUTE_VEHICLE_GOING_WRONG_WAY` | `outMoving` | `any1` | TRUE when the answer is and the vehicle goes faster than 0.5 (`+0x4AA7DC0`) |
+|  | `outBackwards` | `any2` | TRUE when it faces against the route but goes backwards, by _IS_VEHICLE_GOING_BACKWARDS's test (`+0x4FE3840`); then the answer is FALSE |
 | `IS_VEHICLE_A_CONVERTIBLE` | `includeOtherRoofs` | `p1` | TRUE goes on with the vehicle's other roof settings (`+0x213BB30`) |
 | `IS_VEHICLE_DRIVEABLE` | `checkEngineState` | `p2` | TRUE with isOnFireCheck's answer also runs `+0x1095B20` |
 | `_IS_VEHICLE_IN_SIREN_STATE` | `secondState` | `b1` | asks for the state 0xE91D4563 in place of 0xF9C8D7FC (`+0x4AA7640`) |
@@ -987,7 +987,7 @@ What each handler does with the cell, read in the code; nothing here was tried i
 |  | `damageScale4` | `b4` | fourth of them |
 | `SET_VEHICLE_DOOR_LATCHED` | `latched` | `p2` | TRUE latches the door, FALSE lets it go (`+0x4A9DD60`) |
 |  | `doorFlag1` | `p3` | bit 1 of the door's flags `+0x58` |
-|  | `atOnce` | `p4` | TRUE does it without the door's movement (`+0x5D4FA0`) |
+|  | `doorFlag3` | `p4` | TRUE sets bit 3 of the door's `+0x5C` and runs `+0x5D4FA0`, which SET_VEHICLE_DOORS_SHUT reaches too |
 | `SET_VEHICLE_FORWARD_SPEED` | `withoutPhysicsJolt` | `b2` | FALSE lets the change count as a jolt above 3 and gives the brake no limit (`+0x1E38C0`) |
 | `SET_VEHICLE_LIGHT_MULTIPLIER` | `lightFlag1` | `b1` | bit 1 of the light component's `+0x63` (`+0x4A9CEF0`); a switch, no number |
 | `_SET_VEHICLE_MAXIMUM_AND_MINIMUM_GEAR` | `maxGear` | `i1` | -1 for the vehicle's own, held below its count (`+0x4A9CD60`) |
@@ -1153,14 +1153,14 @@ What each handler does with the cell, read in the code; nothing here was tried i
 | `_COLLECTABLE_CATEGORY_GET_COLLECTABLES` | `field` | `hash2` | given to the category's own list call (`+0x208DF20`) |
 | `_COLLECTABLE_INCREMENT_NUM_FOUND_WITH_FLAG` | `amount` | `i1` | given to the collectable's own count call (its virtual `+0x78`, `+0x3CE9D40`) |
 |  | `flag` | `b2` | given beside it to the same call |
-| `COLLECTABLE_INCREMENT_NUM_TURNED_IN` | `notify` | `b0` | TRUE marks the collectables as changed (`+0x33EB210`) |
+| `COLLECTABLE_INCREMENT_NUM_TURNED_IN` | `setGlobalByte` | `b0` | TRUE sets one global byte (`+0x875E549`) before the count |
 | `_CREATE_PROPERTY_LISTENER` | `property` | `any0` | the property's own object (`+0x976E30`) |
 | `_DECLARE_BLACKBOARD_KEY` | `name:Hash` | `i1` | the key's 32 bits at 0 of its entry (`+0x5B58A30`) |
 |  | `kind` | `i2` | one byte kept at 8 of the entry |
 |  | `unused3` | `i3` | handed over and not kept |
 |  | `entryValueC` | `i4` | one byte kept at `+0xC` of the entry |
 |  | `firstMode` | `b5` | the entry's mode is 2, or 1 with TRUE |
-| `_DELETE_PROP_SET` | `keepEntities` | `p1` | TRUE first goes over the set's own entities (`+0x99FDE0`) |
+| `_DELETE_PROP_SET` | `entityCleanup` | `p1` | TRUE first runs `+0xF96B70` on every entity of the set; STOP_ENTITY_FIRE and RESURRECT_PED reach it too |
 | `_DELETE_SCENARIO_POINT` | `scenarioPoint:Entity*` | `scenarioPoint` | the scenario point's 16 bytes, read (`+0x44872C0`) |
 | `DISABLE_AMBIENT_ROAD_POPULATION` | `roadOption` | `unk` | kept beside the calling script's id (`+0x451A520`) |
 | `_EMIT_FISHING_EVENT` | `itemName:Hash` | `i0` | the event writes it under the game's own field name ItemName (`+0x1CB3B90`) |
@@ -1217,7 +1217,7 @@ What each handler does with the cell, read in the code; nothing here was tried i
 |  | `extraCount` | `i1` | not 0: a second number of places wanted |
 | `_GET_TRANSPORT_ACCESS_FOR_SEAT` | `outSeatFlag15` | `any2` | bit 15 of the seat's flags (`+0x1FDAEF0`) |
 |  | `outSeatFlag16` | `any3` | bit 16 of the seat's flags |
-| `IS_PED_ENTERING_TRANSPORT` | `excludeLeaving` | `p2` | TRUE also looks at the state of the way in (`+0x21466D0`) |
+| `IS_PED_ENTERING_TRANSPORT` | `checkEntryState` | `p2` | TRUE answers FALSE unless one of the states at `+0x4E0` and `+0x4E4` passes `+0x4E2E850` |
 | `_MARK_TEXTURE_DICTS_AS_NO_LONGER_NEEDED` | `textureDict:Hash64` | `textureDict` | hashed whole and compared as the key of a table (`+0x44F3010`) |
 | `REMOVE_ALL_SHOCKING_EVENTS` | `onlyOneKind` | `p0` | TRUE keeps the events for which `+0x4FC30B0` is false (`+0x26B8670`) |
 | `REMOVE_ALL_SHOCKING_EVENTS_OF_TYPE` | `onlyOneKind` | `p1` | as in REMOVE_ALL_SHOCKING_EVENTS (`+0x3C29FF0`) |
@@ -1366,3 +1366,11 @@ Parameters whose name only said where a value is kept (`Was`), named by the func
 | `_UPDATE_TASK_LEAD_AND_CONVERSE_SPEEDS` | `maxDistance` | `leadSetting0` | up to this far apart the two still count as together (`+0x4B74170`, `+0x4B73100`); below 0 takes the mode's own |
 |  | `angleDistance` | `leadSetting1` | below this distance a direction within `angle` counts as together too (`+0x4B74170`); below 0 takes the mode's own |
 |  | `moveBlendRatio` | `leadSetting4` | how fast the leader goes; 2 and more as running (`+0x4B73200`); the scripts pass 0.7 to 3 |
+
+## Names taken back or corrected
+
+Every name that rested on a called function was read again: what that function does, and which other natives call it. The corrected rows stand in their sections above; this one had its name from before.
+
+| Native | Parameter | Was | Evidence |
+|---|---|---|---|
+| `GET_CLOSEST_PED` | `anyTask` | `pedType` | TRUE takes a ped whatever task it runs, FALSE one with its default task (`+0x4BEBA70`) |
