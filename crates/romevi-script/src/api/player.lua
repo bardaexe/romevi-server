@@ -427,6 +427,12 @@ local function attachmentHashes(where, index, list)
     return hashes
 end
 
+-- Tell the referee that the server gave the player a weapon, or gives it no longer
+-- (`weapons_from_game`). Without the server (the runtime's own tests) there is none to tell.
+local function given(id, weapon, on)
+    if P.fightRule then P.fightRule({ rule = 'given', player = id, weapon = weapon, on = on }) end
+end
+
 Player:Method('GiveWeapon', function(self, weapon, options)
     -- A weapon a resource defined (weapon.lua): the game holds its base weapon.
     local defined = api.DefinedWeapon and api.DefinedWeapon(weapon)
@@ -443,6 +449,7 @@ Player:Method('GiveWeapon', function(self, weapon, options)
     if found.dead then return false, 'dead' end
     local problem = P.setPlayerWeapon(id, weapon, attachments)
     if problem then api.Fail('player:GiveWeapon: argument 2 (options.attachments): %s', problem) end
+    given(id, weapon, true)
     if api.HoldWeapon then api.HoldWeapon(id, defined) end
     return true
 end)
@@ -450,7 +457,9 @@ end)
 Player:Method('RemoveWeapon', function(self)
     local id, found = now(self)
     if not found then return false end
+    local weapon = kit(id)
     P.setPlayerWeapon(id, nil, {})
+    if weapon then given(id, weapon, false) end
     if api.HoldWeapon then api.HoldWeapon(id, nil) end
     return true
 end)

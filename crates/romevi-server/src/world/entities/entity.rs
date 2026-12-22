@@ -84,6 +84,8 @@ pub(crate) enum Refusal {
     Destroyed = 16,
     /// The player is fastened to something (`player:AttachTo`): their game takes no seat.
     Attached = 17,
+    /// A model the server does not know (`known_models`).
+    Model = 18,
 }
 
 /// Why an entity left the world.
@@ -182,6 +184,8 @@ pub(crate) struct Entity {
     pub dirt_decided: Option<Instant>,
     /// The games that lost it lately, and when (`Registry::lost`).
     pub(super) lost: Vec<(PlayerId, Instant)>,
+    /// How it was reported lately (`bounds`).
+    pub(super) track: super::bounds::Track,
 }
 
 impl Entity {
@@ -307,6 +311,7 @@ impl Entity {
         self.generation = self.generation.wrapping_add(1).max(1);
         self.take = Take::ALL;
         self.reported = None;
+        self.track.restart();
         Some(Happening::Simulator {
             entity: self.id,
             from,

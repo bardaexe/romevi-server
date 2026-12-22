@@ -85,6 +85,19 @@ Nui:Function('SetCallbackLimit', function(name, count, ms)
     P.nuiLimit(callbackName(name, where), count, ms)
 end)
 
+-- The most a page's packet carries (romevi_session's MAX_PACKET), in bytes.
+local MAX_SIZE = 262144
+
+Nui:Function('SetCallbackSize', function(name, bytes)
+    local where = 'Nui.SetCallbackSize'
+    api.Arg(where, 1, name, 'string', 'name')
+    bytes = api.Arg(where, 2, bytes, 'integer?', 'bytes')
+    if bytes ~= nil and (bytes < 1 or bytes > MAX_SIZE) then
+        api.Fail('%s: argument 2 (bytes) must be 1 to %d, not %d', where, MAX_SIZE, bytes)
+    end
+    P.nuiSize(callbackName(name, where), bytes)
+end)
+
 -- Rust fires 'Nui.OnCallback <name>' with (resource, player id, data, reply) for the resource
 -- whose page called; `reply(ok, json)` answers the page once.
 Nui:Hook('OnCallback', {

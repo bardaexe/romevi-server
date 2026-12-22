@@ -520,10 +520,6 @@ Settings {
             "0",
         ),
         (
-            "money_from_game",
-            "on",
-        ),
-        (
             "money_enabled",
             "on",
         ),

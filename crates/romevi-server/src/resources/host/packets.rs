@@ -4,9 +4,10 @@
 //! Packets: what a player's game pushes to the resources, and what the resources send a game.
 
 use super::Host;
+use crate::world::budgets::for_resources;
 use crate::world::gameui::pause::{Pause, Reported};
 use romevi_session::{
-    Error,
+    Error, PlayerId,
     packet::{self, ToClient, ToServer},
 };
 use std::collections::VecDeque;
@@ -64,9 +65,21 @@ impl Host {
             return Err(Error::BadFrame);
         }
         for line in packet::lines(bytes) {
-            self.take(source, ToServer::decode(line)?)?;
+            let packet = ToServer::decode(line)?;
+            if for_resources(&packet) && !self.within_budget(source, &packet) {
+                continue;
+            }
+            self.take(source, packet)?;
         }
         Ok(())
+    }
+
+    /// Whether the server takes one more packet of this kind from `source`'s game.
+    fn within_budget(&self, source: u64, packet: &ToServer) -> bool {
+        self.world
+            .as_ref()
+            .and_then(std::sync::Weak::upgrade)
+            .is_none_or(|server| server.within_budget(PlayerId::new(source), packet))
     }
 
     /// One packet from `source`'s game.

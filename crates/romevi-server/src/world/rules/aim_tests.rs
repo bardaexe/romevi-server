@@ -68,7 +68,7 @@ fn every_shot_of_the_player_s_own_is_heard_before_it_is_judged() {
             &member(1),
             claim(None, None),
             moment(now),
-            (200, &Default::default()),
+            (200, &Default::default(), Default::default()),
         )
         .unwrap();
     assert_eq!(names(&missed.resources), ["romevi:playerShot"]);
@@ -86,7 +86,7 @@ fn every_shot_of_the_player_s_own_is_heard_before_it_is_judged() {
             &member(1),
             claim(Some(hit), None),
             moment(now),
-            (200, &Default::default()),
+            (200, &Default::default(), Default::default()),
         )
         .unwrap();
     let heard = &struck.resources[0];
@@ -106,7 +106,7 @@ fn every_shot_of_the_player_s_own_is_heard_before_it_is_judged() {
         &member(1),
         claim(None, Some(ped.get())),
         moment(now),
-        (200, &Default::default()),
+        (200, &Default::default(), Default::default()),
     );
     assert!(
         !by_ped
@@ -123,7 +123,7 @@ fn every_shot_of_the_player_s_own_is_heard_before_it_is_judged() {
                 &member(1),
                 claim(None, None),
                 moment(now),
-                (200, &Default::default())
+                (200, &Default::default(), Default::default())
             ),
             Err(Error::Rate)
         );
@@ -207,7 +207,7 @@ fn an_aim_is_let_go_when_they_stop_aiming_die_or_the_target_goes() {
 fn a_ray_of_no_numbers_and_a_spectator_s_shot_are_not_heard() {
     let now = Instant::now();
     let mut world = world(&[(1, [0.0; 3])], now);
-    let sight = (200, &Default::default());
+    let sight = (200, &Default::default(), Default::default());
     let mut bad = claim(None, None);
     bad.origin[0] = f32::NAN;
     let decisions = world.shot(&member(1), bad, moment(now), sight).unwrap();

@@ -11,11 +11,15 @@ use romevi_session::packet::Hit;
 use romevi_session::{Error, PlayerId};
 
 use crate::world::decisions::Decisions;
-use crate::world::fights::{self, Claim, Death, Fighter, Refusal, Shot, died};
+use crate::world::fights::{self, Claim, Death, Fighter, Refusal, Shot, ShotRules, died};
 use crate::world::roster::{Requester, Sight};
+use crate::world::rules::shots::Fired;
 use crate::world::rules::sight::{judged_at, place_then};
 use crate::world::sight::{Settings, Subject, loud};
 use crate::world::{Moment, World};
+
+/// A shot's line is kept when it left this near who fired it (they may be in a fast vehicle).
+const RAY_ORIGIN: f32 = 25.0;
 
 impl<L: Sight> World<L> {
     /// Who is told about player `target`: its own game, `other`'s, and every game that has it
@@ -34,15 +38,15 @@ impl<L: Sight> World<L> {
     }
 
     /// A shot from `member`'s game (`fight.shot`): its player's, or (`claim.shooter`) a shared
-    /// ped's that game simulates, judged with the hit-rewind `window` (ms) and then the cover
-    /// checks of `sight` (`World::cover`). The target is a player, or a shared ped by its entity
-    /// id (`crate::world::peds`).
+    /// ped's that game simulates, judged with the hit-rewind `window` (ms), then the cover checks
+    /// of `sight` (`World::cover`) and the owner's `rules` of shots. The target is a player, or
+    /// a shared ped by its entity id (`crate::world::peds`).
     pub(crate) fn shot(
         &mut self,
         member: &Requester,
         claim: Claim,
         moment: Moment,
-        (window, sight): (u32, &Settings),
+        (window, sight, rules): (u32, &Settings, ShotRules),
     ) -> Result<Decisions, Error> {
         let mut decisions = Decisions::default();
         let shooter = match claim.shooter {
@@ -50,13 +54,7 @@ impl<L: Sight> World<L> {
             Some(id) => Some(EntityId::new(u64::from(id)).ok_or(Error::BadFrame)?),
         };
         self.rate_shot(member, shooter, moment.now)?;
-        // Heard whether it hits or not, before it is judged.
-        let fired = shooter.map_or(Subject::Player(member.id), Subject::Entity);
-        let range = self
-            .fight_rules
-            .loudness(claim.weapon)
-            .unwrap_or(loud::SHOT_RANGE);
-        self.sight.shots.fired(fired, range, moment.now);
+        let fired = self.note_shot(member.id, shooter, &claim, moment.now);
         // Every shot of the player's own is heard by `Player.OnShot`, before it is judged; not one
         // of a spectator, or of a player out of the world.
         if shooter.is_none()
@@ -85,8 +83,13 @@ impl<L: Sight> World<L> {
                 Ok((points, place_then(&on, judged_at(&shot, moment, window))))
             });
         let verdict = judged.and_then(|(points, then)| {
-            self.cover(member.id, &shot, then, (moment, window, sight))
-                .map(|()| points)
+            let fits = (moment, window);
+            self.cover(member.id, &shot, then, (moment, window, sight))?;
+            // What a hit of the player's own has to fit besides.
+            if let Some(fired) = fired {
+                self.shot_fits(&mut decisions, (member.id, fired), &shot, fits, rules)?;
+            }
+            Ok(points)
         });
         self.take_verdict(
             member.id,
@@ -194,6 +197,25 @@ impl<L: Sight> World<L> {
         decisions
     }
 
+    /// Take note of a shot before it is judged, hit or miss: its line, who hears it, and what
+    /// was looked at of a player's own.
+    fn note_shot(
+        &mut self,
+        player: PlayerId,
+        shooter: Option<EntityId>,
+        claim: &Claim,
+        now: Instant,
+    ) -> Option<Fired> {
+        self.keep_ray(player, shooter, claim, now);
+        let from = shooter.map_or(Subject::Player(player), Subject::Entity);
+        let range = self
+            .fight_rules
+            .loudness(claim.weapon)
+            .unwrap_or(loud::SHOT_RANGE);
+        self.sight.shots.fired(from, range, now);
+        shooter.is_none().then(|| self.fired(player, claim, now))
+    }
+
     /// A game shoots no faster than any weapon can: its player (`member`, holding their seat),
     /// and each of its peds (`shooter`).
     fn rate_shot(
@@ -218,6 +240,29 @@ impl<L: Sight> World<L> {
             return Err(Error::Rate);
         }
         Ok(())
+    }
+
+    /// Keep the shot's line with `player`'s seat when it left near who fired it: a blast it set
+    /// off is theirs (`crate::world::blasts`).
+    fn keep_ray(
+        &mut self,
+        player: PlayerId,
+        shooter: Option<EntityId>,
+        claim: &Claim,
+        now: Instant,
+    ) {
+        let from = match shooter {
+            None => self.pose(player).map(|pose| pose.position()),
+            Some(ped) => self
+                .entities
+                .get(ped)
+                .filter(|entity| entity.simulator == Some(player))
+                .map(|entity| entity.position()),
+        };
+        let near = from.is_some_and(|from| fights::distance(from, claim.origin) <= RAY_ORIGIN);
+        if near && let Some(seat) = self.seats.get_mut(&player) {
+            seat.standing.rays.push(claim.origin, claim.direction, now);
+        }
     }
 
     /// Whether player `id` is in the fight's world: seated, the current world loaded and, where
@@ -245,7 +290,10 @@ impl<L: Sight> World<L> {
                     .pose(player)
                     .filter(|_| self.fighting(player, requires_spawn));
                 self.seats.get(&player).map(|seat| {
-                    Fighter::player(player, &seat.standing, pose.map(|pose| pose.position()))
+                    let place = pose.map(|pose| pose.position());
+                    let mut fighter = Fighter::player(player, &seat.standing, place);
+                    fighter.slack = self.origin_slack(player);
+                    fighter
                 })
             }
         }
@@ -305,7 +353,7 @@ impl<L: Sight> World<L> {
             Err(refusal) => {
                 let order = Order::Refused(Refused {
                     target: hit.target,
-                    code: refusal as u32,
+                    code: refusal.told(),
                 });
                 decisions.order([claimant], &order);
             }

@@ -507,6 +507,12 @@ Without them it cannot withhold its own fire damage, so ordered fires burn its p
 game's own damage and the server orders no burn damage to them; ordered explosions are shown
 there at scale 0, so their damage stays the server's.
 
+Causes: an explosion or a fire a game claims is checked for what set it off (`world/blasts/causes.rs`),
+and `blast_claim_check` says what one that does not pass gets: `off`, `log` (the default, until it is
+tried in the game) or `refuse`. What a rule finds goes to the server's log through
+`Decisions::findings`, a line a player and rule now and then. A game is told that its claim was not
+taken, never by which rule.
+
 Phase 4, also protocol 15 (additive: vehicles' bytes are unchanged). Peds and objects are
 registry entities (`world/entities/`) with a detail the views carry (part bit 6, which vehicles use
 for their seats): a ped's weapon, relationship group, maximum health, flags (invincible, frozen,
@@ -628,6 +634,23 @@ one still empty and moving within 80 m of the player for 6 s is deleted in that 
 *Parked cars have their own lane:* `street_cell_parked` (16 a cell, scaled by
 `population_traffic`) and `street_player_parked` (64 a game), apart from the traffic's limits,
 both in settling a proposal and in spreading a crowd's simulation.
+
+**Bounds of what a simulating game reports** (`world/entities/bounds.rs`, `world/motion.rs`). A
+report is checked against what the server holds of the entity and of its game's player. A new
+generation (a hand-over, a resource's change) starts the measure over, so what resources do always
+counts, and a health the server's word gave is no rise. `entity_report_check`,
+`vehicle_repair_from_game` and `silent_travel_check` say what one that does not pass gets; an entity
+refused again and again goes through `Registry::lost`. All only log by default until they are tried
+in the game. Nothing here sends a game a correction. A game that sends syncs without a pose is sent
+an empty view and is in nobody's, so it needs no rule of its own.
+
+**What a shot, a health, a model and a packet have to fit** (`world/rules/shots.rs`,
+`fights/bounds.rs`, `entities/known_models.rs`, `world/budgets.rs`). A hit of a player's own is
+checked against what their game shows of them, and never waits for it. Resources limit a weapon
+with `Fight.SetWeaponAllowed`, `SetWeaponFireRate` and `SetWeaponRange`. A model a game brings in is
+known from other players' streets (kept in the world file) or by a resource's word. Each kind of
+packet has a budget. Each check has a setting that takes `off`, `log` or `refuse`, and logs by
+default. A game is told that a hit was not taken, never by which of these rules.
 
 **The world's lock, measured and shortened.** Timing the steps of a sync at 128 players showed
 the view (choosing what it carries and encoding it) took most of the time under the lock, and

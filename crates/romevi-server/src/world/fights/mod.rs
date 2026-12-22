@@ -21,6 +21,11 @@
 //!   anti-cheat: the hit point is near the target then, the ray passes near the point, the shot
 //!   leaves near the shooter, a blow lands within reach, and a game does not shoot faster than
 //!   any weapon can (`ERROR rate` past [`MAX_SHOTS_PER_SECOND`]).
+//! - **What fits the shooter** ([`bounds`]). A shot is with a weapon their game showed in their
+//!   hand lately ([`Shown`]) and leaves near them; `shot_check` says whether one that does not is
+//!   only logged. A resource says which weapons count, how fast and how far
+//!   (`limits::WeaponLimits`), and the owner whether only those the server gave do
+//!   (`weapons_from_game`).
 //! - **Damage** comes from the server's weapon table ([`weapons`]), then the resources' rules
 //!   ([`Rules`]: weapon damage, friendly fire between teams, defined weapons). The armour takes
 //!   it first, until it is empty, and the rest comes off the health (`standing::split`); the server
@@ -35,10 +40,14 @@
 //! resources' rules ([`Rules`]), how a shot is judged ([`judge`]) and what the referee orders
 //! games and tells resources (`orders`); the weapon table is [`weapons`].
 pub(crate) mod aim;
+pub(crate) mod bounds;
 mod history;
+mod limits;
 pub(crate) mod orders;
+mod rays;
 mod rules;
 mod shot;
+mod shown;
 mod standing;
 pub(crate) mod weapons;
 
@@ -47,23 +56,16 @@ mod tests;
 #[cfg(test)]
 mod variant_tests;
 
+pub(crate) use bounds::{HealthRules, SETTINGS, ShotRules, within_health};
 pub(crate) use history::History;
 pub(crate) use orders::{died, part};
+pub(crate) use rays::Rays;
 pub(crate) use rules::{Owners, Rules};
-pub(crate) use shot::{Claim, Fighter, Refusal, Shot, judge, rewound};
+pub(crate) use shot::{Claim, Fighter, Refusal, Shot, distance, judge, rewound, strayed};
+pub(crate) use shown::Shown;
 pub(crate) use standing::{Dealt, Death, Standing, deal};
 
 use std::time::Duration;
-
-use crate::config::{Setting, Takes, Value};
-
-/// The setting of fights: how far back a hit is judged.
-pub(crate) const SETTINGS: &[Setting] = &[Setting::live(
-    "hit_rewind_ms",
-    Takes::Whole(0, MAX_REWIND_MS as u64, " milliseconds"),
-    Value::Whole(DEFAULT_REWIND_MS as u64),
-    module_path!(),
-)];
 
 /// Damage points are a percent of a full health bar: this many take all of it.
 pub(crate) const FULL_HEALTH_POINTS: f32 = 100.0;
@@ -77,8 +79,17 @@ pub(crate) const MAX_REWIND_MS: u32 = 1000;
 /// A hit point this near the target's place at the time counts (a body's reach from its root,
 /// with room for the game's own interpolation).
 pub(crate) const HIT_TOLERANCE: f32 = 2.5;
-/// A shot leaves this near its shooter (the camera can be well behind the character).
+/// A shot leaves this near its shooter, or where they were within the rewind window (the camera
+/// can be well behind the character).
 pub(crate) const ORIGIN_SLACK: f32 = 10.0;
+/// The same for a shooter in a vehicle: the seat is metres from its middle, and it moves on.
+pub(crate) const RIDING_SLACK: f32 = 25.0;
+/// A shot leaves this near its shooter as a rule: the muzzle, or the camera behind them. One
+/// farther off, but within [`ORIGIN_SLACK`], is what `shot_check` looks at.
+pub(crate) const NEAR_ORIGIN: f32 = 6.0;
+/// The time a shooter's speed adds to where a shot may leave, in seconds: between two poses, with
+/// room for one that came late.
+pub(crate) const ORIGIN_SECONDS: f32 = 0.25;
 /// The ray passes this near the point it hit.
 pub(crate) const RAY_SLACK: f32 = 1.5;
 /// No weapon reaches farther.

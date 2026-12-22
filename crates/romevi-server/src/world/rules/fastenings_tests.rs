@@ -184,7 +184,13 @@ fn a_fastened_player_s_game_takes_no_seat_and_their_motion_is_carried() {
         reports: Vec::new(),
     };
     world
-        .take_sync(PlayerId::new(1), &sync, moment(now), Lifetimes::default)
+        .take_sync(
+            PlayerId::new(1),
+            &sync,
+            moment(now),
+            Default::default(),
+            Lifetimes::default,
+        )
         .unwrap();
     let at = world.pose(PlayerId::new(1)).unwrap().position();
     assert_eq!(at, [500.0, 0.0, 0.0]);
@@ -204,7 +210,13 @@ fn sample(world: &mut World<()>, now: Instant, id: u64, sequence: u32, x: f32) -
     };
     let later = now + std::time::Duration::from_millis(100) * sequence;
     let synced = world
-        .take_sync(PlayerId::new(id), &sync, moment(later), Lifetimes::default)
+        .take_sync(
+            PlayerId::new(id),
+            &sync,
+            moment(later),
+            Default::default(),
+            Lifetimes::default,
+        )
         .unwrap();
     // No place, no body, no correction for any game.
     assert!(

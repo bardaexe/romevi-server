@@ -92,6 +92,14 @@ limit.
 Nui.SetCallbackLimit('buy', 3, 1000)
 ```
 
+[`Nui.SetCallbackSize(name, bytes)`](ref:function/Nui.SetCallbackSize) limits how much data one call
+carries, as JSON. A call with more never reaches your handler either; the page's promise rejects
+with status 413. A name no resource registered is answered with status 404.
+
+```lua
+Nui.SetCallbackSize('buy', 200)
+```
+
 **Messages.** A message is sent as JSON, up to 256 KiB: a table, a string, a number or a boolean.
 Vectors become objects of their fields; an API object in it is an error (send its id). A player
 whose game stops taking messages loses the oldest.

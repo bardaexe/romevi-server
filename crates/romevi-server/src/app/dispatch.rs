@@ -61,7 +61,15 @@ impl Hub {
             resources,
             worlds,
             harms,
+            findings,
+            models,
         } = decisions;
+        if !models.is_empty() {
+            self.keep_models(&models);
+        }
+        for finding in findings {
+            info!("player", "{finding}");
+        }
         // The looks go only to the games that show what they are of.
         let (orders, everyone) = self.scope_orders(orders, everyone);
         if !orders.is_empty()

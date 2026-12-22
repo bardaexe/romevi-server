@@ -3110,6 +3110,52 @@ Fight = {}
 ---@return boolean
 function Fight.SetWeaponDamage(weapon, damage) end
 
+---Whether hits with a weapon count.
+---
+---A hit with one that is not allowed hurts nobody. `'all'` sets it for every weapon, and forgets what was set for each; allow single ones after it. Explosions and launches have their own rules (`World.SetExplosionAllowed`, `World.SetProjectileAllowed`).
+---
+---**Let only the pistol hurt players**
+---```lua
+---Resource.OnStarted(function(name)
+---    Fight.SetWeaponAllowed('all', false)
+---    Fight.SetWeaponAllowed('WEAPONSPEC_PISTOL_SERVICE_DEFAULT', true)
+---end)
+---```
+---
+---See: ref:function/World.SetProjectileAllowed, ref:setting/weapons_from_game
+---@param weapon string|integer A weapon's `WEAPONSPEC_` name, its 32-bit hash, or `'all'`.
+---@param allowed boolean
+---@return boolean
+function Fight.SetWeaponAllowed(weapon, allowed) end
+
+---How fast a weapon may fire.
+---
+---Hits beyond it hurt nobody. Shots that a bad connection delivers together still count. Set it to the fastest the weapon fires in the game, not below.
+---
+---**Count at most six pistol hits a second**
+---```lua
+---Resource.OnStarted(function(name)
+---    Fight.SetWeaponFireRate('WEAPONSPEC_PISTOL_SERVICE_DEFAULT', 6)
+---end)
+---```
+---@param weapon string|integer A weapon's `WEAPONSPEC_` name or its 32-bit hash.
+---@param perSecond? number Shots a second, more than 0 and at most 30; nil takes your limit away.
+---@return boolean
+function Fight.SetWeaponFireRate(weapon, perSecond) end
+
+---How far hits with a weapon count.
+---
+---**Make the pistol useless beyond 80 metres**
+---```lua
+---Resource.OnStarted(function(name)
+---    Fight.SetWeaponRange('WEAPONSPEC_PISTOL_SERVICE_DEFAULT', 80)
+---end)
+---```
+---@param weapon string|integer A weapon's `WEAPONSPEC_` name or its 32-bit hash.
+---@param metres? number More than 0 and at most 1500; nil takes your limit away.
+---@return boolean
+function Fight.SetWeaponRange(weapon, metres) end
+
 ---Whether players of the same team (`player:SetTeam`) can hurt each other.
 ---
 ---On until a resource turns it off.
@@ -5200,6 +5246,26 @@ function Nui.SetFocus(player, focus, cursor) end
 ---@param count? integer 1 to 10,000 calls; nil lifts the limit.
 ---@param milliseconds? integer The window, 1 to 3,600,000; needed with `count`.
 function Nui.SetCallbackLimit(name, count, milliseconds) end
+
+---How much data one call of a page's callback may carry.
+---
+---More is dropped before any `Nui.OnCallback` handler hears it, and the page's promise rejects
+---("too much data"). Leave `bytes` out to lift the limit: a call then carries what a packet does,
+---256 KiB.
+---
+---**Take at most 200 bytes from one call of a callback**
+---```lua
+---Nui.SetCallbackSize('buy', 200)
+---
+---Nui.OnCallback('buy', function(player, data)
+---    print(player.Name, 'buys', data.item)
+---end)
+---```
+---
+---See: ref:function/Nui.SetCallbackLimit, ref:hook/Nui.OnCallback
+---@param name string The callback's name, as `Nui.OnCallback` takes it.
+---@param bytes? integer The most bytes of its data as JSON, 1 to 262,144; nil lifts the limit.
+function Nui.SetCallbackSize(name, bytes) end
 
 ---The player took the keyboard and mouse back from this resource's page, by holding Escape.
 ---
@@ -10459,7 +10525,8 @@ function Player.OnMoneyChanged(fn) end
 ---Asked only for what the game did on its own: a transfer at an ATM, money it handed out, money it
 ---took. A resource's own changes and the console's are not asked. A transfer asks once for each
 ---balance; refusing either refuses both. Refused, the server's balances stay as they were and the
----player's game is given them back.
+---player's game is given them back. Return `true` for money the game handed out (`'gain'`) that
+---should count: with `money_from_game spend` only that does.
 ---Never asked while the server keeps no money (`set money_enabled off`): the game's changes are
 ---refused then.
 ---
@@ -12787,6 +12854,25 @@ function Vehicle.Get(id) end
 ---```
 ---@return Vehicle[]
 function Vehicle.All() end
+
+---Whether players' games may bring in vehicles of a model.
+---
+---A game proposes the car its player takes from the traffic (`Vehicle.OnProposed`). A model that is
+---not allowed is refused before any handler is asked. One that is allowed passes
+---`unknown_model_check`, also on the streets. What a resource set goes when it stops.
+---
+---**Keep players from bringing in a plane**
+---```lua
+---Resource.OnStarted(function(name)
+---    Vehicle.SetProposalAllowed('airbus', false)
+---end)
+---```
+---
+---See: ref:hook/Vehicle.OnProposed, ref:setting/unknown_model_check, ref:function/Streets.SetModelAllowed
+---@param model string|integer A model's name (`'airbus'`) or its 64-bit key (`vehicle.Model`).
+---@param allowed boolean
+---@return boolean
+function Vehicle.SetProposalAllowed(model, allowed) end
 
 ---The performance parts a model takes, by slot, lowest level first.
 ---

@@ -8,10 +8,13 @@
 //! decided (`decisions`); they never lock, send or read the clock. The world as its database
 //! keeps it (`service`), the players' views (`views`), the motion checks (`motion`) and each
 //! feature's own parts sit beside it.
+pub(crate) mod allowance;
 pub(crate) mod blasts;
 pub(crate) mod body_poses;
 pub(crate) mod buckets;
+pub(crate) mod budgets;
 pub(crate) mod carries;
+pub(crate) mod checks;
 pub(crate) mod collisions;
 pub(crate) mod decisions;
 pub(crate) mod entities;
@@ -112,6 +115,14 @@ pub(crate) struct World<L> {
     pub(crate) street_models: BTreeMap<u64, BTreeSet<String>>,
     /// The map's broken and looted objects, and who was told of which.
     pub(crate) map_objects: objects::map::MapObjects,
+    /// The models of the games' own population, by who has them.
+    pub(crate) known_models: entities::known_models::KnownModels,
+    /// The models resources let games bring in as vehicles, or do not: each resource's word.
+    pub(crate) proposal_models: BTreeMap<u64, BTreeMap<String, bool>>,
+    /// What is left of each player's packet budgets.
+    pub(crate) budgets: budgets::Budgets,
+    /// What the rules found lately, so the log gets one line for many.
+    pub(crate) findings: checks::Findings,
     /// The earliest time a seat can be due to be freed (its grace over, or its wait for free
     /// roam): the seats are walked for expiry only from then (`rules::seats`). None until the
     /// first walk.
@@ -148,6 +159,10 @@ impl<L> World<L> {
             fastenings: fastenings::Fastenings::default(),
             street_models: BTreeMap::new(),
             map_objects: objects::map::MapObjects::default(),
+            known_models: entities::known_models::KnownModels::default(),
+            proposal_models: BTreeMap::new(),
+            budgets: budgets::Budgets::default(),
+            findings: checks::Findings::default(),
             next_expiry: None,
             #[cfg(test)]
             expiry_walks: 0,

@@ -874,8 +874,16 @@ no other files. The console takes the same commands while the server runs, where
 | `set vehicle_fuel_use n` | How much fuel vehicles use, 0 (none) to 10 (1, the game's own) | `set` |
 | `set telemetry on\|off` | Players' telemetry to the portal (on) | `set` |
 | `set hit_rewind_ms n` | How far back a shot is judged, 0 to 1000 ms (200) | `set` |
+| `set shot_check`, `set blast_claim_check`, `set player_health_check` `off\|log\|refuse` | What the server does with a hit, a blast or a health that does not pass its checks: nothing, a line in the log, or a refusal (log) | `set` |
+| `set weapons_from_game on\|log\|off` | Whether hits count with weapons `player:GiveWeapon` did not give (on) | `set` |
+| `set player_max_health n`, `set health_regen_from_game n` | The most a player's maximum health may be (200); how fast health comes back by itself, a second (5) | `set` |
+| `set unknown_model_check off\|log\|refuse`, `set known_model_players n` | A model games bring in that the server does not know (log); how many accounts make one known, 0 to 16 (3) | `set` |
+| `set packet_budget_check off\|log\|refuse` | A game that sends far more than games do (log) | `set` |
+| `set blast_claim_reach n`, `set blast_claims_per_minute n` | Parts of the check of explosions and fires games report (150, 120) | `set` |
 | `set vehicle_abandon_seconds n` | An abandoned vehicle stays, 0 (for ever) to 604800 s (600) | `set` |
 | `set ped_dead_remove_seconds n` | A dead ped or street wreck stays, 0 (for ever) to 604800 s (60) | `set` |
+| `set entity_report_check`, `set silent_travel_check` `off\|log\|refuse` | Reports of shared entities, and of players after a silence, that do not pass the server's checks (log) | `set` |
+| `set vehicle_repair_from_game on\|log\|off` | Whether a game may raise the health of a vehicle it simulates (log) | `set` |
 | `set resource_entity_limit n`, `set resource_ped_limit n` | Entities and peds one resource may have, 0 to 4096 (1024, 128) | `set` |
 | `set street_cell_peds n`, `set street_cell_vehicles n` | Shared streets: a cell's pedestrians and cars, 0 to 64 (12, 8); both 0 turns sharing off | `set` |
 | `set street_player_peds n`, `set street_player_vehicles n` | Shared streets: what one game simulates of them, 0 to 256 (48, 32) | `set` |
@@ -885,7 +893,7 @@ no other files. The console takes the same commands while the server runs, where
 | `set gun_shops`, `clothing_shops`, `barbers`, `tattoo_shops`, `pawn_shops`, `jewelry_stores`, `convenience_stores`, `liquor_stores`, `restaurants`, `bars`, `mod_shops`, `pay_and_spray`, `car_washes`, `gas_stations`, `clubs`, `banks`, `atms`, `safehouses`, `garages` `on\|off` | Each kind of place in every game (on); not yet active | `set` |
 | `set real_estate`, `activities`, `world_events` `on\|off` | Property for sale, the game's activities, its street events (off); not yet active | `set` |
 | `set money_start_cash n`, `set money_start_bank n` | Cash and bank of a portal account the server sees for the first time, 0 to 2147483647 dollars (0, 0) | `set` |
-| `set money_from_game on\|off` | Whether money the game itself hands out counts (on) | `set` |
+| `set money_from_game on\|log\|spend\|off` | Whether money the game itself hands out counts: yes, yes and logged when no resource agreed, only when one agreed, never (log) | `set` |
 | `set interaction_limit n`, `set interaction_resource_limit n` | Interactions (`Interaction`) the server and one resource may have, 0 to 65536 (2048, 256) | `set` |
 | `set pause_page_limit n`, `set pause_page_resource_limit n` | Pages of the pause menu (`PausePage`) the server and one resource may have, 0 to 4096 (64, 16) | `set` |
 | `set name "value"` | Any other name is a variable for resources (`Server.GetSetting`) | `set` |

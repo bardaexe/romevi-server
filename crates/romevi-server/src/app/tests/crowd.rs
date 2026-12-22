@@ -200,7 +200,13 @@ fn crowd(players: usize, crowd: Crowd, held_back: bool) -> Row {
                 .sync(world.world_epoch, game.sequence, Some(pose), &[]);
             let sync: Sync = game.viewer.read(&bytes).unwrap();
             let synced = world
-                .take_sync(game.id, &sync, moment, Lifetimes::default)
+                .take_sync(
+                    game.id,
+                    &sync,
+                    moment,
+                    Default::default(),
+                    Lifetimes::default,
+                )
                 .unwrap();
             if !held_back {
                 // As before: every view shows each player's newest pose.

@@ -238,15 +238,27 @@ cash it handed out leaves the wallet again.
 A transfer asks once for each balance it moves; refusing either refuses both. As with every hook
 that asks, the answer is what the handler returns before it first waits.
 
-The owner can also turn the game's handouts off for the whole server with
-`set money_from_game off`: then every `'gain'` is refused before any handler is asked, while
-transfers and spends still count.
 With `set money_enabled off` nothing is asked: every change the game makes is refused (see
-[Running your own money](#running-your-own-money)).
+[Running your own money](#running-your-own-money)). Otherwise the owner says with
+[`money_from_game`](ref:setting/money_from_game) what a `'gain'` needs:
 
-**Until anti-cheat exists, what a player's game reports is the game's word.** A modified game can
-report money it never had. `Player.OnMoneyChanging` and `money_from_game off` are the tools
-against that for now.
+| `money_from_game` | A `'gain'` counts |
+| --- | --- |
+| `on` | unless a handler refuses it |
+| `log` (the default) | the same, and the server's log says when no handler agreed to it |
+| `spend` | only when a handler agrees, by returning `true` |
+| `off` | never; no handler is asked |
+
+Transfers and spends count in every case, unless a handler refuses them. A resource that wants
+some of the game's own money to count returns `true` for it, so it works whatever the owner set:
+
+```lua
+Player.OnMoneyChanging(function(player, change)
+    if change.cause == 'gain' and change.new - change.old <= 200 then
+        return true
+    end
+end)
+```
 
 ## Running your own money
 

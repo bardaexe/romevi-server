@@ -332,6 +332,7 @@ pub(in crate::resources) fn install(
         super::fight::primitives(name, lua, world.as_ref())?;
         super::world::primitives(lua, world.as_ref())?;
         super::streets::primitives(name, lua, world.as_ref())?;
+        super::vehicle::proposals::primitives(name, lua, world.as_ref())?;
         super::arrival::primitives(name, lua, world.as_ref())
     });
 }

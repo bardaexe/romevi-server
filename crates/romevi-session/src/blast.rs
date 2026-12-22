@@ -126,6 +126,8 @@ pub enum Refusal {
     Target = 7,
     /// A shared vehicle the server does not let this game explode or set alight.
     Vehicle = 8,
+    /// It does not pass the server's checks.
+    Rules = 9,
 }
 
 #[cfg(test)]

@@ -11,6 +11,8 @@ pub(crate) const STATUS_OK: u16 = 200;
 pub(crate) const STATUS_NOT_FOUND: u16 = 404;
 /// A page's call past the rate its resource set (`Nui.SetCallbackLimit`).
 pub(crate) const STATUS_LIMITED: u16 = 429;
+/// The HTTP status a page is answered with when its call carries more than the resource takes.
+pub(crate) const STATUS_TOO_LARGE: u16 = 413;
 /// A page's call whose handler failed: HTTP's "internal server error".
 pub(crate) const STATUS_FAILED: u16 = 500;
 
@@ -34,6 +36,17 @@ pub enum FightRule {
         weapon: u32,
         variant: Option<WeaponVariant>,
     },
+    /// Whether hits with a weapon count; none: with every weapon, each one's own word forgotten.
+    WeaponAllowed { weapon: Option<u32>, allowed: bool },
+    /// The shots a second a weapon fires at most; none: the server's own limit.
+    WeaponFireRate {
+        weapon: u32,
+        per_second: Option<f32>,
+    },
+    /// How far a hit with a weapon counts, in metres; none: the server's own limit.
+    WeaponRange { weapon: u32, metres: Option<f32> },
+    /// The server gave the player the weapon (`player:GiveWeapon`), or gives it no longer.
+    Given { player: u64, weapon: u32, on: bool },
 }
 
 /// A weapon a resource defined, as the referee takes it for the player who holds it.

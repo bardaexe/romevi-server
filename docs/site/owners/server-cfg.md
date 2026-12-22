@@ -657,6 +657,30 @@ set the rest of the rules (damage, teams); see the developer guide's
 set hit_rewind_ms 250
 ```
 
+### What the server checks of fights
+
+The players' games report their shots, blasts and health, and the server checks them. Each check
+takes the same three words:
+
+- `off`: not checked.
+- `log`: nothing changes for your players, and the server's log says what did not pass. This is the
+  default.
+- `refuse`: what does not pass does not count. The player's own game is never changed.
+
+Play with `log` for a while. When ordinary play on your server gives no such lines, set `refuse`.
+How the checks work is not described here, and a player is not told about them.
+
+| Command | What it is for | Default | Console |
+| --- | --- | --- | --- |
+| [`set shot_check off\|log\|refuse`](ref:setting/shot_check) | Hits | log | live |
+| [`set blast_claim_check off\|log\|refuse`](ref:setting/blast_claim_check) | Explosions and fires | log | live |
+| [`set player_health_check off\|log\|refuse`](ref:setting/player_health_check) | Players' health | log | live |
+| [`set blast_claim_reach n`](ref:setting/blast_claim_reach) | Part of the check of explosions and fires, in metres | 150 | live |
+| [`set blast_claims_per_minute n`](ref:setting/blast_claims_per_minute) | Explosions and fires one game may report in a minute; 0 for no limit | 120 | live |
+| [`set player_max_health n`](ref:setting/player_max_health) | The most a player's maximum health may be. Raise it when your resources raise health | 200 | live |
+| [`set health_regen_from_game n`](ref:setting/health_regen_from_game) | How fast health may come back by itself, a second | 5 | live |
+| [`set weapons_from_game on\|log\|off`](ref:setting/weapons_from_game) | Whether hits count with weapons your resources did not give (`player:GiveWeapon`) | on | live |
+
 ## Visibility and cover
 
 | Command | What it does | Default | Console |
@@ -714,6 +738,24 @@ set hit_cover log
 set vehicle_abandon_seconds 900
 set resource_entity_limit 512
 ```
+
+### What the server checks of the shared world
+
+These take the same words as [the checks of fights](#what-the-server-checks-of-fights), and start
+at `log` too.
+
+| Command | What it is for | Default | Console |
+| --- | --- | --- | --- |
+| [`set entity_report_check off\|log\|refuse`](ref:setting/entity_report_check) | Vehicles, peds and objects as the games that simulate them report them | log | live |
+| [`set silent_travel_check off\|log\|refuse`](ref:setting/silent_travel_check) | Players' movement after their game was silent | log | live |
+| [`set vehicle_repair_from_game on\|log\|off`](ref:setting/vehicle_repair_from_game) | Whether a game may repair a shared vehicle by itself; `off`: only your resources do | log | live |
+| [`set unknown_model_check off\|log\|refuse`](ref:setting/unknown_model_check) | Vehicles and pedestrians of a model the server does not know | log | live |
+| [`set known_model_players n`](ref:setting/known_model_players) | How many portal accounts make a model known, 0 (every model is) to 16 | 3 | live |
+| [`set packet_budget_check off\|log\|refuse`](ref:setting/packet_budget_check) | How much a game sends | log | live |
+
+The server gets to know the models of the game's own streets as people play, and remembers them. A
+resource lets a model in, or keeps it out, with
+[`Vehicle.SetProposalAllowed`](ref:function/Vehicle.SetProposalAllowed).
 
 ### Fuel
 
@@ -795,8 +837,8 @@ like anyone else; there is no setting to require telemetry. See the player's vie
 | --- | --- | --- | --- |
 | [`set money_start_cash n`](ref:setting/money_start_cash) | The cash of a portal account your server sees for the first time, 0 to 2147483647 dollars | 0 | live |
 | [`set money_start_bank n`](ref:setting/money_start_bank) | Its bank balance, 0 to 2147483647 dollars | 0 | live |
-| [`set money_from_game on\|off`](ref:setting/money_from_game) | Whether money the game itself hands out (loot, a pawn shop's pay, a robbery) counts | on | live |
-| [`set money_enabled on\|off`](ref:setting/money_enabled) | Whether your server keeps money at all. Off for resources that keep their own | on | live |
+| [`set money_from_game on\|log\|spend\|off`](ref:setting/money_from_game) | Whether money the game itself hands out (loot, a pawn shop's pay, a robbery) counts | log | live |
+  balance your server has (their game is given it back); money the game takes and moves between
 
 ```cfg
 set money_start_cash 500
@@ -816,9 +858,11 @@ folder when moving the server.
 - The players' games show the server's cash and bank as their own (a game's bank may have room
   for less), and report what they do with
   money by themselves (pickups, shops, robberies, cash machines).
-- With `money_from_game off`, money the game hands out is refused and the player keeps the
-  balance your server has (their game is given it back); money the game takes and moves between
-  cash and bank still counts.
+- `money_from_game` says whether money the game hands out counts. With `on` it does unless a
+  resource refuses it. With `log` it does too, and the server's log says when no resource agreed
+  to it. With `spend` it counts only when a resource agrees. With `off` it never does. Refused, the
+  player keeps the balance your server has and their game is given it back. Money the game takes
+  and moves between cash and bank counts in every case.
 - With `money_enabled off`, your server keeps no money: nothing is given or changed, your
   resources' money methods answer `unsupported`, the console's `money` says money is off, and
   the cash and bank leave every player's HUD (`money_hud` is off whatever you set). The

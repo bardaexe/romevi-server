@@ -1,0 +1,240 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! What a game's sync may say, under the owner's rules, and what a game that sends no pose sees.
+use std::time::{Duration, Instant};
+
+use romevi_session::entity::{Body, EntityId, Kind, PackedBody, Report};
+use romevi_session::state::{Packed, Sync};
+use romevi_session::{Combat, Motion, Player, PlayerId, Transform};
+
+use crate::world::checks::Check;
+use crate::world::entities::bounds::STRIKES;
+use crate::world::entities::lost::MAX_LOST_PER_MINUTE;
+use crate::world::entities::{Lifetimes, Origin, ReportRules};
+use crate::world::fights::HealthRules;
+use crate::world::roster::{Requester, Seat};
+use crate::world::sight::Settings;
+use crate::world::sync::{SyncRules, Synced};
+use crate::world::views::Viewer;
+use crate::world::{Moment, World};
+
+const MODEL: u64 = 0x0123_4567_89AB_CDEF;
+/// Every rule refuses.
+const STRICT: SyncRules = SyncRules {
+    entities: ReportRules {
+        place: Check::Refuse,
+        repair: Check::Refuse,
+    },
+    silence: Check::Refuse,
+    health: HealthRules {
+        check: Check::Refuse,
+        most: 200,
+        regen: 5.0,
+    },
+};
+
+/// Player 1 at the origin and player 2 beside them, both in the world.
+fn world(now: Instant) -> World<()> {
+    let mut world = World::new();
+    for (id, x) in [(1, 0.0), (2, 30.0)] {
+        let id = PlayerId::new(id);
+        world.players.insert(
+            id,
+            Player {
+                id,
+                name: format!("player {}", id.get()),
+                motion: Some(Motion {
+                    sequence: 1,
+                    transform: Some(at(x)),
+                }),
+            },
+        );
+        let mut seat = Seat::new((), id.get(), now);
+        seat.loaded = Some(world.world_epoch);
+        seat.heard = Some(now);
+        seat.motion.authorize_teleport(at(x), now);
+        world.seats.insert(id, seat);
+    }
+    world
+}
+
+fn at(x: f32) -> Transform {
+    Transform::new([x, 0.0, 0.0], 0.0).unwrap()
+}
+
+fn sync(sequence: u32, pose: Option<Transform>, reports: Vec<Report>) -> Sync {
+    Sync {
+        epoch: 0,
+        sequence,
+        ack: 0,
+        base: 0,
+        sample: pose.map(Packed::pack),
+        reports,
+    }
+}
+
+fn take(world: &mut World<()>, sync: &Sync, now: Instant, rules: SyncRules) -> Synced {
+    let moment = Moment {
+        now,
+        clock: 10_000,
+        requires_spawn: false,
+    };
+    world
+        .take_sync(PlayerId::new(1), sync, moment, rules, Lifetimes::default)
+        .unwrap()
+}
+
+fn car(world: &mut World<()>) -> EntityId {
+    let me = PlayerId::new(1);
+    let body = Body::at([5.0, 0.0, 0.0], 0.0);
+    let car = world
+        .entities
+        .create(Kind::Vehicle, MODEL, &body, Origin::Player(me))
+        .unwrap();
+    world.entities.hand(car, Some(me));
+    car
+}
+
+#[test]
+fn an_entity_reported_out_of_bounds_three_times_leaves_its_game() {
+    let start = Instant::now();
+    let mut world = world(start);
+    let car = car(&mut world);
+    let me = Some(PlayerId::new(1));
+    let mut sequence = 1;
+    // Just before the upkeep's next round, which would hand it over by its own rules.
+    world.maintain_entities(start, false, Lifetimes::default);
+    let mut report = |world: &mut World<()>, x: f32| {
+        sequence += 1;
+        let now = start + Duration::from_millis(u64::from(sequence));
+        let report = Report {
+            id: car,
+            generation: world.entities.get(car).unwrap().generation,
+            body: PackedBody::pack(&Body::at([x, 0.0, 0.0], 0.0)).unwrap(),
+        };
+        take(
+            world,
+            &sync(sequence, Some(at(0.0)), vec![report]),
+            now,
+            STRICT,
+        )
+    };
+    assert!(report(&mut world, 6.0).decisions.findings.is_empty());
+    let first = report(&mut world, 200.0);
+    assert_eq!(first.decisions.findings.len(), 1);
+    assert!(first.decisions.findings[0].refused);
+    for _ in 2..STRIKES {
+        report(&mut world, 200.0);
+    }
+    assert_eq!(world.entities.get(car).unwrap().simulator, me);
+    let last = report(&mut world, 200.0);
+    let kept = world.entities.get(car).unwrap();
+    assert_eq!(kept.simulator, None);
+    assert_eq!(kept.position(), [6.0, 0.0, 0.0]);
+    assert!(
+        !last.decisions.resources.is_empty(),
+        "the hand-over is told"
+    );
+}
+
+#[test]
+fn a_player_on_foot_far_away_after_a_silence_is_shown_where_they_were() {
+    let start = Instant::now();
+    let later = start + Duration::from_secs(3);
+    for (check, x) in [
+        (Check::Off, 400.0),
+        (Check::Log, 400.0),
+        (Check::Refuse, 0.0),
+    ] {
+        let mut world = world(start);
+        let rules = SyncRules {
+            silence: check,
+            ..STRICT
+        };
+        let synced = take(
+            &mut world,
+            &sync(2, Some(at(400.0)), Vec::new()),
+            later,
+            rules,
+        );
+        assert_eq!(
+            synced.decisions.findings.len(),
+            usize::from(check != Check::Off)
+        );
+        let pose = world.pose(PlayerId::new(1)).unwrap();
+        assert_eq!(pose.position()[0], x);
+    }
+}
+
+#[test]
+fn a_game_that_sends_no_pose_sees_nobody_and_is_seen_by_nobody() {
+    let now = Instant::now();
+    let mut world = world(now);
+    car(&mut world);
+    let mut viewer = Viewer::default();
+    let settings = Settings::default();
+    let mut seen = take(&mut world, &sync(2, Some(at(0.0)), Vec::new()), now, STRICT).view;
+    assert!(!seen.candidates.is_empty());
+    seen.view(&mut viewer, &settings, 0);
+    assert_eq!(viewer.shown().len(), 1);
+    let mut blind = take(&mut world, &sync(3, None, Vec::new()), now, STRICT).view;
+    assert!(blind.at.is_none() && blind.candidates.is_empty());
+    blind.view(&mut viewer, &settings, 0);
+    assert!(viewer.shown().is_empty());
+    let presences = world.presences(now, false);
+    assert_eq!(presences[0].position, None);
+}
+
+#[test]
+fn past_the_minute_s_number_a_lost_entity_stays_with_its_game_when_refused() {
+    let now = Instant::now();
+    let me = PlayerId::new(1);
+    let member = Requester {
+        id: me,
+        connection: 1,
+    };
+    let mut world = world(now);
+    let car = car(&mut world);
+    for _ in 0..MAX_LOST_PER_MINUTE {
+        world.entities.hand(car, Some(me));
+        let lost = world.lost_entity(&member, car.get(), now, Check::Refuse);
+        assert!(lost.unwrap().findings.is_empty());
+        assert_eq!(world.entities.get(car).unwrap().simulator, None);
+    }
+    world.entities.hand(car, Some(me));
+    let refused = world
+        .lost_entity(&member, car.get(), now, Check::Refuse)
+        .unwrap();
+    assert_eq!(refused.findings.len(), 1);
+    assert_eq!(world.entities.get(car).unwrap().simulator, Some(me));
+    let logged = world.lost_entity(&member, car.get(), now, Check::Log);
+    assert!(logged.is_ok());
+    assert_eq!(world.entities.get(car).unwrap().simulator, None);
+}
+
+#[test]
+fn a_health_above_the_owner_s_limit_is_held_to_it_when_refused() {
+    let now = Instant::now();
+    let combat = |health, max_health| Combat {
+        weapon: 0,
+        health,
+        max_health,
+        aim: None,
+    };
+    let strong = at(0.0).with_combat(Some(combat(5000, 5000))).unwrap();
+    for (check, kept) in [
+        (Check::Off, (5000.0, 5000.0)),
+        (Check::Log, (5000.0, 5000.0)),
+        (Check::Refuse, (200.0, 200.0)),
+    ] {
+        let mut world = world(now);
+        let mut rules = STRICT;
+        rules.health.check = check;
+        let synced = take(&mut world, &sync(2, Some(strong), Vec::new()), now, rules);
+        let said = usize::from(check != Check::Off);
+        assert_eq!(synced.decisions.findings.len(), said);
+        let seat = &world.seats[&PlayerId::new(1)];
+        assert_eq!(seat.standing.health(), kept);
+    }
+}

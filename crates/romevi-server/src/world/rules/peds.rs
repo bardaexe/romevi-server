@@ -187,6 +187,7 @@ impl<L> World<L> {
     /// spectators are let go.
     pub(crate) fn resource_stopped(&mut self, name: &str) -> Decisions {
         self.set_street_model_allowed(name, None, true);
+        self.set_proposal_allowed(name, None);
         self.fight_rules.stopped(name);
         self.blasts.rules.stopped(name);
         self.sight_stopped(name);

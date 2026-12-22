@@ -412,6 +412,18 @@ you have stops working, but an armoured player or ped now loses less health to t
 | [`ped:GetArmour`](ref:method/Ped:GetArmour) | Hits lower it, and a death takes it (before, hits left it alone) | Nothing |
 | [`Ped.OnDamaged`](ref:hook/Ped.OnDamaged) | [`PedHit`](ref:shape/PedHit) has `armourDamage` and `armour`; `damage` is the health taken | Read them where you show or log a ped's damage |
 
+### Money the game hands out
+
+[`money_from_game`](ref:setting/money_from_game) takes `log` and `spend` besides `on` and `off`, and
+is `log` when `server.cfg` does not set it. `log` changes no balance: money the game hands out
+counts as before, and the server's log says when no resource agreed to it. With `spend` such money
+counts only when a handler of [`Player.OnMoneyChanging`](ref:hook/Player.OnMoneyChanging) returns
+`true`.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`Player.OnMoneyChanging`](ref:hook/Player.OnMoneyChanging) | Returning `true` now means your resource agrees; before, it meant nothing | Return `true` for the game's own money your resource wants to count ([Money](money.md)) |
+
 ### Emergency vehicles
 
 Emergency vehicles. A resource can mark a shared vehicle as one the game's traffic gives way to,
