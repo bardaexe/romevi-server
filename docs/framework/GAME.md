@@ -261,6 +261,18 @@ places' step):
   through the car's script value (`hooks::entity_value`). Permanent for that car; on again, the
   cars seen are forgotten. That the table exists and keeps a trunk empty needs checking in the
   game.
+- **The radio** (`radio.rs`, the hashes in `radio_lists.rs`): `unlock_radio` on opens the station
+  and the track lists a new game keeps locked, eight lists a frame, with
+  `UNLOCK_RADIO_STATION_TRACK_LIST` and `_UNLOCK_RADIO_STATION`; only what reads locked, and
+  exactly that is locked again with `LOCK_...`. The radio manager is `[+0xAB5CDF8]`: station
+  pointers at `+0x40`, their count at `+0x840`, the open ones' at `+0x964`. A station's data (at
+  its `+0x360`) has its hash at `+8` and its flags at `+1`: bits 2 and 3 are 1 when locked, bit 4
+  hides it from the wheel (radios of places); its track lists' count is at `+0x3C`, 12 bytes each
+  from `+0x40`. A track list's flags, at `+1` of its data, are 1 in bits 0 and 1 when locked. In the
+  memory of a game in free roam: 141 stations, 23 not hidden, one of them locked, and 66 locked
+  lists on the others. Unlocking a list also puts its hash in a list of the audio's own, which
+  looks like what a save keeps, so nothing is opened unless the save requests are refused
+  (`romevi_game::saves::refused`).
 - **Bodies** (`bodies.rs`, at each census of the ped pool): `body_loot` off marks everyone dead
   (`IS_PED_DEAD_OR_DYING`) or knocked out (`IS_PED_INCAPACITATED`) as fully looted
   (`_SET_ENTITY_FULLY_LOOTED`, bit 16 of the entity's `+0xEC`, which about 25 places of the game's

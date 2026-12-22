@@ -452,6 +452,10 @@ Settings {
             "on",
         ),
         (
+            "unlock_radio",
+            "on",
+        ),
+        (
             "reduced_vehicle_damage",
             "off",
         ),

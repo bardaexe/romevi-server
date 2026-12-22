@@ -28,7 +28,7 @@ const MAX_NAME: usize = 64;
 /// Every game system by its setting's name, with its default: what a game takes for a system
 /// the server does not name, and the server's list of settings. A new system is a new entry
 /// here, not a change of the wire.
-pub const SYSTEMS: [(&str, bool); 57] = [
+pub const SYSTEMS: [(&str, bool); 58] = [
     ("phone", true),
     ("phone_camera", true),
     ("weapon_wheel", true),
@@ -80,6 +80,7 @@ pub const SYSTEMS: [(&str, bool); 57] = [
     ("unlock_hair", true),
     ("unlock_makeup", true),
     ("unlock_tattoos", true),
+    ("unlock_radio", true),
     ("reduced_vehicle_damage", false),
     ("game_hud", true),
     ("minimap", true),

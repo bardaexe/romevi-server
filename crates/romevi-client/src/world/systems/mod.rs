@@ -23,6 +23,8 @@
 //!   while the player is dead.
 //! - **Unlocks** ([`unlocks`]): `unlock_weapons`, `unlock_clothing` and the others open what the
 //!   game locks behind story progress; off, the game's own locks count.
+//! - **The radio** ([`radio`]): `unlock_radio` opens the station and the track lists the story adds
+//!   later; off, what was opened is locked again.
 //! - **The game's screens** ([`screens`]): `game_hud` and `minimap` off take the game's HUD movie
 //!   or its minimap off the screen whole, and put them back when on again or once the session
 //!   has ended.
@@ -51,11 +53,15 @@ mod hud;
 mod law;
 mod minimap;
 mod prompts;
+mod radio;
+mod radio_lists;
 mod screens;
 mod trunks;
 mod unlocks;
 mod wasted;
 
+#[cfg(test)]
+mod radio_tests;
 #[cfg(test)]
 mod screen_tests;
 #[cfg(test)]
@@ -96,9 +102,11 @@ pub(crate) fn tick(game: &Game, free_roam: bool) {
         bodies::release();
     }
     let features = crate::platform::features::current().filter(|_| free_roam);
-    // Outside free roam or a session, the screens' movies and the doors' locks are given back.
+    // Outside free roam or a session, the screens' movies, the doors' and the radio's locks are
+    // given back.
     screens::tick(game, features.as_ref(), now);
     doors::tick(game, features.as_ref(), now);
+    radio::tick(game, features.as_ref(), now);
     let Some(features) = features else {
         return;
     };
@@ -178,17 +186,18 @@ pub(crate) fn leave(game: &Game) {
 }
 
 /// Once a frame while the world is put back: the bodies closed to a search are opened again, the
-/// story's doors get their locks back, and a movie the game did not take back is tried again.
+/// story's doors and the radio get their locks back, and a movie the game did not take back is tried again.
 pub(crate) fn give_back(game: &Game) {
     bodies::give_back(game);
     doors::give_back(game);
+    radio::give_back(game, Instant::now());
     screens::tick(game, None, Instant::now());
 }
 
-/// Whether a body is still closed to a search, a story door without its lock or a movie off the
-/// screen.
+/// Whether a body is still closed to a search, a story door or the radio without a lock or a
+/// movie off the screen.
 pub(crate) fn giving_back() -> bool {
-    bodies::holds() || doors::holds() || screens::holds()
+    bodies::holds() || doors::holds() || radio::holds() || screens::holds()
 }
 
 /// Whether a system is still switched off for a server.

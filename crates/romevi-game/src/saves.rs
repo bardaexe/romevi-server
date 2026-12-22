@@ -12,6 +12,8 @@
 //! no save and writes none. Each call's five bytes are checked before it is replaced. The
 //! development probe's counting hooks on the handlers' first bytes stay as they are.
 
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use crate::image::Image;
 
 /// The auto save's call to its worker, the worker, and the call's bytes.
@@ -22,6 +24,15 @@ pub const AUTO_SAVE_BYTES: [u8; 5] = [0xE8, 0x8D, 0x0C, 0x02, 0x00];
 pub const SCRIPT_SAVE_CALL: u64 = 0x446_119E;
 pub const SCRIPT_SAVE_WORKER: u64 = 0x448_17F0;
 pub const SCRIPT_SAVE_BYTES: [u8; 5] = [0xE8, 0x4D, 0x06, 0x02, 0x00];
+
+/// Both save requests are refused.
+static REFUSED: AtomicBool = AtomicBool::new(false);
+
+/// Whether both of the game's save requests are refused ([`install`]): what this game changes in
+/// its state then reaches no save.
+pub fn refused() -> bool {
+    REFUSED.load(Ordering::Acquire)
+}
 
 /// The answer of a save request that does nothing.
 const NOT_NOW: u64 = 0;
@@ -45,7 +56,7 @@ pub enum Replaced {
 /// each, by its native's name.
 pub fn install(image: &Image) -> [(&'static str, Replaced); 2] {
     let host = image.host();
-    [
+    let replaced = [
         (
             "_REQUEST_AUTO_SAVE",
             AUTO_SAVE_CALL,
@@ -80,7 +91,10 @@ pub fn install(image: &Image) -> [(&'static str, Replaced); 2] {
                 Replaced::Refused(code)
             },
         )
-    })
+    });
+    let refused = replaced.iter().all(|(_, one)| *one == Replaced::In);
+    REFUSED.store(refused, Ordering::Release);
+    replaced
 }
 
 #[cfg(test)]
