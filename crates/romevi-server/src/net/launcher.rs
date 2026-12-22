@@ -34,7 +34,10 @@ impl Hub {
         if let Some(profile) = profile
             && let Some(accounts) = self.accounts.get()
         {
-            match accounts.store().is_banned(profile) {
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |since| since.as_secs());
+            match accounts.store().is_banned(profile, now) {
                 Err(_) => return Err(Error::Ticket),
                 Ok(true) => return Err(Error::Banned),
                 Ok(false) => {}

@@ -72,6 +72,8 @@ pub(crate) struct State {
     pub natives: BTreeMap<u64, crate::natives::Waiting>,
     /// `player:GetProfile` calls awaiting the portal.
     pub profiles: BTreeMap<u64, crate::profiles::Asking>,
+    /// `player:TakePhoto` calls awaiting the player's game.
+    pub photos: BTreeMap<u64, crate::classes::photo::Waiting>,
     /// In-game functions and their runs.
     pub functions: crate::ingame::server::Functions,
     /// HTTP requests.

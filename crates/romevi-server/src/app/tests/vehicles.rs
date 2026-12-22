@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use romevi_link::Connection;
-use romevi_session::entity::{Body, EntityId, PackedBody, Report};
+use romevi_session::entity::{Body, EntityId, PackedBody, Report, vehicle_flag};
 use romevi_session::packet::ToServer;
 use romevi_session::{DRIVER, Pushed, Transform, Update, radio};
 use serde_json::Value;
@@ -188,6 +188,14 @@ fn two_games_share_a_car_its_seats_and_its_simulation() {
     assert_eq!(
         entity(&b.sync(&[]), car).unwrap().detail.radio(),
         radio::SERVER
+    );
+
+    // A resource makes it an emergency vehicle: B's game has it in its view, its radio kept.
+    shared.set_emergency(car, true).unwrap();
+    let detail = entity(&b.sync(&[]), car).unwrap().detail.clone();
+    assert_eq!(
+        (detail.vehicle_flags(), detail.radio()),
+        (vehicle_flag::EMERGENCY, radio::SERVER)
     );
 
     // A gets out; B moves over to the wheel: B's game simulates it now, a new generation.

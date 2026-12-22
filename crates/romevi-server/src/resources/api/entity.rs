@@ -30,6 +30,8 @@ use super::vehicle::vehicles;
 use crate::app::Hub;
 use crate::world::entities::{self, Entity, Orphan, Refusal};
 
+pub(in crate::resources) mod data;
+
 /// The server, while it runs.
 pub(in crate::resources) fn server(world: &Weak<Hub>) -> mlua::Result<Arc<Hub>> {
     world

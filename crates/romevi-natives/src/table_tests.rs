@@ -233,6 +233,12 @@ const SCRIPT_STRING_NATIVES: [u64; 30] = [
     0xD310_2DEA_56E8_1C60, // _TASK_START_SCENARIO_IN_PLACE_2
 ];
 
+/// The natives whose handler reads a cell as plain characters up to a NUL (`const char*`):
+/// the cell goes to the C library's `strlen` (docs/design/NATIVES-TRACED.md, batch 51).
+const C_STRING_NATIVES: [u64; 1] = [
+    0x1DB1_E7D1_420C_2FDB, // _TEXT_LABEL_TO_STRING
+];
+
 #[test]
 fn text_parameters_are_the_script_strings_their_handlers_read() {
     let table = table();
@@ -248,12 +254,13 @@ fn text_parameters_are_the_script_strings_their_handlers_read() {
             marked.push(native.hash);
         }
         for parameter in &native.parameters {
-            assert_ne!(
-                parameter.written, "const char*",
+            assert!(
+                parameter.written != "const char*" || C_STRING_NATIVES.contains(&native.hash),
                 "{} {}: read the handler first: a text parameter of this build is a \
                  ScriptString unless its handler takes characters \
                  (docs/design/NATIVES-TRACED.md)",
-                native.name, parameter.name
+                native.name,
+                parameter.name
             );
         }
     }
@@ -261,6 +268,11 @@ fn text_parameters_are_the_script_strings_their_handlers_read() {
     let mut expected = SCRIPT_STRING_NATIVES.to_vec();
     expected.sort_unstable();
     assert_eq!(marked, expected);
+    for hash in C_STRING_NATIVES {
+        let native = table.by_hash(hash).unwrap();
+        let plain = native.parameters.iter().filter(|p| p.kind == Kind::Text);
+        assert_eq!(plain.count(), 1, "{}: one C string", native.name);
+    }
     let crash = table.find("VI_CRASH_NOW_STRING").unwrap();
     assert!(
         crash.denied,

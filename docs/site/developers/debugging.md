@@ -146,6 +146,9 @@ romevi › verbosity default event
    running one. Players stay on.
 3. Read the console.
 
+An AI assistant can run this loop itself on a development server: see
+[Driving a dev server from an AI assistant](ai-dev-server.md).
+
 [`refresh`](ref:command/refresh) restarts every running resource, not just yours: use `ensure`
 for one. A restarted resource does not hear `Player.OnJoining` for the players already on; loop
 over `Player.All()` at the top level to deal with them.

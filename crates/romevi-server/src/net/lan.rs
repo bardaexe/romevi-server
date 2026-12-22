@@ -60,9 +60,15 @@ impl Budget {
 /// Binds the first free port of [`lan::PORTS`] on every address and answers there until
 /// `answer` says the server is gone: the port, or `None` when every one is taken.
 pub(crate) fn start(answer: Answer) -> io::Result<Option<u16>> {
+    start_on(Ipv4Addr::UNSPECIFIED, answer)
+}
+
+/// [`start`] on the address `on` only (tests take the loopback, which the firewall never asks
+/// about).
+fn start_on(on: Ipv4Addr, answer: Answer) -> io::Result<Option<u16>> {
     let Some(socket) = lan::PORTS
         .clone()
-        .find_map(|port| UdpSocket::bind((Ipv4Addr::UNSPECIFIED, port)).ok())
+        .find_map(|port| UdpSocket::bind((on, port)).ok())
     else {
         return Ok(None);
     };
@@ -208,7 +214,7 @@ mod tests {
 
     #[test]
     fn a_launcher_on_this_pc_hears_the_answer() {
-        let Some(port) = start(Arc::new(|| Some(found()))).unwrap() else {
+        let Some(port) = start_on(Ipv4Addr::LOCALHOST, Arc::new(|| Some(found()))).unwrap() else {
             // Every LAN port is taken on this machine: nothing to test.
             return;
         };

@@ -35,7 +35,7 @@ fields = [
     { offset = 0x28, kind = "vector3" },
     { offset = 0x38, kind = "vector3" },
     { offset = 0x48, kind = "int" },
-    { offset = 0x4C, kind = "int" },
+    { offset = 0x4C, kind = "int", note = "the rotation order of the vector at 0x28, 0 to 5: the game reads it from a table of six without checking it" },
     { offset = 0x50, kind = "int" },
     { offset = 0x54, kind = "int64", note = "8 bytes read together" },
     { offset = 0x5C, kind = "float" },

@@ -3,10 +3,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // Ported from FasterMP, https://github.com/traidy2222/FasterMP, commit 8bb87d7:
-// `mods/sixm/src/crashfix.rs` (`apply`, `later_guards`). Changed by the ROME VI contributors,
-// 2026: the guards are a list of values (where, what is replaced, the stub, the bytes around
-// it that must hold too) that the installer goes through, instead of calls in a row; the seat
-// walk's guard is left out (`title.rs` says why).
+// `mods/sixm/src/crashfix.rs` (`apply`, `later_guards`; the full component pool from commit
+// 7e84381). Changed by the ROME VI contributors, 2026: the guards are a list of values (where,
+// what is replaced, the stub, the bytes around it that must hold too) that the installer goes
+// through, instead of calls in a row; the seat walk's guard is left out (`title.rs` says why).
 
 //! Every guard, for the title at `base`: where it goes, the bytes it replaces, its stub, and
 //! the bytes elsewhere its stub relies on (a way out it jumps to, a frame it unwinds), which
@@ -269,7 +269,19 @@ pub(crate) fn later(base: usize, helpers: &Helpers) -> Vec<Site> {
     for (at, bytes) in title::clone_context() {
         missing_movement = missing_movement.needs(base, at, bytes);
     }
-    let mut sites = vec![missing_movement];
+    let full_components = Site::new(
+        "full component pool",
+        base + title::COMPONENT_AT,
+        &title::COMPONENT_BYTES,
+        title::component_guard(base),
+    )
+    .needs(base, title::COMPONENT_NONE, &title::COMPONENT_NONE_BYTES)
+    .needs(
+        base,
+        title::COMPONENT_NONE - title::COMPONENT_RETURN_BEFORE,
+        &title::COMPONENT_RETURN,
+    );
+    let mut sites = vec![missing_movement, full_components];
     if helpers.locks != 0 {
         sites.push(Site::new(
             "contacts given back",
@@ -409,8 +421,8 @@ mod tests {
     #[test]
     fn every_guard_has_room_for_its_jump_and_a_name_of_its_own() {
         let sites = all();
-        // 32 of FasterMP's 33: the seat walk is ROME VI's repair's.
-        assert_eq!(sites.len(), 32);
+        // 33 of FasterMP's 34: the seat walk is ROME VI's repair's.
+        assert_eq!(sites.len(), 33);
         let mut names: Vec<&str> = sites.iter().map(|site| site.name).collect();
         names.sort_unstable();
         names.dedup();
@@ -445,6 +457,6 @@ mod tests {
         let helpers = Helpers { sleep: 1, locks: 0 };
         let names: Vec<&str> = later(BASE, &helpers).iter().map(|site| site.name).collect();
         assert!(!names.contains(&"contacts given back"));
-        assert_eq!(names.len(), 11);
+        assert_eq!(names.len(), 12);
     }
 }

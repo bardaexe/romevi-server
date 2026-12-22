@@ -96,9 +96,10 @@ impl Host {
                 missing,
             } => self.look_made(source, token, made, missing),
             ToServer::AssetsState(report) => self.assets_state(source, report),
-            // The server takes shots, vehicles', peds', pickups' and the streets' packets, the
-            // entities games lost, explosions, projectiles, fire and the games' word on burning
-            // and hooks before the resources see them.
+            ToServer::PhotoPart(part) => self.photo_part(source, &part),
+            ToServer::PhotoFailed(failed) => self.photo_failed(source, &failed),
+            // The server takes these before the resources see them: shots, sits, vehicles, peds,
+            // pickups, streets, lost entities, explosions, fire, burning, hooks and money.
             ToServer::Shot { .. }
             | ToServer::Propose { .. }
             | ToServer::Street { .. }
@@ -106,6 +107,7 @@ impl Host {
             | ToServer::Seat { .. }
             | ToServer::Leave { .. }
             | ToServer::Radio { .. }
+            | ToServer::Sit { .. }
             | ToServer::TaskEnded { .. }
             | ToServer::Take { .. }
             | ToServer::Lost { .. }
@@ -113,7 +115,8 @@ impl Host {
             | ToServer::Projectile(_)
             | ToServer::Fire(_)
             | ToServer::Burning { .. }
-            | ToServer::Hooks { .. } => {}
+            | ToServer::Hooks { .. }
+            | ToServer::MoneyMoved { .. } => {}
         }
         Ok(())
     }

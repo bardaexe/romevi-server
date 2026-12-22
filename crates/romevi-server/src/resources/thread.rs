@@ -4,9 +4,9 @@
 //! The resource service's thread: its loop, a turn's requests handled one by one, and the
 //! world's side of each turn around them.
 
-use super::api::{bucket, voice};
+use super::api::{arrival, bucket, entity, voice};
 use super::exchange::{PlayerList, Seen, apply, publish};
-use super::service::Request;
+use super::service::{Heard, Request};
 use super::{hooks, host};
 use crate::app::Hub;
 use romevi_session::Error;
@@ -28,7 +28,11 @@ const WAIT: Duration = Duration::from_millis(10);
 const MAX_REQUESTS: usize = 32;
 
 /// The resource service's loop: until the server is dropped or nobody can send it a request.
-pub(super) fn run(world: &Weak<Hub>, mut host: host::Host, requests: &mpsc::Receiver<Request>) {
+pub(super) fn run(
+    world: &Weak<Hub>,
+    mut host: host::Host,
+    (requests, heard): (&mpsc::Receiver<Request>, &Heard),
+) {
     let started = Instant::now();
     let mut entity_hooks = hooks::EntityHooks::default();
     let mut list = PlayerList::default();
@@ -53,7 +57,10 @@ pub(super) fn run(world: &Weak<Hub>, mut host: host::Host, requests: &mpsc::Rece
         server.close_idle_buckets(Instant::now());
         let quiet = server.voice_quiet(Instant::now());
         tell_events(&server, &mut host, &mut entity_hooks, quiet);
+        server.follow_main_sky();
         host.runtime.tick(started.elapsed(), TICK_BUDGET);
+        // Before the roster is read again: an arrival let in is heard before its join.
+        arrival::endings(&mut host.runtime, &server);
         for answer in server.profiles.take_done() {
             match &answer.unreachable {
                 Some(why) => {
@@ -85,7 +92,9 @@ pub(super) fn run(world: &Weak<Hub>, mut host: host::Host, requests: &mpsc::Rece
         host.ui_maintain(Instant::now());
         host.look_maintain(Instant::now());
         host.marks_maintain(Instant::now());
+        server.arrivals_maintain(Instant::now());
         apply(&server, &mut host);
+        heard.publish(&host.runtime);
     }
 }
 
@@ -112,6 +121,7 @@ pub(super) fn serve(
         if handle(server, host, entity_hooks, (request, current)) {
             console_ran = true;
         }
+        arrival::endings(&mut host.runtime, server);
         apply(server, host);
     }
     console_ran
@@ -161,6 +171,7 @@ fn handle(
                 .collect();
             server.settle_harms(allowed);
         }
+        Request::Arrive(id) => arrival::connecting(&mut host.runtime, server, id),
         Request::Console(line) => {
             run_console(host, &line);
             return true;
@@ -213,7 +224,7 @@ fn answer_push(
 }
 
 /// What happened in the world, told to the resources' hooks.
-fn tell_events(
+pub(super) fn tell_events(
     server: &Hub,
     host: &mut host::Host,
     entity_hooks: &mut hooks::EntityHooks,
@@ -224,6 +235,7 @@ fn tell_events(
         bucket::hooks(&mut host.runtime, &event);
         voice::hooks(&mut host.runtime, &event);
         entity_hooks.told(&mut host.runtime, Some(server), &event, source);
+        entity::data::told(&host.entity_data, &event);
     }
 }
 

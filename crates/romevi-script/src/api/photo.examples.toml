@@ -1,0 +1,19 @@
+# Examples of the entries photo.api.toml describes, keyed by id: `ref:class/<Class>`,
+# `ref:function/<Class>.<Name>`, `ref:method/<Class>:<Name>`, `ref:property/<Class>.<Name>`,
+# `ref:hook/<Class>.<Name>` (`@ingame` after an in-game entry's id). Each is one table of a
+# `title` and the `lua` of a server script, written as the examples brief says (section 10 of
+# the scripting API's spec).
+#
+# `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:method/Player:TakePhoto"]]
+title = "Take a small photo of a player's game for a report"
+lua = '''
+Command.Register('photo', function(_, args)
+    local player = Player.Get(args[1])
+    if not player then return 'No such player' end
+    local ok, photo = pcall(function() return player:TakePhoto(320):Await() end)
+    if not ok then return 'No photo of ' .. player.Name .. ': ' .. tostring(photo) end
+    return ('A photo of %s: %d by %d, %d bytes'):format(player.Name, photo.width, photo.height, #photo.png)
+end, { restricted = true, params = { { name = 'id', type = 'integer' } } })
+'''

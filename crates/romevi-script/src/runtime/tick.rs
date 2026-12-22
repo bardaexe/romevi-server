@@ -93,6 +93,7 @@ impl Runtime {
         }
         self.expire_natives(now);
         self.expire_profiles(now);
+        self.expire_photos(now);
     }
 }
 

@@ -6,6 +6,43 @@
 # result) on the server. One still to be written is `todo = true` with its title: write its
 # `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
 
+[["ref:native/CREATE_CAMERA"]]
+title = "Make a camera in the player's game and take it down again"
+lua = '''
+-- 0x019286A9 is the camera type the game's own scripts give every camera they make.
+local make = InGameFunction(function()
+    local cam = Native.Cam.CREATE_CAMERA(0x019286A9, false)
+    print('camera', cam)
+    Native.Cam.DESTROY_CAM(cam, false)
+end)
+
+Command.Register('makecam', function(player)
+    if not player then return end
+    make:Run(player)
+end)
+'''
+
+[["ref:native/CREATE_CAMERA_WITH_PARAMS"]]
+title = "Show the player's game through a camera above them for five seconds"
+lua = '''
+-- 0x019286A9 is the camera type the game's own scripts give every camera they make.
+local look = InGameFunction(function()
+    local ped = Native.Player.PLAYER_PED_ID()
+    local at = Native.Entity.GET_ENTITY_COORDS(ped, true)
+    local cam = Native.Cam.CREATE_CAMERA_WITH_PARAMS(0x019286A9, Vector3(at.x, at.y, at.z + 10.0),
+        Vector3(-60.0, 0.0, 0.0), 45.0, true, 2)
+    Native.Cam.RENDER_SCRIPT_CAMS(true, false, 0, true, false, 0)
+    Thread.Wait(5000)
+    Native.Cam.RENDER_SCRIPT_CAMS(false, false, 0, true, false, 0)
+    Native.Cam.DESTROY_CAM(cam, false)
+end)
+
+Command.Register('lookdown', function(player)
+    if not player then return end
+    look:Run(player)
+end)
+'''
+
 [["ref:native/GET_FINAL_RENDERED_CAM_COORD"]]
 title = "Print where the player's final camera is"
 lua = '''

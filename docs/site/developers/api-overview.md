@@ -18,12 +18,14 @@ A script sees three kinds of names that ROME VI adds, and nothing else:
 | Kind | What it is | Called as | Names |
 | --- | --- | --- | --- |
 | Class | Something with objects: a player, a vehicle, a promise. | `Class.Function(...)` to find or make one, `object:Method(...)` on one. | `Player`, `Entity`, `Vehicle`, `Ped`, `Object`, `Pickup`, `Bucket`, `Door`, `RelationshipGroup`, `Interaction`, `Menu`, `Area`, `InGameFunction`, `Promise`, `Timer`, `Vector2`, `Vector3`, `Vector4` |
-| Group | Functions with no object. | `Group.Function(...)` | `Server`, `Resource`, `Event`, `Command`, `Permission`, `Storage`, `Database`, `Json`, `Hash`, `Thread`, `Http`, `Nui`, `Discord`, `Fight`, `World`, `Streets`, `Key`, `Dialog`, `Voice` |
+| Group | Functions with no object. | `Group.Function(...)` | `Server`, `Resource`, `Event`, `Command`, `Permission`, `Storage`, `Files`, `Database`, `Json`, `Hash`, `Thread`, `Http`, `Nui`, `Discord`, `Fight`, `World`, `Streets`, `Key`, `Dialog`, `Voice` |
 | Natives | The game's own functions, by domain. | `player.Native.Ped.NAME(...)` on the server, `Native.Ped.NAME(...)` in an in-game function | `Native` |
 
-Three more classes have objects but no global name, because a script never makes one itself:
+Four more classes have objects but no global name, because a script never makes one itself:
 [`Task`](ref:class/Task) and [`TaskGroup`](ref:class/TaskGroup) (what running an in-game
-function gives) and [`Handler`](ref:class/Handler) (what registering a hook gives).
+function gives), [`Handler`](ref:class/Handler) (what registering a hook gives) and
+[`Arrival`](ref:class/Arrival) (a player while they connect, handed to
+[`Player.OnConnecting`](ref:hook/Player.OnConnecting)).
 
 Lua's own names stay as Lua has them: [`print`](ref:global/print),
 [`require`](ref:global/require), `pairs`, `ipairs`, `tostring`, `pcall`, `string`, `table`,
@@ -232,9 +234,10 @@ handler = Player.OnSpawned(function(player)
 end)
 ```
 
-**Hooks that ask.** Four hooks are questions: [`Vehicle.OnProposed`](ref:hook/Vehicle.OnProposed),
-[`Vehicle.OnEntering`](ref:hook/Vehicle.OnEntering), [`Pickup.OnPickingUp`](ref:hook/Pickup.OnPickingUp)
-and [`Streets.OnProposed`](ref:hook/Streets.OnProposed). A handler that returns `false`
+**Hooks that ask.** Seven hooks are questions: [`Vehicle.OnProposed`](ref:hook/Vehicle.OnProposed),
+[`Vehicle.OnEntering`](ref:hook/Vehicle.OnEntering), [`Pickup.OnPickingUp`](ref:hook/Pickup.OnPickingUp),
+[`Streets.OnProposed`](ref:hook/Streets.OnProposed), [`Player.OnMoneyChanging`](ref:hook/Player.OnMoneyChanging),
+[`Player.OnDamaged`](ref:hook/Player.OnDamaged) and [`Player.OnConnecting`](ref:hook/Player.OnConnecting). A handler that returns `false`
 refuses; any other result allows. One refusal is enough, and every handler still runs. The
 answer is what the handler returns before it first waits: a handler that waits first has
 allowed.
@@ -278,6 +281,7 @@ give.
 | [`'taken'`](ref:reason/taken) | Someone or something already has it: a seat, a name. |
 | [`'locked'`](ref:reason/locked) | It is locked. |
 | [`'too-far'`](ref:reason/too-far) | It is too far away. |
+| [`'in-vehicle'`](ref:reason/in-vehicle) | The player sits in a vehicle. |
 | [`'bucket'`](ref:reason/bucket) | The two are in different routing buckets. |
 | [`'not-yours'`](ref:reason/not-yours) | Another resource made it, and only that one may change it. |
 | [`'refused'`](ref:reason/refused) | A handler of a hook that asks refused it. |
@@ -285,6 +289,7 @@ give.
 | [`'limit'`](ref:reason/limit) | A balance would pass its most, 2,147,483,647; nothing changed. |
 | [`'not-enough'`](ref:reason/not-enough) | They have less money than it takes; nothing was taken. |
 | [`'no-account'`](ref:reason/no-account) | The player joined without a portal account, so the server keeps no money for them. |
+| [`'full'`](ref:reason/full) | The server has no room: no free seat, or as many players held while they connect as `sv_connecting_max` allows. |
 
 ```lua
 Command.Register('hurt', function(player)
