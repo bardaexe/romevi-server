@@ -265,6 +265,8 @@ pub mod state;
 /// ([`condition::VehicleCondition`], after the plate); `vehicle.condition`.
 /// Protocol 35: entries and pages of resources in the game's own pause menu
 /// ([`gameui::pause`]): the packets `ui.pause.*`, and what a game can do of it in `ui.support`.
+/// Protocol 35: the order `world` says how much fuel vehicles use
+/// ([`shared_world::Environment::fuel_use`]).
 /// Only a game and a server that are both 35 talk.
 pub const VERSION: &str = "35";
 pub mod condition;

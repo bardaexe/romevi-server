@@ -458,6 +458,13 @@ summary = "How many cars the streets have: 1 is the game's own density, 0 none."
 example = "0.5"
 
 [[setting]]
+name = "vehicle_fuel_use"
+summary = "How much fuel vehicles use: 1 is the game's own amount, 0.5 half of it, 2 twice, 0 none. At 0 a tank never drops, and a shot tank does not run empty either."
+description = "For every vehicle, electric ones too, whichever game simulates it; it replaces nothing the player can set. Nothing at the game's gas stations fills a tank on a server yet, so with fuel in use a resource has to. A change reaches every game within a few seconds. Not checked in the game yet."
+example = "0"
+see = ["ref:setting/gas_stations"]
+
+[[setting]]
 name = "telemetry"
 summary = "Whether players' games record what they do and send it to the ROME VI portal (kept 90 days for anti-cheat work; your server never sees it). Each player can also turn it off in their launcher: it needs both."
 example = "off"
@@ -709,8 +716,9 @@ example = "off"
 
 [[setting]]
 name = "gas_stations"
-summary = "Gas stations in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update."
+summary = "Gas stations in every player's game: off, no blip, no refuelling, no prompt and no payment there; the pumps stay as props. Not yet active: nothing fills a tank at a gas station on a server either way, until this kind of place opens in a later update."
 example = "off"
+see = ["ref:setting/vehicle_fuel_use"]
 
 [[setting]]
 name = "clubs"

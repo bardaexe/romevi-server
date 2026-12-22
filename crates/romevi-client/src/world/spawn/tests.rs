@@ -3,9 +3,27 @@
 
 use serde_json::json;
 
-use super::environment::{clock, reading, time_of_day, weather_state};
+use super::environment::{clock, fuel_use, reading, time_of_day, weather_state};
 use super::orders::{KEPT, ORDERS, Order, clear, orders, read};
 use super::tick::{guid, keep, steps};
+
+#[test]
+fn vehicles_use_the_server_s_fuel_and_the_game_s_own_off_it() {
+    let world = |extra: serde_json::Value| -> romevi_session::shared_world::Environment {
+        let mut world = json!({
+            "schema": 2, "id": "a".repeat(32), "seconds": 3600, "weather": 0,
+            "revision": 1, "crowd": 1.0, "traffic": 1.0, "telemetry": true
+        });
+        for (key, value) in extra.as_object().unwrap() {
+            world[key] = value.clone();
+        }
+        serde_json::from_value(world).unwrap()
+    };
+    assert_eq!(fuel_use(Some(&world(json!({"fuel_use": 0.0})))), 0.0);
+    assert_eq!(fuel_use(Some(&world(json!({"fuel_use": 2.5})))), 2.5);
+    assert_eq!(fuel_use(Some(&world(json!({})))), 1.0, "nothing set");
+    assert_eq!(fuel_use(None), 1.0, "off a server");
+}
 
 #[test]
 fn a_frozen_bucket_s_clock_stands_still() {

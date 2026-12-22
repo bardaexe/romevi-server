@@ -11,7 +11,8 @@
 //! clock stands still (`frozen`, absent when it runs). Protocol 20: while the weather changes from
 //! one to another over a while, the order says from which and how far along ([`Blend`], `blend`,
 //! absent when the weather holds). Protocol 26: the clock's speed (`speed`, how many times faster
-//! than real time; absent when it is [`DEFAULT_CLOCK_SPEED`]).
+//! than real time; absent when it is [`DEFAULT_CLOCK_SPEED`]). Protocol 51: how much fuel vehicles
+//! use (`fuel_use`; absent when it is the game's own, [`GAME_FUEL_USE`]).
 use crate::Error;
 use serde::{Deserialize, Serialize};
 
@@ -31,6 +32,10 @@ pub const MAX_BLEND_MS: u32 = 600_000;
 pub const DEFAULT_CLOCK_SPEED: f32 = 30.0;
 /// The fastest a world's clock may run: a game day in a real minute.
 pub const MAX_CLOCK_SPEED: f32 = 1440.0;
+/// How much fuel vehicles use when the server's owner sets nothing: the game's own amount.
+pub const GAME_FUEL_USE: f32 = 1.0;
+/// The most a server may scale the game's own use of fuel.
+pub const MAX_FUEL_USE: f32 = 10.0;
 
 /// The server's world as the order `world` (schema 2) carries it. Its JSON form is the wire
 /// format; a key it does not know is refused.
@@ -66,6 +71,10 @@ pub struct Environment {
     /// [`MAX_CLOCK_SPEED`]; left out when it is [`DEFAULT_CLOCK_SPEED`].
     #[serde(default = "default_speed", skip_serializing_if = "is_default_speed")]
     pub speed: f32,
+    /// How much fuel vehicles use, from 0 (none) to [`MAX_FUEL_USE`]; left out when it is the
+    /// game's own, [`GAME_FUEL_USE`].
+    #[serde(default = "game_fuel_use", skip_serializing_if = "is_game_fuel_use")]
+    pub fuel_use: f32,
 }
 
 /// A change of weather under way: from `from` to the order's `weather` over `duration_ms`, of
@@ -114,6 +123,14 @@ fn is_default_speed(speed: &f32) -> bool {
     *speed == DEFAULT_CLOCK_SPEED
 }
 
+fn game_fuel_use() -> f32 {
+    GAME_FUEL_USE
+}
+
+fn is_game_fuel_use(fuel_use: &f32) -> bool {
+    *fuel_use == GAME_FUEL_USE
+}
+
 /// Whether `speed` is one a world's clock may run at: above 0, at most [`MAX_CLOCK_SPEED`].
 pub fn valid_speed(speed: f32) -> bool {
     speed.is_finite() && speed > 0.0 && speed <= MAX_CLOCK_SPEED
@@ -138,6 +155,7 @@ impl Environment {
             || !world.crowd.is_finite()
             || !world.traffic.is_finite()
             || !valid_speed(world.speed)
+            || !(0.0..=MAX_FUEL_USE).contains(&world.fuel_use)
             || world
                 .blend
                 .is_some_and(|blend| !blend.valid() || world.weather == 0)
@@ -212,6 +230,30 @@ mod tests {
                 .get("blend")
                 .is_none()
         );
+    }
+
+    #[test]
+    fn fuel_is_used_as_the_game_does_unless_it_says_another() {
+        let with = |fuel_use: Option<f64>| {
+            let mut world = serde_json::json!({"schema":2,"id":"a".repeat(32),"seconds":10,"weather":7,"revision":1,"crowd":1.0,"traffic":1.0,"telemetry":true});
+            if let Some(fuel_use) = fuel_use {
+                world["fuel_use"] = fuel_use.into();
+            }
+            Environment::parse(&world)
+        };
+        let usual = with(None).unwrap();
+        assert_eq!(usual.fuel_use, GAME_FUEL_USE);
+        let sent = serde_json::to_value(&usual).unwrap();
+        assert!(sent.get("fuel_use").is_none(), "left out again");
+        for used in [0.0, 0.5, f64::from(MAX_FUEL_USE)] {
+            let world = with(Some(used)).unwrap();
+            assert_eq!(f64::from(world.fuel_use), used);
+            let sent = serde_json::to_value(&world).unwrap();
+            assert_eq!(Environment::parse(&sent).unwrap(), world, "there and back");
+        }
+        for bad in [-0.5, f64::from(MAX_FUEL_USE) + 1.0] {
+            assert!(with(Some(bad)).is_err(), "{bad}");
+        }
     }
 
     #[test]

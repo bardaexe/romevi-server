@@ -39,6 +39,7 @@ fn samples() -> Vec<(Order, Event)> {
         frozen: true,
         blend: None,
         speed: crate::shared_world::DEFAULT_CLOCK_SPEED,
+        fuel_use: crate::shared_world::GAME_FUEL_USE,
     };
     let features = Features {
         schema: crate::features::SCHEMA,

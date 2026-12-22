@@ -232,6 +232,33 @@ Command.Register('openboot', function(player)
 end)
 ```
 
+## Fuel
+
+The game has fuel of its own: an engine that runs, electric or not, slowly empties its vehicle's
+tank, down to empty. How fast is the server owner's
+[`vehicle_fuel_use`](ref:setting/vehicle_fuel_use): 1 is the game's own amount, 0 none at all. The
+game that simulates a vehicle uses its fuel. The level is not shared: when another player's game
+takes a vehicle over, it goes on from the level its own copy has.
+
+The game's gas stations fill no tank on a server yet, so a resource does it, with the game's own
+call in the game that simulates the vehicle:
+
+```lua
+Command.Register('refuel', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    local simulator = vehicle and vehicle:GetSimulator()
+    if simulator then
+        -- 0.0 is an empty tank, 1.0 a full one.
+        simulator.Native.Vehicle._SET_PETROL_LEVEL_FRACTION(vehicle, 1.0)
+    end
+end)
+```
+
+A resource with a fuel system of its own keeps its number on the vehicle
+([data on entities](entity-data.md)), and its server sets `vehicle_fuel_use 0` so the game's tank
+does not empty beside it. None of this is checked in the game yet.
+
 ## Seats
 
 Seats are the game's numbers: `-1` is the driver's, `0` to `15` the passengers'. A seat is asked

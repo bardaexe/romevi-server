@@ -51,6 +51,7 @@ pub(super) fn attach(host: &HostV1) -> Result<(), String> {
     }
     // The game's own crash guards and the shared clock's hooks, hooks or not.
     guard(image);
+    install_fuel(image);
     // The development probe (never on for players): settled before the start hook is in place.
     configure_probe(image);
     watch_script_starts(image);
@@ -118,6 +119,16 @@ fn install_weapon_drops(image: &Image) {
         Ok(()) => tracing::info!("weapon drops: hooked"),
         Err(why) => tracing::warn!(
             "weapon drops: {why}; with weapon_drops off people may still leave weapons behind"
+        ),
+    }
+}
+
+/// How much fuel vehicles use, the server's to say: the game's own until one does.
+fn install_fuel(image: &Image) {
+    match romevi_game::fuel::install(image) {
+        0 => tracing::info!("fuel: a server can set how much vehicles use"),
+        code => tracing::warn!(
+            "fuel: vehicles use the game's own amount on this build, whatever the server says (the runtime answered {code})"
         ),
     }
 }

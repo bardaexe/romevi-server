@@ -98,6 +98,10 @@ set visibility_cache_mb 64
 set population_crowd 1
 set population_traffic 1
 
+# How much fuel vehicles use: 1 is the game's own amount, 0 none (tanks stay full), up to 10.
+# The game's gas stations do not fill a tank on a server yet: 0, or a resource that refuels.
+set vehicle_fuel_use 1
+
 # Shared streets: what a 128 m cell holds (scaled by the population settings above), and the
 # most one player's game simulates; parked cars count apart from the cars that drive. Set
 # street_cell_peds and street_cell_vehicles to 0 to stop sharing the streets.

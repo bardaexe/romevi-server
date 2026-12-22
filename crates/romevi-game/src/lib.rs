@@ -15,6 +15,7 @@ pub mod clock;
 pub mod entities;
 pub mod event_probe;
 pub mod every_style;
+pub mod fuel;
 pub mod gfx;
 pub mod guards;
 pub mod hooks;

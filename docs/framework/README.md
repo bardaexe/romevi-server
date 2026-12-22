@@ -572,6 +572,10 @@ stream opens, every minute and when its owner changes a setting. Every frame the
 - sets the pedestrian and vehicle densities to the owner's `population_crowd` and
   `population_traffic` (0 to 1.5, 1 the game's own; they replace the player's own density
   setting on a server: the runtime leaves it off when online);
+- scales the fuel every vehicle's engine takes from its tank to the owner's `vehicle_fuel_use`
+  (0 to 10, 1 the game's own; `romevi_game::fuel` replaces the engine's calls to the game's
+  "take from this tank"; at 0 a leak takes nothing either), and gives the game's own back when
+  the session ends;
 - turns the police off: no wanted level, the server keeps none.
 
 The natives it uses are the table's (`romevi-natives/data/natives.tsv`), each run under the
