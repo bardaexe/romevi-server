@@ -40,3 +40,5 @@ mod thread;
 
 #[cfg(test)]
 mod thread_tests;
+#[cfg(test)]
+mod voice_talking_tests;
