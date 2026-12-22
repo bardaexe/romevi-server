@@ -111,8 +111,15 @@ pub const SCENERY_HIDE: &str = "sceneryHide";
 /// [`Order::Photo`]'s name.
 pub const PHOTO: &str = "photo";
 
+/// [`Order::WorldEvents`]'s name.
+pub const WORLD_EVENTS: &str = "worldEvents";
+/// [`Order::EventAnswer`]'s name.
+pub const EVENT_ANSWER: &str = "eventAnswer";
+/// [`Order::EventEnd`]'s name.
+pub const EVENT_END: &str = "eventEnd";
+
 /// Every order's name, in the order of [`Order`]'s variants.
-pub const NAMES: [&str; 49] = [
+pub const NAMES: [&str; 52] = [
     WORLD,
     FEATURES,
     SPAWN,
@@ -162,6 +169,9 @@ pub const NAMES: [&str; 49] = [
     MAP_PART,
     SCENERY_HIDE,
     PHOTO,
+    WORLD_EVENTS,
+    EVENT_ANSWER,
+    EVENT_END,
 ];
 
 impl Order {
@@ -217,6 +227,9 @@ impl Order {
             Self::MapPart(_) => MAP_PART,
             Self::SceneryHide(_) => SCENERY_HIDE,
             Self::Photo(_) => PHOTO,
+            Self::WorldEvents(_) => WORLD_EVENTS,
+            Self::EventAnswer(_) => EVENT_ANSWER,
+            Self::EventEnd(_) => EVENT_END,
         }
     }
 }

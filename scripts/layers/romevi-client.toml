@@ -43,6 +43,8 @@ world = ["platform", "game", "world", "combat", "gameui"]
 "world/interiors" = ["platform", "game"]
 "world/map_parts" = ["platform", "game"]
 "world/scenery" = ["platform", "game"]
+# The game's own street events: which one this game hosts, told to the server.
+"world/events" = ["platform", "game"]
 "world/animations" = ["platform", "game", "world/registry"]
 "world/attachments" = ["platform", "game", "world/registry"]
 "world/phone" = ["platform", "game", "world/registry"]

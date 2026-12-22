@@ -17,6 +17,7 @@ pub(crate) mod animations;
 pub(crate) mod attachments;
 pub(crate) mod attributes;
 pub(crate) mod body_poses;
+pub(crate) mod events;
 pub(crate) mod indoors;
 pub(crate) mod interiors;
 pub(crate) mod look;
@@ -52,7 +53,8 @@ pub(crate) use spawn::environment;
 /// the player's sit ([`sitting::tick`]), the server's money in the game's own
 /// ([`money::tick`]), watched while the player is landed in the world and alive, the player's
 /// phone model ([`phone::model::tick`]), then the game's own map parts ([`map_parts::tick`])
-/// and scenery objects ([`scenery::tick`]) resources show or hide.
+/// and scenery objects ([`scenery::tick`]) resources show or hide, and the game's own street
+/// events ([`events::tick`]).
 ///
 /// # Safety
 /// As [`spawn::tick`]: inside the framework's script scope, on the game's main thread.
@@ -80,6 +82,7 @@ pub(crate) unsafe fn tick(
     phone::model::tick(&game, view.me, in_world);
     map_parts::tick(&game);
     scenery::tick(&game, reading.map(|r| r.position));
+    events::tick(&game, in_world);
 }
 
 /// The server's orders in `events`, read by each feature that takes some, in this order (the
@@ -110,12 +113,14 @@ pub(crate) fn orders(received: &[Order]) {
     money::orders(received);
     map_parts::orders(received);
     scenery::orders(received);
+    events::orders(received);
 }
 
 /// What this game asks the server for: seats and vehicles, the peds' tasks that ended here,
 /// pickups, street population, what the player did with the game's UI for resources
 /// (`crate::gameui`), with the phone ([`phone`]), the answers to look orders, the player's sit
-/// ([`sitting`]) and the game's own money's changes ([`money`]).
+/// ([`sitting`]), the game's own money's changes ([`money`]) and the street event this game hosts
+/// ([`events`]).
 pub(crate) fn requests() -> Vec<ToServer> {
     let mut asked = vehicles::requests();
     asked.extend(peds::requests());
@@ -126,6 +131,7 @@ pub(crate) fn requests() -> Vec<ToServer> {
     asked.extend(look::requests());
     asked.extend(sitting::requests());
     asked.extend(money::requests());
+    asked.extend(events::requests());
     asked
 }
 
@@ -175,6 +181,7 @@ pub(crate) fn clear() {
     money::clear();
     map_parts::clear();
     scenery::clear();
+    events::clear();
 }
 
 /// The player is in another routing bucket: what the game brought into the old one stays there.

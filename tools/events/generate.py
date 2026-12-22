@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 ROME VI and the ROME VI contributors.
 # SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
-"""Writes the table of the game's street events the code reads from events.tsv.
+"""Writes the tables of the game's street events the code reads from events.tsv: the game's
+(crates/romevi-game) and the server's (crates/romevi-server).
 
-    python tools/events/generate.py            write the table
-    python tools/events/generate.py --check    exits 1 when it is not what this writes
+    python tools/events/generate.py            write the tables
+    python tools/events/generate.py --check    exits 1 when one is not what this writes
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 SOURCE = HERE / "events.tsv"
 GAME_TABLE = ROOT / "crates" / "romevi-game" / "src" / "script" / "event_table.rs"
+SERVER_TABLE = ROOT / "crates" / "romevi-server" / "src" / "world" / "events" / "table.rs"
 
 COLUMNS = 6
 KINDS = {
@@ -25,20 +27,36 @@ KINDS = {
     "robberies": "Robberies",
     "activities": "Activities",
 }
-STATES = {"on": "true", "held": "false"}
+STATES = {"on", "held"}
+# A held row with this reason may be tried with the development probe.
+TRIAL = "untried"
 ROLES = {"event": "Event", "helper": "Helper"}
 WHY = {"untried", "time", "scene", "partner", "objectives", "shop", "robbery", "long", "activity"}
 MASK = 0xFFFFFFFF
 
-HEADER = """// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+GAME_HEADER = """// Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The game's own street events and activities this build has, by program hash. Written by
 //! `tools/events/generate.py` from `tools/events/events.tsv`: do not edit.
 
-use super::events::{Kind, Program, Role, row};
+use super::events::{Kind, Program, Role, State, row};
 
 /// Every program of the table, in the order of its hash.
+#[rustfmt::skip]
+"""
+
+
+SERVER_HEADER = """// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! The game's own street events and activities the server knows, by program hash. Written by
+//! `tools/events/generate.py` from `tools/events/events.tsv`: do not edit.
+
+use super::programs::{Kind, Program, State, row};
+
+/// Every event of the table, in the order of its hash: helpers, which only an event starts, are
+/// not among them.
 #[rustfmt::skip]
 """
 
@@ -74,7 +92,8 @@ def rows() -> list[tuple[int, str, str, str, str]]:
             sys.exit(f"events.tsv:{number}: a held row says why, one that is on does not")
         if value in found:
             sys.exit(f"events.tsv:{number}: {name} is there twice")
-        found[value] = (value, name, kind, state, role)
+        shown = "Trial" if why == TRIAL else state.capitalize()
+        found[value] = (value, name, kind, shown, role)
     return [found[value] for value in sorted(found)]
 
 
@@ -83,20 +102,32 @@ def game_table(programs: list[tuple[int, str, str, str, str]]) -> str:
     for value, name, kind, state, role in programs:
         digits = f"0x{value >> 16:04X}_{value & 0xFFFF:04X}"
         lines.append(
-            f'    row({digits}, "{name}", Kind::{KINDS[kind]}, Role::{ROLES[role]}, {STATES[state]}),\n'
+            f'    row({digits}, "{name}", Kind::{KINDS[kind]}, Role::{ROLES[role]}, State::{state}),\n'
         )
-    return HEADER + "".join(lines) + "];\n"
+    return GAME_HEADER + "".join(lines) + "];\n"
+
+
+def server_table(programs: list[tuple[int, str, str, str, str]]) -> str:
+    events = [program for program in programs if program[4] == "event"]
+    lines = [f"pub(super) const PROGRAMS: [Program; {len(events)}] = [\n"]
+    for value, name, kind, state, _ in events:
+        digits = f"0x{value >> 16:04X}_{value & 0xFFFF:04X}"
+        lines.append(f'    row({digits}, "{name}", Kind::{KINDS[kind]}, State::{state}),\n')
+    return SERVER_HEADER + "".join(lines) + "];\n"
 
 
 def main() -> int:
-    text = game_table(rows())
+    programs = rows()
+    tables = {GAME_TABLE: game_table(programs), SERVER_TABLE: server_table(programs)}
     if "--check" in sys.argv[1:]:
-        if GAME_TABLE.read_text(encoding="utf-8") != text:
-            print("event_table.rs is not what tools/events/generate.py writes: run it")
-            return 1
-        print("event_table.rs: ok")
+        for path, text in tables.items():
+            if path.read_text(encoding="utf-8") != text:
+                print(f"{path.name} is not what tools/events/generate.py writes: run it")
+                return 1
+        print("the tables of the street events: ok")
         return 0
-    GAME_TABLE.write_text(text, encoding="utf-8", newline="\n")
+    for path, text in tables.items():
+        path.write_text(text, encoding="utf-8", newline="\n")
     return 0
 
 

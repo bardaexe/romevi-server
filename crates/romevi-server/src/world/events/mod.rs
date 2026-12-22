@@ -1,23 +1,53 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The game's own street events (muggings, accidents, encounters) on a server: what the owner
-//! allows of them. One player's game is to run each event and the server to decide which, where
-//! and how many; until that is built, no event starts and these settings are only kept.
+//! The game's own street events (muggings, accidents, encounters) on a server.
 //!
-//! - [`SETTINGS`]: how many run at once, how far apart, how often, how much one may hold and pay.
-//!   The kinds of event are game systems (`world::features`), so a resource can change them for
-//!   one player or one routing bucket.
-//! - [`Zones`]: where none may start.
+//! **One player's game runs each event's script; the server owns the event.** The game's own
+//! chooser says when and where. The server says who may host, checks each start and ends an event
+//! when it must; it never plays one itself.
+//!
+//! - **Who may host** ([`hosts`]). A game whose build is known, whose player populates the street
+//!   cell they stand in (so of players standing together exactly one), that hosts nothing now,
+//!   whose [`Rules::cooldown`] is over, in a bucket under its limit and outside every free zone.
+//!   Each game is told with the order `worldEvents`, when it changes, and with it the places
+//!   already taken in its bucket and how much an event may share.
+//! - **The start** ([`accept`]). The game asks its hook; the hook decides at once from what it was
+//!   told and the game says so (`event.report`). The server checks the same again with its own state
+//!   and answers with the order `eventAnswer`: the event's id, or a [`Refusal`]'s code.
+//! - **The end** ([`ends`]). The host says its script is over, or the server ends the event
+//!   ([`EndReason`]) and tells the host with the order `eventEnd`.
+//!
+//! The settings are the owner's ([`SETTINGS`]); the kinds are game systems (`world::features`), so
+//! a resource can change them for one player or one bucket. [`Zones`]: where none may start.
+//! `world::rules::events` holds the `World` methods.
+mod accept;
+mod ends;
+mod hosts;
+mod programs;
+mod table;
 mod zones;
 
+pub(crate) use accept::{Refusal, Start};
+pub(crate) use ends::EndReason;
+pub(crate) use hosts::{Asker, Kinds};
+pub(crate) use programs::{Kind, Program, program};
 pub(crate) use zones::{Added, Zones};
+
+use std::collections::BTreeMap;
+use std::time::{Duration, Instant};
+
+use romevi_session::PlayerId;
+use romevi_session::order::WorldEvents;
 
 use crate::config::{Setting, Takes, Value};
 
+/// How often the running events and who may host are looked at.
+pub(crate) const LOOK_EVERY: Duration = Duration::from_secs(1);
+
 /// Events that run at once in one routing bucket.
 pub(crate) const DEFAULT_LIMIT: u64 = 8;
-const MAX_LIMIT: u64 = 64;
+const MAX_LIMIT: u64 = romevi_session::order::MAX_HELD_EVENTS as u64;
 /// Metres between two running events.
 pub(crate) const DEFAULT_SPACING: u64 = 200;
 const MIN_SPACING: u64 = 50;
@@ -62,4 +92,101 @@ const fn limit(name: &'static str, (from, to): (u64, u64), default: u64) -> Sett
         Value::Whole(default),
         module_path!(),
     )
+}
+
+/// The owner's rules for the events, as they are now.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Rules {
+    /// `world_events`.
+    pub(crate) on: bool,
+    /// Events at once in one bucket.
+    pub(crate) limit: usize,
+    /// Metres between two.
+    pub(crate) spacing: f32,
+    /// How long after one a game may host the next.
+    pub(crate) cooldown: Duration,
+    /// Shared entities one may hold.
+    pub(crate) entities: u16,
+}
+
+/// A running event.
+#[derive(Clone, Debug)]
+pub(crate) struct Running {
+    /// The host game's own number for it.
+    pub(crate) reference: u32,
+    pub(crate) program: &'static Program,
+    /// Which of the program's places.
+    pub(crate) entry: u32,
+    pub(crate) host: PlayerId,
+    pub(crate) bucket: u32,
+    pub(crate) started: Instant,
+    /// Where its host stood when it started.
+    pub(crate) at: [f32; 3],
+    /// Since when its host is far from there.
+    far_since: Option<Instant>,
+    /// Since when its host is not heard from.
+    silent_since: Option<Instant>,
+}
+
+/// What the server keeps of one player's game as a host.
+#[derive(Clone, Copy, Debug, Default)]
+struct Host {
+    /// Its build is known: it can run events.
+    supported: bool,
+    /// When its last event ended.
+    rested: Option<Instant>,
+}
+
+/// The events of the world.
+#[derive(Debug, Default)]
+pub(crate) struct Events {
+    running: BTreeMap<u32, Running>,
+    /// The id the last event got; the first is 1.
+    issued: u32,
+    hosts: BTreeMap<PlayerId, Host>,
+    /// What each game was told last.
+    told: BTreeMap<PlayerId, WorldEvents>,
+    looked: Option<Instant>,
+    /// How many starts were refused, by reason, since the server started.
+    refused: BTreeMap<Refusal, u64>,
+}
+
+impl Events {
+    /// Whether the events are to be looked at again; marks them looked at.
+    pub(crate) fn due(&mut self, now: Instant) -> bool {
+        let due = self
+            .looked
+            .is_none_or(|at| now.saturating_duration_since(at) >= LOOK_EVERY);
+        if due {
+            self.looked = Some(now);
+        }
+        due
+    }
+
+    /// The running events, by id.
+    pub(crate) fn running(&self) -> impl Iterator<Item = (u32, &Running)> {
+        self.running.iter().map(|(id, running)| (*id, running))
+    }
+
+    /// The event `player`'s game hosts.
+    pub(crate) fn hosted_by(&self, player: PlayerId) -> Option<(u32, &Running)> {
+        self.running().find(|(_, running)| running.host == player)
+    }
+
+    /// The events that run in `bucket`.
+    fn in_bucket(&self, bucket: u32) -> impl Iterator<Item = &Running> {
+        self.running
+            .values()
+            .filter(move |running| running.bucket == bucket)
+    }
+
+    /// The starts refused so far, by reason.
+    pub(crate) fn refusals(&self) -> impl Iterator<Item = (Refusal, u64)> {
+        self.refused.iter().map(|(why, count)| (*why, *count))
+    }
+
+    /// How many games said their build is not known.
+    pub(crate) fn unsupported(&self) -> usize {
+        self.hosts.values().filter(|host| !host.supported).count()
+    }
 }

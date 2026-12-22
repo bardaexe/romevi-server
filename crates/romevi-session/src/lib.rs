@@ -226,8 +226,13 @@ pub mod state;
 /// ([`Held`], again every [`HELD_EVERY`]) before `JOINED`, and refuses with
 /// `ERROR refused <text>`; a kick carries its reason (`ERROR kicked <text>`, and the connection's
 /// close reason `kicked <text>`). Texts travel escaped ([`text`]).
-/// Only a game and a server that are both 27 talk.
-pub const VERSION: &str = "27";
+/// Protocol 28: the game's own street events. The order `worldEvents` ([`order::WorldEvents`])
+/// tells a game whether it may host one now and which places are taken; the game says
+/// in `event.report` ([`packet::EventReport`]) whether it can host, what it started and what is
+/// over, and the server answers
+/// with `eventAnswer` and ends one with `eventEnd`.
+/// Only a game and a server that are both 28 talk.
+pub const VERSION: &str = "28";
 pub mod datagram;
 pub mod discovery;
 pub mod features;

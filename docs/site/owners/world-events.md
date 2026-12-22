@@ -71,6 +71,18 @@ A second line with the same name replaces the first. On the console the same com
 the server restarts, and `remove_world_event_free_zone spawn` takes the zone back. A server keeps
 up to 256 zones.
 
+## Seeing what runs
+
+`status` on the console has a line for them while they are on: each event that runs in each routing
+bucket with the player whose game runs it, how many starts were refused and why (the limit, the
+spacing, the cooldown, a free zone, ...), and how many games cannot run events because their game
+build is not known. Such a game still shows the events other games run.
+
+An event ends when its script does. It also ends when its player leaves the server or the routing
+bucket, goes more than 400 metres away for a minute, when you turn its kind or `world_events` off,
+or when a free zone is laid over it. Events need the shared streets: with `street_cell_peds` and
+`street_cell_vehicles` both 0, no game may run one.
+
 ## Which events there are
 
 These are the game's own names for them. Each is tried on a server first, and comes on once it ran

@@ -463,3 +463,40 @@ pub struct Carries {
 pub struct Sits {
     pub players: Vec<(u64, Option<crate::sit::Sit>)>,
 }
+
+/// The most places [`WorldEvents`] names as taken, and so the most events of one routing bucket.
+pub const MAX_HELD_EVENTS: usize = 64;
+
+/// What a game may do with the game's own street events now. The kinds that are on travel with
+/// the features ([`crate::features`]).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorldEvents {
+    /// This game may start an event now.
+    pub may_host: bool,
+    /// The places taken in the player's routing bucket, `(program, entry)`: at most
+    /// [`MAX_HELD_EVENTS`].
+    pub held: Vec<(u32, u32)>,
+    /// The most entities one event may share.
+    pub entities: u16,
+}
+
+/// The answer to an event a game started: the server's id for it, or why it is refused.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EventAnswer {
+    /// The game's own number for it.
+    pub reference: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub event: Option<u32>,
+    /// The reason's code when it is refused; 0 when it is taken.
+    #[serde(default)]
+    pub code: u32,
+}
+
+/// The server ends an event: its script is told to leave.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EventEnd {
+    pub event: u32,
+    /// Why, in one word (`cancelled`, `host-left`, `zone`).
+    pub reason: String,
+}

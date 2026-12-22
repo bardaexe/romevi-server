@@ -102,7 +102,9 @@ the load-on-start byte `+0x78B27F0`. It builds the start address with `+0x2AFD3E
 - **No saves written** (`romevi-game/src/saves.rs`, always): `_REQUEST_AUTO_SAVE`'s call to its
   worker (`+0x4460FCE`, `E8 8D 0C 02 00` to `+0x4481C60`) and `_REQUEST_SCRIPT_SAVE`'s
   (`+0x446119E`, `E8 4D 06 02 00` to `+0x44817F0`) are replaced by one that answers 0, what the
-  workers answer while a load is pending (the byte `+0x9DF77C0`). The game asks for no save and
+  workers answer while a load is pending (the byte `+0x9DF77C0`). So is
+  `_QUEUE_SAVEGAME_OPERATION`'s (`+0x3E8EB53`, `E8 A8 B6 00 00` to `+0x3E9A200`, which answers 0
+  for an operation it does not know): street events' scripts ask that way. The game asks for no save and
   writes none. The log says `saves: _REQUEST_AUTO_SAVE answers "not now"`.
 - The story's ending below stays: it makes free roam whatever the story script does, and it is
   the fallback while the continued start is off.
@@ -154,7 +156,8 @@ game's own way:
    framework's; a script that appears later makes it not isolated until it is gone.
 
 From the first plan on, the game may start no script by name but `story000` (which also covers
-the framework's own start of its copy). Every start by name goes through one call:
+the framework's own start of its copy), the pause menu's Photo Mode and the one street event this
+game may host ("Street events" below). Every start by name goes through one call:
 `START_NEW_SCRIPT_WITH_NAME_HASH` (`+0x3DDF420`) calls its worker `+0x3DDF4F0` at `+0x3DDF4AB`
 (`E8 40 00 00 00`; name hash in `ecx`, the boxed arguments in `rdx`, the entry key in `r8d`;
 the new thread's id in `eax`). That call is the worker's only reference in the image.
@@ -194,6 +197,21 @@ another group. A body a script gives the player (a new model) can start in anoth
 nobody can be hit or shot, and the enter button takes a back seat instead of the driver's. The log
 says `local player: relationship group XXXXXXXX set back to PLAYER` the first time, then each time
 the count doubles.
+
+## Street events
+
+The game's own street events are script programs with one entry for each of their places. The
+game's chooser runs inside `story000` and asks to start them through the start hook by itself, as
+often as every frame. `romevi-game/src/script/events.rs` answers from a table of reviewed programs
+(`tools/events/events.tsv`) and from what the server said last (`romevi-client/src/world/events/`,
+the orders `worldEvents`, `eventAnswer` and `eventEnd`): this game may host, the kind is on, the
+place is free. One event is hosted at a time. The start hook notes the thread; the frame tells the
+server (`event.report`), watches the thread and says when it is gone. A refused or
+ended event is no longer kept, so free roam's own pass asks its thread to exit and ends it after
+its 10 s. The log says `world events: hosting ...`, `... is told to leave (...)` and `... is over`.
+No program is on yet: those nobody has tried start only with `events` in `ROMEVI_WORLD_PROBE`.
+When the start hook is not in (another build), the game says so in `event.report` and
+hosts nothing.
 
 ## Game systems, and the place categories the framework holds
 

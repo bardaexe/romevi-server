@@ -341,7 +341,7 @@ screen down by another way than the two calls.
 
 ## 9. The start and the saves
 
-Two sites keep the game from loading or writing a save (`docs/framework/GAME.md`, "Starting as a
+Four sites keep the game from loading or writing a save (`docs/framework/GAME.md`, "Starting as a
 continued game").
 
 | What | Where (offset from the image base) | Notes |
@@ -349,6 +349,7 @@ continued game").
 | The content manager's start | `+0x1B6B6B0`; the tests of the launch kind and the save count at **`+0x1B6B6FB`** (14 bytes, `83 F8 01 75 17 83 3D C9 C0 28 08 00 7E 0E`), then `mov cl,1; mov byte [rsi+0x1B1],1; call +0x2AFD480` at `+0x1B6B709`, both ways going on at `+0x1B6B717` | Crash guard `forced-save-continue`: the continue byte set for kind 1 whatever the save count, the load-on-start call skipped. The return address of the call before it (`+0x1B6B6F9`) is outside the bytes, and no branch lands inside them. On only with the probe word `forced-save` |
 | `_REQUEST_AUTO_SAVE` | handler `+0x4460FB0`; its call to the worker `+0x4481C60` at **`+0x4460FCE`** (`E8 8D 0C 02 00`) | Replaced by one that answers 0, the worker's answer while a load is pending (`+0x9DF77C0`) |
 | `_REQUEST_SCRIPT_SAVE` | handler `+0x4461180`; its call to the worker `+0x44817F0` at **`+0x446119E`** (`E8 4D 06 02 00`) | The same |
+| `_QUEUE_SAVEGAME_OPERATION` | handler `+0x3E8EB30`; its call to the worker `+0x3E9A200` at **`+0x3E8EB53`** (`E8 A8 B6 00 00`) | The same: the worker answers 0 for an operation it does not know. Street events' scripts and their libraries ask this way |
 
 What the game must confirm: that with the continued start the join completes as before (the
 story script waits for no load), that no save is written, and that the pause menu, the map and

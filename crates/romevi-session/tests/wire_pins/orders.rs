@@ -64,6 +64,20 @@ pub(crate) fn orders() -> Vec<Order> {
             token: "ab".repeat(16),
         }),
         Order::SpawnHeld(order::SpawnHeld { held: true }),
+        Order::WorldEvents(order::WorldEvents {
+            may_host: true,
+            held: vec![(1_920_960_125, 1_342_418_883)],
+            entities: 24,
+        }),
+        Order::EventAnswer(order::EventAnswer {
+            reference: 3,
+            event: None,
+            code: 6,
+        }),
+        Order::EventEnd(order::EventEnd {
+            event: 12,
+            reason: "cancelled".into(),
+        }),
         Order::Carries(order::Carries {
             pairs: vec![(2, 5)],
         }),

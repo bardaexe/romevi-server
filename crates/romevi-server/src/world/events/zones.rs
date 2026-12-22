@@ -34,6 +34,13 @@ impl Zones {
         Added::New
     }
 
+    /// Whether `at` is in a zone; on its edge counts as inside.
+    pub(crate) fn hold(&self, at: [f32; 3]) -> bool {
+        self.0
+            .values()
+            .any(|zone| super::accept::distance(zone.centre, at) <= zone.radius)
+    }
+
     /// Forget the zone `name`; whether there was one.
     pub(crate) fn remove(&mut self, name: &str) -> bool {
         self.0.remove(name).is_some()
@@ -59,6 +66,17 @@ mod tests {
         assert_eq!(zones.add(zone("spawn", 500.0)), Added::Moved);
         assert_eq!(zones.0["spawn"].centre[0], 500.0);
         assert!(zones.remove("spawn") && !zones.remove("spawn"));
+    }
+
+    #[test]
+    fn a_place_is_held_up_to_a_zone_s_edge() {
+        let mut zones = Zones::default();
+        assert!(!zones.hold([0.0; 3]));
+        zones.add(zone("spawn", 0.0));
+        assert!(zones.hold([100.0, 0.0, 0.0]), "on the edge");
+        assert!(!zones.hold([100.1, 0.0, 0.0]));
+        assert!(!zones.hold([80.0, 80.0, 0.0]));
+        assert!(!zones.hold([0.0, 0.0, 101.0]), "a sphere: height counts");
     }
 
     #[test]

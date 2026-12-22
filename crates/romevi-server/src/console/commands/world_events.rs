@@ -4,7 +4,7 @@
 //! Where none of the game's street events starts: the zones, until the server restarts.
 use super::super::paint::{done, fail};
 use crate::{
-    app::{Hub, settings::Added},
+    app::{Hub, events::Added},
     config::{Command, EventZone, MAX_EVENT_ZONES, Param, Runs, Table, When},
 };
 use romevi_script::ParamKind;

@@ -95,16 +95,16 @@ pub(super) fn probe_log(image: &Image) {
     saves();
 }
 
-/// A program by its hash, with its name when it is a street event the probe knows.
-pub(super) fn named(hash: u32) -> String {
-    match romevi_game::event_probe::name(hash) {
-        Some(name) => format!("script {hash:08X} ({name})"),
+/// A program by its hash, with its name when it is one of the game's street events.
+fn named(hash: u32) -> String {
+    match romevi_game::script::events::program(hash) {
+        Some(program) => format!("script {hash:08X} ({})", program.name),
         None => format!("script {hash:08X}"),
     }
 }
 
 /// A place, for the log.
-pub(super) fn place(at: Option<[f32; 3]>) -> String {
+fn place(at: Option<[f32; 3]>) -> String {
     at.map_or_else(
         || "an unknown place".to_owned(),
         |[x, y, z]| format!("{x:.1}, {y:.1}, {z:.1}"),

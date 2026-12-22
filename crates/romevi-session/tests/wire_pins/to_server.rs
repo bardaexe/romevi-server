@@ -208,5 +208,12 @@ pub(crate) fn to_server() -> Vec<ToServer> {
             id: 8,
             why: "the game draws in HDR".into(),
         }),
+        ToServer::EventReport(EventReport::Support { supported: true }),
+        ToServer::EventReport(EventReport::Started {
+            reference: 3,
+            program: 1_920_960_125,
+            entry: 1_342_418_883,
+        }),
+        ToServer::EventReport(EventReport::Ended { reference: 3 }),
     ]
 }

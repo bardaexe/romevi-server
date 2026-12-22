@@ -578,6 +578,36 @@ fn samples() -> Vec<(Order, Event)> {
                 vec![json!({"pairs": [[2u64, 5u64], [7u64, 3u64]]})],
             ),
         ),
+        // New in protocol 28: no event carried them before; each sample's event is its fields.
+        (
+            Order::WorldEvents(WorldEvents {
+                may_host: true,
+                held: vec![(1920960125, 1342418883)],
+                entities: 24,
+            }),
+            old(
+                WORLD_EVENTS,
+                vec![json!({"mayHost": true, "held": [[1920960125, 1342418883]], "entities": 24})],
+            ),
+        ),
+        (
+            Order::EventAnswer(EventAnswer {
+                reference: 3,
+                event: Some(12),
+                code: 0,
+            }),
+            old(
+                EVENT_ANSWER,
+                vec![json!({"reference": 3, "event": 12, "code": 0})],
+            ),
+        ),
+        (
+            Order::EventEnd(EventEnd {
+                event: 12,
+                reason: "cancelled".into(),
+            }),
+            old(EVENT_END, vec![json!({"event": 12, "reason": "cancelled"})]),
+        ),
         // New in protocol 27: no event carried it before; the sample's event is its fields.
         (
             Order::Spectate(Spectate {
@@ -669,7 +699,7 @@ fn samples() -> Vec<(Order, Event)> {
 }
 
 /// How many variants [`Order`] has.
-const VARIANTS: usize = 49;
+const VARIANTS: usize = 52;
 
 /// Every variant once: a new one does not compile until it has a sample above.
 fn covered(order: &Order) -> usize {
@@ -723,6 +753,9 @@ fn covered(order: &Order) -> usize {
         Order::MapPart(_) => 46,
         Order::SceneryHide(_) => 47,
         Order::Photo(_) => 48,
+        Order::WorldEvents(_) => 49,
+        Order::EventAnswer(_) => 50,
+        Order::EventEnd(_) => 51,
     }
 }
 

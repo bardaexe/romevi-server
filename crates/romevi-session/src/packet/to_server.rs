@@ -228,6 +228,29 @@ pub enum ToServer {
     /// The game could not take a photo the server asked for.
     #[serde(rename = "photo.failed")]
     PhotoFailed(crate::photo::Failed),
+    /// What this game says of the game's own street events (protocol 28).
+    #[serde(rename = "event.report")]
+    EventReport(EventReport),
+}
+
+/// What a game says of the game's own street events: whether it can host them, and the one it
+/// hosts.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "what", rename_all = "camelCase")]
+pub enum EventReport {
+    /// Whether this game can run them at all: sent once a session. Not on a build the framework
+    /// does not know.
+    Support { supported: bool },
+    /// This game started event `program` at its place `entry`, as the order `worldEvents` let
+    /// it. `reference` is the game's own number for it, which the answer (order `eventAnswer`)
+    /// names.
+    Started {
+        reference: u32,
+        program: u32,
+        entry: u32,
+    },
+    /// The script of the event numbered `reference` came to its end in this game.
+    Ended { reference: u32 },
 }
 
 /// The most ambient entities one `street.propose` carries.

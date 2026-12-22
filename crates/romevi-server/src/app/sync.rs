@@ -176,7 +176,9 @@ impl Hub {
             .unwrap_or_else(|e| e.into_inner())
             .read(bytes)?;
         let viewer = Arc::clone(&seat.link.viewer);
-        let synced = lobby.take_sync(id, &sync, moment, || self.lifetimes())?;
+        let mut synced = lobby.take_sync(id, &sync, moment, || self.lifetimes())?;
+        let events = lobby.event_round(|| self.event_settings(), moment);
+        synced.decisions.extend(events);
         Ok(Taken {
             sync,
             viewer,

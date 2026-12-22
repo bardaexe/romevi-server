@@ -95,6 +95,8 @@ pub(crate) struct World<L> {
     pub(crate) spectators: spectators::Spectators,
     /// Where players sit, as their games said and the server took.
     pub(crate) sits: sits::Sits,
+    /// The game's own street events that run, and the games that may host.
+    pub(crate) world_events: events::Events,
     /// Where no street event of the game may start, as the owner said.
     pub(crate) event_zones: events::Zones,
     /// The models resources keep out of the streets, and which resources keep each out.
@@ -128,6 +130,7 @@ impl<L> World<L> {
             carries: carries::Carries::default(),
             spectators: spectators::Spectators::default(),
             sits: sits::Sits::default(),
+            world_events: events::Events::default(),
             event_zones: events::Zones::default(),
             street_models: BTreeMap::new(),
             next_expiry: None,

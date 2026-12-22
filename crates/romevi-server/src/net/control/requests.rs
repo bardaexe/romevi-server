@@ -278,6 +278,7 @@ impl Hub {
                 self.game_money(member, cash, bank);
                 Ok(())
             }
+            ToServer::EventReport(report) => self.event_report(member, &report),
             _ => return None,
         })
     }

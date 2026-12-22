@@ -61,10 +61,10 @@ pub const STORY_HASH: u32 = script::HOST_SCRIPT_HASH;
 pub const PHOTO_MODE_HASH: u32 = 0xE1B6_886F;
 
 /// Whether free roam keeps the script `hash` as one of the game's own tools (the story's
-/// script, Photo Mode) or one a development probe lets run ([`crate::probe::allows`],
-/// [`crate::event_probe::keeps`]).
+/// script, Photo Mode), the street event this game hosts ([`super::events::keeps`]) or one the
+/// development probe names ([`crate::probe::allows`]).
 fn kept(hash: u32) -> bool {
-    tool(hash) || crate::probe::allows(hash) || crate::event_probe::keeps(hash)
+    tool(hash) || crate::probe::allows(hash) || super::events::keeps(hash)
 }
 
 /// Whether the script `hash` is one of the game's own tools free roam always keeps.
@@ -110,10 +110,11 @@ pub fn begun() -> bool {
 
 /// Whether the game may start the script `hash` by name: everything before free roam has
 /// `begun`, afterwards only the story's own script (which also covers the framework's thread, a
-/// copy of it), Photo Mode, and a script a development probe lets start
-/// ([`crate::probe::allows`], [`crate::event_probe::may_start`]; never on for players).
-pub fn start_allowed(hash: u32, begun: bool) -> bool {
-    !begun || tool(hash) || crate::probe::allows(hash) || crate::event_probe::may_start(hash)
+/// copy of it), Photo Mode, a street event this game may host at `entry`
+/// ([`super::events::may_start`]), and a script the development probe names
+/// ([`crate::probe::allows`]; never on for players).
+pub fn start_allowed(hash: u32, entry: u32, begun: bool) -> bool {
+    !begun || tool(hash) || crate::probe::allows(hash) || super::events::may_start(hash, entry)
 }
 
 /// What the readiness natives answered, in one frame.
@@ -644,18 +645,18 @@ mod tests {
     #[test]
     fn only_the_story_script_starts_once_free_roam_has_begun() {
         for hash in [STORY_HASH, MISSION, SHOP, ANIMATION, 0] {
-            assert!(start_allowed(hash, false), "{hash:08X} before");
+            assert!(start_allowed(hash, 0, false), "{hash:08X} before");
         }
-        assert!(start_allowed(STORY_HASH, true));
+        assert!(start_allowed(STORY_HASH, 0, true));
         for hash in [MISSION, SHOP, ANIMATION, 0] {
-            assert!(!start_allowed(hash, true), "{hash:08X} after");
+            assert!(!start_allowed(hash, 0, true), "{hash:08X} after");
         }
     }
 
     #[test]
     fn photo_mode_starts_and_stays_in_free_roam() {
         assert_eq!(crate::ui::list_menu::joaat("photomode"), PHOTO_MODE_HASH);
-        assert!(start_allowed(PHOTO_MODE_HASH, true));
+        assert!(start_allowed(PHOTO_MODE_HASH, 0, true));
         let mut isolation = Isolation::default();
         let threads = [thread(7, PHOTO_MODE_HASH, 1, Kind::Program)];
         let plan = isolation.plan(&threads, OWNER, Instant::now());

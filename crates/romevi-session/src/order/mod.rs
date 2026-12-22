@@ -21,11 +21,11 @@ mod tests;
 pub use crate::radio::Station;
 pub use bodies::{
     ATTRIBUTES, Animation, Appearances, Armour, AttributeRanks, Become, BlastRefused, Carries,
-    Cause, Claim, Damage, Explosion, Fire, FlightRecord, GiveWeapon, InteriorSet, LookPreview,
-    Looks, MAX_ATTRIBUTE_RANK, MapPart, Money, PassThrough, PhoneModels, Pickup, Projectile,
-    Proposal, Refused, Relationships, SceneryHide, Seat, SeatOrder, Sits, Spawn, SpawnHeld,
-    SpawnTaken, Spawned, Spectate, StreetAnswer, Streets, Teleport, VehicleLooks,
-    WeaponAttachments,
+    Cause, Claim, Damage, EventAnswer, EventEnd, Explosion, Fire, FlightRecord, GiveWeapon,
+    InteriorSet, LookPreview, Looks, MAX_ATTRIBUTE_RANK, MAX_HELD_EVENTS, MapPart, Money,
+    PassThrough, PhoneModels, Pickup, Projectile, Proposal, Refused, Relationships, SceneryHide,
+    Seat, SeatOrder, Sits, Spawn, SpawnHeld, SpawnTaken, Spawned, Spectate, StreetAnswer, Streets,
+    Teleport, VehicleLooks, WeaponAttachments, WorldEvents,
 };
 pub use marks::{BlipDrop, BlipMove, BlipPut, MarkerDrop, MarkerPut, MarksClear};
 pub use names::*;
@@ -150,4 +150,11 @@ pub enum Order {
     SceneryHide(SceneryHide),
     /// Take a photo of the game's frame and send it back (protocol 27, [`crate::photo`]).
     Photo(crate::photo::Ask),
+    /// Whether this game may host one of the game's own street events now, and which places are
+    /// taken (protocol 28): when it changes.
+    WorldEvents(WorldEvents),
+    /// The answer to an event this game started (protocol 28).
+    EventAnswer(EventAnswer),
+    /// The server ends an event this game hosts (protocol 28).
+    EventEnd(EventEnd),
 }
