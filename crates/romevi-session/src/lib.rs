@@ -229,6 +229,8 @@ pub mod state;
 /// Protocol 28: a ped's tasks `turn` (to face a heading, then stand) and `ride` (go with a
 /// player, on foot and in the vehicle they are in), and the game's `ped.ride` asking a seat for
 /// a ped that rides.
+/// Protocol 28: the order `pedLooks` ([`order::PedLooks`]) tells every game the looks resources
+/// gave shared peds (`ped:SetSkin`), so each game dresses its copy of the ped in it.
 /// Only a game and a server that are both 28 talk.
 pub const VERSION: &str = "28";
 pub mod datagram;

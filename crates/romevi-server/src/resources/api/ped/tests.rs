@@ -297,3 +297,44 @@ fn the_compound_example_guards_its_door_and_pickups() {
     assert_eq!(locked, Some(0));
     assert!(hooks.asked(&mut host.runtime, Some(shared), &picking.event(), 1));
 }
+
+/// A ped's skin from a script: set, read back, refused for another model and taken away.
+#[test]
+fn a_ped_wears_a_skin_of_its_own_model_until_it_is_taken_away() {
+    let fixture = Fixture::new();
+    let server = crate::Server::bind(crate::ServerOptions {
+        listen: "127.0.0.1:0".parse().unwrap(),
+        capacity: 4,
+        key: String::new(),
+    })
+    .unwrap();
+    fixture.resource(
+        "tailor",
+        "script 'server.lua'",
+        r#"
+        local guard = Ped.Create(0x1234, Vector3(10.0, 20.0, 1.0))
+        assert(guard:GetSkin() == nil)
+        assert(guard:SetSkin({ model = 0x1234, pieces = { 'jacket', 7 }, variants = { jacket = 3 } }))
+        local skin = guard:GetSkin()
+        assert(skin.model == 0x1234 and #skin.pieces == 2 and skin.pieces[1] == Hash.Of('jacket'))
+        assert(skin.variants[Hash.Of('jacket')] == 3)
+        -- Another model's skin, and no skin, raise.
+        assert(not pcall(guard.SetSkin, guard, { model = 0x5678, pieces = { 7 } }))
+        assert(not pcall(guard.SetSkin, guard, { model = 0x1234, pieces = { 7, 7 } }))
+        assert(guard:ClearSkin())
+        assert(guard:GetSkin() == nil)
+        guard:Delete()
+        local ok, why = guard:SetSkin({ model = 0x1234, pieces = { 7 } })
+        assert(not ok and why == 'gone')
+        "#,
+    );
+    let host = Host::with_world(
+        fixture.0.clone(),
+        fixture.0.join("framework.sqlite"),
+        vec!["tailor".into()],
+        Some(std::sync::Arc::downgrade(&server.shared)),
+    )
+    .unwrap();
+    assert!(host.failed.is_empty(), "{:?}", host.failed);
+    assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
+}

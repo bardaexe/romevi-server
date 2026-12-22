@@ -81,7 +81,7 @@ mod departed;
 mod departed_tests;
 #[cfg(test)]
 mod health_tests;
-mod look;
+pub(in crate::resources) mod look;
 pub(in crate::resources) use look::{LOOK_MADE, with_looks};
 mod holds;
 #[cfg(test)]

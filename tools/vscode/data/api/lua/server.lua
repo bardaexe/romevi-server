@@ -5179,6 +5179,58 @@ function Ped_methods:RemoveWeapon() end
 ---@return integer? # Nil when it holds none.
 function Ped_methods:GetWeapon() end
 
+---Dresses it in a skin's pieces and colours, in every game.
+---
+---The skin's model must be the ped's own (create the ped with that model). Every game that has the
+---ped dresses its copy in the skin's pieces, in their colours, and every game that sees the ped
+---later is given it too, so all players see the same person. A new call replaces the skin. It goes
+---with the ped. The same skin a player wears (`player:SetSkin`, `Wardrobe`) fits a ped of its model.
+---Raises when the skin is no skin (no model, more than 64 pieces, a piece 0 or twice, a colour for a
+---piece it does not list or a colour 0) or its model is not the ped's.
+---
+---**Make a guard who wears the skin of the player who calls /guard**
+---```lua
+---Command.Register('guard', function(player)
+---    if not player then return end
+---    local skin = player:GetSkin()
+---    if not skin then return print('Wear a skin first') end
+---    local guard = Ped.Create(skin.model, player:GetPosition())
+---    print(guard:SetSkin(skin))
+---end)
+---```
+---@param skin Skin
+---@return boolean
+---@return reason?
+function Ped_methods:SetSkin(skin) end
+
+---The skin a resource gave it.
+---
+---**Print how many pieces a ped wears**
+---```lua
+---Command.Register('pedskin', function(player, args)
+---    local ped = Ped.Get(tonumber(args[1]))
+---    local skin = ped and ped:GetSkin()
+---    if not skin then return print('No skin given') end
+---    print('Model', skin.model, 'with', #skin.pieces, 'pieces')
+---end)
+---```
+---@return Skin? # Nil when it has none. Names come back as their hashes.
+function Ped_methods:GetSkin() end
+
+---Takes its skin away: every game makes its copy again in its model's own look.
+---
+---**Take a ped's skin away with /plain**
+---```lua
+---Command.Register('plain', function(player, args)
+---    local ped = Ped.Get(tonumber(args[1]))
+---    if not ped then return print('No such ped') end
+---    print(ped:ClearSkin())
+---end)
+---```
+---@return boolean
+---@return reason?
+function Ped_methods:ClearSkin() end
+
 ---Its relationship group.
 ---
 ---**Print the relationship group of a ped**

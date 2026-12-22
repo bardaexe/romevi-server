@@ -178,6 +178,9 @@ fn show(
         settled: copy.settling.due(guid, Instant::now(), true),
     };
     hand_over(game, copy, &this);
+    if super::skins::dress_copy(shared.id.get(), guid, copy.model, &mut copy.worn) {
+        return remake(game, peds, shared.id, guid);
+    }
     if copy.applied.as_ref() != Some(detail) {
         apply(
             game,
@@ -222,6 +225,12 @@ fn ride_along(
     }
 }
 
+/// A copy whose skin was taken away goes: it is made again, in its model's own look, next frame.
+fn remake(game: &Game, peds: &mut Peds, id: EntityId, guid: u128) {
+    game.delete(guid);
+    peds.copies.remove(&id);
+}
+
 /// The copy of `shared`, made a new one (its model loading) when there is none or it rests.
 fn copy_of<'a>(copies: &'a mut BTreeMap<EntityId, Copy>, shared: &entity::Shared) -> &'a mut Copy {
     let copy = copies.entry(shared.id).or_insert_with(|| Copy {
@@ -242,6 +251,7 @@ fn copy_of<'a>(copies: &'a mut BTreeMap<EntityId, Copy>, shared: &entity::Shared
         tasked: None,
         armed: Armed::Unarmed,
         riding: Default::default(),
+        worn: None,
     });
     copy.place = shared.body.position;
     if matches!(copy.body, making::Body::Resting(0)) {

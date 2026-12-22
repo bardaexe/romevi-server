@@ -22,6 +22,8 @@
 //! - **Animations.** `PLAY_ENTITY_SCRIPTED_ANIM` with the block `romevi_game::spawn` lays out,
 //!   once the dictionary is loaded; it ends when the game no longer runs it, or after its
 //!   duration.
+//! - **Skins.** A skin a resource gave a ped (the order `pedLooks`) dresses every game's copy of
+//!   it, as other players' stand-ins are dressed in their looks (`skins`).
 //! - **Relationship groups.** The server's table (the order `relationships`) is applied with
 //!   `ADD_RELATIONSHIP_GROUP` for each group, then `SET_RELATIONSHIP_BETWEEN_GROUPS`; every
 //!   game puts other players' stand-ins in the game's `PLAYER` group.
@@ -30,6 +32,7 @@ mod copies;
 mod detail;
 mod orders;
 mod riding;
+mod skins;
 mod tasks;
 mod tick;
 
