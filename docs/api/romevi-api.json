@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "29",
+  "protocol": "30",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -22,19 +22,19 @@
     "shape": "A plain table with named fields: ref:shape/CommandOptions"
   },
   "counts": {
-    "aces": 34,
-    "classes": 62,
-    "commands": 37,
-    "convars": 127,
+    "aces": 37,
+    "classes": 63,
+    "commands": 40,
+    "convars": 130,
     "globals": 2,
     "manifest": 12,
-    "members": 688,
+    "members": 709,
     "natives": 6829,
     "page": 4,
     "principals": 7,
     "reasons": 22,
-    "settings": 157,
-    "shapes": 61
+    "settings": 168,
+    "shapes": 64
   },
   "classes": [
     {
@@ -2875,7 +2875,7 @@
       "extends": null,
       "global": true,
       "summary": "SQL on the server's SQLite database.",
-      "description": "The database is SQLite, in the server's folder (`db/framework.sqlite`), shared by every resource:\nname your tables after your resource (`bank_accounts`) so they do not meet another's.\n\nEvery call returns at once, with its result: there is no callback and nothing to await. Values go\nin through `?` placeholders, one value each, in order: never put a player's text in the SQL\nitself.\n\n- SQL is up to 64 KiB.\n- A statement has 100 ms; one that runs longer is stopped, and raises.\n- A query gives at most 4096 rows; more raises.\n- A value in or out is nil (SQL's `NULL`), a boolean (saved as 1 or 0), a number or a string.\n  Blobs are not supported.\n- Attaching another database, pragmas and loading extensions are refused.\n- An SQL error raises, with SQLite's message. `pcall` catches it.",
+      "description": "The database is SQLite, in the server's folder (`db/framework.sqlite`), shared by every resource:\nname your tables after your resource (`bank_accounts`) so they do not meet another's.\n\nEvery call returns at once, with its result: there is no callback and nothing to await. Values go\nin through `?` placeholders, one value each, in order: never put a player's text in the SQL\nitself. Every `?` after the last value is `NULL`: Lua keeps no nil at the end of a list, so\n`{ 'a', nil }` still fills two. A list from `table.pack(...)` counts its own values (`n`), which\nmust then match. A statement with `?`s and no values at all raises.\n\n- SQL is up to 64 KiB.\n- A statement has 100 ms; one that runs longer is stopped, and raises.\n- A query gives at most 4096 rows; more raises.\n- A value in or out is nil (SQL's `NULL`), a boolean (saved as 1 or 0), a number or a string.\n  Blobs are not supported.\n- Attaching another database, pragmas and loading extensions are refused. `HasTable` and\n  `Columns` read the schema instead.\n- An SQL error raises, with SQLite's message. `pcall` catches it.",
       "call": null,
       "operators": [],
       "properties": [],
@@ -2901,7 +2901,7 @@
               "type": "any[]",
               "optional": true,
               "variadic": false,
-              "doc": "The values for the `?`s, in order."
+              "doc": "The values for the `?`s, in order; a `?` past the last is `NULL`."
             }
           ],
           "returns": [
@@ -2943,7 +2943,7 @@
               "type": "any[]",
               "optional": true,
               "variadic": false,
-              "doc": "The values for the `?`s, in order."
+              "doc": "The values for the `?`s, in order; a `?` past the last is `NULL`."
             }
           ],
           "returns": [
@@ -2985,7 +2985,7 @@
               "type": "any[]",
               "optional": true,
               "variadic": false,
-              "doc": "The values for the `?`s, in order."
+              "doc": "The values for the `?`s, in order; a `?` past the last is `NULL`."
             }
           ],
           "returns": [
@@ -3027,7 +3027,7 @@
               "type": "any[]",
               "optional": true,
               "variadic": false,
-              "doc": "The values for the `?`s, in order."
+              "doc": "The values for the `?`s, in order; a `?` past the last is `NULL`."
             }
           ],
           "returns": [
@@ -3079,6 +3079,76 @@
             {
               "title": "Make a table and save two rows together",
               "lua": "Command.Register('seed', function()\n    Database.Transaction({\n        { sql = 'CREATE TABLE IF NOT EXISTS demo_visits (name TEXT)' },\n        { sql = 'INSERT INTO demo_visits (name) VALUES (?)', params = { 'first' } },\n        { sql = 'INSERT INTO demo_visits (name) VALUES (?)', params = { 'second' } },\n    })\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/database.api.toml"
+        },
+        {
+          "id": "ref:function/Database.HasTable",
+          "name": "HasTable",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether the database has a table of this name.",
+          "description": "Names match without regard to case, as in SQL. A view is not a table.",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "The table's name."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Make a table only when it is not there yet",
+              "lua": "if not Database.HasTable('demo_visits') then\n    Database.Execute('CREATE TABLE demo_visits (name TEXT)')\n    print('Made demo_visits')\nend\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/database.api.toml"
+        },
+        {
+          "id": "ref:function/Database.Columns",
+          "name": "Columns",
+          "sides": [
+            "server"
+          ],
+          "summary": "A table's columns, in their order; nil when there is no such table.",
+          "description": "Read from the database's schema, for a resource that checks its table before it changes it (a\ncolumn a later version adds). A view is not a table: its columns are nil.",
+          "params": [
+            {
+              "name": "table",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "The table's name, matched without regard to case."
+            }
+          ],
+          "returns": [
+            {
+              "type": "DatabaseColumn[]?",
+              "doc": "Nil when there is no table of that name."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Add a column a later version needs",
+              "lua": "Database.Execute('CREATE TABLE IF NOT EXISTS demo_visits (name TEXT)')\nlocal found = false\nfor _, column in ipairs(Database.Columns('demo_visits')) do\n    print(column.name, column.type, column.notNull, column.primaryKey)\n    if column.name == 'visited' then found = true end\nend\nif not found then\n    Database.Execute('ALTER TABLE demo_visits ADD COLUMN visited TEXT')\nend\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/database.api.toml"
@@ -4826,6 +4896,63 @@
             }
           ],
           "defined_in": "crates/romevi-script/src/api/entity.api.toml"
+        },
+        {
+          "id": "ref:method/Entity:SetAlwaysShown",
+          "name": "SetAlwaysShown",
+          "sides": [
+            "server"
+          ],
+          "summary": "Sends it to every game in range whatever stands between, or leaves it to sight again.",
+          "description": "For what players must see through walls: an objective, a vehicle to find. Each resource's call\nholds on its own, until it lets go (`false`) or stops. Raises once the server holds 4,096 marks.",
+          "params": [
+            {
+              "name": "shown",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": "True: always shown in range. False: this resource lets go."
+            }
+          ],
+          "returns": [],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Keep the objective's van shown through walls",
+              "lua": "local van = Vehicle.Create('airbus', Vector3(-990.0, -2700.0, 20.0))\nvan:SetAlwaysShown(true)\nprint('The van is shown through walls')\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/occluder.api.toml"
+        },
+        {
+          "id": "ref:method/Entity:IsAlwaysShown",
+          "name": "IsAlwaysShown",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether some resource keeps it shown whatever stands between.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Check whether a vehicle is kept shown",
+              "lua": "local van = Vehicle.Create('airbus', Vector3(-990.0, -2700.0, 20.0))\nvan:SetAlwaysShown(true)\nprint(van:IsAlwaysShown())\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/occluder.api.toml"
         }
       ],
       "hooks": [
@@ -5210,6 +5337,83 @@
             {
               "title": "Forbid players of the same team to hurt each other",
               "lua": "Fight.SetFriendlyFire(false)\nPlayer.OnSpawned(function(player)\n    player:SetTeam('blue')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/fight.api.toml"
+        },
+        {
+          "id": "ref:function/Fight.SetWeaponLoudness",
+          "name": "SetWeaponLoudness",
+          "sides": [
+            "server"
+          ],
+          "summary": "How far a weapon's shots are heard, and so seen through walls.",
+          "description": "A player who fires is shown to every player within this range, even behind cover, for a moment\nafter each shot: their game makes the sound from the shooter, so it must have them. 250 m unless\na resource sets it. Lower it for a weapon with a suppressor, raise it for a loud one. It goes back\nto 250 m when the resource stops.",
+          "params": [
+            {
+              "name": "weapon",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "A weapon's `WEAPONSPEC_` name or its 32-bit hash."
+            },
+            {
+              "name": "metres",
+              "type": "number",
+              "optional": true,
+              "variadic": false,
+              "doc": "0 to 1000 metres; nil goes back to the server's own 250 m."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Make a quiet pistol heard only nearby",
+              "lua": "Resource.OnStarted(function(name)\n    Fight.SetWeaponLoudness('WEAPONSPEC_PISTOL_SERVICE_DEFAULT', 60)\n    print('The pistol is heard 60 m away')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/fight.api.toml"
+        },
+        {
+          "id": "ref:function/Fight.GetWeaponLoudness",
+          "name": "GetWeaponLoudness",
+          "sides": [
+            "server"
+          ],
+          "summary": "How far a weapon's shots are heard, in metres.",
+          "description": "What a resource set with `Fight.SetWeaponLoudness`, or the server's own 250 m.",
+          "params": [
+            {
+              "name": "weapon",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "A weapon's `WEAPONSPEC_` name or its 32-bit hash."
+            }
+          ],
+          "returns": [
+            {
+              "type": "number",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print how far the pistol is heard",
+              "lua": "Command.Register('loudness', function(player)\n    local metres = Fight.GetWeaponLoudness('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')\n    print(('The pistol is heard %d m away'):format(metres))\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/fight.api.toml"
@@ -9897,6 +10101,285 @@
       "defined_in": "crates/romevi-script/src/api/object.api.toml"
     },
     {
+      "id": "ref:class/Occluder",
+      "name": "Occluder",
+      "kind": "class",
+      "sides": [
+        "server"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "A resource's own box that blocks sight: what it hides from a player is not sent to their game.",
+      "description": "The server leaves out of each player's view the players and entities that such boxes hide from\nthem, from wherever their camera could be within a moment, and shows them again before they\ncome round the corner. Boxes are for walls the server does not know of: a building of a\nresource, a level's walls, the sides of an arena. With the server setting `hit_cover`, a hit\nwhose shot no ray from round the shooter could have made through the boxes is logged or\nrefused, and an explosion does not hurt a player behind one.\n\nA box belongs to the resource that made it: another resource's are not in `Get` or `All`. It goes\nwhen `occluder:Delete()` is called or its resource stops. A resource has at most 4,096. Nothing of\nit reaches the players' games. Only what is in a box blocks sight: on doubt, the server shows.",
+      "call": null,
+      "operators": [],
+      "properties": [
+        {
+          "id": "ref:property/Occluder.Id",
+          "name": "Id",
+          "type": "integer",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its id.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print a box's id",
+              "lua": "local wall = Occluder.CreateBox(Vector3(-990.0, -2700.0, 20.0), Vector3(10.0, 0.5, 4.0))\nlocal id = wall.Id\nprint('Made box', id)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/occluder.api.toml"
+        }
+      ],
+      "functions": [
+        {
+          "id": "ref:function/Occluder.Is",
+          "name": "Is",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a value is an `Occluder`.",
+          "description": "",
+          "params": [
+            {
+              "name": "value",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "Anything."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Check whether a value is an occluder",
+              "lua": "local wall = Occluder.CreateBox(Vector3(-990.0, -2700.0, 20.0), Vector3(10.0, 0.5, 4.0))\nprint('A box:', Occluder.Is(wall))\nprint('A word:', Occluder.Is('wall'))\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/occluder.api.toml"
+        },
+        {
+          "id": "ref:function/Occluder.CreateBox",
+          "name": "CreateBox",
+          "sides": [
+            "server"
+          ],
+          "summary": "A new box that blocks sight, turned by a heading.",
+          "description": "`size` is the box's full sides: `x` across, `y` along and `z` up, each above 0 and at most 2,000\nmetres. With a heading the box turns about the vertical as an entity does. Without a bucket it\nblocks sight in every routing bucket. Raises when the resource has 4,096 boxes already.",
+          "params": [
+            {
+              "name": "center",
+              "type": "Vector3|table",
+              "optional": false,
+              "variadic": false,
+              "doc": "Its middle."
+            },
+            {
+              "name": "size",
+              "type": "Vector3|table",
+              "optional": false,
+              "variadic": false,
+              "doc": "Its sides, in metres."
+            },
+            {
+              "name": "options",
+              "type": "OccluderBoxOptions",
+              "optional": true,
+              "variadic": false,
+              "doc": "Its heading and bucket."
+            }
+          ],
+          "returns": [
+            {
+              "type": "Occluder",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "A turned wall in one bucket only",
+              "lua": "local wall = Occluder.CreateBox(Vector3(-990.0, -2700.0, 20.0), Vector3(20.0, 0.5, 6.0), {\n    heading = 45.0,\n    bucket = 3,\n})\nprint('Wall', wall.Id)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/occluder.api.toml"
+        },
+        {
+          "id": "ref:function/Occluder.Get",
+          "name": "Get",
+          "sides": [
+            "server"
+          ],
+          "summary": "This resource's box with this id.",
+          "description": "",
+          "params": [
+            {
+              "name": "id",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "Occluder?",
+              "doc": "Nil when there is none, or it was deleted."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Find a box again by its id",
+              "lua": "local wall = Occluder.CreateBox(Vector3(-990.0, -2700.0, 20.0), Vector3(10.0, 0.5, 4.0))\nlocal id = wall.Id\nprint('Found again:', Occluder.Get(id) == wall)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/occluder.api.toml"
+        },
+        {
+          "id": "ref:function/Occluder.All",
+          "name": "All",
+          "sides": [
+            "server"
+          ],
+          "summary": "Every box of this resource, by id.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Occluder[]",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Count this resource's boxes",
+              "lua": "Command.Register('walls', function(player)\n    return 'Boxes: ' .. #Occluder.All()\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/occluder.api.toml"
+        }
+      ],
+      "methods": [
+        {
+          "id": "ref:method/Occluder:Exists",
+          "name": "Exists",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether the box is still there.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "A deleted box is gone",
+              "lua": "local wall = Occluder.CreateBox(Vector3(-990.0, -2700.0, 20.0), Vector3(10.0, 0.5, 4.0))\nwall:Delete()\nprint(wall:Exists())\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/occluder.api.toml"
+        },
+        {
+          "id": "ref:method/Occluder:GetShape",
+          "name": "GetShape",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its shape, as it was made.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "OccluderShape?",
+              "doc": "Nil once it was deleted."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print where a box is",
+              "lua": "local wall = Occluder.CreateBox(Vector3(-990.0, -2700.0, 20.0), Vector3(10.0, 0.5, 4.0))\nlocal shape = wall:GetShape()\nprint(shape.center, shape.size, shape.heading)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/occluder.api.toml"
+        },
+        {
+          "id": "ref:method/Occluder:Delete",
+          "name": "Delete",
+          "sides": [
+            "server"
+          ],
+          "summary": "Takes the box away.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it was deleted already."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Take the arena walls down after a round",
+              "lua": "Command.Register('opendoors', function(player)\n    for _, wall in ipairs(Occluder.All()) do\n        wall:Delete()\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/occluder.api.toml"
+        }
+      ],
+      "hooks": [],
+      "since": null,
+      "see": [
+        "ref:method/Player:CanSee",
+        "ref:method/Entity:SetAlwaysShown"
+      ],
+      "examples": [
+        {
+          "title": "Wall off an arena so nobody outside sees in",
+          "lua": "local walls = {\n    Occluder.CreateBox(Vector3(-990.0, -2680.0, 25.0), Vector3(40.0, 1.0, 12.0)),\n    Occluder.CreateBox(Vector3(-990.0, -2720.0, 25.0), Vector3(40.0, 1.0, 12.0)),\n}\nprint('Arena walls:', #walls)\n"
+        }
+      ],
+      "defined_in": "crates/romevi-script/src/api/occluder.api.toml"
+    },
+    {
       "id": "ref:class/Ped",
       "name": "Ped",
       "kind": "class",
@@ -14475,7 +14958,7 @@
           "returns": [
             {
               "type": "MoneyBalances?",
-              "doc": "Nil when the server never saw this account."
+              "doc": "Nil when the server never saw this account, and while it keeps no money (`set money_enabled off`)."
             }
           ],
           "reasons": [],
@@ -14533,7 +15016,8 @@
           ],
           "reasons": [
             "invalid",
-            "limit"
+            "limit",
+            "unsupported"
           ],
           "waits": false,
           "since": null,
@@ -16202,7 +16686,7 @@
             "server"
           ],
           "summary": "Turns one game system or place type on or off in this player's game only.",
-          "description": "`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,\n`character_wheel`, `emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,\n`police`, `robberies`, `money_hud`, `health_hud`, `stamina`, `name_plates`, `rentals`, `trunk_loot`,\n`personal_vehicles`, `combat_roll`, the unlocks such as `unlock_vehicle_liveries`, the prompts such\nas `trunk_prompt`) or a place type\n(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.cfg and over their\nbucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this resource's rule back.\nTheir game is told at once.\n\nA name that is neither is a mistake in the script: the call raises an error that names the\nclosest one. A system the game cannot turn on yet (`robberies`, the place types whose places\nare not open yet) takes the value and changes nothing in the game until it can.\n\nThe rule is this resource's: when another resource sets the same name for this player, the later\ncall wins, and when one takes its rule back or stops, the other's counts again. It keeps while\ntheir game reconnects and goes when they leave or the resource stops.",
+          "description": "`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,\n`emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,\n`police`, `robberies`, `money_hud`, `health_hud`, `stamina`, `rentals`, `trunk_loot`,\n`personal_vehicles`, `combat_roll`, the unlocks such as `unlock_vehicle_liveries`, the prompts such\nas `trunk_prompt`) or a place type\n(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.cfg and over their\nbucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this resource's rule back.\nTheir game is told at once.\n\nA name that is neither is a mistake in the script: the call raises an error that names the\nclosest one. A system the game cannot turn on yet (`robberies`, the place types whose places\nare not open yet) takes the value and changes nothing in the game until it can.\n\nThe rule is this resource's: when another resource sets the same name for this player, the later\ncall wins, and when one takes its rule back or stops, the other's counts again. It keeps while\ntheir game reconnects and goes when they leave or the resource stops.",
           "params": [
             {
               "name": "name",
@@ -16312,7 +16796,7 @@
             "server"
           ],
           "summary": "The cash they carry, as the server keeps it.",
-          "description": "This server keeps it in its own database under their portal account, across visits and restarts; another server has its own. A player the server sees for the first time starts with `money_start_cash`. 0 for a player without a portal account, and once they left.",
+          "description": "This server keeps it in its own database under their portal account, across visits and restarts; another server has its own. A player the server sees for the first time starts with `money_start_cash`. 0 for a player without a portal account, once they left, and while the server keeps no money (`set money_enabled off`).",
           "params": [],
           "returns": [
             {
@@ -16363,7 +16847,8 @@
             "invalid",
             "limit",
             "gone",
-            "no-account"
+            "no-account",
+            "unsupported"
           ],
           "waits": false,
           "since": null,
@@ -16407,7 +16892,8 @@
             "invalid",
             "limit",
             "gone",
-            "no-account"
+            "no-account",
+            "unsupported"
           ],
           "waits": false,
           "since": null,
@@ -16451,7 +16937,8 @@
             "invalid",
             "not-enough",
             "gone",
-            "no-account"
+            "no-account",
+            "unsupported"
           ],
           "waits": false,
           "since": null,
@@ -16471,7 +16958,7 @@
             "server"
           ],
           "summary": "Their bank balance, as the server keeps it.",
-          "description": "This server keeps it in its own database under their portal account, across visits and restarts; another server has its own. A player the server sees for the first time starts with `money_start_bank`. 0 for a player without a portal account, and once they left.",
+          "description": "This server keeps it in its own database under their portal account, across visits and restarts; another server has its own. A player the server sees for the first time starts with `money_start_bank`. 0 for a player without a portal account, once they left, and while the server keeps no money (`set money_enabled off`).",
           "params": [],
           "returns": [
             {
@@ -16522,7 +17009,8 @@
             "invalid",
             "limit",
             "gone",
-            "no-account"
+            "no-account",
+            "unsupported"
           ],
           "waits": false,
           "since": null,
@@ -16566,7 +17054,8 @@
             "invalid",
             "limit",
             "gone",
-            "no-account"
+            "no-account",
+            "unsupported"
           ],
           "waits": false,
           "since": null,
@@ -16610,7 +17099,8 @@
             "invalid",
             "not-enough",
             "gone",
-            "no-account"
+            "no-account",
+            "unsupported"
           ],
           "waits": false,
           "since": null,
@@ -16655,7 +17145,8 @@
             "not-enough",
             "limit",
             "gone",
-            "no-account"
+            "no-account",
+            "unsupported"
           ],
           "waits": false,
           "since": null,
@@ -16700,7 +17191,8 @@
             "not-enough",
             "limit",
             "gone",
-            "no-account"
+            "no-account",
+            "unsupported"
           ],
           "waits": false,
           "since": null,
@@ -17582,6 +18074,227 @@
           "defined_in": "crates/romevi-script/src/api/notice.api.toml"
         },
         {
+          "id": "ref:method/Player:SetAlwaysShown",
+          "name": "SetAlwaysShown",
+          "sides": [
+            "server"
+          ],
+          "summary": "Sends the player to every game in range whatever stands between, or leaves them to sight again.",
+          "description": "For a player everyone must see: a target, a runner with the flag. Each resource's call holds on\nits own, until it lets go (`false`), stops, or the player leaves. Raises once the server holds\n4,096 marks.",
+          "params": [
+            {
+              "name": "shown",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": "True: always shown in range. False: this resource lets go."
+            }
+          ],
+          "returns": [],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Everyone sees the flag carrier",
+              "lua": "Command.Register('takeflag', function(player)\n    if not player then return end\n    player:SetAlwaysShown(true)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/occluder.api.toml"
+        },
+        {
+          "id": "ref:method/Player:IsAlwaysShown",
+          "name": "IsAlwaysShown",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether some resource keeps the player shown whatever stands between.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Tell a player whether they are shown to all",
+              "lua": "Command.Register('shown', function(player)\n    if not player then return end\n    return player:IsAlwaysShown() and 'Everyone sees you' or 'Walls hide you'\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/occluder.api.toml"
+        },
+        {
+          "id": "ref:method/Player:CanSee",
+          "name": "CanSee",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether the server shows a player or an entity to this player's game now.",
+          "description": "For a resource that sends places itself (blips, its own events): send them only for what the\nplayer can see, and nothing of what they cannot reaches their game. False out of range, in\nanother bucket, or behind cover.",
+          "params": [
+            {
+              "name": "target",
+              "type": "Player|Entity|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The player or entity, or its id."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Send a place only to a player who can see it",
+              "lua": "Command.Register('ping', function(player, args)\n    if not player then return end\n    local target = Player.Get(tonumber(args[1]))\n    if target and player:CanSee(target) then\n        print(target.Name, 'is in sight of', player.Name)\n    end\nend, { params = { { name = 'id', type = 'integer' } } })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/occluder.api.toml"
+        },
+        {
+          "id": "ref:method/Player:SetShownTo",
+          "name": "SetShownTo",
+          "sides": [
+            "server"
+          ],
+          "summary": "Shows the player to one viewer whatever stands between, never shows them, or leaves it to sight.",
+          "description": "`true`: always shown to that viewer in range (a team-mate). `false`: never sent to that viewer's\ngame (a hidden role). `nil`: this resource lets go. The resource that set it last decides.\nHolds until the resource stops or either player leaves. Raises for the player themselves, or\nonce the server holds 4,096 marks.",
+          "params": [
+            {
+              "name": "viewer",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The player who sees, or not."
+            },
+            {
+              "name": "shown",
+              "type": "boolean?",
+              "optional": false,
+              "variadic": false,
+              "doc": "True: always. False: never. Nil: by sight."
+            }
+          ],
+          "returns": [],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Team-mates see each other through walls",
+              "lua": "Command.Register('team', function(player, args)\n    if not player then return end\n    local mate = Player.Get(tonumber(args[1]))\n    if mate then\n        player:SetShownTo(mate, true)\n        mate:SetShownTo(player, true)\n    end\nend, { params = { { name = 'id', type = 'integer' } } })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/occluder.api.toml"
+        },
+        {
+          "id": "ref:method/Player:GetShownTo",
+          "name": "GetShownTo",
+          "sides": [
+            "server"
+          ],
+          "summary": "What resources set of showing this player to one viewer.",
+          "description": "",
+          "params": [
+            {
+              "name": "viewer",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The player who sees, or not."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean?",
+              "doc": "True: always. False: never. Nil: by sight."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Check whether a player is kept from another's game",
+              "lua": "Command.Register('hidden', function(player, args)\n    if not player then return end\n    local other = Player.Get(tonumber(args[1]))\n    if other then return tostring(other:GetShownTo(player)) end\nend, { params = { { name = 'id', type = 'integer' } } })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/occluder.api.toml"
+        },
+        {
+          "id": "ref:method/Player:SetSeesAll",
+          "name": "SetSeesAll",
+          "sides": [
+            "server"
+          ],
+          "summary": "Sends this player's game everything in range whatever stands between, or leaves it to sight.",
+          "description": "For admins and referees. Each resource's call holds on its own, until it lets go (`false`), stops,\nor the player leaves. Never shown (`SetShownTo(viewer, false)`) still holds.",
+          "params": [
+            {
+              "name": "enabled",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": "True: sees everything in range. False: this resource lets go."
+            }
+          ],
+          "returns": [],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "An admin sees everyone in range",
+              "lua": "Command.Register('seeall', function(player)\n    if not player then return end\n    player:SetSeesAll(not player:GetSeesAll())\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/occluder.api.toml"
+        },
+        {
+          "id": "ref:method/Player:GetSeesAll",
+          "name": "GetSeesAll",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether some resource lets this player see everything in range.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Tell an admin whether they see everything",
+              "lua": "Command.Register('seeing', function(player)\n    if not player then return end\n    return player:GetSeesAll() and 'You see everything in range' or 'Walls hide what they hide'\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/occluder.api.toml"
+        },
+        {
           "id": "ref:method/Player:TakePhoto",
           "name": "TakePhoto",
           "sides": [
@@ -18034,7 +18747,7 @@
           ],
           "asks": false,
           "summary": "A balance of a player's account changed.",
-          "description": "Heard for each balance that changed: a deposit is two changes, cash and bank. Heard shortly after\nthe change, never in the middle of the call that made it. `change.cause` says why: `script` (a\nresource), `console` (the console's `money`), and from players' games `transfer` (an ATM or the\nbank app), `gain` (money the game handed out) or `spend` (money the game took, a purchase\nincluded). `purchase` is kept for a later update; the games do not report it yet.",
+          "description": "Heard for each balance that changed: a deposit is two changes, cash and bank. Heard shortly after\nthe change, never in the middle of the call that made it. `change.cause` says why: `script` (a\nresource), `console` (the console's `money`), and from players' games `transfer` (an ATM or the\nbank app), `gain` (money the game handed out) or `spend` (money the game took, a purchase\nincluded). `purchase` is kept for a later update; the games do not report it yet.\nNever heard while the server keeps no money (`set money_enabled off`).",
           "since": null,
           "see": [],
           "examples": [
@@ -18070,7 +18783,7 @@
           ],
           "asks": true,
           "summary": "A player's game changed its money by itself; return `false` to refuse.",
-          "description": "Asked only for what the game did on its own: a transfer at an ATM, money it handed out, money it\ntook. A resource's own changes and the console's are not asked. A transfer asks once for each\nbalance; refusing either refuses both. Refused, the server's balances stay as they were and the\nplayer's game is given them back.",
+          "description": "Asked only for what the game did on its own: a transfer at an ATM, money it handed out, money it\ntook. A resource's own changes and the console's are not asked. A transfer asks once for each\nbalance; refusing either refuses both. Refused, the server's balances stay as they were and the\nplayer's game is given them back.\nNever asked while the server keeps no money (`set money_enabled off`): the game's changes are\nrefused then.",
           "since": null,
           "see": [],
           "examples": [
@@ -26129,6 +26842,41 @@
       "defined_in": "crates/romevi-script/src/api/player.api.toml"
     },
     {
+      "id": "ref:shape/DatabaseColumn",
+      "name": "DatabaseColumn",
+      "summary": "One column of a table, as `Database.Columns` gives it.",
+      "description": "",
+      "fields": [
+        {
+          "name": "name",
+          "type": "string",
+          "optional": false,
+          "doc": "The column's name, as the table spells it."
+        },
+        {
+          "name": "type",
+          "type": "string",
+          "optional": true,
+          "doc": "Its declared type as written (`INTEGER`, `TEXT`); nil when it declares none."
+        },
+        {
+          "name": "notNull",
+          "type": "boolean",
+          "optional": false,
+          "doc": "Whether it is declared `NOT NULL`."
+        },
+        {
+          "name": "primaryKey",
+          "type": "boolean",
+          "optional": false,
+          "doc": "Whether it is part of the table's primary key."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/database.api.toml"
+    },
+    {
       "id": "ref:shape/DatabaseStatement",
       "name": "DatabaseStatement",
       "summary": "One statement of `Database.Transaction`.",
@@ -26144,7 +26892,7 @@
           "name": "params",
           "type": "any[]",
           "optional": true,
-          "doc": "The values for the `?`s, in order."
+          "doc": "The values for the `?`s, in order; a `?` past the last is `NULL`."
         }
       ],
       "since": null,
@@ -26822,6 +27570,64 @@
       "since": null,
       "see": [],
       "defined_in": "crates/romevi-script/src/api/notice.api.toml"
+    },
+    {
+      "id": "ref:shape/OccluderBoxOptions",
+      "name": "OccluderBoxOptions",
+      "summary": "What `Occluder.CreateBox` takes about a box.",
+      "description": "",
+      "fields": [
+        {
+          "name": "heading",
+          "type": "number",
+          "optional": true,
+          "doc": "Degrees, -360 to 360, as an entity's heading. 0 when left out."
+        },
+        {
+          "name": "bucket",
+          "type": "Bucket|integer",
+          "optional": true,
+          "doc": "The only routing bucket it blocks sight in. Every bucket when left out."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/occluder.api.toml"
+    },
+    {
+      "id": "ref:shape/OccluderShape",
+      "name": "OccluderShape",
+      "summary": "What `occluder:GetShape` gives.",
+      "description": "",
+      "fields": [
+        {
+          "name": "center",
+          "type": "Vector3",
+          "optional": false,
+          "doc": "Its middle."
+        },
+        {
+          "name": "size",
+          "type": "Vector3",
+          "optional": false,
+          "doc": "Its full sides, in metres."
+        },
+        {
+          "name": "heading",
+          "type": "number",
+          "optional": false,
+          "doc": "Degrees."
+        },
+        {
+          "name": "bucket",
+          "type": "Bucket|integer",
+          "optional": true,
+          "doc": "Its bucket; nil for every bucket."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/occluder.api.toml"
     },
     {
       "id": "ref:shape/PedDeath",
@@ -28091,7 +28897,7 @@
     {
       "id": "ref:reason/unsupported",
       "name": "unsupported",
-      "summary": "The player's game cannot show this part of the game's own interface, or the server has no voice (`set voice_radius` was never set).",
+      "summary": "The player's game cannot show this part of the game's own interface, the server has no voice (`set voice_radius` was never set), or it keeps no money (`set money_enabled off`).",
       "defined_in": "crates/romevi-script/src/api/class.api.toml"
     }
   ],
@@ -28807,7 +29613,7 @@
         "player"
       ],
       "group": "Players",
-      "summary": "A player's cash and bank, or change one",
+      "summary": "A player's cash and bank, or change one, while the server keeps money",
       "description": "",
       "usage": "money <player> [cash|bank] [set|add|remove] [amount]",
       "params": [
@@ -28856,6 +29662,122 @@
       "example": null,
       "see": [],
       "defined_in": "crates/romevi-server/src/console/commands/players.rs"
+    },
+    {
+      "id": "ref:command/occluder",
+      "name": "occluder",
+      "aliases": [],
+      "contexts": [
+        "server.cfg",
+        "console",
+        "resource"
+      ],
+      "group": "Visibility",
+      "summary": "A box that blocks sight: players and entities it hides from a player are not sent to their game.",
+      "description": "In every routing bucket. The same name again replaces the box; `occluder_remove` takes it away.\nAt most 4096. Put a box inside a wall, a little thinner than it: a box past a corner or over a\ndoor hides too much. Also on the console.",
+      "usage": "occluder <name> <x> <y> <z> <sizeX> <sizeY> <sizeZ> [heading]",
+      "params": [
+        {
+          "name": "name",
+          "type": "string",
+          "optional": false,
+          "choices": [],
+          "doc": "The box's name"
+        },
+        {
+          "name": "x",
+          "type": "number",
+          "optional": false,
+          "choices": [],
+          "doc": "Its centre"
+        },
+        {
+          "name": "y",
+          "type": "number",
+          "optional": false,
+          "choices": [],
+          "doc": "Its centre"
+        },
+        {
+          "name": "z",
+          "type": "number",
+          "optional": false,
+          "choices": [],
+          "doc": "Its centre"
+        },
+        {
+          "name": "sizeX",
+          "type": "number",
+          "optional": false,
+          "choices": [],
+          "doc": "Its full side, in metres"
+        },
+        {
+          "name": "sizeY",
+          "type": "number",
+          "optional": false,
+          "choices": [],
+          "doc": "Its full side, in metres"
+        },
+        {
+          "name": "sizeZ",
+          "type": "number",
+          "optional": false,
+          "choices": [],
+          "doc": "Its height, in metres"
+        },
+        {
+          "name": "heading",
+          "type": "number",
+          "optional": true,
+          "choices": [],
+          "doc": "Degrees about the up axis"
+        }
+      ],
+      "options": [],
+      "ace": "command.occluder",
+      "status": "active",
+      "default": null,
+      "live": true,
+      "console": null,
+      "example": "occluder warehouse -1010.0 -2690.0 25.0 40.0 30.0 15.0",
+      "see": [
+        "ref:setting/visibility",
+        "ref:class/Occluder"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:command/occluder_remove",
+      "name": "occluder_remove",
+      "aliases": [],
+      "contexts": [
+        "server.cfg",
+        "console",
+        "resource"
+      ],
+      "group": "Visibility",
+      "summary": "Takes a box of `occluder` away.",
+      "description": "",
+      "usage": "occluder_remove <name>",
+      "params": [
+        {
+          "name": "name",
+          "type": "string",
+          "optional": false,
+          "choices": [],
+          "doc": "The box's name"
+        }
+      ],
+      "options": [],
+      "ace": "command.occluder_remove",
+      "status": "active",
+      "default": null,
+      "live": true,
+      "console": null,
+      "example": "occluder_remove warehouse",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
       "id": "ref:command/players",
@@ -29506,6 +30428,53 @@
       "example": null,
       "see": [],
       "defined_in": "crates/romevi-server/src/console/commands/server.rs"
+    },
+    {
+      "id": "ref:command/visibility",
+      "name": "visibility",
+      "aliases": [],
+      "contexts": [
+        "console",
+        "resource"
+      ],
+      "group": "Visibility",
+      "summary": "What hides what: boxes, pairs shown and hidden, rays, cover; `visibility why <viewer> <target>` says why",
+      "description": "",
+      "usage": "visibility [why] [viewer] [target]",
+      "params": [
+        {
+          "name": "why",
+          "type": "string",
+          "optional": true,
+          "choices": [
+            "why"
+          ],
+          "doc": "Why one player is shown another"
+        },
+        {
+          "name": "viewer",
+          "type": "player",
+          "optional": true,
+          "choices": [],
+          "doc": "The player who looks"
+        },
+        {
+          "name": "target",
+          "type": "integer",
+          "optional": true,
+          "choices": [],
+          "doc": "A player's or an entity's id"
+        }
+      ],
+      "options": [],
+      "ace": "command.visibility",
+      "status": "active",
+      "default": null,
+      "live": true,
+      "console": null,
+      "example": null,
+      "see": [],
+      "defined_in": "crates/romevi-server/src/console/commands/visibility.rs"
     }
   ],
   "settings": [
@@ -29797,39 +30766,35 @@
     {
       "id": "ref:setting/body_pose_clips",
       "name": "body_pose_clips",
-      "summary": "With the body poses, the clips each player's body plays, played on their stand-ins at the same point. Off by default.",
-      "description": "A clip played on a stand-in may hold its walk back for a moment, so it is off until you try it. Without `body_poses` it does nothing.",
-      "type": "switch",
-      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "summary": "Skipped with a note: the clips each player's body plays always go with its pose.",
+      "description": "",
+      "type": "text",
+      "takes": "text",
       "range": null,
-      "default": "off",
-      "live": true,
-      "console": "set",
-      "convar": true,
-      "status": "active",
+      "default": null,
+      "live": false,
+      "console": null,
+      "convar": false,
+      "status": "ignored",
       "example": "set body_pose_clips \"on\"",
-      "see": [
-        "ref:setting/body_poses"
-      ],
+      "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
       "id": "ref:setting/body_poses",
       "name": "body_poses",
-      "summary": "Other players' bodies as their own games drew them: each game sends its player's pose and the server passes it to the games near them. On by default.",
-      "description": "The nearest players' poses go to a game with every view it is sent, farther players' less often, and none past 150 metres. Off: each stand-in animates itself from how its player moves, and nothing of the poses is sent or passed on. Status counts their bytes as `body_poses`.",
-      "type": "switch",
-      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "summary": "Skipped with a note: other players' bodies are always shown as their own games drew them.",
+      "description": "",
+      "type": "text",
+      "takes": "text",
       "range": null,
-      "default": "on",
-      "live": true,
-      "console": "set",
-      "convar": true,
-      "status": "active",
-      "example": "set body_poses \"off\"",
-      "see": [
-        "ref:setting/body_pose_clips"
-      ],
+      "default": null,
+      "live": false,
+      "console": null,
+      "convar": false,
+      "status": "ignored",
+      "example": "set body_poses \"on\"",
+      "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
@@ -29869,17 +30834,17 @@
     {
       "id": "ref:setting/character_wheel",
       "name": "character_wheel",
-      "summary": "The story's character switch wheel in every player's game. Off by default: switching the story's characters has no meaning on a server.",
+      "summary": "Skipped with a note: the story's character switch wheel is always disabled.",
       "description": "",
-      "type": "switch",
-      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "type": "text",
+      "takes": "text",
       "range": null,
-      "default": "off",
-      "live": true,
-      "console": "set",
-      "convar": true,
-      "status": "active",
-      "example": "set character_wheel \"on\"",
+      "default": null,
+      "live": false,
+      "console": null,
+      "convar": false,
+      "status": "ignored",
+      "example": "set character_wheel \"off\"",
       "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
@@ -30249,6 +31214,27 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/hit_cover",
+      "name": "hit_cover",
+      "summary": "What a hit through an occluder box gets: `off` (not checked), `log` (taken, logged and counted) or `refuse`.",
+      "description": "A hit is checked when the target was not in the shooter's game's view lately (refused as unseen,\ncode 12) and when no line from round the shot's origin reaches the target past the boxes (code\n13). `log` is the default until the game's thin walls are checked; `refuse` is the goal. An\nexplosion does not hurt a player a box shields from it, unless this is `off`.",
+      "type": "text",
+      "takes": "text",
+      "range": null,
+      "default": null,
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set hit_cover \"log\"",
+      "see": [
+        "ref:setting/visibility",
+        "ref:setting/hit_rewind_ms",
+        "ref:class/Occluder"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/hit_rewind_ms",
       "name": "hit_rewind_ms",
       "summary": "How far back a shot is judged against where its target was, in milliseconds, so a shooter on a slow connection is not punished within that.",
@@ -30437,17 +31423,17 @@
     {
       "id": "ref:setting/map_idle_entry",
       "name": "map_idle_entry",
-      "summary": "Keeps the game's own \"Explore Leonida\" entry on the pause map. Off (the default) removes it.",
+      "summary": "Skipped with a note: the game's own \"Explore Leonida\" entry is always removed from the map.",
       "description": "",
-      "type": "switch",
-      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "type": "text",
+      "takes": "text",
       "range": null,
-      "default": "off",
-      "live": true,
-      "console": "set",
-      "convar": true,
-      "status": "active",
-      "example": "set map_idle_entry \"on\"",
+      "default": null,
+      "live": false,
+      "console": null,
+      "convar": false,
+      "status": "ignored",
+      "example": "set map_idle_entry \"off\"",
       "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
@@ -30500,6 +31486,26 @@
       "status": "active",
       "example": "set mod_shops \"off\"",
       "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/money_enabled",
+      "name": "money_enabled",
+      "summary": "Whether your server keeps money: each player's cash and bank.",
+      "description": "Off: no money is given, changed or heard. The money methods answer `false, 'unsupported'`, `player:GetCash()` and `player:GetBank()` give 0, `Player.GetMoney` nil, the money hooks are never heard, the console's `money` says money is off, and new players get no start amounts. The game's cash and bank leave every player's HUD (the game system `money_hud` is off whatever was set). The balances stay in the database as they are, and are back when it is turned on again. For a resource that keeps its own money; turn `banks` and `atms` off with it.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set money_enabled \"off\"",
+      "see": [
+        "ref:method/Player:AddCash",
+        "ref:setting/money_hud"
+      ],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
@@ -30590,18 +31596,57 @@
     {
       "id": "ref:setting/name_plates",
       "name": "name_plates",
-      "summary": "Other players' names over their heads in every player's game: the four nearest within 50 m that the player can see. Off: no names are drawn.",
+      "summary": "Skipped with a note: the game no longer draws other players' names over their heads; a resource draws its own with natives.",
       "description": "",
-      "type": "switch",
-      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "type": "text",
+      "takes": "text",
       "range": null,
-      "default": "on",
-      "live": true,
-      "console": "set",
-      "convar": true,
-      "status": "active",
+      "default": null,
+      "live": false,
+      "console": null,
+      "convar": false,
+      "status": "ignored",
       "example": "set name_plates \"off\"",
       "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/occlusion_map",
+      "name": "occlusion_map",
+      "summary": "The owner's own baked occlusion map: the game world's walls, hills and roofs, for visibility and cover.",
+      "description": "A path, beside server.cfg unless it says otherwise. No file is no error: the server takes the map\nROME VI publishes (`occlusion_published`), or runs with boxes only. A file that is damaged or of\nanother format is refused as a whole, and the log says why. Read at start.",
+      "type": "text",
+      "takes": "a path",
+      "range": null,
+      "default": "`occlusion.rvo`",
+      "live": false,
+      "console": null,
+      "convar": false,
+      "status": "active",
+      "example": "set occlusion_map \"occlusion.rvo\"",
+      "see": [
+        "ref:setting/occlusion_published",
+        "ref:setting/visibility"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/occlusion_published",
+      "name": "occlusion_published",
+      "summary": "Whether a server with a license and no map of its own takes the occlusion map ROME VI publishes on the portal.",
+      "description": "The file is checked against the SHA-256 and the game build the portal names, kept in `db/`, and\ndownloaded again only when the portal publishes a new one. The server does not wait for it.\nRead at start.",
+      "type": "text",
+      "takes": "`on` or `off`",
+      "range": null,
+      "default": "on",
+      "live": false,
+      "console": null,
+      "convar": false,
+      "status": "active",
+      "example": "set occlusion_published \"on\"",
+      "see": [
+        "ref:setting/occlusion_map"
+      ],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
@@ -32298,6 +33343,161 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/visibility",
+      "name": "visibility",
+      "summary": "Whether occluder boxes hide players and entities from the games that cannot see them: what a player cannot see is not sent to their game.",
+      "description": "Off: everything in range is sent, as without boxes. Near players, what a resource marks and\nwhatever the server could not check in time are always sent.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set visibility \"on\"",
+      "see": [
+        "ref:command/occluder",
+        "ref:class/Occluder",
+        "ref:setting/hit_cover"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/visibility_cache_mb",
+      "name": "visibility_cache_mb",
+      "summary": "Room, in megabytes, for the occlusion map's shared cache of sight checks; 0 for none.",
+      "description": "The checks round a pair of players are shared through it by every player near the same place.\nIt is taken only when a map is loaded. Read at start.",
+      "type": "text",
+      "takes": "text",
+      "range": null,
+      "default": null,
+      "live": false,
+      "console": null,
+      "convar": false,
+      "status": "active",
+      "example": "set visibility_cache_mb \"64\"",
+      "see": [
+        "ref:setting/occlusion_map"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/visibility_hold_ms",
+      "name": "visibility_hold_ms",
+      "summary": "How long a player or an entity stays shown after it was last in sight, in milliseconds.",
+      "description": "",
+      "type": "whole",
+      "takes": "a whole number from 0 to 10000 milliseconds",
+      "range": {
+        "min": 0.0,
+        "max": 10000.0,
+        "unit": "milliseconds"
+      },
+      "default": "1500",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set visibility_hold_ms \"1500\"",
+      "see": [
+        "ref:setting/visibility"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/visibility_lookahead_ms",
+      "name": "visibility_lookahead_ms",
+      "summary": "How far ahead, in milliseconds, the server looks for a player or a vehicle coming round a corner, so it is shown before it can be seen.",
+      "description": "",
+      "type": "whole",
+      "takes": "a whole number from 0 to 2000 milliseconds",
+      "range": {
+        "min": 0.0,
+        "max": 2000.0,
+        "unit": "milliseconds"
+      },
+      "default": "750",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set visibility_lookahead_ms \"750\"",
+      "see": [
+        "ref:setting/visibility"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/visibility_margin",
+      "name": "visibility_margin",
+      "summary": "How far round a player's eyes and round a target, in metres, the server tries before it hides the target; doubled in a vehicle.",
+      "description": "",
+      "type": "number",
+      "takes": "a number from 0 to 10 metres",
+      "range": {
+        "min": 0.0,
+        "max": 10.0,
+        "unit": "metres"
+      },
+      "default": "3",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set visibility_margin \"3\"",
+      "see": [
+        "ref:setting/visibility"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/visibility_near",
+      "name": "visibility_near",
+      "summary": "The distance, in metres, within which everything is always shown.",
+      "description": "",
+      "type": "number",
+      "takes": "a number from 0 to 50 metres",
+      "range": {
+        "min": 0.0,
+        "max": 50.0,
+        "unit": "metres"
+      },
+      "default": "10",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set visibility_near \"10\"",
+      "see": [
+        "ref:setting/visibility"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/visibility_rays",
+      "name": "visibility_rays",
+      "summary": "The most sight checks one view may cost; what was not checked in time is shown.",
+      "description": "",
+      "type": "whole",
+      "takes": "a whole number from 50 to 5000 rays",
+      "range": {
+        "min": 50.0,
+        "max": 5000.0,
+        "unit": "rays"
+      },
+      "default": "600",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set visibility_rays \"600\"",
+      "see": [
+        "ref:setting/visibility"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/voice_radius",
       "name": "voice_radius",
       "summary": "How far voices carry, in metres. Voice is off when it is not set.",
@@ -32546,36 +33746,12 @@
       "setting": "ref:setting/bars"
     },
     {
-      "id": "ref:convar/body_pose_clips",
-      "name": "body_pose_clips",
-      "summary": "With the body poses, the clips each player's body plays, played on their stand-ins at the same point. Off by default.",
-      "type": "switch",
-      "default": "off",
-      "setting": "ref:setting/body_pose_clips"
-    },
-    {
-      "id": "ref:convar/body_poses",
-      "name": "body_poses",
-      "summary": "Other players' bodies as their own games drew them: each game sends its player's pose and the server passes it to the games near them. On by default.",
-      "type": "switch",
-      "default": "on",
-      "setting": "ref:setting/body_poses"
-    },
-    {
       "id": "ref:convar/car_washes",
       "name": "car_washes",
       "summary": "Car washes in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/car_washes"
-    },
-    {
-      "id": "ref:convar/character_wheel",
-      "name": "character_wheel",
-      "summary": "The story's character switch wheel in every player's game. Off by default: switching the story's characters has no meaning on a server.",
-      "type": "switch",
-      "default": "off",
-      "setting": "ref:setting/character_wheel"
     },
     {
       "id": "ref:convar/clone_key_prompt",
@@ -32706,6 +33882,14 @@
       "setting": "ref:setting/health_hud"
     },
     {
+      "id": "ref:convar/hit_cover",
+      "name": "hit_cover",
+      "summary": "What a hit through an occluder box gets: `off` (not checked), `log` (taken, logged and counted) or `refuse`.",
+      "type": "text",
+      "default": null,
+      "setting": "ref:setting/hit_cover"
+    },
+    {
       "id": "ref:convar/hit_rewind_ms",
       "name": "hit_rewind_ms",
       "summary": "How far back a shot is judged against where its target was, in milliseconds, so a shooter on a slow connection is not punished within that.",
@@ -32770,14 +33954,6 @@
       "setting": "ref:setting/loot_prompt"
     },
     {
-      "id": "ref:convar/map_idle_entry",
-      "name": "map_idle_entry",
-      "summary": "Keeps the game's own \"Explore Leonida\" entry on the pause map. Off (the default) removes it.",
-      "type": "switch",
-      "default": "off",
-      "setting": "ref:setting/map_idle_entry"
-    },
-    {
       "id": "ref:convar/map_revealed",
       "name": "map_revealed",
       "summary": "The whole map uncovered in every player's game: no fog on the radar or the pause map. Turned off, the map is fogged again, places already visited included.",
@@ -32792,6 +33968,14 @@
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/mod_shops"
+    },
+    {
+      "id": "ref:convar/money_enabled",
+      "name": "money_enabled",
+      "summary": "Whether your server keeps money: each player's cash and bank.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/money_enabled"
     },
     {
       "id": "ref:convar/money_from_game",
@@ -32824,14 +34008,6 @@
       "type": "whole",
       "default": "0",
       "setting": "ref:setting/money_start_cash"
-    },
-    {
-      "id": "ref:convar/name_plates",
-      "name": "name_plates",
-      "summary": "Other players' names over their heads in every player's game: the four nearest within 50 m that the player can see. Off: no names are drawn.",
-      "type": "switch",
-      "default": "on",
-      "setting": "ref:setting/name_plates"
     },
     {
       "id": "ref:convar/order_food_prompt",
@@ -33426,6 +34602,54 @@
       "setting": "ref:setting/vehicle_call_prompt"
     },
     {
+      "id": "ref:convar/visibility",
+      "name": "visibility",
+      "summary": "Whether occluder boxes hide players and entities from the games that cannot see them: what a player cannot see is not sent to their game.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/visibility"
+    },
+    {
+      "id": "ref:convar/visibility_hold_ms",
+      "name": "visibility_hold_ms",
+      "summary": "How long a player or an entity stays shown after it was last in sight, in milliseconds.",
+      "type": "whole",
+      "default": "1500",
+      "setting": "ref:setting/visibility_hold_ms"
+    },
+    {
+      "id": "ref:convar/visibility_lookahead_ms",
+      "name": "visibility_lookahead_ms",
+      "summary": "How far ahead, in milliseconds, the server looks for a player or a vehicle coming round a corner, so it is shown before it can be seen.",
+      "type": "whole",
+      "default": "750",
+      "setting": "ref:setting/visibility_lookahead_ms"
+    },
+    {
+      "id": "ref:convar/visibility_margin",
+      "name": "visibility_margin",
+      "summary": "How far round a player's eyes and round a target, in metres, the server tries before it hides the target; doubled in a vehicle.",
+      "type": "number",
+      "default": "3",
+      "setting": "ref:setting/visibility_margin"
+    },
+    {
+      "id": "ref:convar/visibility_near",
+      "name": "visibility_near",
+      "summary": "The distance, in metres, within which everything is always shown.",
+      "type": "number",
+      "default": "10",
+      "setting": "ref:setting/visibility_near"
+    },
+    {
+      "id": "ref:convar/visibility_rays",
+      "name": "visibility_rays",
+      "summary": "The most sight checks one view may cost; what was not checked in time is shown.",
+      "type": "whole",
+      "default": "600",
+      "setting": "ref:setting/visibility_rays"
+    },
+    {
       "id": "ref:convar/wasted_screen",
       "name": "wasted_screen",
       "summary": "The game's own Wasted screen in every player's game: its text and its red screen while the player is dead. Off: neither is shown, for a server with its own downed and respawn screens.",
@@ -33747,6 +34971,20 @@
       "command": "ref:command/money"
     },
     {
+      "id": "ref:ace/command.occluder",
+      "object": "command.occluder",
+      "summary": "Run the console command `occluder` from a resource's `Command.Run`.",
+      "allowed_by_default": [],
+      "command": "ref:command/occluder"
+    },
+    {
+      "id": "ref:ace/command.occluder_remove",
+      "object": "command.occluder_remove",
+      "summary": "Run the console command `occluder_remove` from a resource's `Command.Run`.",
+      "allowed_by_default": [],
+      "command": "ref:command/occluder_remove"
+    },
+    {
       "id": "ref:ace/command.players",
       "object": "command.players",
       "summary": "Run the console command `players` from a resource's `Command.Run`.",
@@ -33878,6 +35116,13 @@
       "summary": "Run the console command `verbosity` from a resource's `Command.Run`.",
       "allowed_by_default": [],
       "command": "ref:command/verbosity"
+    },
+    {
+      "id": "ref:ace/command.visibility",
+      "object": "command.visibility",
+      "summary": "Run the console command `visibility` from a resource's `Command.Run`.",
+      "allowed_by_default": [],
+      "command": "ref:command/visibility"
     }
   ],
   "principals": [

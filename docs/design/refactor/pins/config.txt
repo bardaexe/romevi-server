@@ -131,10 +131,6 @@ Settings {
             "on",
         ),
         (
-            "map_idle_entry",
-            "off",
-        ),
-        (
             "gun_shops",
             "on",
         ),
@@ -235,14 +231,6 @@ Settings {
             "on",
         ),
         (
-            "body_poses",
-            "on",
-        ),
-        (
-            "body_pose_clips",
-            "off",
-        ),
-        (
             "phone",
             "on",
         ),
@@ -253,10 +241,6 @@ Settings {
         (
             "weapon_wheel",
             "on",
-        ),
-        (
-            "character_wheel",
-            "off",
         ),
         (
             "emote_wheel",
@@ -380,10 +364,6 @@ Settings {
         ),
         (
             "stamina",
-            "on",
-        ),
-        (
-            "name_plates",
             "on",
         ),
         (

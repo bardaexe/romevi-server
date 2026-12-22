@@ -113,7 +113,9 @@ fn fights_an_invincible_player_refuses_a_hit_and_takes_no_blast_but_a_resource_s
         }),
         shooter: None,
     };
-    let decisions = world.shot(&member(1), claim, moment(now), 200).unwrap();
+    let decisions = world
+        .shot(&member(1), claim, moment(now), (200, &Default::default()))
+        .unwrap();
     assert!(decisions.harms.is_empty());
     let refused = decisions.orders.iter().find_map(|(to, order)| match order {
         Order::Refused(refused) if to.get() == 1 => Some(refused.code),
@@ -127,6 +129,7 @@ fn fights_an_invincible_player_refuses_a_hit_and_takes_no_blast_but_a_resource_s
     let timing = Timing {
         moment: moment(now),
         window: 200,
+        sight: Default::default(),
     };
     let blast = Blast::Explode {
         at: [0.5, 0.0, 0.0],

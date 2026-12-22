@@ -72,7 +72,11 @@ pub(crate) fn reveals(order: &Order) -> Reveal {
         | Order::BlipDrop(_)
         | Order::MarkerDrop(_)
         | Order::MarksClear(_)
-        | Order::Station(_) => Nothing,
+        | Order::Station(_)
+        // The viewer's own person, as a resource holds it.
+        | Order::Condition(_)
+        // The game's own textures, the same for everyone.
+        | Order::TextureReplacements(_) => Nothing,
         // The viewer's own cells of the streets: where the viewer is, not anyone else.
         Order::Streets(_) => Nothing,
         Order::Spawn(spawn) => place(
@@ -106,6 +110,11 @@ pub(crate) fn reveals(order: &Order) -> Reveal {
             .iter()
             .map(|(player, ..)| *player)
             .chain(looks.variants.iter().map(|(player, _)| *player))
+            .collect()),
+        Order::PedLooks(looks) => Ids(looks
+            .looks
+            .iter()
+            .map(|(entity, ..)| u64::from(*entity))
             .collect()),
         Order::VehicleLooks(looks) => Ids(looks
             .looks
