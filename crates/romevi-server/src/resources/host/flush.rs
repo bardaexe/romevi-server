@@ -14,7 +14,8 @@ impl Host {
     /// now, and everything after as soon as it is ready. A newer stream replaces it.
     pub fn listen(&mut self, source: u64, connection: u64, to: mpsc::Sender<Outgoing>) {
         self.listeners.insert(source, (connection, to));
-        self.looks_for_new_stream(source);
+        // Its game is told the players' looks as its views show them.
+        self.scope_forget(source);
         self.marks_for_new_stream(source);
         self.flush();
     }
@@ -22,6 +23,7 @@ impl Host {
     /// Hands every open push stream what waits for its player. A stream opened on another
     /// connection than the one that holds the seat now, or one that is gone, is dropped.
     pub fn flush(&mut self) {
+        self.scope_queues();
         let open: Vec<(u64, u64, mpsc::Sender<Outgoing>)> = self
             .listeners
             .iter()

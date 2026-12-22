@@ -33,8 +33,8 @@ entries count as the game's own, and how the deletions look.
 - Cars come with everyone in their seats: the driver and every passenger. Parked and empty cars
   are shared too, with limits of their own, so a car park does not crowd the traffic out.
 - A car that moves with nobody at its wheel is never shared: it is the game's traffic before it
-  got its driver. One that still drives itself within 80 m of a player after 6 seconds is removed
-  from that player's game.
+  got its driver. The game's own population takes such a car away; it is never removed by force,
+  as that could crash the game while someone is about to get in.
 - When the game simulating a pedestrian or car loses it (the game removed it, or could not make
   it), another game near it takes it over, never straight back to a game that lost it in the last
   30 seconds. One that no other game near can take leaves the world.
@@ -43,9 +43,10 @@ entries count as the game's own, and how the deletions look.
 - One of them leaves the world 5 seconds after no player is within 250 m (pedestrians) or 300 m
   (cars). A dead pedestrian or a wreck stays for
   [`ped_dead_remove_seconds`](ref:setting/ped_dead_remove_seconds).
-- A pedestrian's outfit and a car's dirt go with them: the other players' games dress their
-  copies the same. A car's colours and plate, and a pedestrian's other looks, are each game's
-  own for now. Whether outfits carry over is **not tried in the game yet**.
+- A pedestrian's outfit, and a car's dirt and plate, go with them: the other players' games
+  dress their copies the same (a car's dirt and plate as any shared car's, see
+  [Vehicles](vehicles.md#plates)). A car's colours, and a pedestrian's other looks, are each
+  game's own for now. Whether outfits carry over is **not tried in the game yet**.
 - A player who takes a street car's wheel pulls its driver out, and the car becomes theirs, as
   one they brought in (see [Vehicles](vehicles.md)).
 - Each routing bucket has its own cells, populated by its own players, and its own street

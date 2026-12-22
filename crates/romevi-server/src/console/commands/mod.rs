@@ -22,6 +22,7 @@ mod resources;
 mod server;
 mod settings;
 mod traffic;
+mod visibility;
 
 use permissions::{list_aces, list_principals, permission, test_ace};
 use players::{admin, admins, flight_record, players};
@@ -42,6 +43,7 @@ pub static REGISTRY: Registry = Registry {
         resources::TABLE,
         reach::TABLE,
         settings::TABLE,
+        visibility::TABLE,
         START,
     ],
     settings: crate::app::SETTINGS,
@@ -129,6 +131,9 @@ pub(super) fn run(shared: &Arc<Hub>, name: &str, args: &[&str]) -> Flow {
             &args.get(1..).unwrap_or_default().join(" "),
         ),
         "unset" => unset(shared, args[0]),
+        "occluder" => visibility::occluder(shared, args),
+        "occluder_remove" => visibility::occluder_remove(shared, args[0]),
+        "visibility" => visibility::visibility(shared, args),
         _ => fail("that command is not available here"),
     }
     Flow::Continue

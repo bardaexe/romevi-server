@@ -144,6 +144,8 @@ pub(crate) const SPREAD_MARGIN: usize = 4;
 pub(crate) const SPREAD_PER_ROUND: usize = 16;
 
 #[cfg(test)]
+mod lock_tests;
+#[cfg(test)]
 mod lost_tests;
 #[cfg(test)]
 mod tests;

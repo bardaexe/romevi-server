@@ -3,10 +3,19 @@
 
 //! What scripts decide about voice: named ranges (how far a voice carries), each player's
 //! range, channels whose members hear each other wherever they are, and how one listener hears
-//! one speaker (muted, or louder or quieter). Pure data: the voice relay asks it who a speaker
-//! reaches, and how loud.
+//! one speaker (muted, or louder or quieter), how loud one listener hears one channel, and who
+//! is talking (their voice reached the relay in the last [`TALKING_HANG`]). Pure data, the time
+//! passed in: the voice relay asks it who a speaker reaches, and how loud.
 use romevi_session::datagram::voice::{DEFAULT_VOLUME, MAX_VOLUME};
 use std::collections::{BTreeMap, BTreeSet};
+use std::time::{Duration, Instant};
+
+/// How long after their last frame a speaker still counts as talking: the gaps between words
+/// are not a stop.
+pub(crate) const TALKING_HANG: Duration = Duration::from_millis(300);
+
+/// The event that tells the resources a player started or stopped talking: `[player, talking]`.
+pub(crate) const TALKING: &str = "romevi:voiceTalking";
 
 /// The longest name of a range or a channel, in bytes.
 pub(crate) const MAX_NAME: usize = 64;
@@ -80,6 +89,11 @@ pub(crate) struct Talk {
     channels: BTreeMap<String, BTreeMap<u64, Membership>>,
     /// By listener, then speaker; only pairs that differ from the default are kept.
     hearing: BTreeMap<(u64, u64), Hearing>,
+    /// By listener, then channel: how loud they hear it, in percent; only those a resource set
+    /// to other than the default.
+    channel_volumes: BTreeMap<(u64, String), u8>,
+    /// Who is talking: when the relay last took a frame of theirs.
+    talking: BTreeMap<u64, Instant>,
 }
 
 /// A name of 1 to [`MAX_NAME`] bytes, printable and without spaces.
@@ -241,10 +255,111 @@ impl Talk {
         self.hearing(listener, speaker).volume
     }
 
+    /// The channels `speaker`'s voice goes to when they talk: those they are in to `talk`, and
+    /// those they are on the `radio` of while transmitting.
+    pub(crate) fn heard_channels(&self, speaker: u64) -> Vec<&str> {
+        let transmitting = self.transmitting(speaker);
+        self.channels
+            .iter()
+            .filter(|(_, members)| match members.get(&speaker) {
+                Some(Membership::Talk) => true,
+                Some(Membership::Radio) => transmitting,
+                Some(Membership::Listen) | None => false,
+            })
+            .map(|(name, _)| name.as_str())
+            .collect()
+    }
+
+    /// `listener` hears channel `name` at `percent` (0 to [`MAX_VOLUME`]), in it or not. False
+    /// when either is out of bounds or the listener is none.
+    pub(crate) fn set_channel_volume(&mut self, listener: u64, name: &str, percent: u8) -> bool {
+        if listener == 0 || !valid_name(name) || percent > MAX_VOLUME {
+            return false;
+        }
+        let key = (listener, name.to_owned());
+        if percent == DEFAULT_VOLUME {
+            self.channel_volumes.remove(&key);
+        } else {
+            self.channel_volumes.insert(key, percent);
+        }
+        true
+    }
+
+    /// How loud `listener` hears channel `name`, in percent.
+    pub(crate) fn channel_volume(&self, listener: u64, name: &str) -> u8 {
+        self.channel_volumes
+            .get(&(listener, name.to_owned()))
+            .copied()
+            .unwrap_or(DEFAULT_VOLUME)
+    }
+
+    /// Every channel volume a resource set for `listener`, by channel.
+    pub(crate) fn channel_volumes(&self, listener: u64) -> BTreeMap<&str, u8> {
+        self.channel_volumes
+            .iter()
+            .filter(|((owner, _), _)| *owner == listener)
+            .map(|((_, name), percent)| (name.as_str(), *percent))
+            .collect()
+    }
+
+    /// How loud `listener` hears `speaker` on a channel: their pair volume times the loudest
+    /// channel volume among the channels the speaker is heard on and the listener is in, over
+    /// 100, at most [`MAX_VOLUME`]. The pair volume alone when they share none.
+    pub(crate) fn channel_hearing(&self, listener: u64, speaker: u64) -> u8 {
+        let pair = u32::from(self.volume(listener, speaker));
+        let loudest = self
+            .heard_channels(speaker)
+            .into_iter()
+            .filter(|name| {
+                self.channels
+                    .get(*name)
+                    .is_some_and(|members| members.contains_key(&listener))
+            })
+            .map(|name| u32::from(self.channel_volume(listener, name)))
+            .max();
+        let Some(channel) = loudest else {
+            return pair as u8;
+        };
+        let product = pair * channel / u32::from(DEFAULT_VOLUME);
+        product.min(u32::from(MAX_VOLUME)) as u8
+    }
+
+    /// The relay took a frame of `speaker`'s at `now`: whether they just started talking.
+    pub(crate) fn heard(&mut self, speaker: u64, now: Instant) -> bool {
+        self.talking.insert(speaker, now).is_none()
+    }
+
+    /// Those whose last frame is [`TALKING_HANG`] old at `now`: they stopped talking.
+    pub(crate) fn quiet(&mut self, now: Instant) -> Vec<u64> {
+        let stopped: Vec<u64> = self
+            .talking
+            .iter()
+            .filter(|(_, last)| now.saturating_duration_since(**last) >= TALKING_HANG)
+            .map(|(id, _)| *id)
+            .collect();
+        for id in &stopped {
+            self.talking.remove(id);
+        }
+        stopped
+    }
+
+    /// Whether player `id` is talking.
+    pub(crate) fn is_talking(&self, id: u64) -> bool {
+        self.talking.contains_key(&id)
+    }
+
+    /// Everyone talking, by id.
+    pub(crate) fn talking(&self) -> Vec<u64> {
+        self.talking.keys().copied().collect()
+    }
+
     /// Player `id` left the server: everything about them goes.
     pub(crate) fn forget(&mut self, id: u64) {
         self.hearing
             .retain(|(listener, speaker), _| *listener != id && *speaker != id);
+        self.channel_volumes
+            .retain(|(listener, _), _| *listener != id);
+        self.talking.remove(&id);
         self.choices.remove(&id);
         self.channels.retain(|_, members| {
             members.remove(&id);
@@ -252,6 +367,9 @@ impl Talk {
         });
     }
 }
+
+#[cfg(test)]
+mod talking_tests;
 
 #[cfg(test)]
 mod tests {

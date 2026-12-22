@@ -5,7 +5,7 @@ summary = "A routing bucket: a separate copy of the world."
 description = """
 Players and entities in different buckets do not see or touch each other: each bucket has its own
 players, vehicles, peds, objects, streets, time of day and weather. Bucket 0 is where everyone
-starts; it follows the server's clock and weather and never closes.
+starts, the main world; it never closes.
 
 A bucket is its number, from 0 to 4294967295. It needs no creating: it opens when a player or an
 entity is put in it or one of its settings is set, and `Bucket.Get` gives the same object for a
@@ -13,9 +13,17 @@ number every time, before it opens and after it closed. A bucket other than 0 th
 been in for a while closes on its own (the server setting `routing_bucket_idle_seconds`, 300 when
 not set; 0 never).
 
-A bucket starts with bucket 0's time and weather of the moment it opens, and from then on keeps
-its own: its clock runs as the server's does, until it is set or frozen. Setting the time or the
-weather of bucket 0, freezing its clock or closing it is a mistake, and raises.
+Bucket 0's time and weather are the server's: its clock, 30 times faster than real time, and the
+weather the owner set. When the owner turns on the server setting `resources_set_weather_time`,
+resources set them as they set any bucket's: the first change starts from the server's, and
+turning the setting off gives them back to the server at once. Without the setting, setting
+bucket 0's weather or time, its clock's speed or freezing it raises. A resource that runs on any
+server asks first: `Server.GetSetting('resources_set_weather_time', false)`. Nothing a resource
+set is kept when the server restarts. Closing bucket 0 always raises.
+
+A bucket starts with bucket 0's time, weather, clock speed and stopped or running clock of the
+moment it opens, and from then on keeps its own: its clock runs on at its speed until it is set,
+frozen or given another speed.
 
 Wherever a bucket is asked for, its number works too. `tostring(bucket)` gives `Bucket 3`.
 """
@@ -78,7 +86,7 @@ returns = [{ type = "boolean", doc = "True." }]
 [[class.method]]
 name = "GetWeather"
 summary = "Its weather's hash."
-description = "Nil while the game chooses its own weather. For bucket 0, the server's weather."
+description = "Nil while the game chooses its own weather. For bucket 0, the server's weather unless a resource set it."
 returns = [{ type = "integer?" }]
 
 [[class.method]]
@@ -89,8 +97,11 @@ The bucket's weather is the new one at once (`GetWeather` says so). Its players'
 it at once when `seconds` is 0, or over `seconds`: they show both weathers, the new one more and
 more, until only it is left. A player who joins the bucket during the change sees it from where it
 is. Another change while one is under way starts from the weather that shows most. A change to or
-from the game's own weather (`GetWeather` nil) is always at once. Not bucket 0, which has the
-server's weather."""
+from the game's own weather (`GetWeather` nil) is always at once. On bucket 0 only when the
+owner turned `resources_set_weather_time` on: without it, it raises.
+
+Each player's game is set to it again every second: a script that sets the weather in one game
+itself is overridden there."""
 params = [
   { name = "weather", type = "string|integer", doc = "The weather's name (`'CLEAR'`, `'RAIN'`) or its hash." },
   { name = "seconds", type = "number", optional = true, doc = "How long the change takes, 0 to 600. The server's `weather_change_seconds` if left out (0, at once, unless the owner set it)." },
@@ -100,7 +111,7 @@ returns = [{ type = "boolean", doc = "True." }]
 [[class.method]]
 name = "GetTime"
 summary = "Its time of day: the hour and the minute."
-description = "For bucket 0, the server's."
+description = "For bucket 0, the server's unless a resource set it."
 returns = [
   { type = "integer", doc = "The hour, 0 to 23." },
   { type = "integer", doc = "The minute, 0 to 59." },
@@ -110,8 +121,11 @@ returns = [
 name = "SetTime"
 summary = "Sets its time of day."
 description = """
-Its clock goes on from there, unless it is frozen, when it stays there. Not bucket 0, which has
-the server's time.
+Its clock goes on from there at its speed, unless it is frozen, when it stays there. On bucket 0
+only when the owner turned `resources_set_weather_time` on: without it, it raises.
+
+Each player's game is set to it every frame: a script that sets the clock in one game itself is
+overridden there.
 """
 params = [
   { name = "hour", type = "integer", doc = "0 to 23." },
@@ -120,19 +134,82 @@ params = [
 returns = [{ type = "boolean", doc = "True." }]
 
 [[class.method]]
+name = "IsTimeFrozen"
+summary = "Whether its clock stands still."
+description = "Bucket 0 while it follows the server's clock: false."
+returns = [{ type = "boolean" }]
+
+[[class.method]]
 name = "SetTimeFrozen"
 summary = "Stops or starts its clock."
-description = "Stopped, its time stays where it is now until it is set or started again. Not bucket 0."
+description = """
+Stopped, its time stays where it is now until it is set or started again; started, it runs on at
+its speed. On bucket 0 only when the owner turned `resources_set_weather_time` on: without it, it
+raises.
+"""
 params = [{ name = "frozen", type = "boolean", doc = "True stops it; false starts it again." }]
 returns = [{ type = "boolean", doc = "True." }]
+
+[[class.method]]
+name = "GetTimeSpeed"
+summary = "How many times faster than real time its clock runs."
+description = "30 until a resource sets another speed: a game day in 48 real minutes. Frozen or not, the speed it runs at when it runs."
+returns = [{ type = "number" }]
+
+[[class.method]]
+name = "SetTimeSpeed"
+summary = "Sets how many times faster than real time its clock runs."
+description = """
+The time goes on from where it is now at the new speed. A frozen clock stays frozen and runs at it
+once started. 1 is real time, 30 the server's own clock, 1440 a game day in a real minute. To stop
+the clock, `SetTimeFrozen(true)`: speed 0 raises. On bucket 0 only when the owner turned
+`resources_set_weather_time` on: without it, it raises.
+"""
+params = [{ name = "speed", type = "number", doc = "Above 0, at most 1440." }]
+returns = [{ type = "boolean", doc = "True." }]
+
+[[class.method]]
+name = "SetGameSystem"
+summary = "Turns one game system or place type on or off in every game of this bucket."
+description = """
+`name` is the server setting's name, as for `player:SetGameSystem`: a game system (`phone`,
+`weapon_wheel`, `personal_vehicles`, ...) or a place type (`atms`, `gun_shops`, ...). What you set
+wins over what the owner set in server.cfg for every player in the bucket, now and whoever comes
+in later; a player's own rule (`player:SetGameSystem`) wins over it. `nil` takes this resource's
+rule back. Their games are told at once, and a player who leaves the bucket is told what holds
+where they go.
+
+The rule is this resource's: when another resource sets the same name here, the later call wins,
+and when one takes its rule back or stops, the other's counts again. Every rule a resource set
+goes when it stops; a bucket's go when it closes. Setting one opens the bucket, as its other
+settings do. A name that is neither is a mistake in the script: the call raises an error that
+names the closest one.
+"""
+params = [
+  { name = "name", type = "string", doc = "The setting's name, such as `phone` or `atms`." },
+  { name = "enabled", type = "boolean", optional = true, doc = "On or off; nil takes this resource's rule back." },
+]
+returns = [{ type = "boolean", doc = "True." }]
+
+[[class.method]]
+name = "IsGameSystemEnabled"
+summary = "Whether a game system or place type is on in this bucket's games."
+description = "What a game in the bucket is told when its player has no rule of their own: the latest resource's rule for the bucket, else the owner's setting. An unknown name raises an error, as for `SetGameSystem`."
+params = [{ name = "name", type = "string", doc = "The setting's name, such as `phone` or `atms`." }]
+returns = [{ type = "boolean" }]
+
+[[class.method]]
+name = "GetGameSystems"
+summary = "Every game system and place type with what this bucket's games are told."
+returns = [{ type = "table<string, boolean>", doc = "On or off by setting name, as `IsGameSystemEnabled` gives each." }]
 
 [[class.method]]
 name = "Close"
 summary = "Moves its players to bucket 0, removes its entities and forgets its settings."
 description = """
 Its players leave the vehicles they sit in and are in bucket 0 at once. Its vehicles, peds and
-objects leave the world. Its population, lockdown, time and weather are forgotten: if it opens
-again, it starts anew. `Bucket.OnClosed` follows. Not bucket 0.
+objects leave the world. Its population, lockdown, time, weather and game systems are forgotten: if it opens
+again, it starts anew. `Bucket.OnClosed` follows. Not bucket 0, which never closes: it raises.
 """
 returns = [{ type = "boolean", doc = "Whether it was open." }]
 

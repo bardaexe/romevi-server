@@ -40,13 +40,7 @@ fn letting_go_tells_every_game_and_carries_the_motion_for_the_grace() {
     assert!(table.carried(2, now));
     let (target, order) = table.unfasten(2, now).unwrap();
     assert_eq!(target, 1);
-    assert_eq!(
-        order,
-        Order::Fastened(Fastened {
-            set: Vec::new(),
-            clear: vec![2],
-        })
-    );
+    assert_eq!(order, Order::Fastened(Fastened::default()));
     assert!(table.unfasten(2, now).is_none());
     assert!(table.carried(2, now + CARRIED_GRACE - Duration::from_millis(1)));
     assert!(!table.carried(2, now + CARRIED_GRACE));
@@ -55,21 +49,17 @@ fn letting_go_tells_every_game_and_carries_the_motion_for_the_grace() {
 }
 
 #[test]
-fn a_subject_who_left_is_cleared_once_without_a_target() {
+fn a_subject_who_left_is_told_once() {
     let mut table = Fastenings::default();
     table.fasten(2, 1, How::default());
     table.fasten(3, 1, How::default());
     assert_eq!(table.attached_to(1), [2, 3]);
     table.left(2);
     table.left(9);
-    assert_eq!(
-        table.take_unsaid(),
-        Some(Order::Fastened(Fastened {
-            set: Vec::new(),
-            clear: vec![2],
-        }))
-    );
+    let Some(Order::Fastened(told)) = table.take_unsaid() else {
+        panic!("the games are told");
+    };
+    assert_eq!(told.all, table.all());
     assert_eq!(table.take_unsaid(), None);
     assert_eq!(table.pairs(), [(3, 1)]);
-    assert!(table.everyone().is_some());
 }

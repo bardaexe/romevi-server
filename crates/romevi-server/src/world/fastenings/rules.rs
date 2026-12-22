@@ -18,15 +18,15 @@ pub(crate) struct Fastenings {
     by_subject: BTreeMap<u64, (u64, How)>,
     /// When each subject was last let go: their motion is carried for [`CARRIED_GRACE`] after.
     released: BTreeMap<u64, Instant>,
-    /// Subjects let go with no decision to carry the news (their player left): told to the
-    /// games at the next [`Fastenings::take_unsaid`].
-    unsaid: Vec<u64>,
+    /// Whether a subject was let go with no decision to carry the news (their player left): told
+    /// to the games at the next [`Fastenings::take_unsaid`].
+    unsaid: bool,
 }
 
 impl Fastenings {
     /// Nothing fastened and nothing waiting to be told.
     pub(crate) fn is_empty(&self) -> bool {
-        self.by_subject.is_empty() && self.unsaid.is_empty()
+        self.by_subject.is_empty() && !self.unsaid
     }
 
     /// What `subject` is fastened to, and how.
@@ -84,45 +84,30 @@ impl Fastenings {
             .unwrap_or(0)
     }
 
-    /// Fasten `subject` to `target`, replacing what they had: the order that tells every game.
+    /// Fasten `subject` to `target`, replacing what they had: the order for the games.
     pub(crate) fn fasten(&mut self, subject: u64, target: u64, how: How) -> Order {
         self.by_subject.insert(subject, (target, how));
         self.released.remove(&subject);
-        Order::Fastened(Fastened {
-            set: vec![fastening(subject, target, how)],
-            clear: Vec::new(),
-        })
+        self.order()
     }
 
-    /// Let `subject` go at `now`: what they were fastened to, and the order that tells every
-    /// game. None when they were fastened to nothing.
+    /// Let `subject` go at `now`: what they were fastened to, and the order for the games. None
+    /// when they were fastened to nothing.
     pub(crate) fn unfasten(&mut self, subject: u64, now: Instant) -> Option<(u64, Order)> {
         let (target, _) = self.by_subject.remove(&subject)?;
         self.released.insert(subject, now);
-        let order = Order::Fastened(Fastened {
-            set: Vec::new(),
-            clear: vec![subject],
-        });
-        Some((target, order))
+        Some((target, self.order()))
     }
 
     /// Player `subject` left: their fastening goes without a hook, the games are told later.
     pub(crate) fn left(&mut self, subject: u64) {
         self.released.remove(&subject);
-        if self.by_subject.remove(&subject).is_some() {
-            self.unsaid.push(subject);
-        }
+        self.unsaid |= self.by_subject.remove(&subject).is_some();
     }
 
-    /// The order for the subjects let go without one, once.
+    /// The order for the games when subjects were let go without one, once.
     pub(crate) fn take_unsaid(&mut self) -> Option<Order> {
-        if self.unsaid.is_empty() {
-            return None;
-        }
-        Some(Order::Fastened(Fastened {
-            set: Vec::new(),
-            clear: std::mem::take(&mut self.unsaid),
-        }))
+        std::mem::take(&mut self.unsaid).then(|| self.order())
     }
 
     /// Whether `subject`'s motion is carried at `now`: fastened, or let go less than
@@ -141,20 +126,17 @@ impl Fastenings {
             .retain(|_, released| now.saturating_duration_since(*released) < CARRIED_GRACE);
     }
 
-    /// Every fastening in one order, for a game whose push stream opens; none when there is none.
-    pub(crate) fn everyone(&self) -> Option<Order> {
-        if self.by_subject.is_empty() {
-            return None;
-        }
-        let set = self
-            .by_subject
+    /// Every fastening, by subject.
+    pub(crate) fn all(&self) -> Vec<Fastening> {
+        self.by_subject
             .iter()
             .map(|(subject, (target, how))| fastening(*subject, *target, *how))
-            .collect();
-        Some(Order::Fastened(Fastened {
-            set,
-            clear: Vec::new(),
-        }))
+            .collect()
+    }
+
+    /// Every fastening, for every game: each is told those it shows (`views/scope.rs`).
+    fn order(&self) -> Order {
+        Order::Fastened(Fastened { all: self.all() })
     }
 }
 

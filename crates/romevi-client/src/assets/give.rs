@@ -18,11 +18,23 @@ pub fn waiting(model: u64) -> bool {
         .is_some_and(|shared| shared.waiting.contains_key(&model))
 }
 
-/// Give the game what was placed for it, a few files a frame.
+/// Give the game what was placed for it, a few files a frame, then one step of the textures.
 ///
 /// # Safety
 /// On the framework's script thread, inside its scope (the features' tick).
 pub unsafe fn tick(image: &Image) {
+    // SAFETY: the caller's promise.
+    unsafe {
+        files(image);
+        super::textures::tick(image);
+    }
+}
+
+/// Give the game a few of the files placed for it.
+///
+/// # Safety
+/// As [`tick`].
+unsafe fn files(image: &Image) {
     let mut guard = shared::lock();
     let Some(shared) = guard.as_mut() else {
         return;

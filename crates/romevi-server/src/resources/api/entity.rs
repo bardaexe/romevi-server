@@ -30,6 +30,8 @@ use super::vehicle::vehicles;
 use crate::app::Hub;
 use crate::world::entities::{self, Entity, Orphan, Refusal};
 
+pub(in crate::resources) mod data;
+
 /// The server, while it runs.
 pub(in crate::resources) fn server(world: &Weak<Hub>) -> mlua::Result<Arc<Hub>> {
     world
@@ -69,6 +71,7 @@ pub(super) fn word(refusal: Refusal) -> &'static str {
         Refusal::State | Refusal::Driverless => "state",
         Refusal::NotYours => "not-yours",
         Refusal::Bucket => "bucket",
+        Refusal::EngineLocked => "engine-locked",
         Refusal::Attached => "attached",
     }
 }
@@ -294,9 +297,7 @@ fn placement(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
         "setPosition",
         lua.create_function(move |_, (id, x, y, z): (i64, f32, f32, f32)| {
             let Some(id) = id_of(id) else { return Ok(GONE) };
-            Ok(answer(
-                server(&hub)?.change_entity(id, |body| body.position = [x, y, z]),
-            ))
+            Ok(answer(server(&hub)?.place_entity(id, [x, y, z])))
         })?,
     )?;
     let hub = world.clone();

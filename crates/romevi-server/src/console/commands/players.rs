@@ -54,13 +54,19 @@ pub(super) const TABLE: Table = Table {
             name: "ban",
             aliases: &[],
             group: GROUP,
-            help: "Remove a player and keep their account out",
+            help: "Remove a player and keep their account out, for ever or for a while",
             params: &[
                 Param::new(
                     "player",
                     ParamKind::Player,
                     false,
                     "The player's id (players lists them)",
+                ),
+                Param::new(
+                    "length",
+                    ParamKind::String,
+                    true,
+                    "How long it lasts: 30m, 12h or 7d (up to 3650d); none for ever",
                 ),
                 Param::new(
                     "reason",
@@ -125,7 +131,7 @@ pub(super) const TABLE: Table = Table {
             name: "money",
             aliases: &[],
             group: GROUP,
-            help: "A player's cash and bank, or change one",
+            help: "A player's cash and bank, or change one, while the server keeps money",
             params: &[
                 Param::new(
                     "player",

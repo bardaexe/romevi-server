@@ -5,11 +5,14 @@
 use std::time::Duration;
 
 use crate::app::Hub;
-use crate::world::buckets::{DEFAULT_IDLE, MAX_WEATHER_CHANGE_SECONDS};
+use crate::world::buckets::{
+    DEFAULT_IDLE, MAX_WEATHER_CHANGE_SECONDS, MainSky, RESOURCES_SET_WEATHER_TIME,
+};
 use crate::world::entities::{self, limits::Limits};
 use crate::world::fights;
 use crate::world::rules::blasts::Timing;
 use crate::world::rules::peds::ResourceLimits;
+use crate::world::sight;
 use crate::world::streets::{
     DEFAULT_CELL_PARKED, DEFAULT_CELL_PEDS, DEFAULT_CELL_VEHICLES, DEFAULT_PLAYER_PARKED,
     DEFAULT_PLAYER_PEDS, DEFAULT_PLAYER_VEHICLES,
@@ -27,11 +30,61 @@ impl Hub {
             })
     }
 
+    /// The settings of sight and of the cover checks (`crate::world::sight`): each as the owner
+    /// set it, its default otherwise (a `hit_cover` word it does not take is its default too).
+    pub(crate) fn sight_settings(&self) -> sight::Settings {
+        let Ok(convars) = self.convars.read() else {
+            return sight::Settings::default();
+        };
+        let read = |name: &str| convars.get(name).map(|value| value.trim());
+        let whole = |name: &str, default: u64, (low, high): (u64, u64)| {
+            read(name)
+                .and_then(|value| value.parse::<u64>().ok())
+                .map_or(default, |value| value.clamp(low, high))
+        };
+        let metres = |name: &str, default: f64, high: f64| {
+            read(name)
+                .and_then(|value| value.parse::<f64>().ok())
+                .filter(|value| value.is_finite())
+                .map_or(default, |value| value.clamp(0.0, high)) as f32
+        };
+        sight::Settings {
+            on: read("visibility")
+                .and_then(crate::config::switch)
+                .unwrap_or(true),
+            lookahead: Duration::from_millis(whole(
+                "visibility_lookahead_ms",
+                sight::DEFAULT_LOOKAHEAD_MS,
+                (0, sight::MAX_LOOKAHEAD_MS),
+            )),
+            margin: metres(
+                "visibility_margin",
+                sight::DEFAULT_MARGIN,
+                sight::MAX_MARGIN,
+            ),
+            hold: Duration::from_millis(whole(
+                "visibility_hold_ms",
+                sight::DEFAULT_HOLD_MS,
+                (0, sight::MAX_HOLD_MS),
+            )),
+            near: metres("visibility_near", sight::DEFAULT_NEAR, sight::MAX_NEAR),
+            rays: whole(
+                "visibility_rays",
+                sight::DEFAULT_RAYS,
+                (sight::MIN_RAYS, sight::MAX_RAYS),
+            ) as u32,
+            hit_cover: read("hit_cover")
+                .and_then(sight::HitCover::parse)
+                .unwrap_or_default(),
+        }
+    }
+
     /// When a blast is judged: now, and the hit-rewind window a burn's history is read with.
     pub(crate) fn blast_timing(&self) -> Timing {
         Timing {
             moment: self.moment(),
             window: self.rewind_window(),
+            sight: self.sight_settings(),
         }
     }
 
@@ -125,5 +178,21 @@ impl Hub {
             })
             .unwrap_or(0);
         Duration::from_secs(seconds.min(MAX_WEATHER_CHANGE_SECONDS))
+    }
+
+    /// Who has bucket 0's weather and time: resources when the owner turned
+    /// `resources_set_weather_time` on, the server otherwise (and when not set).
+    pub(crate) fn main_sky(&self) -> MainSky {
+        let on = self
+            .convars
+            .read()
+            .ok()
+            .and_then(|convars| crate::config::switch(convars.get(RESOURCES_SET_WEATHER_TIME)?))
+            .unwrap_or(false);
+        if on {
+            MainSky::Resources
+        } else {
+            MainSky::Servers
+        }
     }
 }

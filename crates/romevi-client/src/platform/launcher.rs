@@ -26,6 +26,15 @@ use sha2::Sha256;
 
 /// What players see when the launcher is not there.
 pub const REQUIRED: &str = "Keep the ROME VI launcher open to play online.";
+/// The code of a launcher's refusal when the ROME VI portal cannot be reached, so no server can
+/// be joined: trying again within the reconnect window would not help.
+const PORTAL_UNREACHABLE: &str = "portal_unreachable";
+/// How a launcher's refusal begins when the portal cannot be reached, for launchers that give no
+/// code: the words of launchers from now on, and those of older ones.
+const PORTAL_UNREACHABLE_WORDS: [&str; 2] = [
+    "The ROME VI portal cannot be reached",
+    "Could not reach the ROME VI portal",
+];
 /// The launcher's own frame limit (8 KiB), and room for the line's other fields.
 const LINE_LIMIT: usize = 8192 + 256;
 /// The launcher's secret: 32 bytes, given as hex.
@@ -66,6 +75,9 @@ pub enum Error {
     /// Telemetry is off at the portal (`telemetry_disabled`).
     #[error("telemetry is off")]
     Disabled,
+    /// The launcher cannot reach the ROME VI portal, so no server can be joined: its words.
+    #[error("{0}")]
+    Portal(String),
 }
 
 /// The pipe and secret, from the environment the launcher started the game with.
@@ -168,17 +180,29 @@ impl Link {
             Reply {
                 ok: true, value, ..
             } => Ok(value.unwrap_or(serde_json::Value::Null)),
-            Reply {
-                code: Some(code), ..
-            } if code == "telemetry_disabled" => Err(Error::Disabled),
-            Reply { error, .. } => Err(Error::Refused(
-                error
-                    .unwrap_or_default()
-                    .chars()
-                    .take(MAX_REFUSAL)
-                    .collect(),
-            )),
+            refused => Err(refusal(refused)),
         }
+    }
+}
+
+/// What a launcher's refusal means for the game.
+fn refusal(reply: Reply) -> Error {
+    let words: String = reply
+        .error
+        .unwrap_or_default()
+        .chars()
+        .take(MAX_REFUSAL)
+        .collect();
+    match reply.code.as_deref() {
+        Some("telemetry_disabled") => Error::Disabled,
+        Some(PORTAL_UNREACHABLE) => Error::Portal(words),
+        _ if PORTAL_UNREACHABLE_WORDS
+            .iter()
+            .any(|start| words.starts_with(start)) =>
+        {
+            Error::Portal(words)
+        }
+        _ => Error::Refused(words),
     }
 }
 
@@ -188,7 +212,13 @@ impl Link {
 pub enum Request {
     /// Sign in to `address` and open its lease; answered with [`Joined`].
     /// `role` is always [`romevi_session::PLAYER_ROLE`]; released launchers require it.
-    Join { address: String, role: String },
+    /// `protocol` is this build's [`romevi_session::VERSION`]: a launcher refuses the join, with
+    /// words for the player, when the server speaks another. An older launcher ignores it.
+    Join {
+        address: String,
+        role: String,
+        protocol: String,
+    },
     /// Give the lease back.
     Leave { lease: String },
     /// A telemetry token for this player on this server, from the portal (romevi-portal
@@ -392,16 +422,50 @@ mod tests {
         assert_eq!(punched.punch.unwrap().stun, ["stun.example.net:3478"]);
     }
 
+    fn refused(error: &str, code: Option<&str>) -> Error {
+        refusal(Reply {
+            ok: false,
+            value: None,
+            error: Some(error.into()),
+            code: code.map(Into::into),
+        })
+    }
+
+    #[test]
+    fn a_refusal_because_the_portal_cannot_be_reached_is_told_apart() {
+        assert!(matches!(
+            refused("Le portail est injoignable.", Some("portal_unreachable")),
+            Error::Portal(words) if words == "Le portail est injoignable."
+        ));
+        // Launchers that give no code: by their words, the new ones and the older ones.
+        for words in [
+            "The ROME VI portal cannot be reached, so no server can be joined right now.",
+            "Could not reach the ROME VI portal: timed out",
+        ] {
+            assert!(matches!(refused(words, None), Error::Portal(_)), "{words}");
+        }
+        assert!(matches!(
+            refused("telemetry is turned off", Some("telemetry_disabled")),
+            Error::Disabled
+        ));
+        assert!(matches!(
+            refused("the server is full", None),
+            Error::Refused(words) if words == "the server is full"
+        ));
+    }
+
     #[test]
     fn requests_serialize_as_the_launcher_expects() {
         let join = serde_json::to_value(Request::Join {
             address: "1.2.3.4:46060".into(),
             role: "guest".into(),
+            protocol: "25".into(),
         })
         .unwrap();
         assert_eq!(
             join,
-            serde_json::json!({"op": "join", "address": "1.2.3.4:46060", "role": "guest"})
+            serde_json::json!({"op": "join", "address": "1.2.3.4:46060", "role": "guest",
+                "protocol": "25"})
         );
         let leave = serde_json::to_value(Request::Leave {
             lease: "l1.x".into(),

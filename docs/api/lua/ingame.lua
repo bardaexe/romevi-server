@@ -9,7 +9,10 @@
 ---@alias reason
 ---| 'bucket' # The two are in different routing buckets.
 ---| 'dead' # The player or ped is dead.
+---| 'engine-locked' # The vehicle's engine is locked (`vehicle:SetEngineLocked`): it cannot be started.
+---| 'full' # The server has no room: no free seat (`sv_maxclients`), or as many players held while they connect as `sv_connecting_max` allows.
 ---| 'gone' # The object no longer exists: the player left, or the entity was deleted.
+---| 'in-vehicle' # The player sits in a vehicle.
 ---| 'invalid' # The amount is not one (negative, or not a whole number), a voice range of that name does not exist, or a player would be fastened to themselves or in a ring (`player:AttachTo`).
 ---| 'limit' # Too much or too many: a balance would pass its most (2,147,483,647), or a rate or a count was reached; nothing changed.
 ---| 'locked' # It is locked.
@@ -25,7 +28,7 @@
 ---| 'too-far' # It is too far away.
 ---| 'too-large' # The picture is more than 512 pixels on a side or more than 160 KiB.
 ---| 'unarmed' # The server gave the player no weapon (player:GiveWeapon), so there is nothing to put it on.
----| 'unsupported' # The player's game cannot show this part of the game's own interface, or the server has no voice (`set voice_radius` was never set).
+---| 'unsupported' # The player's game cannot show this part of the game's own interface, the server has no voice (`set voice_radius` was never set), or it keeps no money (`set money_enabled off`).
 
 ---How `ped:PlayAnimation` plays a clip.
 ---@class AnimationOptions
@@ -103,10 +106,17 @@
 ---@field persisted boolean Whether this server now keeps the value saved for their account.
 ---@field resource string The resource that changed it.
 
+---One column of a table, as `Database.Columns` gives it.
+---@class DatabaseColumn
+---@field name string The column's name, as the table spells it.
+---@field type? string Its declared type as written (`INTEGER`, `TEXT`); nil when it declares none.
+---@field notNull boolean Whether it is declared `NOT NULL`.
+---@field primaryKey boolean Whether it is part of the table's primary key.
+
 ---One statement of `Database.Transaction`.
 ---@class DatabaseStatement
 ---@field sql string The statement, with `?` for each value.
----@field params? any[] The values for the `?`s, in order.
+---@field params? any[] The values for the `?`s, in order; a `?` past the last is `NULL`.
 
 ---What `Dialog.Ask` takes.
 ---@class DialogOptions
@@ -133,10 +143,22 @@
 ---@field smallText? string The small image's hover text, 2 to 128 characters.
 ---@field buttons? DiscordButton[] Up to two buttons.
 
+---What `Entity.OnDataChanged` hands over about one key.
+---@class EntityDataChange
+---@field key string The key.
+---@field value any The value now; nil when it was cleared.
+---@field old any The value before; nil when there was none.
+---@field resource string The resource that changed it.
+
 ---What `World.CreateExplosion` takes besides the place and the type.
 ---@class ExplosionOptions
 ---@field scale? number 0 to 4; 1 when left out.
 ---@field owner? Player|integer The player blamed for its damage.
+
+---One file of `Files.List`.
+---@class FilesEntry
+---@field name string Its whole name.
+---@field size integer Its size in bytes.
 
 ---What `Http.Request` sends.
 ---@class HttpRequestOptions
@@ -234,19 +256,33 @@
 ---@field title? string At most 60 bytes: for `'card'`, `'big'` and `'banner'`.
 ---@field duration? integer 1000 to 30000 milliseconds. The kind's own if left out.
 
+---What `Occluder.CreateBox` takes about a box.
+---@class OccluderBoxOptions
+---@field heading? number Degrees, -360 to 360, as an entity's heading. 0 when left out.
+---@field bucket? Bucket|integer The only routing bucket it blocks sight in. Every bucket when left out.
+
+---What `occluder:GetShape` gives.
+---@class OccluderShape
+---@field center Vector3 Its middle.
+---@field size Vector3 Its full sides, in metres.
+---@field heading number Degrees.
+---@field bucket? Bucket|integer Its bucket; nil for every bucket.
+
 ---How a ped died.
 ---@class PedDeath
----@field killer? Player|Ped The player or ped who killed it, or nil.
+---@field killer? Player|Ped The player or ped who killed it, or nil. A player who has left the server since is still named, as a player who left: their properties still read, their methods find nothing.
 ---@field weapon integer The weapon's hash; 0 unknown.
 ---@field bone integer The killing blow's bone tag; 0 unknown.
 ---@field part? 'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot' The killing blow's body part; nil when unknown.
 
----A hit that lowered a ped's health.
+---A hit that lowered a ped's armour or health.
 ---@class PedHit
----@field attacker? Player|Ped The player or ped who hit it, or nil.
+---@field attacker? Player|Ped The player or ped who hit it, or nil. A player who has left the server since is still named, as a player who left: their properties still read, their methods find nothing.
 ---@field weapon integer The weapon's hash.
----@field damage number The health it took.
+---@field damage number The health it took: what the armour did not take.
 ---@field health number The health left.
+---@field armourDamage number The armour it took; 0 when the ped had none.
+---@field armour number The armour left; 0 when the hit kills.
 ---@field bone integer The game's tag of the bone hit (a hash of the bone's name); 0 unknown.
 ---@field part? 'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot' The body part of that bone; nil when unknown.
 
@@ -309,6 +345,12 @@
 ---@field title string Who it is with, 1 to 120 bytes.
 ---@field unread? integer Messages not read yet.
 
+---What `player:TakePhoto` gets: the photo's size and its PNG file.
+---@class Photo
+---@field width integer Its width in pixels.
+---@field height integer Its height in pixels.
+---@field png string The PNG file's bytes, at most 4 MiB.
+
 ---What `player:PlayAnimation` takes.
 ---@class PlayerAnimationOptions
 ---@field loop? boolean Repeat until stopped. False if left out.
@@ -327,17 +369,19 @@
 
 ---What `Player.OnDied` hands over about a death.
 ---@class PlayerDeath
----@field killer? Player|Ped The player or the ped who last hit them in the 10 seconds before; nil for nobody (their own fall, a resource's `player:SetHealth(0)`).
+---@field killer? Player|Ped The player or the ped whose hit last took health or armour from them in the 10 seconds before; nil for nobody (their own fall, a resource's `player:SetHealth(0)`). A killer who has left the server since is still named, as a player who left: their properties still read, their methods find nothing.
 ---@field weapon integer The killing weapon's 32-bit hash; 0 for none.
 ---@field bone integer The killing blow's bone tag; 0 when unknown.
 ---@field part? 'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot' The killing blow's body part; nil when unknown.
 
 ---What `Player.OnDamaged` hands over about one hit, before it is taken.
 ---@class PlayerHit
----@field attacker? Player|Ped The player or the ped who hit them; nil for nobody (a fall, a fire nobody started).
+---@field attacker? Player|Ped The player or the ped who hit them; nil for nobody (a fall, a fire nobody started). An attacker who has left the server since is still named, as a player who left: their properties still read, their methods find nothing.
 ---@field weapon integer The weapon's 32-bit hash; 0 for none.
----@field damage number The health taken, in the game's units.
+---@field damage number The health taken, in the game's units: what the armour did not take.
 ---@field health number Their health after it, if it stands.
+---@field armourDamage number The armour taken, in the game's units; 0 when they had none.
+---@field armour number Their armour after it, if it stands; 0 when it kills.
 ---@field bone integer The game's tag of the bone hit (the hash of the bone's name: `SKEL_Head` is `0x34C53E77`); 0 when unknown, and for explosions and fire.
 ---@field part? 'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot' The body part of that bone; nil when unknown.
 ---@field cause? 'explosion'|'fire' Nil for a hit; otherwise what hurt them.
@@ -539,6 +583,99 @@ function Dui_methods:AddQuad(name, options) end
 ---@return boolean # True.
 function Dui_methods:Send(data) end
 
+---Shows the DUI on the game phone's own screen from the next time the phone comes out, or gives the screen back.
+---
+---The DUI must be 512 by 1024 pixels (`Dui.Create(page, { width = 512, height = 1024 })`): the
+---phone's screen is twice as tall as it is wide, and the page fills it on every phone. While it is
+---on, the phone the player takes out shows the page in place of the game's own screen, and opening
+---an app on the hidden phone opens nothing. The page cannot be clicked: the in-game function passes
+---the keys on to it with `dui:Send` (`Key.WasPressed`). One DUI is on the phone at a time: another
+---of the same resource replaces it, while another resource's raises. `false`, deleting the DUI or the
+---end of its run gives the screen back from the next time the phone comes out. Raises when the DUI
+---was deleted or is another size. The phone's screen needs checking in the game.
+---
+---**Show a page on the phone's screen and pass the phone's keys on to it**
+---```lua
+---local phoneScreen = InGameFunction(function()
+---    local screen = Dui.Create('ui/phone.html', { width = 512, height = 1024 })
+---    screen:SetOnPhone(true)
+---    while true do
+---        for _, key in ipairs({ 'UP', 'DOWN', 'LEFT', 'RIGHT', 'RETURN', 'BACK' }) do
+---            if Key.WasPressed(key) then
+---                screen:Send({ key = key })
+---            end
+---        end
+---        Thread.Wait(0)
+---    end
+---end)
+---
+---Player.OnSpawned(function(player)
+---    phoneScreen:Run(player)
+---end)
+---```
+---@param on boolean True: on the phone's screen; false: off it.
+---@return boolean # True.
+function Dui_methods:SetOnPhone(on) end
+
+---Keeps one stock app of the phone selected under the DUI on the phone's screen, for the player to open with `dui:OpenPhoneApp`.
+---
+---Only while this DUI is on the phone's screen (`dui:SetOnPhone(true)`). The hidden home screen
+---under the page keeps `app` selected, so the stock app opens there, in the game, when the player
+---presses Enter after `dui:OpenPhoneApp`; until then it does not open. The stock camera under a
+---camera app of the resource's, say: the page shows its own buttons, and the player's Enter opens
+---the camera. `nil` keeps none. It goes when the DUI leaves the phone's screen. The stock app's
+---opening is heard on the server as `Phone.OnAppOpened` with its word. Raises when the DUI
+---was deleted or is not on the phone's screen, or `app` is not a stock app. Needs checking in the
+---game.
+---
+---**Keep the stock camera under a camera app on the phone's screen**
+---```lua
+---local cameraApp = InGameFunction(function()
+---    local screen = Dui.Create('ui/camera.html', { width = 512, height = 1024 })
+---    screen:SetOnPhone(true)
+---    screen:SetPhoneApp('camera')
+---    while true do
+---        -- The page says "E for the camera": the player's Enter after it opens the game's camera.
+---        if Key.WasPressed('E') then
+---            screen:OpenPhoneApp()
+---        end
+---        Thread.Wait(0)
+---    end
+---end)
+---
+---Player.OnSpawned(function(player)
+---    cameraApp:Run(player)
+---end)
+---```
+---@param app ('messages'|'vehicles'|'taxi'|'contacts'|'camera'|'payments'|'fitness'|'gallery'|'photos'|'news'|'weather'|'realestate'|'video'|'settings')? ROME VI's word for a stock app, or nil for none.
+---@return boolean # True.
+function Dui_methods:SetPhoneApp(app) end
+
+---Lets the player's next Enter open the stock app `dui:SetPhoneApp` keeps under the phone's screen.
+---
+---Once: the next launch the player makes on the hidden home screen opens the kept app. While it is
+---open, nothing of the phone is held back, so the stock app works as usual; when it goes back to
+---its home screen, or the phone is put away, the phone is held under the page again. Raises when
+---the DUI was deleted or is not on the phone's screen. Needs checking in the game.
+---
+---**Let the player open the stock camera from a page on the phone's screen**
+---```lua
+---local cameraButton = InGameFunction(function()
+---    local screen = Dui.Create('ui/camera.html', { width = 512, height = 1024 })
+---    screen:SetOnPhone(true)
+---    screen:SetPhoneApp('camera')
+---    screen:Send({ hint = 'Press Enter for the camera' })
+---    screen:OpenPhoneApp()
+---    Thread.Wait(60000)
+---end)
+---
+---Player.OnSpawned(function(player)
+---    cameraButton:Run(player)
+---end)
+---```
+---@return boolean # True.
+function Dui_methods:OpenPhoneApp() end
+
 ---Removes the DUI from the world and unloads its page.
 ---
 ---**Show a sign for ten seconds, then remove it**
@@ -666,6 +803,20 @@ function Hash.Of(name) end
 ---@param name string
 ---@return integer
 function Hash.Model(name) end
+
+---A texture's 64-bit key: what a model's material names a texture by, and what `Textures.Replace` takes.
+---
+---The same number as `Hash.Model` gives for the name, with `\` read as `/`.
+---
+---**Print the key of a texture name**
+---```lua
+---Command.Register('texturekey', function()
+---    print(('0x%016X'):format(Hash.Texture('ad_summer')))
+---end)
+---```
+---@param name string
+---@return integer
+function Hash.Texture(name) end
 
 ---Values as JSON text, and back.
 ---

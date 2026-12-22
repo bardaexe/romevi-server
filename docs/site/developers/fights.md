@@ -9,8 +9,9 @@ section: The shared world
 # Fights and damage
 
 The server decides every hit. A player's game reports each shot or blow and what it hit; the
-server judges it, takes the damage from its weapon table, applies your rules, lowers the health it
-keeps, and orders every game concerned to show it. **A game never names an amount.**
+server judges it, takes the damage from its weapon table, applies your rules, lowers the armour
+and health it keeps, and orders every game concerned to show it. **A game never names an
+amount.**
 
 ## How a hit is judged
 
@@ -23,21 +24,55 @@ keeps, and orders every game concerned to show it. **A game never names an amoun
 - It checks that the hit point was near the target then, that the shot's ray passed near it and
   left near the shooter, that a blow landed within reach (fists and melee: 3.5 m), and that no
   game shoots more than 30 times a second.
-- Walls are not checked. These are sanity checks, not anti-cheat.
+- Walls count only where there are boxes ([Cover](#cover)). These are sanity checks, not
+  anti-cheat.
 - A hit on a player a resource made invincible
   ([`player:SetInvincible`](ref:method/Player:SetInvincible)) or on an invincible shared ped is
   refused; explosions and fires leave an invincible player alone too.
 
-At zero health the player is dead until a resource spawns them again.
+## Armour
+
+The server keeps each player's armour as it keeps their health: a resource sets it with
+[`player:SetArmour`](ref:method/Player:SetArmour), and every hit, explosion and fire the server
+deals **takes the armour first, until it is empty, and the rest comes off the health**. A hit of
+40 on a player with 25 armour leaves them no armour and 15 less health. Armour never kills: at
+zero health the player is dead until a resource spawns them again, and a death takes the armour.
+
+The game's own share of a blow between armour and health may differ from this rule; on a server
+the server's rule is the one that counts, and the player's game is set to the server's armour
+after every hit.
+
+## Cover
+
+Where the server owner or a resource put up boxes that block sight
+([`Occluder`](ref:class/Occluder), see [Visibility](visibility.md)), a hit is also checked
+against them, as the owner's [`hit_cover`](ref:setting/hit_cover) says (`log` by default,
+`refuse` where it is going, `off`):
+
+- **Unseen**: the target was not in the shooter's game's view, now or within the rewind window
+  and a second before. An honest game cannot hit someone it was never sent.
+- **Cover**: no line from round the shot's origin reaches the target past the boxes. Fists and
+  melee are not checked for cover.
+
+With `refuse` such a hit is refused as any other the server does not believe; with `log` it
+counts and the server logs it. An explosion does not hurt a player a box shields from it, with
+`log` or `refuse` alike; on doubt it hits.
+
+A shot is heard: whoever fires is shown, through the boxes, to everyone within 250 m for a moment
+after each shot, so their game can make the sound. Change how far a weapon is heard with
+[`Fight.SetWeaponLoudness`](ref:function/Fight.SetWeaponLoudness) (0 to 1000 m; nil for the
+server's own) and read it with [`Fight.GetWeaponLoudness`](ref:function/Fight.GetWeaponLoudness).
+Like your other fight rules, it goes back to 250 m when your resource stops.
 
 ## What players see of a hit
 
 When the server lowers a player's health, the player's game shows it as a hit the game plays
 itself: the flinch, the stagger and the reaction of that weapon on that part of the body, and at
 zero health the game's own death. The other games show the same hit on that player's copy. The
-health afterwards is always exactly the server's: the game's own sums (armour, a head shot's
-multiplier) never change it, and a hit the server says the player survives never kills them in
-their game. A health a resource sets with `player:SetHealth` is set as it is, with no hit shown.
+health afterwards is always exactly the server's, and so is the player's armour in their own game:
+the game's own sums (its share of armour, a head shot's multiplier) never change them, and a hit
+the server says the player survives never kills them in their game. A health a resource sets with
+`player:SetHealth` is set as it is, with no hit shown.
 
 Other players' copies also show what each player does, from what their own game reports: the
 weapon in hand, their shots with a gun (drawn only: a copy's shot hurts no one, and every hit is
@@ -126,17 +161,20 @@ end)
 ## Damage and deaths
 
 [`Player.OnDamaged`](ref:hook/Player.OnDamaged) is asked every time the server is about to lower
-a player's health (a hit, an explosion or a fire), with a [`PlayerHit`](ref:shape/PlayerHit)
-table. Return `false` or call [`Event.Cancel()`](ref:function/Event.Cancel) to refuse it: their
-health stays, and no game shows the damage. One refusal is enough; every handler still runs, and
+a player's armour or health (a hit, an explosion or a fire), with a
+[`PlayerHit`](ref:shape/PlayerHit) table. Return `false` or call
+[`Event.Cancel()`](ref:function/Event.Cancel) to refuse it: their armour and health stay, and no
+game shows the damage. One refusal is enough; every handler still runs, and
 a handler that waits before it answers has allowed.
 
 | Field | What it is |
 | --- | --- |
 | `attacker` | The [`Player`](ref:class/Player) or [`Ped`](ref:class/Ped) who hit them; nil for nobody (a fall, a fire nobody started). |
 | `weapon` | The weapon's 32-bit hash; 0 for none. |
-| `damage` | The health taken, in the game's units. |
+| `damage` | The health taken, in the game's units: what the armour did not take. |
 | `health` | Their health after it, if it stands. |
+| `armourDamage` | The armour taken, in the game's units; 0 when they had none. |
+| `armour` | Their armour after it, if it stands; 0 when the hit kills. |
 | `bone` | The game's tag of the bone hit; 0 when unknown. |
 | `part` | The body part of that bone; nil when unknown. |
 | `cause` | `'explosion'` or `'fire'` for those; nil for a hit. |
@@ -151,8 +189,13 @@ table:
 | `bone` | The killing blow's bone tag; 0 when unknown. |
 | `part` | The killing blow's body part; nil when unknown. |
 
-- `killer` is the last player who hit them in the 10 seconds before, or nil when their own world
+- `killer` is the last player whose hit took health or armour from them in the 10 seconds
+  before (a hit that took nothing never takes the kill), or nil when their own world
   killed them (a fall, drowning) or a resource did (`player:SetHealth(0)`).
+- A killer who has left the server since is still named: `killer` is then a player who left, as
+  [`Player.OnLeft`](ref:hook/Player.OnLeft) hands over. Its properties (`Id`, `Name`,
+  `Account`) still read; its methods find nothing (`killer:IsConnected()` is false). The same
+  goes for `attacker` in `Player.OnDamaged`, and for the peds' hooks below.
 - A death takes the player's armour; the weapon the server gave stays (see
   [Players](players.md#armour-and-the-weapon)).
 
@@ -267,13 +310,20 @@ rise by at most 5 points a second, so a game cannot heal itself at once. A spawn
 back to full health, and [`player:SetHealth`](ref:method/Player:SetHealth) sets it at once.
 While a player is invincible, a lower health their game reports is not taken at all.
 
+The armour is the server's alone: the game never reports it, so only
+[`player:SetArmour`](ref:method/Player:SetArmour), the server's damage and a death change it. A
+spawn keeps it.
+
 ## Peds
 
 Shared peds are hurt and killed by the same rules. [`Ped.OnDamaged`](ref:hook/Ped.OnDamaged)
-hands over a [`PedHit`](ref:shape/PedHit) (`attacker`, `weapon`, `damage`, `health`, `bone`,
-`part`) and [`Ped.OnDied`](ref:hook/Ped.OnDied) a [`PedDeath`](ref:shape/PedDeath) (`killer`,
-`weapon`, `bone`, `part`), with the same meaning as a player's. See
-[Peds and objects](peds-and-objects.md).
+hands over a [`PedHit`](ref:shape/PedHit) (`attacker`, `weapon`, `damage`, `health`,
+`armourDamage`, `armour`, `bone`, `part`) and [`Ped.OnDied`](ref:hook/Ped.OnDied) a
+[`PedDeath`](ref:shape/PedDeath) (`killer`, `weapon`, `bone`, `part`), with the same meaning as a
+player's: an `attacker` or a `killer` who has left the server since is still named, as a player
+who left. A ped's armour is the server's as a player's is: [`ped:SetArmour`](ref:method/Ped:SetArmour)
+sets it, a hit takes it first, until it is empty, and the rest comes off its health, and a death
+takes it. See [Peds and objects](peds-and-objects.md).
 
 ```lua
 Ped.OnDied(function(ped, death)

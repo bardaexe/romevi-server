@@ -350,8 +350,7 @@ fn players_are_spawned_moved_armed_and_heard_spawning() {
             seen('spawned', player.Id, player:IsSpawned())
             Thread.Wait(5)
             assert(player:GiveWeapon('WEAPONSPEC_PISTOL_SERVICE_DEFAULT'))
-            assert(player:SetArmour(99.6))
-            seen('armed', player:GetWeapon(), player:GetArmour())
+            seen('armed', player:GetWeapon())
         end)
         Command.Register('spawn', function()
             local two = Player.Get(2)
@@ -371,7 +370,7 @@ fn players_are_spawned_moved_armed_and_heard_spawning() {
             assert(two:SetPosition({ x = 4, y = 5, z = 6 }))
             assert(two:RemoveWeapon() and two:GetWeapon() == nil)
             assert(two:Despawn())
-            seen('moved', two:IsSpawned(), two:GetArmour())
+            seen('moved', two:IsSpawned())
         end)
         "#,
     );
@@ -410,24 +409,17 @@ fn players_are_spawned_moved_armed_and_heard_spawning() {
     );
     tick(&mut host, 10);
     let pistol = romevi_natives::joaat("WEAPONSPEC_PISTOL_SERVICE_DEFAULT");
-    assert_eq!(
-        seen(&mut host),
-        [vec![json!("armed"), json!(pistol), json!(100)]]
-    );
+    assert_eq!(seen(&mut host), [vec![json!("armed"), json!(pistol)]]);
     assert_eq!(
         taken(&mut host, 2, "giveWeapon"),
         [vec![json!({"weapon": pistol})]]
     );
-    assert_eq!(
-        taken(&mut host, 2, "armour"),
-        [vec![json!({"amount": 100})]]
-    );
 
-    // A new spawn gives their game the weapon and armour again.
+    // A new spawn gives their game the weapon again (the armour, the world's:
+    // `health_tests.rs`).
     host.entered(2, &prepared);
     turn(&mut host);
     assert_eq!(taken(&mut host, 2, "giveWeapon").len(), 1);
-    assert_eq!(taken(&mut host, 2, "armour").len(), 1);
     seen(&mut host);
 
     let actions = run(&mut host, "move");
@@ -441,8 +433,5 @@ fn players_are_spawned_moved_armed_and_heard_spawning() {
             .iter()
             .any(|action| matches!(action, WorldAction::Despawn(2)))
     );
-    assert_eq!(
-        seen(&mut host),
-        [vec![json!("moved"), json!(false), json!(100)]]
-    );
+    assert_eq!(seen(&mut host), [vec![json!("moved"), json!(false)]]);
 }

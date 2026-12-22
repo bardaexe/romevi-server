@@ -94,6 +94,8 @@ fn advance(
         seat(game, vehicles, me, entities, reading);
     }
     super::radio::radios(game, vehicles, me, entities, reading, Instant::now());
+    super::emergency::keep(game, vehicles, entities);
+    super::state_game::states(game, vehicles, me, entities, Instant::now());
 }
 
 /// The vehicles among the shared `entities`, read in place: the others are the peds' and the
@@ -125,6 +127,8 @@ fn drop_copies(game: &Game, vehicles: &mut Vehicles) {
     // No car near plays the server's station any more.
     vehicles.radios.clear();
     crate::platform::radio::set_nearest(None);
+    // The cars kept go back to traffic as ordinary cars.
+    super::emergency::let_go_all(game, vehicles);
 }
 
 /// Copies of the vehicles that left this game's view go.
@@ -245,6 +249,9 @@ fn simulate_or_follow(
             &[vehicle.clone(), json!(!simulating)],
         );
         lights::silence(game, vehicle, &mut copy.following.shown);
+        if !copy.adopted && !shared.street {
+            super::body::owned(game, vehicle);
+        }
         // Its controls are this game's own now, or written again from the next body.
         copy.following.controls = Default::default();
         if copy.simulating.is_some() {
@@ -288,7 +295,8 @@ fn simulate_or_follow(
             }
         } else {
             let shown = (&mut copy.following.shown, &mut copy.following.track);
-            lights::show(game, vehicle, shown, shared.id, &shared.body, now);
+            let locked = shared.detail.vehicle_detail().engine_locked;
+            lights::show(game, vehicle, shown, (shared.id, locked), &shared.body, now);
         }
     }
 }
@@ -429,6 +437,7 @@ fn seat_answered(
     {
         vehicles.asked = None;
     }
+    super::board::answered(game, vehicles, ped, (entity, seat, granted), Instant::now());
     record(
         if granted {
             decision::SEAT_GRANTED

@@ -147,7 +147,13 @@ impl Relay {
             .filter(|listener| listener.id != speaker && !self.talk.muted(listener.id, speaker))
             .filter_map(|listener| {
                 if near(listener, from, range) {
-                    Some((listener.id, Heard::Near { range }))
+                    Some((
+                        listener.id,
+                        Heard::Near {
+                            range,
+                            at: from.position,
+                        },
+                    ))
                 } else if listener.world == from.world && on_channel.contains(&listener.id) {
                     Some((listener.id, Heard::Channel))
                 } else {
@@ -156,6 +162,15 @@ impl Relay {
             })
             .collect();
         Ok(listeners)
+    }
+
+    /// How loud `listener` hears `speaker`'s frame, in percent: near, their pair volume; on a
+    /// channel, that times the loudest shared channel's volume for them, over 100.
+    pub(crate) fn volume(&self, listener: u64, speaker: u64, how: &Heard) -> u8 {
+        match how {
+            Heard::Near { .. } => self.talk.volume(listener, speaker),
+            Heard::Channel => self.talk.channel_hearing(listener, speaker),
+        }
     }
 
     /// Counts a frame of `from`, within the rate and in order. A speaker new to the relay, or

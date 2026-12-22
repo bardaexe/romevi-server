@@ -78,8 +78,10 @@ pub(crate) enum Refusal {
     /// A car of the streets that moves with nobody at the wheel: the game's traffic before it
     /// got a driver, never shared.
     Driverless = 14,
+    /// Its engine is locked (`vehicle:SetEngineLocked`): it cannot be started.
+    EngineLocked = 15,
     /// The player is fastened to something (`player:AttachTo`): their game takes no seat.
-    Attached = 15,
+    Attached = 16,
 }
 
 /// Why an entity left the world.
@@ -170,6 +172,9 @@ pub(crate) struct Entity {
     pub(super) cell: (i32, i32),
     /// How one of the streets' own looks, as its game proposed it (`crate::world::streets`).
     pub appearance: romevi_session::packet::Appearance,
+    /// When a resource last set a vehicle's dirt (`World::set_dirt`): its simulator's reading
+    /// is not taken for a moment after.
+    pub dirt_decided: Option<Instant>,
     /// The games that lost it lately, and when (`Registry::lost`).
     pub(super) lost: Vec<(PlayerId, Instant)>,
 }
@@ -211,6 +216,15 @@ impl Entity {
             f32::from(self.body.engine.max(0))
         };
         (health, max)
+    }
+
+    /// A ped's armour as the server keeps it; 0 when dead.
+    pub(crate) fn armour(&self) -> f32 {
+        if self.dead() {
+            0.0
+        } else {
+            f32::from(self.body.body)
+        }
     }
 
     /// Whether a resource keeps it (orphan mode 2, set by a resource): it stays when its

@@ -3,7 +3,8 @@
 
 //! Damage to a player, in two steps: what the resources are asked about it (`Player.OnDamaged`,
 //! which may refuse it), then the damage dealt. The referee and the blasts take a harm
-//! ([`Harm`]); the server deals it once the resources allowed it.
+//! ([`Harm`]); the server deals it once the resources allowed it. The armour takes it first
+//! (`Standing::harm`), and the order carries the armour left with the health.
 use std::time::Instant;
 
 use romevi_session::PlayerId;
@@ -13,22 +14,22 @@ use serde_json::{Value, json};
 
 use crate::world::World;
 use crate::world::decisions::{Decisions, Harm};
-use crate::world::fights::{self, Death, FULL_HEALTH_POINTS, part};
+use crate::world::fights::{self, Dealt, Death, FULL_HEALTH_POINTS, part};
 use crate::world::roster::Sight;
 
 impl<L: Sight> World<L> {
     /// What the resources are asked about `harm`: the victim's id, and the hit as
-    /// `Player.OnDamaged` hands it over, with the health it would leave. None for a victim gone,
-    /// dead or invincible, whom it would not hurt.
+    /// `Player.OnDamaged` hands it over, with the health and armour it would leave. None for a
+    /// victim gone, dead or invincible, whom it would not hurt.
     pub(crate) fn harm_asked(&self, harm: &Harm) -> Option<(u64, Value)> {
         let seat = self.seats.get(&harm.victim).filter(|seat| {
             seat.left.is_none() && !seat.standing.dead() && seat.condition & INVINCIBLE == 0
         })?;
-        let (health, max) = seat.standing.health();
+        let (_, max) = seat.standing.health();
         let amount = amount(harm, max);
         Some((
             harm.victim.get(),
-            told(harm, amount, (health - amount).max(0.0)),
+            told(harm, amount, &seat.standing.preview(amount)),
         ))
     }
 
@@ -46,7 +47,7 @@ impl<L: Sight> World<L> {
         };
         let (_, max) = seat.standing.health();
         let amount = amount(harm, max);
-        let (health, killed) = seat.standing.harm(amount, harm.killer, harm.weapon, now);
+        let dealt = seat.standing.harm(amount, harm.killer, harm.weapon, now);
         self.pose_changed();
         let watchers = self.watchers(harm.victim, harm.other);
         let order = Order::Damage(Damage {
@@ -54,13 +55,14 @@ impl<L: Sight> World<L> {
             attacker: harm.attacker.unwrap_or_default(),
             weapon: harm.weapon,
             damage: amount,
-            health,
-            dead: killed,
+            health: dealt.health,
+            dead: dealt.killed,
             bone: harm.bone,
             cause: harm.cause,
+            armour: Some(dealt.armour),
         });
         decisions.order(watchers, &order);
-        if killed {
+        if dealt.killed {
             fights::died(
                 &mut decisions,
                 harm.victim,
@@ -81,13 +83,16 @@ fn amount(harm: &Harm, max: f32) -> f32 {
     harm.points / FULL_HEALTH_POINTS * max
 }
 
-/// The hit as resources hear it: `amount` taken, leaving `health`.
-fn told(harm: &Harm, amount: f32, health: f32) -> Value {
+/// The hit of `amount` as resources hear it, as `dealt` shares it out: `damage` is the health it
+/// takes and `armourDamage` the armour, each with what it leaves.
+fn told(harm: &Harm, amount: f32, dealt: &Dealt) -> Value {
     json!({
         "attacker": harm.attacker,
         "weapon": harm.weapon,
-        "damage": amount,
-        "health": health,
+        "damage": amount - dealt.from_armour,
+        "health": dealt.health,
+        "armourDamage": dealt.from_armour,
+        "armour": dealt.armour,
         "bone": harm.bone,
         "part": part(harm.bone),
         "cause": harm.cause.map(|cause| cause.as_str()),

@@ -189,7 +189,7 @@ pub(crate) fn write_streets_empty(empty: bool) {
     write(|registry| registry.streets_empty = empty);
 }
 
-/// The fastenings' entries: the players whose stand-ins are attached here (`world/fastened`).
+/// The fastenings' entries: the players whose stand-ins are attached here (`world/others/fastened`).
 pub(crate) fn write_fastened(players: Vec<u64>) {
     write(|registry| registry.fastened = players);
 }
@@ -216,7 +216,8 @@ pub(crate) fn vehicle_of(guid: u128) -> Option<EntityId> {
 }
 
 /// Every vehicle copy this game has: the shared vehicle, this game's entity, and whether this
-/// game simulates it.
+/// game simulates it. Test-only: the reference the copies are checked against.
+#[cfg(test)]
 pub(crate) fn vehicles() -> Vec<(EntityId, u128, bool)> {
     read(Vec::new(), |registry| made(&registry.vehicles))
 }

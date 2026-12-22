@@ -70,7 +70,7 @@
 -- it may. `api.Listen(id, fn)` registers a handler under any id (Event.On uses 'event <name>').
 local api, P = ...
 local type, select, error, rawget, rawset, rawequal, setmetatable, getmetatable, pairs, ipairs,
-    tostring, next = type, select, error, rawget, rawset, rawequal, setmetatable, getmetatable,
+    tostring, next = type, select, error, rawget, rawset, rawequal, P.setmetatable, getmetatable,
     pairs, ipairs, tostring, next
 local yield, running = coroutine.yield, coroutine.running
 local mathtype, floor, huge = math.type, math.floor, math.huge

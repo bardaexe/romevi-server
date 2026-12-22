@@ -6,12 +6,13 @@
 
 use std::time::Instant;
 
+use romevi_session::PlayerId;
 use romevi_session::entity::EntityId;
 use romevi_session::resource::Event;
-use romevi_session::{Order, PlayerId};
 use serde_json::json;
 
 use crate::world::World;
+use crate::world::carries::Ended as CarryEnded;
 use crate::world::decisions::Decisions;
 use crate::world::fastenings::{Ended, How, MAX_REACH, PLAYER_DETACHED};
 
@@ -26,7 +27,7 @@ struct Target {
 
 impl<L> World<L> {
     /// Fasten player `subject` to `target` (a player's id or a shared entity's) as `how` says,
-    /// replacing what they had: every game is told. Refused as `gone` (either is not here),
+    /// replacing what they had: every game that shows both is told. Refused as `gone` (either is not here),
     /// `not-spawned` (either player is not in the world), `dead` (the target is a dead player or
     /// ped), `bucket`, `too-far` (more than [`MAX_REACH`] apart) or `invalid` (themselves, or a
     /// cycle or a chain too long).
@@ -63,6 +64,12 @@ impl<L> World<L> {
             return Err("too-far");
         }
         let mut decisions = Decisions::default();
+        // One thing moves a body: a carry that holds the subject, or the target on them, ends.
+        if let Some((_, carried)) = self.carry_of(subject)
+            && (carried == subject.get() || carried == target)
+        {
+            self.end_carry(subject, CarryEnded::Dropped, &mut decisions);
+        }
         // Their game takes them wherever the target is: the next pose is not judged for speed.
         if let Some(seat) = self.seats.get_mut(&subject) {
             seat.motion.restart();
@@ -92,6 +99,26 @@ impl<L> World<L> {
             decisions.resources.push((subject.get(), event));
         }
         Some(decisions)
+    }
+
+    /// A resource had `carrier` pick `carried` up at `now`: the carry moves that body now, so
+    /// what `carried` was fastened to lets them go, and so does `carried` its carrier.
+    pub(crate) fn unfasten_for_carry(
+        &mut self,
+        carrier: PlayerId,
+        carried: PlayerId,
+        now: Instant,
+    ) -> Decisions {
+        let mut decisions = self
+            .detach_player(carried, Ended::Detached, now)
+            .unwrap_or_default();
+        let on_carried = self.fastenings.of(carrier.get());
+        if on_carried.is_some_and(|(target, _)| target == carried.get())
+            && let Some(ending) = self.detach_player(carrier, Ended::Detached, now)
+        {
+            decisions.extend(ending);
+        }
+        decisions
     }
 
     /// End player `subject`'s fastening at `now` when it no longer holds: its target is gone,
@@ -139,11 +166,6 @@ impl<L> World<L> {
     /// check does not judge its speed.
     pub(crate) fn carried(&self, id: PlayerId, now: Instant) -> bool {
         self.fastenings.carried(id.get(), now)
-    }
-
-    /// Every fastening, for a game whose push stream opens.
-    pub(crate) fn fastened_order(&self) -> Option<Order> {
-        self.fastenings.everyone()
     }
 
     /// A target by its id: a seated player (in the world, as `requires_spawn` counts it, or not)

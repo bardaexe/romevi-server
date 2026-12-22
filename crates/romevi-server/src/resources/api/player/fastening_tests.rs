@@ -40,6 +40,8 @@ fn a_player_attached_reads_back_every_game_is_told_and_detach_lets_go_once() {
     let shared = &server.shared;
     let mut ids = Vec::new();
     let mut streams = Vec::new();
+    // Kept: a member dropped is a connection ended.
+    let mut members = Vec::new();
     for name in ["p1", "p2"] {
         let (member, _) = shared
             .join(&format!("JOIN {} guest {name} -", romevi_session::VERSION))
@@ -52,6 +54,7 @@ fn a_player_attached_reads_back_every_game_is_told_and_detach_lets_go_once() {
             .insert(member.id, (member.connection, stream));
         ids.push(member.id);
         streams.push(orders);
+        members.push(member);
     }
     shared.world(|world| {
         let epoch = world.world_epoch;
@@ -59,6 +62,10 @@ fn a_player_attached_reads_back_every_game_is_told_and_detach_lets_go_once() {
             (seat.loaded, seat.spawned) = (Some(epoch), true);
         }
     });
+    // Each game shows the other player: it is told of both.
+    for (viewer, other) in [(ids[0], ids[1]), (ids[1], ids[0])] {
+        shared.scope_view(viewer, ([other].into(), Default::default()));
+    }
     fixture.resource(
         "escort",
         "script 'server.lua'",
@@ -111,12 +118,12 @@ fn a_player_attached_reads_back_every_game_is_told_and_detach_lets_go_once() {
             vec![json!("heard"), json!(one), json!(two), json!("target-died")],
         ]
     );
-    // Both games heard the fastening, then that it was cleared.
+    // Both games heard the fastening, then the list without it.
     for orders in &streams {
         let told = fastened(orders);
         assert_eq!(told.len(), 2, "{told:?}");
-        assert_eq!(told[0]["set"][0]["subject"], one);
-        assert_eq!(told[0]["set"][0]["target"], two);
-        assert_eq!(told[1]["clear"], json!([one]));
+        assert_eq!(told[0]["all"][0]["subject"], one);
+        assert_eq!(told[0]["all"][0]["target"], two);
+        assert_eq!(told[1]["all"], json!([]));
     }
 }

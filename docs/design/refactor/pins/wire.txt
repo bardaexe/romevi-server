@@ -16,15 +16,24 @@ packet.to_client.ui_dialog_close	{"t":"ui.dialog.close","id":2}
 packet.to_client.ui_notice	{"t":"ui.notice","kind":"toast","title":"Bank","text":"Paid $5","ms":4000}
 packet.to_client.ui_notice_clear	{"t":"ui.notice.clear","kind":"tip"}
 packet.to_client.ui_objective	{"t":"ui.objective","text":"Find the car"}
-packet.to_client.order.world	{"t":"order","order":"world","schema":2,"id":"0123456789abcdef0123456789abcdef","seconds":43200,"weather":669657108,"revision":7,"crowd":1.0,"traffic":0.5,"telemetry":true,"bucket":2,"frozen":true,"blend":{"from":916995460,"elapsed_ms":12000,"duration_ms":30000}}
-packet.to_client.order.features	{"t":"order","order":"features","schema":2,"revision":3,"mapRevealed":true,"mapIdleEntry":false,"places":{"banks":true,"gun_shops":false},"activities":true,"worldEvents":false,"systems":{"phone":false,"weapon_wheel":true},"bodyPoses":true,"bodyPoseClips":false,"voice":true}
+packet.to_client.order.world	{"t":"order","order":"world","schema":2,"id":"0123456789abcdef0123456789abcdef","seconds":43200,"weather":669657108,"revision":7,"crowd":1.0,"traffic":0.5,"telemetry":true,"bucket":2,"frozen":true,"blend":{"from":916995460,"elapsed_ms":12000,"duration_ms":30000},"speed":60.0}
+packet.to_client.order.features	{"t":"order","order":"features","schema":2,"revision":3,"mapRevealed":true,"places":{"banks":true,"gun_shops":false},"activities":true,"worldEvents":false,"systems":{"phone":false,"weapon_wheel":true},"voice":true}
 packet.to_client.order.spawn	{"t":"order","order":"spawn","x":1.25,"y":-2.5,"z":30.0,"heading":0.5,"token":"abababababababababababababababab"}
 packet.to_client.order.spawnTaken	{"t":"order","order":"spawnTaken","token":"abababababababababababababababab"}
 packet.to_client.order.spawnHeld	{"t":"order","order":"spawnHeld","held":true}
+packet.to_client.order.carries	{"t":"order","order":"carries","pairs":[[2,5]]}
+packet.to_client.order.spectate	{"t":"order","order":"spectate","on":true,"at":[10.0,-20.5,31.0],"player":3,"entity":0}
+packet.to_client.order.sits	{"t":"order","order":"sits","players":[[3,{"scenario":195939070,"at":[1.5,-2.0,30.25],"heading":90.0}],[4,null]]}
+packet.to_client.order.money	{"t":"order","order":"money","cash":1500,"bank":20000}
+packet.to_client.order.mapPart	{"t":"order","order":"mapPart","part":15180641337967018013,"shown":false}
+packet.to_client.order.sceneryHide	{"t":"order","order":"sceneryHide","model":3013873767313607485,"at":[-990.25,-2700.0,20.5],"hidden":true}
+packet.to_client.order.photo	{"t":"order","order":"photo","id":7,"width":640}
+packet.to_client.order.textureReplacements	{"t":"order","order":"textureReplacements","entries":[{"original":14379553479707958937,"texture":"ad_summer"}]}
 packet.to_client.order.teleport	{"t":"order","order":"teleport","position":[4.0,5.5,6.0]}
 packet.to_client.order.giveWeapon	{"t":"order","order":"giveWeapon","weapon":453432689}
 packet.to_client.order.armour	{"t":"order","order":"armour","amount":100}
-packet.to_client.order.damage	{"t":"order","order":"damage","target":2,"attacker":1,"weapon":453432689,"damage":25.5,"health":150.0,"dead":false,"bone":31086,"cause":"fire"}
+packet.to_client.order.attributeRanks	{"t":"order","order":"attributeRanks","ranks":[[30,80],[31,0]]}
+packet.to_client.order.damage	{"t":"order","order":"damage","target":2,"attacker":1,"weapon":453432689,"damage":25.5,"health":150.0,"dead":false,"bone":31086,"cause":"fire","armour":30.0}
 packet.to_client.order.refused	{"t":"order","order":"refused","target":2,"code":4}
 packet.to_client.order.explosion	{"t":"order","order":"explosion","kind":4,"at":[1.0,2.0,3.0],"scale":1.0,"owner":2,"weapon":7,"projectile":9,"vehicle":0}
 packet.to_client.order.projectile	{"t":"order","order":"projectile","id":3,"owner":2,"weapon":7,"at":[0.0,0.0,1.0],"velocity":[40.0,0.0,0.0]}
@@ -51,13 +60,15 @@ packet.to_client.order.markerPut	{"t":"order","order":"markerPut","resource":"sh
 packet.to_client.order.markerDrop	{"t":"order","order":"markerDrop","ids":[4]}
 packet.to_client.order.marksClear	{"t":"order","order":"marksClear","resource":null}
 packet.to_client.order.vehicleLooks	{"t":"order","order":"vehicleLooks","looks":[[1048576,7,[257]],[1048577,0,[]]]}
+packet.to_client.order.pedLooks	{"t":"order","order":"pedLooks","looks":[[1048578,1885233650,[257,514]],[1048579,0,[]]],"variants":[[1048578,[[514,3]]]]}
 packet.to_client.order.animation	{"t":"order","order":"animation","player":3,"clip":{"dictionary":3735928559,"clip":305419896,"phase":0,"rate":100,"flags":1,"source":"script"},"aiFlags":0,"ikFlags":32768,"blendInMs":250,"blendOutMs":500,"duration":2500,"elapsed":400}
 packet.to_client.order.interiorSet	{"t":"order","order":"interiorSet","at":[-990.0,-2700.0,20.5],"set":195939070,"on":true}
 packet.to_client.order.station	{"t":"order","order":"station","name":"Night Drive","url":"https://radio.example.com/live.ogg"}
 packet.to_client.order.passThrough	{"t":"order","order":"passThrough","everyone":false,"players":[2,5]}
 packet.to_client.order.weaponAttachments	{"t":"order","order":"weaponAttachments","players":[[3,1574299245,[257,514]],[4,1574299245,[]]]}
+packet.to_client.order.phoneModels	{"t":"order","order":"phoneModels","players":[[3,2882030697859619060],[4,0]]}
 packet.to_client.order.condition	{"t":"order","order":"condition","flags":3}
-packet.to_client.order.fastened	{"t":"order","order":"fastened","set":[{"subject":2,"target":3,"bone":23553,"offset":[0.0,0.5,0.25],"rotation":[0.0,0.0,180.0],"collision":false}],"clear":[4]}
+packet.to_client.order.fastened	{"t":"order","order":"fastened","all":[{"subject":2,"target":3,"bone":23553,"offset":[0.0,0.5,0.25],"rotation":[0.0,0.0,180.0],"collision":false}]}
 packet.to_server.nui_callback	{"t":"nui.callback","resource":"hud","name":"close","id":8,"body":{"why":"done"}}
 packet.to_server.nui_released	{"t":"nui.released","resource":"hud"}
 packet.to_server.native_result	{"t":"native.result","id":3,"error":"refused","results":[1,[1.5,2.0,3.0]]}
@@ -69,10 +80,13 @@ packet.to_server.propose	{"t":"vehicle.propose","reference":77,"model":305419896
 packet.to_server.seat	{"t":"vehicle.seat","entity":1048577,"seat":0}
 packet.to_server.leave	{"t":"vehicle.leave","entity":1048577}
 packet.to_server.radio	{"t":"vehicle.radio","entity":1048577,"station":125735237}
+packet.to_server.dirt	{"t":"vehicle.dirt","entity":1048577,"dirt":0.25}
+packet.to_server.plate	{"t":"vehicle.plate","entity":1048577,"plate":"ROME VI"}
 packet.to_server.task_ended	{"t":"ped.task","entity":1048578,"number":3}
+packet.to_server.ride_seat	{"t":"ped.ride","entity":1048578,"vehicle":1048577,"seat":1}
 packet.to_server.take	{"t":"pickup.take","entity":1048579}
 packet.to_server.lost	{"t":"entity.lost","entity":1048582}
-packet.to_server.street	{"t":"street.propose","entities":[{"reference":1,"kind":1,"model":43981,"position":[1.0,2.0,3.0],"rotation":[0.0,0.0,45.0],"velocity":[0.0,2.5,0.0],"engine":1000.0,"body":1000.0,"flags":16,"appearance":{"dirt":4.5}},{"reference":2,"kind":2,"model":48879,"position":[1.5,2.0,3.0],"rotation":[0.0,0.0,0.0],"velocity":[0.0,0.0,0.0],"engine":200.0,"body":0.0,"flags":0,"seat":[1,-1],"appearance":{"outfit":3}}]}
+packet.to_server.street	{"t":"street.propose","entities":[{"reference":1,"kind":1,"model":43981,"position":[1.0,2.0,3.0],"rotation":[0.0,0.0,45.0],"velocity":[0.0,2.5,0.0],"engine":1000.0,"body":1000.0,"flags":16,"appearance":{"dirt":0.5,"plate":"12ABC345"}},{"reference":2,"kind":2,"model":48879,"position":[1.5,2.0,3.0],"rotation":[0.0,0.0,0.0],"velocity":[0.0,0.0,0.0],"engine":200.0,"body":0.0,"flags":0,"seat":[1,-1],"appearance":{"outfit":3}}]}
 packet.to_server.appearance	{"t":"street.appearance","entities":[1048580,1048581]}
 packet.to_server.explosion	{"t":"blast.explosion","seen":1200,"kind":4,"at":[10.0,-20.5,31.0],"scale":2.0,"own":true,"weapon":2625071102,"projectile":3,"vehicle":1048577}
 packet.to_server.projectile	{"t":"blast.projectile","id":3,"weapon":2625071102,"at":[0.0,0.0,1.5],"velocity":[0.0,40.0,2.0]}
@@ -92,6 +106,10 @@ packet.to_server.phone_state	{"t":"phone.state","state":9}
 packet.to_server.phone_event	{"t":"phone.event","kind":"selected","app":{"app":2},"row":4,"album":1}
 packet.to_server.look_made	{"t":"look.made","token":7,"made":true,"missing":[2522272380]}
 packet.to_server.assets_state	{"t":"assets.state","state":"downloading","bytes":1048576,"total":4194304}
+packet.to_server.sit	{"t":"player.sit","sit":{"at":[1.5,-2.0,30.25],"heading":270.0}}
+packet.to_server.money_moved	{"t":"money.moved","cash":-250,"bank":250}
+packet.to_server.photo_part	{"t":"photo.part","id":7,"index":0,"count":1,"width":640,"height":360,"png":"iVBORw0KGgo="}
+packet.to_server.photo_failed	{"t":"photo.failed","id":8,"why":"the game draws in HDR"}
 page.message	{"t":"message","resource":"hud","data":{"show":true}}
 page.focus	{"t":"focus","resource":"hud","focus":true,"cursor":true}
 page.reply	{"t":"reply","id":4,"status":404,"body":null}
@@ -101,23 +119,29 @@ page.dui_create	{"t":"dui_create","id":3,"resource":"hud","page":"ui/screen.html
 page.dui_surface	{"t":"dui_surface","id":3,"name":"wall","quad":{"position":[-990.0,-2700.0,24.0],"rotation":[0.0,0.0,90.0],"width":8.0,"height":4.5}}
 page.dui_message	{"t":"dui_message","id":3,"data":{"clock":"12:00"}}
 page.dui_delete	{"t":"dui_delete","id":3}
+page.dui_phone	{"t":"dui_phone","id":3,"on":true}
+page.dui_phone_app	{"t":"dui_phone_app","id":3,"app":"camera"}
+page.dui_phone_open	{"t":"dui_phone_open","id":3}
 packet.lines	7b2274223a226e75692e72656c6561736564222c227265736f75726365223a22687564227d0a7b2274223a22666e2e646f6e65222c227461736b223a31312c22726573756c7473223a5b34325d7d0a
 state.sync.full	5309000000000000000100000000000000000000007f0000803f000020c00000f241be28a401b5ff320003e0005698953fb4b6136b01e5d4c3b2a1000000ff004054430000afc200006c4132001fffec453a078ffd19000271d5061ba000c80000002242000044c10000f8410181804002000020410000a0410000f04100000000941100000000000000000000e803e803000000
 state.sync.delta	5309000000000000000200000005000000010000000300000040000020c00000f241222900
 state.sync.absent	5309000000000000000300000000000000000000008000
-state.view.full	560100000040e2010000000000010000000400000000000000090000000000000003037f0000803f000020c00000f241be28a401b5ff320003e0005698953fb4b6136b01e5d4c3b2a1000000ff004054430000afc200006c4132001fffec453a078ffd19000271d5061ba000c80000002242000044c10000f841057f000020c10000b0400000004083ae640000000000010048f2615e70000000000000068004008180407f01bc9a7856341200000000803f000000400000404000000000282300000000000000000000e803e803000000040202ff040007000000008280407f02efbe0000000000000000a0400000c0400000e040000000006cee00000000000000000000e803e803000000070171d5061b341200002c01010300061c616d6240776f726c645f68756d616e5f736d6f6b696e67406d616c650669646c655f6131000000ffffffff00000000000000007d007d008380407f030dd000000000000000000041000010410000204100000000000000000000000000000000e803e80300000000010103efbeadde8480407f81feca000000000000000048c2000070420000803f00000000b0b900000000000000000000e803e80300000007040078563412
-state.view.delta	560200000072e2010001000000020000000400000000000000090000000000000002030300000040000020c00000f241222905000300818040020000a0400000004000004040838040808580407f01bc9a78563412000000001041000000400000404000000000282300000000000000000000e803e803000000040202ff04000700000000
+state.view.full	560100000040e2010000000000010000000400000000000000090000000000000003037f0000803f000020c00000f241be28a401b5ff320003e0005698953fb4b6136b01e5d4c3b2a1000000ff004054430000afc200006c4132001fffec453a078ffd19000271d5061ba000c80000002242000044c10000f841057f000020c10000b0400000004083ae640000000000010048f2615e70000000000000068004008180407f01bc9a7856341200000000803f000000400000404000000000282300000000000000000000e803e803000000040202ff04000700000000008280407f02efbe0000000000000000a0400000c0400000e040000000006cee00000000000000000000e803e803000000070171d5061b341200002c01010300061c616d6240776f726c645f68756d616e5f736d6f6b696e67406d616c650669646c655f6131000000ffffffff00000000000000007d007d008380407f030dd000000000000000000041000010410000204100000000000000000000000000000000e803e80300000000010103efbeadde8480407f81feca000000000000000048c2000070420000803f00000000b0b900000000000000000000e803e803000000070400785634120f78083132414243333435
+state.view.delta	560200000072e2010001000000020000000400000000000000090000000000000002030300000040000020c00000f241222905000300818040020000a0400000004000004040838040808580407f01bc9a78563412000000001041000000400000404000000000282300000000000000000000e803e803000000040202ff0400070000000000
 state.view.detail	560300000040e20100010000000100000004000000000000000900000000000000000100838040400200
 datagram.sync	00000700000000015309000000000000000100000000000000000000007f0000803f000020c00000f241be28a401b5ff320003e0005698953fb4b6136b01e5d4c3b2a1000000ff004054430000afc200006c4132001fffec453a078ffd19000271d5061ba000c80000002242000044c10000f8410181804002000020410000a0410000f04100000000941100000000000000000000e803e803000000
 datagram.answer_part	0001070000000103aabbcc
 body_pose.up	0100090000000001f2615e70050078563412e11000001f00400020007000400020007000400020007000400020007040ed5f09507b02000000007d00e803010000007d00e80301efbeadde0df0ad0b00406400
 body_pose.down	010109000000000103000000f2615e70050078563412e11000001f00400020007000400020007000400020007000400020007040ed5f09507b02000000007d00e803010000007d00e80301efbeadde0df0ad0b00406400
 datagram.voice	0200090000000001010203
-datagram.voice_near	02010900000000010300000000000000000000f04164010203
-datagram.voice_channel	02010900000000010300000000000000010000000064010203
+datagram.voice_near	02010900000000010300000000000000000000f041000020410000a0c10000a04064010203
+datagram.voice_channel	02010900000000010300000000000000010000000000000000000000000000000064010203
 protocol.version	31
 limit.frame	8192
 limit.roster	98382
+limit.resources	per answer 62
+control.resources.request	RESOURCES 1
+control.resources	RESOURCES 2 1 ca8b6b371d1bf70ba48494e3a2068f048f9ed931c21a6edf36ba4357bc5c6a3a chat:504c1dbb87fc1cd93594bd6baad1b520229bd222e16d9c48138998f602993c67
 limit.players	floor 1 ceiling 2048 default 8
 limit.data	262144
 limit.packet	262144
@@ -151,6 +175,16 @@ control.error.story	ERROR story
 error.message.story	Your game did not leave the story for free roam. Restart it from the launcher.
 control.error.identity	ERROR identity
 error.message.identity	This server's identity does not match what the ROME VI portal lists. You were not connected. Try again in a minute; if it stays, tell the server's owner.
+control.error.refused	ERROR refused
+error.message.refused	This server did not let you in.
+control.error.kicked.text	ERROR kicked Spamming the chat
+error.message.kicked.text	You were removed from this server: Spamming the chat
+control.error.refused.text	ERROR refused Banned: cheating. Appeal at 100%25 of the forum
+error.message.refused.text	Banned: cheating. Appeal at 100% of the forum
+control.held.bar	HELD 250 Position 3 of 12 in the queue
+control.held.bar.read	Held(Held { message: "Position 3 of 12 in the queue", progress: Some(0.25) })
+control.held.plain	HELD - 
+control.held.plain.read	Held(Held { message: "", progress: None })
 discovery.info	eyJuYW1lIjoiTXkgUk9NRSBWSSBzZXJ2ZXIiLCJwcm90b2NvbCI6IjMxIiwibW9kZSI6ImZyZWUtcm9hbSIsInBsYXllcnMiOjMsImNhcGFjaXR5Ijo4LCJwYXNzd29yZCI6ZmFsc2UsInNpZ25faW4iOnRydWUsImxhdW5jaGVyIjp0cnVlLCJwdWJsaWNfa2V5IjoiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYiIsImlkIjoiMGY4ZTFhMmItM2M0ZC00ZTVmLThhOWItMGMxZDJlM2Y0YTViIn0
 ui.index	{"page":"index.html","files":[{"path":"app.js","size":14,"hash":"816edff2ac6d11a48333e2e39f7cb4107cc0239902bdb4dd725c3107d53523ac"},{"path":"index.html","size":13,"hash":"251331e108bcec8fc4573bea4c01c467a8ac0dfe9381f6219061d6d18d87ab95"}]}
 ui.index.hash	2739e4327f86a0806767368740d70ce757f171ba7388e2d06cc104728a64c6a0

@@ -61,19 +61,14 @@ pub(super) fn attach(host: &HostV1) -> Result<(), String> {
             "free roam: script starts are not refused on this build (the runtime answered {code}); a script that starts in free roam is asked to leave instead"
         ),
     }
+    // The server's `unlock_...` settings: nothing is open until a server says so.
+    install_unlocks(image);
     // The join's loading screen held until the player is in place, unless the switch is off.
     install_join_hold(image);
     // The key prompts show the player's own keys, unless the switch is off.
     crate::prompts::install(image);
     // The game's own phone for server resources, unless the switch is off.
-    if settings::switch(settings::GAME_PHONE) {
-        romevi_game::phone::install(image);
-    } else {
-        tracing::info!(
-            "phone: off ({}=0); the phone is the game's alone",
-            settings::GAME_PHONE
-        );
-    }
+    install_phone(image);
     // The game hooks and the body pose hooks, each only when its switch says so.
     install_hooks(image);
     // Started last, after every patch is placed and before the game's first frame.
@@ -86,8 +81,41 @@ pub(super) fn attach(host: &HostV1) -> Result<(), String> {
     Ok(())
 }
 
+/// The answers to the game's own questions about unlocks, which open nothing until a server's
+/// `unlock_...` settings do.
+fn install_unlocks(image: &Image) {
+    match romevi_game::unlocks::site::install(image, romevi_natives::unlocks::kind_bit) {
+        Ok(()) => tracing::info!("unlocks: installed"),
+        Err(why @ romevi_game::unlocks::site::Refused::NotThisBuild) => {
+            tracing::warn!("unlocks: {why}; the unlock settings do nothing")
+        }
+        Err(why) => {
+            tracing::warn!("unlocks: {why}; the unlock settings work in part or not at all")
+        }
+    }
+    if romevi_game::probe::unlocks() {
+        romevi_game::unlocks::asked::keep();
+    }
+}
+
+/// The game's own phone for server resources and the phone model the server keeps, unless the
+/// switch is off.
+fn install_phone(image: &'static Image) {
+    if !settings::switch(settings::GAME_PHONE) {
+        tracing::info!(
+            "phone: off ({}=0); the phone is the game's alone",
+            settings::GAME_PHONE
+        );
+        return;
+    }
+    romevi_game::phone::install(image);
+    let pinned = romevi_game::phone_model::install(image);
+    tracing::info!("phone: the player's phone model can be kept by the server: {pinned}");
+}
+
 /// The game hooks only when the switch says so (without them the game runs unpatched), and the
 /// body pose hooks unless their switch says no: they pass through until a server shares poses.
+/// The population is refused at the source only when its developer switch names a mode.
 fn install_hooks(image: &Image) {
     if settings::switch(settings::GAME_HOOKS) {
         crate::combat::hits::install(image);
@@ -95,6 +123,30 @@ fn install_hooks(image: &Image) {
     if settings::switch(settings::BODY_POSE_HOOKS) {
         install_body_poses(image);
     }
+    if let Some(mode) = settings::population_at_source() {
+        install_population_at_source(image, mode);
+    }
+}
+
+/// The experiment of the population refused where the game makes it, with the developer switch
+/// set: what was patched told (the streets give the rule, `crate::world::streets`).
+fn install_population_at_source(image: &Image, mode: settings::PopulationMode) {
+    let report = romevi_game::hooks::population::install(image);
+    tracing::info!(
+        "population at source ({}): peds {}, vehicles {}; refused sites {:x?}",
+        mode.name(),
+        if report.peds {
+            "patched"
+        } else {
+            "not patched"
+        },
+        if report.vehicles {
+            "patched"
+        } else {
+            "not patched"
+        },
+        report.refused,
+    );
 }
 
 /// The game's loading screen held for the join, and the UI hidden until it comes down; both
@@ -138,8 +190,9 @@ fn install_body_poses(image: &Image) {
     }
 }
 
-/// The game's own crash guards, then the clock's hooks (off until a session shares the clock):
-/// one line each in the log, whether it went in or why not.
+/// The game's own crash guards, then the clock's hooks (off until a session shares the clock)
+/// and the Wasted screen's (off until a server hides it): one line each in the log, whether it
+/// went in or why not.
 fn guard(image: &Image) {
     let guards = romevi_game::guards::install(image);
     for (name, outcome) in &guards {
@@ -165,6 +218,13 @@ fn guard(image: &Image) {
                 "clock hook {name}: not in ({why}); the game pauses or slows there on a server too"
             ),
         }
+    }
+    match romevi_game::wasted_screen::install(image) {
+        Ok(true) => tracing::info!("wasted screen hook: in"),
+        Ok(false) => tracing::info!("wasted screen hook: in from before a reload, used again"),
+        Err(why) => tracing::warn!(
+            "wasted screen hook: not in ({why}); wasted_screen off hides only the red screen"
+        ),
     }
 }
 
@@ -207,10 +267,11 @@ fn configure_probe(image: &Image) {
     let probe = romevi_game::probe::configure(settings::text(romevi_game::probe::ENV).as_deref());
     if probe.on() {
         tracing::warn!(
-            "world probe on ({}): starts logged {}, saves counted {}, scripts allowed in free roam: {}",
+            "world probe on ({}): starts logged {}, saves counted {}, unlocks counted {}, scripts allowed in free roam: {}",
             romevi_game::probe::ENV,
             probe.starts,
             probe.saves,
+            probe.unlocks,
             if probe.allowed.is_empty() {
                 "none".to_owned()
             } else {

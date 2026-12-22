@@ -66,7 +66,7 @@ fn attaching_is_refused_for_each_reason_and_told_to_every_game() {
         .unwrap();
     let decisions = attach(&mut world, 1, 2).unwrap();
     let told = Order::Fastened(Fastened {
-        set: vec![Fastening {
+        all: vec![Fastening {
             subject: 1,
             target: 2,
             bone: HOW.bone,
@@ -74,12 +74,9 @@ fn attaching_is_refused_for_each_reason_and_told_to_every_game() {
             rotation: HOW.rotation,
             collision: false,
         }],
-        clear: Vec::new(),
     });
     assert_eq!(decisions.everyone, std::slice::from_ref(&told));
     assert!(decisions.orders.is_empty());
-    // A game whose push stream opens is told every fastening.
-    assert_eq!(world.fastened_order(), Some(told));
     assert_eq!(world.fastened_to(PlayerId::new(1)), Some((2, HOW)));
     assert_eq!(world.fastened_from(2), [1]);
     // The target fastened to the subject would be a cycle.
@@ -100,13 +97,7 @@ fn a_dead_target_is_refused_and_a_target_that_dies_lets_go() {
     let settled = world.settle_fastening(PlayerId::new(1), now);
     assert_eq!(reasons(&settled), ["target-died"]);
     assert_eq!(settled.resources[0].1.args[1], ped_id);
-    assert_eq!(
-        settled.everyone,
-        [Order::Fastened(Fastened {
-            set: Vec::new(),
-            clear: vec![1],
-        })]
-    );
+    assert_eq!(settled.everyone, [Order::Fastened(Fastened::default())]);
     assert_eq!(world.fastened_to(PlayerId::new(1)), None);
 }
 
@@ -161,14 +152,8 @@ fn the_fastened_player_leaving_ends_it_without_the_hook_and_their_death_keeps_it
     world.remove(PlayerId::new(1));
     let told = world.settle_fastening(PlayerId::new(3), now);
     assert!(told.resources.is_empty());
-    assert_eq!(
-        told.everyone,
-        [Order::Fastened(Fastened {
-            set: Vec::new(),
-            clear: vec![1],
-        })]
-    );
-    assert_eq!(world.fastened_order(), None);
+    assert_eq!(told.everyone, [Order::Fastened(Fastened::default())]);
+    assert!(world.fastenings.is_empty());
 }
 
 #[test]
@@ -252,4 +237,24 @@ fn attaching_and_letting_go_never_set_a_moving_player_back() {
     // Let go where they are: the next samples go on from there.
     assert_eq!(sample(&mut world, now, 1, 5, 10.0), 10.0);
     assert_eq!(sample(&mut world, now, 1, 6, 11.0), 11.0);
+}
+
+#[test]
+fn a_player_is_carried_or_fastened_never_both() {
+    let now = Instant::now();
+    let mut world = world(&[(1, [0.0; 3]), (2, [1.0, 0.0, 0.0])], now);
+    let (one, two) = (PlayerId::new(1), PlayerId::new(2));
+    // Attaching the carried player, or the carrier to them, ends the carry.
+    for subject in [2, 1] {
+        world.carry(one, two, "rescue", false).unwrap();
+        let decisions = attach(&mut world, subject, 3 - subject).unwrap();
+        assert!(world.carry_of(one).is_none());
+        assert_eq!(names(&decisions.resources), ["romevi:carryEnded"]);
+        // A carry lets go what holds the body it moves.
+        world.carry(one, two, "rescue", false).unwrap();
+        let decisions = world.unfasten_for_carry(one, two, now);
+        assert_eq!(reasons(&decisions), ["detached"]);
+        assert!(world.fastened_to(PlayerId::new(subject)).is_none());
+        world.drop_carry(one).unwrap();
+    }
 }

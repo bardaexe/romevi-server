@@ -63,6 +63,7 @@ returns = [{ type = "Vector3?" }]
 [[class.method]]
 name = "SetPosition"
 summary = "Puts it there in every game."
+description = "A ped that wanders, goes somewhere, follows or rides stands there instead: its order ends."
 params = [{ name = "position", type = "Vector3|Vector4|table", doc = "A `Vector3`, a `Vector4` (its `w` is ignored) or a table with `x`, `y` and `z`." }]
 returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["gone"]
@@ -141,6 +142,50 @@ params = [{ name = "mode", type = "'resource'|'creator'|'forever'" }]
 returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["gone"]
 
+[[class.method]]
+name = "SetData"
+summary = "Keeps a value on the entity, by key, for every resource to read."
+description = """
+Every resource of the server reads it with `entity:GetData`, and `Entity.OnDataChanged` tells
+each of them, shortly after the call. A value is a string, a number, a boolean or a table, kept as
+JSON (as `Storage` keeps it): a list stays a list, a vector becomes a table with `x`, `y` and `z`,
+and an API object, a function or a table that holds itself raises. Nil clears the key, as
+`entity:ClearData(key)` does.
+
+The value lasts as long as the entity: it is not saved, and it stays when the resource that set
+it stops. `Entity.OnRemoved` still reads it; after that it is gone. No player's game sees it.
+
+An entity has at most 256 keys.
+"""
+params = [
+  { name = "key", type = "string", doc = "1 to 64 bytes." },
+  { name = "value", type = "string|number|boolean|table|nil", doc = "Up to 64 KiB as JSON; nil clears the key." },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "limit"]
+see = ["ref:method/Entity:GetData", "ref:hook/Entity.OnDataChanged"]
+
+[[class.method]]
+name = "GetData"
+summary = "The value kept on the entity under a key; nil when there is none."
+description = "Whichever resource set it. A table comes back as a new table with the same contents; a vector set comes back as a table with `x`, `y` and `z`. It still reads inside `Entity.OnRemoved`, and is nil after."
+params = [{ name = "key", type = "string", doc = "1 to 64 bytes." }]
+returns = [{ type = "any" }]
+
+[[class.method]]
+name = "GetAllData"
+summary = "Every value kept on the entity, by key."
+description = "A new table each call; empty once it is gone (after `Entity.OnRemoved`)."
+returns = [{ type = "table<string, any>" }]
+
+[[class.method]]
+name = "ClearData"
+summary = "Clears one key of the entity's data, or every key."
+description = "`Entity.OnDataChanged` follows for each key that was there, with `value` nil."
+params = [{ name = "key", type = "string", optional = true, doc = "The key; every key when left out." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
 [[class.hook]]
 name = "OnCreated"
 summary = "An entity came into the world."
@@ -180,4 +225,29 @@ args = [
   { name = "entity", type = "Vehicle|Ped|Object|Pickup" },
   { name = "simulator", type = "Player?", doc = "The player whose game simulates it now, or nil." },
   { name = "previous", type = "Player?", doc = "The player whose game did, or nil." },
+]
+
+[[class.hook]]
+name = "OnDataChanged"
+summary = "A key of an entity's shared data changed."
+description = """
+Heard by every resource, shortly after the `entity:SetData` or `entity:ClearData` that changed
+it, never in the middle of that call. Setting a key to the value it had already is no change. The
+data an entity takes with it when it leaves the world is not heard.
+"""
+asks = false
+args = [
+  { name = "entity", type = "Vehicle|Ped|Object|Pickup" },
+  { name = "change", type = "EntityDataChange" },
+]
+see = ["ref:method/Entity:SetData"]
+
+[[shape]]
+name = "EntityDataChange"
+summary = "What `Entity.OnDataChanged` hands over about one key."
+fields = [
+  { name = "key", type = "string", doc = "The key." },
+  { name = "value", type = "any", doc = "The value now; nil when it was cleared." },
+  { name = "old", type = "any", doc = "The value before; nil when there was none." },
+  { name = "resource", type = "string", doc = "The resource that changed it." },
 ]

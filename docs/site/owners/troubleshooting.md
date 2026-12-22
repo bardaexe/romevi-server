@@ -216,7 +216,7 @@ loading screen then comes down for that screen and does not wait.
 | `the server is full` | Every slot is taken: raise `sv_maxclients` (up to 128). Also shown when one address opens too many connections at once (an IPv6 address counts as its whole /64 network) |
 | `This server's identity does not match what the ROME VI portal lists. You were not connected. ...` | The server that answered does not have the server key the portal lists. Right after you moved the server, or lost its `db` folder, the portal lists the new key at its next start: players try again a minute later. If it stays, another machine answers on your address and port |
 | `Update the ROME VI launcher to join this server.` | Their launcher is too old to give the game your server's key. They update the launcher |
-| `incompatible session protocol` | Their game build and your server speak different protocols. This server build speaks protocol 24: a protocol 23 game cannot join it, and a protocol 24 game cannot join an older server. Update the server to the newest build, and the players their game build in the launcher; see [Updating](updating.md#which-games-can-join-which-servers) |
+| `incompatible session protocol` | Their game build and your server speak different protocols. This server build speaks protocol 30: a protocol 29 game cannot join it, and a protocol 30 game cannot join an older server. Update the server to the newest build, and the players their game build in the launcher; see [Updating](updating.md#which-games-can-join-which-servers) |
 | `This account is banned from this server.` | You banned them |
 | `the sign-in ticket is not valid or has expired` | Their join ticket did not check out. Usually the PC's clock is far off, or they took too long: try again |
 | `Keep launcher open to play online.` | They closed the launcher. It must stay open while they play |
@@ -312,6 +312,22 @@ time a player does something. Its author must update it; see
 
 Raise the log for that topic to see more: `verbosity debug script`, or `verbosity debug
 hook` to see every hook the resources handle.
+
+## A player is missing from another player's game
+
+With boxes that block sight up (`occluder`, or a resource's), the server leaves a player out of
+the games that cannot see them. If someone should be seen and is not, ask the console why:
+
+```text
+romevi › visibility why 3 7
+  player 7 is not shown to player 3: hidden
+```
+
+`hidden` means a box stands between them from everywhere the server tried: check the box with
+`visibility` and your `occluder` lines (a box that sticks out past a corner or covers a door
+hides too much). `never shown` means a resource said so (`SetShownTo`). "Not judged" means they
+are out of range or in another routing bucket. `set visibility off` sends everything in range
+again while you look.
 
 ## A resource cannot run a command
 

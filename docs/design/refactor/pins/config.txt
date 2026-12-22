@@ -39,6 +39,46 @@ Settings {
             "200",
         ),
         (
+            "visibility",
+            "on",
+        ),
+        (
+            "visibility_lookahead_ms",
+            "750",
+        ),
+        (
+            "visibility_margin",
+            "3",
+        ),
+        (
+            "visibility_hold_ms",
+            "1500",
+        ),
+        (
+            "visibility_near",
+            "10",
+        ),
+        (
+            "visibility_rays",
+            "600",
+        ),
+        (
+            "hit_cover",
+            "log",
+        ),
+        (
+            "occlusion_map",
+            "occlusion.rvo",
+        ),
+        (
+            "occlusion_published",
+            "on",
+        ),
+        (
+            "visibility_cache_mb",
+            "64",
+        ),
+        (
             "population_crowd",
             "1",
         ),
@@ -89,10 +129,6 @@ Settings {
         (
             "map_revealed",
             "on",
-        ),
-        (
-            "map_idle_entry",
-            "off",
         ),
         (
             "gun_shops",
@@ -183,12 +219,16 @@ Settings {
             "off",
         ),
         (
-            "body_poses",
+            "rentals",
             "on",
         ),
         (
-            "body_pose_clips",
-            "off",
+            "trunk_loot",
+            "on",
+        ),
+        (
+            "personal_vehicles",
+            "on",
         ),
         (
             "phone",
@@ -201,10 +241,6 @@ Settings {
         (
             "weapon_wheel",
             "on",
-        ),
-        (
-            "character_wheel",
-            "off",
         ),
         (
             "emote_wheel",
@@ -235,7 +271,95 @@ Settings {
             "off",
         ),
         (
+            "vehicle_call_prompt",
+            "on",
+        ),
+        (
+            "trunk_prompt",
+            "on",
+        ),
+        (
+            "rob_prompt",
+            "on",
+        ),
+        (
+            "loot_prompt",
+            "on",
+        ),
+        (
+            "pickup_prompt",
+            "on",
+        ),
+        (
+            "seat_rest_prompt",
+            "on",
+        ),
+        (
+            "order_food_prompt",
+            "on",
+        ),
+        (
+            "tip_prompt",
+            "on",
+        ),
+        (
+            "lift_prompt",
+            "on",
+        ),
+        (
+            "hold_hands_prompt",
+            "on",
+        ),
+        (
+            "restrain_prompt",
+            "on",
+        ),
+        (
+            "talk_prompt",
+            "on",
+        ),
+        (
+            "hail_prompt",
+            "on",
+        ),
+        (
+            "pick_lock_prompt",
+            "on",
+        ),
+        (
+            "clone_key_prompt",
+            "on",
+        ),
+        (
+            "revive_prompt",
+            "on",
+        ),
+        (
+            "surrender_prompt",
+            "on",
+        ),
+        (
+            "hand_over_weapon_prompt",
+            "on",
+        ),
+        (
+            "photo_studio_prompt",
+            "on",
+        ),
+        (
+            "security_system_prompt",
+            "on",
+        ),
+        (
+            "wasted_screen",
+            "on",
+        ),
+        (
             "money_hud",
+            "on",
+        ),
+        (
+            "health_hud",
             "on",
         ),
         (
@@ -243,7 +367,51 @@ Settings {
             "on",
         ),
         (
-            "name_plates",
+            "combat_roll",
+            "off",
+        ),
+        (
+            "unlock_weapons",
+            "on",
+        ),
+        (
+            "unlock_weapon_attachments",
+            "on",
+        ),
+        (
+            "unlock_weapon_skins",
+            "on",
+        ),
+        (
+            "unlock_vehicle_parts",
+            "on",
+        ),
+        (
+            "unlock_vehicle_liveries",
+            "on",
+        ),
+        (
+            "unlock_vehicle_wheels",
+            "on",
+        ),
+        (
+            "unlock_vehicle_paints",
+            "on",
+        ),
+        (
+            "unlock_clothing",
+            "on",
+        ),
+        (
+            "unlock_hair",
+            "on",
+        ),
+        (
+            "unlock_makeup",
+            "on",
+        ),
+        (
+            "unlock_tattoos",
             "on",
         ),
         (
@@ -315,6 +483,10 @@ Settings {
             "on",
         ),
         (
+            "money_enabled",
+            "on",
+        ),
+        (
             "resource_entity_limit",
             "1024",
         ),
@@ -363,6 +535,18 @@ Settings {
             "0",
         ),
         (
+            "files_max_file_mb",
+            "4",
+        ),
+        (
+            "files_max_resource_mb",
+            "256",
+        ),
+        (
+            "files_max_count",
+            "1000",
+        ),
+        (
             "telemetry",
             "on",
         ),
@@ -379,6 +563,7 @@ Settings {
             "off",
         ),
     ],
+    occluders: [],
 }
 listen: 127.0.0.1:46060
 listen warning: None

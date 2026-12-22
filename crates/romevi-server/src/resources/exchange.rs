@@ -103,9 +103,7 @@ pub(super) fn apply(server: &Hub, host: &mut host::Host) {
                     decisions.extend(lobby.blast_order(&resource, blast, timing));
                 }
                 WorldAction::Teleport(player, coords) => {
-                    if teleport(&mut lobby, player, coords) {
-                        decisions.extend(let_go(&mut lobby, player, Ended::Moved));
-                    }
+                    teleport(&mut lobby, player, coords, &mut decisions);
                 }
             }
         }
@@ -139,10 +137,16 @@ fn let_go(lobby: &mut crate::app::Lobby, player: u64, ended: Ended) -> Decisions
         .unwrap_or_default()
 }
 
-/// A resource's `player:Teleport`, when the movement check allows the place: whether it did.
-fn teleport(lobby: &mut crate::app::Lobby, player: u64, coords: [f32; 3]) -> bool {
+/// A resource's `player:Teleport`, when the movement check allows the place: a carry they are
+/// in ends, and what they were fastened to lets them go.
+fn teleport(
+    lobby: &mut crate::app::Lobby,
+    player: u64,
+    coords: [f32; 3],
+    decisions: &mut Decisions,
+) {
     let Ok(pose) = romevi_session::Transform::new(coords, 0.0) else {
-        return false;
+        return;
     };
     let id = PlayerId::new(player);
     let allowed = lobby
@@ -150,7 +154,7 @@ fn teleport(lobby: &mut crate::app::Lobby, player: u64, coords: [f32; 3]) -> boo
         .get_mut(&id)
         .is_some_and(|seat| seat.motion.authorize_teleport(pose, Instant::now()));
     if !allowed {
-        return false;
+        return;
     }
     if let Some(motion) = lobby
         .players
@@ -160,7 +164,9 @@ fn teleport(lobby: &mut crate::app::Lobby, player: u64, coords: [f32; 3]) -> boo
         motion.transform = Some(pose);
     }
     lobby.pose_changed();
-    true
+    // Moved away: whoever carried them, or whom they carried, is let go.
+    lobby.end_carry(id, crate::world::carries::Ended::Teleported, decisions);
+    decisions.extend(let_go(lobby, player, Ended::Moved));
 }
 
 /// A game confirmed player `player`'s spawn on `connection`: whether the world takes it. A

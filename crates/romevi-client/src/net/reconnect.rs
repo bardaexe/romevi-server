@@ -17,7 +17,10 @@
 //! - When the server no longer has the seat, it answers the token as unknown (`key`): it was
 //!   restarted, or the launcher's lease ended with the network (a seat whose lease ended is
 //!   freed at once). The game then asks the launcher to join again, which signs in again and
-//!   opens a new lease, and joins as a new player with the same profile ([`Way::Join`]).
+//!   opens a new lease, and joins as a new player with the same profile ([`Way::Join`]). A join
+//!   needs the ROME VI portal: when the launcher says it cannot be reached, the tries end at
+//!   once with [`PORTAL_DOWN`]. Taking the seat back asks the portal nothing, so it goes on
+//!   while the portal is down.
 //!
 //! Back on, the notice goes. When the window is over, or the server removed the player (a kick, a
 //! ban), the game closes as it does whenever it is not on the server
@@ -37,6 +40,9 @@ pub(crate) const RETRY_EVERY: Duration = Duration::from_secs(1);
 pub(crate) const LATE: Duration = Duration::from_secs(10);
 /// Why the game closes when the window is over.
 pub(crate) const LOST: &str = "The connection to the server was lost.";
+/// Why the game closes when it has to join again and the launcher cannot reach the portal.
+pub(crate) const PORTAL_DOWN: &str =
+    "The ROME VI portal cannot be reached, so the game could not join again.";
 
 /// The way back on the server.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -60,7 +66,10 @@ pub(crate) enum Next {
 pub(crate) fn after(way: Way, error: &Error) -> Next {
     match error {
         // The server removed the player: coming back would not help.
-        Error::Kicked | Error::Banned | Error::Story => Next::End(error.to_string()),
+        // The server removed the player, or a resource did not let them in again.
+        Error::Kicked(_) | Error::Banned | Error::Story | Error::Refused(_) => {
+            Next::End(error.to_string())
+        }
         Error::Version => Next::End(
             "The server now runs another version of ROME VI. Update the build in the launcher and join again."
                 .into(),
@@ -91,6 +100,14 @@ impl Window {
         Window { lost }
     }
 
+    /// The window with `held` more time: what a server's hold of the rejoin took does not
+    /// count.
+    pub(crate) fn paused(self, held: Duration) -> Window {
+        Window {
+            lost: self.lost + held,
+        }
+    }
+
     /// When the game gives up.
     pub(crate) fn deadline(&self) -> Instant {
         self.lost + WINDOW
@@ -104,9 +121,11 @@ impl Window {
     }
 }
 
-/// The game is still trying [`LATE`] after its window: the frame closes it.
+/// The game is still trying [`LATE`] after its window: the frame closes it. Not while the
+/// server holds its rejoin (the window waits meanwhile).
 pub(crate) fn overdue(now: Instant) -> bool {
-    crate::pages::notice::until().is_some_and(|deadline| now >= deadline + LATE)
+    !crate::pages::notice::holding()
+        && crate::pages::notice::until().is_some_and(|deadline| now >= deadline + LATE)
 }
 
 #[cfg(test)]
@@ -118,6 +137,14 @@ mod tests {
     fn the_window_is_sixty_seconds_and_the_server_keeps_the_seat_as_long() {
         assert_eq!(WINDOW, Duration::from_secs(60));
         assert_eq!(WINDOW, romevi_session::RECONNECT_WINDOW);
+    }
+
+    #[test]
+    fn a_held_rejoin_does_not_count_against_the_window() {
+        let lost = Instant::now();
+        let window = Window::new(lost).paused(Duration::from_secs(45));
+        assert_eq!(window.deadline(), lost + WINDOW + Duration::from_secs(45));
+        assert_eq!(window.left(lost + WINDOW), Some(Duration::from_secs(45)));
     }
 
     #[test]
@@ -159,7 +186,12 @@ mod tests {
         assert_eq!(after(Way::Resume, &Error::Launcher), Next::Again(Way::Join));
         assert_eq!(after(Way::Join, &Error::Ticket), Next::Again(Way::Join));
         // Removed by the server, or another version: the game closes and says why.
-        for error in [Error::Kicked, Error::Banned, Error::Story] {
+        for error in [
+            Error::Kicked(Some("rude".into())),
+            Error::Banned,
+            Error::Story,
+            Error::Refused("Not on the whitelist".into()),
+        ] {
             assert_eq!(
                 after(Way::Resume, &error),
                 Next::End(error.to_string()),

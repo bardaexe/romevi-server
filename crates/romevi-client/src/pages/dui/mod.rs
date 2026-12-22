@@ -9,7 +9,8 @@
 //! handed to the host, `crate::pages::host`), its surfaces, and the camera the game draws from
 //! ([`camera`], read in the framework's tick). `crate::pages::compose` draws the surfaces into
 //! each frame, before the pages over the screen, so those stay on top. A surface is drawn over
-//! the game's picture: what stands in front of it does not hide it yet.
+//! the game's picture: what stands in front of it does not hide it yet. One DUI may be on the
+//! game phone's own screen instead ([`phone()`], drawn by `crate::pages::compose::phone_screen`).
 
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -19,7 +20,10 @@ use romevi_nui::shm::Shared;
 use romevi_session::nui::dui::{MAX_SURFACES, Picture, Quad};
 
 mod camera;
+mod phone;
 pub(crate) mod space;
+
+pub(crate) use phone::{on_phone, phone_page};
 
 /// A DUI's shared memory: the host writes its picture, the drawing thread reads it.
 pub(crate) struct Memory(pub(crate) Shared);
@@ -101,6 +105,7 @@ pub(crate) fn message(id: u32, data: serde_json::Value) {
 
 /// `dui:Delete`, or its run ended: it goes from the world and from the host.
 pub(crate) fn delete(id: u32) {
+    phone::deleted(id);
     if duis().remove(&id).is_some() {
         crate::pages::host::view_close(id);
     }

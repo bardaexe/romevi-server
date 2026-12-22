@@ -261,7 +261,16 @@ impl Portal {
     }
 
     fn package(&self, version_id: &str) -> anyhow::Result<Vec<u8>> {
-        let url = format!("{}/api/v1/game/assets/{version_id}/package", self.base);
+        self.download(
+            &format!("/api/v1/game/assets/{version_id}/package"),
+            MAX_PACKAGE,
+        )
+    }
+
+    /// The file at the portal's `path`, at most `limit` bytes; a redirect to storage is
+    /// followed without the license.
+    pub(super) fn download(&self, path: &str, limit: u64) -> anyhow::Result<Vec<u8>> {
+        let url = format!("{}{path}", self.base);
         let mut response = self
             .agent
             .get(&url)
@@ -292,7 +301,7 @@ impl Portal {
             return Ok(response
                 .body_mut()
                 .with_config()
-                .limit(MAX_PACKAGE)
+                .limit(limit)
                 .read_to_vec()?);
         }
         if status != status::OK {
@@ -307,7 +316,7 @@ impl Portal {
         Ok(response
             .body_mut()
             .with_config()
-            .limit(MAX_PACKAGE)
+            .limit(limit)
             .read_to_vec()?)
     }
 

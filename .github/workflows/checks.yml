@@ -2,7 +2,8 @@ name: Checks
 
 # Every pull request: formatting, lints, every test, the API reference, licenses, and the layer,
 # size and pin rules of docs/design/ARCHITECTURE.md. No secrets. The client and the game DLL
-# build for Windows only, so this runs on Windows.
+# build for Windows only, so this runs on Windows. The dev server MCP tool (plain Node) is tested
+# on Linux beside it.
 
 on:
   pull_request:
@@ -45,3 +46,14 @@ jobs:
         run: cargo test --workspace --locked
       - name: The API reference matches the code
         run: cargo run -p romevi-api --locked -- --check
+
+  server-mcp:
+    name: Dev server MCP tool
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Tests of the dev server MCP tool
+        run: node --test tools/server-mcp/test/*.test.mjs
