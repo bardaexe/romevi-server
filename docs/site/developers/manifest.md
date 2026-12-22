@@ -1,6 +1,6 @@
 ---
 title: The manifest
-description: The eleven keys of manifest.lua, what each takes, their limits, and what happens when one is wrong.
+description: The thirteen keys of manifest.lua, what each takes, their limits, and what happens when one is wrong.
 audience: developers
 order: 4
 section: Scripting
@@ -12,7 +12,7 @@ A resource is a folder with a `manifest.lua`. The manifest says what the resourc
 its scripts, its files, the resources it needs, its page and the game assets it streams. Only that name is a manifest: a
 folder without `manifest.lua` is not a resource.
 
-The manifest is Lua, and it only lists. It has eleven keys, and nothing else:
+The manifest is Lua, and it only lists. It has thirteen keys, and nothing else:
 
 ```lua
 description 'Shops for every district'
@@ -42,6 +42,7 @@ script 'server.lua'
 | [`dependencies`](ref:manifest/dependencies) / `dependency` | A list of resource names | Resources that must start first, each exactly once. One that fails keeps this one from starting. |
 | [`ui_page`](ref:manifest/ui_page) | A path | The page drawn over each player's game: a HUD, a menu, a shop. See [Pages](pages.md). |
 | [`dui_pages`](ref:manifest/dui_pages) / `dui_page` | A list of paths | HTML pages an in-game function may draw into the world, on a sign or a screen. See [Pages in the world](world-pages.md). |
+| [`gfx_movies`](ref:manifest/gfx_movies) / `gfx_movie` | A list of `.gfx` or `.swf` paths | Game movies: Scaleform files without script, drawn by the game's own UI player. Checked when the resource starts. |
 | [`ui_sites`](ref:manifest/ui_sites) / `ui_site` | A list of `https://` sites | The sites on the web the pages may reach. None by default. |
 | [`replace`](ref:manifest/replace) | A list of file names | Files of `stream/` that stand in for the game's own assets of the same name, `.dds` textures among them. See [Custom assets](custom-assets.md). |
 | [`data_files`](ref:manifest/data_files) / `data_file` | A list of `{ file = ..., as = ... }` | Data files (`.meta`, `.xml`, `.zmt`) and the game file each stands in for. |
@@ -114,6 +115,24 @@ anywhere else fails as if the site were down. A page reaches at most 32 sites. W
 with `Dui.Create`, up to 32; like `ui_page`, they cannot be web addresses and need not be listed
 in `files` again. See [Pages in the world](world-pages.md).
 
+`gfx_movies` names the resource's game movies: Scaleform files (`.gfx` or `.swf`) for the game's
+own UI player, which draws them crisply in the game's style and costs far less than a page. A
+movie holds shapes, text fields, fonts and frames, and **no script**. When the resource starts,
+the server reads every movie and refuses the resource, naming the tag and where it is, if a movie:
+
+- holds ActionScript (`DoAction`, `DoInitAction`, `DoABC`), a button with actions, or a
+  placement with clip actions;
+- holds binary data, or images, gradients or sounds kept as outside files;
+- imports from any name but the game's font library (`gfxfontlib.swf`) and icon movie
+  (`gamepad_icons.gfx`);
+- is compressed (its first three bytes must be `GFX` or `FWS`; a compressed file starts with `C`
+  or `Z`), or does not declare
+  ActionScript 3 (its first tag is `FileAttributes` with the ActionScript 3 flag);
+- is over 1 MiB, or the resource's movies are over 2 MiB together.
+
+A resource lists up to 8 movies; they need not be listed in `files` again. Showing them in the
+game, from an in-game function, comes with a later version: for now they are checked only.
+
 ## Paths and names
 
 - Paths are relative to the resource's folder and stay inside it: letters, digits, `.`, `_`,
@@ -128,11 +147,12 @@ in `files` again. See [Pages in the world](world-pages.md).
   one call lists at most 64.
 - A page: 16 MiB a file, 64 MiB and 2048 files in all. Every running resource's pages together:
   256 MiB.
+- Game movies: 8 a resource, 1 MiB each and 2 MiB together.
 
 ## When the manifest is wrong
 
 The resource does not start, and the console names the line and what is wrong. Every key that
-is not one of the eleven stops the resource:
+is not one of those above stops the resource:
 
 ```text
 manifest.lua:2: unknown key 'game'

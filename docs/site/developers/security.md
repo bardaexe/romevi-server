@@ -39,6 +39,7 @@ player's answer is to leave, and leaving is always possible.
 | Freeze the game or eat its memory from Lua | 16 MiB a resource, 100,000 instructions between two waits, 2 ms a frame for all Lua together |
 | Let one resource read another's state | One Lua state per resource; a page is a site of its own |
 | Reach files, devices, the clipboard or the network through a page | The page program is locked down, and reaches only the sites [`ui_sites`](ref:manifest/ui_sites) lists that the player allowed |
+| Run script through a game movie | A movie runs inside the game's own UI player, in the game itself, so [`gfx_movies`](ref:manifest/gfx_movies) takes only movies without script: the server refuses ActionScript, buttons and placements with actions, binary data, outside files, imports from anything but the game's font library and icon movie, and compressed movies, and the game checks each movie again before it loads |
 | Keep anything after the player leaves | Pages, queued natives and in-game functions end with the session |
 | See the player's telemetry | It goes straight from the game to ROME VI, never through the server |
 
