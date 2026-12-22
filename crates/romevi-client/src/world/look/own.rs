@@ -65,6 +65,9 @@ struct Own {
     kept: Option<Instant>,
     /// The new body after a change, while its health is checked again.
     settling: Option<vitals::Settling>,
+    /// How many times the player was moved into another ped for the server's look: made,
+    /// cleared, or moved back into after the game gave another.
+    body_changes: u64,
 }
 
 static OWN: Mutex<Own> = Mutex::new(Own {
@@ -74,6 +77,7 @@ static OWN: Mutex<Own> = Mutex::new(Own {
     last_change: None,
     kept: None,
     settling: None,
+    body_changes: 0,
 });
 
 /// Whether the player's ped may change now, `last` the last change.
@@ -309,7 +313,7 @@ fn move_in(game: &Game, own: &mut Own, ped: u128, now: Instant) -> bool {
         native!("SET_ENTITY_COLLISION"),
         &[value.clone(), json!(true), json!(true), json!(true)],
     );
-    if !change_player_ped(game, ped) {
+    if !change_player_ped(game, own, ped) {
         return false;
     }
     own.last_change = Some(now);
@@ -350,8 +354,8 @@ pub(super) fn place(game: &Game, ped: &Value, at: [f32; 3], heading: f32) {
     );
 }
 
-/// Move this game's player into `ped`.
-fn change_player_ped(game: &Game, ped: u128) -> bool {
+/// Move this game's player into `ped`; a move that worked is counted in `own`.
+fn change_player_ped(game: &Game, own: &mut Own, ped: u128) -> bool {
     let changed = game.bool(
         native!("CHANGE_PLAYER_PED"),
         &[
@@ -363,7 +367,11 @@ fn change_player_ped(game: &Game, ped: u128) -> bool {
         ],
     );
     // The answer is not trusted alone: the player's ped is read back.
-    changed || game.ped().as_ref().and_then(guid) == Some(ped)
+    let moved = changed || game.ped().as_ref().and_then(guid) == Some(ped);
+    if moved {
+        own.body_changes += 1;
+    }
+    moved
 }
 
 /// Hide the story character where it stands (or show it again).
@@ -398,7 +406,7 @@ fn back_to_story(game: &Game, own: &mut Own, now: Instant) {
             }
             hide(game, story, false);
             let kept = vitals::read(game, &entity(made.ped));
-            if change_player_ped(game, story) {
+            if change_player_ped(game, own, story) {
                 own.settling = kept.and_then(|kept| vitals::carry(game, story, kept, now));
                 leftovers::retire(game, made.ped, now);
                 own.last_change = Some(now);
@@ -433,7 +441,7 @@ fn keep(game: &Game, own: &mut Own, now: Instant) {
                  made person",
                 player.map_or("none".to_owned(), |ped| format!("{ped:032X}"))
             );
-            if change_player_ped(game, made.ped)
+            if change_player_ped(game, own, made.ped)
                 && let Some(player) = player.filter(|player| Some(*player) == own.story)
             {
                 hide(game, player, true);
@@ -458,4 +466,12 @@ pub(crate) fn busy() -> bool {
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     !matches!(own.stage, Stage::Idle)
+}
+
+/// How many times the player was moved into another ped for the server's look (made, cleared,
+/// kept): a new body the server ordered.
+pub(crate) fn body_changes() -> u64 {
+    OWN.lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .body_changes
 }
