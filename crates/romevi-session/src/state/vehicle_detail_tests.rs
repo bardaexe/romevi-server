@@ -53,6 +53,12 @@ fn a_vehicle_s_detail_round_trips_in_every_combination() {
                         // Held and invincible (protocol 39), each alone and together.
                         frozen: engine_locked,
                         invincible: emergency,
+                        // How it drives (protocol 40), with the engine lock.
+                        handling: crate::handling::Handling {
+                            power: 50 * u8::from(engine_locked),
+                            top_speed: -20 * i8::from(engine_locked),
+                            grip: -100 * i8::from(engine_locked),
+                        },
                         dirt,
                         plate,
                         condition,
@@ -92,7 +98,8 @@ fn a_vehicle_s_detail_that_is_not_one_is_refused() {
     let detail = |tail: &[u8]| {
         let mut bytes = vec![0u8];
         bytes.extend_from_slice(&crate::radio::OFF.to_le_bytes());
-        bytes.extend_from_slice(tail);
+        // The second byte of bits is after the first.
+        bytes.extend_from_slice(&[&tail[..1], &[0], &tail[1..]].concat());
         bytes
     };
     let read = |tail: &[u8]| {
@@ -124,6 +131,34 @@ fn a_vehicle_s_detail_that_is_not_one_is_refused() {
         &[8, 2, b'A', 0],
         &[8, 2, b'A', 0x7F],
         &[8, 3, b'A', b'B'],
+    ] {
+        assert!(read(bad).is_err(), "{bad:?}");
+    }
+}
+
+/// How a vehicle drives is last; past its limits, or behind an unknown bit, it is a bad frame.
+#[test]
+fn how_a_vehicle_drives_is_read_back_and_kept_in_its_limits() {
+    let read = |tail: &[u8]| {
+        let mut bytes = vec![0u8];
+        bytes.extend_from_slice(&crate::radio::OFF.to_le_bytes());
+        bytes.extend_from_slice(tail);
+        let mut entity = car(1.0);
+        super::entities::read_detail(&mut Reader::new(&bytes), &mut entity)
+            .map(|()| entity.detail.vehicle_detail().handling)
+    };
+    let slower = crate::handling::Handling {
+        power: 200,
+        top_speed: -90,
+        grip: 100,
+    };
+    assert_eq!(read(&[0, 1, 200, -90i8 as u8, 100]).unwrap(), slower);
+    for bad in [
+        &[0, 2][..],
+        &[0, 1, 50, 0],
+        &[0, 1, 201, 0, 0],
+        &[0, 1, 0, -91i8 as u8, 0],
+        &[0, 1, 0, 0, 101],
     ] {
         assert!(read(bad).is_err(), "{bad:?}");
     }

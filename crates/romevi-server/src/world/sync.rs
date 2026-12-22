@@ -229,6 +229,7 @@ impl<L> World<L> {
             transform,
         };
         let carried = self.carried(id, moment.now);
+        let faster = self.faster(id);
         let World {
             players,
             seats,
@@ -243,7 +244,7 @@ impl<L> World<L> {
             seat.motion.restart();
         }
         // The checker remembers what it accepts: it is asked only when all else holds.
-        let accepted = newer && taken && seat.motion.accept(transform, moment.now);
+        let accepted = newer && taken && seat.motion.accept_at(transform, moment.now, faster);
         let mut happenings = Vec::new();
         let mut death = None;
         if accepted {

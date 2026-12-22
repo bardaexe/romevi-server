@@ -35,6 +35,7 @@ mod packed;
 mod sync;
 #[cfg(test)]
 mod tests;
+mod vehicle;
 #[cfg(test)]
 mod vehicle_detail_tests;
 mod view;

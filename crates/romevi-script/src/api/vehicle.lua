@@ -107,6 +107,37 @@ for _, flag in ipairs({
     end)
 end
 
+-- How a vehicle drives, in whole percent of what its model does: each part's least and most
+-- (romevi_session::handling).
+local HANDLING = {
+    power = { 0, 200 },
+    topSpeed = { -90, 100 },
+    grip = { -100, 100 },
+}
+
+Vehicle:Method('GetHandling', function(self)
+    local found = api.State(self)
+    if not found then return nil end
+    local power, topSpeed, grip = E('vehicle:GetHandling').vehicleHandling(found.id)
+    return { power = power, topSpeed = topSpeed, grip = grip }
+end)
+
+Vehicle:Method('SetHandling', function(self, handling)
+    local where = 'vehicle:SetHandling'
+    handling = api.Arg(where, 1, handling, 'table?', 'handling') or {}
+    for key in pairs(handling) do
+        if not HANDLING[key] then api.Unknown('A handling option', key, { 'power', 'topSpeed', 'grip' }) end
+    end
+    local whole = {}
+    for key, limits in pairs(HANDLING) do
+        local percent = handling[key] or 0
+        whole[key] = math.floor(api.Number(where, 1, percent, limits[1], limits[2], 'handling.' .. key) + 0.5)
+    end
+    local found = api.State(self)
+    if not found then return false, 'gone' end
+    return api.Answer(where, E(where).setVehicleHandling(found.id, whole.power, whole.topSpeed, whole.grip))
+end)
+
 -- A vehicle's dirt (romevi_session::entity::DIRT_STEPS): the game's level, 0.0 clean to 1.0.
 reader('GetDirt', 'dirt', nil)
 

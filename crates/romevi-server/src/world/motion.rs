@@ -75,7 +75,14 @@ pub(crate) struct MotionCheck {
 impl MotionCheck {
     /// Whether a member's sample, received at `now`, is stored. A sample with no pose is, and
     /// leaves the baseline as it was.
+    #[cfg(test)]
     pub(crate) fn accept(&mut self, pose: Option<Transform>, now: Instant) -> bool {
+        self.accept_at(pose, now, 1.0)
+    }
+
+    /// [`MotionCheck::accept`] for one who may be `faster` times as fast as usual: a resource
+    /// raised the top speed of the vehicle they sit in.
+    pub(crate) fn accept_at(&mut self, pose: Option<Transform>, now: Instant, faster: f32) -> bool {
         let Some(pose) = pose else {
             return true;
         };
@@ -86,7 +93,7 @@ impl MotionCheck {
             let gap = now
                 .saturating_duration_since(then)
                 .clamp(MIN_INTERVAL, MAX_INTERVAL);
-            if between(last, pose) > MAX_SPEED * gap.as_secs_f32() {
+            if between(last, pose) > MAX_SPEED * faster * gap.as_secs_f32() {
                 return false;
             }
         }

@@ -295,8 +295,10 @@ pub mod state;
 /// Protocol 39: the server holds the player's ammunition: the order `ammo` ([`order::Ammo`]), the
 /// packets `ammo.type`, `ammo.gained` and `ammo.report`, and the number of the pull (`pull`) on a
 /// shot.
-/// Only a game and a server that are both 39 talk.
-pub const VERSION: &str = "39";
+/// Protocol 40: a vehicle's detail says how a resource changed the way it drives
+/// ([`handling::Handling`]), behind a second byte of what it has.
+/// Only a game and a server that are both 40 talk.
+pub const VERSION: &str = "40";
 pub mod condition;
 pub mod datagram;
 pub mod dirt;
@@ -305,6 +307,7 @@ pub mod features;
 pub mod files;
 pub use files::Files;
 pub mod guard;
+pub mod handling;
 pub mod look;
 pub mod map_object;
 pub mod native_args;

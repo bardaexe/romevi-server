@@ -194,7 +194,8 @@ impl Entity {
             receipt.now.saturating_duration_since(then).min(LONGEST_GAP)
         });
         let step = distance(self.position(), body.position());
-        (step > MAX_SPEED * (gap + UNEVEN).as_secs_f32()).then_some(Outside::Step(step))
+        let fastest = MAX_SPEED * self.detail.vehicle_detail().handling.faster();
+        (step > fastest * (gap + UNEVEN).as_secs_f32()).then_some(Outside::Step(step))
     }
 
     /// A vehicle's health in a report, `body`, under the rule of repairs: a rise beyond what the

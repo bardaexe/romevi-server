@@ -537,6 +537,12 @@ fn street_car() -> PackedEntity {
             fireproof: true,
             frozen: true,
             invincible: true,
+            // How it drives (protocol 40).
+            handling: romevi_session::handling::Handling {
+                power: 50,
+                top_speed: 20,
+                grip: -30,
+            },
             dirt: Some(120),
             plate: Some(Plate::new("12ABC345").unwrap()),
             // Its broken parts (protocol 34).

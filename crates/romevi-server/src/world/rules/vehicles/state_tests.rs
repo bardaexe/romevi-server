@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 
 use romevi_session::condition::VehicleCondition;
 use romevi_session::entity::{Body, Detail, EntityId, Kind, PackedBody, Report, status, take};
+use romevi_session::handling::Handling;
 use romevi_session::plate::Plate;
 use romevi_session::{Motion, Player, PlayerId, Transform};
 use serde_json::json;
@@ -504,4 +505,42 @@ fn an_invincible_vehicle_takes_no_damage_a_game_says_and_a_resource_s_still() {
     world.set_vehicle_invincible(car, false).unwrap();
     worse(&mut world, car, 2);
     assert_ne!(body(&world, car).flags & status::DESTROYED, 0);
+}
+
+#[test]
+fn a_faster_vehicle_may_get_farther_and_a_handling_past_its_limits_is_refused() {
+    let mut world = world(Instant::now());
+    let car = car(&mut world);
+    let driver = PlayerId::new(DRIVER_ID);
+    let usual = Handling::default();
+    assert_eq!(world.vehicle_state(car).unwrap().handling, usual);
+    let faster = Handling {
+        power: 50,
+        top_speed: 100,
+        grip: -20,
+    };
+    world.set_handling(car, faster).unwrap();
+    assert_eq!(world.vehicle_state(car).unwrap().handling, faster);
+    // Only for who sits in it.
+    assert_eq!(world.faster(driver), 1.0);
+    world
+        .entities
+        .sit(
+            driver,
+            car,
+            romevi_session::DRIVER,
+            None,
+            true,
+            Instant::now(),
+        )
+        .unwrap();
+    assert_eq!(world.faster(driver), 2.0);
+    let too_much = Handling {
+        top_speed: -100,
+        ..usual
+    };
+    assert_eq!(world.set_handling(car, too_much), Err(Refusal::State));
+    world.set_handling(car, usual).unwrap();
+    assert_eq!(world.faster(driver), 1.0);
+    assert_eq!(world.entities.get(car).unwrap().detail, Detail::None);
 }

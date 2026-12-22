@@ -26,9 +26,11 @@
 //! (`romevi-client` `world/vehicles/state.rs`).
 use std::time::{Duration, Instant};
 
+use romevi_session::PlayerId;
 use romevi_session::entity::{
     Detail, EntityId, Kind, Take, VehicleDetail, dirt_steps, status, take,
 };
+use romevi_session::handling::Handling;
 use romevi_session::packet::MAX_DIRT;
 use romevi_session::plate::Plate;
 use serde_json::json;
@@ -50,7 +52,7 @@ fn dirt_level(level: f32) -> bool {
 
 impl<L> World<L> {
     /// What the server decided of vehicle `id` (its radio, engine lock, dirt, plate and
-    /// condition, whether it is held or invincible); none for an entity that is not a vehicle, or not there.
+    /// condition, whether it is held or invincible, how it drives); none for an entity that is not a vehicle, or not there.
     pub(crate) fn vehicle_state(&self, id: EntityId) -> Option<VehicleDetail> {
         self.entities
             .get(id)
@@ -112,6 +114,25 @@ impl<L> World<L> {
     /// resource's are.
     pub(crate) fn set_vehicle_invincible(&mut self, id: EntityId, on: bool) -> Result<(), Refusal> {
         self.edit_vehicle_state(id, |vehicle| vehicle.invincible = on)
+    }
+
+    /// `vehicle:SetHandling`: vehicle `id` drives this way in every game, whoever drives. The
+    /// bounds of what a game may report of its place grow with its top speed.
+    pub(crate) fn set_handling(&mut self, id: EntityId, handling: Handling) -> Result<(), Refusal> {
+        if !handling.valid() {
+            return Err(Refusal::State);
+        }
+        self.edit_vehicle_state(id, |vehicle| vehicle.handling = handling)
+    }
+
+    /// How much farther than usual player `id` may get in the same time, by the vehicle they
+    /// sit in.
+    pub(crate) fn faster(&self, id: PlayerId) -> f32 {
+        const AS_USUAL: f32 = 1.0;
+        self.entities
+            .seat_of(id.get())
+            .and_then(|(vehicle, _)| self.vehicle_state(vehicle))
+            .map_or(AS_USUAL, |vehicle| vehicle.handling.faster())
     }
 
     /// Whether `member`'s game holds its seat and simulates vehicle `entity` (none otherwise):

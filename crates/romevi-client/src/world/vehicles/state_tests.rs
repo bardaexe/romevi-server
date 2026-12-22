@@ -6,6 +6,7 @@
 use std::time::{Duration, Instant};
 
 use romevi_session::entity::{ENTITY_BASE, EntityId, VehicleDetail};
+use romevi_session::handling::Handling;
 use romevi_session::packet::ToServer;
 use romevi_session::plate::{MAX_PLATE, Plate};
 
@@ -51,6 +52,16 @@ impl Workshop for Fake {
 
     fn freeze(&mut self, car: u128, on: bool) {
         self.calls.push(format!("freeze {car} {on}"));
+    }
+
+    fn handle(&mut self, car: u128, handling: Handling) {
+        let Handling {
+            power,
+            top_speed,
+            grip,
+        } = handling;
+        self.calls
+            .push(format!("handle {car} {power}/{top_speed}/{grip}"));
     }
 
     fn invincible(&mut self, car: u128, on: bool, hurt_here: bool) {
@@ -499,4 +510,33 @@ fn a_held_and_an_invincible_copy_have_their_switches_until_the_views_let_go() {
             format!("invincible 7 false {hurt_here}")
         ]
     );
+}
+
+#[test]
+fn a_changed_copy_drives_so_until_the_views_take_it_back() {
+    let start = Instant::now();
+    let mut states = States::default();
+    let mut game = Fake::default();
+    let seen = |power, grip| {
+        let handling = Handling {
+            power,
+            top_speed: 0,
+            grip,
+        };
+        let view = VehicleDetail {
+            handling,
+            ..VehicleDetail::default()
+        };
+        [car(7, view)]
+    };
+    states.step(&mut game, &seen(0, 0), start);
+    assert!(game.calls.is_empty());
+    for looks in 1..3 {
+        states.step(&mut game, &seen(50, -30), start + CHECK_EVERY * looks);
+    }
+    assert_eq!(game.calls, ["handle 7 50/0/-30"]);
+    states.step(&mut game, &seen(50, -30), start + FIREPROOF_AGAIN);
+    assert_eq!(game.calls.len(), 2);
+    states.step(&mut game, &seen(0, 0), start + FIREPROOF_AGAIN * 2);
+    assert_eq!(game.calls[2..], ["handle 7 0/0/0"]);
 }

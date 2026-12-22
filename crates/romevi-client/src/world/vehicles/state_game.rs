@@ -7,10 +7,12 @@
 use std::time::Instant;
 
 use romevi_game::entities::number_plate;
+use romevi_game::entities::tyre_grip;
 use romevi_game::hooks::decode::Memory;
 use romevi_game::pools;
 use romevi_session::PlayerId;
 use romevi_session::entity;
+use romevi_session::handling::Handling;
 use romevi_session::plate::MAX_PLATE;
 use serde_json::{Value, json};
 
@@ -116,6 +118,26 @@ impl Workshop for GameWorkshop<'_, '_> {
             native!("FREEZE_ENTITY_POSITION"),
             &[self.car(car), json!(on)],
         );
+    }
+
+    fn handle(&mut self, car: u128, handling: Handling) {
+        const PERCENT: f32 = 100.0;
+        // The power is written whole, so the grip goes after it.
+        self.game.run(
+            native!("SET_VEHICLE_CHEAT_POWER_INCREASE"),
+            &[self.car(car), json!(f32::from(handling.power) / PERCENT)],
+        );
+        self.game.run(
+            native!("MODIFY_VEHICLE_TOP_SPEED"),
+            &[self.car(car), json!(f32::from(handling.top_speed))],
+        );
+        let image = self.game.image();
+        if handling.grip != 0 && tyre_grip::supported(image) {
+            // SAFETY: the state step runs from the features' tick, inside the framework's script
+            // scope on the game's main thread; the code was checked just above, and the power was
+            // written a line ago.
+            unsafe { tyre_grip::set(image, car, f32::from(handling.grip) / PERCENT) };
+        }
     }
 
     fn invincible(&mut self, car: u128, on: bool, hurt_here: bool) {

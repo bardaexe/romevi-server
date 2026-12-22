@@ -230,8 +230,8 @@ impl ObjectDetail {
 /// What the server decided of a vehicle besides its seats: the station its radio plays
 /// ([`crate::radio`], protocol 20), whether it is an emergency vehicle (protocol 27), and its
 /// engine lock, dirt and plate (protocol 29), its broken parts (protocol 34), and whether it is
-/// fireproof (protocol 36), held in place or invincible (protocol 39). A vehicle with nothing decided (every field at its default) has
-/// [`Detail::None`].
+/// fireproof (protocol 36), held in place or invincible (protocol 39), and how it drives
+/// (protocol 40). A vehicle with nothing decided (every field at its default) has [`Detail::None`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct VehicleDetail {
     /// [`crate::radio`]: the station's hash, `OFF`, `SERVER`, or `UNKNOWN` (nothing to follow).
@@ -248,6 +248,8 @@ pub struct VehicleDetail {
     pub frozen: bool,
     /// Nothing damages it (protocol 39): no game's collisions, shots or blasts.
     pub invincible: bool,
+    /// How a resource changed the way it drives (protocol 40).
+    pub handling: crate::handling::Handling,
     /// Dirt in steps of 1/[`DIRT_STEPS`] (0 clean, [`DIRT_STEPS`] the most); none: not known yet.
     pub dirt: Option<u8>,
     /// The plate's text; none: not known yet.
@@ -267,6 +269,7 @@ impl Default for VehicleDetail {
             fireproof: false,
             frozen: false,
             invincible: false,
+            handling: crate::handling::Handling::default(),
             dirt: None,
             plate: None,
             condition: crate::condition::VehicleCondition::default(),

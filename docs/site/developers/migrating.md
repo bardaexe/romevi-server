@@ -1,15 +1,27 @@
 ---
-title: Moving to protocol 39
-description: What changed for resource authors in protocol 39 and when scripts became Pluto (protocol 38), and what changed in protocols 19 to 37 for authors and for tools that read the reference.
+title: Moving to protocol 40
+description: What changed for resource authors in protocols 39 and 40 and when scripts became Pluto (protocol 38), and what changed in protocols 19 to 37 for authors and for tools that read the reference.
 audience: developers
 order: 26
 section: Moving over
 ---
 
-# Moving to protocol 39
+# Moving to protocol 40
 
-This build of ROME VI speaks protocol 39. Since protocol 38, scripts and in-game functions run on **Pluto 0.14**, a
+This build of ROME VI speaks protocol 40. Since protocol 38, scripts and in-game functions run on **Pluto 0.14**, a
 superset of Lua 5.5; before, they ran on Lua 5.4.
+
+## What protocol 40 adds
+
+Players need a game build of protocol 40.
+
+### How one vehicle drives
+
+Nothing you have stops working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`vehicle:SetHandling`](ref:method/Vehicle:SetHandling), [`vehicle:GetHandling`](ref:method/Vehicle:GetHandling) | New: power, top speed and grip of one vehicle, in percent, for every driver | Use it instead of running handling natives in the driver's game and again at each `Entity.OnSimulatorChanged` ([Handling](vehicles.md#handling)) |
 
 ## What protocol 39 changes
 
