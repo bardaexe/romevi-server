@@ -101,14 +101,32 @@ These are `Entity` methods: they work on every vehicle, ped, object and pickup.
 | [`vehicle:GetPosition()`](ref:method/Entity:GetPosition) | `Vector3?` | Where it is. |
 | [`vehicle:SetPosition(position)`](ref:method/Entity:SetPosition) | `boolean, reason?` | Puts it there in every game, its driver's included. |
 | [`vehicle:GetHeading()`](ref:method/Entity:GetHeading) | `number?` | Its heading, in degrees. |
-| [`vehicle:SetHeading(heading)`](ref:method/Entity:SetHeading) | `boolean, reason?` | Turns it. |
+| [`vehicle:SetHeading(heading)`](ref:method/Entity:SetHeading) | `boolean, reason?` | Turns it; its pitch and roll stay. |
+| [`vehicle:GetRotation()`](ref:method/Entity:GetRotation) | `Vector3?` | Its pitch (`x`), roll (`y`) and heading (`z`), in degrees from -180 to 180. |
+| [`vehicle:SetRotation(rotation)`](ref:method/Entity:SetRotation) | `boolean, reason?` | Turns it whole: pitch, roll and heading, each brought into -180 to 180. |
 | [`vehicle:GetVelocity()`](ref:method/Entity:GetVelocity) | `Vector3?` | Its velocity, in metres per second. |
 | [`vehicle:SetVelocity(velocity)`](ref:method/Entity:SetVelocity) | `boolean, reason?` | Sets it. |
 | [`vehicle:GetSpeed()`](ref:method/Entity:GetSpeed) | `number?` | Its speed, in metres per second. |
 | [`vehicle:GetBucket()`](ref:method/Entity:GetBucket), [`vehicle:SetBucket(bucket)`](ref:method/Entity:SetBucket) | | Its routing bucket (see [Routing buckets](routing-buckets.md)). |
 
-Every change a resource makes is the server's word: the simulating game takes it up, and reports
-it made before the change are dropped.
+Every change a resource makes is the server's word, and reports the simulating game made before
+the change are dropped. That game takes up only what the resource changed and goes on with the
+rest: a car whose heading, rotation, engine, health or door a resource changes at speed drives on
+from where it is, and is never put back to where the server last had it. Only `SetPosition` moves
+it, and `SetVelocity` changes how fast it goes. When another game takes a vehicle over, that game
+starts from the whole of the server's state.
+
+`GetHeading()` is always `GetRotation().z`. A car upside down is a roll of 180:
+
+```lua
+Command.Register('flip', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return 'You are not in a vehicle' end
+    local rotation = vehicle:GetRotation()
+    vehicle:SetRotation(Vector3(rotation.x, rotation.y + 180.0, rotation.z))
+end)
+```
 
 ## How other games show a vehicle
 
@@ -127,7 +145,8 @@ every other game near it shows a copy, which follows what that game reports:
   drift.
 - **What it shows** follows its driver: headlights and high beams, brake lights, the left and right
   indicators and the hazard lights, the siren, the horn, and each door, the hood and the boot open
-  or shut. A parked car with nobody at the wheel shows nothing of this.
+  or shut. A parked car with nobody at the wheel shows no lights, siren or horn; its doors still
+  follow its simulating game (see [Doors](#doors)).
 - **The driver's controls** (steering, throttle, brake and handbrake) are copied to cars, quads and
   motorbikes, so their wheels turn and spin as the driver's do, standing still too.
 
@@ -162,6 +181,54 @@ Command.Register('fix', function(player)
         vehicle:SetEngineHealth(1000)
         vehicle:SetBodyHealth(1000)
     end
+end)
+```
+
+## Doors
+
+The server keeps each of a vehicle's six doors open or shut, and every game shows them so.
+
+| Method | Returns | Meaning |
+| --- | --- | --- |
+| [`vehicle:IsDoorOpen(door)`](ref:method/Vehicle:IsDoorOpen) | `boolean` | Whether the server has that door open. False when the vehicle is gone. |
+| [`vehicle:GetOpenDoors()`](ref:method/Vehicle:GetOpenDoors) | `integer[]` | The open doors' numbers, rising. Empty when none is open or the vehicle is gone. |
+| [`vehicle:SetDoorOpen(door, open)`](ref:method/Vehicle:SetDoorOpen) | `boolean, reason?` | Opens or shuts it in every game. `gone`, or `destroyed` for a wreck. |
+
+A door is the game's number, 0 to 5; any other number raises:
+
+| Door | Number |
+| --- | --- |
+| Front left | 0 |
+| Rear left | 1 |
+| Front right | 2 |
+| Rear right | 3 |
+| Hood | 4 |
+| Boot | 5 |
+
+These numbers were read on one car; whether a two-door car, a van or a motorbike uses them the
+same way is not known yet.
+
+- The game that drives the car opens or shuts that door alone and drives on: a door opened at
+  speed does not set the car back. While the door swings, the server keeps it as the resource
+  set it, so no game sees it go back.
+- A player who opens or shuts a door by hand changes it too: the game that simulates the car tells
+  the server, parked or driven. There is no hook for it; a resource that needs to know reads
+  `IsDoorOpen`.
+- A door the model lacks, or one torn off, takes the value and shows nothing.
+- A car nobody is near keeps its doors: a player who comes to it finds them as the server has
+  them.
+- One door is open or shut: there is no angle, no "keep open" and no "held shut". Those stay the
+  game's own natives, which a script calls in a player's game.
+
+```lua
+local BOOT = 5
+
+Command.Register('openboot', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return 'You are not in a vehicle' end
+    local ok, why = vehicle:SetDoorOpen(BOOT, true)
+    if not ok then return 'Could not open it: ' .. why end
 end)
 ```
 
@@ -217,7 +284,9 @@ The **server's own station** is a stream on the web that the owner names in serv
 [`radio_station_name`](ref:setting/radio_station_name)). A car tuned to `'server'` turns the
 game's radio off and plays the stream instead: loudest in the car, a little softer just outside
 it, and fading out 25 m away. Each player's game fetches the stream itself, so it must be an
-`https://` address on a host name. A driver can only leave the server's station with the game's own
+`https://` address on a host name. A player hears it only once they allowed its site for your
+server (the game asks them once, as for the sites your pages list); until then it is silent for
+them. A driver can only leave the server's station with the game's own
 controls (by tuning another station): only a resource puts a car on it.
 
 ```lua

@@ -128,6 +128,13 @@ pub(crate) struct State {
     /// dropped past [`super::BESIDE_KEPT`].
     pub(super) beside: VecDeque<(SocketAddr, Vec<u8>)>,
     pub(super) notify_beside: bool,
+    /// Link addresses (relays) that may reach QUIC whatever [`crate::Direct`] says.
+    pub(super) direct_peers: HashSet<SocketAddr>,
+    /// Datagrams from the internet dropped because only local players connect directly.
+    pub(super) strangers_dropped: u64,
+    /// Relays' tunnels (either side).
+    #[cfg(feature = "server")]
+    pub(super) tunnels: super::tunnel::Tunnels,
 }
 
 impl Shared {

@@ -14,8 +14,12 @@ pub(super) fn write(out: &mut Writer, condition: &VehicleCondition) {
     out.u8(condition.repairs);
 }
 
-/// [`write`]'s inverse; a bit that names no part is a bad frame.
-pub(super) fn read(input: &mut Reader<'_>) -> Result<VehicleCondition, Error> {
+/// [`write`]'s inverse, or an untouched car's when none is there (`written`); a bit that names no
+/// part is a bad frame.
+pub(super) fn read(input: &mut Reader<'_>, written: bool) -> Result<VehicleCondition, Error> {
+    if !written {
+        return Ok(VehicleCondition::default());
+    }
     let condition = VehicleCondition {
         doors_off: input.u8()?,
         tyres_burst: input.u8()?,

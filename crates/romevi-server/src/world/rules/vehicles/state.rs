@@ -26,7 +26,9 @@
 //! (`romevi-client` `world/vehicles/state.rs`).
 use std::time::{Duration, Instant};
 
-use romevi_session::entity::{Detail, EntityId, Kind, VehicleDetail, dirt_steps, status};
+use romevi_session::entity::{
+    Detail, EntityId, Kind, Take, VehicleDetail, dirt_steps, status, take,
+};
 use romevi_session::packet::MAX_DIRT;
 use romevi_session::plate::Plate;
 use serde_json::json;
@@ -187,7 +189,7 @@ impl<L> World<L> {
         if on && vehicle.engine_locked {
             return Err(Refusal::EngineLocked);
         }
-        self.entities.change(id, |body| {
+        self.entities.change(id, Take::parts(take::ENGINE), |body| {
             if on {
                 body.flags |= status::ENGINE;
             } else {

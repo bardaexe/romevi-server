@@ -86,6 +86,8 @@ pub(crate) struct Lifetimes {
     pub dead: Option<Duration>,
     /// The streets' limits, which games are told with their cells.
     pub streets: Limits,
+    /// A broken or looted object of the map (`map_object_reset_seconds`); none: for ever.
+    pub map_objects: Option<Duration>,
 }
 
 impl From<Option<Duration>> for Lifetimes {

@@ -76,7 +76,28 @@ returns = [{ type = "number?" }]
 [[class.method]]
 name = "SetHeading"
 summary = "Turns it."
+description = "Only the heading changes: its pitch and roll stay, and a moving vehicle keeps moving."
 params = [{ name = "heading", type = "number", doc = "Degrees, the game's heading." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "GetRotation"
+summary = "Its rotation, in degrees: pitch, roll and heading."
+description = """
+`x` is the pitch, `y` the roll and `z` the heading (the same as `GetHeading()`), each from -180 to
+180, as the game's own rotation has them (its order 2). A ped stands upright in every game: its
+pitch and roll are what a resource last set, and only its heading shows."""
+returns = [{ type = "Vector3?", doc = "Nil when it is gone." }]
+
+[[class.method]]
+name = "SetRotation"
+summary = "Turns it in every game: pitch, roll and heading."
+description = """
+Each part is brought into -180 to 180 (270 becomes -90). The game that moves it takes only its
+rotation and goes on: a moving vehicle is not set back. A ped takes only the heading and stays
+upright. Right after `Object.Create`, the object appears turned this way."""
+params = [{ name = "rotation", type = "Vector3|table", doc = "Degrees: `x` the pitch, `y` the roll, `z` the heading; a `Vector3` or a table with `x`, `y` and `z`." }]
 returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["gone"]
 

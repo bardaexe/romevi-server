@@ -476,12 +476,14 @@ Grouped by the reference file that describes them today. **Where** is where it e
 | `IsVehicleDestroyed` | S | `vehicle:IsDestroyed()` |  |
 | `NetworkGetEntityOwner` | S | `entity:GetSimulator()` | A `Player` or nil, not -1. |
 | `SetEntityHeading` | S | `entity:SetHeading(heading)` |  |
+| `SetEntityRotation` | S | `entity:SetRotation(rotation)` | Degrees: pitch, roll, heading; `entity:GetRotation()` reads it. |
 | `SetEntityOrphanMode` | S | `entity:SetLifetime(mode)` | `'resource'`, `'creator'` or `'forever'`, not 0, 1 and 2. |
 | `SetEntityVelocity` | S | `entity:SetVelocity(velocity)` |  |
 | `SetPedIntoVehicle` | S | `player:PutInVehicle(vehicle, seat?)`, `ped:PutInVehicle(vehicle, seat?)` |  |
 | `SetStreetModelAllowed` | S | `Streets.SetModelAllowed(model, allowed)` |  |
 | `SetVehicleBodyHealth` | S | `vehicle:SetBodyHealth(health)` |  |
 | `SetVehicleDoorsLocked` | S | `vehicle:SetLocked(locked)` | A boolean, not 1 and 2. |
+| `SetVehicleDoorOpen`, `SetVehicleDoorShut` | S | `vehicle:SetDoorOpen(door, open)` | One door, open or shut; `vehicle:IsDoorOpen(door)`, `vehicle:GetOpenDoors()` read them. |
 | `SetVehicleEngineHealth` | S | `vehicle:SetEngineHealth(health)` |  |
 | `SetVehicleEngineOn` | S | `vehicle:SetEngineOn(on)` |  |
 | `TaskLeaveVehicle` | S | `player:LeaveVehicle()`, `ped:LeaveVehicle()` |  |
@@ -936,7 +938,9 @@ here works on all four. Players are not entities. Server scripts only.
 | `entity:GetPosition()` | `Vector3?` | Where it is. |
 | `entity:SetPosition(position)` | `boolean, reason?` | Puts it there in every game. |
 | `entity:GetHeading()` | `number?` | Its heading. |
-| `entity:SetHeading(heading)` | `boolean, reason?` | Turns it. |
+| `entity:SetHeading(heading)` | `boolean, reason?` | Turns it; pitch and roll stay. |
+| `entity:GetRotation()` | `Vector3?` | Pitch (`x`), roll (`y`) and heading (`z`), degrees from -180 to 180 (the game's order 2). **New (protocol 31).** |
+| `entity:SetRotation(rotation)` | `boolean, reason?` | Turns it whole in every game; each part brought into -180 to 180. A ped shows its heading only. **New (protocol 31).** |
 | `entity:GetVelocity()` | `Vector3?` | Its velocity. |
 | `entity:SetVelocity(velocity)` | `boolean, reason?` | Sets it. |
 | `entity:GetSpeed()` | `number?` | Its speed. |
@@ -1007,6 +1011,9 @@ it.
 | `vehicle:Destroy()` | `boolean` | Wrecks it; it stays in the world as a wreck. |
 | `vehicle:IsDestroyed()` | `boolean` | Whether it is a wreck. |
 | `vehicle:GetOccupant(seat)` | `Player\|Ped\|nil` | Who sits in a seat. |
+| `vehicle:IsDoorOpen(door)` | `boolean` | Whether the server has door `door` (0 to 5) open. **New (protocol 31).** |
+| `vehicle:GetOpenDoors()` | `integer[]` | The open doors, rising. **New (protocol 31).** |
+| `vehicle:SetDoorOpen(door, open)` | `boolean, reason?` | Opens or shuts one door in every game; `destroyed` for a wreck. The driving game takes up that door alone. **New (protocol 31).** |
 | `vehicle:SetParts({ preset, parts })` | `boolean, reason?` | A version of its model and the game's own parts, fitted in every game when it stands still and empty; a part a new list leaves out comes off. A name's `vehiclemod_` / `vehiclepreset_` prefix is dropped. **New.** |
 | `vehicle:GetParts()` | `{ preset, parts }?` | The parts a resource gave it. |
 | `vehicle:ClearParts()` | `boolean` | Forgets the parts; every game takes off the parts it fitted (the version stays). |
@@ -1220,7 +1227,7 @@ shields.
 
 ### 3.11 `World`
 
-Explosions, projectiles and fire.
+Explosions, projectiles and fire; the map's broken and looted objects.
 
 | Function | Returns | Meaning |
 | --- | --- | --- |
@@ -1232,12 +1239,16 @@ Explosions, projectiles and fire.
 | `World.SetFireAllowed(allowed)` | `boolean` | Whether players' games may start fires. |
 | `World.AddNoBlastZone(name, position, radius)` | `boolean` | A sphere where no explosion or fire is taken. |
 | `World.RemoveNoBlastZone(name)` | `boolean` | Removes it. |
+| `World.GetMapObjects(position, radius, options?)` | `MapObject[]` | The map's objects the server holds as broken or looted within `radius` (up to 500 m), nearest first. `MapObject = { model, position, broken, looted }`; `options = { bucket }`. |
+| `World.SetMapObject(model, position, state, options?)` | `boolean` | Gives one object of the map `state = { broken, looted }` in every game near it; both false puts it back. |
+| `World.ResetMapObjects(position?, radius?, options?)` | `integer` | Puts back the held objects within a radius, or all of the bucket; how many. |
 
 | Hook | Handler | When |
 | --- | --- | --- |
 | `World.OnExplosion(fn)` | `fn(explosion)` | The server took an explosion. `explosion = { type, position, scale, owner, weapon, projectile, vehicle, reporter }`: `owner` the player blamed, `reporter` the player whose game reported it (nil when a resource made it), `projectile` true for a launch's detonation. |
 | `World.OnProjectile(fn)` | `fn(player, projectile)` | A player launched a rocket or threw a grenade. `projectile = { id, weapon, position, velocity }`. |
 | `World.OnFire(fn)` | `fn(fire)` | The server took a fire. `fire = { position, owner, player, vehicle, weapon, reporter }`: `player` the player set alight, nil for a fire on the ground. |
+| `World.OnMapObjectChanged(fn)` | `fn(object, player)` | An object of the map turned broken or looted, or was put back (both false). `object = { model, position, broken, looted, bucket }`; `player` the one whose game reported it, nil for a resource's call, a reset or the timer. |
 
 ### 3.12 `Streets`
 

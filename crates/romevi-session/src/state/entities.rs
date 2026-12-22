@@ -19,6 +19,8 @@ const ROTATION_BYTES: usize = 6;
 const VELOCITY_BYTES: usize = 6 + 4;
 /// The bytes of a status: engine, body and flags, two each, and the doors, one.
 const STATUS_BYTES: usize = 7;
+/// The bytes of what a simulating game takes up (protocol 31): its parts and its doors, one each.
+const TAKE_BYTES: usize = 2;
 use crate::entity::{EntityId, PackedBody, PackedEntity};
 use crate::inputs::PackedInputs;
 
@@ -80,6 +82,8 @@ pub fn entity_changed(entity: &PackedEntity, base: Option<&PackedEntity>) -> u8 
                 || entity.body.doors != base.body.doors,
         ),
         (
+            // What the simulator takes up counts only with a new generation: that it was taken
+            // up since is not worth telling.
             entity_part::CONTROL,
             entity.simulator != base.simulator || entity.generation != base.generation,
         ),
@@ -137,6 +141,8 @@ pub(super) fn write_entity(
     if mask & entity_part::CONTROL != 0 {
         out.varint(entity.simulator);
         out.varint(u64::from(entity.generation));
+        out.u8(entity.take.parts);
+        out.u8(entity.take.doors);
     }
     if mask & entity_part::DETAIL != 0 {
         write_detail(out, entity);
@@ -192,8 +198,7 @@ fn write_vehicle(out: &mut Writer, vehicle: &crate::entity::VehicleDetail) {
     if vehicle.plate.is_some() {
         parts |= vehicle_part::PLATE;
     }
-    let condition = vehicle.condition;
-    if condition != Default::default() {
+    if vehicle.condition != Default::default() {
         parts |= vehicle_part::CONDITION;
     }
     out.u8(parts);
@@ -205,7 +210,7 @@ fn write_vehicle(out: &mut Writer, vehicle: &crate::entity::VehicleDetail) {
         out.0.extend_from_slice(plate.as_str().as_bytes());
     }
     if parts & vehicle_part::CONDITION != 0 {
-        super::condition::write(out, &condition);
+        super::condition::write(out, &vehicle.condition);
     }
 }
 
@@ -243,11 +248,7 @@ fn read_vehicle(input: &mut Reader<'_>) -> Result<crate::entity::VehicleDetail, 
     } else {
         None
     };
-    let condition = if parts & vehicle_part::CONDITION != 0 {
-        super::condition::read(input)?
-    } else {
-        Default::default()
-    };
+    let condition = super::condition::read(input, parts & vehicle_part::CONDITION != 0)?;
     Ok(crate::entity::VehicleDetail {
         radio,
         emergency: parts & vehicle_part::EMERGENCY != 0,
@@ -268,8 +269,7 @@ mod vehicle_part {
     pub const DIRT: u8 = 1 << 2;
     /// A plate follows: its length (1 to 8), then its bytes.
     pub const PLATE: u8 = 1 << 3;
-    /// A condition follows (protocol 46): the doors, the tyres, the windows (two bytes), the
-    /// repairs.
+    /// The broken parts follow (protocol 46, [`super::super::condition`]).
     pub const CONDITION: u8 = 1 << 4;
     pub const KNOWN: u8 = EMERGENCY | ENGINE_LOCKED | DIRT | PLATE | CONDITION;
 }
@@ -459,7 +459,7 @@ pub fn entity_entry_size(
         (entity_part::STATUS, STATUS_BYTES),
         (
             entity_part::CONTROL,
-            varint_len(entity.simulator) + varint_len(u64::from(entity.generation)),
+            varint_len(entity.simulator) + varint_len(u64::from(entity.generation)) + TAKE_BYTES,
         ),
     ];
     let mut size = head
@@ -511,6 +511,7 @@ pub(super) fn read_entity(
             },
             simulator: 0,
             generation: 0,
+            take: crate::entity::Take::NONE,
             seats: Vec::new(),
             detail: crate::entity::Detail::None,
         },
@@ -539,6 +540,10 @@ pub(super) fn read_entity(
     if mask & entity_part::CONTROL != 0 {
         entity.simulator = input.varint()?;
         entity.generation = u32::try_from(input.varint()?).map_err(|_| Error::BadFrame)?;
+        entity.take = crate::entity::Take {
+            parts: input.u8()?,
+            doors: input.u8()?,
+        };
     }
     if mask & entity_part::DETAIL != 0 {
         read_detail(input, &mut entity)?;

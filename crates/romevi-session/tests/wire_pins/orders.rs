@@ -105,6 +105,13 @@ pub(crate) fn orders() -> Vec<Order> {
                 texture: "ad_summer".into(),
             }],
         }),
+        Order::MapObjects(order::MapObjects {
+            objects: vec![romevi_session::map_object::MapObject {
+                model: 0xF00D_0000_0000_BEEF,
+                position: [12.5, -40.25, 30.0],
+                state: romevi_session::map_object::map_object_state::BROKEN,
+            }],
+        }),
         Order::Teleport(order::Teleport {
             position: [4.0, 5.5, 6.0],
         }),

@@ -13,6 +13,7 @@ use crate::{
 };
 use romevi_quic::Close;
 use romevi_session::entity::EntityId;
+use romevi_session::packet::ToServer;
 use romevi_session::{Duplex, Error, FREE_ROAM, MODE, PLAYER_ROLE, PlayerId, Wire};
 use std::{sync::atomic::Ordering, time::Instant};
 
@@ -220,7 +221,6 @@ impl Hub {
         member: &Requester,
         packet: &[u8],
     ) -> Option<Result<(), Error>> {
-        use romevi_session::packet::ToServer;
         Some(match ToServer::decode(packet).ok()? {
             claim @ (ToServer::Explosion(_)
             | ToServer::Projectile(_)
@@ -279,17 +279,16 @@ impl Hub {
                 self.game_money(member, cash, bank);
                 Ok(())
             }
+            ToServer::MapObject(report) => {
+                let moment = self.moment();
+                self.decide(|world| world.map_object_reported(member, report, moment))
+            }
             _ => return None,
         })
     }
 
     /// A game's word on a shared ped it simulates: a task ended, a seat for a ped that rides.
-    fn ped_packet(
-        &self,
-        member: &Requester,
-        packet: romevi_session::packet::ToServer,
-    ) -> Result<(), Error> {
-        use romevi_session::packet::ToServer;
+    fn ped_packet(&self, member: &Requester, packet: ToServer) -> Result<(), Error> {
         match packet {
             ToServer::TaskEnded { entity, number } => {
                 self.decide(|world| world.task_ended(member, entity, number))
@@ -307,12 +306,7 @@ impl Hub {
     }
 
     /// The parts of a car broken in the game that simulates it.
-    fn broken_parts(
-        &self,
-        member: &Requester,
-        packet: romevi_session::packet::ToServer,
-    ) -> Result<(), Error> {
-        use romevi_session::packet::ToServer;
+    fn broken_parts(&self, member: &Requester, packet: ToServer) -> Result<(), Error> {
         match packet {
             ToServer::Condition {
                 entity,
@@ -335,12 +329,7 @@ impl Hub {
 
     /// A game's packet about a vehicle: a proposal or a seat request, put to the resources, then
     /// settled; or what it says of a car (its radio, plate, broken parts or dirt).
-    fn vehicle_packet(
-        &self,
-        member: &Requester,
-        packet: romevi_session::packet::ToServer,
-    ) -> Result<(), Error> {
-        use romevi_session::packet::ToServer;
+    fn vehicle_packet(&self, member: &Requester, packet: ToServer) -> Result<(), Error> {
         match packet {
             ToServer::Propose {
                 reference,

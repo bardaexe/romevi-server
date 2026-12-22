@@ -290,6 +290,11 @@ fn packets_round_trip_in_both_directions() {
             }),
         },
         ToServer::Sit { sit: None },
+        ToServer::MapObject(crate::map_object::MapObject {
+            model: 0xF00D_0000_0000_BEEF,
+            position: [12.5, -40.25, 30.0],
+            state: crate::map_object::map_object_state::LOOTED,
+        }),
     ] {
         assert_eq!(ToServer::decode(&packet.encode().unwrap()).unwrap(), packet);
     }

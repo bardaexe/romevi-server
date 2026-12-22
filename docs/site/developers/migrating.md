@@ -1,6 +1,6 @@
 ---
 title: Moving to protocol 46
-description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30 and 46, and what stays the same.
+description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32 and 46, and what stays the same.
 audience: developers
 order: 26
 section: Moving over
@@ -26,8 +26,64 @@ nothing you have stops working.
 | [`vehicle:GetCondition()`](ref:method/Vehicle:GetCondition), [`vehicle:SetCondition(condition)`](ref:method/Vehicle:SetCondition) | New: the parts that are broken, and a resource's own for every game | Save and restore a car's damage with them |
 | [`vehicle:Repair()`](ref:method/Vehicle:Repair) | New: the whole car repaired in every game | Use it instead of the repair native in one player's game: parts repaired there break again |
 | [`Vehicle.OnConditionChanged`](ref:hook/Vehicle.OnConditionChanged) | New: a part broke or came back | Nothing, unless you want to hear it |
-| The reason `'destroyed'` | New: a wreck is neither broken nor repaired | Handle it where you repair cars |
-| Protocol | 30 | 46. Players need a game build of protocol 46 |
+| The reason `'destroyed'` | A wreck is neither broken nor repaired | Handle it where you repair cars |
+| Protocol | 32 | 46. Players need a game build of protocol 46 |
+
+## What protocol 32 changes
+
+### Broken and looted map objects
+
+The map's broken and looted objects. A display case a player smashes, or a till they empty, is
+broken and empty in every game near it, and a player who comes later finds it so. Resources read,
+set and put back those objects, and hear each change. Nothing you have stops working.
+
+| Where | What is new | What you do |
+| --- | --- | --- |
+| [`World.GetMapObjects`](ref:function/World.GetMapObjects), [`World.SetMapObject`](ref:function/World.SetMapObject), [`World.ResetMapObjects`](ref:function/World.ResetMapObjects) | New: the objects of the map the server holds as broken or looted, by bucket | Use them for robberies and the like ([Broken and looted map objects](map-objects.md)) |
+| [`World.OnMapObjectChanged`](ref:hook/World.OnMapObjectChanged) | New: heard for each change, with the player who made it | Pay or punish there |
+| `server.cfg` | [`map_object_reset_seconds`](ref:setting/map_object_reset_seconds): how long an object stays broken or looted | Nothing, unless 30 minutes does not suit you |
+
+### Bodies and weapons left behind
+
+Two game systems an owner can turn off, and a resource for one player
+([`player:SetGameSystem`](ref:method/Player:SetGameSystem)): [`body_loot`](ref:setting/body_loot),
+whether people who are down can be searched, and [`weapon_drops`](ref:setting/weapon_drops),
+whether they leave weapons behind. Both are on unless set, as before.
+
+## What protocol 31 changes
+
+### Sites on the web need the player's yes
+
+**If a page of yours loads anything from the web, put it in the resource.** Your manifests do not
+change, but a site a page lists in [`ui_sites`](ref:manifest/ui_sites) is reached only once the
+player ticked it for your server. Their game asks them the first time; until then, and after a no,
+every request to it fails as if the site were down, and the rest of the page loads as always.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| Libraries (`<script src="https://...">`), style sheets and fonts from the web | Not there until the player allows the site, so the page may not start or looks wrong | Download them, put them beside your page, list them in `files` and load them from there; then take the site out of `ui_sites` |
+| Pictures, videos and services that must come from the web | The same | Keep the site in `ui_sites`, and make the page work, or say what is missing, without it |
+| A frame of an allowed site | What it asks for and is sent on (redirected) to another address fails | Use the final address |
+| The server's radio station ([`radio_station_url`](ref:setting/radio_station_url)) | Silent for a player until they allow its site | Nothing |
+
+Nothing on your server can answer for the player, or see what they answered. See
+[Pages](pages.md).
+
+### Changes never set a moving vehicle back; rotation and doors
+
+Changes that never set a moving vehicle back, an entity's whole rotation and a vehicle's doors.
+When a resource changes a vehicle, ped or object that a player's game simulates, that game takes
+up only what the resource changed and goes on with the rest: a car whose heading, engine, health
+or door a resource changes at speed drives on from where it is (before, it was put back to where
+the server last had it). Nothing renamed; nothing you have stops working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`entity:SetHeading`](ref:method/Entity:SetHeading), [`vehicle:SetEngineOn`](ref:method/Vehicle:SetEngineOn), [`vehicle:SetEngineHealth`](ref:method/Vehicle:SetEngineHealth), [`vehicle:SetBodyHealth`](ref:method/Vehicle:SetBodyHealth), [`vehicle:Destroy`](ref:method/Vehicle:Destroy), [`entity:SetVelocity`](ref:method/Entity:SetVelocity), [`ped:SetHealth`](ref:method/Ped:SetHealth), [`ped:SetArmour`](ref:method/Ped:SetArmour) | The simulating game takes up only that value; the vehicle or ped stays where that game has it | Nothing. Only [`SetPosition`](ref:method/Entity:SetPosition) moves an entity |
+| [`entity:GetRotation`](ref:method/Entity:GetRotation), [`entity:SetRotation`](ref:method/Entity:SetRotation) | New: pitch, roll and heading in degrees; a ped shows its heading only | Use it to lay an object flat or roll a car ([Place and movement](vehicles.md#place-and-movement)) |
+| [`vehicle:IsDoorOpen`](ref:method/Vehicle:IsDoorOpen), [`vehicle:GetOpenDoors`](ref:method/Vehicle:GetOpenDoors), [`vehicle:SetDoorOpen`](ref:method/Vehicle:SetDoorOpen) | New: a vehicle's doors, kept by the server and shown in every game | Use them where you opened a door with a native in one game ([Doors](vehicles.md#doors)) |
+| The reason `destroyed` | New: `SetDoorOpen` on a wreck answers `false, 'destroyed'` | Nothing |
+| A parked car's doors | Follow the game that simulates it, driven or not (before, only while someone drove it) | Nothing |
 
 ## What protocol 30 changes
 

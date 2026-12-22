@@ -103,13 +103,18 @@ impl Hub {
         }
     }
 
-    /// How long an abandoned vehicle stays (`vehicle_abandon_seconds`, 600 when not set) and a
-    /// dead ped (`ped_dead_remove_seconds`, 60); 0 for ever.
+    /// How long an abandoned vehicle stays (`vehicle_abandon_seconds`, 600 when not set), a
+    /// dead ped (`ped_dead_remove_seconds`, 60) and a broken or looted object of the map
+    /// (`map_object_reset_seconds`, 1800); 0 for ever.
     pub(crate) fn lifetimes(&self) -> entities::Lifetimes {
         entities::Lifetimes {
             abandon: self.seconds("vehicle_abandon_seconds", entities::DEFAULT_ABANDON),
             dead: self.seconds("ped_dead_remove_seconds", entities::DEFAULT_DEAD),
             streets: self.street_limits(),
+            map_objects: self.seconds(
+                "map_object_reset_seconds",
+                crate::world::objects::map::DEFAULT_RESET,
+            ),
         }
     }
 

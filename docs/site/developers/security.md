@@ -38,7 +38,7 @@ player's answer is to leave, and leaving is always possible.
 | Read or write the player's files, start programs, open connections from Lua | The sandbox has no `io`, `os`, `debug`, `package`, `load` and the rest |
 | Freeze the game or eat its memory from Lua | 16 MiB a resource, 100,000 instructions between two waits, 2 ms a frame for all Lua together |
 | Let one resource read another's state | One Lua state per resource; a page is a site of its own |
-| Reach files, devices, the clipboard or the network through a page | The page program is locked down, and reaches only the sites [`ui_sites`](ref:manifest/ui_sites) lists |
+| Reach files, devices, the clipboard or the network through a page | The page program is locked down, and reaches only the sites [`ui_sites`](ref:manifest/ui_sites) lists that the player allowed |
 | Keep anything after the player leaves | Pages, queued natives and in-game functions end with the session |
 | See the player's telemetry | It goes straight from the game to ROME VI, never through the server |
 
@@ -264,8 +264,10 @@ report is an error. Send ids and values, and find the object on the server with
 
 A page is a site of its own, drawn over the game. It reaches only its resource's files and the
 sites its manifest names in [`ui_sites`](ref:manifest/ui_sites): none by default. List only the
-`https://` hosts the page needs. Its only way to the server is `Nui.call`, answered by your
-`Nui.OnCallback`. See [Pages](pages.md).
+`https://` hosts the page needs. Each player is asked, once for your server, whether your pages
+may reach those sites, and only their own click answers: a site they did not allow stays out of
+reach. Its only way to the server is `Nui.call`, answered by your `Nui.OnCallback`. See
+[Pages](pages.md).
 
 ## HTTP from the server only
 

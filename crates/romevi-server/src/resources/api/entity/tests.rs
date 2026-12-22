@@ -233,6 +233,53 @@ fn vehicles_are_created_read_changed_and_deleted_as_objects() {
     assert_eq!(world.printed(), [format!("crossed {}", car.get())]);
 }
 
+/// `SetRotation` stores pitch, roll and heading, each brought into -180 to 180; `SetHeading`
+/// keeps the pitch and roll; the simulator is told to take up the rotation alone.
+#[test]
+fn entities_are_turned_whole_and_the_heading_alone_keeps_the_rest() {
+    let mut world = World::new();
+    world.start(&[(
+        "turner",
+        &script(
+            r#"
+        local crate = Object.Create('prop_box', Vector3(10.0, 20.0, 1.0))
+        assert(crate:SetRotation(Vector3(90.0, 0.0, 30.0)))
+        local turned = crate:GetRotation()
+        assert(near(turned.x, 90) and near(turned.y, 0) and near(turned.z, 30))
+        assert(near(crate:GetHeading(), turned.z))
+        assert(crate:SetHeading(45) and near(crate:GetRotation().x, 90) and near(crate:GetRotation().z, 45))
+        assert(crate:SetRotation({ x = 270.0, y = -190.0, z = 180.0 }))
+        local wrapped = crate:GetRotation()
+        assert(near(wrapped.x, -90) and near(wrapped.y, 170) and near(wrapped.z, -180))
+        fails('must be finite numbers of degrees', crate.SetRotation, crate, Vector3(0 / 0, 0, 0))
+        fails('must be finite numbers of degrees', crate.SetRotation, crate, Vector3(0, math.huge, 0))
+        fails('must be a Vector3', crate.SetRotation, crate, 90)
+        assert(crate:SetRotation(Vector3(90.0, 0.0, 0.0)))
+        local gone = Object.Create('prop_box', Vector3(0.0, 0.0, 1.0))
+        gone:Delete()
+        local ok, why = gone:SetRotation(Vector3(1, 2, 3))
+        assert(ok == false and why == 'gone' and gone:GetRotation() == nil)
+        print(crate.Id)
+        "#,
+        ),
+    )]);
+    let printed = world.printed();
+    let id = romevi_session::entity::EntityId::new(printed[0].parse().unwrap()).unwrap();
+    let (generation, take, view) = world
+        .server
+        .shared
+        .with_entity(id, |entity| {
+            (entity.generation, entity.take, entity.packed())
+        })
+        .unwrap();
+    assert!(generation > 1, "each change is a new generation");
+    // No game has simulated it yet: the first to do so takes all of it up, rotation included.
+    assert_eq!(take, romevi_session::entity::Take::ALL);
+    // Its view carries the rotation, so a game that comes later lays it flat too.
+    let rotation = view.body.unpack().unwrap().rotation;
+    assert!((rotation[0] - 90.0).abs() < 0.01 && rotation[1].abs() < 0.01);
+}
+
 #[test]
 fn peds_keep_health_weapons_groups_seats_and_orders() {
     let mut world = World::new();

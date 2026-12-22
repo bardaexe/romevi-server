@@ -130,6 +130,8 @@ pub(crate) struct Hub {
     /// Reaching the server: the home network's port, the router's forward and the address
     /// outside.
     pub(crate) reach: crate::app::reach::Reachability,
+    /// The relays the owner hosts (`sv_relay`): each one's link, and where players connect.
+    pub(crate) owner_relays: crate::app::owner_relay::Relays,
 }
 
 /// The wall clock in whole Unix seconds; 0 before 1970.

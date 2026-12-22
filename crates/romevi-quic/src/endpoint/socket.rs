@@ -5,14 +5,18 @@
 
 use std::{
     io,
+    net::{IpAddr, SocketAddr},
     time::{Duration, Instant},
 };
 
+use bytes::BytesMut;
 use quinn_proto::{DatagramEvent, EcnCodepoint, Transmit};
 
+use crate::config::Direct;
 use crate::link::{Packet, Received};
 use crate::stun;
 
+use super::address;
 use super::state::{Blocked, State};
 use super::{BESIDE_KEPT, BESIDE_LARGEST, BLOCKED_RETRY, LINK, RECEIVE_BATCH, RECEIVE_PASSES};
 
@@ -74,10 +78,17 @@ impl State {
         }
     }
 
-    pub(super) fn send_transmit(&mut self, transmit: &Transmit) -> bool {
+    /// Sends what QUIC made; `verified` when it belongs to a connection whose handshake
+    /// finished (a relay's limits trust those). False when the socket is full.
+    #[cfg_attr(not(feature = "server"), allow(unused_variables))]
+    pub(super) fn send_transmit(&mut self, transmit: &Transmit, verified: bool) -> bool {
         if self.blocked.is_some() {
             // The socket is full; this packet is lost and QUIC recovers it.
             return false;
+        }
+        #[cfg(feature = "server")]
+        if self.tunnel_out(transmit, verified) {
+            return true;
         }
         let data = std::mem::take(&mut self.transmit);
         let packet = Packet {
@@ -160,19 +171,67 @@ impl State {
         self.received = received;
     }
 
+    /// One datagram in, in this order: a relay's frame is opened; another datagram beside QUIC
+    /// is kept for reading; a QUIC datagram from an address routed through a relay is dropped
+    /// (it never arrives directly, so nobody can cut a player off by spoofing it); a source
+    /// [`Direct`] keeps out is dropped; the rest is QUIC's.
     pub(super) fn datagram(&mut self, now: Instant, datagram: Received) {
+        #[cfg(feature = "server")]
+        let Some(datagram) = self.tunnel_in(now, datagram) else {
+            return;
+        };
+        let direct = self.admits_direct(&datagram.source);
         if stun::is_beside_quic(&datagram.data) {
-            self.beside(datagram);
+            if direct {
+                self.beside(datagram);
+            } else {
+                self.strangers_dropped += 1;
+            }
             return;
         }
+        #[cfg(feature = "server")]
+        if self.routed(&datagram.source, now) {
+            self.tunnels.counts.routed_dropped += 1;
+            return;
+        }
+        if !direct {
+            self.strangers_dropped += 1;
+            return;
+        }
+        let ecn = datagram.ecn;
+        self.quic(
+            now,
+            datagram.source,
+            datagram.destination,
+            ecn,
+            datagram.data,
+        );
+    }
+
+    /// Whether `source` may reach this endpoint directly ([`Direct`]).
+    fn admits_direct(&self, source: &SocketAddr) -> bool {
+        self.config.limits.direct == Direct::All
+            || address::is_local(source.ip())
+            || self.direct_peers.contains(source)
+    }
+
+    /// A QUIC datagram from `source` (a player's own address, also one a relay vouched for).
+    pub(super) fn quic(
+        &mut self,
+        now: Instant,
+        source: SocketAddr,
+        destination: Option<IpAddr>,
+        ecn: Option<u8>,
+        data: BytesMut,
+    ) {
         let mut buffer = std::mem::take(&mut self.transmit);
         buffer.clear();
         let event = self.endpoint.handle(
             now,
-            datagram.source,
-            datagram.destination,
-            datagram.ecn.and_then(EcnCodepoint::from_bits),
-            datagram.data,
+            source,
+            destination,
+            ecn.and_then(EcnCodepoint::from_bits),
+            data,
             &mut buffer,
         );
         self.transmit = buffer;
@@ -185,7 +244,7 @@ impl State {
             }
             Some(DatagramEvent::NewConnection(incoming)) => self.incoming(now, incoming),
             Some(DatagramEvent::Response(transmit)) => {
-                self.send_transmit(&transmit);
+                self.send_transmit(&transmit, false);
             }
             None => {}
         }

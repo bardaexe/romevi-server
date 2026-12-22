@@ -176,6 +176,13 @@ entity V". After the driver leaves, their game keeps it until they are far away 
 the nearest player's game takes it, or nobody and it rests. Every hand-over raises the
 generation.
 
+A resource's change (a door, the heading or rotation, the engine, health, a velocity, a place)
+raises the generation too, and the view names what the simulating game takes up at it (protocol
+43, `romevi_session::entity::Take`): the whole body at a hand-over, otherwise only the parts
+resources changed since that game last reported. The game writes those parts and drives on, so
+a change at speed never sets the car back; reports of the older generation are dropped, so no
+game sees the change undone. A door it opens or shuts is reported as told while it swings.
+
 **Collisions between two players' vehicles are accepted as each driver's game simulates
 them**: each game works out its own car against the copy of the other. At high ping the two
 screens can disagree about a crash. There is no host option for this; a resource that wants
@@ -259,7 +266,18 @@ A resource creates a ped or an object on the server; it gets an id; the server a
 nearest player's game to simulate it (an object without physics needs nobody) and relays its
 state. Its health is the server's. Doors and gates are a state the server holds and sends to
 games in range. A pickup goes to the first player whose game reports taking it, and the
-server removes it for all. Map props (lamp posts, fences) are not shared.
+server removes it for all. Map props (lamp posts, fences) are not shared as entities.
+
+Objects of the map that players break or loot (a display case, a till) are shared as a state
+only: a game reports an object near its player that turned broken or looted, named by its model
+and its place; the server holds it per routing bucket (until `map_object_reset_seconds`, a
+resource's reset or a restart), tells the games within 150 m and every game that comes that
+near later, and each game gives its own copy the state with the game's natives. The order
+carries the state only, never a place: what moved stays where each game's physics left it. The
+game that reported is answered with what the server then holds; until that answer comes (at
+most 10 s), an order that lacks what its player just did was decided before the report, and it
+may add to the object but never puts it back under the player's eyes. Resources set,
+read and reset that state and hear each change (`World.OnMapObjectChanged`).
 
 ### 3.9 Clock and weather
 

@@ -4,8 +4,8 @@
 use std::time::{Duration, Instant};
 
 use romevi_session::entity::{
-    Body, Detail, ENTITY_BASE, EntityId, Kind, ObjectDetail, PackedBody, Report, Role, object_flag,
-    ped,
+    Body, Detail, ENTITY_BASE, EntityId, Kind, ObjectDetail, PackedBody, Report, Role, Take,
+    object_flag, ped, take,
 };
 use romevi_session::{DRIVER, PlayerId};
 
@@ -356,7 +356,9 @@ fn the_grid_finds_what_is_near_and_follows_moves() {
     assert!(found(&registry, 2000.0).is_empty());
     // A resource's change is a new generation.
     registry
-        .change(near, |body| body.position = [3000.0, 0.0, 0.0])
+        .change(near, Take::parts(take::POSITION), |body| {
+            body.position = [3000.0, 0.0, 0.0];
+        })
         .unwrap();
     assert_eq!(registry.get(near).unwrap().generation, 2);
     assert_eq!(found(&registry, 3000.0), [near]);

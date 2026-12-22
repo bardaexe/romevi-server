@@ -253,6 +253,11 @@ pub mod state;
 /// game places the voice there instead of on the speaker's stand-in. The players' looks, their
 /// weapon attachments and sits, the carries and the vehicles' looks are sent to a game only for
 /// what it shows, when it comes into its view.
+/// Protocol 31: a shared entity's entry carries what its simulating game takes up at a new
+/// generation ([`entity::Take`]): the whole body when it is handed over, otherwise only the parts
+/// a resource changed, so a resource's change no longer sets a moving vehicle back.
+/// Protocol 32: the map's broken and looted objects ([`map_object`]: the packet `map.object`,
+/// the order `mapObjects`).
 /// Protocol 46: a vehicle's broken doors, tyres and windows in its detail
 /// ([`condition::VehicleCondition`], after the plate); `vehicle.condition`.
 /// Only a game and a server that are both 46 talk.
@@ -265,6 +270,7 @@ pub mod features;
 pub mod files;
 pub use files::Files;
 pub mod look;
+pub mod map_object;
 pub mod native_args;
 pub use look::Look;
 pub mod vehicle_look;

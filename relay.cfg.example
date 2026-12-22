@@ -1,0 +1,49 @@
+# ROME VI relay configuration. Every setting is a line here: change one and restart the relay.
+# Lines starting with # are comments. The guide, with every limit and when to change it:
+# https://docs.romevi.net/owners/relay
+
+# --- Ports ------------------------------------------------------------------------------
+
+# Where players connect. Open this UDP port in the machine's firewall (and the provider's).
+endpoint_add_udp "0.0.0.0:46060"
+
+# Where the game server connects out to the relay. Open this UDP port too.
+relay_link "0.0.0.0:46070"
+
+# The address players are sent to, when it is not this machine's own (a front address your
+# provider protects, say). Left out: this machine's address and the port above.
+# relay_public "play.example.com:46060"
+
+# --- The secret -------------------------------------------------------------------------
+
+# Shared with the game server's `set sv_relay_secret`. `romevi-relay init` fills it in;
+# `romevi-relay secret` prints a new one. Keep it to yourself.
+relay_secret ""
+
+# --- Limits -----------------------------------------------------------------------------
+
+# New players' connections a second, from all addresses together.
+# relay_new_flows_per_second 100
+
+# New connections a second from one address (an IPv6 /64), with a burst of twice that.
+# relay_new_flows_per_ip 8
+
+# Connections at once from one address. A join takes up to three.
+# relay_flows_per_ip 32
+
+# Connections at once in all.
+# relay_max_flows 8192
+
+# Packets a second from a connection whose handshake has not finished.
+# relay_unverified_packets_per_second 30
+
+# Packets a second from a player who is in.
+# relay_packets_per_second 2000
+
+# Megabits a second to the game server, all players together; 0 for no cap.
+# relay_to_server_mbit 0
+
+# --- Log --------------------------------------------------------------------------------
+
+# How much the log shows: error, warn, info or debug.
+# verbosity info

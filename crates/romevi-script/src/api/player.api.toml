@@ -507,8 +507,8 @@ description = """
 `name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,
 `emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,
 `police`, `robberies`, `money_hud`, `health_hud`, `stamina`, `rentals`, `trunk_loot`,
-`personal_vehicles`, `combat_roll`, the unlocks such as `unlock_vehicle_liveries`, the prompts such
-as `trunk_prompt`) or a place type
+`body_loot`, `weapon_drops`, `personal_vehicles`, `combat_roll`, the unlocks such as
+`unlock_vehicle_liveries`, the prompts such as `trunk_prompt`) or a place type
 (`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.cfg and over their
 bucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this resource's rule back.
 Their game is told at once.

@@ -134,6 +134,7 @@ fn to_server_name(packet: &ToServer) -> &'static str {
         ToServer::MoneyMoved { .. } => "money_moved",
         ToServer::PhotoPart(_) => "photo_part",
         ToServer::PhotoFailed(_) => "photo_failed",
+        ToServer::MapObject(_) => "map_object",
     }
 }
 
@@ -385,6 +386,11 @@ fn car(x: f32) -> PackedEntity {
         body: body([x, 2.0, 3.0], 90.0),
         simulator: 4,
         generation: 2,
+        // A resource turned it and opened its boot: what its simulator takes up (protocol 31).
+        take: romevi_session::entity::Take {
+            parts: romevi_session::entity::take::HEADING,
+            doors: 1 << 5,
+        },
         seats: vec![(DRIVER, 4), (0, 7)],
         detail: Detail::None,
     }
@@ -397,6 +403,7 @@ fn ped() -> PackedEntity {
         body: body([5.0, 6.0, 7.0], -45.0),
         simulator: 7,
         generation: 1,
+        take: romevi_session::entity::Take::NONE,
         seats: vec![],
         detail: Detail::Ped(PedDetail {
             weapon: 0x1B06_D571,
@@ -425,6 +432,7 @@ fn door() -> PackedEntity {
         body: body([8.0, 9.0, 10.0], 0.0),
         simulator: 0,
         generation: 1,
+        take: romevi_session::entity::Take::NONE,
         seats: vec![],
         detail: Detail::Object(ObjectDetail {
             role: Role::Door,
@@ -442,6 +450,7 @@ fn street_car() -> PackedEntity {
         body: body([-50.0, 60.0, 1.0], 180.0),
         simulator: 7,
         generation: 4,
+        take: romevi_session::entity::Take::NONE,
         seats: vec![],
         // Its radio: a station's hash (protocol 20); an emergency vehicle (protocol 27); its engine
         // locked, its dirt and its plate (protocol 29).

@@ -21,6 +21,7 @@ Settings {
     ),
     blocked_names: [],
     license_key: None,
+    relay_secret: None,
     development: false,
     permissions: Permissions {
         aces: {
@@ -117,6 +118,10 @@ Settings {
         (
             "vehicle_abandon_seconds",
             "600",
+        ),
+        (
+            "map_object_reset_seconds",
+            "1800",
         ),
         (
             "routing_bucket_idle_seconds",
@@ -224,6 +229,14 @@ Settings {
         ),
         (
             "trunk_loot",
+            "on",
+        ),
+        (
+            "body_loot",
+            "on",
+        ),
+        (
+            "weapon_drops",
             "on",
         ),
         (

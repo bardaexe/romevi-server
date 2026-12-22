@@ -95,8 +95,8 @@ end
 
 local REASONS = {
     gone = true, dead = true, ['not-spawned'] = true, taken = true, locked = true,
-    ['too-far'] = true, bucket = true, ['not-yours'] = true, refused = true,
-    ['engine-locked'] = true, destroyed = true,
+    ['too-far'] = true, bucket = true, ['not-yours'] = true, refused = true, destroyed = true,
+    ['engine-locked'] = true,
 }
 local MISTAKES = {
     state = 'not a valid value: a number that is not finite, a place off the map or a name that is not one',
@@ -276,6 +276,32 @@ Entity:Method('SetHeading', function(self, heading)
     local state = alive(self)
     if not state then return false, 'gone' end
     return answer('entity:SetHeading', E('entity:SetHeading').setHeading(state.id, heading))
+end)
+
+Entity:Method('GetRotation', function(self)
+    local state = alive(self)
+    if not state then return nil end
+    local pitch, roll, heading = E('entity:GetRotation').rotation(state.id)
+    if pitch == nil then return nil end
+    return api.Vector(3, pitch, roll, heading)
+end)
+
+-- Degrees brought into -180 to 180, as the game keeps an angle.
+local HALF_TURN, FULL_TURN = 180, 360
+local function wrapped(degrees) return (degrees + HALF_TURN) % FULL_TURN - HALF_TURN end
+
+Entity:Method('SetRotation', function(self, rotation)
+    local where = 'entity:SetRotation'
+    local v = api.AsVector(3, where, 1, rotation, 'rotation')
+    for _, part in ipairs({ v.x, v.y, v.z }) do
+        if part ~= part or part == math.huge or part == -math.huge then
+            api.Fail('%s: argument 1 (rotation) must be finite numbers of degrees, not %s', where,
+                tostring(part))
+        end
+    end
+    local state = alive(self)
+    if not state then return false, 'gone' end
+    return answer(where, E(where).setRotation(state.id, wrapped(v.x), wrapped(v.y), wrapped(v.z)))
 end)
 
 Entity:Method('GetVelocity', function(self)

@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "30",
+  "protocol": "32",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -22,19 +22,19 @@
     "shape": "A plain table with named fields: ref:shape/CommandOptions"
   },
   "counts": {
-    "aces": 37,
+    "aces": 38,
     "classes": 63,
-    "commands": 40,
-    "convars": 130,
+    "commands": 41,
+    "convars": 133,
     "globals": 2,
     "manifest": 12,
-    "members": 709,
+    "members": 718,
     "natives": 6829,
     "page": 4,
     "principals": 7,
-    "reasons": 22,
-    "settings": 168,
-    "shapes": 64
+    "reasons": 23,
+    "settings": 174,
+    "shapes": 68
   },
   "classes": [
     {
@@ -4423,7 +4423,7 @@
             "server"
           ],
           "summary": "Turns it.",
-          "description": "",
+          "description": "Only the heading changes: its pitch and roll stay, and a moving vehicle keeps moving.",
           "params": [
             {
               "name": "heading",
@@ -4453,6 +4453,74 @@
             {
               "title": "Turn a new vehicle to face 180 degrees",
               "lua": "Command.Register('turncar', function(player)\n    if not player then return end\n    local vehicle = Vehicle.Create('airbus', player:GetPosition())\n    vehicle:SetHeading(180.0)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/entity.api.toml"
+        },
+        {
+          "id": "ref:method/Entity:GetRotation",
+          "name": "GetRotation",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its rotation, in degrees: pitch, roll and heading.",
+          "description": "`x` is the pitch, `y` the roll and `z` the heading (the same as `GetHeading()`), each from -180 to\n180, as the game's own rotation has them (its order 2). A ped stands upright in every game: its\npitch and roll are what a resource last set, and only its heading shows.",
+          "params": [],
+          "returns": [
+            {
+              "type": "Vector3?",
+              "doc": "Nil when it is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print the pitch, roll and heading of the vehicle the player is in",
+              "lua": "Command.Register('tilt', function(player)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if not vehicle then return 'You are not in a vehicle' end\n    local rotation = vehicle:GetRotation()\n    return ('pitch %.1f, roll %.1f, heading %.1f'):format(rotation.x, rotation.y, rotation.z)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/entity.api.toml"
+        },
+        {
+          "id": "ref:method/Entity:SetRotation",
+          "name": "SetRotation",
+          "sides": [
+            "server"
+          ],
+          "summary": "Turns it in every game: pitch, roll and heading.",
+          "description": "Each part is brought into -180 to 180 (270 becomes -90). The game that moves it takes only its\nrotation and goes on: a moving vehicle is not set back. A ped takes only the heading and stays\nupright. Right after `Object.Create`, the object appears turned this way.",
+          "params": [
+            {
+              "name": "rotation",
+              "type": "Vector3|table",
+              "optional": false,
+              "variadic": false,
+              "doc": "Degrees: `x` the pitch, `y` the roll, `z` the heading; a `Vector3` or a table with `x`, `y` and `z`."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Lay a new barrier on its side in front of the player",
+              "lua": "Command.Register('barrier', function(player)\n    if not player then return end\n    local at = player:GetPosition() + Vector3(0.0, 2.0, 0.0)\n    local barrier = Object.Create('prop_am_barrier_rope_01c', at)\n    barrier:SetRotation(Vector3(90.0, 0.0, 0.0))\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/entity.api.toml"
@@ -16686,7 +16754,7 @@
             "server"
           ],
           "summary": "Turns one game system or place type on or off in this player's game only.",
-          "description": "`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,\n`emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,\n`police`, `robberies`, `money_hud`, `health_hud`, `stamina`, `rentals`, `trunk_loot`,\n`personal_vehicles`, `combat_roll`, the unlocks such as `unlock_vehicle_liveries`, the prompts such\nas `trunk_prompt`) or a place type\n(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.cfg and over their\nbucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this resource's rule back.\nTheir game is told at once.\n\nA name that is neither is a mistake in the script: the call raises an error that names the\nclosest one. A system the game cannot turn on yet (`robberies`, the place types whose places\nare not open yet) takes the value and changes nothing in the game until it can.\n\nThe rule is this resource's: when another resource sets the same name for this player, the later\ncall wins, and when one takes its rule back or stops, the other's counts again. It keeps while\ntheir game reconnects and goes when they leave or the resource stops.",
+          "description": "`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,\n`emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,\n`police`, `robberies`, `money_hud`, `health_hud`, `stamina`, `rentals`, `trunk_loot`,\n`body_loot`, `weapon_drops`, `personal_vehicles`, `combat_roll`, the unlocks such as\n`unlock_vehicle_liveries`, the prompts such as `trunk_prompt`) or a place type\n(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.cfg and over their\nbucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this resource's rule back.\nTheir game is told at once.\n\nA name that is neither is a mistake in the script: the call raises an error that names the\nclosest one. A system the game cannot turn on yet (`robberies`, the place types whose places\nare not open yet) takes the value and changes nothing in the game until it can.\n\nThe rule is this resource's: when another resource sets the same name for this player, the later\ncall wins, and when one takes its rule back or stops, the other's counts again. It keeps while\ntheir game reconnects and goes when they leave or the resource stops.",
           "params": [
             {
               "name": "name",
@@ -23752,6 +23820,117 @@
           "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
         },
         {
+          "id": "ref:method/Vehicle:IsDoorOpen",
+          "name": "IsDoorOpen",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether the server has one of its doors open.",
+          "description": "A player who opens or shuts a door by hand changes it too: the game that drives the car tells the\nserver. A door the model lacks, or one torn off, reads as the server last had it.",
+          "params": [
+            {
+              "name": "door",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The game's door number, 0 to 5: front left 0, rear left 1, front right 2, rear right 3, the hood 4, the boot 5 (as read on one car)."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when the vehicle is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Tell the player whether the boot of their car is open",
+              "lua": "local BOOT = 5\n\nCommand.Register('boot', function(player)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if not vehicle then return 'You are not in a vehicle' end\n    return vehicle:IsDoorOpen(BOOT) and 'The boot is open' or 'The boot is shut'\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:GetOpenDoors",
+          "name": "GetOpenDoors",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its open doors, by number.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "integer[]",
+              "doc": "The open doors' numbers (0 to 5), rising; empty when none is open or the vehicle is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "List the open doors of the player's car",
+              "lua": "Command.Register('doors', function(player)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if not vehicle then return 'You are not in a vehicle' end\n    local open = vehicle:GetOpenDoors()\n    if #open == 0 then return 'Every door is shut' end\n    return 'Open doors: ' .. table.concat(open, ', ')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:SetDoorOpen",
+          "name": "SetDoorOpen",
+          "sides": [
+            "server"
+          ],
+          "summary": "Opens or shuts one of its doors in every game.",
+          "description": "The game that drives the car opens or shuts only that door and drives on: a car at speed is not\nset back. A door the model lacks, or one torn off, takes the value and shows nothing.",
+          "params": [
+            {
+              "name": "door",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The game's door number, 0 to 5 (see `IsDoorOpen`)."
+            },
+            {
+              "name": "open",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": "True opens it, false shuts it."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "destroyed"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Open the boot of the car the player is in",
+              "lua": "local BOOT = 5\n\nCommand.Register('openboot', function(player)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if not vehicle then return 'You are not in a vehicle' end\n    local ok, why = vehicle:SetDoorOpen(BOOT, true)\n    if not ok then return 'Could not open it: ' .. why end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
           "id": "ref:method/Vehicle:SetParts",
           "name": "SetParts",
           "sides": [
@@ -26031,8 +26210,8 @@
       ],
       "extends": null,
       "global": true,
-      "summary": "Explosions, projectiles and fire.",
-      "description": "The server decides every explosion, rocket, grenade and fire a player's game reports, by the rules\nset here, and computes the damage to players from distance. Explosion types are the game's, 0 to\n1023. The rules a resource set go when it stops.",
+      "summary": "Explosions, projectiles and fire, and the map's broken and looted objects.",
+      "description": "The server decides every explosion, rocket, grenade and fire a player's game reports, by the rules\nset here, and computes the damage to players from distance. Explosion types are the game's, 0 to\n1023. The rules a resource set go when it stops.\n\nAn object of the game's own map (a display case, a till, a crate) that a player breaks or loots is\nbroken or looted for everyone: their game tells the server, which holds it and tells the games near\nit, and a player who comes near later finds it the same. A map object has no id: it is named by\nits model and the place it stands, in one routing bucket (bucket 0 unless the options name\nanother). The server puts held objects back after `map_object_reset_seconds`, and resources read,\nset and put them back here.",
       "call": null,
       "operators": [],
       "properties": [],
@@ -26379,6 +26558,160 @@
             }
           ],
           "defined_in": "crates/romevi-script/src/api/world.api.toml"
+        },
+        {
+          "id": "ref:function/World.GetMapObjects",
+          "name": "GetMapObjects",
+          "sides": [
+            "server"
+          ],
+          "summary": "The map's objects the server holds as broken or looted near a place, nearest first.",
+          "description": "",
+          "params": [
+            {
+              "name": "position",
+              "type": "Vector3|Vector4|table",
+              "optional": false,
+              "variadic": false,
+              "doc": "The centre, on the map."
+            },
+            {
+              "name": "radius",
+              "type": "number",
+              "optional": false,
+              "variadic": false,
+              "doc": "In metres, more than 0 and up to 500."
+            },
+            {
+              "name": "options",
+              "type": "MapObjectOptions",
+              "optional": true,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "MapObject[]",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "List what is broken or looted around the player",
+              "lua": "Command.Register('broken', function(player)\n    if not player then return end\n    for _, object in ipairs(World.GetMapObjects(player:GetPosition(), 50)) do\n        print(object.model, object.position, object.broken, object.looted)\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/world.api.toml"
+        },
+        {
+          "id": "ref:function/World.SetMapObject",
+          "name": "SetMapObject",
+          "sides": [
+            "server"
+          ],
+          "summary": "The server's word on one object of the map: broken, looted, or both false to put it back whole, in every game.",
+          "description": "An object the server holds within 0.12 m of the position with the same model is the same object. A game near it gives its own object of that model at that place the state; a game that comes near later does so on arrival.",
+          "params": [
+            {
+              "name": "model",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The model's name or its 64-bit key (`Hash.Model(name)`)."
+            },
+            {
+              "name": "position",
+              "type": "Vector3|Vector4|table",
+              "optional": false,
+              "variadic": false,
+              "doc": "Where the object stands in the map."
+            },
+            {
+              "name": "state",
+              "type": "MapObjectState",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "options",
+              "type": "MapObjectOptions",
+              "optional": true,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when the model or place is not one."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Put one object back whole",
+              "lua": "Command.Register('mend', function(player)\n    if not player then return end\n    local nearest = World.GetMapObjects(player:GetPosition(), 10)[1]\n    if nearest then\n        World.SetMapObject(nearest.model, nearest.position, { broken = false, looted = false })\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/world.api.toml"
+        },
+        {
+          "id": "ref:function/World.ResetMapObjects",
+          "name": "ResetMapObjects",
+          "sides": [
+            "server"
+          ],
+          "summary": "Puts back whole every held object of the map near a place, or every one of the bucket.",
+          "description": "Give both the position and the radius, or neither: `World.ResetMapObjects()` puts back every held object of bucket 0, `World.ResetMapObjects(nil, nil, { bucket = 2 })` those of bucket 2.",
+          "params": [
+            {
+              "name": "position",
+              "type": "Vector3|Vector4|table",
+              "optional": true,
+              "variadic": false,
+              "doc": "The centre, on the map."
+            },
+            {
+              "name": "radius",
+              "type": "number",
+              "optional": true,
+              "variadic": false,
+              "doc": "In metres, more than 0 and up to 500."
+            },
+            {
+              "name": "options",
+              "type": "MapObjectOptions",
+              "optional": true,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "integer",
+              "doc": "How many were put back."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Put back everything broken within 30 m of the player",
+              "lua": "Command.Register('reopen', function(player)\n    if not player then return end\n    local count = World.ResetMapObjects(player:GetPosition(), 30)\n    print(count .. ' objects put back')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/world.api.toml"
         }
       ],
       "methods": [],
@@ -26473,6 +26806,42 @@
             {
               "title": "Print each fire the server takes",
               "lua": "World.OnFire(function(fire)\n    print('Fire at', fire.position.x, fire.position.y)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/world.api.toml"
+        },
+        {
+          "id": "ref:hook/World.OnMapObjectChanged",
+          "name": "OnMapObjectChanged",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "object",
+              "type": "MapObjectChange",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": true,
+              "variadic": false,
+              "doc": "The player whose game reported it; nil when a resource or the reset timer did it."
+            }
+          ],
+          "asks": false,
+          "summary": "An object of the map broke, was looted or was put back.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Pay a player who loots an object, and reopen the place after ten minutes",
+              "lua": "World.OnMapObjectChanged(function(object, player)\n    if not object.looted or not player then return end\n    player:AddCash(250)\n    Timer.After(10 * 60 * 1000, function()\n        World.ResetMapObjects(object.position, 20, { bucket = object.bucket })\n    end)\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/world.api.toml"
@@ -27243,6 +27612,122 @@
       "since": null,
       "see": [],
       "defined_in": "crates/romevi-script/src/api/interaction.api.toml"
+    },
+    {
+      "id": "ref:shape/MapObject",
+      "name": "MapObject",
+      "summary": "An object of the map the server holds as broken or looted (`World.GetMapObjects`).",
+      "description": "",
+      "fields": [
+        {
+          "name": "model",
+          "type": "integer",
+          "optional": false,
+          "doc": "Its 64-bit model key."
+        },
+        {
+          "name": "position",
+          "type": "Vector3",
+          "optional": false,
+          "doc": "Where it stands in the map."
+        },
+        {
+          "name": "broken",
+          "type": "boolean",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "looted",
+          "type": "boolean",
+          "optional": false,
+          "doc": ""
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/world.api.toml"
+    },
+    {
+      "id": "ref:shape/MapObjectChange",
+      "name": "MapObjectChange",
+      "summary": "What `World.OnMapObjectChanged` hands over: a `MapObject` and its bucket. Both false: it was put back.",
+      "description": "",
+      "fields": [
+        {
+          "name": "model",
+          "type": "integer",
+          "optional": false,
+          "doc": "Its 64-bit model key."
+        },
+        {
+          "name": "position",
+          "type": "Vector3",
+          "optional": false,
+          "doc": "Where it stands in the map."
+        },
+        {
+          "name": "broken",
+          "type": "boolean",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "looted",
+          "type": "boolean",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "bucket",
+          "type": "integer",
+          "optional": false,
+          "doc": "The routing bucket's number."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/world.api.toml"
+    },
+    {
+      "id": "ref:shape/MapObjectOptions",
+      "name": "MapObjectOptions",
+      "summary": "The last argument of `World.GetMapObjects`, `World.SetMapObject` and `World.ResetMapObjects`.",
+      "description": "",
+      "fields": [
+        {
+          "name": "bucket",
+          "type": "Bucket|integer",
+          "optional": true,
+          "doc": "The routing bucket; 0 when left out."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/world.api.toml"
+    },
+    {
+      "id": "ref:shape/MapObjectState",
+      "name": "MapObjectState",
+      "summary": "What `World.SetMapObject` gives an object. A key left out is false.",
+      "description": "",
+      "fields": [
+        {
+          "name": "broken",
+          "type": "boolean",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "looted",
+          "type": "boolean",
+          "optional": true,
+          "doc": ""
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/world.api.toml"
     },
     {
       "id": "ref:shape/MarkerOptions",
@@ -28781,6 +29266,12 @@
       "defined_in": "crates/romevi-script/src/api/class.api.toml"
     },
     {
+      "id": "ref:reason/destroyed",
+      "name": "destroyed",
+      "summary": "The vehicle is a wreck, and stays one.",
+      "defined_in": "crates/romevi-script/src/api/class.api.toml"
+    },
+    {
       "id": "ref:reason/engine-locked",
       "name": "engine-locked",
       "summary": "The vehicle's engine is locked (`vehicle:SetEngineLocked`): it cannot be started.",
@@ -29838,7 +30329,7 @@
         "resource"
       ],
       "group": "Server",
-      "summary": "How players reach the server: the home network, UPnP, and the address outside (punchable or not)",
+      "summary": "How players reach the server: the home network, UPnP, and the address outside (punchable or not) or the relay in front",
       "description": "",
       "usage": "reach",
       "params": [],
@@ -29874,6 +30365,29 @@
       "example": null,
       "see": [],
       "defined_in": "crates/romevi-server/src/console/commands/resources.rs"
+    },
+    {
+      "id": "ref:command/relays",
+      "name": "relays",
+      "aliases": [],
+      "contexts": [
+        "console",
+        "resource"
+      ],
+      "group": "Server",
+      "summary": "The relays in front of the server (sv_relay): each one's link, where players connect, the round trip, its players and what it refused",
+      "description": "",
+      "usage": "relays",
+      "params": [],
+      "options": [],
+      "ace": "command.relays",
+      "status": "active",
+      "default": null,
+      "live": true,
+      "console": null,
+      "example": null,
+      "see": [],
+      "defined_in": "crates/romevi-server/src/console/commands/reach.rs"
     },
     {
       "id": "ref:command/remove_ace",
@@ -30764,6 +31278,28 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/body_loot",
+      "name": "body_loot",
+      "summary": "Searching people who are dead or knocked out, players and the game's own people alike. Off: nobody can, and the game offers no search of them.",
+      "description": "Each game marks everyone who goes down as already searched, so no money and no item comes from them. The mark goes when they are up again, and when the setting is on again. Trunks have their own setting (`trunk_loot`), and `loot_prompt` hides the game's loot prompt everywhere, not only on bodies. Not checked in the game yet.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set body_loot \"off\"",
+      "see": [
+        "ref:setting/weapon_drops",
+        "ref:setting/trunk_loot",
+        "ref:setting/loot_prompt",
+        "ref:method/Player:SetGameSystem"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/body_pose_clips",
       "name": "body_pose_clips",
       "summary": "Skipped with a note: the clips each player's body plays always go with its pose.",
@@ -31435,6 +31971,30 @@
       "status": "ignored",
       "example": "set map_idle_entry \"off\"",
       "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/map_object_reset_seconds",
+      "name": "map_object_reset_seconds",
+      "summary": "How long an object of the map that a player broke or looted (a display case, a till) stays so before the server puts it back whole in every game; 0: until a resource puts it back.",
+      "description": "",
+      "type": "whole",
+      "takes": "a whole number from 0 to 604800 seconds",
+      "range": {
+        "min": 0.0,
+        "max": 604800.0,
+        "unit": "seconds"
+      },
+      "default": "1800",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set map_object_reset_seconds \"1800\"",
+      "see": [
+        "ref:function/World.ResetMapObjects",
+        "ref:hook/World.OnMapObjectChanged"
+      ],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
@@ -32243,7 +32803,7 @@
       "id": "ref:setting/radio_station_url",
       "name": "radio_station_url",
       "summary": "The server's own radio station: the `https://` address of a stream on the web. Cars a resource tunes to it play it instead of the game's radio, for everyone in them and around them. Unset, or not an `https://` address on a host name: no station on the air.",
-      "description": "Each player's game fetches the stream itself, so it must be reachable from the internet, at most 512 characters. A change reaches every game within a few seconds.",
+      "description": "Each player's game fetches the stream itself, so it must be reachable from the internet, at most 512 characters. A change reaches every game within a few seconds. Each player is asked once, for this server, whether the stream's site may be played; until they allow it, the station is silent for them.",
       "type": "text",
       "takes": "text",
       "range": null,
@@ -32890,6 +33450,64 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/sv_relay",
+      "name": "sv_relay",
+      "summary": "The relays you host in front of the server: up to four link addresses (`host:port`, each relay's `relay_link`), separated by spaces. The server connects out to each from its own UDP port, so your router needs no open port and the server list shows a relay's address instead of yours.",
+      "description": "Unset by default: no relay. Needs `sv_relay_secret`. The server keeps a link to every relay\nnamed and lets players in through any of them; the server list shows the first one that is up,\nin this order, and moves to the next when it goes down. With a relay on another machine,\n`endpoint_add_udp` must not be `127.0.0.1` (use `\"0.0.0.0:46060\"`). A development server takes a\nrelay on this PC only. Read at start; `relays` on the console shows each one.",
+      "type": "text",
+      "takes": "up to four `host:port` addresses, separated by spaces",
+      "range": null,
+      "default": null,
+      "live": false,
+      "console": null,
+      "convar": false,
+      "status": "active",
+      "example": "set sv_relay \"203.0.113.5:46070\"",
+      "see": [
+        "ref:setting/sv_relay_secret",
+        "ref:setting/sv_relay_direct"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/sv_relay_direct",
+      "name": "sv_relay_direct",
+      "summary": "Behind relays, whether players from the internet may still connect to the server's own port too.",
+      "description": "Off by default: behind relays, only this PC and your home network connect directly; anything\nelse that reaches the server's port is dropped without an answer, so the address stays hidden.\nWith it on, the server also does what it does without a relay (the address outside, hole\npunching, UPnP when `sv_upnp` is on). Read at start.",
+      "type": "text",
+      "takes": "`on` or `off`",
+      "range": null,
+      "default": "off",
+      "live": false,
+      "console": null,
+      "convar": false,
+      "status": "active",
+      "example": "set sv_relay_direct \"on\"",
+      "see": [
+        "ref:setting/sv_relay"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/sv_relay_secret",
+      "name": "sv_relay_secret",
+      "summary": "The secret the server and its relays share: what `romevi-relay init` printed, the same as relay.cfg's `relay_secret`.",
+      "description": "Only the form `romevi-relay` makes is taken (`romevi_rs_` and 43 characters), so a weak secret\ncannot be set. It is never shown in the log, on the console or to resources. Read at start.",
+      "type": "text",
+      "takes": "`romevi_rs_...`; empty for none",
+      "range": null,
+      "default": null,
+      "live": false,
+      "console": null,
+      "convar": false,
+      "status": "active",
+      "example": "set sv_relay_secret \"romevi_rs_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"",
+      "see": [
+        "ref:setting/sv_relay"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/sv_stun",
       "name": "sv_stun",
       "summary": "The STUN servers that tell the server its address outside its router, so players can get in through a router that forwards no port.",
@@ -33532,6 +34150,26 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/weapon_drops",
+      "name": "weapon_drops",
+      "summary": "People who die or are knocked out leave their weapons on the ground. Off: nothing falls, neither the weapon in their hand nor a holstered one.",
+      "description": "It holds for players and for every person in the game. A weapon is not shot out of a living person's hand either. A weapon already on the ground when it is turned off stays until the game clears it away. What your resources give, place or drop on purpose is not touched. Not checked in the game yet.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set weapon_drops \"off\"",
+      "see": [
+        "ref:setting/body_loot",
+        "ref:method/Player:SetGameSystem"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/weapon_wheel",
       "name": "weapon_wheel",
       "summary": "The weapon wheel in every player's game. Off: the key that opens it does nothing; the weapon in hand stays.",
@@ -33746,6 +34384,14 @@
       "setting": "ref:setting/bars"
     },
     {
+      "id": "ref:convar/body_loot",
+      "name": "body_loot",
+      "summary": "Searching people who are dead or knocked out, players and the game's own people alike. Off: nobody can, and the game offers no search of them.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/body_loot"
+    },
+    {
       "id": "ref:convar/car_washes",
       "name": "car_washes",
       "summary": "Car washes in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
@@ -33952,6 +34598,14 @@
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/loot_prompt"
+    },
+    {
+      "id": "ref:convar/map_object_reset_seconds",
+      "name": "map_object_reset_seconds",
+      "summary": "How long an object of the map that a player broke or looted (a display case, a till) stays so before the server puts it back whole in every game; 0: until a resource puts it back.",
+      "type": "whole",
+      "default": "1800",
+      "setting": "ref:setting/map_object_reset_seconds"
     },
     {
       "id": "ref:convar/map_revealed",
@@ -34658,6 +35312,14 @@
       "setting": "ref:setting/wasted_screen"
     },
     {
+      "id": "ref:convar/weapon_drops",
+      "name": "weapon_drops",
+      "summary": "People who die or are knocked out leave their weapons on the ground. Off: nothing falls, neither the weapon in their hand nor a holstered one.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/weapon_drops"
+    },
+    {
       "id": "ref:convar/weapon_wheel",
       "name": "weapon_wheel",
       "summary": "The weapon wheel in every player's game. Off: the key that opens it does nothing; the weapon in hand stays.",
@@ -34843,7 +35505,7 @@
       ],
       "status": "read",
       "summary": "The sites on the web the pages (`ui_page`, `dui_pages`) may reach; none by default.",
-      "description": "Each entry is `https://` and a host name, with a port if not 443; `https://*.example.com` is\nexample.com and every name under it. No path, no `http://`, no address in digits, nothing on the\nplayer's own network. A request anywhere else fails as if the site were down.",
+      "description": "Each entry is `https://` and a host name, with a port if not 443; `https://*.example.com` is\nexample.com and every name under it. No path, no `http://`, no address in digits, nothing on the\nplayer's own network. A request anywhere else fails as if the site were down.\n\nEach player decides: their game asks them once whether this server's pages may reach the sites\nlisted, and a site they have not allowed (or refused) fails as if it were down. They can take a\nyes back in the launcher.",
       "takes": "list",
       "example": "ui_sites { 'https://example.com' }",
       "see": [],
@@ -35011,6 +35673,13 @@
       "summary": "Run the console command `refresh` from a resource's `Command.Run`.",
       "allowed_by_default": [],
       "command": "ref:command/refresh"
+    },
+    {
+      "id": "ref:ace/command.relays",
+      "object": "command.relays",
+      "summary": "Run the console command `relays` from a resource's `Command.Run`.",
+      "allowed_by_default": [],
+      "command": "ref:command/relays"
     },
     {
       "id": "ref:ace/command.remove_ace",
