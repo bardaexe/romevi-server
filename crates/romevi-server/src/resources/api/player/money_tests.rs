@@ -601,6 +601,7 @@ fn with_money_off_nothing_is_read_changed_or_heard_and_the_balances_stay() {
         account: "acc1".into(),
         change: Change::Add(Purse::Cash, 40),
         cause: Cause::Gain,
+        event: None,
     });
     turn(&mut host);
     assert!(seen(&mut host).is_empty());
