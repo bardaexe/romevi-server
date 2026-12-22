@@ -528,7 +528,6 @@ src/entities/pools.rs: 0x08
 src/entities/pools.rs: 0x84
 src/entities/pools.rs: const VEHICLE: u8 = 2
 src/entities/pools.rs: const PED: u8 = 3
-src/entities/pools.rs: const OBJECT: u8 = 4
 src/entities/pools.rs: const KIND: u64 = 0x30
 src/entities/pools.rs: const POSE: u64 = 0x30
 src/entities/pools.rs: const HANDLE: u64 = 0x9C
@@ -5510,7 +5509,6 @@ src/ui/pause/probe/notes.rs: const NEVER: u64 = u64::MAX
 src/ui/pause/probe/notes.rs: const RAW_WORDS: usize = 9
 src/ui/pause/probe/notes.rs: const CALLERS: usize = 6
 src/ui/pause/probe/notes.rs: const MOST_SHOWN: usize = 60
-src/ui/pause/probe/setting.rs: b", "
 src/ui/pause/probe/setting.rs: const ENV: &str = "ROMEVI_PAUSE_PROBE"
 src/ui/pause/probe/setting.rs: const OFF: usize = 0
 src/ui/pause/probe/setting.rs: const RECORD: usize = 1
