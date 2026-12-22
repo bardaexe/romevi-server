@@ -823,6 +823,8 @@ romevi-script-loader: SAFETY: the module is ABI-checked and loaded while `self` 
 romevi-script-loader: SAFETY: the module is still loaded (it is unloaded after this, with the fields), and the handle is not used again.
 romevi-script-loader: SAFETY: the module speaks this ABI; the bridge is the host's own callback, or none.
 romevi-script-loader: SAFETY: the trusted-module boundary. The owner selects a trusted local module (never one a server sent), and its ABI version is checked next, before anything else of it is used.
+romevi-script-loops: blocks 17, unsafe fn 17, unsafe impl 0
+romevi-script-loops: SAFETY: the closure runs protected, on a stack that holds exactly the two arguments; it sets fields of the global library tables and leaves nothing it must free.
 romevi-script-plugin: blocks 13, unsafe fn 8, unsafe impl 0
 romevi-script-plugin: SAFETY: `buffer` has `length - 1` writable bytes of its own.
 romevi-script-plugin: SAFETY: `reply` has `length` writable bytes of its own.
