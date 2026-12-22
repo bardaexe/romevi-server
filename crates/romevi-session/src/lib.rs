@@ -226,8 +226,10 @@ pub mod state;
 /// ([`Held`], again every [`HELD_EVERY`]) before `JOINED`, and refuses with
 /// `ERROR refused <text>`; a kick carries its reason (`ERROR kicked <text>`, and the connection's
 /// close reason `kicked <text>`). Texts travel escaped ([`text`]).
-/// Only a game and a server that are both 27 talk.
-pub const VERSION: &str = "27";
+/// Protocol 31: a resource's page index lists its game movies (`gfx_movies`), and a resource
+/// with game movies and no page has an index of its own.
+/// Only a game and a server that are both 31 talk.
+pub const VERSION: &str = "31";
 pub mod datagram;
 pub mod discovery;
 pub mod features;

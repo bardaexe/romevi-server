@@ -2015,6 +2015,7 @@ Inside an in-game function the globals are these, and nothing else:
 | `Key.IsDown(key)`, `Key.WasPressed(key)`, `Key.WasReleased(key)` | The keyboard and mouse (3.28). |
 | `Nui.Send(data)`, `Nui.SetFocus(focus, cursor?)`, `Nui.OnCallback(name, fn)` | The resource's page in this game (3.26). |
 | `Server.Report(data)`, `Server.OnMessage(fn)` | The way to and from the server (5.3). |
+| `Gfx.Create(file, options?)` | One of the resource's `gfx_movies` drawn over the game by the game's own UI player; driven with `Set`, `Get`, `Call` on paths under its root, never with script in the movie. |
 | `Json`, `Hash`, `Vector2`, `Vector3`, `Vector4` | As on the server. |
 | `Resource.Name` | The resource's name. |
 | `print`, and Lua's own library | `print` writes to the player's debug log. |

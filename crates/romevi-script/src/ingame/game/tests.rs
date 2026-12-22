@@ -27,6 +27,8 @@ fn bundle(name: &str, script: &str) -> CachedResource {
 #[derive(Default)]
 struct FakeGame {
     calls: Mutex<Vec<(String, Vec<serde_json::Value>)>>,
+    /// The game movie calls, as `romevi_session::gfx::calls` numbers them.
+    movies: Mutex<Vec<(u64, Vec<serde_json::Value>)>>,
 }
 
 impl Game for FakeGame {
@@ -49,6 +51,16 @@ impl Game for FakeGame {
             "_GET_RANDOM_POINT_NEAR_COORDS" => vec![json!(true), json!({ "struct": POINT })],
             _ => vec![],
         })
+    }
+
+    fn gfx(
+        &self,
+        _: &str,
+        which: u64,
+        args: Vec<serde_json::Value>,
+    ) -> Result<Vec<serde_json::Value>, String> {
+        let mut movies = self.movies.lock().map_err(|e| e.to_string())?;
+        gfx_tests::answer(&mut movies, which, args)
     }
 }
 
@@ -878,5 +890,7 @@ fn an_outfit_item_above_2_53_reaches_the_game_unchanged_from_an_in_game_function
 
 #[path = "dui_tests.rs"]
 mod dui_tests;
+#[path = "gfx_tests.rs"]
+mod gfx_tests;
 #[path = "struct_tests.rs"]
 mod struct_tests;

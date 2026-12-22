@@ -141,11 +141,13 @@ impl Source<'_> {
 }
 
 /// The page of a resource: `page` and everything `patterns` (its `files`) name.
-/// The pages a resource shows: over the screen (`ui_page`) and in the world (`dui_pages`).
+/// The pages a resource shows: over the screen (`ui_page`) and in the world (`dui_pages`), and
+/// its game movies (`gfx_movies`), which come with the page's files.
 #[derive(Clone, Copy)]
 pub(super) struct Pages<'a> {
     pub page: Option<&'a str>,
     pub dui_pages: &'a [String],
+    pub gfx_movies: &'a [String],
 }
 
 impl Pages<'_> {
@@ -157,11 +159,20 @@ impl Pages<'_> {
         listed: &[String],
         paths: &mut BTreeSet<String>,
     ) -> Result<(), LoadError> {
-        let named = self.page.map(|page| ("ui_page", page)).into_iter().chain(
-            self.dui_pages
-                .iter()
-                .map(|page| ("dui_pages", page.as_str())),
-        );
+        let named = self
+            .page
+            .map(|page| ("ui_page", page))
+            .into_iter()
+            .chain(
+                self.dui_pages
+                    .iter()
+                    .map(|page| ("dui_pages", page.as_str())),
+            )
+            .chain(
+                self.gfx_movies
+                    .iter()
+                    .map(|movie| ("gfx_movies", movie.as_str())),
+            );
         for (key, page) in named {
             if !listed.iter().any(|path| path == page) {
                 return Err(LoadError::NoPage {
@@ -217,8 +228,9 @@ pub(super) fn load_page(
         }
         files.insert(path, bytes);
     }
-    let mut index = nui::UiIndex::build_pages(pages.page, pages.dui_pages, &files)
-        .map_err(|_| LoadError::PageList("two of its files differ only in case".into()))?;
+    let mut index =
+        nui::UiIndex::build_with_movies(pages.page, pages.dui_pages, pages.gfx_movies, &files)
+            .map_err(|_| LoadError::PageList("two of its files differ only in case".into()))?;
     index.sites = sites.to_vec();
     let encoded = index
         .encode()

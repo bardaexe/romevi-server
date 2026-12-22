@@ -438,11 +438,13 @@ fn read_listed(
         }
         files.insert(path.clone(), source.read("files", path)?);
     }
-    let ui = if manifest.ui_page.is_some() || !manifest.dui_pages.is_empty() {
+    let shown = manifest.ui_page.is_some() || !manifest.dui_pages.is_empty();
+    let ui = if shown || !manifest.gfx_movies.is_empty() {
         let scripts: BTreeSet<&String> = manifest.scripts.iter().collect();
         let pages = Pages {
             page: manifest.ui_page.as_deref(),
             dui_pages: &manifest.dui_pages,
+            gfx_movies: &manifest.gfx_movies,
         };
         Some(load_page(
             source,

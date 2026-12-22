@@ -1,0 +1,113 @@
+# Game movies shown from inside an in-game function (ingame/gfx.lua): the Gfx class.
+
+[[class]]
+name = "Gfx"
+kind = "class"
+sides = ["ingame"]
+summary = "One of the resource's game movies, drawn over this player's game by the game's own UI player."
+description = """
+A game movie is a Scaleform file of the resource's `gfx_movies`: shapes, text fields, the game's
+fonts and button icons, and frames, without script. The game draws it with its own UI player,
+in its own frame, so it looks like the game's HUD, stays sharp at any resolution and costs far
+less than a page. The in-game function drives it: `gfx:Set` sets a text or a property,
+`gfx:Call` calls a method of a clip such as `gotoAndStop`, `gfx:Get` reads one back. It cannot
+be clicked.
+
+A movie belongs to the run of the in-game function that made it, and goes when that run ends, or
+when the resource stops. A run shows at most 2 movies at once and a game at most 4, all
+resources together. Each movie takes at most 30 calls a frame.
+"""
+see = ["ref:manifest/gfx_movies"]
+
+[[class.function]]
+name = "Create"
+side = "ingame"
+summary = "Shows one of the resource's `gfx_movies` over the game, at once."
+description = """
+`x` and `y` are the movie's top left corner and `width` and `height` its size, as parts of the
+screen from 0 to 1; with none given it fills the screen. The movie's stage is fitted into that
+rectangle. `order`, 0 to 1000 (0 by default), puts movies with a higher order over those with a
+lower one; all of them draw over the game's picture. Raises outside a
+run, past a limit, for an option it does not know, or for a file that is not one of the
+resource's `gfx_movies`.
+"""
+params = [
+  { name = "file", type = "string", doc = "One of the resource's `gfx_movies`, such as `'hud/speed.gfx'`." },
+  { name = "options", type = "table", optional = true, doc = "`x`, `y`, `width`, `height` (parts of the screen), `order` (integer)." },
+]
+returns = [{ type = "Gfx" }]
+
+[[class.function]]
+name = "Is"
+side = "ingame"
+summary = "Whether a value is a `Gfx`."
+params = [{ name = "value", type = "any", doc = "Anything." }]
+returns = [{ type = "boolean" }]
+
+[[class.property]]
+name = "Id"
+type = "integer"
+summary = "The movie's number in this game."
+
+[[class.property]]
+name = "File"
+type = "string"
+summary = "The movie file it shows."
+
+[[class.property]]
+name = "Shown"
+type = "boolean"
+summary = "Whether it is shown (`gfx:Show`)."
+
+[[class.method]]
+name = "Place"
+side = "ingame"
+summary = "Moves or resizes the movie; the options not given stay as they were."
+params = [{ name = "options", type = "table", doc = "`x`, `y`, `width`, `height` (parts of the screen), `order`." }]
+returns = [{ type = "boolean", doc = "True." }]
+
+[[class.method]]
+name = "Show"
+side = "ingame"
+summary = "Shows or hides the movie; a hidden movie keeps what was set in it."
+params = [{ name = "shown", type = "boolean", optional = true, doc = "False hides it; true or none shows it." }]
+returns = [{ type = "boolean", doc = "True." }]
+
+[[class.method]]
+name = "Set"
+side = "ingame"
+summary = "Sets a variable or a property under the movie's root, such as a text field's text."
+description = """
+`path` is names joined by dots, each of letters, digits and `_`: `speed.text` is the text of the
+text field named `speed` on the movie's stage, `needle.rotation` the rotation of the clip named
+`needle`. The value is nil, a boolean, a number or a text of up to 1024 bytes.
+"""
+params = [
+  { name = "path", type = "string", doc = "Where under the movie's root, such as `'speed.text'`." },
+  { name = "value", type = "any", doc = "Nil, a boolean, a number or a text." },
+]
+returns = [{ type = "boolean", doc = "True." }]
+
+[[class.method]]
+name = "Get"
+side = "ingame"
+summary = "Reads a variable or a property under the movie's root."
+params = [{ name = "path", type = "string", doc = "Where under the movie's root, such as `'needle.currentFrame'`." }]
+returns = [{ type = "any", doc = "Nil, a boolean, a number or a text; nil when nothing is there." }]
+
+[[class.method]]
+name = "Call"
+side = "ingame"
+summary = "Calls a method under the movie's root, such as a clip's `gotoAndStop`, and returns what it returns."
+description = "Up to 10 arguments, each nil, a boolean, a number or a text of up to 1024 bytes."
+params = [
+  { name = "path", type = "string", doc = "The method, such as `'needle.gotoAndStop'`." },
+  { name = "...", type = "any", doc = "Its arguments." },
+]
+returns = [{ type = "any", doc = "What it returned, or nil." }]
+
+[[class.method]]
+name = "Delete"
+side = "ingame"
+summary = "Removes the movie from the screen."
+returns = [{ type = "boolean", doc = "False when it was already gone." }]

@@ -1,6 +1,6 @@
 romevi-abi: blocks 0, unsafe fn 10, unsafe impl 0
 romevi-api: blocks 0, unsafe fn 0, unsafe impl 0
-romevi-client: blocks 242, unsafe fn 74, unsafe impl 7
+romevi-client: blocks 255, unsafe fn 74, unsafe impl 7
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: D3D12 resources are free-threaded; the shot is only touched under its lock.
@@ -40,6 +40,7 @@ romevi-client: SAFETY: an open list on `device`; what it reads is kept until it 
 romevi-client: SAFETY: an open list; our texture rests readable by pixel shaders (a new one is a copy destination) and holds the footprint; the buffer is kept until the list ran.
 romevi-client: SAFETY: an open list; the back buffer goes back to the render-target state it came in.
 romevi-client: SAFETY: as above, and `pipeline` is one of ours for the target's format.
+romevi-client: SAFETY: as above, held by this thread.
 romevi-client: SAFETY: as above.
 romevi-client: SAFETY: as above.
 romevi-client: SAFETY: as above.
@@ -69,6 +70,7 @@ romevi-client: SAFETY: as above. What it found is logged, and kept for the lock'
 romevi-client: SAFETY: as above; `game` is dropped before this returns.
 romevi-client: SAFETY: as above; `guid` is this game's ped.
 romevi-client: SAFETY: as above; the default handling frees what `WM_INPUT` holds.
+romevi-client: SAFETY: as above; the definition is live.
 romevi-client: SAFETY: as above; the framework's own signs, over the pages.
 romevi-client: SAFETY: as above; the name is NUL-terminated.
 romevi-client: SAFETY: as above; the owner has started.
@@ -97,8 +99,17 @@ romevi-client: SAFETY: from the features' tick, inside the framework's script sc
 romevi-client: SAFETY: from the features' tick, inside the framework's script scope on the game's main thread; `found` is live (this census found it).
 romevi-client: SAFETY: from the features' tick, on the game's main thread, where its scripts run.
 romevi-client: SAFETY: from the frame's census step, inside the framework's script scope on the game's main thread; `found` is live (this census found it).
+romevi-client: SAFETY: held by this thread inside `held`.
+romevi-client: SAFETY: held by this thread inside `held`.
+romevi-client: SAFETY: held by this thread inside `held`.
+romevi-client: SAFETY: held by this thread inside `held`.
+romevi-client: SAFETY: held by this thread inside `held`.
 romevi-client: SAFETY: live COM objects the runtime lends for the call; borrowed, not released.
+romevi-client: SAFETY: no instance of it lives.
 romevi-client: SAFETY: null, and a struct of the wrong size or version: nothing is read past them.
+romevi-client: SAFETY: on the frame's thread (the in-game functions' tick or the frame step, which never overlap); the movie is ours and live.
+romevi-client: SAFETY: on the frame's thread with the world up; the bytes live in the movie made.
+romevi-client: SAFETY: on the frame's thread; the movie is live.
 romevi-client: SAFETY: on the game's main thread, from the frame tick, as `GameWallet` is made.
 romevi-client: SAFETY: on the game's main thread, from the frame tick, as `Game` is.
 romevi-client: SAFETY: on the game's main thread, from the frame tick, as `Game` is.
@@ -114,7 +125,9 @@ romevi-client: SAFETY: on the game's thread, in the features' tick.
 romevi-client: SAFETY: one UTF-16 unit in and one index out; the outline call with no buffer only measures.
 romevi-client: SAFETY: our live texture (never let go) and a description of it.
 romevi-client: SAFETY: our own buffer.
+romevi-client: SAFETY: out of the draw list frames ago.
 romevi-client: SAFETY: out of the list and shut down frames ago.
+romevi-client: SAFETY: out of the list and shut down frames ago; the definition after its instance.
 romevi-client: SAFETY: plain Direct3D 12 on objects of this test, waited on before reading.
 romevi-client: SAFETY: plain GDI calls; `face` is NUL-terminated and outlives the call that reads it.
 romevi-client: SAFETY: plain GDI on objects made here and deleted before returning; the DIB's bits hold `length` bytes (32-bit rows need no padding) and are read only after `GdiFlush`.

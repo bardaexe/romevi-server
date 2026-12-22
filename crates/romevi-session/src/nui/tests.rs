@@ -55,6 +55,31 @@ fn an_index_may_have_pages_for_the_world_with_or_without_one_over_the_screen() {
 }
 
 #[test]
+fn an_index_may_have_game_movies_alone() {
+    let files = files(&[
+        ("hud/speed.gfx", b"GFX"),
+        ("ui/index.html", b"<html></html>"),
+    ]);
+    let movies = vec!["hud/speed.gfx".to_owned()];
+    let index = UiIndex::build_with_movies(None, &[], &movies, &files).unwrap();
+    assert!(!index.has_pages());
+    let bytes = index.encode().unwrap();
+    assert!(
+        String::from_utf8(bytes.clone())
+            .unwrap()
+            .contains("\"gfx_movies\":[\"hud/speed.gfx\"]")
+    );
+    assert_eq!(UiIndex::parse(&bytes).unwrap(), index);
+    let with_page =
+        UiIndex::build_with_movies(Some("ui/index.html"), &[], &movies, &files).unwrap();
+    assert!(with_page.has_pages());
+    // A movie that is not a file, or too many.
+    assert!(UiIndex::build_with_movies(None, &[], &["hud/none.gfx".to_owned()], &files).is_err());
+    let many = vec!["hud/speed.gfx".to_owned(); crate::gfx::limits::MAX_LISTED + 1];
+    assert!(UiIndex::build_with_movies(None, &[], &many, &files).is_err());
+}
+
+#[test]
 fn an_index_out_of_bounds_is_refused() {
     let parse = |json: serde_json::Value| UiIndex::parse(json.to_string().as_bytes());
     let hash = "0".repeat(64);

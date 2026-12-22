@@ -37,6 +37,10 @@ pub struct UiIndex {
     /// The pages that may be drawn into the world (`dui_pages`), each one of `files`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub dui_pages: Vec<String>,
+    /// The game movies an in-game function may show over the game (`gfx_movies`), each one of
+    /// `files` (`crate::gfx` checks their bytes).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub gfx_movies: Vec<String>,
 }
 
 /// The index as the server names it in `UI`: how long it is and its hash.
@@ -59,6 +63,17 @@ impl UiIndex {
         dui_pages: &[String],
         files: &BTreeMap<String, Vec<u8>>,
     ) -> Result<Self, Error> {
+        Self::build_with_movies(page, dui_pages, &[], files)
+    }
+
+    /// [`UiIndex::build_pages`] with game movies too; a page, a page in the world or a movie at
+    /// least.
+    pub fn build_with_movies(
+        page: Option<&str>,
+        dui_pages: &[String],
+        gfx_movies: &[String],
+        files: &BTreeMap<String, Vec<u8>>,
+    ) -> Result<Self, Error> {
         let index = Self {
             page: page.map(str::to_owned),
             files: files
@@ -71,6 +86,7 @@ impl UiIndex {
                 .collect(),
             sites: Vec::new(),
             dui_pages: dui_pages.to_vec(),
+            gfx_movies: gfx_movies.to_vec(),
         };
         index.check()?;
         Ok(index)
@@ -124,14 +140,23 @@ impl UiIndex {
         Ok(())
     }
 
-    /// Whether it has a page over the screen or in the world, each one of its files, and no
-    /// more pages for the world than [`MAX_DUI_PAGES`].
+    /// Whether it has a page over the screen or in the world or a game movie, each one of its
+    /// files, and no more pages for the world than [`MAX_DUI_PAGES`] nor movies than
+    /// [`crate::gfx::limits::MAX_LISTED`].
     fn pages_listed(&self) -> bool {
         let listed = |page: &String| self.file(page).is_some();
-        (self.page.is_some() || !self.dui_pages.is_empty())
+        (self.page.is_some() || !self.dui_pages.is_empty() || !self.gfx_movies.is_empty())
             && self.page.iter().all(listed)
             && self.dui_pages.len() <= MAX_DUI_PAGES
             && self.dui_pages.iter().all(listed)
+            && self.gfx_movies.len() <= crate::gfx::limits::MAX_LISTED
+            && self.gfx_movies.iter().all(listed)
+    }
+
+    /// Whether it shows anything in the page host (a page over the screen or in the world); an
+    /// index of game movies alone does not.
+    pub fn has_pages(&self) -> bool {
+        self.page.is_some() || !self.dui_pages.is_empty()
     }
 
     /// The file a page asks for by path. Web servers on Windows ignore case, and many pages

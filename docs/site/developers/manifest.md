@@ -128,8 +128,9 @@ the server reads every movie and refuses the resource, naming the tag and where 
   ActionScript 3 (its first tag is `FileAttributes` with the ActionScript 3 flag);
 - is over 1 MiB, or the resource's movies are over 2 MiB together.
 
-A resource lists up to 8 movies; they need not be listed in `files` again. Showing them in the
-game, from an in-game function, comes with a later version: for now they are checked only.
+A resource lists up to 8 movies; they need not be listed in `files` again. Players download them
+with the pages' files, and an in-game function shows them with `Gfx.Create`. See
+[Game movies](game-movies.md).
 
 ## Paths and names
 
