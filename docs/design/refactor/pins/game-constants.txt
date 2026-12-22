@@ -436,6 +436,57 @@ src/clock/slow_time.rs: const KEEP: usize = 0x800
 src/clock/slow_time.rs: const APART: Duration = Duration::from_secs(1)
 src/clock/slow_time.rs: const HEAD_LEN: usize = HEAD_OPCODES.len() + 8
 src/clock/slow_time.rs: const PAGE_SIZE: usize = 4096
+src/doors.rs: 0x7C22880
+src/doors.rs: 0x8
+src/doors.rs: 0x80
+src/doors.rs: 0x633F2B0
+src/doors.rs: 0x10
+src/doors.rs: 0x34
+src/doors.rs: const MAP: u64 = 0x7C2_2880
+src/doors.rs: const GROUPS: u64 = 0x8
+src/doors.rs: const SLOTS: u64 = 16
+src/doors.rs: const SLOT_BYTES: u64 = 16
+src/doors.rs: const GROUP_BYTES: u64 = SLOTS + SLOTS * SLOT_BYTES
+src/doors.rs: const EMPTY: u8 = 0x80
+src/doors.rs: const SLOT_RECORD: u64 = 8
+src/doors.rs: const RECORD_VTABLE: u64 = 0x633_F2B0
+src/doors.rs: const RECORD_HASH: u64 = 0x10
+src/doors.rs: const RECORD_FLAGS: u64 = 0x34
+src/doors.rs: const LOCKED: u32 = 1
+src/doors.rs: const MAX_DOOR_GROUPS: u32 = 4096
+src/effects.rs: 0xAB76268
+src/effects.rs: 0xAB76270
+src/effects.rs: 0x108
+src/effects.rs: 0xEC
+src/effects.rs: 0xB2C820
+src/effects.rs: 0x41
+src/effects.rs: 0x57
+src/effects.rs: 0x41
+src/effects.rs: 0x56
+src/effects.rs: 0x41
+src/effects.rs: 0x55
+src/effects.rs: 0x41
+src/effects.rs: 0x54
+src/effects.rs: 0x56
+src/effects.rs: 0x57
+src/effects.rs: 0x55
+src/effects.rs: 0x53
+src/effects.rs: 0x48
+src/effects.rs: 0x83
+src/effects.rs: 0xEC
+src/effects.rs: 0x38
+src/effects.rs: 0x89
+src/effects.rs: 0xD7
+src/effects.rs: 0xC
+src/effects.rs: 0x27728287
+src/effects.rs: 0x27B86BE7
+src/effects.rs: const HEAD: u64 = 0xAB7_6268
+src/effects.rs: const END: u64 = 0xAB7_6270
+src/effects.rs: const NEXT: u64 = 0x108
+src/effects.rs: const GROUP: u64 = 0xEC
+src/effects.rs: const STOP: u64 = 0xB2_C820
+src/effects.rs: const MAX_EFFECTS: usize = 256
+src/effects.rs: const DEATH_GROUP: u32 = 0xC
 src/entities/player.rs: 0xAB56E38
 src/entities/player.rs: const LOCAL_PLAYER: u64 = 0xAB5_6E38
 src/entities/player.rs: const POSE: u64 = 48
@@ -3445,6 +3496,89 @@ src/prompts.rs: const VALUE_KIND_MASK: u32 = 0x1F
 src/prompts.rs: const VALUE_OBJECT: u32 = 0xC
 src/prompts.rs: const VALUE_OBJECT_OFFSET_WORDS: usize = 4
 src/prompts.rs: const SUMMARY_EVERY: Duration = Duration::from_secs(30)
+src/screens.rs: 0x74F76A8
+src/screens.rs: 0x0
+src/screens.rs: 0x4
+src/screens.rs: 0x8
+src/screens.rs: 0x74F7688
+src/screens.rs: 0x4B40
+src/screens.rs: 0x4D9DAB0
+src/screens.rs: 0x61B4FA0
+src/screens.rs: 0xB8
+src/screens.rs: 0x102D8E0
+src/screens.rs: 0x56
+src/screens.rs: 0x57
+src/screens.rs: 0x48
+src/screens.rs: 0x83
+src/screens.rs: 0xEC
+src/screens.rs: 0x28
+src/screens.rs: 0x48
+src/screens.rs: 0x89
+src/screens.rs: 0xCE
+src/screens.rs: 0x48
+src/screens.rs: 0x8D
+src/screens.rs: 0x0D
+src/screens.rs: 0x98
+src/screens.rs: 0x9D
+src/screens.rs: 0x4C
+src/screens.rs: 0x06
+src/screens.rs: 0xE8
+src/screens.rs: 0x4B
+src/screens.rs: 0x72
+src/screens.rs: 0xFD
+src/screens.rs: 0xFE
+src/screens.rs: 0x8B
+src/screens.rs: 0x3D
+src/screens.rs: 0xB1
+src/screens.rs: 0x9D
+src/screens.rs: 0x4C
+src/screens.rs: 0x06
+src/screens.rs: 0x102D950
+src/screens.rs: 0x48
+src/screens.rs: 0x8D
+src/screens.rs: 0x0D
+src/screens.rs: 0x31
+src/screens.rs: 0x9D
+src/screens.rs: 0x4C
+src/screens.rs: 0x06
+src/screens.rs: 0x48
+src/screens.rs: 0x83
+src/screens.rs: 0xC4
+src/screens.rs: 0x28
+src/screens.rs: 0x5F
+src/screens.rs: 0x5E
+src/screens.rs: 0xE9
+src/screens.rs: 0x4E
+src/screens.rs: 0x01
+src/screens.rs: 0xD7
+src/screens.rs: 0x03
+src/screens.rs: 0xAAD3CE0
+src/screens.rs: 0x8
+src/screens.rs: 0x48
+src/screens.rs: 0x5073A10
+src/screens.rs: 0x848
+src/screens.rs: 0x330
+src/screens.rs: const DRAW_LIST: u64 = 0x74F_76A8
+src/screens.rs: const CAPACITY: u64 = 0x0
+src/screens.rs: const COUNT: u64 = 0x4
+src/screens.rs: const ITEMS: u64 = 0x8
+src/screens.rs: const DRAW_LOCK: u64 = 0x74F_7688
+src/screens.rs: const LOCK_ENTER: u64 = 0x4B40
+src/screens.rs: const LOCK_LEAVE: u64 = 0x4D9_DAB0
+src/screens.rs: const MOVIE_VTABLE: u64 = 0x61B_4FA0
+src/screens.rs: const MOVIE_NAME: u64 = 0xB8
+src/screens.rs: const UNREGISTER: u64 = 0x102_D8E0
+src/screens.rs: const UNREGISTER_END_AT: u64 = 0x102_D950
+src/screens.rs: const MAX_MOVIES: u32 = 256
+src/screens.rs: const MAX_NAME: usize = 64
+src/screens.rs: const POINTER: u64 = 8
+src/screens.rs: const SETTINGS_HOLDER: u64 = 0xAAD_3CE0
+src/screens.rs: const SETTINGS_OBJECT: u64 = 0x8
+src/screens.rs: const SETTINGS_SLOT: u64 = 0x48
+src/screens.rs: const SETTINGS_BLOCK_FUNCTION: u64 = 0x507_3A10
+src/screens.rs: const SETTINGS_BLOCK: u64 = 0x848
+src/screens.rs: const MINIMAP_SETTING: u64 = 0x330
+src/screens.rs: const MINIMAP_OFF: u32 = 2
 src/script/frame.rs: 0x29ED097
 src/script/frame.rs: 0x3DEC110
 src/script/frame.rs: const SITE: u64 = 0x29E_D097

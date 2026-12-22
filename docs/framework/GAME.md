@@ -194,6 +194,48 @@ places' step):
   element are KeepMyHUD v1.0.1's (cash 5/1/0/14, bank 7/2/1/13, stamina 63/3/2/11, focus
   60/3/2/9). Every pointer, kind, slot, count and the vtable are checked first, and only the
   game's count or 0 is ever changed. The pause map's cash and bank are not touched.
+- **The game's screens** (`screens.rs`, once a second, with `romevi-game/src/screens.rs`):
+  `game_hud` off takes the movies named `hud` out of the game's UI draw list, `minimap` off those
+  named `minimap`. The list is `{u32 capacity, u32 count, u64 items}` at `+0x74F76A8`; its
+  register (`+0x102D800`, grows it when full), unregister (`+0x102D8E0`) and draw pass
+  (`+0x542F160`) all hold its lock `+0x74F7688` (enter `+0x4B40`, leave `+0x4D9DAB0`, `rcx` the
+  lock). A movie has the vtable `+0x61B4FA0` and its name's `char*` at `+0xB8`. The edit runs
+  under the lock: the movies taken out are kept aside, the gap closed; given back they go to
+  their old places in their old order, as far as the capacity lets (a movie whose object is no
+  longer a movie of that name is dropped: the game freed it). The unregister is never called (it
+  frees the movie). Its bytes, which name the list, the lock and both functions, are checked
+  before anything is read. Each movie name is logged once when first seen (`screens: the game
+  draws "name"`); the dump had 12: `hud` (4), `minimap` (2), `generic_movie` (6). Outside free
+  roam or a session, every movie kept aside is given back.
+- **The death look** (`effects.rs`, every frame, with `romevi-game/src/effects.rs`):
+  `death_filter` off, while the local player is dead (`IS_ENTITY_DEAD` of `PLAYER_PED_ID`) and for
+  5 s after, every running effect of the death look is stopped. The running effects are a list:
+  first node at `+0xAB76268`, end `+0xAB76270`, next at `+0x108`, group u32 at `+0xEC`
+  (`+0x29101F8`), hash the u32 two pointers deep from the node's first field (`+0x28E0047`),
+  walked at most 256 nodes. The stop `+0xB2C820(hash, group)` queues the stop under the effects'
+  own lock. The death look is taken to be every effect of group `0xC` and the hashes `27728287`
+  and `27B86BE7` of group 0: to confirm in the game. At each death the running effects are
+  logged (`systems: death: effects running: hash/group, ...`).
+- **The minimap kept on** (`minimap.rs`, once a second): `minimap_auto_hide` off tells
+  `_SET_SHOW_MINIMAP_OVERRIDE(true)` (handler `+0x44C3CF0` -> `+0x44ED850`, a byte at `+0x488` of
+  the object `+0x178A960` gives) on the change and every second; on again, `false` once. A
+  player whose own minimap setting is 2 (off) is left alone: the setting is the u32 at `+0x330` of
+  the block the vtable slot `+0x48` (`+0x5073A10`, `lea rax,[rcx+0x848]`) of the object at
+  `[+0xAAD3CE0]+8` gives (0 always on, 1 dynamic, 2 off: to confirm in the game). The override is
+  the path that shipped; whether it keeps the minimap on needs checking in the game, and if not,
+  the fallback is writing that setting.
+- **The story's doors** (`doors.rs`, every 2 s, with `romevi-game/src/doors.rs`):
+  `story_door_locks` off walks the door map at `+0x7C22880` (u32 group count, groups at `+8`; a
+  group is 16 control bytes, bit 7 empty, then 16 slots `{u64 hash, u64 record}`, 272 bytes; at
+  most 4096 groups) and clears bit 0 (locked) of the flags u32 at `+0x34` of each record whose
+  vtable is `+0x633F2B0`, except the doors the server locks with the `Door` class: their record's
+  hash at `+0x10` is the value `_GET_DOOR_FROM_HASH` gives and `_SET_DOOR_LOCK_STATE` takes
+  (`+0x3CE29D0` reads it from the record), and the framework keeps the one it locked. Turning the
+  system on locks nothing again. Whether a door opens once its bit is clear needs checking in the
+  game; the door's state machine is not read.
+- **The census**: when one of those five systems changes, and at each death, one line lists the
+  movies, the running effects, the minimap setting and the count of locked doors (`screens:
+  movies [...]; effects ...; minimap setting N; locked doors N`).
 
 `robberies` is carried in the order but changes nothing yet: the robberies are programs of their
 own, which free roam refuses.
