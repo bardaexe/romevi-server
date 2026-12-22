@@ -13,6 +13,17 @@ only if it uses safe zones, a player's look or a vehicle's look** (see
 [Safe zones are gone](#safe-zones-are-gone), [Looks are now skins](#looks-are-now-skins) and
 [A vehicle's look is now its parts](#a-vehicles-look-is-now-its-parts)).
 
+## Money methods may answer `unsupported`
+
+A server's owner can now turn the server's money off (`set money_enabled off`), for resources
+that keep their own. Nothing changes on a server that leaves it on, the default. On one that
+turns it off, the money methods (`SetCash`, `AddCash`, `RemoveCash`, `SetBank`, `AddBank`,
+`RemoveBank`, `Deposit`, `Withdraw`, `Player.SetMoney`) answer `false, 'unsupported'`,
+`player:GetCash()` and `player:GetBank()` give 0 and `Player.GetMoney` nil, and the money hooks
+are never heard. A resource that pays or charges should check the answer, or read
+`Server.GetSetting('money_enabled', true)` when it starts. See
+[Running your own money](money.md#running-your-own-money).
+
 ## What protocol 25 adds
 
 Structs and GUIDs for natives. A native that takes a struct gets a

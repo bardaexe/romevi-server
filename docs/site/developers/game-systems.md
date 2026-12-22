@@ -81,7 +81,7 @@ end)
 | `police_incidents` | The game is told to start none of its own police incidents, investigations or police that appear on their own. |
 | `police` | No wanted level (off by default). On: this player's game runs its own police, which no other player sees. |
 | `robberies` | The game's own robberies. Not yet active. |
-| `money_hud` | The cash and the bank leave the HUD. |
+| `money_hud` | The cash and the bank leave the HUD. Always off while the server keeps no money (`set money_enabled off`), whatever was set: `player:IsGameSystemEnabled('money_hud')` reads false then. |
 | `stamina` | Stamina never runs out; its bar leaves the HUD. On again: the game's own stamina. |
 | `name_plates` | No other player's name is drawn over their head. On: the four nearest within 50 m that the player can see. |
 

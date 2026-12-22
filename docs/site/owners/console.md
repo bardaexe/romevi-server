@@ -163,6 +163,8 @@ romevi › money 3 bank remove 50000
   it.
 - A player may run `/money` too when an ACE allows them `command.money`; admins may, as
   `group.admin` is allowed every command. See [Permissions](permissions.md).
+- With `set money_enabled off` the server keeps no money, and `money` only answers
+  `Money is off on this server (set money_enabled on).`
 
 What new players start with, and whether money the game hands out counts, are `server.cfg`
 settings: see [server.cfg](server-cfg.md#money).
