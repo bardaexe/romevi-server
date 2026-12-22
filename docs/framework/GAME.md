@@ -104,7 +104,9 @@ the load-on-start byte `+0x78B27F0`. It builds the start address with `+0x2AFD3E
   (`+0x446119E`, `E8 4D 06 02 00` to `+0x44817F0`) are replaced by one that answers 0, what the
   workers answer while a load is pending (the byte `+0x9DF77C0`). The pause menu's save row
   starts one with no native: its page calls `+0x28BBCF0` (0 saves, anything else loads) at
-  `+0x2351A26` (`E8 C5 A2 56 00`); that call answers 0 for a save and passes a load on. The log
+  `+0x2351A26` (`E8 C5 A2 56 00`); that call answers 0 for a save and passes a load on. After a
+  refused save the framework's own notice says for a moment that the game can't be saved on a server
+  (`romevi-client/src/pages/notice.rs`). The log
   says `saves: _REQUEST_AUTO_SAVE answers "not now"`, one line for each.
 
   **What was read** (static; not tried in the game). Everything the game stores goes through
