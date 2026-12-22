@@ -37,7 +37,10 @@ impl<L> World<L> {
         let fresh = self.spectators.set(id, owner, (feed, at))?;
         let mut decisions = Decisions::default();
         if fresh && let Some((vehicle, _)) = self.entities.seat_of(id) {
-            decisions.extend(self.take_out_of_vehicle(id, vehicle).unwrap_or_default());
+            decisions.extend(
+                self.take_out_of_vehicle(id, vehicle, false)
+                    .unwrap_or_default(),
+            );
         }
         decisions.order([id], &Order::Spectate(told(feed, at)));
         Ok(decisions)

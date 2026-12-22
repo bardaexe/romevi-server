@@ -301,11 +301,15 @@ pub struct Seat {
     pub code: u32,
 }
 
-/// A resource put the player in `seat` of `entity`; none: out of it.
+/// A resource put the player in `seat` of `entity`; none: out of it. Out with `jump`
+/// (protocol 35), they jump out at once, the vehicle moving or not, instead of the vehicle
+/// stopping first.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SeatOrder {
     pub entity: u32,
     pub seat: Option<i8>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub jump: bool,
 }
 
 /// The relationship groups by hash, with the name the game adds each by, and each

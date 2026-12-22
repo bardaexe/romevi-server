@@ -47,7 +47,7 @@ packet.to_client.order.fire	{"t":"order","order":"fire","at":[5.0,5.0,5.0],"owne
 packet.to_client.order.blastRefused	{"t":"order","order":"blastRefused","claim":"projectile","code":3,"id":1}
 packet.to_client.order.proposal	{"t":"order","order":"proposal","reference":3,"entity":1048576,"code":0}
 packet.to_client.order.seat	{"t":"order","order":"seat","entity":1048577,"seat":-1,"granted":false,"code":2}
-packet.to_client.order.seatOrder	{"t":"order","order":"seatOrder","entity":1048577,"seat":null}
+packet.to_client.order.seatOrder	{"t":"order","order":"seatOrder","entity":1048577,"seat":null,"jump":true}
 packet.to_client.order.relationships	{"t":"order","order":"relationships","groups":{"1":"GUARDS"},"relations":[[5,1,2],[0,1,1]]}
 packet.to_client.order.pickup	{"t":"order","order":"pickup","entity":1048578,"granted":true,"code":0}
 packet.to_client.order.streets	{"t":"order","order":"streets","on":true,"empty":false,"size":128.0,"cells":[[0,0],[-1,2]],"peds":12,"vehicles":8}

@@ -285,6 +285,12 @@ Command.Register('out', function(player)
     if not player then return end
     player:LeaveVehicle()
 end)
+
+Command.Register('bail', function(player)
+    if not player then return end
+    -- Out at once, the car going on without them.
+    player:LeaveVehicle({ jump = true })
+end)
 '''
 
 [["ref:method/Player:GetHealth"]]

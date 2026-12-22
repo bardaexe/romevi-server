@@ -233,7 +233,11 @@ reasons = ["gone", "not-spawned", "bucket"]
 [[class.method]]
 name = "LeaveVehicle"
 summary = "Takes them out of their vehicle; their game is ordered to."
-description = "`Vehicle.OnLeft` follows."
+description = """
+They get out the game's own way: a moving vehicle they drive is brought to a stop first. With
+`{ jump = true }` they jump out at once and the vehicle goes on: from a fast car or from the air
+they can be hurt or killed by the fall. `Vehicle.OnLeft` follows."""
+params = [{ name = "options", type = "PlayerLeaveOptions", optional = true }]
 returns = [{ type = "boolean", doc = "False when they sit in none, and once they left." }]
 
 [[class.method]]
@@ -1041,6 +1045,13 @@ fields = [
   { name = "old", type = "integer", doc = "Before the change." },
   { name = "new", type = "integer", doc = "After the change." },
   { name = "cause", type = "'script'|'purchase'|'transfer'|'gain'|'spend'|'console'", doc = "Why it changed." },
+]
+
+[[shape]]
+name = "PlayerLeaveOptions"
+summary = "What `player:LeaveVehicle` takes."
+fields = [
+  { name = "jump", type = "boolean", optional = true, doc = "Jump out at once, the vehicle moving or not. False when left out: the vehicle stops first." },
 ]
 
 [[shape]]

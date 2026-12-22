@@ -25,8 +25,22 @@ pub(crate) enum Order {
         granted: bool,
         code: u32,
     },
-    /// A resource puts the player in a seat (none: out).
-    Put { entity: EntityId, seat: Option<i8> },
+    /// A resource puts the player in a seat (none: out, jumping out at once with `jump`).
+    Put {
+        entity: EntityId,
+        seat: Option<i8>,
+        jump: bool,
+    },
+}
+
+/// `TASK_LEAVE_VEHICLE`'s `flags` that get the player out at once, the vehicle moving or not:
+/// out of a seat the server refused, and when a resource takes them out with `jump`.
+pub(super) const LEAVE_AT_ONCE: i32 = 16;
+
+/// `TASK_LEAVE_VEHICLE`'s `flags` for a resource's order out: none, the game's own way out (a
+/// moving vehicle stops first), or [`LEAVE_AT_ONCE`] with `jump`.
+pub(super) fn leave_flags(jump: bool) -> i32 {
+    i32::from(jump) * LEAVE_AT_ONCE
 }
 
 /// The server's order, if it is about vehicles and names an entity this game can hold.
@@ -47,6 +61,7 @@ pub(crate) fn read(order: &romevi_session::Order) -> Option<Order> {
         romevi_session::Order::SeatOrder(put) => Some(Order::Put {
             entity: entity(put.entity)?,
             seat: put.seat,
+            jump: put.jump,
         }),
         _ => None,
     }

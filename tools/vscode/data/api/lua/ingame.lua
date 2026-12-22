@@ -483,6 +483,10 @@
 ---@field part? 'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot' The body part of that bone; nil when unknown.
 ---@field cause? 'explosion'|'fire' Nil for a hit; otherwise what hurt them.
 
+---What `player:LeaveVehicle` takes.
+---@class PlayerLeaveOptions
+---@field jump? boolean Jump out at once, the vehicle moving or not. False when left out: the vehicle stops first.
+
 ---What `player:Preload` loads.
 ---@class PreloadOptions
 ---@field models? (string|integer)[] Models, by name or 64-bit key.

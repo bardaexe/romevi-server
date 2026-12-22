@@ -347,11 +347,18 @@ Player:Method('PutInVehicle', function(self, vehicle, number)
     return api.Answer(where, P.putPlayerIn(id, vehicle.Id, number))
 end)
 
-Player:Method('LeaveVehicle', function(self)
-    vehicles('player:LeaveVehicle')
+Player:Method('LeaveVehicle', function(self, options)
+    local where = 'player:LeaveVehicle'
+    api.Arg(where, 1, options, 'table?', 'options')
+    local jump = false
+    for name, given in pairs(options or {}) do
+        if name ~= 'jump' then api.Unknown('A leave option', name, { 'jump' }) end
+        jump = api.Arg(where, 1, given, 'boolean', 'jump')
+    end
+    vehicles(where)
     local id, found = now(self)
     if not found then return false end
-    return P.takePlayerOut(id)
+    return P.takePlayerOut(id, jump)
 end)
 
 -- Health, armour and weapon ----------------------------------------------------------------------

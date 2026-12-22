@@ -561,13 +561,13 @@ fn seats(
     let hub = world.clone();
     primitives.set(
         "takePlayerOut",
-        lua.create_function(move |_, id: i64| {
+        lua.create_function(move |_, (id, jump): (i64, bool)| {
             let Some((id, shared)) = player(id).zip(hub.upgrade()) else {
                 return Ok(false);
             };
             Ok(shared.vehicle_of(id).is_some_and(|(vehicle, _)| {
                 shared
-                    .decide(|world| world.take_out_of_vehicle(id, vehicle).ok_or(()))
+                    .decide(|world| world.take_out_of_vehicle(id, vehicle, jump).ok_or(()))
                     .is_ok()
             }))
         })?,

@@ -483,6 +483,10 @@
 ---@field part? 'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot' The body part of that bone; nil when unknown.
 ---@field cause? 'explosion'|'fire' Nil for a hit; otherwise what hurt them.
 
+---What `player:LeaveVehicle` takes.
+---@class PlayerLeaveOptions
+---@field jump? boolean Jump out at once, the vehicle moving or not. False when left out: the vehicle stops first.
+
 ---What `player:Preload` loads.
 ---@class PreloadOptions
 ---@field models? (string|integer)[] Models, by name or 64-bit key.
@@ -8530,7 +8534,9 @@ function Player_methods:PutInVehicle(vehicle, seat) end
 
 ---Takes them out of their vehicle; their game is ordered to.
 ---
----`Vehicle.OnLeft` follows.
+---They get out the game's own way: a moving vehicle they drive is brought to a stop first. With
+---`{ jump = true }` they jump out at once and the vehicle goes on: from a fast car or from the air
+---they can be hurt or killed by the fall. `Vehicle.OnLeft` follows.
 ---
 ---**Take the player out of their vehicle**
 ---```lua
@@ -8538,9 +8544,16 @@ function Player_methods:PutInVehicle(vehicle, seat) end
 ---    if not player then return end
 ---    player:LeaveVehicle()
 ---end)
+---
+---Command.Register('bail', function(player)
+---    if not player then return end
+---    -- Out at once, the car going on without them.
+---    player:LeaveVehicle({ jump = true })
+---end)
 ---```
+---@param options? PlayerLeaveOptions
 ---@return boolean # False when they sit in none, and once they left.
-function Player_methods:LeaveVehicle() end
+function Player_methods:LeaveVehicle(options) end
 
 ---Their health, in the game's units, as the server keeps it.
 ---

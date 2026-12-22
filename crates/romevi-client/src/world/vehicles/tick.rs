@@ -22,16 +22,13 @@ use super::body::{record, state, take_up, wreck};
 use super::copies::{Copy, Following, VEHICLES, Vehicles, guid, publish};
 use super::follow::follow;
 use super::lights;
-use super::orders::KEPT;
 use super::orders::Order;
+use super::orders::{KEPT, LEAVE_AT_ONCE, leave_flags};
 use super::seat::seat;
 
 /// A car of the player's own let go of this shortly before the player changed routing bucket
 /// left their view because of the change: it goes.
 pub(super) const RELEASED_WITHIN: Duration = Duration::from_secs(2);
-
-/// `TASK_LEAVE_VEHICLE`'s `flags` for a player a resource takes out of a vehicle.
-const LEAVE_AT_ONCE: i32 = 16;
 
 /// Once a frame: the copies of the vehicles among `entities` (the server's entities near this
 /// player, interpolated), what this game simulates read back, and the local player's seat. `me`
@@ -423,8 +420,8 @@ fn carry_out(game: &Game, vehicles: &mut Vehicles, ped: Option<&Value>, reading:
                     (entity, seat, granted, code),
                 );
             }
-            Order::Put { entity, seat } => {
-                put_in_seat(game, vehicles, ped, entity, seat);
+            Order::Put { entity, seat, jump } => {
+                put_in_seat(game, vehicles, ped, entity, (seat, jump));
             }
         }
     }
@@ -529,13 +526,13 @@ fn seat_answered(
     }
 }
 
-/// A resource puts the player in `seat` of `entity` (none: out).
+/// A resource puts the player in `seat` of `entity` (none: out, at once with `jump`).
 fn put_in_seat(
     game: &Game,
     vehicles: &Vehicles,
     ped: Option<&Value>,
     entity: EntityId,
-    seat: Option<i8>,
+    (seat, jump): (Option<i8>, bool),
 ) {
     let Some(ped) = ped else { return };
     let Some(copy) = vehicles
@@ -559,7 +556,7 @@ fn put_in_seat(
                 &[
                     ped.clone(),
                     handle(copy),
-                    json!(0),
+                    json!(leave_flags(jump)),
                     json!(0),
                     json!(0),
                     json!(0),

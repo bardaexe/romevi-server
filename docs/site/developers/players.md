@@ -686,7 +686,7 @@ still to be checked in the game.
 | [`player:GetVehicle()`](ref:method/Player:GetVehicle) | The shared vehicle they sit in, or nil. |
 | [`player:GetSeat()`](ref:method/Player:GetSeat) | Their seat: -1 the driver's, 0 and up the passengers'; nil when they sit in no shared vehicle. |
 | [`player:PutInVehicle(vehicle, seat?)`](ref:method/Player:PutInVehicle) | Seats them at once, in the driver's seat if `seat` is left out (-1 to 15). |
-| [`player:LeaveVehicle()`](ref:method/Player:LeaveVehicle) | Orders them out; `false` when they sit in none. [`Vehicle.OnLeft`](ref:hook/Vehicle.OnLeft) follows. |
+| [`player:LeaveVehicle(options?)`](ref:method/Player:LeaveVehicle) | Orders them out: a moving vehicle stops first, or with `{ jump = true }` they jump out at once. `false` when they sit in none. [`Vehicle.OnLeft`](ref:hook/Vehicle.OnLeft) follows. |
 
 `player:PutInVehicle` is the server's forced seat: a locked door does not stop it, and neither
 does the distance. Whoever had the seat is put out, and [`Vehicle.OnEntered`](ref:hook/Vehicle.OnEntered)

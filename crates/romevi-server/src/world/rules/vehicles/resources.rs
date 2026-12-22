@@ -13,7 +13,7 @@ use crate::world::World;
 use crate::world::decisions::Decisions;
 use crate::world::entities::{self, Happening, Refusal, Removal};
 use crate::world::rules::told;
-use crate::world::vehicles::{DESTROYED, entered, event, seat_order};
+use crate::world::vehicles::{DESTROYED, entered, event, leave_order, seat_order};
 
 /// The engine health a wreck has: the game's own floor.
 const WRECKED_ENGINE: f32 = -4000.0;
@@ -84,12 +84,13 @@ impl<L> World<L> {
         Ok(decisions)
     }
 
-    /// `player:LeaveVehicle`: take `player` out of `id`; their game is ordered to. None when
-    /// they were not in it.
+    /// `player:LeaveVehicle`: take `player` out of `id`; their game is ordered to, jumping out at
+    /// once with `jump`. None when they were not in it.
     pub(crate) fn take_out_of_vehicle(
         &mut self,
         player: PlayerId,
         id: EntityId,
+        jump: bool,
     ) -> Option<Decisions> {
         if self
             .entities
@@ -100,7 +101,7 @@ impl<L> World<L> {
         }
         let (entity, seat) = self.entities.leave(player)?;
         let mut decisions = Decisions::default();
-        decisions.order([player], &seat_order(entity, None));
+        decisions.order([player], &leave_order(entity, jump));
         told(
             vec![Happening::Left {
                 player,
