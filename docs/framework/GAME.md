@@ -135,6 +135,17 @@ line for the opening mission `72E73A29`. Starts by delegate (`+0x3DDF3E8`) start
 caller's own program and are left alone. If the runtime refuses the replace (the bytes differ),
 one warning says so and a script that starts later is asked to leave like the others.
 
+A program the start hook lets through (the story, Photo Mode `E1B6886F`, one the development
+probe names) may start at most 3 times within 1 s (`romevi-game/src/hooks/start_limit.rs`).
+Past that its starts are refused, answering 0 the same way, until it has not asked for a whole
+second; the first refusal of such a burst logs `free roam: script XXXXXXXX asked to start N times
+in a second; refused until it stops`. A script that restarts another in a loop fills its own call
+stack, and the game then ends itself at `+0x3DE5877` or `+0x3DE5D73` (both `add rcx,0x38; cmp
+rcx,[rbp+0x58]; jb; int3`, frames of `0x38` bytes). Every refused start, by the policy or by the
+limit, is also counted per program: one refused 120 times within 10 s logs once `free roam:
+script XXXXXXXX keeps asking to start (restart loop)`. Both tables follow at most 64 programs,
+the one seen longest ago replaced when full, so the hook allocates nothing.
+
 Only then does the client report `LOADED <epoch> free-roam`. The server lets no one into its world
 without it, and removes a player whose game has not reported it within 5 minutes (`ERROR story`).
 
