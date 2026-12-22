@@ -5574,6 +5574,7 @@ dependencies = [
  "hex",
  "hmac",
  "nnnoiseless",
+ "png",
  "romevi-abi",
  "romevi-game",
  "romevi-link",

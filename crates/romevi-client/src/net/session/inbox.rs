@@ -211,14 +211,7 @@ pub(super) fn turn(
     {
         crate::platform::recorder::write_in_background(crate::platform::recorder::Reason::Asked);
     }
-    // What exists in this game: the map, the places. Kept for the main thread (`places`).
-    crate::world::features(orders);
-    // The server's own radio station, played when a car near is tuned to it.
-    crate::pages::radio::receive(orders);
-    crate::pages::radio::tick();
-    crate::world::orders(orders);
-    // The server's map of textures replaced in this game.
-    crate::assets::orders(orders);
+    hand_out(orders);
     // This player's shots, and what exploded, was launched or caught fire here, with the
     // server's time of what the game shows; once a session, whether the game hooks are on.
     let mut shots: Vec<_> = crate::combat::blasts::hooks_status().into_iter().collect();
@@ -241,6 +234,7 @@ pub(super) fn turn(
             Err(error) => tracing::warn!("asking for a vehicle or a seat: {error}"),
         }
     }
+    send_photos(connection)?;
     // Each answer to a spawn on its own: one the server refuses does not take the others along.
     for answer in crate::world::answers() {
         match connection.push(&romevi_session::packet::ToServer::Spawned(answer)) {
@@ -250,6 +244,36 @@ pub(super) fn turn(
         }
     }
     Ok(())
+}
+
+/// Each order handed to the module it is for.
+fn hand_out(orders: &[Order]) {
+    // What exists in this game: the map, the places. Kept for the main thread (`places`).
+    crate::world::features(orders);
+    // The server's own radio station, played when a car near is tuned to it.
+    crate::pages::radio::receive(orders);
+    crate::pages::radio::tick();
+    // Photos of the frame the server asked for, once the player shares screenshots with it.
+    crate::pages::photo::receive(orders);
+    crate::world::orders(orders);
+    // The server's map of textures replaced in this game.
+    crate::assets::orders(orders);
+}
+
+/// The parts of the photos the server asked for, a few at a time.
+fn send_photos(connection: &mut Connection) -> Result<(), String> {
+    let photos = crate::pages::photo::requests();
+    if photos.is_empty() {
+        return Ok(());
+    }
+    match connection.push_all(&photos) {
+        Ok(_) => Ok(()),
+        Err(error) if final_error(&error) => Err(error.to_string()),
+        Err(error) => {
+            tracing::warn!("sending a photo: {error}");
+            Ok(())
+        }
+    }
 }
 
 /// The routing bucket the player is in now, when it is not the one before (on the same

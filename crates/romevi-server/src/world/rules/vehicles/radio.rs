@@ -56,7 +56,8 @@ impl<L> World<L> {
         if self.radio_of(id).is_none() {
             return Err(Refusal::Unknown);
         }
-        self.entities
-            .set_detail(id, |detail| *detail = Detail::with_radio(station))
+        self.entities.set_detail(id, |detail| {
+            *detail = Detail::vehicle(station, detail.vehicle_flags());
+        })
     }
 }

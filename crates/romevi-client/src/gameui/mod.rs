@@ -255,12 +255,13 @@ fn take_notices_down(game: &Game, state: &mut State, kind: Option<&str>) {
     }
 }
 
-/// A text object of lent label `slot`, as natives take it.
+/// A text object of lent label `slot`, as natives take it. Its arguments are an empty script
+/// array: the game's zeroed buffer has a count of 0.
 fn text_of(game: &Game, slot: usize) -> Option<i64> {
     let label = list_menu::label(slot)?;
     game.int(
         "_CREATE_LOCALIZED_TEXT",
-        &[json!(0), json!(label as i32), json!(0)],
+        &[json!(0), json!(label as i32), Value::Null],
     )
     .filter(|text| *text != 0)
 }
@@ -285,7 +286,9 @@ fn objective(game: &Game, text: Option<&str>) -> bool {
         tracing::warn!("the objective line: the game made no text");
         return false;
     };
-    game.run("UILOG_SET_CACHED_OBJECTIVE", &[json!(handle)])
+    // The cell is the text object itself, which no buffer can stand for: the raw path.
+    // SAFETY: the one cell is the object `_CREATE_LOCALIZED_TEXT` just made.
+    unsafe { game.raw("UILOG_SET_CACHED_OBJECTIVE", &[handle as u64]) }.is_some()
         && game.run("_UILOG_PRINT_CACHED_OBJECTIVE", &[json!(0)])
 }
 

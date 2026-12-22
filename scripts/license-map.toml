@@ -34,10 +34,17 @@ match = [
     # The game's own phone for server resources: ported from FasterMP (SixM's new name), with
     # VISE's MIT recipes.
     "crates/romevi-game/src/phone/**",
+    # The player's phone model pinned through the title's model picker: derived from FasterMP.
+    "crates/romevi-game/src/phone_model.rs",
     "crates/romevi-client/src/gameui/mod.rs",
     # A car's control component, read and written: ported from FasterMP, which took it from
     # GotTwoApples.
     "crates/romevi-game/src/vehicle_input/**",
+    # What lets the title make and show a script camera (its ready byte): ported from FasterMP.
+    "crates/romevi-game/src/camera/**",
+    # The player's own money in the game, read, the wallet set and the bank raised or lowered:
+    # ported from FasterMP, which follows VISE's and Kerosene's MIT recipes.
+    "crates/romevi-game/src/money/**",
     # The game's crash guards and the shared clock's hooks: ported from FasterMP.
     "crates/romevi-game/src/guards/**",
     "crates/romevi-game/src/clock/**",
@@ -48,9 +55,16 @@ match = [
     # Other players' bodies as their games drew them: the skeleton, the hooks and the clips,
     # ported from FasterMP.
     "crates/romevi-game/src/pose/**",
+    # The Wasted screen's hook (the game's HUD render phase skipped while the player is dead):
+    # ported from FasterMP.
+    "crates/romevi-game/src/wasted_screen.rs",
+    "crates/romevi-game/src/wasted_screen/**",
     # The voice's speech chain (noise suppression, levelling, the open microphone's gate):
     # ported from FasterMP.
     "crates/romevi-client/src/voice/speech/**",
+    # The combat roll: its pose and its glide, ported from FasterMP.
+    "crates/romevi-game/src/roll/**",
+    "crates/romevi-client/src/world/roll/**",
     # The console's texture layouts and their tiling, for the texture stores: ported from VODKA
     # (as the game runtime carries it).
     "crates/romevi-game/src/texture_store/tile/**",

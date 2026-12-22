@@ -23,6 +23,7 @@ mod outbound;
 mod packets;
 mod pages;
 mod phone;
+mod photos;
 mod players;
 mod presence;
 pub(crate) use crate::world::decisions::Outgoing;
@@ -92,6 +93,8 @@ pub(super) struct Host {
     pub(super) phones: super::api::phone::Phones,
     /// Per player: the connection that holds their seat, as last seen.
     connections: BTreeMap<u64, u64>,
+    /// Per player: the photos of their game the scripts wait on, oldest first (`photos`).
+    photos: BTreeMap<u64, Vec<romevi_session::photo::Assembly>>,
     /// Per player: when their game's answers to spawns within the last second came.
     answers: BTreeMap<u64, VecDeque<Instant>>,
     /// Each running resource's script time per second (`resources::script_time`).

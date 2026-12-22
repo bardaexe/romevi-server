@@ -16,6 +16,7 @@ use serde_json::{Value, json};
 
 use crate::game::arming::{Armed, arm};
 use crate::game::native;
+use crate::game::settling::Settling;
 use crate::game::{Game, entity as handle, making, motion};
 use crate::platform::telemetry::decision;
 use crate::world::registry;
@@ -52,6 +53,9 @@ struct Shown<'a> {
     /// This game simulates it.
     simulating: bool,
     dead: bool,
+    /// Its ped may have its health written (`crate::game::settling`): not on the frame it was
+    /// bound.
+    settled: bool,
 }
 
 /// The frame's work of [`tick`], in its steps.
@@ -170,6 +174,8 @@ fn show(
         ped: handle(guid),
         simulating,
         dead: shared.body.flags & ped::DEAD != 0,
+        // `making::lost` found it in the game this frame.
+        settled: copy.settling.due(guid, Instant::now(), true),
     };
     hand_over(game, copy, &this);
     if copy.applied.as_ref() != Some(detail) {
@@ -210,6 +216,8 @@ fn copy_of<'a>(copies: &'a mut BTreeMap<EntityId, Copy>, shared: &entity::Shared
         place: shared.body.position,
         simulating: None,
         generation: 0,
+        heal_due: false,
+        settling: Settling::default(),
         applied: None,
         task: None,
         dead: false,
@@ -290,8 +298,8 @@ fn seat(game: &Game, copy: &mut Copy, entities: &[entity::Shared], this: &Shown)
     }
 }
 
-/// A copy this game simulates: a new generation put and healed once, its death shown, its
-/// task followed, its state read back for the report.
+/// A copy this game simulates: a new generation put and healed once (healed once its ped may be
+/// written to), its death shown, its task followed, its state read back for the report.
 fn simulate(
     game: &Game,
     outgoing: &mut Vec<ToServer>,
@@ -305,6 +313,11 @@ fn simulate(
         if copy.seated.is_none() {
             motion::put(game, ped, shared.body.position, shared.body.heading());
         }
+        copy.heal_due = !dead;
+        copy.generation = shared.generation;
+    }
+    if copy.heal_due && (dead || this.settled) {
+        copy.heal_due = false;
         if !dead {
             game.run(
                 native!("SET_ENTITY_HEALTH"),
@@ -321,13 +334,18 @@ fn simulate(
                 &[ped.clone(), json!(shared.body.body.round() as i64)],
             );
         }
-        copy.generation = shared.generation;
     }
-    if dead && !copy.dead {
+    if dead && !copy.dead && this.settled {
         copy.dead = true;
         romevi_game::hooks::ordered(|| kill(game, ped, &Value::Null));
     }
-    let state = state(game, ped, &shared.body);
+    let mut state = state(game, ped, &shared.body);
+    if copy.heal_due
+        && let Some(read) = state.as_mut()
+    {
+        // Not healed yet: the health the game shows is not the server's.
+        read.engine = shared.body.engine;
+    }
     follow_task(game, outgoing, copy, me, this, state.as_ref());
     if let Some(state) = state
         && let Ok(body) = PackedBody::pack(&state)
@@ -380,8 +398,16 @@ fn follow_task(
 
 /// A copy another game simulates walks where the views have it, as a player's stand-in does:
 /// animated, not put there each frame; a dead or frozen one, or one far from it, is put there.
+/// Each new generation gives it the server's armour.
 fn walk_copy(game: &Game, copy: &mut Copy, this: &Shown) {
     let (shared, ped, dead) = (this.shared, &this.ped, this.dead);
+    if copy.generation != shared.generation && !dead {
+        // The server's armour on this copy too, as on the simulating game's.
+        game.run(
+            native!("SET_PED_ARMOUR"),
+            &[ped.clone(), json!(shared.body.body.round() as i64)],
+        );
+    }
     copy.generation = shared.generation;
     if copy.seated.is_none() {
         let frozen = this.detail.flags & ped_flag::FROZEN != 0;
@@ -400,7 +426,7 @@ fn walk_copy(game: &Game, copy: &mut Copy, this: &Shown) {
             }
         }
     }
-    if dead && !copy.dead {
+    if dead && !copy.dead && this.settled {
         copy.dead = true;
         romevi_game::hooks::ordered(|| kill(game, ped, &Value::Null));
     }

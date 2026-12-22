@@ -10,6 +10,7 @@ use romevi_session::phone::{
 
 use super::*;
 
+mod models;
 mod parts;
 
 const PLAYER: u64 = 7;
