@@ -6,6 +6,7 @@
 mod clock;
 mod event_probe;
 mod free_roam;
+pub(crate) mod game_settings;
 mod join_hold;
 mod player_group;
 mod probe;

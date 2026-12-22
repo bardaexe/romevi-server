@@ -52,6 +52,9 @@ pub(super) fn attach(host: &HostV1) -> Result<(), String> {
     // The game's own crash guards and the shared clock's hooks, hooks or not.
     guard(image);
     install_fuel(image);
+    // Reduced vehicle damage, the kill shot and crash cameras and their settings' rows: the
+    // game's own until this game is in a server's world.
+    crate::frame::game_settings::install(image);
     // The development probe (never on for players): settled before the start hook is in place.
     configure_probe(image);
     watch_script_starts(image);

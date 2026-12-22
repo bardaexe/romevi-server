@@ -26,7 +26,8 @@
 //!
 //! The map categories some systems govern (`collectibles`, `photo_ops`, `personal_vehicles`, the
 //! stunt jumps' icons, `rentals`) are held by the places' own step (`crate::world::places`). `police` is carried out with the
-//! wanted level in the world's settings; `robberies` is not yet active. Until the server's
+//! wanted level in the world's settings, `reduced_vehicle_damage` with the player's own game
+//! settings (`crate::frame::game_settings`); `robberies` is not yet active. Until the server's
 //! features arrive, nothing here changes the game.
 
 mod bodies;

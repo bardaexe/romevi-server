@@ -643,6 +643,7 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
         ("unlock_hair", "off"),
         ("unlock_makeup", "off"),
         ("unlock_tattoos", "off"),
+        ("reduced_vehicle_damage", "on"),
         ("radio_station_url", "https://radio.example.com/live.ogg"),
         ("radio_station_name", "Night Drive"),
         ("money_start_cash", "500"),

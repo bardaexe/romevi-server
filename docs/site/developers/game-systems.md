@@ -129,6 +129,7 @@ end)
 | `personal_vehicles` | The game's own personal-vehicle system is held, as the cash machines are when `atms` is off. What that takes away in free roam is not checked in the game yet. |
 | `wasted_screen` | No Wasted text and no red screen while the player is dead, for your own downed and respawn screens. While they are dead the game's whole HUD is not drawn (the minimap, the wheels, the pause menu); everything is back the moment they live again. The death sound and the camera stay. Not checked in the game yet. |
 | `combat_roll` | No combat roll (off by default). On: Jump while aiming rolls the player along the way they move, their aim kept. |
+| `reduced_vehicle_damage` | The game's normal vehicle damage (off by default). On: the vehicle this player drives takes less damage and deforms less. The player's own choice in the game's settings has no effect either way. Not checked in the game yet. |
 
 **Unlocks:** what the game locks behind the story's progress. All are on by default, so everything
 of the kind is open; off, the game's own locks count.
