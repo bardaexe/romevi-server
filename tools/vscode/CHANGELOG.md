@@ -1,8 +1,23 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
-For romevi-api schema 3 (protocol 19, game build 1.0.2.1): the scripting API of classes, groups
+ROME VI's scripts are Pluto 0.14.
+
+- `.pluto` files are scripts like `.lua` files, and both are highlighted with Pluto's own grammar;
+  lines are indented after `class`, `enum` and `switch`.
+- Syntax errors and warnings from Pluto's own parser, as the server compiles the script, with the
+  resource's `compatible_mode`. Scripts are never run, and only trusted workspaces are checked.
+- `manifest.pluto` beside `manifest.lua` everywhere: completion, hover, checks, New Resource. A
+  folder with both, and a list with both `x.pluto` and `x.lua`, are errors, as on the server.
+- The manifest key `compatible_mode`, and checks of `maps`.
+- LuaLS reads Pluto's expressions, and no longer marks Pluto's statements as syntax errors. A
+  workspace set up by an earlier version gets the new settings by itself.
+- In-game functions may be lambdas: `InGameFunction(|ped| -> ...)`.
+- Snippets for a class, a switch, an enum and a lambda. New Resource writes `manifest.pluto` and
+  `server.pluto`.
+
+Also new, for romevi-api schema 3 (protocol 19, game build 1.0.2.1): the scripting API of classes, groups
 and hooks.
 
 - Schema 3 has no events: scripts hear the server through hooks only, so Open Docs and Go to
