@@ -1087,9 +1087,9 @@ What each handler does with the cell, read in the code; nothing here was tried i
 |  | `viaEvent` | `b2` | TRUE drops them through the ped's event 0xF2F70B03 (`+0x2556890`) |
 | `MAKE_PED_DROP_WEAPON` | `dropFlag4` | `p1` | bit 4 of the drop's flags (`+0x4AA6320`) |
 |  | `keepPosition` | `p3` | only counts for attach point 0 (`+0x4AA61C0`) |
-|  | `detachNow` | `p4` | TRUE detaches the weapon at once (`+0x4AA6320`) |
+|  | `asMissionEntity` | `p4` | TRUE makes the dropped weapon a mission entity of the calling script (`+0x4AA6320`, `+0xCB5900`), as SET_ENTITY_AS_MISSION_ENTITY does |
 | `_MAKE_PED_DROP_WEAPON_BY_GUID` | `dropFlag4` | `b2` | as in MAKE_PED_DROP_WEAPON |
-|  | `detachNow` | `b3` | as in MAKE_PED_DROP_WEAPON |
+|  | `asMissionEntity` | `b3` | as in MAKE_PED_DROP_WEAPON |
 | `_REMOVE_PED_WEAPONS_OF_TYPE` | `weaponType:Hash` | `i1` | compared with each weapon's type (`+0x2EE6AD0`) |
 | `_SET_AMMO_TYPE_FOR_PED_WEAPON_OBJECT` | `weaponObject:Object` | `entity2` | resolved as an object (`+0x133BBD0`) |
 | `SET_CURRENT_PED_WEAPON` | `equipFlag1` | `b4` | bit 1 of the request's flags (`+0x255D6A0`) |
@@ -1312,3 +1312,57 @@ The types that could not be made narrower, and why. Not the full list of what is
 | `_RECORD_VEHICLE_DAMAGE_EVENT` | `damageInfo` | 0x58 bytes seen read |
 | `_SET_SPORTS_PED_DATA` | `data` | 0x68 bytes seen read |
 | `_SET_VEHICLE_PART_PARAMETER` | `value` | 0xC bytes seen read |
+
+## Second pass: what the kept values are for
+
+Parameters whose name only said where a value is kept (`Was`), named by the functions that read the field. Read in the code; nothing here was tried in the game.
+
+| Native | Parameter | Was | Evidence |
+|---|---|---|---|
+| `ADD_VEHICLE_STUCK_CHECK_WITH_WARP` | `minDistance` | `checkValue24` | each check, moving less than this since the last one marks the vehicle as stuck (`+0x535BDB0`); the scripts pass 0.2 to 5 |
+|  | `checkInterval` | `checkValue28` | milliseconds between two checks (`+0x535BDB0`); the scripts pass 10 to 10000 |
+|  | `warpWhenStuck` | `checkFlag1` | TRUE warps a vehicle that is stuck and off the screen (`+0x535BDB0`) |
+|  | `warpWhenOnRoof` | `checkFlag2` | TRUE also warps one whose upward axis fails the roof test (`+0x3FFE90`) |
+|  | `warpWhenInWater` | `checkFlag3` | TRUE also warps one whose buoyancy says it is in water (`+0x4DD1230`) |
+| `_DISABLE_WEAPON_SELECTION_FOR_PED` | `allowedKinds` | `reason` | ten bits, each a kind of weapon that can still be selected (`+0x4AB6250`, `+0x5777F0`); 0 allows none |
+|  | `equipNow` | `toggle` | the same switch as SET_CURRENT_PED_WEAPON's (0 or 2 in the request, `+0x4AB6100`); it disables with either |
+| `_ENABLE_WEAPON_SELECTION_FOR_PED` | `equipNow` | `toggle` | the same switch as SET_CURRENT_PED_WEAPON's; it enables with either (`+0x4AB6100`) |
+| `GET_BEST_PED_SHORTARM_GUID` | `includeEmpty` | `weaponOption1` | the same byte of the search as in _GET_BEST_PED_WEAPON_IN_GROUP (`+0x4AB4300`) |
+| `GET_BEST_PED_WEAPON` | `includeEmpty` | `weaponOption1` | the same byte of the search as in _GET_BEST_PED_WEAPON_IN_GROUP (`+0x5E8C190`, `+0xA48530`) |
+| `_GET_BEST_PED_WEAPON_IN_GROUP` | `includeEmpty` | `searchOption` | TRUE also takes a weapon that has no ammunition left (`+0xA48530`, `+0x531750`) |
+| `_GET_BEST_PED_WEAPON_IN_INVENTORY` | `includeEmpty` | `weaponOption1` | the same byte of the search as in _GET_BEST_PED_WEAPON_IN_GROUP (`+0x4AB40F0`) |
+| `_GET_BEST_PED_WEAPON_IN_INVENTORY_BY_GROUP` | `includeEmpty` | `searchOption` | as in _GET_BEST_PED_WEAPON_IN_GROUP |
+| `_GET_BEST_ROUTE_TO_COORD_EXISTS` | `heading` | `routeValue` | radians: its sine and cosine give the search a direction (`+0x2C736C0`) |
+| `_GET_PREFERRED_PED_WEAPON_GUID_IN_GROUP` | `includeEmpty` | `searchOption` | as in _GET_BEST_PED_WEAPON_IN_GROUP (`+0x4AADE80`) |
+| `_GET_WIELDED_PED_WEAPON` | `includeEmpty` | `searchOption` | as in _GET_BEST_PED_WEAPON_IN_GROUP (`+0x4AA9850`) |
+| `REGISTER_HATED_TARGETS_AROUND_PED` | `updateKnowledge` | `registerFlag` | TRUE also gives the ped's memory of others each target, as _UPDATE_ENTITY_KNOWLEDGE_FOR_PED does (`+0x1289CA0`) |
+| `REGISTER_HATED_TARGETS_IN_AREA` | `updateKnowledge` | `registerFlag` | as in REGISTER_HATED_TARGETS_AROUND_PED |
+| `SET_CURRENT_PED_WEAPON` | `selectOnly` | `equipFlag1` | TRUE only makes it the weapon selected for the attach point, FALSE equips it (`+0x4AA2E50`, `+0x1A41F10`) |
+|  | `force` | `equipFlag2` | TRUE leaves out the test that the ped can take it now (`+0x1F89460`) |
+| `SET_CURRENT_PED_WEAPON_BY_GUID` | `selectOnly` | `equipFlag1` | as in SET_CURRENT_PED_WEAPON (`+0x4AA2F10`) |
+|  | `force` | `equipFlag2` | as in SET_CURRENT_PED_WEAPON |
+| `_START_FOLLOW_VEHICLE_OFFSET` | `forwardOffset` | `followValue4` | along the target's forward axis (`+0x49FD260`, `+0x25C` of the task) |
+|  | `sideOffset` | `followValue8` | along its other level axis; the scripts pass 7.5 or -7.5 by the side |
+|  | `farDistance` | `followValueC` | distance from the place to keep at which the two far strengths hold in full (`+0x264`) |
+|  | `nearDistance` | `followValue10` | distance at which the two near strengths hold; between them it blends (`+0x268`) |
+|  | `positionStrengthFar` | `followValue14` | first blended pair, at farDistance (`+0x26C`) |
+|  | `positionStrengthNear` | `followValue18` | first blended pair, at nearDistance (`+0x270`) |
+|  | `headingStrengthFar` | `followValue1C` | second blended pair, at farDistance (`+0x274`); used for the turn to 20 m ahead of the target |
+|  | `headingStrengthNear` | `followValue20` | second blended pair, at nearDistance (`+0x278`) |
+|  | `applyBrake` | `followFlag2A` | TRUE lets the task set the brake, with SET_VEHICLE_BRAKE's function (`+0x49FD260`, `+0x5299B70`) |
+| `TASK_LEAD_AND_CONVERSE` | `maxDistance` | `leadSetting0` | as in _UPDATE_TASK_LEAD_AND_CONVERSE_SPEEDS |
+|  | `angleDistance` | `leadSetting1` | as in _UPDATE_TASK_LEAD_AND_CONVERSE_SPEEDS |
+|  | `moveBlendRatio` | `leadSetting4` | as in _UPDATE_TASK_LEAD_AND_CONVERSE_SPEEDS |
+| `TASK_TURN_PED_TO_FACE_ENTITY` | `angleTolerance` | `taskValue174` | radians, wrapped and held to a half turn (`+0x14E6520`); the other turn tasks set 0.52 there (`+0x1799430`), the scripts pass 0.01 to 0.63, below 0 leaves it out |
+| `TASK_VEHICLE_DRIVE_STRAIGHT_TO_POINT` | `ordinaryPriority` | `giveTaskFlag3` | TRUE gives the event that hands the ped its task the priority 0x194 whatever the task is; FALSE a higher one for some tasks (`+0x1391AA0`, `+0x1391B60`) |
+| `TASK_VEHICLE_DRIVE_TO_DESTINATION` | `ordinaryPriority` | `giveTaskFlag3` | as in TASK_VEHICLE_DRIVE_STRAIGHT_TO_POINT |
+| `TASK_VEHICLE_DRIVE_WANDER` | `ordinaryPriority` | `giveTaskFlag3` | as in TASK_VEHICLE_DRIVE_STRAIGHT_TO_POINT |
+| `TASK_VEHICLE_FOLLOW` | `ordinaryPriority` | `giveTaskFlag3` | as in TASK_VEHICLE_DRIVE_STRAIGHT_TO_POINT |
+| `TASK_VEHICLE_FOLLOW_WAYPOINT_RECORDING` | `reverse` | `playbackFlag510` | TRUE runs from the last point to the first: the next index goes down and the end is point 0 (`+0x647330`) |
+|  | `pointsAhead` | `playbackValue670` | so many points past the present one are looked over for things near them (`+0x648920`); the scripts pass 30 |
+| `_TASK_VEHICLE_FOLLOW_WAYPOINT_RECORDING_2` | `reverse` | `playbackFlag510` | as in TASK_VEHICLE_FOLLOW_WAYPOINT_RECORDING |
+|  | `pointsAhead` | `playbackValue670` | as in TASK_VEHICLE_FOLLOW_WAYPOINT_RECORDING |
+| `_TASK_VEHICLE_POSITION_AT_OFFSET` | `direction` | `taskValue26C` | 0 takes the nearer way, 2 always the one, another the other (`+0x57F0540`) |
+| `_UPDATE_TASK_LEAD_AND_CONVERSE_SPEEDS` | `maxDistance` | `leadSetting0` | up to this far apart the two still count as together (`+0x4B74170`, `+0x4B73100`); below 0 takes the mode's own |
+|  | `angleDistance` | `leadSetting1` | below this distance a direction within `angle` counts as together too (`+0x4B74170`); below 0 takes the mode's own |
+|  | `moveBlendRatio` | `leadSetting4` | how fast the leader goes; 2 and more as running (`+0x4B73200`); the scripts pass 0.7 to 3 |
