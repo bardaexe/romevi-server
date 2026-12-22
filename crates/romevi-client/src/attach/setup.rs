@@ -43,7 +43,7 @@ pub(super) fn attach(host: &HostV1) -> Result<(), String> {
     // A native that faults may hold the game's native lock: the game ends, naming it.
     romevi_game::natives::on_fault(crate::game::natives::native_fault);
     repair_closest_vehicle(image);
-    // No save is ever written, hooks or not.
+    // The game's two save requests are refused, hooks or not.
     refuse_saves(image);
     // The development probe (never on for players): settled before the start hook and the crash
     // guards are in place (one guard is the probe's).
@@ -307,12 +307,12 @@ fn set_environment(home: Option<&Path>) {
     }
 }
 
-/// The game's save requests answer "not now" (`romevi_game::saves`), so no save is written.
+/// The game's two save requests answer "not now" (`romevi_game::saves`): they write no save.
 fn refuse_saves(image: &Image) {
     for (native, replaced) in romevi_game::saves::install(image) {
         match replaced {
             romevi_game::saves::Replaced::In => {
-                tracing::info!("saves: {native} answers \"not now\": no save is written")
+                tracing::info!("saves: {native} answers \"not now\": it writes no save")
             }
             other => tracing::warn!(
                 "saves: {native} is not held on this build ({other:?}): the game may write saves"
