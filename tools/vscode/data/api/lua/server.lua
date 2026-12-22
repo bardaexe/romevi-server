@@ -7490,6 +7490,86 @@ function Player_methods:IsSpectating() end
 ---@return reason?
 function Player_methods:SetOnFire(owner) end
 
+---Makes nothing in the world hurt them, or lets the world hurt them again.
+---
+---The server's referee refuses every hit, explosion and fire on them, and their own game takes no
+---damage (falls, drowning, collisions). `player:SetHealth` still works: a resource's 0 kills them.
+---`Player.OnDamaged` is not asked about harm the referee refused.
+---
+---One value per player, shared by every resource: the last call wins, whichever resource made it.
+---It stays through respawns, skin changes, bucket changes and a reconnect within the grace time,
+---and goes when they leave; it is not saved for their next visit. It may be set before they spawn:
+---their game applies it once they are in the world.
+---
+---**A safe zone where nobody can be hurt**
+---```lua
+---local zone = Area.CreateSphere(Vector3(-1000.0, -2700.0, 20.0), 80.0)
+---
+---Area.OnEntered(function(area, player)
+---    if area == zone then player:SetInvincible(true) end
+---end)
+---
+---Area.OnLeft(function(area, player)
+---    if area == zone then player:SetInvincible(false) end
+---end)
+---```
+---@param on boolean
+---@return boolean
+---@return reason?
+function Player_methods:SetInvincible(on) end
+
+---Whether a resource made them invincible.
+---
+---**Tell an admin whether a player is invincible**
+---```lua
+---Command.Register('godcheck', function(admin, args)
+---    local target = Player.Get(args[1])
+---    if not target then return end
+---    local state = target:IsInvincible() and 'invincible' or 'not invincible'
+---    print(target.Name .. ' is ' .. state)
+---end, { params = { { name = 'id', type = 'integer' } }, restricted = true })
+---```
+---@return boolean # False once they left.
+function Player_methods:IsInvincible() end
+
+---Holds them where they are, or lets them go.
+---
+---Their game holds them in place: on foot their person, and while they drive, the vehicle too (it
+---is let go when they leave the driver's seat or are let go). Their game applies it: the server does
+---not check a frozen player's motion.
+---
+---One value per player, shared by every resource, kept like `SetInvincible`.
+---
+---**An admin freezes a player, and lets them go**
+---```lua
+---Command.Register('freeze', function(admin, args)
+---    local target = Player.Get(args[1])
+---    if not target then return end
+---    local ok, why = target:SetFrozen(not target:IsFrozen())
+---    if not ok then print('Could not freeze: ' .. why) end
+---end, { params = { { name = 'id', type = 'integer' } }, restricted = true })
+---```
+---@param on boolean
+---@return boolean
+---@return reason?
+function Player_methods:SetFrozen(on) end
+
+---Whether a resource froze them.
+---
+---**Hold a player for a five-second countdown before a race**
+---```lua
+---Command.Register('countdown', function(player)
+---    if not player or player:IsFrozen() then return end
+---    player:SetFrozen(true)
+---    Thread.Create(function()
+---        Thread.Wait(5000)
+---        player:SetFrozen(false)
+---    end)
+---end)
+---```
+---@return boolean # False once they left.
+function Player_methods:IsFrozen() end
+
 ---Turns one game system or place type on or off in this player's game only.
 ---
 ---`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,

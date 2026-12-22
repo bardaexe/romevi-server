@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "27",
+  "protocol": "28",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -28,7 +28,7 @@
     "convars": 116,
     "globals": 2,
     "manifest": 12,
-    "members": 667,
+    "members": 676,
     "natives": 6829,
     "page": 4,
     "principals": 7,
@@ -4285,7 +4285,7 @@
             "server"
           ],
           "summary": "Puts it there in every game.",
-          "description": "",
+          "description": "A ped that wanders, goes somewhere, follows or rides stands there instead: its order ends.",
           "params": [
             {
               "name": "position",
@@ -10542,6 +10542,107 @@
           "defined_in": "crates/romevi-script/src/api/ped.api.toml"
         },
         {
+          "id": "ref:method/Ped:SetSkin",
+          "name": "SetSkin",
+          "sides": [
+            "server"
+          ],
+          "summary": "Dresses it in a skin's pieces and colours, in every game.",
+          "description": "The skin's model must be the ped's own (create the ped with that model). Every game that has the\nped dresses its copy in the skin's pieces, in their colours, and every game that sees the ped\nlater is given it too, so all players see the same person. A new call replaces the skin. It goes\nwith the ped. The same skin a player wears (`player:SetSkin`, `Wardrobe`) fits a ped of its model.\nRaises when the skin is no skin (no model, more than 64 pieces, a piece 0 or twice, a colour for a\npiece it does not list or a colour 0) or its model is not the ped's.",
+          "params": [
+            {
+              "name": "skin",
+              "type": "Skin",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Make a guard who wears the skin of the player who calls /guard",
+              "lua": "Command.Register('guard', function(player)\n    if not player then return end\n    local skin = player:GetSkin()\n    if not skin then return print('Wear a skin first') end\n    local guard = Ped.Create(skin.model, player:GetPosition())\n    print(guard:SetSkin(skin))\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
+          "id": "ref:method/Ped:GetSkin",
+          "name": "GetSkin",
+          "sides": [
+            "server"
+          ],
+          "summary": "The skin a resource gave it.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Skin?",
+              "doc": "Nil when it has none. Names come back as their hashes."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print how many pieces a ped wears",
+              "lua": "Command.Register('pedskin', function(player, args)\n    local ped = Ped.Get(tonumber(args[1]))\n    local skin = ped and ped:GetSkin()\n    if not skin then return print('No skin given') end\n    print('Model', skin.model, 'with', #skin.pieces, 'pieces')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
+          "id": "ref:method/Ped:ClearSkin",
+          "name": "ClearSkin",
+          "sides": [
+            "server"
+          ],
+          "summary": "Takes its skin away: every game makes its copy again in its model's own look.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Take a ped's skin away with /plain",
+              "lua": "Command.Register('plain', function(player, args)\n    local ped = Ped.Get(tonumber(args[1]))\n    if not ped then return print('No such ped') end\n    print(ped:ClearSkin())\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
           "id": "ref:method/Ped:GetGroup",
           "name": "GetGroup",
           "sides": [
@@ -11030,6 +11131,91 @@
           "defined_in": "crates/romevi-script/src/api/ped.api.toml"
         },
         {
+          "id": "ref:method/Ped:TurnTo",
+          "name": "TurnTo",
+          "sides": [
+            "server"
+          ],
+          "summary": "Orders it to turn on the spot to face a heading, then stand.",
+          "description": "Kept by the server: a game that simulates it later turns it again until it faces that way.",
+          "params": [
+            {
+              "name": "heading",
+              "type": "number",
+              "optional": false,
+              "variadic": false,
+              "doc": "Degrees, the game's heading."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "dead"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Turn a new ped to face north",
+              "lua": "Command.Register('faceped', function(player)\n    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)\n    ped:TurnTo(0.0)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
+          "id": "ref:method/Ped:RideWith",
+          "name": "RideWith",
+          "sides": [
+            "server"
+          ],
+          "summary": "Orders it to go with a player: on foot after them, and along in the vehicle they are in.",
+          "description": "Until another order. On foot it follows the player. When the player is in a vehicle, the game that\nsimulates the ped finds it a free passenger seat there and the server gives it that seat (every\ngame shows it in it); when the player gets out or into another vehicle, the ped gets out too. It\nnever takes the driver's seat. The player must be in the ped's routing bucket.",
+          "params": [
+            {
+              "name": "player",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The player, or their id."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "dead",
+            "bucket"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "A new ped goes everywhere with the player, by car too",
+              "lua": "Command.Register('escort', function(player)\n    if not player then return end\n    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)\n    local ok, why = ped:RideWith(player)\n    if not ok then print('no escort:', why) end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
           "id": "ref:method/Ped:PlayAnimation",
           "name": "PlayAnimation",
           "sides": [
@@ -11169,7 +11355,7 @@
             "server"
           ],
           "summary": "Its task: its name, its number and whether it ended.",
-          "description": "The name is `'stand'`, `'wander'`, `'goTo'`, `'follow'`, `'enterVehicle'`, `'leaveVehicle'`,\n`'animation'` or `'combat'`; the number counts the orders it was given. Nil before its first\norder.",
+          "description": "The name is `'stand'`, `'wander'`, `'goTo'`, `'follow'`, `'enterVehicle'`, `'leaveVehicle'`,\n`'animation'`, `'combat'`, `'turn'` or `'ride'`; the number counts the orders it was given. Nil\nbefore its first order.",
           "params": [],
           "returns": [
             {
@@ -15833,6 +16019,142 @@
             {
               "title": "Set the player who runs a command alight",
               "lua": "Command.Register('burn', function(player)\n    if not player then return end\n    player:SetOnFire()\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:SetInvincible",
+          "name": "SetInvincible",
+          "sides": [
+            "server"
+          ],
+          "summary": "Makes nothing in the world hurt them, or lets the world hurt them again.",
+          "description": "The server's referee refuses every hit, explosion and fire on them, and their own game takes no\ndamage (falls, drowning, collisions). `player:SetHealth` still works: a resource's 0 kills them.\n`Player.OnDamaged` is not asked about harm the referee refused.\n\nOne value per player, shared by every resource: the last call wins, whichever resource made it.\nIt stays through respawns, skin changes, bucket changes and a reconnect within the grace time,\nand goes when they leave; it is not saved for their next visit. It may be set before they spawn:\ntheir game applies it once they are in the world.",
+          "params": [
+            {
+              "name": "on",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "A safe zone where nobody can be hurt",
+              "lua": "local zone = Area.CreateSphere(Vector3(-1000.0, -2700.0, 20.0), 80.0)\n\nArea.OnEntered(function(area, player)\n    if area == zone then player:SetInvincible(true) end\nend)\n\nArea.OnLeft(function(area, player)\n    if area == zone then player:SetInvincible(false) end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:IsInvincible",
+          "name": "IsInvincible",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a resource made them invincible.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False once they left."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Tell an admin whether a player is invincible",
+              "lua": "Command.Register('godcheck', function(admin, args)\n    local target = Player.Get(args[1])\n    if not target then return end\n    local state = target:IsInvincible() and 'invincible' or 'not invincible'\n    print(target.Name .. ' is ' .. state)\nend, { params = { { name = 'id', type = 'integer' } }, restricted = true })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:SetFrozen",
+          "name": "SetFrozen",
+          "sides": [
+            "server"
+          ],
+          "summary": "Holds them where they are, or lets them go.",
+          "description": "Their game holds them in place: on foot their person, and while they drive, the vehicle too (it\nis let go when they leave the driver's seat or are let go). Their game applies it: the server does\nnot check a frozen player's motion.\n\nOne value per player, shared by every resource, kept like `SetInvincible`.",
+          "params": [
+            {
+              "name": "on",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "An admin freezes a player, and lets them go",
+              "lua": "Command.Register('freeze', function(admin, args)\n    local target = Player.Get(args[1])\n    if not target then return end\n    local ok, why = target:SetFrozen(not target:IsFrozen())\n    if not ok then print('Could not freeze: ' .. why) end\nend, { params = { { name = 'id', type = 'integer' } }, restricted = true })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:IsFrozen",
+          "name": "IsFrozen",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a resource froze them.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False once they left."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Hold a player for a five-second countdown before a race",
+              "lua": "Command.Register('countdown', function(player)\n    if not player or player:IsFrozen() then return end\n    player:SetFrozen(true)\n    Thread.Create(function()\n        Thread.Wait(5000)\n        player:SetFrozen(false)\n    end)\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
