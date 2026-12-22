@@ -31,7 +31,10 @@ impl Hub {
             .and_then(|key| key.check(ticket, now).ok())
             .and_then(|id| store.profile(id).ok().flatten())
             .ok_or(Error::Ticket)?;
-        if store.is_banned(profile.id).map_err(|_| Error::Ticket)? {
+        if store
+            .is_banned(profile.id, now)
+            .map_err(|_| Error::Ticket)?
+        {
             return Err(Error::Banned);
         }
         Ok(Some((profile.id, profile.name, profile.account)))

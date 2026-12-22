@@ -91,6 +91,8 @@ pub(crate) enum Action {
         connection: u64,
         removal: Removal,
         reason: Reason,
+        /// How long a ban lasts, in seconds; `None` for ever (and for a kick).
+        length: Option<u64>,
     },
     /// Lift the ban on the profile `account`.
     Unban { account: u64 },
@@ -99,12 +101,53 @@ pub(crate) enum Action {
 /// The server's own commands a player may run (`player:RunCommand(line)`), with the ACE.
 pub(crate) const PLAYER_COMMANDS: [&str; 3] = ["kick", "ban", "unban"];
 
-const USAGE: &str = "Use /kick <player> [reason], /ban <player> <reason>, or /unban <account>.";
+const USAGE: &str =
+    "Use /kick <player> [reason], /ban <player> [length] [reason], or /unban <account>.";
 const UNBAN_USAGE: &str = "Use /unban <account>.";
 const NOT_CONNECTED: &str = "Player is not connected.";
 const BAD_REASON: &str = "The reason must contain 1 to 256 bytes without control characters.";
 const SOURCE_GONE: &str = "Administrator is no longer connected.";
 const DEFAULT_REASON: &str = "Removed by an administrator.";
+const BAD_LENGTH: &str = "A ban lasts 1m to 3650d: whole minutes (30m), hours (12h) or days (7d).";
+
+/// The longest ban that ends, in seconds (ten years); a longer one is a ban for ever.
+pub(crate) const LONGEST_BAN: u64 = 3650 * SECONDS_PER_DAY;
+
+/// Seconds in a minute, an hour and a day: the units a ban's length is given in.
+const SECONDS_PER_MINUTE: u64 = 60;
+const SECONDS_PER_HOUR: u64 = 60 * SECONDS_PER_MINUTE;
+const SECONDS_PER_DAY: u64 = 24 * SECONDS_PER_HOUR;
+
+/// `word` as a ban's length in seconds: whole minutes, hours or days (`30m`, `12h`, `7d`).
+/// `None` when it is no length at all (a reason's first word); `Some(Err)` when it is one
+/// outside 1 minute to [`LONGEST_BAN`].
+fn ban_length(word: &str) -> Option<Result<u64, &'static str>> {
+    let unit = match word.chars().last()?.to_ascii_lowercase() {
+        'm' => SECONDS_PER_MINUTE,
+        'h' => SECONDS_PER_HOUR,
+        'd' => SECONDS_PER_DAY,
+        _ => return None,
+    };
+    let count = &word[..word.len() - 1];
+    if count.is_empty() || !count.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    let seconds = count
+        .parse::<u64>()
+        .ok()
+        .and_then(|count| count.checked_mul(unit))
+        .filter(|seconds| (1..=LONGEST_BAN).contains(seconds));
+    Some(seconds.ok_or(BAD_LENGTH))
+}
+
+/// A length like `2h` for `seconds`, in the largest unit that divides it.
+pub(crate) fn spoken_length(seconds: u64) -> String {
+    match seconds {
+        _ if seconds.is_multiple_of(SECONDS_PER_DAY) => format!("{}d", seconds / SECONDS_PER_DAY),
+        _ if seconds.is_multiple_of(SECONDS_PER_HOUR) => format!("{}h", seconds / SECONDS_PER_HOUR),
+        _ => format!("{}m", seconds / SECONDS_PER_MINUTE),
+    }
+}
 
 /// What a removed player is shown of `reason`: none for the reason given when none was (their
 /// game shows its own general words then).
@@ -148,7 +191,14 @@ fn arguments<'a>(
         Action::Unban { account: number }
     } else {
         let connection = connected(number).ok_or(NOT_CONNECTED)?;
-        let words: Vec<&str> = words.collect();
+        let mut words: Vec<&str> = words.collect();
+        let length = match words.first().filter(|_| command == "ban") {
+            Some(first) => ban_length(first).transpose()?,
+            None => None,
+        };
+        if length.is_some() {
+            words.remove(0);
+        }
         let reason = if words.is_empty() {
             DEFAULT_REASON.to_owned()
         } else {
@@ -163,6 +213,7 @@ fn arguments<'a>(
                 Removal::Kick
             },
             reason: Reason::parse(&reason).ok_or(BAD_REASON)?,
+            length,
         }
     };
     let connection = if source == 0 {
@@ -208,6 +259,7 @@ mod tests {
             connection: 30,
             removal: Removal::Kick,
             reason,
+            length: None,
         } = kick.action
         else {
             panic!("a kick of player 3");
@@ -259,6 +311,57 @@ mod tests {
         );
     }
 
+    fn ban_lasting(line: &str, players: &BTreeMap<u64, u64>) -> (Option<u64>, String) {
+        let Some(Ok(Command {
+            action: Action::Remove { length, reason, .. },
+            ..
+        })) = parse(line, 0, players)
+        else {
+            panic!("{line}: a removal");
+        };
+        (length, reason.text().to_owned())
+    }
+
+    #[test]
+    fn a_bans_length_comes_before_its_reason() {
+        let players = connected(&[(3, 30)]);
+        let hours = |count: u64| Some(count * SECONDS_PER_HOUR);
+        assert_eq!(
+            ban_lasting("ban 3 2h spam", &players),
+            (hours(2), "spam".into())
+        );
+        assert_eq!(
+            ban_lasting("ban 3 30M", &players),
+            (Some(30 * SECONDS_PER_MINUTE), DEFAULT_REASON.into())
+        );
+        assert_eq!(
+            ban_lasting("ban 3 3650d", &players),
+            (Some(LONGEST_BAN), DEFAULT_REASON.into())
+        );
+        assert_eq!(
+            ban_lasting("ban 3 cheating 2h", &players),
+            (None, "cheating 2h".into())
+        );
+        assert_eq!(
+            ban_lasting("ban 3 h spam", &players),
+            (None, "h spam".into())
+        );
+        // A kick keeps every word as its reason.
+        assert_eq!(
+            ban_lasting("kick 3 5m break", &players),
+            (None, "5m break".into())
+        );
+        assert_eq!(refused("ban 3 0m spam", 0, &players), BAD_LENGTH);
+        assert_eq!(refused("ban 3 3651d", 0, &players), BAD_LENGTH);
+        assert_eq!(
+            refused("ban 3 99999999999999999999d", 0, &players),
+            BAD_LENGTH
+        );
+        assert_eq!(spoken_length(2 * SECONDS_PER_HOUR), "2h");
+        assert_eq!(spoken_length(90 * SECONDS_PER_MINUTE), "90m");
+        assert_eq!(spoken_length(7 * SECONDS_PER_DAY), "7d");
+    }
+
     #[test]
     fn a_pending_removal_is_told_once() {
         let pending = Pending::default();
@@ -284,6 +387,7 @@ mod tests {
                 connection,
                 removal: Removal::Ban,
                 reason: Reason::parse("Repeated disruption").unwrap(),
+                length: None,
             },
         }
     }
@@ -320,7 +424,7 @@ mod tests {
             stale.to_string(),
             "target connection changed; repeat the command"
         );
-        assert!(!store.is_banned(profile).unwrap());
+        assert!(!store.is_banned(profile, 1).unwrap());
         assert!(shared.launchers.valid(&lease, Some(profile)));
         assert_eq!(shared.lobby.lock().unwrap().seats.len(), 1);
 
@@ -331,7 +435,7 @@ mod tests {
                 "Player {target} was banned. Account {profile}; use /unban {profile} to reverse it."
             )
         );
-        assert!(store.is_banned(profile).unwrap());
+        assert!(store.is_banned(profile, 1).unwrap());
         assert!(!shared.launchers.valid(&lease, Some(profile)));
         assert!(shared.lobby.lock().unwrap().seats.is_empty());
         assert!(matches!(
@@ -348,7 +452,7 @@ mod tests {
             shared.moderate(unban(profile)).unwrap(),
             format!("Account {profile} was unbanned.")
         );
-        assert!(!store.is_banned(profile).unwrap());
+        assert!(!store.is_banned(profile, 1).unwrap());
         assert_eq!(
             shared.moderate(unban(profile)).unwrap_err().to_string(),
             "account is not banned"
