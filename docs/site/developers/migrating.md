@@ -32,6 +32,17 @@ working.
 | [`vehicle:SetEngineOn(true)`](ref:method/Vehicle:SetEngineOn) | Answers `false, 'engine-locked'` on a locked engine | Handle the new reason where you start engines |
 | Players' games | A car's dirt and plate are the server's in every game, also a street car's | Nothing |
 
+### Your own textures
+
+A resource can stream single textures as `.dds` files and show one wherever the game names another
+of its textures, in every player's game ([Textures](custom-assets.md#textures)). The files are
+checked and downloaded; players' games do not put them in yet, until that is proven in the game.
+Nothing renamed; nothing you have changes.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`Textures.Replace`](ref:function/Textures.Replace), [`Textures.Restore`](ref:function/Textures.Restore), [`Textures.GetReplacements`](ref:function/Textures.GetReplacements) | New: which of the game's textures show a streamed one | Nothing, unless you want your own |
+
 ## What protocol 28 adds
 
 ### A ped's turn and ride

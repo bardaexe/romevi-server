@@ -140,7 +140,10 @@ nothing.
 
 This build speaks **protocol 29**. A vehicle's number plate, its dirt and a locked engine are now
 the same in every player's game, and resources can set them (for keys, car washes and their own
-plates). Players need a game build of protocol 29 to join; the launcher brings it.
+plates). What the game keeps locked until its story is played, such as weapons, vehicle parts,
+clothes and hairstyles, is open to everyone on your server, with
+[a setting for each kind](unlocks.md). Players need a game build of protocol 29 to join; the
+launcher brings it.
 
 Protocol 28, the build before, lets resources dress the peds they make in skins that every
 player sees, turn a ped to face a way, and have one go along with a player, on foot and in their

@@ -142,10 +142,7 @@ pub(crate) fn reports() -> Vec<Report> {
 pub(crate) fn clear() {
     spawn::clear();
     look::clear();
-    others::look::clear();
-    others::pass_through::clear();
-    others::carry::clear();
-    others::phone::clear();
+    others::clear();
     crate::game::every_style::clear();
     crate::combat::fight::clear();
     vehicles::clear();

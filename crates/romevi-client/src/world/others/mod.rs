@@ -73,3 +73,11 @@ pub(super) fn orders(received: &[romevi_session::Order]) {
     carry::orders(received);
     phone::orders(received);
 }
+
+/// The session ended: what [`orders`] took is forgotten.
+pub(super) fn clear() {
+    look::clear();
+    pass_through::clear();
+    carry::clear();
+    phone::clear();
+}

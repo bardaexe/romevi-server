@@ -26,8 +26,8 @@ pub use bodies::{
     Cause, Claim, Condition, Damage, Explosion, Fire, FlightRecord, GiveWeapon, InteriorSet,
     LookPreview, Looks, MAX_ATTRIBUTE_RANK, MapPart, Money, PassThrough, PedLooks, PhoneModels,
     Pickup, Projectile, Proposal, Refused, Relationships, SceneryHide, Seat, SeatOrder, Sits,
-    Spawn, SpawnHeld, SpawnTaken, Spawned, Spectate, StreetAnswer, Streets, Teleport, TextureReplacement, TextureReplacements, VehicleLooks,
-    WeaponAttachments,
+    Spawn, SpawnHeld, SpawnTaken, Spawned, Spectate, StreetAnswer, Streets, Teleport,
+    TextureReplacement, TextureReplacements, VehicleLooks, WeaponAttachments,
 };
 pub use bodies::{MAX_TEXTURE_NAME, MAX_TEXTURE_REPLACEMENTS};
 pub use marks::{BlipDrop, BlipMove, BlipPut, MarkerDrop, MarkerPut, MarksClear};

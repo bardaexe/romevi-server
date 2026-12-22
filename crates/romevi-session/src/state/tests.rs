@@ -115,7 +115,7 @@ fn a_player_at_rest_costs_two_bytes_and_a_change_only_its_part() {
     assert!(View::decode(&moving, |_| None).is_err());
 }
 
-fn car(x: f32) -> PackedEntity {
+pub(super) fn car(x: f32) -> PackedEntity {
     PackedEntity {
         kind: crate::entity::Kind::Vehicle.code(),
         model: 0x1234_5678_9ABC,
@@ -818,94 +818,4 @@ fn a_turn_is_kept_within_a_whole_turn_and_a_ride_is_with_a_player() {
     );
     assert!(Task::Ride { player: 3 }.moves() && Task::Wander.moves());
     assert!(!Task::Stand.moves() && !Task::turn(0.0).unwrap().moves());
-}
-
-/// Every combination of a vehicle's engine lock, dirt and plate (protocol 29), read back as
-/// written.
-#[test]
-fn a_vehicle_s_detail_round_trips_in_every_combination() {
-    use crate::entity::{DIRT_STEPS, Detail, VehicleDetail};
-    use crate::plate::Plate;
-    let id = EntityId::new(u64::from(crate::entity::ENTITY_BASE) + 1).unwrap();
-    let plates = [
-        None,
-        Some(Plate::new("A").unwrap()),
-        Some(Plate::new("        ").unwrap()),
-    ];
-    for radio in [crate::radio::UNKNOWN, crate::radio::OFF] {
-        for (emergency, engine_locked) in
-            [(false, false), (true, false), (false, true), (true, true)]
-        {
-            for dirt in [None, Some(0), Some(DIRT_STEPS)] {
-                for plate in plates {
-                    let vehicle = VehicleDetail {
-                        radio,
-                        emergency,
-                        engine_locked,
-                        dirt,
-                        plate,
-                    };
-                    let entity = PackedEntity {
-                        detail: Detail::vehicle(vehicle),
-                        ..car(1.0)
-                    };
-                    let mut out = Writer::default();
-                    write_entity(&mut out, id, Some(&entity), None);
-                    let (_, back) = read_entity(&mut Reader::new(&out.0), None).unwrap();
-                    assert_eq!(back.unwrap().detail.vehicle_detail(), vehicle);
-                    // Nothing decided is no detail at all.
-                    assert_eq!(
-                        entity.detail == Detail::None,
-                        vehicle == VehicleDetail::default()
-                    );
-                }
-            }
-        }
-    }
-    assert_eq!(crate::entity::dirt_steps(0.5), 100);
-    assert_eq!(crate::entity::dirt_steps(1.7), DIRT_STEPS);
-    assert_eq!(crate::entity::dirt_steps(-1.0), 0);
-    assert_eq!(crate::entity::dirt_steps(f32::NAN), 0);
-    assert_eq!(crate::entity::dirt_steps(0.0024), 0);
-    assert_eq!(crate::entity::dirt_steps(0.0026), 1);
-    assert_eq!(crate::entity::dirt_level(100), 0.5);
-    assert_eq!(crate::entity::dirt_level(u8::MAX), 1.0);
-}
-
-/// A vehicle's detail whose parts are not one is a bad frame: an unknown bit, dirt above the
-/// most, a plate of no or too many bytes, a plate byte that is not one.
-#[test]
-fn a_vehicle_s_detail_that_is_not_one_is_refused() {
-    let detail = |tail: &[u8]| {
-        let mut bytes = vec![0u8];
-        bytes.extend_from_slice(&crate::radio::OFF.to_le_bytes());
-        bytes.extend_from_slice(tail);
-        bytes
-    };
-    let read = |tail: &[u8]| {
-        let mut entity = car(1.0);
-        super::entities::read_detail(&mut Reader::new(&detail(tail)), &mut entity)
-            .map(|()| entity.detail.vehicle_detail())
-    };
-    assert!(read(&[0]).is_ok());
-    assert!(read(&[1]).unwrap().emergency);
-    assert!(read(&[2]).unwrap().engine_locked);
-    assert!(read(&[4, 200]).is_ok());
-    assert_eq!(
-        read(&[8, 2, b'A', b'B']).unwrap().plate.unwrap().as_str(),
-        "AB"
-    );
-    for bad in [
-        &[16][..],
-        &[4, 201],
-        &[4],
-        &[8, 0],
-        &[8, 9, b'A', b'A', b'A', b'A', b'A', b'A', b'A', b'A', b'A'],
-        &[8, 2, b'a', b'B'],
-        &[8, 2, b'A', 0],
-        &[8, 2, b'A', 0x7F],
-        &[8, 3, b'A', b'B'],
-    ] {
-        assert!(read(bad).is_err(), "{bad:?}");
-    }
 }
