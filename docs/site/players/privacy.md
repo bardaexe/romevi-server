@@ -13,18 +13,27 @@ This page explains, in short, what ROME VI records about you. The full policy is
 
 ## Gameplay telemetry
 
+**You read it and accept it first.** Before you join your first server, the launcher shows what
+is recorded, what for, how long it is kept and who sees it, and you press **Accept and
+continue** or **Not now**. Recording is part of playing on servers, and the launcher has no
+setting that turns it off. Until you accept, you cannot join a server and nothing is recorded; the
+rest of the launcher works as before. When the text changes, the launcher asks again before your
+next join. To read it again: **Settings › General › Privacy › What ROME VI records on servers**.
+
 **What is recorded.** While you play on a ROME VI server, the game records what your player
 does:
 
 - your position and heading, ten times a second;
-- your actions: shooting, aiming, melee, reloading, getting in and out of vehicles,
-  interactions;
+- your actions: shooting, aiming, melee, reloading, changing weapons, jumping, climbing,
+  falling, getting in and out of vehicles, picking things up, using doors, and explosions and
+  fires you cause;
 - the path of every shot you fire;
 - what your shots and blows hit: what, with which weapon, where on the body, from how far;
 - the damage you give and take, and your deaths;
 - the server's decisions on these.
 
-It is linked to your ROME VI account. Your chat, what you type and your voice are not part of it.
+Each record is kept with the time, the server and your game's version, and names the ROME VI
+accounts of other players it involves. It is linked to your ROME VI account. Your chat, what you type and your voice are not part of it.
 
 **Your voice.** On servers with voice, your game sends your voice to the server you play on
 while you talk, and that server hands it on at once to the players who hear you. Nothing records
@@ -39,16 +48,7 @@ needs to know what real play looks like.
 minute, signed in as you. It does not pass through the server you play on, and **that server's
 owner cannot read it, change it or add to it.**
 
-**On by default, and you can turn it off.** Telemetry needs two yeses: yours and the server's.
-It is on unless you turn it off, or the server's owner turns it off for their server.
-
-- **You:** turn off **Settings › General › Privacy › Send gameplay telemetry** in the launcher.
-  Then nothing of yours is recorded or sent, on any server. The change applies at once, even
-  while you play: the game stops recording within a few seconds and throws away what it had not
-  sent yet.
-- **The server's owner:** a server can turn it off for everyone who plays there.
-
-Turning it off never stops you from joining: you can play on every server with it off.
+**Who sees it.** The ROME VI team. It is stored for ROME VI by Cloudflare, and it is never sold.
 
 **How long.** It is kept for **90 days** and then deleted automatically.
 

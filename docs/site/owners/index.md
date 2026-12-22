@@ -92,8 +92,8 @@ to set for it.
 Each player's game records what the player does (positions, actions, shots, your server's
 orders) and sends it straight to the ROME VI portal, where it is kept for 90 days for future
 anti-cheat work. It never passes through your server, and you cannot read it. You can turn it
-off for your server with [`set telemetry off`](server-cfg.md#telemetry), and each player can
-turn it off for themselves in their launcher; it needs both.
+off for your server with [`set telemetry off`](server-cfg.md#telemetry). Players read what is
+recorded and accept it in the launcher before their first join.
 
 ## What is not finished
 

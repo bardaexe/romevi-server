@@ -28,6 +28,11 @@ With it on, the launcher shows:
 - **Switch servers in place** under **Settings › Developer** (see
   [Switch servers in place](#switch-servers-in-place)).
 
+While Developer mode is on, your game records and sends no
+[gameplay telemetry](privacy.md#gameplay-telemetry). When you turn it off, recording on servers
+starts again at once, even while you play. You still read and accept the notice about it before
+your first join.
+
 ## Single player for testing
 
 **Launch single-player**, in the selected build's ⋮ menu, starts the game as itself: its own

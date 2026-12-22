@@ -56,10 +56,9 @@ set telemetry off
 The setting is read by each game as it joins (see [`telemetry`](ref:setting/telemetry)). Off, the
 game records nothing and sends nothing for that session.
 
-The server does not decide alone: each player can turn telemetry off in their launcher
-(**Settings › Privacy › Send gameplay telemetry**), for every server. A game records only when
-the server **and** its player allow it. A player who turned it off joins and plays like any
-other; nothing tells your server or your resources, and nothing should depend on it.
+Players read what is recorded and accept it in the launcher before their first join, and have no
+setting to turn it off. The games of ROME VI's own developers in Developer mode record nothing;
+nothing tells your server or your resources, and nothing should depend on it.
 
 ## For your own debugging
 
@@ -68,5 +67,5 @@ the server console, your scripts' prints, and the hooks (see [Debugging](debuggi
 
 ## For players
 
-Players are told all of this on the privacy page: [portal.romevi.net/privacy](https://portal.romevi.net/privacy).
+Players are told what is recorded in the launcher before their first join, and on the privacy page: [portal.romevi.net/privacy](https://portal.romevi.net/privacy).
 Deleting an account deletes its telemetry. See [Privacy and telemetry](../players/privacy.md).
