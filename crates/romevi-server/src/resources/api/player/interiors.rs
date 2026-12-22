@@ -9,7 +9,6 @@
 //! the world, and to a game whose player enters the world later. When the resource stops, each
 //! set it changed is ordered back the other way and forgotten.
 use super::{Book, Players, book};
-use crate::warn;
 use romevi_script::mlua;
 use romevi_session::order::{InteriorSet, Order};
 use std::cell::Cell;
