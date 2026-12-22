@@ -1,0 +1,14 @@
+A keyword is a field's name after `?.` as it is after `.` and `?:`: `x?.class` warns no more, and no
+longer turns the keyword off for the rest of the file. Nothing else of `?.` changes.
+
+--- a/lparser.cpp
++++ b/lparser.cpp
+@@ -3125,7 +3125,7 @@
+       }       
+       case '.': {
+         luaX_next(ls);
+-        codename(ls, &key);
++        codename(ls, &key, N_RESERVED);
+         luaK_indexed(fs, v, &key);
+         break;
+       }

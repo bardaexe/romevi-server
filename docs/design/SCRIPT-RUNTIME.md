@@ -18,7 +18,7 @@ and links the interpreter. There is no fork of mlua.
 | Folder | What |
 | --- | --- |
 | `pluto/` | Upstream's `src/` tree and `LICENSE`, byte for byte, pinned by a hash (`docs/design/refactor/pins/pluto.txt`). Never edited. `UPSTREAM.md` names the tag and the commit. |
-| `patches/` | ROME VI's changes to it, one patch a file. The build applies each to a copy and fails when one does not fit exactly. Today there is one: `in-operator.patch`, which makes `in` on two strings search in linear time. |
+| `patches/` | ROME VI's changes to it, one patch a file. The build applies each to a copy and fails when one does not fit exactly. Today: `in-operator.patch` (`in` on two strings searches in linear time), `interpolated-values.patch` (every value of `$"..."` goes through `tostring`, also one with no text before it) and `safe-navigation-fields.patch` (a keyword is a field's name after `?.`, as after `.`). |
 | `shim/romevi_pluto.cpp` | Our C++: stand-ins for the libraries left out, the four functions of Soup's that kept files name in files left out, and the calls mlua has no name for (compatible mode, the search behind `in`, the count of C++ blocks). |
 | `src/lib.rs` | Those calls for Rust. The script runtime's only `unsafe` is here, so `romevi-script` keeps `#![forbid(unsafe_code)]`. |
 

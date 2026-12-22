@@ -134,3 +134,49 @@ fn in_searches_strings_and_tables_as_pluto_does() {
         assert(not pcall(function() return 'a' in 1 end))";
     lua.load(checks).exec().unwrap();
 }
+
+#[test]
+fn every_value_of_an_interpolated_string_goes_through_tostring() {
+    let _alone = ONE_AT_A_TIME
+        .lock()
+        .unwrap_or_else(|held| held.into_inner());
+    let lua = state();
+    let checks = r#"assert($"{nil} x" == 'nil x')
+        assert($"x {nil}" == 'x nil')
+        assert($"{nil}{true}{nil}" == 'niltruenil')
+        assert($'{false}, {1}' == 'false, 1')
+        assert(type($"{1}") == 'string')
+        local named = setmetatable({}, { __tostring = || -> 'named' })
+        assert($"{named}" == 'named' and $"{named} x" == 'named x')
+        assert($"{$"{nil}!"}?" == 'nil!?')
+        assert($"no value" == 'no value')"#;
+    lua.load(checks).exec().unwrap();
+}
+
+#[test]
+fn a_keyword_is_a_field_after_safe_navigation_without_a_warning() {
+    let _alone = ONE_AT_A_TIME
+        .lock()
+        .unwrap_or_else(|held| held.into_inner());
+    let lua = state();
+    let warnings = std::sync::Arc::new(Mutex::new(String::new()));
+    let heard = std::sync::Arc::clone(&warnings);
+    lua.set_warning_function(move |_, text, _| {
+        heard.lock().unwrap().push_str(text);
+        Ok(())
+    });
+    // `class` is still a keyword after `x?.class`: the class below compiles.
+    let checks = "local x = { class = 1, new = { enum = 2 }, switch = || -> 3 }
+        assert(x?.class == 1 and x.class == 1 and x?.new?.enum == 2 and x?:switch() == 3)
+        local none
+        assert(none?.class == nil)
+        class Point
+            y = 4
+        end
+        assert(new Point().y == 4)";
+    lua.load(checks).exec().unwrap();
+    assert_eq!(*warnings.lock().unwrap(), "");
+    // A variable of that name still warns, so the warnings are on.
+    lua.load("local class = 1 return class").exec().unwrap();
+    assert!(warnings.lock().unwrap().contains("non-portable name"));
+}

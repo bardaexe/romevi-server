@@ -93,7 +93,11 @@ const SOURCES: &str = "pluto";
 const SOUP: &str = "pluto/vendor/Soup/soup";
 const SHIM: &str = "shim/romevi_pluto.cpp";
 /// ROME VI's changes to files of `SOURCES`, each the patch of one file: the file, the patch.
-const PATCHES: &[(&str, &str)] = &[("lvm.cpp", "patches/in-operator.patch")];
+const PATCHES: &[(&str, &str)] = &[
+    ("llex.cpp", "patches/interpolated-values.patch"),
+    ("lparser.cpp", "patches/safe-navigation-fields.patch"),
+    ("lvm.cpp", "patches/in-operator.patch"),
+];
 
 fn main() {
     let manifest = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").expect("cargo sets it"));

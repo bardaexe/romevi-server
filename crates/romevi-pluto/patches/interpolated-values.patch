@@ -1,0 +1,21 @@
+Every value of an interpolated string goes through `tostring`. Pluto leaves it out for a value with
+no text right before it, so `$"{nil} x"` raised where `$"x {nil}"` did not, and `$"{1}"` gave a
+number. Nothing else of the string changes.
+
+--- a/llex.cpp
++++ b/llex.cpp
+@@ -1060,13 +1060,13 @@
+                 t.token = TK_CONCAT;
+                 t.line = (int)ls->lines.size();
+                 t.column = (int)ls->getLineBuff().size(); }
++              }
+ 
+                 { Token& t = ls->tokens.emplace_back(Token{});
+                 t.token = TK_NAME;
+                 t.line = (int)ls->lines.size();
+                 t.column = (int)ls->getLineBuff().size();
+                 t.seminfo.ts = luaX_newliteral(ls, "tostring"); }
+-              }
+               next(ls);  /* skip '{' */
+               ls->appendLineBuff('{');
+               {
