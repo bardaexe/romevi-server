@@ -142,6 +142,16 @@ const FIRST_SEAT: f64 = -2.0;
 const LAST_SEAT: f64 = 14.0;
 const SEAT: &str = "the game has seats -2 to 14";
 
+/// The kinds a spawn point can have: `_TRY_GET_SPAWN_POINT_FOR_GUID` (`+0x1FC5960`) looks the
+/// kind up as a bit of three 32-bit masks in each point's record, without a check.
+const SPAWN_KINDS: f64 = 96.0;
+const SPAWN_KIND: &str = "a spawn point has 96 kinds, and the game doesn't check the one given";
+
+/// The entries `_CREATE_KEY_SET` finds in the buffer a native gets (`OUT_BYTES`): 0x10 bytes each
+/// (`+0xD6A0D0`), so 0 to 32 of them.
+const KEY_SET_COUNTS: f64 = 33.0;
+const KEY_SET: &str = "the game reads 16 bytes for each entry, and a buffer has room for 32";
+
 /// The looks an entity's drawn part names after its first: `_SET_MATERIAL_VECTOR_FOR_ENTITY`
 /// reads the byte at `+0x19` plus the index of a set of six (`+0x18` is the first, the sets
 /// follow each other, `+0x3C24930`) and follows the pointer it finds with it.
@@ -363,4 +373,6 @@ pub const INDEX_LIMITS: &[Limit] = &[
         LOOKS_AFTER_FIRST,
         LOOK,
     ),
+    index("_TRY_GET_SPAWN_POINT_FOR_GUID", 1, SPAWN_KINDS, SPAWN_KIND),
+    index("_CREATE_KEY_SET", 1, KEY_SET_COUNTS, KEY_SET),
 ];

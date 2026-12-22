@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 /// The layouts of the table (`tools/natives/layouts.tsv`), as the layout audit and the hand
 /// reading found them (docs/design/NATIVES-TRACED.md, batch "native buffers"). A new row
 /// fails this list, so that it is looked at.
-const LAYOUTS: [(&str, &str, &str); 65] = [
+const LAYOUTS: [(&str, &str, &str); 86] = [
     ("TASK_FOLLOW_NAV_MESH_TO_COORD", "args", "at8,in78,ptr70"),
     (
         "ATTACH_ENTITY_TO_ENTITY_PHYSICALLY",
@@ -103,6 +103,32 @@ const LAYOUTS: [(&str, &str, &str); 65] = [
     // Batch 40: two more read structs (structs.toml).
     ("CAN_START_ITEM_INTERACTION", "ref1", "in48"),
     ("_ROPE_ADD_ATTACHMENT", "attachment", "ind8"),
+    // Handles, ids, places and structs the entity, object and miscellaneous natives read.
+    ("SET_PED_AS_NO_LONGER_NEEDED", "ped", "in10"),
+    ("SET_VEHICLE_AS_NO_LONGER_NEEDED", "vehicle", "in10"),
+    ("SET_OBJECT_AS_NO_LONGER_NEEDED", "object", "in10"),
+    ("_DELETE_CARRIABLE", "entity", "in10"),
+    ("_RELEASE_CARRIABLE_ENTITY", "entity", "in10"),
+    ("_GET_MODEL_EXTENSION_HASH", "entity", "in10"),
+    ("_GET_OBJECT_ITEM_TYPE_HASH", "entity", "in10"),
+    ("_SET_MODEL_EXTENSION_HASH", "entity", "in10"),
+    ("_STOP_SCRIPT_TIMER", "timer", "in4"),
+    (
+        "_GET_LAST_END_POINT_OF_ROUTE_IN_GPS_SLOT",
+        "distance",
+        "in4",
+    ),
+    ("_ADJUST_COORD_TO_GROUND", "coords", "in10"),
+    ("_IS_POINT_IN_AREA_TYPE", "coords", "in10"),
+    ("_SET_CACHED_ESTATE_GUID", "guid", "in10"),
+    ("_SYNC_GET_REGISTERED_ENTITY_FROM_GUID", "guid", "in10"),
+    ("_SYNC_GET_REGISTERED_ENTITY_BY_KEY", "key", "in8"),
+    ("_GET_PROPERTY_LABEL_HASH", "property", "in4"),
+    ("_CONDITION_ACTIVATE", "condition", "in18"),
+    ("_SET_ENTITY_OWNER", "owner", "in34"),
+    ("_CALCULATE_OBJECT_PATH", "pathParams", "at8,in68"),
+    ("_INSERT_INCIDENT_LOCATION", "data", "in10"),
+    ("_TRY_ADD_LOCATION_STATUS", "statusData", "in4"),
 ];
 
 const SPHERE: u32 = 0xD6B1_6E1E;

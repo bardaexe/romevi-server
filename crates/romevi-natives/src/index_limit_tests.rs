@@ -316,6 +316,13 @@ const HELD: &[(&str, &str, Option<f64>, Option<f64>)] = &[
         Some(0.0),
         Some(4.0),
     ),
+    (
+        "_TRY_GET_SPAWN_POINT_FOR_GUID",
+        "spawnType",
+        Some(0.0),
+        Some(95.0),
+    ),
+    ("_CREATE_KEY_SET", "count", Some(0.0), Some(32.0)),
 ];
 
 /// Natives that change a ped's flag sets from a script array whose every element is used as an

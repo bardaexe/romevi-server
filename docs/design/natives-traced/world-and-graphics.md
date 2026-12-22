@@ -18,21 +18,21 @@ such as `requestFlag5` says where the value is kept and nothing more: what reads
 | `_IS_DOOR_OPEN` | `tolerance` | `f1` | TRUE when the open ratio, without its sign, is at least 1 minus this (`+0x3CE12A0`) |
 | `_CLEAR_DOOR_FLAGS_REQUEST` | `highPriority` | `b1` | the door keeps 13 layers of flag requests at `+0x40`, a higher one wins (`+0x5504C00`): TRUE is layer 8, FALSE layer 7 (`+0x3CEA910`) |
 | `_CLOSE_DOOR` | `atOnce` | `b1` | bit 1 of the door's `+0x102`, as _SET_DOOR_OPEN_RATIO's: the door is there at once |
-|  | `doorByte101` | `i2` | kept in the door at `+0x101`; not 0 starts another step in `+0x3AE7210` |
+|  | `doorFlags` | `i2` | bits kept in the door at `+0x101`: with any of them a door found at least 0.1 open goes over to motion state 2 (`+0x3AE7210`), 0x10 and 0x80 have a use of their own (`+0x3AEDDA0`, `+0x3AE1EE0`); the scripts pass 2 |
 | `_SET_DOOR_OPEN_RATIO` | `atOnce` | `b2` | bit 1 of the door's `+0x102`: set, the door is at the ratio at once (`+0x121AC60`); not set, its kind moves it |
-|  | `doorByte101` | `i3` | kept in the door at `+0x101`; not 0 starts another step in `+0x3AE7210` |
+|  | `doorFlags` | `i3` | bits kept in the door at `+0x101`: with any of them a door found at least 0.1 open goes over to motion state 2 (`+0x3AE7210`), 0x10 and 0x80 have a use of their own (`+0x3AEDDA0`, `+0x3AE1EE0`); the scripts pass 2 |
 | `_SET_DOOR_RATIO_AWAY_FROM_POSITION` | `ratio` | `f1` | held to -1 to 1, the door's goal (`+0x2C181F0`) |
 |  | `atOnce` | `b2` | as _SET_DOOR_OPEN_RATIO's (`+0x688910`) |
 |  | `position` | `vec3` | kept in the door at `+0xF4` with the direction kind 6 |
-|  | `doorByte101` | `i4` | kept in the door at `+0x101`; not 0 starts another step in `+0x3AE7210` |
+|  | `doorFlags` | `i4` | bits kept in the door at `+0x101`: with any of them a door found at least 0.1 open goes over to motion state 2 (`+0x3AE7210`), 0x10 and 0x80 have a use of their own (`+0x3AEDDA0`, `+0x3AE1EE0`); the scripts pass 2 |
 | `_SET_DOOR_RATIO_TOWARDS_POSITION` | `ratio` | `f1` | held to -1 to 1, the door's goal (`+0x2C180C0`) |
 |  | `atOnce` | `b2` | as _SET_DOOR_OPEN_RATIO's (`+0x3AE9720`) |
 |  | `position` | `vec3` | kept in the door at `+0xF4` with the direction kind 5 |
-|  | `doorByte101` | `i4` | kept in the door at `+0x101`; not 0 starts another step in `+0x3AE7210` |
+|  | `doorFlags` | `i4` | bits kept in the door at `+0x101`: with any of them a door found at least 0.1 open goes over to motion state 2 (`+0x3AE7210`), 0x10 and 0x80 have a use of their own (`+0x3AEDDA0`, `+0x3AE1EE0`); the scripts pass 2 |
 | `_SET_DOOR_RATIO_CLOCKWISE` | `atOnce` | `b2` | as _SET_DOOR_OPEN_RATIO's (`+0x5BE71A0`) |
-|  | `doorByte101` | `i3` | kept in the door at `+0x101`; not 0 starts another step in `+0x3AE7210` |
+|  | `doorFlags` | `i3` | bits kept in the door at `+0x101`: with any of them a door found at least 0.1 open goes over to motion state 2 (`+0x3AE7210`), 0x10 and 0x80 have a use of their own (`+0x3AEDDA0`, `+0x3AE1EE0`); the scripts pass 2 |
 | `_SET_DOOR_RATIO_COUNTERCLOCKWISE` | `atOnce` | `b2` | as _SET_DOOR_OPEN_RATIO's (`+0x3CDDF90`) |
-|  | `doorByte101` | `i3` | kept in the door at `+0x101`; not 0 starts another step in `+0x3AE7210` |
+|  | `doorFlags` | `i3` | bits kept in the door at `+0x101`: with any of them a door found at least 0.1 open goes over to motion state 2 (`+0x3AE7210`), 0x10 and 0x80 have a use of their own (`+0x3AEDDA0`, `+0x3AE1EE0`); the scripts pass 2 |
 | `_GET_DEFAULT_DOOR_AUTOMATIC_DISTANCE` | `distanceIndex` | `i0` | 0 to 4, an index into the table of distances at `+0x63409E0`; -1.0 beyond it. Which door each entry is for is not known |
 
 ## Objects
@@ -149,7 +149,7 @@ such as `requestFlag5` says where the value is kept and nothing more: what reads
 |  | `quaternionW` | `f5` | its fourth part |
 |  | `targetValue40` | `f6` | kept with the target at `+0x40` (`+0x2897C0`); 0 in the scripts |
 | `SET_ENTITY_HEALTH` | `keepProtected` | `b3` | with health 0 and TRUE a ped whose protection holds is left alone (`+0x3C273D0`) |
-|  | `healthOption4` | `b4` | handed to `+0x4BEFAE0`, switched off when keepProtected applies; there it guards the step down to a lower health |
+|  | `lethalAsDamage` | `b4` | TRUE: a health under the ped's limit for being incapacitated is not set but dealt as damage by entityKilledBy (`+0x4BEFAE0`, through `+0x2B836F0` as APPLY_DAMAGE_TO_PED's); FALSE only sets the number. Switched off when keepProtected applies |
 | `GET_ENTITY_HEIGHT_ABOVE_GROUND` | `includeWater` | `b1` | TRUE takes the water's surface when that is above the ground (`+0x2084E30`) |
 | `PLACE_ENTITY_ON_GROUND_PROPERLY` | `longGroundProbe` | `p1` | objects only: TRUE sets a value of the ground probe to 100.0 (`+0x1A26860`) |
 | `_PLACE_ENTITY_ON_GROUND_PROPERLY_DEFERRED` | `longGroundProbe` | `b1` | queued for PLACE_ENTITY_ON_GROUND_PROPERLY (`+0x588D8B0`) |
@@ -256,11 +256,11 @@ such as `requestFlag5` says where the value is kept and nothing more: what reads
 | `_SET_EXTRA_ITEM_FOR_CARRIABLE` | `item` | | a struct of 0x28 bytes: six keys and numbers (`+0x3C25640`) |
 | `_SET_EXTRA_ITEM_FOR_ENTITY` | `itemCount` | `i2` | kept with the item at `+0x528`, and at `+0x540` when higher (`+0x1BDFE70`) |
 |  | `item` | | a struct of 0x30 bytes: six keys and numbers, bit flags at `+0x2C` (`+0x3C25270`) |
-| `_SYNC_GET_DATA_AT_ENTITY_INDEX` | `outGuid` | `outData` | the 16-byte id of the entry (`+0x447B240`) |
+| `_SYNC_GET_DATA_AT_ENTITY_INDEX` | `outGuid:InventoryGuid*` | `outData` | the 16-byte id of the entry (`+0x447B240`) |
 | `_SYNC_GET_REGISTERED_ENTITY_BY_KEY` | `outEntity:Entity*` | `outEntity` | gets the entity's handle (`+0x20F3050`) |
 |  | `key` | | the address of a 64-bit key, as _LOAD_GUID_ASSET returns it |
-| `_SYNC_GET_REGISTERED_ENTITY_FROM_GUID` | `outEntity:Entity*` | `outEntity` | gets the entity's handle (`+0x101C3A0`) |
-|  | `guid` | | the address of a 16-byte id |
+| `_SYNC_GET_REGISTERED_ENTITY_FROM_GUID` | `guid:InventoryGuid*` | `guid` | 16 bytes read whole (`+0x4465828`) |
+|  | `outEntity:Entity*` | `outEntity` | gets the entity's handle (`+0x101C3A0`) |
 | `_PIN_MAP_ENTITY_BY_GUID` | `pinValue` | `vec1` | 16 bytes kept beside the entity in the pin (`+0x2762EE0`) |
 |  | `pinKind` | `i2` | a number kept in the pin (`+0x5879910`) |
 
@@ -274,7 +274,7 @@ such as `requestFlag5` says where the value is kept and nothing more: what reads
 |  | `trailValue3` | `p6` | the record's third value |
 |  | `trailValue4` | `p7` | the record's fourth value |
 |  | `trailValue5` | `p8` | the record's fifth value |
-|  | `trailRate` | `p9` | 1000 divided by it is used when it is not 0 (`+0x27877C0`) |
+|  | `trailSpeed` | `p9` | metres a second: each part of the trail gets the time the way to it takes at this speed (1000 ms by it, times the distance, `+0x27877C0`); 0 gives all of it at once |
 |  | `trailStart` | `p10` | TRUE starts from the entity's own point (`+0x5380A80`) |
 | `_GET_GALLERY_PHOTO_TEXTURE_NAME` | `secondTextures` | `b1` | TRUE takes the names 1024 further on (`+0x28BF990`) |
 | `_GET_LAST_END_POINT_OF_ROUTE_IN_GPS_SLOT` | `distance` | `any1` | the address of a distance along the route; below 0 it counts from the end (`+0x2A77950`) |
@@ -306,7 +306,7 @@ such as `requestFlag5` says where the value is kept and nothing more: what reads
 |  | `maskValue5` | `f4` | kept at `+0x7B94454` |
 | `_SET_ENTITY_RENDER_TARGETS` | `targetIds` | `any1` | a script array of numbers, one a target (`+0x3C24720`) |
 |  | `secondIds` | `any3` | a script array of numbers beside it |
-|  | `thirdIds` | `any4` | a script array of numbers beside it |
+|  | `thirdIds:Any*` | `any4` | a script array of numbers beside it |
 |  | `count` | `i5` | how many entries of the three arrays are used |
 |  | `targetFlag1` | `b6` | kept in each entry |
 |  | `targetFlag2` | `b7` | kept in each entry |
@@ -361,7 +361,7 @@ such as `requestFlag5` says where the value is kept and nothing more: what reads
 | `SET_WEATHER_TYPE` | `changeNow` | `p1` | TRUE changes the weather at once (`+0x3E950F0`); read only without a transition |
 |  | `persist` | `p2` | TRUE also keeps the type as the one the game stays at (`+0xAB461CC`), which CLEAR_WEATHER_TYPE_PERSIST takes back |
 |  | `weatherFlag` | `b5` | goes with a change at once: bit 0 is kept at `+0xAB461AC` (`+0x2371E60`) |
-|  | `resetValues` | `p5` | TRUE sets two of the weather's values back to 0 (`+0xAB46220`, `+0xAB4622C`) |
+|  | `dryGround` | `p5` | TRUE sets the ground's wetness, which rises while it rains, and the puddle level to 0 (`+0xAB46220`, `+0xAB4622C`; `+0xD74BF0` moves both) |
 | `SET_RANDOM_WEATHER_TYPE` | `onlyAllowed` | `p0` | TRUE steps on until a type passes the game's check (`+0x181CBA0`) |
 | `_GET_FORCED_WEATHER` | `overrideWeather` | `p1` | the hash of the type at `+0xAB461B0`, 0 without one (`+0x3EAF180`) |
 | `REMOVE_POP_MULTIPLIER_SPHERE` | `sendToOthers` | `b1` | in a networked game TRUE also sends the removal (`+0x3E99D10`) |
@@ -371,7 +371,7 @@ such as `requestFlag5` says where the value is kept and nothing more: what reads
 |  | `applyNow` | `b4` | TRUE applies the state at once even when it isn't the highest (`+0x5525590`) |
 |  | `requestFlag19` | `b5` | a byte of the request (`+0x19`) |
 |  | `durationSeconds` | `f6` | above 0 the request ends after so many seconds |
-|  | `keepTime` | `i7` | not 0 keeps the time of the call in the request (`+0x3C21550`) |
+|  | `realMinutes` | `i7` | not 0: the request ends so many minutes from now by the real clock (`+0x3C21550`: times 60 on the seconds since 1970) |
 | `_GET_ACTIVE_MAP_STATE` | `location:Hash` | `i0` | looked up in the map states (`+0x9381E0`) |
 | `_ADD_SCRIPT_AREA_SETTINGS` | `settings` | | a struct the game reads by its class (`+0x4ABDD40`) |
 | `_ADD_SHAPE_TO_SCRIPT_AREA` | `shape` | | a shape object, as _CREATE_SCRIPT_AREA takes (`+0x3C214B0`) |
@@ -449,7 +449,7 @@ such as `requestFlag5` says where the value is kept and nothing more: what reads
 |  | `inTo` | `f3` | where value's range ends |
 |  | `outFrom` | `f4` | the answer at inFrom |
 |  | `outTo` | `f5` | the answer at inTo |
-| `_CALL_ELEVATOR_TO_FLOOR` | `callFlag` | `b2` | kept in the order at `+0x19` and `+0x9D` (`+0x15326B0`) |
+| `_CALL_ELEVATOR_TO_FLOOR` | `holdOnArrival` | `b2` | TRUE keeps the elevator's hold time (`+0xD8`) at least 5 seconds ahead once it is at the floor, and is cleared then (`+0x2BEE920`) |
 | `_CHECK_LOOT_TABLE_FOR_ENTITY` | `modelKey:Hash64` | `any0` | handed to the model lookup (`+0xBF810`), 0 for none |
 |  | `lootedEntity` | `entity2` | the entity whose loot is asked for (`+0x3EB8AA0`) |
 | `_CLEAR_CRIME_RECORD_FOR_PED` | `secondRecord` | `b1` | TRUE is the record at `+0x15E0`, FALSE the one at `+0x1460` (`+0x3EB8810`); _GET_CHARGE_REPORT_FOR_PED reads the same two |
@@ -480,11 +480,11 @@ such as `requestFlag5` says where the value is kept and nothing more: what reads
 | `_FIND_CLOSEST_LOCATIONS_OF_TYPE_WITH_FLAGS` | `flagMask` | `i3` | as _FIND_CLOSEST_LOCATION_OF_TYPE_WITH_FLAGS's (`+0x3CE3430`) |
 |  | `flagValues` | `i4` | what those flags must be |
 |  | `maxCount` | `i5` | how many are kept |
-|  | `outLocations` | `any6` | a script array of the locations and their distances |
+|  | `outLocations:Any*` | `any6` | a script array of the locations and their distances |
 | `_FIND_CLOSEST_LOCATIONS_OF_TYPE` | `useFlag` | `b3` | TRUE looks at the flag (`+0x3CE33C0`) |
 |  | `flag` | `b4` | what the flag must be |
 |  | `maxCount` | `i5` | how many are kept |
-|  | `outLocations` | `any6` | a script array of the locations and their distances |
+|  | `outLocations:Any*` | `any6` | a script array of the locations and their distances |
 | `_GET_LOCK_CODE_INFO` | `lock:Hash` | `i0` | looked up by hash (`+0x1D40120`) |
 |  | `outData` | | a struct the game fills (`+0x4484920`) |
 | `_GET_LOT_INDEX_OF_ESTATE` | `otherOwner` | `b1` | picks the hash the owner's list is looked for with (`+0x2B21DA0`) |
@@ -524,9 +524,9 @@ such as `requestFlag5` says where the value is kept and nothing more: what reads
 | `_GET_DEEPLINK_CONTEXT` | `outSecondValue` | `ref1` | the number beside the context (`+0x3CE2CF0`) |
 | `_GET_DEEPLINK_ARG_GUID` | `argument:Hash` | `arg` | the argument's name, looked up by hash (`+0x1DFA490`) |
 |  | `outGuid:InventoryGuid*` | `outGuid` | 16 bytes, the argument's id (`+0x3CE2E30`) |
-| `_GET_NEWS_ITEM_INFO` | `outData` | | a struct the game fills (`+0x3CE1E10`) |
-| `_GET_NEWS_SOURCE_INFO` | `outData` | | a struct the game fills (`+0x3CE1DE0`) |
-| `_GET_PROPERTY_LABEL_HASH` | `property` | `ref0` | the address of a property's record |
+| `_GET_NEWS_ITEM_INFO` | `outFound:BOOL*` | `outData` | one byte: whether the item is known (`+0x3CE1E10`); the info itself is the result |
+| `_GET_NEWS_SOURCE_INFO` | `outFound:BOOL*` | `outData` | one byte: whether the source is known (`+0x3CE1DE0`); the info itself is the result |
+| `_GET_PROPERTY_LABEL_HASH` | `property:Hash*` | `ref0` | the address of a property's kind hash, compared with ten known ones (`+0x40C73B0`) |
 
 ## Pool
 
@@ -544,7 +544,7 @@ such as `requestFlag5` says where the value is kept and nothing more: what reads
 |  | `outAreas` | | gets a script array the game makes |
 | `_GET_SCRIPT_AREA_INFO` | `outInfo` | | a struct the game fills (`+0x14A4930`) |
 | `_GET_SCRIPT_AREA_MEMBER_IDS` | `outIds` | | a struct the game fills (`+0x3C1ED00`) |
-| `_GET_SCRIPT_AREA_SPAWN_POINT` | `outData` | | the point: its place, its turn at `+0x10`, a number at `+0x20`, more from `+0x30` on (`+0x19126F0`) |
+| `_GET_SCRIPT_AREA_SPAWN_POINT` | `outData` | | a struct of 0x100 bytes: the point's kinds at `+0x4`, its place at `+0x10`, two script arrays at `+0x30`, its scenario point at `+0x40` (`+0x19126F0`) |
 | `_SET_RESPONSE_GROUP_OF_SCRIPT_AREA` | `responseGroup:Hash` | `i1` | kept in two parts of the area (`+0x3C1CB70`) |
 | `_REGISTER_SCRIPT_AREA_ENTITY_TRIGGER` | `triggerValue` | `i4` | kept with the trigger, with three flags in its low bytes (`+0x3C1DF70`) |
 | `_REGISTER_SCRIPT_AREA_EVENT_TRIGGER_FOR_ENTITY` | `triggerValue1` | `f2` | the trigger's first number (`+0x3C1DDC0`) |
@@ -589,7 +589,7 @@ such as `requestFlag5` says where the value is kept and nothing more: what reads
 | `_OVERRIDE_CURRENT_GAME_MODE_DATA` | `data` | | 0x14 bytes: a hash, two numbers and an 8-byte value (`+0x3C2ADF0`) |
 | `_REMOVE_CHILD_GOAL_CONTEXT` | `childContext:Hash` | `i1` | the child to take out, as _ADD_CHILD_GOAL_CONTEXT's (`+0x3C29E10`) |
 | `_REGISTER_GOAL_CONTEXT_CALLBACKS` | `firstCallback` | `any1` | a script callback, kept in the context (`+0x3C2A3F0`) |
-|  | `secondCallback` | `any2` | a script callback, kept beside it |
+|  | `secondCallback:Any*` | `any2` | a script callback, kept beside it |
 | `_REMOVE_MAP_STATE_REQUEST` | `location:Hash` | `i0` | the location's hash, as _ADD_MAP_STATE_REQUEST's (`+0x3C1DC90`) |
 |  | `requestId` | `i1` | the request's own hash |
 |  | `applyNow` | `b2` | handed on as _ADD_MAP_STATE_REQUEST's applyNow is (`+0x1120480`) |
@@ -611,7 +611,7 @@ such as `requestFlag5` says where the value is kept and nothing more: what reads
 | `_INSTRUCT_ELEVATOR_TO_GO_TO_FLOOR` | `durationSeconds` | `f3` | above 0 the order ends after so many seconds (`+0x2C11450`) |
 | `_INSTRUCT_ELEVATOR_TO_HOLD` | `durationSeconds` | `f3` | above 0 the order ends after so many seconds (`+0x2C11450`) |
 | `_SET_ELEVATOR_FLOOR_OVERRIDE` | `overrideFlag` | `b2` | kept in the elevator at `+0xA8`, beside the floor at `+0xA4` (`+0x3C1CCE0`) |
-| `_SUMMON_ELEVATOR_TO_FLOOR` | `callFlag` | `b2` | kept in the call, where _CALL_ELEVATOR_TO_FLOOR's goes (`+0x2BED820`) |
+| `_SUMMON_ELEVATOR_TO_FLOOR` | `holdOnArrival` | `b2` | TRUE keeps the elevator's hold time (`+0xD8`) at least 5 seconds ahead once it is at the floor, and is cleared then (`+0x2BEE920`) |
 
 ## Locations, media and ids
 
@@ -647,8 +647,8 @@ such as `requestFlag5` says where the value is kept and nothing more: what reads
 |  | `outInfo` | | a struct the game fills, the hash at `+0x18` |
 | `_TRY_GET_DISPLAY_MEDIA_TAGS` | `media:Hash` | `i0` | looked up by hash in the display media (`+0x3E94BD0`) |
 |  | `outTags` | | a struct the game fills (`+0x3E94B90`) |
-| `_TRY_GET_MATCHING_DISPLAY_MEDIA` | `tags1` | `any0` | a script array of tags, matched against each medium's own (`+0x2B3DF90`) |
-|  | `tags2` | `any1` | a second script array of tags for the same match, 0 for none |
+| `_TRY_GET_MATCHING_DISPLAY_MEDIA` | `tags1:Any*` | `any0` | a script array of tags, matched against each medium's own (`+0x2B3DF90`) |
+|  | `tags2:Any*` | `any1` | a second script array of tags for the same match, 0 for none |
 | `_TRY_GET_MATCHING_DISPLAY_MEDIA_WITH_FILTER` | `tags1` | `any0` | a script array of tags, as _TRY_GET_MATCHING_DISPLAY_MEDIA's (`+0x3E94670`) |
 |  | `tags2` | `any1` | a second script array of tags for the same match, 0 for none |
 |  | `filterValue1` | `i3` | handed to the search |
@@ -676,7 +676,7 @@ such as `requestFlag5` says where the value is kept and nothing more: what reads
 |  | `outData` | | the entry's place and turn |
 | `_SYNC_GET_DATA_BLOCK` | `key:Hash` | `i0` | the entry's hash (`+0x447B210`) |
 |  | `block:Hash` | `i1` | the block's hash; 0 gives nothing |
-|  | `outData` | | 8 bytes, 0 without the block |
+|  | `outData:int*` | `outData` | 4 bytes, 0 without the block (`+0x2B23870`) |
 | `_SYNC_GET_DATA_BY_HASH` | `outData` | | a struct the game fills (`+0x447B0C0`) |
 | `_STRING_TO_TEXT_LABEL` | `outText` | | gets the text, at most bufferSize characters with the 0 at its end |
 
@@ -755,3 +755,10 @@ such as `requestFlag5` says where the value is kept and nothing more: what reads
 | `_GET_DEEPLINK_ARG_BOOL` | `argument:Hash` | `arg` | the argument's name, looked up by hash in the link's arguments (`+0x1DFA490`) |
 | `_GET_DEEPLINK_ARG_HASH` | `argument:Hash` | `arg` | the argument's name, looked up by hash (`+0x1DFA490`) |
 | `_GET_DEEPLINK_ARG_INT` | `argument:Hash` | `arg` | the argument's name, looked up by hash (`+0x1DFA490`) |
+
+## Types the machine code settles
+
+| Native | Parameter | Was | Evidence |
+|---|---|---|---|
+| `GET_ENTITY_QUATERNION` | `x:float*` | `x` | one float is written (`+0x3C2FC63`, a store of 4 bytes), like y, z and w |
+| `GET_CURR_WEATHER_STATE` | `percentWeather2:float*` | `percentWeather2` | one float is written (`+0x3EAF11F`) |

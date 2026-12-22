@@ -43579,7 +43579,7 @@
     "count": 6829,
     "callable": 6587,
     "fully_documented_rule": "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs (named, not refused), and every parameter and the result have a known type (no `Any`) and a real name (not a placeholder such as `p3`, `any0`, `b1` or `entity2`).",
-    "fully_documented": 4317,
+    "fully_documented": 4321,
     "refused_names": [
       {
         "name": "GET_VEHICLE_COLOURS",
@@ -61034,7 +61034,7 @@
           },
           {
             "name": "x",
-            "type": "Vector3*"
+            "type": "float*"
           },
           {
             "name": "y",
@@ -63263,7 +63263,7 @@
             "type": "BOOL"
           },
           {
-            "name": "healthOption4",
+            "name": "lethalAsDamage",
             "type": "BOOL"
           }
         ],
@@ -63838,7 +63838,8 @@
         "params": [
           {
             "name": "object",
-            "type": "Entity*"
+            "type": "Entity*",
+            "buffer": "A struct the native reads: fill up to 0x10 bytes with `Native.Struct`."
           }
         ],
         "returns": "void",
@@ -63858,7 +63859,8 @@
         "params": [
           {
             "name": "ped",
-            "type": "Entity*"
+            "type": "Entity*",
+            "buffer": "A struct the native reads: fill up to 0x10 bytes with `Native.Struct`."
           }
         ],
         "returns": "void",
@@ -63878,7 +63880,8 @@
         "params": [
           {
             "name": "vehicle",
-            "type": "Entity*"
+            "type": "Entity*",
+            "buffer": "A struct the native reads: fill up to 0x10 bytes with `Native.Struct`."
           }
         ],
         "returns": "void",
@@ -64583,7 +64586,7 @@
             "type": "float"
           },
           {
-            "name": "trailRate",
+            "name": "trailSpeed",
             "type": "float"
           },
           {
@@ -64614,7 +64617,8 @@
         "params": [
           {
             "name": "entity",
-            "type": "Entity*"
+            "type": "Entity*",
+            "buffer": "A struct the native reads: fill up to 0x10 bytes with `Native.Struct`."
           }
         ],
         "returns": "void",
@@ -65243,6 +65247,19 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "outModel",
+            "fields": [
+              {
+                "offset": 0,
+                "kind": "int64",
+                "name": "model",
+                "note": "the 64-bit model key, 0 without an entity"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
@@ -65513,6 +65530,45 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "outData",
+            "fields": [
+              {
+                "offset": 8,
+                "kind": "entity",
+                "name": "owner"
+              },
+              {
+                "offset": 24,
+                "kind": "byte"
+              },
+              {
+                "offset": 28,
+                "kind": "int",
+                "note": "0 to 63"
+              },
+              {
+                "offset": 32,
+                "kind": "int"
+              },
+              {
+                "offset": 36,
+                "kind": "int"
+              },
+              {
+                "offset": 40,
+                "kind": "int"
+              },
+              {
+                "offset": 48,
+                "kind": "int",
+                "name": "minutes",
+                "note": "minutes since"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
@@ -66247,7 +66303,8 @@
           },
           {
             "name": "distance",
-            "type": "float*"
+            "type": "float*",
+            "buffer": "A struct the native reads: fill up to 0x4 bytes with `Native.Struct`."
           },
           {
             "name": "outCoords",
@@ -66354,6 +66411,42 @@
         "confidence": "vise:proposed",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "outEntry",
+            "fields": [
+              {
+                "offset": 0,
+                "kind": "int",
+                "name": "entryIndex"
+              },
+              {
+                "offset": 4,
+                "kind": "int"
+              },
+              {
+                "offset": 8,
+                "kind": "int"
+              },
+              {
+                "offset": 12,
+                "kind": "int"
+              },
+              {
+                "offset": 16,
+                "kind": "int"
+              },
+              {
+                "offset": 20,
+                "kind": "int"
+              },
+              {
+                "offset": 24,
+                "kind": "int"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
@@ -66439,6 +66532,23 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "outSize",
+            "fields": [
+              {
+                "offset": 0,
+                "kind": "float",
+                "name": "width"
+              },
+              {
+                "offset": 4,
+                "kind": "float",
+                "name": "height"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
@@ -67665,7 +67775,8 @@
         "params": [
           {
             "name": "entity",
-            "type": "Entity*"
+            "type": "Entity*",
+            "buffer": "A struct the native reads: fill up to 0x10 bytes with `Native.Struct`."
           },
           {
             "name": "evenRecent",
@@ -69742,13 +69853,57 @@
           },
           {
             "name": "owner",
-            "type": "Any*"
+            "type": "Any*",
+            "buffer": "A struct the native reads: fill up to 0x34 bytes with `Native.Struct`."
           }
         ],
         "returns": "void",
         "confidence": "vise:proposed",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "owner",
+            "fields": [
+              {
+                "offset": 8,
+                "kind": "entity",
+                "name": "owner",
+                "note": "none: nothing happens"
+              },
+              {
+                "offset": 24,
+                "kind": "byte",
+                "note": "0: the game's own choice"
+              },
+              {
+                "offset": 28,
+                "kind": "byte",
+                "note": "only the lowest six bits"
+              },
+              {
+                "offset": 32,
+                "kind": "int",
+                "note": "0: the game's own choice"
+              },
+              {
+                "offset": 36,
+                "kind": "int"
+              },
+              {
+                "offset": 40,
+                "kind": "int",
+                "note": "0: the game's own choice"
+              },
+              {
+                "offset": 48,
+                "kind": "int",
+                "name": "minutes",
+                "note": "0: the game's own choice"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
@@ -69778,7 +69933,7 @@
           },
           {
             "name": "thirdIds",
-            "type": "Any"
+            "type": "Any*"
           },
           {
             "name": "count",
@@ -69933,6 +70088,46 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "item",
+            "fields": [
+              {
+                "offset": 0,
+                "kind": "int64",
+                "note": "0: the entity's own; a resource can't fill this struct: what the game does with its values was not followed"
+              },
+              {
+                "offset": 8,
+                "kind": "int"
+              },
+              {
+                "offset": 16,
+                "kind": "int"
+              },
+              {
+                "offset": 20,
+                "kind": "int"
+              },
+              {
+                "offset": 24,
+                "kind": "int"
+              },
+              {
+                "offset": 28,
+                "kind": "int"
+              },
+              {
+                "offset": 32,
+                "kind": "int"
+              },
+              {
+                "offset": 36,
+                "kind": "int"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
@@ -69965,6 +70160,56 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "item",
+            "fields": [
+              {
+                "offset": 0,
+                "kind": "int64",
+                "note": "0: the entity's own; a resource can't fill this struct: what the game does with its values was not followed"
+              },
+              {
+                "offset": 8,
+                "kind": "int"
+              },
+              {
+                "offset": 16,
+                "kind": "int"
+              },
+              {
+                "offset": 20,
+                "kind": "int"
+              },
+              {
+                "offset": 24,
+                "kind": "int"
+              },
+              {
+                "offset": 28,
+                "kind": "int"
+              },
+              {
+                "offset": 32,
+                "kind": "int"
+              },
+              {
+                "offset": 36,
+                "kind": "int"
+              },
+              {
+                "offset": 40,
+                "kind": "int",
+                "note": "left alone when 0"
+              },
+              {
+                "offset": 44,
+                "kind": "int",
+                "name": "flags"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
@@ -70201,14 +70446,14 @@
           },
           {
             "name": "outGuid",
-            "type": "Any*"
+            "type": "InventoryGuid*"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -70221,7 +70466,8 @@
         "params": [
           {
             "name": "key",
-            "type": "Any*"
+            "type": "Any*",
+            "buffer": "A struct the native reads: fill up to 0x8 bytes with `Native.Struct`."
           },
           {
             "name": "outEntity",
@@ -70232,6 +70478,19 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "key",
+            "fields": [
+              {
+                "offset": 0,
+                "kind": "int64",
+                "name": "key",
+                "note": "as _LOAD_GUID_ASSET returns it"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
@@ -70245,7 +70504,9 @@
         "params": [
           {
             "name": "guid",
-            "type": "Any*"
+            "type": "InventoryGuid*",
+            "buffer": "A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).",
+            "guid": true
           },
           {
             "name": "outEntity",
@@ -70256,7 +70517,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -93824,7 +94085,7 @@
           },
           {
             "name": "percentWeather2",
-            "type": "Vector3*"
+            "type": "float*"
           }
         ],
         "returns": "void",
@@ -95091,7 +95352,7 @@
             "type": "BOOL"
           },
           {
-            "name": "resetValues",
+            "name": "dryGround",
             "type": "BOOL"
           }
         ],
@@ -95722,7 +95983,7 @@
             "type": "float"
           },
           {
-            "name": "keepTime",
+            "name": "realMinutes",
             "type": "int"
           }
         ],
@@ -95778,6 +96039,58 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "settings",
+            "fields": [
+              {
+                "offset": 0,
+                "kind": "int64",
+                "note": "a resource can't fill this struct: what the game does with its values was not followed"
+              },
+              {
+                "offset": 8,
+                "kind": "int64"
+              },
+              {
+                "offset": 16,
+                "kind": "byte"
+              },
+              {
+                "offset": 17,
+                "kind": "byte"
+              },
+              {
+                "offset": 19,
+                "kind": "byte"
+              },
+              {
+                "offset": 20,
+                "kind": "byte"
+              },
+              {
+                "offset": 24,
+                "kind": "float"
+              },
+              {
+                "offset": 28,
+                "kind": "int"
+              },
+              {
+                "offset": 32,
+                "kind": "int"
+              },
+              {
+                "offset": 48,
+                "kind": "int64"
+              },
+              {
+                "offset": 56,
+                "kind": "int64"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -95843,7 +96156,8 @@
         "params": [
           {
             "name": "coords",
-            "type": "Vector3*"
+            "type": "Vector3*",
+            "buffer": "A struct the native reads: fill up to 0x10 bytes with `Native.Struct`."
           }
         ],
         "returns": "BOOL",
@@ -96122,7 +96436,7 @@
             "type": "int"
           },
           {
-            "name": "callFlag",
+            "name": "holdOnArrival",
             "type": "BOOL"
           }
         ],
@@ -96796,6 +97110,26 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "data",
+            "fields": [
+              {
+                "offset": 0,
+                "kind": "int64",
+                "note": "a resource can't fill this struct: what the game does with its values was not followed"
+              },
+              {
+                "offset": 8,
+                "kind": "byte"
+              },
+              {
+                "offset": 9,
+                "kind": "byte"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -96809,13 +97143,46 @@
         "params": [
           {
             "name": "condition",
-            "type": "Any*"
+            "type": "Any*",
+            "buffer": "A struct the native reads: fill up to 0x18 bytes with `Native.Struct`."
           }
         ],
         "returns": "Hash",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "condition",
+            "fields": [
+              {
+                "offset": 0,
+                "kind": "hash",
+                "name": "condition"
+              },
+              {
+                "offset": 4,
+                "kind": "hash",
+                "note": "checked together with the condition"
+              },
+              {
+                "offset": 12,
+                "kind": "int",
+                "note": "counts above 0"
+              },
+              {
+                "offset": 16,
+                "kind": "int",
+                "note": "counts when not 0"
+              },
+              {
+                "offset": 20,
+                "kind": "hash",
+                "note": "kept with the condition when not 0"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -96917,6 +97284,26 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "outData",
+            "fields": [
+              {
+                "offset": 0,
+                "kind": "hash",
+                "name": "condition"
+              },
+              {
+                "offset": 4,
+                "kind": "int"
+              },
+              {
+                "offset": 8,
+                "kind": "int"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -97239,6 +97626,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `count` less than 0 or more than 32: the game reads 16 bytes for each entry, and a buffer has room for 32.",
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -97932,6 +98320,25 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "outData",
+            "fields": [
+              {
+                "offset": 0,
+                "kind": "int64"
+              },
+              {
+                "offset": 8,
+                "kind": "byte"
+              },
+              {
+                "offset": 9,
+                "kind": "byte"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -98185,7 +98592,7 @@
           },
           {
             "name": "outLocations",
-            "type": "Any"
+            "type": "Any*"
           }
         ],
         "returns": "BOOL",
@@ -98229,7 +98636,7 @@
           },
           {
             "name": "outLocations",
-            "type": "Any"
+            "type": "Any*"
           }
         ],
         "returns": "BOOL",
@@ -99316,6 +99723,142 @@
         "confidence": "vise:proposed",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "outReport",
+            "fields": [
+              {
+                "offset": 8,
+                "kind": "int64"
+              },
+              {
+                "offset": 24,
+                "kind": "vector3",
+                "name": "coords"
+              },
+              {
+                "offset": 40,
+                "kind": "int"
+              },
+              {
+                "offset": 44,
+                "kind": "int"
+              },
+              {
+                "offset": 48,
+                "kind": "int"
+              },
+              {
+                "offset": 52,
+                "kind": "int"
+              },
+              {
+                "offset": 56,
+                "kind": "int"
+              },
+              {
+                "offset": 60,
+                "kind": "int"
+              },
+              {
+                "offset": 64,
+                "kind": "int"
+              },
+              {
+                "offset": 68,
+                "kind": "int"
+              },
+              {
+                "offset": 72,
+                "kind": "int"
+              },
+              {
+                "offset": 76,
+                "kind": "int"
+              },
+              {
+                "offset": 80,
+                "kind": "int"
+              },
+              {
+                "offset": 84,
+                "kind": "int"
+              },
+              {
+                "offset": 88,
+                "kind": "int"
+              },
+              {
+                "offset": 92,
+                "kind": "int"
+              },
+              {
+                "offset": 96,
+                "kind": "int"
+              },
+              {
+                "offset": 100,
+                "kind": "int"
+              },
+              {
+                "offset": 104,
+                "kind": "int"
+              },
+              {
+                "offset": 108,
+                "kind": "int"
+              },
+              {
+                "offset": 112,
+                "kind": "int"
+              },
+              {
+                "offset": 116,
+                "kind": "int"
+              },
+              {
+                "offset": 120,
+                "kind": "int"
+              },
+              {
+                "offset": 124,
+                "kind": "int"
+              },
+              {
+                "offset": 128,
+                "kind": "int"
+              },
+              {
+                "offset": 132,
+                "kind": "int"
+              },
+              {
+                "offset": 136,
+                "kind": "int"
+              },
+              {
+                "offset": 140,
+                "kind": "int"
+              },
+              {
+                "offset": 151,
+                "kind": "byte"
+              },
+              {
+                "offset": 152,
+                "kind": "byte"
+              },
+              {
+                "offset": 153,
+                "kind": "byte"
+              },
+              {
+                "offset": 154,
+                "kind": "byte"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -100071,6 +100614,34 @@
         "confidence": "vise:proposed",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "outElements",
+            "fields": [
+              {
+                "offset": 0,
+                "kind": "pointer",
+                "note": "a script array the game makes"
+              },
+              {
+                "offset": 8,
+                "kind": "int"
+              },
+              {
+                "offset": 12,
+                "kind": "int"
+              },
+              {
+                "offset": 16,
+                "kind": "int"
+              },
+              {
+                "offset": 20,
+                "kind": "int"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -101344,6 +101915,63 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "outData",
+            "fields": [
+              {
+                "offset": 8,
+                "kind": "int"
+              },
+              {
+                "offset": 12,
+                "kind": "int",
+                "name": "digit1"
+              },
+              {
+                "offset": 16,
+                "kind": "int",
+                "name": "digit2"
+              },
+              {
+                "offset": 20,
+                "kind": "int",
+                "name": "digit3"
+              },
+              {
+                "offset": 24,
+                "kind": "int",
+                "name": "digit4"
+              },
+              {
+                "offset": 28,
+                "kind": "int",
+                "name": "digit5"
+              },
+              {
+                "offset": 32,
+                "kind": "int",
+                "name": "digit6"
+              },
+              {
+                "offset": 36,
+                "kind": "int",
+                "name": "digit7"
+              },
+              {
+                "offset": 40,
+                "kind": "int",
+                "name": "digit8"
+              },
+              {
+                "offset": 44,
+                "kind": "int",
+                "name": "digitCount",
+                "note": "how many of the numbers before it are set"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -101488,8 +102116,8 @@
             "type": "int"
           },
           {
-            "name": "outData",
-            "type": "Any*"
+            "name": "outFound",
+            "type": "BOOL*"
           }
         ],
         "returns": "Any",
@@ -101512,8 +102140,8 @@
             "type": "int"
           },
           {
-            "name": "outData",
-            "type": "Any*"
+            "name": "outFound",
+            "type": "BOOL*"
           }
         ],
         "returns": "Any",
@@ -102149,6 +102777,25 @@
           "GET_PLAYER_DISMOUNT_TIMESTAMP"
         ],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "outData",
+            "fields": [
+              {
+                "offset": 0,
+                "kind": "int64"
+              },
+              {
+                "offset": 8,
+                "kind": "float"
+              },
+              {
+                "offset": 12,
+                "kind": "int"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -102253,6 +102900,26 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "outData",
+            "fields": [
+              {
+                "offset": 0,
+                "kind": "int"
+              },
+              {
+                "offset": 4,
+                "kind": "int"
+              },
+              {
+                "offset": 8,
+                "kind": "int",
+                "name": "flags"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -102266,14 +102933,15 @@
         "params": [
           {
             "name": "property",
-            "type": "Any*"
+            "type": "Hash*",
+            "buffer": "A struct the native reads: fill up to 0x4 bytes with `Native.Struct`."
           }
         ],
         "returns": "int",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -102594,6 +103262,46 @@
         "confidence": "vise:proposed",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "outInfo",
+            "fields": [
+              {
+                "offset": 0,
+                "kind": "vector3",
+                "name": "coords"
+              },
+              {
+                "offset": 16,
+                "kind": "int"
+              },
+              {
+                "offset": 20,
+                "kind": "int"
+              },
+              {
+                "offset": 24,
+                "kind": "int"
+              },
+              {
+                "offset": 28,
+                "kind": "int"
+              },
+              {
+                "offset": 32,
+                "kind": "int"
+              },
+              {
+                "offset": 36,
+                "kind": "int"
+              },
+              {
+                "offset": 40,
+                "kind": "byte"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -102710,6 +103418,117 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "outData",
+            "fields": [
+              {
+                "offset": 0,
+                "kind": "int"
+              },
+              {
+                "offset": 4,
+                "kind": "int",
+                "name": "kinds",
+                "note": "the first 32 bits of the point's mask of kinds"
+              },
+              {
+                "offset": 16,
+                "kind": "vector3",
+                "name": "coords"
+              },
+              {
+                "offset": 32,
+                "kind": "float",
+                "note": "kept beside the place"
+              },
+              {
+                "offset": 48,
+                "kind": "pointer",
+                "note": "a script array the game makes"
+              },
+              {
+                "offset": 56,
+                "kind": "pointer",
+                "note": "a script array the game makes"
+              },
+              {
+                "offset": 64,
+                "kind": "entity",
+                "name": "scenarioPoint"
+              },
+              {
+                "offset": 80,
+                "kind": "vector3"
+              },
+              {
+                "offset": 96,
+                "kind": "vector3"
+              },
+              {
+                "offset": 112,
+                "kind": "vector3"
+              },
+              {
+                "offset": 128,
+                "kind": "vector3"
+              },
+              {
+                "offset": 144,
+                "kind": "float"
+              },
+              {
+                "offset": 160,
+                "kind": "int"
+              },
+              {
+                "offset": 176,
+                "kind": "vector3"
+              },
+              {
+                "offset": 192,
+                "kind": "vector3"
+              },
+              {
+                "offset": 208,
+                "kind": "float"
+              },
+              {
+                "offset": 224,
+                "kind": "int"
+              },
+              {
+                "offset": 228,
+                "kind": "int"
+              },
+              {
+                "offset": 232,
+                "kind": "int"
+              },
+              {
+                "offset": 236,
+                "kind": "int"
+              },
+              {
+                "offset": 240,
+                "kind": "int"
+              },
+              {
+                "offset": 244,
+                "kind": "int",
+                "note": "the second 32 bits of the mask"
+              },
+              {
+                "offset": 248,
+                "kind": "int"
+              },
+              {
+                "offset": 252,
+                "kind": "int"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -103655,13 +104474,27 @@
           },
           {
             "name": "data",
-            "type": "Any*"
+            "type": "Any*",
+            "buffer": "A struct the native reads: fill up to 0x10 bytes with `Native.Struct`."
           }
         ],
         "returns": "Hash",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "data",
+            "fields": [
+              {
+                "offset": 0,
+                "kind": "vector3",
+                "name": "coords",
+                "note": "the incident's locations are told apart by it"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -104318,7 +105151,8 @@
         "params": [
           {
             "name": "coords",
-            "type": "Vector3*"
+            "type": "Vector3*",
+            "buffer": "A struct the native reads: fill up to 0x10 bytes with `Native.Struct`."
           },
           {
             "name": "areaType",
@@ -105276,6 +106110,34 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "data",
+            "fields": [
+              {
+                "offset": 0,
+                "kind": "hash",
+                "note": "a known mode's: nothing happens; a resource can't fill this struct: what the game does with its values was not followed"
+              },
+              {
+                "offset": 4,
+                "kind": "int"
+              },
+              {
+                "offset": 8,
+                "kind": "int"
+              },
+              {
+                "offset": 12,
+                "kind": "int"
+              },
+              {
+                "offset": 16,
+                "kind": "int"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -105985,7 +106847,7 @@
           },
           {
             "name": "secondCallback",
-            "type": "Any"
+            "type": "Any*"
           }
         ],
         "returns": "void",
@@ -106859,7 +107721,9 @@
           },
           {
             "name": "guid",
-            "type": "InventoryGuid*"
+            "type": "InventoryGuid*",
+            "buffer": "A GUID the native reads: give the handle a native gave for it (`Native.Out('guid')`).",
+            "guid": true
           }
         ],
         "returns": "void",
@@ -108592,7 +109456,7 @@
             "type": "int"
           },
           {
-            "name": "callFlag",
+            "name": "holdOnArrival",
             "type": "BOOL"
           }
         ],
@@ -108624,6 +109488,43 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "outData",
+            "fields": [
+              {
+                "offset": 0,
+                "kind": "vector3"
+              },
+              {
+                "offset": 16,
+                "kind": "vector3",
+                "name": "coords"
+              },
+              {
+                "offset": 32,
+                "kind": "int"
+              },
+              {
+                "offset": 36,
+                "kind": "hash",
+                "note": "which of the property's places this is"
+              },
+              {
+                "offset": 40,
+                "kind": "int"
+              },
+              {
+                "offset": 44,
+                "kind": "int"
+              },
+              {
+                "offset": 48,
+                "kind": "int"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -108677,14 +109578,14 @@
           },
           {
             "name": "outData",
-            "type": "Any*"
+            "type": "int*"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -108736,6 +109637,27 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "outData",
+            "fields": [
+              {
+                "offset": 0,
+                "kind": "entity",
+                "name": "entity"
+              },
+              {
+                "offset": 16,
+                "kind": "int64",
+                "note": "always 0"
+              },
+              {
+                "offset": 24,
+                "kind": "byte"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -109740,7 +110662,8 @@
         "params": [
           {
             "name": "statusData",
-            "type": "Any*"
+            "type": "Any*",
+            "buffer": "A struct the native reads: fill up to 0x4 bytes with `Native.Struct`."
           },
           {
             "name": "location",
@@ -109855,6 +110778,37 @@
         "confidence": "vise:proposed",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "outInfo",
+            "fields": [
+              {
+                "offset": 0,
+                "kind": "pointer",
+                "note": "a text the game makes"
+              },
+              {
+                "offset": 8,
+                "kind": "pointer",
+                "note": "a text the game makes"
+              },
+              {
+                "offset": 16,
+                "kind": "pointer",
+                "note": "made by the game"
+              },
+              {
+                "offset": 24,
+                "kind": "hash",
+                "name": "media"
+              },
+              {
+                "offset": 28,
+                "kind": "float"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -109879,6 +110833,28 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "outTags",
+            "fields": [
+              {
+                "offset": 0,
+                "kind": "pointer",
+                "note": "a text the game makes"
+              },
+              {
+                "offset": 8,
+                "kind": "pointer",
+                "note": "a text the game makes"
+              },
+              {
+                "offset": 16,
+                "kind": "pointer",
+                "note": "made by the game"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -109951,6 +110927,54 @@
         "confidence": "vise:proposed",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "outAsset",
+            "fields": [
+              {
+                "offset": 0,
+                "kind": "int64",
+                "name": "assetKey"
+              },
+              {
+                "offset": 8,
+                "kind": "int"
+              },
+              {
+                "offset": 12,
+                "kind": "int"
+              },
+              {
+                "offset": 16,
+                "kind": "int"
+              },
+              {
+                "offset": 20,
+                "kind": "int"
+              },
+              {
+                "offset": 32,
+                "kind": "vector3"
+              },
+              {
+                "offset": 48,
+                "kind": "int"
+              },
+              {
+                "offset": 52,
+                "kind": "int"
+              },
+              {
+                "offset": 56,
+                "kind": "int"
+              },
+              {
+                "offset": 60,
+                "kind": "int"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -110095,6 +111119,21 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "outData",
+            "fields": [
+              {
+                "offset": 0,
+                "kind": "int"
+              },
+              {
+                "offset": 8,
+                "kind": "int64"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -110132,11 +111171,11 @@
         "params": [
           {
             "name": "tags1",
-            "type": "Any"
+            "type": "Any*"
           },
           {
             "name": "tags2",
-            "type": "Any"
+            "type": "Any*"
           },
           {
             "name": "outData",
@@ -110259,6 +111298,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `spawnType` less than 0 or more than 95: a spawn point has 96 kinds, and the game doesn't check the one given.",
         "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -114985,13 +116025,61 @@
           },
           {
             "name": "pathParams",
-            "type": "Any*"
+            "type": "Any*",
+            "buffer": "A struct the native reads: fill up to 0x68 bytes with `Native.Struct`."
           }
         ],
         "returns": "void",
         "confidence": "vise:proposed",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "pathParams",
+            "fields": [
+              {
+                "offset": 8,
+                "kind": "byte"
+              },
+              {
+                "offset": 12,
+                "kind": "int"
+              },
+              {
+                "offset": 16,
+                "kind": "entity"
+              },
+              {
+                "offset": 40,
+                "kind": "vector3"
+              },
+              {
+                "offset": 56,
+                "kind": "float"
+              },
+              {
+                "offset": 60,
+                "kind": "entity"
+              },
+              {
+                "offset": 76,
+                "kind": "float"
+              },
+              {
+                "offset": 80,
+                "kind": "float"
+              },
+              {
+                "offset": 84,
+                "kind": "float"
+              },
+              {
+                "offset": 88,
+                "kind": "vector3"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/OBJECT.md",
         "examples": []
@@ -115081,7 +116169,7 @@
             "type": "BOOL"
           },
           {
-            "name": "doorByte101",
+            "name": "doorFlags",
             "type": "int"
           }
         ],
@@ -115972,6 +117060,27 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "outData",
+            "fields": [
+              {
+                "offset": 0,
+                "kind": "float"
+              },
+              {
+                "offset": 4,
+                "kind": "float"
+              },
+              {
+                "offset": 8,
+                "kind": "float",
+                "name": "length",
+                "note": "0 or more"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/OBJECT.md",
         "examples": []
@@ -116073,7 +117182,8 @@
         "params": [
           {
             "name": "entity",
-            "type": "Entity*"
+            "type": "Entity*",
+            "buffer": "A struct the native reads: fill up to 0x10 bytes with `Native.Struct`."
           }
         ],
         "returns": "int",
@@ -116157,7 +117267,8 @@
         "params": [
           {
             "name": "entity",
-            "type": "Entity*"
+            "type": "Entity*",
+            "buffer": "A struct the native reads: fill up to 0x10 bytes with `Native.Struct`."
           }
         ],
         "returns": "int",
@@ -116996,6 +118107,111 @@
         "aliases": [],
         "refused": null,
         "limit": "A resource may not give `index` less than 0: the game only checks that the index is not too high, and reads before or far past its array for a negative one.",
+        "structs": [
+          {
+            "parameter": "outMessage",
+            "fields": [
+              {
+                "offset": 0,
+                "kind": "entity",
+                "name": "messageId",
+                "note": "16 bytes, not an entity"
+              },
+              {
+                "offset": 16,
+                "kind": "pointer",
+                "note": "a text the game makes"
+              },
+              {
+                "offset": 24,
+                "kind": "pointer",
+                "note": "a text the game makes"
+              },
+              {
+                "offset": 32,
+                "kind": "pointer",
+                "note": "a text the game makes"
+              },
+              {
+                "offset": 40,
+                "kind": "pointer",
+                "note": "a text the game makes"
+              },
+              {
+                "offset": 48,
+                "kind": "pointer"
+              },
+              {
+                "offset": 56,
+                "kind": "pointer"
+              },
+              {
+                "offset": 64,
+                "kind": "int"
+              },
+              {
+                "offset": 68,
+                "kind": "int"
+              },
+              {
+                "offset": 72,
+                "kind": "pointer"
+              },
+              {
+                "offset": 80,
+                "kind": "int"
+              },
+              {
+                "offset": 84,
+                "kind": "int"
+              },
+              {
+                "offset": 88,
+                "kind": "int"
+              },
+              {
+                "offset": 92,
+                "kind": "int"
+              },
+              {
+                "offset": 96,
+                "kind": "int"
+              },
+              {
+                "offset": 100,
+                "kind": "int"
+              },
+              {
+                "offset": 104,
+                "kind": "int64"
+              },
+              {
+                "offset": 112,
+                "kind": "int"
+              },
+              {
+                "offset": 116,
+                "kind": "int"
+              },
+              {
+                "offset": 120,
+                "kind": "int"
+              },
+              {
+                "offset": 124,
+                "kind": "int"
+              },
+              {
+                "offset": 128,
+                "kind": "int"
+              },
+              {
+                "offset": 132,
+                "kind": "byte"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/OBJECT.md",
         "examples": []
@@ -117200,7 +118416,7 @@
             "type": "BOOL"
           },
           {
-            "name": "doorByte101",
+            "name": "doorFlags",
             "type": "int"
           }
         ],
@@ -117236,7 +118452,7 @@
             "type": "Vector3"
           },
           {
-            "name": "doorByte101",
+            "name": "doorFlags",
             "type": "int"
           }
         ],
@@ -117268,7 +118484,7 @@
             "type": "BOOL"
           },
           {
-            "name": "doorByte101",
+            "name": "doorFlags",
             "type": "int"
           }
         ],
@@ -117300,7 +118516,7 @@
             "type": "BOOL"
           },
           {
-            "name": "doorByte101",
+            "name": "doorFlags",
             "type": "int"
           }
         ],
@@ -117336,7 +118552,7 @@
             "type": "Vector3"
           },
           {
-            "name": "doorByte101",
+            "name": "doorFlags",
             "type": "int"
           }
         ],
@@ -117506,7 +118722,8 @@
         "params": [
           {
             "name": "entity",
-            "type": "Entity*"
+            "type": "Entity*",
+            "buffer": "A struct the native reads: fill up to 0x10 bytes with `Native.Struct`."
           },
           {
             "name": "extension",
@@ -165144,7 +166361,8 @@
         "params": [
           {
             "name": "timer",
-            "type": "int*"
+            "type": "int*",
+            "buffer": "A struct the native reads: fill up to 0x4 bytes with `Native.Struct`."
           }
         ],
         "returns": "void",

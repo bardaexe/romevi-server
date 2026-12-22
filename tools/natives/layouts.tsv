@@ -66,3 +66,24 @@ D323463F4E179BC7	guid	in10	audit	10FF7B0 10FF7B6 10FF7B9 10FF7C8
 ABA16E88DDC31078	args	in60,ptr48	hand	+0x44EC7D0 (+0x44EC8F0): +0x48 a script GUID's address, followed (+0x10FF7B0) only when not 0 (kept zero), else the 16 bytes at +0x50; +0x18 16 bytes copied as a value; other fields ints, floats, bytes
 09D93418D2E643B2	ref1	in48	hand	+0x44F7E60: reads +0x0/+0x4/+0xC/+0x34 dwords and +0x3E-+0x41 bytes into a request (+0x24AF720, read only); writes +0x4 back only when the script left it 0 (looked up from +0x0, +0x24B7390, a binary search); no field followed
 F5DC24FD0C884394	attachment	ind8	hand	+0x4480F40 with +0x4480AF0 (+0x24) and +0x4480C70 (+0x80): flag bytes, dwords, floats passed as dword bits (+0x43A42A0), a 16-byte entity handle at +0x80 (+0x350170), vectors at +0xB0/+0xC0 (vmovaps, 16-aligned at0); +0x78 switch bounded 1..4 (+0x447F6FC); no field followed; read only
+C9AB631CDA6A22BD	ped	in10	hand	+0x1556AA0: a 16-byte entity handle, read, then cleared
+BE729DC69D64058B	vehicle	in10	hand	+0x1556AA0: a 16-byte entity handle, read, then cleared
+A45A5C19C51DD214	object	in10	hand	+0x1556AA0: a 16-byte entity handle, read, then cleared
+50E65678F2F24D49	entity	in10	hand	a 16-byte entity handle, read (two qwords), then cleared
+E7140EE413B80B9F	entity	in10	hand	a 16-byte entity handle, read (two qwords)
+AA9383B0DA81FB6C	entity	in10	hand	a 16-byte entity handle, read (two qwords)
+24F3F576C9731D15	entity	in10	hand	a 16-byte entity handle, read (two qwords)
+A63E7E095D355162	entity	in10	hand	a 16-byte entity handle, read (two qwords)
+6E17E8E6D54EB2D2	timer	in4	hand	+0x17BB720: the timer's number, read, then cleared
+249A764B1F4692DB	distance	in4	hand	a float, only read (vmovss)
+616CFD8D8EC964A1	coords	in10	hand	a place, read, then written
+EF7CC25AAD09B971	coords	in10	hand	a place, only read
+2F4A88ADBC88B9E7	guid	in10	hand	16 bytes read whole: an id, never followed
+6E175F50E7EE34E6	guid	in10	hand	+0x4465828: 16 bytes read whole
+6831EE4F62630BBA	key	in8	hand	a 64-bit key, looked up (+0x20F3050)
+CFAA3941C99C273E	property	in4	hand	+0x40C73B0: a hash, compared
+DB9375109C264048	condition	in18	hand	+0x5A92EB0: five numbers of 4 bytes, looked up or compared
+0E710EB3F36CCAC4	owner	in34	hand	+0x18CFF50: the owner's handle resolved at 0x8, the rest numbers of 1 and 4 bytes kept by value
+1DAF9AF03C1C9880	pathParams	at8,in68	hand	+0x2DADCE0: the block _SET_SPORTS_PED_DATA takes, read by value
+8575899695989DB0	data	in10	hand	+0x3EB95A0: a place; what the record holds from 0x10 on was not read, so it stays 0
+3F78690E9BF05522	statusData	in4	hand	+0x3E94CD0: the status's hash; the 16 bytes from 0x10 on stay 0
