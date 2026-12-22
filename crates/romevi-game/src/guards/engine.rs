@@ -283,6 +283,28 @@ impl ReliesOn for Site {
     }
 }
 
+/// The name of every guard the attach tries (`super::install`): the lists of `sites.rs`,
+/// these and the gearbox natives', for the crash catalogue's test. The lists are built over a
+/// made-up image: only their names are read.
+#[cfg(test)]
+pub(crate) fn every_site_name() -> Vec<&'static str> {
+    /// A made-up image: base, size, and the address given for the helpers and counters.
+    const BASE: usize = 0x1_4000_0000;
+    const SIZE: usize = 0xB06_D000;
+    const MEMORY: usize = 0x7FF0_0000_0000;
+    let helpers = super::sites::Helpers {
+        sleep: MEMORY,
+        locks: MEMORY,
+    };
+    super::sites::first(BASE)
+        .into_iter()
+        .chain(super::sites::later(BASE, &helpers))
+        .chain(engine(BASE, SIZE, MEMORY))
+        .chain(super::gearbox::gearbox(BASE))
+        .map(|site| site.name)
+        .collect()
+}
+
 #[cfg(all(windows, target_arch = "x86_64"))]
 mod os {
     use super::{COUNTERS, COUNTERS_VARIABLE};

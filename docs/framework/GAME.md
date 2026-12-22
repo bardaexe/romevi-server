@@ -487,6 +487,10 @@ out it takes) and skipped when they differ. Each pointer test is the same piece 
 (`guards/plausible.rs`): not below 64 KiB, 8-aligned, in the lower half of the address space;
 a vtable must lie inside the game's image.
 
+Every known crash, guarded or not, with where it faulted, its cause and how it is checked, is in
+[CRASHES.md](CRASHES.md), written from `romevi-game`'s crash catalogue (`src/crashes/`). When a
+native faults at one of its offsets, the framework's log names the crash.
+
 | Guard | Where | What it does instead of crashing |
 |---|---|---|
 | `listener-list-first`, `-second` | the listener list's two loops (`+0x4E98E10`, `+0x4E98E60`) | passes an entry that is not plausible or whose vtable is outside the image |

@@ -11,6 +11,7 @@
 pub mod blip;
 pub mod callhook;
 pub mod clock;
+pub mod crashes;
 pub mod entities;
 pub mod every_style;
 pub mod guards;
