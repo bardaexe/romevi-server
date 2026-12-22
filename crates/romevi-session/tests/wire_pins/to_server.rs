@@ -45,6 +45,7 @@ pub(crate) fn to_server() -> Vec<ToServer> {
                 bone: 0x796E,
             }),
             shooter: Some(1_048_600),
+            pull: 3,
         },
         ToServer::Propose {
             reference: 77,
@@ -191,6 +192,18 @@ pub(crate) fn to_server() -> Vec<ToServer> {
                 at: [1.5, -2.0, 30.25],
                 heading: 270.0,
             }),
+        },
+        ToServer::AmmoType {
+            weapon: 0x6370_1876,
+            ammo: 0x0BAD_CAFE,
+        },
+        ToServer::AmmoGained {
+            ammo: 0x0BAD_CAFE,
+            rounds: 24,
+        },
+        ToServer::AmmoReport {
+            ammo: 0x0BAD_CAFE,
+            rounds: 0,
         },
         ToServer::MoneyMoved {
             cash: -250,

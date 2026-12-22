@@ -87,6 +87,11 @@ pub(crate) fn orders() -> Vec<Order> {
                 (4, None),
             ],
         }),
+        Order::Ammo(order::Ammo {
+            fresh: true,
+            weapons: vec![(0x6370_1876, 30)],
+            types: vec![(0x0BAD_CAFE, -12)],
+        }),
         Order::Money(order::Money {
             cash: 1_500,
             bank: 20_000,

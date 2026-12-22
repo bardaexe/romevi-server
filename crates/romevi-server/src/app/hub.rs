@@ -42,6 +42,8 @@ pub(crate) struct Hub {
     pub(crate) player_data: std::sync::OnceLock<crate::store::player_data::Store>,
     /// The character attribute ranks kept for accounts (`player:SetAttributeRank`), once set.
     pub(crate) attribute_ranks: std::sync::OnceLock<crate::store::attribute_ranks::Store>,
+    /// The players' ammunition between their visits.
+    pub(crate) ammo: std::sync::OnceLock<crate::store::ammo::Store>,
     /// The models of the games' own population, kept with the world.
     pub(crate) known_models: std::sync::OnceLock<crate::store::known_models::Store>,
     /// The looks kept for accounts, once set.

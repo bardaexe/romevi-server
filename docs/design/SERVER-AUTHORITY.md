@@ -600,6 +600,21 @@ a game brings in is known from the street proposals of `known_model_players` acc
 budget (`world/budgets.rs`): an average and a burst, about four times the most a game sends, which
 `packet_budget_check` holds. All of them log by default.
 
+**Ammunition** (protocol 50, `world/ammo/`, `romevi-client` `combat/ammo/`). The server holds each
+player's rounds by ammunition type, the clip with the reserve. Its count is never below an honest
+game's: rounds are added here first and then ordered, and spent in the game first and then
+reported, so no game waits and no honest shot is refused. The order `ammo` says how many more or
+fewer, never a total (shots on their way are in the game's count only); a session alone starts from
+totals. Rounds taken away may be with shots for 1.5 s more. A shot carries the number of its pull
+(`pull`), so a shotgun's pellets are one round, and a launch with its shot is one. The game says
+what each weapon takes (`ammo.type`; three accounts that agree settle it for everyone), what its
+own world gave (`ammo.gained`: a given weapon's first load and a fallen ped's rounds are kept, the
+rest needs a resource's yes) and a total lower than its shots explain (`ammo.report`, taken over
+once it stood for 2 s). Vehicles' weapons have no end until a resource sets a number. Kept per
+account in the world file. Not seen in the game yet: whether the count by type holds the clip, the
+reason key of `SET_PED_AMMO_BY_TYPE`, whether `_REMOVE_ALL_PED_AMMO` leaves the weapons, and what
+the game gives a weapon and a fallen ped with (`FIRST_LOAD`, `FROM_PED`).
+
 **The world's lock, measured and shortened.** Timing the steps of a sync at 128 players showed
 the view (choosing what it carries and encoding it) took most of the time under the lock, and
 waiting for the lock most of the rest; the simulator rule's search of players near each entity

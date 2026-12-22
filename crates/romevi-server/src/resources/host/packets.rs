@@ -111,25 +111,9 @@ impl Host {
             ToServer::AssetsState(report) => self.assets_state(source, report),
             ToServer::PhotoPart(part) => self.photo_part(source, &part),
             ToServer::PhotoFailed(failed) => self.photo_failed(source, &failed),
-            // The server takes these before the resources see them: shots, sits, vehicles, peds,
-            // pickups, streets, lost entities, explosions, fire, burning, hooks and money.
-            ToServer::Shot { .. }
-            | ToServer::Propose { .. }
-            | ToServer::Street { .. }
-            | ToServer::Appearance { .. }
-            | ToServer::Seat { .. }
-            | ToServer::Leave { .. }
-            | ToServer::Radio { .. }
-            | ToServer::Sit { .. }
-            | ToServer::TaskEnded { .. }
-            | ToServer::Take { .. }
-            | ToServer::Lost { .. }
-            | ToServer::Explosion(_)
-            | ToServer::Projectile(_)
-            | ToServer::Fire(_)
-            | ToServer::Burning { .. }
-            | ToServer::Hooks { .. }
-            | ToServer::MoneyMoved { .. } => {}
+            // The server takes the rest before the resources see them: shots, sits, vehicles,
+            // peds, pickups, streets, lost entities, blasts, hooks, money and ammunition.
+            packet => debug_assert!(!for_resources(&packet)),
         }
         Ok(())
     }

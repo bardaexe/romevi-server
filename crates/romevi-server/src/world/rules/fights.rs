@@ -55,6 +55,7 @@ impl<L: Sight> World<L> {
         let fired = shooter
             .is_none()
             .then(|| self.fired(member.id, &claim, moment.now));
+        self.keep_pouch(member.id, moment.now, false, &mut decisions);
         let Some(hit) = claim.hit else {
             return Ok(decisions);
         };

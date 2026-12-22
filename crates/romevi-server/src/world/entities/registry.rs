@@ -128,6 +128,7 @@ impl Registry {
                 cell,
                 appearance: Default::default(),
                 lost: Vec::new(),
+                weapon_ammo: BTreeMap::new(),
                 track: Default::default(),
             },
         );

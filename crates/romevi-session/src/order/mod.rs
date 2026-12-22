@@ -20,11 +20,11 @@ mod tests;
 
 pub use crate::radio::Station;
 pub use bodies::{
-    ATTRIBUTES, Animation, Appearances, Armour, AttributeRanks, Become, BlastRefused, Carries,
-    Cause, Claim, Damage, Explosion, Fire, FlightRecord, GiveWeapon, InteriorSet, LookPreview,
-    Looks, MAX_ATTRIBUTE_RANK, MapPart, Money, PassThrough, PhoneModels, Pickup, Projectile,
-    Proposal, Refused, Relationships, SceneryHide, Seat, SeatOrder, Sits, Spawn, SpawnHeld,
-    SpawnTaken, Spawned, Spectate, StreetAnswer, Streets, Teleport, VehicleLooks,
+    ATTRIBUTES, Ammo, Animation, Appearances, Armour, AttributeRanks, Become, BlastRefused,
+    Carries, Cause, Claim, Damage, Explosion, Fire, FlightRecord, GiveWeapon, InteriorSet,
+    LookPreview, Looks, MAX_ATTRIBUTE_RANK, MapPart, Money, PassThrough, PhoneModels, Pickup,
+    Projectile, Proposal, Refused, Relationships, SceneryHide, Seat, SeatOrder, Sits, Spawn,
+    SpawnHeld, SpawnTaken, Spawned, Spectate, StreetAnswer, Streets, Teleport, VehicleLooks,
     WeaponAttachments,
 };
 pub use marks::{BlipDrop, BlipMove, BlipPut, MarkerDrop, MarkerPut, MarksClear};
@@ -150,4 +150,7 @@ pub enum Order {
     SceneryHide(SceneryHide),
     /// Take a photo of the game's frame and send it back (protocol 27, [`crate::photo`]).
     Photo(crate::photo::Ask),
+    /// The player's ammunition changes by the server's word (protocol 50): all of it when the push
+    /// stream opens, then what resources give and take, and what the game may not keep.
+    Ammo(Ammo),
 }

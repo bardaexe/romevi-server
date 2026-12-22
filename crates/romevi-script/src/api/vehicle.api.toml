@@ -83,6 +83,28 @@ returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["gone"]
 
 [[class.method]]
+name = "GetWeaponAmmo"
+summary = "The rounds left of one of its own weapons."
+params = [{ name = "weapon", type = "string|integer", doc = "The weapon's name or its 32-bit hash." }]
+returns = [{ type = "integer?", doc = "Nil when no resource set a number: it has no end of them." }]
+
+[[class.method]]
+name = "SetWeaponAmmo"
+summary = "Sets the rounds left of one of its own weapons."
+description = """
+The server counts the shots down from it, whoever fires; with none left the weapon hurts nobody.
+Until a resource sets a number a vehicle's weapon has no end of rounds. In this version of the
+game the server cannot set the number the game itself shows, so the weapon may still be seen
+firing.
+"""
+params = [
+  { name = "weapon", type = "string|integer", doc = "The weapon's name or its 32-bit hash." },
+  { name = "rounds", type = "integer", optional = true, doc = "0 to 9999; nil for no end of them." },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
 name = "GetBodyHealth"
 summary = "Its body's health: 0 to 1000."
 returns = [{ type = "number?" }]

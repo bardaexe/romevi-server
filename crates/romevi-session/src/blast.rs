@@ -130,6 +130,8 @@ pub enum Refusal {
     Cause = 9,
     /// More explosions and fires in a minute than the server's owner lets a game report.
     Budget = 10,
+    /// A projectile the server has no round for.
+    Rounds = 11,
 }
 
 #[cfg(test)]

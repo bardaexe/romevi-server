@@ -21,6 +21,7 @@ pub(super) fn vehicles(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Res
     look(lua, table, world)?;
     radio(lua, table, world)?;
     emergency(lua, table, world)?;
+    weapon_ammo(lua, table, world)?;
     Ok(())
 }
 
@@ -75,6 +76,37 @@ fn emergency(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
         })?,
     )?;
     Ok(())
+}
+
+/// The rounds of a vehicle's own weapons: `weaponAmmo(id, weapon)` (nil: no end of them) and
+/// `setWeaponAmmo(id, weapon, rounds?)`.
+fn weapon_ammo(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
+    let hub = world.clone();
+    set(
+        lua,
+        table,
+        "weaponAmmo",
+        lua.create_function(move |_, (id, weapon): (i64, i64)| {
+            Ok(read(&hub, id, &[Kind::Vehicle], |entity| {
+                entity.weapon_ammo.get(&(weapon as u32)).copied()
+            })
+            .flatten())
+        })?,
+    )?;
+    let hub = world.clone();
+    set(
+        lua,
+        table,
+        "setWeaponAmmo",
+        lua.create_function(move |_, (id, weapon, rounds): (i64, i64, Option<u32>)| {
+            let Some(id) = id_of(id) else { return Ok(GONE) };
+            Ok(answer(server(&hub)?.set_vehicle_ammo(
+                id,
+                weapon as u32,
+                rounds,
+            )))
+        })?,
+    )
 }
 
 /// A vehicle's engine and body health.

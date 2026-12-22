@@ -143,6 +143,7 @@ What resources set, from a server script:
 | `player:GetHealth()` | The health the server keeps, in the game's units |
 | `player:SetHealth(health)` | Sets it (the game's units, at most the player's maximum), at once and past the regeneration limit; ordered to the games as damage is. At 0 the player dies (nobody's kill, `Player.OnDied` follows). A dead player is refused with `false, 'dead'` (`player:Spawn` brings them back) |
 | `player:SetArmour(armour)`, `player:GetArmour()` | Their armour, 0 to 100. The server keeps it and their game applies it, again after each spawn; a death takes it (0 until set again) |
+| `player:GiveAmmo(weapon, rounds)`, `player:RemoveAmmo`, `player:SetAmmo`, `player:GetAmmo(weapon)`, `player:GetAllAmmo()` | Their rounds, which the server holds by kind of ammunition; every shot takes one, and one without hurts nobody |
 | `player:GiveWeapon(weapon)`, `player:RemoveWeapon()`, `player:GetWeapon()` | The one weapon the server gives them, again after each spawn |
 
 A rule belongs to the resource that set it last, and goes back to the default when that resource

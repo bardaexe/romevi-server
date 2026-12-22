@@ -58,6 +58,7 @@ fn refused_as(made: Result<(), &'static str>) -> (bool, Option<&'static str>) {
     }
 }
 
+pub(in crate::resources) mod ammo;
 mod animation;
 #[cfg(test)]
 mod animation_tests;
@@ -358,6 +359,7 @@ fn primitives(
     money::money(lua, &primitives, world.as_ref())?;
     data::primitives(name, lua, &primitives, players, world.as_ref())?;
     attributes::primitives(lua, &primitives, players, world.as_ref())?;
+    ammo::primitives(lua, &primitives, world.as_ref())?;
     systems::systems(name, lua, &primitives, world.as_ref())?;
     spectate::primitives(name, lua, &primitives, world.as_ref())?;
     look::looks(name, lua, &primitives, players)?;
@@ -585,6 +587,7 @@ pub(in crate::resources) fn fire(
             hook(runtime, "Player.OnDied", &[json!(source), first]);
         }
         CARRY_STARTED | CARRY_ENDED => carry::fire(runtime, event),
+        crate::world::ammo::AMMO_CHANGED => ammo::changed(runtime, event, source),
         EXPLOSION => {
             hook(runtime, "World.OnExplosion", &[first, json!(source)]);
         }

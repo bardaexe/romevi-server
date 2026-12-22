@@ -49,7 +49,8 @@ pub(crate) use spawn::environment;
 /// (`vehicles::look::tick`), the attachments on players' weapons ([`attachments::tick`]), the
 /// player's attribute ranks ([`attributes::tick`]), the spectator's camera ([`spectate::tick`]),
 /// the player's sit ([`sitting::tick`]), the server's money in the game's own
-/// ([`money::tick`]), watched while the player is landed in the world and alive, the player's
+/// ([`money::tick`]) and the player's ammunition kept to the server's
+/// (`crate::combat::ammo::tick`), both while the player is landed in the world and alive, the player's
 /// phone model ([`phone::model::tick`]), then the game's own map parts ([`map_parts::tick`])
 /// and scenery objects ([`scenery::tick`]) resources show or hide.
 ///
@@ -76,6 +77,7 @@ pub(crate) unsafe fn tick(
     sitting::tick(&game, in_world, reading);
     let alive = reading.is_some_and(|r| r.flags & romevi_session::action::DEAD == 0);
     money::tick(&game, in_world && spawn::landed() && alive);
+    crate::combat::ammo::tick(&game, in_world && spawn::landed() && alive);
     phone::model::tick(&game, view.me, in_world);
     map_parts::tick(&game);
     scenery::tick(&game, reading.map(|r| r.position));

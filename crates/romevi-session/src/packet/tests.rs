@@ -232,6 +232,7 @@ fn packets_round_trip_in_both_directions() {
                 bone: 0,
             }),
             shooter: Some(1 << 20),
+            pull: 0,
         },
         ToServer::Burning { burning: true },
         ToServer::Hooks { on: false },

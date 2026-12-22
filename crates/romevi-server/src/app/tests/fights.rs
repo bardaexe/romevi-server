@@ -158,6 +158,7 @@ fn a_hit_the_server_takes_is_ordered_to_both_games_until_the_victim_dies() {
                     bone: 0,
                 }),
                 shooter: None,
+                pull: 0,
             })
             .unwrap();
     };

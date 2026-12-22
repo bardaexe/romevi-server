@@ -43,6 +43,8 @@ pub(crate) enum Refusal {
     Weapon = 14,
     /// Faster than a resource lets the weapon fire.
     Pace = 15,
+    /// The server has no round for it (`crate::world::ammo`).
+    Rounds = 16,
 }
 
 /// One side of a hit, as the referee sees it: a player, or a shared ped (by its entity id).
@@ -122,6 +124,8 @@ pub(crate) struct Claim {
     pub hit: Option<Hit>,
     /// The shared ped that fired, by its entity id; none for the game's own player.
     pub shooter: Option<u32>,
+    /// The pull of the trigger it belongs to (0: not said).
+    pub pull: u8,
 }
 
 /// Judge a hit at server time `now` with the rewind `window`: the points of damage it takes,

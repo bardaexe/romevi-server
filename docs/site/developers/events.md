@@ -90,7 +90,7 @@ together.
 
 ## Hooks that ask
 
-Seven hooks are questions: the server asks before it lets something happen. A handler that returns
+Eight hooks are questions: the server asks before it lets something happen. A handler that returns
 `false`, or calls [`Event.Cancel()`](ref:function/Event.Cancel), refuses; any other result, or
 none, allows.
 
@@ -100,6 +100,7 @@ none, allows.
 | [`Vehicle.OnEntering`](ref:hook/Vehicle.OnEntering) | The player does not get the seat. |
 | [`Pickup.OnPickingUp`](ref:hook/Pickup.OnPickingUp) | The player does not get the pickup. |
 | [`Streets.OnProposed`](ref:hook/Streets.OnProposed) | A pedestrian or car of a player's streets is kept out of the shared streets. |
+| [`Player.OnAmmoChanging`](ref:hook/Player.OnAmmoChanging) | Rounds the game's own world gave a player are taken back. This one needs a `true`: silence refuses. |
 | [`Player.OnMoneyChanging`](ref:hook/Player.OnMoneyChanging) | A change a player's game made to its own money is not taken; the server's balances stay. |
 | [`Player.OnDamaged`](ref:hook/Player.OnDamaged) | The hit, explosion or fire does not hurt the player: their health stays, and no game shows it. |
 | [`Player.OnConnecting`](ref:hook/Player.OnConnecting) | The connecting player is not let in; their launcher shows the server's general words. [Letting players in](joining.md) has the rest: holds, queues and your own text. |
@@ -151,6 +152,8 @@ Each hook's page tells what its handler gets and when it runs.
 | [`Player.OnCarried`](ref:hook/Player.OnCarried) | `fn(carrier, carried)` | [Players](players.md#carrying-another-player) |
 | [`Player.OnCarryEnded`](ref:hook/Player.OnCarryEnded) | `fn(carrier, carried, reason)` | [Players](players.md#carrying-another-player) |
 | [`Player.OnMoneyChanged`](ref:hook/Player.OnMoneyChanged) | `fn(player, change)` | [Money](money.md) |
+| [`Player.OnAmmoChanged`](ref:hook/Player.OnAmmoChanged) | `fn(player, change)` | [Weapons and ammunition](weapons-and-ammunition.md) |
+| [`Player.OnAmmoChanging`](ref:hook/Player.OnAmmoChanging) (asks) | `fn(player, change)` | [Weapons and ammunition](weapons-and-ammunition.md) |
 | [`Player.OnMoneyChanging`](ref:hook/Player.OnMoneyChanging) (asks) | `fn(player, change)` | [Money](money.md) |
 | [`Entity.OnCreated`](ref:hook/Entity.OnCreated) | `fn(entity, creator)` | [Vehicles](vehicles.md) |
 | [`Entity.OnRemoved`](ref:hook/Entity.OnRemoved) | `fn(entity, reason)` | [Vehicles](vehicles.md) |

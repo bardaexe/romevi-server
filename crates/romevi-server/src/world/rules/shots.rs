@@ -7,6 +7,7 @@ use std::time::Instant;
 
 use romevi_session::{PlayerId, Transform, action};
 
+use crate::world::ammo::{PASSES, PELLETS, Trigger};
 use crate::world::checks::Check;
 use crate::world::decisions::Decisions;
 use crate::world::fights::bounds::{FROM_GAME, SHOT_CHECK};
@@ -22,6 +23,8 @@ pub(super) struct Fired {
     pub(super) paced: bool,
     /// With a weapon their game showed in their hand.
     pub(super) shown: bool,
+    /// With a round the server holds.
+    pub(super) loaded: bool,
 }
 
 /// Whether the player of `pose` sits in a vehicle, whose weapons no pose names.
@@ -45,13 +48,25 @@ impl<L> World<L> {
             return Fired {
                 paced: true,
                 shown: true,
+                loaded: true,
             };
         };
         let standing = &mut seat.standing;
         let shot = (claim.weapon, claim.seen);
+        let paced = rate.is_none_or(|rate| standing.paced(shot, rate, now));
+        let shown = claim.weapon == 0 || standing.shown.fires(claim.weapon, now);
+        let class = weapons::class(claim.weapon);
+        let reports = match class {
+            weapons::Class::Shotgun | weapons::Class::Unknown => PELLETS,
+            _ => PASSES,
+        };
+        let trigger = Trigger::Pull(claim.pull, reports);
+        let in_hand = !self.pose(player).is_some_and(riding);
         Fired {
-            paced: rate.is_none_or(|rate| standing.paced(shot, rate, now)),
-            shown: claim.weapon == 0 || standing.shown.fires(claim.weapon, now),
+            paced,
+            shown,
+            loaded: class.close()
+                || self.spend_round(player, (claim.weapon, trigger), in_hand, now),
         }
     }
 
@@ -66,6 +81,9 @@ impl<L> World<L> {
         (moment, window): (Moment, u32),
         rules: ShotRules,
     ) -> Result<(), Refusal> {
+        if !fired.loaded {
+            return Err(Refusal::Rounds);
+        }
         if !fired.paced {
             return Err(Refusal::Pace);
         }

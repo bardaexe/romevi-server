@@ -226,8 +226,11 @@ pub mod state;
 /// ([`Held`], again every [`HELD_EVERY`]) before `JOINED`, and refuses with
 /// `ERROR refused <text>`; a kick carries its reason (`ERROR kicked <text>`, and the connection's
 /// close reason `kicked <text>`). Texts travel escaped ([`text`]).
-/// Only a game and a server that are both 27 talk.
-pub const VERSION: &str = "27";
+/// Protocol 50: the server holds the player's ammunition: the order `ammo` ([`order::Ammo`]), the
+/// packets `ammo.type`, `ammo.gained` and `ammo.report`, and the number of the pull (`pull`) on a
+/// shot.
+/// Only a game and a server that are both 50 talk.
+pub const VERSION: &str = "50";
 pub mod datagram;
 pub mod discovery;
 pub mod features;

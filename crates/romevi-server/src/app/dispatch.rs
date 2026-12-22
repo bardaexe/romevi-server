@@ -63,7 +63,10 @@ impl Hub {
             harms,
             findings,
             models,
+            gains,
+            pouches,
         } = decisions;
+        self.keep_ammo(&pouches);
         if !models.is_empty() {
             self.keep_models(&models);
         }
@@ -110,5 +113,6 @@ impl Hub {
             }
         }
         self.put_harms(harms);
+        self.put_gains(gains);
     }
 }

@@ -327,3 +327,27 @@ title = "Keep players from bringing in a plane"
 lua = '''
 Vehicle.SetProposalAllowed('airbus', false)
 '''
+
+[["ref:method/Vehicle:SetWeaponAmmo"]]
+title = "Give a new vehicle's weapon 100 rounds"
+lua = '''
+local WEAPON <const> = 0x12345678 -- the hash of the vehicle's weapon
+
+Command.Register('arm', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if vehicle then vehicle:SetWeaponAmmo(WEAPON, 100) end
+end)
+'''
+
+[["ref:method/Vehicle:GetWeaponAmmo"]]
+title = "Print the rounds left of a vehicle's weapon"
+lua = '''
+local WEAPON <const> = 0x12345678 -- the hash of the vehicle's weapon
+
+Command.Register('armed', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if vehicle then print('left:', vehicle:GetWeaponAmmo(WEAPON) or 'no end of them') end
+end)
+'''

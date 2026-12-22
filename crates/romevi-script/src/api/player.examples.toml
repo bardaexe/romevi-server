@@ -985,3 +985,65 @@ Player.OnConnectingEnded(function(arrival, outcome)
     print(arrival.Name, 'connecting ended:', outcome)
 end)
 '''
+
+[["ref:method/Player:GiveAmmo"]]
+title = "Give a player who types /ammo 30 pistol rounds"
+lua = '''
+Command.Register('ammo', function(player)
+    if not player then return end
+    player:GiveAmmo('WEAPONSPEC_PISTOL_SERVICE_DEFAULT', 30)
+end)
+'''
+
+[["ref:method/Player:RemoveAmmo"]]
+title = "Take 10 pistol rounds from the player"
+lua = '''
+Command.Register('fee', function(player)
+    if not player then return end
+    player:RemoveAmmo('WEAPONSPEC_PISTOL_SERVICE_DEFAULT', 10)
+end)
+'''
+
+[["ref:method/Player:SetAmmo"]]
+title = "Start every spawn with 60 pistol rounds"
+lua = '''
+Player.OnSpawned(function(player)
+    player:SetAmmo('WEAPONSPEC_PISTOL_SERVICE_DEFAULT', 60)
+end)
+'''
+
+[["ref:method/Player:GetAmmo"]]
+title = "Print the player's pistol rounds"
+lua = '''
+Command.Register('rounds', function(player)
+    if not player then return end
+    print(player.Name, 'has', player:GetAmmo('WEAPONSPEC_PISTOL_SERVICE_DEFAULT'), 'rounds')
+end)
+'''
+
+[["ref:method/Player:GetAllAmmo"]]
+title = "Print every kind of ammunition the player has"
+lua = '''
+Command.Register('allrounds', function(player)
+    if not player then return end
+    for ammo, rounds in pairs(player:GetAllAmmo()) do
+        print(ammo, rounds)
+    end
+end)
+'''
+
+[["ref:hook/Player.OnAmmoChanged"]]
+title = "Print every change of a player's rounds"
+lua = '''
+Player.OnAmmoChanged(function(player, change)
+    print(player.Name, change.old, '->', change.new, change.cause)
+end)
+'''
+
+[["ref:hook/Player.OnAmmoChanging"]]
+title = "Let players keep up to 50 rounds the game hands out"
+lua = '''
+Player.OnAmmoChanging(function(player, change)
+    return change.new - change.old <= 50
+end)
+'''

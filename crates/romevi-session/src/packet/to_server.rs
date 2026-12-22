@@ -63,7 +63,25 @@ pub enum ToServer {
         hit: Option<Hit>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         shooter: Option<u32>,
+        /// Which pull of the trigger this belongs to (protocol 50), counted by the game from 1
+        /// and again after 255: the pellets and the hits of one pull carry its number and take
+        /// one round. 0: not said.
+        #[serde(default, skip_serializing_if = "is_no_pull")]
+        pull: u8,
     },
+    /// The ammunition `weapon` takes in this game (protocol 50; 0 for a weapon that takes none),
+    /// said once for each weapon the player holds, before it is fired.
+    #[serde(rename = "ammo.type")]
+    AmmoType { weapon: u32, ammo: u32 },
+    /// The game's own world gave the player `rounds` of ammunition type `ammo` (protocol 50): from
+    /// a fallen person's weapon, a shop, a crate. The server lets the player keep them or takes
+    /// them back with the order `ammo`.
+    #[serde(rename = "ammo.gained")]
+    AmmoGained { ammo: u32, rounds: u32 },
+    /// The player has `rounds` of ammunition type `ammo` in this game, fewer than the shots it
+    /// reported leave (protocol 50): a weapon dropped, rounds the game took.
+    #[serde(rename = "ammo.report")]
+    AmmoReport { ammo: u32, rounds: u32 },
     /// The game proposes the vehicle its player drives for the shared world (a car taken from
     /// traffic, say): its model and state, and the seat its player has in it (the driver's).
     /// `reference` is the game's own number for it, which the answer (order `proposal`) names.
@@ -248,6 +266,10 @@ pub struct Appearance {
     /// A car's dirt, 0 (clean) to 15 (`GET_VEHICLE_DIRT_LEVEL`, `SET_VEHICLE_DIRT_LEVEL`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dirt: Option<f32>,
+}
+
+fn is_no_pull(pull: &u8) -> bool {
+    *pull == 0
 }
 
 fn is_zero(value: &u32) -> bool {

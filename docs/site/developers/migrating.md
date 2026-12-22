@@ -35,6 +35,18 @@ you have stops working, but an armoured player or ped now loses less health to t
 | [`ped:GetArmour`](ref:method/Ped:GetArmour) | Hits lower it, and a death takes it (before, hits left it alone) | Nothing |
 | [`Ped.OnDamaged`](ref:hook/Ped.OnDamaged) | [`PedHit`](ref:shape/PedHit) has `armourDamage` and `armour`; `damage` is the health taken | Read them where you show or log a ped's damage |
 
+### Ammunition is the server's
+
+The server holds every player's rounds ([Weapons and ammunition](weapons-and-ammunition.md)). A shot
+without a round hurts nobody, a session starts with what the server holds, and rounds the game's
+own world hands out are taken back unless a resource agrees.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| Ammunition set with natives (`SET_PED_AMMO_BY_TYPE`, `SET_AMMO_IN_CLIP`...) | It does not last: the player's game goes back to what the server holds | Use [`player:GiveAmmo`](ref:method/Player:GiveAmmo), [`SetAmmo`](ref:method/Player:SetAmmo) and [`RemoveAmmo`](ref:method/Player:RemoveAmmo) |
+| [`player:GiveWeapon`](ref:method/Player:GiveWeapon) | New option `ammo`; without it the player keeps what the game gives the weapon with, as before | Nothing, or say how many rounds |
+| The game's own shops and crates | Their rounds need a yes | Return `true` in [`Player.OnAmmoChanging`](ref:hook/Player.OnAmmoChanging) for what players may keep |
+
 ### Money the game hands out
 
 [`money_from_game`](ref:setting/money_from_game) takes `log` and `spend` besides `on` and `off`, and
