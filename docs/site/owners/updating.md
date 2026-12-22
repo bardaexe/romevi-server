@@ -136,15 +136,59 @@ The `updates` folder must be writable by the user the server runs as. A server b
 (not downloaded from the portal) has no build number: it names the newest build and installs
 nothing.
 
+## Walls now hide players and stop explosions
+
+Where you or your resources put up boxes that block sight ([`occluder`](ref:command/occluder)),
+a player behind one is no longer sent to the games that cannot see them, a hit through one is
+logged (`hit_cover log`, the default), and **an explosion no longer hurts a player one shields**.
+Without boxes nothing changes. `set hit_cover off` turns the hit and explosion checks off, and
+`set visibility off` sends everything in range again. See [Visibility and cover](visibility.md).
+
 ## What changed in this build
 
 This build speaks **protocol 46**. A door torn off a car, a burst tyre and a missing window are
 now the same in every player's game, and resources can set and repair them.
 
-Protocol 28 came before it. A vehicle's number plate, its dirt and a locked engine are now
-the same in every player's game, and resources can set them (for keys, car washes and their own
-plates). Protocol 21 adds blips' own names and colours on the map, and players passing through
-each other where a resource says so. Protocol 20, the build before, adds the game
+Protocol 30 came before it. Five switches are gone, and what they did is now the same on
+every server: the game draws no names over players' heads (`name_plates`; a resource draws its
+own), its "Explore Leonida" map entry is always removed (`map_idle_entry`), other players' bodies
+always show as their own games drew them, with the clips each body plays (`body_poses`,
+`body_pose_clips`), and the story's character wheel is always disabled (`character_wheel`). A
+`server.cfg` that still sets one starts as before, with a one-line note in the log for each such
+line; remove them (see [Lines that are gone](server-cfg.md#lines-that-are-gone)).
+
+Your server also tells each game less about players it cannot see: someone behind a hill, a
+building or a box you place is left out of the other player's game until they could come into
+view ([Visibility](visibility.md)). A server runs any number of resources now
+(before: 64), and `set money_enabled off` takes the framework's money away for servers whose
+resources keep their own.
+
+Protocol 29, an earlier build, made a vehicle's number plate, its dirt and a locked engine the
+same in every player's game, and resources can set them (for keys, car washes and their own
+plates). What the game keeps locked until its story is played, such as weapons, vehicle parts,
+clothes and hairstyles, is open to everyone on your server, with
+[a setting for each kind](unlocks.md).
+
+Protocol 28, an earlier build, lets resources dress the peds they make in skins that every
+player sees, turn a ped to face a way, and have one go along with a player, on foot and in their
+vehicle. They can also make a player invincible or hold them in place, kept by the server.
+
+Protocol 27, an earlier build, has the server keep more of what every game shows: a player's
+armour, their character's attribute ranks, who carries whom, spectators, who sits where, the phone
+each player holds, emergency vehicles, and the game's own map parts and scenery objects that
+resources show or hide. A player's game shows the server's cash and bank as its own money, and
+resources can ask for a photo of a player's game while that player shares screenshots with your
+server. Resources can hold players while they join (a check, a queue) and refuse them with their
+own words; a kick shows the player its reason. There are new switches in `server.cfg`: the game's
+rentals, trunk loot, personal vehicles, its prompts for player actions, the Wasted screen and a
+combat roll (see [Game systems](server-cfg.md#game-systems)).
+
+Protocol 26, an earlier build, lets resources run the main world's weather and time when you
+allow it: [`set resources_set_weather_time on`](server-cfg.md#world). It is off by default, so
+the main world keeps the server's clock and `world_weather` until you turn it on.
+
+Protocol 21, an earlier build, adds blips' own names and colours on the map, and players
+passing through each other where a resource says so. Protocol 20, the build before, adds the game
 systems to what the server tells every game:
 the phone, the weapon, emote and character wheels, the stunt jumps, the collectibles' and photo
 ops' icons, the police and the rest, each a switch in `server.cfg` (see

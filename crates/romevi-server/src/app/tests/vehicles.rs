@@ -207,6 +207,11 @@ fn two_games_share_a_car_its_seats_and_its_simulation() {
         radio::SERVER
     );
 
+    // A resource makes it an emergency vehicle: B's game has it in its view, its radio kept.
+    shared.set_emergency(car, true).unwrap();
+    let detail = entity(&b.sync(&[]), car).unwrap().detail.vehicle_detail();
+    assert_eq!((detail.emergency, detail.radio), (true, radio::SERVER));
+
     // A gets out; B moves over to the wheel: B's game simulates it now, a new generation.
     a.connection
         .push(&ToServer::Leave { entity: car.get() })

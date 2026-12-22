@@ -97,6 +97,33 @@ end)
 
 reader('GetWeapon', 'weapon', nil)
 
+Ped:Method('SetSkin', function(self, skin)
+    local where = 'ped:SetSkin'
+    local model, pieces, colours = api.Skin(where, 1, skin)
+    local found = api.State(self)
+    if not found then return false, 'gone' end
+    local ok, why = E(where).setSkin(found.id, model, pieces, colours)
+    if not ok and why == 'state' then
+        api.Fail("%s: the skin's model is not this ped's; create the ped with it", where)
+    end
+    return api.Answer(where, ok, why)
+end)
+
+Ped:Method('GetSkin', function(self)
+    local found = api.State(self)
+    if not found then return nil end
+    local model, pieces, colours = E('ped:GetSkin').skin(found.id)
+    if model == nil then return nil end
+    return api.SkinOf(model, pieces, colours)
+end)
+
+Ped:Method('ClearSkin', function(self)
+    local where = 'ped:ClearSkin'
+    local found = api.State(self)
+    if not found then return false, 'gone' end
+    return api.Answer(where, E(where).setSkin(found.id, 0, {}, {}))
+end)
+
 Ped:Method('GetGroup', function(self)
     local found = api.State(self)
     if not found then return nil end
@@ -181,6 +208,21 @@ end)
 
 Ped:Method('LeaveVehicle', function(self) return order(self, 'ped:LeaveVehicle', 'leaveVehicle') end)
 
+Ped:Method('TurnTo', function(self, heading)
+    local where = 'ped:TurnTo'
+    heading = api.Number(where, 1, heading, -1e9, 1e9, 'heading')
+    return order(self, where, 'turn', heading)
+end)
+
+Ped:Method('RideWith', function(self, player)
+    local where = 'ped:RideWith'
+    local id = api.PlayerId(player)
+    if id == nil then
+        api.Fail('%s: argument 1 (player) must be a Player or its id', where)
+    end
+    return order(self, where, 'ride', id)
+end)
+
 local ANIMATION_OPTIONS = {
     'duration', 'flags', 'aiFlags', 'ikFlags', 'blendInDuration', 'blendOutDuration',
 }
@@ -244,9 +286,10 @@ end)
 
 -- Hooks ----------------------------------------------------------------------------------------
 
--- Who hit or killed: a Player (an id), a Ped (a reference), or nobody.
+-- Who hit or killed: a Player (an id; one who left a short while ago too), a Ped (a reference),
+-- or nobody.
 local function someone(value)
-    if mathtype(value) == 'integer' then return api.Player(value) end
+    if mathtype(value) == 'integer' then return api.Hitter(value) end
     if type(value) == 'table' then return api.EntityRef(value) end
     return nil
 end
@@ -261,7 +304,8 @@ Ped:Hook('OnDamaged', { from = function(ref, hit)
     if ped == nil or type(hit) ~= 'table' then return end
     return ped, {
         attacker = someone(hit.attacker), weapon = hit.weapon, damage = hit.damage,
-        health = hit.health, bone = hit.bone, part = hit.part,
+        health = hit.health, armourDamage = hit.armourDamage or 0, armour = hit.armour or 0,
+        bone = hit.bone, part = hit.part,
     }
 end })
 

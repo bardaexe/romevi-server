@@ -24,14 +24,22 @@ stated below.
      crates/romevi-client/src/prompts/
      crates/romevi-game/src/ui/
      crates/romevi-game/src/phone/
+     crates/romevi-game/src/phone_model.rs
      crates/romevi-client/src/gameui/mod.rs
      crates/romevi-game/src/guards/
      crates/romevi-game/src/clock/
      crates/romevi-game/src/outfit/
      crates/romevi-client/src/game/dress.rs
      crates/romevi-game/src/pose/
+     crates/romevi-game/src/wasted_screen.rs
+     crates/romevi-game/src/wasted_screen/
      crates/romevi-game/src/vehicle_input/
+     crates/romevi-game/src/camera/
+     crates/romevi-game/src/money/
      crates/romevi-client/src/voice/speech/
+     crates/romevi-game/src/roll/
+     crates/romevi-client/src/world/roll/
+     crates/romevi-game/src/texture_store/tile/
 
    These paths are ported from ExtendedShops, which is licensed under version 3 of the GNU
    General Public License only, so they are under that version only and not any later one

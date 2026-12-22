@@ -62,8 +62,7 @@ impl Host {
             // Only an answer a script waits for, from the game it asked, is taken: a game
             // cannot make one up, answer for another player, or answer twice.
             ToServer::NativeResult { id, error, results } => {
-                self.runtime
-                    .native_result(source, id, error.as_deref(), &results);
+                self.native_answered(source, id, error.as_deref(), &results);
             }
             // Likewise a run's end: only for a run of this player's game that is going.
             ToServer::Done { task, results } => self.runtime.function_done(source, task, &results),
@@ -75,20 +74,17 @@ impl Host {
                 native,
             } => self.ended(source, &reason, resource.as_deref(), native.as_deref()),
             // The game's own UI: what the player used, chose, answered; the registry decides
-            // whether it counts (`crate::world::gameui`).
+            // whether it counts (`crate::world::gameui`). And the phone: what the registry checks
+            // before resources hear it (`crate::world::phone`).
             packet @ (ToServer::UiUsed { .. }
             | ToServer::UiMenuSelected { .. }
             | ToServer::UiMenuHighlighted { .. }
             | ToServer::UiMenuClosed { .. }
             | ToServer::UiDialogAnswer { .. }
-            | ToServer::UiSupport(_)) => self.take_ui(source, packet),
-            // The phone: what the registry checks before resources hear it
-            // (`crate::world::phone`).
-            packet @ (ToServer::PhoneSupport(_)
+            | ToServer::UiSupport(_)
+            | ToServer::PhoneSupport(_)
             | ToServer::PhoneState { .. }
-            | ToServer::PhoneEvent(_)) => {
-                self.phone_report(source, &packet);
-            }
+            | ToServer::PhoneEvent(_)) => self.take_ui(source, packet),
             ToServer::Spawned(spawned) => self.spawned(source, &spawned)?,
             ToServer::LookMade {
                 token,
@@ -96,9 +92,10 @@ impl Host {
                 missing,
             } => self.look_made(source, token, made, missing),
             ToServer::AssetsState(report) => self.assets_state(source, report),
-            // The server takes shots, vehicles', peds', pickups' and the streets' packets, the
-            // entities games lost, explosions, projectiles, fire and the games' word on burning
-            // and hooks before the resources see them.
+            ToServer::PhotoPart(part) => self.photo_part(source, &part),
+            ToServer::PhotoFailed(failed) => self.photo_failed(source, &failed),
+            // The server takes these before the resources see them: shots, sits, vehicles (and
+            // their state), peds, pickups, streets, lost entities, blasts, burning, hooks, money.
             ToServer::Shot { .. }
             | ToServer::Propose { .. }
             | ToServer::Street { .. }
@@ -109,19 +106,33 @@ impl Host {
             | ToServer::Dirt { .. }
             | ToServer::Condition { .. }
             | ToServer::Plate { .. }
+            | ToServer::Sit { .. }
             | ToServer::TaskEnded { .. }
+            | ToServer::RideSeat { .. }
             | ToServer::Take { .. }
             | ToServer::Lost { .. }
             | ToServer::Explosion(_)
             | ToServer::Projectile(_)
             | ToServer::Fire(_)
             | ToServer::Burning { .. }
-            | ToServer::Hooks { .. } => {}
+            | ToServer::Hooks { .. }
+            | ToServer::MoneyMoved { .. } => {}
         }
         Ok(())
     }
 
-    /// One report of the game's own UI from `source`'s game.
+    /// The answer of `source`'s game to a native a script waits for.
+    fn native_answered(
+        &mut self,
+        source: u64,
+        id: u64,
+        error: Option<&str>,
+        results: &[serde_json::Value],
+    ) {
+        self.runtime.native_result(source, id, error, results);
+    }
+
+    /// One report of the game's own UI, or of the phone, from `source`'s game.
     fn take_ui(&mut self, source: u64, packet: ToServer) {
         match packet {
             ToServer::UiUsed { id } => self.ui_report(|registry, live, now| {
@@ -140,7 +151,9 @@ impl Host {
                 registry.answered(source, id, choice);
             }),
             ToServer::UiSupport(support) => self.ui_support(source, support),
-            _ => {}
+            packet => {
+                self.phone_report(source, &packet);
+            }
         }
     }
 

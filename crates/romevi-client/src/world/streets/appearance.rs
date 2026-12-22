@@ -3,7 +3,7 @@
 
 //! How this game's own look, proposed with them, and the copies of the streets' pedestrians
 //! given the look their game proposed. A car's dirt and plate go with it in its vehicle's detail
-//! (`crate::world::vehicles`, protocol 28): its copies are not asked about.
+//! (`crate::world::vehicles`, protocol 29): its copies are not asked about.
 
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};

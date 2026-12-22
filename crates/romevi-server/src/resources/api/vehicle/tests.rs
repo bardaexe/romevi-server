@@ -55,6 +55,15 @@ fn resources_create_read_change_seat_and_delete_vehicles() {
         assert(not pcall(car.SetRadioStation, car, 0))
         assert(not pcall(car.SetRadioStation, car, 4294967296))
         assert(not pcall(car.SetRadioStation, car, {}))
+        -- An emergency vehicle, that traffic gives way to; its radio stays as it was.
+        assert(not car:IsEmergency())
+        assert(car:SetEmergency(true) and car:IsEmergency())
+        assert(car:GetRadioStation() == nil)
+        assert(not pcall(car.SetEmergency, car, 'yes'))
+        car:SetRadioStation('off')
+        assert(car:SetEmergency(false) and not car:IsEmergency())
+        assert(car:GetRadioStation() == 'off')
+        car:SetRadioStation(nil)
         car:SetLifetime('forever')
         assert(not pcall(car.SetLifetime, car, 'never'))
         assert(car:GetOccupant(-1) == nil)
@@ -108,7 +117,7 @@ fn resources_create_read_change_seat_and_delete_vehicles() {
     assert!(server.shared.vehicles().is_empty());
 }
 
-/// A vehicle's engine lock, dirt and plate (protocol 28) from scripts: what each method answers
+/// A vehicle's engine lock, dirt and plate (protocol 29) from scripts: what each method answers
 /// and raises.
 #[test]
 fn resources_lock_engines_set_dirt_and_plates() {

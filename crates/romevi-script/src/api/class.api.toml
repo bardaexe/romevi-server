@@ -34,6 +34,10 @@ name = "too-far"
 summary = "It is too far away."
 
 [[reason]]
+name = "in-vehicle"
+summary = "The player sits in a vehicle."
+
+[[reason]]
 name = "bucket"
 summary = "The two are in different routing buckets."
 
@@ -47,7 +51,7 @@ summary = "A handler of a hook that asks refused it."
 
 [[reason]]
 name = "unsupported"
-summary = "The player's game cannot show this part of the game's own interface, or the server has no voice (`set voice_radius` was never set)."
+summary = "The player's game cannot show this part of the game's own interface, the server has no voice (`set voice_radius` was never set), or it keeps no money (`set money_enabled off`)."
 
 [[reason]]
 name = "invalid"
@@ -72,3 +76,7 @@ summary = "The player's game did not answer in time."
 [[reason]]
 name = "unarmed"
 summary = "The server gave the player no weapon (player:GiveWeapon), so there is nothing to put it on."
+
+[[reason]]
+name = "full"
+summary = "The server has no room: no free seat (`sv_maxclients`), or as many players held while they connect as `sv_connecting_max` allows."

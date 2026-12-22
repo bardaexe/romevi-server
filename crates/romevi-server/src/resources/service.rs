@@ -9,7 +9,8 @@ use super::Outgoing;
 use crate::{world::streets::Asked, world::vehicles::Pending};
 use romevi_session::{Error, PlayerId};
 use std::{
-    sync::mpsc,
+    collections::BTreeSet,
+    sync::{Arc, RwLock, mpsc},
     thread,
     time::{Duration, Instant},
 };
@@ -46,16 +47,62 @@ pub(super) enum Request {
     Money(crate::world::money::Proposal),
     /// Damage to players the referee took, before it is dealt.
     Harms(Vec<crate::world::decisions::Harm>),
+    /// A player connecting, by arrival number: `Player.OnConnecting`.
+    Arrive(u64),
     /// A console line.
     Console(String),
     /// Stop every resource, then answer.
     Shutdown(mpsc::SyncSender<()>),
 }
 
-/// The handle to the resource service: the sending side of its queue.
-pub(crate) struct Service(pub(super) mpsc::SyncSender<Request>);
+/// The hooks other threads ask about before they queue a request (whether a join waits for
+/// the resources): which of them a running resource listens to is published every turn.
+pub(super) const PUBLISHED_HOOKS: &[&str] = &["Player.OnConnecting"];
+
+/// Which of [`PUBLISHED_HOOKS`] a running resource listens to, as the service's thread last
+/// published it.
+#[derive(Default)]
+pub(crate) struct Heard(RwLock<BTreeSet<&'static str>>);
+
+impl Heard {
+    /// What the runtime listens to now.
+    pub(super) fn publish(&self, runtime: &romevi_script::Runtime) {
+        let now: BTreeSet<&'static str> = PUBLISHED_HOOKS
+            .iter()
+            .copied()
+            .filter(|hook| runtime.listens_to(hook))
+            .collect();
+        let mut heard = self.0.write().unwrap_or_else(|e| e.into_inner());
+        if *heard != now {
+            *heard = now;
+        }
+    }
+
+    fn contains(&self, hook: &str) -> bool {
+        self.0
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .contains(hook)
+    }
+}
+
+/// The handle to the resource service: the sending side of its queue, and what it listens to.
+pub(crate) struct Service {
+    pub(super) requests: mpsc::SyncSender<Request>,
+    pub(super) heard: Arc<Heard>,
+}
 
 impl Service {
+    /// Whether a running resource listens to `hook`, one of [`PUBLISHED_HOOKS`].
+    pub fn listens(&self, hook: &str) -> bool {
+        self.heard.contains(hook)
+    }
+
+    /// Put a connecting player to the resources. False when their queue is full.
+    pub fn arrive(&self, arrival: u64) -> bool {
+        self.requests.try_send(Request::Arrive(arrival)).is_ok()
+    }
+
     /// Answer a player's text request (`RESOURCES`, `UI`) for the seat `id` that
     /// `connection` holds.
     pub fn frame(&self, id: PlayerId, connection: u64, frame: &str) -> Result<String, Error> {
@@ -68,7 +115,9 @@ impl Service {
         build: impl FnOnce(mpsc::SyncSender<Result<T, Error>>) -> Request,
     ) -> Result<T, Error> {
         let (reply, answer) = mpsc::sync_channel(1);
-        self.0.try_send(build(reply)).map_err(|_| Error::Resource)?;
+        self.requests
+            .try_send(build(reply))
+            .map_err(|_| Error::Resource)?;
         answer
             .recv_timeout(ANSWER_WITHIN)
             .map_err(|_| Error::Resource)?
@@ -88,20 +137,20 @@ impl Service {
         connection: u64,
         send: mpsc::Sender<Outgoing>,
     ) -> Result<(), Error> {
-        self.0
+        self.requests
             .try_send(Request::Listen(id.get(), connection, send))
             .map_err(|_| Error::Resource)
     }
 
     /// Tell the resources what the server did or saw. False when their queue is full.
     pub fn events(&self, events: Vec<(u64, romevi_session::resource::Event)>) -> bool {
-        events.is_empty() || self.0.try_send(Request::Events(events)).is_ok()
+        events.is_empty() || self.requests.try_send(Request::Events(events)).is_ok()
     }
 
     /// Ask the resources about a decision; it is settled once they answered. False (the
     /// decision is handed back) when their queue is full.
     pub fn decide(&self, pending: Pending) -> Result<(), Pending> {
-        self.0
+        self.requests
             .try_send(Request::Decide(pending))
             .map_err(|error| match error {
                 mpsc::TrySendError::Full(Request::Decide(pending))
@@ -113,7 +162,7 @@ impl Service {
     /// Ask the resources about a game's street proposals; they are settled once the resources
     /// answered. The proposals are handed back when the resources' queue is full.
     pub(crate) fn street(&self, asked: Asked) -> Result<(), Asked> {
-        self.0
+        self.requests
             .try_send(Request::Street(asked))
             .map_err(|error| match error {
                 mpsc::TrySendError::Full(Request::Street(asked))
@@ -132,7 +181,7 @@ impl Service {
         &self,
         proposal: crate::world::money::Proposal,
     ) -> Result<(), crate::world::money::Proposal> {
-        self.0
+        self.requests
             .try_send(Request::Money(proposal))
             .map_err(|error| match error {
                 mpsc::TrySendError::Full(Request::Money(proposal))
@@ -147,7 +196,7 @@ impl Service {
         &self,
         harms: Vec<crate::world::decisions::Harm>,
     ) -> Result<(), Vec<crate::world::decisions::Harm>> {
-        self.0
+        self.requests
             .try_send(Request::Harms(harms))
             .map_err(|error| match error {
                 mpsc::TrySendError::Full(Request::Harms(harms))
@@ -164,13 +213,13 @@ impl Service {
 
     /// A console line for the resources (start, stop, kick, a resource's command...).
     pub fn console(&self, line: String) -> bool {
-        self.0.try_send(Request::Console(line)).is_ok()
+        self.requests.try_send(Request::Console(line)).is_ok()
     }
 
     /// Stops every resource, waiting at most `timeout`. False when they did not all stop in time.
     pub fn shutdown(&self, timeout: Duration) -> bool {
         let (send, receive) = mpsc::sync_channel(1);
-        send_within(&self.0, Request::Shutdown(send), timeout)
+        send_within(&self.requests, Request::Shutdown(send), timeout)
             && receive.recv_timeout(timeout).is_ok()
     }
 }

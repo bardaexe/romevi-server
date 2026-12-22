@@ -175,11 +175,14 @@ fn write_detail(out: &mut Writer, entity: &PackedEntity) {
 }
 
 /// What the server decided of a vehicle, after its seats: the radio's station, a byte of
-/// [`vehicle_part`] bits, then the dirt and the plate when known (protocol 28) and the condition
+/// [`vehicle_part`] bits, then the dirt and the plate when known (protocol 29) and the condition
 /// when it is not whole and never repaired (protocol 46).
 fn write_vehicle(out: &mut Writer, vehicle: &crate::entity::VehicleDetail) {
     out.u32(vehicle.radio);
     let mut parts = 0;
+    if vehicle.emergency {
+        parts |= vehicle_part::EMERGENCY;
+    }
     if vehicle.engine_locked {
         parts |= vehicle_part::ENGINE_LOCKED;
     }
@@ -202,25 +205,8 @@ fn write_vehicle(out: &mut Writer, vehicle: &crate::entity::VehicleDetail) {
         out.0.extend_from_slice(plate.as_str().as_bytes());
     }
     if parts & vehicle_part::CONDITION != 0 {
-        out.u8(condition.doors_off);
-        out.u8(condition.tyres_burst);
-        out.u16(condition.windows_gone);
-        out.u8(condition.repairs);
+        super::condition::write(out, &condition);
     }
-}
-
-/// A vehicle's condition as [`write_vehicle`] writes it; a bit that names no part is a bad frame.
-fn read_condition(input: &mut Reader<'_>) -> Result<crate::condition::VehicleCondition, Error> {
-    let condition = crate::condition::VehicleCondition {
-        doors_off: input.u8()?,
-        tyres_burst: input.u8()?,
-        windows_gone: input.u16()?,
-        repairs: input.u8()?,
-    };
-    if !condition.valid() {
-        return Err(Error::BadFrame);
-    }
-    Ok(condition)
 }
 
 /// [`write_vehicle`]'s inverse; a bit, a dirt, a plate or a condition that is not one is a bad frame.
@@ -258,12 +244,13 @@ fn read_vehicle(input: &mut Reader<'_>) -> Result<crate::entity::VehicleDetail, 
         None
     };
     let condition = if parts & vehicle_part::CONDITION != 0 {
-        read_condition(input)?
+        super::condition::read(input)?
     } else {
         Default::default()
     };
     Ok(crate::entity::VehicleDetail {
         radio,
+        emergency: parts & vehicle_part::EMERGENCY != 0,
         engine_locked: parts & vehicle_part::ENGINE_LOCKED != 0,
         dirt,
         plate,
@@ -271,18 +258,20 @@ fn read_vehicle(input: &mut Reader<'_>) -> Result<crate::entity::VehicleDetail, 
     })
 }
 
-/// The bits of a vehicle's detail byte (protocol 28): what follows the radio's station.
+/// The bits of a vehicle's detail byte (protocol 29): what follows the radio's station.
 mod vehicle_part {
+    /// It is an emergency vehicle (protocol 27).
+    pub const EMERGENCY: u8 = 1 << 0;
     /// The engine is locked.
-    pub const ENGINE_LOCKED: u8 = 1 << 0;
+    pub const ENGINE_LOCKED: u8 = 1 << 1;
     /// A dirt byte follows.
-    pub const DIRT: u8 = 1 << 1;
+    pub const DIRT: u8 = 1 << 2;
     /// A plate follows: its length (1 to 8), then its bytes.
-    pub const PLATE: u8 = 1 << 2;
+    pub const PLATE: u8 = 1 << 3;
     /// A condition follows (protocol 46): the doors, the tyres, the windows (two bytes), the
     /// repairs.
-    pub const CONDITION: u8 = 1 << 3;
-    pub const KNOWN: u8 = ENGINE_LOCKED | DIRT | PLATE | CONDITION;
+    pub const CONDITION: u8 = 1 << 4;
+    pub const KNOWN: u8 = EMERGENCY | ENGINE_LOCKED | DIRT | PLATE | CONDITION;
 }
 
 /// A ped's task's own fields, after its code.
@@ -331,6 +320,8 @@ fn write_task(out: &mut Writer, task: &crate::entity::Task) {
             out.u16(*blend_out_ms);
         }
         Task::Combat { target } => out.varint(*target),
+        Task::Turn { heading } => out.u32(*heading),
+        Task::Ride { player } => out.varint(*player),
     }
 }
 
@@ -433,6 +424,12 @@ fn read_task(input: &mut Reader<'_>) -> Result<crate::entity::Task, Error> {
         }
         7 => Task::Combat {
             target: input.varint()?,
+        },
+        8 => Task::Turn {
+            heading: input.u32()?,
+        },
+        9 => Task::Ride {
+            player: input.varint()?,
         },
         _ => return Err(Error::BadFrame),
     })

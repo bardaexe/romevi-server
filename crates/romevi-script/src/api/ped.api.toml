@@ -82,12 +82,12 @@ reasons = ["gone"]
 
 [[class.method]]
 name = "GetArmour"
-summary = "Its armour."
+summary = "Its armour, as the server keeps it: hits take it first, and a death takes it."
 returns = [{ type = "number?" }]
 
 [[class.method]]
 name = "SetArmour"
-summary = "Sets its armour."
+summary = "Sets its armour: the server's, which every game that shows the ped is set to."
 params = [{ name = "armour", type = "number", doc = "0 to 100." }]
 returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["gone"]
@@ -139,6 +139,32 @@ reasons = ["gone"]
 name = "GetWeapon"
 summary = "The hash of the weapon it holds."
 returns = [{ type = "integer?", doc = "Nil when it holds none." }]
+
+[[class.method]]
+name = "SetSkin"
+summary = "Dresses it in a skin's pieces and colours, in every game."
+description = """
+The skin's model must be the ped's own (create the ped with that model). Every game that has the
+ped dresses its copy in the skin's pieces, in their colours, and every game that sees the ped
+later is given it too, so all players see the same person. A new call replaces the skin. It goes
+with the ped. The same skin a player wears (`player:SetSkin`, `Wardrobe`) fits a ped of its model.
+Raises when the skin is no skin (no model, more than 64 pieces, a piece 0 or twice, a colour for a
+piece it does not list or a colour 0) or its model is not the ped's.
+"""
+params = [{ name = "skin", type = "Skin" }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "GetSkin"
+summary = "The skin a resource gave it."
+returns = [{ type = "Skin?", doc = "Nil when it has none. Names come back as their hashes." }]
+
+[[class.method]]
+name = "ClearSkin"
+summary = "Takes its skin away: every game makes its copy again in its model's own look."
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
 
 [[class.method]]
 name = "GetGroup"
@@ -234,6 +260,26 @@ returns = [{ type = "boolean", doc = "False when it sits in none." }, { type = "
 reasons = ["gone", "dead"]
 
 [[class.method]]
+name = "TurnTo"
+summary = "Orders it to turn on the spot to face a heading, then stand."
+description = "Kept by the server: a game that simulates it later turns it again until it faces that way."
+params = [{ name = "heading", type = "number", doc = "Degrees, the game's heading." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "dead"]
+
+[[class.method]]
+name = "RideWith"
+summary = "Orders it to go with a player: on foot after them, and along in the vehicle they are in."
+description = """
+Until another order. On foot it follows the player. When the player is in a vehicle, the game that
+simulates the ped finds it a free passenger seat there and the server gives it that seat (every
+game shows it in it); when the player gets out or into another vehicle, the ped gets out too. It
+never takes the driver's seat. The player must be in the ped's routing bucket."""
+params = [{ name = "player", type = "Player|integer", doc = "The player, or their id." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "dead", "bucket"]
+
+[[class.method]]
 name = "PlayAnimation"
 summary = "Orders it to play an animation clip."
 description = "By the game's dictionary and clip names, each 1 to 128 bytes."
@@ -264,8 +310,8 @@ name = "GetTask"
 summary = "Its task: its name, its number and whether it ended."
 description = """
 The name is `'stand'`, `'wander'`, `'goTo'`, `'follow'`, `'enterVehicle'`, `'leaveVehicle'`,
-`'animation'` or `'combat'`; the number counts the orders it was given. Nil before its first
-order.
+`'animation'`, `'combat'`, `'turn'` or `'ride'`; the number counts the orders it was given. Nil
+before its first order.
 """
 returns = [
   { type = "string?", doc = "The task's name." },
@@ -275,7 +321,7 @@ returns = [
 
 [[class.hook]]
 name = "OnDamaged"
-summary = "The server lowered a ped's health."
+summary = "The server lowered a ped's armour or health."
 asks = false
 args = [{ name = "ped", type = "Ped" }, { name = "hit", type = "PedHit" }]
 
@@ -309,12 +355,14 @@ fields = [
 
 [[shape]]
 name = "PedHit"
-summary = "A hit that lowered a ped's health."
+summary = "A hit that lowered a ped's armour or health."
 fields = [
-  { name = "attacker", type = "Player|Ped", optional = true, doc = "The player or ped who hit it, or nil." },
+  { name = "attacker", type = "Player|Ped", optional = true, doc = "The player or ped who hit it, or nil. A player who has left the server since is still named, as a player who left: their properties still read, their methods find nothing." },
   { name = "weapon", type = "integer", doc = "The weapon's hash." },
-  { name = "damage", type = "number", doc = "The health it took." },
+  { name = "damage", type = "number", doc = "The health it took: what the armour did not take." },
   { name = "health", type = "number", doc = "The health left." },
+  { name = "armourDamage", type = "number", doc = "The armour it took; 0 when the ped had none." },
+  { name = "armour", type = "number", doc = "The armour left; 0 when the hit kills." },
   { name = "bone", type = "integer", doc = "The game's tag of the bone hit (a hash of the bone's name); 0 unknown." },
   { name = "part", type = "'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot'", optional = true, doc = "The body part of that bone; nil when unknown." },
 ]
@@ -323,7 +371,7 @@ fields = [
 name = "PedDeath"
 summary = "How a ped died."
 fields = [
-  { name = "killer", type = "Player|Ped", optional = true, doc = "The player or ped who killed it, or nil." },
+  { name = "killer", type = "Player|Ped", optional = true, doc = "The player or ped who killed it, or nil. A player who has left the server since is still named, as a player who left: their properties still read, their methods find nothing." },
   { name = "weapon", type = "integer", doc = "The weapon's hash; 0 unknown." },
   { name = "bone", type = "integer", doc = "The killing blow's bone tag; 0 unknown." },
   { name = "part", type = "'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot'", optional = true, doc = "The killing blow's body part; nil when unknown." },

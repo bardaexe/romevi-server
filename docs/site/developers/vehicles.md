@@ -31,6 +31,9 @@ is, who sits in which seat, and which player's game simulates it.
   the network.
 - Collisions are the game's: shared cars crash into each other and into players.
 
+Resources can keep their own named values on a vehicle, such as its owner or its fuel, that
+every resource reads: see [Entity data](entity-data.md).
+
 ## Creating a vehicle
 
 [`Vehicle.Create(model, position, heading?)`](ref:function/Vehicle.Create) makes a new vehicle
@@ -168,13 +171,19 @@ Seats are the game's numbers: `-1` is the driver's, `0` to `15` the passengers'.
 for by the player's game and given by the server. It must be free, the vehicle unlocked, the
 player within 10 m, and no resource may refuse it.
 
+The game's enter button heads for the driver's seat. When another player holds the seat it heads
+for (most often the driver's), the player's game stops there instead of pulling them out and
+asks for the first free passenger seat; once the server gives it, the player is put in it. So a
+resource sees that request as an ordinary request for a passenger seat. With no free seat
+nothing is asked.
+
 | Call | Returns | Meaning |
 | --- | --- | --- |
 | [`vehicle:GetOccupant(seat)`](ref:method/Vehicle:GetOccupant) | `Player\|Ped\|nil` | Who sits in a seat. |
 | [`player:GetVehicle()`](ref:method/Player:GetVehicle), [`player:GetSeat()`](ref:method/Player:GetSeat) | `Vehicle?`, `integer?` | The vehicle the player sits in, and the seat. |
 | [`player:PutInVehicle(vehicle, seat?)`](ref:method/Player:PutInVehicle) | `boolean, reason?` | Seats them at once, in the driver's seat if `seat` is left out; whoever had the seat is put out. Their game does it. |
 | [`player:LeaveVehicle()`](ref:method/Player:LeaveVehicle) | `boolean` | Takes them out; their game is ordered to. `false` when they sit in none. |
-| [`vehicle:IsLocked()`](ref:method/Vehicle:IsLocked), [`vehicle:SetLocked(locked)`](ref:method/Vehicle:SetLocked) | `boolean`; `boolean, reason?` | Whether it is locked; locks or unlocks it. A locked vehicle's seats are refused to anyone outside it. |
+| [`vehicle:IsLocked()`](ref:method/Vehicle:IsLocked), [`vehicle:SetLocked(locked)`](ref:method/Vehicle:SetLocked) | `boolean`; `boolean, reason?` | Whether it is locked; locks or unlocks it. A locked vehicle's seats are refused to anyone outside it, and its wheel to anyone but whoever was at it before the lock. A passenger cannot move over to it. |
 
 `player:PutInVehicle` is the server's own seat: no lock and no distance stop it. It answers
 `false` with [`'gone'`](ref:reason/gone) (the player or the vehicle is gone),
@@ -217,6 +226,32 @@ Command.Register('serverradio', function(player)
     local vehicle = player:GetVehicle()
     if vehicle and player:GetSeat() == -1 then
         vehicle:SetRadioStation('server')
+    end
+end)
+```
+
+## Emergency vehicles
+
+An emergency vehicle is one the game's traffic gives way to: in every player's game, the cars
+the game drives pull over or stop for it as they do for a car with its siren on. It needs no
+siren, lights or horn, and marking a car does not give it any: a police car's own siren and
+lights work as usual, and the driver switches them with the game's controls.
+
+| Call | Returns | Meaning |
+| --- | --- | --- |
+| [`vehicle:IsEmergency()`](ref:method/Vehicle:IsEmergency) | `boolean` | Whether traffic gives way to it. |
+| [`vehicle:SetEmergency(on)`](ref:method/Vehicle:SetEmergency) | `boolean, reason?` | Makes it an emergency vehicle (`true`) or an ordinary one (`false`). |
+
+The server keeps the mark, as it keeps a lock or a radio station: players who join later see
+traffic give way too, and so does a player whose game makes the car again (after it was out of
+range) or who starts driving it. The mark lasts until `false` or until the vehicle is gone; it
+does not end when the driver gets out. It changes only how other traffic drives; players' own
+cars are not moved.
+
+```lua
+Vehicle.OnEntered(function(vehicle, player, seat)
+    if seat == -1 and player:GetTeam() == 'police' then
+        vehicle:SetEmergency(true)
     end
 end)
 ```
@@ -569,6 +604,83 @@ higher one off.
 
 Parts, their removal and the upgrades are built on the server and in the game client, unit-tested,
 and **not tried in the game yet**; the names a preset or a part goes by depend on the game.
+
+## Fuel
+
+The server has no fuel of its own: fuel is a number a resource keeps, and how fast a car burns
+it is that resource's choice. Keep the level in the vehicle's [entity data](entity-data.md), so
+every resource reads the same number and a HUD hears each change with
+[`Entity.OnDataChanged`](ref:hook/Entity.OnDataChanged). The resource's own timer burns it while
+the engine runs.
+
+```lua
+-- Litres a second at a standstill with the engine on, and more for each metre a second.
+local IDLE_BURN, BURN_PER_SPEED = 0.01, 0.002
+
+Timer.Every(1000, function()
+    for _, vehicle in ipairs(Vehicle.All()) do
+        local level = vehicle:GetData('fuel')
+        if level and vehicle:IsEngineOn() then
+            level = math.max(0, level - IDLE_BURN - BURN_PER_SPEED * (vehicle:GetSpeed() or 0))
+            vehicle:SetData('fuel', level)
+        end
+    end
+end)
+```
+
+The game has a tank of its own, which a resource can set in the game that simulates the car if
+it wants the game's gauge and leaks to agree with its number:
+`VEHICLE._SET_PETROL_LEVEL_FRACTION(vehicle, fraction)`,
+`VEHICLE._SET_MIN_PETROL_LEVEL_FRACTION(vehicle, fraction)` and
+`VEHICLE._GET_VEHICLE_PETROL_CAPACITY_AND_LEVEL(vehicle, capacity, level)`; the tank's health is
+`GET_VEHICLE_PETROL_TANK_HEALTH` and `SET_VEHICLE_PETROL_TANK_HEALTH`. Whether the game burns its
+own tank by itself, and what a car does with an empty one, is not known yet: none of these is
+tried in the game.
+
+## Handling
+
+Handling acts only in the game that simulates the vehicle; every other game shows the car
+moving as that game drives it. So a resource calls the handling natives in the simulator's game,
+through [`player.Native`](ref:property/Player.Native), and again whenever another game takes the
+car over ([`Entity.OnSimulatorChanged`](ref:hook/Entity.OnSimulatorChanged)): the new simulator's
+game starts from the model's own handling.
+
+```lua
+local tuned = {}
+
+local function tune(vehicle)
+    local simulator = vehicle:GetSimulator()
+    if simulator then
+        simulator.Native.Vehicle.SET_VEHICLE_CHEAT_POWER_INCREASE(vehicle, 1.5)
+    end
+end
+
+Command.Register('tune', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return 'Not in a vehicle' end
+    tuned[vehicle] = true
+    tune(vehicle)
+end)
+
+Entity.OnSimulatorChanged(function(entity)
+    if tuned[entity] then tune(entity) end
+end)
+
+Entity.OnRemoved(function(entity)
+    tuned[entity] = nil
+end)
+```
+
+| To change | Native |
+| --- | --- |
+| Power | `VEHICLE.SET_VEHICLE_CHEAT_POWER_INCREASE(vehicle, value)` |
+| Top speed | `VEHICLE.MODIFY_VEHICLE_TOP_SPEED(vehicle, value)`, `VEHICLE.SET_VEHICLE_MAX_SPEED(vehicle, speed)`, `VEHICLE._OVERRIDE_VEHICLE_MAX_SPEED(vehicle, speed)`, `ENTITY.SET_ENTITY_MAX_SPEED(entity, speed)` |
+| Grip | `VEHICLE.SET_VEHICLE_REDUCE_GRIP(vehicle, toggle)` |
+
+What each value means, and its unit, is not known yet: none is tried in the game. No native is
+known yet for the handling's other fields (drive force, inertia, the drive and brake bias,
+steering, camber, wheel offsets, the game's nitrous).
 
 ## Natives on shared vehicles
 

@@ -460,8 +460,8 @@ fn entity_hooks_hear_the_server_and_hooks_that_ask_can_refuse() {
         end)
         Ped.OnDamaged(function(ped, hit)
             Thread.Wait(20)
-            print(('damaged %s by %s %s %s %s %s %s'):format(ped.Id, id(hit.attacker), hit.weapon, hit.damage,
-                hit.health, hit.bone, hit.part))
+            print(('damaged %s by %s %s %s %s %s %s %s %s'):format(ped.Id, id(hit.attacker), hit.weapon, hit.damage,
+                hit.health, hit.armourDamage, hit.armour, hit.bone, hit.part))
         end)
         Ped.OnDied(function(ped, death)
             print(('died %s by %s %s %s %s'):format(ped.Id, death.killer and (death.killer.Kind or 'player') .. ' ' .. id(death.killer) or 'nil',
@@ -574,7 +574,7 @@ fn entity_hooks_hear_the_server_and_hooks_that_ask_can_refuse() {
         event(
             "romevi:pedDamaged",
             json!({"ped": n(guard), "attacker": 1, "weapon": 7, "damage": 25.0, "health": 175.0,
-                   "bone": 31086, "part": "head"}),
+                   "armourDamage": 15.0, "armour": 5.0, "bone": 31086, "part": "head"}),
         ),
         1,
     );
@@ -654,7 +654,7 @@ fn entity_hooks_hear_the_server_and_hooks_that_ask_can_refuse() {
             format!("task {guard} goTo 3"),
             format!("respawned {pickup}"),
             format!("collected {pickup} 1 true"),
-            format!("damaged {guard} by 1 7 25.0 175.0 31086 head"),
+            format!("damaged {guard} by 1 7 25.0 175.0 15.0 5.0 31086 head"),
             format!("removed vehicle {car} deleted false"),
         ]
     );

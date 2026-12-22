@@ -64,6 +64,7 @@ mod contention_tests {
             bucket: 0,
             frozen: false,
             blend: None,
+            speed: romevi_session::shared_world::DEFAULT_CLOCK_SPEED,
         }
     }
 

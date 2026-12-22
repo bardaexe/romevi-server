@@ -16,6 +16,8 @@ const SEQUENCE: u32 = 9;
 const SPEAKER: u64 = 3;
 /// How far the near frame carries, in metres.
 const RANGE_METRES: f32 = 30.0;
+/// Where the server last placed the speaker.
+const SPEAKER_AT: [f32; 3] = [10.0, -20.0, 5.0];
 
 /// Pin a frame up and the frame handed on both ways it is heard.
 pub(crate) fn pin_voice(pins: &mut Pins) {
@@ -26,6 +28,7 @@ pub(crate) fn pin_voice(pins: &mut Pins) {
             "datagram.voice_near",
             Heard::Near {
                 range: RANGE_METRES,
+                at: SPEAKER_AT,
             },
         ),
         ("datagram.voice_channel", Heard::Channel),

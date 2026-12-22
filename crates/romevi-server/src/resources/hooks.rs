@@ -90,6 +90,8 @@ enum Notice {
         weapon: Json,
         damage: Json,
         health: Json,
+        armour_damage: Json,
+        armour: Json,
         bone: Json,
         part: Json,
     },
@@ -165,11 +167,6 @@ impl Notice {
                 simulator: body.field("simulator"),
                 previous: body.field("previous"),
             },
-            vehicles::CONDITION_CHANGED => Self::ConditionChanged {
-                vehicle,
-                condition: body.field("condition"),
-                previous: body.field("previous"),
-            },
             _ => return None,
         })
     }
@@ -206,6 +203,11 @@ impl Notice {
                 plate: body.field("plate"),
                 previous: body.field("previous"),
             },
+            vehicles::CONDITION_CHANGED => Self::ConditionChanged {
+                vehicle,
+                condition: body.field("condition"),
+                previous: body.field("previous"),
+            },
             _ => return None,
         })
     }
@@ -219,6 +221,8 @@ impl Notice {
                 weapon: body.field("weapon"),
                 damage: body.field("damage"),
                 health: body.field("health"),
+                armour_damage: body.field("armourDamage"),
+                armour: body.field("armour"),
                 bone: body.field("bone"),
                 part: body.field("part"),
             },
@@ -417,6 +421,8 @@ impl EntityHooks {
                 weapon,
                 damage,
                 health,
+                armour_damage,
+                armour,
                 bone,
                 part,
             } => {
@@ -427,6 +433,8 @@ impl EntityHooks {
                     "weapon": weapon,
                     "damage": damage,
                     "health": health,
+                    "armourDamage": armour_damage,
+                    "armour": armour,
                     "bone": bone,
                     "part": part,
                 });

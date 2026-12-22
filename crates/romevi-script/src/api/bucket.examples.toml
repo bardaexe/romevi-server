@@ -123,6 +123,68 @@ Command.Register('midnight', function()
 end)
 '''
 
+[["ref:method/Bucket:IsTimeFrozen"]]
+title = "Print whether the clock of bucket 5 stands still"
+lua = '''
+Command.Register('clockstopped', function()
+    print('Clock stopped:', Bucket.Get(5):IsTimeFrozen())
+end)
+'''
+
+[["ref:method/Bucket:GetTimeSpeed"]]
+title = "Print how fast the clock of bucket 5 runs"
+lua = '''
+Command.Register('clockspeed', function()
+    print('Times real time:', Bucket.Get(5):GetTimeSpeed())
+end)
+'''
+
+[["ref:method/Bucket:SetTimeSpeed"]]
+title = "Run the main world's clock in real time when the server allows it"
+lua = '''
+Command.Register('realtime', function()
+    if not Server.GetSetting('resources_set_weather_time', false) then
+        print('Turn on resources_set_weather_time in server.cfg first')
+        return
+    end
+    local main = Bucket.Get(0)
+    local now = os.date('*t')
+    main:SetTime(now.hour, now.min)
+    main:SetTimeSpeed(1)
+end)
+'''
+
+[["ref:method/Bucket:SetGameSystem"]]
+title = "No phone and no weapon wheel in a match's bucket"
+lua = '''
+Command.Register('match', function(player)
+    if not player then return end
+    local bucket = Bucket.Get(100)
+    bucket:SetGameSystem('phone', false)
+    bucket:SetGameSystem('weapon_wheel', false)
+    player:SetBucket(bucket)
+end)
+'''
+
+[["ref:method/Bucket:IsGameSystemEnabled"]]
+title = "Say whether bucket 100 has the phone"
+lua = '''
+Command.Register('matchphone', function()
+    print('Phone in bucket 100:', Bucket.Get(100):IsGameSystemEnabled('phone'))
+end)
+'''
+
+[["ref:method/Bucket:GetGameSystems"]]
+title = "Print every game system that is off in a bucket"
+lua = '''
+Command.Register('bucketsystems', function(_, args)
+    local bucket = Bucket.Get(tonumber(args[1]) or 0)
+    for name, on in pairs(bucket:GetGameSystems()) do
+        if not on then print(tostring(bucket), name, 'off') end
+    end
+end, { params = { { name = 'bucket', type = 'integer' } } })
+'''
+
 [["ref:method/Bucket:Close"]]
 title = "Close bucket 5 and send its players to bucket 0"
 lua = '''

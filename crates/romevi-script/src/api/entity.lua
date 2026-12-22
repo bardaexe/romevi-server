@@ -22,7 +22,8 @@
 --   api.Position(where, i, v)        x, y, z and the heading of a Vector4 (or nil)
 --   api.Model(where, i, v), api.Weapon(where, i, v), api.Number(where, i, v, low, high, name)
 local api, P = ...
-local type, mathtype, sqrt, tostring, ipairs = type, math.type, math.sqrt, tostring, ipairs
+local type, mathtype, sqrt, tostring, ipairs, pairs = type, math.type, math.sqrt, tostring, ipairs,
+    pairs
 
 local Entity = api.Class('Entity', { var = 'entity', noun = 'entity' })
 local BASE = 1048576
@@ -343,6 +344,53 @@ Entity:Method('SetLifetime', function(self, mode)
     return answer('entity:SetLifetime', E('entity:SetLifetime').setLifetime(state.id, code))
 end)
 
+-- Data -----------------------------------------------------------------------------------------
+-- The server's own, shared by every resource, as the players' (player.lua) without saving:
+-- E.setData(id, key, json) (json nil clears the key) and E.clearData(id) true, or false and a
+-- reason (`gone`, `limit`); E.data(id, key) the JSON; E.allData(id) keys to JSON, nil for an
+-- entity without data. Both read inside Entity.OnRemoved, and find nothing after it.
+
+local function shelf(where)
+    local found = E(where)
+    if not (found.setData and found.data and found.allData and found.clearData) then
+        api.Fail('%s: shared entity data needs the server', where)
+    end
+    return found
+end
+
+Entity:Method('SetData', function(self, key, value)
+    local where = 'entity:SetData'
+    key = api.DataKey(where, key)
+    local text = api.DataValue(where, value)
+    local data = shelf(where)
+    local state = alive(self)
+    if not state then return false, 'gone' end
+    return data.setData(state.id, key, text)
+end)
+
+Entity:Method('GetData', function(self, key)
+    key = api.DataKey('entity:GetData', key)
+    return api.DataDecoded((shelf('entity:GetData').data(api.Data(self).id, key)))
+end)
+
+Entity:Method('GetAllData', function(self)
+    local all = {}
+    for key, text in pairs(shelf('entity:GetAllData').allData(api.Data(self).id) or {}) do
+        all[key] = api.DataDecoded(text)
+    end
+    return all
+end)
+
+Entity:Method('ClearData', function(self, key)
+    local where = 'entity:ClearData'
+    if key ~= nil then key = api.DataKey(where, key) end
+    local data = shelf(where)
+    local state = alive(self)
+    if not state then return false, 'gone' end
+    if key == nil then return data.clearData(state.id) end
+    return data.setData(state.id, key, nil)
+end)
+
 Entity:Hook('OnCreated', { from = function(ref, creator)
     local entity = api.EntityRef(ref)
     if entity == nil then return end
@@ -360,6 +408,13 @@ Entity:Hook('OnSimulatorChanged', { from = function(ref, simulator, previous)
     local entity = api.EntityRef(ref)
     if entity == nil then return end
     return entity, api.Player(simulator), api.Player(previous)
+end })
+
+-- One key of an entity's shared data: `change = { key, value, old, resource }`.
+Entity:Hook('OnDataChanged', { from = function(ref, change)
+    local entity = api.EntityRef(ref)
+    if entity == nil or type(change) ~= 'table' then return end
+    return entity, { key = change.key, value = change.value, old = change.old, resource = change.resource }
 end })
 
 -- What every entity class shares: its text in a log, and crossing to another resource by id.

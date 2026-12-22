@@ -13,7 +13,7 @@ use romevi_session::{DRIVER, PlayerId, Pushed, Transform, Update};
 use serde_json::{Value, json};
 
 use super::*;
-use crate::world::buckets::DEFAULT_IDLE;
+use crate::world::buckets::{DEFAULT_IDLE, MainSky};
 use crate::world::decisions::Decisions;
 use crate::{Server, ServerOptions};
 
@@ -130,7 +130,7 @@ fn every_game_is_told_what_exists_and_again_when_the_owner_changes_it() {
     // Beside the order `world`: the defaults.
     let features = next(&stream, "features", any);
     let parsed = romevi_session::features::Features::parse(&features).unwrap();
-    assert!(parsed.map_revealed && !parsed.map_idle_entry);
+    assert!(parsed.map_revealed);
     assert!(parsed.place("gun_shops") && parsed.place("atms"));
     assert!(!parsed.place("real_estate"));
     // `set gun_shops off` on the console: sent again within a seat check.
@@ -333,7 +333,7 @@ fn a_player_in_another_bucket_is_in_another_world() {
     shared.set_bucket_population(5, false);
     let world = next(&b_stream, "world", |w| w["crowd"] == 0.0);
     assert_eq!(world["traffic"], 0.0);
-    // Bucket 0's follow the server's.
+    // Bucket 0's follow the server's (`resources_set_weather_time` is off).
     assert!(shared.set_bucket_time(0, 0).is_err());
     assert!(shared.set_bucket_weather(0, 0, None).is_err());
     assert!(shared.freeze_bucket_time(0, true).is_err());
@@ -352,4 +352,96 @@ fn a_player_in_another_bucket_is_in_another_world() {
     assert!(a.sees().0.contains(&b_id));
     assert!(b.sees().0.contains(&a_id));
     assert_eq!(shared.delete_bucket(5), Ok(false));
+}
+
+/// Every order `world` on `stream` until one for which `wanted` holds, that one last.
+fn worlds_until(stream: &romevi_link::Listener, wanted: impl Fn(&Value) -> bool) -> Vec<Value> {
+    let until = Instant::now() + Duration::from_secs(5);
+    let mut seen = Vec::new();
+    while Instant::now() < until {
+        if let Some(Pushed::Packets(packets)) = stream.wait(Duration::from_millis(100)) {
+            for event in crate::heard::orders(packets) {
+                if event.name == "world" {
+                    seen.push(event.args[0].clone());
+                    if wanted(&event.args[0]) {
+                        return seen;
+                    }
+                }
+            }
+        }
+    }
+    panic!("no such world came: {seen:?}");
+}
+
+#[test]
+fn resources_set_the_main_world_s_sky_only_when_the_owner_lets_them() {
+    let server = serve();
+    let shared = Arc::clone(&server.shared);
+    let (a, b, c) = (
+        Game::join(&server, "alice", 0.0),
+        Game::join(&server, "bob", 8.0),
+        Game::join(&server, "carol", 16.0),
+    );
+    let streams = [&a, &b, &c].map(|game| game.connection.listen().unwrap());
+    assert!(shared.set_player_bucket(c.connection.player_id, 5));
+    next(&streams[2], "world", |w| w["bucket"] == 5);
+    let owner = |value: &str| {
+        shared
+            .convars
+            .write()
+            .unwrap()
+            .insert("resources_set_weather_time".into(), value.into());
+    };
+    // Not set: the server's, and a setter says which setting would allow it.
+    assert_eq!(shared.main_sky(), MainSky::Servers);
+    let refused = shared.set_bucket_weather(0, 3, None).unwrap_err();
+    assert!(refused.contains("resources_set_weather_time"), "{refused}");
+
+    // On: a change over two minutes reaches both games of bucket 0, from the server's weather.
+    owner("on");
+    assert_eq!(shared.main_sky(), MainSky::Resources);
+    shared.set_bucket_weather(0, 3, Some(120 * SECOND)).unwrap();
+    for stream in &streams[..2] {
+        let world = next(stream, "world", |w| w["weather"] == 3);
+        assert_eq!(world["blend"]["from"], 7);
+        assert_eq!(world["blend"]["duration_ms"], 120_000);
+        assert!(world.get("bucket").is_none());
+    }
+    // A game that joins during it is sent the change from where it has got to.
+    let late = Game::join(&server, "dave", 24.0);
+    let late_stream = late.connection.listen().unwrap();
+    let world = next(&late_stream, "world", any);
+    assert_eq!(
+        (world["weather"].clone(), world["blend"]["from"].clone()),
+        (json!(3), json!(7))
+    );
+    // Bucket 5's game is sent nothing of it.
+    shared.set_bucket_weather(5, 9, None).unwrap();
+    let carol = worlds_until(&streams[2], |w| w["weather"] == 9);
+    assert!(carol.iter().all(|w| w["weather"] != 3), "{carol:?}");
+
+    // Time, a stopped clock and a speed arrive as `seconds`, `frozen` and `speed`.
+    shared.set_bucket_time(0, 3600).unwrap();
+    shared.freeze_bucket_time(0, true).unwrap();
+    shared.set_bucket_speed(0, 60.0).unwrap();
+    for stream in &streams[..2] {
+        let world = next(stream, "world", |w| {
+            w["frozen"] == true && w["speed"] == 60.0
+        });
+        assert!((3600..3700).contains(&world["seconds"].as_u64().unwrap()));
+    }
+    let sky = shared.bucket_sky(0);
+    assert_eq!((sky.frozen, sky.speed), (true, 60.0));
+
+    // Off: bucket 0 is the server's again at once, and the setters refuse.
+    owner("off");
+    shared.follow_main_sky();
+    for stream in &streams[..2] {
+        let world = next(stream, "world", |w| w["weather"] == 7);
+        assert!(world.get("frozen").is_none() && world.get("speed").is_none());
+        assert!(world.get("blend").is_none());
+    }
+    assert!(shared.set_bucket_time(0, 0).is_err());
+    assert!(shared.set_bucket_speed(0, 2.0).is_err());
+    assert_eq!(shared.bucket_sky(5).weather, 9, "other buckets keep theirs");
 }

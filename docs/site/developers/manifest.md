@@ -43,7 +43,7 @@ script 'server.lua'
 | [`ui_page`](ref:manifest/ui_page) | A path | The page drawn over each player's game: a HUD, a menu, a shop. See [Pages](pages.md). |
 | [`dui_pages`](ref:manifest/dui_pages) / `dui_page` | A list of paths | HTML pages an in-game function may draw into the world, on a sign or a screen. See [Pages in the world](world-pages.md). |
 | [`ui_sites`](ref:manifest/ui_sites) / `ui_site` | A list of `https://` sites | The sites on the web the pages may reach. None by default. |
-| [`replace`](ref:manifest/replace) | A list of file names | Files of `stream/` that stand in for the game's own assets of the same name. See [Custom assets](custom-assets.md). |
+| [`replace`](ref:manifest/replace) | A list of file names | Files of `stream/` that stand in for the game's own assets of the same name, `.dds` textures among them. See [Custom assets](custom-assets.md). |
 | [`data_files`](ref:manifest/data_files) / `data_file` | A list of `{ file = ..., as = ... }` | Data files (`.meta`, `.xml`, `.zmt`) and the game file each stands in for. |
 | [`maps`](ref:manifest/maps) / `map` | A list of `.lua` paths | Map placements: objects the server places in the shared world when the resource starts. |
 | [`description`](ref:manifest/description) | Text | What the resource is, for people: the console's `resources` shows it. |
@@ -93,7 +93,9 @@ script 'server.lua'
 
 Each dependency starts before this resource, exactly once, however many resources name it. If
 one fails to start, this one does not start either. Dependencies that go round in a cycle are
-refused. Name every resource whose exports you import
+refused, and the error names the cycle (`a → b → a`). A chain of dependencies may be as long as
+you like, and a server runs any number of resources. Name every resource whose exports you
+import
 ([`Resource.Import`](ref:function/Resource.Import)) here.
 
 ## Page and sites

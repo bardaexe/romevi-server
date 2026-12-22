@@ -187,7 +187,7 @@ returns = [{ type = "boolean" }]
 [[class.method]]
 name = "SetLocked"
 summary = "Locks or unlocks it."
-description = "A locked vehicle's seats are refused to anyone outside it."
+description = "A locked vehicle's seats are refused to anyone outside it, and its wheel to anyone but whoever was at it before the lock: a passenger cannot move over to it."
 params = [{ name = "locked", type = "boolean" }]
 returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["gone"]
@@ -210,6 +210,24 @@ server's own station (`radio_station_url`): the games of the players in the car 
 the stream, the nearer the louder. `'off'` turns the radio off. Nil leaves the radio to the games
 again. The driver may tune to another station afterwards: the last word wins."""
 params = [{ name = "station", type = "string|integer|nil", doc = "A station's name or hash, `'off'`, `'server'`, or nil." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "IsEmergency"
+summary = "Whether it is an emergency vehicle, that traffic gives way to."
+returns = [{ type = "boolean" }]
+
+[[class.method]]
+name = "SetEmergency"
+summary = "Makes it an emergency vehicle, that traffic gives way to, or an ordinary one."
+description = """
+In every player's game, the game's own traffic pulls over or stops for an emergency vehicle as it
+does for a car with its siren on, whether or not its siren sounds: give it lights and a siren
+yourself if you want them seen and heard. The server keeps it: players who join later, a vehicle
+made again in a player's game and one that changes hands keep giving way, until `false` or the
+vehicle is gone. Its radio, siren and lights stay as they are."""
+params = [{ name = "on", type = "boolean" }]
 returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["gone"]
 

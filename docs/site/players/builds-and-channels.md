@@ -48,8 +48,8 @@ one **Join** starts.
 ## Which build joins which server
 
 A game and a server talk only when they speak the same version of ROME VI's network protocol. If
-your build and the server do not match, joining fails with "incompatible session protocol".
-Servers usually run the Release build's protocol. Use **Release** unless a server says
+your build and the server do not match, the launcher says before the game starts which of the
+two is older. Servers usually run the Release build's protocol. Use **Release** unless a server says
 otherwise.
 
 ## Game settings

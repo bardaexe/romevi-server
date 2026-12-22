@@ -71,7 +71,7 @@
           ]
         },
         {
-          "begin": "^\\s*(add_ace|add_blocked_name|add_principal|endpoint_add_tcp|endpoint_add_udp|exec|remove_ace|remove_principal|sv_hostname|sv_maxclients)\\b",
+          "begin": "^\\s*(add_ace|add_blocked_name|add_principal|endpoint_add_tcp|endpoint_add_udp|exec|occluder|occluder_remove|remove_ace|remove_principal|sv_hostname|sv_maxclients)\\b",
           "beginCaptures": {
             "1": {
               "name": "keyword.control.romevi-cfg"

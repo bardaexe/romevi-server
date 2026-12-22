@@ -15,10 +15,10 @@
 //!     since the game's scripts set it too, and given back once when the setting turns off.
 //!
 //!   Marking every location discovered waits for the location registry's natives to be proven.
-//! - **The idle entry.** With `map_idle_entry` off the game's "Explore Leonida" entry is never
-//!   built ([`romevi_game::map`]): one byte of the story's map library, changed once the library
-//!   is loaded, only when its bytes are exactly the game's, and put back when the setting is
-//!   turned on. Checked every second, so a library the game loads again is changed again.
+//! - **The idle entry.** On every server the game's "Explore Leonida" entry is never built
+//!   ([`romevi_game::map`]): one byte of the story's map library, changed once the library is
+//!   loaded, only when its bytes are exactly the game's. Checked every second, so a library the
+//!   game loads again is changed again.
 //! - **The story's holds.** The game's story holds whole categories of places (cash machines,
 //!   shops, property, ...) until its missions release them, which never happens in free roam
 //!   ([`romevi_game::holds`]). Every few seconds the holds are read and logged when they change,
@@ -27,7 +27,7 @@
 //!   the frame driver, outside the framework's own scope ([`holds`]).
 //! - **The framework's own holds.** A category whose switches are all off (cash machines, shops,
 //!   property, the activities' locations and basketball courts, collectibles, stunt jumps, photo
-//!   ops: [`categories::GOVERNED`]) is held by the framework's own thread too, once, inside its
+//!   ops, personal vehicles: [`categories::GOVERNED`]) is held by the framework's own thread too, once, inside its
 //!   own scope, and released once when a switch turns on again ([`own`]). The story's release
 //!   leaves the framework's holds alone; one no longer listed is made again.
 //! - **The places, activities and street events** are logged as they arrive; each place type

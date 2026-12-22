@@ -104,8 +104,8 @@ wait with `Thread.Wait`.
 
 **Files.** A script reads only its own resource's files, and only those the manifest lists in
 `files`, with [`Resource.LoadFile`](ref:function/Resource.LoadFile). It gives the text, or nil
-for any other path. There is no way to write a file: keep what must last in
-[Storage](storage.md).
+for any other path, and never changes them. A resource writes its own files apart from them,
+with [`Files`](ref:class/Files) ([Storage, files and the database](storage.md#files)).
 
 ```lua
 local text = Resource.LoadFile('data/items.json')
@@ -122,12 +122,23 @@ See [HTTP](http.md).
 it used more than 16 MiB of memory; keep less in Lua tables
 ```
 
+**Finalizers.** `__gc` is not available: a metatable may have the field, but it is never called. Free
+what you hold when your code is done with it, or in
+[`Resource.OnStopping`](ref:hook/Resource.OnStopping).
+
 **Instructions.** A thread may run 100,000 Lua instructions between two waits: the top level, a
 handler, a command, a timer's call or a thread. A loop that never waits is stopped with:
 
 ```text
 a script ran too long without returning (100,000 Lua instructions); move long work into Thread.Create and Thread.Wait between steps
 ```
+
+Library functions that do much in one call count too, by the length of the list or the text they
+work on (`table.insert` at the front of a list, `table.sort`, `string.rep`). Lists and texts of an
+ordinary size cost next to nothing.
+
+A script stopped by the limit does not run its error handler (the second argument of `xpcall`); for
+every other error it runs as always. The same holds in in-game functions.
 
 Split long work into steps and wait between them:
 
@@ -214,4 +225,4 @@ and `:`, and its value one line of up to 1024 characters. A variable whose name 
 
 - [Threads and timers](threads-and-timers.md): waiting, repeating and promises.
 - [Events](events.md) and [Commands](commands.md): what reaches your script.
-- [Storage](storage.md), [HTTP](http.md) and [Resources together](resources-together.md).
+- [Storage, files and the database](storage.md), [HTTP](http.md) and [Resources together](resources-together.md).

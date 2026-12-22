@@ -6,6 +6,21 @@
 # result) on the server. One still to be written is `todo = true` with its title: write its
 # `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
 
+[["ref:native/ATTACH_ENTITY_TO_ENTITY"]]
+title = "Attach the player's ped on top of their vehicle"
+lua = '''
+-- boneIndex -1 is the vehicle itself. The last argument is the rotation order, 0 to 5: the
+-- game's own scripts pass 2. The four BOOLs set attachment flags (p9 0x10, or 0x20 when only
+-- the target is a ped; useSoftPinning 0x40, collision 0x200, isPed 0x400).
+Command.Register('attachtop', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    player.Native.Entity.ATTACH_ENTITY_TO_ENTITY(player, vehicle, -1, Vector3(0.0, 0.0, 1.5),
+        Vector3(0.0, 0.0, 0.0), false, false, false, true, 2)
+end)
+'''
+
 [["ref:native/ATTACH_ENTITY_TO_ENTITY_PHYSICALLY"]]
 title = "Attach the player's ped to their vehicle with physics"
 lua = '''

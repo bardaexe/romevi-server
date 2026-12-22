@@ -162,7 +162,7 @@ pub(crate) fn keep_gap(last: &mut Instant) {
 
 /// The `ERROR` line of `error`.
 pub(crate) fn refusal(error: &Error) -> String {
-    format!("ERROR {}", error.code())
+    format!("ERROR {}", error.answer())
 }
 
 impl Hub {
@@ -188,6 +188,12 @@ impl Hub {
     /// Close the QUIC connection numbered `connection` with `close`: the game reads why at
     /// once, with no request of its own in flight.
     pub(crate) fn hang_up(&self, connection: u64, close: Close) {
+        self.hang_up_saying(connection, close, None);
+    }
+
+    /// [`Hub::hang_up`], with `text` for the player after the close's word (`kicked <text>`,
+    /// escaped as an `ERROR` line's text is).
+    pub(crate) fn hang_up_saying(&self, connection: u64, close: Close, text: Option<&str>) {
         let quic = {
             let mut links = self.links.lock().unwrap_or_else(|e| e.into_inner());
             let quic = links.by_number.remove(&connection);
@@ -197,7 +203,11 @@ impl Hub {
             quic
         };
         if let Some(quic) = quic {
-            quic.close(close.code(), word(close));
+            let reason = match text {
+                Some(text) => format!("{} {}", word(close), romevi_session::text::escape(text)),
+                None => word(close).to_owned(),
+            };
+            quic.close(close.code(), &reason);
         }
     }
 

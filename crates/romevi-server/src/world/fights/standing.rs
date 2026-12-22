@@ -1,9 +1,10 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! One player's health and fight state as the server keeps it.
+//! One player's health, armour and fight state as the server keeps it.
 use super::{
-    DEFAULT_MAX_HEALTH, History, KILL_CREDIT, MAX_SHOTS_PER_SECOND, REGEN_PER_SECOND, SET_GRACE,
+    DEFAULT_MAX_HEALTH, History, KILL_CREDIT, MAX_ARMOUR, MAX_SHOTS_PER_SECOND, REGEN_PER_SECOND,
+    SET_GRACE,
 };
 use romevi_session::{Combat, PlayerId, Transform, action};
 use std::time::{Duration, Instant};
@@ -17,12 +18,50 @@ pub(crate) struct Death {
     pub bone: u32,
 }
 
-/// One player's health and fight state as the server keeps it. Health is in the game's units
-/// (its `Combat::health`, against its own maximum).
+/// What a blow of the server's does: what it leaves and what the armour took.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Dealt {
+    /// The health left.
+    pub health: f32,
+    /// The armour left.
+    pub armour: f32,
+    /// What the armour took of the blow; the rest came off the health.
+    pub from_armour: f32,
+    /// Whether this killed.
+    pub killed: bool,
+}
+
+/// How a blow of `amount` is shared out between `armour` and health: the armour takes it until
+/// it is empty, and the rest comes off the health. `(from armour, from health)`.
+pub(crate) fn split(amount: f32, armour: f32) -> (f32, f32) {
+    let from_armour = amount.clamp(0.0, armour.max(0.0));
+    (from_armour, amount - from_armour)
+}
+
+/// What a blow of `amount` does to `health` and `armour` (a player's or a shared ped's): the
+/// armour takes it first ([`split`]), death comes at 0 health only, and a death takes the
+/// armour. `dead`: already dead, so it cannot kill again.
+pub(crate) fn deal(amount: f32, (health, armour): (f32, f32), dead: bool) -> Dealt {
+    let (from_armour, from_health) = split(amount, armour);
+    let health = (health - from_health).max(0.0);
+    let killed = health <= 0.0 && !dead;
+    Dealt {
+        health,
+        armour: if killed { 0.0 } else { armour - from_armour },
+        from_armour,
+        killed,
+    }
+}
+
+/// One player's health, armour and fight state as the server keeps it. Health and armour are
+/// in the game's units (health its `Combat::health`, against its own maximum).
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Standing {
     /// The health the server holds; none until the first report (or after a respawn).
     health: Option<f32>,
+    /// The armour the server holds: 0 until a resource sets it, and again after a death. The
+    /// game never reports it.
+    armour: f32,
     /// The maximum the game last reported.
     max_health: Option<f32>,
     /// Dead, by the server's word or the game's, until a respawn.
@@ -43,8 +82,15 @@ pub(crate) struct Standing {
 
 impl Standing {
     /// Take the player's own game's report of its character, at `now` (server clock `at` in
-    /// milliseconds). Returns the death the game reports, once.
-    pub(crate) fn observe(&mut self, pose: Transform, now: Instant, at: u32) -> Option<Death> {
+    /// milliseconds). Returns the death the game reports, once. While the player is
+    /// `invincible` a lower health is not taken: the kept health stays, so a game that has not
+    /// applied it yet (or was changed) cannot lower it. A death the game reports still counts.
+    pub(crate) fn observe(
+        &mut self,
+        pose: Transform,
+        (now, at): (Instant, u32),
+        invincible: bool,
+    ) -> Option<Death> {
         self.history.push(at, pose.position());
         let combat = pose.combat()?;
         if combat.max_health > 0 {
@@ -65,13 +111,14 @@ impl Standing {
             .is_some_and(|set| now.saturating_duration_since(set) < SET_GRACE);
         self.health = Some(match self.health {
             None => reported,
-            Some(kept) if !dead && held => kept,
+            Some(kept) if !dead && (held || invincible && reported < kept) => kept,
             Some(kept) => reported.min(kept + REGEN_PER_SECOND * elapsed),
         });
         if !dead || self.dead {
             return None;
         }
         self.dead = true;
+        self.armour = 0.0;
         let credit = self
             .attacker
             .filter(|(_, _, when)| now.saturating_duration_since(*when) <= KILL_CREDIT);
@@ -114,25 +161,50 @@ impl Standing {
         (self.health.unwrap_or(max), max)
     }
 
+    /// The armour the server holds.
+    pub(crate) fn armour(&self) -> f32 {
+        self.armour
+    }
+
+    /// What a blow of `amount` would do, taken from the armour first ([`deal`]), without
+    /// dealing it.
+    pub(crate) fn preview(&self, amount: f32) -> Dealt {
+        deal(amount, (self.health().0, self.armour), self.dead)
+    }
+
     /// The server deals `amount` with `weapon`, blamed on `attacker` (none: the world's own
-    /// explosion or fire). Returns the health left and whether this killed.
+    /// explosion or fire): the armour takes it first. Returns what it left and took.
     pub(crate) fn harm(
         &mut self,
         amount: f32,
         attacker: Option<PlayerId>,
         weapon: u32,
         now: Instant,
-    ) -> (f32, bool) {
-        let left = (self.health().0 - amount).max(0.0);
-        self.health = Some(left);
-        // With no one to blame, a death that follows is nobody's kill.
-        self.attacker = attacker.map(|who| (who, weapon, now));
-        let killed = left <= 0.0 && !self.dead;
-        if killed {
+    ) -> Dealt {
+        let dealt = self.preview(amount);
+        let took = dealt.health < self.health().0 || dealt.armour < self.armour;
+        self.health = Some(dealt.health);
+        self.armour = dealt.armour;
+        // Only a blow that took health or armour has a part in a death that follows; with no
+        // one to blame, that death is nobody's kill.
+        if took {
+            self.attacker = attacker.map(|who| (who, weapon, now));
+        }
+        if dealt.killed {
             self.dead = true;
             self.declared = true;
         }
-        (left, killed)
+        dealt
+    }
+
+    /// A resource sets the armour (at most [`MAX_ARMOUR`]). Refused for a dead player or a
+    /// value that is not a number; the armour it keeps otherwise.
+    pub(crate) fn set_armour(&mut self, armour: f32) -> Option<f32> {
+        if self.dead || !armour.is_finite() {
+            return None;
+        }
+        self.armour = armour.clamp(0.0, MAX_ARMOUR);
+        Some(self.armour)
     }
 
     /// A resource sets the health, at once and past the regeneration limit. Refused for a dead
@@ -149,6 +221,7 @@ impl Standing {
             self.dead = true;
             self.declared = true;
             self.attacker = None;
+            self.armour = 0.0;
         }
         Some((health, killed))
     }
@@ -169,10 +242,12 @@ impl Standing {
         }
     }
 
-    /// Spawned again: everything starts over but the maximum health.
+    /// Spawned again: everything starts over but the maximum health and the armour (a death
+    /// took the armour already; a spawn of the living keeps it).
     pub(crate) fn respawn(&mut self) {
         *self = Self {
             max_health: self.max_health,
+            armour: self.armour,
             ..Self::default()
         };
     }

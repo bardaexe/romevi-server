@@ -14,6 +14,16 @@ ROME VI docs MCP server, which answers from the same reference as the docs site'
 - `skills/port-fivem-resource`: ports a resource written for another platform to this API,
   call by call, and lists what has no equivalent.
 
+## server-mcp
+
+`romevi-server-mcp.mjs` is an MCP server (plain Node, no dependencies) that lets an AI assistant
+drive a development server on this PC: it runs the server as its child and types into its
+console, reads the log, lists players and resources and starts, stops or restarts a resource. It
+opens no network port. Use: `node server-mcp/romevi-server-mcp.mjs --server <romevi-server>
+[--dir <folder>] [--config <file.cfg>] [--start]`; tests: `node --test server-mcp/test/`. The
+docs site's page "Driving a dev server from an AI assistant" covers the rest. The server
+package ships it (without the tests) in its `tools/server-mcp/` folder.
+
 ## vscode
 
 The VS Code extension for resources: completion and checking of the API and the natives from
@@ -42,3 +52,10 @@ again.
 (https://github.com/iMex6K/ExtendedShops, GPL-3.0) at commit `1e21ca9e`:
 `python tools/every-style/generate.py <ExtendedShops checkout>`. What it writes is GPL, in the
 GPL paths of the root `LICENSE`.
+
+## unlocks
+
+`generate.py` builds the table of which kind of item each of the game's unlock ids stands for
+(`crates/romevi-natives/data/unlock-kinds.bin`) from the docs site's catalog and
+`unlocks/more-items.txt`: `python tools/unlocks/generate.py <romevi-docs>/content/catalog/catalog.json`
+(`--check` compares instead of writing). Tests: `python -m unittest discover tools/unlocks`.

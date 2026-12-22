@@ -195,6 +195,11 @@ fn packets_round_trip_in_both_directions() {
             entity: 1 << 20,
             number: 3,
         },
+        ToServer::RideSeat {
+            entity: 1 << 20,
+            vehicle: (1 << 20) + 1,
+            seat: 0,
+        },
         ToServer::Take { entity: 1 << 20 },
         ToServer::Lost { entity: 1 << 20 },
         ToServer::Street {
@@ -277,6 +282,14 @@ fn packets_round_trip_in_both_directions() {
             total: 840,
             failure: None,
         }),
+        ToServer::Sit {
+            sit: Some(crate::sit::Sit {
+                scenario: 0x0BAD_CAFE,
+                at: [1.0, 2.0, 3.0],
+                heading: 45.0,
+            }),
+        },
+        ToServer::Sit { sit: None },
     ] {
         assert_eq!(ToServer::decode(&packet.encode().unwrap()).unwrap(), packet);
     }

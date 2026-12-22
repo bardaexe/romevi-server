@@ -22,7 +22,7 @@ pub const ALIGN: usize = 16;
 
 /// Room for the largest call the table allows: every string at its longest, every pointer
 /// parameter a buffer, the argument and result cells. A test checks every native against it.
-pub const SCRATCH_BYTES: usize = 64 * 1024;
+pub const SCRATCH_BYTES: usize = 32 * 1024;
 
 /// A call needed more scratch memory than there was. Never expected: see [`SCRATCH_BYTES`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]

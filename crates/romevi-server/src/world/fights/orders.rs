@@ -8,9 +8,11 @@
 //! Orders to games (`romevi_session::order`):
 //!
 //! - `Order::Damage`: the target's health is now `health` (the game's units); `dead` when it
-//!   died; `bone` the game's tag of the bone hit (0: none or unknown). Sent to the target's game,
-//!   the attacker's, and every game that has the target in view. A resource's
-//!   `SetPlayerHealth` is ordered the same way, with no attacker and no damage.
+//!   died; `bone` the game's tag of the bone hit (0: none or unknown); `damage` what the blow
+//!   took from armour and health together; a player's `armour` what the server keeps now (0
+//!   after a death). Sent to the target's game, the attacker's, and every game that has the
+//!   target in view. A resource's `SetPlayerHealth` is ordered the same way, with no attacker
+//!   and no damage.
 //! - `Order::Refused`: to the shooter, a hit the server did not take, and why
 //!   (`fights::Refusal`).
 //!
@@ -24,7 +26,8 @@
 //!
 //! - `Order::GiveWeapon`: the game gives its player the weapon (a `WEAPONSPEC_` key) and puts it
 //!   in hand.
-//! - `Order::Armour`: the game sets its player's armour.
+//! - `Order::Armour`: the game sets its player's armour to the server's: when a resource sets
+//!   it (`World::set_player_armour`), and again after each spawn the game confirms.
 
 use super::Death;
 use crate::world::decisions::Decisions;
@@ -60,6 +63,7 @@ pub(crate) fn died(
             dead: true,
             bone: death.bone,
             cause: None,
+            armour: Some(0.0),
         });
         decisions.order(watchers, &order);
     }

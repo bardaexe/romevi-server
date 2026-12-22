@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! What the server keeps of each shared vehicle for every game to show (protocol 28), put on this
+//! What the server keeps of each shared vehicle for every game to show (protocol 29), put on this
 //! game's copies: the engine lock, the dirt and the number plate (`super::state_plate`). The
 //! decisions alone, over [`Workshop`] (the game's natives,
 //! `state_game`; the tests give a fake).

@@ -4,10 +4,11 @@
 //
 // Ported from FasterMP, https://github.com/traidy2222/FasterMP, commit 8bb87d7:
 // `mods/sixm/src/crashfix.rs` (the first guards: the list walk, the part update and place, the
-// empty getter, and the missing movement). Changed by the ROME VI contributors, 2026: the stubs
-// are made by functions here instead of inline in the installer, the code is read with the
-// reader the caller gives, and the seat walk's guard is left out (`romevi_game::repair` covers
-// that fault).
+// empty getter, and the missing movement); commit 7e84381: `mods/sixm/src/crashfix.rs` (the full
+// component pool, `component_guard` and its layout test). Changed by the ROME VI contributors,
+// 2026: the stubs are made by functions here instead of inline in the installer, the code is
+// read with the reader the caller gives, and the seat walk's guard is left out
+// (`romevi_game::repair` covers that fault).
 
 //! The first guards for faults in the title itself, from crash reports of December 2026.
 //!
@@ -21,7 +22,7 @@
 //! (`crate::image::repair`) keeps the walk and only gives a vehicle with no seat component a
 //! blank one, so the filter still judges the seats of every other vehicle.
 
-use super::code::jump;
+use super::code::{JUMP_LEN, jump};
 
 /// `mov rax,[rdi+10h]; mov r12,0FFFFFFFF00000000h; cmp byte [rax+28h],0; js`
 pub(super) const AT: usize = 0x1EC_8C2F;
@@ -161,4 +162,80 @@ pub(super) fn clone_guard(base: usize) -> Vec<u8> {
     stub.extend_from_slice(&jump(base + CLONE + CLONE_HEAD.len()));
     stub.extend_from_slice(&jump(base + DISPATCH));
     stub
+}
+
+/// A task gives its entity a part of 0x13A0 bytes (title+0x8FDFA0) taken from the pool at
+/// title+0x99AAEE8, whose size is the game's own setting. With the pool's free list empty
+/// (its head 0x1FFFE) the title stops on an `int3` at title+0xF97708 (seen 2026-12-19, one
+/// player alone on a server, driving a parked car they had got into). The task already looks
+/// again afterwards and goes on without the part when there is none (title+0x8FE12E), so the
+/// guard takes the function's own way out with nothing ([`COMPONENT_NONE`]) when the list is
+/// empty, before anything is taken or written. These bytes sit inside the take's retry loop,
+/// which comes back to their first byte: `cmp eax,1FFFEh; je stop; mov rbx,[rdx+28h]`.
+pub(super) const COMPONENT_AT: usize = 0xF9_7642;
+pub(super) const COMPONENT_BYTES: [u8; 15] = [
+    0x3D, 0xFE, 0xFF, 1, 0, // cmp eax,1FFFEh (the free list's empty head)
+    0x0F, 0x84, 0xBB, 0, 0, 0, // je stop
+    0x48, 0x8B, 0x5A, 0x28, // mov rbx,[rdx+28h]
+];
+/// How many of [`COMPONENT_BYTES`] are the comparison with the empty head.
+const COMPONENT_COMPARE_LEN: usize = 5;
+/// Where [`COMPONENT_BYTES`]' take of a slot begins: `mov rbx,[rdx+28h]`.
+const COMPONENT_TAKE_FROM: usize = 11;
+/// The function's way out with nothing: `xor ebx,ebx; jmp` to `mov rax,rbx`, its frame given
+/// back and `ret` ([`COMPONENT_RETURN`]).
+pub(super) const COMPONENT_NONE: usize = 0xF9_771F;
+pub(super) const COMPONENT_NONE_BYTES: [u8; 4] = [0x31, 0xDB, 0xEB, 0xD6];
+/// How far before [`COMPONENT_NONE`] its jump lands: the return in [`COMPONENT_RETURN`].
+pub(super) const COMPONENT_RETURN_BEFORE: usize = 0x26;
+/// `mov rax,rbx; add rsp,20h; pop rbx; pop rdi; pop rsi; pop r14; pop r15; ret`.
+pub(super) const COMPONENT_RETURN: [u8; 15] = [
+    0x48, 0x89, 0xD8, 0x48, 0x83, 0xC4, 0x20, 0x5B, 0x5F, 0x5E, 0x41, 0x5E, 0x41, 0x5F, 0xC3,
+];
+
+/// The full component pool's stub: an empty free list goes the function's way out with no part;
+/// otherwise the take goes on as before.
+pub(super) fn component_guard(base: usize) -> Vec<u8> {
+    let mut stub = COMPONENT_BYTES[..COMPONENT_COMPARE_LEN].to_vec();
+    // jne take: over the jump to the way out.
+    stub.extend_from_slice(&[0x75, JUMP_LEN as u8]);
+    stub.extend_from_slice(&jump(base + COMPONENT_NONE));
+    stub.extend_from_slice(&COMPONENT_BYTES[COMPONENT_TAKE_FROM..]);
+    stub.extend_from_slice(&jump(base + COMPONENT_AT + COMPONENT_BYTES.len()));
+    stub
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::guards::code::jump_target;
+
+    #[test]
+    fn an_empty_component_pool_gives_none_and_otherwise_the_take_goes_on() {
+        let base = 0x1_0000_0000;
+        let stub = component_guard(base);
+        assert!(COMPONENT_BYTES.len() >= JUMP_LEN, "room for the jump");
+        let compare = COMPONENT_COMPARE_LEN;
+        assert_eq!(
+            &stub[..compare],
+            &COMPONENT_BYTES[..compare],
+            "the same comparison"
+        );
+        let none = compare + 2;
+        assert_eq!(stub[compare], 0x75, "jne");
+        assert_eq!(
+            none + usize::from(stub[compare + 1]),
+            none + JUMP_LEN,
+            "past the way out"
+        );
+        assert_eq!(jump_target(&stub[none..]), Some(base + COMPONENT_NONE));
+        let take = none + JUMP_LEN;
+        let resume = take + COMPONENT_BYTES.len() - COMPONENT_TAKE_FROM;
+        assert_eq!(&stub[take..resume], &COMPONENT_BYTES[COMPONENT_TAKE_FROM..]);
+        assert_eq!(
+            jump_target(&stub[resume..]),
+            Some(base + COMPONENT_AT + COMPONENT_BYTES.len())
+        );
+        assert_eq!(stub.len(), resume + JUMP_LEN);
+    }
 }
