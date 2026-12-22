@@ -376,6 +376,32 @@ fn the_starter_files_load_as_written() {
 }
 
 #[test]
+fn files_saved_by_windows_editors_load() {
+    let folder = Scratch::new();
+    let marked = [
+        &[0xEF, 0xBB, 0xBF][..],
+        b"sv_hostname \"Caf\xC3\xA9\"\r\nexec permissions.cfg\r\n",
+    ]
+    .concat();
+    let server_cfg = folder.0.join("server.cfg");
+    fs::write(&server_cfg, marked).unwrap();
+    // Windows PowerShell's `>`: UTF-16 with a byte order mark.
+    let mut utf16 = vec![0xFF, 0xFE];
+    utf16.extend("ensure core\r\n".encode_utf16().flat_map(u16::to_le_bytes));
+    fs::write(folder.0.join("permissions.cfg"), utf16).unwrap();
+    let settings = Settings::load(&server_cfg, &REGISTRY).unwrap();
+    assert_eq!(settings.hostname.as_deref(), Some("Café"));
+    assert_eq!(settings.starts, strings(&["core"]));
+
+    fs::write(folder.0.join("permissions.cfg"), b"# caf\xE9\n").unwrap();
+    let error = format!("{:#}", Settings::load(&server_cfg, &REGISTRY).unwrap_err());
+    assert!(
+        error.contains("permissions.cfg") && error.contains("line 1 is not UTF-8"),
+        "{error}"
+    );
+}
+
+#[test]
 fn the_owners_files_are_kept_and_includes_stay_inside_their_folder() {
     let folder = Scratch::new();
     assert_eq!(Settings::initialize(&folder.0).unwrap().len(), 2);

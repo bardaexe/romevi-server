@@ -19,12 +19,14 @@ pub mod occluder;
 mod reader;
 pub mod registry;
 pub mod retired;
+mod text;
 mod tokenize;
 mod values;
 pub(crate) use reader::{MAX_DEPTH, MAX_FILE};
 pub use registry::{
     Command, MAX_SECONDS, Param, Registry, Runs, Setting, Table, Takes, Value, When,
 };
+pub(crate) use text::decode as decode_text;
 pub(crate) use tokenize::words;
 pub(crate) use values::{
     LICENSE_PREFIX, MAX_HOSTNAME, MAX_PLAYER_NAME, MAX_VARIABLE_NAME, MAX_VARIABLE_VALUE,
