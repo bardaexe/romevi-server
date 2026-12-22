@@ -188,6 +188,8 @@ set security_system_prompt on
 set wasted_screen on
 # Off: the cash and bank leave the HUD.
 set money_hud on
+# Off: the health bar leaves the HUD.
+set health_hud on
 # Off: stamina never runs out and its bar leaves the HUD.
 set stamina on
 # Other players' names over their heads: the four nearest within 50 m.

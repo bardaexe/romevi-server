@@ -186,7 +186,8 @@ table:
 | `bone` | The killing blow's bone tag; 0 when unknown. |
 | `part` | The killing blow's body part; nil when unknown. |
 
-- `killer` is the last player who hit them in the 10 seconds before, or nil when their own world
+- `killer` is the last player whose hit took health or armour from them in the 10 seconds
+  before (a hit that took nothing never takes the kill), or nil when their own world
   killed them (a fall, drowning) or a resource did (`player:SetHealth(0)`).
 - A killer who has left the server since is still named: `killer` is then a player who left, as
   [`Player.OnLeft`](ref:hook/Player.OnLeft) hands over. Its properties (`Id`, `Name`,

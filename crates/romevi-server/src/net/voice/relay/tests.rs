@@ -248,3 +248,23 @@ fn the_roster_is_bounded() {
         Err(VoiceError::Position)
     ));
 }
+
+#[test]
+fn a_channel_frame_carries_the_channel_s_volume_and_a_near_one_the_pair_s() {
+    let roster = [at(1, 0.0), at(2, 10.0), at(3, 900.0)];
+    let mut relay = relay();
+    relay.talk.join(1, "police", Membership::Talk);
+    relay.talk.join(2, "police", Membership::Listen);
+    relay.talk.join(3, "police", Membership::Listen);
+    assert!(relay.talk.set_volume(2, 1, 50));
+    assert!(relay.talk.set_volume(3, 1, 50));
+    assert!(relay.talk.set_channel_volume(2, "police", 30));
+    assert!(relay.talk.set_channel_volume(3, "police", 30));
+    let heard = relay.route(1, 1, &roster, Instant::now()).unwrap();
+    let volumes: Vec<(u64, u8)> = heard
+        .iter()
+        .map(|(id, how)| (*id, relay.volume(*id, 1, how)))
+        .collect();
+    // Near: the pair's 50 alone. On the channel: 50 x 30 / 100.
+    assert_eq!(volumes, [(2, 50), (3, 15)]);
+}
