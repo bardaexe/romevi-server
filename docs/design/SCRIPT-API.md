@@ -1178,8 +1178,8 @@ The rules of fights: the server decides what every hit does.
 | --- | --- | --- |
 | `Fight.SetWeaponDamage(weapon, damage?)` | `boolean` | A weapon's damage per hit, 0 to 1000 points of a 100-point bar; nil goes back to the server's table. |
 | `Fight.SetWeaponAllowed(weapon, allowed)` | `boolean` | Whether hits with a weapon count; `'all'` for every weapon. **New.** |
-| `Fight.SetWeaponFireRate(weapon, perSecond?)` | `boolean` | The most shots a second that count, up to 30; nil goes back to that. **New.** |
-| `Fight.SetWeaponRange(weapon, metres?)` | `boolean` | How far hits count, up to 1500 m; nil goes back to that. **New.** |
+| `Fight.SetWeaponFireRate(weapon, perSecond?)` | `boolean` | The most shots a second that count, up to 30; nil takes the limit away. **New.** |
+| `Fight.SetWeaponRange(weapon, metres?)` | `boolean` | How far hits count, up to 1500 m; nil takes the limit away. **New.** |
 | `Fight.SetFriendlyFire(enabled)` | `boolean` | Whether players of the same team (`player:SetTeam`) can hurt each other. |
 
 ### 3.11 `World`

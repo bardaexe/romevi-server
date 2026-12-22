@@ -79,7 +79,7 @@ pub(crate) enum Refusal {
     /// got a driver, never shared.
     Driverless = 14,
     // 15 and 16 are kept for a locked engine and a wreck.
-    /// A model too few players' games have in their own streets (`known_models`).
+    /// A model the server does not know (`known_models`).
     Model = 17,
 }
 

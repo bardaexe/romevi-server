@@ -21,10 +21,9 @@ amount.**
   names the moment it drew that target at: about 100 ms back, up to 250 ms for a target whose
   own connection is poor (see [Players](players.md)), so a server whose players often have poor
   lines may raise `hit_rewind_ms` to 300.
-- It checks that the hit point was near the target then, that the shot's ray passed near it and
-  left near the shooter, that a blow landed within reach (fists and melee: 3.5 m), and that no
-  game shoots more than 30 times a second.
-- Walls are not checked. These are sanity checks, not anti-cheat.
+- The server then checks what the game reported of the shot. The owner says with
+  [`shot_check`](ref:setting/shot_check) what a hit that does not pass gets; a refused hit hurts
+  nobody.
 
 ## Armour
 
@@ -81,8 +80,8 @@ yet.
 | --- | --- |
 | [`Fight.SetWeaponDamage(weapon, damage?)`](ref:function/Fight.SetWeaponDamage) | A weapon's damage per hit, 0 to 1000 points of a 100-point bar. nil goes back to the table above. |
 | [`Fight.SetWeaponAllowed(weapon, allowed)`](ref:function/Fight.SetWeaponAllowed) | Whether hits with a weapon count; `'all'` for every weapon (each one's own setting is forgotten). |
-| [`Fight.SetWeaponFireRate(weapon, perSecond?)`](ref:function/Fight.SetWeaponFireRate) | The most shots a second that count, up to 30, as an average over about two seconds. nil goes back to 30. |
-| [`Fight.SetWeaponRange(weapon, metres?)`](ref:function/Fight.SetWeaponRange) | How far hits count, up to 1500 m. nil goes back to that. |
+| [`Fight.SetWeaponFireRate(weapon, perSecond?)`](ref:function/Fight.SetWeaponFireRate) | The most shots a second that count, up to 30. nil takes your limit away. |
+| [`Fight.SetWeaponRange(weapon, metres?)`](ref:function/Fight.SetWeaponRange) | How far hits count, up to 1500 m. nil takes your limit away. |
 | [`Fight.SetFriendlyFire(enabled)`](ref:function/Fight.SetFriendlyFire) | Whether players of the same team hurt each other. On until a resource turns it off. |
 
 A player's team is set on the player: [`player:SetTeam(team)`](ref:method/Player:SetTeam), a name,

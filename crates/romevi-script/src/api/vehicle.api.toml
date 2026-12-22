@@ -44,8 +44,8 @@ name = "SetProposalAllowed"
 summary = "Whether players' games may bring in vehicles of a model."
 description = """
 A game proposes the car its player takes from the traffic (`Vehicle.OnProposed`). A model that is
-not allowed is refused before any handler is asked. One that is allowed counts as known whatever
-`unknown_model_check` says, also on the streets. What a resource set goes when it stops.
+not allowed is refused before any handler is asked. One that is allowed passes
+`unknown_model_check`, also on the streets. What a resource set goes when it stops.
 """
 params = [
   { name = "model", type = "string|integer", doc = "A model's name (`'airbus'`) or its 64-bit key (`vehicle.Model`)." },

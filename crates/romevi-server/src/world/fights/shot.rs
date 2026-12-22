@@ -38,11 +38,21 @@ pub(crate) enum Refusal {
     /// Farther than the shooter's defined weapon reaches (`Weapon.Define`'s `range`).
     Range = 11,
     // 12 and 13 are kept for the checks of cover.
-    /// A weapon a resource does not allow, the server did not give where only those count, or
-    /// one the shooter's game did not show in their hand.
+    /// It does not pass the server's own checks, or a resource does not allow the weapon.
     Weapon = 14,
     /// Faster than a resource lets the weapon fire.
     Pace = 15,
+}
+
+impl Refusal {
+    /// The code the shooter's game is told: one for all the server's own checks, which are the
+    /// server's to know.
+    pub(crate) const fn told(self) -> u32 {
+        match self {
+            Self::Weapon | Self::Pace => Self::Weapon as u32,
+            other => other as u32,
+        }
+    }
 }
 
 /// One side of a hit, as the referee sees it: a player, or a shared ped (by its entity id).

@@ -111,7 +111,7 @@ fn refused(decisions: &Decisions) -> Option<u32> {
     })
 }
 
-const CAUSE: Option<u32> = Some(Refusal::Cause as u32);
+const CAUSE: Option<u32> = Some(Refusal::Rules as u32);
 
 #[test]
 fn a_far_blast_without_a_cause_is_logged_or_refused_as_the_owner_says() {
@@ -293,7 +293,7 @@ fn a_game_reports_so_many_in_a_minute() {
         assert_eq!(refused(&claim(&mut world, here(), at(second))), None);
     }
     let over = claim(&mut world, here(), at(3));
-    assert_eq!(refused(&over), Some(Refusal::Budget as u32));
+    assert_eq!(refused(&over), Some(Refusal::Rules as u32));
     // What the rule only logs is taken; no limit is none.
     let mut log = at(4);
     log.claims.check = Check::Log;

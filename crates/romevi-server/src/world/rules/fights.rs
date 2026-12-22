@@ -319,7 +319,7 @@ impl<L: Sight> World<L> {
             Err(refusal) => {
                 let order = Order::Refused(Refused {
                     target: hit.target,
-                    code: refusal as u32,
+                    code: refusal.told(),
                 });
                 decisions.order([claimant], &order);
             }

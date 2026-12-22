@@ -150,7 +150,7 @@ fn a_shot_leaves_near_its_shooter_or_where_they_just_were() {
     let mut world = world(start);
     let beside = [0.0, 8.0, 0.5];
     let far = hit(&mut world, (PISTOL, beside, 1), start, STRICT);
-    assert_eq!(refused(&far), Some(Refusal::Origin as u32));
+    assert_eq!(refused(&far), NOT_WITH);
     let log = ShotRules {
         check: Check::Log,
         ..STRICT
@@ -259,7 +259,7 @@ fn a_resource_says_which_weapons_count_how_fast_and_how_far() {
     for _ in 0..4 {
         assert_eq!(shot(&mut world, 0), None);
     }
-    assert_eq!(shot(&mut world, 0), Some(Refusal::Pace as u32));
+    assert_eq!(shot(&mut world, 0), NOT_WITH);
     assert_eq!(shot(&mut world, 500), None);
     // All of it goes with the resource.
     world.fight_rules.stopped("arena");

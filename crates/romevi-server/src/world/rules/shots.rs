@@ -103,7 +103,7 @@ impl<L> World<L> {
         if let Some(metres) = self.far_origin(player, shot, (moment.clock, window)) {
             let detail = || format!("a hit from {metres:.0} m beside them");
             if self.found(decisions, player, rule, detail, moment.now) {
-                return Err(Refusal::Origin);
+                return Err(Refusal::Weapon);
             }
         }
         Ok(())

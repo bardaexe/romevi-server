@@ -52,23 +52,20 @@ set voice_radius 30
 # so a player on a slow connection is not punished.
 set hit_rewind_ms 200
 
-# What a hit gets that does not fit the weapon in the shooter's hand or where they are: off, log
-# or refuse. Whether hits count with weapons your resources did not give: on, log or off.
+# What the server does with hits, players' health, explosions and fires that do not pass its checks:
+# off (not checked), log (the server's log says so, nothing else changes) or refuse. Set refuse once
+# ordinary play on your server gives no lines.
 # set shot_check log
-# set weapons_from_game on
-
-# What a health above its limits gets (off, log or refuse), the most a player's maximum may be, and
-# how fast health may come back by itself, a second (0 to 100).
 # set player_health_check log
+# set blast_claim_check log
+# The numbers of these checks you may set yourself: raise player_max_health when your resources
+# raise players' health.
 # set player_max_health 200
 # set health_regen_from_game 5
-
-# What an explosion or a fire gets that a game reports far from its player and of no known cause,
-# or past the number a minute: off (not checked), log (taken, and logged) or refuse. Near is
-# within blast_claim_reach metres (0 to 1500).
-# set blast_claim_check log
 # set blast_claim_reach 150
 # set blast_claims_per_minute 120
+# Whether hits count with weapons your resources did not give: on, log or off.
+# set weapons_from_game on
 
 # --- World ------------------------------------------------------------------------------
 
@@ -97,19 +94,15 @@ set street_player_parked 64
 set ped_dead_remove_seconds 60
 set vehicle_abandon_seconds 600
 
-# What a vehicle or a pedestrian gets that a game brings in and whose model fewer than so many
-# accounts' games have (0 to 16; 0: every model is known): off, log or refuse.
-# set unknown_model_check log
-# set known_model_players 3
-
-# What a packet gets when a game sends far more of its kind than games do: off, log or refuse.
-# set packet_budget_check log
-
-# What games report of the vehicles, peds and objects they simulate, and of a player on foot after
-# a silence, when it could not be: off (not checked), log (taken, and logged) or refuse. Whether a
-# game may repair a vehicle by itself: on, log or off.
+# The same three words for what games report of the shared world: vehicles, peds and objects,
+# players after a silence, models the server does not know (and how many accounts make one known, 0
+# to 16), and how much a game sends.
 # set entity_report_check log
 # set silent_travel_check log
+# set unknown_model_check log
+# set known_model_players 3
+# set packet_budget_check log
+# Whether a game may repair a shared vehicle by itself: on, log or off (only your resources do).
 # set vehicle_repair_from_game log
 
 # Routing buckets (worlds side by side that resources make): how long one no player is in

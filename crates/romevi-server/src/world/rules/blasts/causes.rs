@@ -46,7 +46,7 @@ impl<L: Sight> World<L> {
                 format!("more than {most} explosions and fires in a minute")
             };
             if self.found(decisions, claimer, (CHECK, rules.check), detail, now) {
-                return Err(Refusal::Budget);
+                return Err(Refusal::Rules);
             }
         }
         let place = self
@@ -65,7 +65,7 @@ impl<L: Sight> World<L> {
                 let away = distance(place, blast.at);
                 let detail = || format!("{} {away:.0} m from them, of no known cause", blast.what);
                 if self.found(decisions, claimer, (CHECK, rules.check), detail, now) {
-                    Err(Refusal::Cause)
+                    Err(Refusal::Rules)
                 } else {
                     Ok(())
                 }

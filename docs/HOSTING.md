@@ -864,18 +864,16 @@ no other files. The console takes the same commands while the server runs, where
 | `set population_crowd n`, `set population_traffic n` | The streets' pedestrians and traffic, 0 to 1.5 (1) | `set` |
 | `set telemetry on\|off` | Players' telemetry to the portal (on) | `set` |
 | `set hit_rewind_ms n` | How far back a shot is judged, 0 to 1000 ms (200) | `set` |
-| `set shot_check off\|log\|refuse` | A hit with a weapon that was not in the shooter's hand, or that left away from them (log) | `set` |
+| `set shot_check`, `set blast_claim_check`, `set player_health_check` `off\|log\|refuse` | What the server does with a hit, a blast or a health that does not pass its checks: nothing, a line in the log, or a refusal (log) | `set` |
 | `set weapons_from_game on\|log\|off` | Whether hits count with weapons `player:GiveWeapon` did not give (on) | `set` |
-| `set player_health_check off\|log\|refuse`, `set player_max_health n`, `set health_regen_from_game n` | A health above its limits (log); the most a maximum may be, 1 to 65535 (200); health coming back a second, 0 to 100 (5) | `set` |
-| `set unknown_model_check off\|log\|refuse`, `set known_model_players n` | A model games bring in that few accounts' games have (log); how many make it known, 0 to 16 (3) | `set` |
-| `set packet_budget_check off\|log\|refuse` | More packets of one kind than a game sends (log) | `set` |
-| `set blast_claim_check off\|log\|refuse` | An explosion or a fire a game reports with no cause the server knows of: not checked, logged, or refused (log) | `set` |
-| `set blast_claim_reach n`, `set blast_claims_per_minute n` | How near its player a blast needs no cause, 0 to 1500 m (150); how many a game reports in a minute, 0 (no limit) to 1200 (120) | `set` |
+| `set player_max_health n`, `set health_regen_from_game n` | The most a player's maximum health may be (200); how fast health comes back by itself, a second (5) | `set` |
+| `set unknown_model_check off\|log\|refuse`, `set known_model_players n` | A model games bring in that the server does not know (log); how many accounts make one known, 0 to 16 (3) | `set` |
+| `set packet_budget_check off\|log\|refuse` | A game that sends far more than games do (log) | `set` |
+| `set blast_claim_reach n`, `set blast_claims_per_minute n` | Parts of the check of explosions and fires games report (150, 120) | `set` |
 | `set vehicle_abandon_seconds n` | An abandoned vehicle stays, 0 (for ever) to 604800 s (600) | `set` |
 | `set ped_dead_remove_seconds n` | A dead ped or street wreck stays, 0 (for ever) to 604800 s (60) | `set` |
-| `set entity_report_check off\|log\|refuse` | A report of an entity that could not be there: not checked, logged, or refused (log) | `set` |
+| `set entity_report_check`, `set silent_travel_check` `off\|log\|refuse` | Reports of shared entities, and of players after a silence, that do not pass the server's checks (log) | `set` |
 | `set vehicle_repair_from_game on\|log\|off` | Whether a game may raise the health of a vehicle it simulates (log) | `set` |
-| `set silent_travel_check off\|log\|refuse` | A player on foot far away after a silence of their game: not checked, logged, or refused (log) | `set` |
 | `set resource_entity_limit n`, `set resource_ped_limit n` | Entities and peds one resource may have, 0 to 4096 (1024, 128) | `set` |
 | `set street_cell_peds n`, `set street_cell_vehicles n` | Shared streets: a cell's pedestrians and cars, 0 to 64 (12, 8); both 0 turns sharing off | `set` |
 | `set street_player_peds n`, `set street_player_vehicles n` | Shared streets: what one game simulates of them, 0 to 256 (48, 32) | `set` |

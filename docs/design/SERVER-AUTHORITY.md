@@ -444,13 +444,11 @@ Without them it cannot withhold its own fire damage, so ordered fires burn its p
 game's own damage and the server orders no burn damage to them; ordered explosions are shown
 there at scale 0, so their damage stays the server's.
 
-Causes: an explosion or a fire claimed farther than `blast_claim_reach` (150 m) from its claimer
-needs a cause the server knows of (`world/blasts/causes.rs`): the end of the claimer's launch, a
-line of one of their shots of the last 10 s, a shared vehicle their game simulates, or a blast
-within 30 m in the last 20 s which had a cause itself (so a chain ends after one step). Without
-one, or past `blast_claims_per_minute`, `blast_claim_check` says: `off`, `log` (the default, until
-it is tried in the game) or `refuse` (`Refusal::Cause`, `Refusal::Budget`). What a rule finds goes
-to the log through `Decisions::findings`, a line a player and rule every 10 s.
+Causes: an explosion or a fire a game claims is checked for what set it off (`world/blasts/causes.rs`),
+and `blast_claim_check` says what one that does not pass gets: `off`, `log` (the default, until it is
+tried in the game) or `refuse`. What a rule finds goes to the server's log through
+`Decisions::findings`, a line a player and rule now and then. A game is told that its claim was not
+taken, never by which rule.
 
 Phase 4, also protocol 15 (additive: vehicles' bytes are unchanged). Peds and objects are
 registry entities (`world/entities/`) with a detail the views carry (part bit 6, which vehicles use
@@ -575,30 +573,21 @@ one still empty and moving within 80 m of the player for 6 s is deleted in that 
 both in settling a proposal and in spreading a crowd's simulation.
 
 **Bounds of what a simulating game reports** (`world/entities/bounds.rs`, `world/motion.rs`). A
-report moves its entity at most 150 m/s times the time since the last one taken (3 s at most, and
-250 ms more for uneven arrival) and stays within `RELEVANT_RADIUS` of its game's player; an entity
-within 25 m of that player is always in bounds. A new generation (a hand-over, a resource's change)
-starts the measure over. `entity_report_check` says what one outside gets; refused `STRIKES` (3)
-times in a row, the entity goes through `Registry::lost`. The same setting covers more than 60
-`entity.lost` a minute. A vehicle's health rises only to what the server's word gave it
-(`Track::granted`, kept until a report reaches it, so an order that is still on its way is no
-rise), or as `vehicle_repair_from_game` says. A player on foot gets 150 m plus 12 m/s for a silence
-longer than a second (`silent_travel_check`). All three only log by default until they are tried
-in the game. Nothing here sends a game a correction. A game that sends syncs without a pose is
-sent an empty view and is in nobody's, so it needs no rule of its own.
+report is checked against what the server holds of the entity and of its game's player. A new
+generation (a hand-over, a resource's change) starts the measure over, so what resources do always
+counts, and a health the server's word gave is no rise. `entity_report_check`,
+`vehicle_repair_from_game` and `silent_travel_check` say what one that does not pass gets; an entity
+refused again and again goes through `Registry::lost`. All only log by default until they are tried
+in the game. Nothing here sends a game a correction. A game that sends syncs without a pose is sent
+an empty view and is in nobody's, so it needs no rule of its own.
 
-**What a shot, a health, a model and a packet have to fit.** A hit of a player's own
-(`world/rules/shots.rs`) is with a weapon a pose showed in their hand within 1.5 s
-(`fights::Shown`; shots may be ahead of the pose by 0.5 s, so none waits) and leaves within 6 m of
-where they are or were within the rewind window, plus a quarter of a second of their speed
-(`shot_check`); a shooter who rides is held to 25 m only. `weapons_from_game` counts only what
-`player:GiveWeapon` gave. Resources limit a weapon with `Fight.SetWeaponAllowed`, `SetWeaponFireRate`
-and `SetWeaponRange` (`fights::limits`; the pellets of a shot share its `seen` and count once). A
-health is at most its maximum and that at most `player_max_health` (`player_health_check`). A model
-a game brings in is known from the street proposals of `known_model_players` accounts
-(`entities::known_models`, kept in the world file) or a resource's word. Each kind of packet has a
-budget (`world/budgets.rs`): an average and a burst, about four times the most a game sends, which
-`packet_budget_check` holds. All of them log by default.
+**What a shot, a health, a model and a packet have to fit** (`world/rules/shots.rs`,
+`fights/bounds.rs`, `entities/known_models.rs`, `world/budgets.rs`). A hit of a player's own is
+checked against what their game shows of them, and never waits for it. Resources limit a weapon
+with `Fight.SetWeaponAllowed`, `SetWeaponFireRate` and `SetWeaponRange`. A model a game brings in is
+known from other players' streets (kept in the world file) or by a resource's word. Each kind of
+packet has a budget. Each check has a setting that takes `off`, `log` or `refuse`, and logs by
+default. A game is told that a hit was not taken, never by which of these rules.
 
 **The world's lock, measured and shortened.** Timing the steps of a sync at 128 players showed
 the view (choosing what it carries and encoding it) took most of the time under the lock, and

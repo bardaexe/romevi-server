@@ -534,41 +534,29 @@ set the rest of the rules (damage, teams); see the developer guide's
 set hit_rewind_ms 250
 ```
 
-### Shots and health games report
+### What the server checks of fights
 
-| Command | What it does | Default | Console |
+The players' games report their shots, blasts and health, and the server checks them. Each check
+takes the same three words:
+
+- `off`: not checked.
+- `log`: nothing changes for your players, and the server's log says what did not pass. This is the
+  default.
+- `refuse`: what does not pass does not count. The player's own game is never changed.
+
+Play with `log` for a while. When ordinary play on your server gives no such lines, set `refuse`.
+How the checks work is not described here, and a player is not told about them.
+
+| Command | What it is for | Default | Console |
 | --- | --- | --- | --- |
-| [`set shot_check off\|log\|refuse`](ref:setting/shot_check) | A hit with a weapon that was not in the shooter's hand, or whose shot left away from them | log | live |
+| [`set shot_check off\|log\|refuse`](ref:setting/shot_check) | Hits | log | live |
+| [`set blast_claim_check off\|log\|refuse`](ref:setting/blast_claim_check) | Explosions and fires | log | live |
+| [`set player_health_check off\|log\|refuse`](ref:setting/player_health_check) | Players' health | log | live |
+| [`set blast_claim_reach n`](ref:setting/blast_claim_reach) | Part of the check of explosions and fires, in metres | 150 | live |
+| [`set blast_claims_per_minute n`](ref:setting/blast_claims_per_minute) | Explosions and fires one game may report in a minute; 0 for no limit | 120 | live |
+| [`set player_max_health n`](ref:setting/player_max_health) | The most a player's maximum health may be. Raise it when your resources raise health | 200 | live |
+| [`set health_regen_from_game n`](ref:setting/health_regen_from_game) | How fast health may come back by itself, a second | 5 | live |
 | [`set weapons_from_game on\|log\|off`](ref:setting/weapons_from_game) | Whether hits count with weapons your resources did not give (`player:GiveWeapon`) | on | live |
-| [`set player_health_check off\|log\|refuse`](ref:setting/player_health_check) | A health above its maximum, or a maximum above `player_max_health` | log | live |
-| [`set player_max_health n`](ref:setting/player_max_health) | The most a player's maximum health may be, 1 to 65535 | 200 | live |
-| [`set health_regen_from_game n`](ref:setting/health_regen_from_game) | How fast health may come back by itself, 0 to 100 a second | 5 | live |
-
-With `log` nothing changes for your players, and the server's log says what `refuse` would have
-refused, at most one line every 10 seconds for each player and rule. A player who switches weapons
-and fires at once is never kept waiting, whatever `shot_check` is. If your resources raise
-players' maximum health, raise `player_max_health` with it before you set `refuse`.
-
-### Explosions and fires games report
-
-| Command | What it does | Default | Console |
-| --- | --- | --- | --- |
-| [`set blast_claim_check off\|log\|refuse`](ref:setting/blast_claim_check) | What an explosion or a fire a game reports gets when the server knows no cause of it: not checked, taken and logged, or refused | log | live |
-| [`set blast_claim_reach n`](ref:setting/blast_claim_reach) | How near its player a blast needs no cause, 0 to 1500 m | 150 | live |
-| [`set blast_claims_per_minute n`](ref:setting/blast_claims_per_minute) | How many explosions and fires one game may report in a minute, 0 (no limit) to 1200 | 120 | live |
-
-An explosion or a fire far from the player whose game reports it should have a cause the server
-knows of: the end of the player's own projectile, one of their shots, a shared vehicle their game
-simulates, or another blast near there just before. With `log` nothing changes for your players
-and the server's log says what `refuse` would have refused, at most one line every 10 seconds for
-each player:
-
-```text
-player 3: an explosion 412 m from them, of no known cause (blast_claim_check: taken, would be refused)
-```
-
-Play for a while with `log`. When ordinary play gives no such lines, set `refuse`: a refused blast
-is seen only in the game that reported it, and hurts nobody.
 
 ## Vehicles and entities
 
@@ -588,41 +576,22 @@ set vehicle_abandon_seconds 900
 set resource_entity_limit 512
 ```
 
-### What games report of what they simulate
+### What the server checks of the shared world
 
-Each shared vehicle, ped and physical object is simulated by one player's game, which tells the
-server where it is. These rules say what happens when a report cannot be right. With `log`
-nothing changes for your players and the server's log says what would have been refused, at most
-one line every 10 seconds for each player and rule. Play for a while with `log`; when ordinary
-play gives no such lines, refuse them.
+These take the same words as [the checks of fights](#what-the-server-checks-of-fights), and start
+at `log` too.
 
-| Command | What it does | Default | Console |
+| Command | What it is for | Default | Console |
 | --- | --- | --- | --- |
-| [`set entity_report_check off\|log\|refuse`](ref:setting/entity_report_check) | A report that moves an entity farther than anything travels in that time, or of an entity more than 300 m from the player whose game simulates it, and more than 60 lost entities a minute | log | live |
-| [`set vehicle_repair_from_game on\|log\|off`](ref:setting/vehicle_repair_from_game) | Whether a game may raise the health of a vehicle it simulates; `off`: only your resources repair | log | live |
-| [`set silent_travel_check off\|log\|refuse`](ref:setting/silent_travel_check) | A player on foot who is far from where they were after their game was silent for more than a second | log | live |
+| [`set entity_report_check off\|log\|refuse`](ref:setting/entity_report_check) | Vehicles, peds and objects as the games that simulate them report them | log | live |
+| [`set silent_travel_check off\|log\|refuse`](ref:setting/silent_travel_check) | Players' movement after their game was silent | log | live |
+| [`set vehicle_repair_from_game on\|log\|off`](ref:setting/vehicle_repair_from_game) | Whether a game may repair a shared vehicle by itself; `off`: only your resources do | log | live |
+| [`set unknown_model_check off\|log\|refuse`](ref:setting/unknown_model_check) | Vehicles and pedestrians of a model the server does not know | log | live |
+| [`set known_model_players n`](ref:setting/known_model_players) | How many portal accounts make a model known, 0 (every model is) to 16 | 3 | live |
+| [`set packet_budget_check off\|log\|refuse`](ref:setting/packet_budget_check) | How much a game sends | log | live |
 
-A refused report is only not passed on: the others keep seeing the vehicle or the player as they
-were, and the game that sent it is not corrected. An entity refused three times in a row is
-simulated by another game near it from then on.
-
-```text
-player 3: entity 1048612 moved 640 m since its last report (entity_report_check: taken, would be refused)
-player 5: entity 1048580 engine health 310 to 1000, body health 420 to 1000 (vehicle_repair_from_game: taken, would be refused)
-```
-
-### Models games bring in, and how much games send
-
-| Command | What it does | Default | Console |
-| --- | --- | --- | --- |
-| [`set unknown_model_check off\|log\|refuse`](ref:setting/unknown_model_check) | A vehicle or pedestrian a game brings in whose model the server does not know | log | live |
-| [`set known_model_players n`](ref:setting/known_model_players) | How many portal accounts' games must have a model in their streets before it is known, 0 (every model is) to 16 | 3 | live |
-| [`set packet_budget_check off\|log\|refuse`](ref:setting/packet_budget_check) | More packets of one kind than a game sends | log | live |
-
-The streets are filled by the players' own games, all from the same traffic and people, so the
-server learns the ordinary models from its first players and remembers them. With `refuse`, a rare
-car a player takes stays in their own game until enough players' games have shown it. A resource
-that wants a model let in, or kept out, says so with
+The server gets to know the models of the game's own streets as people play, and remembers them. A
+resource lets a model in, or keeps it out, with
 [`Vehicle.SetProposalAllowed`](ref:function/Vehicle.SetProposalAllowed).
 
 ### The server's radio station

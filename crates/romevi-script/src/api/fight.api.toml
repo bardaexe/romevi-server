@@ -30,10 +30,10 @@ see = ["ref:function/World.SetProjectileAllowed", "ref:setting/weapons_from_game
 [[class.function]]
 name = "SetWeaponFireRate"
 summary = "How fast a weapon may fire."
-description = "Hits beyond it hurt nobody. It is an average over about two seconds, so shots that a bad connection delivers together still count. Set it to the fastest the weapon fires in the game, not below."
+description = "Hits beyond it hurt nobody. Shots that a bad connection delivers together still count. Set it to the fastest the weapon fires in the game, not below."
 params = [
   { name = "weapon", type = "string|integer", doc = "A weapon's `WEAPONSPEC_` name or its 32-bit hash." },
-  { name = "perSecond", type = "number", optional = true, doc = "Shots a second, more than 0 and at most 30; nil goes back to the server's own limit of 30." },
+  { name = "perSecond", type = "number", optional = true, doc = "Shots a second, more than 0 and at most 30; nil takes your limit away." },
 ]
 returns = [{ type = "boolean" }]
 
@@ -42,7 +42,7 @@ name = "SetWeaponRange"
 summary = "How far hits with a weapon count."
 params = [
   { name = "weapon", type = "string|integer", doc = "A weapon's `WEAPONSPEC_` name or its 32-bit hash." },
-  { name = "metres", type = "number", optional = true, doc = "More than 0 and at most 1500; nil goes back to the server's own limit of 1500." },
+  { name = "metres", type = "number", optional = true, doc = "More than 0 and at most 1500; nil takes your limit away." },
 ]
 returns = [{ type = "boolean" }]
 
