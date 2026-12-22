@@ -2316,7 +2316,7 @@
             "server"
           ],
           "summary": "Sets its weather, at once or over a while.",
-          "description": "The bucket's weather is the new one at once (`GetWeather` says so). Its players' games change to\nit at once when `seconds` is 0, or over `seconds`: they show both weathers, the new one more and\nmore, until only it is left. A player who joins the bucket during the change sees it from where it\nis. Another change while one is under way starts from the weather that shows most. A change to or\nfrom the game's own weather (`GetWeather` nil) is always at once. On bucket 0 only when the\nowner turned `resources_set_weather_time` on: without it, it raises.\n\nEach player's game is set to it again every second: a script that sets the weather in one game\nitself is overridden there.",
+          "description": "The bucket's weather is the new one at once (`GetWeather` says so). Its players' games change to\nit at once when `seconds` is 0, or over `seconds`: they show both weathers, the new one more and\nmore, until only it is left. A player who joins the bucket during the change sees it from where it\nis. Another change while one is under way starts from the weather that shows most; asking again\nfor the weather the change leads to (with `seconds` not 0) lets it go on where it is. A change to or\nfrom the game's own weather (`GetWeather` nil) is always at once. On bucket 0 only when the\nowner turned `resources_set_weather_time` on: without it, it raises.\n\nEach player's game is set to it again every second: a script that sets the weather in one game\nitself is overridden there.",
           "params": [
             {
               "name": "weather",

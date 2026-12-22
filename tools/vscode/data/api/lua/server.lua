@@ -1595,7 +1595,8 @@ function Bucket_methods:GetWeather() end
 ---The bucket's weather is the new one at once (`GetWeather` says so). Its players' games change to
 ---it at once when `seconds` is 0, or over `seconds`: they show both weathers, the new one more and
 ---more, until only it is left. A player who joins the bucket during the change sees it from where it
----is. Another change while one is under way starts from the weather that shows most. A change to or
+---is. Another change while one is under way starts from the weather that shows most; asking again
+---for the weather the change leads to (with `seconds` not 0) lets it go on where it is. A change to or
 ---from the game's own weather (`GetWeather` nil) is always at once. On bucket 0 only when the
 ---owner turned `resources_set_weather_time` on: without it, it raises.
 ---
