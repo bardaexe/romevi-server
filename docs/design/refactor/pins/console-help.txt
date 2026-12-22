@@ -16,7 +16,7 @@ Players
   flightrecord [player]               Ask a player's game (or every game) to write its flight recorder: the last 90 s of where it put the other players and vehicles
   admins                              Who may run admin commands
   admin <add|remove> <account>        Let a portal account run admin commands, or stop it (until restart)
-  money <player> [cash|bank] [set|add|remove] [amount]  A player's cash and bank, or change one
+  money <player> [cash|bank] [set|add|remove] [amount]  A player's cash and bank, or change one, while the server keeps money
   skin_clear <player>                 Remove the skin this server keeps for a player's account, or every kept skin
 
 Permissions
@@ -119,7 +119,7 @@ admin <add|remove> <account>
 
 # help money
 money <player> [cash|bank] [set|add|remove] [amount]
-  A player's cash and bank, or change one
+  A player's cash and bank, or change one, while the server keeps money
   player        The player's id (players lists them)
   account       cash or bank (cash, bank)
   action        set, add or remove (set, add, remove)

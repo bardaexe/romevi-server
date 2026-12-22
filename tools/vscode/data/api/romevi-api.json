@@ -25,7 +25,7 @@
     "aces": 34,
     "classes": 59,
     "commands": 37,
-    "convars": 85,
+    "convars": 86,
     "globals": 2,
     "manifest": 12,
     "members": 604,
@@ -33,7 +33,7 @@
     "page": 4,
     "principals": 7,
     "reasons": 19,
-    "settings": 115,
+    "settings": 116,
     "shapes": 58
   },
   "classes": [
@@ -12936,7 +12936,7 @@
           "returns": [
             {
               "type": "MoneyBalances?",
-              "doc": "Nil when the server never saw this account."
+              "doc": "Nil when the server never saw this account, and while it keeps no money (`set money_enabled off`)."
             }
           ],
           "reasons": [],
@@ -12994,7 +12994,8 @@
           ],
           "reasons": [
             "invalid",
-            "limit"
+            "limit",
+            "unsupported"
           ],
           "waits": false,
           "since": null,
@@ -14393,7 +14394,7 @@
             "server"
           ],
           "summary": "The cash they carry, as the server keeps it.",
-          "description": "This server keeps it in its own database under their portal account, across visits and restarts; another server has its own. A player the server sees for the first time starts with `money_start_cash`. 0 for a player without a portal account, and once they left.",
+          "description": "This server keeps it in its own database under their portal account, across visits and restarts; another server has its own. A player the server sees for the first time starts with `money_start_cash`. 0 for a player without a portal account, once they left, and while the server keeps no money (`set money_enabled off`).",
           "params": [],
           "returns": [
             {
@@ -14444,7 +14445,8 @@
             "invalid",
             "limit",
             "gone",
-            "no-account"
+            "no-account",
+            "unsupported"
           ],
           "waits": false,
           "since": null,
@@ -14488,7 +14490,8 @@
             "invalid",
             "limit",
             "gone",
-            "no-account"
+            "no-account",
+            "unsupported"
           ],
           "waits": false,
           "since": null,
@@ -14532,7 +14535,8 @@
             "invalid",
             "not-enough",
             "gone",
-            "no-account"
+            "no-account",
+            "unsupported"
           ],
           "waits": false,
           "since": null,
@@ -14552,7 +14556,7 @@
             "server"
           ],
           "summary": "Their bank balance, as the server keeps it.",
-          "description": "This server keeps it in its own database under their portal account, across visits and restarts; another server has its own. A player the server sees for the first time starts with `money_start_bank`. 0 for a player without a portal account, and once they left.",
+          "description": "This server keeps it in its own database under their portal account, across visits and restarts; another server has its own. A player the server sees for the first time starts with `money_start_bank`. 0 for a player without a portal account, once they left, and while the server keeps no money (`set money_enabled off`).",
           "params": [],
           "returns": [
             {
@@ -14603,7 +14607,8 @@
             "invalid",
             "limit",
             "gone",
-            "no-account"
+            "no-account",
+            "unsupported"
           ],
           "waits": false,
           "since": null,
@@ -14647,7 +14652,8 @@
             "invalid",
             "limit",
             "gone",
-            "no-account"
+            "no-account",
+            "unsupported"
           ],
           "waits": false,
           "since": null,
@@ -14691,7 +14697,8 @@
             "invalid",
             "not-enough",
             "gone",
-            "no-account"
+            "no-account",
+            "unsupported"
           ],
           "waits": false,
           "since": null,
@@ -14736,7 +14743,8 @@
             "not-enough",
             "limit",
             "gone",
-            "no-account"
+            "no-account",
+            "unsupported"
           ],
           "waits": false,
           "since": null,
@@ -14781,7 +14789,8 @@
             "not-enough",
             "limit",
             "gone",
-            "no-account"
+            "no-account",
+            "unsupported"
           ],
           "waits": false,
           "since": null,
@@ -15803,7 +15812,7 @@
           ],
           "asks": false,
           "summary": "A balance of a player's account changed.",
-          "description": "Heard for each balance that changed: a deposit is two changes, cash and bank. Heard shortly after\nthe change, never in the middle of the call that made it. `change.cause` says why: `script` (a\nresource), `console` (the console's `money`), and from players' games `transfer` (an ATM or the\nbank app), `gain` (money the game handed out), `spend` (money the game took) or `purchase`.",
+          "description": "Heard for each balance that changed: a deposit is two changes, cash and bank. Heard shortly after\nthe change, never in the middle of the call that made it. `change.cause` says why: `script` (a\nresource), `console` (the console's `money`), and from players' games `transfer` (an ATM or the\nbank app), `gain` (money the game handed out), `spend` (money the game took) or `purchase`.\nNever heard while the server keeps no money (`set money_enabled off`).",
           "since": null,
           "see": [],
           "examples": [
@@ -15839,7 +15848,7 @@
           ],
           "asks": true,
           "summary": "A player's game changed its money by itself; return `false` to refuse.",
-          "description": "Asked only for what the game did on its own: a transfer at an ATM, money it handed out, money it\ntook. A resource's own changes and the console's are not asked. A transfer asks once for each\nbalance; refusing either refuses both. Refused, the server's balances stay as they were.",
+          "description": "Asked only for what the game did on its own: a transfer at an ATM, money it handed out, money it\ntook. A resource's own changes and the console's are not asked. A transfer asks once for each\nbalance; refusing either refuses both. Refused, the server's balances stay as they were.\nNever asked while the server keeps no money (`set money_enabled off`): the game's changes are\nrefused then.",
           "since": null,
           "see": [],
           "examples": [
@@ -24882,7 +24891,7 @@
     {
       "id": "ref:reason/unsupported",
       "name": "unsupported",
-      "summary": "The player's game cannot show this part of the game's own interface, or the server has no voice (`set voice_radius` was never set).",
+      "summary": "The player's game cannot show this part of the game's own interface, the server has no voice (`set voice_radius` was never set), or it keeps no money (`set money_enabled off`).",
       "defined_in": "crates/romevi-script/src/api/class.api.toml"
     }
   ],
@@ -25591,7 +25600,7 @@
         "player"
       ],
       "group": "Players",
-      "summary": "A player's cash and bank, or change one",
+      "summary": "A player's cash and bank, or change one, while the server keeps money",
       "description": "",
       "usage": "money <player> [cash|bank] [set|add|remove] [amount]",
       "params": [
@@ -27071,6 +27080,26 @@
       "status": "active",
       "example": "set mod_shops \"off\"",
       "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/money_enabled",
+      "name": "money_enabled",
+      "summary": "Whether your server keeps money: each player's cash and bank.",
+      "description": "Off: no money is given, changed or heard. The money methods answer `false, 'unsupported'`, `player:GetCash()` and `player:GetBank()` give 0, `Player.GetMoney` nil, the money hooks are never heard, the console's `money` says money is off, and new players get no start amounts. The game's cash and bank leave every player's HUD (the game system `money_hud` is off whatever was set). The balances stay in the database as they are, and are back when it is turned on again. For a resource that keeps its own money; turn `banks` and `atms` off with it.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set money_enabled \"off\"",
+      "see": [
+        "ref:method/Player:AddCash",
+        "ref:setting/money_hud"
+      ],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
@@ -28707,6 +28736,14 @@
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/mod_shops"
+    },
+    {
+      "id": "ref:convar/money_enabled",
+      "name": "money_enabled",
+      "summary": "Whether your server keeps money: each player's cash and bank.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/money_enabled"
     },
     {
       "id": "ref:convar/money_from_game",

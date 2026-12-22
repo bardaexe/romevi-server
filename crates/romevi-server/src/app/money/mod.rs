@@ -34,7 +34,12 @@ impl Hub {
         let Some(key) = account_key(account) else {
             return;
         };
-        let start = self.money_settings().start;
+        let settings = self.money_settings();
+        // Off: no account is first seen, so the start amounts wait until it is on.
+        if !settings.enabled {
+            return;
+        }
+        let start = settings.start;
         if let Ok(balances) = self.money().seen(key, start) {
             debug!(
                 "money",
@@ -46,13 +51,15 @@ impl Hub {
     }
 
     /// A player's game changed its own money: put it to the resources, then make it or refuse
-    /// it. Money the game handed out is refused at once when `money_from_game` is off.
+    /// it. Money the game handed out is refused at once when `money_from_game` is off, and
+    /// every change when the server keeps no money (`money_enabled` off): no resource is asked.
     #[allow(
         dead_code,
         reason = "the players' games report their own changes later"
     )]
     pub(crate) fn money_proposed(&self, proposal: Proposal) {
-        if proposal.cause == Cause::Gain && !self.money_settings().from_game {
+        let settings = self.money_settings();
+        if !settings.enabled || (proposal.cause == Cause::Gain && !settings.from_game) {
             let _ = self.settle_money(proposal, true);
             return;
         }
@@ -80,7 +87,9 @@ impl Hub {
         refused: bool,
     ) -> Result<(Balances, Balances), Refusal> {
         let settings = self.money_settings();
-        let made = if refused || (proposal.cause == Cause::Gain && !settings.from_game) {
+        let made = if !settings.enabled {
+            Err(Refusal::Unsupported)
+        } else if refused || (proposal.cause == Cause::Gain && !settings.from_game) {
             Err(Refusal::Refused)
         } else {
             self.money().change(

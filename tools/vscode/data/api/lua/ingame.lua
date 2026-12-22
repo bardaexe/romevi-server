@@ -25,7 +25,7 @@
 ---| 'too-far' # It is too far away.
 ---| 'too-large' # The picture is more than 512 pixels on a side or more than 160 KiB.
 ---| 'unarmed' # The server gave the player no weapon (player:GiveWeapon), so there is nothing to put it on.
----| 'unsupported' # The player's game cannot show this part of the game's own interface, or the server has no voice (`set voice_radius` was never set).
+---| 'unsupported' # The player's game cannot show this part of the game's own interface, the server has no voice (`set voice_radius` was never set), or it keeps no money (`set money_enabled off`).
 
 ---How `ped:PlayAnimation` plays a clip.
 ---@class AnimationOptions

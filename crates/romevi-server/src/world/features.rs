@@ -50,6 +50,10 @@ pub(crate) const PLACES: [(&str, bool); 20] = [
 pub(crate) const SYSTEMS: [(&str, bool); romevi_session::features::SYSTEMS.len()] =
     romevi_session::features::SYSTEMS;
 
+/// The game system of the game's own money HUD: off while the server keeps no money
+/// (`set money_enabled off`), whatever the owner or a resource set.
+const MONEY_HUD: &str = "money_hud";
+
 /// The other switches of this module and their defaults.
 pub(crate) const MAP_REVEALED: (&str, bool) = ("map_revealed", true);
 pub(crate) const MAP_IDLE_ENTRY: (&str, bool) = ("map_idle_entry", false);
@@ -110,6 +114,9 @@ pub(crate) struct Features {
     pub body_pose_clips: bool,
     /// The server hands voice on (`set voice_radius`); not a switch of its own.
     pub voice: bool,
+    /// The server keeps money (`set money_enabled`, laid on by the hub with [`Self::with_money`]):
+    /// off, the money HUD is off.
+    pub money: bool,
 }
 
 impl Default for Features {
@@ -181,7 +188,25 @@ impl Features {
             body_poses: switch(BODY_POSES),
             body_pose_clips: switch(BODY_POSE_CLIPS),
             voice: false,
+            money: true,
         }
+    }
+
+    /// These switches on a server that keeps money (`kept`) or not: without it the money HUD is
+    /// off, whatever the owner set and whatever is laid over it later ([`Self::with`]).
+    pub(crate) fn with_money(mut self, kept: bool) -> Self {
+        self.money = kept;
+        self.money_hud_kept()
+    }
+
+    /// Without the server's money there is no money to show: the money HUD is off.
+    fn money_hud_kept(mut self) -> Self {
+        if !self.money
+            && let Some(at) = SYSTEMS.iter().position(|(known, _)| *known == MONEY_HUD)
+        {
+            self.systems[at] = false;
+        }
+        self
     }
 
     /// These switches with one player's `overrides` laid over them.
@@ -193,7 +218,7 @@ impl Features {
                 self.systems[at] = *on;
             }
         }
-        self
+        self.money_hud_kept()
     }
 
     /// Whether place type or game system `name` is on; `None` when it is neither.
@@ -372,6 +397,27 @@ mod tests {
         assert!(check("atms", "off").is_ok());
         assert!(check("phone", "off").is_ok());
         assert!(check("weapon_wheel", "often").is_err());
+    }
+
+    #[test]
+    fn without_the_server_s_money_the_money_hud_is_off_whatever_was_set() {
+        let on = Features::from_convars(&convars(&[("money_hud", "on")]));
+        assert_eq!(on.switch(MONEY_HUD), Some(true));
+        let off = on.with_money(false);
+        assert_eq!(off.switch(MONEY_HUD), Some(false));
+        let forced = Overrides::from([(MONEY_HUD, true)]);
+        assert_eq!(off.with(&forced).switch(MONEY_HUD), Some(false));
+        assert_eq!(on.with(&forced).switch(MONEY_HUD), Some(true));
+        // The order a game is sent says so, and differs from the one before, so it is sent.
+        let systems = |features: &Features| match features.order(1) {
+            Order::Features(order) => order.systems[MONEY_HUD],
+            other => panic!("{other:?}"),
+        };
+        assert!(!systems(&off));
+        assert!(systems(&on));
+        assert_ne!(on, off);
+        // Back on, what the owner set is back.
+        assert_eq!(on.with_money(true), on);
     }
 
     #[test]

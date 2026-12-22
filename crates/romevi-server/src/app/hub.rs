@@ -393,7 +393,8 @@ impl Hub {
             .unwrap_or_default();
         // Voice is set once, before the first game joins.
         features.voice = self.voice.get().is_some();
-        features
+        // Without the server's money (`set money_enabled off`) there is no money HUD.
+        features.with_money(self.money_settings().enabled)
     }
 }
 

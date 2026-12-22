@@ -16,6 +16,9 @@
 //! - **Hooks**: each change is kept for the resources, which hear it as `Player.OnMoneyChanged`
 //!   (`resources::host`). A change a player's game made by itself (a [`Proposal`]: an ATM, a fee,
 //!   loot) is first put to `Player.OnMoneyChanging`, which may refuse it.
+//! - **Off** (`set money_enabled off`): nothing is given, changed or heard, the balances stay in
+//!   the database as they are, and the game's money HUD is off (the hub lays it over
+//!   `world::features`).
 //! - **The console's `money`** (`app::money::command`) shows and changes a connected player's balances;
 //!   players allowed `command.money` may run it too.
 //!

@@ -563,6 +563,7 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
         ("money_start_cash", "500"),
         ("money_start_bank", "2147483647"),
         ("money_from_game", "off"),
+        ("money_enabled", "off"),
         ("interaction_limit", "4096"),
         ("interaction_resource_limit", "100"),
         ("phone_contacts", "off"),

@@ -25,7 +25,7 @@
 ---| 'too-far' # It is too far away.
 ---| 'too-large' # The picture is more than 512 pixels on a side or more than 160 KiB.
 ---| 'unarmed' # The server gave the player no weapon (player:GiveWeapon), so there is nothing to put it on.
----| 'unsupported' # The player's game cannot show this part of the game's own interface, or the server has no voice (`set voice_radius` was never set).
+---| 'unsupported' # The player's game cannot show this part of the game's own interface, the server has no voice (`set voice_radius` was never set), or it keeps no money (`set money_enabled off`).
 
 ---How `ped:PlayAnimation` plays a clip.
 ---@class AnimationOptions
@@ -6661,7 +6661,7 @@ function Player_methods:GetGameSystems() end
 
 ---The cash they carry, as the server keeps it.
 ---
----This server keeps it in its own database under their portal account, across visits and restarts; another server has its own. A player the server sees for the first time starts with `money_start_cash`. 0 for a player without a portal account, and once they left.
+---This server keeps it in its own database under their portal account, across visits and restarts; another server has its own. A player the server sees for the first time starts with `money_start_cash`. 0 for a player without a portal account, once they left, and while the server keeps no money (`set money_enabled off`).
 ---
 ---**Print how much cash a player carries when they spawn**
 ---```lua
@@ -6729,7 +6729,7 @@ function Player_methods:RemoveCash(amount) end
 
 ---Their bank balance, as the server keeps it.
 ---
----This server keeps it in its own database under their portal account, across visits and restarts; another server has its own. A player the server sees for the first time starts with `money_start_bank`. 0 for a player without a portal account, and once they left.
+---This server keeps it in its own database under their portal account, across visits and restarts; another server has its own. A player the server sees for the first time starts with `money_start_bank`. 0 for a player without a portal account, once they left, and while the server keeps no money (`set money_enabled off`).
 ---
 ---**Print a player's bank balance when they type a command**
 ---```lua
@@ -7303,7 +7303,7 @@ function Player.Count() end
 ---end, { params = { { name = 'account', type = 'string' } }, restricted = true })
 ---```
 ---@param account string As `player.Account` gives it (`account:3f2a-77`), with or without `account:`.
----@return MoneyBalances? # Nil when the server never saw this account.
+---@return MoneyBalances? # Nil when the server never saw this account, and while it keeps no money (`set money_enabled off`).
 function Player.GetMoney(account) end
 
 ---Sets the cash and bank this server keeps for a portal account, connected or not.
@@ -7422,6 +7422,7 @@ function Player.OnDataChanged(fn) end
 ---the change, never in the middle of the call that made it. `change.cause` says why: `script` (a
 ---resource), `console` (the console's `money`), and from players' games `transfer` (an ATM or the
 ---bank app), `gain` (money the game handed out), `spend` (money the game took) or `purchase`.
+---Never heard while the server keeps no money (`set money_enabled off`).
 ---
 ---**Print every change of a player's money**
 ---```lua
@@ -7438,6 +7439,8 @@ function Player.OnMoneyChanged(fn) end
 ---Asked only for what the game did on its own: a transfer at an ATM, money it handed out, money it
 ---took. A resource's own changes and the console's are not asked. A transfer asks once for each
 ---balance; refusing either refuses both. Refused, the server's balances stay as they were.
+---Never asked while the server keeps no money (`set money_enabled off`): the game's changes are
+---refused then.
 ---
 ---**Refuse money the game hands out above $10000 at once**
 ---```lua

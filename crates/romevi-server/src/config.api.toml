@@ -764,6 +764,13 @@ example = "off"
 see = ["ref:hook/Player.OnMoneyChanging"]
 
 [[setting]]
+name = "money_enabled"
+summary = "Whether your server keeps money: each player's cash and bank."
+description = "Off: no money is given, changed or heard. The money methods answer `false, 'unsupported'`, `player:GetCash()` and `player:GetBank()` give 0, `Player.GetMoney` nil, the money hooks are never heard, the console's `money` says money is off, and new players get no start amounts. The game's cash and bank leave every player's HUD (the game system `money_hud` is off whatever was set). The balances stay in the database as they are, and are back when it is turned on again. For a resource that keeps its own money; turn `banks` and `atms` off with it."
+example = "off"
+see = ["ref:method/Player:AddCash", "ref:setting/money_hud"]
+
+[[setting]]
 name = "interaction_limit"
 summary = "How many interactions (`Interaction`) the server has at once, every resource's together."
 example = "2048"
