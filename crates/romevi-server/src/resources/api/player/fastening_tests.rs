@@ -105,7 +105,7 @@ fn a_player_attached_reads_back_every_game_is_told_and_detach_lets_go_once() {
         seen(&mut host),
         [
             vec![json!("self"), json!(false), json!("invalid")],
-            vec![json!("attach"), json!(true), Value::Null],
+            vec![json!("attach"), json!(true)],
             vec![
                 json!("to"),
                 json!(two),
