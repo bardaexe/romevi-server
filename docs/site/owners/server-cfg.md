@@ -624,6 +624,10 @@ set radio_station_url "https://radio.example.com/live.ogg"
 set radio_station_name "Night Drive"
 ```
 
+The stream is a site on the web, so each player is asked once, for your server, whether it may be
+played, with the same prompt as for your pages' sites. Until a player allows it, the station is
+silent for them; their answer is kept on their PC, and they can take it back in the launcher.
+
 Each player's game fetches the stream itself, so it must be reachable from the internet and in
 a format the game's pages play: an Ogg or MP3 stream over HTTPS is the safe choice. A change on the console
 reaches every game within a few seconds. Only stream what you have the right to stream.

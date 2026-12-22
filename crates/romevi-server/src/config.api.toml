@@ -1107,7 +1107,7 @@ see = ["ref:method/Player:SetGameSystem", "ref:method/Bucket:SetGameSystem"]
 [[setting]]
 name = "radio_station_url"
 summary = "The server's own radio station: the `https://` address of a stream on the web. Cars a resource tunes to it play it instead of the game's radio, for everyone in them and around them. Unset, or not an `https://` address on a host name: no station on the air."
-description = "Each player's game fetches the stream itself, so it must be reachable from the internet, at most 512 characters. A change reaches every game within a few seconds."
+description = "Each player's game fetches the stream itself, so it must be reachable from the internet, at most 512 characters. A change reaches every game within a few seconds. Each player is asked once, for this server, whether the stream's site may be played; until they allow it, the station is silent for them."
 example = "https://radio.example.com/live.ogg"
 see = ["ref:setting/radio_station_name", "ref:method/Vehicle:SetRadioStation"]
 

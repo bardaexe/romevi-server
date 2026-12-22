@@ -217,7 +217,9 @@ The **server's own station** is a stream on the web that the owner names in serv
 [`radio_station_name`](ref:setting/radio_station_name)). A car tuned to `'server'` turns the
 game's radio off and plays the stream instead: loudest in the car, a little softer just outside
 it, and fading out 25 m away. Each player's game fetches the stream itself, so it must be an
-`https://` address on a host name. A driver can only leave the server's station with the game's own
+`https://` address on a host name. A player hears it only once they allowed its site for your
+server (the game asks them once, as for the sites your pages list); until then it is silent for
+them. A driver can only leave the server's station with the game's own
 controls (by tuning another station): only a resource puts a car on it.
 
 ```lua

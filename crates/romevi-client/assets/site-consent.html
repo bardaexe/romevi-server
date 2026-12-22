@@ -1,0 +1,117 @@
+<!doctype html>
+<!-- Copyright (c) 2026 ROME VI and the ROME VI contributors. -->
+<!-- SPDX-License-Identifier: LicenseRef-ROMEVI-1.0 -->
+
+<html>
+<head>
+<meta charset="utf-8">
+<title>ROME VI sites on the web</title>
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent;
+               font-family: "Segoe UI", system-ui, sans-serif; color: #f2f0f7; }
+  #veil { position: fixed; left: 0; top: 0; width: 100%; height: 100%; display: none;
+          align-items: center; justify-content: center; background: rgba(6, 5, 10, 0.55); }
+  #veil.open { display: flex; }
+  #card { position: relative; width: 480px; max-width: calc(100% - 48px); box-sizing: border-box;
+          padding: 24px; border-radius: 16px; background: rgba(24, 21, 32, 0.96);
+          border: 1px solid rgba(255, 255, 255, 0.10); box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5); }
+  h1 { margin: 0 32px 6px 0; font-size: 20px; font-weight: 600; }
+  p { margin: 0; font-size: 14px; line-height: 1.45; color: #c9c5d4; }
+  #asks b { color: #f2f0f7; font-weight: 600; }
+  #close { position: absolute; top: 16px; right: 16px; width: 32px; height: 32px; border: 0;
+           border-radius: 8px; background: transparent; color: #a19cae; font-size: 20px; cursor: pointer; }
+  #close:hover { background: rgba(255, 255, 255, 0.08); color: #f2f0f7; }
+  #sites { margin: 14px 0; padding: 0; list-style: none; max-height: 180px; overflow-y: auto; }
+  #sites li { padding: 7px 10px; margin: 0 0 4px; border-radius: 8px; background: rgba(255, 255, 255, 0.05);
+              font-family: Consolas, "Cascadia Mono", monospace; font-size: 13px; word-break: break-all; }
+  .small { margin-top: 10px; font-size: 12px; color: #8d879b; }
+  .buttons { display: flex; flex-direction: row-reverse; gap: 8px; margin-top: 20px; }
+  button.act { height: 36px; padding: 0 16px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.14);
+               background: rgba(255, 255, 255, 0.06); color: #f2f0f7; font-size: 14px; font-weight: 600; cursor: pointer; }
+  button.act:hover { background: rgba(255, 255, 255, 0.12); }
+  button.primary { background: #b9a2ff; border-color: #b9a2ff; color: #16131f; }
+  button.primary:hover { background: #c9b7ff; }
+</style>
+</head>
+<body>
+<div id="veil">
+  <div id="card" role="dialog" aria-modal="true" aria-labelledby="title">
+    <button id="close" aria-label="Close">&#215;</button>
+    <h1 id="title">Let this server reach these sites on the web?</h1>
+    <p id="asks"></p>
+    <ul id="sites"></ul>
+    <p>Those sites see your IP address and anything the pages send them. Until you allow a site,
+      the server's pages cannot reach it and its radio station does not play from it.</p>
+    <p class="small">Only your click here answers this: a server cannot answer it for you. You can
+      take it back in the launcher, in Settings, General, Privacy.</p>
+    <div class="buttons">
+      <button id="allow" class="act primary">Allow</button>
+      <button id="refuse" class="act">Don't allow</button>
+    </div>
+  </div>
+</div>
+<script>
+// The framework's own page (romevi-client site_consent.rs): a server's pages list sites on the
+// web, and the player decides whether they may reach them. The launcher keeps the answer.
+(function () {
+  var resource = window.GetParentResourceName ? GetParentResourceName() : '__romevi-sites';
+  var current = null;
+  var $ = function (id) { return document.getElementById(id); };
+
+  function call(name, body) {
+    return fetch('https://' + resource + '/' + name, { method: 'POST', body: JSON.stringify(body || {}) })
+      .then(function (response) { return response.json(); })
+      .catch(function () { return null; });
+  }
+
+  // "<server> has pages or a radio station that load from these sites:" with the name in bold,
+  // as text.
+  function show(prompt) {
+    if (!prompt || typeof prompt.id !== 'string' || !Array.isArray(prompt.sites)) return;
+    current = prompt;
+    var line = $('asks');
+    line.textContent = '';
+    var name = document.createElement('b');
+    name.textContent = String(prompt.server || '');
+    line.appendChild(name);
+    line.appendChild(document.createTextNode(' has pages or a radio station that load from these sites:'));
+    var list = $('sites');
+    list.textContent = '';
+    prompt.sites.forEach(function (site) {
+      var item = document.createElement('li');
+      item.textContent = String(site);
+      list.appendChild(item);
+    });
+    $('veil').classList.add('open');
+  }
+
+  function hide() {
+    current = null;
+    $('veil').classList.remove('open');
+  }
+
+  function answer(allow) {
+    if (!current) return;
+    var body = { id: current.id, allow: allow };
+    hide();
+    call('answer', body);
+  }
+
+  $('allow').addEventListener('click', function () { answer(true); });
+  $('refuse').addEventListener('click', function () { answer(false); });
+  $('close').addEventListener('click', function () { answer(null); });
+  document.addEventListener('keydown', function (event) {
+    if (current && event.key === 'Escape') answer(null);
+  });
+  window.addEventListener('message', function (event) {
+    var data = event.data;
+    if (!data || data.__nui) return;
+    if (data.type === 'show') show(data.prompt);
+    else if (data.type === 'hide') hide();
+  });
+  // The prompt shown before this page was ready, if any.
+  call('ready').then(function (reply) { if (reply && reply.prompt) show(reply.prompt); });
+})();
+</script>
+</body>
+</html>

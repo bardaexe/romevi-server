@@ -140,6 +140,15 @@ and scenery objects, photos of a player's game, and players held while they join
 it is new; the changes to what you have are armour, which now takes part of each hit, and a
 kick, which now shows the player its reason. Nothing renamed.
 
+### Sites on the web need the player's yes
+
+Your manifests do not change. A site a page lists in [`ui_sites`](ref:manifest/ui_sites) is
+reached only once the player allowed it for your server: their game asks them the first time,
+and a site they have not allowed fails as if it were down. Make your page work, or say what is
+missing, without its sites, or ship the files with the resource. See [Pages](pages.md).
+The server's radio station ([`radio_station_url`](ref:setting/radio_station_url)) is asked about
+the same way: a player hears it only once they allowed its site.
+
 ### Armour
 
 A player's armour is the server's, as their health is, and so is a shared ped's. Every hit,
