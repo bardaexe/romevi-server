@@ -3404,6 +3404,11 @@ src/hooks/sites.rs: const STRIDE: u64 = 0x08
 src/hooks/sites.rs: const WORDS: u64 = 0x28
 src/hooks/sites.rs: const ENTITY: u64 = 0x08
 src/hooks/sites.rs: const KIND: u64 = 0x30
+src/hooks/start_limit.rs: const STARTS_PER_WINDOW: u32 = 3
+src/hooks/start_limit.rs: const START_WINDOW: Duration = Duration::from_secs(1)
+src/hooks/start_limit.rs: const RESTART_LOOP_REFUSALS: u32 = 120
+src/hooks/start_limit.rs: const RESTART_LOOP_WINDOW: Duration = Duration::from_secs(10)
+src/hooks/start_limit.rs: const MAX_TRACKED_PROGRAMS: usize = 64
 src/hooks/starts.rs: 0x3DDF4AB
 src/hooks/starts.rs: 0x3DDF4F0
 src/hooks/starts.rs: 0xE8

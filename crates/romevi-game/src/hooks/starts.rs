@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! Script starts by name: once free roam has begun, the game may start no script but the story's
-//! own and the pause menu's Photo Mode (`story::start_allowed`).
+//! own, the pause menu's Photo Mode and a street event this game may host
+//! (`story::start_allowed`, `crate::script::events`).
 //!
 //! Every start of a script by its name hash goes through one call: `START_NEW_SCRIPT_WITH_NAME_HASH`
 //! (`+0x3DDF420`) calls the worker [`WORKER`] at [`SITE`] (`E8 40 00 00 00`) with the name hash in
@@ -15,15 +16,23 @@
 //! value the game's scripts already treat as "no thread". Starts by delegate (`+0x3DDF3E8`) start
 //! a thread of the caller's own program and are left alone.
 //!
+//! A program let through may start at most three times a second (`start_limit.rs`): a script
+//! that restarts another in a loop fills its own call stack and ends the game. Every refusal is
+//! counted per program, and one asked for over and over is told once as a restart loop.
+//!
 //! Installed whether or not the game hooks are on, during attach. If the runtime refuses (the
 //! bytes at the site differ: another build), free roam still keeps the story out by asking each
 //! new script to leave (`story::tick`), only later.
 
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard};
+use std::time::Instant;
 
 use crate::image::Image;
+use crate::script::events;
 use crate::story;
+
+use super::start_limit::{Refusals, StartLimit, Told};
 
 /// The call to the worker inside `START_NEW_SCRIPT_WITH_NAME_HASH`, and the worker.
 pub const SITE: u64 = 0x3DD_F4AB;
@@ -37,20 +46,55 @@ type Start = unsafe extern "C" fn(u64, u64, u64, u64) -> u64;
 
 static WORKER_AT: AtomicU64 = AtomicU64::new(0);
 static REFUSED: AtomicU64 = AtomicU64::new(0);
+/// The runtime replaced the call.
+static INSTALLED: AtomicBool = AtomicBool::new(false);
 
 /// The hashes refused so far (each once), and how many of them [`refused`] has handed out.
-struct Refusals {
+struct Refused {
     hashes: Vec<u32>,
     reported: usize,
 }
 
-static REFUSALS: Mutex<Refusals> = Mutex::new(Refusals {
+static REFUSALS: Mutex<Refused> = Mutex::new(Refused {
     hashes: Vec::new(),
     reported: 0,
 });
 
-fn refusals() -> MutexGuard<'static, Refusals> {
+fn refusals() -> MutexGuard<'static, Refused> {
     REFUSALS.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// How often each program may start, and each program's refusals: fixed tables, so the hook
+/// allocates nothing.
+struct Limits {
+    starts: StartLimit,
+    refusals: Refusals,
+}
+
+static LIMITS: Mutex<Limits> = Mutex::new(Limits {
+    starts: StartLimit::new(),
+    refusals: Refusals::new(),
+});
+
+fn limits() -> MutexGuard<'static, Limits> {
+    LIMITS.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Whether `name`, which the policy allows, may start now.
+fn within_limit(name: u32) -> bool {
+    limits().starts.allow(name, Instant::now())
+}
+
+/// A refused start of `name`, counted for the restart loops.
+fn note_refusal(name: u32) {
+    limits().refusals.note(name, Instant::now());
+}
+
+/// What the limits have to tell since the last call, for the log.
+pub fn told() -> Vec<Told> {
+    let mut limits = limits();
+    let Limits { starts, refusals } = &mut *limits;
+    starts.told().chain(refusals.told()).collect()
 }
 
 /// Note a refused start: counted, and its hash kept once.
@@ -77,17 +121,17 @@ pub fn refused_count() -> u64 {
 
 /// What the call at [`SITE`] reaches instead of the worker.
 extern "C" fn start_by_name(hash: u64, args: u64, entry: u64, r9: u64) -> u64 {
-    // The name hash is `ecx`: the upper half of the register is not part of it.
-    let name = hash as u32;
+    // The name hash is `ecx` and the entry key `r8d`: the upper halves are not part of them.
+    let (name, place) = (hash as u32, entry as u32);
     let begun = story::begun();
-    let allowed = story::start_allowed(name, begun);
-    // Only with the development probe on (`crate::probe`): every start in free roam, for the log.
+    let allowed = story::start_allowed(name, place, begun);
+    // Every start in free roam, for the development probe's log (`crate::probe`; off for players).
     let tell = |thread: u32| {
         if begun {
             let _ = std::panic::catch_unwind(|| {
                 crate::probe::started(crate::probe::Start {
                     hash: name,
-                    entry: entry as u32,
+                    entry: place,
                     argument: args,
                     allowed,
                     thread,
@@ -97,7 +141,15 @@ extern "C" fn start_by_name(hash: u64, args: u64, entry: u64, r9: u64) -> u64 {
     };
     if !allowed {
         tell(0);
-        let _ = std::panic::catch_unwind(|| note(name));
+        let _ = std::panic::catch_unwind(|| {
+            note(name);
+            note_refusal(name);
+        });
+        return 0;
+    }
+    if !std::panic::catch_unwind(|| within_limit(name)).unwrap_or(true) {
+        tell(0);
+        let _ = std::panic::catch_unwind(|| note_refusal(name));
         return 0;
     }
     let worker = WORKER_AT.load(Ordering::Acquire);
@@ -107,8 +159,16 @@ extern "C" fn start_by_name(hash: u64, args: u64, entry: u64, r9: u64) -> u64 {
         let worker: Start = std::mem::transmute(worker as usize);
         worker(hash, args, entry, r9)
     };
+    if begun {
+        let _ = std::panic::catch_unwind(|| events::started(name, place, thread as u32));
+    }
     tell(thread as u32);
     thread
+}
+
+/// Whether the call was replaced: script starts are watched in this game.
+pub fn installed() -> bool {
+    INSTALLED.load(Ordering::Acquire)
 }
 
 /// Replace the call. Only while the runtime is attaching the framework; once. Returns the
@@ -122,13 +182,15 @@ pub fn install(image: &Image) -> i32 {
     let host = image.host();
     // SAFETY: the runtime checks the call at the site goes to the worker; the replacement takes
     // the worker's arguments and gives its result, or 0 (no thread) for a refused start.
-    unsafe {
+    let code = unsafe {
         (host.replace)(
             image.at(SITE),
             image.at(WORKER),
             start_by_name as *const () as u64,
         )
-    }
+    };
+    INSTALLED.store(code == 0, Ordering::Release);
+    code
 }
 
 #[cfg(test)]
