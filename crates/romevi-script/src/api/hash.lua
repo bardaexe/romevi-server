@@ -14,3 +14,4 @@ end
 
 Hash:Function('Of', function(value) return P.hashOf(name('Hash.Of', value)) end)
 Hash:Function('Model', function(value) return P.modelKey(name('Hash.Model', value)) end)
+Hash:Function('Texture', function(value) return P.textureKey(name('Hash.Texture', value)) end)

@@ -17,6 +17,8 @@ pub mod marks;
 mod names;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod texture_tests;
 
 pub use crate::radio::Station;
 pub use bodies::{
@@ -24,9 +26,10 @@ pub use bodies::{
     Cause, Claim, Condition, Damage, Explosion, Fire, FlightRecord, GiveWeapon, InteriorSet,
     LookPreview, Looks, MAX_ATTRIBUTE_RANK, MapPart, Money, PassThrough, PedLooks, PhoneModels,
     Pickup, Projectile, Proposal, Refused, Relationships, SceneryHide, Seat, SeatOrder, Sits,
-    Spawn, SpawnHeld, SpawnTaken, Spawned, Spectate, StreetAnswer, Streets, Teleport, VehicleLooks,
+    Spawn, SpawnHeld, SpawnTaken, Spawned, Spectate, StreetAnswer, Streets, Teleport, TextureReplacement, TextureReplacements, VehicleLooks,
     WeaponAttachments,
 };
+pub use bodies::{MAX_TEXTURE_NAME, MAX_TEXTURE_REPLACEMENTS};
 pub use marks::{BlipDrop, BlipMove, BlipPut, MarkerDrop, MarkerPut, MarksClear};
 pub use names::*;
 
@@ -156,4 +159,7 @@ pub enum Order {
     /// Whether this player is invincible and frozen, as resources set it (protocol 28): when it
     /// changes, and when the push stream opens while either is on.
     Condition(Condition),
+    /// Which of the game's textures show a streamed one instead (protocol 29): the whole map,
+    /// when the push stream opens and when it changes.
+    TextureReplacements(TextureReplacements),
 }

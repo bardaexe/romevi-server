@@ -313,8 +313,8 @@ pub(in crate::resources) fn orders(players: &Players) -> Vec<(u64, Order)> {
     std::mem::take(&mut book(players).orders)
 }
 
-/// Add the primitives of `Player`, `Arrival`, `Server`, `Assets`, `Streets` and `Voice` to every
-/// server resource of `runtime`.
+/// Add the primitives of `Player`, `Arrival`, `Server`, `Assets`, `Textures`, `Streets` and
+/// `Voice` to every server resource of `runtime`.
 pub(in crate::resources) fn install(
     runtime: &mut Runtime,
     players: Players,
@@ -325,6 +325,7 @@ pub(in crate::resources) fn install(
         super::server::primitives(lua, world.as_ref())?;
         super::voice::primitives(lua, world.as_ref())?;
         super::assets::primitives(lua, world.as_ref())?;
+        super::textures::primitives(name, lua, world.as_ref())?;
         super::streets::primitives(name, lua, world.as_ref())?;
         super::arrival::primitives(name, lua, world.as_ref())
     });

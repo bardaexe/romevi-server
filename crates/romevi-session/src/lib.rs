@@ -238,6 +238,9 @@ pub mod state;
 /// (emergency vehicle, as in 27; engine locked, dirt known, plate known), then the dirt (0 to [`entity::DIRT_STEPS`]) and the
 /// plate ([`plate::Plate`]: its length, 1 to 8, and its bytes) when known; a street proposal's
 /// appearance carries the car's plate (`plate`).
+/// Protocol 29: the asset index lists streamed textures (`.dds`, kind `texture`), and the order
+/// `textureReplacements` ([`order::TextureReplacements`]) gives a game the whole map of the
+/// game's textures that show a streamed one instead.
 /// Only a game and a server that are both 29 talk.
 pub const VERSION: &str = "29";
 pub mod datagram;

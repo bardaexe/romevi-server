@@ -92,6 +92,9 @@ impl Hub {
         if let Some(groups) = self.world(|world| world.relations.order()) {
             write_orders(wire, [groups])?;
         }
+        if let Some(textures) = self.world(|world| world.textures.for_join()) {
+            write_orders(wire, [textures])?;
+        }
         // One write each: every order fits a packet, all of them may not.
         for looks in self.world(|world| world.vehicle_looks.everyone()) {
             write_orders(wire, [looks])?;

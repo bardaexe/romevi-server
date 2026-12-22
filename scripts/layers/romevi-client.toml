@@ -71,7 +71,9 @@ pages = ["platform", "game", "ingame", "prompts", "natives", "gameui", "assets"]
 # Proximity voice: the engine's life, its talk key and its scene. Pages and voice do not use each
 # other: the frame and the input export carry values between them.
 voice = ["platform"]
-net = ["platform", "world!", "combat!", "pages!", "gameui!", "voice!"]
+# The session's inbox hands each order to the module it is for: the world's to `world::orders`,
+# the texture map to `assets::orders`.
+net = ["platform", "world!", "combat!", "pages!", "gameui!", "voice!", "assets!"]
 frame = ["platform", "assets", "game", "natives", "world", "combat", "ingame", "gameui", "prompts", "pages", "net", "voice"]
 attach = ["platform", "assets", "game", "natives", "world", "combat", "ingame", "gameui", "prompts", "pages", "net", "frame", "voice"]
 

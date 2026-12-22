@@ -102,6 +102,12 @@ pub(crate) fn orders() -> Vec<Order> {
             hidden: true,
         }),
         Order::Photo(romevi_session::photo::Ask { id: 7, width: 640 }),
+        Order::TextureReplacements(order::TextureReplacements {
+            entries: vec![order::TextureReplacement {
+                original: 0xC78E_6FB4_22B9_9E99,
+                texture: "ad_summer".into(),
+            }],
+        }),
         Order::Teleport(order::Teleport {
             position: [4.0, 5.5, 6.0],
         }),

@@ -684,11 +684,27 @@ fn samples() -> Vec<(Order, Event)> {
             Order::Condition(Condition { flags: 3 }),
             old(CONDITION, vec![json!({"flags": 3u8})]),
         ),
+        // New in protocol 29: no event carried it before; the sample's event is its fields. The
+        // key above 2^53 keeps all 64 bits.
+        (
+            Order::TextureReplacements(TextureReplacements {
+                entries: vec![TextureReplacement {
+                    original: 0xC78E_6FB4_22B9_9E99,
+                    texture: "ad_summer".into(),
+                }],
+            }),
+            old(
+                TEXTURE_REPLACEMENTS,
+                vec![
+                    json!({"entries": [{"original": 0xC78E_6FB4_22B9_9E99u64, "texture": "ad_summer"}]}),
+                ],
+            ),
+        ),
     ]
 }
 
 /// How many variants [`Order`] has.
-const VARIANTS: usize = 51;
+const VARIANTS: usize = 52;
 
 /// Every variant once: a new one does not compile until it has a sample above.
 fn covered(order: &Order) -> usize {
@@ -744,6 +760,7 @@ fn covered(order: &Order) -> usize {
         Order::Photo(_) => 48,
         Order::PedLooks(_) => 49,
         Order::Condition(_) => 50,
+        Order::TextureReplacements(_) => 51,
     }
 }
 

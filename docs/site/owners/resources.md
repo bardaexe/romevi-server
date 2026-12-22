@@ -195,7 +195,7 @@ page: HTML, CSS, JavaScript, images, fonts) and its **streamed assets** (the fil
 | Setting | Default | What it does |
 | --- | --- | --- |
 | [`assets`](ref:setting/assets) | `on` | Whether resources may stream assets at all. |
-| [`assets_replace`](ref:setting/assets_replace) | `on` | Whether a resource may replace the game's own assets. |
+| [`assets_replace`](ref:setting/assets_replace) | `on` | Whether a resource may replace the game's own assets, its textures among them (`replace`, `Textures.Replace`). |
 | [`assets_max_file_mb`](ref:setting/assets_max_file_mb) | `256` | The largest file, in MiB (at most 2048). |
 | [`assets_max_resource_mb`](ref:setting/assets_max_resource_mb) | `2048` | The most one resource streams, in MiB. |
 | [`assets_max_total_mb`](ref:setting/assets_max_total_mb) | `8192` | The most every running resource streams together, in MiB. |

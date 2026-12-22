@@ -4,7 +4,7 @@ What the game executable does when something is hurt, explodes, is launched or b
 framework hooks it, and what is proven so far. Two more hooks live beside them: free roam's
 refusal of later script starts (`hooks/starts.rs`, section 6) and the join's held loading screen
 (`hooks/loading.rs`, section 8), and the answers to the game's questions about unlocks
-(`unlocks/`, section 9). Code:
+(`unlocks/`, section 10). Code:
 `crates/romevi-game/src/hooks/` (addresses in `sites.rs`, decoding in `decode.rs`, the policy in
 `policy.rs`) and `crates/romevi-client/src/combat/hits.rs` (the fight's use of them).
 

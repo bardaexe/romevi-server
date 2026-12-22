@@ -192,7 +192,7 @@ src/
 | `ingame` | `platform`, `game`, `world::registry`, `voice` (its in-game calls) (exception: the mailbox answers pages through `pages::host`) |
 | `gameui`, `prompts` | `platform`, `game`, `world::registry` (exception: `gameui/mod.rs`, GPL, asks `prompts::native_ui`) |
 | `pages` | `platform`, `ingame`, `prompts` (exception: `files.rs` routes the server's pushes to the `natives` queue and to `gameui`) |
-| `net` | `platform`, and the `mod.rs` of `world`, `combat`, `pages`, `gameui`, `voice` |
+| `net` | `platform`, and the `mod.rs` of `world`, `combat`, `pages`, `gameui`, `voice`, `assets` |
 | `frame` | everything above |
 | `attach` | everything |
 

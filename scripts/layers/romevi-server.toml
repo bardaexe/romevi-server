@@ -42,6 +42,8 @@ world = ["log", "config", "world"]
 "world/phone" = ["log", "config"]
 # Where players sit: the checks of their games' reports, and what every game is told.
 "world/sits" = ["log", "config"]
+# Which of the game's textures show a streamed one instead: one map for the world.
+"world/textures" = ["log", "config", "world/decisions"]
 "world/sync" = ["log", "config", "world"]
 identity = ["log", "config", "store"]
 portal = ["log", "config", "identity"]
