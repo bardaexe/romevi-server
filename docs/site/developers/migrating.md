@@ -1,23 +1,33 @@
 ---
-title: Moving to protocol 36
-description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35 and 36, and what stays the same.
+title: Moving to protocol 39
+description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36 and 39, and what stays the same.
 audience: developers
 order: 26
 section: Moving over
 ---
 
-# Moving to protocol 36
+# Moving to protocol 39
 
-This build of ROME VI speaks protocol 36. **Your manifests do not change, and your Lua changes
+This build of ROME VI speaks protocol 39. **Your manifests do not change, and your Lua changes
 only if it uses safe zones, a player's look, a vehicle's look or the `name_plates` or
 `character_wheel` game systems** (see [Safe zones are gone](#safe-zones-are-gone),
 [Looks are now skins](#looks-are-now-skins),
 [A vehicle's look is now its parts](#a-vehicles-look-is-now-its-parts) and
 [Names over heads are gone](#names-over-heads-are-gone)).
 
+## What protocol 39 changes
+
+`RemoveWeapon` takes the weapon out of the player's game. Players need a game build of protocol 39.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`player:RemoveWeapon`](ref:method/Player:RemoveWeapon) | The weapon leaves the player's hands and their weapon wheel (before, the server only forgot it) | Nothing; drop a workaround that disabled or replaced the weapon |
+| [`player:RemoveWeapon(weapon)`](ref:method/Player:RemoveWeapon) | New: name a weapon to take that one, whoever gave it | Use it for a weapon a player picked up, or the old one after a second `GiveWeapon` |
+| [`ped:RemoveWeapon`](ref:method/Ped:RemoveWeapon) | The same for a shared person | Nothing |
+
 ## What protocol 36 changes
 
-Every game speaks protocol 36 now: players need a game build of protocol 36.
+Attaching a player. Players needed a game build of protocol 36.
 
 ### Attaching a player
 

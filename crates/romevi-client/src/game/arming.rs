@@ -4,9 +4,12 @@
 //! A ped of the framework's given a weapon and holding it: the copies of shared peds and the
 //! stand-ins of other players.
 
+use std::time::Instant;
+
 use romevi_game::spawn::{Creation, Progress};
 use serde_json::{Value, json};
 
+use crate::game::disarm::{Step, Taking};
 use crate::game::native;
 use crate::game::{Game, entity as handle};
 
@@ -22,6 +25,8 @@ pub(crate) enum Armed {
     },
     /// Given, or refused (then it is not asked again for that ped).
     Done { weapon: u32, ped: u128 },
+    /// The weapon it was given is being taken again.
+    Taking(Taking),
 }
 
 /// Weapon gives started in one frame.
@@ -46,8 +51,8 @@ pub(crate) fn select(game: &Game, ped: &Value, weapon: u32) {
 /// Once a frame: give the copy `guid` the server's `weapon` (a `WEAPONSPEC_` key) and select
 /// it. This build gives a weapon only by a script task, `VI_GIVE_ITEM_TO_PED_ASYNC`
 /// (`romevi_game::spawn`); a weapon the game refuses is selected all the same, in case the ped
-/// has it, and not asked for again. A weapon taken away (0) stays with the ped: this build has
-/// no native that removes one weapon by its key.
+/// has it, and not asked for again. A weapon taken away (0) is taken out of the ped's inventory
+/// too ([`Taking`]).
 pub(crate) fn arm(game: &Game, guid: u128, weapon: u32, armed: &mut Armed, gives: &mut usize) {
     match armed {
         Armed::Giving {
@@ -70,6 +75,14 @@ pub(crate) fn arm(game: &Game, guid: u128, weapon: u32, armed: &mut Armed, gives
             weapon: done,
             ped: to,
         } if *done == weapon && *to == guid => {}
+        Armed::Done { weapon: given, ped } if weapon == 0 && *ped == guid => {
+            *armed = Armed::Taking(Taking::new(*given, guid));
+        }
+        Armed::Taking(taking) if weapon == 0 && taking.ped == guid => {
+            if taking.run(game, Instant::now()) != Step::Going {
+                *armed = Armed::Unarmed;
+            }
+        }
         _ if weapon == 0 => *armed = Armed::Unarmed,
         _ => {
             // A give still running for another weapon or ped is left to the game (it stays

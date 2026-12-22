@@ -223,14 +223,16 @@ rest comes off the health (see [Fights and damage](fights.md#armour)).
 | [`player:GetArmour()`](ref:method/Player:GetArmour) | Their armour as the server keeps it: 0 until a resource sets it, lowered by every hit that reaches it. |
 | [`player:GiveWeapon(weapon, options?)`](ref:method/Player:GiveWeapon) | Puts this weapon in their hands, by its `WEAPONSPEC_` name or its 32-bit hash, or a weapon of your own ([`Weapon.Define`](ref:function/Weapon.Define), see [Fights](fights.md#your-own-weapons)). `options.attachments` is a list of attachments to put on it (see below). Another call replaces both. `true`, or `false` and [`'dead'`](ref:reason/dead) or [`'gone'`](ref:reason/gone). |
 | [`player:GetWeapon()`](ref:method/Player:GetWeapon) | The 32-bit hash of the weapon the server gave (the `Weapon` when it is one of your own), or nil. |
-| [`player:RemoveWeapon()`](ref:method/Player:RemoveWeapon) | Makes the server forget the weapon it gave, and its attachments. |
+| [`player:RemoveWeapon(weapon?)`](ref:method/Player:RemoveWeapon) | Takes the weapon the server gave, or the one named, out of their hands and their inventory. |
 | [`player:SetWeaponAttachments(attachments)`](ref:method/Player:SetWeaponAttachments) | Replaces the attachments on the weapon the server gave; `{}` takes them all off. `true`, or `false` and [`'unarmed'`](ref:reason/unarmed) when the server gave no weapon, or [`'gone'`](ref:reason/gone). |
 | [`player:GetWeaponAttachments()`](ref:method/Player:GetWeaponAttachments) | The 32-bit hashes of the attachments on it, in the order given; `{}` when none. |
 
 - **A death takes the armour**: it is 0 afterwards until a resource sets it again.
 - The weapon stays through deaths and spawns, until `player:RemoveWeapon()` or the player leaves.
-- `player:RemoveWeapon()` only makes the server forget the weapon: it is no longer given at a
-  spawn. In this version of the game a weapon already given stays in the player's inventory.
+- `player:RemoveWeapon()` takes the weapon out of the player's hands and their inventory, the weapon
+  wheel included, within a moment, and it is no longer given at a spawn. Name a weapon to take that
+  one instead: one the player picked up, or one given before (`GiveWeapon` with another weapon
+  leaves the old one in the wheel). The ammunition is not touched. Not checked in the game yet.
 
 ```lua
 Player.OnJoining(function(player)

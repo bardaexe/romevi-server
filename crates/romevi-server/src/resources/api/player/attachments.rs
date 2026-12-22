@@ -52,6 +52,11 @@ impl Book {
         Ok(())
     }
 
+    /// The weapon the server gave player `player`.
+    fn weapon(&self, player: u64) -> Option<u32> {
+        self.kits.get(&player)?.weapon
+    }
+
     /// The attachments on player `player`'s kept weapon are `attachments` now. `Err(None)` when
     /// the server gave them no weapon; `Err(Some(problem))` when it is no list of attachments.
     pub(super) fn set_attachments(
@@ -114,7 +119,13 @@ fn hashes(values: Vec<i64>) -> Vec<u32> {
     values.into_iter().map(|value| value as u32).collect()
 }
 
-/// `setPlayerWeapon(id, weapon?, attachments?)`, `setPlayerAttachments(id, attachments)` and
+/// The order that takes `weapon` out of a player's inventory.
+fn take(weapon: u32) -> Order {
+    Order::TakeWeapon(romevi_session::order::TakeWeapon { weapon })
+}
+
+/// `setPlayerWeapon(id, weapon?, attachments?)`, `takeOtherWeapon(id, weapon)` (true when it was
+/// not the one the server gave, which stays), `setPlayerAttachments(id, attachments)` and
 /// `playerAttachments(id)`. The setters answer nil, or why not: `unarmed`, or the problem with
 /// the list (which the Lua side raises).
 pub(super) fn primitives(
@@ -130,20 +141,34 @@ pub(super) fn primitives(
                 let (player, weapon) = (player_id(player), weapon.map(|key| key as u32));
                 let attachments = hashes(attachments.unwrap_or_default());
                 let mut book = book(&book_of);
+                let had = book.weapon(player);
                 if let Err(problem) = book.set_weapon(player, weapon, attachments) {
                     return Ok(Some(problem.to_string()));
                 }
-                // Taken: the server no longer gives it. This build of the game has no way to
-                // take one weapon from a ped, so the game keeps what it was given.
-                if let Some(weapon) = weapon {
-                    book.order(
-                        player,
-                        Order::GiveWeapon(romevi_session::order::GiveWeapon { weapon }),
-                    );
+                // Given, or taken: then the server no longer gives it, and the player's game
+                // takes it out of their inventory.
+                let told = weapon
+                    .map(|weapon| Order::GiveWeapon(romevi_session::order::GiveWeapon { weapon }))
+                    .or(had.map(take));
+                if let Some(told) = told {
+                    book.order(player, told);
                 }
                 Ok(None)
             },
         )?,
+    )?;
+    let book_of = Arc::clone(players);
+    primitives.set(
+        "takeOtherWeapon",
+        lua.create_function(move |_, (player, weapon): (i64, i64)| {
+            let (player, weapon) = (player_id(player), weapon as u32);
+            let mut book = book(&book_of);
+            let other = book.weapon(player) != Some(weapon);
+            if other {
+                book.order(player, take(weapon));
+            }
+            Ok(other)
+        })?,
     )?;
     let book_of = Arc::clone(players);
     primitives.set(

@@ -7,6 +7,7 @@
 pub(crate) mod arming;
 pub(crate) mod calls;
 pub(crate) mod census;
+pub(crate) mod disarm;
 pub(crate) mod dress;
 pub(crate) mod every_style;
 pub(crate) mod local;

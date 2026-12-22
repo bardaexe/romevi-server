@@ -272,9 +272,11 @@ An animation shows under `GET_SCRIPT_TASK_STATUS(ped, 0x97)`, or `0x98` when sec
 Done since: objects (`Creation::object`), giving a weapon (`Creation::give`) and animations
 (`ScriptedAnim`, above).
 
-1. **Removing a weapon.** `RemoveWeaponFromPed` leaves the weapon with the copies: removing one
-   needs its inventory GUID (`_REMOVE_WEAPON_FROM_PED_BY_GUID`), or
-   `_REMOVE_PED_WEAPONS_OF_TYPE`, whose type values are not mapped.
+1. **Removing a weapon.** Done: `romevi_game::entities::weapons::take`. No native finds a weapon's
+   inventory GUID by its key, so the game's own lookup is called: `+0x1AEEA70(ped object, key)`
+   gives the item (`HAS_PED_GOT_WEAPON` and `SET_CURRENT_PED_WEAPON` use it), whose id is at
+   `+0x20`, and `+0x114A4C0` takes it out, as `_REMOVE_WEAPON_FROM_PED_BY_GUID`'s worker
+   (`+0x4AA4F90`) does. `_REMOVE_PED_WEAPONS_OF_TYPE`'s type values are not mapped. Not run yet.
 2. **`CreateDoor` on the server.** Done (phase 5 branch): the server takes FiveM's
    `AddDoorToSystem(doorHash, model, x, y, z)`, keeping the resource's own hash apart from the
    model; views carry the hash in the object's detail beside the model and place the client

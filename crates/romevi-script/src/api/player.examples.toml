@@ -375,6 +375,15 @@ Command.Register('disarm', function(player)
 end)
 '''
 
+[["ref:method/Player:RemoveWeapon"]]
+title = "Take a rifle a player picked up"
+lua = '''
+Command.Register('takerifle', function(player)
+    if not player then return end
+    player:RemoveWeapon('WEAPONSPEC_AUTORIFLE_ASSAULT_DEFAULT')
+end)
+'''
+
 [["ref:method/Player:GetWeapon"]]
 title = "Print the hash of the weapon the server gave"
 lua = '''

@@ -57,6 +57,7 @@ pub(crate) fn reveals(order: &Order) -> Reveal {
         | Order::SpawnTaken(_)
         | Order::SpawnHeld(_)
         | Order::GiveWeapon(_)
+        | Order::TakeWeapon(_)
         | Order::Armour(_)
         | Order::Relationships(_)
         | Order::FlightRecord(_)

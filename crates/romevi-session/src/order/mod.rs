@@ -32,8 +32,8 @@ pub use bodies::{
     GiveWeapon, InteriorSet, LookPreview, Looks, MAX_ATTRIBUTE_RANK, MapObjects, MapPart, Money,
     PassThrough, PedLooks, PhoneModels, Pickup, Projectile, Proposal, Refused, Relationships,
     SceneryHide, Seat, SeatOrder, Sits, Spawn, SpawnHeld, SpawnTaken, Spawned, Spectate,
-    StreetAnswer, Streets, Teleport, TextureReplacement, TextureReplacements, VehicleLooks,
-    WeaponAttachments,
+    StreetAnswer, Streets, TakeWeapon, Teleport, TextureReplacement, TextureReplacements,
+    VehicleLooks, WeaponAttachments,
 };
 pub use bodies::{MAX_TEXTURE_NAME, MAX_TEXTURE_REPLACEMENTS};
 pub use marks::{BlipDrop, BlipMove, BlipPut, MarkerDrop, MarkerPut, MarksClear};
@@ -61,6 +61,8 @@ pub enum Order {
     Teleport(Teleport),
     /// Give the player a weapon and put it in hand.
     GiveWeapon(GiveWeapon),
+    /// Take a weapon out of the player's inventory (protocol 39).
+    TakeWeapon(TakeWeapon),
     /// Set the player's armour.
     Armour(Armour),
     /// A player's or a shared ped's health is now this, and whether it died.

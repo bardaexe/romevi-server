@@ -99,6 +99,37 @@ fn a_spawn_tells_everyone_again_and_a_leaving_player_takes_theirs_off() {
 }
 
 #[test]
+fn a_weapon_taken_leaves_the_game_s_inventory_and_another_leaves_the_kit_alone() {
+    let players = Arc::new(Mutex::new(Book::default()));
+    let lua = romevi_script::mlua::Lua::new();
+    let table = lua.create_table().unwrap();
+    super::attachments::primitives(&lua, &table, &players).unwrap();
+    lua.globals().set("P", table).unwrap();
+    let told = |script: &str| {
+        lua.load(script).exec().unwrap();
+        let mut book = players.lock().unwrap();
+        std::mem::take(&mut book.orders)
+            .into_iter()
+            .filter_map(|(game, order)| match order {
+                Order::TakeWeapon(take) => Some((game, take.weapon)),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    // Nothing given: nothing to take.
+    assert_eq!(told("P.setPlayerWeapon(1, nil, {})"), []);
+    told(&format!("P.setPlayerWeapon(1, {RIFLE}, {{}})"));
+    // Another weapon goes, the server's stays.
+    let other = format!("assert(P.takeOtherWeapon(1, {PISTOL}))");
+    assert_eq!(told(&other), [(1, PISTOL)]);
+    assert_eq!(players.lock().unwrap().kits[&1].weapon, Some(RIFLE));
+    let own = format!("assert(not P.takeOtherWeapon(1, {RIFLE}))");
+    assert_eq!(told(&own), []);
+    assert_eq!(told("P.setPlayerWeapon(1, nil, {})"), [(1, RIFLE)]);
+    assert_eq!(players.lock().unwrap().kits[&1].weapon, None);
+}
+
+#[test]
 fn a_game_that_comes_to_show_a_player_is_told_their_list_as_it_is() {
     let players = Arc::new(Mutex::new(Book::default()));
     players

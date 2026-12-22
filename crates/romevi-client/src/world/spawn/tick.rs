@@ -8,10 +8,11 @@ use romevi_game::image::Image;
 use romevi_game::spawn::{Creation, Progress};
 use serde_json::{Value, json};
 
+use crate::game::disarm::{Step, Taking};
 use crate::game::{Game, NamedNative, native};
 
 use super::arrival::{self, Arrival, How};
-use super::orders::{DONE, GIVING, KEPT, ORDERS, Order, WAIT_LOG_EVERY, WAIT_LOGGED};
+use super::orders::{DONE, GIVING, KEPT, ORDERS, Order, TAKING, WAIT_LOG_EVERY, WAIT_LOGGED};
 
 /// Put `entity` at `position`.
 pub(super) fn place(entity: &Value, position: &[f64; 3]) -> (&'static NamedNative, Vec<Value>) {
@@ -51,6 +52,8 @@ pub(super) fn steps(order: &Order, ped: &Value) -> Vec<(&'static NamedNative, Ve
         }
         // Given by the game's give task ([`give`]); this puts it in hand after.
         Order::Weapon { weapon } => vec![select(ped, *weapon)],
+        // Taken over some frames ([`taking`]).
+        Order::TakeWeapon { .. } => Vec::new(),
     }
 }
 
@@ -133,6 +136,31 @@ pub(super) unsafe fn giving(image: &Image) {
     *giving = None;
 }
 
+/// Start taking `weapon` from `ped` (this game's player).
+pub(super) fn take(ped: &Value, weapon: u32) -> Result<(), String> {
+    let ped = guid(ped).ok_or_else(|| "the player's ped is not a handle".to_owned())?;
+    if let Ok(mut taking) = TAKING.lock() {
+        taking.retain(|taken| taken.weapon != weapon);
+        taking.push(Taking::new(weapon, ped));
+    }
+    Ok(())
+}
+
+/// Follow the weapons being taken, until the player has none of them. One the game is still
+/// giving is taken once it is there.
+fn taking(game: &Game) {
+    let coming = GIVING
+        .lock()
+        .ok()
+        .and_then(|giving| giving.as_ref().map(|(_, weapon, _)| *weapon));
+    if let Ok(mut taking) = TAKING.lock() {
+        let now = std::time::Instant::now();
+        taking.retain_mut(|taken| {
+            coming == Some(taken.weapon) || taken.run(game, now) == Step::Going
+        });
+    }
+}
+
 /// Say why an order waits, every few seconds at most.
 pub(super) fn waits(why: &str) {
     if let Ok(mut logged) = WAIT_LOGGED.lock()
@@ -170,6 +198,7 @@ pub unsafe fn tick(image: &Image, in_world: bool) {
     if in_world {
         // SAFETY: the caller's promise, passed on.
         unsafe { giving(image) };
+        taking(&game);
     }
     let batch: Vec<Order> = match ORDERS.lock() {
         Ok(mut orders) => orders.drain(..).collect(),
@@ -204,7 +233,7 @@ pub unsafe fn tick(image: &Image, in_world: bool) {
             (Ok(()), Order::Teleport { .. }) => {
                 decided(crate::platform::telemetry::decision::POSITION_SET)
             }
-            (Ok(()), Order::Weapon { .. } | Order::Armour { .. }) => {}
+            (Ok(()), Order::Weapon { .. } | Order::TakeWeapon { .. } | Order::Armour { .. }) => {}
             // Not in the world yet: this order and those after it are tried again next frame.
             (Err(error), order) => {
                 waits(&error);
@@ -236,8 +265,15 @@ unsafe fn carry_out(
         },
     )?;
     match order {
-        // SAFETY: as above.
-        Order::Weapon { weapon } => unsafe { give(image, &ped, *weapon) },
+        Order::Weapon { weapon } => {
+            // Given again: no longer one to take.
+            if let Ok(mut taking) = TAKING.lock() {
+                taking.retain(|taken| taken.weapon != *weapon);
+            }
+            // SAFETY: as above.
+            unsafe { give(image, &ped, *weapon) }
+        }
+        Order::TakeWeapon { weapon } => take(&ped, *weapon),
         Order::Teleport { position } => super::travel::start(game, &ped, *position),
         // SAFETY: as above.
         Order::Spawn { .. } if arriving => unsafe { arrive(image, game, &ped, order) },

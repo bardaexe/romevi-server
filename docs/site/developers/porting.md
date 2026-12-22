@@ -199,7 +199,7 @@ has every argument and result.
 | `GetEntityHealth`, `SetEntityHealth` on a player's ped | [`player:GetHealth()`](ref:method/Player:GetHealth), [`player:SetHealth(health)`](ref:method/Player:SetHealth) | |
 | `GetPedArmour`, `SetPedArmour` on a player's ped | [`player:GetArmour()`](ref:method/Player:GetArmour), [`player:SetArmour(armour)`](ref:method/Player:SetArmour) | The server keeps it; 0 to 100. |
 | `GiveWeaponToPed` on a player's ped | [`player:GiveWeapon(weapon)`](ref:method/Player:GiveWeapon) | One weapon, put in their hands. A `WEAPONSPEC_` name or its hash. |
-| `RemoveAllPedWeapons`, `GetSelectedPedWeapon` on a player's ped | [`player:RemoveWeapon()`](ref:method/Player:RemoveWeapon), [`player:GetWeapon()`](ref:method/Player:GetWeapon) | |
+| `RemoveWeaponFromPed`, `GetSelectedPedWeapon` on a player's ped | [`player:RemoveWeapon(weapon?)`](ref:method/Player:RemoveWeapon), [`player:GetWeapon()`](ref:method/Player:GetWeapon) | |
 | `IsPlayerDead`, `IsEntityDead` on a player's ped | [`player:IsDead()`](ref:method/Player:IsDead) | |
 | `GetVehiclePedIsIn` on a player's ped | [`player:GetVehicle()`](ref:method/Player:GetVehicle) | nil for none. `player:GetSeat()` for the seat. |
 | `SetPedIntoVehicle` on a player's ped | [`player:PutInVehicle(vehicle, seat?)`](ref:method/Player:PutInVehicle) | |
