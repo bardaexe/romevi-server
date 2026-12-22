@@ -382,7 +382,7 @@ impl Layout {
         // ComputeThinBlockDimension
         let block = {
             let elements_log2 = block_log2 - element_log2;
-            let w = (elements_log2 + 1) / 2;
+            let w = elements_log2.div_ceil(2);
             [1 << w, 1 << (elements_log2 - w)]
         };
         let (width, height) = (|i| dim(d.width, i, d.block), |i| dim(d.height, i, d.block));
