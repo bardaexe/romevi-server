@@ -158,7 +158,9 @@ same kit.
 The server judges every hit and tells the resource who died and who killed them. The handler
 counts the kill (not a player's own death), prints a line on the console, then waits five seconds
 with [`Thread.Wait`](ref:function/Thread.Wait). Every handler runs as its own thread, so waiting
-here holds up nothing else. A dead player stays dead until a resource spawns them;
+here holds up nothing else. The server brings a dead player back by itself after eight seconds;
+this spawn comes first and ends that wait ([Respawning after a
+death](fights.md#respawning-after-a-death)).
 [`player:IsConnected()`](ref:method/Player:IsConnected) makes sure they did not leave during the
 wait.
 

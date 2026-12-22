@@ -273,7 +273,7 @@ impl Host {
 
     /// `player:Spawn`: the player is out of the world until their game confirms the place,
     /// which it is sent once it is in free roam.
-    pub(super) fn spawn(&mut self, player: u64, position: [f32; 3], heading: f32) {
+    pub(in crate::resources) fn spawn(&mut self, player: u64, position: [f32; 3], heading: f32) {
         self.actions.push(WorldAction::Despawn(player));
         player::despawned(&self.book, player);
         let Some(spawn) = entry::pose(position, heading) else {

@@ -31,7 +31,9 @@ world = ["log", "config", "world"]
 # What a player can see: the occluder boxes, the marks, the pairs and their verdicts.
 "world/sight" = ["log", "config"]
 "world/views" = ["log", "config", "world/entities", "world/routing", "world/sight"]
-"world/roster" = ["log", "config", "world/decisions", "world/routing", "world/motion", "world/fights", "world/entities", "world/sight"]
+# The default death system: a dead player's wait and where they come back; a seat holds both.
+"world/respawns" = ["log", "config"]
+"world/roster" = ["log", "config", "world/decisions", "world/routing", "world/motion", "world/fights", "world/entities", "world/sight", "world/respawns"]
 "world/vehicles" = ["log", "config", "world/decisions", "world/routing", "world/motion", "world/fights", "world/entities", "world/happening", "world/views", "world/roster"]
 "world/peds" = ["log", "config", "world/decisions", "world/routing", "world/motion", "world/fights", "world/entities", "world/happening", "world/views", "world/roster"]
 "world/objects" = ["log", "config", "world/decisions", "world/routing", "world/motion", "world/fights", "world/entities", "world/happening", "world/views", "world/roster"]

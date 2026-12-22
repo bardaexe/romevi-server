@@ -5,7 +5,7 @@
 //! world's side of each turn around them.
 
 use super::api::{arrival, bucket, entity, voice};
-use super::exchange::{PlayerList, Seen, apply, publish};
+use super::exchange::{PlayerList, Seen, apply, publish, respawn};
 use super::service::{Heard, Request};
 use super::{hooks, host};
 use crate::app::Hub;
@@ -90,13 +90,19 @@ pub(super) fn run(
         if serve(&server, &mut host, lists, (Some(seen), batch)) {
             console_ran = true;
         }
-        host.ui_maintain(Instant::now());
-        host.look_maintain(Instant::now());
-        host.marks_maintain(Instant::now());
-        server.arrivals_maintain(Instant::now());
-        apply(&server, &mut host);
+        finish(&server, &mut host);
         heard.publish(&host.runtime);
     }
+}
+
+/// A turn's end, after its requests: what is due by time, and what the scripts asked for.
+fn finish(server: &Hub, host: &mut host::Host) {
+    host.ui_maintain(Instant::now());
+    host.look_maintain(Instant::now());
+    host.marks_maintain(Instant::now());
+    server.arrivals_maintain(Instant::now());
+    apply(server, host);
+    respawn(server, host);
 }
 
 /// A turn's requests, one by one; true when one was a console line. `seen` is what the turn

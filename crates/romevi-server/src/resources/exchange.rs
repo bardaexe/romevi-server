@@ -139,6 +139,20 @@ pub(super) fn apply(server: &Hub, host: &mut host::Host) {
     host.log_errors();
 }
 
+/// The default death system (`crate::world::respawns`): the players whose wait is over are
+/// spawned, the same way a resource spawns one. Once a turn, after its last [`apply`]: the
+/// resources' own spawns end a wait first.
+pub(super) fn respawn(server: &Hub, host: &mut host::Host) {
+    if !server.world(|world| world.anyone_fallen()) {
+        return;
+    }
+    let rule = server.respawn_rule();
+    for (player, place) in server.world(|world| world.respawns_due(&rule, Instant::now())) {
+        host.spawn(player.get(), place.position, place.heading);
+    }
+    host.flush();
+}
+
 /// A resource spawned or moved `player`: what they were fastened to lets them go.
 fn let_go(lobby: &mut crate::app::Lobby, player: u64, ended: Ended) -> Decisions {
     lobby

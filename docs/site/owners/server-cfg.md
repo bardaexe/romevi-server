@@ -454,13 +454,16 @@ back or stops.
 | [`set body_loot on\|off`](ref:setting/body_loot) | Nobody can search a person who is dead or knocked out, player or not (see below). Not checked in the game yet | on | live |
 | [`set weapon_drops on\|off`](ref:setting/weapon_drops) | Nobody leaves a weapon behind when they die or are knocked out (see below). Not checked in the game yet | on | live |
 | [`set personal_vehicles on\|off`](ref:setting/personal_vehicles) | The game's own personal-vehicle system is held, as the cash machines are with `atms` off. Not checked in the game yet | on | live |
-| [`set wasted_screen on\|off`](ref:setting/wasted_screen) | No Wasted text and no red screen while a player is dead, for a server with its own downed and respawn screens. The rest of the HUD is not drawn either until they live again. Not checked in the game yet | on | live |
+| [`set wasted_screen on\|off`](ref:setting/wasted_screen) | Off, with `death_system` on: no Wasted text and no red screen while a player is dead. The rest of the HUD is not drawn either until they live again. Not checked in the game yet | on | live |
 | [`set combat_roll on\|off`](ref:setting/combat_roll) | A dodge roll the game itself does not have. On: Jump while aiming rolls the player the way they move (see below). Off by default | off | live |
 | [`set reduced_vehicle_damage on\|off`](ref:setting/reduced_vehicle_damage) | The game's normal vehicle damage. On: the vehicle a player drives takes less damage and deforms less (see below). Off by default | off | live |
 | [`set game_hud on\|off`](ref:setting/game_hud) | The game's own HUD leaves the screen whole, for a server whose resources draw their own | on | live |
 | [`set minimap on\|off`](ref:setting/minimap) | The game's minimap leaves the screen whole | on | live |
-| [`set death_filter on\|off`](ref:setting/death_filter) | On: the game's grey death look stays while a player is dead. Off: it is stopped, so a respawn shows the world as it is | off | live |
-| [`set minimap_auto_hide on\|off`](ref:setting/minimap_auto_hide) | On: the minimap hides when the player stands still, as the player's own setting says. Off: it stays on | off | live |
+| [`set death_system on\|off`](ref:setting/death_system) | On: a dead player sees the game's own death screen and comes back by themselves. Off: neither; a resource does everything | on | live |
+| [`set death_respawn_ms <milliseconds>`](ref:setting/death_respawn_ms) | How long a player lies dead before they come back by themselves, 0 to 600000 | 8000 | live |
+| [`set death_respawn_points "<x y z heading, ...>"`](ref:setting/death_respawn_points) | Where they come back: the nearest of these. Without any, near where they died | none | live |
+| [`set death_filter on\|off`](ref:setting/death_filter) | Off, with `death_system` on: the death screen without its grey look | on | live |
+| [`set minimap_auto_hide on\|off`](ref:setting/minimap_auto_hide) | On: whether the minimap hides when a player stands still is their own choice in the game's settings. Off: your server keeps it on for everyone | on | live |
 | [`set story_door_locks on\|off`](ref:setting/story_door_locks) | On: the doors the game's story keeps locked stay locked. Off: every game opens them, except the doors a resource locks with the `Door` class | off | live |
 
 The game no longer draws other players' names over their heads: a resource that wants names
@@ -548,13 +551,20 @@ and says so in its log (`systems: hud: bank not reached yet: ...`).
 **The game's screens.** `game_hud` and `minimap` off take the game's own HUD or its minimap off
 each player's screen whole, within a second, and again if the game makes them anew. On again
 (or when the player leaves your server), they come back as they were. `minimap_auto_hide` is
-about the game hiding the minimap when the player stands still: off (the default) keeps it on,
-but a player who turned the minimap off in the game's own settings keeps it off.
+about the game hiding the minimap when the player stands still. That is each player's own choice
+in the game's settings; off, your server keeps the minimap on for everyone but those who turned
+it off there.
 
-**Deaths and doors.** `death_filter` off (the default) stops the game's grey death look while a
-player is dead and for 5 seconds after, so a respawn does not start in grey. Which of the game's
-screen effects make up that look is still being confirmed, so a player may see part of it for a
-moment. `story_door_locks` off (the default) opens the doors the game's story keeps locked,
+**Deaths and doors.** With `death_system on` (the default) a dead player sees the game's own death
+screen and comes back by themselves after `death_respawn_ms`, with full health; weapons and money
+stay. They come back at the nearest of your `death_respawn_points`, or without any where they last
+stood safely on foot, 25 to 300 metres from where they died. `death_filter off` and
+`wasted_screen off` take single parts off that screen; which of the game's screen effects make up
+the grey look is still being confirmed, so a player may see part of it for a moment. A resource
+that spawns the player first always wins, and a game mode with deaths of its own turns the system
+off for its players by itself. `death_system off` leaves everything to your resources: **without
+one that spawns players, the dead stay dead.** The automatic respawn is not checked in the game
+yet. `story_door_locks` off (the default) opens the doors the game's story keeps locked,
 within a few seconds of a join; a door a resource locks with the `Door` class stays as your
 server says. About one locked door in ten is held shut by the game in another way and may stay
 shut. Turning it on again gives the opened doors their locks back. Each game logs what it

@@ -5,6 +5,7 @@
 //! the connection that holds a seat ([`Sight`]).
 use crate::world::fights::Standing;
 use crate::world::motion::{IdlePose, MotionCheck};
+use crate::world::respawns::{Fallen, Place, Trail};
 use crate::world::sight::{Reason, Subject};
 use romevi_session::{PlayerId, entity::EntityId};
 use std::time::{Duration, Instant};
@@ -82,6 +83,12 @@ pub(crate) struct Seat<L> {
     pub(crate) model: u64,
     /// Health as the server keeps it.
     pub(crate) standing: Standing,
+    /// The wait of a dead player for the default respawn (`crate::world::respawns`).
+    pub(crate) fallen: Fallen,
+    /// Where they lately stood safely on foot, to come back to.
+    pub(crate) trail: Trail,
+    /// Their last accepted place, for one who has no pose any more (their game reconnected).
+    pub(crate) died_at: Option<Place>,
     /// Whether resources made the player invincible or frozen
     /// (`romevi_session::entity::player_flag` bits): kept with the seat, through spawns and a
     /// `RESUME`.
@@ -113,6 +120,9 @@ impl<L> Seat<L> {
             idle: IdlePose::default(),
             model: 0,
             standing: Standing::default(),
+            fallen: Fallen::default(),
+            trail: Trail::default(),
+            died_at: None,
             condition: 0,
             aim: None,
             heard: None,
@@ -123,7 +133,8 @@ impl<L> Seat<L> {
     }
 
     /// The seat starts over on `connection` with a new `link`, as at `JOIN` save for what stays
-    /// with the player (profile, account, health, condition, model, when they joined). The
+    /// with the player (profile, account, health and a dead
+    /// one's wait, condition, model, when they joined). The
     /// connection that held it until now (0 for none) comes back.
     pub(crate) fn restart(&mut self, link: L, connection: u64, now: Instant) -> u64 {
         let mut fresh = Seat::new(link, connection, now);
@@ -132,6 +143,9 @@ impl<L> Seat<L> {
         fresh.model = self.model;
         fresh.account = self.account.take();
         fresh.standing = std::mem::take(&mut self.standing);
+        fresh.fallen = self.fallen.reconnected();
+        fresh.trail = std::mem::take(&mut self.trail);
+        fresh.died_at = self.died_at;
         fresh.condition = self.condition;
         // The checker keeps what it learned of the player, only starting its watch again.
         fresh.motion = std::mem::take(&mut self.motion);

@@ -19,6 +19,7 @@ use crate::world::entities::bounds::{REPAIR, REPORT_CHECK, Receipt, Reported};
 use crate::world::entities::{self, Happening, Lifetimes, ReportRules};
 use crate::world::fights::bounds::HEALTH_CHECK;
 use crate::world::fights::{Death, HealthRules, within_health};
+use crate::world::respawns::Place;
 use crate::world::rules::told;
 use crate::world::sight::pairs::Lens;
 use crate::world::sight::points::Eye;
@@ -246,6 +247,11 @@ impl<L> World<L> {
             seat.idle.update(transform, moment.now);
             if let Some(pose) = transform {
                 seat.model = pose.model();
+                seat.trail.walked(pose);
+                seat.died_at = Some(Place {
+                    position: pose.position(),
+                    heading: pose.heading(),
+                });
                 let invincible = seat.condition & player_flag::INVINCIBLE != 0;
                 let when = (moment.now, moment.clock);
                 death = seat

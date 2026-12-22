@@ -322,7 +322,7 @@ places' step):
   draws "name"`); the dump had 12: `hud` (4), `minimap` (2), `generic_movie` (6). Outside free
   roam or a session, every movie kept aside is given back.
 - **The death look** (`effects.rs`, every frame, with `romevi-game/src/effects.rs`):
-  `death_filter` off, while the local player is dead (`IS_ENTITY_DEAD` of `PLAYER_PED_ID`) and for
+  `death_filter` or the whole `death_system` off, while the local player is dead (`IS_ENTITY_DEAD` of `PLAYER_PED_ID`) and for
   5 s after, every running effect of the death look is stopped. The running effects are a list:
   first node at `+0xAB76268`, end `+0xAB76270`, next at `+0x108`, group u32 at `+0xEC`
   (`+0x29101F8`), hash the u32 two pointers deep from the node's first field (`+0x28E0047`),

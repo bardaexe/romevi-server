@@ -432,6 +432,18 @@ impl Hub {
         // Without the server's money (`set money_enabled off`) there is no money HUD.
         features.with_money(self.money_settings().enabled)
     }
+
+    /// The owner's rule for a dead player's respawn (`crate::world::respawns`).
+    pub(crate) fn respawn_rule(&self) -> world::respawns::Rule {
+        let on = self
+            .features()
+            .switch(world::respawns::SYSTEM)
+            .unwrap_or_default();
+        self.convars
+            .read()
+            .map(|convars| world::respawns::Rule::read(&convars, on))
+            .unwrap_or_else(|_| world::respawns::Rule::read(&Default::default(), on))
+    }
 }
 
 #[cfg(test)]

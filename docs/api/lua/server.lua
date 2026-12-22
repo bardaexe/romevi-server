@@ -8743,7 +8743,7 @@ function Player_methods:RunCommand(line) end
 ---Orders their game to put them in the world here.
 ---
 ---`Player.OnSpawned` follows when their game has done it and others see them. It also brings a
----dead player back. A spawn ordered before their game reached the server's world waits until then.
+---dead player back, and ends the server's own respawn after a death (`death_system`). A spawn ordered before their game reached the server's world waits until then.
 ---The first spawn after joining is done when the player sees the world: their game holds them there
 ---until the ground is loaded, then takes its loading screen down (or, after a held spawn or a
 ---reconnect, lifts a short black fade).
@@ -9578,7 +9578,7 @@ function Player_methods:GetAimTarget() end
 ---`emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,
 ---`police`, `robberies`, `money_hud`, `health_hud`, `stamina`, `rentals`, `trunk_loot`,
 ---`body_loot`, `weapon_drops`, `personal_vehicles`, `combat_roll`, `reduced_vehicle_damage`,
----`game_hud`, `minimap`, `death_filter`, `minimap_auto_hide`, `story_door_locks`, the unlocks such as
+---`game_hud`, `minimap`, `death_system`, `death_filter`, `minimap_auto_hide`, `story_door_locks`, the unlocks such as
 ---`unlock_vehicle_liveries`, the prompts such as `trunk_prompt`) or a place type
 ---(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.cfg
 ---and over their bucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this

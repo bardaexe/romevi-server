@@ -23,6 +23,7 @@ const PARTS: &[&[Setting]] = &[
     super::streets::SETTINGS,
     super::entities::known_models::MODEL_SETTINGS,
     &super::features::SETTINGS,
+    super::respawns::SETTINGS,
     super::radio::SETTINGS,
     super::money::SETTINGS,
     super::gameui::SETTINGS,
