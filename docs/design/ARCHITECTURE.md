@@ -268,6 +268,27 @@ To add a module that holds something of a server: give it a `leave` beside its `
 `leave.rs` of the module where its file is near the size limit) and a `holds`, add a row to
 `PARTS`, and a row in `statics.tsv` for each new static.
 
+What is decided or still open:
+
+- **The default.** Switching in place becomes the default once the owner has tested it in the
+  game. To be found out first: whether the game's own loading screen can be raised again as the
+  cover, what the game frees when the framework's script thread ends, whether anything grows over
+  ten switches back and forth (pools, memory, the census), whether the game keeps drawing while
+  pages go, whether each undo is seen (map, stamina, weather and clock, police, looks), and
+  whether anything shows between the fade and the drawn cover.
+- **The portal.** Nobody comes on a server while the ROME VI portal cannot be reached: not by a
+  join, not by a switch, and not by taking a seat back after a lost connection
+  (`net/session/portal.rs`).
+- **The story's holds on places** that the framework released for a server stay released until
+  the game restarts: the story no longer runs to hold them again. The next server's own settings
+  still apply.
+- **Streamed files.** A game that was given a server's streamed file or texture switches by
+  restart (`assets::gave_anything`). To switch in place after one, a file has to be withdrawn: a
+  replaced slot that is not loaded gets its earlier handle and resource bits back, an added name
+  is taken out, a slot that cannot be withdrawn fails the census, and a file the next server
+  streams too, with the same hash, stays. Not started: how the game takes a slot back is not
+  known yet.
+
 ## Looks (protocol 20)
 
 Who each player is drawn as. One path, server to games; extend it (an appearance of more than

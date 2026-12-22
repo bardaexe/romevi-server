@@ -28,7 +28,7 @@ use sha2::Sha256;
 /// What players see when the launcher is not there.
 pub const REQUIRED: &str = "Keep the ROME VI launcher open to play online.";
 /// The code of a launcher's refusal when the ROME VI portal cannot be reached, so no server can
-/// be joined: trying again within the reconnect window would not help.
+/// be joined.
 const PORTAL_UNREACHABLE: &str = "portal_unreachable";
 /// How a launcher's refusal begins when the portal cannot be reached, for launchers that give no
 /// code: the words of launchers from now on, and those of older ones.
@@ -76,9 +76,10 @@ pub enum Error {
     /// Telemetry is off at the portal (`telemetry_disabled`).
     #[error("telemetry is off")]
     Disabled,
-    /// The launcher cannot reach the ROME VI portal, so no server can be joined: its words.
-    #[error("{0}")]
-    Portal(String),
+    /// The launcher cannot reach the ROME VI portal, so no server can be joined: its words, and
+    /// whether it found the player's own internet connection down.
+    #[error("{words}")]
+    Portal { words: String, offline: bool },
 }
 
 /// The numbers of the game's requests, for the whole game run: the launcher takes a request
@@ -204,12 +205,18 @@ fn refusal(reply: Reply) -> Error {
         .collect();
     match reply.code.as_deref() {
         Some("telemetry_disabled") => Error::Disabled,
-        Some(PORTAL_UNREACHABLE) => Error::Portal(words),
+        Some(PORTAL_UNREACHABLE) => Error::Portal {
+            words,
+            offline: reply.offline,
+        },
         _ if PORTAL_UNREACHABLE_WORDS
             .iter()
             .any(|start| words.starts_with(start)) =>
         {
-            Error::Portal(words)
+            Error::Portal {
+                words,
+                offline: reply.offline,
+            }
         }
         _ => Error::Refused(words),
     }
@@ -230,6 +237,10 @@ pub enum Request {
     },
     /// Give the lease back.
     Leave { lease: String },
+    /// Whether the ROME VI portal can be reached now, before the game takes its seat back:
+    /// answered with nothing, or refused with [`Error::Portal`]. An older launcher does not know
+    /// it and refuses.
+    Portal,
     /// A telemetry token for this player on this server, from the portal (romevi-portal
     /// `docs/telemetry.md`): answered `{token, expires_in, url}`. A launcher whose player turned
     /// telemetry off answers `telemetry_disabled` without asking the portal.
@@ -367,6 +378,10 @@ struct Reply {
     value: Option<serde_json::Value>,
     error: Option<String>,
     code: Option<String>,
+    /// With [`PORTAL_UNREACHABLE`]: the player's own internet connection is down. Left out by a
+    /// launcher that cannot tell, and by older ones.
+    #[serde(default)]
+    offline: bool,
 }
 
 pub struct Presence {
@@ -506,6 +521,7 @@ mod tests {
             value: None,
             error: Some(error.into()),
             code: code.map(Into::into),
+            offline: false,
         })
     }
 
@@ -513,14 +529,26 @@ mod tests {
     fn a_refusal_because_the_portal_cannot_be_reached_is_told_apart() {
         assert!(matches!(
             refused("Le portail est injoignable.", Some("portal_unreachable")),
-            Error::Portal(words) if words == "Le portail est injoignable."
+            Error::Portal { words, offline: false } if words == "Le portail est injoignable."
+        ));
+        // The launcher found the player's own connection down.
+        let offline: Reply = serde_json::from_value(serde_json::json!({
+            "ok": false, "error": "", "code": "portal_unreachable", "offline": true
+        }))
+        .unwrap();
+        assert!(matches!(
+            refusal(offline),
+            Error::Portal { offline: true, .. }
         ));
         // Launchers that give no code: by their words, the new ones and the older ones.
         for words in [
             "The ROME VI portal cannot be reached, so no server can be joined right now.",
             "Could not reach the ROME VI portal: timed out",
         ] {
-            assert!(matches!(refused(words, None), Error::Portal(_)), "{words}");
+            assert!(
+                matches!(refused(words, None), Error::Portal { .. }),
+                "{words}"
+            );
         }
         assert!(matches!(
             refused("telemetry is turned off", Some("telemetry_disabled")),
@@ -576,6 +604,10 @@ mod tests {
         assert_eq!(
             serde_json::to_value(Request::Telemetry).unwrap(),
             serde_json::json!({"op": "telemetry"})
+        );
+        assert_eq!(
+            serde_json::to_value(Request::Portal).unwrap(),
+            serde_json::json!({"op": "portal"})
         );
         assert_eq!(
             serde_json::to_value(Request::TelemetryConsent).unwrap(),
