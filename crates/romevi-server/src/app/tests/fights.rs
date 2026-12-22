@@ -249,7 +249,7 @@ fn hits_are_put_to_resources_with_the_bone_and_the_part_and_the_last_one_kills()
         let (moment, window) = (server.shared.moment(), server.shared.rewind_window());
         server
             .shared
-            .world(|world| world.shot(&member, claim, moment, window))
+            .world(|world| world.shot(&member, claim, moment, (window, Default::default())))
             .unwrap()
     };
     // Each hit is put to the resources first (`Player.OnDamaged`), then dealt.
