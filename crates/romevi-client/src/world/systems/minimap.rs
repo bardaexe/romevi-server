@@ -54,3 +54,20 @@ pub(super) fn tick(game: &Game, features: &Features, now: Instant) {
     game.run(native!("_SET_SHOW_MINIMAP_OVERRIDE"), &[json!(on)]);
     *told = Some((on, now));
 }
+
+/// Leaving the server for another: the minimap is the player's again.
+pub(super) fn leave(game: &Game) {
+    let Ok(mut told) = TOLD.lock() else {
+        return;
+    };
+    if matches!(*told, Some((true, _))) {
+        game.run(native!("_SET_SHOW_MINIMAP_OVERRIDE"), &[json!(false)]);
+    }
+    *told = None;
+}
+
+/// Whether the minimap is kept on for a server.
+pub(super) fn holds() -> bool {
+    TOLD.lock()
+        .is_ok_and(|told| matches!(*told, Some((true, _))))
+}

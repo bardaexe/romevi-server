@@ -164,29 +164,41 @@ pub(crate) fn received(features: Option<&Features>) {
 
 /// Leaving the server for another (a switch): each system switched off is put back as its
 /// "turned on again" path does (incidents and stunt jumps told on, the stamina drain and focus
-/// given back, the HUD's parts and the prompts shown), then forgotten. The keys need nothing: they are held off
-/// a frame at a time.
+/// given back, the HUD's parts and the prompts shown, the HUD's and the minimap's movies put back,
+/// the minimap the player's again), then forgotten. The keys need nothing: they are held off a
+/// frame at a time. The story's doors get their locks back over the next frames ([`give_back`]).
 pub(crate) fn leave(game: &Game) {
     law::leave(game);
     body::leave(game);
     hud::leave(game);
     prompts::leave(game);
+    screens::leave(game, Instant::now());
+    minimap::leave(game);
     clear();
 }
 
-/// Once a frame while the world is put back: the bodies closed to a search are opened again.
+/// Once a frame while the world is put back: the bodies closed to a search are opened again, the
+/// story's doors get their locks back, and a movie the game did not take back is tried again.
 pub(crate) fn give_back(game: &Game) {
     bodies::give_back(game);
+    doors::give_back(game);
+    screens::tick(game, None, Instant::now());
 }
 
-/// Whether a body is still closed to a search.
+/// Whether a body is still closed to a search, a story door without its lock or a movie off the
+/// screen.
 pub(crate) fn giving_back() -> bool {
-    bodies::holds()
+    bodies::holds() || doors::holds() || screens::holds()
 }
 
 /// Whether a system is still switched off for a server.
 pub(crate) fn holds() -> bool {
-    law::holds() || body::holds() || hud::holds() || prompts::holds() || bodies::holds()
+    law::holds()
+        || body::holds()
+        || hud::holds()
+        || prompts::holds()
+        || minimap::holds()
+        || giving_back()
 }
 
 /// The session ended: the next server says again what it wants. What the law step told the game
@@ -198,4 +210,8 @@ pub(crate) fn clear() {
     unlocks::clear();
     bodies::release();
     wasted::release();
+    effects::clear();
+    if let Ok(mut shown) = SHOWN.lock() {
+        *shown = None;
+    }
 }

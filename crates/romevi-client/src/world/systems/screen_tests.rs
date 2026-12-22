@@ -120,8 +120,16 @@ fn a_door_is_asked_once_and_gets_its_lock_back_once() {
         [2],
         "the server locks it now"
     );
+    assert!(
+        asked.any(),
+        "a door this game opened is still without its lock"
+    );
     assert_eq!(asked.give_back(|_| true), [1]);
     assert!(asked.give_back(|_| true).is_empty());
+    assert!(
+        !asked.any(),
+        "every lock is back: a server switch may go on"
+    );
 }
 
 #[test]

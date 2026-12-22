@@ -108,6 +108,22 @@ pub(super) fn tick(game: &Game, features: Option<&Features>, now: Instant) {
     }
 }
 
+/// Leaving the server for another: every movie is put back at once, not at the next check. One the
+/// game does not take back now stays kept aside, and [`tick`] without features tries again.
+pub(super) fn leave(game: &Game, now: Instant) {
+    if let Ok(mut state) = STATE.lock() {
+        state.at = None;
+    }
+    tick(game, None, now);
+}
+
+/// Whether a movie is still kept off the screen.
+pub(super) fn holds() -> bool {
+    STATE
+        .lock()
+        .is_ok_and(|state| state.aside.iter().any(|movies| !movies.is_empty()))
+}
+
 /// Log each movie name the first time it is seen.
 fn log_names(game: &Game, state: &mut Screens) {
     // SAFETY: as in `tick`.

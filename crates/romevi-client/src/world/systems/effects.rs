@@ -72,6 +72,16 @@ pub(super) fn tick(game: &Game, features: &Features, now: Instant) {
     }
 }
 
+/// The session ended: the next server's deaths are its own.
+pub(super) fn clear() {
+    if let Ok(mut death) = DEATH.lock() {
+        *death = Death {
+            last_dead: None,
+            logged: false,
+        };
+    }
+}
+
 /// The effects as the log lists them: `hash/group`.
 pub(super) fn listed(effects: &[Effect]) -> String {
     if effects.is_empty() {

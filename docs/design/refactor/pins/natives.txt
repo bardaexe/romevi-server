@@ -249,7 +249,11 @@ src/world/systems/body.rs::stamina: _SET_STAMINA_DEPLETION_MULTIPLIER/2 _GET_STA
 src/world/systems/body.rs::focus_off: IS_SPECIAL_ABILITY_ENABLED/2 _SPECIAL_ABILITY_SET_DISABLED/3
 src/world/systems/body.rs::leave: _SPECIAL_ABILITY_SET_DISABLED/3
 src/world/systems/controls.rs::calls: DISABLE_CONTROL_ACTION
+src/world/systems/doors.rs::lock: _SET_DOOR_FLAG_ENABLED/3
+src/world/systems/effects.rs::tick: IS_ENTITY_DEAD/1
 src/world/systems/law.rs::calls: _SET_FORCE_SUPPRESS_INCIDENTS _SET_INVESTIGATIONS_SUPPRESSED SET_CREATE_RANDOM_COPS SET_STUNT_JUMPS_CAN_TRIGGER
+src/world/systems/minimap.rs::tick: _SET_SHOW_MINIMAP_OVERRIDE/1
+src/world/systems/minimap.rs::leave: _SET_SHOW_MINIMAP_OVERRIDE/1
 src/world/systems/prompts.rs::tick: PLAYER_ID/0
 src/world/systems/prompts.rs::switch: _MODIFY_PLAYER_UI_PROMPT/5
 src/world/systems/prompts.rs::leave: PLAYER_ID/0

@@ -55,6 +55,11 @@ impl Asked {
         open
     }
 
+    /// Whether a door is still to have its lock back.
+    pub(super) fn any(&self) -> bool {
+        !self.doors.is_empty()
+    }
+
     /// The doors to lock again (at most [`DOORS_PER_PASS`]): those `back` says, forgotten.
     pub(super) fn give_back(&mut self, back: impl Fn(u64) -> bool) -> Vec<u64> {
         let doors: Vec<u64> = self
@@ -90,6 +95,30 @@ fn lock(game: &Game, door: u64, locked: bool) {
         native!("_SET_DOOR_FLAG_ENABLED"),
         &[json!(door as i64), json!(LOCKED_FLAG), json!(locked)],
     );
+}
+
+/// Leaving the server for another, once a frame until [`holds`] says no: the next
+/// [`DOORS_PER_PASS`] doors have the story's lock back; the last ones end the step's state.
+pub(super) fn give_back(game: &Game) {
+    let Ok(mut doors) = DOORS.lock() else {
+        return;
+    };
+    let Some(kept) = doors.as_mut() else {
+        return;
+    };
+    for door in kept.asked.give_back(|_| true) {
+        lock(game, door, true);
+    }
+    if !kept.asked.any() {
+        *doors = None;
+    }
+}
+
+/// Whether a door this game opened is still without the story's lock.
+pub(super) fn holds() -> bool {
+    DOORS
+        .lock()
+        .is_ok_and(|doors| doors.as_ref().is_some_and(|doors| doors.asked.any()))
 }
 
 /// Once a frame; `features` only in free roam: without them the locks are given back.
