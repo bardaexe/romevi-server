@@ -1,19 +1,15 @@
 [["ref:method/Object:AttachTo"]]
 title = "Put a barrier in the player's hand"
 lua = '''
--- The hand's bone and where in it the prop sits: try them in the game.
-local HAND, IN_HAND = 'SKEL_R_Hand', Vector3(0.1, 0.0, 0.0)
+-- The hand's bone: try others in the game.
+local HAND = 'SKEL_R_Hand'
 
 Command.Register('hold', function(player)
-    if not player then return end
-    local at = player:GetPosition()
+    local at = player and player:GetPosition()
     if not at then return end
     local prop = Object.Create('prop_am_barrier_rope_01c', at)
-    local ok, why = prop:AttachTo(player, { bone = HAND, offset = IN_HAND })
-    if not ok then
-        prop:Delete()
-        print('Not held:', why)
-    end
+    local ok, why = prop:AttachTo(player, { bone = HAND })
+    if not ok then print('Not held:', why) end
 end)
 '''
 
@@ -30,7 +26,8 @@ end)
 title = "Say what a barrier is fastened to"
 lua = '''
 local barrier = Object.Create('prop_am_barrier_rope_01c', Vector3(-990.0, -2700.0, 20.0))
-print(barrier:GetAttachedTo())
+local target = barrier:GetAttachedTo()
+print(target and 'Fastened' or 'It stands on its own')
 '''
 
 [["ref:method/Vehicle:AttachTo"]]
@@ -41,14 +38,12 @@ local BEHIND, REACH = Vector3(0.0, -7.0, 0.8), 15.0
 
 Command.Register('tow', function(player)
     local truck = player and player:GetVehicle()
-    if not truck then return 'Drive a truck first' end
+    if not truck then return end
     for _, car in ipairs(Vehicle.All()) do
         if car ~= truck and car:GetPosition():Distance(truck:GetPosition()) < REACH then
-            local ok, why = car:AttachTo(truck, { offset = BEHIND })
-            return ok and 'On the hook' or 'Not towed: ' .. why
+            return car:AttachTo(truck, { offset = BEHIND })
         end
     end
-    return 'No car near'
 end)
 '''
 
