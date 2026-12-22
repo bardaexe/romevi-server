@@ -5,7 +5,7 @@
 
 use super::*;
 use crate::{
-    manifest::Manifest,
+    manifest::{Manifest, SCRIPT_EXTENSIONS},
     sandbox::{Sandbox, script_text},
 };
 use mlua::{Table, Value};
@@ -40,11 +40,10 @@ impl Runtime {
         if self.resources.contains_key(name) {
             return Err(mlua::Error::runtime("resource already started"));
         }
-        let Some(source) = bundle.files.get(crate::manifest::FILE) else {
-            return Err(mlua::Error::runtime("the resource has no manifest.lua"));
-        };
-        let manifest = Manifest::parse(source).map_err(mlua::Error::external)?;
-        let resource = Resource::bare(Sandbox::with_budget(Arc::clone(&self.budget))?);
+        let (file, source) = manifest_of(bundle)?;
+        let manifest = Manifest::parse_file(file, source).map_err(mlua::Error::external)?;
+        let vm = Sandbox::with_budget(Arc::clone(&self.budget), manifest.compatible_mode)?;
+        let resource = Resource::bare(vm);
         if let Err(error) = self.prepare(&resource, bundle, &manifest) {
             if let Err(cleanup) = self.exports.remove(name) {
                 self.record(format!("{name} startup cleanup: {cleanup}"));
@@ -96,6 +95,7 @@ impl Runtime {
             crate::classes::exec(resource, bytes, (chunk.as_str(), path.as_str()), &ran)?;
         }
         let warnings = crate::ingame::server::finish(resource, name)?;
+        resource.vm.warnings().add(warnings.len());
         let mut state = lock(&resource.state)?;
         for warning in warnings {
             state.outgoing.push_back(Outbound::Log {
@@ -181,6 +181,12 @@ impl Runtime {
         self.resources.keys().cloned().collect()
     }
 
+    /// How many warnings running resource `name` has shown.
+    pub fn warnings(&self, name: &str) -> usize {
+        let resource = self.resources.get(name);
+        resource.map_or(0, |resource| resource.vm.warnings().count())
+    }
+
     /// How long each running resource's scripts have run since it started, by name.
     pub fn script_time(&self) -> BTreeMap<String, std::time::Duration> {
         self.resources
@@ -188,6 +194,31 @@ impl Runtime {
             .map(|(name, resource)| (name.clone(), resource.vm.busy()))
             .collect()
     }
+}
+
+/// The manifest among `bundle`'s files: its name, and its text.
+fn manifest_of(bundle: &CachedResource) -> mlua::Result<(&'static str, &[u8])> {
+    use crate::manifest;
+    let file = manifest::find(|name| bundle.files.contains_key(name))
+        .map_err(|both| mlua::Error::runtime(format!("the resource {both}")))?;
+    file.and_then(|file| Some((file, bundle.files.get(file)?.as_slice())))
+        .ok_or_else(|| mlua::Error::runtime(format!("the resource has no {}", manifest::FILE)))
+}
+
+/// The scripts `require(wanted)` may mean, in the order they are looked for: a name with an
+/// extension as written, any other with its dots as folders and each extension.
+fn required_paths(wanted: &str) -> Vec<String> {
+    if SCRIPT_EXTENSIONS
+        .iter()
+        .any(|extension| wanted.ends_with(extension))
+    {
+        return vec![wanted.to_owned()];
+    }
+    let stem = wanted.replace('.', "/");
+    SCRIPT_EXTENSIONS
+        .iter()
+        .map(|extension| format!("{stem}{extension}"))
+        .collect()
 }
 
 /// The resource's `require`, and the table of the scripts that ran: by path, what each returned
@@ -207,36 +238,40 @@ pub(super) fn install_require(
         .filter_map(|path| Some((path.clone(), bundle.files.get(path)?.clone())))
         .collect();
     let (table, owner) = (ran.clone(), name.to_owned());
+    let compatible = resource.vm.compatible();
     let require = lua.create_function(move |lua, wanted: mlua::String| {
         let wanted = wanted.to_str()?.to_owned();
-        let path = if wanted.ends_with(".lua") {
-            wanted
-        } else {
-            format!("{}.lua", wanted.replace('.', "/"))
+        let tried = required_paths(&wanted);
+        let found = tried
+            .iter()
+            .find_map(|path| Some((path.as_str(), scripts.get(path)?)));
+        let Some((path, bytes)) = found else {
+            return Err(mlua::Error::runtime(format!(
+                "require is limited to declared resource scripts: the manifest's `scripts` has \
+                 no {}",
+                tried.join(" or ")
+            )));
         };
-        let done: Value = table.raw_get(path.as_str())?;
+        let done: Value = table.raw_get(path)?;
         if !done.is_nil() {
             return Ok(done);
         }
-        let Some(bytes) = scripts.get(&path) else {
-            return Err(mlua::Error::runtime(
-                "require is limited to declared resource scripts",
-            ));
-        };
-        table.raw_set(path.as_str(), true)?;
+        table.raw_set(path, true)?;
         let returned = lua
             .load(script_text(bytes))
             .set_mode(mlua::ChunkMode::Text)
             .set_name(format!("@{owner}/{path}"))
-            .call::<Value>(());
+            .into_function()
+            .map_err(|error| crate::failure::explain_syntax(error, bytes, compatible))
+            .and_then(|chunk| chunk.call::<Value>(()));
         match returned {
             Ok(Value::Nil) => Ok(Value::Boolean(true)),
             Ok(value) => {
-                table.raw_set(path.as_str(), value.clone())?;
+                table.raw_set(path, value.clone())?;
                 Ok(value)
             }
             Err(error) => {
-                table.raw_set(path.as_str(), Value::Nil)?;
+                table.raw_set(path, Value::Nil)?;
                 Err(error)
             }
         }

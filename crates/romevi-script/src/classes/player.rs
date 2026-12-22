@@ -9,7 +9,7 @@
 //! What only the server knows (whether a player is spawned, their team, weapon and armour, the
 //! world's settings) is added by the server's own initializer.
 use crate::runtime::{Outbound, Resource, State};
-use mlua::{Lua, LuaSerdeExt, Table, Value};
+use mlua::{Lua, Table, Value};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 fn lock(state: &Arc<Mutex<State>>) -> mlua::Result<MutexGuard<'_, State>> {
@@ -218,7 +218,7 @@ fn world_orders(resource: &Resource, primitives: &Table, owner: &str) -> mlua::R
     primitives.set(
         "fightRule",
         lua.create_function(move |lua, rule: Value| {
-            let rule: crate::FightRule = lua.from_value(rule)?;
+            let rule: crate::FightRule = crate::from_lua(lua, rule)?;
             push(
                 &state,
                 Outbound::Fight {
@@ -232,7 +232,7 @@ fn world_orders(resource: &Resource, primitives: &Table, owner: &str) -> mlua::R
     primitives.set(
         "blastOrder",
         lua.create_function(move |lua, blast: Value| {
-            let blast: crate::Blast = lua.from_value(blast)?;
+            let blast: crate::Blast = crate::from_lua(lua, blast)?;
             push(
                 &state,
                 Outbound::Blast {

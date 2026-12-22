@@ -9,7 +9,7 @@ use std::time::Instant;
 use super::interaction::list;
 use crate::resources::gameui::{Primitives, answer, done, pause_limits, with};
 use crate::world::gameui::pause::{Change, Page};
-use romevi_script::mlua::{self, Lua, LuaSerdeExt, Table, Value};
+use romevi_script::mlua::{self, Lua, Table, Value};
 
 /// A page as `pausepage.lua` hands it over. Lua's empty lists read as maps, so each list is read
 /// by itself.
@@ -64,7 +64,7 @@ fn changes(primitives: &Primitives) -> mlua::Result<()> {
     primitives.add(
         "pausePageRowFor",
         |lua, (id, player, row, change): (u32, u64, String, Value), ui, world, resource| {
-            let change: Option<Change> = lua.from_value(change)?;
+            let change: Option<Change> = romevi_script::from_lua(lua, change)?;
             Ok(with(ui, world, |registry, _, _| {
                 registry
                     .pause

@@ -1,0 +1,14 @@
+The operator `in` on two strings searches with ROME VI's linear search (shim/romevi_pluto.cpp).
+Pluto uses std::string_view::find, which compares again at every place on some C++ libraries: one
+`wanted in text` over texts of a few MiB can take hours inside one instruction, where the
+instruction limit does not see it. Nothing else of the operator changes.
+
+--- a/lvm.cpp
++++ b/lvm.cpp
+@@ -904,3 +904,5 @@
++extern bool romevi_pluto_contains (const char *text, size_t length, const char *wanted, size_t wanted_length);
++
+ static void inopr (lua_State *L, StkId ra, TValue *a, TValue *b) {
+   if (ttisstring(a) && ttisstring(b)) {
+-    if (std::string_view(getstr(tsvalue(b)), tsslen(tsvalue(b))).find(std::string_view(getstr(tsvalue(a)), tsslen(tsvalue(a)))) != std::string_view::npos) {
++    if (romevi_pluto_contains(getstr(tsvalue(b)), tsslen(tsvalue(b)), getstr(tsvalue(a)), tsslen(tsvalue(a)))) {

@@ -66,7 +66,22 @@ pub fn outputs(api: &model::Api) -> anyhow::Result<BTreeMap<String, String>> {
         ("lua/server.lua".to_owned(), luals::side(api, "server")),
         ("lua/ingame.lua".to_owned(), luals::side(api, "ingame")),
         ("lua/natives.lua".to_owned(), luals::natives(api)),
+        ("lua/pluto.lua".to_owned(), luals::pluto()?),
     ]))
+}
+
+/// The guide's page whose table of Pluto's additions is made here.
+const PLUTO_PAGE: &str = "docs/site/developers/pluto.md";
+/// Pluto's words and symbols, for the editor.
+const PLUTO_TOKENS: &str = "tools/vscode/data/pluto-tokens.json";
+
+/// The files outside `docs/api` that the code makes, by their path from the root.
+fn elsewhere(root: &Path) -> anyhow::Result<Vec<(&'static str, String)>> {
+    let page = std::fs::read_to_string(root.join(PLUTO_PAGE))?;
+    Ok(vec![
+        (PLUTO_PAGE, luals::with_table(&page)?),
+        (PLUTO_TOKENS, luals::tokens()),
+    ])
 }
 
 /// Write `files` into `docs/api`, and remove what the generator no longer makes.
@@ -81,6 +96,9 @@ pub fn write(root: &Path, files: &BTreeMap<String, String>) -> anyhow::Result<()
             std::fs::create_dir_all(parent)?;
         }
         std::fs::write(path, text)?;
+    }
+    for (path, text) in elsewhere(root)? {
+        std::fs::write(root.join(path), text)?;
     }
     Ok(())
 }
@@ -110,6 +128,12 @@ pub fn differences(root: &Path, files: &BTreeMap<String, String>) -> anyhow::Res
             Ok(there) if there.replace("\r\n", "\n") == *text => {}
             Ok(_) => differences.push(format!("{OUTPUT}/{path} is out of date")),
             Err(_) => differences.push(format!("{OUTPUT}/{path} is missing")),
+        }
+    }
+    for (path, text) in elsewhere(root)? {
+        match std::fs::read_to_string(root.join(path)) {
+            Ok(there) if there.replace("\r\n", "\n") == text => {}
+            _ => differences.push(format!("{path} is out of date")),
         }
     }
     for path in stale(root, files)? {

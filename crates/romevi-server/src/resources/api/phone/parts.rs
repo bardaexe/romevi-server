@@ -12,9 +12,9 @@ use crate::world::phone::{Article, Contact, GalleryAlbum, Message, Part, Thread}
 /// A list from Lua: an empty table is an empty list.
 fn list<T: serde::de::DeserializeOwned>(lua: &Lua, value: Value) -> mlua::Result<Vec<T>> {
     match &value {
-        Value::Table(table) if table.raw_len() == 0 => Ok(Vec::new()),
+        Value::Table(table) if table.is_empty() => Ok(Vec::new()),
         Value::Nil => Ok(Vec::new()),
-        _ => lua.from_value(value),
+        _ => romevi_script::from_lua(lua, value),
     }
 }
 
@@ -141,7 +141,7 @@ pub(super) fn message_primitives(lua: &Lua, table: &Table, context: &Context) ->
         table,
         "push",
         |lua, (player, id, message): (u64, String, Value), c| {
-            let message: Message = lua.from_value(message)?;
+            let message: Message = romevi_script::from_lua(lua, message)?;
             Ok(done(c.registry().push_message(
                 player,
                 &c.resource,

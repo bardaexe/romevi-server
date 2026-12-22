@@ -84,14 +84,14 @@ Vehicle:Method('SetEngineLocked', function(self, locked)
 end)
 
 -- What a resource turns on or off: its reader, its setter and the server's primitives for them.
-for _, switch in ipairs({
+for _, flag in ipairs({
     { 'IsFireproof', 'fireproof', 'SetFireproof', 'setFireproof' },
     { 'IsFrozen', 'vehicleFrozen', 'SetFrozen', 'setVehicleFrozen' },
     { 'IsInvincible', 'vehicleInvincible', 'SetInvincible', 'setVehicleInvincible' },
 }) do
-    local where, set = 'vehicle:' .. switch[3], switch[4]
-    reader(switch[1], switch[2], false)
-    Vehicle:Method(switch[3], function(self, on)
+    local where, set = 'vehicle:' .. flag[3], flag[4]
+    reader(flag[1], flag[2], false)
+    Vehicle:Method(flag[3], function(self, on)
         api.Arg(where, 1, on, 'boolean', 'on')
         local found = api.State(self)
         if not found then return false, 'gone' end
@@ -139,6 +139,7 @@ local function partMask(where, list, name, count)
     if type(list) ~= 'table' then
         api.Fail('%s: %s must be a list of part numbers, not a %s', where, name, type(list))
     end
+    api.WholeList(where, name, list)
     local mask = 0
     for _, n in ipairs(list) do
         if mathtype(n) ~= 'integer' or n < 0 or n >= count then

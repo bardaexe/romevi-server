@@ -31,8 +31,8 @@ here run on every pull request (`.github/workflows/checks.yml`) and locally with
 | `romevi-prompts` | Key prompts (GPL) | none |
 | `romevi-game` | Knowledge of the game build | `romevi-abi` |
 | `romevi-nui` | The page host and what the game shares with it | `romevi-session` |
-| `romevi-script-loops` | Counts the long loops of Lua's library functions against the instruction limit (it speaks Lua's C API, so its `unsafe` stays out of `romevi-script`) | none |
-| `romevi-script` | The Lua runtime and the API's classes | `romevi-session`, `romevi-natives`, `romevi-script-loops` |
+| `romevi-pluto` | Pluto, built from source (`pluto/`, vendored unmodified; `patches/` is applied to a copy when building), and the calls mlua has no name for | none |
+| `romevi-script` | The script runtime (Pluto) and the API's classes | `romevi-session`, `romevi-natives`, `romevi-pluto` |
 | `romevi-script-loader` | Loads the Lua DLL | `romevi-session` |
 | `romevi-script-plugin` | The Lua DLL | `romevi-script`, `romevi-session`, `romevi-natives` |
 | `romevi-client` | The in-game framework | abi, game, prompts, natives, session, link, nui, script-loader, voice |

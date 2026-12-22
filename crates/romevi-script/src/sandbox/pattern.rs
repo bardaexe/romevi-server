@@ -1,13 +1,14 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Lua 5.4's string patterns (`string.find`, `match`, `gmatch`, `gsub`), for code a server
-//! runs in a player's game, with every step of the matcher counted against the thread's
-//! instruction budget.
+//! Lua's string patterns (`string.find`, `match`, `gmatch`, `gsub`) for code a server runs in a
+//! player's game, and Pluto's `rfind` in every sandbox, with every step of the matcher counted
+//! against the thread's instruction budget.
 //!
 //! Lua's own matcher runs inside one C call: a pattern that backtracks (`a*a*a*b` against a
 //! long text) can take minutes there, and the instruction limit never sees it. This is the
-//! same matcher (lstrlib.c of Lua 5.4.8, ported as it is), with a meter: every
+//! same matcher, the matcher of Lua as Pluto 0.14.0 has it (its `lstrlib.cpp` differs from Lua
+//! 5.4.8's `lstrlib.c` there in casts only), ported as it is, with a meter: every
 //! [`STEPS_PER_INSTRUCTION`] steps cost one instruction of the budget the thread runs on. A
 //! match that would run longer than the thread may stops the thread the way the instruction
 //! limit does; any other pattern runs, whatever it looks like.
@@ -19,7 +20,7 @@ use std::sync::{
 
 mod strings;
 
-pub(crate) use strings::install;
+pub(crate) use strings::{install, install_rfind};
 
 /// Matcher steps that cost one Lua instruction. A step (one character compared, one
 /// backtrack) takes about as long as an instruction: 4 to 6 ns against 4.8 ns on the machine
@@ -28,7 +29,8 @@ pub const STEPS_PER_INSTRUCTION: usize = 1;
 /// Steps counted before the budget is charged.
 const CHUNK: usize = 1024;
 const MAXCCALLS: usize = 200;
-const MAXCAPTURES: usize = 32;
+/// Pluto's number; Lua's is 32.
+const MAXCAPTURES: usize = 64;
 const CAP_UNFINISHED: isize = -1;
 const CAP_POSITION: isize = -2;
 const ESC: u8 = b'%';
@@ -70,7 +72,7 @@ impl Meter {
     }
 
     /// `count` steps more; past the budget the thread is out of instructions.
-    fn charge(&mut self, count: usize) -> Result<(), String> {
+    pub(crate) fn charge(&mut self, count: usize) -> Result<(), String> {
         self.steps += count;
         while self.steps >= CHUNK {
             self.steps -= CHUNK;
@@ -97,9 +99,20 @@ const BYTES_PER_STEP: usize = 64;
 
 /// Where `needle` first is in `haystack`, in time linear in the two lengths however alike they
 /// are (Two-Way, in `memchr`), the bytes it went through charged to `meter`.
-fn search(meter: &mut Meter, haystack: &[u8], needle: &[u8]) -> Result<Option<usize>, String> {
+pub(crate) fn search(
+    meter: &mut Meter,
+    haystack: &[u8],
+    needle: &[u8],
+) -> Result<Option<usize>, String> {
     let found = memmem::find(haystack, needle);
     meter.searched(found.unwrap_or(haystack.len()) + needle.len())?;
+    Ok(found)
+}
+
+/// Where `needle` last is in `haystack`, as [`search`].
+fn search_last(meter: &mut Meter, haystack: &[u8], needle: &[u8]) -> Result<Option<usize>, String> {
+    let found = memmem::rfind(haystack, needle);
+    meter.searched(haystack.len() - found.unwrap_or(0) + needle.len())?;
     Ok(found)
 }
 
@@ -480,7 +493,7 @@ mod tests {
     /// Lua's own string functions and these give the same answers.
     #[test]
     fn the_same_answers_as_lua_s_own_matcher() {
-        let ours = Sandbox::for_game(Arc::new(AtomicUsize::new(INSTRUCTIONS))).unwrap();
+        let ours = Sandbox::for_game(Arc::new(AtomicUsize::new(INSTRUCTIONS)), false).unwrap();
         let theirs = Sandbox::new().unwrap();
         // Every case is run by both, each result turned into one line of text.
         let cases = r#"
@@ -573,7 +586,7 @@ mod tests {
     #[test]
     fn a_pattern_that_would_stall_the_game_stops_the_thread_and_harmless_ones_run() {
         let budget = Arc::new(AtomicUsize::new(INSTRUCTIONS));
-        let sandbox = Sandbox::for_game(Arc::clone(&budget)).unwrap();
+        let sandbox = Sandbox::for_game(Arc::clone(&budget), false).unwrap();
         let run = |code: &str| {
             let function = sandbox.lua.load(code).into_function().unwrap();
             let thread = sandbox.lua.create_thread(function).unwrap();
@@ -609,7 +622,7 @@ mod tests {
     #[ignore]
     fn a_step_costs_about_an_instruction() {
         let budget = Arc::new(AtomicUsize::new(usize::MAX));
-        let sandbox = Sandbox::for_game(Arc::clone(&budget)).unwrap();
+        let sandbox = Sandbox::for_game(Arc::clone(&budget), false).unwrap();
         // 1e7 instructions: LOADI, then FORLOOP and ADD five million times.
         let function = sandbox
             .lua

@@ -14,7 +14,9 @@ every release of the product (GET /api/v1/releases, with PORTAL_RELEASE_TOKEN; D
 - A release already made from this exact source keeps its number (a rerun).
 - Else, when this commit was built for an earlier channel (dev before release), the build is
   promoted: it keeps that number and that build's whole source, so the
-  same commits are built again.
+  same commits are built again. When this channel already has a higher number (a release made from
+  another branch meanwhile), the promoted build gets the next number instead: whoever follows the
+  channel takes only a higher one.
 - Else the next number: one more than the highest so far (1 for the first). Releases numbered
   the old way (X.Y.Z) don't count.
 
@@ -56,12 +58,17 @@ def pick(releases, channel, source, platforms=()):
         and r.get("channel") in ORDER
         and ORDER.index(r["channel"]) < stage
     ]
-    if same:
-        version = same[0]["version"]
-    elif earlier:
-        version, source = earlier[0]["version"], earlier[0]["source"]
-    else:
-        version = str(max((number(r["version"]) for r in builds), default=0) + 1)
+    here = [r for r in builds if r.get("channel") == channel]
+    newest_here = max((number(r["version"]) for r in here), default=0)
+    published = [r for r in same if r.get("channel") == channel]
+    promoted = (same or earlier)[:1]
+    version = str(max((number(r["version"]) for r in builds), default=0) + 1)
+    if published:
+        version = published[0]["version"]
+    elif promoted:
+        source = promoted[0]["source"]
+        if number(promoted[0]["version"]) > newest_here:
+            version = promoted[0]["version"]
     have = sorted({r.get("platform") for r in releases if r.get("channel") == channel and r.get("version") == version} & set(platforms))
     previous = next(
         (commit(r["source"]) for r in releases if r.get("channel") == channel and r.get("source") and commit(r["source"]) != commit(source)),

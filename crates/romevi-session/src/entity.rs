@@ -230,7 +230,7 @@ impl ObjectDetail {
 /// What the server decided of a vehicle besides its seats: the station its radio plays
 /// ([`crate::radio`], protocol 20), whether it is an emergency vehicle (protocol 27), and its
 /// engine lock, dirt and plate (protocol 29), its broken parts (protocol 34), and whether it is
-/// fireproof (protocol 36), held in place or invincible (protocol 42). A vehicle with nothing decided (every field at its default) has
+/// fireproof (protocol 36), held in place or invincible (protocol 40). A vehicle with nothing decided (every field at its default) has
 /// [`Detail::None`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct VehicleDetail {
@@ -244,9 +244,9 @@ pub struct VehicleDetail {
     /// It neither catches fire nor blows up of itself: every game keeps its copy's engine from
     /// burning and its petrol tank from bursting (protocol 36). It still takes damage.
     pub fireproof: bool,
-    /// Held where it is (protocol 42): no game's physics or driver moves it.
+    /// Held where it is (protocol 40): no game's physics or driver moves it.
     pub frozen: bool,
-    /// Nothing damages it (protocol 42): no game's collisions, shots or blasts.
+    /// Nothing damages it (protocol 40): no game's collisions, shots or blasts.
     pub invincible: bool,
     /// Dirt in steps of 1/[`DIRT_STEPS`] (0 clean, [`DIRT_STEPS`] the most); none: not known yet.
     pub dirt: Option<u8>,

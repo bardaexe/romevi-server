@@ -91,8 +91,19 @@ impl Plugin {
         })
     }
 
-    pub fn define(&mut self, resource: &str, function: &Function) -> Result<Output, Error> {
-        self.exchange(&Request::Define { resource, function })
+    /// Give the runtime an in-game function of `resource`, which is in Pluto's compatible mode
+    /// or not.
+    pub fn define(
+        &mut self,
+        resource: &str,
+        function: &Function,
+        compatible: bool,
+    ) -> Result<Output, Error> {
+        self.exchange(&Request::Define {
+            resource,
+            function,
+            compatible,
+        })
     }
 
     pub fn forget(&mut self, resource: &str) -> Result<Output, Error> {
@@ -208,8 +219,11 @@ mod tests {
         let defined = json(&Request::Define {
             resource: "hud",
             function: &function,
+            compatible: true,
         });
-        let expected = serde_json::json!({"op": "define", "resource": "hud", "function": function});
+        let expected = serde_json::json!({
+            "op": "define", "resource": "hud", "function": function, "compatible": true
+        });
         assert_eq!(
             serde_json::from_str::<serde_json::Value>(&defined).unwrap(),
             expected

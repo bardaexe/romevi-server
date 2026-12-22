@@ -45,12 +45,12 @@ local E = api.Entities
 local function make(id, kind, model)
     local builder = BUILDERS[kind]
     if not builder then return nil end
-    local function new() return builder:New({ id = id, kind = kind, model = model }) end
-    local object = Entity:Cached(id, new)
+    local function create() return builder:New({ id = id, kind = kind, model = model }) end
+    local object = Entity:Cached(id, create)
     local state = api.Data(object)
     if state.kind ~= kind or state.model ~= model then
         Entity:Forget(id)
-        object = Entity:Cached(id, new)
+        object = Entity:Cached(id, create)
     end
     return object
 end
@@ -83,14 +83,14 @@ function api.State(entity)
 end
 local alive = api.State
 
-function api.EntityArg(where, index, value, class, name)
+function api.EntityArg(where, index, value, expected, name)
     if mathtype(value) == 'integer' or mathtype(value) == 'float' then
         local id = api.Arg(where, index, value, 'integer', name)
         local found = api.EntityOf(id)
         if found == nil then return nil end
         value = found
     end
-    return api.Arg(where, index, value, class, name)
+    return api.Arg(where, index, value, expected, name)
 end
 
 local REASONS = {

@@ -271,9 +271,9 @@ mod vehicle_part {
     pub const CONDITION: u8 = 1 << 4;
     /// It is fireproof (protocol 36).
     pub const FIREPROOF: u8 = 1 << 5;
-    /// It is held in place (protocol 42).
+    /// It is held in place (protocol 40).
     pub const FROZEN: u8 = 1 << 6;
-    /// It is invincible (protocol 42). Every bit is taken: another needs a second byte.
+    /// It is invincible (protocol 40). Every bit is taken: another needs a second byte.
     pub const INVINCIBLE: u8 = 1 << 7;
 }
 

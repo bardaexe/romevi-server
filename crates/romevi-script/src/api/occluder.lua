@@ -140,8 +140,8 @@ local function alwaysShown(where, self, shown)
     if not marks(where, 'setAlwaysShown')(self.Id, shown) then full(where) end
 end
 
-for _, class in ipairs({ 'Entity', 'Player' }) do
-    local Class, noun = api.Extend(class), class == 'Player' and 'player' or 'entity'
+for _, name in ipairs({ 'Entity', 'Player' }) do
+    local Class, noun = api.Extend(name), name == 'Player' and 'player' or 'entity'
     Class:Method('SetAlwaysShown', function(self, shown)
         alwaysShown(noun .. ':SetAlwaysShown', self, shown)
     end)

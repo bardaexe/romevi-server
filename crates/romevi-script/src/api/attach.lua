@@ -8,8 +8,8 @@
 -- collision; P.attachedTo(target) -> ids of players and entities).
 local api, P = ...
 
-for _, class in ipairs({ 'Object', 'Vehicle' }) do
-    local Class, noun = api.Extend(class), class:lower()
+for _, name in ipairs({ 'Object', 'Vehicle' }) do
+    local Class, noun = api.Extend(name), name:lower()
     Class:Method('AttachTo', function(self, target, options)
         local where = noun .. ':AttachTo'
         local to = api.AttachTarget(where, target)
@@ -29,8 +29,8 @@ for _, class in ipairs({ 'Object', 'Vehicle' }) do
     end)
 end
 
-for _, class in ipairs({ 'Entity', 'Player' }) do
-    api.Extend(class):Method('GetAttachedEntities', function(self)
+for _, name in ipairs({ 'Entity', 'Player' }) do
+    api.Extend(name):Method('GetAttachedEntities', function(self)
         local list = {}
         for _, id in ipairs(P.attachedTo and P.attachedTo(self.Id) or {}) do
             local entity = api.EntityOf(id)
