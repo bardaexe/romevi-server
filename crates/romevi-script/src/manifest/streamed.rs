@@ -27,12 +27,15 @@ pub(super) fn check_replace(value: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// A `maps` entry: a Lua file of the resource that returns its placements.
+/// A `maps` entry: a script of the resource (`.pluto` or `.lua`) that returns its placements.
 pub(super) fn check_map(value: &str) -> Result<(), String> {
     check_path(value).map_err(|why| format!("in `maps`, {why}"))?;
-    if !value.ends_with(".lua") {
+    if !super::SCRIPT_EXTENSIONS
+        .iter()
+        .any(|extension| value.ends_with(extension))
+    {
         return Err(format!(
-            "in `maps`, `{value}` is not a .lua file; a map file returns a list of placements"
+            "in `maps`, `{value}` is not a .pluto or .lua file; a map file returns a list of placements"
         ));
     }
     Ok(())

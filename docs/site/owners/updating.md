@@ -146,13 +146,26 @@ Without boxes nothing changes. `set hit_cover off` turns the hit and explosion c
 
 ## What changed in this build
 
-This build speaks **protocol 42**. Resources can hold a vehicle in place and make it invincible.
-Players need a game build of protocol 42 to join; the launcher brings it.
+This build speaks **protocol 40**. Resources can hold a vehicle in place and make it invincible.
+Players need a game build of protocol 40 to join; the launcher brings it.
 
-Protocol 37, an earlier build, lets resources hear every shot a player fires and see what a player
-aims at.
+Since protocol 38, the build before, resources are written in Pluto, a superset of Lua 5.5
+(before: Lua 5.4). `server.cfg`, `permissions.cfg` and the database do not change, and nearly every
+resource runs as it is. After the update:
 
-Protocol 36, the build before, lets resources attach a player to another player, a person, a
+- Read the start log. A line that starts with `warning:` names a script, a line and what is
+  doubtful there; the resource runs all the same.
+- A resource that stops starting after this update, with `this is not valid Pluto`, most likely uses
+  one of Pluto's new keywords as a name. Add `compatible_mode 'on'` to its manifest and start it
+  again. Its author finds every change in [Moving to protocol 38](../developers/migrating.md).
+- Numbers with a fraction may show more digits in a resource's texts (`0.30000000000000004` for
+  `0.1 + 0.2`). Its author gives them a format.
+- On Windows the server needs the Visual C++ runtime ([Install](install.md)).
+
+Protocol 37, an earlier build, lets resources hear every shot a player fires and see what a
+player aims at.
+
+Protocol 36, an earlier build, lets resources attach a player to another player, a person, a
 vehicle or an object, the same in every player's game.
 
 Protocol 35, an earlier build, lets resources add entries and pages to the game's own pause
@@ -223,7 +236,7 @@ Protocol 26, an earlier build, lets resources run the main world's weather and t
 allow it: [`set resources_set_weather_time on`](server-cfg.md#world). It is off by default, so
 the main world keeps the server's clock and `world_weather` until you turn it on.
 
-Protocol 21, an earlier build, adds blips' own names and colours on the map, and players
+Protocol 21 adds blips' own names and colours on the map, and players
 passing through each other where a resource says so. Protocol 20, the build before, adds the game
 systems to what the server tells every game:
 the phone, the weapon, emote and character wheels, the stunt jumps, the collectibles' and photo
@@ -366,9 +379,9 @@ when it goes from Dev to Release.
 ## Which games can join which servers
 
 A game and a server talk only when both speak the same **protocol**: the version of the
-conversation between them. This server build speaks protocol 42, so it needs a game build of
-protocol 42 as well: protocol 37 games cannot join it, nor can this build's games join a protocol
-37 server. A game of another protocol, older or newer, is refused when it joins, and the player
+conversation between them. This server build speaks protocol 40, so it needs a game build of
+protocol 40 as well: protocol 38 games cannot join it, nor can this build's games join a protocol
+38 server. A game of another protocol, older or newer, is refused when it joins, and the player
 is told the protocol does not match.
 
 In practice:

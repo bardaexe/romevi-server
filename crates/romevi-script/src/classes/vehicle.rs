@@ -157,7 +157,7 @@ mod tests {
 
     #[test]
     fn scripts_get_lists_or_families_and_an_unknown_model_nothing() {
-        let lua = Lua::new();
+        let lua = crate::Sandbox::scratch(false).expect("a state").lua;
         let text = "model\tslot\tfamily\tlevel\tpart\n\
             car_a\tengine\tengine\t1\tengine_1\n\
             car_a\tinduction\tturbo\t1\tturbo_1\n";

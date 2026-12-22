@@ -274,10 +274,13 @@ pub mod state;
 /// ([`order::SeatOrder`]'s `jump`).
 /// Protocol 37: a game tells the server what shared thing its player aims at (`fight.aim`,
 /// [`packet::ToServer::Aim`]), on a change.
-/// Protocol 42: a vehicle's detail says whether it is held in place and whether it is invincible
+/// Protocol 38: in-game functions are Pluto 0.14.0 (they were Lua 5.4), `fn.define` says whether
+/// the resource is in Pluto's compatible mode (`compatible`), and a script's path may end in
+/// `.pluto`.
+/// Protocol 40: a vehicle's detail says whether it is held in place and whether it is invincible
 /// ([`entity::VehicleDetail`]).
-/// Only a game and a server that are both 42 talk.
-pub const VERSION: &str = "42";
+/// Only a game and a server that are both 40 talk.
+pub const VERSION: &str = "40";
 pub mod condition;
 pub mod datagram;
 pub mod dirt;

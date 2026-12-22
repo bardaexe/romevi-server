@@ -50,7 +50,10 @@ pub fn id_kinds() -> BTreeMap<&'static str, &'static str> {
             "convar",
             "A setting resources read with Server.GetSetting that the server itself uses: ref:convar/hit_rewind_ms",
         ),
-        ("manifest", "A manifest.lua key: ref:manifest/ui_page"),
+        (
+            "manifest",
+            "A key of a resource's manifest: ref:manifest/ui_page",
+        ),
         (
             "ace",
             "An ACE object the server checks: ref:ace/command.kick",

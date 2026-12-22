@@ -6,7 +6,7 @@
 // examples and by reading those files when they change.
 
 /** Script and data paths: what `scripts` and (without a page) `files` take. */
-const SCRIPT_EXTENSIONS = ['.lua', '.json', '.txt'];
+const SCRIPT_EXTENSIONS = ['.pluto', '.lua', '.json', '.txt'];
 
 function deviceName(part: string): boolean {
   const stem = (part.split('.')[0] ?? '').toUpperCase();
@@ -35,7 +35,7 @@ export function checkScriptPath(path: string): string | undefined {
     if (part.endsWith('.')) return `\`${path}\` has a name ending in \`.\`, which Windows cannot store`;
   }
   if (!SCRIPT_EXTENSIONS.some((ext) => path.endsWith(ext))) {
-    return `\`${path}\` is not a .lua, .json or .txt file; scripts and their data are only those. A page's files (HTML, CSS, JavaScript, images, fonts) go in \`files\` of a resource with \`ui_page\``;
+    return `\`${path}\` is not a .pluto, .lua, .json or .txt file; scripts and their data are only those. A page's files (HTML, CSS, JavaScript, images, fonts) go in \`files\` of a resource with \`ui_page\``;
   }
   if (path.split('/').some(deviceName)) return `\`${path}\` uses a Windows device name (CON, PRN, AUX, NUL, COM1-9, LPT1-9)`;
   return undefined;
@@ -101,8 +101,21 @@ export function isCategory(name: string): boolean {
   );
 }
 
+/** The most scripts and data files a manifest lists (romevi-script manifest/mod.rs `FILES`). */
+export const MAX_LISTED_FILES = 63;
+/** The most game movies a resource lists (romevi-session gfx/limits.rs `MAX_LISTED`). */
+export const MAX_MOVIES = 8;
+
+/** Why a game movie is refused by its name (gfx/mod.rs `check_name`), or undefined. */
+export function checkMovieName(path: string): string | undefined {
+  if (!/\.(gfx|swf)$/i.test(path)) return `\`${path}\` is not a movie: its name ends in .gfx or .swf`;
+  return checkPagePath(path);
+}
+
 /** The most sites a page may reach. */
 export const MAX_SITES = 32;
+/** The most pages a resource draws into the world (romevi-session nui/limits.rs). */
+export const MAX_DUI_PAGES = 32;
 
 /** Why a `ui_sites` entry is refused (nui/sites.rs `check_site`), or undefined. */
 export function checkSite(site: string): string | undefined {

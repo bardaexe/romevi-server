@@ -73,6 +73,7 @@ local function items(where, list)
     if type(list) ~= 'table' or api.ClassOf(list) then
         api.Fail('%s: items must be a list of tables, not %s', where, api.ClassOf(list) or type(list))
     end
+    api.WholeList(where, 'items', list)
     if #list > MAX_ITEMS then api.Fail('%s: a menu has at most %d items, not %d', where, MAX_ITEMS, #list) end
     local out, byId, categories, count = {}, {}, {}, 0
     for i, item in ipairs(list) do

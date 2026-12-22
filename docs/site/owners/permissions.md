@@ -122,7 +122,7 @@ add_principal identifier.account:9c41-0b... group.vip
 add_ace group.vip vehicle.spawn allow
 ```
 
-In the resource's `server.lua`:
+In the resource's `server.pluto`:
 
 ```lua
 Command.Register('car', function(player)

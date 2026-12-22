@@ -13,6 +13,7 @@ use std::sync::Arc;
 pub(super) fn install(lua: &Lua, reading: &Shared) -> mlua::Result<()> {
     install_lists(lua, reading)?;
     install_texts(lua, reading)?;
+    install_compatible_mode(lua, reading)?;
     install_page(lua, reading)?;
     install_dui_pages(lua, reading)?;
     install_gfx_movies(lua, reading)?;
@@ -76,6 +77,27 @@ fn install_texts(lua: &Lua, reading: &Shared) -> mlua::Result<()> {
         })?;
     }
     Ok(())
+}
+
+/// `compatible_mode 'on'` or `'off'`: whether Pluto's new keywords are plain names in every
+/// script of the resource.
+fn install_compatible_mode(lua: &Lua, reading: &Shared) -> mlua::Result<()> {
+    key(lua, reading, COMPATIBLE_MODE, |reading, _, value| {
+        let words = format!("`{COMPATIBLE_MODE}` is '{ON}' or '{OFF}'");
+        let Value::String(text) = value else {
+            return Ok(Err(format!("{words}, not {}", kind(value))));
+        };
+        let on = match text.to_string_lossy().as_str() {
+            ON => true,
+            OFF => false,
+            other => return Ok(Err(format!("{words}, not '{other}'"))),
+        };
+        if reading.compatible.is_some() {
+            return Ok(Err(format!("`{COMPATIBLE_MODE}` is set twice")));
+        }
+        reading.compatible = Some(on);
+        Ok(Ok(()))
+    })
 }
 
 /// `ui_page`: the resource's page.

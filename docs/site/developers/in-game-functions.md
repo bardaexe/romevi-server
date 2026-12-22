@@ -102,7 +102,7 @@ Inside an in-game function the globals are these, and nothing else:
 | [`Server.Report(data)`](ref:function/Server.Report@ingame), [`Server.OnMessage(fn)`](ref:hook/Server.OnMessage@ingame) | The way to and from the server, below. |
 | [`Json`](ref:class/Json), [`Hash`](ref:class/Hash), [`Vector2`](ref:class/Vector2), [`Vector3`](ref:class/Vector3), [`Vector4`](ref:class/Vector4) | As on the server. |
 | [`Resource.Name`](ref:property/Resource.Name) | The resource's name. |
-| [`print`](ref:global/print), and Lua's own library | `print` writes to the player's debug log. |
+| [`print`](ref:global/print), and the language's own library | `print` writes to the player's debug log. The library is the server's without `os` ([The language: Pluto](pluto.md#in-game-functions)). |
 
 A hook registered in the game returns a [`Handler`](ref:class/Handler), and
 [`handler:Remove()`](ref:method/Handler:Remove) takes it off. There is no `Player`, no entity, no

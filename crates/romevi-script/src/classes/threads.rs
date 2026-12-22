@@ -303,7 +303,8 @@ pub(crate) fn exec(
         .load(bytes)
         .set_mode(mlua::ChunkMode::Text)
         .set_name(name)
-        .into_function()?;
+        .into_function()
+        .map_err(|error| crate::failure::explain_syntax(error, bytes, resource.vm.compatible()))?;
     // What the script returns is kept for `require` (`loaded`, by path), also when its top level
     // waits first: the wrapper is Lua, so it goes on when the script does. Its chunk's name
     // starts with `=api/`, so errors and tracebacks leave it out.
