@@ -1,17 +1,21 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The game's doors and their locks: the story's locks taken off.
+//! The game's doors and which of them are locked, read only.
 //!
 //! The game keeps its doors in a map at [`MAP`]: a u32 group count, the groups' pointer at
 //! [`GROUPS`]. A group ([`GROUP_BYTES`]) is [`SLOTS`] control bytes (bit 7 set: the slot is
 //! empty), then [`SLOTS`] slots of `{u64 hash, u64 record}`. A record has the vtable
 //! [`RECORD_VTABLE`], its door's hash at [`RECORD_HASH`] (what `_GET_DOOR_FROM_HASH` answers, and
-//! what `_SET_DOOR_LOCK_STATE` takes) and its flags at [`RECORD_FLAGS`], bit 0 locked.
+//! what the door natives take) and its flags at [`RECORD_FLAGS`], bit 0 locked.
 //!
-//! The pass reads the map (at most [`MAX_DOOR_GROUPS`] groups, every record's vtable checked)
-//! and clears the locked bit of every door but those the caller keeps (the doors the server
-//! locks). Whether a door opens once its bit is clear needs checking in the game.
+//! The game works those flags out from thirteen layers of (mask, value) at record `+0x40 + 8 *
+//! layer`, the highest layer that has a bit deciding it, so writing them does not last. The
+//! scripts' layer is 4: `_SET_DOOR_FLAG_ENABLED` with [`LOCKED_FLAG`] sets the locked bit there
+//! (its worker `+0x3CDE210` hands layer 4 on at `+0x3CDE392`; `+0x30AA6B0` makes the flag bit
+//! 0). In the memory of a running game 373 of 411 locked doors were locked by lower layers.
+//!
+//! The pass reads the map: at most [`MAX_DOOR_GROUPS`] groups, every record's vtable checked.
 
 use crate::hooks::decode::Memory;
 use crate::image::{HEAP, Image};
@@ -32,16 +36,18 @@ const SLOT_RECORD: u64 = 8;
 pub const RECORD_VTABLE: u64 = 0x633_F2B0;
 pub const RECORD_HASH: u64 = 0x10;
 pub const RECORD_FLAGS: u64 = 0x34;
-/// The flag of a locked door.
+/// The flag of a locked door, as a record keeps it.
 pub const LOCKED: u32 = 1;
+/// The same flag as the door natives take it.
+pub const LOCKED_FLAG: i64 = 0x10;
 /// The most groups read: the dump had 128.
 pub const MAX_DOOR_GROUPS: u32 = 4096;
 
 /// What one pass found.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Pass {
-    /// The flags' addresses of the locked doors to open, with the flags read.
-    pub open: Vec<(u64, u32)>,
+    /// The locked doors to open, by their hash.
+    pub open: Vec<u64>,
     /// Doors in the map.
     pub doors: usize,
     /// Locked doors, the kept ones among them.
@@ -97,36 +103,21 @@ pub fn pass(
             if keep(hash) {
                 found.kept += 1;
             } else {
-                found.open.push((record + RECORD_FLAGS, flags));
+                found.open.push(hash);
             }
         }
     }
     Some(found)
 }
 
-/// How many of the game's doors are locked now, when the map is as expected.
-pub fn locked(image: &Image) -> Option<usize> {
-    pass(image, image.at(MAP), image.at(RECORD_VTABLE), |_| true).map(|found| found.locked)
+/// The pass over the game's own doors; `None` when the map is not as expected.
+pub fn read(image: &Image, keep: impl Fn(u64) -> bool) -> Option<Pass> {
+    pass(image, image.at(MAP), image.at(RECORD_VTABLE), keep)
 }
 
-/// One pass over the game's doors, opening the locked ones `keep` does not keep; the pass, or
-/// `None` when the map is not as expected. A door whose flags changed since they were read, or
-/// whose memory cannot be written, is left.
-///
-/// # Safety
-/// On the game's main thread, inside the framework's script scope, where the game's scripts
-/// change the doors.
-pub unsafe fn open(image: &Image, keep: impl Fn(u64) -> bool) -> Option<Pass> {
-    let found = pass(image, image.at(MAP), image.at(RECORD_VTABLE), keep)?;
-    for &(at, flags) in &found.open {
-        if image.read_u32(at) != Some(flags) || !crate::memory::writable(at) {
-            continue;
-        }
-        // SAFETY: a door record's flags, found through the map with its vtable checked and read
-        // just now, in committed writable memory; on the thread the game's scripts change them.
-        unsafe { std::ptr::write_volatile(at as *mut u32, flags & !LOCKED) };
-    }
-    Some(found)
+/// How many of the game's doors are locked now, when the map is as expected.
+pub fn locked(image: &Image) -> Option<usize> {
+    read(image, |_| true).map(|found| found.locked)
 }
 
 #[cfg(test)]
@@ -192,7 +183,7 @@ mod tests {
         let found = pass(&fake, MAP_AT, VTABLE, |hash| hash == 33).unwrap();
         assert_eq!(found.doors, 3, "the record of another type is not a door");
         assert_eq!((found.locked, found.kept), (2, 1));
-        assert_eq!(found.open, [(RECORDS_AT + RECORD_FLAGS, 0x41)]);
+        assert_eq!(found.open, [11]);
     }
 
     #[test]

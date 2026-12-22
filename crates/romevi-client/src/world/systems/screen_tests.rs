@@ -91,21 +91,46 @@ fn the_minimap_override_is_told_again_while_kept_and_let_go_once() {
 }
 
 #[test]
-fn the_doors_are_walked_every_two_seconds_while_off() {
+fn the_doors_are_read_every_two_seconds() {
     let start = Instant::now();
-    assert!(doors::due(true, None, start));
-    assert!(!doors::due(
-        true,
-        Some(start),
-        start + Duration::from_secs(1)
-    ));
-    assert!(doors::due(
-        true,
-        Some(start),
-        start + doors::DOOR_PASS_INTERVAL
-    ));
+    assert!(doors::due(None, start));
+    assert!(!doors::due(Some(start), start + Duration::from_secs(1)));
+    assert!(doors::due(Some(start), start + doors::DOOR_PASS_INTERVAL));
+}
+
+#[test]
+fn a_door_is_asked_once_and_gets_its_lock_back_once() {
+    let locked = |open: &[u64]| romevi_game::doors::Pass {
+        open: open.to_vec(),
+        ..Default::default()
+    };
+    let mut asked = doors::Asked::default();
+    assert_eq!(asked.open(&locked(&[1, 2])), [1, 2]);
     assert!(
-        !doors::due(false, None, start),
-        "on: the story's locks stay"
+        asked.open(&locked(&[2])).is_empty(),
+        "2 is held by the game"
     );
+    assert_eq!(
+        asked.open(&locked(&[1, 2])),
+        [1],
+        "1 opened, then was locked again"
+    );
+    assert_eq!(
+        asked.give_back(|door| door == 2),
+        [2],
+        "the server locks it now"
+    );
+    assert_eq!(asked.give_back(|_| true), [1]);
+    assert!(asked.give_back(|_| true).is_empty());
+}
+
+#[test]
+fn hundreds_of_doors_are_spread_over_passes() {
+    let pass = romevi_game::doors::Pass {
+        open: (0..100).collect(),
+        ..Default::default()
+    };
+    let mut asked = doors::Asked::default();
+    assert_eq!(asked.open(&pass).len(), doors::DOORS_PER_PASS);
+    assert_eq!(asked.open(&pass).len(), 100 - doors::DOORS_PER_PASS);
 }

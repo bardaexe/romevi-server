@@ -248,14 +248,17 @@ places' step):
   the path that shipped; whether it keeps the minimap on needs checking in the game, and if not,
   the fallback is writing that setting.
 - **The story's doors** (`doors.rs`, every 2 s, with `romevi-game/src/doors.rs`):
-  `story_door_locks` off walks the door map at `+0x7C22880` (u32 group count, groups at `+8`; a
+  `story_door_locks` off reads the door map at `+0x7C22880` (u32 group count, groups at `+8`; a
   group is 16 control bytes, bit 7 empty, then 16 slots `{u64 hash, u64 record}`, 272 bytes; at
-  most 4096 groups) and clears bit 0 (locked) of the flags u32 at `+0x34` of each record whose
-  vtable is `+0x633F2B0`, except the doors the server locks with the `Door` class: their record's
-  hash at `+0x10` is the value `_GET_DOOR_FROM_HASH` gives and `_SET_DOOR_LOCK_STATE` takes
-  (`+0x3CE29D0` reads it from the record), and the framework keeps the one it locked. Turning the
-  system on locks nothing again. Whether a door opens once its bit is clear needs checking in the
-  game; the door's state machine is not read.
+  most 4096 groups). A record (vtable `+0x633F2B0`) has its hash at `+0x10`, what
+  `_GET_DOOR_FROM_HASH` gives and the door natives take, and its flags at `+0x34`, bit 0 locked.
+  The flags are worked out from thirteen layers of (mask, value) at `+0x40 + 8 * layer`, the
+  highest layer that has a bit deciding it, so writing `+0x34` does not last. Each locked door is
+  asked once with `_SET_DOOR_FLAG_ENABLED(door, 0x10, false)`: its worker `+0x3CDE210` sets bit 0
+  (`+0x30AA6B0` maps `0x10` to it) in layer 4, the scripts'. In the memory of a running game 373
+  of 411 locked doors were locked by lower layers and should open; 38 were locked by layers 5, 6
+  and 8 and should not. Doors the server locks with the `Door` class are left. On again, or
+  outside free roam, the same native locks exactly the doors asked. Needs checking in the game.
 - **The census**: when one of those five systems changes, and at each death, one line lists the
   movies, the running effects, the minimap setting and the count of locked doors (`screens:
   movies [...]; effects ...; minimap setting N; locked doors N`).

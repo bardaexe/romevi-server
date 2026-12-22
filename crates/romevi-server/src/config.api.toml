@@ -783,8 +783,8 @@ see = ["ref:setting/minimap"]
 
 [[setting]]
 name = "story_door_locks"
-summary = "The doors the game's story keeps locked. Off (the default): every game opens them, every 2 seconds, except the doors a resource locks with the `Door` class, which stay as the server says."
-description = "Turning it on again does not lock them again: the game's own scripts decide that. Whether every such door opens is still being checked in the game."
+summary = "The doors the game's story keeps locked. Off (the default): every game opens them, except the doors a resource locks with the `Door` class, which stay as the server says."
+description = "Turning it on again gives the opened doors their locks back. About one locked door in ten is held shut by the game in another way and may stay shut. Not checked in the game yet."
 example = "on"
 
 [[setting]]
