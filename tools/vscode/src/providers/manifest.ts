@@ -1,19 +1,21 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: MIT
 
-// manifest.lua: completion of keys and of the resource's files, hover on keys, and the
-// server's checks as diagnostics.
+// The manifest (manifest.pluto, or manifest.lua): completion of keys, of the resource's files
+// and of `compatible_mode`'s values, hover on keys, and the server's checks as diagnostics.
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { ManifestKey, Reference } from '../api';
 import { Definitions } from '../data';
 import { manifestKeyMarkdown } from '../docs';
-import { listFolder } from '../folders';
-import { checkManifest } from '../manifest/check';
-import { ParsedManifest, parseManifest } from '../manifest/parse';
+import { isManifestName, listFolder } from '../folders';
+import { COMPATIBLE_SUMMARY, checkManifest } from '../manifest/check';
+import { COMPATIBLE_MODE, COMPATIBLE_VALUES, ParsedManifest, parseManifest } from '../manifest/parse';
+import { isScriptFile } from '../rules';
 import { Debouncer, docUrls, markdown, range, toDiagnostics } from '../vscodeUtil';
 
-const MANIFEST: vscode.DocumentSelector = [{ language: 'lua', pattern: '**/manifest.lua' }];
+const MANIFEST: vscode.DocumentSelector = [{ language: 'lua', pattern: '**/{manifest.pluto,manifest.lua}' }];
+const MANIFEST_GLOB = '**/{manifest.pluto,manifest.lua}';
 
 /** The snippet a key is inserted with. */
 function keySnippet(key: ManifestKey, name: string): vscode.SnippetString {
@@ -24,8 +26,10 @@ function keySnippet(key: ManifestKey, name: string): vscode.SnippetString {
 
 /** Which files a list's entries are, for completing them. */
 const FILE_LISTS: Record<string, (file: string) => boolean> = {
-  scripts: (f) => f.endsWith('.lua'),
-  script: (f) => f.endsWith('.lua'),
+  scripts: isScriptFile,
+  script: isScriptFile,
+  maps: isScriptFile,
+  map: isScriptFile,
   files: () => true,
   file: () => true,
   ui_page: (f) => /\.html?$/i.test(f),
@@ -65,9 +69,9 @@ export class ManifestFeatures implements vscode.Disposable {
     return this.definitions.reference;
   }
 
-  /** Checks every manifest.lua of the workspace, open or not, so problems show in the Problems view. */
+  /** Checks every manifest of the workspace, open or not, so problems show in the Problems view. */
   private async checkWorkspace(): Promise<void> {
-    const files = await vscode.workspace.findFiles('**/manifest.lua', '**/{node_modules,.git}/**', 2000);
+    const files = await vscode.workspace.findFiles(MANIFEST_GLOB, '**/{node_modules,.git}/**', 2000);
     const found = new Set(files.map((u) => u.toString()));
     this.diagnostics.forEach((uri) => {
       if (!found.has(uri.toString()) && !vscode.workspace.textDocuments.some((d) => d.uri.toString() === uri.toString())) this.diagnostics.delete(uri);
@@ -88,7 +92,7 @@ export class ManifestFeatures implements vscode.Disposable {
   }
 
   private isManifest(doc: vscode.TextDocument): boolean {
-    return doc.languageId === 'lua' && path.basename(doc.uri.fsPath) === 'manifest.lua';
+    return doc.languageId === 'lua' && isManifestName(path.basename(doc.uri.fsPath));
   }
 
   check(document: vscode.TextDocument): void {
@@ -125,12 +129,20 @@ export class ManifestFeatures implements vscode.Disposable {
     const parsed = parseManifest(document.getText());
     const inString = this.stringAt(parsed, offset);
     if (inString) {
+      if (inString.key === COMPATIBLE_MODE) {
+        const replace = range(document, inString.token.contentStart!, inString.token.contentEnd!);
+        return COMPATIBLE_VALUES.map((value) => {
+          const item = new vscode.CompletionItem(value, vscode.CompletionItemKind.EnumMember);
+          item.range = replace;
+          return item;
+        });
+      }
       const accept = FILE_LISTS[inString.key];
       if (!accept || document.uri.scheme !== 'file') return undefined;
       const dir = path.dirname(document.uri.fsPath);
       const replace = range(document, inString.token.contentStart!, inString.token.contentEnd!);
       return listFolder(dir)
-        .files.filter((f) => f !== 'manifest.lua' && accept(f))
+        .files.filter((f) => !isManifestName(f) && accept(f))
         .map((f) => {
           const item = new vscode.CompletionItem(f, vscode.CompletionItemKind.File);
           item.range = replace;
@@ -157,6 +169,14 @@ export class ManifestFeatures implements vscode.Disposable {
         if (word) item.range = word;
         items.push(item);
       }
+    }
+    if (!seen.has(COMPATIBLE_MODE)) {
+      // Definitions older than the key: the extension still knows it.
+      const item = new vscode.CompletionItem({ label: COMPATIBLE_MODE, description: COMPATIBLE_SUMMARY }, vscode.CompletionItemKind.Property);
+      item.insertText = new vscode.SnippetString(`${COMPATIBLE_MODE} '\${1|on,off|}'`);
+      item.sortText = `0${COMPATIBLE_MODE}`;
+      if (word) item.range = word;
+      items.push(item);
     }
     return items;
   }

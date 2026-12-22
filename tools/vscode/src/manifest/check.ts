@@ -1,27 +1,42 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: MIT
 
-// What the server would say about a manifest.lua, said in the editor: refusals as errors,
-// the notes it logs as warnings. crates/romevi-script/src/manifest.rs and
-// crates/romevi-server/src/resources/catalog.rs are the rules.
+// What the server would say about a manifest (manifest.pluto or manifest.lua), said in the
+// editor: refusals as errors, the notes it logs as warnings. crates/romevi-script/src/manifest/
+// and crates/romevi-server/src/resources/catalog.rs are the rules.
 import { Reference } from '../api';
 import { Finding, FolderListing, lookup } from '../findings';
-import { MAX_SITES, checkPageFile, checkPagePath, checkResourceName, checkScriptPath, checkSite, globMatch, isGlob, near } from '../rules';
-import { ManifestCall, ManifestValue, ParsedManifest } from './parse';
+import { BOTH_MANIFESTS, MANIFEST_LUA, MANIFEST_PLUTO, isManifestName } from '../folders';
+import { LUA_EXTENSIONS, MAX_SITES, checkPageFile, checkPagePath, checkResourceName, checkScriptPath, checkSite, globMatch, isGlob, isScriptFile, near } from '../rules';
+import { COMPATIBLE_MODE, COMPATIBLE_VALUES, ManifestCall, ManifestValue, ParsedManifest } from './parse';
 
 const LISTS: Record<string, string> = {
   scripts: 'script',
   files: 'file',
   dependencies: 'dependency',
+  maps: 'map',
 };
 
-const SCRIPT_LISTS = new Set(['scripts']);
+const SCRIPT_LISTS = new Set(['scripts', 'maps']);
+
+/** The lists whose entries are named without their extension, so `x.pluto` and `x.lua` clash. */
+const STEM_LISTS = ['scripts', 'maps'];
 
 /** The keys that take one quoted text. */
 const TEXTS = new Set(['description', 'author', 'version']);
 
+/**
+ * A key's own name. `compatible_mode` is known even to definitions made before it (a reference
+ * of an older server); the server of this extension reads it.
+ */
 function canonical(ref: Reference, key: string): string | undefined {
-  return ref.manifestKeys.get(key)?.name;
+  return ref.manifestKeys.get(key)?.name ?? (key === COMPATIBLE_MODE ? COMPATIBLE_MODE : undefined);
+}
+
+/** Every key name the manifest takes, for "did you mean". */
+function keyNames(ref: Reference): string[] {
+  const names = [...ref.manifestKeys.keys()];
+  return names.includes(COMPATIBLE_MODE) ? names : [...names, COMPATIBLE_MODE];
 }
 
 /** What the server says of a key that is no more, instead of "unknown key". */
@@ -49,22 +64,33 @@ export function checkManifest(parsed: ParsedManifest, ref: Reference, folder: Fo
 
   const entries: Record<string, { value: string; at: { start: number; end: number } }[]> = {};
   let page: { value: string; at: { start: number; end: number } } | undefined;
+  let pages = false;
   let sites = 0;
   let sitesAt: { start: number; end: number } | undefined;
-  const keyNames = [...ref.manifestKeys.keys()];
+  const names = keyNames(ref);
+  let compatibleAt: { start: number; end: number } | undefined;
 
   for (const call of parsed.calls) {
     const keyAt = { start: call.keyStart, end: call.keyEnd };
-    const known = ref.manifestKeys.get(call.key);
+    const known = canonical(ref, call.key);
     if (!known) {
-      const guess = near(call.key, keyNames);
+      const guess = near(call.key, names);
       const message = goneKey(call.key) ?? (guess ? `unknown key '${call.key}' (did you mean '${guess}'?)` : `unknown key '${call.key}'`);
       add(keyAt, 'error', 'unknown-key', message);
       continue;
     }
-    const name = canonical(ref, call.key)!;
+    const name = known;
     if (name in LISTS) checkList(call, name, entries, add);
-    else if (TEXTS.has(name)) {
+    else if (name === COMPATIBLE_MODE) {
+      const value = call.values[0];
+      const text = value?.kind === 'string' && call.values.length === 1 ? value.strings[0]!.value : undefined;
+      if (!value || text === undefined || !COMPATIBLE_VALUES.includes(text)) {
+        add(value ?? keyAt, 'error', 'compatible-mode', `\`${COMPATIBLE_MODE}\` is 'on' or 'off', not ${text === undefined ? describe(value) : `'${text}'`}`);
+      } else if (compatibleAt) {
+        add(keyAt, 'error', 'compatible-mode', `\`${COMPATIBLE_MODE}\` is set twice`);
+      }
+      compatibleAt ??= keyAt;
+    } else if (TEXTS.has(name)) {
       const value = call.values[0];
       if (!value || value.kind !== 'string' || call.values.length !== 1) {
         add(value ?? keyAt, 'error', 'text-value', `\`${call.key}\` takes one quoted text, not ${describe(value)}`);
@@ -83,6 +109,8 @@ export function checkManifest(parsed: ParsedManifest, ref: Reference, folder: Fo
         if (why) add(value, 'error', 'path', `in \`ui_page\`, ${why}`);
         page = { value: path, at: { start: value.start, end: value.end } };
       }
+    } else if (name === 'dui_pages') {
+      pages = true;
     } else if (name === 'ui_sites') {
       sitesAt ??= keyAt;
       for (const value of call.values) {
@@ -100,7 +128,7 @@ export function checkManifest(parsed: ParsedManifest, ref: Reference, folder: Fo
   }
 
   // The order the server checks things in does not matter here: every problem is shown.
-  if (sites > 0 && !page && sitesAt) add(sitesAt, 'warning', 'ui-sites', '`ui_sites` does nothing without `ui_page`; ignored', true);
+  if (sites > 0 && !page && !pages && sitesAt) add(sitesAt, 'warning', 'ui-sites', '`ui_sites` does nothing without `ui_page` or `dui_pages`; ignored', true);
 
   // `files` entries: patterns and page files only with a page.
   for (const file of entries.files ?? []) {
@@ -109,7 +137,7 @@ export function checkManifest(parsed: ParsedManifest, ref: Reference, folder: Fo
       add(file.at, 'error', 'path', pageWhy);
       continue;
     }
-    if (!page) {
+    if (!page && !pages) {
       const why = checkScriptPath(file.value);
       if (why) add(file.at, 'error', 'path', `in \`files\`, ${why}`);
     }
@@ -118,13 +146,15 @@ export function checkManifest(parsed: ParsedManifest, ref: Reference, folder: Fo
   const server = new Set((entries.scripts ?? []).map((e) => e.value));
   for (const [list, items] of Object.entries(entries)) {
     for (const item of items) {
-      if (item.value === 'manifest.lua' && list !== 'dependencies') {
-        add(item.at, 'error', 'manifest-listed', `\`${list}\` lists manifest.lua; leave it out: the server makes the players' copy itself`);
+      if (isManifestName(item.value) && list !== 'dependencies') {
+        add(item.at, 'error', 'manifest-listed', `\`${list}\` lists ${item.value}; leave it out: the server makes the players' copy itself`);
       } else if (list !== 'scripts' && list !== 'dependencies' && server.has(item.value)) {
         add(item.at, 'error', 'server-file-shared', `${item.value} is a script and also listed in \`files\`; scripts are never sent to players, so list it in one place only`);
       }
     }
   }
+
+  for (const list of STEM_LISTS) bothExtensions(list, entries[list] ?? [], add);
 
   const count = ['scripts', 'files'].reduce((n, l) => n + (entries[l]?.length ?? 0), 0);
   if (count > 63) {
@@ -134,11 +164,15 @@ export function checkManifest(parsed: ParsedManifest, ref: Reference, folder: Fo
   }
 
   if (folder) {
-    for (const list of ['scripts', 'files']) {
+    if (folder.files.includes(MANIFEST_PLUTO) && folder.files.includes(MANIFEST_LUA)) {
+      const first = parsed.calls[0];
+      add(first ? { start: first.keyStart, end: first.keyEnd } : { start: 0, end: 0 }, 'error', 'both-manifests', BOTH_MANIFESTS);
+    }
+    for (const list of ['scripts', 'files', 'maps']) {
       for (const item of entries[list] ?? []) {
-        if (item.value === 'manifest.lua') continue;
+        if (isManifestName(item.value)) continue;
         if (list === 'files' && isGlob(item.value)) {
-          if (page && !folder.files.some((f) => globMatch(item.value, f))) {
+          if ((page || pages) && !folder.files.some((f) => globMatch(item.value, f))) {
             add(item.at, 'error', 'missing-file', `in \`files\`, \`${item.value}\` matches no file of the resource; the page would miss it`);
           }
           continue;
@@ -156,6 +190,26 @@ export function checkManifest(parsed: ParsedManifest, ref: Reference, folder: Fo
     }
   }
   return findings;
+}
+
+/**
+ * A script or map named twice, once `.pluto` and once `.lua`: the server refuses the manifest,
+ * since `require('lib.util')` could mean either file.
+ */
+function bothExtensions(list: string, items: { value: string; at: { start: number; end: number } }[], add: Add): void {
+  const byStem = new Map<string, string>();
+  for (const item of items) {
+    const extension = LUA_EXTENSIONS.find((ext) => item.value.endsWith(ext));
+    if (!extension) continue;
+    const stem = item.value.slice(0, -extension.length);
+    const other = byStem.get(stem);
+    if (other !== undefined && other !== item.value) {
+      const [pluto, lua] = other.endsWith('.pluto') ? [other, item.value] : [item.value, other];
+      add(item.at, 'error', 'both-extensions', `\`${list}\` lists both \`${pluto}\` and \`${lua}\`: \`require('${stem.replace(/\//g, '.')}')\` could mean either; remove one`);
+    } else {
+      byStem.set(stem, item.value);
+    }
+  }
 }
 
 type Add = (at: { start: number; end: number }, severity: Finding['severity'], code: string, message: string, unnecessary?: boolean) => void;
@@ -180,7 +234,7 @@ function checkList(
   for (const value of call.values) {
     if (value.kind === 'other' || (value.kind === 'list' && value.others.length)) {
       const what = value.kind === 'other' ? describe(value) : 'a value that is not a quoted name';
-      add(value, 'error', 'list-value', `\`${singular}\` takes a quoted name ('${list === 'dependencies' ? 'other' : 'file.lua'}') or a list ({ 'a', 'b' }), not ${what}`);
+      add(value, 'error', 'list-value', `\`${singular}\` takes a quoted name ('${list === 'dependencies' ? 'other' : 'file.pluto'}') or a list ({ 'a', 'b' }), not ${what}`);
     }
     if (value.strings.length > 64) {
       add(value, 'error', 'list-size', `\`${list}\` lists ${value.strings.length} entries at once; at most 64`);
@@ -193,6 +247,9 @@ function checkList(
       } else if (SCRIPT_LISTS.has(list)) {
         const why = checkScriptPath(s.value);
         if (why) add(at, 'error', 'path', `in \`${list}\`, ${why}`);
+        else if (list === 'maps' && !isScriptFile(s.value)) {
+          add(at, 'error', 'path', `in \`maps\`, \`${s.value}\` is not a .pluto or .lua file; a map file returns a list of placements`);
+        }
       }
       into.push({ value: s.value, at });
     }
@@ -222,5 +279,10 @@ export function keyCompletions(ref: Reference): { name: string; summary: string;
       out.push({ name, summary: key.summary, status: key.status });
     }
   }
+  if (!seen.has(COMPATIBLE_MODE)) out.push({ name: COMPATIBLE_MODE, summary: COMPATIBLE_SUMMARY, status: 'read' });
   return out;
 }
+
+/** What `compatible_mode` does, for definitions that do not describe it yet. */
+export const COMPATIBLE_SUMMARY =
+  "'on' makes Pluto's keywords (class, switch, enum, new, parent, export, continue) plain names in every script of the resource; 'off' (the default) is plain Pluto";
