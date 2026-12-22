@@ -90,8 +90,9 @@ impl Hub {
             connection: member.connection,
         };
         let own = self.own_packet(&asking, &packet);
-        // The resources' packets are told by what they are, never by what they say.
-        let told = own.is_some().then(|| packet.clone());
+        // The resources' packets are told by what they are, never by what they say; nothing is
+        // copied while nobody listens.
+        let told = (own.is_some() && self.guard.feed.is_open()).then(|| packet.clone());
         let handled = match own {
             Some(handled) => handled,
             None => match self.resources.get() {
