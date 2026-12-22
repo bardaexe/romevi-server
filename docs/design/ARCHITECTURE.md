@@ -202,7 +202,8 @@ made for its own sake.
 The framework's own calls name their native with `native!("NAME")` (`game/natives/named.rs`):
 each call site keeps the table's entry in a `static` of its own, found on its first call, so a
 call in the frame does not search the table by name. Names that come from scripts are searched on
-every call; so are the plain names of the ported GPL files, which are not edited. A test reads
+every call; so are the plain names of the ported GPL files, which are edited only where a fix needs
+it. A test reads
 every `native!` from the source and checks that each is in the table and gives the entry a search
 by name gives (`game/natives/named_tests.rs`), and the native-call pin reads `native!("NAME")` as
 `"NAME"`.

@@ -225,7 +225,7 @@ romevi-client: SAFETY: valid pointers for the call.
 romevi-client: SAFETY: with no buffer the call gives the size.
 romevi-client: SAFETY: with no list the call only counts.
 romevi-client: SAFETY: with no list the call only counts.
-romevi-game: blocks 507, unsafe fn 250, unsafe impl 0
+romevi-game: blocks 508, unsafe fn 250, unsafe impl 0
 romevi-game: SAFETY: 32 bytes of committed memory the game may write (checked above), a part's words in the kit store; written on the script thread, under the native lock.
 romevi-game: SAFETY: TARGET is the scheduler's post-step in the supported build; it takes one u32.
 romevi-game: SAFETY: `F` is a function pointer (the caller's promise), the size of a usize.
@@ -365,6 +365,7 @@ romevi-game: SAFETY: into our own buffer; from ourselves, where a bad address fa
 romevi-game: SAFETY: lookups by NUL-terminated names; kernel32 is loaded in every process.
 romevi-game: SAFETY: memory of our own, executable, run only as the code written into it.
 romevi-game: SAFETY: memory of our own, starting with a jump elsewhere.
+romevi-game: SAFETY: memory of this thread's own, executable, that nothing runs.
 romevi-game: SAFETY: new memory of our own, large enough for the stub, made read and execute before anyone may jump to it; freed only while nobody can have.
 romevi-game: SAFETY: new memory of our own.
 romevi-game: SAFETY: no arguments, no memory.
