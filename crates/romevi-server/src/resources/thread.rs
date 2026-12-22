@@ -4,7 +4,7 @@
 //! The resource service's thread: its loop, a turn's requests handled one by one, and the
 //! world's side of each turn around them.
 
-use super::api::bucket;
+use super::api::{bucket, voice};
 use super::exchange::{PlayerList, Seen, apply, publish};
 use super::service::Request;
 use super::{hooks, host};
@@ -51,6 +51,8 @@ pub(super) fn run(world: &Weak<Hub>, mut host: host::Host, requests: &mpsc::Rece
         });
         seen.tell(&mut host);
         server.close_idle_buckets(Instant::now());
+        let quiet = server.voice_quiet(Instant::now());
+        tell_events(&server, &mut host, &mut entity_hooks, quiet);
         host.runtime.tick(started.elapsed(), TICK_BUDGET);
         for answer in server.profiles.take_done() {
             match &answer.unreachable {
@@ -220,6 +222,7 @@ fn tell_events(
     for (source, event) in events {
         host.lifecycle(&event, source);
         bucket::hooks(&mut host.runtime, &event);
+        voice::hooks(&mut host.runtime, &event);
         entity_hooks.told(&mut host.runtime, Some(server), &event, source);
     }
 }

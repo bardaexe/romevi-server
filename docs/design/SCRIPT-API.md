@@ -1673,13 +1673,24 @@ datagram lane (protocol 20); the server's relay hands each frame on at once.
   `Voice.IsMuted`, `Voice.SetVolume(listener, speaker, percent)` (0 to 200, 100 as spoken),
   `Voice.GetVolume`. A mute stops the relay sending that pair; the volume rides in each relayed
   frame (byte 21). Players have no key or menu for it: a resource opens it up.
+- Channel volumes, per listener and channel: `Voice.SetChannelVolume(listener, channel,
+  percent)` (0 to 200; kept until changed or the listener leaves, also out of the channel),
+  `Voice.GetChannelVolume`, `Voice.GetChannelVolumes(listener)`. A channel frame's volume byte
+  is the pair volume times the loudest shared channel's volume over 100, at most 200 (no wire
+  change); a near frame keeps the pair volume.
+- Who is talking: `Voice.IsTalking(player)` (their voice reached the relay in the last
+  300 ms, `TALKING_HANG`), `Voice.GetTalking()`, `Voice.GetHeardChannels(player)` (`talk`
+  channels, and `radio` ones while transmitting), `Voice.OnTalkingChanged(fn(player,
+  talking))`: the start at the first frame the relay takes, the stop from the resources' turn
+  once the hang passed. A speaker the relay refuses is not talking; one muted for everyone is.
+  The indicator is the resource's (a page); the framework's own badge stays.
 - In-game half (`sides = ["server", "ingame"]`): `Voice.SetLocalMuted(speaker, muted)`,
   `Voice.IsLocalMuted(speaker)`, `Voice.SetLocalVolume(speaker, percent)`,
   `Voice.GetLocalVolume(speaker)`, kept in that game until it leaves the server; they reach the
   game's voice through the runtime's bridge (operation 2). Server and local volumes multiply.
 - `Voice.IsEnabled()`; without voice every change answers `false, 'unsupported'`. Ranges and
   channels are the server's (they outlive the resource that set them); a player's choices,
-  mutes and volumes go when they leave.
+  mutes, volumes and channel volumes go when they leave.
 
 ### 3.39 `Wardrobe`
 
