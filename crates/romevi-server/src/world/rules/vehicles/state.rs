@@ -17,9 +17,13 @@
 //! it.
 //!
 //! While a vehicle's engine is locked the server keeps its engine off in what it holds: locking
-//! turns it off (as `vehicle:SetEngineOn(false)` does), a resource's `SetEngineOn(true)` is
-//! refused, and a simulator's report that has it running is stored without it
-//! (`Registry::report`).
+//! clears it from the body the server keeps, a resource's `SetEngineOn(true)` is refused, and a
+//! simulator's report that has it running is stored without it (`Registry::report`).
+//!
+//! None of these changes raises the vehicle's generation: the simulating game is never made to
+//! take the whole body up (which would set a moving car back). The views' detail is the targeted
+//! word: each game, the simulating one too, puts only that part on its live copy
+//! (`romevi-client` `world/vehicles/state.rs`).
 use std::time::{Duration, Instant};
 
 use romevi_session::entity::{Detail, EntityId, Kind, VehicleDetail, dirt_steps, status};
@@ -64,8 +68,9 @@ impl<L> World<L> {
             .set_detail(id, |detail| *detail = Detail::vehicle(vehicle))
     }
 
-    /// `vehicle:SetEngineLocked`: lock or unlock vehicle `id`'s engine. Locking turns a running
-    /// engine off, and its simulating game takes the state up.
+    /// `vehicle:SetEngineLocked`: lock or unlock vehicle `id`'s engine. Locking clears a running
+    /// engine from the body the server keeps, without a new generation: the simulating game
+    /// stops its own engine when its views say the lock, and keeps its motion.
     pub(crate) fn lock_engine(&mut self, id: EntityId, locked: bool) -> Result<(), Refusal> {
         self.edit_vehicle_state(id, |vehicle| vehicle.engine_locked = locked)?;
         let running = self
@@ -73,7 +78,8 @@ impl<L> World<L> {
             .get(id)
             .is_some_and(|entity| entity.body.flags & status::ENGINE != 0);
         if locked && running {
-            self.set_engine_on(id, false)?;
+            self.entities
+                .decide_body(id, |body| body.flags &= !status::ENGINE)?;
         }
         Ok(())
     }

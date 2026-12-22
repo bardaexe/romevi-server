@@ -116,7 +116,8 @@ fn a_locked_engine_is_off_in_what_the_server_holds_until_unlocked() {
     let car = car(&mut world);
     assert!(report(&mut world, car, status::ENGINE | status::LIGHTS, 1));
     assert_ne!(flags(&world, car) & status::ENGINE, 0);
-    // Locking turns it off by the server's word: a new generation the simulator takes up.
+    // Locking turns it off in what the server holds, with no new generation: the simulator
+    // stops it on its own copy, from its views.
     let generation = world.entities.get(car).unwrap().generation;
     world.lock_engine(car, true).unwrap();
     assert_eq!(
@@ -124,7 +125,7 @@ fn a_locked_engine_is_off_in_what_the_server_holds_until_unlocked() {
         Some(true)
     );
     assert_eq!(flags(&world, car) & status::ENGINE, 0);
-    assert_ne!(world.entities.get(car).unwrap().generation, generation);
+    assert_eq!(world.entities.get(car).unwrap().generation, generation);
     assert!(
         world
             .entities
@@ -306,5 +307,55 @@ fn a_resource_s_plate_and_the_one_the_simulator_read() {
     assert_eq!(
         world.set_plate(gone, Plate::new("A").unwrap()).err(),
         Some(Refusal::Unknown)
+    );
+}
+
+/// The owner's rule: a server change to a simulated vehicle never makes its simulating game take
+/// the whole body up, so a moving car is not set back.
+#[test]
+fn a_moving_simulated_car_keeps_its_motion_through_every_change() {
+    let now = Instant::now();
+    let mut world = world(now);
+    let car = car(&mut world);
+    // Driven: at 40 m along x, at 25 m/s, its engine running.
+    let moving = Body {
+        flags: status::ENGINE,
+        velocity: [25.0, 0.0, 0.0],
+        ..Body::at([40.0, 0.0, 0.0], 0.0)
+    };
+    let generation = world.entities.get(car).unwrap().generation;
+    let packed = PackedBody::pack(&moving).unwrap();
+    assert!(world.entities.report(
+        PlayerId::new(DRIVER_ID),
+        1,
+        &Report {
+            id: car,
+            generation,
+            body: packed,
+        },
+    ));
+    let motion = |world: &World<()>| {
+        let body = world.entities.get(car).unwrap().body.unpack().unwrap();
+        (body.position, body.velocity)
+    };
+    let before = motion(&world);
+    world
+        .set_plate(car, Plate::new("ROME VI").unwrap())
+        .unwrap();
+    world.set_dirt(car, 0.0, now).unwrap();
+    world
+        .read_dirt(&member(DRIVER_ID), (car.get(), 0.5), now + DIRT_SETTLE)
+        .unwrap();
+    world.lock_engine(car, true).unwrap();
+    world.lock_engine(car, false).unwrap();
+    // The same generation (nothing to take up), and the server's body still moves as reported.
+    let entity = world.entities.get(car).unwrap();
+    assert_eq!(entity.generation, generation);
+    assert_eq!(motion(&world), before);
+    assert_eq!(entity.body.flags & status::ENGINE, 0);
+    let detail = entity.packed().detail.vehicle_detail();
+    assert_eq!(
+        (detail.plate, detail.dirt, detail.engine_locked),
+        (Plate::new("ROME VI").ok(), Some(100), false)
     );
 }
