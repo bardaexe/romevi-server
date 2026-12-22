@@ -694,7 +694,7 @@ fn a_player_s_own_words_reach_their_game_alone() {
     let id = registry.create("cafe", spec(at(1.0)), LIMITS).unwrap();
     registry.maintain(&world, now);
     registry.take_out();
-    let mut labels = |registry: &mut Registry| {
+    let labels = |registry: &mut Registry| {
         registry.maintain(&world, now);
         let mut labels = Vec::new();
         for (player, packet) in registry.take_out() {

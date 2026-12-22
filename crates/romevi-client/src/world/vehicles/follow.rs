@@ -45,11 +45,10 @@ enum Plan {
 
 /// Move the copy `vehicle` of `shared` after the views' body this frame.
 pub(super) fn follow(game: &Game, vehicle: &Value, copy: &mut Copy, shared: &Shared, now: Instant) {
-    let wanted = &shared.body;
-    if shared.detail.vehicle_detail().frozen {
-        hold(game, vehicle, wanted, copy.generation != shared.generation);
+    if fastened_or_held(game, vehicle, copy, shared) {
         return;
     }
+    let wanted = &shared.body;
     let seen = read(game, vehicle);
     let craft = craft(game, copy);
     let following = &mut copy.following;
@@ -114,14 +113,23 @@ pub(super) fn follow(game: &Game, vehicle: &Value, copy: &mut Copy, shared: &Sha
     }
 }
 
-/// A copy held in place (`vehicle:SetFrozen`): frozen, no speed moves it, so it is put where the
-/// server has it when it is off by more than [`HELD_OFF`] or the server `placed` it anew.
-fn hold(game: &Game, vehicle: &Value, wanted: &Body, placed: bool) {
+/// Whether the copy does not follow the views by speed. Fastened here, what it is attached to
+/// moves it. Held in place (`vehicle:SetFrozen`), no speed moves it: it is put where the server
+/// has it when it is off by more than [`HELD_OFF`] or the server placed it anew.
+fn fastened_or_held(game: &Game, vehicle: &Value, copy: &Copy, shared: &Shared) -> bool {
+    if crate::world::registry::entity_fastened(shared.id) {
+        return true;
+    }
+    if !shared.detail.vehicle_detail().frozen {
+        return false;
+    }
+    let (wanted, placed) = (&shared.body, copy.generation != shared.generation);
     let off = read(game, vehicle)
         .is_none_or(|seen| motion::distance(seen.position, wanted.position) > HELD_OFF);
     if off || placed {
         snap(game, vehicle, wanted);
     }
+    true
 }
 
 /// What the flight recorder notes of `plan`: what the copy is told, in a word, and whether it is
