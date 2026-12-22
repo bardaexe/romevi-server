@@ -28,6 +28,8 @@ const FRAME_BUDGET: Duration = Duration::from_secs(1);
 /// Runs the suite in `sandbox` and prints its lines under `title`.
 fn report(title: &str, sandbox: &Sandbox) {
     let lua = &sandbox.lua;
+    // The cases measure time: 0 lifts the sandbox's memory limit, which some of them reach.
+    lua.set_memory_limit(0).unwrap();
     let origin = Instant::now();
     let clock = lua
         .create_function(move |_, ()| Ok(origin.elapsed().as_secs_f64()))
