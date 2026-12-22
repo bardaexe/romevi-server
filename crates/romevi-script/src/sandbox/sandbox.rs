@@ -22,6 +22,11 @@ const STEP: usize = 1000;
 /// `manifest/` and `classes/exports.rs` look for these words.
 const LIMIT: &str = "resource instruction limit";
 
+/// Where the API's own code finds an `xpcall` for its own handlers (`P.xpcall`), without the check a
+/// script's needs, so that a promise costs a script what it always did. Scripts cannot reach the
+/// registry.
+const API_XPCALL: &str = "romevi.api.xpcall";
+
 /// Once a run is out of instructions, a script must not catch that and go on. The hook raises
 /// an error wherever the script is (a forced yield is lost where Lua cannot yield, inside a
 /// callback of a C function such as `table.sort`'s comparator, and the loop would go on), and
@@ -56,6 +61,7 @@ coroutine.wrap = function(...)
     local wrapped = wrap(...)
     return function(...) return guard(wrapped(...)) end
 end
+return function(...) return guard(xpcall(...)) end
 "#;
 
 /// How a state is made: its language mode, which side it is for, and whether its instructions
@@ -184,9 +190,10 @@ impl Sandbox {
             }
             Ok(memory)
         })?;
-        lua.load(
-            r#"
-            local out_of_memory, pcall, xpcall, resume, close, error = ...
+        let api_xpcall = lua
+            .load(
+                r#"
+            local out_of_memory, pcall, xpcall, resume, close, error, api_xpcall = ...
             local function check(ok, ...)
                 if not ok and out_of_memory((...)) then error((...), 0) end
                 return ok, ...
@@ -195,21 +202,24 @@ impl Sandbox {
             _G.xpcall = function(...) return check(xpcall(...)) end
             coroutine.resume = function(...) return check(resume(...)) end
             coroutine.close = function(...) return check(close(...)) end
+            return function(...) return check(api_xpcall(...)) end
             "#,
-        )
-        .set_name("=sandbox")
-        .call::<()>((
-            out_of_memory,
-            lua.globals().get::<mlua::Function>("pcall")?,
-            lua.globals().get::<mlua::Function>("xpcall")?,
-            lua.globals()
-                .get::<mlua::Table>("coroutine")?
-                .get::<mlua::Function>("resume")?,
-            lua.globals()
-                .get::<mlua::Table>("coroutine")?
-                .get::<mlua::Function>("close")?,
-            lua.globals().get::<mlua::Function>("error")?,
-        ))?;
+            )
+            .set_name("=sandbox")
+            .call::<mlua::Function>((
+                out_of_memory,
+                lua.globals().get::<mlua::Function>("pcall")?,
+                lua.globals().get::<mlua::Function>("xpcall")?,
+                lua.globals()
+                    .get::<mlua::Table>("coroutine")?
+                    .get::<mlua::Function>("resume")?,
+                lua.globals()
+                    .get::<mlua::Table>("coroutine")?
+                    .get::<mlua::Function>("close")?,
+                lua.globals().get::<mlua::Function>("error")?,
+                lua.named_registry_value::<mlua::Function>(API_XPCALL)?,
+            ))?;
+        lua.set_named_registry_value(API_XPCALL, api_xpcall)?;
         sandbox.exhausted = Some(exhausted);
         Ok(sandbox)
     }
@@ -300,7 +310,8 @@ fn install_guards(lua: &Lua, budget: &Arc<AtomicUsize>) -> mlua::Result<()> {
     let counter = Arc::clone(budget);
     let spent = lua.create_function(move |_, ()| Ok(counter.load(Ordering::Relaxed) < STEP))?;
     let coroutine: mlua::Table = globals.get("coroutine")?;
-    lua.load(GUARDS).set_name("=api/sandbox").call::<()>((
+    let guards = lua.load(GUARDS).set_name("=api/sandbox");
+    let api_xpcall = guards.call::<mlua::Function>((
         spent,
         globals.get::<mlua::Function>("error")?,
         coroutine.get::<mlua::Function>("isyieldable")?,
@@ -310,7 +321,8 @@ fn install_guards(lua: &Lua, budget: &Arc<AtomicUsize>) -> mlua::Result<()> {
         coroutine.get::<mlua::Function>("resume")?,
         coroutine.get::<mlua::Function>("close")?,
         coroutine.get::<mlua::Function>("wrap")?,
-    ))
+    ))?;
+    lua.set_named_registry_value(API_XPCALL, api_xpcall)
 }
 
 /// The instruction hook: every thread made afterwards, and every coroutine those make,
@@ -332,6 +344,15 @@ fn install_hook(lua: &Lua, budget: &Arc<AtomicUsize>) -> mlua::Result<()> {
             }
         },
     )
+}
+
+/// Give the API's code its own `xpcall` ([`API_XPCALL`]), and the `setmetatable` every script has
+/// (it leaves a `__gc` out: `romevi_pluto::count_loops`).
+pub(crate) fn give_api_functions(lua: &Lua, primitives: &mlua::Table) -> mlua::Result<()> {
+    let xpcall: mlua::Function = lua.named_registry_value(API_XPCALL)?;
+    let setmetatable: mlua::Function = lua.globals().get("setmetatable")?;
+    primitives.set("xpcall", xpcall)?;
+    primitives.set("setmetatable", setmetatable)
 }
 
 #[cfg(test)]
@@ -401,5 +422,35 @@ mod tests {
         let failed = sandbox.exec(b"error('no')", "=main.lua").unwrap_err();
         assert!(failed.to_string().contains("main.lua:1: no"), "{failed}");
         sandbox.exec(b"local done = true", "=main.lua").unwrap();
+    }
+
+    #[test]
+    fn the_api_s_own_setmetatable_leaves_a_gc_out() {
+        for game in [false, true] {
+            let budget = Arc::new(AtomicUsize::new(INSTRUCTIONS));
+            let sandbox = if game {
+                Sandbox::for_game(budget, false).unwrap()
+            } else {
+                Sandbox::with_budget(budget, false).unwrap()
+            };
+            let lua = &sandbox.lua;
+            let primitives = lua.create_table().unwrap();
+            give_api_functions(lua, &primitives).unwrap();
+            lua.globals().set("P", primitives).unwrap();
+            let code = br#"
+                called = false
+                local meta = { __index = { a = 1 } }
+                assert(P.setmetatable({}, meta).a == 1)
+                meta.__gc = function() called = true end
+                assert(P.setmetatable({}, meta).a == 1)
+            "#;
+            sandbox.exec(code, "=main.lua").unwrap();
+            lua.gc_collect().unwrap();
+            lua.gc_collect().unwrap();
+            assert!(
+                !lua.globals().get::<bool>("called").unwrap(),
+                "game: {game}"
+            );
+        }
     }
 }

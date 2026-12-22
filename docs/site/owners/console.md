@@ -41,7 +41,7 @@ A line is the time, the topic, then the message. Errors start with `error:`, war
 | `help [command]` | Every command, or one command's arguments and options |
 | `status` | Name, UDP address, how it is reached, server key, open connections, players, resources, voice, uptime, what synchronisation costs, the bytes sent and received by kind (see below), and the routing buckets open besides 0 |
 | `players` | Who is on: their ids, names, admins, reconnecting players, routing buckets other than 0 and portal account ids |
-| `kick <player> [reason]`, `ban <player> [reason]`, `unban <account>` | [Moderation](moderation.md) |
+| `kick <player> [reason]`, `ban <player> [length] [reason]`, `unban <account>` | [Moderation](moderation.md) |
 | `admins`, `admin add\|remove <account>` | List admins, or add and remove one until the server restarts |
 | `flightrecord [player]` | Ask a player's game (or every game) to write its flight recorder: see [Testing with bots](testing-with-bots.md#the-flight-recorder) |
 | [`money <player> [cash\|bank set\|add\|remove <amount>]`](ref:command/money) | A player's cash and bank, or change one (see below) |

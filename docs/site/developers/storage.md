@@ -1,19 +1,21 @@
 ---
-title: Storage and the database
-description: Keep a resource's small values across restarts with Storage, and its rows in the server's SQLite database with Database.
+title: Storage, files and the database
+description: Keep a resource's small values across restarts with Storage, its maps and documents with Files, and its rows in the server's SQLite database with Database.
 audience: developers
 order: 10
 section: Scripting
 ---
 
-# Storage and the database
+# Storage, files and the database
 
-A resource keeps what must outlast a restart in the server's own database, in one of two ways:
+A resource keeps what must outlast a restart on the server, in one of three ways:
 
 - [`Storage`](ref:class/Storage): small values under keys, each resource with its own keys.
+- [`Files`](ref:class/Files): the resource's own files, for maps, saved layouts and other
+  documents too large for a key.
 - [`Database`](ref:class/Database): SQL, for rows, lists that grow, and anything to search.
 
-Both return at once, with their result: there is no callback and nothing to await.
+All three return at once, with their result: there is no callback and nothing to await.
 
 ## Small values
 
@@ -56,6 +58,76 @@ end)
 ```
 
 `player.Account` is nil only on a server that lets players in without the portal.
+
+## Files
+
+A resource can keep its own files on the server: a map made in game, a race track, a layout, a
+log. They are kept in the server's data folder (`db/files/<resource>/`), never in the resource's
+own folder, so an update of the resource keeps them, and each resource sees only its own.
+
+```lua
+local function save(track)
+    Files.Write('races/' .. track.name .. '.json', Json.Encode(track))
+end
+
+local function load(name)
+    local text = Files.Read('races/' .. name .. '.json')
+    return text and Json.Decode(text)
+end
+
+save({ name = 'airport', laps = 3 })
+print(load('airport').laps)
+```
+
+| Call | Does |
+| --- | --- |
+| [`Files.Write(name, text)`](ref:function/Files.Write) | Saves text (any Lua string, bytes too) as a file, replacing what it held. |
+| [`Files.Read(name)`](ref:function/Files.Read) | What a file holds; nil when there is no such file. |
+| [`Files.Exists(name)`](ref:function/Files.Exists) | Whether a file of this name is kept. |
+| [`Files.Delete(name)`](ref:function/Files.Delete) | Removes a file; false when there was none. |
+| [`Files.List(folder?)`](ref:function/Files.List) | The files kept, each `{ name, size }`, by name: in a folder and the folders inside it, or all of them. |
+
+```lua
+Command.Register('tracks', function()
+    for _, file in ipairs(Files.List('races')) do
+        print(file.name, file.size .. ' bytes')
+    end
+end)
+```
+
+### Names
+
+- A name is relative, with `/` between folders: `races/airport.json`. It has 1 to 4 parts, each
+  1 to 64 of the letters A to Z and a to z, the digits, `.`, `_` and `-`, not starting or ending
+  with a dot.
+- `..`, a name that starts with `/`, a drive (`C:`), `\` and the names Windows keeps for devices
+  (`con`, `nul`, `com1`, `lpt1`, with any extension) are refused, so a name means the same file on
+  every server.
+- Folders are made by a write and removed when their last file is. `Files.Exists` and
+  `Files.Delete` are about files: a folder is neither.
+- A name built from a player's text is safe to use: one that would leave the folder raises. Check
+  it first when the player should hear why.
+
+### Limits and errors
+
+- A write is whole or not at all: the new text goes to a file beside the old one, which then
+  takes its place. A server that stops half way leaves the old file.
+- The server's owner sets the limits in `server.cfg`:
+  [`files_max_file_mb`](ref:setting/files_max_file_mb) (4 MiB by default, at most 8),
+  [`files_max_resource_mb`](ref:setting/files_max_resource_mb) (256 MiB for every file of the
+  resource together) and [`files_max_count`](ref:setting/files_max_count) (1000 files). Replacing
+  a file counts only its new size.
+- A resource's scripts have 16 MiB of memory: read large files one at a time.
+- A bad name, a write past a limit or an error of the disk raises, saying why, and changes
+  nothing. Lua's `pcall` catches it:
+
+```lua
+local ok, why = pcall(Files.Write, 'big.bin', string.rep('x', 5 * 1024 * 1024))
+print(ok, why)
+```
+
+To read the files a resource ships with (listed under `files` in its manifest), use
+[`Resource.LoadFile`](ref:function/Resource.LoadFile); `Files` never reads or changes them.
 
 ## SQL
 

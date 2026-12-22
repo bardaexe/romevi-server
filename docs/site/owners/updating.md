@@ -153,6 +153,16 @@ resource runs as it is. After the update:
 
 Players need a game build of protocol 47 to join; the launcher brings it.
 
+Protocol 27 came before it: the server keeps more of what every game shows: a player's
+armour, their character's attribute ranks, who carries whom, spectators, who sits where, the phone
+each player holds, emergency vehicles, and the game's own map parts and scenery objects that
+resources show or hide. A player's game shows the server's cash and bank as its own money, and
+resources can ask for a photo of a player's game while that player shares screenshots with your
+server. Resources can hold players while they join (a check, a queue) and refuse them with their
+own words; a kick shows the player its reason. There are new switches in `server.cfg`: the game's
+rentals, trunk loot, personal vehicles, its prompts for player actions, the Wasted screen and a
+combat roll (see [Game systems](server-cfg.md#game-systems)).
+
 Protocol 26, an earlier build: resources can run the main world's weather and time when you
 allow it: [`set resources_set_weather_time on`](server-cfg.md#world). It is off by default, so
 the main world keeps the server's clock and `world_weather` until you turn it on.

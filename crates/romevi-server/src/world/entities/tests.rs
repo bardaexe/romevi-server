@@ -513,3 +513,38 @@ fn a_vehicle_s_lights_horn_doors_and_controls_are_relayed_as_its_driver_s_game_s
     assert!(registry.report(a, 2, &sent));
     assert!(registry.destroyed(id));
 }
+
+#[test]
+fn a_ped_s_armour_its_game_reports_is_taken_only_lower_and_a_death_takes_it() {
+    let mut registry = Registry::default();
+    let body = Body {
+        engine: 200.0,
+        body: 50.0,
+        ..Body::at([0.0; 3], 0.0)
+    };
+    let id = registry
+        .create(Kind::Ped, 0x1234, &body, Origin::Resource("guards".into()))
+        .unwrap();
+    let a = PlayerId::new(1);
+    registry.hand(id, Some(a));
+    let generation = registry.get(id).unwrap().generation;
+    let sent = |engine: f32, armour: f32| Report {
+        id,
+        generation,
+        body: PackedBody::pack(&Body {
+            engine,
+            body: armour,
+            ..body
+        })
+        .unwrap(),
+    };
+    // More armour than the server's is not taken; less is.
+    assert!(registry.report(a, 1, &sent(180.0, 80.0)));
+    assert_eq!(registry.get(id).unwrap().armour(), 50.0);
+    assert!(registry.report(a, 2, &sent(180.0, 20.0)));
+    assert_eq!(registry.get(id).unwrap().armour(), 20.0);
+    // Its game says it died: the armour goes with the life.
+    assert!(registry.report(a, 3, &sent(0.0, 20.0)));
+    let kept = registry.get(id).unwrap().body;
+    assert_eq!((kept.engine, kept.body), (0, 0));
+}

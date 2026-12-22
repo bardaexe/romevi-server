@@ -171,6 +171,9 @@ impl Host {
             Outbound::Profile {
                 player, id, fields, ..
             } => self.profile(player, id, fields),
+            Outbound::Photo {
+                player, id, width, ..
+            } => self.photo(player, id, width),
         }
     }
 

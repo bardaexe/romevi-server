@@ -185,6 +185,7 @@ fn a_launcher_that_shows_prompts_hears_its_players_profile_asks() {
             fields: vec!["nickname".into()],
             account: Some(format!("{player}")),
             prompt: true,
+            known: Default::default(),
         });
     }
     let start = Instant::now();
@@ -479,7 +480,7 @@ fn a_banned_accounts_launcher_is_told_so() {
     let reason = crate::store::bans::Reason::parse("cheating").unwrap();
     accounts
         .store()
-        .ban_account(profile, 0, &reason, 1)
+        .ban_account(profile, 0, &reason, 1, None)
         .unwrap();
     let key = accounts.public_key();
     server.serve_in_background();

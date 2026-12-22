@@ -100,7 +100,9 @@ pub(super) fn apply(server: &Hub, host: &mut host::Host) {
                 WorldAction::Blast(resource, blast) => {
                     decisions.extend(lobby.blast_order(&resource, blast, timing));
                 }
-                WorldAction::Teleport(player, coords) => teleport(&mut lobby, player, coords),
+                WorldAction::Teleport(player, coords) => {
+                    teleport(&mut lobby, player, coords, &mut decisions);
+                }
             }
         }
     }
@@ -126,8 +128,14 @@ pub(super) fn apply(server: &Hub, host: &mut host::Host) {
     host.log_errors();
 }
 
-/// A resource's `player:Teleport`, when the movement check allows the place.
-fn teleport(lobby: &mut crate::app::Lobby, player: u64, coords: [f32; 3]) {
+/// A resource's `player:Teleport`, when the movement check allows the place: a carry they are
+/// in ends.
+fn teleport(
+    lobby: &mut crate::app::Lobby,
+    player: u64,
+    coords: [f32; 3],
+    decisions: &mut Decisions,
+) {
     let Ok(pose) = romevi_session::Transform::new(coords, 0.0) else {
         return;
     };
@@ -147,6 +155,8 @@ fn teleport(lobby: &mut crate::app::Lobby, player: u64, coords: [f32; 3]) {
         motion.transform = Some(pose);
     }
     lobby.pose_changed();
+    // Moved away: whoever carried them, or whom they carried, is let go.
+    lobby.end_carry(id, crate::world::carries::Ended::Teleported, decisions);
 }
 
 /// A game confirmed player `player`'s spawn on `connection`: whether the world takes it. A

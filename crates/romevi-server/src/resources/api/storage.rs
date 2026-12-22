@@ -26,7 +26,7 @@ pub(in crate::resources) fn install(
     runtime.configure(move |name, lua| {
         if let Some(world) = &world {
             super::entity::install(name, lua, world)?;
-            super::bucket::primitives(lua, world)?;
+            super::bucket::primitives(name, lua, world)?;
         }
         primitives(name, lua, &db)?;
         super::wardrobe::primitives(lua)?;

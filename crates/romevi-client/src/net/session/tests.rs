@@ -11,6 +11,7 @@ use crate::platform::session::Session;
 
 use super::inbox::{Line, ViewLog, changed_bucket, delays_line};
 use super::play::{CALLBACK_LOOK, look};
+use super::seat::{Entry, not_joined_again};
 use super::thread::{UPDATE_LAUNCHER, resolve, trust};
 
 #[test]
@@ -36,6 +37,23 @@ fn the_game_trusts_the_key_the_launcher_gave_and_without_one_only_this_pc() {
         trust(near, Some(&"zz".repeat(32))),
         Err(UPDATE_LAUNCHER.to_string())
     );
+}
+
+#[test]
+fn a_join_again_the_portal_cannot_serve_ends_the_tries_and_others_are_tried_again() {
+    let portal = not_joined_again(launcher::Error::Portal(
+        "The ROME VI portal cannot be reached, so no server can be joined right now.".into(),
+    ));
+    assert!(matches!(portal, Entry::Final(words) if words == crate::net::reconnect::PORTAL_DOWN));
+    for error in [
+        launcher::Error::Refused("the server is full".into()),
+        launcher::Error::Protocol,
+    ] {
+        assert!(matches!(
+            not_joined_again(error),
+            Entry::Session(romevi_session::Error::Io(_))
+        ));
+    }
 }
 
 #[test]

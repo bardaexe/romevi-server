@@ -150,6 +150,14 @@ pub enum Outbound {
         fields: Vec<String>,
         resource: String,
     },
+    /// `player:TakePhoto`, once the player shares `screenshots`: ask their game for a photo at
+    /// most `width` wide; [`Runtime::photo_result`] takes it.
+    Photo {
+        player: u64,
+        id: u64,
+        width: u32,
+        resource: String,
+    },
 }
 
 /// The game an in-game function runs in.

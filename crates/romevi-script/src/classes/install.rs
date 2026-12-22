@@ -133,6 +133,7 @@ pub(crate) fn install(resource: &Resource, context: Context) -> mlua::Result<()>
     lua.set_named_registry_value(PRIMITIVES, &primitives)?;
     core(lua, &primitives, context.name)?;
     primitives.set("quiet", crate::failure::QUIET)?;
+    crate::sandbox::give_api_functions(lua, &primitives)?;
     part(lua, "the core's threads", || threads(resource, &primitives))?;
     part(lua, "the core's server", || {
         server(resource, &primitives, &context)
@@ -156,6 +157,9 @@ pub(crate) fn install(resource: &Resource, context: Context) -> mlua::Result<()>
     })?;
     part(lua, "profiles.rs", || {
         crate::profiles::primitives(resource, &primitives)
+    })?;
+    part(lua, "photo.rs", || {
+        crate::classes::photo::primitives(resource, &primitives)
     })?;
     // Players, fights, the world and streets (stream 3a).
     part(lua, "players.rs", || {

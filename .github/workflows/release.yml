@@ -35,6 +35,7 @@ on:
       - docs/HOSTING.md
       - docs/PORTING.md
       - tools/skills/**
+      - tools/server-mcp/**
       - examples/**
       - scripts/Package-Server.ps1
       - LICENSE

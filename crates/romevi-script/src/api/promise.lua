@@ -21,7 +21,7 @@
 -- failures are on the console already, or were asked for).
 local api, P = ...
 local select, error, rawequal, type, tostring, xpcall, setmetatable =
-    select, error, rawequal, type, tostring, xpcall, setmetatable
+    select, error, rawequal, type, tostring, P.xpcall, P.setmetatable
 local pack, unpack = table.pack, table.unpack
 local data, traceback, quiet = api.DataTable, P.traceback, P.quiet
 

@@ -68,7 +68,8 @@ impl Registry {
     /// A report from `player`'s game, in its sync numbered `sequence`: taken only from the
     /// entity's simulator, for its generation, and newer than the last one taken. A wreck stays
     /// one, and so does a death. Of a ped only the motion is taken as it is: its health and
-    /// armour only when lower (not at all when invincible), and the server's flags stay. Of an
+    /// armour only when lower (not at all when invincible; a death takes the armour), and the
+    /// server's flags stay. Of an
     /// object, its motion.
     pub(crate) fn report(&mut self, player: PlayerId, sequence: u32, report: &Report) -> bool {
         let Some(entity) = self.entities.get_mut(&report.id) else {
@@ -99,7 +100,8 @@ impl Registry {
                     let died = body.flags & ped::DEAD != 0 || body.engine <= 0;
                     body.flags = kept.flags | if died { ped::DEAD } else { 0 };
                     if died {
-                        body.engine = 0;
+                        // A death takes the armour, as a player's.
+                        (body.engine, body.body) = (0, 0);
                     }
                 }
             }

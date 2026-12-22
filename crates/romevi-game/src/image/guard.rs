@@ -56,6 +56,16 @@ impl std::fmt::Display for Fault {
     }
 }
 
+/// What a vectored exception handler is given and how it answers, for the other handlers of
+/// this crate (the crash guards').
+#[cfg(all(windows, target_arch = "x86_64"))]
+pub(crate) mod handler {
+    pub(crate) use super::imp::{
+        AddVectoredExceptionHandler, CONTINUE_EXECUTION, CONTINUE_SEARCH, ExceptionPointers,
+        MOST_PARAMETERS, RCX, RIP, RSI,
+    };
+}
+
 #[cfg(all(windows, target_arch = "x86_64"))]
 mod imp {
     use super::{Fault, exception};
@@ -145,33 +155,42 @@ mod imp {
         static ACTIVE: Cell<*mut Frame> = const { Cell::new(std::ptr::null_mut()) };
     }
 
+    /// `EXCEPTION_MAXIMUM_PARAMETERS`.
+    pub(crate) const MOST_PARAMETERS: usize = 15;
+
+    /// `EXCEPTION_POINTERS`: what a vectored handler is given.
     #[repr(C)]
-    struct ExceptionPointers {
-        record: *const ExceptionRecord,
-        context: *mut u8,
+    pub(crate) struct ExceptionPointers {
+        pub(crate) record: *const ExceptionRecord,
+        pub(crate) context: *mut u8,
     }
+    /// `EXCEPTION_RECORD`.
     #[repr(C)]
-    struct ExceptionRecord {
-        code: u32,
-        flags: u32,
-        chained: *const ExceptionRecord,
-        address: *const c_void,
+    pub(crate) struct ExceptionRecord {
+        pub(crate) code: u32,
+        pub(crate) flags: u32,
+        pub(crate) chained: *const ExceptionRecord,
+        pub(crate) address: *const c_void,
+        pub(crate) parameters: u32,
+        pub(crate) information: [usize; MOST_PARAMETERS],
     }
 
     #[link(name = "kernel32")]
     unsafe extern "system" {
-        fn AddVectoredExceptionHandler(
+        pub(crate) fn AddVectoredExceptionHandler(
             first: u32,
             handler: unsafe extern "system" fn(*mut ExceptionPointers) -> i32,
         ) -> *mut c_void;
     }
 
     /// Offsets in the x64 `CONTEXT`.
-    const RCX: usize = 0x80;
+    pub(crate) const RCX: usize = 0x80;
     const RSP: usize = 0x98;
-    const RIP: usize = 0xF8;
-    const CONTINUE_EXECUTION: i32 = -1;
-    const CONTINUE_SEARCH: i32 = 0;
+    pub(crate) const RSI: usize = 0xA8;
+    pub(crate) const RIP: usize = 0xF8;
+    /// `EXCEPTION_CONTINUE_EXECUTION` and `EXCEPTION_CONTINUE_SEARCH`.
+    pub(crate) const CONTINUE_EXECUTION: i32 = -1;
+    pub(crate) const CONTINUE_SEARCH: i32 = 0;
 
     /// Hardware faults a wrong argument causes. Not debugger, C++ or guard-page exceptions,
     /// and not a stack overflow, which cannot be resumed from like this.

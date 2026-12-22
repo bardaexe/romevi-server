@@ -126,6 +126,24 @@ returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["gone"]
 
 [[class.method]]
+name = "IsEmergency"
+summary = "Whether it is an emergency vehicle, that traffic gives way to."
+returns = [{ type = "boolean" }]
+
+[[class.method]]
+name = "SetEmergency"
+summary = "Makes it an emergency vehicle, that traffic gives way to, or an ordinary one."
+description = """
+In every player's game, the game's own traffic pulls over or stops for an emergency vehicle as it
+does for a car with its siren on, whether or not its siren sounds: give it lights and a siren
+yourself if you want them seen and heard. The server keeps it: players who join later, a vehicle
+made again in a player's game and one that changes hands keep giving way, until `false` or the
+vehicle is gone. Its radio, siren and lights stay as they are."""
+params = [{ name = "on", type = "boolean" }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
 name = "Destroy"
 summary = "Wrecks it; it stays in the world as a wreck."
 returns = [{ type = "boolean" }, { type = "reason?" }]

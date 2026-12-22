@@ -203,6 +203,25 @@ PlayerPhone:Method('SetAppEnabled', function(self, app, on)
     return done(phone(where).stock(id(self), app, 'enabled', api.Arg(where, 2, on, 'boolean', 'on')))
 end)
 
+-- The phone the player takes out: one of the game's (`Phone.GetModels`), kept by the server
+-- and shown to everyone; nil lets the game pick again.
+PlayerPhone:Method('SetModel', function(self, model)
+    local where = 'phone:SetModel'
+    if model ~= nil and mathtype(model) ~= 'integer' then
+        api.Fail('%s: argument 1 (model) must be a phone model key (Phone.GetModels) or nil, not %s', where,
+            api.ClassOf(model) or type(model))
+    end
+    local ok, why = phone(where).setModel(id(self), model)
+    if why == 'invalid' then
+        api.Fail("%s: 0x%016x is not one of the game's phones (Phone.GetModels)", where, model)
+    end
+    return done(ok, why)
+end)
+
+PlayerPhone:Method('GetModel', function(self)
+    return phone('phone:GetModel').model(id(self))
+end)
+
 PlayerPhone:ToString(function(self) return 'PlayerPhone ' .. id(self) end)
 
 -- PhoneApp ----------------------------------------------------------------------------------
@@ -316,6 +335,10 @@ local function player(playerId, ...)
     return who, ...
 end
 api.PhoneHookPlayer = player
+
+Phone:Function('GetModels', function()
+    return phone('Phone.GetModels').models()
+end)
 
 Phone:Hook('OnOpened', { from = player })
 Phone:Hook('OnClosed', { from = player })

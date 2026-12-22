@@ -36,7 +36,9 @@ request conflicts with a hard rule, the rule wins: stop and say so in your answe
    paths in commits, logs, tests or docs. Look at `git diff --staged` before every commit.
 2. **Licenses follow the path** (`LICENSE`, `scripts/license-map.toml`). Code ported from a GPL
    project goes only into the GPL paths, with its notice and a `NOTICE.md` row. GPL files are
-   moved whole at most and edited beyond `use` paths never. A new file starts with its path's
+   moved whole at most and edited beyond `use` paths never. Code taken from another project is
+   adapted to this codebase and its conventions (our modules, layers, names, wire and script
+   API), never pasted in as it was. A new file starts with its path's
    header: `python scripts/check-licenses.py --fix` writes it (`LicenseRef-ROMEVI-1.0` by
    default; MIT for examples and API files, CC-BY-4.0 for the natives table).
 3. **Never translate GTA V hashes or names** (weapons, vehicles, objects, animations) to this
@@ -45,9 +47,10 @@ request conflicts with a hard rule, the rule wins: stop and say so in your answe
    no compatibility layer for other platforms. Shipped text (code, comments, messages, docs)
    names no other multiplayer platform; only the porting guide (`docs/PORTING.md`,
    `docs/site/developers/porting.md`) and the porting skill in `tools/skills/` do. The API has no
-   method that only runs a native in one player's game: scripts call that native themselves
-   (`player.Native`); a method earns its place when the server stores, decides, syncs or
-   re-applies something.
+   method that only runs one native in one player's game: scripts call that native themselves
+   (`player.Native`). A method may wrap a native when it does more than that call: the server
+   stores, decides, syncs or re-applies something, or the method does work a single native
+   doesn't (several natives, checks, a give-back when the resource stops).
 5. **Every server setting is a `server.cfg` command.** Reuse an existing name before adding one
    (`sv_maxclients`, `sv_hostname`, `set voice_radius`).
 6. **Don't touch the workflows, the release scripts or the license files** unless the owner asked
