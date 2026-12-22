@@ -50,6 +50,10 @@ Visibility
   occluder_remove <name>              Take a box of server.cfg or the console away
   visibility [why] [viewer] [target]  What hides what: boxes, pairs shown and hidden, rays, cover; `visibility why <viewer> <target>` says why
 
+Settings
+  add_world_event_free_zone <name> <x> <y> <z> <radius>  Keep a part of the map free of the game's street events (until restart)
+  remove_world_event_free_zone <name>  Take back a zone added before
+
 Tab completes, → accepts a hint, ↑ goes back through history. help <command> explains one.
 
 # help help
@@ -253,6 +257,20 @@ visibility [why] [viewer] [target]
   viewer        The player who looks
   target        A player's or an entity's id
 
+# help add_world_event_free_zone
+add_world_event_free_zone <name> <x> <y> <z> <radius>
+  Keep a part of the map free of the game's street events (until restart)
+  name          Your name for the zone
+  x             Its middle
+  y             Its middle
+  z             Its middle
+  radius        Metres, 1 to 10000
+
+# help remove_world_event_free_zone
+remove_world_event_free_zone <name>
+  Take back a zone added before
+  name          As it was added
+
 # commands: name, group, aliases, run by the resource worker
 help | Server | ? | here
 status | Server |  | here
@@ -290,3 +308,5 @@ unset | Settings |  | here
 occluder | Visibility |  | here
 occluder_remove | Visibility |  | here
 visibility | Visibility |  | here
+add_world_event_free_zone | Settings |  | here
+remove_world_event_free_zone | Settings |  | here

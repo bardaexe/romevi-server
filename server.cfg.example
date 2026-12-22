@@ -155,6 +155,7 @@ set world_event_entities 24
 set world_event_reward_limit 10000
 # A place where none starts: a name, x, y, z and a radius in metres.
 # add_world_event_free_zone spawn 250.0 -1200.0 8.0 150
+# remove_world_event_free_zone spawn
 # The game's scooter rentals, the goods in cars' trunks and its personal vehicles.
 set rentals on
 set trunk_loot on
