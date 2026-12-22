@@ -805,8 +805,8 @@ players instead.
 ## What a character looks like
 
 A player is the game's story character until a resource makes them a person of their own with
-[`player:SetSkin`](ref:method/Player:SetSkin): a model and the pieces of its wardrobe, made in
-their game and seen so by everyone, and kept for their portal account. What a model can wear,
+[`player:SetSkin`](ref:method/Player:SetSkin): a model, the pieces of its wardrobe and how tall
+they stand, made in their game and seen so by everyone, and kept for their portal account. What a model can wear,
 by category, comes from [`Wardrobe`](ref:class/Wardrobe): a clothing menu builds itself from it.
 See [Characters and clothing](characters.md).
 

@@ -34,24 +34,25 @@ fn a_look_is_the_player_s_once_their_game_made_it_and_everyone_hears_it() {
     assert!(matches!(&order, Order::Look(b) if b.model == BODY && b.pieces == [HEAD, EYES]));
     assert_eq!(looks.current(1), None, "not before the game made it");
     assert_eq!(
-        looks.answered(2, token, true, vec![]),
+        looks.answered(2, token, (true, vec![], false)),
         None,
         "another player's game"
     );
     let settled = looks
-        .answered(1, token, true, vec![EYES])
+        .answered(1, token, (true, vec![EYES], false))
         .expect("answered");
     assert!(settled.changed);
     assert_eq!(
         settled.outcome,
         Outcome::Answered {
             made: true,
-            missing: vec![EYES]
+            missing: vec![EYES],
+            heightless: false,
         }
     );
     assert_eq!(looks.current(1), Some(&look()));
     assert_eq!(
-        looks.answered(1, token, true, vec![]),
+        looks.answered(1, token, (true, vec![], false)),
         None,
         "answered once"
     );
@@ -65,7 +66,9 @@ fn a_look_is_the_player_s_once_their_game_made_it_and_everyone_hears_it() {
 fn a_look_the_game_could_not_make_changes_nothing() {
     let (mut looks, now) = (Looks::default(), start());
     let (token, _) = looks.become_look(1, look(), now);
-    let settled = looks.answered(1, token, false, vec![]).expect("answered");
+    let settled = looks
+        .answered(1, token, (false, vec![], false))
+        .expect("answered");
     assert!(!settled.changed);
     assert_eq!(looks.current(1), None);
 }
@@ -76,7 +79,12 @@ fn clearing_takes_the_look_once_made_and_everyone_hears_an_empty_entry() {
     looks.joined(1, Some(look()));
     let (token, order) = looks.clear(1, now);
     assert!(matches!(&order, Order::Look(b) if b.model == 0 && b.pieces.is_empty()));
-    assert!(looks.answered(1, token, true, vec![]).unwrap().changed);
+    assert!(
+        looks
+            .answered(1, token, (true, vec![], false))
+            .unwrap()
+            .changed
+    );
     assert_eq!(looks.current(1), None);
     let Order::Looks(drawn) = looks.entry(1) else {
         panic!("looks")
@@ -94,7 +102,9 @@ fn a_returning_player_s_spawn_waits_for_their_look_or_the_wait() {
     assert!(looks.spawn_waits(1));
     assert!(looks.take_released().is_empty());
     // Answered: the spawn may go.
-    let settled = looks.answered(1, token_of(&order), true, vec![]).unwrap();
+    let settled = looks
+        .answered(1, token_of(&order), (true, vec![], false))
+        .unwrap();
     assert_eq!(settled.asked, Asked::Join);
     assert!(!settled.changed, "the look was theirs already");
     assert!(!looks.spawn_waits(1));
@@ -123,7 +133,11 @@ fn a_resource_s_order_not_answered_in_time_times_out() {
     assert_eq!(late.len(), 1);
     assert_eq!((late[0].token, late[0].player), (token, 1));
     assert_eq!(late[0].asked, Asked::Preview);
-    assert_eq!(looks.answered(1, token, true, vec![]), None, "too late");
+    assert_eq!(
+        looks.answered(1, token, (true, vec![], false)),
+        None,
+        "too late"
+    );
     assert!(looks.take_released().is_empty(), "a preview holds no spawn");
 }
 
@@ -137,20 +151,20 @@ fn an_order_not_made_while_a_newer_one_of_its_kind_waits_is_replaced() {
     // A look of player 1 and a preview of player 2 replace no preview of player 1.
     let (skin, _) = looks.become_look(1, look(), now);
     let (other, _) = looks.preview(2, "wardrobe", Some(&look()), [0.0; 3], 0.0, now);
-    assert!(replaced(looks.answered(1, first, false, vec![])));
+    assert!(replaced(looks.answered(1, first, (false, vec![], false))));
     assert!(
-        !replaced(looks.answered(1, second, false, vec![])),
+        !replaced(looks.answered(1, second, (false, vec![], false))),
         "the newest preview not made is a failure"
     );
-    assert!(!replaced(looks.answered(1, skin, false, vec![])));
-    assert!(!replaced(looks.answered(2, other, false, vec![])));
+    assert!(!replaced(looks.answered(1, skin, (false, vec![], false))));
+    assert!(!replaced(looks.answered(2, other, (false, vec![], false))));
     // Made is never replaced, and a newer look replaces an older one too.
     let (made, _) = looks.preview(1, "wardrobe", Some(&look()), [0.0; 3], 0.0, now);
     looks.preview(1, "wardrobe", None, [0.0; 3], 0.0, now);
-    assert!(!replaced(looks.answered(1, made, true, vec![])));
+    assert!(!replaced(looks.answered(1, made, (true, vec![], false))));
     let (old, _) = looks.become_look(1, look(), now);
     looks.clear(1, now + Duration::from_secs(1));
-    assert!(replaced(looks.answered(1, old, false, vec![])));
+    assert!(replaced(looks.answered(1, old, (false, vec![], false))));
 }
 
 #[test]
@@ -263,7 +277,7 @@ fn a_game_names_at_most_a_look_s_pieces_as_missing() {
     let (mut looks, now) = (Looks::default(), start());
     let (token, _) = looks.become_look(1, look(), now);
     let many: Vec<u32> = (1..=200).collect();
-    let settled = looks.answered(1, token, true, many).unwrap();
+    let settled = looks.answered(1, token, (true, many, false)).unwrap();
     let Outcome::Answered { missing, .. } = settled.outcome else {
         panic!("answered")
     };

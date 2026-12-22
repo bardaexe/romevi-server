@@ -47,6 +47,7 @@ run	the switch itself	romevi-client: static GONE: AtomicBool = AtomicBool::new(f
 run	set once for the game run	romevi-client: static GUESTS: OnceLock<bool> = OnceLock::new()
 server	streets	romevi-client: static HANDED: Mutex<Handed> = Mutex::new(Handed { rule: None, logged: None, })
 run	the key prompts, the same on every server	romevi-client: static HANDLER: Handler = Handler
+server	look	romevi-client: static HEIGHTS: Mutex<Heights> = Mutex::new(Heights::new())
 server	spawn	romevi-client: static HELD: AtomicBool = AtomicBool::new(false)
 server	spectate	romevi-client: static HELD: Mutex<Held> = Mutex::new(Held::NONE)
 server	world settings	romevi-client: static HELD: Mutex<Option<Environment>> = Mutex::new(None)

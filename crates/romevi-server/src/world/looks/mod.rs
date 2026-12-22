@@ -64,8 +64,13 @@ struct Pending {
 /// How a look order ended.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Outcome {
-    /// The game answered: made (with the pieces it refused) or not.
-    Answered { made: bool, missing: Vec<u32> },
+    /// The game answered: made (with the pieces it refused, and whether it could not give the
+    /// look's height) or not.
+    Answered {
+        made: bool,
+        missing: Vec<u32>,
+        heightless: bool,
+    },
     /// The game answered not made while a newer order of the same kind to that player waits:
     /// replaced before it was carried out, not a failure.
     Replaced,
@@ -138,7 +143,8 @@ impl Looks {
     /// Order player `player`'s game to become `look` (checked): its token and the order. The
     /// look is theirs once the game answers that it made it.
     pub(crate) fn become_look(&mut self, player: u64, look: Look, now: Instant) -> (u32, Order) {
-        let (model, pieces, variants) = (look.model, look.pieces.clone(), look.variants.clone());
+        let (model, height) = (look.model, look.height);
+        let (pieces, variants) = (look.pieces.clone(), look.variants.clone());
         let token = self.ask(player, Asked::Become(look), now + ANSWER_WITHIN);
         (
             token,
@@ -146,6 +152,7 @@ impl Looks {
                 model,
                 pieces,
                 variants,
+                height,
                 token,
             }),
         )
@@ -158,6 +165,7 @@ impl Looks {
             model: 0,
             pieces: Vec::new(),
             variants: Vec::new(),
+            height: 0,
             token,
         });
         (token, order)
@@ -184,6 +192,7 @@ impl Looks {
             model: shown.model,
             pieces: shown.pieces,
             variants: shown.variants,
+            height: shown.height,
             position,
             heading,
             token,
@@ -202,6 +211,7 @@ impl Looks {
             model: look.model,
             pieces: look.pieces,
             variants: look.variants,
+            height: look.height,
             token,
         }))
     }

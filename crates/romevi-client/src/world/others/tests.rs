@@ -254,21 +254,38 @@ fn other_players_looks_are_kept_by_player_and_an_empty_entry_removes_one() {
         &[Order::Looks(Looks {
             looks: vec![(1, body, vec![head]), (2, body, vec![head, 7])],
             variants: vec![(2, vec![(7, 0x55)])],
+            heights: vec![(2, 187)],
         })],
     );
     assert_eq!(table.len(), 2);
     assert_eq!(table[&1], romevi_session::Look::new(body, vec![head]));
     assert_eq!(table[&2].variants, vec![(7, 0x55)], "a player's colours");
+    assert_eq!(table[&2].height, 187, "a player's height");
     read(
         &mut table,
         &[Order::Looks(Looks {
             looks: vec![(1, 0, vec![]), (2, body, vec![])],
             variants: Vec::new(),
+            heights: vec![(2, 162)],
+        })],
+    );
+    assert_eq!(
+        table.into_iter().collect::<Vec<_>>(),
+        [(2, romevi_session::Look::new(body, vec![]).with_height(162))],
+        "a height alone is a look"
+    );
+    let mut table = BTreeMap::from([(2, romevi_session::Look::new(body, vec![head]))]);
+    read(
+        &mut table,
+        &[Order::Looks(Looks {
+            looks: vec![(2, body, vec![])],
+            variants: Vec::new(),
+            heights: Vec::new(),
         })],
     );
     assert!(
         table.is_empty(),
-        "model 0 or no pieces: the model's own look"
+        "model 0, or no pieces and no height: the model's own look"
     );
 }
 
@@ -302,6 +319,26 @@ fn a_stand_in_is_dressed_after_its_model_and_made_again_when_its_look_goes() {
     assert_eq!(
         dressing(ped, body, &worn, Some(&recoloured)),
         Dressing::Dress(recoloured.clone())
+    );
+    // Another height alone does not dress it again; a height taken away makes it again.
+    let tall = look.clone().with_height(192);
+    assert_eq!(
+        dressing(ped, body, &worn, Some(&tall)),
+        Dressing::Resize(tall.clone())
+    );
+    let worn_tall = Some((ped, tall));
+    assert_eq!(
+        dressing(ped, body, &worn_tall, Some(&look)),
+        Dressing::Remake
+    );
+    assert_eq!(
+        dressing(
+            ped,
+            body,
+            &worn_tall,
+            Some(&changed.clone().with_height(162))
+        ),
+        Dressing::Dress(changed.clone().with_height(162))
     );
     // Its player went back to the game's own character.
     assert_eq!(dressing(ped, body, &worn, None), Dressing::Remake);

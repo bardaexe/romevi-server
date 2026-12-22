@@ -27,6 +27,7 @@ fn looks(ids: &[u64]) -> Order {
     Order::Looks(Looks {
         looks: ids.iter().map(|id| (*id, 7, vec![1, 2])).collect(),
         variants: ids.iter().map(|id| (*id, vec![(1, 2)])).collect(),
+        heights: ids.iter().map(|id| (*id, 187)).collect(),
     })
 }
 

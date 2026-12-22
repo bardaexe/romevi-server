@@ -26,6 +26,7 @@ fn answer(host: &mut Host, id: u64, token: u64, made: bool, missing: Vec<u32>) {
         token: token as u32,
         made,
         missing,
+        heightless: false,
     };
     host.push(id, &packet.encode().unwrap()).unwrap();
     turn(host);
@@ -347,4 +348,66 @@ fn a_look_is_kept_for_the_account_only_once_made() {
     let token = looks_for(&mut host, 1)[0]["token"].as_u64().unwrap();
     answer(&mut host, 1, token, true, vec![]);
     assert_eq!(store.load("acc1"), Ok(None));
+}
+
+#[test]
+fn a_height_travels_with_the_skin_and_a_game_without_it_says_so() {
+    let fixture = Fixture::new(
+        r#"
+        local BODY = 0xF696E2E66386F821
+        Command.Register('tall', function()
+            local one = Player.Get(1)
+            for _, wrong in ipairs({ 180, 141, 197, 0, 187.5, '187' }) do
+                local ok, why = pcall(one.SetSkin, one, { model = BODY, height = wrong })
+                assert(not ok and why:find('height'), tostring(why))
+            end
+            one:PreviewSkin({ model = BODY, height = 162 }, Vector3(1, 2, 3))
+            one:SetSkin({ model = BODY, pieces = { 7 }, height = 187 }):Then(function(result)
+                seen('made', result.made, result.reason, one:GetSkin().height)
+            end)
+        end)
+        Command.Register('own', function()
+            local one = Player.Get(1)
+            one:SetSkin({ model = BODY, pieces = { 7 } }):Then(function(result)
+                seen('own', result.made, result.reason == nil, one:GetSkin().height == nil)
+            end)
+        end)
+        "#,
+    );
+    let mut host = fixture.host(None);
+    host.players(vec![player(1)]);
+    turn(&mut host);
+    run(&mut host, "tall");
+    let orders = looks_for(&mut host, 1);
+    assert_eq!(orders[0]["height"], json!(187));
+    let previews = taken(&mut host, 1, "lookPreview");
+    assert_eq!(previews[0][0]["height"], json!(162));
+    let packet = ToServer::LookMade {
+        token: orders[0]["token"].as_u64().unwrap() as u32,
+        made: true,
+        missing: vec![],
+        heightless: true,
+    };
+    host.push(1, &packet.encode().unwrap()).unwrap();
+    turn(&mut host);
+    assert_eq!(
+        seen(&mut host),
+        [vec![
+            json!("made"),
+            json!(true),
+            json!("unsupported"),
+            json!(187)
+        ]]
+    );
+    let heard = taken(&mut host, 1, "looks");
+    assert_eq!(heard.last().unwrap()[0]["heights"], json!([[1, 187]]));
+    run(&mut host, "own");
+    let orders = looks_for(&mut host, 1);
+    assert_eq!(orders[0].get("height"), None, "no height, none sent");
+    let token = orders[0]["token"].as_u64().unwrap();
+    answer(&mut host, 1, token, true, vec![]);
+    assert_eq!(
+        seen(&mut host),
+        [vec![json!("own"), json!(true), json!(true), json!(true)]]
+    );
 }

@@ -86,11 +86,7 @@ impl Host {
             | ToServer::PhoneState { .. }
             | ToServer::PhoneEvent(_)) => self.take_ui(source, packet),
             ToServer::Spawned(spawned) => self.spawned(source, &spawned)?,
-            ToServer::LookMade {
-                token,
-                made,
-                missing,
-            } => self.look_made(source, token, made, missing),
+            packet @ ToServer::LookMade { .. } => self.look_made(source, packet),
             ToServer::AssetsState(report) => self.assets_state(source, report),
             ToServer::PhotoPart(part) => self.photo_part(source, &part),
             ToServer::PhotoFailed(failed) => self.photo_failed(source, &failed),

@@ -24,6 +24,7 @@ fn wanted(token: u32, model: u64, pieces: &[u32]) -> Wanted {
         model,
         pieces: pieces.to_vec(),
         variants: Vec::new(),
+        height: 0,
     }
 }
 
@@ -55,6 +56,7 @@ fn look_orders_are_read_and_a_preview_needs_a_place() {
         model: BODY,
         pieces: vec![HEAD],
         variants: Vec::new(),
+        height: 0,
         position: [f32::NAN, 0.0, 0.0],
         heading: 0.0,
         token: 9,
@@ -81,7 +83,8 @@ fn the_newest_order_wins_and_the_one_it_replaced_is_answered_not_made() {
         vec![ToServer::LookMade {
             token: 1,
             made: false,
-            missing: vec![]
+            missing: vec![],
+            heightless: false,
         }]
     );
     // A preview does not replace a look to become.
@@ -160,6 +163,15 @@ fn a_preview_moves_the_same_look_changes_the_same_model_and_makes_another() {
         "another order of pieces is changed in place"
     );
     assert_eq!(idle(Some(&other), &shown(BODY, &[HEAD])), Plan::Make);
+    // A height is given or changed in place; taken away, the person is made anew.
+    let mut tall = shown(BODY, &[HEAD, EYES]);
+    tall.look.height = 187;
+    assert_eq!(idle(Some(&current), &tall), Plan::Change);
+    assert_eq!(idle(Some(&tall.look), &tall), Plan::Move);
+    assert_eq!(
+        idle(Some(&tall.look), &shown(BODY, &[HEAD, EYES])),
+        Plan::Make
+    );
     let mut recoloured = shown(BODY, &[HEAD, EYES]);
     recoloured.look.variants = vec![(EYES, 0x55)];
     assert_eq!(

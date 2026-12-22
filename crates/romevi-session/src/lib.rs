@@ -263,8 +263,11 @@ pub mod state;
 /// effects resources defined.
 /// Protocol 34: a vehicle's broken doors, tyres and windows in its detail
 /// ([`condition::VehicleCondition`], after the plate); `vehicle.condition`.
-/// Only a game and a server that are both 34 talk.
-pub const VERSION: &str = "34";
+/// Protocol 35: a look may have a height ([`Look`]'s `height`): the orders `look` and
+/// `lookPreview` have `height`, `looks` and `pedLooks` have `heights`, and `look.made` says when the
+/// game could not give it (`heightless`).
+/// Only a game and a server that are both 35 talk.
+pub const VERSION: &str = "35";
 pub mod condition;
 pub mod datagram;
 pub mod dirt;
@@ -275,7 +278,7 @@ pub use files::Files;
 pub mod look;
 pub mod map_object;
 pub mod native_args;
-pub use look::Look;
+pub use look::{LOOK_HEIGHTS, Look};
 pub mod vehicle_look;
 pub use vehicle_look::VehicleLook;
 pub mod nui;

@@ -97,7 +97,7 @@ B8555AB50D3C3625		traced		inOutBlip:int*
 B8BE88D853EF6F30		traced		perschar:Hash,modelKey:Hash64	
 B9874E62FB539C94		traced		modelKey:Hash64	
 B9F054C57E5EA7EE		traced		modelKey:Hash64,vehicleAsset:Hash	
-C564DBE7301F124C		traced		collection:int,preset:int,modelKey:Hash64	
+C564DBE7301F124C	_SET_HEIGHT_OF_OUTFIT_COLLECTION	traced		collection:int,centimetres:int,modelKey:Hash64	
 C9BAE7E4AD0BA2FC		traced		coords:Vector3,radius:float,modelKey:Hash64,flags:int	
 CA75A408362AA4E5		traced		ped:Ped,modelKey:Hash64	
 CB82C893E35BE5B0		traced		modelKey:Hash64	
@@ -4515,8 +4515,8 @@ B6F2FCB5C3519AD7		traced		ped:Ped,inventoryId:int,i2:int
 01FA1D628C520E9D		traced		ped:Ped,b1:BOOL,b2:BOOL	
 DAF07979EB8FCFB3		traced		ped:Ped,percent:float	
 1DE2344762D1AE35		traced		ped:Ped,toggle:BOOL	
-E87223F8BC3B8547		traced		ped:Ped,i1:int,i2:int	
-895DCFB4698674C9		traced		ped:Ped,preset:int	
+E87223F8BC3B8547	_SET_PED_HEIGHT_IN_FEET_AND_INCHES	traced		ped:Ped,feet:int,inches:int	
+895DCFB4698674C9	_SET_PED_HEIGHT_IN_CENTIMETRES	traced		ped:Ped,centimetres:int	
 B51AA43C1C6F19CA		traced		preset:int	
 93CA7214A2F6FBF2		traced		ped:Ped,dirtLevel:float	
 F035151831499B64		traced		ped:Ped,wetnessLevel:float	

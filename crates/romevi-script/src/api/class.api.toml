@@ -51,7 +51,7 @@ summary = "A handler of a hook that asks refused it."
 
 [[reason]]
 name = "unsupported"
-summary = "The player's game cannot show this part of the game's own interface, the server has no voice (`set voice_radius` was never set), or it keeps no money (`set money_enabled off`)."
+summary = "The player's game cannot show this part of the game's own interface, the server has no voice (`set voice_radius` was never set), it keeps no money (`set money_enabled off`), or the player's game cannot give a skin's height."
 
 [[reason]]
 name = "invalid"

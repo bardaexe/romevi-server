@@ -44,12 +44,26 @@ local function coloursOf(where, index, variants, list)
     return colours
 end
 
--- A skin argument: its model's key, its pieces' hashes and its colours.
+-- The heights a skin may give, in centimetres (romevi_session::LOOK_HEIGHTS, which checks again).
+local SHORTEST, TALLEST, HEIGHT_STEP = 162, 192, 5
+
+-- A skin's height; 0 for the model's own.
+local function heightOf(where, index, height)
+    if height == nil then return 0 end
+    if mathtype(height) ~= 'integer' or height < SHORTEST or height > TALLEST
+        or (height - SHORTEST) % HEIGHT_STEP ~= 0 then
+        api.Fail('%s: argument %d (skin): height must be %d to %d centimetres in steps of %d, not %s',
+            where, index, SHORTEST, TALLEST, HEIGHT_STEP, tostring(height))
+    end
+    return height
+end
+
+-- A skin argument: its model's key, its pieces' hashes, its colours and its height.
 function api.Skin(where, index, look)
     api.Arg(where, index, look, 'table', 'skin')
     for key in pairs(look) do
-        if key ~= 'model' and key ~= 'pieces' and key ~= 'variants' then
-            api.Unknown('A skin', key, { 'model', 'pieces', 'variants' })
+        if key ~= 'model' and key ~= 'pieces' and key ~= 'variants' and key ~= 'height' then
+            api.Unknown('A skin', key, { 'model', 'pieces', 'variants', 'height' })
         end
     end
     local model = api.Model(where, index, look.model)
@@ -64,17 +78,18 @@ function api.Skin(where, index, look)
             api.Fail('%s: piece %d of the skin must be a name or a 32-bit hash', where, i)
         end
     end
-    return model, list, coloursOf(where, index, look.variants, list)
+    return model, list, coloursOf(where, index, look.variants, list), heightOf(where, index, look.height)
 end
 
--- A skin as scripts read it, from its model's key, its pieces and its colours (a piece then
--- its key, again and again).
-function api.SkinOf(model, pieces, colours)
+-- A skin as scripts read it, from its model's key, its pieces, its colours (a piece then its key,
+-- again and again) and its height (0: the model's own, left out).
+function api.SkinOf(model, pieces, colours, height)
     local skin = { model = model, pieces = pieces }
     if colours and #colours > 0 then
         skin.variants = {}
         for i = 1, #colours, 2 do skin.variants[colours[i]] = colours[i + 1] end
     end
+    if height and height ~= 0 then skin.height = height end
     return skin
 end
 

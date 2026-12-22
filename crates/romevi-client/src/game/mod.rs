@@ -9,6 +9,7 @@ pub(crate) mod calls;
 pub(crate) mod census;
 pub(crate) mod dress;
 pub(crate) mod every_style;
+pub(crate) mod height;
 pub(crate) mod local;
 pub(crate) mod making;
 pub(crate) mod motion;

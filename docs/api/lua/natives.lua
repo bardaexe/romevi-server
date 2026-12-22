@@ -28109,19 +28109,6 @@ function Native_Ped._SET_MAX_HEALTH_RECHARGE_PERCENT(ped, percent) end
 ---@param toggle boolean BOOL
 function Native_Ped._SET_MESH_WETNESS_LOCKED(ped, toggle) end
 
----_SET_MISSION_ENTITY_DIRT_LEVEL `0xE87223F8BC3B8547`. Name known: traced. [Reference](docs/natives/PED.md)
----@param ped romevi.native.Entity Ped
----@param i1 integer int
----@param i2 integer int
----@return boolean # BOOL
-function Native_Ped._SET_MISSION_ENTITY_DIRT_LEVEL(ped, i1, i2) end
-
----_SET_MISSION_ENTITY_DIRT_PRESET `0x895DCFB4698674C9`. Name known: traced. [Reference](docs/natives/PED.md)
----@param ped romevi.native.Entity Ped
----@param preset integer int
----@return boolean # BOOL
-function Native_Ped._SET_MISSION_ENTITY_DIRT_PRESET(ped, preset) end
-
 ---_SET_MISSION_TUNING_PRESET `0xB51AA43C1C6F19CA`. Name known: traced. [Reference](docs/natives/PED.md)
 ---@param preset integer int
 function Native_Ped._SET_MISSION_TUNING_PRESET(preset) end
@@ -28402,6 +28389,19 @@ function Native_Ped._SET_PED_HEALTH_SEGMENT_ENABLED(ped, segment, toggle) end
 ---@param segment integer int
 ---@param toggle boolean BOOL
 function Native_Ped._SET_PED_HEALTH_SEGMENT_LOCKED(ped, segment, toggle) end
+
+---_SET_PED_HEIGHT_IN_CENTIMETRES `0x895DCFB4698674C9`. Name known: traced. [Reference](docs/natives/PED.md)
+---@param ped romevi.native.Entity Ped
+---@param centimetres integer int
+---@return boolean # BOOL
+function Native_Ped._SET_PED_HEIGHT_IN_CENTIMETRES(ped, centimetres) end
+
+---_SET_PED_HEIGHT_IN_FEET_AND_INCHES `0xE87223F8BC3B8547`. Name known: traced. [Reference](docs/natives/PED.md)
+---@param ped romevi.native.Entity Ped
+---@param feet integer int
+---@param inches integer int
+---@return boolean # BOOL
+function Native_Ped._SET_PED_HEIGHT_IN_FEET_AND_INCHES(ped, feet, inches) end
 
 ---_SET_PED_INCAPACITATION_FLAGS `0x307E45B8298490C4`. Name known: traced. [Reference](docs/natives/PED.md)
 ---@param ped romevi.native.Entity Ped
@@ -29680,8 +29680,6 @@ function Native_Ped._WAS_PED_ALLOCATED_AS_AMBIENT(ped) end
 ---@field _SET_KNOCKED_OUT_STATE fun(ped: romevi.native.Entity, b1: boolean, b2: boolean)
 ---@field _SET_MAX_HEALTH_RECHARGE_PERCENT fun(ped: romevi.native.Entity, percent: number)
 ---@field _SET_MESH_WETNESS_LOCKED fun(ped: romevi.native.Entity, toggle: boolean)
----@field _SET_MISSION_ENTITY_DIRT_LEVEL fun(ped: romevi.native.Entity, i1: integer, i2: integer)
----@field _SET_MISSION_ENTITY_DIRT_PRESET fun(ped: romevi.native.Entity, preset: integer)
 ---@field _SET_MISSION_TUNING_PRESET fun(preset: integer)
 ---@field _SET_OUTFIT_DIRT_LEVEL fun(ped: romevi.native.Entity, dirtLevel: number)
 ---@field _SET_OUTFIT_WETNESS_LEVEL fun(ped: romevi.native.Entity, wetnessLevel: number)
@@ -29730,6 +29728,8 @@ function Native_Ped._WAS_PED_ALLOCATED_AS_AMBIENT(ped) end
 ---@field _SET_PED_HEALTH_CONFIG fun(ped: romevi.native.Entity, configHash: integer|string)
 ---@field _SET_PED_HEALTH_SEGMENT_ENABLED fun(ped: romevi.native.Entity, segment: integer, toggle: boolean)
 ---@field _SET_PED_HEALTH_SEGMENT_LOCKED fun(ped: romevi.native.Entity, segment: integer, toggle: boolean)
+---@field _SET_PED_HEIGHT_IN_CENTIMETRES fun(ped: romevi.native.Entity, centimetres: integer)
+---@field _SET_PED_HEIGHT_IN_FEET_AND_INCHES fun(ped: romevi.native.Entity, feet: integer, inches: integer)
 ---@field _SET_PED_INCAPACITATION_FLAGS fun(ped: romevi.native.Entity, flags: integer, toggle: boolean)
 ---@field _SET_PED_INTERACTION_PERSONALITY fun(ped: romevi.native.Entity, personality: integer|string)
 ---@field _SET_PED_INVESTIGATION_PROFILE fun(ped: romevi.native.Entity, profile: integer|string)
@@ -32857,13 +32857,6 @@ function Native_Player._SET_CRIME_INCIDENT_DISPATCH_DELAY(incident, delay) end
 ---@param b3 boolean BOOL
 function Native_Player._SET_CRIME_INCIDENT_DISPATCH_FLAGS(incident, flags, b2, b3) end
 
----_SET_DIRT_PRESET_ON_OUTFIT_COLLECTION `0xC564DBE7301F124C`. Name known: traced. [Reference](docs/natives/PLAYER.md)
----@param collection integer int
----@param preset integer int
----@param modelKey integer|string Hash64
----@return boolean # BOOL
-function Native_Player._SET_DIRT_PRESET_ON_OUTFIT_COLLECTION(collection, preset, modelKey) end
-
 ---_SET_DISABLE_PLAYER_WANTED_LEVEL `0xC6E004E4798B2EC7`. Name known: traced. [Reference](docs/natives/PLAYER.md)
 ---@param player romevi.native.Entity Ped
 ---@param disable boolean BOOL
@@ -32924,6 +32917,13 @@ function Native_Player._SET_GAMEPLAY_DEATH_ARREST_REASON(reason) end
 ---@param player integer int
 ---@param toggle boolean BOOL
 function Native_Player._SET_GAMEPLAY_RESTRICTED_MODE(player, toggle) end
+
+---_SET_HEIGHT_OF_OUTFIT_COLLECTION `0xC564DBE7301F124C`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---@param collection integer int
+---@param centimetres integer int
+---@param modelKey integer|string Hash64
+---@return boolean # BOOL
+function Native_Player._SET_HEIGHT_OF_OUTFIT_COLLECTION(collection, centimetres, modelKey) end
 
 ---_SET_IDENTITY_DISCOVERY_BLOCKED `0xE51744387071BD00`. Name known: traced. [Reference](docs/natives/PLAYER.md)
 ---@param toggle boolean BOOL
@@ -34310,7 +34310,6 @@ function Native_Player._UPDATE_PLAYER_INTERACTIVE_FOCUS_PRESET_WITH_HEADING(play
 ---@field _SET_CRIME_INCIDENT_DISPATCH_ALWAYS fun(incident: integer, toggle: boolean)
 ---@field _SET_CRIME_INCIDENT_DISPATCH_DELAY fun(incident: integer, delay: number)
 ---@field _SET_CRIME_INCIDENT_DISPATCH_FLAGS fun(incident: integer, flags: integer, b2: boolean, b3: boolean)
----@field _SET_DIRT_PRESET_ON_OUTFIT_COLLECTION fun(collection: integer, preset: integer, modelKey: integer|string)
 ---@field _SET_DISABLE_PLAYER_WANTED_LEVEL fun(player: romevi.native.Entity, disable: boolean)
 ---@field _SET_DRIVE_ARTICULATED_JOINT fun(entity: romevi.native.Entity, toggle: boolean, joint: integer, f3: number, f4: number)
 ---@field _SET_DRIVE_ARTICULATED_JOINT_ANGLE_STRENGTH fun(entity: romevi.native.Entity, joint: integer, strength: number)
@@ -34322,6 +34321,7 @@ function Native_Player._UPDATE_PLAYER_INTERACTIVE_FOCUS_PRESET_WITH_HEADING(play
 ---@field _SET_FORCE_PLAYER_CHEAT_FLAG fun(player: integer, toggle: boolean)
 ---@field _SET_GAMEPLAY_DEATH_ARREST_REASON fun(reason: integer)
 ---@field _SET_GAMEPLAY_RESTRICTED_MODE fun(player: integer, toggle: boolean)
+---@field _SET_HEIGHT_OF_OUTFIT_COLLECTION fun(collection: integer, centimetres: integer, modelKey: integer|string)
 ---@field _SET_IDENTITY_DISCOVERY_BLOCKED fun(toggle: boolean)
 ---@field _SET_IDENTITY_DISCOVERY_FEED_ENABLED fun(toggle: boolean)
 ---@field _SET_INTERACTION_AREA_ACTIVE fun(area: integer, toggle: boolean)

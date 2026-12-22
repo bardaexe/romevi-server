@@ -3343,3 +3343,21 @@ Read on game build 1.0.2.1 (offsets from the image base) with a disassembler; no
 - `SET_VEHICLE_ENGINE_ON(vehicle, value, instantly, disableAutoStart)` (worker `+0x1B8A940`):
   turning off, bit 7 of the engine component's `+0x10` becomes `disableAutoStart`
   (`+0x1B8A9EB`); turning on does nothing when `+0xE8C730` says the engine cannot start.
+
+## How tall a person stands
+
+- **Every ped has a scale**, in the component `+0x4E726B0` finds by its handle (`+0x9C`): bit 0 of
+  the flags at `+0x10` says the override at `+0x34` is on, else the base scale at `+0x30` counts
+  (`+0x522CF70` reads it; `_GET_PED_HEIGHT`, worker `+0x7DF8D0`, is the model's height times it).
+- `895DCFB4698674C9` (worker `+0x3E95DF0`) and `E87223F8BC3B8547` (worker `+0x3E95EB0`) set the base
+  scale through `+0x29688F0`, looked up in the game's height table by centimetres (below 300) or by
+  feet (0 to 7) and inches (0 to 11). They answer false, and do nothing, for a height the table does
+  not have. **They were named for dirt before; nothing in them touches dirt.** `C564DBE7301F124C`
+  (worker `+0x3E96700`) stores the same scale in an outfit collection.
+- The table (`+0xAB56850`, one list a sex, 16 bytes a row: the scale at `+8`, centimetres at `+0xC`,
+  inches at `+0xD`, a flag at `+0xE`) has 162 to 192 cm in steps of 5 with the flag 0, and 115, 141,
+  197 and 202 cm with the flag 1 (its meaning is not proven).
+- `+0x2968910` applies a scale: the entity's matrix, the collision (`+0xDD2000`) and the
+  animation's height variables. While a check on the ped's ragdoll holds it does nothing, so a
+  height is set on a ped that is up.
+- `+0x24A60B0`, which puts one ped in another's place, hands the old one's scale to the new one.

@@ -212,12 +212,14 @@ pub(crate) fn orders() -> Vec<Order> {
             model: 0xF696_E2E6_6386_F821,
             pieces: vec![0xE90B_86E6, 0x9656_D27C],
             variants: vec![(0x9656_D27C, 0x55AA_1234)],
+            height: 187,
             token: 7,
         }),
         Order::LookPreview(order::LookPreview {
             model: 0xF78B_B15D_0A04_C78B,
             pieces: vec![0x9BB2_92B4],
             variants: Vec::new(),
+            height: 0,
             position: [1.0, -2.5, 30.25],
             heading: 1.5,
             token: 8,
@@ -228,6 +230,7 @@ pub(crate) fn orders() -> Vec<Order> {
                 (2, 0, vec![]),
             ],
             variants: vec![(1, vec![(0xE90B_86E6, 0x55AA_1234)])],
+            heights: vec![(1, 187)],
         }),
         Order::BlipPut(order::BlipPut {
             resource: "shops".to_owned(),
@@ -275,6 +278,7 @@ pub(crate) fn orders() -> Vec<Order> {
                 (1_048_579, 0, vec![]),
             ],
             variants: vec![(1_048_578, vec![(0x0000_0202, 3)])],
+            heights: vec![(1_048_578, 162)],
         }),
         Order::Animation(order::Animation {
             player: 3,

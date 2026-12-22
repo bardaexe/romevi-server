@@ -374,6 +374,7 @@ fn samples() -> Vec<(Order, Event)> {
                 model: MALE_BODY,
                 pieces: vec![HEAD, EYES],
                 variants: Vec::new(),
+                height: 0,
                 token: 7,
             }),
             old(
@@ -386,6 +387,7 @@ fn samples() -> Vec<(Order, Event)> {
                 model: MALE_BODY,
                 pieces: vec![HEAD],
                 variants: Vec::new(),
+                height: 0,
                 position: [x, y, z],
                 heading,
                 token: 8,
@@ -423,6 +425,7 @@ fn samples() -> Vec<(Order, Event)> {
             Order::Looks(Looks {
                 looks: vec![(1, MALE_BODY, vec![HEAD, EYES]), (2, 0, vec![])],
                 variants: Vec::new(),
+                heights: Vec::new(),
             }),
             old(
                 LOOKS,
@@ -663,12 +666,14 @@ fn samples() -> Vec<(Order, Event)> {
             Order::PedLooks(PedLooks {
                 looks: vec![(1_048_576, 0x705E_61F2, vec![HEAD]), (1_048_577, 0, vec![])],
                 variants: vec![(1_048_576, vec![(HEAD, 2)])],
+                heights: vec![(1_048_576, 187)],
             }),
             old(
                 PED_LOOKS,
                 vec![json!({
                     "looks": [[1_048_576u32, 0x705E_61F2u64, [HEAD]], [1_048_577u32, 0u64, []]],
                     "variants": [[1_048_576u32, [[HEAD, 2u32]]]],
+                    "heights": [[1_048_576u32, 187u16]],
                 })],
             ),
         ),
@@ -837,6 +842,7 @@ fn the_answer_to_a_look_is_its_token_and_what_the_game_refused() {
         token: 9,
         made: true,
         missing: vec![EYES],
+        heightless: false,
     };
     let bytes = answer.encode().unwrap();
     assert_eq!(
@@ -851,8 +857,14 @@ fn the_answer_to_a_look_is_its_token_and_what_the_game_refused() {
             token: 3,
             made: false,
             missing: vec![],
+            heightless: false,
         }
     );
+    let short = br#"{"t":"look.made","token":4,"made":true,"missing":[],"heightless":true}"#;
+    let ToServer::LookMade { heightless, .. } = ToServer::decode(short).unwrap() else {
+        panic!("not a look's answer");
+    };
+    assert!(heightless, "the look's height could not be given");
     for wrong in [
         json!({"t": "look.made", "token": -1, "made": true}),
         json!({"t": "look.made", "made": true}),

@@ -16,11 +16,11 @@ use std::time::{Duration, Instant};
 use serde_json::json;
 
 use super::change::change_of;
-use super::orders::{Shown, Wanted, answer, take_preview};
+use super::orders::{Shown, Wanted, answer, answer_made, take_preview};
 use super::own::place;
 use crate::game::dress::worn;
 use crate::game::making::{Body, step};
-use crate::game::{Game, entity, every_style, native};
+use crate::game::{Game, entity, every_style, height, native};
 use romevi_game::outfit::{Source, comes_off};
 
 /// The least time between two preview persons' makings.
@@ -37,7 +37,7 @@ pub(crate) enum Plan {
     Move,
     /// The same model: the person shown is changed in place.
     Change,
-    /// Another model, or nobody shown: a new person is made.
+    /// Another model, a height taken away, or nobody shown: a new person is made.
     Make,
 }
 
@@ -61,11 +61,15 @@ pub(crate) fn plan(
         Some(shown)
             if shown.model == model
                 && shown.pieces == wanted.look.pieces
-                && shown.variants == wanted.look.variants =>
+                && shown.variants == wanted.look.variants
+                && shown.height == wanted.look.height =>
         {
             Plan::Move
         }
-        Some(shown) if shown.model == model => Plan::Change,
+        // A height is not taken away in place: the person is made anew.
+        Some(shown) if shown.model == model && (shown.height == 0 || wanted.look.height != 0) => {
+            Plan::Change
+        }
         _ if may_make(last_making, now) => Plan::Make,
         _ => Plan::Wait,
     }
@@ -324,11 +328,14 @@ fn make(game: &Game, previews: &mut Previews, now: Instant) {
         answer(token, false, dressed.told());
         return;
     }
+    let heightless = made
+        .as_ref()
+        .is_some_and(|person| !stand_tall(game, ped, &person.shown));
     game.run(native!("SET_ENTITY_VISIBLE"), &[entity(ped), json!(true)]);
     remove(game, previews.current.take(), now);
     tracing::info!("look: preview person shown (order {token})");
     previews.current = made;
-    answer(token, true, dressed.told());
+    answer_made(token, dressed.told(), heightless);
 }
 
 /// One frame of the change in place: once dressed, the person shows the new look; a change
@@ -359,8 +366,9 @@ fn change(game: &Game, previews: &mut Previews) {
     match dressed.filter(|dressed| dressed.done) {
         Some(dressed) => {
             tracing::info!("look: preview person changed (order {token})");
+            let heightless = !stand_tall(game, ped, &shown);
             current.shown = shown;
-            answer(token, true, dressed.told());
+            answer_made(token, dressed.told(), heightless);
         }
         None => {
             tracing::info!("look: the change in place did not take; made anew (order {token})");
@@ -371,6 +379,22 @@ fn change(game: &Game, previews: &mut Previews) {
             }
         }
     }
+}
+
+/// The preview person `ped` given the height `shown` asks for, then put at its place again, its
+/// feet on the ground at its new size; whether this game could.
+fn stand_tall(game: &Game, ped: u128, shown: &Shown) -> bool {
+    if shown.look.height == 0 {
+        return true;
+    }
+    let could = height::give_now(game, ped, shown.look.height);
+    place(
+        game,
+        &entity(ped),
+        shown.position,
+        shown.heading.to_degrees(),
+    );
+    could
 }
 
 /// The preview person stays where it is put, out of sight until it is dressed: the

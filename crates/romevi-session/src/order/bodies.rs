@@ -360,7 +360,8 @@ pub struct Appearances {
 }
 
 /// Become this person: the player's ped made of `model` and drawn in `pieces`, the pieces of
-/// `variants` in those colour keys (a [`crate::Look`]), then answer with `token`
+/// `variants` in those colour keys, `height` centimetres tall when not 0 (a [`crate::Look`]), then
+/// answer with `token`
 /// ([`crate::packet::ToServer::LookMade`]). `model` 0: back to the game's own character.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Become {
@@ -368,11 +369,13 @@ pub struct Become {
     pub pieces: Vec<u32>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub variants: Vec<(u32, u32)>,
+    #[serde(default, skip_serializing_if = "crate::look::is_own_height")]
+    pub height: u16,
     pub token: u32,
 }
 
 /// A person only this player sees, made of `model` and drawn in `pieces` (the pieces of
-/// `variants` in those colour keys), standing at
+/// `variants` in those colour keys, `height` centimetres tall when not 0), standing at
 /// `position` facing `heading` (radians); it replaces the one before. Answered with `token`
 /// like [`Become`]. `model` 0: remove it.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -381,32 +384,40 @@ pub struct LookPreview {
     pub pieces: Vec<u32>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub variants: Vec<(u32, u32)>,
+    #[serde(default, skip_serializing_if = "crate::look::is_own_height")]
+    pub height: u16,
     pub position: [f32; 3],
     pub heading: f32,
     pub token: u32,
 }
 
-/// What these players are drawn as: `(player, model, pieces)`. An entry with model 0 or no
-/// pieces: the model's own look (a player who went back to the game's own character).
+/// What these players are drawn as: `(player, model, pieces)`. An entry with model 0, or with no
+/// pieces and no height: the model's own look (a player who went back to the game's own character).
 /// `variants`: `(player, colours)` for the players of `looks` with pieces in another colour
 /// than their normal one (a [`crate::Look`]'s `variants`); a player not in it has none.
+/// `heights`: `(player, centimetres)` for the players of `looks` whose look has a height.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Looks {
     pub looks: Vec<(u64, u64, Vec<u32>)>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub variants: Vec<(u64, Vec<(u32, u32)>)>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub heights: Vec<(u64, u16)>,
 }
 
 /// What these shared peds are drawn as (protocol 28): `(entity, model, pieces)`, a
-/// [`crate::Look`] a resource gave the ped. An entry with model 0 or no pieces: the ped has no
+/// [`crate::Look`] a resource gave the ped. An entry with model 0, or with no pieces and no height: the ped has no
 /// look of a resource's any more (it went, or its look was cleared), and is drawn in its model's
 /// own look. `variants`: `(entity, colours)` for the peds of `looks` with pieces in another colour
 /// than their normal one; a ped not in it has none.
+/// `heights`: `(entity, centimetres)` for the peds of `looks` whose look has a height.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PedLooks {
     pub looks: Vec<(u32, u64, Vec<u32>)>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub variants: Vec<(u32, Vec<(u32, u32)>)>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub heights: Vec<(u32, u16)>,
 }
 
 /// What these shared vehicles look like: `(entity, preset, parts)` (a

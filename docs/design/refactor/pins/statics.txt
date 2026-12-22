@@ -43,6 +43,7 @@ romevi-client: static GONE: AtomicBool = AtomicBool::new(false)
 romevi-client: static GUESTS: OnceLock<bool> = OnceLock::new()
 romevi-client: static HANDED: Mutex<Handed> = Mutex::new(Handed { rule: None, logged: None, })
 romevi-client: static HANDLER: Handler = Handler
+romevi-client: static HEIGHTS: Mutex<Heights> = Mutex::new(Heights::new())
 romevi-client: static HELD: AtomicBool = AtomicBool::new(false)
 romevi-client: static HELD: Mutex<Held> = Mutex::new(Held::NONE)
 romevi-client: static HELD: Mutex<Option<Environment>> = Mutex::new(None)

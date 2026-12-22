@@ -13,17 +13,18 @@ use std::sync::Arc;
 use std::time::Instant;
 
 /// To server resources: a look order ended. Its arguments: the token, whether the person was
-/// made, the pieces the game refused, and why it ended without an answer (`'timeout'`,
-/// `'gone'`) or nothing.
+/// made, the pieces the game refused, why it ended without an answer (`'timeout'`, `'gone'`) or
+/// nothing, whether a newer one replaced it, and whether the game could not give its height.
 pub(in crate::resources) const LOOK_MADE: &str = "romevi:lookMade";
 
 /// A look from a script's model key, pieces and colours (Lua integers: a key past the signed
-/// range reads negative; `colours` is a piece then its key, again and again), or why it is no
-/// look.
+/// range reads negative; `colours` is a piece then its key, again and again) and its height in
+/// centimetres (0: the model's own), or why it is no look.
 pub(in crate::resources) fn look(
     model: i64,
     pieces: Vec<i64>,
     colours: Vec<i64>,
+    height: i64,
 ) -> Result<Look, String> {
     let word =
         |value: i64| u32::try_from(value).map_err(|_| format!("{value} is not a 32-bit hash"));
@@ -39,7 +40,8 @@ pub(in crate::resources) fn look(
         .iter()
         .map(|[piece, key]| Ok((word(*piece)?, word(*key)?)))
         .collect::<Result<Vec<(u32, u32)>, String>>()?;
-    let look = Look::with_variants(model as u64, pieces, variants);
+    let height = u16::try_from(height).map_err(|_| format!("{height} is no height"))?;
+    let look = Look::with_variants(model as u64, pieces, variants).with_height(height);
     look.check().map_err(|problem| problem.to_string())?;
     Ok(look)
 }
@@ -68,9 +70,15 @@ pub(super) fn looks(
             Ok(match current {
                 Some(look) => {
                     let colours = colours(&look);
-                    (Some(look.model as i64), Some(look.pieces), Some(colours))
+                    let height = look.height;
+                    (
+                        Some(look.model as i64),
+                        Some(look.pieces),
+                        Some(colours),
+                        height,
+                    )
                 }
-                None => (None, None, None),
+                None => (None, None, None, 0),
             })
         })?,
     )?;
@@ -85,9 +93,9 @@ pub(super) fn looks(
     Ok(())
 }
 
-/// `P.setPlayerLook(player, model, pieces, colours)`, `P.clearPlayerLook(player)` and
-/// `P.previewPlayerLook(player, model, pieces, colours, x, y, z, heading)` (model 0: none;
-/// `colours` a piece then its key, again and again): the order's token, or nothing and why the
+/// `P.setPlayerLook(player, model, pieces, colours, height)`, `P.clearPlayerLook(player)` and
+/// `P.previewPlayerLook(player, model, pieces, colours, height, x, y, z, heading)` (model 0: none;
+/// `colours` a piece then its key, again and again; `height` 0: the model's own): the order's token, or nothing and why the
 /// look is no look.
 fn making(
     name: &str,
@@ -98,9 +106,9 @@ fn making(
     let book_of = Arc::clone(players);
     primitives.set(
         "setPlayerLook",
-        lua.create_function(move |_, args: (i64, i64, Vec<i64>, Vec<i64>)| {
-            let (player, model, pieces, colours) = args;
-            let look = match look(model, pieces, colours) {
+        lua.create_function(move |_, args: (i64, i64, Vec<i64>, Vec<i64>, i64)| {
+            let (player, model, pieces, colours, height) = args;
+            let look = match look(model, pieces, colours, height) {
                 Ok(look) => look,
                 Err(why) => return Ok((None, Some(why))),
             };
@@ -126,11 +134,11 @@ fn making(
     primitives.set(
         "previewPlayerLook",
         lua.create_function(
-            move |_, args: (i64, i64, Vec<i64>, Vec<i64>, f32, f32, f32, f32)| {
-                let (player, model, pieces, colours, x, y, z, heading) = args;
+            move |_, args: (i64, i64, Vec<i64>, Vec<i64>, i64, f32, f32, f32, f32)| {
+                let (player, model, pieces, colours, height, x, y, z, heading) = args;
                 let shown = match model {
                     0 => None,
-                    _ => match look(model, pieces, colours) {
+                    _ => match look(model, pieces, colours, height) {
                         Ok(look) => Some(look),
                         Err(why) => return Ok((None, Some(why))),
                     },

@@ -25,11 +25,12 @@ use std::time::Instant;
 
 use romevi_game::outfit::Source;
 
-use crate::game::{Game, dress, every_style};
+use crate::game::{Game, dress, every_style, height};
 use orders::Wanted;
 
 /// Once a frame, on the main thread: the player's own look, the preview person, the people given
-/// up on (`leftovers`), the styles brought in and fitted, then the dresser's one step.
+/// up on (`leftovers`), the styles brought in and fitted, then the dresser's one step and the
+/// heights.
 pub(crate) fn tick(game: &Game, in_world: bool) {
     let now = Instant::now();
     own::tick(game, in_world, now);
@@ -37,6 +38,7 @@ pub(crate) fn tick(game: &Game, in_world: bool) {
     leftovers::tick(game, now);
     every_style::step(game);
     dress::step(game);
+    height::step(game);
 }
 
 /// Leaving the server for another (a switch): the player is the story character again, the
@@ -49,6 +51,7 @@ pub(crate) fn leave(game: &Game) {
     every_style::clear();
     every_style::step(game);
     dress::clear();
+    height::clear();
     orders::clear();
 }
 

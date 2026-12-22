@@ -9,6 +9,7 @@ use crate::resources::api::player::{LOOK_MADE, with_looks};
 use crate::world::looks::{Asked, Outcome, Settled};
 use romevi_session::Look;
 use romevi_session::order::{Order, SpawnHeld};
+use romevi_session::packet::ToServer;
 use serde_json::{Value, json};
 use std::time::Instant;
 
@@ -72,11 +73,19 @@ impl Host {
         with_looks(&self.book, |looks| looks.spawn_waits(id))
     }
 
-    /// Player `source`'s game answered look order `token`.
-    pub(super) fn look_made(&mut self, source: u64, token: u32, made: bool, missing: Vec<u32>) {
-        let settled = with_looks(&self.book, |looks| {
-            looks.answered(source, token, made, missing)
-        });
+    /// Player `source`'s game answered a look order (`packet`, a [`ToServer::LookMade`]).
+    pub(super) fn look_made(&mut self, source: u64, packet: ToServer) {
+        let ToServer::LookMade {
+            token,
+            made,
+            missing,
+            heightless,
+        } = packet
+        else {
+            return;
+        };
+        let answer = (made, missing, heightless);
+        let settled = with_looks(&self.book, |looks| looks.answered(source, token, answer));
         match settled {
             Some(settled) => self.settle(vec![settled]),
             None => debug!(
@@ -141,17 +150,22 @@ impl Host {
             if settled.asked == Asked::Join {
                 continue;
             }
-            let (made, missing) = match &settled.outcome {
-                Outcome::Answered { made, missing } => (*made, missing.clone()),
-                _ => (false, Vec::new()),
+            let (made, missing, heightless) = match &settled.outcome {
+                Outcome::Answered {
+                    made,
+                    missing,
+                    heightless,
+                } => (*made, missing.clone(), *heightless),
+                _ => (false, Vec::new(), false),
             };
             let replaced = settled.outcome == Outcome::Replaced;
-            let args: [Value; 5] = [
+            let args: [Value; 6] = [
                 json!(settled.token),
                 json!(made),
                 json!(missing),
                 json!(reason(&settled.outcome)),
                 json!(replaced),
+                json!(heightless),
             ];
             self.runtime.fire(LOOK_MADE, &args);
         }
@@ -193,16 +207,23 @@ impl Host {
             Outcome::Answered {
                 made: true,
                 missing,
+                heightless: false,
             } if missing.is_empty() => {
                 debug!("player", "{name} · #{id}: {what} made");
             }
             Outcome::Answered {
                 made: true,
                 missing,
+                heightless,
             } => info!(
                 "player",
-                "{name} · #{id}: {what} made without {} piece(s) the game refused",
-                missing.len()
+                "{name} · #{id}: {what} made without {} piece(s) the game refused{}",
+                missing.len(),
+                if *heightless {
+                    " and without its height, which their game cannot give"
+                } else {
+                    ""
+                }
             ),
             Outcome::Replaced => {
                 debug!(

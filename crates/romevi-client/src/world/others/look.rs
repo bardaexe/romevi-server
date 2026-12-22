@@ -12,7 +12,7 @@ use std::sync::Mutex;
 use romevi_game::outfit::Source;
 use romevi_session::{Look, Order};
 
-use crate::game::{dress, every_style};
+use crate::game::{dress, every_style, height};
 
 /// Each player's look: model, pieces and their colours.
 static LOOKS: Mutex<BTreeMap<u64, Look>> = Mutex::new(BTreeMap::new());
@@ -23,27 +23,31 @@ pub(super) fn looks() -> std::sync::MutexGuard<'static, BTreeMap<u64, Look>> {
         .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-/// `orders`' looks into `table`: an entry with model 0 or no pieces removes its player's.
+/// `orders`' looks into `table`: an entry with model 0, or with no pieces and no height, removes
+/// its player's.
 pub(crate) fn read(table: &mut BTreeMap<u64, Look>, received: &[Order]) {
     for order in received {
         let Order::Looks(drawn) = order else {
             continue;
         };
         for (player, model, pieces) in &drawn.looks {
-            if *model == 0 || pieces.is_empty() {
-                table.remove(player);
-                continue;
-            }
             let variants = drawn
                 .variants
                 .iter()
                 .find(|(of, _)| of == player)
                 .map(|(_, variants)| variants.clone())
                 .unwrap_or_default();
-            table.insert(
-                *player,
-                Look::with_variants(*model, pieces.clone(), variants),
-            );
+            let height = drawn
+                .heights
+                .iter()
+                .find(|(of, _)| of == player)
+                .map_or(0, |(_, height)| *height);
+            let look = Look::with_variants(*model, pieces.clone(), variants).with_height(height);
+            if look.model == 0 || look.is_plain() {
+                table.remove(player);
+            } else {
+                table.insert(*player, look);
+            }
         }
     }
 }
@@ -68,7 +72,9 @@ pub(crate) enum Dressing {
     Keep,
     /// Dress it in this look.
     Dress(Look),
-    /// Its player went back to the model's own look: make it again.
+    /// Only its height changed: it is dressed already.
+    Resize(Look),
+    /// Its player went back to the model's own look, or to the model's own height: make it again.
     Remake,
 }
 
@@ -78,6 +84,15 @@ pub(crate) fn dressing(ped: u128, model: u64, worn: &Worn, look: Option<&Look>) 
         // Its model first: the stand-in follows its player's model and is dressed after.
         (Some(wanted), _) if wanted.model != model => Dressing::Keep,
         (Some(wanted), Some((dressed, on))) if *dressed == ped && on == wanted => Dressing::Keep,
+        (Some(wanted), Some((dressed, on))) if *dressed == ped => {
+            if on.height != 0 && wanted.height == 0 {
+                Dressing::Remake
+            } else if on.clone().with_height(wanted.height) == *wanted {
+                Dressing::Resize(wanted.clone())
+            } else {
+                Dressing::Dress(wanted.clone())
+            }
+        }
         (Some(wanted), _) => Dressing::Dress(wanted.clone()),
         (None, Some((dressed, _))) if *dressed == ped => Dressing::Remake,
         (None, _) => Dressing::Keep,
@@ -95,15 +110,24 @@ pub(super) fn dress_stand_in(player: u64, ped: u128, model: u64, worn: &mut Worn
                 "look: stand-in of player {player}: dressing it in its player's look ({} pieces)",
                 look.pieces.len()
             );
-            every_style::dress(ped, model, &look.pieces, Source::Other);
-            dress::colour(ped, &look.variants);
+            // A look with a height only: the model's own clothes stay on.
+            if !look.pieces.is_empty() {
+                every_style::dress(ped, model, &look.pieces, Source::Other);
+                dress::colour(ped, &look.variants);
+            }
+            height::give(ped, look.height);
+            *worn = Some((ped, look));
+            false
+        }
+        Dressing::Resize(look) => {
+            height::give(ped, look.height);
             *worn = Some((ped, look));
             false
         }
         Dressing::Remake => {
             tracing::info!(
                 "look: stand-in of player {player}: its player went back to the game's own \
-                 character; making it again"
+                 character or height; making it again"
             );
             every_style::forget(ped);
             *worn = None;

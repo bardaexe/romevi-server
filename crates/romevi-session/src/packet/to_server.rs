@@ -223,12 +223,15 @@ pub enum ToServer {
     /// The game made the look of this token (the orders `look` and `lookPreview`): `made` when
     /// the person stands drawn, with the pieces the game refused (`missing`, at most
     /// [`crate::MAX_LOOK_PIECES`]); not made when it could not make the person at all.
+    /// `heightless`: the look had a height this game cannot give (made without it).
     #[serde(rename = "look.made")]
     LookMade {
         token: u32,
         made: bool,
         #[serde(default)]
         missing: Vec<u32>,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        heightless: bool,
     },
     /// Where the game is with the running resources' assets ([`crate::assets::state`]): sent
     /// when it changes, at most once a second while downloading.

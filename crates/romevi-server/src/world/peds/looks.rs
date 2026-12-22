@@ -26,6 +26,7 @@ fn order(looks: &[(EntityId, Option<&Look>)]) -> Order {
     let mut told = PedLooks {
         looks: Vec::with_capacity(looks.len()),
         variants: Vec::new(),
+        heights: Vec::new(),
     };
     for (id, look) in looks {
         match look {
@@ -33,6 +34,9 @@ fn order(looks: &[(EntityId, Option<&Look>)]) -> Order {
                 told.looks.push((id.get(), look.model, look.pieces.clone()));
                 if !look.variants.is_empty() {
                     told.variants.push((id.get(), look.variants.clone()));
+                }
+                if look.height != 0 {
+                    told.heights.push((id.get(), look.height));
                 }
             }
             None => told.looks.push((id.get(), 0, Vec::new())),
@@ -112,10 +116,12 @@ mod tests {
     fn a_look_is_told_once_cleared_and_forgotten_with_its_ped() {
         let mut looks = Looks::default();
         let (guard, clerk) = (ped(1), ped(2));
-        let uniform = Look::with_variants(0x705E_61F2, vec![11, 12], vec![(12, 3)]);
+        let uniform =
+            Look::with_variants(0x705E_61F2, vec![11, 12], vec![(12, 3)]).with_height(187);
         let told = sent(looks.set(guard, uniform.clone()));
         assert_eq!(told.looks, [(guard.get(), 0x705E_61F2, vec![11, 12])]);
         assert_eq!(told.variants, [(guard.get(), vec![(12, 3)])]);
+        assert_eq!(told.heights, [(guard.get(), 187)]);
         assert!(looks.set(guard, uniform.clone()).is_none(), "the same look");
         assert_eq!(looks.get(guard), Some(&uniform));
         looks.set(clerk, Look::new(0x705E_61F2, vec![5]));
@@ -125,7 +131,7 @@ mod tests {
         assert!(looks.forget_gone(|_| true).is_none());
         let gone = sent(looks.forget_gone(|id| id != guard));
         assert_eq!(gone.looks, [(guard.get(), 0, vec![])]);
-        assert!(gone.variants.is_empty());
+        assert!(gone.variants.is_empty() && gone.heights.is_empty());
         assert!(looks.everyone().is_empty());
     }
 
@@ -136,7 +142,7 @@ mod tests {
             .map(|piece| piece | 0x8000_0000)
             .collect();
         let colours: Vec<(u32, u32)> = pieces.iter().map(|piece| (*piece, u32::MAX)).collect();
-        let full = Look::with_variants(u64::MAX, pieces, colours);
+        let full = Look::with_variants(u64::MAX, pieces, colours).with_height(192);
         for n in 0..(LOOKS_PER_ORDER as u64 * 2 + 1) {
             looks.set(ped(n), full.clone());
         }

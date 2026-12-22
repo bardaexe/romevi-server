@@ -106,6 +106,16 @@ fn run(dresser: &mut Dresser, game: &mut Fake, frames: u64) -> Vec<(Guid, Dresse
 }
 
 #[test]
+fn a_look_without_pieces_leaves_the_model_s_own_clothes_on() {
+    let (mut dresser, mut game) = (Dresser::default(), Fake::new());
+    game.peds.insert(PED, MODEL);
+    dresser.dress(PED, MODEL, &[], Source::Preview);
+    let ended = run(&mut dresser, &mut game, LANDING_TICKS * 2);
+    assert!(ended[0].1.done && ended[0].1.missing.is_empty());
+    assert!(game.stripped.is_empty() && game.put.is_empty());
+}
+
+#[test]
 fn a_ped_is_stripped_then_dressed_one_piece_at_a_time_and_told_done() {
     let (mut dresser, mut game) = (Dresser::default(), Fake::new());
     dresser.dress(PED, MODEL, &[1, 2, 3, 2], Source::Preview);

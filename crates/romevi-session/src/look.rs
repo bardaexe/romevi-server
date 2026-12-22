@@ -3,7 +3,8 @@
 
 //! A look: who a player is drawn as. A model (a ped model's 64-bit key) and the pieces of that
 //! model's own wardrobe (32-bit hashes) put on it, in their order, with the colour key of each
-//! piece not worn in its normal colour (`variants`). The server keeps a player's
+//! piece not worn in its normal colour (`variants`), and how tall the person stands (`height`). The
+//! server keeps a player's
 //! look and orders their game to become it ([`crate::Order::Look`]); every other game draws the
 //! player's stand-in in it ([`crate::Order::Looks`]).
 //!
@@ -14,15 +15,28 @@
 use crate::limits::MAX_LOOK_PIECES;
 use serde::{Deserialize, Serialize};
 
+/// The heights a look may give, in centimetres: the grown-up rows of the game's own height table
+/// (its native `_SET_PED_HEIGHT_IN_CENTIMETRES` takes a row's height and nothing between). The
+/// table's shorter rows are children's sizes and its taller ones are marked apart from these.
+pub const LOOK_HEIGHTS: [u16; 7] = [162, 167, 172, 177, 182, 187, 192];
+
 /// A model and the pieces put on it: `variants` are `(piece, colour key)`, sorted by piece, for
 /// the pieces worn in another colour than their normal one (none: every piece in its normal
-/// colour; a look kept before colours were carried reads without them).
+/// colour; a look kept before colours were carried reads without them). `height` is one of
+/// [`LOOK_HEIGHTS`], or 0 for the height the model and its clothes have in the game.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Look {
     pub model: u64,
     pub pieces: Vec<u32>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub variants: Vec<(u32, u32)>,
+    #[serde(default, skip_serializing_if = "is_own_height")]
+    pub height: u16,
+}
+
+/// Whether a height is none: the model's own (left out of what is written).
+pub(crate) fn is_own_height(height: &u16) -> bool {
+    *height == 0
 }
 
 /// Why a look is no look.
@@ -42,6 +56,8 @@ pub enum LookProblem {
     ColourTwice(u32),
     #[error("the colour of piece {0:08X} is 0")]
     ZeroColour(u32),
+    #[error("a height is 162 to 192 centimetres in steps of 5; this one is {0}")]
+    Height(u16),
 }
 
 impl Look {
@@ -57,14 +73,27 @@ impl Look {
             model,
             pieces,
             variants,
+            height: 0,
         }
     }
 
+    /// This look standing `height` centimetres tall (0: as tall as the game makes it).
+    pub fn with_height(mut self, height: u16) -> Self {
+        self.height = height;
+        self
+    }
+
+    /// Whether this look changes nothing about its model: no pieces and no height.
+    pub fn is_plain(&self) -> bool {
+        self.pieces.is_empty() && self.height == 0
+    }
+
     /// Whether this is a look: a model, at most [`MAX_LOOK_PIECES`] pieces, none 0, none twice,
-    /// and its colours [`check_variants`].
+    /// its colours [`check_variants`], and its height [`check_height`].
     pub fn check(&self) -> Result<(), LookProblem> {
         check(self.model, &self.pieces)?;
-        check_variants(&self.pieces, &self.variants)
+        check_variants(&self.pieces, &self.variants)?;
+        check_height(self.height)
     }
 }
 
@@ -85,6 +114,15 @@ pub fn check(model: u64, pieces: &[u32]) -> Result<(), LookProblem> {
         }
     }
     Ok(())
+}
+
+/// Whether `height` is none (0) or one of [`LOOK_HEIGHTS`].
+pub fn check_height(height: u16) -> Result<(), LookProblem> {
+    if height == 0 || LOOK_HEIGHTS.contains(&height) {
+        Ok(())
+    } else {
+        Err(LookProblem::Height(height))
+    }
 }
 
 /// Whether `variants` are the colours of `pieces`: each of a listed piece, none twice, no key 0.
@@ -150,6 +188,36 @@ mod tests {
             Look::with_variants(MODEL, vec![1], vec![(1, 0)]).check(),
             Err(LookProblem::ZeroColour(1))
         );
+    }
+
+    #[test]
+    fn a_height_is_one_of_the_game_s_grown_up_rows_or_none() {
+        let look = Look::new(MODEL, vec![1]);
+        assert_eq!(look.clone().with_height(0).check(), Ok(()));
+        for height in LOOK_HEIGHTS {
+            assert_eq!(look.clone().with_height(height).check(), Ok(()));
+        }
+        // A child's row, one between two rows, one taller than the last, and no height at all.
+        for height in [141, 180, 197, u16::MAX] {
+            assert_eq!(
+                look.clone().with_height(height).check(),
+                Err(LookProblem::Height(height))
+            );
+        }
+        assert!(Look::new(MODEL, vec![]).is_plain());
+        assert!(!Look::new(MODEL, vec![]).with_height(187).is_plain());
+        assert!(!look.is_plain());
+    }
+
+    #[test]
+    fn a_height_is_written_only_when_there_is_one() {
+        let look = Look::new(MODEL, vec![1]).with_height(187);
+        let text = serde_json::to_string(&look).unwrap();
+        assert_eq!(
+            text,
+            format!(r#"{{"model":{MODEL},"pieces":[1],"height":187}}"#)
+        );
+        assert_eq!(serde_json::from_str::<Look>(&text).unwrap(), look);
     }
 
     #[test]
