@@ -302,6 +302,7 @@ pub(crate) fn every_site_name() -> Vec<&'static str> {
         .chain(engine(BASE, SIZE, MEMORY))
         .chain(super::gearbox::gearbox(BASE))
         .map(|site| site.name)
+        .chain(["target-scan list"])
         .collect()
 }
 

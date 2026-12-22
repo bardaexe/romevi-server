@@ -25,6 +25,8 @@ Written by `romevi-game`'s crash catalogue (`src/crashes/`): do not edit by hand
 | `blip-owner` | not known | A blip whose owner script is gone. | none | none | skipped: the framework's natives run in its own script thread's scope |
 | `second-game-start` | not known | A second game started while one runs. | none | none | refused |
 | `hang-kill` | `+0x2215C35`, `+0x23CF683` | The game's watchdog ended a game that stopped responding. | none | none | open |
+| `full-component-pool` | `+0xF97708` | The game's pool of task parts is full. | `full component pool` | stub test | guarded |
+| `target-scan-list` | `+0x9B2AEA` | The player's target-scan list points at nothing. | `target-scan list` | framework test | guarded |
 | `closest-vehicle-without-seats` | `+0x4AAD563` | `GET_CLOSEST_VEHICLE` near a vehicle without seats. | none | in the game | guarded |
 | `list walk` | `+0x1EC8C2F` | A list walk reaches an entry that is gone. | `list walk` | stub test | guarded |
 | `part update` | `+0x506E0A0` | A part's update reads a part that is gone. | `part update` | stub test | guarded |
@@ -102,6 +104,10 @@ Written by `romevi-game`'s crash catalogue (`src/crashes/`): do not edit by hand
 **`second-game-start`.** Two games share one save and one runtime folder. Reached: Play pressed twice.
 
 **`hang-kill`.** The title's heartbeat stood still; the runtime samples where the game stood. Reached: a long stall.
+
+**`full-component-pool`.** The take ends the game (`int3`) when the pool's free list is empty; the guard gives no part, which the task checks for. Reached: driving a parked car, alone on a server (seen once).
+
+**`target-scan-list`.** The reset calls through a list whose memory was reserved and never committed. A stub cannot see that, so a fault handler takes this one fault and goes on as if there were no list. Reached: playing with other players near (crash reports).
 
 **`closest-vehicle-without-seats`.** Its filter reads the seat component lookup's answer unchecked; the call is repaired to give a blank component. Reached: the native near a vehicle without a seat component.
 

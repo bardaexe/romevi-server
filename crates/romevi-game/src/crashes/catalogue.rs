@@ -227,6 +227,29 @@ pub const CRASHES: &[Crash] = &[
         state: State::Open,
     },
     Crash {
+        id: "full-component-pool",
+        offsets: &[0xF9_7708],
+        what: "The game's pool of task parts is full.",
+        cause: "The take ends the game (`int3`) when the pool's free list is empty; the guard \
+                gives no part, which the task checks for.",
+        reproduce: "driving a parked car, alone on a server (seen once)",
+        guard: Some("full component pool"),
+        check: Check::Stub,
+        state: State::Guarded,
+    },
+    Crash {
+        id: "target-scan-list",
+        offsets: &[0x9B_2AEA],
+        what: "The player's target-scan list points at nothing.",
+        cause: "The reset calls through a list whose memory was reserved and never committed. A \
+                stub cannot see that, so a fault handler takes this one fault and goes on as if \
+                there were no list.",
+        reproduce: REPORTS,
+        guard: Some("target-scan list"),
+        check: Check::Framework,
+        state: State::Guarded,
+    },
+    Crash {
         id: "closest-vehicle-without-seats",
         offsets: &[0x4AA_D563],
         what: "`GET_CLOSEST_VEHICLE` near a vehicle without seats.",
