@@ -67,8 +67,9 @@ unsafe extern "C" fn value_of(argument: *mut std::ffi::c_void) {
 /// The script value (the 16 bytes natives take, low half first) of the entity at `address`,
 /// made if it has none yet, the way the game's own natives give one (`GET_CLOSEST_VEHICLE`'s
 /// worker calls `+0x1FBBAC0(vehicle, out, 2)` at `+0x4AB3878`, `GET_PED_IN_VEHICLE_SEAT`'s
-/// `+0x2A6520(ped, out, 2)`), under the game's native lock as they are. `kind` is the entity's
-/// (`crate::pools::VEHICLE` or `PED`). Kept only when it names the same entity back
+/// `+0x2A6520(ped, out, 2)`, `GET_CLOSEST_OBJECT_OF_TYPE`'s worker the same for an object at
+/// `+0x4C200F2`), under the game's native lock as they are. `kind` is the entity's
+/// (`crate::pools::VEHICLE`, `PED` or `OBJECT`). Kept only when it names the same entity back
 /// ([`entity_address`]).
 ///
 /// # Safety
@@ -76,7 +77,7 @@ unsafe extern "C" fn value_of(argument: *mut std::ffi::c_void) {
 pub unsafe fn entity_value(image: &Image, address: u64, kind: u8) -> Option<u128> {
     let function = match kind {
         crate::pools::VEHICLE => sites::VEHICLE_VALUE,
-        crate::pools::PED => sites::PED_VALUE,
+        crate::pools::PED | crate::pools::OBJECT => sites::PED_VALUE,
         _ => return None,
     };
     let mut call = ValueOf {
