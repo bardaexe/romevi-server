@@ -7,9 +7,76 @@
 -- P.wardrobeCategories(model), P.wardrobePieces(model, category, ownOnly),
 -- P.wardrobeOutfits(model), P.wardrobeCategory(piece) and P.wardrobeVariants(model, piece).
 local api, P = ...
-local type, tostring, mathtype = type, tostring, math.type
+local type, tostring, mathtype, ipairs, pairs = type, tostring, math.type, ipairs, pairs
 
 local Wardrobe = api.Group('Wardrobe')
+
+-- A piece of a skin as its 32-bit hash, or nil.
+local function pieceOf(piece)
+    if type(piece) == 'string' and piece ~= '' then return P.hashOf(piece) end
+    if mathtype(piece) == 'integer' then return piece & 0xFFFFFFFF end
+    return nil
+end
+
+-- A skin's colours: a piece then its key, again and again, each of a piece of `list`.
+local function coloursOf(where, index, variants, list)
+    if variants == nil then return {} end
+    if type(variants) ~= 'table' or api.ClassOf(variants) then
+        api.Fail('%s: argument %d (skin) needs variants, a table from a piece to a colour key', where, index)
+    end
+    local listed = {}
+    for _, piece in ipairs(list) do listed[piece] = true end
+    local colours = {}
+    for piece, key in pairs(variants) do
+        local hash = pieceOf(piece)
+        if hash == nil then
+            api.Fail('%s: a piece of the skin\'s variants must be a name or a 32-bit hash', where)
+        end
+        if not listed[hash] then
+            api.Fail('%s: variants has a colour for %s, which is not one of the skin\'s pieces', where, tostring(piece))
+        end
+        if mathtype(key) ~= 'integer' or key == 0 then
+            api.Fail('%s: the colour of %s must be a 32-bit key, not 0', where, tostring(piece))
+        end
+        colours[#colours + 1] = hash
+        colours[#colours + 1] = key & 0xFFFFFFFF
+    end
+    return colours
+end
+
+-- A skin argument: its model's key, its pieces' hashes and its colours.
+function api.Skin(where, index, look)
+    api.Arg(where, index, look, 'table', 'skin')
+    for key in pairs(look) do
+        if key ~= 'model' and key ~= 'pieces' and key ~= 'variants' then
+            api.Unknown('A skin', key, { 'model', 'pieces', 'variants' })
+        end
+    end
+    local model = api.Model(where, index, look.model)
+    local pieces = look.pieces or {}
+    if type(pieces) ~= 'table' or api.ClassOf(pieces) then
+        api.Fail('%s: argument %d (skin) needs pieces, a list of hashes', where, index)
+    end
+    local list = {}
+    for i, piece in ipairs(pieces) do
+        list[i] = pieceOf(piece)
+        if list[i] == nil then
+            api.Fail('%s: piece %d of the skin must be a name or a 32-bit hash', where, i)
+        end
+    end
+    return model, list, coloursOf(where, index, look.variants, list)
+end
+
+-- A skin as scripts read it, from its model's key, its pieces and its colours (a piece then
+-- its key, again and again).
+function api.SkinOf(model, pieces, colours)
+    local skin = { model = model, pieces = pieces }
+    if colours and #colours > 0 then
+        skin.variants = {}
+        for i = 1, #colours, 2 do skin.variants[colours[i]] = colours[i + 1] end
+    end
+    return skin
+end
 
 local function server(where)
     if not P.wardrobePieces then api.Fail('%s: the wardrobe table needs the server', where) end

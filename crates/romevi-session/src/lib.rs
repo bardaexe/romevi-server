@@ -226,8 +226,15 @@ pub mod state;
 /// ([`Held`], again every [`HELD_EVERY`]) before `JOINED`, and refuses with
 /// `ERROR refused <text>`; a kick carries its reason (`ERROR kicked <text>`, and the connection's
 /// close reason `kicked <text>`). Texts travel escaped ([`text`]).
-/// Only a game and a server that are both 27 talk.
-pub const VERSION: &str = "27";
+/// Protocol 28: a ped's tasks `turn` (to face a heading, then stand) and `ride` (go with a
+/// player, on foot and in the vehicle they are in), and the game's `ped.ride` asking a seat for
+/// a ped that rides.
+/// Protocol 28: the order `pedLooks` ([`order::PedLooks`]) tells every game the looks resources
+/// gave shared peds (`ped:SetSkin`), so each game dresses its copy of the ped in it.
+/// Protocol 28: the order `condition` ([`order::Condition`]) tells a game whether a resource
+/// made its player invincible or frozen ([`entity::player_flag`]).
+/// Only a game and a server that are both 28 talk.
+pub const VERSION: &str = "28";
 pub mod datagram;
 pub mod discovery;
 pub mod features;

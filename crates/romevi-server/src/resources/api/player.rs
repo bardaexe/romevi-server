@@ -73,6 +73,9 @@ mod carry_tests;
 mod collision;
 #[cfg(test)]
 mod collision_tests;
+mod condition;
+#[cfg(test)]
+mod condition_tests;
 pub(in crate::resources) mod data;
 #[cfg(test)]
 mod data_lua_tests;
@@ -81,7 +84,7 @@ mod departed;
 mod departed_tests;
 #[cfg(test)]
 mod health_tests;
-mod look;
+pub(in crate::resources) mod look;
 pub(in crate::resources) use look::{LOOK_MADE, with_looks};
 mod holds;
 #[cfg(test)]
@@ -354,6 +357,7 @@ fn primitives(
     round_trip(lua, &primitives, world.as_ref())?;
     motion::primitives(lua, &primitives, world.as_ref())?;
     carry::primitives(name, lua, &primitives, world.as_ref())?;
+    condition::primitives(lua, &primitives, world.as_ref())?;
     money::money(lua, &primitives, world.as_ref())?;
     data::primitives(name, lua, &primitives, players, world.as_ref())?;
     attributes::primitives(lua, &primitives, players, world.as_ref())?;

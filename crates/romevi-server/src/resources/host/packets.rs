@@ -82,8 +82,7 @@ impl Host {
             | ToServer::UiMenuClosed { .. }
             | ToServer::UiDialogAnswer { .. }
             | ToServer::UiSupport(_)) => self.take_ui(source, packet),
-            // The phone: what the registry checks before resources hear it
-            // (`crate::world::phone`).
+            // The phone: what the registry checks before resources hear it (`crate::world::phone`).
             packet @ (ToServer::PhoneSupport(_)
             | ToServer::PhoneState { .. }
             | ToServer::PhoneEvent(_)) => {
@@ -109,6 +108,7 @@ impl Host {
             | ToServer::Radio { .. }
             | ToServer::Sit { .. }
             | ToServer::TaskEnded { .. }
+            | ToServer::RideSeat { .. }
             | ToServer::Take { .. }
             | ToServer::Lost { .. }
             | ToServer::Explosion(_)

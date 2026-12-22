@@ -660,16 +660,35 @@ fn samples() -> Vec<(Order, Event)> {
                 ],
             ),
         ),
+        // New in protocol 28: no event carried it before; the sample's event is its fields.
+        (
+            Order::PedLooks(PedLooks {
+                looks: vec![(1_048_576, 0x705E_61F2, vec![HEAD]), (1_048_577, 0, vec![])],
+                variants: vec![(1_048_576, vec![(HEAD, 2)])],
+            }),
+            old(
+                PED_LOOKS,
+                vec![json!({
+                    "looks": [[1_048_576u32, 0x705E_61F2u64, [HEAD]], [1_048_577u32, 0u64, []]],
+                    "variants": [[1_048_576u32, [[HEAD, 2u32]]]],
+                })],
+            ),
+        ),
         // New in protocol 27: no event carried it before; the sample's event is its fields.
         (
             Order::Photo(crate::photo::Ask { id: 7, width: 640 }),
             old(PHOTO, vec![json!({"id": 7u64, "width": 640u32})]),
         ),
+        // New in protocol 28: no event carried it before; the sample's event is its fields.
+        (
+            Order::Condition(Condition { flags: 3 }),
+            old(CONDITION, vec![json!({"flags": 3u8})]),
+        ),
     ]
 }
 
 /// How many variants [`Order`] has.
-const VARIANTS: usize = 49;
+const VARIANTS: usize = 51;
 
 /// Every variant once: a new one does not compile until it has a sample above.
 fn covered(order: &Order) -> usize {
@@ -723,6 +742,8 @@ fn covered(order: &Order) -> usize {
         Order::MapPart(_) => 46,
         Order::SceneryHide(_) => 47,
         Order::Photo(_) => 48,
+        Order::PedLooks(_) => 49,
+        Order::Condition(_) => 50,
     }
 }
 

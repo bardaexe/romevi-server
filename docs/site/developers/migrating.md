@@ -1,17 +1,48 @@
 ---
-title: Moving to protocol 27
-description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25, 26 and 27, and what stays the same.
+title: Moving to protocol 28
+description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25, 26, 27 and 28, and what stays the same.
 audience: developers
 order: 26
 section: Moving over
 ---
 
-# Moving to protocol 27
+# Moving to protocol 28
 
-This build of ROME VI speaks protocol 27. **Your manifests do not change, and your Lua changes
+This build of ROME VI speaks protocol 28. **Your manifests do not change, and your Lua changes
 only if it uses safe zones, a player's look or a vehicle's look** (see
 [Safe zones are gone](#safe-zones-are-gone), [Looks are now skins](#looks-are-now-skins) and
 [A vehicle's look is now its parts](#a-vehicles-look-is-now-its-parts)).
+
+## What protocol 28 adds
+
+Every game speaks protocol 28 now: players need a game build of protocol 28.
+
+### A ped's turn and ride
+
+[`ped:TurnTo(heading)`](ref:method/Ped:TurnTo) turns a ped on the spot, and
+[`ped:RideWith(player)`](ref:method/Ped:RideWith) has it go with a player, on foot and in the
+vehicle they are in. One change to what you have:
+[`entity:SetPosition`](ref:method/Entity:SetPosition) on a ped that wanders, goes somewhere or
+follows now ends that order, and the ped stands where it was put. Give the order again after
+`SetPosition` if it should go on.
+
+### Peds' skins
+
+Skins on shared peds: a ped a resource made can wear a skin, as a player does, and every player
+sees it dressed the same. Nothing renamed, nothing you have changes.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`ped:SetSkin`](ref:method/Ped:SetSkin), [`ped:GetSkin`](ref:method/Ped:GetSkin), [`ped:ClearSkin`](ref:method/Ped:ClearSkin) | New: a skin of the ped's own model, its pieces and colours, kept by the server and worn in every game | Use it where you dressed a ped with natives in one player's game ([Skins](peds-and-objects.md#skins)) |
+
+### Invincible and frozen players
+
+A player's invincible and frozen state, held by the server. Nothing you have stops working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`player:SetInvincible`](ref:method/Player:SetInvincible), [`player:IsInvincible`](ref:method/Player:IsInvincible) | New: the server refuses all harm to them and their game takes none; kept through respawns, skin changes and reconnects | A resource that ran `player.Native.Entity.SET_ENTITY_INVINCIBLE` (or `SET_PLAYER_INVINCIBLE`) on each spawn calls `player:SetInvincible(true)` once instead: the native alone did not stop the server's referee |
+| [`player:SetFrozen`](ref:method/Player:SetFrozen), [`player:IsFrozen`](ref:method/Player:IsFrozen) | New: their game holds them in place, and the vehicle they drive | A resource that ran `player.Native.Entity.FREEZE_ENTITY_POSITION` on each spawn calls `player:SetFrozen(true)` once instead |
 
 ## What protocol 27 adds
 

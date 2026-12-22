@@ -6,6 +6,7 @@
 use std::collections::BTreeMap;
 
 use romevi_session::{
+    entity,
     features::{self, Features},
     order::{self, Order},
     phone,
@@ -257,6 +258,13 @@ pub(crate) fn orders() -> Vec<Order> {
                 (1_048_577, 0, vec![]),
             ],
         }),
+        Order::PedLooks(order::PedLooks {
+            looks: vec![
+                (1_048_578, 0x705E_61F2, vec![0x0000_0101, 0x0000_0202]),
+                (1_048_579, 0, vec![]),
+            ],
+            variants: vec![(1_048_578, vec![(0x0000_0202, 3)])],
+        }),
         Order::Animation(order::Animation {
             player: 3,
             clip: Some(romevi_session::clip::Clip::script(
@@ -292,6 +300,9 @@ pub(crate) fn orders() -> Vec<Order> {
         }),
         Order::PhoneModels(order::PhoneModels {
             players: vec![(3, romevi_session::phone::MODELS[0]), (4, 0)],
+        }),
+        Order::Condition(order::Condition {
+            flags: entity::player_flag::INVINCIBLE | entity::player_flag::FROZEN,
         }),
     ]
 }
