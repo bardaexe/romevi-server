@@ -18,6 +18,18 @@
 //!   off switch the game's own player actions they name off, once a second.
 //! - **The Wasted screen** ([`wasted`]): `wasted_screen` off hides its text and its red screen
 //!   while the player is dead.
+//! - **The game's screens** ([`screens`]): `game_hud` and `minimap` off take the game's HUD movie
+//!   or its minimap off the screen whole, and put them back when on again or once the session
+//!   has ended.
+//! - **The death look** ([`effects`]): `death_filter` off stops the game's death look while the
+//!   player is dead and shortly after.
+//! - **The minimap kept on** ([`minimap`]): `minimap_auto_hide` off keeps the minimap on when the
+//!   player stands still.
+//! - **The story's doors** ([`doors`]): `story_door_locks` off opens the doors the story keeps
+//!   locked, except those the server locks.
+//!
+//! When one of these last five changes, or the player dies, the log says what the game shows:
+//! its movies, its running effects, the player's minimap setting and its locked doors.
 //!
 //! The map categories some systems govern (`collectibles`, `photo_ops`, `personal_vehicles`, the
 //! stunt jumps' icons, `rentals`) are held by the places' own step (`crate::world::places`). `police` is carried out with the
@@ -26,37 +38,95 @@
 
 mod body;
 mod controls;
+mod doors;
+mod effects;
 mod hud;
 mod law;
+mod minimap;
 mod prompts;
+mod screens;
 mod trunks;
 mod wasted;
 
 #[cfg(test)]
+mod screen_tests;
+#[cfg(test)]
 mod tests;
 
+use std::sync::Mutex;
 use std::time::Instant;
+
+use romevi_session::features::Features;
 
 use crate::game::Game;
 use crate::game::census::Population;
 
+/// The systems whose change logs what the game shows, in [`romevi_session::features::SYSTEMS`]' terms.
+pub(super) const SHOWN_SYSTEMS: [&str; 5] = [
+    "game_hud",
+    "minimap",
+    effects::SYSTEM,
+    minimap::SYSTEM,
+    doors::SYSTEM,
+];
+
+/// The values of [`SHOWN_SYSTEMS`] when they were last looked at.
+static SHOWN: Mutex<Option<[bool; SHOWN_SYSTEMS.len()]>> = Mutex::new(None);
+
+/// The values of [`SHOWN_SYSTEMS`] in `features`.
+pub(super) fn shown_values(features: &Features) -> [bool; SHOWN_SYSTEMS.len()] {
+    SHOWN_SYSTEMS.map(|system| features.system(system))
+}
+
 /// Once a frame, after the places' step. `free_roam`: the story is ended and the player is in
 /// the server's world.
 pub(crate) fn tick(game: &Game, free_roam: bool) {
+    let now = Instant::now();
     if !free_roam {
         wasted::release();
-        return;
     }
-    let Some(features) = crate::platform::features::current() else {
+    let features = crate::platform::features::current().filter(|_| free_roam);
+    // Outside free roam or a session, the screens' movies are given back.
+    screens::tick(game, features.as_ref(), now);
+    let Some(features) = features else {
         return;
     };
-    let now = Instant::now();
     controls::tick(game, &features);
     law::tick(game, &features, now);
     body::tick(game, &features);
     hud::tick(game, &features, now);
     prompts::tick(game, &features, now);
     wasted::tick(game, &features);
+    effects::tick(game, &features, now);
+    minimap::tick(game, &features, now);
+    doors::tick(game, &features, now);
+    log_shown_on_change(game, &features);
+}
+
+/// What the game shows logged, when one of [`SHOWN_SYSTEMS`] changed.
+fn log_shown_on_change(game: &Game, features: &Features) {
+    let values = shown_values(features);
+    let Ok(mut last) = SHOWN.lock() else {
+        return;
+    };
+    if last.replace(values).is_some_and(|last| last != values) {
+        log_shown(game);
+    }
+}
+
+/// Log what the game shows: its movies, its running effects, the player's minimap setting and
+/// its locked doors.
+fn log_shown(game: &Game) {
+    let image = game.image();
+    let setting = romevi_game::screens::minimap_setting(image)
+        .map_or_else(|| "unknown".to_owned(), |setting| setting.to_string());
+    let locked = romevi_game::doors::locked(image)
+        .map_or_else(|| "unknown".to_owned(), |locked| locked.to_string());
+    tracing::info!(
+        "screens: movies {:?}; effects {}; minimap setting {setting}; locked doors {locked}",
+        screens::names(game),
+        effects::listed(&romevi_game::effects::running(image))
+    );
 }
 
 /// After each census of the game's population (`population`, when one was taken this frame), in

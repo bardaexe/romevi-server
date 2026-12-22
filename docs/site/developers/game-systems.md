@@ -123,6 +123,11 @@ end)
 | `money_hud` | The cash and the bank leave the HUD. |
 | `stamina` | Stamina never runs out; its bar leaves the HUD. On again: the game's own stamina. |
 | `name_plates` | No other player's name is drawn over their head. On: the four nearest within 50 m that the player can see. |
+| `game_hud` | The game's own HUD leaves the screen whole. On again: it comes back as it was. |
+| `minimap` | The game's minimap leaves the screen whole. On again: it comes back as it was. |
+| `death_filter` | The game's grey death look is stopped while the player is dead (off by default). On: the game's look. |
+| `minimap_auto_hide` | The minimap stays on when the player stands still (off by default). On: it hides as the player's own setting says. |
+| `story_door_locks` | The doors the game's story keeps locked open, except the doors a `Door` locks (off by default). On: nothing is opened; the doors stay as they are. |
 | `rentals` | The game's scooter rentals stay held: their icons leave the map. |
 | `trunk_loot` | The items the game stocks in cars' trunks are taken away, car by car. A car emptied stays empty when it is turned on again. |
 | `personal_vehicles` | The game's own personal-vehicle system is held, as the cash machines are when `atms` is off. What that takes away in free roam is not checked in the game yet. |

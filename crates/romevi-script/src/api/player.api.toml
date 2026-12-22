@@ -466,10 +466,11 @@ description = """
 `name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,
 `character_wheel`, `emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,
 `police`, `robberies`, `money_hud`, `stamina`, `name_plates`, `rentals`, `trunk_loot`,
-`personal_vehicles`, `combat_roll`, the prompts such as `trunk_prompt`) or a place type
-(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.cfg and over their
-bucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this resource's rule back.
-Their game is told at once.
+`personal_vehicles`, `wasted_screen`, `combat_roll`, `game_hud`, `minimap`, `death_filter`,
+`minimap_auto_hide`, `story_door_locks`, the prompts such as `trunk_prompt`) or a place type
+(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.cfg
+and over their bucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this
+resource's rule back. Their game is told at once.
 
 A name that is neither is a mistake in the script: the call raises an error that names the
 closest one. A system the game cannot turn on yet (`robberies`, the place types whose places

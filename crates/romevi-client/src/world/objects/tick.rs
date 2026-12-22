@@ -172,6 +172,7 @@ fn copy_of<'a>(
         generation: 0,
         applied: None,
         open: false,
+        locked_door: None,
     })
 }
 
