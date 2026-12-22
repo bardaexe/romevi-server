@@ -72,6 +72,8 @@ pub(super) fn attach(host: &HostV1) -> Result<(), String> {
     crate::prompts::install(image);
     // The game's own phone for server resources, unless the switch is off.
     install_phone(image);
+    // The pause menu's development probe (never on for players).
+    crate::gameui::pause::probe::install(image);
     // The game hooks and the body pose hooks, each only when its switch says so.
     install_hooks(image);
     // Started last, after every patch is placed and before the game's first frame.

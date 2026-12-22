@@ -5269,6 +5269,256 @@ src/ui/notice.rs: const TYPE: usize = 0x48
 src/ui/notice.rs: const SECONDS: usize = 0x4C
 src/ui/notice.rs: const MOST_SECONDS: f32 = 30.0
 src/ui/notice.rs: const MOST_TEXT: usize = 200
+src/ui/pause/apps.rs: 0x01C46AD2
+src/ui/pause/apps.rs: 0x72417E17
+src/ui/pause/apps.rs: 0x20
+src/ui/pause/apps.rs: 0x28
+src/ui/pause/apps.rs: 0x3A
+src/ui/pause/apps.rs: const PAUSE_MENU: u32 = 0x01C4_6AD2
+src/ui/pause/apps.rs: const SETTINGS: u32 = 0x7241_7E17
+src/ui/pause/apps.rs: const TABLE: u64 = 0x20
+src/ui/pause/apps.rs: const COUNT: u64 = 0x28
+src/ui/pause/apps.rs: const ROW_BYTES: u64 = 16
+src/ui/pause/apps.rs: const ROW_APP: u64 = 8
+src/ui/pause/apps.rs: const MOST_APPS: u16 = 256
+src/ui/pause/apps.rs: const PHASE: u64 = 0x3A
+src/ui/pause/apps.rs: const PHASE_IDLE: u8 = 1
+src/ui/pause/apps.rs: const PHASE_SHOWN: u8 = 2
+src/ui/pause/code.rs: 0x57E5AB0
+src/ui/pause/code.rs: 0x591110
+src/ui/pause/code.rs: 0x22BEE30
+src/ui/pause/code.rs: 0x1223420
+src/ui/pause/code.rs: 0x6317300
+src/ui/pause/code.rs: 0x6317340
+src/ui/pause/code.rs: 0x6318160
+src/ui/pause/code.rs: 0x61A2C90
+src/ui/pause/code.rs: 0x61A38E0
+src/ui/pause/code.rs: 0x23098A0
+src/ui/pause/code.rs: 0x999ABD8
+src/ui/pause/code.rs: 0x20
+src/ui/pause/code.rs: 0x18
+src/ui/pause/code.rs: 0xD174B801
+src/ui/pause/code.rs: 0x1DEAA80
+src/ui/pause/code.rs: 0x23A5590
+src/ui/pause/code.rs: 0x23A5790
+src/ui/pause/code.rs: 0xE4DF46D5
+src/ui/pause/code.rs: 0x239D470
+src/ui/pause/code.rs: 0x239E0A0
+src/ui/pause/code.rs: 0x21C
+src/ui/pause/code.rs: 0x220
+src/ui/pause/code.rs: 0x22C
+src/ui/pause/code.rs: 0x20
+src/ui/pause/code.rs: 0x04
+src/ui/pause/code.rs: 0x08
+src/ui/pause/code.rs: 0x10
+src/ui/pause/code.rs: 0x239E120
+src/ui/pause/code.rs: 0x239E610
+src/ui/pause/code.rs: 0x239F9C0
+src/ui/pause/code.rs: 0x239F8F0
+src/ui/pause/code.rs: 0x239EF20
+src/ui/pause/code.rs: 0x263C830
+src/ui/pause/code.rs: 0x75277B8
+src/ui/pause/code.rs: 0x61C64B0
+src/ui/pause/code.rs: 0x61CAE80
+src/ui/pause/code.rs: 0x61CACA0
+src/ui/pause/code.rs: 0x61CAD60
+src/ui/pause/code.rs: 0x61CAE20
+src/ui/pause/code.rs: 0x61CB800
+src/ui/pause/code.rs: 0x239F170
+src/ui/pause/code.rs: 0x18
+src/ui/pause/code.rs: 0x1C
+src/ui/pause/code.rs: 0x20
+src/ui/pause/code.rs: 0x38
+src/ui/pause/code.rs: 0x54
+src/ui/pause/code.rs: 0x40
+src/ui/pause/code.rs: 0x18
+src/ui/pause/code.rs: 0x10
+src/ui/pause/code.rs: 0xAB444B8
+src/ui/pause/code.rs: 0x6501A20
+src/ui/pause/code.rs: 0x3756740
+src/ui/pause/code.rs: 0xFFFFFFFEA5B67FD4
+src/ui/pause/code.rs: 0x239FA90
+src/ui/pause/code.rs: 0x23A39C0
+src/ui/pause/code.rs: 0x23A36D0
+src/ui/pause/code.rs: 0x23A4B80
+src/ui/pause/code.rs: 0x23A36D0
+src/ui/pause/code.rs: 0x23A4410
+src/ui/pause/code.rs: 0x23A36D0
+src/ui/pause/code.rs: 0x23A3CF0
+src/ui/pause/code.rs: 0x23A36D0
+src/ui/pause/code.rs: 0x23A3550
+src/ui/pause/code.rs: 0x23A36D0
+src/ui/pause/code.rs: const ATTACH: Detour = Detour { code: Code { name: "a page's widgets attached", rva: 0x57E_5AB0, bytes: "41 57 41 56 56 57 53 48 83 EC 50 80 B9 7E 01 00 00 00", }, moved: 11, }
+src/ui/pause/code.rs: const SEND: Detour = Detour { code: Code { name: "a message sent to a widget", rva: 0x59_1110, bytes: "56 57 48 83 EC 28 48 8B 01 48 89 D6 48 89 CF", }, moved: 6, }
+src/ui/pause/code.rs: const ROUTE: Detour = Detour { code: Code { name: "the menu's input router", rva: 0x22B_EE30, bytes: "56 57 53 48 83 EC 30 48 89 CF 48 89 D6 8B 49 1C", }, moved: 7, }
+src/ui/pause/code.rs: const CONTAINER: Detour = Detour { code: Code { name: "the container widget's constructor", rva: 0x122_3420, bytes: "56 48 83 EC 20 48 89 CE E8 ?? ?? ?? ?? 48 8D 05", }, moved: 5, }
+src/ui/pause/code.rs: const FOCUS_GAINED: u64 = 0x631_7300
+src/ui/pause/code.rs: const FOCUS_LOST: u64 = 0x631_7340
+src/ui/pause/code.rs: const ACCEPT_EVENT: u64 = 0x631_8160
+src/ui/pause/code.rs: const TEXT_CLASS: u64 = 0x61A_2C90
+src/ui/pause/code.rs: const TEXT_DERIVED_CLASS: u64 = 0x61A_38E0
+src/ui/pause/code.rs: const OPEN_SCREEN: Detour = Detour { code: Code { name: "opening a screen", rva: 0x230_98A0, bytes: "48 83 EC 38 8A 44 24 60 C6 44 24 28 01 88 44 24 20", }, moved: 8, }
+src/ui/pause/code.rs: const SCREEN_MANAGER: u64 = 0x999_ABD8
+src/ui/pause/code.rs: const SCREEN_ARGUMENTS: usize = 0x20
+src/ui/pause/code.rs: const SCREEN_ARGUMENT: usize = 0x18
+src/ui/pause/code.rs: const FROM_PAUSE_MENU: u32 = 0xD174_B801
+src/ui/pause/code.rs: const PUSH_EVENT: Detour = Detour { code: Code { name: "an event put on a UI channel", rva: 0x1DE_AA80, bytes: "41 57 41 56 41 55 41 54 56 57 55 53 48 81 EC 58 01 00 00", }, moved: 19, }
+src/ui/pause/code.rs: const POPULATE_TABS: Detour = Detour { code: Code { name: "the Settings tabs made", rva: 0x23A_5590, bytes: "56 57 48 83 EC 58 48 89 CE 48 81 C1 D8 0E 00 00", }, moved: 6, }
+src/ui/pause/code.rs: const ADD_TAB: Detour = Detour { code: Code { name: "a Settings tab added", rva: 0x23A_5790, bytes: "41 57 41 56 41 54 56 57 55 53 48 83 EC 40 48 8B 81 D8 0E 00 00", }, moved: 14, }
+src/ui/pause/code.rs: const TAB_TEMPLATE: u32 = 0xE4DF_46D5
+src/ui/pause/code.rs: const BUILD_TAB: Detour = Detour { code: Code { name: "a Settings tab's rows made", rva: 0x239_D470, bytes: "41 57 41 56 41 55 41 54 56 57 55 53 48 81 EC B8 01 00 00", }, moved: 19, }
+src/ui/pause/code.rs: const COUNT_ROWS: Detour = Detour { code: Code { name: "a Settings tab's rows counted", rva: 0x239_E0A0, bytes: "41 56 56 57 53 48 83 EC 28 48 89 CF 48 8B 89 20 02 00 00", }, moved: 9, }
+src/ui/pause/code.rs: const MODEL_SECTIONS: u64 = 0x21C
+src/ui/pause/code.rs: const MODEL_SECTION_ARRAY: u64 = 0x220
+src/ui/pause/code.rs: const MODEL_TAB: u64 = 0x22C
+src/ui/pause/code.rs: const SECTION_BYTES: u64 = 0x20
+src/ui/pause/code.rs: const SECTION_ROWS: u64 = 0x04
+src/ui/pause/code.rs: const SECTION_ROW_ARRAY: u64 = 0x08
+src/ui/pause/code.rs: const SECTION_HEADING: u64 = 0x10
+src/ui/pause/code.rs: const FIND_SECTION: Code = Code { name: "a Settings section found or made", rva: 0x239_E120, bytes: "56 57 53 48 83 EC 20 48 85 D2 74 0B 48 89 D0", }
+src/ui/pause/code.rs: const ADD_ROW: Code = Code { name: "a Settings row added", rva: 0x239_E610, bytes: "56 57 55 53 48 83 EC 28 48 89 CE 48 8B 0D ?? ?? ?? ?? 49 BA 00 00 00 00 FF FF FF FF", }
+src/ui/pause/code.rs: const BUTTON_ROW: Code = Code { name: "the Settings button row's constructor", rva: 0x239_F9C0, bytes: "56 48 83 EC 20 48 89 CE E8 33 00 00 00", }
+src/ui/pause/code.rs: const SHOW_STATE: Code = Code { name: "a Settings row's state shown", rva: 0x239_F8F0, bytes: "56 57 48 83 EC 28 48 89 D6 48 89 CF", }
+src/ui/pause/code.rs: const NO_COMMAND: Code = Code { name: "a Settings row's interfaces", rva: 0x239_EF20, bytes: "48 89 C8 8B 0A 81 F9 69 B9 24 05 74 0D 81 F9 7F E3 E5 58", }
+src/ui/pause/code.rs: const RUN_BUTTON: Detour = Detour { code: Code { name: "a built-in Settings button", rva: 0x263_C830, bytes: "81 F9 93 B2 21 0D 7E 21 81 F9 94 B2 21 0D", }, moved: 6, }
+src/ui/pause/code.rs: const ROW_POOL: u64 = 0x752_77B8
+src/ui/pause/code.rs: const BUTTON_CLASS: u64 = 0x61C_64B0
+src/ui/pause/code.rs: const SWITCH_CLASS: u64 = 0x61C_AE80
+src/ui/pause/code.rs: const FREE_ROW: u64 = 0x239_F170
+src/ui/pause/code.rs: const ROW_ORDER: u64 = 0x18
+src/ui/pause/code.rs: const ROW_LABEL: u64 = 0x1C
+src/ui/pause/code.rs: const ROW_HELP: u64 = 0x20
+src/ui/pause/code.rs: const ROW_STATE: u64 = 0x38
+src/ui/pause/code.rs: const ROW_GREYED: u64 = 0x54
+src/ui/pause/code.rs: const ROW_REFERENCE: u64 = 0x40
+src/ui/pause/code.rs: const REFERENCE_BYTES: usize = 0x18
+src/ui/pause/code.rs: const REFERENCE_VALUE: usize = 0x10
+src/ui/pause/code.rs: const FIND_TEXT: Detour = Detour { code: crate::ui::FIND_ENTRY, moved: 16, }
+src/ui/pause/code.rs: const TEXT_LOCK: u64 = 0xAB4_44B8
+src/ui/pause/code.rs: const PLAIN_TEXT_CLASS: u64 = 0x650_1A20
+src/ui/pause/code.rs: const FREE_TEXT: u64 = 0x375_6740
+src/ui/pause/code.rs: const EVERY_TABLE: u64 = 0xFFFF_FFFE_A5B6_7FD4
+src/ui/pause/code.rs: const SLOT: u64 = 8
+src/ui/pause/machine.rs: 0x68
+src/ui/pause/machine.rs: 0x58
+src/ui/pause/machine.rs: 0x658DE48
+src/ui/pause/machine.rs: 0x658DE90
+src/ui/pause/machine.rs: 0x18
+src/ui/pause/machine.rs: 0x20
+src/ui/pause/machine.rs: 0x28
+src/ui/pause/machine.rs: 0x30
+src/ui/pause/machine.rs: 0x34
+src/ui/pause/machine.rs: 0x38
+src/ui/pause/machine.rs: 0x40
+src/ui/pause/machine.rs: 0x80
+src/ui/pause/machine.rs: 0xB8
+src/ui/pause/machine.rs: 0x20
+src/ui/pause/machine.rs: 0x20
+src/ui/pause/machine.rs: 0x28
+src/ui/pause/machine.rs: const APP_MACHINE: u64 = 0x68
+src/ui/pause/machine.rs: const FIRST_STATE: u64 = 0x58
+src/ui/pause/machine.rs: const MACHINE_CLASS: u64 = 0x658_DE48
+src/ui/pause/machine.rs: const STATE_CLASS: u64 = 0x658_DE90
+src/ui/pause/machine.rs: const INNER: u64 = 0x18
+src/ui/pause/machine.rs: const INNER_COUNT: u64 = 0x20
+src/ui/pause/machine.rs: const NAME: u64 = 0x28
+src/ui/pause/machine.rs: const EVENT_GROUPS: u64 = 0x30
+src/ui/pause/machine.rs: const EVENT_COUNT: u64 = 0x34
+src/ui/pause/machine.rs: const EVENTS: u64 = 0x38
+src/ui/pause/machine.rs: const ACTION: u64 = 0x40
+src/ui/pause/machine.rs: const PLACES: u64 = 16
+src/ui/pause/machine.rs: const EMPTY: u8 = 0x80
+src/ui/pause/machine.rs: const PLACE_BYTES: u64 = 0xB8
+src/ui/pause/machine.rs: const PLACE_TARGET: u64 = 0x20
+src/ui/pause/machine.rs: const POINTER: u64 = 8
+src/ui/pause/machine.rs: const DEEPEST: usize = 10
+src/ui/pause/machine.rs: const MOST_STATES: usize = 128
+src/ui/pause/machine.rs: const MOST_INNER: u16 = 32
+src/ui/pause/machine.rs: const MOST_GROUPS: u32 = 8
+src/ui/pause/probe/hooks.rs: 0x2226FB22
+src/ui/pause/probe/hooks.rs: 0x1B0
+src/ui/pause/probe/hooks.rs: const KEPT: usize = 4096
+src/ui/pause/probe/hooks.rs: const SETTINGS_LABEL: u32 = 0x2226_FB22
+src/ui/pause/probe/hooks.rs: const LIST_ENTRIES: u32 = 5
+src/ui/pause/probe/hooks.rs: const MOST_PAGES: u32 = 16
+src/ui/pause/probe/hooks.rs: const MOST_INPUTS: u32 = 300
+src/ui/pause/probe/hooks.rs: const RAW_BYTES: u64 = 0x1B0
+src/ui/pause/probe/hooks.rs: const MAKERS: usize = 4096
+src/ui/pause/probe/hooks.rs: const TEXTS_TOLD: usize = 4096
+src/ui/pause/probe/hooks.rs: const TRIES: usize = 16
+src/ui/pause/probe/hooks.rs: const PIECE: usize = RAW_WORDS * size_of::<u64>()
+src/ui/pause/probe/hooks.rs: const OURS: u32 = 2
+src/ui/pause/probe/notes.rs: const NEVER: u64 = u64::MAX
+src/ui/pause/probe/notes.rs: const RAW_WORDS: usize = 9
+src/ui/pause/probe/notes.rs: const CALLERS: usize = 6
+src/ui/pause/probe/notes.rs: const MOST_SHOWN: usize = 60
+src/ui/pause/probe/setting.rs: b", "
+src/ui/pause/probe/setting.rs: const ENV: &str = "ROMEVI_PAUSE_PROBE"
+src/ui/pause/probe/setting.rs: const OFF: usize = 0
+src/ui/pause/probe/setting.rs: const RECORD: usize = 1
+src/ui/pause/probe/setting.rs: const TAB: usize = 2
+src/ui/pause/probe/setting.rs: const ONLY: usize = 3
+src/ui/pause/probe/setting.rs: const OPEN: usize = 4
+src/ui/pause/probe/steps.rs: const OPEN_AFTER: Duration = Duration::from_secs(10)
+src/ui/pause/probe/steps.rs: const LOOK_AGAIN: Duration = Duration::from_secs(5)
+src/ui/pause/probe/steps.rs: const LOOKS: u32 = 5
+src/ui/pause/probe/steps.rs: const TAB_LABEL: usize = 0
+src/ui/pause/probe/steps.rs: const TAB_HELP: usize = 1
+src/ui/pause/probe/steps.rs: const BUTTONS_HEADING: usize = 2
+src/ui/pause/probe/steps.rs: const TEXTS_HEADING: usize = 3
+src/ui/pause/probe/steps.rs: const FIRST_ROW: usize = 4
+src/ui/pause/probe/steps.rs: const BUTTONS: usize = 3
+src/ui/pause/probe/steps.rs: const TEXT_COUNT: usize = FIRST_ROW + ROWS.len() * 2
+src/ui/pause/ring.rs: const WORDS: usize = 12
+src/ui/pause/rows.rs: 0x08
+src/ui/pause/rows.rs: 0x0C
+src/ui/pause/rows.rs: 0x10
+src/ui/pause/rows.rs: 0x20
+src/ui/pause/rows.rs: 0x1FFFE
+src/ui/pause/rows.rs: 0x90
+src/ui/pause/rows.rs: const POOL_ROW_BYTES: u64 = 0x08
+src/ui/pause/rows.rs: const POOL_CAPACITY: u64 = 0x0C
+src/ui/pause/rows.rs: const POOL_USED: u64 = 0x10
+src/ui/pause/rows.rs: const POOL_FREE: u64 = 0x20
+src/ui/pause/rows.rs: const NO_ROW: u32 = 0x1_FFFE
+src/ui/pause/rows.rs: const ROW_BYTES: u32 = 0x90
+src/ui/pause/rows.rs: const MOST_ROWS: u32 = 4096
+src/ui/pause/rows.rs: const KEPT_FREE: u32 = 4
+src/ui/pause/rows.rs: const MOST_SECTIONS: u32 = 64
+src/ui/pause/rows.rs: const MOST_SECTION_ROWS: u32 = 512
+src/ui/pause/rows.rs: const POINTER: u64 = 8
+src/ui/pause/rows.rs: const BUTTON_FUNCTIONS: usize = 10
+src/ui/pause/rows.rs: const BEFORE_TABLE: usize = 1
+src/ui/pause/rows.rs: const INTERFACES: usize = 1
+src/ui/pause/rows.rs: const CAN_BE_USED: usize = 8
+src/ui/pause/rows.rs: const SHOWN: usize = 9
+src/ui/pause/texts.rs: 0x524F4D00
+src/ui/pause/texts.rs: 0x52455600
+src/ui/pause/texts.rs: 0x6D657600
+src/ui/pause/texts.rs: 0x70617500
+src/ui/pause/texts.rs: 0x9A3C5100
+src/ui/pause/texts.rs: 0xC71E2B00
+src/ui/pause/texts.rs: const BUFFERS: usize = 4
+src/ui/pause/texts.rs: const BUFFER_BYTES: usize = 208
+src/ui/pause/texts.rs: const MOST_WORDS: usize = BUFFER_BYTES - 1
+src/ui/pause/texts.rs: const NO_INDEX: u32 = u32::MAX
+src/ui/pause/tree.rs: 0x16C
+src/ui/pause/tree.rs: 0x170
+src/ui/pause/tree.rs: 0x80
+src/ui/pause/tree.rs: 0x84
+src/ui/pause/tree.rs: 0x198
+src/ui/pause/tree.rs: 0x5F41000
+src/ui/pause/tree.rs: 0x67E2000
+src/ui/pause/tree.rs: const CHILDREN: u64 = 0x16C
+src/ui/pause/tree.rs: const CHILD_ARRAY: u64 = 0x170
+src/ui/pause/tree.rs: const NAME: u64 = 0x80
+src/ui/pause/tree.rs: const LIST_ID: u64 = 0x84
+src/ui/pause/tree.rs: const LABEL: u64 = 0x198
+src/ui/pause/tree.rs: const POINTER: u64 = 8
+src/ui/pause/tree.rs: const DEEPEST: usize = 14
+src/ui/pause/tree.rs: const WIDEST: u32 = 256
+src/ui/pause/tree.rs: const MOST_WIDGETS: usize = 1024
+src/ui/pause/tree.rs: const TABLES: std::ops::Range<u64> = 0x5F4_1000..0x67E_2000
 src/ui/prompt.rs: const MOST_WORDS: usize = 60
 src/unlocks/asked.rs: const MOST: usize = 64
 src/unlocks/mod.rs: 0x02

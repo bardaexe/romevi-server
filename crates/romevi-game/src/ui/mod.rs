@@ -21,6 +21,7 @@ pub mod code;
 pub mod interaction;
 pub mod list_menu;
 pub mod notice;
+pub mod pause;
 pub mod prompt;
 
 use std::sync::Mutex;

@@ -173,3 +173,31 @@ and its `HOW-TO.md` cover P1 to P6 and the checks C1 to C9 of the plan.
 | P4 notices, objective | Go for notices (the lead's five kinds); objective unknown | The objective line |
 | P5 dialog | Shown on the list menu | Answer and dismiss |
 | P6 the game's own UI | `native_ui` read each frame | Pause menu, map, phone, shops |
+
+## 7. The pause menu
+
+Read in the image and in a memory dump of this build, not seen in the game unless said so. The code
+is `romevi-game/src/ui/pause/`; every function and table it names is compared with its bytes once,
+at attach.
+
+- **Screens.** One manager (global `+0x999ABD8`) keeps the UI apps in a table sorted by hash; an
+  app's phase byte (`+0x3A`) is 1 while it is off screen and 2 while it is on. `pause_menu` is
+  `0x01C46AD2`, Settings `0x72417E17`. Opening a screen from another thread than the manager's
+  queues it (`+0x23098A0`).
+- **Where a press on the first list leads** is a state machine in the `pause_menu` app (`+0x68`).
+  Its list state (`0x81195955`) maps eleven events to states: `0x0FD0408D` to Settings,
+  `0xEA9B3FD6` to the map, `0x0D05CB14` to help. How the list's rows are made is not known.
+- **Settings.** The screen makes its tabs in one call and fills one tab at a time into one model.
+  The fill first gives every row of the tab before back to the pool, then clears the sections, so
+  a tab built again leaks no row. **The pool has 80 rows in this build, for the whole screen**; an
+  empty pool runs into a breakpoint, so it is asked for room before each row of ours.
+- **Order.** Sections and rows are sorted when a tab was filled, each by its own order number, the
+  highest first; rows with the same number keep their order only in short sections.
+- **All tabs are built, not only the open one:** looking for a section by its heading fills each tab
+  in turn in the same model. A tab being filled is no sign that the player sees it.
+- **Texts** are looked up by hash; a plain text is `{the game's own class, words}`. A text object of
+  a widget keeps the address of the words for as long as it lives.
+
+`ROMEVI_PAUSE_PROBE` turns on a developer's probe that writes what the menu does to
+`framework.log` (lines starting `pause probe:`): `1` only looks, `tab` adds a tab of its own to
+Settings, `only` shows that tab alone every other time, `open` opens Settings from play.

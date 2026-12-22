@@ -131,6 +131,7 @@ fn resources_ui(
 ) {
     let online = online && !crate::platform::join::hides_ui();
     crate::gameui::tick(game, online, in_world, reading);
+    crate::gameui::pause::probe::tick(game, in_world);
     crate::world::phone::tick(game, online, reading);
 }
 
