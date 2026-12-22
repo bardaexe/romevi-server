@@ -533,7 +533,7 @@ pub struct MapObjects {
     pub objects: Vec<crate::map_object::MapObject>,
 }
 
-/// One player fastened to a target (protocol 31): `subject` (a player's id; the shape lets an
+/// One player fastened to a target (protocol 36): `subject` (a player's id; the shape lets an
 /// entity be one later) is attached to `target` (a player's id, or a shared entity's above
 /// `ENTITY_BASE`) at `bone` (the game's bone tag or name hash; 0 for the target's origin),
 /// `offset` metres and `rotation` degrees in that bone's space, colliding with nothing unless
@@ -552,7 +552,7 @@ pub struct Fastening {
     pub collision: bool,
 }
 
-/// Who is fastened to what (protocol 31): always the whole list of what the game is told of, the
+/// Who is fastened to what (protocol 36): always the whole list of what the game is told of, the
 /// subjects and targets it shows (its own player among them). A subject no longer listed is let
 /// go.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

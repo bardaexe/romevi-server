@@ -35,6 +35,18 @@ fn with<T>(change: impl FnOnce(&mut keep::Kept) -> T) -> T {
     change(kept.get_or_insert_with(keep::Kept::default))
 }
 
+/// Leaving the server for another (a switch): whoever is attached here is let go at once.
+pub(crate) fn leave(game: &Game) {
+    let mut scene = game::GameScene::new(game, None, None);
+    with(|kept| kept.leave(&mut scene));
+    crate::world::registry::write_fastened(Vec::new());
+}
+
+/// Whether an attachment of a server is still here.
+pub(crate) fn holds() -> bool {
+    with(|kept| kept.holds())
+}
+
 /// Once a frame while the player is in the world: the kept fastenings applied to what this game
 /// has of each, and the stand-ins fastened here written for the motion follower.
 pub(crate) fn tick(game: &Game, me: Option<PlayerId>, reading: Option<&Reading>, in_world: bool) {

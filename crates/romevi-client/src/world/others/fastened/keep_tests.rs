@@ -138,3 +138,19 @@ fn a_new_session_lets_go_of_everything() {
     assert_eq!(fake.detaches, [0xA]);
     assert!(fake.attached.is_empty());
 }
+
+#[test]
+fn another_server_lets_go_at_once_and_keeps_nothing() {
+    let now = Instant::now();
+    let (mut kept, mut fake) = (Kept::default(), Fake::default());
+    fake.here.extend([(SUBJECT, 0xA), (CAR, 0xC)]);
+    kept.told(&to(CAR));
+    kept.frame(&mut fake, now);
+    assert!(kept.holds());
+    // Without a frame in the world in between: a switch runs none.
+    kept.leave(&mut fake);
+    assert_eq!(fake.detaches, [0xA]);
+    assert!(!kept.holds());
+    kept.frame(&mut fake, now + CHECK_EVERY);
+    assert_eq!((fake.attaches.len(), fake.detaches.len()), (1, 1));
+}

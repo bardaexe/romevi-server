@@ -66,6 +66,7 @@ server	scenery	romevi-client: static KEPT: Mutex<Kept<Original>> = Mutex::new(Ke
 server	map parts	romevi-client: static KEPT: Mutex<Kept> = Mutex::new(Kept { parts: BTreeMap::new(), next: 0, })
 server	attachments	romevi-client: static KEPT: Mutex<Option<keep::Attachments>> = Mutex::new(None)
 server	condition	romevi-client: static KEPT: Mutex<Option<keep::Kept>> = Mutex::new(None)
+server	others	romevi-client: static KEPT: Mutex<Option<keep::Kept>> = Mutex::new(None)
 server	attributes	romevi-client: static KEPT: Mutex<Option<keep::Ranks>> = Mutex::new(None)
 server	spawn	romevi-client: static KEPT: Mutex<Vec<String>> = Mutex::new(Vec::new())
 run	the key prompts, the same on every server	romevi-client: static KINDS: Mutex<Option<HashMap<u64, Kind>>> = Mutex::new(None)

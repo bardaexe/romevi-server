@@ -174,7 +174,7 @@ pub enum Order {
     /// Every voice effect resources defined (protocol 33, [`crate::voice_effect`]): when the push
     /// stream opens, and when one is defined, changed or removed.
     VoiceEffects(VoiceEffects),
-    /// Who is fastened to what, as resources attached them (protocol 31): to every game when it
+    /// Who is fastened to what, as resources attached them (protocol 36): to every game when it
     /// changes, all of it when the push stream opens.
     Fastened(Fastened),
 }

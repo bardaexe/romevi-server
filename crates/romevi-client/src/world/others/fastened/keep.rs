@@ -57,6 +57,18 @@ impl Kept {
         self.changed = true;
     }
 
+    /// Another server (a switch): nothing is wanted, and what was attached is let go now, before
+    /// the copies it is attached to go.
+    pub(super) fn leave(&mut self, scene: &mut impl Scene) {
+        self.forget();
+        self.let_go(scene);
+    }
+
+    /// Whether something this game attached, or was told to, is still kept.
+    pub(super) fn holds(&self) -> bool {
+        !self.wanted.is_empty() || !self.applied.is_empty()
+    }
+
     /// At `now`: every [`CHECK_EVERY`] and when told, each fastening attached once both are here
     /// and let go once it is not wanted or the target is gone here. The other players whose
     /// stand-ins are attached here, when it checked.

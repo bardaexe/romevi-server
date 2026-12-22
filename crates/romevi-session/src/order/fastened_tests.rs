@@ -6,7 +6,7 @@ use super::*;
 use crate::resource::Event;
 use serde_json::json;
 
-/// A fastening, new in protocol 31: no event carried it before; the sample's event is its fields.
+/// A fastening, new in protocol 36: no event carried it before; the sample's event is its fields.
 pub(super) fn sample() -> (Order, Event) {
     let old = |name: &str, args| Event::new(name, args).unwrap();
     (

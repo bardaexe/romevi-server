@@ -147,7 +147,7 @@ The game (`world/condition/`) applies `SET_ENTITY_INVINCIBLE` and `SET_PLAYER_IN
 `FREEZE_ENTITY_POSITION` on the ped and the vehicle it drives, every 250 ms and on a new ped.
 Frozen motion is not policed by the server (that is anti-cheat, section 9).
 
-**Fastened players** (protocol 31): `player:AttachTo` is a table by subject in the world
+**Fastened players** (protocol 36): `player:AttachTo` is a table by subject in the world
 (`world/fastenings/`, checked and ended in `rules/fastenings.rs`), told to each game
 (`fastened`, always the whole list) of the players and targets it shows (`views/scope.rs`), on a
 change and when one comes into its view. It is settled at each of the
