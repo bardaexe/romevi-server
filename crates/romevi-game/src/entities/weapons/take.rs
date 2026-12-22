@@ -156,7 +156,7 @@ unsafe fn remove(call: &Call) -> Taken {
 /// script scope, with `ped` a ped's value.
 pub unsafe fn take(image: &Image, ped: u128, weapon: u32) -> Taken {
     // SAFETY: the caller's promise.
-    let Some(ped) = (unsafe { crate::hooks::values::entity_address(image, ped) }) else {
+    let Some(ped) = (unsafe { crate::hooks::entity_address(image, ped) }) else {
         return Taken::None;
     };
     let Some(none) = image.read_u32(image.at(NO_TRANSACTION)) else {
