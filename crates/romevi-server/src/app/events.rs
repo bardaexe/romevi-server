@@ -250,13 +250,14 @@ impl Hub {
     /// the starts refused so far by reason, and the games that cannot host. None while they are
     /// off and nothing ran.
     pub(crate) fn event_lines(&self) -> Vec<String> {
-        let on = self.features().world_events;
+        let (on, now) = (self.features().world_events, self.moment().now);
         self.world(|world| {
             let mut lines = Vec::new();
             let mut buckets: BTreeMap<u32, Vec<String>> = BTreeMap::new();
             for (id, running) in world.world_events.running() {
                 let host = world.name(running.host);
-                let line = format!("{id} {} ({host})", running.program.name);
+                let seconds = now.saturating_duration_since(running.started).as_secs();
+                let line = format!("{id} {} ({host}, {seconds} s)", running.program.name);
                 buckets.entry(running.bucket).or_default().push(line);
             }
             for (bucket, events) in &buckets {

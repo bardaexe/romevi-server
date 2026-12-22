@@ -27,8 +27,6 @@ pub(crate) enum Refusal {
     Cooldown = 7,
     /// The player stands in a zone kept free of events.
     Zone = 8,
-    /// A resource refused it.
-    Resource = 9,
     /// No event the server knows, or one that is not on.
     Unknown = 10,
     /// The game's build is not known.
@@ -47,7 +45,6 @@ impl Refusal {
             Self::Spacing => "spacing",
             Self::Cooldown => "cooldown",
             Self::Zone => "free zone",
-            Self::Resource => "a resource",
             Self::Unknown => "unknown",
             Self::Build => "game build",
         }
