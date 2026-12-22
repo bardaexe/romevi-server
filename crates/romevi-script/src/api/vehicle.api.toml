@@ -129,6 +129,39 @@ returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["gone"]
 
 [[class.method]]
+name = "IsFrozen"
+summary = "Whether a resource holds it in place."
+returns = [{ type = "boolean" }]
+
+[[class.method]]
+name = "SetFrozen"
+summary = "Holds it where it is, in every game, or lets it go."
+description = """
+No game's physics, collisions or driver moves it: a car at a dealer, or one lifted in a workshop.
+Frozen at speed it stops at once. `entity:SetPosition` and `entity:SetRotation` still move it, in the
+air too. It can still be damaged (`SetInvincible`), entered and started. It stays so until a resource
+lets it go, for as long as it is in the world."""
+params = [{ name = "on", type = "boolean" }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "IsInvincible"
+summary = "Whether a resource made it invincible."
+returns = [{ type = "boolean" }]
+
+[[class.method]]
+name = "SetInvincible"
+summary = "Keeps every game from damaging it, or lets it be damaged again."
+description = """
+No collision, shot, fire or explosion lowers its health or breaks a part, and the server takes no
+damage of it that a game reports. The damage it has stays. A resource's own calls still count:
+`SetBodyHealth`, `SetEngineHealth`, `SetCondition` and `Destroy`. The people in it can be hurt."""
+params = [{ name = "on", type = "boolean" }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
 name = "GetPlate"
 summary = "Its number plate as the server holds it."
 description = """

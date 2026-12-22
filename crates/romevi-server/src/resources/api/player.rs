@@ -59,6 +59,9 @@ fn refused_as(made: Result<(), &'static str>) -> (bool, Option<&'static str>) {
     }
 }
 
+mod aim;
+#[cfg(test)]
+mod aim_tests;
 mod animation;
 #[cfg(test)]
 mod animation_tests;
@@ -362,6 +365,7 @@ fn primitives(
     carry::primitives(name, lua, &primitives, world.as_ref())?;
     condition::primitives(lua, &primitives, world.as_ref())?;
     fastening::primitives(lua, &primitives, world.as_ref())?;
+    aim::primitives(lua, &primitives, world.as_ref())?;
     money::money(lua, &primitives, world.as_ref())?;
     data::primitives(name, lua, &primitives, players, world.as_ref())?;
     attributes::primitives(lua, &primitives, players, world.as_ref())?;
@@ -600,6 +604,7 @@ pub(in crate::resources) fn fire(
         crate::world::fastenings::PLAYER_DETACHED => {
             hook(runtime, "Player.OnDetached", &event.args);
         }
+        aim::PLAYER_SHOT | aim::PLAYER_AIMING_AT => aim::fire(runtime, event, source),
         EXPLOSION => {
             hook(runtime, "World.OnExplosion", &[first, json!(source)]);
         }

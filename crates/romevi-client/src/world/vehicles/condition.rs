@@ -78,6 +78,8 @@ pub(super) struct Car {
     pub(super) view: VehicleCondition,
     /// This game simulates it.
     pub(super) simulating: bool,
+    /// It takes no damage here: this game does not simulate it, or a resource made it invincible.
+    pub(super) protected: bool,
     /// The local player sits in it.
     pub(super) driven: bool,
     /// A wreck, whose parts nobody looks at.
@@ -271,7 +273,7 @@ fn put(shop: &mut impl BodyShop, car: &Car, kept: &mut Kept, now: Instant) {
         kept.repaired = car.simulating;
     }
     if !broken.whole() {
-        shop.break_parts(car.guid, &broken, !car.simulating);
+        shop.break_parts(car.guid, &broken, car.protected);
     }
     if repair || !broken.whole() {
         kept.changed_at = Some(now);
@@ -344,7 +346,7 @@ fn keep(
         return;
     }
     kept.misses += 1;
-    shop.break_parts(car.guid, &mended, !car.simulating);
+    shop.break_parts(car.guid, &mended, car.protected);
     kept.changed_at = Some(now);
 }
 

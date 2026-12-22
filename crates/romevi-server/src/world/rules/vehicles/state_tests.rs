@@ -5,7 +5,8 @@
 //! dirt and the plate.
 use std::time::{Duration, Instant};
 
-use romevi_session::entity::{Body, Detail, EntityId, Kind, PackedBody, Report, status};
+use romevi_session::condition::VehicleCondition;
+use romevi_session::entity::{Body, Detail, EntityId, Kind, PackedBody, Report, status, take};
 use romevi_session::plate::Plate;
 use romevi_session::{Motion, Player, PlayerId, Transform};
 use serde_json::json;
@@ -423,4 +424,81 @@ fn a_fireproof_vehicle_takes_no_fire_its_game_claims_until_let_go() {
         )
         .unwrap();
     assert_eq!(world.set_fireproof(prop, true), Err(Refusal::Unknown));
+}
+
+/// The simulating game's report of `car`: 5 m on, moving, damaged and a wreck.
+fn worse(world: &mut World<()>, car: EntityId, sequence: u32) {
+    let body = PackedBody::pack(&Body {
+        velocity: [10.0, 0.0, 0.0],
+        engine: 200.0,
+        body: 300.0,
+        flags: status::DESTROYED | status::ENGINE,
+        ..Body::at([5.0, 0.0, 0.0], 45.0)
+    })
+    .unwrap();
+    let generation = world.entities.get(car).unwrap().generation;
+    let report = Report {
+        id: car,
+        generation,
+        body,
+    };
+    let driver = PlayerId::new(DRIVER_ID);
+    assert!(world.entities.report(driver, sequence, &report));
+}
+
+fn body(world: &World<()>, car: EntityId) -> Body {
+    world.entities.get(car).unwrap().body.unpack().unwrap()
+}
+
+#[test]
+fn a_vehicle_held_in_place_stays_where_the_server_has_it_until_let_go() {
+    let mut world = world(Instant::now());
+    let car = car(&mut world);
+    world
+        .entities
+        .decide_body(car, |body| body.velocity = [20.0, 0.0, 0.0])
+        .unwrap();
+    let before = world.entities.get(car).unwrap().generation;
+    world.set_vehicle_frozen(car, true).unwrap();
+    // Its game takes the place up, standing still; once.
+    let held = world.entities.get(car).unwrap();
+    assert_ne!(held.generation, before);
+    assert!(held.take.has(take::POSITION | take::VELOCITY));
+    assert!(!held.take.has(take::ENGINE_HEALTH));
+    let generation = held.generation;
+    world.set_vehicle_frozen(car, true).unwrap();
+    assert_eq!(world.entities.get(car).unwrap().generation, generation);
+    worse(&mut world, car, 1);
+    let now = body(&world, car);
+    assert_eq!((now.position, now.velocity), ([0.0; 3], [0.0; 3]));
+    assert_eq!((now.heading(), now.engine), (0.0, 200.0));
+    world.set_vehicle_frozen(car, false).unwrap();
+    worse(&mut world, car, 2);
+    assert_eq!(body(&world, car).position, [5.0, 0.0, 0.0]);
+}
+
+#[test]
+fn an_invincible_vehicle_takes_no_damage_a_game_says_and_a_resource_s_still() {
+    let now = Instant::now();
+    let mut world = world(now);
+    let car = car(&mut world);
+    world.set_vehicle_invincible(car, true).unwrap();
+    worse(&mut world, car, 1);
+    let whole = body(&world, car);
+    assert_eq!((whole.engine, whole.body), (1000.0, 1000.0));
+    assert_eq!(whole.flags & status::DESTROYED, 0);
+    assert_eq!(whole.position, [5.0, 0.0, 0.0]);
+    assert!(refused(&car_fire(&mut world, car, now)));
+    let broken = VehicleCondition {
+        tyres_burst: 1,
+        ..VehicleCondition::default()
+    };
+    let said = (car.get(), broken);
+    world.read_condition(&member(DRIVER_ID), said).unwrap();
+    assert!(world.vehicle_state(car).unwrap().condition.whole());
+    world.set_condition(car, broken).unwrap();
+    assert!(!world.vehicle_state(car).unwrap().condition.whole());
+    world.set_vehicle_invincible(car, false).unwrap();
+    worse(&mut world, car, 2);
+    assert_ne!(body(&world, car).flags & status::DESTROYED, 0);
 }

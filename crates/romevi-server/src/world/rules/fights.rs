@@ -57,6 +57,15 @@ impl<L: Sight> World<L> {
             .loudness(claim.weapon)
             .unwrap_or(loud::SHOT_RANGE);
         self.sight.shots.fired(fired, range, moment.now);
+        // Every shot of the player's own is heard by `Player.OnShot`, before it is judged; not one
+        // of a spectator, or of a player out of the world.
+        if shooter.is_none()
+            && self.fighting(member.id, moment.requires_spawn)
+            && let Some(event) =
+                fights::aim::shot_event(claim.weapon, (claim.origin, claim.direction), claim.hit)
+        {
+            decisions.resources.push((member.id.get(), event));
+        }
         let Some(hit) = claim.hit else {
             return Ok(decisions);
         };

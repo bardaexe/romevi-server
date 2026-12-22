@@ -146,14 +146,17 @@ Without boxes nothing changes. `set hit_cover off` turns the hit and explosion c
 
 ## What changed in this build
 
-This build speaks **protocol 41**. Resources can put a prompt on every object of a model, and prompts on
-vehicles and people sit where the resource put them. Players need a game build of protocol 41 to join;
-the launcher brings it.
+This build speaks **protocol 42**. Resources can hold a vehicle in place and make it invincible.
+They can also put a prompt on every object of a model, and prompts on vehicles and people sit where
+the resource put them. Players need a game build of protocol 42 to join; the launcher brings it.
 
-Protocol 36, an earlier build, lets resources attach a player to another player, a person, a vehicle
-or an object, the same in every player's game.
+Protocol 37, an earlier build, lets resources hear every shot a player fires and see what a player
+aims at.
 
-Protocol 35, the build before, lets resources add entries and pages to the game's own pause
+Protocol 36, the build before, lets resources attach a player to another player, a person, a
+vehicle or an object, the same in every player's game.
+
+Protocol 35, an earlier build, lets resources add entries and pages to the game's own pause
 menu. You set how fast vehicles use fuel (`vehicle_fuel_use`), and whether the vehicle a player
 drives takes less damage (`reduced_vehicle_damage`, off by default): players' own choice for it in
 the game's Settings has no effect on your server, and the kill shot and crash cameras never play
@@ -364,9 +367,9 @@ when it goes from Dev to Release.
 ## Which games can join which servers
 
 A game and a server talk only when both speak the same **protocol**: the version of the
-conversation between them. This server build speaks protocol 41, so it needs a game build of
-protocol 41 as well: protocol 36 games cannot join it, nor can this build's games join a protocol
-36 server. A game of another protocol, older or newer, is refused when it joins, and the player
+conversation between them. This server build speaks protocol 42, so it needs a game build of
+protocol 42 as well: protocol 37 games cannot join it, nor can this build's games join a protocol
+37 server. A game of another protocol, older or newer, is refused when it joins, and the player
 is told the protocol does not match.
 
 In practice:

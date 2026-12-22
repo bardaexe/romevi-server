@@ -272,10 +272,15 @@ pub mod state;
 /// Protocol 36: a vehicle's detail says whether it is fireproof ([`entity::VehicleDetail`]).
 /// Protocol 36: the order `seatOrder` that takes a player out can have them jump out at once
 /// ([`order::SeatOrder`]'s `jump`).
+/// Protocol 37: a game tells the server what shared thing its player aims at (`fight.aim`,
+/// [`packet::ToServer::Aim`]), on a change.
+/// Protocol 42: a vehicle's detail says whether it is held in place and whether it is invincible
+/// ([`entity::VehicleDetail`]).
 /// Protocol 41: interactions on every object of a model ([`gameui::Target::Model`]), with the place
 /// of a use on one ([`packet::ToServer::UiUsed`]), and an interaction's offset in its entity's
-/// frame. Only a game and a server that are both 41 talk.
-pub const VERSION: &str = "41";
+/// frame.
+/// Only a game and a server that are both 42 talk.
+pub const VERSION: &str = "42";
 pub mod condition;
 pub mod datagram;
 pub mod dirt;

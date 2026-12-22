@@ -50,7 +50,7 @@ fn dirt_level(level: f32) -> bool {
 
 impl<L> World<L> {
     /// What the server decided of vehicle `id` (its radio, engine lock, dirt, plate and
-    /// condition); none for an entity that is not a vehicle, or not there.
+    /// condition, whether it is held or invincible); none for an entity that is not a vehicle, or not there.
     pub(crate) fn vehicle_state(&self, id: EntityId) -> Option<VehicleDetail> {
         self.entities
             .get(id)
@@ -91,6 +91,27 @@ impl<L> World<L> {
     /// is refused meanwhile (`World::vehicle_claim`).
     pub(crate) fn set_fireproof(&mut self, id: EntityId, on: bool) -> Result<(), Refusal> {
         self.edit_vehicle_state(id, |vehicle| vehicle.fireproof = on)
+    }
+
+    /// `vehicle:SetFrozen`: vehicle `id` is held where the server has it in every game, or let go.
+    /// Its simulating game takes that place up, standing still: at speed its own car is further
+    /// on by then.
+    pub(crate) fn set_vehicle_frozen(&mut self, id: EntityId, on: bool) -> Result<(), Refusal> {
+        let was = self.vehicle_state(id).ok_or(Refusal::Unknown)?.frozen;
+        self.edit_vehicle_state(id, |vehicle| vehicle.frozen = on)?;
+        if on && !was {
+            let place = Take::parts(take::POSITION | take::HEADING | take::TILT | take::VELOCITY);
+            self.entities
+                .change(id, place, |body| body.velocity = [0.0; 3])?;
+        }
+        Ok(())
+    }
+
+    /// `vehicle:SetInvincible`: nothing damages vehicle `id` in any game, or things do again.
+    /// Health, parts, fires and explosions a game says of it are not taken meanwhile; a
+    /// resource's are.
+    pub(crate) fn set_vehicle_invincible(&mut self, id: EntityId, on: bool) -> Result<(), Refusal> {
+        self.edit_vehicle_state(id, |vehicle| vehicle.invincible = on)
     }
 
     /// Whether `member`'s game holds its seat and simulates vehicle `entity` (none otherwise):
