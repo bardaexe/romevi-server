@@ -4,11 +4,14 @@
 //! The frame: what runs once per frame inside the framework's script scope, in its order.
 
 mod clock;
+mod event_probe;
 mod free_roam;
+pub(crate) mod game_settings;
 mod join_hold;
 mod player_group;
 mod probe;
 mod schedule;
+mod switch;
 pub(crate) mod telemetry;
 
 pub(crate) use schedule::tick;

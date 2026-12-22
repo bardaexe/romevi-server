@@ -24,7 +24,9 @@ With it on, the launcher shows:
 - **Run in console** in a build's ⋮ menu, which shows the game's output in a window as it runs;
 - **Launch single-player** in a build's ⋮ menu, which starts the plain game with that build
   (see [Single player for testing](#single-player-for-testing));
-- **Add your own build** on the PLAY page.
+- **Add your own build** on the PLAY page;
+- **Switch servers in place** under **Settings › Developer** (see
+  [Switch servers in place](#switch-servers-in-place)).
 
 ## Single player for testing
 
@@ -55,6 +57,20 @@ never touches the online ones. The game's settings are the same for both.
 The item shows only while Developer mode is on, and only for builds that can start this way:
 an older build without it needs an update. The game starts this way only from the launcher's
 menu, never on its own. Discord shows the build's name, not a server.
+
+## Switch servers in place
+
+Off by default. With it on, pressing **Switch** on another server while you play
+([Switching servers](joining.md#switching-servers)) switches without closing the game: the screen
+goes black with "Joining *name*", the game leaves the old server, puts itself back as it was
+before any server (its vehicles and people, blips, pages, map and weather settings, your look, armour and ammunition,
+the camera), starts a fresh script thread for ROME VI, counts what is left,
+then joins the new server and shows it once you stand at its spawn. `framework.log` has a line
+for each step and a census line ("nothing of the old server is left", or what is still held).
+
+The game still restarts into the new server when the old one gave it streamed files, when the
+census finds something left, or when a step does not finish in time. This is a testing setting:
+switching in place has not been checked in the game on every kind of server yet.
 
 ## A build of your own
 

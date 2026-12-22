@@ -80,10 +80,10 @@ impl Hub {
     }
 
     /// The push stream of the seat `(id, connection)`: `LISTENING`, the relationship groups, the
-    /// texture replacements, the peds' looks, the player's money and their condition, then the
+    /// texture replacements, the voice effects, the peds' looks, the player's money and their condition, then the
     /// world's order whenever it is due and everything that comes on `pushed`, until the seat is
     /// no longer this connection's or the channel closes. What belongs to a player or a vehicle
-    /// the game may not see (looks, sits, carries) comes with its view instead.
+    /// the game may not see (looks, sits, carries, fastenings) comes with its view instead.
     pub(crate) fn serve_pushes<S: Duplex>(
         &self,
         wire: &mut Wire<S>,
@@ -99,6 +99,9 @@ impl Hub {
         }
         if let Some(textures) = self.world(|world| world.textures.for_join()) {
             write_orders(wire, [textures])?;
+        }
+        if let Some(effects) = self.voice_effects_order() {
+            write_orders(wire, [effects])?;
         }
         // One write each: every order fits a packet, all of them may not.
         for looks in self.world(|world| world.ped_looks.everyone()) {

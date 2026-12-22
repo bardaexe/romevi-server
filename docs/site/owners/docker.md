@@ -98,6 +98,9 @@ Open UDP port 46060 in your firewalls as for any server (see
 [Open your port](install.md#4-open-your-port)). To use another port outside, change the left
 number only (`"47000:46060/udp"`) and open that one.
 
+Behind a relay ([Hosting behind a relay](relay.md)) the container needs no published port: the
+server connects out to the relay, and players come in through it.
+
 `server.cfg` holds your license key: keep it on the server's machine only, never in an image,
 a repository or a shared folder.
 

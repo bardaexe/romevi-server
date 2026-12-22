@@ -253,10 +253,30 @@ pub mod state;
 /// game places the voice there instead of on the speaker's stand-in. The players' looks, their
 /// weapon attachments and sits, the carries and the vehicles' looks are sent to a game only for
 /// what it shows, when it comes into its view.
-/// Protocol 32: a game tells the server what shared thing its player aims at (`fight.aim`,
+/// Protocol 31: a shared entity's entry carries what its simulating game takes up at a new
+/// generation ([`entity::Take`]): the whole body when it is handed over, otherwise only the parts
+/// a resource changed, so a resource's change no longer sets a moving vehicle back.
+/// Protocol 32: the map's broken and looted objects ([`map_object`]: the packet `map.object`,
+/// the order `mapObjects`).
+/// Protocol 33: a relayed frame of speech carries the voice effect its listener hears it through
+/// ([`datagram::voice`]), and the order `voiceEffects` ([`voice_effect`]) gives every game the
+/// effects resources defined.
+/// Protocol 34: a vehicle's broken doors, tyres and windows in its detail
+/// ([`condition::VehicleCondition`], after the plate); `vehicle.condition`.
+/// Protocol 35: entries and pages of resources in the game's own pause menu
+/// ([`gameui::pause`]): the packets `ui.pause.*`, and what a game can do of it in `ui.support`.
+/// Protocol 35: the order `world` says how much fuel vehicles use
+/// ([`shared_world::Environment::fuel_use`]).
+/// Protocol 36: the order `fastened` ([`order::Fastened`]) tells a game which players resources
+/// attached to which player or shared entity, at which bone and offset, of those it shows.
+/// Protocol 36: a vehicle's detail says whether it is fireproof ([`entity::VehicleDetail`]).
+/// Protocol 36: the order `seatOrder` that takes a player out can have them jump out at once
+/// ([`order::SeatOrder`]'s `jump`).
+/// Protocol 37: a game tells the server what shared thing its player aims at (`fight.aim`,
 /// [`packet::ToServer::Aim`]), on a change.
-/// Only a game and a server that are both 32 talk.
-pub const VERSION: &str = "32";
+/// Only a game and a server that are both 37 talk.
+pub const VERSION: &str = "37";
+pub mod condition;
 pub mod datagram;
 pub mod dirt;
 pub mod discovery;
@@ -264,6 +284,7 @@ pub mod features;
 pub mod files;
 pub use files::Files;
 pub mod look;
+pub mod map_object;
 pub mod native_args;
 pub use look::Look;
 pub mod vehicle_look;
@@ -280,10 +301,12 @@ pub mod plate;
 pub mod push;
 pub mod radio;
 pub mod sit;
+pub mod voice_effect;
 pub use push::Pushed;
 mod wire;
 pub use wire::{Duplex, Wire};
 pub mod gameui;
+pub mod gfx;
 pub mod lan;
 pub mod mark;
 pub use mark::PROTOCOL_MARK;

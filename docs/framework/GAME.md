@@ -125,8 +125,15 @@ game's own way:
 From the first plan on, the game may start no script by name but `story000` (which also covers
 the framework's own start of its copy). Every start by name goes through one call:
 `START_NEW_SCRIPT_WITH_NAME_HASH` (`+0x3DDF420`) calls its worker `+0x3DDF4F0` at `+0x3DDF4AB`
-(`E8 40 00 00 00`; name hash in `ecx`, the boxed arguments in `rdx`, the stack size in `r8d`;
+(`E8 40 00 00 00`; name hash in `ecx`, the boxed arguments in `rdx`, the entry key in `r8d`;
 the new thread's id in `eax`). That call is the worker's only reference in the image.
+The entry key says at which of its entries the program begins; a street event has one entry for
+each of its places on the map. The thread keeps it at `+0x2E8` (its start, `+0x1C18340`, copies
+the start's descriptor there). Before a thread starts, `+0x3DEBBD0` looks the key up in the
+program's entries (their count at program `+0xC8`, the entries at `+0x100`, 12 bytes each: key,
+code offset, argument cells) and starts nothing when there is no such entry, or when the boxed
+arguments do not fill exactly its cells. So a program whose entry takes an argument, as every
+street event's does, cannot be started without one: the native answers 0.
 `romevi-game/src/hooks/starts.rs` replaces it during attach, hooks switch or not: a refused start
 answers 0, which the game's scripts already treat as "no thread", and each refused hash is
 logged once (`free roam: start of script XXXXXXXX refused`). The story does not move on when a
@@ -165,6 +172,15 @@ places' step):
   `SET_STUNT_JUMPS_CAN_TRIGGER(false)`. Told on the change and again every second while off,
   the opposite once when turned on; never touched while it was never off. The first two natives
   carry proposed names (the game's scripts call them together); their effect is unchecked.
+- **The player's game settings** (`frame/game_settings.rs`): while the game is in a server's world,
+  the three calls of the game's "reduced damage for this vehicle" (`+0xDBC220`, the only reader of
+  the setting `reducedPlayerVehicleDamage`) are answered by `reduced_vehicle_damage`
+  (`romevi_game::reduced_damage`). The kill shot and crash cameras do not start
+  (`romevi_game::shot_cameras`): the cinematic controller's calls at `+0xC7590A`, `+0xC75920` and
+  `+0xC75936` to its kill shot and crash steps are skipped unless such a shot already plays, and
+  the kill context (`+0x4196FA0`) is told it is not valid. The Settings screen's builder gets no
+  row for the three settings (`romevi_game::ui::settings_rows`, the call at `+0x239DFFF`; settings
+  are known by their field's name hash). No setting is read or written. Unchecked in the game.
 - **Combat roll** (`world/roll/`, GPL, with the pose in `romevi_game::roll`): `combat_roll` on
   (off by default) makes Jump while aiming (`IS_PLAYER_FREE_AIMING`, `IS_CONTROL_JUST_PRESSED`
   of `INPUT_JUMP`) a one-second roll. The body glides along the way it moves (or faces), moved
@@ -203,6 +219,19 @@ places' step):
   through the car's script value (`hooks::entity_value`). Permanent for that car; on again, the
   cars seen are forgotten. That the table exists and keeps a trunk empty needs checking in the
   game.
+- **Bodies** (`bodies.rs`, at each census of the ped pool): `body_loot` off marks everyone dead
+  (`IS_PED_DEAD_OR_DYING`) or knocked out (`IS_PED_INCAPACITATED`) as fully looted
+  (`_SET_ENTITY_FULLY_LOOTED`, bit 16 of the entity's `+0xEC`, which about 25 places of the game's
+  interaction and loot code test), and takes its own marks off when they are up again or the
+  system is on. `weapon_drops` off answers no at `+0x1A4C6C0(ped handle)`, the question the game
+  asks before a ped's weapons fall: from the request when it goes down (`+0x14FD3BE`), from the
+  deferred drop (`+0x43C185E`) and in the drop (`+0x1A4BFDC` in `+0x1A4BFB0`, which goes through
+  every weapon of its inventory). It also skips the one call (`+0x25236E1`) to the drop of a weapon
+  shot out of a hand (`+0x5BB2250`). `SET_PED_DROPS_WEAPONS_WHEN_DEAD(ped, reasons, on)` sets
+  (`on` true) or clears bits of a byte that are reasons **not** to drop: 1 when dead, 4 when
+  knocked out, 2 when shot out of the hand (what 8 is for is not known); the native's name says
+  the opposite. `MAKE_PED_DROP_WEAPON` and its GUID form do not ask the question. Read from the
+  code; not seen in the game.
 - **The HUD** (`hud.rs`, once a second, with `romevi-game/src/hud.rs`): `money_hud` off hides the
   cash and the bank, `health_hud` off the health bar, `stamina` off the stamina bar; the focus bar is always hidden. The HUD manager
   (pointer at image `+0x78AEED0`) holds a node of visibility rules per element (pointers at

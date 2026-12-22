@@ -23,6 +23,26 @@ section: Help
   channel, then **Join** a server.
 - **A build behaves strangely after an update.** ⋮ › **Reinstall** downloads it again. Your saves
   stay.
+- **"The game is already running or still closing (a game process exists)."** A game from your
+  builds is still running, often without a window: it is still starting, or it hangs after its
+  window closed, or the launcher was closed and opened again while it ran. The launcher never
+  starts a second game. Wait a moment and press **Play** again; if it stays, end the game in
+  Task Manager (the launcher only ends a game it started itself).
+
+### "The game did not start the last times"
+
+When the game closed before reaching the world two times in a row, without you stopping it and
+without a reason from a server, the launcher's next start is a **safe start**. It says how far
+the game got the last time (the process, the window, the in-game layer, the join, or the world)
+and starts the game without the in-game layer: the pages, name plates and notices of servers do
+not show, and nothing else changes.
+
+- If the safe start reaches the world, the next start is a normal one again. If that one fails
+  too, the start after it is safe again.
+- If the game starts in the safe start but not in a normal one, press **Fix** and verify the
+  build: a damaged file of the in-game layer is the usual cause. If it stays, send a problem
+  report (below).
+- A server refusing you (full, banned) is not a failed start and never leads to a safe start.
 
 ## The game crashes
 
@@ -70,12 +90,15 @@ does not close at once. A panel in the middle of the screen says **Connection to
 lost** and **Reconnecting… 42 s**, counting down from 60 seconds, while the game tries to get
 back on by itself once a second. You do not need to do anything.
 
+- **The ROME VI portal has to answer too.** Nobody gets on a server while it cannot be reached.
+  The game then waits and asks again every second, and goes back on once the portal answers.
 - **Back within 60 seconds:** the panel goes and you are on the server again. You usually keep
   your place as the same player; if the server restarted, you join it again as a new player.
   Either way the server places you in its world again, as when you first joined.
 - **Not back after 60 seconds:** the game closes with exit code 69, and the launcher says "The
-  connection to the server was lost." Check your internet connection, then join again from the
-  launcher.
+  connection to the server was lost." When the portal could not be reached it says that instead,
+  or that your internet connection is down. Check your internet connection, then join again from
+  the launcher.
 - **Removed by the server meanwhile** (kicked or banned): the game closes at once and the launcher
   says why.
 - **The launcher must stay open** while the game reconnects: it signs you in again when the

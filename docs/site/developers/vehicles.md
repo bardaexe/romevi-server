@@ -101,14 +101,32 @@ These are `Entity` methods: they work on every vehicle, ped, object and pickup.
 | [`vehicle:GetPosition()`](ref:method/Entity:GetPosition) | `Vector3?` | Where it is. |
 | [`vehicle:SetPosition(position)`](ref:method/Entity:SetPosition) | `boolean, reason?` | Puts it there in every game, its driver's included. |
 | [`vehicle:GetHeading()`](ref:method/Entity:GetHeading) | `number?` | Its heading, in degrees. |
-| [`vehicle:SetHeading(heading)`](ref:method/Entity:SetHeading) | `boolean, reason?` | Turns it. |
+| [`vehicle:SetHeading(heading)`](ref:method/Entity:SetHeading) | `boolean, reason?` | Turns it; its pitch and roll stay. |
+| [`vehicle:GetRotation()`](ref:method/Entity:GetRotation) | `Vector3?` | Its pitch (`x`), roll (`y`) and heading (`z`), in degrees from -180 to 180. |
+| [`vehicle:SetRotation(rotation)`](ref:method/Entity:SetRotation) | `boolean, reason?` | Turns it whole: pitch, roll and heading, each brought into -180 to 180. |
 | [`vehicle:GetVelocity()`](ref:method/Entity:GetVelocity) | `Vector3?` | Its velocity, in metres per second. |
 | [`vehicle:SetVelocity(velocity)`](ref:method/Entity:SetVelocity) | `boolean, reason?` | Sets it. |
 | [`vehicle:GetSpeed()`](ref:method/Entity:GetSpeed) | `number?` | Its speed, in metres per second. |
 | [`vehicle:GetBucket()`](ref:method/Entity:GetBucket), [`vehicle:SetBucket(bucket)`](ref:method/Entity:SetBucket) | | Its routing bucket (see [Routing buckets](routing-buckets.md)). |
 
-Every change a resource makes is the server's word: the simulating game takes it up, and reports
-it made before the change are dropped.
+Every change a resource makes is the server's word, and reports the simulating game made before
+the change are dropped. That game takes up only what the resource changed and goes on with the
+rest: a car whose heading, rotation, engine, health or door a resource changes at speed drives on
+from where it is, and is never put back to where the server last had it. Only `SetPosition` moves
+it, and `SetVelocity` changes how fast it goes. When another game takes a vehicle over, that game
+starts from the whole of the server's state.
+
+`GetHeading()` is always `GetRotation().z`. A car upside down is a roll of 180:
+
+```lua
+Command.Register('flip', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return 'You are not in a vehicle' end
+    local rotation = vehicle:GetRotation()
+    vehicle:SetRotation(Vector3(rotation.x, rotation.y + 180.0, rotation.z))
+end)
+```
 
 ## How other games show a vehicle
 
@@ -127,7 +145,8 @@ every other game near it shows a copy, which follows what that game reports:
   drift.
 - **What it shows** follows its driver: headlights and high beams, brake lights, the left and right
   indicators and the hazard lights, the siren, the horn, and each door, the hood and the boot open
-  or shut. A parked car with nobody at the wheel shows nothing of this.
+  or shut. A parked car with nobody at the wheel shows no lights, siren or horn; its doors still
+  follow its simulating game (see [Doors](#doors)).
 - **The driver's controls** (steering, throttle, brake and handbrake) are copied to cars, quads and
   motorbikes, so their wheels turn and spin as the driver's do, standing still too.
 
@@ -165,6 +184,81 @@ Command.Register('fix', function(player)
 end)
 ```
 
+## Doors
+
+The server keeps each of a vehicle's six doors open or shut, and every game shows them so.
+
+| Method | Returns | Meaning |
+| --- | --- | --- |
+| [`vehicle:IsDoorOpen(door)`](ref:method/Vehicle:IsDoorOpen) | `boolean` | Whether the server has that door open. False when the vehicle is gone. |
+| [`vehicle:GetOpenDoors()`](ref:method/Vehicle:GetOpenDoors) | `integer[]` | The open doors' numbers, rising. Empty when none is open or the vehicle is gone. |
+| [`vehicle:SetDoorOpen(door, open)`](ref:method/Vehicle:SetDoorOpen) | `boolean, reason?` | Opens or shuts it in every game. `gone`, or `destroyed` for a wreck. |
+
+A door is the game's number, 0 to 5; any other number raises:
+
+| Door | Number |
+| --- | --- |
+| Front left | 0 |
+| Rear left | 1 |
+| Front right | 2 |
+| Rear right | 3 |
+| Hood | 4 |
+| Boot | 5 |
+
+These numbers were read on one car; whether a two-door car, a van or a motorbike uses them the
+same way is not known yet.
+
+- The game that drives the car opens or shuts that door alone and drives on: a door opened at
+  speed does not set the car back. While the door swings, the server keeps it as the resource
+  set it, so no game sees it go back.
+- A player who opens or shuts a door by hand changes it too: the game that simulates the car tells
+  the server, parked or driven. There is no hook for it; a resource that needs to know reads
+  `IsDoorOpen`.
+- A door the model lacks, or one torn off, takes the value and shows nothing.
+- A car nobody is near keeps its doors: a player who comes to it finds them as the server has
+  them.
+- One door is open or shut: there is no angle, no "keep open" and no "held shut". Those stay the
+  game's own natives, which a script calls in a player's game.
+
+```lua
+local BOOT = 5
+
+Command.Register('openboot', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return 'You are not in a vehicle' end
+    local ok, why = vehicle:SetDoorOpen(BOOT, true)
+    if not ok then return 'Could not open it: ' .. why end
+end)
+```
+
+## Fuel
+
+The game has fuel of its own: an engine that runs, electric or not, slowly empties its vehicle's
+tank, down to empty. How fast is the server owner's
+[`vehicle_fuel_use`](ref:setting/vehicle_fuel_use): 1 is the game's own amount, 0 none at all. The
+game that simulates a vehicle uses its fuel. The level is not shared: when another player's game
+takes a vehicle over, it goes on from the level its own copy has.
+
+The game's gas stations fill no tank on a server yet, so a resource does it, with the game's own
+call in the game that simulates the vehicle:
+
+```lua
+Command.Register('refuel', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    local simulator = vehicle and vehicle:GetSimulator()
+    if simulator then
+        -- 0.0 is an empty tank, 1.0 a full one.
+        simulator.Native.Vehicle._SET_PETROL_LEVEL_FRACTION(vehicle, 1.0)
+    end
+end)
+```
+
+A resource with a fuel system of its own keeps its number on the vehicle
+([data on entities](entity-data.md)), and its server sets `vehicle_fuel_use 0` so the game's tank
+does not empty beside it. None of this is checked in the game yet.
+
 ## Seats
 
 Seats are the game's numbers: `-1` is the driver's, `0` to `15` the passengers'. A seat is asked
@@ -182,7 +276,7 @@ nothing is asked.
 | [`vehicle:GetOccupant(seat)`](ref:method/Vehicle:GetOccupant) | `Player\|Ped\|nil` | Who sits in a seat. |
 | [`player:GetVehicle()`](ref:method/Player:GetVehicle), [`player:GetSeat()`](ref:method/Player:GetSeat) | `Vehicle?`, `integer?` | The vehicle the player sits in, and the seat. |
 | [`player:PutInVehicle(vehicle, seat?)`](ref:method/Player:PutInVehicle) | `boolean, reason?` | Seats them at once, in the driver's seat if `seat` is left out; whoever had the seat is put out. Their game does it. |
-| [`player:LeaveVehicle()`](ref:method/Player:LeaveVehicle) | `boolean` | Takes them out; their game is ordered to. `false` when they sit in none. |
+| [`player:LeaveVehicle(options?)`](ref:method/Player:LeaveVehicle) | `boolean` | Takes them out; their game is ordered to. A moving vehicle stops first; with `{ jump = true }` they jump out at once and it goes on (a fall from a fast car can hurt or kill). `false` when they sit in none. |
 | [`vehicle:IsLocked()`](ref:method/Vehicle:IsLocked), [`vehicle:SetLocked(locked)`](ref:method/Vehicle:SetLocked) | `boolean`; `boolean, reason?` | Whether it is locked; locks or unlocks it. A locked vehicle's seats are refused to anyone outside it, and its wheel to anyone but whoever was at it before the lock. A passenger cannot move over to it. |
 
 `player:PutInVehicle` is the server's own seat: no lock and no distance stop it. It answers
@@ -217,7 +311,9 @@ The **server's own station** is a stream on the web that the owner names in serv
 [`radio_station_name`](ref:setting/radio_station_name)). A car tuned to `'server'` turns the
 game's radio off and plays the stream instead: loudest in the car, a little softer just outside
 it, and fading out 25 m away. Each player's game fetches the stream itself, so it must be an
-`https://` address on a host name. A driver can only leave the server's station with the game's own
+`https://` address on a host name. A player hears it only once they allowed its site for your
+server (the game asks them once, as for the sites your pages list); until then it is silent for
+them. A driver can only leave the server's station with the game's own
 controls (by tuning another station): only a resource puts a car on it.
 
 ```lua
@@ -315,6 +411,32 @@ Command.Register('carwash', function(player)
 end)
 ```
 
+### Fireproof vehicles
+
+A resource can keep a vehicle from catching fire or blowing up of itself, in every game: an
+armoured van in a heist, a car in a race that should break but not burn.
+
+| Call | Returns | Meaning |
+| --- | --- | --- |
+| [`vehicle:IsFireproof()`](ref:method/Vehicle:IsFireproof) | `boolean` | Whether a resource made it fireproof. |
+| [`vehicle:SetFireproof(on)`](ref:method/Vehicle:SetFireproof) | `boolean, reason?` | Makes it fireproof, or lets it burn again. |
+
+Every player's game keeps its copy's engine from catching fire and its petrol tank from
+bursting, and the server takes no fire or explosion of the vehicle that a game reports. The
+vehicle still takes damage and still breaks: once its engine's health is gone it is a wreck that
+will not start, without an explosion. [`vehicle:Destroy()`](ref:method/Vehicle:Destroy) still
+wrecks it.
+
+```lua
+Vehicle.OnEntered(function(vehicle, player, seat)
+    if seat == -1 and player:GetData('job') == 'guard' then
+        vehicle:SetFireproof(true)
+    end
+end)
+```
+
+Being fireproof is built and unit-tested, and not yet tried in the game.
+
 ## Locking the engine
 
 A resource can lock a car's engine: it is turned off, and it stays off for everyone, in every
@@ -343,6 +465,70 @@ end)
 
 Plates, dirt and the engine lock are built and unit-tested, and not yet tried in the game.
 
+## Broken doors, tyres and windows
+
+A door torn off, a burst tyre and a missing window are the same in every player's game, by
+themselves: the game that simulates the car says what broke, the server keeps it, and every other
+game breaks the same part of its copy. A player who comes near later sees the car as it is. Parts
+only break as a car is driven; they come back when a resource repairs it.
+
+| Call | Returns | Meaning |
+| --- | --- | --- |
+| [`vehicle:GetCondition()`](ref:method/Vehicle:GetCondition) | [`VehicleCondition`](ref:shape/VehicleCondition) | The broken parts: `{ doorsOff, tyresBurst, windowsGone }`, each a list of numbers in rising order. |
+| [`vehicle:SetCondition(condition)`](ref:method/Vehicle:SetCondition) | `boolean, reason?` | Exactly these parts are broken, in every game. |
+| [`vehicle:Repair()`](ref:method/Vehicle:Repair) | `boolean, reason?` | No part broken, no dents, engine and body health full. |
+
+The numbers are the game's:
+
+| List | Numbers | Which |
+| --- | --- | --- |
+| `doorsOff` | 0 to 5 | The six doors, the bonnet and the boot among them. |
+| `tyresBurst` | 0 to 5 | The wheels. |
+| `windowsGone` | 0 to 11 | The windows and the windscreens. A model has some of them. |
+
+Which number is which part depends on the model and is still to be read in the game: break the part
+and look at `GetCondition`.
+
+The game cannot put one door or window back. When `SetCondition` leaves out a part that was
+broken, every game repairs the whole car and then breaks the listed parts again, so its dents go
+and its engine and body health are full too. A list you leave out is empty: `SetCondition({})` is a
+repair of the broken parts. A car that is being driven keeps its place and its speed through all of
+this. A wreck stays a wreck: both answer `false, 'destroyed'`.
+
+```lua
+-- A garage that gives a car back as damaged as it was stored.
+local garage = {} -- an account: { model, condition }
+
+Command.Register('store', function(player)
+    local vehicle = player and player:GetVehicle()
+    if not vehicle then return end
+    garage[player.Account] = { model = vehicle.Model, condition = vehicle:GetCondition() }
+    vehicle:Delete()
+end)
+
+Command.Register('fetch', function(player)
+    local stored = player and garage[player.Account]
+    if not stored then return end
+    local vehicle = Vehicle.Create(stored.model, player:GetPosition())
+    vehicle:SetCondition(stored.condition)
+    garage[player.Account] = nil
+end)
+```
+
+[`Vehicle.OnConditionChanged(fn)`](ref:hook/Vehicle.OnConditionChanged) says when a part broke or
+came back:
+
+```lua
+Vehicle.OnConditionChanged(function(vehicle, condition, previous)
+    if #condition.tyresBurst > #previous.tyresBurst then
+        print(('Vehicle %d has a flat tyre'):format(vehicle.Id))
+    end
+end)
+```
+
+Dents, scratches and cracked glass are each game's own: they are not shared, and `Repair` removes
+them. Broken parts are built and unit-tested, and not yet tried in the game.
+
 ## Refusing a seat or a car
 
 Two hooks ask: a handler that returns `false` refuses, and any other result allows. One refusal
@@ -358,6 +544,10 @@ Vehicle.OnEntering(function(vehicle, player, seat)
     end
 end)
 ```
+
+A player a resource fastened to something ([Attaching a player](players.md#attaching-a-player))
+gets no seat from their game: it is refused as `attached` before `Vehicle.OnEntering` is asked.
+`player:PutInVehicle` lets them go first, then seats them.
 
 [`Vehicle.OnProposed(fn)`](ref:hook/Vehicle.OnProposed) asks before a car a player drove off in
 from the streets becomes shared. The handler gets the player and a
@@ -381,6 +571,7 @@ end)
 | [`Vehicle.OnEntered(fn)`](ref:hook/Vehicle.OnEntered) | `fn(vehicle, player, seat, fromSeat)` | A player sits in a seat. `fromSeat` is the seat they moved from inside this vehicle, or nil. |
 | [`Vehicle.OnLeft(fn)`](ref:hook/Vehicle.OnLeft) | `fn(vehicle, player, seat)` | A player left a seat. |
 | [`Vehicle.OnPedLeft(fn)`](ref:hook/Vehicle.OnPedLeft) | `fn(vehicle, ped, seat)` | A ped left a seat. |
+| [`Vehicle.OnConditionChanged(fn)`](ref:hook/Vehicle.OnConditionChanged) | `fn(vehicle, condition, previous)` | A door, tyre or window broke, or a resource changed them. |
 | [`Vehicle.OnDestroyed(fn)`](ref:hook/Vehicle.OnDestroyed) | `fn(vehicle)` | It was wrecked: in its simulating game, or by `vehicle:Destroy()`. |
 | [`Entity.OnCreated(fn)`](ref:hook/Entity.OnCreated) | `fn(entity, creator)` | An entity came into the world. `creator` is a `Player`, a resource's name, or nil. |
 | [`Entity.OnRemoved(fn)`](ref:hook/Entity.OnRemoved) | `fn(entity, reason)` | An entity left the world. Its properties still read. |

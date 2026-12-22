@@ -6,8 +6,11 @@
 //!
 //! Every start of a script by its name hash goes through one call: `START_NEW_SCRIPT_WITH_NAME_HASH`
 //! (`+0x3DDF420`) calls the worker [`WORKER`] at [`SITE`] (`E8 40 00 00 00`) with the name hash in
-//! `ecx`, the boxed arguments in `rdx` and the stack size in `r8d`; the worker returns the new
-//! thread's id in `eax`. That call is the worker's only reference in the image, so the game's
+//! `ecx`, the boxed arguments in `rdx` and the entry key in `r8d`; the worker returns the new
+//! thread's id in `eax`. The entry key says at which of the program's entries the thread begins
+//! (a street event has one entry for each of its places on the map): the game looks it up in the
+//! program's entries (`+0x3DEBBD0`) and starts nothing when the program has no such entry, or
+//! when the boxed arguments do not fill exactly the cells that entry takes. That call is the worker's only reference in the image, so the game's
 //! scripts and the framework's own start all pass here. Replaced, a refused start answers 0, the
 //! value the game's scripts already treat as "no thread". Starts by delegate (`+0x3DDF3E8`) start
 //! a thread of the caller's own program and are left alone.
@@ -28,7 +31,7 @@ pub const WORKER: u64 = 0x3DD_F4F0;
 /// The bytes at [`SITE`]: `call rel32` to [`WORKER`].
 pub const CALL: [u8; 5] = [0xE8, 0x40, 0x00, 0x00, 0x00];
 
-/// The worker: `(name hash, boxed arguments, stack size, r9)` -> thread id. `r9` is not an
+/// The worker: `(name hash, boxed arguments, entry key, r9)` -> thread id. `r9` is not an
 /// argument; it is passed on as it came.
 type Start = unsafe extern "C" fn(u64, u64, u64, u64) -> u64;
 
@@ -73,26 +76,39 @@ pub fn refused_count() -> u64 {
 }
 
 /// What the call at [`SITE`] reaches instead of the worker.
-extern "C" fn start_by_name(hash: u64, args: u64, stack: u64, r9: u64) -> u64 {
+extern "C" fn start_by_name(hash: u64, args: u64, entry: u64, r9: u64) -> u64 {
     // The name hash is `ecx`: the upper half of the register is not part of it.
     let name = hash as u32;
     let begun = story::begun();
     let allowed = story::start_allowed(name, begun);
-    if begun {
-        // Only with the development probe on (`crate::probe`): every start, for the log.
-        let _ = std::panic::catch_unwind(|| crate::probe::started(name, allowed));
-    }
+    // Only with the development probe on (`crate::probe`): every start in free roam, for the log.
+    let tell = |thread: u32| {
+        if begun {
+            let _ = std::panic::catch_unwind(|| {
+                crate::probe::started(crate::probe::Start {
+                    hash: name,
+                    entry: entry as u32,
+                    argument: args,
+                    allowed,
+                    thread,
+                });
+            });
+        }
+    };
     if !allowed {
+        tell(0);
         let _ = std::panic::catch_unwind(|| note(name));
         return 0;
     }
     let worker = WORKER_AT.load(Ordering::Acquire);
     // SAFETY: set to the game's worker before the call was replaced; it gets the caller's own
     // registers.
-    unsafe {
+    let thread = unsafe {
         let worker: Start = std::mem::transmute(worker as usize);
-        worker(hash, args, stack, r9)
-    }
+        worker(hash, args, entry, r9)
+    };
+    tell(thread as u32);
+    thread
 }
 
 /// Replace the call. Only while the runtime is attaching the framework; once. Returns the

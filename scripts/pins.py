@@ -146,7 +146,7 @@ def frame() -> list[str]:
 
 HEX = re.compile(r"\b0x[0-9A-Fa-f_]+(?:u8|u16|u32|u64|usize|i32|i64|isize)?\b")
 CONST = re.compile(r"\bconst\s+([A-Z_][A-Z0-9_]*)\s*:\s*([^=;]+?)\s*=\s*([^;]+);", re.S)
-BYTES = re.compile(r'b"[^"]*"')
+BYTES = re.compile(r'(?<!\w)b"[^"]*"')
 
 
 def game_constants() -> list[str]:

@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The speech samples the wire pins hold (`datagram.voice*`): a game's frame, and the frame the
-//! server hands on, heard near and on a channel.
+//! server hands on, heard near, on a channel and through an effect.
 
 use romevi_session::datagram::voice::{self, Heard, Relayed};
+use romevi_session::voice_effect::NO_EFFECT;
 
 use crate::common::Pins;
 
@@ -18,26 +19,31 @@ const SPEAKER: u64 = 3;
 const RANGE_METRES: f32 = 30.0;
 /// Where the server last placed the speaker.
 const SPEAKER_AT: [f32; 3] = [10.0, -20.0, 5.0];
+/// The effect the last frame is heard through.
+const EFFECT: u8 = 3;
 
 /// Pin a frame up and the frame handed on both ways it is heard.
 pub(crate) fn pin_voice(pins: &mut Pins) {
     let spoken = voice::speak(SEQUENCE, &SPEECH).unwrap();
     pins.bytes("datagram.voice", &spoken);
-    for (name, heard) in [
+    for (name, heard, effect) in [
         (
             "datagram.voice_near",
             Heard::Near {
                 range: RANGE_METRES,
                 at: SPEAKER_AT,
             },
+            NO_EFFECT,
         ),
-        ("datagram.voice_channel", Heard::Channel),
+        ("datagram.voice_channel", Heard::Channel, NO_EFFECT),
+        ("datagram.voice_effect", Heard::Channel, EFFECT),
     ] {
         let frame = Relayed {
             speaker: SPEAKER,
             heard,
             sequence: SEQUENCE,
             volume: voice::DEFAULT_VOLUME,
+            effect,
             speech: &SPEECH,
         };
         let bytes = voice::relay(&frame).unwrap();

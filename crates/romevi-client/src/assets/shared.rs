@@ -49,6 +49,14 @@ pub fn lock() -> MutexGuard<'static, Option<Shared>> {
     shared
 }
 
+/// Whether a server's streamed file or texture was given to the game in this game run: the game
+/// keeps it until it ends (a switch then restarts the game).
+pub(crate) fn gave_anything() -> bool {
+    lock()
+        .as_ref()
+        .is_some_and(|shared| shared.routes.given() > 0 || shared.textures.wanted())
+}
+
 /// Whether files of `kind` name a model the game spawns by name (its key is the name's).
 pub fn names_a_model(kind: Kind) -> bool {
     matches!(kind, Kind::Model | Kind::Archetypes)

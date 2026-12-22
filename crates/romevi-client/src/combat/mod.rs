@@ -11,4 +11,5 @@ mod aim_tests;
 pub(crate) mod blasts;
 pub(crate) mod fight;
 pub(crate) mod hits;
+pub(crate) mod leave;
 mod shown;

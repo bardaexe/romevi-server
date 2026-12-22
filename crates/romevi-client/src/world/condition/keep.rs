@@ -48,6 +48,13 @@ impl Kept {
         self.changed = true;
     }
 
+    /// Whether a condition is on the player, or a vehicle is frozen.
+    pub(super) fn holds(&self) -> bool {
+        self.wanted != 0
+            || self.applied.is_some_and(|(_, bits)| bits != 0)
+            || self.frozen_vehicle.is_some()
+    }
+
     /// At `now`, with `here` read this frame: every [`CHECK_EVERY`], when told, and at once on a
     /// new ped, the condition applied.
     pub(super) fn frame(&mut self, body: &mut impl Body, here: Here, now: Instant) {

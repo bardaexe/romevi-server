@@ -2,13 +2,15 @@
 -- SPDX-License-Identifier: MIT
 
 -- Voice (3.38): how far each player's voice carries, channels whose members hear each other
--- wherever they are, and who hears whom how loud. The server's voice relay keeps it all
+-- wherever they are, and who hears whom how loud and through which effect. The server's voice
+-- relay keeps it all
 -- (romevi-server's resources/api/voice.rs); while the server has no voice (no `set
 -- voice_radius`) every change answers false, 'unsupported' and nothing is kept. Only the server
 -- decides: a game never sets its own range or channel (the in-game half, ingame/api.lua, only
 -- changes how that game plays others).
 local api, P = ...
-local type, ipairs, sort, tostring, mathtype = type, ipairs, table.sort, tostring, math.type
+local type, ipairs, pairs, sort, tostring = type, ipairs, pairs, table.sort, tostring
+local mathtype, tointeger, floor = math.type, math.tointeger, math.floor
 
 local Voice = api.Group('Voice')
 
@@ -286,4 +288,175 @@ Voice:Function('GetChannelVolumes', function(listener)
     local id = listenerOf('Voice.GetChannelVolumes', listener)
     if not id or not on() then return {} end
     return P.voiceChannelVolumes(id) or {}
+end)
+
+-- Effects --------------------------------------------------------------------------------------
+-- How a voice sounds: named sets of numbers for one chain of stages the listeners' games run, and
+-- where each applies. The server picks one effect, or none, for each voice each player hears.
+
+-- What each whole number of an effect may be, and what leaves the voice alone (the same bounds as
+-- romevi_session::voice_effect). A filter may also be 0: off.
+local EFFECT_NUMBERS = {
+    highpass = { low = 20, high = 8000, off = true, neutral = 0 },
+    lowpass = { low = 100, high = 20000, off = true, neutral = 0 },
+    drive = { low = 0, high = 100, neutral = 0 },
+    noise = { low = 0, high = 100, neutral = 0 },
+    squelch = { low = 0, high = 100, neutral = 0 },
+    reverb = { low = 0, high = 100, neutral = 0 },
+    room = { low = 0, high = 100, neutral = 50 },
+    volume = { low = 0, high = 200, neutral = 100 },
+}
+-- The least, the most and the even curve of the volume over distance; it travels in hundredths.
+local MIN_FADE, MAX_FADE, EVEN_FADE = 0.25, 4, 1
+local HUNDREDTHS = 100
+-- Which voices a listener's effect is for.
+local SCOPES = { near = true, all = true }
+
+-- One whole number of an effect's options, or its neutral value when left out.
+local function effectNumber(where, key, value)
+    local bounds = EFFECT_NUMBERS[key]
+    if value == nil then return bounds.neutral end
+    local whole = type(value) == 'number' and tointeger(value)
+    if whole and bounds.off and whole == 0 then return 0 end
+    if not whole or whole < bounds.low or whole > bounds.high then
+        api.Fail('%s: argument 2 (options): %s must be a whole number from %d to %d%s, not %s', where,
+            key, bounds.low, bounds.high, bounds.off and ', or 0 for off' or '', tostring(value))
+    end
+    return whole
+end
+
+local function effectFade(where, value)
+    if value == nil then value = EVEN_FADE end
+    if type(value) ~= 'number' or value ~= value or value < MIN_FADE or value > MAX_FADE then
+        api.Fail('%s: argument 2 (options): fade must be a number from %s to %s, not %s', where,
+            MIN_FADE, MAX_FADE, tostring(value))
+    end
+    return floor(value * HUNDREDTHS + 0.5)
+end
+
+-- The whole definition a script's options give, every number in its bounds.
+local function effectNumbers(where, options)
+    api.Arg(where, 2, options, 'table', 'options')
+    for key in pairs(options) do
+        if key ~= 'fade' and not EFFECT_NUMBERS[key] then
+            api.Fail("%s: argument 2 (options): an effect has no '%s'", where, tostring(key))
+        end
+    end
+    local numbers = { fade = effectFade(where, options.fade) }
+    for key in pairs(EFFECT_NUMBERS) do numbers[key] = effectNumber(where, key, options[key]) end
+    if numbers.highpass > 0 and numbers.lowpass > 0 and numbers.highpass >= numbers.lowpass then
+        api.Fail('%s: argument 2 (options): highpass (%d) must be below lowpass (%d)', where,
+            numbers.highpass, numbers.lowpass)
+    end
+    return numbers
+end
+
+-- Every effect by name, as scripts read it.
+local function definedEffects()
+    if not on() then return {} end
+    local effects = P.voiceEffects() or {}
+    for _, effect in pairs(effects) do effect.fade = effect.fade / HUNDREDTHS end
+    return effects
+end
+
+Voice:Function('SetEffect', function(effect, options)
+    local where = 'Voice.SetEffect'
+    name(where, 1, effect, 'name')
+    local numbers = effectNumbers(where, options)
+    if not on() then return false, 'unsupported' end
+    local done, full = P.voiceSetEffect(effect, numbers)
+    if full then api.Fail('%s: the server has as many voice effects as it keeps (64)', where) end
+    return answer(done)
+end)
+
+Voice:Function('RemoveEffect', function(effect)
+    name('Voice.RemoveEffect', 1, effect, 'name')
+    if not on() then return false end
+    return P.voiceRemoveEffect(effect) == true
+end)
+
+Voice:Function('GetEffect', function(effect)
+    name('Voice.GetEffect', 1, effect, 'name')
+    return definedEffects()[effect]
+end)
+
+Voice:Function('GetEffects', function() return definedEffects() end)
+
+-- An effect's name, or nil for none.
+local function effectOrNone(where, index, effect)
+    if effect ~= nil then name(where, index, effect, 'effect') end
+    return effect
+end
+
+Voice:Function('SetChannelEffect', function(channel, effect)
+    local where = 'Voice.SetChannelEffect'
+    name(where, 1, channel, 'channel')
+    effectOrNone(where, 2, effect)
+    if not on() then return false, 'unsupported' end
+    local done, full = P.voiceSetChannelEffect(channel, effect)
+    if full then api.Fail('%s: as many channels have an effect as the server keeps (1024)', where) end
+    return answer(done)
+end)
+
+Voice:Function('GetChannelEffect', function(channel)
+    name('Voice.GetChannelEffect', 1, channel, 'channel')
+    if not on() then return nil end
+    return P.voiceChannelEffect(channel)
+end)
+
+Voice:Function('SetPlayerEffect', function(player, effect)
+    local where = 'Voice.SetPlayerEffect'
+    local id = here(where, player)
+    effectOrNone(where, 2, effect)
+    if not on() then return false, 'unsupported' end
+    if not id then return false, 'gone' end
+    return answer(P.voiceSetPlayerEffect(id, effect))
+end)
+
+Voice:Function('GetPlayerEffect', function(player)
+    local id = here('Voice.GetPlayerEffect', player)
+    if not id or not on() then return nil end
+    return P.voicePlayerEffect(id)
+end)
+
+Voice:Function('SetListenerEffect', function(listener, effect, scope)
+    local where = 'Voice.SetListenerEffect'
+    local id = listenerOf(where, listener)
+    effectOrNone(where, 2, effect)
+    scope = api.Arg(where, 3, scope, 'string?', 'scope') or 'near'
+    if not SCOPES[scope] then
+        api.Fail("%s: argument 3 (scope) must be 'near' or 'all', not '%s'", where, scope)
+    end
+    if not on() then return false, 'unsupported' end
+    if not id then return false, 'gone' end
+    return answer(P.voiceSetListenerEffect(id, effect, scope))
+end)
+
+Voice:Function('GetListenerEffect', function(listener)
+    local id = listenerOf('Voice.GetListenerEffect', listener)
+    if not id or not on() then return nil end
+    return P.voiceListenerEffect(id)
+end)
+
+Voice:Function('SetPairEffect', function(listener, speaker, effect)
+    local where = 'Voice.SetPairEffect'
+    local listenerId, speakerId = pair(where, listener, speaker)
+    if effect ~= false then effectOrNone(where, 3, effect) end
+    if not on() then return false, 'unsupported' end
+    if not listenerId then return false, 'gone' end
+    return answer(P.voiceSetPairEffect(listenerId, speakerId, effect))
+end)
+
+Voice:Function('GetPairEffect', function(listener, speaker)
+    local listenerId, speakerId = pair('Voice.GetPairEffect', listener, speaker)
+    if not listenerId or not on() then return nil end
+    return P.voicePairEffect(listenerId, speakerId)
+end)
+
+Voice:Function('GetHeardEffect', function(listener, speaker, channel)
+    local where = 'Voice.GetHeardEffect'
+    local listenerId, speakerId = pair(where, listener, speaker)
+    if channel ~= nil then name(where, 3, channel, 'channel') end
+    if not listenerId or not on() then return nil end
+    return P.voiceHeardEffect(listenerId, speakerId, channel)
 end)

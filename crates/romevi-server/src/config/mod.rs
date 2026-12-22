@@ -19,12 +19,14 @@ pub mod occluder;
 mod reader;
 pub mod registry;
 pub mod retired;
+mod text;
 mod tokenize;
 mod values;
 pub(crate) use reader::{MAX_DEPTH, MAX_FILE};
 pub use registry::{
     Command, MAX_SECONDS, Param, Registry, Runs, Setting, Table, Takes, Value, When,
 };
+pub(crate) use text::decode as decode_text;
 pub(crate) use tokenize::words;
 pub(crate) use values::{
     LICENSE_PREFIX, MAX_HOSTNAME, MAX_PLAYER_NAME, MAX_VARIABLE_NAME, MAX_VARIABLE_VALUE,
@@ -71,6 +73,9 @@ pub struct Settings {
     pub blocked_names: Vec<String>,
     /// `set license_key`: the portal's key for this server. Never logged.
     pub license_key: Option<String>,
+    /// `set sv_relay_secret`: the secret shared with the owner's relays. Never logged, never a
+    /// variable.
+    pub relay_secret: Option<romevi_relay::Secret>,
     /// `set development_mode on`: a development server on this PC, without a license, that
     /// lets in players without an account (the `bot` command's headless players).
     pub development: bool,

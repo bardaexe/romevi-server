@@ -26,6 +26,7 @@
 use crate::world::blasts::orders::{EXPLOSION, FIRE, PROJECTILE};
 use crate::world::carries::{CARRY_ENDED, CARRY_STARTED};
 use crate::world::fights::orders::PLAYER_DIED;
+use crate::world::objects::map::MAP_OBJECT_CHANGED;
 use romevi_script::{Runtime, ScriptPlayer, mlua};
 use romevi_session::order::{GiveWeapon, Order};
 use romevi_session::resource::Event;
@@ -85,6 +86,9 @@ mod data_lua_tests;
 mod departed;
 #[cfg(test)]
 mod departed_tests;
+mod fastening;
+#[cfg(test)]
+mod fastening_tests;
 #[cfg(test)]
 mod health_tests;
 pub(in crate::resources) mod look;
@@ -306,19 +310,13 @@ pub(in crate::resources) fn stopped(players: &Players, name: &str) {
     look::stopped(players, name);
 }
 
-/// Resource `name` did not start: the map parts and scenery objects its scripts changed before
-/// it failed are given back, as at a stop.
-pub(in crate::resources) fn start_failed(players: &Players, name: &str) {
-    book(players).give_back_world_of(name);
-}
-
 /// The orders to players' games waiting to be queued.
 pub(in crate::resources) fn orders(players: &Players) -> Vec<(u64, Order)> {
     std::mem::take(&mut book(players).orders)
 }
 
-/// Add the primitives of `Player`, `Arrival`, `Server`, `Assets`, `Textures`, `Streets` and
-/// `Voice` to every server resource of `runtime`.
+/// Add the primitives of `Player`, `Arrival`, `Server`, `Assets`, `Textures`, `World`,
+/// `Streets` and `Voice` to every server resource of `runtime`.
 pub(in crate::resources) fn install(
     runtime: &mut Runtime,
     players: Players,
@@ -332,6 +330,7 @@ pub(in crate::resources) fn install(
         super::textures::primitives(name, lua, world.as_ref())?;
         super::occluder::primitives(name, lua, world.as_ref())?;
         super::fight::primitives(name, lua, world.as_ref())?;
+        super::world::primitives(lua, world.as_ref())?;
         super::streets::primitives(name, lua, world.as_ref())?;
         super::arrival::primitives(name, lua, world.as_ref())
     });
@@ -365,6 +364,7 @@ fn primitives(
     motion::primitives(lua, &primitives, world.as_ref())?;
     carry::primitives(name, lua, &primitives, world.as_ref())?;
     condition::primitives(lua, &primitives, world.as_ref())?;
+    fastening::primitives(lua, &primitives, world.as_ref())?;
     aim::primitives(lua, &primitives, world.as_ref())?;
     money::money(lua, &primitives, world.as_ref())?;
     data::primitives(name, lua, &primitives, players, world.as_ref())?;
@@ -553,20 +553,25 @@ fn seats(
             };
             let (now, requires_spawn) = (std::time::Instant::now(), shared.requires_spawn());
             Ok(super::entity::answer(shared.decide(|world| {
-                world.put_in_vehicle(id, (vehicle, seat), now, requires_spawn)
+                let seated = world.put_in_vehicle(id, (vehicle, seat), now, requires_spawn)?;
+                // Fastened, they are let go first: their game leaves the target, then sits.
+                let ended = crate::world::fastenings::Ended::Moved;
+                let mut decisions = world.detach_player(id, ended, now).unwrap_or_default();
+                decisions.extend(seated);
+                Ok(decisions)
             })))
         })?,
     )?;
     let hub = world.clone();
     primitives.set(
         "takePlayerOut",
-        lua.create_function(move |_, id: i64| {
+        lua.create_function(move |_, (id, jump): (i64, bool)| {
             let Some((id, shared)) = player(id).zip(hub.upgrade()) else {
                 return Ok(false);
             };
             Ok(shared.vehicle_of(id).is_some_and(|(vehicle, _)| {
                 shared
-                    .decide(|world| world.take_out_of_vehicle(id, vehicle).ok_or(()))
+                    .decide(|world| world.take_out_of_vehicle(id, vehicle, jump).ok_or(()))
                     .is_ok()
             }))
         })?,
@@ -596,12 +601,10 @@ pub(in crate::resources) fn fire(
             hook(runtime, "Player.OnDied", &[json!(source), first]);
         }
         CARRY_STARTED | CARRY_ENDED => carry::fire(runtime, event),
-        crate::world::fights::aim::PLAYER_SHOT => {
-            hook(runtime, "Player.OnShot", &[json!(source), first]);
+        crate::world::fastenings::PLAYER_DETACHED => {
+            hook(runtime, "Player.OnDetached", &event.args);
         }
-        crate::world::fights::aim::PLAYER_AIMING_AT => {
-            hook(runtime, "Player.OnAimingAt", &event.args);
-        }
+        aim::PLAYER_SHOT | aim::PLAYER_AIMING_AT => aim::fire(runtime, event, source),
         EXPLOSION => {
             hook(runtime, "World.OnExplosion", &[first, json!(source)]);
         }
@@ -610,6 +613,9 @@ pub(in crate::resources) fn fire(
         }
         FIRE => {
             hook(runtime, "World.OnFire", &[first, json!(source)]);
+        }
+        MAP_OBJECT_CHANGED => {
+            hook(runtime, "World.OnMapObjectChanged", &[first, json!(source)]);
         }
         _ => {}
     }

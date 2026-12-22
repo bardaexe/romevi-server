@@ -21,7 +21,9 @@ here run on every pull request (`.github/workflows/checks.yml`) and locally with
 | Crate | One job | May use (workspace crates) |
 |---|---|---|
 | `romevi-abi` | The runtime's contract with the client DLL | none |
-| `romevi-quic` | QUIC transport | none |
+| `romevi-guard-api` | The interface to the separate anti-cheat: its records, pipe messages and C functions, and the stub in its place | none |
+| `romevi-quic` | QUIC transport, and (with its `server` feature) the sealed tunnel of an owner's relay | none |
+| `romevi-relay` | The relay an owner hosts (`romevi-relay` program): the players' port, the link to its game server, the flow table; the link's server side and the secret, which the server uses | `romevi-quic` |
 | `romevi-session` | The protocol as plain types and codecs. No sockets, no threads, no statics | none |
 | `romevi-natives` | The natives table (`data/natives.tsv`), name search, argument checks, call layout; which kind of item each of the game's unlock ids is (`data/unlock-kinds.bin`, `unlocks`) | `romevi-session` (the wire form of an entity or player argument, `native_args`) |
 | `romevi-link` | The protocol over QUIC: the game's connection, push stream, files stream, inspect, the in-memory pipe, the headless player (`headless/`: route, path, pilot, bot) | `romevi-session`, `romevi-quic` |
@@ -34,7 +36,7 @@ here run on every pull request (`.github/workflows/checks.yml`) and locally with
 | `romevi-script-loader` | Loads the Lua DLL | `romevi-session` |
 | `romevi-script-plugin` | The Lua DLL | `romevi-script`, `romevi-session`, `romevi-natives` |
 | `romevi-client` | The in-game framework | abi, game, prompts, natives, session, link, nui, script-loader, voice |
-| `romevi-server` | The dedicated server | natives, session, link, quic, script, voice |
+| `romevi-server` | The dedicated server | natives, session, link, quic, relay, script, voice, guard-api |
 | `romevi-api` | The reference | server, script, session, natives |
 
 The release workflows of this repo and of the runtime repo build by crate name and output path:
@@ -66,7 +68,8 @@ src/
     happening.rs      what happened to an entity, and how it is told
     roster.rs         players and the world side of a seat
     rules/            the World methods, one file a feature: seats, fights, aim, blasts/,
-                      vehicles/, peds, objects, streets, buckets, happenings, sight
+                      vehicles/, peds, objects, streets, buckets, happenings, sight,
+                      fastenings
     sync.rs           a game's sync taken: motion, reports, what the view is made of
     motion.rs  routing.rs  features.rs  service.rs
     entities/  views/  fights/ (aim.rs: what resources hear of shots and aim)  blasts/
@@ -82,9 +85,12 @@ src/
                       (`views/seeing.rs`), `views/grid.rs` finds the players near a viewer,
                       `views/scope.rs` cuts the looks to what each game shows, and
                       `rules/sight.rs` is its rules (boxes, marks, hit and blast cover)
+    fastenings/       players resources fastened to a player or an entity: the table, the
+                      cycle and depth checks, the orders (`rules/fastenings.rs` checks and ends)
   identity/           who may join and act: auth, tickets, tokens, launcher, moderation,
                       permissions, arrivals.rs (players connecting while resources hold
                       them: pure, the cap and the clock given)
+  guard/              what the server says while it runs without the anti-cheat
   portal/             the license lease, the server list, profile calls, the published
                       occlusion map (`occlusion.rs`; `app/occlusion.rs` loads a map at start)
   update/             newer server builds: the portal's newest, checked, staged in
@@ -94,7 +100,9 @@ src/
                       (what it publishes for the console)
   net/                connections and streams: accept, connection, control/ (join.rs,
                       held.rs: a join waiting for the resources, its HELD lines), push,
-                      files, datagrams, voice, discovery, load
+                      files, datagrams, voice, discovery, load, reach and owner_relay
+                      (their settings; `owner_relay` is the owner's relays, apart from
+                      voice's relay)
   console/            editor, completion, painting, commands/
   app/                the composition root: server.rs, hub.rs (what every thread shares),
                       dispatch.rs (carries decisions out), lobby.rs (a seat's connection side),
@@ -103,6 +111,8 @@ src/
                       calls of the rules), settings.rs (the convars the rules are given),
                       buckets.rs (bucket 0's sky), money/ (the balances' database),
                       arrivals.rs (the arrivals' desk: what each waiting join is told),
+                      reach.rs (the home network, UPnP, STUN and punches), owner_relay/ (each
+                      relay's link thread and what the hub keeps of it),
                       update.rs (the updater's worker), tests/ (the server's tests of the rules over loopback)
   reference.rs        typed tables for romevi-api
 ```
@@ -165,8 +175,10 @@ src/
   attach/       the four `extern "C"` entry points, setup, tick
   platform/     settings.rs (every environment read), storage, log, fatal, launcher, session
                 (what the frame and the session thread share), telemetry (the records),
+                target (the server the game is for, replaced by a switch), recycle,
                 recorder/ (the flight recorder: ring.rs pure, file.rs the CSV)
-  frame/        schedule.rs (the per-frame order, in one place), free_roam, probe, telemetry
+  frame/        schedule.rs (the per-frame order, in one place), free_roam, probe, telemetry,
+                join_hold/, switch/ (switching servers in place)
   game/         calls.rs (the `Game` facade), local, census, making (an entity made step by step),
                 motion (put or walked after a pose), ped_flags (the flags that hold a ped to a walk),
                 settling (when a newly bound ped's health may first be written)
@@ -187,9 +199,11 @@ src/
   pages/        host/, compose/, files, notice, profile_prompt, voice_badge (the voice's sign)
   voice/        proximity voice in this game: run (the settings thread and the engine's life),
                 carrier (the seat's voice lane), talk (the key), scene, settings, report,
+                effects (the server's table of voice effects, for the engine),
                 speech/ (GPL: noise suppression, levelling, the open microphone's gate)
   ingame/       mailbox, scripts
-  gameui/       mod.rs (GPL), menu, runner, interactions
+  gameui/       mod.rs (GPL), menu, runner, interactions, pause/ (resources' pages in the game's
+                pause menu, and its probe)
   prompts/      (GPL)
 ```
 
@@ -227,6 +241,58 @@ hits before the ordered fight and blasts) is behaviour: it lives in `frame/sched
 is pinned. Its first step takes `Session::frame_view` (`platform/session.rs`), the session's
 status, own id, in-world flag, shared entities and other players under one lock; every later step
 reads that view, not the session, so a frame sees one session and takes its lock once.
+
+## Per-server state and the switch
+
+A game run can see more than one server: a switch in place (`frame/switch/`, off unless the
+launcher's developer setting sets `ROMEVI_SWITCH_IN_PLACE=1`) leaves one server and joins the
+next without restarting. Two words keep it apart from a reconnect:
+
+- **Forget**: drop the framework's own state of a server (each module's `clear`, which
+  `world::clear` walks for a reconnect: the same server sends it all again).
+- **Undo**: put the game back as it was before any server (each module's `leave`): delete what
+  the framework made (copies, stand-ins, blips, the cars the player brought in), give back what
+  it changed (the wanted level, the stamina drain, the HUD, the map's fog and holds, interior
+  sets, the clock and weather), then forget.
+
+`frame/switch/inventory.rs` holds `PARTS`, the single list the switch walks: each part's name,
+its `leave(&Game)` and its `holds() -> bool` (anything of a server still held, for the census).
+The stages (`frame/switch/machine.rs`, a rule tested without the game) advance on facts with one
+named limit each: cover, leave (the old session's thread runs its teardown), resources, world
+(every part's `leave`), pages, recycle (a fresh framework script thread, `platform/recycle.rs`
+read by `attach/tick.rs`), census, join (`platform/target.rs` replaced, a new `Session` put in
+`platform/session.rs`'s holder), arrive (the join hold armed again, `Rule::for_switch`). Any part
+that still holds fails the census, and the launcher restarts the game instead.
+
+`frame/switch/statics.tsv` names every static of the in-game crates (the statics pin) with what
+a switch does with it: `server` and the part that puts it back, `run` (kept for the game run)
+or `thread`, each with its reason. Its tests fail when a static has no row or a `server` row names
+no part.
+
+To add a module that holds something of a server: give it a `leave` beside its `clear` (in a new
+`leave.rs` of the module where its file is near the size limit) and a `holds`, add a row to
+`PARTS`, and a row in `statics.tsv` for each new static.
+
+What is decided or still open:
+
+- **The default.** Switching in place becomes the default once the owner has tested it in the
+  game. To be found out first: whether the game's own loading screen can be raised again as the
+  cover, what the game frees when the framework's script thread ends, whether anything grows over
+  ten switches back and forth (pools, memory, the census), whether the game keeps drawing while
+  pages go, whether each undo is seen (map, stamina, weather and clock, police, looks), and
+  whether anything shows between the fade and the drawn cover.
+- **The portal.** Nobody comes on a server while the ROME VI portal cannot be reached: not by a
+  join, not by a switch, and not by taking a seat back after a lost connection
+  (`net/session/portal.rs`).
+- **The story's holds on places** that the framework released for a server stay released until
+  the game restarts: the story no longer runs to hold them again. The next server's own settings
+  still apply.
+- **Streamed files.** A game that was given a server's streamed file or texture switches by
+  restart (`assets::gave_anything`). To switch in place after one, a file has to be withdrawn: a
+  replaced slot that is not loaded gets its earlier handle and resource bits back, an added name
+  is taken out, a slot that cannot be withdrawn fails the census, and a file the next server
+  streams too, with the same hash, stays. Not started: how the game takes a slot back is not
+  known yet.
 
 ## Looks (protocol 20)
 
@@ -280,6 +346,14 @@ the wardrobe, for example) by adding to `romevi_session::Look` and these steps, 
   `world/vehicles/state.rs` and `state_plate.rs` (the decisions, over a `Workshop` the tests
   fake) and `state_game.rs` (the natives, and the plate in memory through
   `romevi_game::entities::number_plate`), run after the radios.
+- **Vehicle condition (protocol 34).** The broken doors, tyres and windows and a count of repairs
+  (`romevi_session::condition::VehicleCondition`) are the last field of `VehicleDetail`. The
+  server's rules are `world/rules/vehicles/condition.rs` (`set_condition`, `repair_vehicle`,
+  `read_condition`), the primitives `resources/api/vehicle/condition.rs`, the event
+  `romevi:vehicleConditionChanged`. The game's step is `world/vehicles/condition.rs` (over a
+  `BodyShop` the tests fake) and `condition_game.rs`, run after the state step. No change raises
+  the vehicle's generation: the simulating game changes the parts of its live car and never takes
+  a body up for it.
 
 - **Vehicle looks.** `romevi_session::VehicleLook` (a preset hash and up to 256 part hashes,
   `check` the one rule). The server keeps them in `World::vehicle_looks`
@@ -344,6 +418,18 @@ the wardrobe, for example) by adding to `romevi_session::Look` and these steps, 
   only with the developer switch `ROMEVI_POPULATION_AT_SOURCE` (`platform/settings.rs`); the pure
   `refuses(rule, ...)` decides. The client's `world/streets/source.rs` builds the `Rule` from the
   streets' state each tick and logs the hooks' counts beside the streets' deletions.
+- **Broken and looted map objects (protocol 32).** `romevi_session::map_object` (`MapObject`:
+  model, position, state bits `BROKEN`/`LOOTED`; the packet `map.object`, the order
+  `mapObjects`). The server holds them per bucket in `world/objects/map.rs` (`MapObjects`: held
+  objects, who was told what, each player's report allowance); `world/rules/map_objects.rs`
+  takes a report, a resource's set or reset, and the upkeep from `take_sync` (expiry by
+  `map_object_reset_seconds`, games told as they come within 150 m). `romevi_game::map_objects`
+  reads the object pool (entry 4) without calling the game (`pools::each_live`): each live
+  object's place, archetype and the broken and looted bits. The game (`world/map_objects/`:
+  `orders.rs`, `watch.rs` pure behind the `Scene` trait, `game.rs`) looks every half second
+  within 25 m at the end of the objects' frame step, reports gained bits, and gives what the
+  server holds with `_DAMAGE_OBJECT_FRAGMENT_BY_INDEX`, `BREAK_ENTITY_GLASS`,
+  `_SET_ENTITY_FULLY_LOOTED` (state 0: `FIX_OBJECT_FRAGMENT` and un-looting).
 
 ## Sits (protocol 27)
 
@@ -381,6 +467,7 @@ The ported GPL files are exempt (`crates/romevi-prompts/**`, `romevi-game/src/ca
 | `scripts/check-licenses.py` | `scripts/license-map.toml` | every file names the license of its path |
 | `scripts/check-layers.py` | `scripts/layers/<crate>.toml` | the crates a crate names, the modules a module references, forbidden words, class stems |
 | `scripts/check-sizes.py` | `scripts/sizes/<crate>.toml` | file and function sizes |
+| `scripts/check-packaging.py` | `$allowed` in `scripts/Package-Server.ps1` | the server package takes every example file |
 | `scripts/pins.py --check` | `docs/design/refactor/pins/` | what in-game code does, read from the source |
 
 Each layers file has a `[known]` list and each sizes file `[[exception]]` entries: what is wrong

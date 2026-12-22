@@ -204,6 +204,32 @@ fn set_lines_store_variables_and_check_the_servers_own_settings() {
     run(&mut key, &format!("set license_key {longest}")).unwrap();
     assert!(fails(&format!("set license_key {longest}a")).contains("license_key must be"));
 
+    // The relays' secret is kept like the license key: never a variable, never repeated.
+    let mut relayed = Settings::default();
+    let secret = "romevi_rs_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8";
+    run(&mut relayed, &format!("set sv_relay_secret \"{secret}\"")).unwrap();
+    run(&mut relayed, "set sv_relay \"203.0.113.5:46070\"").unwrap();
+    assert_eq!(
+        relayed
+            .relay_secret
+            .as_ref()
+            .map(|kept| kept.text().to_string()),
+        Some(secret.to_owned())
+    );
+    assert!(
+        relayed
+            .convars
+            .iter()
+            .all(|(name, _)| name != "sv_relay_secret")
+    );
+    assert!(relayed.convars.iter().any(|(name, _)| name == "sv_relay"));
+    assert!(!format!("{relayed:?}").contains(secret));
+    let weak = fails("set sv_relay_secret hunter2hunter2");
+    assert!(weak.contains("sv_relay_secret must be the secret") && !weak.contains("hunter2"));
+    run(&mut relayed, r#"set sv_relay_secret """#).unwrap();
+    assert!(relayed.relay_secret.is_none());
+    assert!(fails("set sv_relay_direct maybe").contains("sv_relay_direct must be on or off"));
+
     // The built-in character screen went: its switch loads with a note and sets nothing.
     let mut character = Settings::default();
     for line in ["set character_creator off", "set character_creator on"] {
@@ -347,6 +373,32 @@ fn the_starter_files_load_as_written() {
     );
     // Nothing was created by reading.
     assert!(!root.join("db").exists());
+}
+
+#[test]
+fn files_saved_by_windows_editors_load() {
+    let folder = Scratch::new();
+    let marked = [
+        &[0xEF, 0xBB, 0xBF][..],
+        b"sv_hostname \"Caf\xC3\xA9\"\r\nexec permissions.cfg\r\n",
+    ]
+    .concat();
+    let server_cfg = folder.0.join("server.cfg");
+    fs::write(&server_cfg, marked).unwrap();
+    // Windows PowerShell's `>`: UTF-16 with a byte order mark.
+    let mut utf16 = vec![0xFF, 0xFE];
+    utf16.extend("ensure core\r\n".encode_utf16().flat_map(u16::to_le_bytes));
+    fs::write(folder.0.join("permissions.cfg"), utf16).unwrap();
+    let settings = Settings::load(&server_cfg, &REGISTRY).unwrap();
+    assert_eq!(settings.hostname.as_deref(), Some("Café"));
+    assert_eq!(settings.starts, strings(&["core"]));
+
+    fs::write(folder.0.join("permissions.cfg"), b"# caf\xE9\n").unwrap();
+    let error = format!("{:#}", Settings::load(&server_cfg, &REGISTRY).unwrap_err());
+    assert!(
+        error.contains("permissions.cfg") && error.contains("line 1 is not UTF-8"),
+        "{error}"
+    );
 }
 
 #[test]
@@ -519,6 +571,7 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
     let good = [
         ("population_crowd", "0.5"),
         ("population_traffic", "1.5"),
+        ("vehicle_fuel_use", "0.5"),
         ("telemetry", "off"),
         ("hit_rewind_ms", "250"),
         ("visibility", "off"),
@@ -530,6 +583,7 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
         ("hit_cover", "refuse"),
         ("vehicle_abandon_seconds", "0"),
         ("ped_dead_remove_seconds", "90"),
+        ("map_object_reset_seconds", "600"),
         ("routing_bucket_idle_seconds", "600"),
         ("weather_change_seconds", "30"),
         ("resources_set_weather_time", "on"),
@@ -579,6 +633,8 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
         ("stamina", "off"),
         ("rentals", "off"),
         ("trunk_loot", "off"),
+        ("body_loot", "off"),
+        ("weapon_drops", "off"),
         ("personal_vehicles", "off"),
         ("vehicle_call_prompt", "off"),
         ("trunk_prompt", "off"),
@@ -613,6 +669,7 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
         ("unlock_hair", "off"),
         ("unlock_makeup", "off"),
         ("unlock_tattoos", "off"),
+        ("reduced_vehicle_damage", "on"),
         ("radio_station_url", "https://radio.example.com/live.ogg"),
         ("radio_station_name", "Night Drive"),
         ("money_start_cash", "500"),
@@ -621,6 +678,8 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
         ("money_enabled", "off"),
         ("interaction_limit", "4096"),
         ("interaction_resource_limit", "100"),
+        ("pause_page_limit", "128"),
+        ("pause_page_resource_limit", "32"),
         ("phone_contacts", "off"),
         ("phone_app_messages", "off"),
         ("phone_app_vehicles", "on"),
@@ -661,6 +720,7 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
     for (key, value) in [
         ("population_crowd", "2"),
         ("population_traffic", "lots"),
+        ("vehicle_fuel_use", "11"),
         ("telemetry", "maybe"),
         ("hit_rewind_ms", "1001"),
         ("visibility", "maybe"),
@@ -669,6 +729,7 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
         ("visibility_rays", "49"),
         ("vehicle_abandon_seconds", "-1"),
         ("ped_dead_remove_seconds", "1.5"),
+        ("map_object_reset_seconds", "604801"),
         ("routing_bucket_idle_seconds", "604801"),
         ("resources_set_weather_time", "maybe"),
         ("resource_entity_limit", "5000"),
@@ -686,6 +747,8 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
         ("money_from_game", "sometimes"),
         ("interaction_limit", "65537"),
         ("interaction_resource_limit", "-1"),
+        ("pause_page_limit", "4097"),
+        ("pause_page_resource_limit", "-1"),
     ] {
         std::fs::write(root.join("server.cfg"), format!("set {key} \"{value}\"\n")).unwrap();
         let error = format!(

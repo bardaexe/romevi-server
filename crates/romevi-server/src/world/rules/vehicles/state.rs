@@ -26,7 +26,9 @@
 //! (`romevi-client` `world/vehicles/state.rs`).
 use std::time::{Duration, Instant};
 
-use romevi_session::entity::{Detail, EntityId, Kind, VehicleDetail, dirt_steps, status};
+use romevi_session::entity::{
+    Detail, EntityId, Kind, Take, VehicleDetail, dirt_steps, status, take,
+};
 use romevi_session::packet::MAX_DIRT;
 use romevi_session::plate::Plate;
 use serde_json::json;
@@ -47,8 +49,8 @@ fn dirt_level(level: f32) -> bool {
 }
 
 impl<L> World<L> {
-    /// What the server decided of vehicle `id` (its radio, engine lock, dirt and plate); none
-    /// for an entity that is not a vehicle, or not there.
+    /// What the server decided of vehicle `id` (its radio, engine lock, dirt, plate and
+    /// condition); none for an entity that is not a vehicle, or not there.
     pub(crate) fn vehicle_state(&self, id: EntityId) -> Option<VehicleDetail> {
         self.entities
             .get(id)
@@ -57,7 +59,7 @@ impl<L> World<L> {
     }
 
     /// Change what the server decided of vehicle `id`.
-    fn edit_vehicle_state(
+    pub(super) fn edit_vehicle_state(
         &mut self,
         id: EntityId,
         edit: impl FnOnce(&mut VehicleDetail),
@@ -84,9 +86,16 @@ impl<L> World<L> {
         Ok(())
     }
 
+    /// `vehicle:SetFireproof`: vehicle `id` catches no fire and does not blow up of itself in
+    /// any game, or does again. The views carry it; a fire or an explosion a game claims of it
+    /// is refused meanwhile (`World::vehicle_claim`).
+    pub(crate) fn set_fireproof(&mut self, id: EntityId, on: bool) -> Result<(), Refusal> {
+        self.edit_vehicle_state(id, |vehicle| vehicle.fireproof = on)
+    }
+
     /// Whether `member`'s game holds its seat and simulates vehicle `entity` (none otherwise):
     /// the only game whose readings of the car are taken.
-    fn simulated_by(&self, member: &Requester, entity: u32) -> Option<EntityId> {
+    pub(super) fn simulated_by(&self, member: &Requester, entity: u32) -> Option<EntityId> {
         let held = self
             .seats
             .get(&member.id)
@@ -187,7 +196,7 @@ impl<L> World<L> {
         if on && vehicle.engine_locked {
             return Err(Refusal::EngineLocked);
         }
-        self.entities.change(id, |body| {
+        self.entities.change(id, Take::parts(take::ENGINE), |body| {
             if on {
                 body.flags |= status::ENGINE;
             } else {

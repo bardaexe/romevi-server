@@ -26,6 +26,10 @@ name = "engine-locked"
 summary = "The vehicle's engine is locked (`vehicle:SetEngineLocked`): it cannot be started."
 
 [[reason]]
+name = "destroyed"
+summary = "The vehicle is a wreck, and stays one."
+
+[[reason]]
 name = "too-far"
 summary = "It is too far away."
 
@@ -51,7 +55,7 @@ summary = "The player's game cannot show this part of the game's own interface, 
 
 [[reason]]
 name = "invalid"
-summary = "The amount is not one (negative, or not a whole number), or a voice range of that name does not exist."
+summary = "The amount is not one (negative, or not a whole number), a voice range of that name does not exist, an entry's label is not one it may have, or a player would be fastened to themselves or in a ring (`player:AttachTo`)."
 
 [[reason]]
 name = "limit"

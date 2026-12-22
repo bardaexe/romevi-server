@@ -15,7 +15,9 @@
 //! [21..33] at        3 × f32 little-endian, metres: where the speaker is (0 on a channel)
 //! [33]     volume    0 to 200: how loud this listener hears this speaker, in percent, as a
 //!                    resource set it (100 by default)
-//! [34..]   the Opus bytes
+//! [34]     effect    0 = none, 1 to 64: the voice effect this listener hears this frame through
+//!                    ([`crate::voice_effect`]), as the server chose it for this frame
+//! [35..]   the Opus bytes
 //! ```
 //!
 //! A near voice carries where its speaker is, so the game places it there whether or not it
@@ -23,9 +25,10 @@
 //! sent for them. It tells only where a voice is, which the ear knows too.
 use super::{CHUNK, HEADER, Packet, VOICE, decode, encode};
 use crate::Error;
+use crate::voice_effect::MAX_EFFECTS;
 
 /// What the server puts before the Opus bytes of a frame it hands on.
-pub const RELAYED_HEADER: usize = 26;
+pub const RELAYED_HEADER: usize = 27;
 /// The game's voice calls an in-game function makes about another player, through the script
 /// runtime's bridge to the game (its voice operation), by number. Each takes the player's id
 /// first.
@@ -56,6 +59,7 @@ const HOW_AT: usize = 8;
 const RANGE_AT: usize = 9;
 const PLACE_AT: usize = 13;
 const VOLUME_AT: usize = 25;
+const EFFECT_AT: usize = 26;
 
 /// How a listener hears a frame.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -75,6 +79,9 @@ pub struct Relayed<'a> {
     pub sequence: u32,
     /// How loud this listener hears this speaker, in percent (0 to [`MAX_VOLUME`]).
     pub volume: u8,
+    /// The id of the effect this listener hears this frame through (1 to [`MAX_EFFECTS`]), or
+    /// [`NO_EFFECT`](crate::voice_effect::NO_EFFECT).
+    pub effect: u8,
     pub speech: &'a [u8],
 }
 
@@ -107,7 +114,11 @@ pub fn spoken<'a>(packet: &Packet<'a>) -> Result<(u32, &'a [u8]), Error> {
 
 /// The datagram that hands `frame` to a listener.
 pub fn relay(frame: &Relayed<'_>) -> Result<Vec<u8>, Error> {
-    if frame.speech.is_empty() || frame.speech.len() > MAX_SPEECH || frame.volume > MAX_VOLUME {
+    if frame.speech.is_empty()
+        || frame.speech.len() > MAX_SPEECH
+        || frame.volume > MAX_VOLUME
+        || frame.effect > MAX_EFFECTS
+    {
         return Err(Error::BadFrame);
     }
     let (how, range, at) = match frame.heard {
@@ -123,6 +134,7 @@ pub fn relay(frame: &Relayed<'_>) -> Result<Vec<u8>, Error> {
         payload.extend_from_slice(&axis.to_le_bytes());
     }
     payload.push(frame.volume);
+    payload.push(frame.effect);
     payload.extend_from_slice(frame.speech);
     encode(&Packet {
         lane: VOICE,
@@ -153,8 +165,8 @@ pub fn relayed(bytes: &[u8]) -> Result<Relayed<'_>, Error> {
         CHANNEL => Heard::Channel,
         _ => return Err(Error::BadFrame),
     };
-    let volume = payload[VOLUME_AT];
-    if speaker == 0 || volume > MAX_VOLUME {
+    let (volume, effect) = (payload[VOLUME_AT], payload[EFFECT_AT]);
+    if speaker == 0 || volume > MAX_VOLUME || effect > MAX_EFFECTS {
         return Err(Error::BadFrame);
     }
     Ok(Relayed {
@@ -162,6 +174,7 @@ pub fn relayed(bytes: &[u8]) -> Result<Relayed<'_>, Error> {
         heard,
         sequence: packet.sequence,
         volume,
+        effect,
         speech: &payload[RELAYED_HEADER..],
     })
 }
@@ -179,6 +192,7 @@ pub fn is_voice(bytes: &[u8]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::voice_effect::NO_EFFECT;
 
     #[test]
     fn a_frame_goes_up_and_comes_down_with_who_spoke_and_how() {
@@ -196,6 +210,7 @@ mod tests {
             },
             sequence: 7,
             volume: 150,
+            effect: NO_EFFECT,
             speech: b"opus",
         };
         let down = relay(&near).unwrap();
@@ -204,6 +219,7 @@ mod tests {
         assert_eq!(relayed(&down).unwrap(), near);
         let radio = Relayed {
             heard: Heard::Channel,
+            effect: MAX_EFFECTS,
             ..near.clone()
         };
         assert_eq!(relayed(&relay(&radio).unwrap()).unwrap(), radio);
@@ -227,6 +243,7 @@ mod tests {
             heard,
             sequence: 1,
             volume: DEFAULT_VOLUME,
+            effect: NO_EFFECT,
             speech: &most,
         };
         let down = relay(&frame(Heard::Channel)).unwrap();
@@ -251,12 +268,23 @@ mod tests {
         nobody[HEADER..HEADER + HOW_AT].fill(0);
         assert!(relayed(&nobody).is_err());
         // Louder than a resource may make a voice.
-        let mut loud = down;
+        let mut loud = down.clone();
         loud[HEADER + VOLUME_AT] = MAX_VOLUME + 1;
         assert!(relayed(&loud).is_err());
         assert!(
             relay(&Relayed {
                 volume: MAX_VOLUME + 1,
+                ..frame(Heard::Channel)
+            })
+            .is_err()
+        );
+        // An effect past the most a server has.
+        let mut unknown = down;
+        unknown[HEADER + EFFECT_AT] = MAX_EFFECTS + 1;
+        assert!(relayed(&unknown).is_err());
+        assert!(
+            relay(&Relayed {
+                effect: MAX_EFFECTS + 1,
                 ..frame(Heard::Channel)
             })
             .is_err()

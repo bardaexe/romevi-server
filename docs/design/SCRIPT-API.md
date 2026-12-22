@@ -54,8 +54,8 @@ A resource's script sees three kinds of names, and nothing else that ROME VI add
 
 | Kind | What it is | Called as | Names |
 | --- | --- | --- | --- |
-| Class | Something with objects: a player, a vehicle, a promise. | `Class.Function(...)` to find or make one, `object:Method(...)` on one. | `Player`, `Entity`, `Vehicle`, `Ped`, `Object`, `Pickup`, `Bucket`, `Door`, `RelationshipGroup`, `Interaction`, `Menu`, `Area`, `InGameFunction`, `Promise`, `Timer`, `Vector2`, `Vector3`, `Vector4` |
-| Group | Functions with no object. | `Group.Function(...)` | `Server`, `Resource`, `Event`, `Command`, `Permission`, `Storage`, `Files`, `Database`, `Json`, `Hash`, `Thread`, `Http`, `Nui`, `Discord`, `Fight`, `World`, `Streets`, `Key`, `Dialog`, `Voice`, `Wardrobe`, `Textures` |
+| Class | Something with objects: a player, a vehicle, a promise. | `Class.Function(...)` to find or make one, `object:Method(...)` on one. | `Player`, `Entity`, `Vehicle`, `Ped`, `Object`, `Pickup`, `Bucket`, `Door`, `RelationshipGroup`, `Interaction`, `Menu`, `PausePage`, `PauseEntry`, `Area`, `InGameFunction`, `Promise`, `Timer`, `Vector2`, `Vector3`, `Vector4` |
+| Group | Functions with no object. | `Group.Function(...)` | `Server`, `Resource`, `Event`, `Command`, `Permission`, `Storage`, `Files`, `Database`, `Json`, `Hash`, `Thread`, `Http`, `Nui`, `Discord`, `Fight`, `World`, `Streets`, `Key`, `Dialog`, `PauseMenu`, `Voice`, `Wardrobe`, `Textures` |
 | Natives | The game's own functions, by domain. | `Native.Ped.NAME(...)`, `player.Native.Ped.NAME(...)` | `Native` |
 
 Three more classes have objects but no global name, because a script never makes one itself:
@@ -65,7 +65,7 @@ a hook returns).
 Lua's own names stay as Lua has them: `print`, `require`, `pairs`, `string`, `table`, `math` and
 the rest of what the sandbox allows today. Those are the only lower-case globals.
 
-That is 38 global names for the whole API. A name that is not on this list and not Lua's own does
+That is 44 global names for the whole API. A name that is not on this list and not Lua's own does
 not exist: using it is an ordinary Lua error (`attempt to call a nil value (global 'GetPlayers')`).
 
 ### 1.2 Casing
@@ -467,18 +467,23 @@ Grouped by the reference file that describes them today. **Where** is where it e
 | `GetPedInVehicleSeat` | S | `vehicle:GetOccupant(seat)` | A `Player`, a `Ped` or nil. |
 | `GetPedVehicleSeat` | S | `player:GetSeat()`, `ped:GetSeat()` |  |
 | `GetVehicleBodyHealth` | S | `vehicle:GetBodyHealth()` |  |
-| `GetVehicleDoorLockStatus` | S | `vehicle:IsLocked()` |  |
+| `GetVehicleDoorLockStatus` | S | `vehicle:GetCondition()` | `VehicleCondition` | Its broken parts: `{ doorsOff, tyresBurst, windowsGone }`, lists of the game's numbers in rising order; empty for a vehicle that is gone. **New.** |
+| `vehicle:SetCondition(condition)` | `boolean, reason?` | Exactly these parts are broken in every game; a held part left out comes back with a repair of the whole car. Raises on a number out of range (doors and tyres 0 to 5, windows 0 to 11). `'destroyed'` for a wreck. |
+| `vehicle:Repair()` | `boolean, reason?` | No part broken, no dents, engine and body health full, in every game. `'destroyed'` for a wreck. |
+| `vehicle:IsLocked()` |  |
 | `GetVehicleEngineHealth` | S | `vehicle:GetEngineHealth()` |  |
 | `GetVehiclePedIsIn` | S | `player:GetVehicle()`, `ped:GetVehicle()` | nil for none, not 0. |
 | `IsVehicleDestroyed` | S | `vehicle:IsDestroyed()` |  |
 | `NetworkGetEntityOwner` | S | `entity:GetSimulator()` | A `Player` or nil, not -1. |
 | `SetEntityHeading` | S | `entity:SetHeading(heading)` |  |
+| `SetEntityRotation` | S | `entity:SetRotation(rotation)` | Degrees: pitch, roll, heading; `entity:GetRotation()` reads it. |
 | `SetEntityOrphanMode` | S | `entity:SetLifetime(mode)` | `'resource'`, `'creator'` or `'forever'`, not 0, 1 and 2. |
 | `SetEntityVelocity` | S | `entity:SetVelocity(velocity)` |  |
 | `SetPedIntoVehicle` | S | `player:PutInVehicle(vehicle, seat?)`, `ped:PutInVehicle(vehicle, seat?)` |  |
 | `SetStreetModelAllowed` | S | `Streets.SetModelAllowed(model, allowed)` |  |
 | `SetVehicleBodyHealth` | S | `vehicle:SetBodyHealth(health)` |  |
 | `SetVehicleDoorsLocked` | S | `vehicle:SetLocked(locked)` | A boolean, not 1 and 2. |
+| `SetVehicleDoorOpen`, `SetVehicleDoorShut` | S | `vehicle:SetDoorOpen(door, open)` | One door, open or shut; `vehicle:IsDoorOpen(door)`, `vehicle:GetOpenDoors()` read them. |
 | `SetVehicleEngineHealth` | S | `vehicle:SetEngineHealth(health)` |  |
 | `SetVehicleEngineOn` | S | `vehicle:SetEngineOn(on)` |  |
 | `TaskLeaveVehicle` | S | `player:LeaveVehicle()`, `ped:LeaveVehicle()` |  |
@@ -615,6 +620,7 @@ is an argument, or a field (`reporter`) where there may be none.
 | `romevi:streetEntity` | resources | `Streets.OnProposed(fn(player, proposal))` | Asks. `proposal = { model, kind, position }`. |
 | `romevi:vehicleDestroyed` | resources | `Vehicle.OnDestroyed(fn(vehicle))` |  |
 | `romevi:vehiclePlateChanged` | resources | `Vehicle.OnPlateChanged(fn(vehicle, plate, previous))` |  |
+| `romevi:vehicleConditionChanged` | resources | `Vehicle.OnConditionChanged(fn(vehicle, condition, previous))` |  |
 | `romevi:vehicleProposed` | resources | `Vehicle.OnProposed(fn(player, proposal))` | Asks. `proposal = { model, position, heading }`. |
 | `routingBucketClosed` | resources | `Bucket.OnClosed(fn(bucket))` |  |
 | `romevi:teleport` | game | internal: not part of the API | As above. |
@@ -806,7 +812,12 @@ A player connected to the server. Server scripts only.
 | `player:IsInvincible()` | `boolean` | False once they left. **New.** |
 | `player:SetFrozen(on)` | `boolean, reason?` | Their game holds them in place, and the vehicle they drive. Kept like `SetInvincible`; the server does not police the motion. `gone`. **New (protocol 28).** |
 | `player:IsFrozen()` | `boolean` | False once they left. **New.** |
-| `player:IsAiming()` | `boolean` | Their last sample said they aim. **New (protocol 32).** |
+| `player:AttachTo(target, options?)` | `boolean, reason?` | Fastens them to a `Player`, `Ped`, `Vehicle` or `Object` (or its id); every game shows it; replaces what they had. `options`: `bone` (a name or a 32-bit tag; nil the origin), `offset`, `rotation` (`Vector3`), `collision` (false). `gone`, `not-spawned`, `dead`, `bucket`, `too-far` (50 m), `invalid` (themselves, a ring). **New (protocol 36).** |
+| `player:Detach()` | `boolean` | Lets them go where they are; false when fastened to nothing. **New.** |
+| `player:GetAttachedTo()` | `Player\|Entity?, AttachOptions?` | What they are fastened to and how. **New.** |
+| `player:GetAttached()` | `Player[]` | The players fastened to this player. **New.** |
+| `Player.OnDetached(fn)` | `Handler` | `fn(player, target, reason)`: `detached`, `target-gone` (target nil), `target-died`, `bucket`, `spawned`, `moved`. Their own death keeps it; their leaving is `Player.OnLeft` alone. While fastened their game takes no seat (`attached`); `PutInVehicle` lets go first. Chains up to 8 deep. **New.** |
+| `player:IsAiming()` | `boolean` | Their last sample said they aim. **New (protocol 37).** |
 | `player:GetAimPosition()` | `Vector3?` | The world point they aim or shoot at; nil while they do neither. **New.** |
 | `player:GetAimTarget()` | `Player\|Ped\|Vehicle\|Object?` | The shared thing they aim at (their game's word, taken within 300 m and in their bucket); nil for nothing or the game's own. **New.** |
 | `Player.OnShot(fn)` | `Handler` | `fn(player, shot)`: every shot the server takes from their game, before the referee judges it. `shot = { weapon, origin, direction, hit, target, position, bone, part }`. Does not ask; not for peds' shots, a spectator or a player out of the world. **New.** |
@@ -937,7 +948,9 @@ here works on all four. Players are not entities. Server scripts only.
 | `entity:GetPosition()` | `Vector3?` | Where it is. |
 | `entity:SetPosition(position)` | `boolean, reason?` | Puts it there in every game. |
 | `entity:GetHeading()` | `number?` | Its heading. |
-| `entity:SetHeading(heading)` | `boolean, reason?` | Turns it. |
+| `entity:SetHeading(heading)` | `boolean, reason?` | Turns it; pitch and roll stay. |
+| `entity:GetRotation()` | `Vector3?` | Pitch (`x`), roll (`y`) and heading (`z`), degrees from -180 to 180 (the game's order 2). **New (protocol 31).** |
+| `entity:SetRotation(rotation)` | `boolean, reason?` | Turns it whole in every game; each part brought into -180 to 180. A ped shows its heading only. **New (protocol 31).** |
 | `entity:GetVelocity()` | `Vector3?` | Its velocity. |
 | `entity:SetVelocity(velocity)` | `boolean, reason?` | Sets it. |
 | `entity:GetSpeed()` | `number?` | Its speed. |
@@ -1008,6 +1021,9 @@ it.
 | `vehicle:Destroy()` | `boolean` | Wrecks it; it stays in the world as a wreck. |
 | `vehicle:IsDestroyed()` | `boolean` | Whether it is a wreck. |
 | `vehicle:GetOccupant(seat)` | `Player\|Ped\|nil` | Who sits in a seat. |
+| `vehicle:IsDoorOpen(door)` | `boolean` | Whether the server has door `door` (0 to 5) open. **New (protocol 31).** |
+| `vehicle:GetOpenDoors()` | `integer[]` | The open doors, rising. **New (protocol 31).** |
+| `vehicle:SetDoorOpen(door, open)` | `boolean, reason?` | Opens or shuts one door in every game; `destroyed` for a wreck. The driving game takes up that door alone. **New (protocol 31).** |
 | `vehicle:SetParts({ preset, parts })` | `boolean, reason?` | A version of its model and the game's own parts, fitted in every game when it stands still and empty; a part a new list leaves out comes off. A name's `vehiclemod_` / `vehiclepreset_` prefix is dropped. **New.** |
 | `vehicle:GetParts()` | `{ preset, parts }?` | The parts a resource gave it. |
 | `vehicle:ClearParts()` | `boolean` | Forgets the parts; every game takes off the parts it fitted (the version stays). |
@@ -1021,6 +1037,7 @@ it.
 | `Vehicle.OnLeft(fn)` | `fn(vehicle, player, seat)` | A player left a seat. |
 | `Vehicle.OnPedLeft(fn)` | `fn(vehicle, ped, seat)` | A ped left a seat. |
 | `Vehicle.OnDestroyed(fn)` | `fn(vehicle)` | It was wrecked. |
+| `Vehicle.OnConditionChanged(fn)` | `fn(vehicle, condition, previous)` | A part broke in the simulating game, or a resource changed them. **New.** |
 | `Vehicle.OnPlateChanged(fn)` | `fn(vehicle, plate, previous)` | Its plate became known or changed; `previous` is nil the first time. Not for a car of the streets, which arrives with its plate. **New.** |
 
 ### 3.4 `Ped`
@@ -1220,7 +1237,7 @@ shields.
 
 ### 3.11 `World`
 
-Explosions, projectiles and fire.
+Explosions, projectiles and fire; the map's broken and looted objects.
 
 | Function | Returns | Meaning |
 | --- | --- | --- |
@@ -1232,12 +1249,16 @@ Explosions, projectiles and fire.
 | `World.SetFireAllowed(allowed)` | `boolean` | Whether players' games may start fires. |
 | `World.AddNoBlastZone(name, position, radius)` | `boolean` | A sphere where no explosion or fire is taken. |
 | `World.RemoveNoBlastZone(name)` | `boolean` | Removes it. |
+| `World.GetMapObjects(position, radius, options?)` | `MapObject[]` | The map's objects the server holds as broken or looted within `radius` (up to 500 m), nearest first. `MapObject = { model, position, broken, looted }`; `options = { bucket }`. |
+| `World.SetMapObject(model, position, state, options?)` | `boolean` | Gives one object of the map `state = { broken, looted }` in every game near it; both false puts it back. |
+| `World.ResetMapObjects(position?, radius?, options?)` | `integer` | Puts back the held objects within a radius, or all of the bucket; how many. |
 
 | Hook | Handler | When |
 | --- | --- | --- |
 | `World.OnExplosion(fn)` | `fn(explosion)` | The server took an explosion. `explosion = { type, position, scale, owner, weapon, projectile, vehicle, reporter }`: `owner` the player blamed, `reporter` the player whose game reported it (nil when a resource made it), `projectile` true for a launch's detonation. |
 | `World.OnProjectile(fn)` | `fn(player, projectile)` | A player launched a rocket or threw a grenade. `projectile = { id, weapon, position, velocity }`. |
 | `World.OnFire(fn)` | `fn(fire)` | The server took a fire. `fire = { position, owner, player, vehicle, weapon, reporter }`: `player` the player set alight, nil for a fire on the ground. |
+| `World.OnMapObjectChanged(fn)` | `fn(object, player)` | An object of the map turned broken or looted, or was put back (both false). `object = { model, position, broken, looted, bucket }`; `player` the one whose game reported it, nil for a resource's call, a reset or the timer. |
 
 ### 3.12 `Streets`
 
@@ -1817,6 +1838,24 @@ datagram lane (protocol 20); the server's relay hands each frame on at once.
   talking))`: the start at the first frame the relay takes, the stop from the resources' turn
   once the hang passed. A speaker the relay refuses is not talking; one muted for everyone is.
   The indicator is the resource's (a page); the framework's own badge stays.
+- Effects (protocol 33), optional and off until a resource defines and assigns one:
+  `Voice.SetEffect(name, options)` (the whole definition; up to 64), `Voice.RemoveEffect(name)`,
+  `Voice.GetEffect(name)`, `Voice.GetEffects()`. An effect is a set of numbers for one fixed chain
+  of stages: `highpass`, `drive`, `noise`, `squelch`, `lowpass`, `reverb` and `room`, `volume`, and
+  `fade`, the exponent of a near voice's fade. No effect is built in; the guide has recipes.
+- Where an effect applies: `Voice.SetChannelEffect(channel, effect?)` (up to 1,024 channels, kept
+  while the channel is empty), `Voice.SetPlayerEffect(player, effect?)` (as heard near),
+  `Voice.SetListenerEffect(listener, effect?, scope?)` with `scope` `'near'` (default) or `'all'`,
+  `Voice.SetPairEffect(listener, speaker, effect)` (a name, `false` for plain, nil to clear), and
+  the `Get...` of each. One plays per voice: near, the pair's, else the listener's, else the
+  speaker's; on a channel, the listener's with `'all'`, else that of the channel whose volume
+  counts. `Voice.GetHeardEffect(listener, speaker, channel?)` answers that rule. An unknown effect
+  is `invalid`; an assignment keeps the name, so it plays again once the effect is made again.
+- The server decides and the listener's game processes (`romevi-voice`, `effects/`): the order
+  `voiceEffects` carries the table to every game when its push stream opens and on a change, and
+  each relayed frame names the effect it is heard through (byte 34; 0 for none). An effect is how a
+  voice sounds, never whether it is heard: privacy is muting and routing. Effects and channels'
+  effects are the server's; a player's go when they leave.
 - In-game half (`sides = ["server", "ingame"]`): `Voice.SetLocalMuted(speaker, muted)`,
   `Voice.IsLocalMuted(speaker)`, `Voice.SetLocalVolume(speaker, percent)`,
   `Voice.GetLocalVolume(speaker)`, kept in that game until it leaves the server; they reach the
@@ -1912,6 +1951,66 @@ server's `world/sight`). Boxes are the owner's (`occluder` in server.cfg) and th
 - `player:CanSee(target)`: whether the server shows that player or entity to this player's game
   now, for a resource that sends places itself.
 - With `hit_cover` (`log` by default, `refuse`, `off`) a hit is checked against the boxes (3.10).
+
+### 3.43 `PausePage`
+
+A page of sections and rows in the game's own pause (Esc) menu. **New (protocol 35).**
+
+```lua
+local page = PausePage.Create({ title = 'Garage', sections = {
+    { title = 'My car', rows = {
+        { id = 'bring', kind = 'action', label = 'Bring my car' },
+        { id = 'lock', kind = 'toggle', label = 'Lock when I leave', value = true },
+    } },
+} })
+PauseEntry.Create({ label = 'Garage', pages = { page } })
+PausePage.OnSelected(function(shown, player, selection)
+    if selection.row.id == 'bring' then player:Notify('On its way.') end
+end)
+```
+
+- `PausePage.Create(options)`: `title`, `description`, `sections` (1 to 8, 64 rows together),
+  `backLabel`. The page, or `false, 'limit'`. A row (`PauseRow`): `id`, `kind` (`'action'`,
+  `'text'`, `'toggle'`, `'slider'` from 0 to 10, `'choice'` of 2 to 16 texts, `'page'`), `label`,
+  `description`, `disabled`, `hidden`, `value`, `choices`, `page`, `data` (never sent). There is no
+  row to type into, on purpose: no page can ask for a password.
+- For everyone: `SetTitle`, `SetDescription`, `SetSections`, `SetRow(id, changes)`, `AddRow`,
+  `RemoveRow`, `MoveRow`. For one player: `SetRowFor(player, id, changes|nil)`. Values are kept per
+  player: `GetValue(id, player)`, `SetValue(id, value, player?)`.
+- `page:Open(player)`: `true`, or `false` and `'gone'`, `'not-spawned'`, `'not-shown'`, `'limit'`
+  or `'unsupported'`. `Close(player?)`, `IsOpenFor`, `GetPlayers`, `Delete`; `PausePage.Get`,
+  `All`, `GetOpen(player)`.
+- Hooks: `OnSelected(fn(page, player, { row, index }))` for `action` rows; `OnChanged(fn(page,
+  player, { row, value, previous }))`; `OnOpened(fn(page, player))`; `OnClosed(fn(page, player,
+  reason))` with `'back'`, `'script'`, `'deleted'`, `'left'` or `'busy'`.
+- **The server decides.** Pages are sent ahead, each version with a serial of its own, at most four
+  a second. A game reports "row N of serial S was pressed" or "is now V"; the server checks the
+  serial, the row, its kind and the value, at most ten a second.
+- A script opens a page at most once in three seconds, and not for ten seconds after the player
+  backed out of one a script opened. Escape and back are always the game's.
+- Limits are server.cfg commands: `pause_page_limit` (64) and `pause_page_resource_limit` (16).
+
+### 3.44 `PauseEntry`
+
+An entry in the pause menu with one to six pages, a tab each. **New (protocol 35).**
+
+- `PauseEntry.Create({ label, pages, enabled, visibleTo, inSettings })`: the entry, or `false` and
+  `'limit'` (four are shown to everyone already) or `'invalid'` (a label that starts with
+  `ROME VI`). A player sees at most four, the oldest first.
+- `GetLabel`/`SetLabel`, `GetPages`/`SetPages`, `IsEnabled`/`SetEnabled`, `SetEnabledFor(player,
+  enabled|nil)`, `GetVisibleTo`/`SetVisibleTo`, `Delete`; `PauseEntry.Get`, `All`.
+- `entry:GetPlacement(player)`: `'list'` (a row of the menu's first list), `'settings'` (tabs after
+  the game's own in Settings), or nil and `'hidden'`, `'unsupported'` or `'gone'`. The game
+  chooses; a script works the same either way.
+
+### 3.45 `PauseMenu`
+
+The game's own entries, the few a player can do without (now `'store'`). **New (protocol 35).**
+
+- `PauseMenu.SetGameEntry(name, { hidden, label })`: `true`, or `false` and `'protected'` or
+  `'unknown'`. `GetGameEntries()`, `GetGameEntry(name)`, `ResetGameEntries()`. The later resource
+  wins; a stopped resource's change is taken back.
+- `PauseMenu.GetSupport(player)`: `{ pages, entries, gameEntries }`.
 
 ## 4. Natives
 

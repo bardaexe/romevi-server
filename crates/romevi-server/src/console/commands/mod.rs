@@ -123,6 +123,7 @@ pub(super) fn run(shared: &Arc<Hub>, name: &str, args: &[&str]) -> Flow {
         },
         "resources" => resources(shared),
         "reach" => reach::reach(shared),
+        "relays" => reach::relays(shared),
         "sv_hostname" => hostname(shared, &args.join(" ")),
         "sv_maxclients" => slots(shared, args.first().copied()),
         "set" => set(

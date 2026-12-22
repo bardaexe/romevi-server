@@ -11,6 +11,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Feature switches and their defaults.
 pub const SWITCHES: [(&str, &str); 16] = [
@@ -303,14 +304,63 @@ pub fn proximity_voice() -> bool {
 /// The switch that turns voice on at the game's start.
 pub const PROXIMITY_VOICE: &str = "ROMEVI_PROXIMITY_VOICE";
 
+/// Whether the player turned on switching servers in place (the launcher's developer setting
+/// "Switch servers in place", `ROMEVI_SWITCH_IN_PLACE=1`); off, every switch restarts the game.
+pub fn switch_in_place() -> bool {
+    switch(SWITCH_IN_PLACE)
+}
+
+/// The developer switch for switching servers in place.
+pub const SWITCH_IN_PLACE: &str = "ROMEVI_SWITCH_IN_PLACE";
+
 /// Whether the page host keeps strict handle checks: the player's switch, on unless it says `0`.
 pub fn pages_strict_handles() -> bool {
     std::env::var(PAGES_STRICT_HANDLES).as_deref() != Ok("0")
 }
 
+/// The switch of the framework's drawing layer: `0` turns it off. The launcher sets it for a
+/// safe start after the game failed to start several times in a row: nothing of the framework
+/// is drawn over the game (pages, pages in the world, notices, the voice's sign),
+/// and the pages' host is never started.
+pub const DRAWING_LAYER: &str = "ROMEVI_DRAWING_LAYER";
+
+/// The drawing layer is off: settled at attach ([`settle_drawing_layer`]).
+static DRAWING_LAYER_OFF: AtomicBool = AtomicBool::new(false);
+
+/// Whether the drawing layer is on for a value of [`DRAWING_LAYER`]: on unless it says `0`.
+pub fn drawing_layer_from(value: Option<&str>) -> bool {
+    value != Some("0")
+}
+
+/// Read [`DRAWING_LAYER`] once, at attach; true when the layer is on.
+pub fn settle_drawing_layer() -> bool {
+    let on = drawing_layer_from(text(DRAWING_LAYER).as_deref());
+    DRAWING_LAYER_OFF.store(!on, Ordering::Release);
+    on
+}
+
+/// Whether the framework draws over the game and starts the pages' host ([`DRAWING_LAYER`]).
+pub fn drawing_layer() -> bool {
+    !DRAWING_LAYER_OFF.load(Ordering::Acquire)
+}
+
+/// For tests: turn the drawing layer on or off.
+#[cfg(test)]
+pub fn set_drawing_layer(on: bool) {
+    DRAWING_LAYER_OFF.store(!on, Ordering::Release);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_drawing_layer_is_on_unless_it_says_zero() {
+        assert!(drawing_layer_from(None));
+        assert!(drawing_layer_from(Some("1")));
+        assert!(drawing_layer_from(Some("yes")));
+        assert!(!drawing_layer_from(Some("0")));
+    }
 
     #[test]
     fn fills_in_only_what_the_launcher_left_out() {

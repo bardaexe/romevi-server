@@ -102,7 +102,11 @@ pub(super) struct Compose {
     /// Whether the pages are drawn: something on them shows, or one has the focus.
     pub(super) showing: bool,
     /// The notice's picture, and the words and panel it was drawn for.
-    pub(super) notice: Option<(Texture, [String; 2], crate::pages::notice::Panel)>,
+    pub(super) notice: Option<(
+        Texture,
+        crate::pages::notice::Shown,
+        crate::pages::notice::Panel,
+    )>,
     /// The voice's sign: its picture, and the sign and panel it was drawn for; its uploads.
     pub(super) badge: Option<(
         Texture,

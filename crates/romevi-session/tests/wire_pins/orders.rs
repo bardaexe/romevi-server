@@ -11,6 +11,7 @@ use romevi_session::{
     order::{self, Order},
     phone,
     shared_world::Environment,
+    voice_effect::VoiceEffect,
 };
 
 /// One of each order of the server's.
@@ -32,6 +33,7 @@ pub(crate) fn orders() -> Vec<Order> {
             duration_ms: 30_000,
         }),
         speed: 60.0,
+        fuel_use: 0.5,
     };
     assert_eq!(world.clone().checked().unwrap(), world);
     let features = Features {
@@ -105,6 +107,13 @@ pub(crate) fn orders() -> Vec<Order> {
                 texture: "ad_summer".into(),
             }],
         }),
+        Order::MapObjects(order::MapObjects {
+            objects: vec![romevi_session::map_object::MapObject {
+                model: 0xF00D_0000_0000_BEEF,
+                position: [12.5, -40.25, 30.0],
+                state: romevi_session::map_object::map_object_state::BROKEN,
+            }],
+        }),
         Order::Teleport(order::Teleport {
             position: [4.0, 5.5, 6.0],
         }),
@@ -166,9 +175,11 @@ pub(crate) fn orders() -> Vec<Order> {
             granted: false,
             code: 2,
         }),
+        // Out of it, jumping out (protocol 36).
         Order::SeatOrder(order::SeatOrder {
             entity: 1_048_577,
             seat: None,
+            jump: true,
         }),
         Order::Relationships(order::Relationships {
             groups: BTreeMap::from([(1, "GUARDS".to_owned())]),
@@ -306,6 +317,30 @@ pub(crate) fn orders() -> Vec<Order> {
         }),
         Order::Condition(order::Condition {
             flags: entity::player_flag::INVINCIBLE | entity::player_flag::FROZEN,
+        }),
+        Order::VoiceEffects(order::VoiceEffects {
+            effects: vec![VoiceEffect {
+                id: 3,
+                highpass: 350,
+                lowpass: 3_000,
+                drive: 35,
+                noise: 8,
+                squelch: 60,
+                reverb: 45,
+                room: 70,
+                fade: 50,
+                volume: 130,
+            }],
+        }),
+        Order::Fastened(order::Fastened {
+            all: vec![order::Fastening {
+                subject: 2,
+                target: 3,
+                bone: 0x0000_5C01,
+                offset: [0.0, 0.5, 0.25],
+                rotation: [0.0, 0.0, 180.0],
+                collision: false,
+            }],
         }),
     ]
 }

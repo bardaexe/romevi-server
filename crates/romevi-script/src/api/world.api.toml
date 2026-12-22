@@ -1,11 +1,18 @@
 [[class]]
 name = "World"
 kind = "group"
-summary = "Explosions, projectiles and fire."
+summary = "Explosions, projectiles and fire, and the map's broken and looted objects."
 description = """
 The server decides every explosion, rocket, grenade and fire a player's game reports, by the rules
 set here, and computes the damage to players from distance. Explosion types are the game's, 0 to
 1023. The rules a resource set go when it stops.
+
+An object of the game's own map (a display case, a till, a crate) that a player breaks or loots is
+broken or looted for everyone: their game tells the server, which holds it and tells the games near
+it, and a player who comes near later finds it the same. A map object has no id: it is named by
+its model and the place it stands, in one routing bucket (bucket 0 unless the options name
+another). The server puts held objects back after `map_object_reset_seconds`, and resources read,
+set and put them back here.
 """
 
 [[class.function]]
@@ -79,6 +86,39 @@ summary = "Removes a zone this resource added."
 params = [{ name = "name", type = "string" }]
 returns = [{ type = "boolean", doc = "False when this resource had no zone of this name." }]
 
+[[class.function]]
+name = "GetMapObjects"
+summary = "The map's objects the server holds as broken or looted near a place, nearest first."
+params = [
+  { name = "position", type = "Vector3|Vector4|table", doc = "The centre, on the map." },
+  { name = "radius", type = "number", doc = "In metres, more than 0 and up to 500." },
+  { name = "options", type = "MapObjectOptions", optional = true },
+]
+returns = [{ type = "MapObject[]" }]
+
+[[class.function]]
+name = "SetMapObject"
+summary = "The server's word on one object of the map: broken, looted, or both false to put it back whole, in every game."
+description = "An object the server holds within 0.12 m of the position with the same model is the same object. A game near it gives its own object of that model at that place the state; a game that comes near later does so on arrival."
+params = [
+  { name = "model", type = "string|integer", doc = "The model's name or its 64-bit key (`Hash.Model(name)`)." },
+  { name = "position", type = "Vector3|Vector4|table", doc = "Where the object stands in the map." },
+  { name = "state", type = "MapObjectState" },
+  { name = "options", type = "MapObjectOptions", optional = true },
+]
+returns = [{ type = "boolean", doc = "False when the model or place is not one." }]
+
+[[class.function]]
+name = "ResetMapObjects"
+summary = "Puts back whole every held object of the map near a place, or every one of the bucket."
+description = "Give both the position and the radius, or neither: `World.ResetMapObjects()` puts back every held object of bucket 0, `World.ResetMapObjects(nil, nil, { bucket = 2 })` those of bucket 2."
+params = [
+  { name = "position", type = "Vector3|Vector4|table", optional = true, doc = "The centre, on the map." },
+  { name = "radius", type = "number", optional = true, doc = "In metres, more than 0 and up to 500." },
+  { name = "options", type = "MapObjectOptions", optional = true },
+]
+returns = [{ type = "integer", doc = "How many were put back." }]
+
 [[class.hook]]
 name = "OnExplosion"
 summary = "The server took an explosion."
@@ -99,6 +139,15 @@ name = "OnFire"
 summary = "The server took a fire."
 asks = false
 args = [{ name = "fire", type = "WorldFire" }]
+
+[[class.hook]]
+name = "OnMapObjectChanged"
+summary = "An object of the map broke, was looted or was put back."
+asks = false
+args = [
+  { name = "object", type = "MapObjectChange" },
+  { name = "player", type = "Player", optional = true, doc = "The player whose game reported it; nil when a resource or the reset timer did it." },
+]
 
 [[shape]]
 name = "ExplosionOptions"
@@ -142,4 +191,40 @@ fields = [
   { name = "vehicle", type = "Vehicle", optional = true, doc = "The shared vehicle set alight, if one was." },
   { name = "weapon", type = "integer", doc = "The weapon that caused it; 0 for none." },
   { name = "reporter", type = "Player", optional = true, doc = "The player whose game reported it; nil when a resource made it." },
+]
+
+[[shape]]
+name = "MapObject"
+summary = "An object of the map the server holds as broken or looted (`World.GetMapObjects`)."
+fields = [
+  { name = "model", type = "integer", doc = "Its 64-bit model key." },
+  { name = "position", type = "Vector3", doc = "Where it stands in the map." },
+  { name = "broken", type = "boolean" },
+  { name = "looted", type = "boolean" },
+]
+
+[[shape]]
+name = "MapObjectChange"
+summary = "What `World.OnMapObjectChanged` hands over: a `MapObject` and its bucket. Both false: it was put back."
+fields = [
+  { name = "model", type = "integer", doc = "Its 64-bit model key." },
+  { name = "position", type = "Vector3", doc = "Where it stands in the map." },
+  { name = "broken", type = "boolean" },
+  { name = "looted", type = "boolean" },
+  { name = "bucket", type = "integer", doc = "The routing bucket's number." },
+]
+
+[[shape]]
+name = "MapObjectState"
+summary = "What `World.SetMapObject` gives an object. A key left out is false."
+fields = [
+  { name = "broken", type = "boolean", optional = true },
+  { name = "looted", type = "boolean", optional = true },
+]
+
+[[shape]]
+name = "MapObjectOptions"
+summary = "The last argument of `World.GetMapObjects`, `World.SetMapObject` and `World.ResetMapObjects`."
+fields = [
+  { name = "bucket", type = "Bucket|integer", optional = true, doc = "The routing bucket; 0 when left out." },
 ]

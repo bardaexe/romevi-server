@@ -121,6 +121,10 @@ pub(crate) struct BotOptions {
     /// alone (the server needs `set voice_radius`)
     #[arg(long)]
     pub(crate) tone: bool,
+    /// Speak a sound file on the bot's voice, over and over with a second's pause: a mono 16-bit
+    /// WAV at 48,000 samples a second (the server needs `set voice_radius`)
+    #[arg(long, value_name = "FILE.WAV", conflicts_with = "tone")]
+    pub(crate) speech: Option<PathBuf>,
 }
 
 /// `x,y,z` in metres.

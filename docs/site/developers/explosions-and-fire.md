@@ -154,6 +154,11 @@ Only the game that simulates a shared vehicle may report its explosion or fire. 
 it a wreck: `World.OnExplosion` hears it with `vehicle` set, and
 [`Vehicle.OnDestroyed`](ref:hook/Vehicle.OnDestroyed) follows. See [Vehicles](vehicles.md).
 
+## The map's objects
+
+A blast that breaks a display case or another object of the map breaks it in every game near it:
+the game that saw it break reports it. See [Broken and looted map objects](map-objects.md).
+
 ## Routing buckets
 
 An explosion, a launch or a fire reaches only the [routing bucket](routing-buckets.md) it happens

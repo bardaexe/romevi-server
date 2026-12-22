@@ -9,14 +9,15 @@ use std::time::{Duration, Instant};
 
 use romevi_game::spawn::Progress;
 use romevi_session::PlayerId;
-use romevi_session::entity::{self, EntityId, ObjectDetail, PackedBody, Report, Role, object_flag};
+use romevi_session::entity::{
+    self, EntityId, ObjectDetail, PackedBody, Report, Role, Take, object_flag,
+};
 use romevi_session::packet::ToServer;
 use serde_json::json;
 
 use crate::game::local::{ROTATION_ORDER, Reading};
-use crate::game::motion;
 use crate::game::native;
-use crate::game::{Game, entity as handle};
+use crate::game::{Game, entity as handle, motion, take_up};
 use crate::platform::telemetry::{self, Entity, Record, act, decision};
 
 use super::copies::{
@@ -47,7 +48,7 @@ pub(crate) fn tick(
     }
 }
 
-/// The frame's work of [`tick`], in its steps.
+/// The frame's work of [`tick`], in its steps, the map's broken and looted objects last.
 fn advance(
     game: &Game,
     me: Option<PlayerId>,
@@ -98,10 +99,13 @@ fn advance(
         claim(objects, shared, detail, reading, now);
     }
     objects.reports = reports;
+    drop(guard);
+    // The map's own objects near the player: the step's end, so the frame's order stays.
+    crate::world::map_objects::tick(game, reading);
 }
 
 /// Every copy goes: the session ended, or the player is not in the server's world.
-fn drop_copies(game: &Game, objects: &mut Objects) {
+pub(super) fn drop_copies(game: &Game, objects: &mut Objects) {
     for (_, copy) in std::mem::take(&mut objects.copies) {
         if let Body::Live(guid) = copy.body {
             game.delete(guid);
@@ -243,7 +247,14 @@ fn simulate_or_follow(
     }
     if simulating {
         if copy.generation != shared.generation {
-            motion::put(game, &object, shared.body.position, shared.body.heading());
+            // Only what the server changed, its pitch and roll included; all of it for a copy
+            // new to this game.
+            let take = if copy.generation == 0 {
+                Take::ALL
+            } else {
+                shared.take
+            };
+            take_up::place(game, &object, &shared.body, take);
             copy.generation = shared.generation;
         }
         if let Some(state) = state(game, &object)

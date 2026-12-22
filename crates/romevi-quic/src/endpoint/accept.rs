@@ -73,7 +73,7 @@ impl State {
             match self.endpoint.retry(incoming, &mut buffer) {
                 Ok(transmit) => {
                     self.transmit = buffer;
-                    self.send_transmit(&transmit);
+                    self.send_transmit(&transmit, false);
                 }
                 Err(error) => {
                     self.transmit = buffer;
@@ -118,7 +118,7 @@ impl State {
                     self.forget_ip(ip);
                 }
                 if let Some(transmit) = error.response {
-                    self.send_transmit(&transmit);
+                    self.send_transmit(&transmit, false);
                 }
             }
         }
@@ -129,7 +129,7 @@ impl State {
         buffer.clear();
         let transmit = self.endpoint.refuse(incoming, &mut buffer);
         self.transmit = buffer;
-        self.send_transmit(&transmit);
+        self.send_transmit(&transmit, false);
     }
 
     pub(super) fn forget_ip(&mut self, ip: IpAddr) {

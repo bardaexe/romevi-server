@@ -24,8 +24,10 @@
 //! `romevi:entityCreated` `{entity, kind, model, creator}`, `romevi:entityRemoved`
 //! `{entity, reason}`, `romevi:enteredVehicle` `{vehicle, seat, from}`, `romevi:leftVehicle`
 //! `{vehicle, seat}`, `romevi:entitySimulatorChanged` `{entity, simulator, previous,
-//! generation}`, `romevi:vehicleDestroyed` `{vehicle}` and `romevi:vehiclePlateChanged`
-//! `{vehicle, plate, previous}` (`previous` null the first time).
+//! generation}`, `romevi:vehicleDestroyed` `{vehicle}`, `romevi:vehiclePlateChanged`
+//! `{vehicle, plate, previous}` (`previous` null the first time) and
+//! `romevi:vehicleConditionChanged` `{vehicle, condition, previous}` (each `{doorsOff,
+//! tyresBurst, windowsGone}`, lists of part numbers).
 //!
 //! Here: what a game asks that the resources are asked about first ([`Pending`]) and the events
 //! named above (`events`); the `World` methods are `world::rules::vehicles`, and what the registry did
@@ -34,7 +36,7 @@ mod events;
 pub(crate) mod looks;
 mod pending;
 
-pub(crate) use events::{entered, event, model_value, seat_order};
+pub(crate) use events::{entered, event, leave_order, model_value, seat_order};
 pub(crate) use pending::Pending;
 
 pub(crate) const VEHICLE_PROPOSED: &str = "romevi:vehicleProposed";
@@ -46,3 +48,4 @@ pub(crate) const REMOVED: &str = "romevi:entityRemoved";
 pub(crate) const SIMULATOR: &str = "romevi:entitySimulatorChanged";
 pub(crate) const DESTROYED: &str = "romevi:vehicleDestroyed";
 pub(crate) const PLATE_CHANGED: &str = "romevi:vehiclePlateChanged";
+pub(crate) const CONDITION_CHANGED: &str = "romevi:vehicleConditionChanged";

@@ -76,7 +76,9 @@ pub(crate) fn reveals(order: &Order) -> Reveal {
         // The viewer's own person, as a resource holds it.
         | Order::Condition(_)
         // The game's own textures, the same for everyone.
-        | Order::TextureReplacements(_) => Nothing,
+        | Order::TextureReplacements(_)
+        // How the effects resources defined sound: numbers, nobody's.
+        | Order::VoiceEffects(_) => Nothing,
         // The viewer's own cells of the streets: where the viewer is, not anyone else.
         Order::Streets(_) => Nothing,
         Order::Spawn(spawn) => place(
@@ -133,6 +135,11 @@ pub(crate) fn reveals(order: &Order) -> Reveal {
             .iter()
             .flat_map(|(carrier, carried)| [*carrier, *carried])
             .collect()),
+        Order::Fastened(fastened) => Ids(fastened
+            .all
+            .iter()
+            .flat_map(|fastening| [fastening.subject, fastening.target])
+            .collect()),
         Order::Sits(sits) => place(
             sits.players.iter().map(|(player, _)| *player).collect(),
             sits.players
@@ -163,6 +170,11 @@ pub(crate) fn reveals(order: &Order) -> Reveal {
         Order::BlipMove(moved) => {
             place(Vec::new(), moved.blips.iter().map(|(_, at)| *at).collect())
         }
+        // Broken and looted objects of the map near the viewer: where the object stands.
+        Order::MapObjects(put) => place(
+            Vec::new(),
+            put.objects.iter().map(|object| object.position).collect(),
+        ),
         Order::MarkerPut(put) => place(
             Vec::new(),
             put.markers.iter().map(|marker| marker.position).collect(),
@@ -173,7 +185,7 @@ pub(crate) fn reveals(order: &Order) -> Reveal {
 /// Orders that may name a hidden player and why (`docs/site/owners/visibility.md`, "What stays
 /// visible"): the ids of the players the viewer passes through (its own collisions; ids only),
 /// and the phone models resources gave players (an id and a model). The players' looks, weapon
-/// attachments, sits and carries and the vehicles' looks follow the view.
+/// attachments, sits, carries and fastenings and the vehicles' looks follow the view.
 fn kept(order: &Order) -> bool {
     matches!(order, Order::PassThrough(_) | Order::PhoneModels(_))
 }

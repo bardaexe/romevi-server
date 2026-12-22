@@ -4,13 +4,15 @@
 # Layers of romevi-server for scripts/check-layers.py (docs/design/ARCHITECTURE.md, "Layers").
 
 [crate]
-uses = ["romevi-natives", "romevi-session", "romevi-link", "romevi-quic", "romevi-script", "romevi-voice"]
+uses = ["romevi-natives", "romevi-session", "romevi-link", "romevi-quic", "romevi-relay", "romevi-script", "romevi-voice", "romevi-guard-api"]
 
 [modules]
 log = []
 # Test-only: what a game hears in the server's orders, read back as events for the tests.
 heard = []
 config = ["log"]
+# The anti-cheat's interface, and what the server says while it runs without one.
+guard = ["log", "config"]
 store = ["log", "config"]
 # The world's rules. Inside it: the base parts use no other part; features use the base parts and
 # never each other; `world` itself (mod.rs) and `world/sync` use everything in it.
@@ -38,6 +40,8 @@ world = ["log", "config", "world"]
 "world/collisions" = ["log", "config"]
 # Who carries whom (`player:Carry`): the checks of a carry, and what every game is told.
 "world/carries" = ["log", "config"]
+# Which players resources fastened to what (`player:AttachTo`), and what every game is told.
+"world/fastenings" = ["log", "config"]
 "world/buckets" = ["log", "config", "world/decisions", "world/routing", "world/motion", "world/fights", "world/entities", "world/happening", "world/views", "world/roster"]
 "world/features" = ["log", "config", "world/decisions"]
 # The phones: what each player's phone shows, and the checks of its reports.
@@ -55,7 +59,7 @@ resources = ["log", "config", "store", "world", "identity", "heard"]
 net = ["log", "config", "world", "identity", "resources/service", "heard"]
 "resources/service" = ["log", "config", "store", "world", "identity", "resources"]
 app = ["log", "config", "store", "world", "identity", "portal", "update", "resources", "net", "heard"]
-console = ["log", "config", "app"]
+console = ["log", "config", "app", "guard"]
 reference = ["log", "config", "store", "world", "identity", "portal", "update", "resources", "net", "app", "console"]
 
 # Where today's modules go (plan section 2.3). An entry leaves when its module has moved.

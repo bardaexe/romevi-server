@@ -5,7 +5,7 @@
 //! on the thread's stack, so a chain of dependencies of any depth loads, each resource after
 //! the ones it depends on. A name met again while its own dependencies load is a cycle.
 
-use super::{Assets, Bundle, LoadError, Loader, Source, read_listed, version_of};
+use super::{Assets, Bundle, LoadError, Loader, Source, movies, read_listed, version_of};
 use romevi_script::manifest::Manifest;
 use romevi_session::resource::{self, ResourceInfo, cache::CachedResource};
 use std::collections::BTreeSet;
@@ -165,9 +165,10 @@ impl<'a> Loader<'a, '_> {
         } = frame;
         let (files, ui) = read_listed(&source, &manifest, text)?;
         let streamed = self.streamed(&source, &manifest)?;
+        let movies = movies::read(&source, &manifest)?;
         let info = ResourceInfo {
             name: name.clone(),
-            version_hash: version_of(&manifest, ui.as_ref(), &streamed),
+            version_hash: version_of(&manifest, ui.as_ref(), &streamed, &movies),
         };
         let bundle = Bundle {
             scripts: CachedResource {

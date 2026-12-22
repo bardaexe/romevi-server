@@ -15,6 +15,7 @@ pub(crate) mod carries;
 pub(crate) mod collisions;
 pub(crate) mod decisions;
 pub(crate) mod entities;
+pub(crate) mod fastenings;
 pub(crate) mod features;
 pub(crate) mod fights;
 pub(crate) mod gameui;
@@ -105,8 +106,12 @@ pub(crate) struct World<L> {
     pub(crate) sits: sits::Sits,
     /// Which of the game's textures show a streamed one instead.
     pub(crate) textures: textures::Textures,
+    /// The players resources fastened to a player or an entity.
+    pub(crate) fastenings: fastenings::Fastenings,
     /// The models resources keep out of the streets, and which resources keep each out.
     pub(crate) street_models: BTreeMap<u64, BTreeSet<String>>,
+    /// The map's broken and looted objects, and who was told of which.
+    pub(crate) map_objects: objects::map::MapObjects,
     /// The earliest time a seat can be due to be freed (its grace over, or its wait for free
     /// roam): the seats are walked for expiry only from then (`rules::seats`). None until the
     /// first walk.
@@ -140,7 +145,9 @@ impl<L> World<L> {
             spectators: spectators::Spectators::default(),
             sits: sits::Sits::default(),
             textures: textures::Textures::default(),
+            fastenings: fastenings::Fastenings::default(),
             street_models: BTreeMap::new(),
+            map_objects: objects::map::MapObjects::default(),
             next_expiry: None,
             #[cfg(test)]
             expiry_walks: 0,

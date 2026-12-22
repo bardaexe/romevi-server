@@ -39,7 +39,7 @@ A line is the time, the topic, then the message. Errors start with `error:`, war
 | Command | What it does |
 | --- | --- |
 | `help [command]` | Every command, or one command's arguments and options |
-| `status` | Name, UDP address, how it is reached, server key, open connections, players, resources, voice, uptime, what synchronisation costs, the bytes sent and received by kind (see below), and the routing buckets open besides 0 |
+| `status` | Name, UDP address, how it is reached, server key, open connections, players, resources, voice, whether anti-cheat detection runs, uptime, what synchronisation costs, the bytes sent and received by kind (see below), and the routing buckets open besides 0 |
 | `players` | Who is on: their ids, names, admins, reconnecting players, routing buckets other than 0 and portal account ids |
 | `kick <player> [reason]`, `ban <player> [length] [reason]`, `unban <account>` | [Moderation](moderation.md) |
 | `admins`, `admin add\|remove <account>` | List admins, or add and remove one until the server restarts |
@@ -54,7 +54,8 @@ A line is the time, the topic, then the message. Errors start with `error:`, war
 | `exec <file.cfg>` | Run a .cfg file in server.cfg's folder, line by line |
 | [`visibility`](ref:command/visibility), `visibility why <viewer> <target>` | What hides what: the boxes, the pairs shown and hidden, the sight checks, the cover counts; or why one player is shown another ([Visibility and cover](visibility.md)) |
 | [`occluder ...`](ref:command/occluder), [`occluder_remove <name>`](ref:command/occluder_remove) | Put up or take away a box that blocks sight |
-| `reach` | How players reach the server now: the home network's port, UPnP, the address outside and whether players can punch through the router ([Reach](server-cfg.md#reach)) |
+| `reach` | How players reach the server now: the home network's port, UPnP, the address outside and whether players can punch through the router, or the relay in front ([Reach](server-cfg.md#reach)) |
+| `relays` | The relays in front of the server (`sv_relay`): each one linked or not and why, where players connect, the round trip, the players through it and what it refused, and what the server dropped ([Hosting behind a relay](relay.md)) |
 | `clear`, `quit` | Clear the screen; stop the server |
 
 The console and `server.cfg` share one list of commands, so a command has the same name in

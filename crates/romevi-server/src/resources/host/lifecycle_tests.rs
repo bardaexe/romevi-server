@@ -471,3 +471,20 @@ fn a_cycle_of_dependencies_is_refused_and_named() {
     assert!(needs.contains("it depends on `link-1`"), "{needs}");
     assert!(needs.contains(cycle), "{needs}");
 }
+
+#[test]
+fn a_resource_that_fails_to_start_gives_back_what_its_scripts_took() {
+    let fixture = Fixture::new();
+    fixture.resource(
+        "broken_club",
+        "script 'server.lua'",
+        "Interior.At(Vector3(1, 2, 3)):SetEntitySet(7, true)\nerror('broken on start')",
+    );
+    fixture.resource(
+        "probe",
+        "script 'server.lua'",
+        "assert(not Interior.At(Vector3(1, 2, 3)):IsEntitySetOn(7), 'the set is still held')",
+    );
+    let host = fixture.host(&["broken_club", "probe"]);
+    assert_eq!(host.runtime.names(), ["probe"], "{:?}", host.failed);
+}

@@ -5,7 +5,7 @@
 //! the server's word.
 use std::time::Instant;
 
-use romevi_session::entity::{EntityId, Kind, status};
+use romevi_session::entity::{EntityId, Kind, Take, status, take};
 use romevi_session::{PlayerId, VehicleLook};
 use serde_json::json;
 
@@ -13,7 +13,7 @@ use crate::world::World;
 use crate::world::decisions::Decisions;
 use crate::world::entities::{self, Happening, Refusal, Removal};
 use crate::world::rules::told;
-use crate::world::vehicles::{DESTROYED, entered, event, seat_order};
+use crate::world::vehicles::{DESTROYED, entered, event, leave_order, seat_order};
 
 /// The engine health a wreck has: the game's own floor.
 const WRECKED_ENGINE: f32 = -4000.0;
@@ -84,12 +84,13 @@ impl<L> World<L> {
         Ok(decisions)
     }
 
-    /// `player:LeaveVehicle`: take `player` out of `id`; their game is ordered to. None when
-    /// they were not in it.
+    /// `player:LeaveVehicle`: take `player` out of `id`; their game is ordered to, jumping out at
+    /// once with `jump`. None when they were not in it.
     pub(crate) fn take_out_of_vehicle(
         &mut self,
         player: PlayerId,
         id: EntityId,
+        jump: bool,
     ) -> Option<Decisions> {
         if self
             .entities
@@ -100,7 +101,7 @@ impl<L> World<L> {
         }
         let (entity, seat) = self.entities.leave(player)?;
         let mut decisions = Decisions::default();
-        decisions.order([player], &seat_order(entity, None));
+        decisions.order([player], &leave_order(entity, jump));
         told(
             vec![Happening::Left {
                 player,
@@ -148,7 +149,8 @@ impl<L> World<L> {
             return Err(Refusal::State);
         }
         let mut wrecked = false;
-        self.entities.change(id, |state| {
+        let health = Take::parts(take::ENGINE_HEALTH | take::BODY_HEALTH);
+        self.entities.change(id, health, |state| {
             state.engine = (state.engine - engine).max(WRECKED_ENGINE);
             state.body = (state.body - body).max(0.0);
             wrecked = state.engine <= WRECKED_ENGINE && state.flags & status::DESTROYED == 0;
@@ -164,7 +166,8 @@ impl<L> World<L> {
     /// Wreck a vehicle: destroyed, no health left. Resources hear `romevi:vehicleDestroyed`.
     pub(crate) fn wreck_vehicle(&mut self, id: EntityId) -> Result<Decisions, Refusal> {
         let mut was = false;
-        self.entities.change(id, |state| {
+        let wreck = Take::parts(take::ENGINE | take::ENGINE_HEALTH | take::BODY_HEALTH);
+        self.entities.change(id, wreck, |state| {
             was = state.flags & status::DESTROYED != 0;
             state.flags |= status::DESTROYED;
             state.flags &= !status::ENGINE;

@@ -146,7 +146,43 @@ Without boxes nothing changes. `set hit_cover off` turns the hit and explosion c
 
 ## What changed in this build
 
-This build speaks **protocol 30**. Five switches are gone, and what they did is now the same on
+This build speaks **protocol 37**. Resources can hear every shot a player fires and see what a
+player aims at. Players need a game build of protocol 37 to join; the launcher brings it.
+
+Protocol 36, the build before, lets resources attach a player to another player, a person, a
+vehicle or an object, the same in every player's game.
+
+Protocol 35, an earlier build, lets resources add entries and pages to the game's own pause
+menu. You set how fast vehicles use fuel (`vehicle_fuel_use`), and whether the vehicle a player
+drives takes less damage (`reduced_vehicle_damage`, off by default): players' own choice for it in
+the game's Settings has no effect on your server, and the kill shot and crash cameras never play
+there.
+
+Protocol 34, an earlier build, makes a door torn off a car, a burst tyre and a missing window the
+same in every player's game, and resources can set and repair them.
+
+Protocol 33, an earlier build, lets resources choose how voices sound (a radio, a phone, a
+voice through a wall); until one does, every voice sounds as before. After several failed starts in
+a row, the launcher can start the game without anything of the framework drawn over it, so a
+player can get back in and say what they see.
+
+Protocol 32, an earlier build, shares the map's broken and looted objects: a display
+case a player smashes or a till they empty is broken and empty in every game near it, and a
+player who comes later finds it so. The server holds them for
+[`map_object_reset_seconds`](server-cfg.md#vehicles-and-entities) (30 minutes unless you set
+it), then they are whole again. You can also turn off that people who are down are searched
+(`body_loot`) and that they leave weapons behind (`weapon_drops`).
+
+Protocol 31, an earlier build, asks players about the web. A server's pages, and its radio
+station, reach a site on the web only once the player ticked it for your server: a page that loads a library or a font from the
+web misses it until then, so your resources should ship such files themselves (see
+[Moving to protocol 31](../developers/migrating.md#sites-on-the-web-need-the-players-yes)). When a
+resource changes a car someone is driving (opens a door, turns it, starts or stops its engine), the
+car drives on where it is instead of jumping back a little, and resources can turn vehicles and
+objects whole and open and shut vehicles' doors. You can also put [relays](relay.md) of your own in
+front of your server.
+
+Protocol 30, an earlier build, took five switches away, and what they did is now the same on
 every server: the game draws no names over players' heads (`name_plates`; a resource draws its
 own), its "Explore Leonida" map entry is always removed (`map_idle_entry`), other players' bodies
 always show as their own games drew them, with the clips each body plays (`body_poses`,
@@ -158,10 +194,9 @@ Your server also tells each game less about players it cannot see: someone behin
 building or a box you place is left out of the other player's game until they could come into
 view ([Visibility](visibility.md)). A server runs any number of resources now
 (before: 64), and `set money_enabled off` takes the framework's money away for servers whose
-resources keep their own. Players need a game build of protocol 30 to join; the launcher brings
-it.
+resources keep their own.
 
-Protocol 29, the build before, made a vehicle's number plate, its dirt and a locked engine the
+Protocol 29, an earlier build, made a vehicle's number plate, its dirt and a locked engine the
 same in every player's game, and resources can set them (for keys, car washes and their own
 plates). What the game keeps locked until its story is played, such as weapons, vehicle parts,
 clothes and hairstyles, is open to everyone on your server, with
@@ -222,8 +257,8 @@ not held up behind a lost packet; and resources can give players voice ranges an
 ([Voice](../developers/voice.md)). `set voice_radius` works as before and is the range of every
 player a resource gave none.
 
-Players need a game build made for protocol 29: a game of an
-older protocol cannot join this server, and a protocol 29 game cannot join an older server. See
+Players need a game build of the same protocol: an older game cannot join this server, and a
+newer one cannot join an older server. See
 [Which games can join which servers](#which-games-can-join-which-servers).
 
 New for testing: a **development server** (`set development_mode on`) that runs on your own PC
@@ -241,7 +276,7 @@ Your files keep working:
   `set master_directory`, `sv_description` and the others): see
   [Lines that are gone](server-cfg.md#lines-that-are-gone).
 - Resources need no change: their Lua and their `manifest.lua` work as they are. Their
-  authors find the details in [Moving to protocol 29](../developers/migrating.md).
+  authors find the details in [Moving between protocols](../developers/migrating.md).
 - No database needs a reset.
 
 What changed for you is on the console. `server.cfg` and the console now share one list of
@@ -309,7 +344,7 @@ Before you update a server that runs resources you did not write, ask their auth
 versions written for this API. Keep the old server build and its `resources` folder until
 they are ready.
 
-This version's session protocol is 28 (see below): players need this version's game client
+This version's session protocol is 46 (see below): players need this version's game client
 to join, and a server of this version does not talk to older clients, nor this version's
 clients to older servers.
 
@@ -328,9 +363,9 @@ when it goes from Dev to Release.
 ## Which games can join which servers
 
 A game and a server talk only when both speak the same **protocol**: the version of the
-conversation between them. This server build speaks protocol 30, so it needs a game build of
-protocol 30 as well: protocol 29 games cannot join it, nor can this build's games join a protocol
-29 server. A game of another protocol, older or newer, is refused when it joins, and the player
+conversation between them. This server build speaks protocol 37, so it needs a game build of
+protocol 37 as well: protocol 36 games cannot join it, nor can this build's games join a protocol
+36 server. A game of another protocol, older or newer, is refused when it joins, and the player
 is told the protocol does not match.
 
 In practice:

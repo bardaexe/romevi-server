@@ -21,6 +21,7 @@ Settings {
     ),
     blocked_names: [],
     license_key: None,
+    relay_secret: None,
     development: false,
     permissions: Permissions {
         aces: {
@@ -87,6 +88,10 @@ Settings {
             "1",
         ),
         (
+            "vehicle_fuel_use",
+            "1",
+        ),
+        (
             "street_cell_peds",
             "12",
         ),
@@ -117,6 +122,10 @@ Settings {
         (
             "vehicle_abandon_seconds",
             "600",
+        ),
+        (
+            "map_object_reset_seconds",
+            "1800",
         ),
         (
             "routing_bucket_idle_seconds",
@@ -224,6 +233,14 @@ Settings {
         ),
         (
             "trunk_loot",
+            "on",
+        ),
+        (
+            "body_loot",
+            "on",
+        ),
+        (
+            "weapon_drops",
             "on",
         ),
         (
@@ -415,6 +432,10 @@ Settings {
             "on",
         ),
         (
+            "reduced_vehicle_damage",
+            "off",
+        ),
+        (
             "phone_contacts",
             "on",
         ),
@@ -501,6 +522,14 @@ Settings {
         (
             "interaction_resource_limit",
             "256",
+        ),
+        (
+            "pause_page_limit",
+            "64",
+        ),
+        (
+            "pause_page_resource_limit",
+            "16",
         ),
         (
             "assets",

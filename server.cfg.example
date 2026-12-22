@@ -33,6 +33,14 @@ endpoint_add_udp "127.0.0.1:46060"
 # even when no port is forwarded (most home routers). Two public ones when this is left out.
 # set sv_stun "stun.cloudflare.com:3478 stun.l.google.com:19302"
 
+# Relays you host on a machine with a public address (romevi-relay): the server connects out to
+# them, so no port is forwarded and players see the relay's address, not yours. The secret is
+# the one `romevi-relay init` printed. Behind relays, only this PC and the home network connect
+# to the server directly unless sv_relay_direct is on.
+# set sv_relay "203.0.113.5:46070"
+# set sv_relay_secret "romevi_rs_..."
+# set sv_relay_direct off
+
 # --- Players ----------------------------------------------------------------------------
 
 # Player slots, 1 to 2048. Every server may use them all: the portal has no paid plans.
@@ -90,6 +98,10 @@ set visibility_cache_mb 64
 set population_crowd 1
 set population_traffic 1
 
+# How much fuel vehicles use: 1 is the game's own amount, 0 none (tanks stay full), up to 10.
+# The game's gas stations do not fill a tank on a server yet: 0, or a resource that refuels.
+set vehicle_fuel_use 1
+
 # Shared streets: what a 128 m cell holds (scaled by the population settings above), and the
 # most one player's game simulates; parked cars count apart from the cars that drive. Set
 # street_cell_peds and street_cell_vehicles to 0 to stop sharing the streets.
@@ -104,6 +116,9 @@ set street_player_parked 64
 # within 300 m) stays, in seconds. 0 keeps them for ever.
 set ped_dead_remove_seconds 60
 set vehicle_abandon_seconds 600
+# How long an object of the map a player broke or looted (a display case, a till) stays so, in
+# seconds, before the server puts it back whole for everyone. 0: until a resource puts it back.
+set map_object_reset_seconds 1800
 
 # Routing buckets (worlds side by side that resources make): how long one no player is in
 # stays open, in seconds, before it closes with its vehicles, peds and objects. 0: only
@@ -144,6 +159,10 @@ set world_events off
 # The game's scooter rentals, the goods in cars' trunks and its personal vehicles.
 set rentals on
 set trunk_loot on
+# Off: nobody can search a person who is dead or knocked out.
+set body_loot on
+# Off: nobody leaves a weapon behind when they die or are knocked out.
+set weapon_drops on
 set personal_vehicles on
 
 # --- Game systems -----------------------------------------------------------------------
@@ -207,6 +226,9 @@ set unlock_clothing on
 set unlock_hair on
 set unlock_makeup on
 set unlock_tattoos on
+
+# On: the vehicle a player drives takes less damage. The player's own game setting has no effect.
+set reduced_vehicle_damage off
 # The phone's stock apps; off hides one. Contacts' tile opens nothing (or a resource's contacts).
 set phone_contacts on
 set phone_app_messages on
@@ -253,6 +275,11 @@ set resource_ped_limit 128
 # holds at once, and one resource may have (0 to 65536 each).
 set interaction_limit 2048
 set interaction_resource_limit 256
+
+# How many pages resources may put in the game's pause menu, on the whole server and one
+# resource (0 to 4096 each).
+set pause_page_limit 64
+set pause_page_resource_limit 16
 
 # Streamed assets: a resource's stream/ folder (models, textures, maps, animations) and its
 # data_files. Players' games download them before they play and keep them by hash. off: a

@@ -41,13 +41,15 @@ pub(crate) struct Timing {
 
 impl<L: Sight> World<L> {
     /// Whether `id` is in the server's world (its seat taken, its game in the world, spawned
-    /// where the server spawns).
+    /// where the server spawns) and no spectator: a spectator's parked body neither sets off
+    /// nor takes explosions and fires.
     fn blast_in_world(&self, id: PlayerId, requires_spawn: bool) -> bool {
-        self.seats.get(&id).is_some_and(|seat| {
-            seat.left.is_none()
-                && seat.loaded == Some(self.world_epoch)
-                && (!requires_spawn || seat.spawned)
-        })
+        !self.spectating(id)
+            && self.seats.get(&id).is_some_and(|seat| {
+                seat.left.is_none()
+                    && seat.loaded == Some(self.world_epoch)
+                    && (!requires_spawn || seat.spawned)
+            })
     }
 
     /// Where `id` is now, when in the world.
@@ -101,12 +103,13 @@ impl<L: Sight> World<L> {
     }
 
     /// The shared vehicle a game says exploded or caught fire, by the registry (phase 2): it
-    /// exists, is a vehicle, and `claimer`'s game simulates it. Its health and wreck are that
-    /// game's word.
+    /// exists, is a vehicle, `claimer`'s game simulates it and a resource did not make it
+    /// fireproof. Its health and wreck are that game's word.
     fn vehicle_claim(&self, claimer: PlayerId, vehicle: u64) -> Result<EntityId, Refusal> {
         EntityId::new(vehicle)
             .and_then(|id| self.entities.get(id))
             .filter(|entity| entity.kind == Kind::Vehicle && entity.simulator == Some(claimer))
+            .filter(|entity| !entity.detail.vehicle_detail().fireproof)
             .map(|entity| entity.id)
             .ok_or(Refusal::Vehicle)
     }

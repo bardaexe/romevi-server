@@ -4,8 +4,10 @@
 //! `playerAim` and `playerAimTarget`, for `player:IsAiming`, `GetAimPosition` and
 //! `GetAimTarget`: what the server keeps of the player's last sample, and the shared thing their
 //! game said they aim at (`crate::world::fights::aim`).
+pub(super) use crate::world::fights::aim::{PLAYER_AIMING_AT, PLAYER_SHOT};
 use romevi_script::mlua;
 use romevi_session::PlayerId;
+use romevi_session::resource::Event;
 use std::sync::Weak;
 
 /// The player a script's number names; none for 0 or a number that is no id.
@@ -49,4 +51,14 @@ pub(super) fn primitives(
         })?,
     )?;
     Ok(())
+}
+
+/// A shot of player `source`'s, or a change of what a player aims at, as `Player`'s hooks.
+pub(super) fn fire(runtime: &mut romevi_script::Runtime, event: &Event, source: u64) {
+    if event.name == PLAYER_SHOT {
+        let shot = event.args.first().cloned().unwrap_or_default();
+        super::hook(runtime, "Player.OnShot", &[source.into(), shot]);
+    } else {
+        super::hook(runtime, "Player.OnAimingAt", &event.args);
+    }
 }

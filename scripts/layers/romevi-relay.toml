@@ -1,0 +1,17 @@
+# Copyright (c) 2026 ROME VI and the ROME VI contributors.
+# SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+#
+# Layers of romevi-relay for scripts/check-layers.py (docs/design/ARCHITECTURE.md, "Crates").
+
+[crate]
+uses = ["romevi-quic"]
+
+[known]
+crates = [
+]
+edges = [
+]
+forbidden = [
+]
+stems = [
+]

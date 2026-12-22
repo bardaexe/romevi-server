@@ -54,11 +54,6 @@ const STATUS_BAD_REQUEST: u16 = 400;
 const STATUS_FORBIDDEN: u16 = 403;
 const STATUS_TOO_LARGE: u16 = 413;
 
-/// The launcher's variable with the player's choice when the game started: `0` when they turned
-/// telemetry off in Settings › Privacy. Missing (an older launcher, which has no such setting):
-/// allowed.
-pub(crate) const PLAYER_VARIABLE: &str = "ROMEVI_TELEMETRY";
-
 /// How often the launcher is asked whether the player still allows it (they may turn it off
 /// while they play). Before a batch leaves, it is asked again.
 const CONSENT_EVERY: Duration = Duration::from_secs(5);
@@ -144,7 +139,7 @@ impl Sender {
                 Ok(value) => match serde_json::from_value::<Token>(value) {
                     // The launcher's token is always for the server the game was started
                     // with: `ROMEVI_SERVER_WORLD` names it; the token's own claim otherwise.
-                    Ok(token) => match crate::platform::settings::server_world()
+                    Ok(token) => match crate::platform::target::world()
                         .and_then(|id| parse_uuid(&id))
                         .or_else(|| token_server(&token.token))
                     {
@@ -204,7 +199,7 @@ pub(crate) fn start(link: Link, counter: Arc<AtomicU64>) -> Stop {
     let stop = Arc::new(AtomicBool::new(false));
     let joined = Instant::now();
     // The player's choice in the launcher, before the first frame records anything.
-    let player = player_allows(crate::platform::settings::text(PLAYER_VARIABLE).as_deref());
+    let player = player_allows(crate::platform::target::telemetry().as_deref());
     PLAYER.store(player, Ordering::Release);
     if !player {
         tracing::info!("telemetry: off, the player turned it off in the launcher");

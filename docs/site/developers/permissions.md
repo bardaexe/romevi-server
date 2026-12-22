@@ -32,6 +32,7 @@ yours to make up for your resource: name it after the resource (`shop.discount`)
 | --- | --- |
 | [`player:IsAllowed(object)`](ref:method/Player:IsAllowed) | A player: whether they are allowed the object. False once they left. |
 | [`player:IsAdmin()`](ref:method/Player:IsAdmin) | A player: whether they are in `group.admin`. |
+| [`arrival:IsAllowed(object)`](ref:method/Arrival:IsAllowed), [`arrival:IsAdmin()`](ref:method/Arrival:IsAdmin) | Someone still connecting, by their identifiers (they have no player id yet). |
 | [`Permission.IsAllowed(principal, object)`](ref:function/Permission.IsAllowed) | Any principal, by its name. |
 | [`Resource.IsAllowed(object)`](ref:function/Resource.IsAllowed) | This resource, the principal `resource.<name>`. |
 

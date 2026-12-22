@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use romevi_session::entity::{
     Detail, ENTITY_BASE, EntityId, Kind, ObjectDetail, PackedBody, PackedEntity, PedDetail, Role,
-    STREET, object_flag, ped, status,
+    STREET, Take, object_flag, ped, status,
 };
 use romevi_session::{DRIVER, PlayerId};
 
@@ -80,6 +80,10 @@ pub(crate) enum Refusal {
     Driverless = 14,
     /// Its engine is locked (`vehicle:SetEngineLocked`): it cannot be started.
     EngineLocked = 15,
+    /// It is a wreck, and stays one.
+    Destroyed = 16,
+    /// The player is fastened to something (`player:AttachTo`): their game takes no seat.
+    Attached = 17,
 }
 
 /// Why an entity left the world.
@@ -149,6 +153,9 @@ pub(crate) struct Entity {
     pub bucket: u32,
     pub simulator: Option<PlayerId>,
     pub generation: u32,
+    /// What its simulator takes up of `body` at this generation: everything a resource changed
+    /// since that game last reported it, or the whole body when it was handed over.
+    pub take: Take,
     pub body: PackedBody,
     pub seats: BTreeMap<i8, PlayerId>,
     pub locked: bool,
@@ -280,6 +287,7 @@ impl Entity {
             body: self.body,
             simulator: self.simulator.map_or(0, PlayerId::get),
             generation: self.generation,
+            take: self.take,
             seats: self
                 .seats
                 .iter()
@@ -297,6 +305,7 @@ impl Entity {
         let from = self.simulator;
         self.simulator = simulator;
         self.generation = self.generation.wrapping_add(1).max(1);
+        self.take = Take::ALL;
         self.reported = None;
         Some(Happening::Simulator {
             entity: self.id,

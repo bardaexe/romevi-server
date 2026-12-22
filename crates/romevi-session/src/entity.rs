@@ -227,8 +227,9 @@ impl ObjectDetail {
 
 /// What the server decided of a vehicle besides its seats: the station its radio plays
 /// ([`crate::radio`], protocol 20), whether it is an emergency vehicle (protocol 27), and its
-/// engine lock, dirt and plate (protocol 29). A vehicle with nothing decided (every field at its
-/// default) has [`Detail::None`].
+/// engine lock, dirt and plate (protocol 29), its broken parts (protocol 34), and whether it is
+/// fireproof (protocol 36). A vehicle with nothing decided (every field at its default) has
+/// [`Detail::None`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct VehicleDetail {
     /// [`crate::radio`]: the station's hash, `OFF`, `SERVER`, or `UNKNOWN` (nothing to follow).
@@ -238,21 +239,29 @@ pub struct VehicleDetail {
     pub emergency: bool,
     /// The engine stays off until a resource unlocks it.
     pub engine_locked: bool,
+    /// It neither catches fire nor blows up of itself: every game keeps its copy's engine from
+    /// burning and its petrol tank from bursting (protocol 36). It still takes damage.
+    pub fireproof: bool,
     /// Dirt in steps of 1/[`DIRT_STEPS`] (0 clean, [`DIRT_STEPS`] the most); none: not known yet.
     pub dirt: Option<u8>,
     /// The plate's text; none: not known yet.
     pub plate: Option<crate::plate::Plate>,
+    /// Its broken doors, tyres and windows, and how often it was repaired.
+    pub condition: crate::condition::VehicleCondition,
 }
 
 impl Default for VehicleDetail {
-    /// Nothing decided: the radio unknown, an ordinary car, its engine free, no dirt or plate known.
+    /// Nothing decided: the radio unknown, an ordinary car, its engine free, not fireproof, no
+    /// dirt or plate known, every part whole and never repaired.
     fn default() -> Self {
         Self {
             radio: crate::radio::UNKNOWN,
             emergency: false,
             engine_locked: false,
+            fireproof: false,
             dirt: None,
             plate: None,
+            condition: crate::condition::VehicleCondition::default(),
         }
     }
 }
@@ -260,7 +269,8 @@ impl Default for VehicleDetail {
 pub use crate::dirt::{DIRT_STEPS, dirt_level, dirt_steps};
 
 /// What views carry of an entity beside its body: a vehicle's seats are
-/// ([`PackedEntity::seats`]); its radio, emergency mark, engine lock, dirt and plate, when any was decided, are
+/// ([`PackedEntity::seats`]); its radio, emergency mark, engine lock, dirt, plate and broken
+/// parts, when any was decided, are
 /// [`Detail::Vehicle`].
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum Detail {
@@ -361,6 +371,9 @@ pub mod door {
     /// Every door bit this protocol knows; others are dropped when a body is read.
     pub const KNOWN: u8 = (1 << COUNT) - 1;
 }
+
+pub mod take;
+pub use take::Take;
 
 /// The farthest from the map's centre a coordinate may be.
 pub const MAP_LIMIT: f32 = 30_000.0;
@@ -519,6 +532,8 @@ pub struct PackedEntity {
     /// The player whose game simulates it; 0 for none (it rests where it is).
     pub simulator: u64,
     pub generation: u32,
+    /// What its simulating game takes up of `body` at this generation.
+    pub take: Take,
     /// Seat by seat, in order (vehicles).
     pub seats: Seats,
     /// What the server decided of a ped or an object.
@@ -544,6 +559,8 @@ pub struct Shared {
     /// The player whose game simulates it, if any.
     pub simulator: Option<crate::PlayerId>,
     pub generation: u32,
+    /// What its simulating game takes up of `body` at this generation.
+    pub take: Take,
     /// Who sits where: a player, or a ped by its entity id as a `PlayerId` (from
     /// [`ENTITY_BASE`]).
     pub seats: Vec<(i8, crate::PlayerId)>,
@@ -565,7 +582,8 @@ impl Shared {
             && packed
                 .detail
                 .object()
-                .is_none_or(|object| object.flags & !object_flag::KNOWN == 0);
+                .is_none_or(|object| object.flags & !object_flag::KNOWN == 0)
+            && packed.take.valid();
         if !valid {
             return Err(Error::BadFrame);
         }
@@ -576,6 +594,7 @@ impl Shared {
             body: packed.body.unpack()?,
             simulator: (packed.simulator != 0).then(|| crate::PlayerId::new(packed.simulator)),
             generation: packed.generation,
+            take: packed.take,
             seats: packed
                 .seats
                 .iter()

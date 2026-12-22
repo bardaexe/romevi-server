@@ -6,7 +6,7 @@
 //! no longer in that vehicle. A place a resource gives a ped ends a task that walks it about.
 use std::time::Instant;
 
-use romevi_session::entity::{Body, EntityId, Kind, Task};
+use romevi_session::entity::{Body, EntityId, Kind, Take, Task, take};
 use romevi_session::{DRIVER, Error, PlayerId};
 
 use crate::world::World;
@@ -81,7 +81,9 @@ impl<L: Sight> World<L> {
         now: Instant,
     ) -> Result<Decisions, Refusal> {
         self.entities
-            .change(id, |body: &mut Body| body.position = position)?;
+            .change(id, Take::parts(take::POSITION), |body: &mut Body| {
+                body.position = position;
+            })?;
         let walking = self
             .entities
             .get(id)

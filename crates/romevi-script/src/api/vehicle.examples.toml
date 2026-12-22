@@ -152,6 +152,30 @@ Command.Register('immobilise', function(player)
 end)
 '''
 
+[["ref:method/Vehicle:IsFireproof"]]
+title = "Say whether the car you sit in is fireproof"
+lua = '''
+Command.Register('isfireproof', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    print(vehicle:IsFireproof() and 'Fireproof' or 'It can burn')
+end)
+'''
+
+[["ref:method/Vehicle:SetFireproof"]]
+title = "Make the car you sit in fireproof, or not"
+lua = '''
+Command.Register('fireproof', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    local on = not vehicle:IsFireproof()
+    vehicle:SetFireproof(on)
+    print(on and 'Fireproof' or 'It can burn again')
+end)
+'''
+
 [["ref:method/Vehicle:GetPlate"]]
 title = "Say the plate of the car you sit in"
 lua = '''
@@ -174,6 +198,49 @@ Command.Register('myplate', function(player, args)
     if not ok then return 'Use 1 to 8 letters, digits or spaces' end
     return 'Your plate: ' .. vehicle:GetPlate()
 end, { params = { { name = 'text', type = 'text' } } })
+'''
+
+[["ref:method/Vehicle:GetCondition"]]
+title = "Say how many tyres of the car you sit in are burst"
+lua = '''
+Command.Register('tyres', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    return #vehicle:GetCondition().tyresBurst .. ' tyres burst'
+end)
+'''
+
+[["ref:method/Vehicle:SetCondition"]]
+title = "Give a car back as damaged as it was stored"
+lua = '''
+local stored
+
+Command.Register('store', function(player)
+    local vehicle = player and player:GetVehicle()
+    if not vehicle then return end
+    stored = { model = vehicle.Model, condition = vehicle:GetCondition() }
+    vehicle:Delete()
+end)
+
+Command.Register('fetch', function(player)
+    if not player or not stored then return end
+    local vehicle = Vehicle.Create(stored.model, player:GetPosition())
+    vehicle:SetCondition(stored.condition)
+end)
+'''
+
+[["ref:method/Vehicle:Repair"]]
+title = "Repair the car you sit in"
+lua = '''
+Command.Register('repair', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    local ok, reason = vehicle:Repair()
+    if not ok then return 'Not repaired: ' .. reason end
+    return 'Repaired'
+end)
 '''
 
 [["ref:method/Vehicle:GetDirt"]]
@@ -289,6 +356,46 @@ Command.Register('wrecked', function(player)
 end)
 '''
 
+[["ref:method/Vehicle:IsDoorOpen"]]
+title = "Tell the player whether the boot of their car is open"
+lua = '''
+local BOOT = 5
+
+Command.Register('boot', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return 'You are not in a vehicle' end
+    return vehicle:IsDoorOpen(BOOT) and 'The boot is open' or 'The boot is shut'
+end)
+'''
+
+[["ref:method/Vehicle:GetOpenDoors"]]
+title = "List the open doors of the player's car"
+lua = '''
+Command.Register('doors', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return 'You are not in a vehicle' end
+    local open = vehicle:GetOpenDoors()
+    if #open == 0 then return 'Every door is shut' end
+    return 'Open doors: ' .. table.concat(open, ', ')
+end)
+'''
+
+[["ref:method/Vehicle:SetDoorOpen"]]
+title = "Open the boot of the car the player is in"
+lua = '''
+local BOOT = 5
+
+Command.Register('openboot', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return 'You are not in a vehicle' end
+    local ok, why = vehicle:SetDoorOpen(BOOT, true)
+    if not ok then return 'Could not open it: ' .. why end
+end)
+'''
+
 [["ref:method/Vehicle:SetParts"]]
 title = "Give the car a player sits in the version and parts named after /dress"
 lua = '''
@@ -383,6 +490,16 @@ title = "Log every plate change"
 lua = '''
 Vehicle.OnPlateChanged(function(vehicle, plate, previous)
     print(('Vehicle %d: plate %s (was %s)'):format(vehicle.Id, plate, previous or 'none'))
+end)
+'''
+
+[["ref:hook/Vehicle.OnConditionChanged"]]
+title = "Log every door that comes off"
+lua = '''
+Vehicle.OnConditionChanged(function(vehicle, condition, previous)
+    if #condition.doorsOff > #previous.doorsOff then
+        print(('Vehicle %d lost a door'):format(vehicle.Id))
+    end
 end)
 '''
 

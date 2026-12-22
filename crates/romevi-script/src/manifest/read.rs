@@ -24,6 +24,10 @@ pub struct Manifest {
     /// `Dui.Create`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub dui_pages: Vec<String>,
+    /// Game movies: Scaleform files an in-game function may show over the game with
+    /// `Gfx.Create`. The server checks each when the resource starts (`romevi_session::gfx`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub gfx_movies: Vec<String>,
     /// With a page: every `files` entry as written, patterns included; the server expands them.
     #[serde(default)]
     pub ui_files: Vec<String>,
@@ -114,6 +118,7 @@ impl Manifest {
             dependencies,
             ui_page,
             dui_pages,
+            gfx_movies: reading.gfx_movies,
             ui_files,
             ui_sites,
             description,

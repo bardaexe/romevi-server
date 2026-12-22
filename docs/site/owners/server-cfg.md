@@ -39,6 +39,10 @@ ensure chat                        # start a resource
   `set sv_upnp on`. Variables for your resources still need `set`.
 - An unknown command stops the server with `unsupported directive; see server.cfg.example`.
 - `unset <name>` on the console puts a setting back to its default.
+- Save the file as UTF-8, with or without a byte order mark; lines may end the Windows way or
+  the Linux way. A file Windows PowerShell wrote with `>` or `>>` (UTF-16) is read too. A file
+  saved in an "ANSI" code page stops the server with the line that is not UTF-8: save it again
+  as UTF-8 in your editor.
 
 Below, "Console: live" means `set` on the console changes it at once. "Console: restart"
 means change it in `server.cfg` and restart the server.
@@ -158,6 +162,32 @@ Your server learns a player's address only when that player joins it.
 
 `reach` on the console shows how the server is reached now, for example
 `home network on UDP 46070 · UPnP off · outside 203.0.113.7:46060 (punchable)`.
+
+## Relays
+
+A relay you host on a machine with a public address takes players in for your server: the
+server connects out to it, so no port is forwarded and nobody sees your home address. The whole
+guide: [Hosting behind a relay](relay.md). All three are read at start.
+
+| Command | What it does | Console |
+| --- | --- | --- |
+| [`set sv_relay "host:port ..."`](ref:setting/sv_relay) | Up to four relays' link addresses (each relay's `relay_link`), separated by spaces. Not set: no relay | restart |
+| [`set sv_relay_secret "romevi_rs_..."`](ref:setting/sv_relay_secret) | The secret `romevi-relay init` printed, the same as relay.cfg's `relay_secret`. Needed with `sv_relay`; never shown anywhere | restart |
+| [`set sv_relay_direct on\|off`](ref:setting/sv_relay_direct) | Also let players from the internet connect to the server's own port. `off` when not set: only this PC and your home network connect directly | restart |
+
+```cfg
+endpoint_add_udp "0.0.0.0:46060"
+set sv_relay "203.0.113.5:46070"
+set sv_relay_secret "romevi_rs_..."
+```
+
+Behind relays (with `sv_relay_direct off`) the server does not ask STUN servers where it is
+outside, does not punch through the router and does not ask the router for a port (`sv_upnp on`
+only gives a warning): the relays are the way in. A server behind a relay on another machine
+must listen on every address (`0.0.0.0`), not `127.0.0.1`. A development server
+(`development_mode on`) takes a relay on this PC only, since it lets in players without an
+account. `relays` on the console lists each relay: linked or not and why, where players
+connect, the round trip, the players through it and what it refused.
 
 ## Players
 
@@ -326,6 +356,11 @@ set atms off
 
 A change on the console reaches every game within a few seconds.
 
+**Gas stations.** With `gas_stations off` there is no refuelling, no prompt and no payment at the
+game's gas stations; the pumps stay where they are, as props. Until this kind of place opens on
+servers, that is so with the switch on too: nothing at a pump fills a tank yet. See
+[Fuel](#fuel) for what that means for your players' cars.
+
 **The map works today.** With `map_revealed on` each game uncovers the whole map once the player
 is in the world: it walks the map in the first seconds and lifts the fog wherever it is still
 there, on the radar and the pause map alike. It does so once per session, and again when you turn
@@ -416,9 +451,12 @@ back or stops.
 | [`set stamina on\|off`](ref:setting/stamina) | Stamina never runs out, and its bar leaves the HUD | on | live |
 | [`set rentals on\|off`](ref:setting/rentals) | The game's scooter rentals stay held, like a kind of place whose switch is off: their icons leave the map | on | live |
 | [`set trunk_loot on\|off`](ref:setting/trunk_loot) | The items the game stocks in cars' trunks are taken away, so players cannot pick up the game's goods outside your economy. The trunk still opens. A car emptied stays empty when you turn it on again | on | live |
+| [`set body_loot on\|off`](ref:setting/body_loot) | Nobody can search a person who is dead or knocked out, player or not (see below). Not checked in the game yet | on | live |
+| [`set weapon_drops on\|off`](ref:setting/weapon_drops) | Nobody leaves a weapon behind when they die or are knocked out (see below). Not checked in the game yet | on | live |
 | [`set personal_vehicles on\|off`](ref:setting/personal_vehicles) | The game's own personal-vehicle system is held, as the cash machines are with `atms` off. Not checked in the game yet | on | live |
 | [`set wasted_screen on\|off`](ref:setting/wasted_screen) | No Wasted text and no red screen while a player is dead, for a server with its own downed and respawn screens. The rest of the HUD is not drawn either until they live again. Not checked in the game yet | on | live |
 | [`set combat_roll on\|off`](ref:setting/combat_roll) | A dodge roll the game itself does not have. On: Jump while aiming rolls the player the way they move (see below). Off by default | off | live |
+| [`set reduced_vehicle_damage on\|off`](ref:setting/reduced_vehicle_damage) | The game's normal vehicle damage. On: the vehicle a player drives takes less damage and deforms less (see below). Off by default | off | live |
 
 The game no longer draws other players' names over their heads: a resource that wants names
 draws its own. An older `set name_plates` line is skipped with a note in the log.
@@ -528,9 +566,53 @@ could not start.
 set combat_roll on
 ```
 
+**Vehicle damage.** The game has a gameplay setting of its own that reduces the damage to the
+player's vehicle. On your server you decide it, for everyone: with `reduced_vehicle_damage off`
+(the default) every vehicle takes the game's normal damage, and with it on, every vehicle a player
+drives takes less. A player's own choice has no effect while they are on your server, and its row
+is not in the game's Settings screen there. Nothing of the player's settings is changed: off your
+server their own choice counts again. Not checked in the game yet.
+
+```cfg
+# Cars that last longer, for everyone.
+set reduced_vehicle_damage on
+```
+
+**Never on a server: the kill shot and crash cameras.** The game's camera settings let a player
+choose how often a kill shot or a vehicle crash takes over the camera, in slow motion. On a server
+neither ever plays, whatever the player chose, and the two rows are not in the game's Settings
+screen: they would take a player out of a world that goes on without them. There is no switch for
+this. In the story both are the player's own choice again. Not checked in the game yet.
+
 **Not yet active.** `robberies` is read and sent to every game, and a resource can set it for
 one player, but it changes nothing in the game yet: the game's robberies cannot run on a server
 yet. Your server.cfg can carry it already; it will not need to change when it becomes active.
+
+**Bodies and their weapons.** `body_loot off` stops the searching of people who are dead or
+knocked out: the game treats each of them as already searched, so it offers no search, and no
+money and no item comes from them. `weapon_drops off` stops their weapons from falling, the one
+in their hand and a holstered one; a weapon is not shot out of a living person's hand either.
+Both hold for players and for everyone in the game's streets, the story and your resources, and
+you can turn either off alone.
+
+- Turning `weapon_drops` off does not clear the ground: a weapon that already lies there stays
+  until the game clears it away, and can be picked up. Turning `body_loot` off closes the bodies
+  that lie there within a moment; turning it on opens them again.
+- What a resource gives, places or drops on purpose is not touched, and neither is robbing a
+  person who is up (`rob_prompt`) or a car's trunk (`trunk_loot`).
+- `loot_prompt off` hides the game's loot prompt everywhere. For bodies alone use `body_loot`.
+- With a player's own rule from a resource (`player:SetGameSystem`), the rule is for what that
+  player's game shows: with `weapon_drops` off for one player, the others still see weapons fall.
+  A weapon the game drops by itself lies in one game only, and players do not share it.
+- The game has no report of a searched body, so there is none for your server to refuse. A player
+  with a changed game could still claim money their game says it found: `money_from_game off`
+  refuses all money the game hands out by itself.
+
+```cfg
+# Nothing to gain from a body.
+set body_loot off
+set weapon_drops off
+```
 
 **Always off on a server.** Some parts of the game never run on a ROME VI server and have no
 switch: the story's missions and what starts them, the tutorials, random encounters written as
@@ -594,7 +676,9 @@ set hit_cover log
 
 | Command | What it does | Default | Console |
 | --- | --- | --- | --- |
+| [`set vehicle_fuel_use n`](ref:setting/vehicle_fuel_use) | How much fuel vehicles use, 0 to 10. 1 is the game's own amount, 0 none (see [Fuel](#fuel)) | 1 | live |
 | [`set vehicle_abandon_seconds n`](ref:setting/vehicle_abandon_seconds) | How long a vehicle nobody is near stays, 0 (for ever) to 604800 s | 600 | live |
+| [`set map_object_reset_seconds n`](ref:setting/map_object_reset_seconds) | How long a display case or another object of the map that players broke or looted stays so before it is whole again, 0 (until a resource puts it back or the server restarts) to 604800 s | 1800 | live |
 | [`set ped_dead_remove_seconds n`](ref:setting/ped_dead_remove_seconds) | How long a dead ped or a street wreck stays, 0 (for ever) to 604800 s | 60 | live |
 | [`set routing_bucket_idle_seconds n`](ref:setting/routing_bucket_idle_seconds) | How long a routing bucket nobody is in stays open, 0 (until a resource closes it) to 604800 s | 300 | live |
 | [`set weather_change_seconds n`](ref:setting/weather_change_seconds) | How long a routing bucket's weather (the main world's too, when resources set it) takes to change when a resource sets it without saying how long, 0 (at once) to 600 s. Meanwhile the players see both weathers, the new one more and more | 0 | live |
@@ -602,11 +686,32 @@ set hit_cover log
 | [`set resource_ped_limit n`](ref:setting/resource_ped_limit) | Peds one resource may have at once, 0 to 4096 | 128 | live |
 | [`set interaction_limit n`](ref:setting/interaction_limit) | Interactions (prompts of the game's own that resources put in the world) the server holds at once, 0 to 65536 | 2048 | live |
 | [`set interaction_resource_limit n`](ref:setting/interaction_resource_limit) | Interactions one resource may have at once, 0 to 65536 | 256 | live |
+| [`set pause_page_limit n`](ref:setting/pause_page_limit) | Pages that resources put in the game's pause menu, all together, 0 to 4096 | 64 | live |
+| [`set pause_page_resource_limit n`](ref:setting/pause_page_resource_limit) | Pages of the pause menu one resource may have at once, 0 to 4096 | 16 | live |
 
 ```cfg
 set vehicle_abandon_seconds 900
 set resource_entity_limit 512
 ```
+
+### Fuel
+
+The game has fuel of its own: an engine that runs, electric or not, slowly empties its vehicle's
+tank. `vehicle_fuel_use` says how fast, for every vehicle on your server: `1` is the game's own
+amount, `0.5` half of it, `2` twice, up to `10`. At `0` a tank never drops: engines use nothing,
+and a tank that was shot does not run empty either (it still drips, and can still burn).
+
+The game's gas stations do not fill a tank on a server yet, whatever `gas_stations` says. So
+either let a resource refuel cars (the developer guide shows how, in
+[Vehicles](../developers/vehicles.md#fuel)), or set the use to `0`:
+
+```cfg
+# Nobody runs dry.
+set vehicle_fuel_use 0
+```
+
+A change reaches every game within a few seconds. Off your server the game uses fuel as it always
+does. Not checked in the game yet.
 
 ### The server's radio station
 
@@ -623,6 +728,10 @@ instead of the game's radio, for everyone in them and around them. Resources put
 set radio_station_url "https://radio.example.com/live.ogg"
 set radio_station_name "Night Drive"
 ```
+
+The stream is a site on the web, so each player is asked once, for your server, whether it may be
+played, with the same prompt as for your pages' sites. Until a player allows it, the station is
+silent for them; their answer is kept on their PC, and they can take it back in the launcher.
 
 Each player's game fetches the stream itself, so it must be reachable from the internet and in
 a format the game's pages play: an Ogg or MP3 stream over HTTPS is the safe choice. A change on the console

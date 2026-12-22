@@ -119,6 +119,49 @@ fn packets_round_trip_in_both_directions() {
         ToClient::UiObjective {
             text: Some("Find the car".into()),
         },
+        ToClient::UiPauseEntries {
+            entries: vec![crate::gameui::pause::Entry {
+                id: 3,
+                label: "Garage".into(),
+                pages: vec![4, 5],
+                in_settings: true,
+            }],
+            game: vec![crate::gameui::pause::GameEntry {
+                name: "store".into(),
+                hidden: false,
+                label: Some("Shop".into()),
+            }],
+        },
+        ToClient::UiPausePage(crate::gameui::pause::Page {
+            page: 4,
+            serial: 9,
+            title: "Garage".into(),
+            description: "Your cars".into(),
+            back: "Back".into(),
+            sections: vec![crate::gameui::pause::Section {
+                title: "My car".into(),
+                rows: vec![
+                    crate::gameui::pause::Row {
+                        kind: crate::gameui::pause::RowKind::Action,
+                        label: "Bring my car".into(),
+                        description: "Costs $50.".into(),
+                        disabled: true,
+                        ..Default::default()
+                    },
+                    crate::gameui::pause::Row {
+                        kind: crate::gameui::pause::RowKind::Choice,
+                        label: "Colour".into(),
+                        value: 2,
+                        choices: vec!["Red".into(), "Blue".into()],
+                        ..Default::default()
+                    },
+                ],
+            }],
+            tab: Some(5),
+        }),
+        ToClient::UiPauseForget { page: 4 },
+        ToClient::UiPauseOpen { page: 4, serial: 9 },
+        ToClient::UiPauseClose { page: 4 },
     ] {
         assert_eq!(ToClient::decode(&packet.encode().unwrap()).unwrap(), packet);
     }
@@ -183,6 +226,13 @@ fn packets_round_trip_in_both_directions() {
         ToServer::Plate {
             entity: 1 << 20,
             plate: "ROME VI".into(),
+        },
+        ToServer::Condition {
+            entity: 1 << 20,
+            doors: 0b10,
+            tyres: 0b1001,
+            windows: 0x801,
+            repairs: 3,
         },
         ToServer::TaskEnded {
             entity: 1 << 20,
@@ -271,6 +321,22 @@ fn packets_round_trip_in_both_directions() {
             choice: None,
         },
         ToServer::UiSupport(crate::gameui::Support::ALL),
+        ToServer::UiPauseSelected {
+            page: 4,
+            serial: 9,
+            row: 0,
+        },
+        ToServer::UiPauseChanged {
+            page: 4,
+            serial: 9,
+            row: 1,
+            value: 10,
+        },
+        ToServer::UiPauseOpened { page: 4, serial: 9 },
+        ToServer::UiPauseClosed {
+            page: 4,
+            reason: crate::gameui::Closed::Back,
+        },
         ToServer::AssetsState(crate::assets::state::Report {
             state: crate::assets::state::State::Downloading,
             bytes: 312,
@@ -285,6 +351,11 @@ fn packets_round_trip_in_both_directions() {
             }),
         },
         ToServer::Sit { sit: None },
+        ToServer::MapObject(crate::map_object::MapObject {
+            model: 0xF00D_0000_0000_BEEF,
+            position: [12.5, -40.25, 30.0],
+            state: crate::map_object::map_object_state::LOOTED,
+        }),
     ] {
         assert_eq!(ToServer::decode(&packet.encode().unwrap()).unwrap(), packet);
     }

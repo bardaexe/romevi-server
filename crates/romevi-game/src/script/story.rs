@@ -61,9 +61,15 @@ pub const STORY_HASH: u32 = script::HOST_SCRIPT_HASH;
 pub const PHOTO_MODE_HASH: u32 = 0xE1B6_886F;
 
 /// Whether free roam keeps the script `hash` as one of the game's own tools (the story's
-/// script, Photo Mode) or one the development probe names ([`crate::probe::allows`]).
+/// script, Photo Mode) or one a development probe lets run ([`crate::probe::allows`],
+/// [`crate::event_probe::keeps`]).
 fn kept(hash: u32) -> bool {
-    hash == STORY_HASH || hash == PHOTO_MODE_HASH || crate::probe::allows(hash)
+    tool(hash) || crate::probe::allows(hash) || crate::event_probe::keeps(hash)
+}
+
+/// Whether the script `hash` is one of the game's own tools free roam always keeps.
+fn tool(hash: u32) -> bool {
+    hash == STORY_HASH || hash == PHOTO_MODE_HASH
 }
 
 /// The local player's index (fits a byte).
@@ -104,10 +110,10 @@ pub fn begun() -> bool {
 
 /// Whether the game may start the script `hash` by name: everything before free roam has
 /// `begun`, afterwards only the story's own script (which also covers the framework's thread, a
-/// copy of it), Photo Mode, and a script the development probe names ([`crate::probe::allows`];
-/// never on for players).
+/// copy of it), Photo Mode, and a script a development probe lets start
+/// ([`crate::probe::allows`], [`crate::event_probe::may_start`]; never on for players).
 pub fn start_allowed(hash: u32, begun: bool) -> bool {
-    !begun || kept(hash)
+    !begun || tool(hash) || crate::probe::allows(hash) || crate::event_probe::may_start(hash)
 }
 
 /// What the readiness natives answered, in one frame.
@@ -415,7 +421,7 @@ mod tests {
             hash,
             state,
             priority: 0,
-            stack: 0,
+            entry: 0,
             program: 1,
         }
     }

@@ -115,12 +115,20 @@ pub const PHOTO: &str = "photo";
 
 /// [`Order::Condition`]'s name.
 pub const CONDITION: &str = "condition";
+/// [`Order::Fastened`]'s name.
+pub const FASTENED: &str = "fastened";
 
 /// [`Order::TextureReplacements`]'s name.
 pub const TEXTURE_REPLACEMENTS: &str = "textureReplacements";
 
+/// [`Order::MapObjects`]'s name.
+pub const MAP_OBJECTS: &str = "mapObjects";
+
+/// [`Order::VoiceEffects`]'s name.
+pub const VOICE_EFFECTS: &str = "voiceEffects";
+
 /// Every order's name, in the order of [`Order`]'s variants.
-pub const NAMES: [&str; 52] = [
+pub const NAMES: [&str; 55] = [
     WORLD,
     FEATURES,
     SPAWN,
@@ -173,6 +181,9 @@ pub const NAMES: [&str; 52] = [
     PED_LOOKS,
     CONDITION,
     TEXTURE_REPLACEMENTS,
+    MAP_OBJECTS,
+    VOICE_EFFECTS,
+    FASTENED,
 ];
 
 impl Order {
@@ -231,6 +242,9 @@ impl Order {
             Self::PedLooks(_) => PED_LOOKS,
             Self::Condition(_) => CONDITION,
             Self::TextureReplacements(_) => TEXTURE_REPLACEMENTS,
+            Self::MapObjects(_) => MAP_OBJECTS,
+            Self::VoiceEffects(_) => VOICE_EFFECTS,
+            Self::Fastened(_) => FASTENED,
         }
     }
 }

@@ -1,21 +1,21 @@
 ---
-title: Moving to protocol 32
-description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30 and 32, and what stays the same.
+title: Moving to protocol 37
+description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36 and 37, and what stays the same.
 audience: developers
 order: 26
 section: Moving over
 ---
 
-# Moving to protocol 32
+# Moving to protocol 37
 
-This build of ROME VI speaks protocol 32. **Your manifests do not change, and your Lua changes
+This build of ROME VI speaks protocol 37. **Your manifests do not change, and your Lua changes
 only if it uses safe zones, a player's look, a vehicle's look or the `name_plates` or
 `character_wheel` game systems** (see [Safe zones are gone](#safe-zones-are-gone),
 [Looks are now skins](#looks-are-now-skins),
 [A vehicle's look is now its parts](#a-vehicles-look-is-now-its-parts) and
 [Names over heads are gone](#names-over-heads-are-gone)).
 
-## What protocol 32 adds
+## What protocol 37 adds
 
 Shots and aiming for server scripts. Nothing you have stops working.
 
@@ -23,11 +23,138 @@ Shots and aiming for server scripts. Nothing you have stops working.
 | --- | --- | --- |
 | [`Player.OnShot`](ref:hook/Player.OnShot) | New: every shot a player's game reports, before it is judged | A resource that polled `IS_PED_SHOOTING` in every game and reported each shot listens here instead ([Shots and aiming](fights.md#shots-and-aiming)) |
 | [`player:IsAiming`](ref:method/Player:IsAiming), [`player:GetAimPosition`](ref:method/Player:GetAimPosition), [`player:GetAimTarget`](ref:method/Player:GetAimTarget), [`Player.OnAimingAt`](ref:hook/Player.OnAimingAt) | New: what a player aims at, as the shared player, ped, vehicle or object | Nothing |
-| Protocol | 30 | 32. Players need a game build of protocol 32 |
+| Protocol | 36 | 37. Players need a game build of protocol 37 |
+
+## What protocol 36 changes
+
+Every game speaks protocol 36 now: players need a game build of protocol 36.
+
+### Attaching a player
+
+Attaching a player to a player, a ped, a vehicle or an object, held by the server. Nothing you
+have stops working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`player:AttachTo`](ref:method/Player:AttachTo), [`player:Detach`](ref:method/Player:Detach), [`player:GetAttachedTo`](ref:method/Player:GetAttachedTo), [`player:GetAttached`](ref:method/Player:GetAttached), [`Player.OnDetached`](ref:hook/Player.OnDetached) | New: every game shows the fastened player on the target, and the server lets them go when the target dies, leaves or changes bucket | A resource that ran `ATTACH_ENTITY_TO_ENTITY` in every game (an escort, a carry) calls `player:AttachTo` once instead ([Attaching a player](players.md#attaching-a-player)) |
+| Seats | A fastened player's game is refused a seat (`attached`) | Let them go before seating them, or use `player:PutInVehicle`, which does |
+
+### Fireproof vehicles and jumping out
+
+Nothing you have stops working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`vehicle:SetFireproof`](ref:method/Vehicle:SetFireproof), [`vehicle:IsFireproof`](ref:method/Vehicle:IsFireproof) | New: a vehicle that breaks but neither burns nor blows up of itself | Nothing |
+| [`player:LeaveVehicle`](ref:method/Player:LeaveVehicle) | Takes `{ jump = true }`: they jump out at once and the vehicle goes on | Nothing: without it the vehicle still stops first |
+
+## What protocol 35 changes
+
+Nothing renamed; nothing you have stops working.
+
+### Entries and pages in the pause menu
+
+Resources can add entries to the game's own pause (Esc) menu, each with pages of buttons,
+switches, sliders and choices ([The pause menu](pause-menu.md)).
+
+| Where | What is new | What you do |
+| --- | --- | --- |
+| [`PauseEntry`](ref:class/PauseEntry), [`PausePage`](ref:class/PausePage) | New: entries, and the pages they open | Use them for settings a player changes now and then, instead of a page of your own |
+| [`PauseMenu.SetGameEntry`](ref:function/PauseMenu.SetGameEntry) | New: hides or renames the few entries of the game's own a player can do without | Nothing |
+
+### Fuel, vehicle damage and game movies
+
+| Where | What is new | What you do |
+| --- | --- | --- |
+| [`vehicle_fuel_use`](ref:setting/vehicle_fuel_use) | How fast vehicles use fuel, 1 as in the game, 0 none | Tell owners to set 0 when your resource has a fuel system of its own ([Fuel](vehicles.md#fuel)) |
+| [`reduced_vehicle_damage`](ref:setting/reduced_vehicle_damage) | The server decides it now, off by default; the player's own choice in the game's Settings has no effect on a server | Nothing |
+| The kill shot and crash cameras | Never play on a server | Nothing |
+| [`gfx_movies`](ref:manifest/gfx_movies) | New manifest key: game movies, checked for now and not shown yet | Nothing |
+
+## What protocol 34 changes
+
+### Broken doors, tyres and windows
+
+A car's torn-off doors, burst tyres and missing windows, the same in every player's game and set
+by resources (see [Vehicles](vehicles.md#broken-doors-tyres-and-windows)). Nothing renamed;
+nothing you have stops working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`vehicle:GetCondition()`](ref:method/Vehicle:GetCondition), [`vehicle:SetCondition(condition)`](ref:method/Vehicle:SetCondition) | New: the parts that are broken, and a resource's own for every game | Save and restore a car's damage with them |
+| [`vehicle:Repair()`](ref:method/Vehicle:Repair) | New: the whole car repaired in every game | Use it instead of the repair native in one player's game: parts repaired there break again |
+| [`Vehicle.OnConditionChanged`](ref:hook/Vehicle.OnConditionChanged) | New: a part broke or came back | Nothing, unless you want to hear it |
+| The reason `'destroyed'` | A wreck is neither broken nor repaired | Handle it where you repair cars |
+
+## What protocol 33 changes
+
+### Voice effects
+
+How a voice sounds, as resources choose it: a radio's thin sound, a muffled voice, a hall's echo.
+Every voice sounds as before until a resource says otherwise, and who hears whom does not change.
+
+| Where | What is new | What you do |
+| --- | --- | --- |
+| [`Voice.SetEffect`](ref:function/Voice.SetEffect), [`Voice.RemoveEffect`](ref:function/Voice.RemoveEffect), [`Voice.GetEffects`](ref:function/Voice.GetEffects) | New: named effects, up to 64 on a server | Define what your radio or phone sounds like |
+| [`Voice.SetChannelEffect`](ref:function/Voice.SetChannelEffect), [`Voice.SetPlayerEffect`](ref:function/Voice.SetPlayerEffect), [`Voice.SetListenerEffect`](ref:function/Voice.SetListenerEffect), [`Voice.SetPairEffect`](ref:function/Voice.SetPairEffect) | New: give an effect to a channel, a speaker, a listener or a pair ([Voice](voice.md)) | Nothing, unless you want one |
+
+## What protocol 32 changes
+
+### Broken and looted map objects
+
+The map's broken and looted objects. A display case a player smashes, or a till they empty, is
+broken and empty in every game near it, and a player who comes later finds it so. Resources read,
+set and put back those objects, and hear each change. Nothing you have stops working.
+
+| Where | What is new | What you do |
+| --- | --- | --- |
+| [`World.GetMapObjects`](ref:function/World.GetMapObjects), [`World.SetMapObject`](ref:function/World.SetMapObject), [`World.ResetMapObjects`](ref:function/World.ResetMapObjects) | New: the objects of the map the server holds as broken or looted, by bucket | Use them for robberies and the like ([Broken and looted map objects](map-objects.md)) |
+| [`World.OnMapObjectChanged`](ref:hook/World.OnMapObjectChanged) | New: heard for each change, with the player who made it | Pay or punish there |
+| `server.cfg` | [`map_object_reset_seconds`](ref:setting/map_object_reset_seconds): how long an object stays broken or looted | Nothing, unless 30 minutes does not suit you |
+
+### Bodies and weapons left behind
+
+Two game systems an owner can turn off, and a resource for one player
+([`player:SetGameSystem`](ref:method/Player:SetGameSystem)): [`body_loot`](ref:setting/body_loot),
+whether people who are down can be searched, and [`weapon_drops`](ref:setting/weapon_drops),
+whether they leave weapons behind. Both are on unless set, as before.
+
+## What protocol 31 changes
+
+### Sites on the web need the player's yes
+
+**If a page of yours loads anything from the web, put it in the resource.** Your manifests do not
+change, but a site a page lists in [`ui_sites`](ref:manifest/ui_sites) is reached only once the
+player ticked it for your server. Their game asks them the first time; until then, and after a no,
+every request to it fails as if the site were down, and the rest of the page loads as always.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| Libraries (`<script src="https://...">`), style sheets and fonts from the web | Not there until the player allows the site, so the page may not start or looks wrong | Download them, put them beside your page, list them in `files` and load them from there; then take the site out of `ui_sites` |
+| Pictures, videos and services that must come from the web | The same | Keep the site in `ui_sites`, and make the page work, or say what is missing, without it |
+| A frame of an allowed site | What it asks for and is sent on (redirected) to another address fails | Use the final address |
+| The server's radio station ([`radio_station_url`](ref:setting/radio_station_url)) | Silent for a player until they allow its site | Nothing |
+
+Nothing on your server can answer for the player, or see what they answered. See
+[Pages](pages.md).
+
+### Changes never set a moving vehicle back; rotation and doors
+
+Changes that never set a moving vehicle back, an entity's whole rotation and a vehicle's doors.
+When a resource changes a vehicle, ped or object that a player's game simulates, that game takes
+up only what the resource changed and goes on with the rest: a car whose heading, engine, health
+or door a resource changes at speed drives on from where it is (before, it was put back to where
+the server last had it). Nothing renamed; nothing you have stops working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`entity:SetHeading`](ref:method/Entity:SetHeading), [`vehicle:SetEngineOn`](ref:method/Vehicle:SetEngineOn), [`vehicle:SetEngineHealth`](ref:method/Vehicle:SetEngineHealth), [`vehicle:SetBodyHealth`](ref:method/Vehicle:SetBodyHealth), [`vehicle:Destroy`](ref:method/Vehicle:Destroy), [`entity:SetVelocity`](ref:method/Entity:SetVelocity), [`ped:SetHealth`](ref:method/Ped:SetHealth), [`ped:SetArmour`](ref:method/Ped:SetArmour) | The simulating game takes up only that value; the vehicle or ped stays where that game has it | Nothing. Only [`SetPosition`](ref:method/Entity:SetPosition) moves an entity |
+| [`entity:GetRotation`](ref:method/Entity:GetRotation), [`entity:SetRotation`](ref:method/Entity:SetRotation) | New: pitch, roll and heading in degrees; a ped shows its heading only | Use it to lay an object flat or roll a car ([Place and movement](vehicles.md#place-and-movement)) |
+| [`vehicle:IsDoorOpen`](ref:method/Vehicle:IsDoorOpen), [`vehicle:GetOpenDoors`](ref:method/Vehicle:GetOpenDoors), [`vehicle:SetDoorOpen`](ref:method/Vehicle:SetDoorOpen) | New: a vehicle's doors, kept by the server and shown in every game | Use them where you opened a door with a native in one game ([Doors](vehicles.md#doors)) |
+| The reason `destroyed` | New: `SetDoorOpen` on a wreck answers `false, 'destroyed'` | Nothing |
+| A parked car's doors | Follow the game that simulates it, driven or not (before, only while someone drove it) | Nothing |
 
 ## What protocol 30 changes
-
-Every game speaks protocol 30 now: players need a game build of protocol 30.
 
 Five of the owner's switches are gone, and what they did is now fixed on every server. Nothing
 was added, and nothing else renamed.

@@ -105,6 +105,18 @@ pub(crate) fn clear() {
     });
 }
 
+/// Leaving the server for another (a switch): every blip and marker is removed from the game
+/// now, out of the world.
+pub(crate) fn leave(game: &Game) {
+    clear();
+    tick(game, None, false, None);
+}
+
+/// Whether a blip or a marker of a server is still given, or still in the game.
+pub(crate) fn holds() -> bool {
+    with(|marks| marks.blips.held() || marks.markers.held())
+}
+
 /// Once a frame: the game's blips and markers brought in line. Out of the world (`in_world`
 /// false, or no position for the player) the game shows none.
 pub(crate) fn tick(game: &Game, me: Option<PlayerId>, in_world: bool, at: Option<[f32; 3]>) {

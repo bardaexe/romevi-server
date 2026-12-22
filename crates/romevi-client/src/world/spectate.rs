@@ -105,6 +105,11 @@ pub(crate) fn clear() {
     }
 }
 
+/// Whether the spectator's camera or parked body is still held.
+pub(crate) fn holds() -> bool {
+    HELD.lock().is_ok_and(|held| *held != Held::NONE)
+}
+
 /// The order to carry out now: one that is on, while the player is in the world.
 fn wanted(told: Option<Spectate>, in_world: bool) -> Option<Spectate> {
     told.filter(|told| told.on && in_world)

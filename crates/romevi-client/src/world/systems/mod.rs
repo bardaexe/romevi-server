@@ -15,6 +15,8 @@
 //!   off the health bar, `stamina` off the stamina bar; the focus bar is always hidden.
 //! - **Trunks** ([`trunks`]): `trunk_loot` off empties the stock items of every car's trunk in
 //!   the game, a census of its vehicles at a time ([`census`]).
+//! - **Bodies** ([`bodies`]): `body_loot` off closes everyone who is dead or knocked out to a
+//!   search, a census at a time; `weapon_drops` off keeps their weapons from falling.
 //! - **The game's prompts** ([`prompts`]): `vehicle_call_prompt`, `trunk_prompt` and the others
 //!   off switch the game's own player actions they name off, once a second.
 //! - **The Wasted screen** ([`wasted`]): `wasted_screen` off hides its text and its red screen
@@ -24,9 +26,11 @@
 //!
 //! The map categories some systems govern (`collectibles`, `photo_ops`, `personal_vehicles`, the
 //! stunt jumps' icons, `rentals`) are held by the places' own step (`crate::world::places`). `police` is carried out with the
-//! wanted level in the world's settings; `robberies` is not yet active. Until the server's
+//! wanted level in the world's settings, `reduced_vehicle_damage` with the player's own game
+//! settings (`crate::frame::game_settings`); `robberies` is not yet active. Until the server's
 //! features arrive, nothing here changes the game.
 
+mod bodies;
 mod body;
 mod controls;
 mod hud;
@@ -52,6 +56,7 @@ pub(crate) fn tick(game: &Game, free_roam: bool) {
     unlocks::tick(game.image(), free_roam);
     if !free_roam {
         wasted::release();
+        bodies::release();
         return;
     }
     let Some(features) = crate::platform::features::current() else {
@@ -64,26 +69,56 @@ pub(crate) fn tick(game: &Game, free_roam: bool) {
     hud::tick(game, &features, now);
     prompts::tick(game, &features, now);
     wasted::tick(game, &features);
+    bodies::tick(&features);
 }
 
 /// After each census of the game's population (`population`, when one was taken this frame), in
-/// free roam: the trunks' step.
+/// free roam: the trunks' and the bodies' steps.
 pub(crate) fn census(game: &Game, free_roam: bool, population: Option<&Population>) {
-    let Some(Ok(vehicles)) = population.map(|population| &population.vehicles) else {
+    let Some(population) = population.filter(|_| free_roam) else {
         return;
     };
-    if !free_roam {
-        return;
-    }
     let Some(features) = crate::platform::features::current() else {
         return;
     };
-    trunks::tick(game, features.system("trunk_loot"), vehicles);
+    if let Ok(vehicles) = &population.vehicles {
+        trunks::tick(game, features.system("trunk_loot"), vehicles);
+    }
+    if let Ok(peds) = &population.peds {
+        bodies::census(game, features.system(bodies::BODY_LOOT), peds);
+    }
 }
 
 /// The server's features arrived, on the session's thread.
 pub(crate) fn received(features: Option<&Features>) {
     unlocks::received(features);
+}
+
+/// Leaving the server for another (a switch): each system switched off is put back as its
+/// "turned on again" path does (incidents and stunt jumps told on, the stamina drain and focus
+/// given back, the HUD's parts and the prompts shown), then forgotten. The keys need nothing: they are held off
+/// a frame at a time.
+pub(crate) fn leave(game: &Game) {
+    law::leave(game);
+    body::leave(game);
+    hud::leave(game);
+    prompts::leave(game);
+    clear();
+}
+
+/// Once a frame while the world is put back: the bodies closed to a search are opened again.
+pub(crate) fn give_back(game: &Game) {
+    bodies::give_back(game);
+}
+
+/// Whether a body is still closed to a search.
+pub(crate) fn giving_back() -> bool {
+    bodies::holds()
+}
+
+/// Whether a system is still switched off for a server.
+pub(crate) fn holds() -> bool {
+    law::holds() || body::holds() || hud::holds() || prompts::holds() || bodies::holds()
 }
 
 /// The session ended: the next server says again what it wants. What the law step told the game
@@ -93,5 +128,6 @@ pub(crate) fn clear() {
     controls::clear();
     trunks::clear();
     unlocks::clear();
+    bodies::release();
     wasted::release();
 }

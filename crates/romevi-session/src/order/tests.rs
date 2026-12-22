@@ -1,6 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
+use super::variant_tests::{VARIANTS, covered};
 use super::*;
 use crate::packet::{ToClient, ToServer};
 use crate::resource::Event;
@@ -38,6 +39,7 @@ fn samples() -> Vec<(Order, Event)> {
         frozen: true,
         blend: None,
         speed: crate::shared_world::DEFAULT_CLOCK_SPEED,
+        fuel_use: crate::shared_world::GAME_FUEL_USE,
     };
     let features = Features {
         schema: crate::features::SCHEMA,
@@ -251,6 +253,7 @@ fn samples() -> Vec<(Order, Event)> {
             Order::SeatOrder(SeatOrder {
                 entity: 1_000_002,
                 seat: Some(0),
+                jump: false,
             }),
             old(
                 SEAT_ORDER,
@@ -261,6 +264,7 @@ fn samples() -> Vec<(Order, Event)> {
             Order::SeatOrder(SeatOrder {
                 entity: 1_000_002,
                 seat: None,
+                jump: false,
             }),
             old(
                 SEAT_ORDER,
@@ -697,68 +701,45 @@ fn samples() -> Vec<(Order, Event)> {
                 ],
             ),
         ),
+        // New in protocol 32: no event carried it before; the sample's event is its fields.
+        (
+            Order::MapObjects(MapObjects {
+                objects: vec![
+                    crate::map_object::MapObject {
+                        model: 0xF00D_0000_0000_BEEF,
+                        position: [12.5, -40.25, 30.0],
+                        state: crate::map_object::map_object_state::BROKEN,
+                    },
+                    crate::map_object::MapObject {
+                        model: 7,
+                        position: [1.0, 2.0, 3.0],
+                        state: 0,
+                    },
+                ],
+            }),
+            old(
+                MAP_OBJECTS,
+                vec![json!({"objects": [
+                    {"model": 0xF00D_0000_0000_BEEFu64, "position": [12.5, -40.25, 30.0], "state": 1},
+                    {"model": 7u64, "position": [1.0, 2.0, 3.0], "state": 0},
+                ]})],
+            ),
+        ),
+        // New in protocol 33: no event carried it before; the sample's event is its fields.
+        (
+            Order::VoiceEffects(VoiceEffects {
+                effects: vec![crate::voice_effect::VoiceEffect::neutral(3)],
+            }),
+            old(
+                VOICE_EFFECTS,
+                vec![json!({"effects": [{
+                    "id": 3, "highpass": 0, "lowpass": 0, "drive": 0, "noise": 0, "squelch": 0,
+                    "reverb": 0, "room": 50, "fade": 100, "volume": 100,
+                }]})],
+            ),
+        ),
+        super::fastened_tests::sample(),
     ]
-}
-
-/// How many variants [`Order`] has.
-const VARIANTS: usize = 52;
-
-/// Every variant once: a new one does not compile until it has a sample above.
-fn covered(order: &Order) -> usize {
-    match order {
-        Order::World(_) => 0,
-        Order::Features(_) => 1,
-        Order::Spawn(_) => 2,
-        Order::SpawnTaken(_) => 3,
-        Order::Teleport(_) => 4,
-        Order::GiveWeapon(_) => 5,
-        Order::Armour(_) => 6,
-        Order::Damage(_) => 7,
-        Order::Refused(_) => 8,
-        Order::Explosion(_) => 9,
-        Order::Projectile(_) => 10,
-        Order::Fire(_) => 11,
-        Order::BlastRefused(_) => 12,
-        Order::Proposal(_) => 13,
-        Order::Seat(_) => 14,
-        Order::SeatOrder(_) => 15,
-        Order::Relationships(_) => 16,
-        Order::Pickup(_) => 17,
-        Order::Streets(_) => 18,
-        Order::StreetAnswer(_) => 19,
-        Order::Appearances(_) => 20,
-        Order::FlightRecord(_) => 21,
-        Order::Phone(_) => 22,
-        Order::PhonePicture(_) => 23,
-        Order::Look(_) => 24,
-        Order::LookPreview(_) => 25,
-        Order::Looks(_) => 26,
-        Order::BlipPut(_) => 27,
-        Order::BlipMove(_) => 28,
-        Order::BlipDrop(_) => 29,
-        Order::MarkerPut(_) => 30,
-        Order::MarkerDrop(_) => 31,
-        Order::MarksClear(_) => 32,
-        Order::VehicleLooks(_) => 33,
-        Order::Animation(_) => 34,
-        Order::InteriorSet(_) => 35,
-        Order::Station(_) => 36,
-        Order::PassThrough(_) => 37,
-        Order::WeaponAttachments(_) => 38,
-        Order::SpawnHeld(_) => 39,
-        Order::AttributeRanks(_) => 40,
-        Order::Carries(_) => 41,
-        Order::Spectate(_) => 42,
-        Order::Sits(_) => 43,
-        Order::Money(_) => 44,
-        Order::PhoneModels(_) => 45,
-        Order::MapPart(_) => 46,
-        Order::SceneryHide(_) => 47,
-        Order::Photo(_) => 48,
-        Order::PedLooks(_) => 49,
-        Order::Condition(_) => 50,
-        Order::TextureReplacements(_) => 51,
-    }
 }
 
 /// The fields of `order` as protocol 18's event `old` carried them: most as its one argument;

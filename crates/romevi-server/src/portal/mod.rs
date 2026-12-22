@@ -18,7 +18,7 @@ mod reach;
 
 pub use assets::load_assets;
 pub use client::{AssignedAsset, Portal, PortalError, Reached, Report};
-pub use lease::{Lease, open_lease};
+pub use lease::{Lease, honours_relays, open_lease};
 pub use occlusion::PublishedMap;
 pub use reach::PUNCH_WAIT;
 

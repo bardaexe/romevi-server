@@ -125,6 +125,26 @@ fn an_unlock_reaches_only_its_player_and_ends_with_the_resource() {
 }
 
 #[test]
+fn body_loot_and_weapon_drops_are_set_for_one_player() {
+    let server = server();
+    let fixture = Fixture::new(SCRIPT);
+    let mut host = fixture.host(Some(Arc::downgrade(&server.shared)));
+    host.players(vec![player(1), player(2)]);
+    turn(&mut host);
+    run(&mut host, "set 1 body_loot off");
+    run(&mut host, "set 1 weapon_drops off");
+    let hub = &server.shared;
+    let told = |number| {
+        let theirs = hub.features_for(PlayerId::new(number));
+        ["body_loot", "weapon_drops", "trunk_loot"].map(|name| theirs.switch(name))
+    };
+    assert_eq!(told(1), [Some(false), Some(false), Some(true)]);
+    assert_eq!(told(2), [Some(true); 3]);
+    host.stop_all();
+    assert_eq!(told(1), [Some(true); 3]);
+}
+
+#[test]
 fn mistakes_in_the_arguments_raise_and_a_player_who_left_is_gone() {
     let server = server();
     let fixture = Fixture::new(SCRIPT);

@@ -147,6 +147,17 @@ The game (`world/condition/`) applies `SET_ENTITY_INVINCIBLE` and `SET_PLAYER_IN
 `FREEZE_ENTITY_POSITION` on the ped and the vehicle it drives, every 250 ms and on a new ped.
 Frozen motion is not policed by the server (that is anti-cheat, section 9).
 
+**Fastened players** (protocol 36): `player:AttachTo` is a table by subject in the world
+(`world/fastenings/`, checked and ended in `rules/fastenings.rs`), told to each game
+(`fastened`, always the whole list) of the players and targets it shows (`views/scope.rs`), on a
+change and when one comes into its view. It is settled at each of the
+subject's syncs: a target gone, dead (a player or a ped) or in another bucket lets go, and
+`Player.OnDetached` hears why; a resource's spawn, move or seat lets go first. A fastened
+player's motion is not judged for speed (the target carries them), nor for two seconds after;
+their game's seat requests are refused (`attached`). Each game (`world/others/fastened/`) attaches the
+subject's ped or stand-in to the target's copy once both are there, every 250 ms, and a stand-in
+fastened there is not moved after its samples.
+
 ### 3.2 Fighting: hits, damage, death
 
 1. The shooter's game reports each shot (its ray: origin and direction, the weapon) and, when
@@ -168,7 +179,7 @@ Damage from a player's own surroundings (a fall, drowning) stays that game's rep
 Melee is the same rule with a short reach. Hits on registry vehicles and NPCs go the same
 way, with the order sent to the entity's simulator.
 
-**Shots and aiming** (protocol 32): every `fight.shot` of a player's own that passes the rate is
+**Shots and aiming** (protocol 37): every `fight.shot` of a player's own that passes the rate is
 a notice for `Player.OnShot` before it is judged. A game also says what shared thing its player
 aims at (`fight.aim`, on a change, at most 10 a second; the framework's `combat/aim.rs` turns
 the entity `GET_ENTITY_PLAYER_IS_FREE_AIMING_AT` gives into a player's or an entity's id). The
@@ -184,6 +195,13 @@ entity V". After the driver leaves, their game keeps it until they are far away 
 the nearest player's game takes it, or nobody and it rests. Every hand-over raises the
 generation.
 
+A resource's change (a door, the heading or rotation, the engine, health, a velocity, a place)
+raises the generation too, and the view names what the simulating game takes up at it (protocol
+43, `romevi_session::entity::Take`): the whole body at a hand-over, otherwise only the parts
+resources changed since that game last reported. The game writes those parts and drives on, so
+a change at speed never sets the car back; reports of the older generation are dropped, so no
+game sees the change undone. A door it opens or shuts is reported as told while it swings.
+
 **Collisions between two players' vehicles are accepted as each driver's game simulates
 them**: each game works out its own car against the copy of the other. At high ping the two
 screens can disagree about a crash. There is no host option for this; a resource that wants
@@ -195,6 +213,12 @@ the simulating game reads them back (the plate only while none is known, the dir
 and a resource's word replaces them; a dirt reading within three seconds of a resource's is not
 taken. A locked engine is kept off in what the server holds, whatever a game reports, and every
 game stops it again on its copy.
+
+**A vehicle's broken parts are the server's too** (protocol 34): doors off, tyres burst, windows
+gone. The simulating game says what broke, and the server adds it; nothing a game says mends a
+part. A repair is a resource's word and is counted, so a reading that crossed it is let go. Each
+game, the simulating one included, breaks or repairs its live copy where it is: the change never
+hands the simulating game a body to take up, so a moving car is not set back.
 
 ### 3.4 Explosions, projectiles, fire
 
@@ -261,7 +285,18 @@ A resource creates a ped or an object on the server; it gets an id; the server a
 nearest player's game to simulate it (an object without physics needs nobody) and relays its
 state. Its health is the server's. Doors and gates are a state the server holds and sends to
 games in range. A pickup goes to the first player whose game reports taking it, and the
-server removes it for all. Map props (lamp posts, fences) are not shared.
+server removes it for all. Map props (lamp posts, fences) are not shared as entities.
+
+Objects of the map that players break or loot (a display case, a till) are shared as a state
+only: a game reports an object near its player that turned broken or looted, named by its model
+and its place; the server holds it per routing bucket (until `map_object_reset_seconds`, a
+resource's reset or a restart), tells the games within 150 m and every game that comes that
+near later, and each game gives its own copy the state with the game's natives. The order
+carries the state only, never a place: what moved stays where each game's physics left it. The
+game that reported is answered with what the server then holds; until that answer comes (at
+most 10 s), an order that lacks what its player just did was decided before the report, and it
+may add to the object but never puts it back under the player's eyes. Resources set,
+read and reset that state and hear each change (`World.OnMapObjectChanged`).
 
 ### 3.9 Clock and weather
 

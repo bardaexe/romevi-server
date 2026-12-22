@@ -64,7 +64,7 @@ pub enum ToServer {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         shooter: Option<u32>,
     },
-    /// The shared thing this game's player aims at changed (protocol 32): a player's id or a
+    /// The shared thing this game's player aims at changed (protocol 37): a player's id or a
     /// shared entity's; none when they aim at nothing shared or stopped aiming. Sent only on a
     /// change, at most 10 times a second.
     #[serde(rename = "fight.aim")]
@@ -114,6 +114,18 @@ pub enum ToServer {
     /// first it is told, and every game puts it on its copy.
     #[serde(rename = "vehicle.plate")]
     Plate { entity: u32, plate: String },
+    /// Shared vehicle `entity`, which this game simulates, has these parts broken in this game
+    /// (`crate::condition`'s bits, protocol 34), read while the views said it was repaired
+    /// `repairs` times: sent when a part broke that the views do not have. The server adds them
+    /// to the vehicle's detail; a reading from before its last repair is let go.
+    #[serde(rename = "vehicle.condition")]
+    Condition {
+        entity: u32,
+        doors: u8,
+        tyres: u8,
+        windows: u16,
+        repairs: u8,
+    },
     /// The task numbered `number` of shared ped `entity`, which this game simulates, ended
     /// (reached its point, finished its animation, lost its target).
     #[serde(rename = "ped.task")]
@@ -203,6 +215,27 @@ pub enum ToServer {
     /// session.
     #[serde(rename = "ui.support")]
     UiSupport(crate::gameui::Support),
+    /// The player pressed row `row` (from 0, of the rows sent, every section's in one count) of
+    /// this version of a page of the pause menu.
+    #[serde(rename = "ui.pause.selected")]
+    UiPauseSelected { page: u32, serial: u32, row: u32 },
+    /// The player set a toggle (0 or 1) or a slider (0 to [`crate::gameui::pause::MAX_SLIDER`]).
+    #[serde(rename = "ui.pause.changed")]
+    UiPauseChanged {
+        page: u32,
+        serial: u32,
+        row: u32,
+        value: u8,
+    },
+    /// This page of the pause menu is on screen.
+    #[serde(rename = "ui.pause.opened")]
+    UiPauseOpened { page: u32, serial: u32 },
+    /// It no longer is, and why.
+    #[serde(rename = "ui.pause.closed")]
+    UiPauseClosed {
+        page: u32,
+        reason: crate::gameui::Closed,
+    },
     /// The game put the player where the spawn of this token said ([`crate::order::Spawn`]).
     #[serde(rename = "spawned")]
     Spawned(crate::order::Spawned),
@@ -251,6 +284,11 @@ pub enum ToServer {
     /// The game could not take a photo the server asked for.
     #[serde(rename = "photo.failed")]
     PhotoFailed(crate::photo::Failed),
+    /// An object of the map near this game's player turned broken or looted
+    /// ([`crate::map_object`]): its model, the place it was first seen at, and the state it has
+    /// now (never 0). The server keeps it and tells the games near it.
+    #[serde(rename = "map.object")]
+    MapObject(crate::map_object::MapObject),
 }
 
 /// The most ambient entities one `street.propose` carries.

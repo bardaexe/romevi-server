@@ -248,6 +248,45 @@ example = "stun.cloudflare.com:3478 stun.l.google.com:19302"
 see = ["ref:setting/sv_upnp"]
 
 [[setting]]
+name = "sv_relay"
+summary = "The relays you host in front of the server: up to four link addresses (`host:port`, each relay's `relay_link`), separated by spaces. The server connects out to each from its own UDP port, so your router needs no open port and the server list shows a relay's address instead of yours."
+description = """
+Unset by default: no relay. Needs `sv_relay_secret`. The server keeps a link to every relay
+named and lets players in through any of them; the server list shows the first one that is up,
+in this order, and moves to the next when it goes down. With a relay on another machine,
+`endpoint_add_udp` must not be `127.0.0.1` (use `"0.0.0.0:46060"`). A development server takes a
+relay on this PC only. Read at start; `relays` on the console shows each one.
+"""
+takes = "up to four `host:port` addresses, separated by spaces"
+example = "203.0.113.5:46070"
+see = ["ref:setting/sv_relay_secret", "ref:setting/sv_relay_direct"]
+
+[[setting]]
+name = "sv_relay_secret"
+summary = "The secret the server and its relays share: what `romevi-relay init` printed, the same as relay.cfg's `relay_secret`."
+description = """
+Only the form `romevi-relay` makes is taken (`romevi_rs_` and 43 characters), so a weak secret
+cannot be set. It is never shown in the log, on the console or to resources. Read at start.
+"""
+takes = "`romevi_rs_...`; empty for none"
+example = "romevi_rs_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+see = ["ref:setting/sv_relay"]
+
+[[setting]]
+name = "sv_relay_direct"
+summary = "Behind relays, whether players from the internet may still connect to the server's own port too."
+description = """
+Off by default: behind relays, only this PC and your home network connect directly; anything
+else that reaches the server's port is dropped without an answer, so the address stays hidden.
+With it on, the server also does what it does without a relay (the address outside, hole
+punching, UPnP when `sv_upnp` is on). Read at start.
+"""
+takes = "`on` or `off`"
+default = "off"
+example = "on"
+see = ["ref:setting/sv_relay"]
+
+[[setting]]
 name = "verbosity"
 summary = "How much the log shows, from the start."
 takes = "`error`, `warn`, `info`, `debug` or `trace`"
@@ -419,6 +458,13 @@ summary = "How many cars the streets have: 1 is the game's own density, 0 none."
 example = "0.5"
 
 [[setting]]
+name = "vehicle_fuel_use"
+summary = "How much fuel vehicles use: 1 is the game's own amount, 0.5 half of it, 2 twice, 0 none. At 0 a tank never drops, and a shot tank does not run empty either."
+description = "For every vehicle, electric ones too, whichever game simulates it; it replaces nothing the player can set. Nothing at the game's gas stations fills a tank on a server yet, so with fuel in use a resource has to. A change reaches every game within a few seconds. Not checked in the game yet."
+example = "0"
+see = ["ref:setting/gas_stations"]
+
+[[setting]]
 name = "telemetry"
 summary = "Whether players' games record what they do and send it to the ROME VI portal (kept 90 days for anti-cheat work; your server never sees it). Each player can also turn it off in their launcher: it needs both."
 example = "off"
@@ -526,6 +572,12 @@ see = ["ref:method/Entity:SetLifetime"]
 name = "ped_dead_remove_seconds"
 summary = "How long a dead ped or a street wreck stays before it leaves the world; 0 for ever."
 example = "60"
+
+[[setting]]
+name = "map_object_reset_seconds"
+summary = "How long an object of the map that a player broke or looted (a display case, a till) stays so before the server puts it back whole in every game; 0: until a resource puts it back."
+example = "1800"
+see = ["ref:function/World.ResetMapObjects", "ref:hook/World.OnMapObjectChanged"]
 
 [[setting]]
 name = "routing_bucket_idle_seconds"
@@ -664,8 +716,9 @@ example = "off"
 
 [[setting]]
 name = "gas_stations"
-summary = "Gas stations in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update."
+summary = "Gas stations in every player's game: off, no blip, no refuelling, no prompt and no payment there; the pumps stay as props. Not yet active: nothing fills a tank at a gas station on a server either way, until this kind of place opens in a later update."
 example = "off"
+see = ["ref:setting/vehicle_fuel_use"]
 
 [[setting]]
 name = "clubs"
@@ -889,6 +942,20 @@ description = "Each game empties every car it has, a few at a time, and keeps do
 example = "off"
 
 [[setting]]
+name = "body_loot"
+summary = "Searching people who are dead or knocked out, players and the game's own people alike. Off: nobody can, and the game offers no search of them."
+description = "Each game marks everyone who goes down as already searched, so no money and no item comes from them. The mark goes when they are up again, and when the setting is on again. Trunks have their own setting (`trunk_loot`), and `loot_prompt` hides the game's loot prompt everywhere, not only on bodies. Not checked in the game yet."
+example = "off"
+see = ["ref:setting/weapon_drops", "ref:setting/trunk_loot", "ref:setting/loot_prompt", "ref:method/Player:SetGameSystem"]
+
+[[setting]]
+name = "weapon_drops"
+summary = "People who die or are knocked out leave their weapons on the ground. Off: nothing falls, neither the weapon in their hand nor a holstered one."
+description = "It holds for players and for every person in the game. A weapon is not shot out of a living person's hand either. A weapon already on the ground when it is turned off stays until the game clears it away. What your resources give, place or drop on purpose is not touched. Not checked in the game yet."
+example = "off"
+see = ["ref:setting/body_loot", "ref:method/Player:SetGameSystem"]
+
+[[setting]]
 name = "personal_vehicles"
 summary = "The game's own personal vehicles in every player's game. Off: the game holds its personal-vehicle system, as it holds the cash machines when `atms` is off."
 description = "What holding it takes away in free roam needs checking in the game. The game's own prompts to call, find and tow one and a trunk's loadout are switches of their own: `vehicle_call_prompt` and `trunk_prompt`."
@@ -1105,9 +1172,16 @@ example = "off"
 see = ["ref:method/Player:SetGameSystem", "ref:method/Bucket:SetGameSystem"]
 
 [[setting]]
+name = "reduced_vehicle_damage"
+summary = "The game's own reduced vehicle damage: the vehicle a player drives takes less damage and deforms less. Off by default: the game's normal damage. On or off, it is the same for everyone, and the player's own choice in the game's settings has no effect."
+description = "The row for it is not in the game's Settings screen while a player is on your server; their own choice counts again off it. A resource can set it for one player or one routing bucket. Not checked in the game yet."
+example = "on"
+see = ["ref:method/Player:SetGameSystem"]
+
+[[setting]]
 name = "radio_station_url"
 summary = "The server's own radio station: the `https://` address of a stream on the web. Cars a resource tunes to it play it instead of the game's radio, for everyone in them and around them. Unset, or not an `https://` address on a host name: no station on the air."
-description = "Each player's game fetches the stream itself, so it must be reachable from the internet, at most 512 characters. A change reaches every game within a few seconds."
+description = "Each player's game fetches the stream itself, so it must be reachable from the internet, at most 512 characters. A change reaches every game within a few seconds. Each player is asked once, for this server, whether the stream's site may be played; until they allow it, the station is silent for them."
 example = "https://radio.example.com/live.ogg"
 see = ["ref:setting/radio_station_name", "ref:method/Vehicle:SetRadioStation"]
 
@@ -1155,6 +1229,18 @@ name = "interaction_resource_limit"
 summary = "How many interactions (`Interaction`) one resource may have at once."
 example = "256"
 see = ["ref:class/Interaction"]
+
+[[setting]]
+name = "pause_page_limit"
+summary = "How many pages of the pause menu (`PausePage`) the server has at once, every resource's together."
+example = "64"
+see = ["ref:class/PausePage"]
+
+[[setting]]
+name = "pause_page_resource_limit"
+summary = "How many pages of the pause menu (`PausePage`) one resource may have at once."
+example = "16"
+see = ["ref:class/PausePage"]
 
 [[setting]]
 name = "sv_autoupdate"

@@ -9,6 +9,7 @@ use crate::world::voice::{Membership, Talk};
 use romevi_script::mlua::{self, Lua, Table};
 use std::sync::Weak;
 
+mod effects;
 mod talking;
 
 /// Run `change` on what scripts set about voice; none while the server or its voice is gone.
@@ -38,14 +39,16 @@ pub(in crate::resources) fn left(world: Option<&Weak<Hub>>, id: u64) {
 ///   `voiceSetVolume(listener, speaker, percent)`, `voiceVolume(listener, speaker)`;
 /// - `voiceTalking(id)`, `voiceTalkers()` (ids), `voiceHeardChannels(id)` (names, in order);
 /// - `voiceSetChannelVolume(listener, channel, percent)`, `voiceChannelVolume(listener,
-///   channel)`, `voiceChannelVolumes(listener)` (by channel).
+///   channel)`, `voiceChannelVolumes(listener)` (by channel);
+/// - the effects' (`effects`).
 pub(in crate::resources) fn primitives(lua: &Lua, world: Option<&Weak<Hub>>) -> mlua::Result<()> {
     let table = romevi_script::primitives(lua)?;
     ranges(lua, &table, world)?;
     players(lua, &table, world)?;
     channels(lua, &table, world)?;
     hearing(lua, &table, world)?;
-    talking::primitives(lua, &table, world)
+    talking::primitives(lua, &table, world)?;
+    effects::primitives(lua, &table, world)
 }
 
 /// What the server told the resources about voice, as `Voice`'s hooks: a player started or

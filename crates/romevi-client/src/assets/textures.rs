@@ -79,7 +79,7 @@ impl Textures {
         }
     }
 
-    fn wanted(&self) -> bool {
+    pub fn wanted(&self) -> bool {
         !self.stores.is_empty() || !self.bindings.is_empty() || self.alias.is_some()
     }
 

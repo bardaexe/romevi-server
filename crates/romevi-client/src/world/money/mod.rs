@@ -5,8 +5,10 @@
 //! server keeps them) is put in the game's wallet and bank, so its HUD, its ATMs and its shops
 //! show the server's money, and what the game does with money by itself is reported (`money.moved`) for
 //! the server to make or refuse ([`keep`]). The game's money code is behind [`game`]; when this
-//! build's is not there, nothing is read, written or reported.
+//! build's is not there, nothing is read, written or reported. A body the server gives (a skin
+//! made or cleared, a spawn) is left alone a moment, then given the server's money ([`body`]).
 
+mod body;
 mod game;
 mod keep;
 
@@ -25,6 +27,12 @@ const MOST_REPORTS: usize = 16;
 #[derive(Default)]
 struct State {
     keeper: keep::Keeper,
+    /// The server's bodies: the looks' moves into another ped, and the spawns counted here.
+    body: body::BodyWatch<(u64, u64)>,
+    /// How many times watching started: the player landed in the world, alive.
+    spawns: u64,
+    /// Whether the money was to be watched in the last frame, before a body held it back.
+    was_watching: bool,
     outbox: Vec<ToServer>,
 }
 
@@ -59,12 +67,19 @@ pub(crate) fn clear() {
 }
 
 /// Once a frame. `watching`: the player is in the server's world, landed and alive.
-pub(crate) fn tick(game: &crate::game::Game, watching: bool) {
+/// `look_bodies`: how many times the server's look moved the player into another ped.
+pub(crate) fn tick(game: &crate::game::Game, watching: bool, look_bodies: u64) {
     let image = game.image();
     let watching = watching && romevi_game::money::available(image);
     let mut wallet = game::GameWallet::new(image);
+    let now = Instant::now();
     with(|state| {
-        let report = state.keeper.frame(&mut wallet, watching, Instant::now());
+        if watching && !state.was_watching {
+            state.spawns += 1;
+        }
+        state.was_watching = watching;
+        let settled = state.body.settled((look_bodies, state.spawns), now);
+        let report = state.keeper.frame(&mut wallet, watching && settled, now);
         if let Some(report) = report
             && state.outbox.len() < MOST_REPORTS
         {

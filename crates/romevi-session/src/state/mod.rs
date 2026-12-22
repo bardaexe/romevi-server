@@ -28,6 +28,7 @@
 //! from nothing. A game reports the entities it simulates ([`crate::entity::Report`]) only
 //! when they changed since the sync the server last confirmed, each in full.
 
+mod condition;
 mod delta;
 mod entities;
 mod packed;
@@ -68,7 +69,8 @@ pub mod entity_part {
     pub const VELOCITY: u8 = 1 << 3;
     /// Engine and body health, the status flags and the doors.
     pub const STATUS: u8 = 1 << 4;
-    /// The simulating player and the generation.
+    /// The simulating player, the generation and what the simulating game takes up at it
+    /// ([`crate::entity::Take`], protocol 31).
     pub const CONTROL: u8 = 1 << 5;
     /// What the server decided beside the body: a vehicle's seats, a ped's or an object's
     /// detail ([`crate::entity::Detail`]).

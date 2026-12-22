@@ -57,6 +57,14 @@ pub unsafe fn tick(image: &Image) {
     crate::ingame::mailbox::said(turn.packets, turn.pages);
 }
 
+/// Whether the Lua runtime is loaded: resources' in-game functions may run.
+pub(crate) fn running() -> bool {
+    FUNCTIONS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .is_open()
+}
+
 /// How long the screen takes to come back from a fade a stopped resource left, in
 /// milliseconds: quick, but not a flash.
 const FADE_BACK_MS: u32 = 500;

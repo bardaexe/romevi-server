@@ -110,6 +110,25 @@ returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["gone"]
 
 [[class.method]]
+name = "IsFireproof"
+summary = "Whether a resource made it fireproof."
+returns = [{ type = "boolean" }]
+
+[[class.method]]
+name = "SetFireproof"
+summary = "Keeps it from catching fire or blowing up of itself, in every game, or lets it again."
+description = """
+Fireproof, every player's game keeps its copy's engine from catching fire and its petrol tank
+from bursting, and the server takes no fire or explosion of it that a game reports. It still takes
+damage and still breaks: once its engine's health is gone it is a wreck that will not start,
+without an explosion. `Destroy` still wrecks it, and an explosion near it still hurts the people
+around. It stays fireproof until a resource sets it back, for as long as the vehicle is in the
+world."""
+params = [{ name = "on", type = "boolean" }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
 name = "GetPlate"
 summary = "Its number plate as the server holds it."
 description = """
@@ -148,6 +167,36 @@ game shows it, and the car gets dirty again as it is driven. Raises for a level 
 params = [{ name = "level", type = "number", doc = "0.0 (clean) to 1.0." }]
 returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["gone"]
+
+[[class.method]]
+name = "GetCondition"
+summary = "Its broken parts as the server holds them: doors off, tyres burst, windows gone."
+description = """
+Each list has the game's part numbers in rising order, and is empty when none is broken. A part
+that breaks as the car is driven is added within about a second. Empty lists for a vehicle that is
+gone. Dents and scratches are not among them."""
+returns = [{ type = "VehicleCondition" }]
+
+[[class.method]]
+name = "SetCondition"
+summary = "Sets which of its parts are broken, in every player's game."
+description = """
+Exactly the listed parts are broken; a list left out is empty. When a part that was broken is not
+listed, the whole car is repaired first, as `Repair` does (the game cannot put one door or window
+back), and then the listed parts break again. A driven car keeps its place and speed. A part the
+model does not have changes nothing in the games. Raises for a number that is not a part."""
+params = [{ name = "condition", type = "VehicleCondition" }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "destroyed"]
+
+[[class.method]]
+name = "Repair"
+summary = "Repairs it in every player's game."
+description = """
+No part broken, no dents, engine and body health full. A driven car keeps its place and speed. A
+wreck stays a wreck."""
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "destroyed"]
 
 [[class.method]]
 name = "IsLocked"
@@ -211,6 +260,33 @@ reasons = ["gone"]
 name = "IsDestroyed"
 summary = "Whether it is a wreck."
 returns = [{ type = "boolean" }]
+
+[[class.method]]
+name = "IsDoorOpen"
+summary = "Whether the server has one of its doors open."
+description = """
+A player who opens or shuts a door by hand changes it too: the game that drives the car tells the
+server. A door the model lacks, or one torn off, reads as the server last had it."""
+params = [{ name = "door", type = "integer", doc = "The game's door number, 0 to 5: front left 0, rear left 1, front right 2, rear right 3, the hood 4, the boot 5 (as read on one car)." }]
+returns = [{ type = "boolean", doc = "False when the vehicle is gone." }]
+
+[[class.method]]
+name = "GetOpenDoors"
+summary = "Its open doors, by number."
+returns = [{ type = "integer[]", doc = "The open doors' numbers (0 to 5), rising; empty when none is open or the vehicle is gone." }]
+
+[[class.method]]
+name = "SetDoorOpen"
+summary = "Opens or shuts one of its doors in every game."
+description = """
+The game that drives the car opens or shuts only that door and drives on: a car at speed is not
+set back. A door the model lacks, or one torn off, takes the value and shows nothing."""
+params = [
+    { name = "door", type = "integer", doc = "The game's door number, 0 to 5 (see `IsDoorOpen`)." },
+    { name = "open", type = "boolean", doc = "True opens it, false shuts it." },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "destroyed"]
 
 [[class.method]]
 name = "SetParts"
@@ -328,6 +404,28 @@ args = [
   { name = "vehicle", type = "Vehicle" },
   { name = "plate", type = "string" },
   { name = "previous", type = "string?", doc = "Nil the first time." },
+]
+
+[[class.hook]]
+name = "OnConditionChanged"
+summary = "A vehicle's broken parts changed."
+description = """
+When a part broke in the game that simulates it, or when a resource changed them (`SetCondition`,
+`Repair`)."""
+asks = false
+args = [
+  { name = "vehicle", type = "Vehicle" },
+  { name = "condition", type = "VehicleCondition" },
+  { name = "previous", type = "VehicleCondition" },
+]
+
+[[shape]]
+name = "VehicleCondition"
+summary = "A vehicle's broken parts, by the game's numbers. Read, all three lists are there."
+fields = [
+  { name = "doorsOff", type = "integer[]", optional = true, doc = "The doors that are off: 0 to 5." },
+  { name = "tyresBurst", type = "integer[]", optional = true, doc = "The wheels whose tyre is burst: 0 to 5." },
+  { name = "windowsGone", type = "integer[]", optional = true, doc = "The windows that are gone: 0 to 11." },
 ]
 
 [[shape]]

@@ -57,6 +57,24 @@ example = "dui_page 'ui/clock.html'"
 see = ["ref:function/Dui.Create", "ref:manifest/ui_page"]
 
 [[manifest]]
+name = "gfx_movies"
+aliases = ["gfx_movie"]
+takes = "list"
+summary = "Game movies: Scaleform files (`.gfx`, `.swf`) drawn over the game by the game's own UI player, checked when the resource starts."
+description = """
+A movie holds shapes, text fields, fonts and frames, and no script: a movie with ActionScript,
+buttons or placements with actions, binary data, outside images or sounds, imports from anything
+but the game's font library (`gfxfontlib.swf`) and icon movie (`gamepad_icons.gfx`), or a
+compressed header keeps the resource from starting, and the console names the tag. It must be an
+uncompressed ActionScript 3 movie (`FileAttributes` first, with the ActionScript 3 flag). A
+resource lists up to 8, each at most 1 MiB and 2 MiB together. They need not be listed in
+`files`. Showing them from an in-game function comes with a later version; for now they are
+checked only.
+"""
+example = "gfx_movies { 'hud/speed.gfx' }"
+see = ["ref:manifest/files"]
+
+[[manifest]]
 name = "ui_sites"
 aliases = ["ui_site"]
 takes = "list"
@@ -65,6 +83,10 @@ description = """
 Each entry is `https://` and a host name, with a port if not 443; `https://*.example.com` is
 example.com and every name under it. No path, no `http://`, no address in digits, nothing on the
 player's own network. A request anywhere else fails as if the site were down.
+
+Each player decides: their game asks them once whether this server's pages may reach the sites
+listed, and a site they have not allowed (or refused) fails as if it were down. They can take a
+yes back in the launcher.
 """
 example = "ui_sites { 'https://example.com' }"
 

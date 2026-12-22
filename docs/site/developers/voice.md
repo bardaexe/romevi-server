@@ -1,6 +1,6 @@
 ---
 title: Voice
-description: How far each player's voice carries, any number of named ranges, channels for radios and calls, and muting or turning players up or down, with the Voice group.
+description: How far each player's voice carries, any number of named ranges, channels for radios and calls, muting or turning players up or down, and effects such as a radio's sound or a muffled voice, with the Voice group.
 audience: developers
 order: 25
 section: The shared world
@@ -24,6 +24,8 @@ decide how far each voice carries, and who hears whom from anywhere, with the
 - **Channels.** Members of a channel hear each other anywhere in the world, whatever their bucket,
   at full volume: a radio, a phone call, a dispatch line. There is no limit on how many channels
   there are or how many a player is in.
+- **Effects.** A voice sounds as it is spoken, unless you give a channel or a player an effect: a
+  radio's thin sound, a muffled voice, an echo.
 
 While the server has no voice, every change answers `false, 'unsupported'` and nothing is kept.
 [`Voice.IsEnabled()`](ref:function/Voice.IsEnabled) says which.
@@ -165,6 +167,128 @@ Player.OnSpawned(function(player)
 end)
 ```
 
+## Effects
+
+Every voice sounds as it is spoken until a resource says otherwise. An **effect** changes how a
+voice sounds on its way to a listener: thin and pressed as on a radio, dull as through a wall, with
+the echo of a hall. You make as many as you need (up to 64), each a name and a few numbers, and give
+them to channels and players. There are none to begin with, and nothing is changed for a player
+unless a resource on your server gave them an effect.
+
+```lua
+Voice.SetEffect('radio', { highpass = 350, lowpass = 3000, drive = 35, noise = 8, squelch = 60 })
+Voice.SetChannelEffect('police', 'radio')  -- everyone on the channel sounds like a radio
+```
+
+An effect changes how a voice sounds, never who hears it. The listener's game does the work, and a
+changed game could leave it out: what must stay private is [muted](#muting-and-volume), or kept off
+the channel.
+
+### What an effect is made of
+
+A number you leave out leaves the voice alone. Setting an effect again replaces all of its numbers,
+and everyone who hears through it hears the change at once.
+
+| Key | Values | Left out | What it does |
+| --- | --- | --- | --- |
+| `highpass` | 20 to 8,000 Hz, or 0 | 0 (off) | Cuts everything below: the thin sound of a small speaker. Must be below `lowpass` when both are set |
+| `lowpass` | 100 to 20,000 Hz, or 0 | 0 (off) | Cuts everything above: a wall, a closed car, a mask |
+| `drive` | 0 to 100 | 0 | Presses and distorts the voice, as a radio or a megaphone does |
+| `noise` | 0 to 100 | 0 | Static under the voice while it speaks |
+| `squelch` | 0 to 100 | 0 | A click when the voice starts, and a short burst of static when it stops |
+| `reverb` | 0 to 100 | 0 | How much of a room's echo is mixed in |
+| `room` | 0 to 100 | 50 | How long that room rings, about 0.3 to 2.5 seconds. Only with `reverb` |
+| `fade` | 0.25 to 4 | 1 | How a voice heard near fades over its range: 1 evenly, below 1 it stays loud longer and drops near the end, above 1 it drops early. Not on channels |
+| `volume` | 0 to 200 percent | 100 | The effect's own loudness |
+
+Numbers to start from; change them until they sound right to you:
+
+```lua
+Voice.SetEffect('radio',     { highpass = 350, lowpass = 3000, drive = 35, noise = 8, squelch = 60 })
+Voice.SetEffect('phone',     { highpass = 300, lowpass = 3400, drive = 10 })
+Voice.SetEffect('muffled',   { lowpass = 700, volume = 80 })
+Voice.SetEffect('megaphone', { highpass = 500, lowpass = 4000, drive = 55, fade = 0.5, volume = 130 })
+Voice.SetEffect('hall',      { reverb = 45, room = 70 })
+```
+
+| Function | Returns | What it does |
+| --- | --- | --- |
+| [`Voice.SetEffect(name, options)`](ref:function/Voice.SetEffect) | `boolean, reason?` | Makes an effect, or replaces its numbers. A wrong key or number is an error. |
+| [`Voice.RemoveEffect(name)`](ref:function/Voice.RemoveEffect) | `boolean` | Takes it away: its voices play as they are at once. Whatever had it plays through it again if you make an effect of that name again. |
+| [`Voice.GetEffect(name)`](ref:function/Voice.GetEffect) | `table?` | Its nine numbers. |
+| [`Voice.GetEffects()`](ref:function/Voice.GetEffects) | `table` | Every effect, by name. |
+
+### Where an effect applies
+
+| Given to | What plays through it | For example | Set with |
+| --- | --- | --- | --- |
+| A channel | Every voice heard on that channel | A radio, a phone call | [`Voice.SetChannelEffect(channel, effect?)`](ref:function/Voice.SetChannelEffect) |
+| A speaker | Their voice, for everyone near them | A megaphone, a mask | [`Voice.SetPlayerEffect(player, effect?)`](ref:function/Voice.SetPlayerEffect) |
+| A listener | Every voice they hear near; with `'all'`, on channels too | A closed car, under water, knocked out | [`Voice.SetListenerEffect(listener, effect?, scope?)`](ref:function/Voice.SetListenerEffect) |
+| A pair | How one listener hears one speaker near: an effect, or `false` for the voice as it is | Two players in the same closed car | [`Voice.SetPairEffect(listener, speaker, effect)`](ref:function/Voice.SetPairEffect) |
+
+Leaving the effect out, or nil, clears it. Each answers `true`, or `false` and why: an effect that
+does not exist is refused with [`'invalid'`](ref:reason/invalid). What is set is read with
+[`Voice.GetChannelEffect(channel)`](ref:function/Voice.GetChannelEffect), [`Voice.GetPlayerEffect(player)`](ref:function/Voice.GetPlayerEffect),
+[`Voice.GetListenerEffect(listener)`](ref:function/Voice.GetListenerEffect) (the effect and the scope) and
+[`Voice.GetPairEffect(listener, speaker)`](ref:function/Voice.GetPairEffect).
+
+One effect plays for each voice, the first that is set:
+
+| Heard | First | Then | Then |
+| --- | --- | --- | --- |
+| Near | The pair's | The listener's | The speaker's |
+| On a channel | The listener's, when set with `'all'` | The channel's | |
+
+Effects do not add up: for a muffled radio, make one more effect. Someone near the speaker who is
+also on the channel hears them near, so without the radio's sound. When two players share several
+channels, the one the listener hears loudest counts (the first by name when they are as loud).
+[`Voice.GetHeardEffect(listener, speaker, channel?)`](ref:function/Voice.GetHeardEffect) tells you which effect plays
+near, or on a channel.
+
+A closed car: voices are dull from the outside in and from the inside out, clear among the people in
+it, and the radio stays clear:
+
+```lua
+Voice.SetEffect('muffled', { lowpass = 700, volume = 80 })
+
+local cars = {}  -- each player in a car, and the car
+
+local function leave(player)
+    local car = cars[player]
+    if not car then return end
+    cars[player] = nil
+    Voice.SetPlayerEffect(player, nil)
+    Voice.SetListenerEffect(player, nil)
+    for other, otherCar in pairs(cars) do
+        if otherCar == car then
+            Voice.SetPairEffect(player, other, nil)
+            Voice.SetPairEffect(other, player, nil)
+        end
+    end
+end
+
+local function enter(player, car)
+    Voice.SetPlayerEffect(player, 'muffled')
+    Voice.SetListenerEffect(player, 'muffled')
+    for other, otherCar in pairs(cars) do
+        if otherCar == car then
+            Voice.SetPairEffect(player, other, false)
+            Voice.SetPairEffect(other, player, false)
+        end
+    end
+    cars[player] = car
+end
+
+Vehicle.OnEntered(function(vehicle, player)
+    leave(player)
+    enter(player, vehicle)
+end)
+
+Vehicle.OnLeft(function(_, player) leave(player) end)
+Player.OnLeft(leave)
+```
+
 ## Who is talking
 
 The server knows who talks: a player is talking while their voice reaches the server, and stops
@@ -218,8 +342,10 @@ change those or the talk key.
 ## What lasts
 
 Ranges and channels belong to the server, not to the resource that made them: they stay when it
-stops, and any resource may change them. A player's range, transmitting, channels, mutes, volumes and channel volumes go when they leave the server. Nothing of it is saved across restarts: set your ranges when your resource
-starts.
+stops, and any resource may change them. So do effects, and the effect of a channel, also while the
+channel is empty. A player's range, transmitting, channels, mutes, volumes, channel volumes and
+effects go when they leave the server. Nothing of it is saved across restarts: set your ranges and
+effects when your resource starts.
 
 ## Limits
 
@@ -228,3 +354,6 @@ starts.
 - The server follows every player with a place in the world for voice (up to 2048, the most a
   server seats).
 - A player with no place in the world yet (not spawned) neither speaks nor hears.
+- A server has at most 64 effects, and at most 1,024 channels with one.
+- The end of an effect (the burst of static, the echo ringing out) plays once a voice has been quiet
+  for a moment: about a sixth of a second for the burst.

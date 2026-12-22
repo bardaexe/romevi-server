@@ -1,0 +1,233 @@
+# Examples of the entries pauseentry.api.toml describes, keyed by id: `ref:class/<Class>`,
+# `ref:function/<Class>.<Name>`, `ref:method/<Class>:<Name>`, `ref:property/<Class>.<Name>`,
+# `ref:hook/<Class>.<Name>` (`@ingame` after an in-game entry's id). Each is one table of a
+# `title` and the `lua` of a server script (and for a page example the page's JavaScript,
+# `page`), written as the examples brief says (section 10 of the scripting API's spec):
+#
+#     [["ref:function/Thread.Wait"]]
+#     title = "Print a line every second"
+#     lua = '''
+#     ...the server script...
+#     '''
+#
+# `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+
+[["ref:class/PauseEntry"]]
+title = "Show the server's rules in the pause menu"
+lua = '''
+local page = PausePage.Create({
+    title = 'Rules',
+    sections = { { rows = { { id = 'one', kind = 'text', label = 'Be kind' } } } },
+})
+PauseEntry.Create({ label = 'Rules', pages = { page } })
+'''
+
+[["ref:function/PauseEntry.Create"]]
+title = "Make an entry only admins see"
+lua = '''
+local page = PausePage.Create({
+    title = 'Rules',
+    sections = { { rows = { { id = 'one', kind = 'text', label = 'Be kind' } } } },
+})
+local entry = PauseEntry.Create({ label = 'Staff', pages = { page }, enabled = false })
+
+Player.OnSpawned(function(player)
+    if player:IsAdmin() then entry:SetEnabledFor(player, true) end
+end)
+'''
+
+[["ref:function/PauseEntry.Is"]]
+title = "Check whether a value is an entry"
+lua = '''
+local page = PausePage.Create({
+    title = 'Rules',
+    sections = { { rows = { { id = 'one', kind = 'text', label = 'Be kind' } } } },
+})
+local entry = PauseEntry.Create({ label = 'Rules', pages = { page } })
+print(PauseEntry.Is(entry), PauseEntry.Is(page))
+'''
+
+[["ref:function/PauseEntry.Get"]]
+title = "Find an entry by its id"
+lua = '''
+local page = PausePage.Create({
+    title = 'Rules',
+    sections = { { rows = { { id = 'one', kind = 'text', label = 'Be kind' } } } },
+})
+local entry = PauseEntry.Create({ label = 'Rules', pages = { page } })
+print(PauseEntry.Get(entry.Id) == entry)
+'''
+
+[["ref:function/PauseEntry.All"]]
+title = "Print every entry of this resource"
+lua = '''
+local page = PausePage.Create({
+    title = 'Rules',
+    sections = { { rows = { { id = 'one', kind = 'text', label = 'Be kind' } } } },
+})
+local entry = PauseEntry.Create({ label = 'Rules', pages = { page } })
+
+for _, found in ipairs(PauseEntry.All()) do
+    print(found.Id, found:GetLabel())
+end
+'''
+
+[["ref:property/PauseEntry.Id"]]
+title = "Print an entry's id"
+lua = '''
+local page = PausePage.Create({
+    title = 'Rules',
+    sections = { { rows = { { id = 'one', kind = 'text', label = 'Be kind' } } } },
+})
+local entry = PauseEntry.Create({ label = 'Rules', pages = { page } })
+print('Made entry', entry.Id)
+'''
+
+[["ref:method/PauseEntry:GetLabel"]]
+title = "Print an entry's words"
+lua = '''
+local page = PausePage.Create({
+    title = 'Rules',
+    sections = { { rows = { { id = 'one', kind = 'text', label = 'Be kind' } } } },
+})
+local entry = PauseEntry.Create({ label = 'Rules', pages = { page } })
+print(entry:GetLabel())
+'''
+
+[["ref:method/PauseEntry:SetLabel"]]
+title = "Rename an entry with a command"
+lua = '''
+local page = PausePage.Create({
+    title = 'Rules',
+    sections = { { rows = { { id = 'one', kind = 'text', label = 'Be kind' } } } },
+})
+local entry = PauseEntry.Create({ label = 'Rules', pages = { page } })
+
+Command.Register('renameentry', function()
+    entry:SetLabel('Server rules')
+end)
+'''
+
+[["ref:method/PauseEntry:GetPages"]]
+title = "Print the titles of an entry's pages"
+lua = '''
+local page = PausePage.Create({
+    title = 'Rules',
+    sections = { { rows = { { id = 'one', kind = 'text', label = 'Be kind' } } } },
+})
+local entry = PauseEntry.Create({ label = 'Rules', pages = { page } })
+
+for _, shown in ipairs(entry:GetPages()) do
+    print(shown:GetTitle())
+end
+'''
+
+[["ref:method/PauseEntry:SetPages"]]
+title = "Give an entry a second page"
+lua = '''
+local page = PausePage.Create({
+    title = 'Rules',
+    sections = { { rows = { { id = 'one', kind = 'text', label = 'Be kind' } } } },
+})
+local entry = PauseEntry.Create({ label = 'Rules', pages = { page } })
+local news = PausePage.Create({
+    title = 'News',
+    sections = { { rows = { { id = 'news', kind = 'text', label = 'Nothing new' } } } },
+})
+entry:SetPages({ page, news })
+'''
+
+[["ref:method/PauseEntry:IsEnabled"]]
+title = "Print whether an entry is shown"
+lua = '''
+local page = PausePage.Create({
+    title = 'Rules',
+    sections = { { rows = { { id = 'one', kind = 'text', label = 'Be kind' } } } },
+})
+local entry = PauseEntry.Create({ label = 'Rules', pages = { page } })
+print(entry:IsEnabled())
+'''
+
+[["ref:method/PauseEntry:SetEnabled"]]
+title = "Hide an entry, or show it again, with a command"
+lua = '''
+local page = PausePage.Create({
+    title = 'Rules',
+    sections = { { rows = { { id = 'one', kind = 'text', label = 'Be kind' } } } },
+})
+local entry = PauseEntry.Create({ label = 'Rules', pages = { page } })
+
+Command.Register('rulesentry', function()
+    entry:SetEnabled(not entry:IsEnabled())
+end)
+'''
+
+[["ref:method/PauseEntry:SetEnabledFor"]]
+title = "Hide an entry from a player with a command"
+lua = '''
+local page = PausePage.Create({
+    title = 'Rules',
+    sections = { { rows = { { id = 'one', kind = 'text', label = 'Be kind' } } } },
+})
+local entry = PauseEntry.Create({ label = 'Rules', pages = { page } })
+
+Command.Register('hiderules', function(player)
+    if not player then return end
+    entry:SetEnabledFor(player, false)
+end)
+'''
+
+[["ref:method/PauseEntry:GetVisibleTo"]]
+title = "Print whether an entry is for everyone"
+lua = '''
+local page = PausePage.Create({
+    title = 'Rules',
+    sections = { { rows = { { id = 'one', kind = 'text', label = 'Be kind' } } } },
+})
+local entry = PauseEntry.Create({ label = 'Rules', pages = { page } })
+print(entry:GetVisibleTo() == nil)
+'''
+
+[["ref:method/PauseEntry:SetVisibleTo"]]
+title = "Show an entry only to the players here now"
+lua = '''
+local page = PausePage.Create({
+    title = 'Rules',
+    sections = { { rows = { { id = 'one', kind = 'text', label = 'Be kind' } } } },
+})
+local entry = PauseEntry.Create({ label = 'Rules', pages = { page } })
+
+Command.Register('onlyus', function()
+    entry:SetVisibleTo(Player.All())
+end)
+'''
+
+[["ref:method/PauseEntry:GetPlacement"]]
+title = "Print where a player sees an entry"
+lua = '''
+local page = PausePage.Create({
+    title = 'Rules',
+    sections = { { rows = { { id = 'one', kind = 'text', label = 'Be kind' } } } },
+})
+local entry = PauseEntry.Create({ label = 'Rules', pages = { page } })
+
+Command.Register('whererules', function(player)
+    if not player then return end
+    print(entry:GetPlacement(player))
+end)
+'''
+
+[["ref:method/PauseEntry:Delete"]]
+title = "Delete an entry with a command"
+lua = '''
+local page = PausePage.Create({
+    title = 'Rules',
+    sections = { { rows = { { id = 'one', kind = 'text', label = 'Be kind' } } } },
+})
+local entry = PauseEntry.Create({ label = 'Rules', pages = { page } })
+
+Command.Register('norules', function()
+    print(entry:Delete())
+end)
+'''

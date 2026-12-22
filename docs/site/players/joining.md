@@ -82,6 +82,32 @@ Your in-game name is made from your nickname on the portal: letters, digits, `-`
 word in it, you are called `Player`. When someone on the server already has your name, a number
 is added to yours. Change your nickname on the portal's **Profile** page.
 
+## Switching servers
+
+While you play on a server, that server's row reads **Playing**, and every other server's
+**Join** reads **Switch**. Press **Switch** to go to another server: the launcher asks once
+"Leave *this server* and join *that one*?" (tick **Don't ask again** to skip it from then on).
+Before anything changes, the launcher checks that the new server can take you (it is online,
+on your version, has room, and the ROME VI portal answers). If it cannot, you stay where you
+are and the launcher says why.
+
+The launcher then closes the game and starts it again into the new server. Nothing of the old
+server comes with you: its pages, its screens, its vehicles and people, its blips, its streamed
+files, its settings for the map, the weather and the clock, and the look it gave you all stay
+behind.
+
+With the developer setting **Switch servers in place** (see
+[Developer mode](developer-mode.md#switch-servers-in-place)), the game switches without
+closing: the screen goes black with "Joining *name*", the game leaves the old server and puts
+itself back as it was before any server, then joins the new one and shows it once you stand at
+its spawn. Some switches still restart the game:
+
+- the old server gave the game streamed files (textures, props, vehicles): the game keeps those
+  until it closes;
+- something of the old server could not be taken back (the game then says "Restarting the
+  game to join *name*", and the launcher restarts it);
+- the switch did not finish in time.
+
 ## Leaving
 
 Quit the game. You can join another server from the list.
@@ -103,7 +129,8 @@ of ROME VI, the portal out of reach): the launcher says so at once, and the game
 | This server runs an older version of ROME VI than your game client (…). It can be joined once its owner updates it; a client on another channel may match it. | The server has not been updated yet. Wait for its owner, or join it with a game client of another channel (such as Release) that matches it |
 | Your game client and this server run different versions of ROME VI. Update the game client on the Builds page; if it is already the newest, the server's owner has to update the server. | The game was started and the server refused its version. Update the game client; if it is already the newest, the server is behind and only its owner can update it. Servers only take a game client of the same version: there is no way around it |
 | The ROME VI portal cannot be reached, so no server can be joined right now. Check your connection and try again in a few minutes. | Every join goes through the ROME VI portal. Check your internet connection; if it works, the portal is down for a while: try again later |
-| The ROME VI portal cannot be reached, so the game could not join again. | Your connection to the server was lost, and getting back on needed the portal, which could not be reached. Join again once the portal is back |
+| The ROME VI portal cannot be reached, so the game could not join again. | Your connection to the server was lost, and the portal could not be reached for the 60 seconds the game had to get back on. Join again once the portal is back |
+| Your internet connection is down, so the game could not get back on the server. | Your connection to the server was lost, and your internet did not come back within 60 seconds. Check it, then join again |
 | Keep launcher open to play online. | Open the launcher again and join from it |
 | the sign-in ticket is not valid or has expired | Join again from the launcher. If it keeps happening, sign out and in again in Settings › Account |
 | You were removed from this server by an administrator. | You were kicked. You may join again unless banned |

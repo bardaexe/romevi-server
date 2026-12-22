@@ -63,7 +63,7 @@ const BLAST_WEAPONS: [&str; 4] = [
 ];
 
 /// The stand-ins and shared peds as last seen: address to the player's or the ped's server id.
-static STAND_INS: Mutex<BTreeMap<u64, u64>> = Mutex::new(BTreeMap::new());
+pub(super) static STAND_INS: Mutex<BTreeMap<u64, u64>> = Mutex::new(BTreeMap::new());
 
 /// Install and turn on the hooks, with the fight's policy. From attach only.
 pub(crate) fn install(image: &Image) {
@@ -187,7 +187,11 @@ pub(crate) unsafe fn tick(image: &Image, reading: Option<&Reading>, me: Option<P
 
 /// The policy's stand-ins (the known peds but the shared peds this game simulates), the
 /// shared vehicles' copies it withholds from harm, and the shared peds this game simulates.
-fn set_policy(known: &BTreeMap<u64, u64>, peds: &BTreeMap<u64, EntityId>, copies: Vec<u64>) {
+pub(super) fn set_policy(
+    known: &BTreeMap<u64, u64>,
+    peds: &BTreeMap<u64, EntityId>,
+    copies: Vec<u64>,
+) {
     hooks::with_policy(|policy| {
         policy.set_stand_ins(
             known

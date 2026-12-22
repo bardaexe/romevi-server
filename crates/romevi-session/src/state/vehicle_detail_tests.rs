@@ -1,16 +1,18 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! A shared vehicle's detail in a view: its radio, engine lock, dirt and plate.
+//! A shared vehicle's detail in a view: its radio, engine lock, dirt, plate and broken
+//! parts.
 use super::entities::{read_entity, write_entity};
 use super::packed::{Reader, Writer};
 use super::tests::car;
 use crate::entity::{EntityId, PackedEntity};
 
-/// Every combination of a vehicle's engine lock, dirt and plate (protocol 29), read back as
-/// written.
+/// Every combination of a vehicle's engine lock, dirt and plate (protocol 29), with and without
+/// broken parts (protocol 34), read back as written.
 #[test]
 fn a_vehicle_s_detail_round_trips_in_every_combination() {
+    use crate::condition::VehicleCondition;
     use crate::entity::{DIRT_STEPS, Detail, VehicleDetail};
     use crate::plate::Plate;
     let id = EntityId::new(u64::from(crate::entity::ENTITY_BASE) + 1).unwrap();
@@ -19,18 +21,38 @@ fn a_vehicle_s_detail_round_trips_in_every_combination() {
         Some(Plate::new("A").unwrap()),
         Some(Plate::new("        ").unwrap()),
     ];
+    let conditions = [
+        VehicleCondition::default(),
+        VehicleCondition {
+            repairs: 1,
+            ..Default::default()
+        },
+        VehicleCondition {
+            doors_off: 0x3F,
+            tyres_burst: 0x3F,
+            windows_gone: 0xFFF,
+            repairs: u8::MAX,
+        },
+    ];
+    let combinations: Vec<_> = plates
+        .iter()
+        .flat_map(|plate| conditions.map(|condition| (*plate, condition)))
+        .collect();
     for radio in [crate::radio::UNKNOWN, crate::radio::OFF] {
         for (emergency, engine_locked) in
             [(false, false), (true, false), (false, true), (true, true)]
         {
             for dirt in [None, Some(0), Some(DIRT_STEPS)] {
-                for plate in plates {
+                for (plate, condition) in combinations.iter().copied() {
                     let vehicle = VehicleDetail {
                         radio,
                         emergency,
                         engine_locked,
+                        // Fireproof with the engine lock (protocol 36): every bit is read back.
+                        fireproof: engine_locked != emergency,
                         dirt,
                         plate,
+                        condition,
                     };
                     let entity = PackedEntity {
                         detail: Detail::vehicle(vehicle),
@@ -60,7 +82,8 @@ fn a_vehicle_s_detail_round_trips_in_every_combination() {
 }
 
 /// A vehicle's detail whose parts are not one is a bad frame: an unknown bit, dirt above the
-/// most, a plate of no or too many bytes, a plate byte that is not one.
+/// most, a plate of no or too many bytes, a plate byte that is not one, broken parts
+/// cut short or that name a part there is not.
 #[test]
 fn a_vehicle_s_detail_that_is_not_one_is_refused() {
     let detail = |tail: &[u8]| {
@@ -82,8 +105,13 @@ fn a_vehicle_s_detail_that_is_not_one_is_refused() {
         read(&[8, 2, b'A', b'B']).unwrap().plate.unwrap().as_str(),
         "AB"
     );
+    assert!(read(&[32]).unwrap().fireproof);
     for bad in [
-        &[16][..],
+        &[64][..],
+        &[16, 0, 0, 0, 0],
+        &[16, 0x40, 0, 0, 0, 0],
+        &[16, 0, 0x40, 0, 0, 0],
+        &[16, 0, 0, 0, 0x10, 0],
         &[4, 201],
         &[4],
         &[8, 0],
