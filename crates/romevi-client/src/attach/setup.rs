@@ -307,12 +307,13 @@ fn set_environment(home: Option<&Path>) {
     }
 }
 
-/// The game's two save requests answer "not now" (`romevi_game::saves`): they write no save.
+/// What starts a story save answers "not now" (`romevi_game::saves`): the two natives and the
+/// pause menu write none.
 fn refuse_saves(image: &Image) {
     for (native, replaced) in romevi_game::saves::install(image) {
         match replaced {
             romevi_game::saves::Replaced::In => {
-                tracing::info!("saves: {native} answers \"not now\": it writes no save")
+                tracing::info!("saves: {native} answers \"not now\": it writes no story save")
             }
             other => tracing::warn!(
                 "saves: {native} is not held on this build ({other:?}): the game may write saves"
