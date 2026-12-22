@@ -188,7 +188,7 @@ fn read_bones(memory: &impl Memory, data: u64) -> Option<Vec<Bone>> {
         return None;
     }
     let mut bones: Vec<Bone> = Vec::with_capacity(count);
-    for (index, bone) in raw.chunks_exact(BONE_BYTES).enumerate() {
+    for (index, bone) in raw.as_chunks::<BONE_BYTES>().0.iter().enumerate() {
         let float = |at: usize| f32::from_le_bytes(bone[at..at + 4].try_into().expect("4 bytes"));
         let name = u64::from_le_bytes(bone[0x30..0x38].try_into().expect("8 bytes"));
         let parent = i16::from_le_bytes([parents[index * 2], parents[index * 2 + 1]]);
