@@ -27,6 +27,13 @@ Written by `romevi-game`'s crash catalogue (`src/crashes/`): do not edit by hand
 | `hang-kill` | `+0x2215C35`, `+0x23CF683` | The game's watchdog ended a game that stopped responding. | none | none | open |
 | `full-component-pool` | `+0xF97708` | The game's pool of task parts is full. | `full component pool` | stub test | guarded |
 | `target-scan-list` | `+0x9B2AEA` | The player's target-scan list points at nothing. | `target-scan list` | framework test | guarded |
+| `body-link-gone` | `+0x4E28686` | A body's physics link is gone when it is read again. | `body link` | stub test | guarded |
+| `gone-target` | `+0x574D9A` | A check on an entity's target after the target is gone. | `gone target` | stub test | guarded |
+| `bone-target-gone` | `+0x167D27` | A target point on a bone of an entity that is gone. | `bone target` | stub test | guarded |
+| `scene-list-processor` | `+0xC473E5` | A scene list without its processor. | `scene list processor` | stub test | guarded |
+| `ped-teardown-link-set` | `+0x50E0BEB` | A person's task teardown sets a link on an owner that is gone. | `ped teardown link set` | stub test | guarded |
+| `ped-teardown-link-clear` | `+0x50E0BD0` | A person's task teardown clears a link on an owner that is gone. | `ped teardown link clear` | stub test | guarded |
+| `ped-teardown-owner-match` | `+0x4E6E536` | A person's task teardown matches listeners against an owner that is gone. | `ped teardown owner match` | stub test | guarded |
 | `closest-vehicle-without-seats` | `+0x4AAD563` | `GET_CLOSEST_VEHICLE` near a vehicle without seats. | none | in the game | guarded |
 | `list walk` | `+0x1EC8C2F` | A list walk reaches an entry that is gone. | `list walk` | stub test | guarded |
 | `part update` | `+0x506E0A0` | A part's update reads a part that is gone. | `part update` | stub test | guarded |
@@ -108,6 +115,20 @@ Written by `romevi-game`'s crash catalogue (`src/crashes/`): do not edit by hand
 **`full-component-pool`.** The take ends the game (`int3`) when the pool's free list is empty; the guard gives no part, which the task checks for. Reached: driving a parked car, alone on a server (seen once).
 
 **`target-scan-list`.** The reset calls through a list whose memory was reserved and never committed. A stub cannot see that, so a fault handler takes this one fault and goes on as if there were no list. Reached: playing with other players near (crash reports).
+
+**`body-link-gone`.** The step checks the link, then reads it again while another thread may clear it; the guard reads it once and takes the step's way without one. Reached: a person moved out of a moving car (seen 2026-12-19).
+
+**`gone-target`.** The check resolves the target's handle and reads the answer unchecked; the guard answers as the game does for a gone target. Reached: a car's copy taken over (seen 2026-12-19).
+
+**`bone-target-gone`.** The entity and its link are used unchecked; the guard adds nothing, the function's own way. Reached: police aiming at a copy whose person was just retired (seen 2026-12-20).
+
+**`scene-list-processor`.** A worker calls the processor the list keeps without checking it; the guard skips the call. Reached: another player's copy taken away after a fight (seen 2026-12-14 and 2026-12-21).
+
+**`ped-teardown-link-set`.** The teardown reads the task's owner unchecked; the guard returns from it. Reached: another player's copy seated in a car (seen 2026-12-19).
+
+**`ped-teardown-link-clear`.** The teardown reads the task's owner unchecked on its way out; the guard clears nothing. The offset is read from the code, not from a report. Reached: not seen on its own; the same teardown as the link set.
+
+**`ped-teardown-owner-match`.** The match passes the owner on unchecked; the guard answers no match. Reached: a person's task ending with its owner gone (seen 2026-12-20).
 
 **`closest-vehicle-without-seats`.** Its filter reads the seat component lookup's answer unchecked; the call is repaired to give a blank component. Reached: the native near a vehicle without a seat component.
 
