@@ -94,7 +94,8 @@ impl Hub {
     pub(crate) fn flagged_as(&self, seat: u64) -> Option<Who> {
         self.world(|world| {
             let found = world.seats.get(&PlayerId::new(seat))?;
-            Some(found.profile.map_or(Who::Seat(seat), Who::Account))
+            let profile = crate::identity::temporary::lasting(found.profile);
+            Some(profile.map_or(Who::Seat(seat), Who::Account))
         })
     }
 
@@ -261,7 +262,10 @@ impl Hub {
         let here: Vec<Who> = self.world(|world| {
             let seats = world.seats.iter().filter(|(_, seat)| seat.left.is_none());
             seats
-                .map(|(id, seat)| seat.profile.map_or(Who::Seat(id.get()), Who::Account))
+                .map(|(id, seat)| {
+                    let profile = crate::identity::temporary::lasting(seat.profile);
+                    profile.map_or(Who::Seat(id.get()), Who::Account)
+                })
                 .collect()
         });
         for who in here {

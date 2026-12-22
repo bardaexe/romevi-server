@@ -6,7 +6,10 @@ use crate::{
     app::{Hub, Seat, SeatLink},
     identity::arrivals::Newcomer,
     identity::launcher::leases::TOKEN_FORM,
-    identity::token::{self, key_matches},
+    identity::{
+        temporary,
+        token::{self, key_matches},
+    },
     net::control::Member,
 };
 use romevi_session::{Duplex, Error, PLAYER_ROLE, Player, PlayerId, VERSION, Wire, validate_name};
@@ -100,6 +103,11 @@ impl Hub {
         let signed = self.signed_in(asked.ticket)?;
         let profile = signed.as_ref().map(|(id, _, _)| *id);
         self.authorize_profile(profile)?;
+        // A development server's bots: a profile for as long as they are here.
+        let profile = match profile {
+            None if self.development.load(Ordering::Acquire) => Some(temporary::profile()?),
+            profile => profile,
+        };
         if self.requires_launcher() {
             let lease = asked.lease.ok_or(Error::Launcher)?;
             if !self.launchers.valid(lease, profile) {
@@ -172,6 +180,10 @@ impl Hub {
             .account
             .as_deref()
             .map(|account| format!(", portal account {account}"))
+            .or_else(|| {
+                let bot = admitted.profile.is_some_and(temporary::is);
+                bot.then(|| ", no account: a temporary profile".to_owned())
+            })
             .unwrap_or_default();
         info!(
             "player",
