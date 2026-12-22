@@ -49,8 +49,8 @@ fn dirt_level(level: f32) -> bool {
 }
 
 impl<L> World<L> {
-    /// What the server decided of vehicle `id` (its radio, engine lock, dirt and plate); none
-    /// for an entity that is not a vehicle, or not there.
+    /// What the server decided of vehicle `id` (its radio, engine lock, dirt, plate and
+    /// condition); none for an entity that is not a vehicle, or not there.
     pub(crate) fn vehicle_state(&self, id: EntityId) -> Option<VehicleDetail> {
         self.entities
             .get(id)
@@ -59,7 +59,7 @@ impl<L> World<L> {
     }
 
     /// Change what the server decided of vehicle `id`.
-    fn edit_vehicle_state(
+    pub(super) fn edit_vehicle_state(
         &mut self,
         id: EntityId,
         edit: impl FnOnce(&mut VehicleDetail),
@@ -88,7 +88,7 @@ impl<L> World<L> {
 
     /// Whether `member`'s game holds its seat and simulates vehicle `entity` (none otherwise):
     /// the only game whose readings of the car are taken.
-    fn simulated_by(&self, member: &Requester, entity: u32) -> Option<EntityId> {
+    pub(super) fn simulated_by(&self, member: &Requester, entity: u32) -> Option<EntityId> {
         let held = self
             .seats
             .get(&member.id)

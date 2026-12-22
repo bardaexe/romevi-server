@@ -500,6 +500,11 @@ fn entity_hooks_hear_the_server_and_hooks_that_ask_can_refuse() {
         Vehicle.OnPlateChanged(function(vehicle, plate, previous)
             print(('plate %s %s %s'):format(vehicle.Id, plate, tostring(previous)))
         end)
+        Vehicle.OnConditionChanged(function(vehicle, condition, previous)
+            print(('condition %s %s/%s/%s was %s'):format(vehicle.Id,
+                table.concat(condition.doorsOff, ','), table.concat(condition.tyresBurst, ','),
+                table.concat(condition.windowsGone, ','), #previous.doorsOff))
+        end)
         Ped.OnDamaged(function(ped, hit)
             Thread.Wait(20)
             print(('damaged %s by %s %s %s %s %s %s %s %s'):format(ped.Id, id(hit.attacker), hit.weapon, hit.damage,
@@ -589,6 +594,18 @@ fn entity_hooks_hear_the_server_and_hooks_that_ask_can_refuse() {
         event("romevi:vehicleDestroyed", json!({"vehicle": n(car)})),
         0,
     );
+    told(
+        &mut world,
+        event(
+            "romevi:vehicleConditionChanged",
+            json!({
+                "vehicle": n(car),
+                "condition": {"doorsOff": [0, 3], "tyresBurst": [], "windowsGone": [11]},
+                "previous": {"doorsOff": [], "tyresBurst": [], "windowsGone": []},
+            }),
+        ),
+        0,
+    );
     for (plate, previous) in [("12ABC345", json!(null)), ("ROME VI", json!("12ABC345"))] {
         told(
             &mut world,
@@ -676,6 +693,7 @@ fn entity_hooks_hear_the_server_and_hooks_that_ask_can_refuse() {
             format!("left {car} 1 0"),
             format!("ped left {car} {guard} 1"),
             format!("destroyed {car} true"),
+            format!("condition {car} 0,3//11 was 0"),
             format!("plate {car} 12ABC345 nil"),
             format!("plate {car} ROME VI 12ABC345"),
             format!("died {guard} by ped {thief} 7 0 nil"),

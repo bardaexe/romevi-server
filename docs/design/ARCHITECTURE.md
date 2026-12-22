@@ -285,6 +285,14 @@ the wardrobe, for example) by adding to `romevi_session::Look` and these steps, 
   `world/vehicles/state.rs` and `state_plate.rs` (the decisions, over a `Workshop` the tests
   fake) and `state_game.rs` (the natives, and the plate in memory through
   `romevi_game::entities::number_plate`), run after the radios.
+- **Vehicle condition (protocol 46).** The broken doors, tyres and windows and a count of repairs
+  (`romevi_session::condition::VehicleCondition`) are the last field of `VehicleDetail`. The
+  server's rules are `world/rules/vehicles/condition.rs` (`set_condition`, `repair_vehicle`,
+  `read_condition`), the primitives `resources/api/vehicle/condition.rs`, the event
+  `romevi:vehicleConditionChanged`. The game's step is `world/vehicles/condition.rs` (over a
+  `BodyShop` the tests fake) and `condition_game.rs`, run after the state step. No change raises
+  the vehicle's generation: the simulating game changes the parts of its live car and never takes
+  a body up for it.
 
 - **Vehicle looks.** `romevi_session::VehicleLook` (a preset hash and up to 256 part hashes,
   `check` the one rule). The server keeps them in `World::vehicle_looks`

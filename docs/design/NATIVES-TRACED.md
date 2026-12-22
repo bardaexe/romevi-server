@@ -3275,6 +3275,29 @@ by kind from a table (kind 0). `GET_LENGTH_OF_LITERAL_STRING`'s worker is the sa
 `_GET_ARBITRARY_STRING_HASH`'s (`+0x4F66800`, kind 0xF against kind 5), so it returns a hash, not
 a length. Both need checking in the game.
 
+## Vehicle parts
+
+Read on game build 1.0.2.1 (offsets from the image base); nothing was run. The framework's
+`romevi-client/src/world/vehicles/condition*.rs` rests on it.
+
+- `_IS_VEHICLE_DOOR_BROKEN` (`+0x4AA7A30`): the door record is found by id (`+0x51F88F0`; no
+  record, false); true when bit 18 of its dword at `+0x58` or bit 0 of `[[record+8]+0x18]` is set.
+- `SET_VEHICLE_DOOR_BROKEN` (`+0x4A9E090`): does nothing to a door that is broken already. **No
+  native puts one door back.**
+- `IS_VEHICLE_TYRE_BURST` (`+0x4AA6B90`): the wheel is a byte into an eight-entry table at
+  `+0x66CEA50` (6 and 7 name the same wheels as 0 and 4) with **no bounds check**. `completely`
+  true answers the wheel's health is 0, false that it is below `1000.0` (`+0x6159C28`).
+- `SET_VEHICLE_TYRE_BURST` (`+0x4A9BDF0`): the same table; applies `damage` to the wheel, then
+  with `onRim` takes the tyre off its rim. `_IS_VEHICLE_ANY_TYRE_BURST`: `+0x4AA7BB0`.
+- `IS_VEHICLE_WINDOW_INTACT` (`+0x4AA6B30`): a twelve-entry table at `+0x66CEA70`. **A window the
+  model does not have reads as not intact** (`+0x4EC045C`). `REMOVE_VEHICLE_WINDOW`:
+  `+0x4AA5090`. `_ARE_ALL_VEHICLE_WINDOWS_UNBROKEN` (`+0x4ABD740`): one call for all.
+- `SET_VEHICLE_FIXED` (`+0x4A9D780`): the whole vehicle; the only way back for a door or window.
+- Still to see in the game: which wheel, door and window each number is; whether a bullet leaves a
+  tyre below full health and a drive does not; whether the setters work on a copy the framework
+  keeps invincible (it turns that off around them); whether a moving car keeps its speed, engine,
+  dirt and plate through `SET_VEHICLE_FIXED`.
+
 ## Plate text, dirt and the engine
 
 Read on game build 1.0.2.1 (offsets from the image base) with a disassembler; nothing was run.

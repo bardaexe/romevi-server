@@ -74,6 +74,13 @@ pub(crate) fn to_server() -> Vec<ToServer> {
             entity: 1_048_577,
             plate: "ROME VI".into(),
         },
+        ToServer::Condition {
+            entity: 1_048_577,
+            doors: 0b10,
+            tyres: 0b1001,
+            windows: 0x801,
+            repairs: 3,
+        },
         ToServer::TaskEnded {
             entity: 1_048_578,
             number: 3,

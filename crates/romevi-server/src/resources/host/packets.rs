@@ -94,8 +94,7 @@ impl Host {
             ToServer::AssetsState(report) => self.assets_state(source, report),
             ToServer::PhotoPart(part) => self.photo_part(source, &part),
             ToServer::PhotoFailed(failed) => self.photo_failed(source, &failed),
-            // The server takes these before the resources see them: fights and fire, vehicles,
-            // peds, pickups, streets, lost entities, sits, hooks, money and map objects.
+            // The server takes these itself, before the resources see them (`Hub::own_packet`).
             ToServer::Shot { .. }
             | ToServer::Propose { .. }
             | ToServer::Street { .. }
@@ -104,6 +103,7 @@ impl Host {
             | ToServer::Leave { .. }
             | ToServer::Radio { .. }
             | ToServer::Dirt { .. }
+            | ToServer::Condition { .. }
             | ToServer::Plate { .. }
             | ToServer::Sit { .. }
             | ToServer::TaskEnded { .. }

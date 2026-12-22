@@ -79,6 +79,11 @@ enum Notice {
         plate: Json,
         previous: Json,
     },
+    ConditionChanged {
+        vehicle: Option<u64>,
+        condition: Json,
+        previous: Json,
+    },
     PedDamaged {
         ped: Option<u64>,
         attacker: Option<u64>,
@@ -198,6 +203,11 @@ impl Notice {
                 plate: body.field("plate"),
                 previous: body.field("previous"),
             },
+            vehicles::CONDITION_CHANGED => Self::ConditionChanged {
+                vehicle,
+                condition: body.field("condition"),
+                previous: body.field("previous"),
+            },
             _ => return None,
         })
     }
@@ -255,6 +265,7 @@ impl Notice {
             Self::PedLeftVehicle { .. } => "Vehicle.OnPedLeft",
             Self::VehicleDestroyed { .. } => "Vehicle.OnDestroyed",
             Self::PlateChanged { .. } => "Vehicle.OnPlateChanged",
+            Self::ConditionChanged { .. } => "Vehicle.OnConditionChanged",
             Self::PedDamaged { .. } => "Ped.OnDamaged",
             Self::PedDied { .. } => "Ped.OnDied",
             Self::PedTaskEnded { .. } => "Ped.OnTaskEnded",
@@ -334,7 +345,8 @@ impl EntityHooks {
             | Notice::LeftVehicle { .. }
             | Notice::PedLeftVehicle { .. }
             | Notice::VehicleDestroyed { .. }
-            | Notice::PlateChanged { .. } => self.vehicle(shared, notice, player)?,
+            | Notice::PlateChanged { .. }
+            | Notice::ConditionChanged { .. } => self.vehicle(shared, notice, player)?,
             Notice::PedDamaged { .. } | Notice::PedDied { .. } | Notice::PedTaskEnded { .. } => {
                 self.ped(shared, notice)?
             }
@@ -391,6 +403,11 @@ impl EntityHooks {
                 plate,
                 previous,
             } => vec![self.reference(shared, vehicle)?, plate, previous],
+            Notice::ConditionChanged {
+                vehicle,
+                condition,
+                previous,
+            } => vec![self.reference(shared, vehicle)?, condition, previous],
             _ => return None,
         })
     }

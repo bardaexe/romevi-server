@@ -99,6 +99,8 @@ pub(super) struct Vehicles {
     /// What this game put on each copy of what the server keeps of its vehicle
     /// (`super::state`): its engine lock, dirt and plate.
     pub(super) states: super::state::States,
+    /// What this game broke and repaired on each copy (`super::condition`).
+    pub(super) conditions: super::condition::Conditions,
 }
 
 pub(super) static VEHICLES: LazyLock<Mutex<Vehicles>> = LazyLock::new(Mutex::default);

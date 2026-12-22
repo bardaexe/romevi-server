@@ -261,8 +261,11 @@ pub mod state;
 /// Protocol 33: a relayed frame of speech carries the voice effect its listener hears it through
 /// ([`datagram::voice`]), and the order `voiceEffects` ([`voice_effect`]) gives every game the
 /// effects resources defined.
-/// Only a game and a server that are both 33 talk.
-pub const VERSION: &str = "33";
+/// Protocol 34: a vehicle's broken doors, tyres and windows in its detail
+/// ([`condition::VehicleCondition`], after the plate); `vehicle.condition`.
+/// Only a game and a server that are both 34 talk.
+pub const VERSION: &str = "34";
+pub mod condition;
 pub mod datagram;
 pub mod dirt;
 pub mod discovery;

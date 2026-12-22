@@ -467,7 +467,10 @@ Grouped by the reference file that describes them today. **Where** is where it e
 | `GetPedInVehicleSeat` | S | `vehicle:GetOccupant(seat)` | A `Player`, a `Ped` or nil. |
 | `GetPedVehicleSeat` | S | `player:GetSeat()`, `ped:GetSeat()` |  |
 | `GetVehicleBodyHealth` | S | `vehicle:GetBodyHealth()` |  |
-| `GetVehicleDoorLockStatus` | S | `vehicle:IsLocked()` |  |
+| `GetVehicleDoorLockStatus` | S | `vehicle:GetCondition()` | `VehicleCondition` | Its broken parts: `{ doorsOff, tyresBurst, windowsGone }`, lists of the game's numbers in rising order; empty for a vehicle that is gone. **New.** |
+| `vehicle:SetCondition(condition)` | `boolean, reason?` | Exactly these parts are broken in every game; a held part left out comes back with a repair of the whole car. Raises on a number out of range (doors and tyres 0 to 5, windows 0 to 11). `'destroyed'` for a wreck. |
+| `vehicle:Repair()` | `boolean, reason?` | No part broken, no dents, engine and body health full, in every game. `'destroyed'` for a wreck. |
+| `vehicle:IsLocked()` |  |
 | `GetVehicleEngineHealth` | S | `vehicle:GetEngineHealth()` |  |
 | `GetVehiclePedIsIn` | S | `player:GetVehicle()`, `ped:GetVehicle()` | nil for none, not 0. |
 | `IsVehicleDestroyed` | S | `vehicle:IsDestroyed()` |  |
@@ -617,6 +620,7 @@ is an argument, or a field (`reporter`) where there may be none.
 | `romevi:streetEntity` | resources | `Streets.OnProposed(fn(player, proposal))` | Asks. `proposal = { model, kind, position }`. |
 | `romevi:vehicleDestroyed` | resources | `Vehicle.OnDestroyed(fn(vehicle))` |  |
 | `romevi:vehiclePlateChanged` | resources | `Vehicle.OnPlateChanged(fn(vehicle, plate, previous))` |  |
+| `romevi:vehicleConditionChanged` | resources | `Vehicle.OnConditionChanged(fn(vehicle, condition, previous))` |  |
 | `romevi:vehicleProposed` | resources | `Vehicle.OnProposed(fn(player, proposal))` | Asks. `proposal = { model, position, heading }`. |
 | `routingBucketClosed` | resources | `Bucket.OnClosed(fn(bucket))` |  |
 | `romevi:teleport` | game | internal: not part of the API | As above. |
@@ -1023,6 +1027,7 @@ it.
 | `Vehicle.OnLeft(fn)` | `fn(vehicle, player, seat)` | A player left a seat. |
 | `Vehicle.OnPedLeft(fn)` | `fn(vehicle, ped, seat)` | A ped left a seat. |
 | `Vehicle.OnDestroyed(fn)` | `fn(vehicle)` | It was wrecked. |
+| `Vehicle.OnConditionChanged(fn)` | `fn(vehicle, condition, previous)` | A part broke in the simulating game, or a resource changed them. **New.** |
 | `Vehicle.OnPlateChanged(fn)` | `fn(vehicle, plate, previous)` | Its plate became known or changed; `previous` is nil the first time. Not for a car of the streets, which arrives with its plate. **New.** |
 
 ### 3.4 `Ped`

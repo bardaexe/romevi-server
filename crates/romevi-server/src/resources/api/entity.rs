@@ -72,6 +72,7 @@ pub(super) fn word(refusal: Refusal) -> &'static str {
         Refusal::NotYours => "not-yours",
         Refusal::Bucket => "bucket",
         Refusal::EngineLocked => "engine-locked",
+        Refusal::Destroyed => "destroyed",
     }
 }
 

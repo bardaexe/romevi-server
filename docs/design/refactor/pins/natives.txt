@@ -244,6 +244,14 @@ src/world/vehicles/body.rs::place: SET_ENTITY_VELOCITY/2
 src/world/vehicles/body.rs::take_up: SET_VEHICLE_ENGINE_HEALTH/2 SET_VEHICLE_BODY_HEALTH/2 SET_VEHICLE_ENGINE_ON/4
 src/world/vehicles/body.rs::owned: SET_VEHICLE_HAS_BEEN_OWNED_BY_PLAYER/2 SET_VEHICLE_IS_STOLEN/2
 src/world/vehicles/body.rs::wreck: SET_ENTITY_INVINCIBLE/2 EXPLODE_VEHICLE/3
+src/world/vehicles/condition_game.rs::break_each: SET_VEHICLE_DOOR_BROKEN/3 SET_VEHICLE_TYRE_BURST/5 REMOVE_VEHICLE_WINDOW/2
+src/world/vehicles/condition_game.rs::invincible: SET_ENTITY_INVINCIBLE/2
+src/world/vehicles/condition_game.rs::door_off: _IS_VEHICLE_DOOR_BROKEN/2
+src/world/vehicles/condition_game.rs::any_tyre_burst: _IS_VEHICLE_ANY_TYRE_BURST/1
+src/world/vehicles/condition_game.rs::tyre_burst: IS_VEHICLE_TYRE_BURST/3
+src/world/vehicles/condition_game.rs::every_window_whole: _ARE_ALL_VEHICLE_WINDOWS_UNBROKEN/1
+src/world/vehicles/condition_game.rs::window_intact: IS_VEHICLE_WINDOW_INTACT/2
+src/world/vehicles/condition_game.rs::repair: SET_VEHICLE_FIXED SET_VEHICLE_ENGINE_HEALTH/2 SET_VEHICLE_BODY_HEALTH/2
 src/world/vehicles/emergency.rs::write: SET_VEHICLE_ACT_AS_IF_HAS_SIREN_ON/2
 src/world/vehicles/flight.rs::observe: GET_ENTITY_COORDS/2
 src/world/vehicles/follow.rs::wake: SET_VEHICLE_FORWARD_SPEED/3

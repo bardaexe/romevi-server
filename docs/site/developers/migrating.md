@@ -1,23 +1,38 @@
 ---
-title: Moving to protocol 33
-description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32 and 33, and what stays the same.
+title: Moving to protocol 34
+description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33 and 34, and what stays the same.
 audience: developers
 order: 26
 section: Moving over
 ---
 
-# Moving to protocol 33
+# Moving to protocol 34
 
-This build of ROME VI speaks protocol 33. **Your manifests do not change, and your Lua changes
+This build of ROME VI speaks protocol 34. **Your manifests do not change, and your Lua changes
 only if it uses safe zones, a player's look, a vehicle's look or the `name_plates` or
 `character_wheel` game systems** (see [Safe zones are gone](#safe-zones-are-gone),
 [Looks are now skins](#looks-are-now-skins),
 [A vehicle's look is now its parts](#a-vehicles-look-is-now-its-parts) and
 [Names over heads are gone](#names-over-heads-are-gone)).
 
-## What protocol 33 changes
+## What protocol 34 changes
 
-Every game speaks protocol 33 now: players need a game build of protocol 33.
+Every game speaks protocol 34 now: players need a game build of protocol 34.
+
+### Broken doors, tyres and windows
+
+A car's torn-off doors, burst tyres and missing windows, the same in every player's game and set
+by resources (see [Vehicles](vehicles.md#broken-doors-tyres-and-windows)). Nothing renamed;
+nothing you have stops working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`vehicle:GetCondition()`](ref:method/Vehicle:GetCondition), [`vehicle:SetCondition(condition)`](ref:method/Vehicle:SetCondition) | New: the parts that are broken, and a resource's own for every game | Save and restore a car's damage with them |
+| [`vehicle:Repair()`](ref:method/Vehicle:Repair) | New: the whole car repaired in every game | Use it instead of the repair native in one player's game: parts repaired there break again |
+| [`Vehicle.OnConditionChanged`](ref:hook/Vehicle.OnConditionChanged) | New: a part broke or came back | Nothing, unless you want to hear it |
+| The reason `'destroyed'` | A wreck is neither broken nor repaired | Handle it where you repair cars |
+
+## What protocol 33 changes
 
 ### Voice effects
 
@@ -86,8 +101,6 @@ the server last had it). Nothing renamed; nothing you have stops working.
 | A parked car's doors | Follow the game that simulates it, driven or not (before, only while someone drove it) | Nothing |
 
 ## What protocol 30 changes
-
-Every game speaks protocol 30 now: players need a game build of protocol 30.
 
 Five of the owner's switches are gone, and what they did is now fixed on every server. Nothing
 was added, and nothing else renamed.

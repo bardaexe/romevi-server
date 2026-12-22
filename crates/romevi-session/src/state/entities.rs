@@ -181,7 +181,8 @@ fn write_detail(out: &mut Writer, entity: &PackedEntity) {
 }
 
 /// What the server decided of a vehicle, after its seats: the radio's station, a byte of
-/// [`vehicle_part`] bits, then the dirt and the plate when known (protocol 29).
+/// [`vehicle_part`] bits, then the dirt and the plate when known (protocol 29) and the condition
+/// when it is not whole and never repaired (protocol 46).
 fn write_vehicle(out: &mut Writer, vehicle: &crate::entity::VehicleDetail) {
     out.u32(vehicle.radio);
     let mut parts = 0;
@@ -197,6 +198,9 @@ fn write_vehicle(out: &mut Writer, vehicle: &crate::entity::VehicleDetail) {
     if vehicle.plate.is_some() {
         parts |= vehicle_part::PLATE;
     }
+    if vehicle.condition != Default::default() {
+        parts |= vehicle_part::CONDITION;
+    }
     out.u8(parts);
     if let Some(dirt) = vehicle.dirt {
         out.u8(dirt.min(crate::entity::DIRT_STEPS));
@@ -205,9 +209,12 @@ fn write_vehicle(out: &mut Writer, vehicle: &crate::entity::VehicleDetail) {
         out.u8(plate.len() as u8);
         out.0.extend_from_slice(plate.as_str().as_bytes());
     }
+    if parts & vehicle_part::CONDITION != 0 {
+        super::condition::write(out, &vehicle.condition);
+    }
 }
 
-/// [`write_vehicle`]'s inverse; a bit, a dirt or a plate that is not one is a bad frame.
+/// [`write_vehicle`]'s inverse; a bit, a dirt, a plate or a condition that is not one is a bad frame.
 fn read_vehicle(input: &mut Reader<'_>) -> Result<crate::entity::VehicleDetail, Error> {
     let radio = input.u32()?;
     let parts = input.u8()?;
@@ -241,12 +248,14 @@ fn read_vehicle(input: &mut Reader<'_>) -> Result<crate::entity::VehicleDetail, 
     } else {
         None
     };
+    let condition = super::condition::read(input, parts & vehicle_part::CONDITION != 0)?;
     Ok(crate::entity::VehicleDetail {
         radio,
         emergency: parts & vehicle_part::EMERGENCY != 0,
         engine_locked: parts & vehicle_part::ENGINE_LOCKED != 0,
         dirt,
         plate,
+        condition,
     })
 }
 
@@ -260,7 +269,9 @@ mod vehicle_part {
     pub const DIRT: u8 = 1 << 2;
     /// A plate follows: its length (1 to 8), then its bytes.
     pub const PLATE: u8 = 1 << 3;
-    pub const KNOWN: u8 = EMERGENCY | ENGINE_LOCKED | DIRT | PLATE;
+    /// The broken parts follow (protocol 46, [`super::super::condition`]).
+    pub const CONDITION: u8 = 1 << 4;
+    pub const KNOWN: u8 = EMERGENCY | ENGINE_LOCKED | DIRT | PLATE | CONDITION;
 }
 
 /// A ped's task's own fields, after its code.
