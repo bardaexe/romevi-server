@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Leaving the server for another (a switch): every copy is deleted, and so are the cars the
 //! player brought in (a reconnect keeps those: the same server takes them again).
 

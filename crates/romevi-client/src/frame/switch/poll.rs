@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! The switch's line to the launcher: a thread for the game run (online runs only) that asks
 //! once a second whether the player chose another server (`switch`), telling the launcher what
 //! the game can do now, and sends what the switch under way tells (`switch-state`). An older

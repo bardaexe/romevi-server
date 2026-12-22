@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Every static of the in-game crates, with what a switch does with it (`statics.tsv`): put back
 //! by a part of the switch, kept for the game run, or one per OS thread. A static added without
 //! a row fails these tests, so nothing of a server is kept past a switch by accident.

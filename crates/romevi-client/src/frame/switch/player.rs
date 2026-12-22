@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! The player's own ped and the screen, put back as a fresh game has them before the next
 //! server's spawn: what resources may have changed through natives. The weapons are not taken
 //! away: the table's only way (`_REMOVE_ALL_PED_WEAPONS_OF_CATEGORY`) takes a category whose

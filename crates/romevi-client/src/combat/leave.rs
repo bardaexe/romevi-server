@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Leaving the server for another (a switch): the hooks' policy forgets the server's stand-ins,
 //! copies and peds, the events not taken are dropped, the fires are put out, and the server's
 //! damage orders are forgotten. The hooks themselves stay installed for the game run.

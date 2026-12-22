@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Leaving the server for another (a switch): what the server's spawns and world settings did
 //! to the game is put back as the game had it, and the spawn's state starts over, so the next
 //! server's first spawn is a join's.

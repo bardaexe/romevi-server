@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! The single list the switch walks: every part of the framework that holds something of a
 //! server, in the order the world is cleared for a reconnect (`crate::world::clear`), then the
 //! rest. Each part puts the game back and forgets (`leave`), and says whether anything of a

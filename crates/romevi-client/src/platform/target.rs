@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! The server this game plays on, and the values the launcher gives for it: its address
 //! (`ROMEVI_SERVER`), its world (`ROMEVI_SERVER_WORLD`), whether the player allows telemetry
 //! (`ROMEVI_TELEMETRY`) and whether voice starts on (`ROMEVI_PROXIMITY_VOICE`). They come from

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Leaving the server for another (a switch): every stand-in goes (its ped and its private
 //! car), and what resources said of the other players is forgotten.
 

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! The hold armed again for a switch to another server: the switch's cover is the screen, and the
 //! release lowers the cover.
 

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Leaving the server for another (a switch): the streets are this game's own again. The
 //! entities the server's streets made are copies, deleted with the vehicles and peds; the game's
 //! own population it deleted is the game's to make again.

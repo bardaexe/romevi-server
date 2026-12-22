@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! The switch's stages, in order, as a rule alone: each stage starts once and advances on a
 //! fact, never on a timer, and each has one limit after which the switch fails. What the stages
 //! do and see is behind [`Steps`], so the rule runs in tests without the game.

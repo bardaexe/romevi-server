@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! The switch's cover: the framework's UI hidden and its input withheld (`crate::platform::join`),
 //! the screen faded out under the cover's own owner (so a resource's fade cannot lift it), and
 //! an opaque layer over the whole frame with the cover's words (`crate::pages::notice`). With

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Leaving the server for another (a switch): what the server's map switches did is put back
 //! as the game had it. The radar's fog flag and the idle entry are given back, an uncovered map
 //! is fogged again, and the framework's own holds are released. The story's holds the framework

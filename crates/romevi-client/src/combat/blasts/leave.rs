@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Leaving the server for another (a switch): the fires the server's orders started here are put
 //! out where they burn (the table has no native that removes a script fire by its id), and the
 //! claims and copies are forgotten.

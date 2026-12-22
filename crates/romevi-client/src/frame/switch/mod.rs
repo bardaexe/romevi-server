@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Switching servers in place: the game leaves its server, puts itself back as it was before any
 //! server, and joins the next one without restarting, under a cover. Off unless the player
 //! turned on the launcher's developer setting "Switch servers in place"; otherwise, and whenever
