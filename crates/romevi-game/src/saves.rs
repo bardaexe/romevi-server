@@ -20,7 +20,8 @@
 //!
 //! The two natives' calls are replaced by one that always answers 0, the workers' own answer
 //! while a load is pending. The menu's call is replaced by one that answers 0 for a save, the
-//! worker's own answer while such a job waits, and passes a load on.
+//! worker's own answer while such a job waits, and passes a load on. When a save was refused
+//! there is kept ([`refused_in_menu`]), so the framework can say why nothing happened.
 //!
 //! `_QUEUE_SAVEGAME_OPERATION` (`+0x28BB810`, job kind 0x16) is left alone: it copies the story's
 //! data to one of two snapshots in memory (job `+0x289F070`, whose steps never reach the
@@ -32,7 +33,9 @@
 //! Each call's five bytes are checked before it is replaced. The development probe's counting
 //! hooks on the handlers' first bytes stay as they are.
 
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Instant;
 
 use crate::image::Image;
 
@@ -59,6 +62,14 @@ const NOT_NOW: u64 = 0;
 /// The menu's worker in the mapped game, for its loads; 0 before [`install`].
 static MENU_WORKER_AT: AtomicU64 = AtomicU64::new(0);
 
+/// When the player last chose to save in the pause menu.
+static MENU_REFUSED: Mutex<Option<Instant>> = Mutex::new(None);
+
+/// When the player last chose to save in the pause menu and was refused, if ever.
+pub fn refused_in_menu() -> Option<Instant> {
+    *MENU_REFUSED.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 /// What the two natives reach instead of their worker.
 extern "C" fn no_save() -> u64 {
     NOT_NOW
@@ -67,7 +78,11 @@ extern "C" fn no_save() -> u64 {
 /// What the pause menu reaches instead of its worker: a save does nothing, a load goes on.
 extern "C" fn menu(operation: u32) -> u64 {
     let worker = MENU_WORKER_AT.load(Ordering::Acquire);
-    if operation == MENU_SAVES || worker == 0 {
+    if operation == MENU_SAVES {
+        *MENU_REFUSED.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
+        return NOT_NOW;
+    }
+    if worker == 0 {
         return NOT_NOW;
     }
     // SAFETY: the game's function this call went to (its call's bytes and target were checked
@@ -173,8 +188,10 @@ mod tests {
     fn the_pause_menu_saves_nothing_and_still_loads() {
         assert_eq!(menu(1), 0, "nothing to call before the calls are replaced");
         MENU_WORKER_AT.store(worker as *const () as u64, Ordering::Release);
-        assert_eq!(menu(MENU_SAVES), 0);
         assert_eq!(menu(1), 0x101);
+        assert_eq!(refused_in_menu(), None, "a load is not refused");
+        assert_eq!(menu(MENU_SAVES), 0);
+        assert!(refused_in_menu().is_some(), "a refused save is noted");
         MENU_WORKER_AT.store(0, Ordering::Release);
     }
 }

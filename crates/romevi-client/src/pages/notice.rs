@@ -5,7 +5,8 @@
 //! frame by `crate::pages::compose` without the pages' host, so it shows when no server page exists
 //! and when the host is down. It is the reconnect countdown (`crate::net::reconnect`), or the
 //! server's hold while the player connects (a resource checking them or queueing them: its
-//! words and bar), which alone is drawn over the join's loading screen too.
+//! words and bar), which alone is drawn over the join's loading screen too. For a moment it also
+//! says why nothing was saved, after the player chose to save in the game's pause menu.
 //!
 //! The text is drawn on the CPU with the system's UI font (GDI, grayscale antialiasing) into a
 //! picture of the panel's size, premultiplied BGRA like the pages' picture. It is drawn again
@@ -263,6 +264,19 @@ pub(crate) fn holding() -> bool {
     HOLD.lock().unwrap_or_else(|e| e.into_inner()).is_some()
 }
 
+/// How long the notice says that nothing was saved.
+const NOT_SAVED_FOR: Duration = Duration::from_secs(4);
+
+/// The words after a save was refused in the pause menu at `refused`, while they show at `now`.
+fn not_saved(refused: Option<Instant>, now: Instant) -> Option<[String; 2]> {
+    (now.saturating_duration_since(refused?) < NOT_SAVED_FOR).then(|| {
+        [
+            "You can't save the game on a server".to_owned(),
+            "Your single player saves stay as they are".to_owned(),
+        ]
+    })
+}
+
 /// When the game gives up, while it is trying to get back on.
 static UNTIL: Mutex<Option<Instant>> = Mutex::new(None);
 
@@ -346,13 +360,16 @@ pub(crate) fn paint_shown(shown: &Shown, width: u32, height: u32) -> Option<Vec<
 }
 
 /// The notice's words at `now`: the server's hold while there is one (a rejoin's too: its
-/// countdown waits meanwhile), else the countdown while the game is trying to get back on.
+/// countdown waits meanwhile), else the countdown while the game is trying to get back on, else
+/// why nothing was saved ([`not_saved`]).
 pub(crate) fn notice(now: Instant) -> Option<[String; 2]> {
     if let Some(lines) = held() {
         return Some(lines);
     }
-    let left = until()?.saturating_duration_since(now);
-    Some(lines(seconds(left)))
+    let Some(deadline) = until() else {
+        return not_saved(romevi_game::saves::refused_in_menu(), now);
+    };
+    Some(lines(seconds(deadline.saturating_duration_since(now))))
 }
 
 #[cfg(test)]
@@ -394,6 +411,14 @@ mod tests {
         );
         hide_hold();
         assert!(!holding());
+    }
+
+    #[test]
+    fn a_refused_save_is_explained_for_a_moment() {
+        let refused = Instant::now();
+        assert_eq!(not_saved(None, refused), None);
+        assert!(not_saved(Some(refused), refused).is_some());
+        assert_eq!(not_saved(Some(refused), refused + NOT_SAVED_FOR), None);
     }
 
     #[test]
