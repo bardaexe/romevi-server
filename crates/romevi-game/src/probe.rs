@@ -10,6 +10,8 @@
 //!   allowed or refused), not only the first refusal of each script;
 //! - `saves`: the game's save requests are counted (`_REQUEST_AUTO_SAVE`, `_REQUEST_SCRIPT_SAVE`:
 //!   their native handlers get a logging hook at attach, which only counts);
+//! - `forced-save`: the game starts as a continued game, without a save and without a load (the
+//!   crash guard `forced-save-continue`), until the in-game tests show it joins as before;
 //! - a script's name hash, 8 hex digits (`9866AF61`): that script may start, and run, in free
 //!   roam. Implies `starts`.
 //!
@@ -42,6 +44,8 @@ pub const SAVE_PROLOGUE: [u8; 6] = [0x56, 0x57, 0x48, 0x83, 0xEC, 0x28];
 pub struct Probe {
     pub starts: bool,
     pub saves: bool,
+    /// The game starts as a continued one (`crate::guards`, `forced-save-continue`).
+    pub forced_save: bool,
     pub allowed: Vec<u32>,
     /// Words that meant nothing, for the log.
     pub ignored: Vec<String>,
@@ -64,6 +68,7 @@ impl Probe {
                 }
                 "starts" => probe.starts = true,
                 "saves" => probe.saves = true,
+                "forced-save" => probe.forced_save = true,
                 other => {
                     let hex = other.strip_prefix("0x").unwrap_or(other);
                     match u32::from_str_radix(hex, 16) {
@@ -83,7 +88,7 @@ impl Probe {
 
     /// Whether it does anything.
     pub fn on(&self) -> bool {
-        self.starts || self.saves
+        self.starts || self.saves || self.forced_save
     }
 }
 
@@ -97,6 +102,11 @@ pub fn configure(value: Option<&str>) -> &'static Probe {
 
 fn current() -> Option<&'static Probe> {
     PROBE.get().filter(|p| p.on())
+}
+
+/// Whether the probe asks for the continued start.
+pub fn forced_save() -> bool {
+    current().is_some_and(|p| p.forced_save)
 }
 
 /// Whether the probe lets the script `hash` start and run in free roam.
@@ -203,6 +213,13 @@ mod tests {
         assert!(!Probe::parse("0").on());
         let all = Probe::parse("1");
         assert!(all.starts && all.saves && all.allowed.is_empty());
+        assert!(
+            !all.forced_save,
+            "the continued start is only on when named"
+        );
+        let continued = Probe::parse("starts,saves,forced-save");
+        assert!(continued.forced_save && continued.on() && continued.ignored.is_empty());
+        assert!(!Probe::parse("saves").forced_save);
         let some = Probe::parse("saves, 9866af61 0x0E8E47D1;nonsense,12345");
         assert!(some.saves && some.starts);
         assert_eq!(some.allowed, [0x9866_AF61, 0x0E8E_47D1]);

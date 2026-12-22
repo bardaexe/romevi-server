@@ -5,9 +5,9 @@
 // Ported from FasterMP, https://github.com/traidy2222/FasterMP, commit 8bb87d7:
 // `mods/sixm/src/crashfix.rs` (`apply`) and `docs/history/native-crash-guards.md`. Changed by
 // the ROME VI contributors, 2026: the guards are put in from the game image ROME VI attached,
-// and what came of each is returned for the framework's log; the engine's guards (`engine.rs`)
-// and the gearbox natives' guards (`gearbox.rs`), written by the ROME VI contributors, are put
-// in after them.
+// and what came of each is returned for the framework's log; the engine's guards (`engine.rs`),
+// the gearbox natives' guards (`gearbox.rs`) and the continued start's (`forced_save.rs`, with the
+// probe's word only), written by the ROME VI contributors, are put in after them.
 
 //! Guards for faults in the game itself: about forty places where the game reads through a
 //! pointer without looking, each found in crash reports with other players' people and cars
@@ -35,6 +35,7 @@ mod commands;
 mod creation;
 mod dependencies;
 pub mod engine;
+mod forced_save;
 mod gearbox;
 mod instances;
 #[cfg(all(windows, target_arch = "x86_64"))]
@@ -67,6 +68,8 @@ pub use place::Outcome;
 
 /// Why the contact lists' guard is not in, when there is no memory for its locks.
 const NO_LOCKS: &str = "no memory for its locks";
+/// Why the continued start's guard is not in without the development probe's word.
+const PROBE_ONLY: &str = "only with the development probe's word forced-save";
 
 /// Puts every guard in, over the game the runtime mapped; what came of each, by name, in the
 /// order they were tried. Call once, at attach.
@@ -95,6 +98,15 @@ pub fn install(image: &Image) -> Vec<(&'static str, Outcome)> {
             done.push((name, Outcome::Skipped(engine::NO_COUNTERS)));
         }
     }
+    let continued = forced_save::forced_save(base);
+    done.push((
+        continued.name,
+        if crate::probe::forced_save() {
+            put(&read, &continued)
+        } else {
+            Outcome::Skipped(PROBE_ONLY)
+        },
+    ));
     done.push(("target-scan list", scan_list::install(base, &read)));
     done
 }
