@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "27",
+  "protocol": "31",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -23,12 +23,12 @@
   },
   "counts": {
     "aces": 34,
-    "classes": 61,
+    "classes": 62,
     "commands": 37,
     "convars": 115,
     "globals": 2,
-    "manifest": 12,
-    "members": 667,
+    "manifest": 13,
+    "members": 678,
     "natives": 6829,
     "page": 4,
     "principals": 7,
@@ -5436,6 +5436,388 @@
         }
       ],
       "defined_in": "crates/romevi-script/src/api/files.api.toml"
+    },
+    {
+      "id": "ref:class/Gfx",
+      "name": "Gfx",
+      "kind": "class",
+      "sides": [
+        "ingame"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "One of the resource's game movies, drawn over this player's game by the game's own UI player.",
+      "description": "A game movie is a Scaleform file of the resource's `gfx_movies`: shapes, text fields, the game's\nfonts and button icons, and frames, without script. The game draws it with its own UI player,\nin its own frame, so it looks like the game's HUD, stays sharp at any resolution and costs far\nless than a page. The in-game function drives it: `gfx:Set` sets a text or a property,\n`gfx:Call` calls a method of a clip such as `gotoAndStop`, `gfx:Get` reads one back. It cannot\nbe clicked.\n\nA movie belongs to the run of the in-game function that made it, and goes when that run ends, or\nwhen the resource stops. A run shows at most 2 movies at once and a game at most 4, all\nresources together. Each movie takes at most 30 calls a frame.",
+      "call": null,
+      "operators": [],
+      "properties": [
+        {
+          "id": "ref:property/Gfx.Id",
+          "name": "Id",
+          "type": "integer",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "The movie's number in this game.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print a movie's number and file",
+              "lua": "local named = InGameFunction(function()\n    local movie = Gfx.Create('hud/speed.gfx')\n    print('movie ' .. movie.Id .. ' shows ' .. movie.File)\nend)\n\nPlayer.OnSpawned(function(player)\n    named:Run(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/gfx.api.toml"
+        },
+        {
+          "id": "ref:property/Gfx.File",
+          "name": "File",
+          "type": "string",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "The movie file it shows.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print the file a movie shows",
+              "lua": "local named = InGameFunction(function()\n    print(Gfx.Create('hud/speed.gfx').File)\nend)\n\nPlayer.OnSpawned(function(player)\n    named:Run(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/gfx.api.toml"
+        },
+        {
+          "id": "ref:property/Gfx.Shown",
+          "name": "Shown",
+          "type": "boolean",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Whether it is shown (`gfx:Show`).",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Hide a movie and print whether it shows",
+              "lua": "local hidden = InGameFunction(function()\n    local movie = Gfx.Create('hud/speed.gfx')\n    movie:Show(false)\n    print(movie.Shown)\nend)\n\nPlayer.OnSpawned(function(player)\n    hidden:Run(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/gfx.api.toml"
+        }
+      ],
+      "functions": [
+        {
+          "id": "ref:function/Gfx.Create",
+          "name": "Create",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Shows one of the resource's `gfx_movies` over the game, at once.",
+          "description": "`x` and `y` are the movie's top left corner and `width` and `height` its size, as parts of the\nscreen from 0 to 1; with none given it fills the screen. The movie's stage is fitted into that\nrectangle. `order`, 0 to 1000 (0 by default), puts movies with a higher order over those with a\nlower one; all of them draw over the game's picture. Raises outside a\nrun, past a limit, for an option it does not know, or for a file that is not one of the\nresource's `gfx_movies`.",
+          "params": [
+            {
+              "name": "file",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "One of the resource's `gfx_movies`, such as `'hud/speed.gfx'`."
+            },
+            {
+              "name": "options",
+              "type": "table",
+              "optional": true,
+              "variadic": false,
+              "doc": "`x`, `y`, `width`, `height` (parts of the screen), `order` (integer)."
+            }
+          ],
+          "returns": [
+            {
+              "type": "Gfx",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Show a movie over the whole screen for five seconds",
+              "lua": "local flash = InGameFunction(function()\n    local banner = Gfx.Create('hud/banner.gfx')\n    Thread.Wait(5000)\n    banner:Delete()\nend)\n\nPlayer.OnSpawned(function(player)\n    flash:Run(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/gfx.api.toml"
+        },
+        {
+          "id": "ref:function/Gfx.Is",
+          "name": "Is",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Whether a value is a `Gfx`.",
+          "description": "",
+          "params": [
+            {
+              "name": "value",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "Anything."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Tell a movie from other values",
+              "lua": "local check = InGameFunction(function()\n    local movie = Gfx.Create('hud/speed.gfx')\n    print(Gfx.Is(movie), Gfx.Is('hud/speed.gfx'))\nend)\n\nPlayer.OnSpawned(function(player)\n    check:Run(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/gfx.api.toml"
+        }
+      ],
+      "methods": [
+        {
+          "id": "ref:method/Gfx:Place",
+          "name": "Place",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Moves or resizes the movie; the options not given stay as they were.",
+          "description": "",
+          "params": [
+            {
+              "name": "options",
+              "type": "table",
+              "optional": false,
+              "variadic": false,
+              "doc": "`x`, `y`, `width`, `height` (parts of the screen), `order`."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "True."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Move a movie to the top left after three seconds",
+              "lua": "local moving = InGameFunction(function()\n    local movie = Gfx.Create('hud/speed.gfx', { x = 0.8, y = 0.85, width = 0.18, height = 0.12 })\n    Thread.Wait(3000)\n    movie:Place({ x = 0.02, y = 0.02 })\n    while true do Thread.Wait(1000) end\nend)\n\nPlayer.OnSpawned(function(player)\n    moving:Run(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/gfx.api.toml"
+        },
+        {
+          "id": "ref:method/Gfx:Show",
+          "name": "Show",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Shows or hides the movie; a hidden movie keeps what was set in it.",
+          "description": "",
+          "params": [
+            {
+              "name": "shown",
+              "type": "boolean",
+              "optional": true,
+              "variadic": false,
+              "doc": "False hides it; true or none shows it."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "True."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Hide a movie while the player is in a vehicle",
+              "lua": "local onFoot = InGameFunction(function()\n    local movie = Gfx.Create('hud/steps.gfx', { x = 0.8, y = 0.85, width = 0.18, height = 0.12 })\n    while true do\n        local ped = Native.Player.PLAYER_PED_ID()\n        movie:Show(not Native.Ped.IS_PED_IN_ANY_VEHICLE(ped, false, false, false))\n        Thread.Wait(250)\n    end\nend)\n\nPlayer.OnSpawned(function(player)\n    onFoot:Run(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/gfx.api.toml"
+        },
+        {
+          "id": "ref:method/Gfx:Set",
+          "name": "Set",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Sets a variable or a property under the movie's root, such as a text field's text.",
+          "description": "`path` is names joined by dots, each of letters, digits and `_`: `speed.text` is the text of the\ntext field named `speed` on the movie's stage, `needle.rotation` the rotation of the clip named\n`needle`. The value is nil, a boolean, a number or a text of up to 1024 bytes.",
+          "params": [
+            {
+              "name": "path",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "Where under the movie's root, such as `'speed.text'`."
+            },
+            {
+              "name": "value",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "Nil, a boolean, a number or a text."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "True."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Write the player's health into a movie's text field every half second",
+              "lua": "local health = InGameFunction(function()\n    local movie = Gfx.Create('hud/health.gfx', { x = 0.02, y = 0.85, width = 0.15, height = 0.1 })\n    while true do\n        local ped = Native.Player.PLAYER_PED_ID()\n        movie:Set('health.text', tostring(Native.Entity.GET_ENTITY_HEALTH(ped)))\n        Thread.Wait(500)\n    end\nend)\n\nPlayer.OnSpawned(function(player)\n    health:Run(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/gfx.api.toml"
+        },
+        {
+          "id": "ref:method/Gfx:Get",
+          "name": "Get",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Reads a variable or a property under the movie's root.",
+          "description": "",
+          "params": [
+            {
+              "name": "path",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "Where under the movie's root, such as `'needle.currentFrame'`."
+            }
+          ],
+          "returns": [
+            {
+              "type": "any",
+              "doc": "Nil, a boolean, a number or a text; nil when nothing is there."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Read back a clip's frame after moving it",
+              "lua": "local frames = InGameFunction(function()\n    local movie = Gfx.Create('hud/gauge.gfx')\n    movie:Call('needle.gotoAndStop', 30)\n    print('the needle is on frame', movie:Get('needle.currentFrame'))\nend)\n\nPlayer.OnSpawned(function(player)\n    frames:Run(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/gfx.api.toml"
+        },
+        {
+          "id": "ref:method/Gfx:Call",
+          "name": "Call",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Calls a method under the movie's root, such as a clip's `gotoAndStop`, and returns what it returns.",
+          "description": "Up to 10 arguments, each nil, a boolean, a number or a text of up to 1024 bytes.",
+          "params": [
+            {
+              "name": "path",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "The method, such as `'needle.gotoAndStop'`."
+            },
+            {
+              "name": "...",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "Its arguments."
+            }
+          ],
+          "returns": [
+            {
+              "type": "any",
+              "doc": "What it returned, or nil."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Turn a gauge's needle by sending its clip to a frame",
+              "lua": "local gauge = InGameFunction(function()\n    local movie = Gfx.Create('hud/gauge.gfx', { x = 0.8, y = 0.8, width = 0.18, height = 0.18 })\n    for frame = 1, 60 do\n        movie:Call('needle.gotoAndStop', frame)\n        Thread.Wait(50)\n    end\nend)\n\nPlayer.OnSpawned(function(player)\n    gauge:Run(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/gfx.api.toml"
+        },
+        {
+          "id": "ref:method/Gfx:Delete",
+          "name": "Delete",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Removes the movie from the screen.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it was already gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Delete a movie when the player dies",
+              "lua": "local untilDeath = InGameFunction(function()\n    local movie = Gfx.Create('hud/speed.gfx')\n    local ped = Native.Player.PLAYER_PED_ID()\n    while not Native.Entity.IS_ENTITY_DEAD(ped) do Thread.Wait(250) end\n    print('deleted', movie:Delete())\nend)\n\nPlayer.OnSpawned(function(player)\n    untilDeath:Run(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/gfx.api.toml"
+        }
+      ],
+      "hooks": [],
+      "since": null,
+      "see": [
+        "ref:manifest/gfx_movies"
+      ],
+      "examples": [
+        {
+          "title": "Show a speed movie at the lower right for every player who spawns",
+          "lua": "local showSpeed = InGameFunction(function()\n    local speed = Gfx.Create('hud/speed.gfx', { x = 0.8, y = 0.85, width = 0.18, height = 0.12 })\n    while true do\n        local ped = Native.Player.PLAYER_PED_ID()\n        speed:Set('speed.text', tostring(math.floor(Native.Entity.GET_ENTITY_SPEED(ped) * 3.6)))\n        Thread.Wait(100)\n    end\nend)\n\nPlayer.OnSpawned(function(player)\n    showSpeed:Run(player)\nend)\n"
+        }
+      ],
+      "defined_in": "crates/romevi-script/src/ingame/gfx.api.toml"
     },
     {
       "id": "ref:class/Handler",
@@ -32432,6 +32814,23 @@
       "example": "files { 'data/items.json' }",
       "see": [
         "ref:function/Resource.LoadFile"
+      ],
+      "defined_in": "crates/romevi-script/src/manifest.api.toml"
+    },
+    {
+      "id": "ref:manifest/gfx_movies",
+      "name": "gfx_movies",
+      "aliases": [
+        "gfx_movie"
+      ],
+      "status": "read",
+      "summary": "Game movies: Scaleform files (`.gfx`, `.swf`) drawn over the game by the game's own UI player, checked when the resource starts.",
+      "description": "A movie holds shapes, text fields, fonts and frames, and no script: a movie with ActionScript,\nbuttons or placements with actions, binary data, outside images or sounds, imports from anything\nbut the game's font library (`gfxfontlib.swf`) and icon movie (`gamepad_icons.gfx`), or a\ncompressed header keeps the resource from starting, and the console names the tag. It must be an\nuncompressed ActionScript 3 movie (`FileAttributes` first, with the ActionScript 3 flag). A\nresource lists up to 8, each at most 1 MiB and 2 MiB together. They need not be listed in\n`files`; they are sent to players with the pages' files, and an in-game function shows them\nwith `Gfx.Create`.",
+      "takes": "list",
+      "example": "gfx_movies { 'hud/speed.gfx' }",
+      "see": [
+        "ref:function/Gfx.Create",
+        "ref:manifest/files"
       ],
       "defined_in": "crates/romevi-script/src/manifest.api.toml"
     },
