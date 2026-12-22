@@ -7403,7 +7403,7 @@ function Player_methods:SetOnFire(owner) end
 ---
 ---`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,
 ---`character_wheel`, `emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,
----`police`, `robberies`, `money_hud`, `stamina`, `name_plates`, `rentals`, `trunk_loot`,
+---`police`, `robberies`, `money_hud`, `health_hud`, `stamina`, `name_plates`, `rentals`, `trunk_loot`,
 ---`personal_vehicles`, `combat_roll`, the prompts such as `trunk_prompt`) or a place type
 ---(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.cfg and over their
 ---bucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this resource's rule back.

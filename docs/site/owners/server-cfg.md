@@ -420,6 +420,7 @@ back or stops.
 | [`set police on\|off`](ref:setting/police) | Off: no player is ever wanted. On: each player's game runs its own police (see below) | off | live |
 | [`set robberies on\|off`](ref:setting/robberies) | The game's own robberies (cash machines, stores, armored cars). Not yet active | off | live |
 | [`set money_hud on\|off`](ref:setting/money_hud) | The cash and the bank leave the HUD, for a server whose resources show money their own way | on | live |
+| [`set health_hud on\|off`](ref:setting/health_hud) | The health bar leaves the HUD, for a server whose resources show health their own way | on | live |
 | [`set stamina on\|off`](ref:setting/stamina) | Stamina never runs out, and its bar leaves the HUD | on | live |
 | [`set rentals on\|off`](ref:setting/rentals) | The game's scooter rentals stay held, like a kind of place whose switch is off: their icons leave the map | on | live |
 | [`set trunk_loot on\|off`](ref:setting/trunk_loot) | The items the game stocks in cars' trunks are taken away, so players cannot pick up the game's goods outside your economy. The trunk still opens. A car emptied stays empty when you turn it on again | on | live |
@@ -477,7 +478,7 @@ its log (`framework.log`) in `systems:` lines, such as
 on a server: in a shared world no player may slow time for the others. There is no switch for
 it, and a resource cannot give it to a player. Its bar never shows.
 
-**The HUD.** `money_hud` and `stamina` off take their part off the game's own HUD in each
+**The HUD.** `money_hud`, `health_hud` and `stamina` off take their part off the game's own HUD in each
 player's game, within a second of the change and again whenever the game makes its HUD
 anew. Turned on again, the game shows them as it always does. The cash and bank on the pause
 map's pages stay. A game that cannot find a part of its HUD where it expects it leaves it alone

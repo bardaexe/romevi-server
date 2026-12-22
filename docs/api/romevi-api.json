@@ -25,7 +25,7 @@
     "aces": 34,
     "classes": 61,
     "commands": 37,
-    "convars": 115,
+    "convars": 116,
     "globals": 2,
     "manifest": 12,
     "members": 667,
@@ -33,7 +33,7 @@
     "page": 4,
     "principals": 7,
     "reasons": 21,
-    "settings": 145,
+    "settings": 146,
     "shapes": 61
   },
   "classes": [
@@ -15844,7 +15844,7 @@
             "server"
           ],
           "summary": "Turns one game system or place type on or off in this player's game only.",
-          "description": "`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,\n`character_wheel`, `emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,\n`police`, `robberies`, `money_hud`, `stamina`, `name_plates`, `rentals`, `trunk_loot`,\n`personal_vehicles`, `combat_roll`, the prompts such as `trunk_prompt`) or a place type\n(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.cfg and over their\nbucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this resource's rule back.\nTheir game is told at once.\n\nA name that is neither is a mistake in the script: the call raises an error that names the\nclosest one. A system the game cannot turn on yet (`robberies`, the place types whose places\nare not open yet) takes the value and changes nothing in the game until it can.\n\nThe rule is this resource's: when another resource sets the same name for this player, the later\ncall wins, and when one takes its rule back or stops, the other's counts again. It keeps while\ntheir game reconnects and goes when they leave or the resource stops.",
+          "description": "`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,\n`character_wheel`, `emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,\n`police`, `robberies`, `money_hud`, `health_hud`, `stamina`, `name_plates`, `rentals`, `trunk_loot`,\n`personal_vehicles`, `combat_roll`, the prompts such as `trunk_prompt`) or a place type\n(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.cfg and over their\nbucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this resource's rule back.\nTheir game is told at once.\n\nA name that is neither is a mistake in the script: the call raises an error that names the\nclosest one. A system the game cannot turn on yet (`robberies`, the place types whose places\nare not open yet) takes the value and changes nothing in the game until it can.\n\nThe rule is this resource's: when another resource sets the same name for this player, the later\ncall wins, and when one takes its rule back or stops, the other's counts again. It keeps while\ntheir game reconnects and goes when they leave or the resource stops.",
           "params": [
             {
               "name": "name",
@@ -29452,6 +29452,23 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/health_hud",
+      "name": "health_hud",
+      "summary": "The game's own health bar on every player's HUD. Off: it leaves the HUD, for a server whose health is shown by its resources.",
+      "description": "Health itself is not changed: players are still hurt, healed and killed as before. Each game hides the bar itself, so a player who joins sees the switch at once.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set health_hud \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/hit_rewind_ms",
       "name": "hit_rewind_ms",
       "summary": "How far back a shot is judged against where its target was, in milliseconds, so a shooter on a slow connection is not punished within that.",
@@ -31679,6 +31696,14 @@
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/hand_over_weapon_prompt"
+    },
+    {
+      "id": "ref:convar/health_hud",
+      "name": "health_hud",
+      "summary": "The game's own health bar on every player's HUD. Off: it leaves the HUD, for a server whose health is shown by its resources.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/health_hud"
     },
     {
       "id": "ref:convar/hit_rewind_ms",

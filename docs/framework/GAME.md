@@ -209,13 +209,13 @@ places' step):
   cars seen are forgotten. That the table exists and keeps a trunk empty needs checking in the
   game.
 - **The HUD** (`hud.rs`, once a second, with `romevi-game/src/hud.rs`): `money_hud` off hides the
-  cash and the bank, `stamina` off the stamina bar; the focus bar is always hidden. The HUD manager
+  cash and the bank, `health_hud` off the health bar, `stamina` off the stamina bar; the focus bar is always hidden. The HUD manager
   (pointer at image `+0x78AEED0`) holds a node of visibility rules per element (pointers at
   `+0x20`, by slot); one rule of each node is an "any of" condition (vtable `+0x61B0E60`) with an
   array of conditions and its 16-bit count at `+0x10`. Hiding writes that count as 0; showing
   writes back the game's count. Slots, rule counts, the rule and the number of conditions per
-  element are KeepMyHUD v1.0.1's (cash 5/1/0/14, bank 7/2/1/13, stamina 63/3/2/11, focus
-  60/3/2/9). Every pointer, kind, slot, count and the vtable are checked first, and only the
+  element are KeepMyHUD v1.0.1's (cash 5/1/0/14, bank 7/2/1/13, health 62/2/1/10, stamina
+  63/3/2/11, focus 60/3/2/9). Every pointer, kind, slot, count and the vtable are checked first, and only the
   game's count or 0 is ever changed. The pause map's cash and bank are not touched.
 
 - **The game's prompts** (`prompts.rs`, once a second): each `*_prompt` system off runs
