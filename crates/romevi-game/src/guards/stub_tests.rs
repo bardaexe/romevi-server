@@ -846,3 +846,227 @@ fn second_array_loop_checks_base_and_preserves_record_extent() {
         assert_eq!(h.call(state.as_ptr() as usize, 2), 120);
     }
 }
+
+// The guards for links read again and for a person's task teardown: from FasterMP commit
+// 0f6b34fe (`mods/sixm/src/native_guards.rs` and `mods/sixm/src/crashfix.rs` tests), changed
+// by the ROME VI contributors, 2026: the stubs count nothing, so the tests check only the way
+// each call takes.
+
+#[test]
+fn a_body_link_cleared_meanwhile_is_read_once_and_takes_the_way_without_one() {
+    use super::reread::body_link;
+    // sub rsp,18h; movdqu [rsp],xmm9 (kept for the caller); mov rax,rdx
+    let wrapper = [
+        0x48, 0x83, 0xEC, 0x18, 0xF3, 0x44, 0x0F, 0x7F, 0x0C, 0x24, 0x48, 0x89, 0xD0,
+    ];
+    // movdqu xmm9,[rsp]; add rsp,18h; ret
+    let back = [
+        0xF3, 0x44, 0x0F, 0x6F, 0x0C, 0x24, 0x48, 0x83, 0xC4, 0x18, 0xC3,
+    ];
+    let valid = [&[0x48, 0x89, 0xC8, 0x48, 0x01, 0xD0][..], &back].concat(); // the link + the byte
+    let none = [&[0x48, 0x89, 0xC8, 0x48, 0xF7, 0xD8][..], &back].concat(); // -rcx: the object kept
+    let h = Harness::new(&wrapper, &valid, &none, body_link);
+    let mut body = [0usize; 8];
+    let mut part = [0u8; 0x390];
+    part[0x38C] = 7;
+    let object = body.as_ptr() as usize;
+    // SAFETY: the stand-ins are ours and live for the calls; the stub reads through them.
+    unsafe {
+        assert_eq!(
+            h.call(object, part.as_mut_ptr() as usize),
+            object.wrapping_neg() as u64
+        );
+        body.as_mut_ptr().add(0x20 / 8).write_volatile(0x1000);
+        assert_eq!(h.call(object, part.as_mut_ptr() as usize), 0x1007);
+    }
+}
+
+extern "system" fn resolve(handle: u64) -> usize {
+    if handle == 0 {
+        0
+    } else {
+        handle as usize + 0x100
+    }
+}
+#[test]
+fn a_gone_target_answers_as_the_wrapper_does_for_one() {
+    use super::reread::target;
+    let wrapper = [0x56, 0x48, 0x83, 0xEC, 0x20]; // push rsi; sub rsp,20h
+    let end = [0x48, 0x83, 0xC4, 0x20, 0x5E, 0xC3];
+    let h = Harness::new(&wrapper, &end, &end, |resume, out| {
+        target(resume, out, resolve as *const () as usize)
+    });
+    let mut entity = [0usize; 0xD2];
+    // SAFETY: as above.
+    unsafe {
+        assert_eq!(h.call(entity.as_ptr() as usize, 0) & 0xFF, 1, "gone: yes");
+        entity.as_mut_ptr().add(0x688 / 8).write_volatile(5);
+        assert_eq!(h.call(entity.as_ptr() as usize, 0), 0x105, "there: on");
+    }
+}
+
+extern "system" fn bone(link: usize, handle: u64) -> usize {
+    link + handle as usize
+}
+#[test]
+fn a_bone_target_whose_entity_or_link_is_missing_adds_nothing() {
+    use super::reread::bone_target;
+    // push rbx; sub rsp,20h; mov rax,rcx (the table); rdx stays the handle
+    let wrapper = [0x53, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x89, 0xC8];
+    let end = [0x48, 0x83, 0xC4, 0x20, 0x5B, 0xC3];
+    let none = [&[0xB8, 0xFF, 0xFF, 0xFF, 0xFF][..], &end].concat(); // mov eax,-1
+    let h = Harness::new(&wrapper, &end, &none, |resume, none| {
+        bone_target(resume, none, bone as *const () as usize)
+    });
+    let mut table = [0usize; 16];
+    let mut entity = [0usize; 8];
+    let handle = 0x0007_0003usize; // generation 7, slot 3
+    // SAFETY: as above.
+    unsafe {
+        let table_at = table.as_ptr() as usize;
+        assert_eq!(h.call(table_at, handle) as u32, u32::MAX, "an empty slot");
+        table
+            .as_mut_ptr()
+            .add(3 * 2)
+            .write_volatile(entity.as_mut_ptr() as usize);
+        assert_eq!(h.call(table_at, handle) as u32, u32::MAX, "no link");
+        entity.as_mut_ptr().add(0x20 / 8).write_volatile(0x5000);
+        assert_eq!(h.call(table_at, handle), 0x5000 + handle as u64);
+    }
+}
+
+#[test]
+fn a_list_with_no_processor_gives_no_record() {
+    use super::reread::submit;
+    // push rsi; sub rsp,30h; mov rsi,rcx (the list)
+    let wrapper = [0x56, 0x48, 0x83, 0xEC, 0x30, 0x48, 0x89, 0xCE];
+    let end = [0x48, 0x83, 0xC4, 0x30, 0x5E, 0xC3];
+    let valid = [&[0x48, 0x8B, 0x40, 0x08][..], &end].concat(); // mov rax,[rax+8]
+    let none = [&[0x48, 0xC7, 0xC0, 0xFF, 0xFF, 0xFF, 0xFF][..], &end].concat(); // mov rax,-1
+    let h = Harness::new(&wrapper, &valid, &none, submit);
+    let table = [0usize, 0x77];
+    let processor = [table.as_ptr() as usize];
+    let mut list = [0usize; 4];
+    // SAFETY: as above.
+    unsafe {
+        assert_eq!(h.call(list.as_ptr() as usize, 0), u64::MAX, "no processor");
+        list.as_mut_ptr()
+            .add(0x18 / 8)
+            .write_volatile(processor.as_ptr() as usize);
+        assert_eq!(
+            h.call(list.as_ptr() as usize, 0),
+            0x77,
+            "on to the processor"
+        );
+    }
+}
+
+static SET_ARGS: [AtomicUsize; 3] = [const { AtomicUsize::new(0) }; 3];
+extern "system" fn fake_set(owner: usize, link: usize) {
+    SET_ARGS[0].fetch_add(1, Ordering::SeqCst);
+    SET_ARGS[1].store(owner, Ordering::SeqCst);
+    SET_ARGS[2].store(link, Ordering::SeqCst);
+}
+static CLEARED: [AtomicUsize; 2] = [const { AtomicUsize::new(0) }; 2];
+extern "system" fn fake_clear(owner: usize) {
+    CLEARED[0].fetch_add(1, Ordering::SeqCst);
+    CLEARED[1].store(owner, Ordering::SeqCst);
+}
+/// A stand-in owner's address, never read.
+const OWNER: usize = 0x1234_5678_9ABC_DEF0;
+/// Where in the teardown's memory the second site's stand-in starts.
+const CLEAR_STAND_IN: usize = 0x100;
+/// Where in it the first site goes on (`resume`).
+const SET_RESUME: usize = 0x80;
+
+#[test]
+fn a_task_teardown_without_an_owner_sets_and_clears_no_link() {
+    use super::teardown::{ENTRY_BYTES, clear, set};
+    let page = kernel::allocate(HARNESS, kernel::EXECUTE_READWRITE);
+    assert!(!page.is_null());
+    let h = Harness(page);
+    // SAFETY: the page is ours; only the stand-ins and the stubs run in it.
+    unsafe {
+        let at = |offset: usize| page.add(offset);
+        // Site 1: the title's prologue, the stub; on at `resume`: return rsi, epilogue.
+        let mut first = ENTRY_BYTES.to_vec();
+        first.extend_from_slice(&set(
+            at(SET_RESUME) as usize,
+            fake_set as *const () as usize,
+        ));
+        let resume = [
+            0x48, 0x89, 0xF0, 0x48, 0x83, 0xC4, 0x20, 0x5B, 0x5F, 0x5E, 0x41, 0x5E, 0x41, 0x5F,
+            0xC3,
+        ];
+        // Site 2: the prologue; mov rsi,rdx; the stub.
+        let mut second = vec![
+            0x41, 0x57, 0x41, 0x56, 0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x89, 0xD6,
+        ];
+        second.extend_from_slice(&clear(fake_clear as *const () as usize));
+        for (offset, bytes) in [
+            (0, first.as_slice()),
+            (SET_RESUME, &resume),
+            (CLEAR_STAND_IN, &second),
+        ] {
+            std::ptr::copy_nonoverlapping(bytes.as_ptr(), at(offset), bytes.len());
+        }
+        kernel::flush(page, HARNESS);
+        let run_set: extern "system" fn(usize, usize) -> usize = std::mem::transmute(page);
+        let run_clear: extern "system" fn(usize, usize) = std::mem::transmute(at(CLEAR_STAND_IN));
+        let object = [0u64; 16];
+        let mut no_owner = [0usize; 8];
+        let mut owner = [0usize; 8];
+        owner[0x20 / 8] = OWNER;
+        let task = object.as_ptr() as usize;
+        assert_ne!(
+            run_set(task, no_owner.as_mut_ptr() as usize),
+            no_owner.as_ptr() as usize
+        );
+        assert_eq!(SET_ARGS[0].load(Ordering::SeqCst), 0);
+        assert_eq!(
+            run_set(task, owner.as_mut_ptr() as usize),
+            owner.as_ptr() as usize
+        );
+        assert_eq!(SET_ARGS[0].load(Ordering::SeqCst), 1);
+        assert_eq!(SET_ARGS[1].load(Ordering::SeqCst), OWNER);
+        assert_eq!(SET_ARGS[2].load(Ordering::SeqCst), task + 0x28);
+        run_clear(task, no_owner.as_mut_ptr() as usize);
+        assert_eq!(CLEARED[0].load(Ordering::SeqCst), 0);
+        run_clear(task, owner.as_mut_ptr() as usize);
+        assert_eq!(CLEARED[0].load(Ordering::SeqCst), 1);
+        assert_eq!(CLEARED[1].load(Ordering::SeqCst), OWNER);
+    }
+    drop(h);
+}
+
+static MATCH_ARGS: [AtomicUsize; 4] = [const { AtomicUsize::new(0) }; 4];
+extern "system" fn listener_match(listener: usize, owner: usize) -> u64 {
+    MATCH_ARGS[0].fetch_add(1, Ordering::SeqCst);
+    MATCH_ARGS[1].store(listener, Ordering::SeqCst);
+    MATCH_ARGS[2].store(owner, Ordering::SeqCst);
+    // Only AL counts.
+    0xABCD_EF00 | MATCH_ARGS[3].load(Ordering::SeqCst) as u64
+}
+#[test]
+fn the_owner_match_is_the_titles_function_with_an_owner_check() {
+    use super::teardown::owner_match;
+    let h = Harness::new(&[], &[], &[], |_, _| Vec::new());
+    let stub = owner_match(listener_match as *const () as usize);
+    // SAFETY: the harness's page holds only the stub, run as the whole function.
+    unsafe {
+        std::ptr::copy_nonoverlapping(stub.as_ptr(), h.0, stub.len());
+        kernel::flush(h.0, HARNESS);
+        let run: extern "system" fn(usize, usize, usize) -> u32 = std::mem::transmute(h.0);
+        assert_eq!(run(1, 0, 3) & 0xFF, 0, "no listener: no");
+        assert_eq!(run(0, 2, 3) & 0xFF, 1, "no first: yes without asking");
+        assert_eq!(run(1, 2, 0) & 0xFF, 0, "no owner: no, never passed on");
+        assert_eq!(MATCH_ARGS[0].load(Ordering::SeqCst), 0);
+        MATCH_ARGS[3].store(1, Ordering::SeqCst);
+        assert_eq!(run(0x11, 0x22, 0x33) & 0xFF, 1);
+        assert_eq!(MATCH_ARGS[1].load(Ordering::SeqCst), 0x11);
+        assert_eq!(MATCH_ARGS[2].load(Ordering::SeqCst), 0x33);
+        MATCH_ARGS[3].store(0, Ordering::SeqCst);
+        assert_eq!(run(0x11, 0x22, 0x33) & 0xFF, 0);
+        assert_eq!(MATCH_ARGS[0].load(Ordering::SeqCst), 2);
+    }
+}

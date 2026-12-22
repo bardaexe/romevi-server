@@ -7,7 +7,7 @@
 // the ROME VI contributors, 2026: the guards are put in from the game image ROME VI attached,
 // and what came of each is returned for the framework's log.
 
-//! Guards for faults in the game itself: about thirty places where the game reads through a
+//! Guards for faults in the game itself: about forty places where the game reads through a
 //! pointer without looking, each found in crash reports with other players' people and cars
 //! about (FasterMP's notes, December 2026). Each place's code is replaced by a jump to a stub
 //! that makes the check the game leaves out and, where the pointer is missing, takes the
@@ -33,8 +33,10 @@ pub mod code;
 pub(crate) mod kernel;
 pub mod patch;
 pub mod place;
+mod reread;
 mod scan_list;
 mod sites;
+mod teardown;
 mod title;
 mod update;
 mod vehicle;
