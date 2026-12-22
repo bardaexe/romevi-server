@@ -583,6 +583,7 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
         ("police", "on"),
         ("robberies", "on"),
         ("money_hud", "off"),
+        ("health_hud", "off"),
         ("stamina", "off"),
         ("name_plates", "off"),
         ("rentals", "off"),

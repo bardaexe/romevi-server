@@ -45,6 +45,7 @@ world = ["platform", "game", "world", "combat", "gameui"]
 "world/scenery" = ["platform", "game"]
 "world/animations" = ["platform", "game", "world/registry"]
 "world/attachments" = ["platform", "game", "world/registry"]
+"world/condition" = ["platform", "game"]
 "world/phone" = ["platform", "game", "world/registry"]
 # The spectator's camera and parked body (`Order::Spectate`): it finds what it follows in the registry.
 "world/spectate" = ["platform", "game", "world/registry"]

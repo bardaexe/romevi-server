@@ -30,7 +30,8 @@ here run on every pull request (`.github/workflows/checks.yml`) and locally with
 | `romevi-prompts` | Key prompts (GPL) | none |
 | `romevi-game` | Knowledge of the game build | `romevi-abi` |
 | `romevi-nui` | The page host and what the game shares with it | `romevi-session` |
-| `romevi-script` | The Lua runtime and the API's classes | `romevi-session`, `romevi-natives` |
+| `romevi-script-loops` | Counts the long loops of Lua's library functions against the instruction limit (it speaks Lua's C API, so its `unsafe` stays out of `romevi-script`) | none |
+| `romevi-script` | The Lua runtime and the API's classes | `romevi-session`, `romevi-natives`, `romevi-script-loops` |
 | `romevi-script-loader` | Loads the Lua DLL | `romevi-session` |
 | `romevi-script-plugin` | The Lua DLL | `romevi-script`, `romevi-session`, `romevi-natives` |
 | `romevi-client` | The in-game framework | abi, game, prompts, natives, session, link, nui, script-loader, voice |
@@ -172,7 +173,8 @@ src/
                 places/, indoors, marks/ (blips and markers), plates (name plates), money/
                 (the server's money in the game's own, and the game's own changes reported),
                 interiors, map_parts, scenery/ (the game's own world as resources change it),
-                roll/ (GPL: the combat roll)
+                roll/ (GPL: the combat roll),
+                condition/ (the local player's invincible and frozen state)
   combat/       fight, hits, blasts/
   net/          session/ (the thread), reconnect, telemetry/ (batches written and sent)
   pages/        host/, compose/, files, notice, profile_prompt, voice_badge (the voice's sign)

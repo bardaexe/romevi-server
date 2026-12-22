@@ -283,8 +283,10 @@ impl<L> World<L> {
             {
                 return Err(Refusal::State);
             }
-            // Whom it fights or follows is in its routing bucket.
-            Task::Combat { target } | Task::Follow { target, .. }
+            // Whom it fights, follows or rides with is in its routing bucket.
+            Task::Combat { target }
+            | Task::Follow { target, .. }
+            | Task::Ride { player: target }
                 if self.entities.bucket_of(PlayerId::new(*target))
                     != self.entities.get(id).map_or(0, |e| e.bucket) =>
             {

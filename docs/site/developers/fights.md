@@ -25,6 +25,9 @@ amount.**
   left near the shooter, that a blow landed within reach (fists and melee: 3.5 m), and that no
   game shoots more than 30 times a second.
 - Walls are not checked. These are sanity checks, not anti-cheat.
+- A hit on a player a resource made invincible
+  ([`player:SetInvincible`](ref:method/Player:SetInvincible)) or on an invincible shared ped is
+  refused; explosions and fires leave an invincible player alone too.
 
 ## Armour
 
@@ -163,7 +166,8 @@ table:
 | `bone` | The killing blow's bone tag; 0 when unknown. |
 | `part` | The killing blow's body part; nil when unknown. |
 
-- `killer` is the last player who hit them in the 10 seconds before, or nil when their own world
+- `killer` is the last player whose hit took health or armour from them in the 10 seconds
+  before (a hit that took nothing never takes the kill), or nil when their own world
   killed them (a fall, drowning) or a resource did (`player:SetHealth(0)`).
 - A killer who has left the server since is still named: `killer` is then a player who left, as
   [`Player.OnLeft`](ref:hook/Player.OnLeft) hands over. Its properties (`Id`, `Name`,
@@ -281,6 +285,7 @@ problem: `player:Spawn` then does nothing and returns `false`.
 The server keeps each player's health. It takes a game's own report only downward, and lets it
 rise by at most 5 points a second, so a game cannot heal itself at once. A spawn puts the player
 back to full health, and [`player:SetHealth`](ref:method/Player:SetHealth) sets it at once.
+While a player is invincible, a lower health their game reports is not taken at all.
 
 The armour is the server's alone: the game never reports it, so only
 [`player:SetArmour`](ref:method/Player:SetArmour), the server's damage and a death change it. A

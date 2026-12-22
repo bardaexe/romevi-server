@@ -47,6 +47,23 @@ params = [{ name = "resource", type = "string" }]
 returns = [{ type = "table<string, function>" }]
 
 [[class.function]]
+name = "GetCaller"
+side = "server"
+summary = "The resource whose call or event the running thread runs for."
+description = """
+In an export: the resource that called it (this resource's own name when it called its own
+export through `Resource.Import`). In a handler of a resource's own event (`Event.On`): the
+resource that emitted it. In a function another resource passed and now calls back: the
+resource that calls it. Nil everywhere else: a hook of the server, a command, a timer, the top
+level.
+
+It holds for the whole thread, after waits too. A thread made from there (`Thread.Create`, a
+timer) has none: read it first and keep it.
+"""
+returns = [{ type = "string?" }]
+see = ["ref:function/Resource.Export", "ref:function/Event.Emit"]
+
+[[class.function]]
 name = "IsAllowed"
 side = "server"
 summary = "Whether this resource (`resource.<name>`) is allowed an ACE object."

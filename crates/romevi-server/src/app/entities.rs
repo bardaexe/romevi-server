@@ -46,6 +46,13 @@ impl Hub {
         lobby.entities.change(id, edit)
     }
 
+    /// `entity:SetPosition`: entity `id` at `position`, taken up by its simulating game; a ped
+    /// walking about stands there.
+    pub(crate) fn place_entity(&self, id: EntityId, position: [f32; 3]) -> Result<(), Refusal> {
+        let now = Instant::now();
+        self.decide(|world| world.place_entity(id, position, now))
+    }
+
     pub(crate) fn lock_vehicle(&self, id: EntityId, locked: bool) -> Result<(), Refusal> {
         let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
         lobby.entities.set_locked(id, locked)
@@ -179,6 +186,23 @@ impl Hub {
     /// Vehicle `id`'s look, none when it has none.
     pub(crate) fn vehicle_look(&self, id: EntityId) -> Option<romevi_session::VehicleLook> {
         self.world(|world| world.vehicle_looks.get(id).cloned())
+    }
+
+    /// Give ped `id` a look (`None`: take its look away); every game is told.
+    pub(crate) fn set_ped_look(
+        &self,
+        id: EntityId,
+        look: Option<romevi_session::Look>,
+    ) -> Result<(), Refusal> {
+        self.decide(|world| match look {
+            Some(look) => world.set_ped_look(id, look),
+            None => world.clear_ped_look(id),
+        })
+    }
+
+    /// Ped `id`'s look, none when it has none.
+    pub(crate) fn ped_look(&self, id: EntityId) -> Option<romevi_session::Look> {
+        self.world(|world| world.ped_looks.get(id).cloned())
     }
 
     /// Wreck vehicle `id` by the server's word.
