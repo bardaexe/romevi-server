@@ -183,7 +183,7 @@ nothing is asked.
 | [`player:GetVehicle()`](ref:method/Player:GetVehicle), [`player:GetSeat()`](ref:method/Player:GetSeat) | `Vehicle?`, `integer?` | The vehicle the player sits in, and the seat. |
 | [`player:PutInVehicle(vehicle, seat?)`](ref:method/Player:PutInVehicle) | `boolean, reason?` | Seats them at once, in the driver's seat if `seat` is left out; whoever had the seat is put out. Their game does it. |
 | [`player:LeaveVehicle()`](ref:method/Player:LeaveVehicle) | `boolean` | Takes them out; their game is ordered to. `false` when they sit in none. |
-| [`vehicle:IsLocked()`](ref:method/Vehicle:IsLocked), [`vehicle:SetLocked(locked)`](ref:method/Vehicle:SetLocked) | `boolean`; `boolean, reason?` | Whether it is locked; locks or unlocks it. A locked vehicle's seats are refused to anyone outside it. |
+| [`vehicle:IsLocked()`](ref:method/Vehicle:IsLocked), [`vehicle:SetLocked(locked)`](ref:method/Vehicle:SetLocked) | `boolean`; `boolean, reason?` | Whether it is locked; locks or unlocks it. A locked vehicle's seats are refused to anyone outside it, and its wheel to anyone but whoever was at it before the lock. A passenger cannot move over to it. |
 
 `player:PutInVehicle` is the server's own seat: no lock and no distance stop it. It answers
 `false` with [`'gone'`](ref:reason/gone) (the player or the vehicle is gone),
