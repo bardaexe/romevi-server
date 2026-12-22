@@ -28,7 +28,7 @@
     "convars": 115,
     "globals": 2,
     "manifest": 12,
-    "members": 659,
+    "members": 667,
     "natives": 6829,
     "page": 4,
     "principals": 7,
@@ -19151,6 +19151,36 @@
           "defined_in": "crates/romevi-script/src/api/resource.api.toml"
         },
         {
+          "id": "ref:function/Resource.GetCaller",
+          "name": "GetCaller",
+          "sides": [
+            "server"
+          ],
+          "summary": "The resource whose call or event the running thread runs for.",
+          "description": "In an export: the resource that called it (this resource's own name when it called its own\nexport through `Resource.Import`). In a handler of a resource's own event (`Event.On`): the\nresource that emitted it. In a function another resource passed and now calls back: the\nresource that calls it. Nil everywhere else: a hook of the server, a command, a timer, the top\nlevel.\n\nIt holds for the whole thread, after waits too. A thread made from there (`Thread.Create`, a\ntimer) has none: read it first and keep it.",
+          "params": [],
+          "returns": [
+            {
+              "type": "string?",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:function/Resource.Export",
+            "ref:function/Event.Emit"
+          ],
+          "examples": [
+            {
+              "title": "Let only one resource call an export",
+              "lua": "Resource.Export('payOut', function(account, amount)\n    if Resource.GetCaller() ~= 'jobs' then\n        error('payOut is for the jobs resource only', 2)\n    end\n    print('Paying', amount, 'to', account)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/resource.api.toml"
+        },
+        {
           "id": "ref:function/Resource.IsAllowed",
           "name": "IsAllowed",
           "sides": [
@@ -23422,6 +23452,237 @@
           "defined_in": "crates/romevi-script/src/api/voice.api.toml"
         },
         {
+          "id": "ref:function/Voice.IsTalking",
+          "name": "IsTalking",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a player is talking.",
+          "description": "Their voice reached the server in the last 300 ms. Talking is what the server hands on: a player\nthe server does not take a voice from (one without a position yet) is not talking, and a player\nmuted for everyone still is.",
+          "params": [
+            {
+              "name": "player",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False while the server has no voice."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say who in a channel is talking",
+              "lua": "Command.Register('who', function(player)\n    for _, member in ipairs(Voice.GetChannelPlayers('police')) do\n        if Voice.IsTalking(member) then print(member.Name, 'is talking') end\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/voice.api.toml"
+        },
+        {
+          "id": "ref:function/Voice.GetTalking",
+          "name": "GetTalking",
+          "sides": [
+            "server"
+          ],
+          "summary": "Everyone talking now, by id.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Player[]",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Send the talking list to every player's page",
+              "lua": "Voice.OnTalkingChanged(function()\n    local names = {}\n    for _, player in ipairs(Voice.GetTalking()) do names[#names + 1] = player.Name end\n    Nui.SendAll({ talking = names })\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/voice.api.toml"
+        },
+        {
+          "id": "ref:function/Voice.GetHeardChannels",
+          "name": "GetHeardChannels",
+          "sides": [
+            "server"
+          ],
+          "summary": "The channels a player's voice goes to when they talk.",
+          "description": "The channels they are in to `talk`, and those they are on the `radio` of while transmitting\n(`Voice.SetTransmitting`). Near them they are always heard as well.",
+          "params": [
+            {
+              "name": "player",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "string[]",
+              "doc": "Channel names, in order."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Light a radio icon while a player is heard on a radio",
+              "lua": "Voice.OnTalkingChanged(function(player, talking)\n    local onRadio = false\n    if talking then\n        for _, channel in ipairs(Voice.GetHeardChannels(player)) do\n            if Voice.GetPlayerChannels(player)[channel] == 'radio' then onRadio = true end\n        end\n    end\n    Nui.Send(player, { radio = onRadio })\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/voice.api.toml"
+        },
+        {
+          "id": "ref:function/Voice.SetChannelVolume",
+          "name": "SetChannelVolume",
+          "sides": [
+            "server"
+          ],
+          "summary": "How loud a listener hears a channel, in percent.",
+          "description": "100 is as the channel's speakers come, 0 silent, 200 twice as loud. A voice heard on a channel\nplays at the listener's volume for that speaker (`Voice.SetVolume`) times the channel's volume,\nover 100, at most 200; when a speaker reaches them on several channels, the loudest counts. A\nlistener near the speaker hears them as near, at the speaker's volume alone. Kept until changed or\nthe listener leaves the server, also while they are out of the channel.",
+          "params": [
+            {
+              "name": "listener",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "Who hears."
+            },
+            {
+              "name": "channel",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "The channel's name."
+            },
+            {
+              "name": "percent",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "0 to 200."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": "Why not."
+            }
+          ],
+          "reasons": [
+            "gone",
+            "invalid",
+            "unsupported"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "A /radiovolume command, kept with the player",
+              "lua": "Command.Register('radiovolume', function(player, args)\n    if not player then return end\n    local percent = args[1]\n    if not percent or percent < 0 or percent > 200 then return end\n    local ok, why = Voice.SetChannelVolume(player, 'police', percent)\n    if ok then player:SetData('radioVolume', percent, { persist = true }) end\n    print(player.Name, ok and ('hears the radio at ' .. percent .. '%') or why)\nend, { params = { { name = 'percent', type = 'integer' } } })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/voice.api.toml"
+        },
+        {
+          "id": "ref:function/Voice.GetChannelVolume",
+          "name": "GetChannelVolume",
+          "sides": [
+            "server"
+          ],
+          "summary": "How loud a listener hears a channel, in percent.",
+          "description": "",
+          "params": [
+            {
+              "name": "listener",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "channel",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "integer",
+              "doc": "100 unless a resource changed it."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say how loud a player hears the radio",
+              "lua": "Command.Register('radio', function(player)\n    if player then print(player.Name, Voice.GetChannelVolume(player, 'police') .. '%') end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/voice.api.toml"
+        },
+        {
+          "id": "ref:function/Voice.GetChannelVolumes",
+          "name": "GetChannelVolumes",
+          "sides": [
+            "server"
+          ],
+          "summary": "Every channel volume a resource set for a listener.",
+          "description": "",
+          "params": [
+            {
+              "name": "listener",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "table<string, integer>",
+              "doc": "Each channel's name and its percent; channels at 100 are left out."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "List a player's channel volumes",
+              "lua": "Command.Register('volumes', function(player)\n    if not player then return end\n    for channel, percent in pairs(Voice.GetChannelVolumes(player)) do\n        print(player.Name, channel, percent .. '%')\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/voice.api.toml"
+        },
+        {
           "id": "ref:function/Voice.SetLocalMuted@ingame",
           "name": "SetLocalMuted",
           "sides": [
@@ -23589,7 +23850,44 @@
         }
       ],
       "methods": [],
-      "hooks": [],
+      "hooks": [
+        {
+          "id": "ref:hook/Voice.OnTalkingChanged",
+          "name": "OnTalkingChanged",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "talking",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": false,
+          "summary": "A player started or stopped talking.",
+          "description": "Started: the first frame of their voice the server takes. Stopped: 300 ms after their last, so\nthe pauses between words are not a stop. A player who leaves while talking gets no stop.",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print who starts and stops talking",
+              "lua": "Voice.OnTalkingChanged(function(player, talking)\n    print(player.Name, talking and 'started talking' or 'stopped talking')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/voice.api.toml"
+        }
+      ],
       "since": null,
       "see": [
         "ref:setting/voice_radius"
