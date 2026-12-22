@@ -14,7 +14,6 @@ use romevi_link::Connection;
 use romevi_session::Transform;
 use romevi_session::datagram::voice;
 use serde_json::json;
-use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 /// How long the test waits for the server.
