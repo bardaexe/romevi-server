@@ -230,5 +230,26 @@ pub(crate) fn to_server() -> Vec<ToServer> {
             entry: 1_342_418_883,
         }),
         ToServer::EventReport(EventReport::Ended { reference: 3 }),
+        ToServer::EventReport(EventReport::Share {
+            event: 12,
+            entities: vec![Ambient {
+                reference: 4,
+                kind: Kind::Object.code(),
+                model: 0xBA6,
+                position: [1.5, 2.0, 3.0],
+                rotation: [0.0; 3],
+                velocity: [0.0; 3],
+                engine: 0.0,
+                body: 0.0,
+                flags: 0,
+                seat: None,
+                appearance: Appearance::default(),
+            }],
+            claims: vec![77],
+        }),
+        ToServer::EventReport(EventReport::Seats {
+            event: 12,
+            seats: vec![(78, 79, DRIVER), (80, 0, DRIVER)],
+        }),
     ]
 }

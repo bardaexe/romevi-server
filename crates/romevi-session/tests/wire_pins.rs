@@ -134,6 +134,8 @@ fn to_server_name(packet: &ToServer) -> &'static str {
         ToServer::EventReport(EventReport::Support { .. }) => "event_report_support",
         ToServer::EventReport(EventReport::Started { .. }) => "event_report_started",
         ToServer::EventReport(EventReport::Ended { .. }) => "event_report_ended",
+        ToServer::EventReport(EventReport::Share { .. }) => "event_report_share",
+        ToServer::EventReport(EventReport::Seats { .. }) => "event_report_seats",
     }
 }
 

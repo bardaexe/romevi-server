@@ -395,7 +395,9 @@ fn belonging(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
                 Some(entities::Origin::Resource(name)) => {
                     (Some("resource"), Value::String(lua.create_string(name)?))
                 }
-                Some(entities::Origin::Street(_)) | None => (None, Value::Nil),
+                Some(entities::Origin::Street(_) | entities::Origin::Event { .. }) | None => {
+                    (None, Value::Nil)
+                }
             })
         })?,
     )?;

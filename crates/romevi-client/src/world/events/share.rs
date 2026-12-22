@@ -306,9 +306,12 @@ fn kind_of(pool: u8) -> Kind {
 
 /// The copies of shared people and vehicles another game simulates that the script took over.
 fn taken_over(game: &Game, shares: &mut Shares, program: u32, now: Instant) -> Vec<u32> {
-    registry::vehicles()
+    // Listed first: the game is asked about each only when the registry is free again.
+    let copies: Vec<_> = registry::read_in_place(Vec::new(), |copies| {
+        copies.vehicles().chain(copies.peds()).collect()
+    });
+    copies
         .into_iter()
-        .chain(registry::peds())
         .filter(|(_, guid, simulating)| {
             !simulating && game.valid(*guid) && owned(game, *guid, program)
         })

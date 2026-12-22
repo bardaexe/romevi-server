@@ -82,6 +82,12 @@ pub(crate) fn reveals(order: &Order) -> Reveal {
         | Order::WorldEvents(_)
         | Order::EventAnswer(_)
         | Order::EventEnd(_) => Nothing,
+        // What the server took of the viewer's own event.
+        Order::EventEntities(taken) => Ids(taken
+            .accepted
+            .iter()
+            .map(|(_, entity)| u64::from(*entity))
+            .collect()),
         // The viewer's own cells of the streets: where the viewer is, not anyone else.
         Order::Streets(_) => Nothing,
         Order::Spawn(spawn) => place(
