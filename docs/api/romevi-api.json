@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "27",
+  "protocol": "40",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -25,16 +25,16 @@
     "aces": 34,
     "classes": 61,
     "commands": 37,
-    "convars": 115,
+    "convars": 116,
     "globals": 2,
     "manifest": 12,
-    "members": 659,
+    "members": 663,
     "natives": 6829,
     "page": 4,
     "principals": 7,
     "reasons": 21,
-    "settings": 145,
-    "shapes": 61
+    "settings": 146,
+    "shapes": 65
   },
   "classes": [
     {
