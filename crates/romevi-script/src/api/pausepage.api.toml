@@ -34,7 +34,7 @@ name = "Create"
 summary = "A new page; it is shown to nobody until an entry has it."
 description = "Raises when an option, a section or a row is not what it should be."
 params = [{ name = "options", type = "PausePageOptions" }]
-returns = [{ type = "PausePage|false" }, { type = "reason?" }]
+returns = [{ type = "PausePage|boolean", doc = "The page, or false when there are too many." }, { type = "reason?" }]
 reasons = ["limit"]
 
 [[class.function]]

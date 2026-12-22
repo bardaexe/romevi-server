@@ -30,7 +30,7 @@ summary = "Hides one of the game's own entries, or gives it other words, for eve
 description = """
 It replaces what this resource set for the entry before: with neither option the entry is the
 game's own again, unless another resource changed it. A game that cannot do it leaves its menu as
-it is; `PauseMenu.IsSupportedFor` says which can. `'protected'` for an entry nobody may change,
+it is; `PauseMenu.GetSupport` says which can. `'protected'` for an entry nobody may change,
 `'unknown'` for a name that is no entry.
 """
 params = [
@@ -52,7 +52,7 @@ summary = "Gives back every entry this resource changed."
 returns = [{ type = "boolean", doc = "False when it had changed none." }]
 
 [[class.function]]
-name = "IsSupportedFor"
+name = "GetSupport"
 summary = "What of the pause menu a player's game can do."
 description = "Everything is false until their game has said, as it joins."
 params = [{ name = "player", type = "Player" }]
@@ -68,7 +68,7 @@ fields = [
 
 [[shape]]
 name = "PauseSupport"
-summary = "What `PauseMenu.IsSupportedFor` gives."
+summary = "What `PauseMenu.GetSupport` gives."
 fields = [
   { name = "pages", type = "boolean", doc = "Pages, as tabs in Settings." },
   { name = "entries", type = "boolean", doc = "Entries as rows of the menu's first list." },
