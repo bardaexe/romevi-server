@@ -24,6 +24,16 @@ pub(crate) fn seat_order(entity: EntityId, seat: Option<i8>) -> Order {
     Order::SeatOrder(SeatOrder {
         entity: entity.get(),
         seat,
+        jump: false,
+    })
+}
+
+/// The order that takes the player out of `entity`, jumping out at once with `jump`.
+pub(crate) fn leave_order(entity: EntityId, jump: bool) -> Order {
+    Order::SeatOrder(SeatOrder {
+        entity: entity.get(),
+        seat: None,
+        jump,
     })
 }
 

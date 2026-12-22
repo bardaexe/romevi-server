@@ -137,6 +137,7 @@ impl<L> World<L> {
     pub(crate) fn remove(&mut self, id: PlayerId) {
         self.seats.remove(&id);
         self.spectators.forget(id);
+        self.fastenings.left(id.get());
         self.entities.routing.forget(id);
         self.player_grid.file(id, None);
         self.sight.marks_mut().left(id);

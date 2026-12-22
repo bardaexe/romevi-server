@@ -26,7 +26,7 @@ request conflicts with a hard rule, the rule wins: stop and say so in your answe
 | `crates/romevi-guard-api/` | The interface to the anti-cheat (a separate program, not in this repository) and its stub (MIT) |
 | `docs/site/` | The guides published on the docs site (synced to romevi-docs) |
 | `docs/design/` | Design notes: ARCHITECTURE, SCRIPT-API, GAME-NETWORK, SERVER-AUTHORITY and others |
-| `scripts/` | Checks (`check-licenses.py`, `check-layers.py`, `check-sizes.py`, `pins.py`, `check-tests.py`, `rustscan.py` under them), license map, release scripts |
+| `scripts/` | Checks (`check-licenses.py`, `check-layers.py`, `check-sizes.py`, `check-packaging.py`, `pins.py`, `check-tests.py`, `rustscan.py` under them), license map, release scripts |
 | `tools/` | The editor extension (`vscode/`) and the AI skills (`skills/`) |
 | `examples/` | Example resources (MIT) |
 
@@ -97,6 +97,7 @@ cargo run -p romevi-api --locked -- --check
 python scripts/check-licenses.py
 python scripts/check-layers.py
 python scripts/check-sizes.py
+python scripts/check-packaging.py
 python scripts/pins.py --check
 ```
 

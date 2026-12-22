@@ -10,6 +10,7 @@ mod combat;
 mod frame;
 mod game;
 mod gameui;
+mod gfx;
 mod ingame;
 mod natives;
 mod net;

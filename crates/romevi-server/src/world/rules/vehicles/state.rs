@@ -86,6 +86,13 @@ impl<L> World<L> {
         Ok(())
     }
 
+    /// `vehicle:SetFireproof`: vehicle `id` catches no fire and does not blow up of itself in
+    /// any game, or does again. The views carry it; a fire or an explosion a game claims of it
+    /// is refused meanwhile (`World::vehicle_claim`).
+    pub(crate) fn set_fireproof(&mut self, id: EntityId, on: bool) -> Result<(), Refusal> {
+        self.edit_vehicle_state(id, |vehicle| vehicle.fireproof = on)
+    }
+
     /// Whether `member`'s game holds its seat and simulates vehicle `entity` (none otherwise):
     /// the only game whose readings of the car are taken.
     pub(super) fn simulated_by(&self, member: &Requester, entity: u32) -> Option<EntityId> {

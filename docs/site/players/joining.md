@@ -129,7 +129,8 @@ of ROME VI, the portal out of reach): the launcher says so at once, and the game
 | This server runs an older version of ROME VI than your game client (…). It can be joined once its owner updates it; a client on another channel may match it. | The server has not been updated yet. Wait for its owner, or join it with a game client of another channel (such as Release) that matches it |
 | Your game client and this server run different versions of ROME VI. Update the game client on the Builds page; if it is already the newest, the server's owner has to update the server. | The game was started and the server refused its version. Update the game client; if it is already the newest, the server is behind and only its owner can update it. Servers only take a game client of the same version: there is no way around it |
 | The ROME VI portal cannot be reached, so no server can be joined right now. Check your connection and try again in a few minutes. | Every join goes through the ROME VI portal. Check your internet connection; if it works, the portal is down for a while: try again later |
-| The ROME VI portal cannot be reached, so the game could not join again. | Your connection to the server was lost, and getting back on needed the portal, which could not be reached. Join again once the portal is back |
+| The ROME VI portal cannot be reached, so the game could not join again. | Your connection to the server was lost, and the portal could not be reached for the 60 seconds the game had to get back on. Join again once the portal is back |
+| Your internet connection is down, so the game could not get back on the server. | Your connection to the server was lost, and your internet did not come back within 60 seconds. Check it, then join again |
 | Keep launcher open to play online. | Open the launcher again and join from it |
 | the sign-in ticket is not valid or has expired | Join again from the launcher. If it keeps happening, sign out and in again in Settings › Account |
 | You were removed from this server by an administrator. | You were kicked. You may join again unless banned |
@@ -143,3 +144,19 @@ of ROME VI, the portal out of reach): the launcher says so at once, and the game
 
 A server that does not show up in the list is not running, not listed by its owner, or cannot
 reach ROME VI. Only its owner can fix that.
+
+## Joining through Discord
+
+While a friend plays on a server from the server list, their Discord profile shows a **Join**
+button. Press it, and your ROME VI launcher opens and joins that server at once. It is the same as
+pressing **Join** in the launcher: you need to be signed in, with ROME VI installed, and a server
+that is full or closed to you says so.
+
+- To invite someone, press **+** beside the message box in a Discord chat and pick the invite to
+  ROME VI. Whoever presses **Join** on it joins the server you play on.
+- If you are playing on another server, the launcher asks before you leave it.
+- The button is missing while the server is full, and on servers that are not in the server list.
+- The first time, open the ROME VI launcher once before you press **Join**, so Discord can find it.
+
+You decide whether your own profile shows the server and the button: **Settings › General ›
+Privacy › Show the server on Discord and let friends join**.

@@ -23,6 +23,12 @@
 //! dirt changed to one this game did not say, the server's word is new (a resource set it): it
 //! is put on, and nothing is read for [`SETTLE`].
 //!
+//! **Fireproof** (protocol 36). A fireproof copy has the game's two switches on together: no
+//! engine fire (`SET_DISABLE_VEHICLE_ENGINE_FIRES`) and no petrol tank damage
+//! (`SET_DISABLE_VEHICLE_PETROL_TANK_DAMAGE`), put on when it becomes fireproof and again every
+//! [`FIREPROOF_AGAIN`] while it is, in case the game cleared them (a repair, say). Taken off
+//! only from a copy this game put them on. Damage is not touched.
+//!
 //! A copy made again (another game entity for the same vehicle) starts over.
 
 use std::collections::BTreeMap;
@@ -36,6 +42,8 @@ use super::state_plate::{NumberPlate, PLATE_EVERY, Reading, plate};
 
 /// How often a locked engine is looked at.
 pub(super) const CHECK_EVERY: Duration = Duration::from_millis(250);
+/// How often a fireproof copy's switches are put on again while it stays fireproof.
+pub(super) const FIREPROOF_AGAIN: Duration = Duration::from_secs(2);
 /// How often the copies' dirt is looked at: it moves slowly.
 pub(super) const DIRT_EVERY: Duration = Duration::from_secs(2);
 /// How far the simulated car's dirt must move from the views' before it is said: 8 of the
@@ -55,6 +63,8 @@ pub(super) trait Workshop {
     fn lock_engine(&mut self, car: u128);
     /// The copy can start again, its engine off without "no auto start".
     fn unlock_engine(&mut self, car: u128);
+    /// The copy's engine fires and petrol tank damage held off (`on`), or let be again.
+    fn fireproof(&mut self, car: u128, on: bool);
     /// The copy's dirt level, 0.0 to 1.0 (`GET_VEHICLE_DIRT_LEVEL`); none when the game does not
     /// say.
     fn dirt(&mut self, car: u128) -> Option<f32>;
@@ -88,6 +98,8 @@ struct Kept {
     guid: u128,
     /// The engine lock this game last put on the copy.
     locked: Option<bool>,
+    /// Whether this game put the fireproof switches on the copy.
+    fireproof: bool,
     dirt: Dirt,
     plate: NumberPlate,
 }
@@ -109,6 +121,7 @@ struct Dirt {
 pub(super) struct States {
     cars: BTreeMap<EntityId, Kept>,
     engine_checked: Option<Instant>,
+    fireproof_checked: Option<Instant>,
     dirt_checked: Option<Instant>,
     plate_checked: Option<Instant>,
     /// Whether this game build has the plate's layout; asked the first time.
@@ -150,8 +163,10 @@ impl States {
             }
         }
         if due(&mut self.engine_checked, CHECK_EVERY, now) {
+            let again = due(&mut self.fireproof_checked, FIREPROOF_AGAIN, now);
             for car in cars {
                 self.engine(workshop, car);
+                self.fireproofing(workshop, car, again);
             }
         }
         let mut told = Vec::new();
@@ -204,6 +219,21 @@ impl States {
             (_, false) => {}
         }
         kept.locked = Some(locked);
+    }
+
+    /// The fireproof switches of one copy: put on when it becomes fireproof and, with `again`,
+    /// while it is; taken off when it no longer is, if this game put them on.
+    fn fireproofing(&mut self, workshop: &mut impl Workshop, car: &Car, again: bool) {
+        let Some(kept) = self.cars.get_mut(&car.id) else {
+            return;
+        };
+        match (kept.fireproof, car.view.fireproof) {
+            (false, true) => workshop.fireproof(car.guid, true),
+            (true, true) if again => workshop.fireproof(car.guid, true),
+            (true, false) => workshop.fireproof(car.guid, false),
+            _ => {}
+        }
+        kept.fireproof = car.view.fireproof;
     }
 }
 

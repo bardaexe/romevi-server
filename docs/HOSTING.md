@@ -862,6 +862,7 @@ no other files. The console takes the same commands while the server runs, where
 | `add_blocked_name word` | A word player names may not contain, besides the built-in ones; a line each | restart |
 | `set verbosity level` | How much the log shows | `verbosity` |
 | `set population_crowd n`, `set population_traffic n` | The streets' pedestrians and traffic, 0 to 1.5 (1) | `set` |
+| `set vehicle_fuel_use n` | How much fuel vehicles use, 0 (none) to 10 (1, the game's own) | `set` |
 | `set telemetry on\|off` | Players' telemetry to the portal (on) | `set` |
 | `set hit_rewind_ms n` | How far back a shot is judged, 0 to 1000 ms (200) | `set` |
 | `set vehicle_abandon_seconds n` | An abandoned vehicle stays, 0 (for ever) to 604800 s (600) | `set` |
@@ -877,6 +878,7 @@ no other files. The console takes the same commands while the server runs, where
 | `set money_start_cash n`, `set money_start_bank n` | Cash and bank of a portal account the server sees for the first time, 0 to 2147483647 dollars (0, 0) | `set` |
 | `set money_from_game on\|off` | Whether money the game itself hands out counts (on) | `set` |
 | `set interaction_limit n`, `set interaction_resource_limit n` | Interactions (`Interaction`) the server and one resource may have, 0 to 65536 (2048, 256) | `set` |
+| `set pause_page_limit n`, `set pause_page_resource_limit n` | Pages of the pause menu (`PausePage`) the server and one resource may have, 0 to 4096 (64, 16) | `set` |
 | `set name "value"` | Any other name is a variable for resources (`Server.GetSetting`) | `set` |
 
 A value out of its range stops the server at start with the line and what the setting takes
@@ -1377,18 +1379,31 @@ before a resource's hook runs.
 | --- | --- | --- |
 | `set interaction_limit n` | 2048 | Interactions the server holds at once, every resource's together |
 | `set interaction_resource_limit n` | 256 | Interactions one resource may have at once |
+| `set pause_page_limit n` | 64 | Pages of the pause menu the server holds at once, every resource's together |
+| `set pause_page_resource_limit n` | 16 | Pages of the pause menu one resource may have at once |
 
 A player's game that cannot show one of them (a build of the title other than the one ROME VI
 supports) says so when it joins; the server sends it none, and the calls answer
 `false, 'unsupported'`. `examples/resources/[examples]/coffee-shop` is a complete small resource:
 a counter, a menu, and buying with the player's cash.
 
+Resources can also add entries and pages to the game's pause (Esc) menu (`PauseEntry`,
+`PausePage`): the server keeps the pages and each player's settings in them, and checks every
+press against the page it sent that player. `PauseMenu` hides or renames the few entries of the
+game's own that a player can do without (now the store). Settings, the map and everything that
+resumes, saves, loads or quits stay as the game has them.
+`examples/resources/[examples]/pause-garage` is a small one.
+
 ## Discord Rich Presence
 
 Players who run Discord see ROME VI on their profile (the launcher's "Show what I'm
-playing on Discord", on by default). On your server it shows, with no work from you,
-the server's name, "Playing online" with the player count (3 of 32), how long they
-have played, and a **View server** button to the server's page on the portal.
+playing on Discord", on by default). On a server from the server list it shows, with no
+work from you, the server's name, "Playing online" with the player count (3 of 32), how long
+they have played there, the server's logo as the small image, and a **Join** button that brings
+a friend to the server. A server that is not listed shows only "Playing online" and what its
+scripts set. Discord takes no buttons beside **Join**: a server's own show only with its own
+`appId` (which has no **Join**) or while the server is full; without any, **View server** opens
+its page on the portal then.
 Server scripts can replace any part of it, for everyone or for one player. A presence is one
 table; every field is optional:
 

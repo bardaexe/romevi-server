@@ -15,7 +15,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use romevi_session::entity::EntityId;
-use romevi_session::order::{Carries, Looks, Sits, VehicleLooks, WeaponAttachments};
+use romevi_session::order::{
+    Carries, Fastened, Fastening, Looks, Sits, VehicleLooks, WeaponAttachments,
+};
 use romevi_session::sit::Sit;
 use romevi_session::{Order, PlayerId};
 
@@ -23,13 +25,13 @@ use romevi_session::{Order, PlayerId};
 #[derive(Debug, Default)]
 pub(crate) struct Scope {
     games: BTreeMap<PlayerId, Given>,
-    /// Whether a vehicle's look, a sit or a carry was ever decided on this server: until then
+    /// Whether a vehicle's look, a sit, a carry or a fastening was ever decided on this server: until then
     /// nothing can have to be told of what comes into a view.
     decided: bool,
 }
 
 /// One game's part.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Given {
     pub(crate) players: BTreeSet<PlayerId>,
     pub(crate) entities: BTreeSet<EntityId>,
@@ -39,6 +41,8 @@ pub(crate) struct Given {
     seated: BTreeSet<PlayerId>,
     /// The carries this game was told last, `(carrier, carried)`.
     carries: Vec<(u64, u64)>,
+    /// The fastenings this game was told last.
+    fastened: Vec<Fastening>,
 }
 
 /// What came into a game's view.
@@ -63,7 +67,7 @@ impl Scope {
     pub(crate) fn note(&mut self, order: &Order) {
         self.decided |= matches!(
             order,
-            Order::VehicleLooks(_) | Order::Sits(_) | Order::Carries(_)
+            Order::VehicleLooks(_) | Order::Sits(_) | Order::Carries(_) | Order::Fastened(_)
         );
     }
 
@@ -180,6 +184,26 @@ impl Scope {
         Some(Order::Carries(Carries { pairs }))
     }
 
+    /// The fastenings `viewer`'s game is told when `all` are all there are: those whose subject
+    /// and target it shows (or is); none when it was told the same last.
+    pub(crate) fn fastened(&mut self, viewer: PlayerId, all: &[Fastening]) -> Option<Order> {
+        let given = self.games.get_mut(&viewer)?;
+        let shows = |id: u64| match EntityId::new(id) {
+            Some(entity) => given.entities.contains(&entity),
+            None => id == viewer.get() || given.players.contains(&PlayerId::new(id)),
+        };
+        let all: Vec<Fastening> = all
+            .iter()
+            .copied()
+            .filter(|fastening| shows(fastening.subject) && shows(fastening.target))
+            .collect();
+        if all == given.fastened {
+            return None;
+        }
+        given.fastened.clone_from(&all);
+        Some(Order::Fastened(Fastened { all }))
+    }
+
     /// `order` as `viewer`'s game is told it: of the looks it carries, those of what the game
     /// shows (and the game's own player's); none when none is left. Other orders pass whole.
     pub(crate) fn scoped(&mut self, viewer: PlayerId, order: Order) -> Option<Order> {
@@ -187,6 +211,7 @@ impl Scope {
             Order::VehicleLooks(told) => told,
             Order::Sits(told) => return self.sits(viewer, told),
             Order::Carries(told) => return self.carries(viewer, &told.pairs),
+            Order::Fastened(told) => return self.fastened(viewer, &told.all),
             order => {
                 let players = self.players(viewer);
                 return cut_players(order, viewer, &players);

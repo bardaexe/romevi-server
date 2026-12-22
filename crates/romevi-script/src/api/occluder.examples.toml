@@ -124,6 +124,47 @@ Command.Register('shown', function(player)
 end)
 '''
 
+[["ref:method/Entity:SetHidden"]]
+title = "Hide the vehicle a player is in from everyone else"
+lua = '''
+Command.Register('hidecar', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return 'You are not in a vehicle' end
+    vehicle:SetHidden(not vehicle:IsHidden())
+end)
+'''
+
+[["ref:method/Entity:IsHidden"]]
+title = "Check whether a vehicle is hidden"
+lua = '''
+local van = Vehicle.Create('airbus', Vector3(-990.0, -2700.0, 20.0))
+van:SetHidden(true)
+print(van:IsHidden())
+'''
+
+[["ref:method/Player:SetHidden"]]
+title = "Hide yourself from everyone, or come back"
+lua = '''
+Command.Register('hide', function(player)
+    if not player then return end
+    player:SetHidden(not player:IsHidden())
+    return player:IsHidden() and 'Nobody sees you' or 'Everyone sees you again'
+end, { restricted = true })
+'''
+
+[["ref:method/Player:IsHidden"]]
+title = "Count the players who are hidden"
+lua = '''
+Command.Register('hiddencount', function()
+    local count = 0
+    for _, player in ipairs(Player.All()) do
+        if player:IsHidden() then count = count + 1 end
+    end
+    print(count, 'hidden')
+end)
+'''
+
 [["ref:method/Player:CanSee"]]
 title = "Send a place only to a player who can see it"
 lua = '''

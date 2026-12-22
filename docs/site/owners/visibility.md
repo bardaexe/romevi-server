@@ -50,6 +50,7 @@ every server sent before. So the server shows whenever it is not sure:
 | Explosions, projectiles in flight, fire | Everyone in range | They are loud and bright |
 | Where a speaker is, with each frame of their voice | Everyone who hears them | A voice has a place; no player is sent for it |
 | What a resource marked (`SetAlwaysShown`, `SetShownTo`, `SetSeesAll`) | As marked | Team-mates, objectives, admins |
+| What a resource hid (`SetHidden`) | Only who it is shown to by name, and who sees all | Admins who watch unseen |
 | The skins resources gave the people they made (`ped:SetSkin`) | Everyone | Each game dresses its copy the moment it comes into view; an id and clothes, no positions |
 | The player list: names and ids | Everyone | The player list, scoreboards, voice controls; no positions |
 
@@ -59,9 +60,9 @@ heard (`Fight.SetWeaponLoudness`), for example for one with a suppressor.
 
 A voice behind a wall is heard from where its speaker stands, without the speaker being drawn.
 
-Players' looks and weapon attachments, where they sit, who carries whom, and vehicles' looks
-follow the view too: a game is told them for what it shows, as it comes into view, and changes
-only while it is shown. The phone a resource gave a player ([`phone:SetModel`](ref:method/PlayerPhone:SetModel))
+Players' looks and weapon attachments, where they sit, who carries whom, who is attached to what
+([`player:AttachTo`](ref:method/Player:AttachTo)), and vehicles' looks follow the view too: a game
+is told them for what it shows, as it comes into view, and changes only while it is shown. The phone a resource gave a player ([`phone:SetModel`](ref:method/PlayerPhone:SetModel))
 is told to every game: it says nothing of where they are.
 
 ## The settings

@@ -135,6 +135,11 @@ pub(crate) fn reveals(order: &Order) -> Reveal {
             .iter()
             .flat_map(|(carrier, carried)| [*carrier, *carried])
             .collect()),
+        Order::Fastened(fastened) => Ids(fastened
+            .all
+            .iter()
+            .flat_map(|fastening| [fastening.subject, fastening.target])
+            .collect()),
         Order::Sits(sits) => place(
             sits.players.iter().map(|(player, _)| *player).collect(),
             sits.players
@@ -180,7 +185,7 @@ pub(crate) fn reveals(order: &Order) -> Reveal {
 /// Orders that may name a hidden player and why (`docs/site/owners/visibility.md`, "What stays
 /// visible"): the ids of the players the viewer passes through (its own collisions; ids only),
 /// and the phone models resources gave players (an id and a model). The players' looks, weapon
-/// attachments, sits and carries and the vehicles' looks follow the view.
+/// attachments, sits, carries and fastenings and the vehicles' looks follow the view.
 fn kept(order: &Order) -> bool {
     matches!(order, Order::PassThrough(_) | Order::PhoneModels(_))
 }
@@ -353,6 +358,49 @@ fn a_player_in_range_behind_a_box_leaves_no_trace_in_what_a_game_receives() {
     let walked = BEHIND + STEP * ROUNDS as f32;
     let found = traces(&received, other.player_id, (BEHIND, walked));
     assert!(found.is_empty(), "{found:#?}");
+}
+
+#[test]
+fn a_hidden_player_and_vehicle_leave_no_trace_until_they_are_shown_again() {
+    use romevi_session::entity::Body;
+    let (server, mut watcher, listener, mut other) = two_games(BEHIND);
+    let car = server
+        .shared
+        .create_vehicle("test", 0x0123_4567, &Body::at([BEHIND, 0.0, 0.0], 0.0))
+        .unwrap();
+    let unseen = other.player_id;
+    let hide = |hidden: bool| {
+        for id in [unseen.get(), u64::from(car.get())] {
+            server.shared.set_hidden("test", id, hidden).unwrap();
+        }
+    };
+    hide(true);
+    let received = watch((&mut watcher, &listener, &mut other), BEHIND);
+    assert_eq!(received.views.len(), ROUNDS);
+    let walked = BEHIND + STEP * ROUNDS as f32;
+    let found = traces(&received, unseen, (BEHIND, walked));
+    assert!(found.is_empty(), "{found:#?}");
+    // Who sees all is sent both, and so is everyone once they are shown again.
+    let mut sequence = ROUNDS as u32 + 2;
+    let mut shown = |watcher: &mut Connection| {
+        sequence += 1;
+        let view = watcher
+            .synchronize_waiting(0, sequence, Some(place(0.0)), &[], WAIT)
+            .unwrap();
+        (
+            view.players.iter().any(|(id, _)| *id == unseen),
+            view.entities.iter().any(|entity| entity.id == car),
+        )
+    };
+    assert_eq!(shown(&mut watcher), (false, false));
+    let watching = watcher.player_id.get();
+    let all = |on| server.shared.set_sees_all("test", watching, on);
+    assert!(all(true));
+    assert_eq!(shown(&mut watcher), (true, true));
+    assert!(all(false));
+    assert_eq!(shown(&mut watcher), (false, false));
+    hide(false);
+    assert_eq!(shown(&mut watcher), (true, true));
 }
 
 #[test]

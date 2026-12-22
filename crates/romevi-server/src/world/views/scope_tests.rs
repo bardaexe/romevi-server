@@ -5,7 +5,9 @@
 use std::collections::BTreeSet;
 
 use romevi_session::entity::{ENTITY_BASE, EntityId};
-use romevi_session::order::{Carries, Looks, MarksClear, Sits, VehicleLooks, WeaponAttachments};
+use romevi_session::order::{
+    Carries, Fastened, Fastening, Looks, MarksClear, Sits, VehicleLooks, WeaponAttachments,
+};
 use romevi_session::sit::Sit;
 use romevi_session::{Order, PlayerId};
 
@@ -219,4 +221,33 @@ fn nothing_is_to_tell_of_a_view_until_a_look_a_sit_or_a_carry_was_decided() {
     assert!(scope.may_tell(&entered));
     let same = scope.shows(VIEWER, players(&[2]), BTreeSet::new());
     assert!(!scope.may_tell(&same), "nothing came or went");
+}
+
+#[test]
+fn a_fastening_is_told_while_the_game_shows_the_player_and_what_holds_them() {
+    let car = u64::from(romevi_session::entity::ENTITY_BASE);
+    let fastening = |subject, target| Fastening {
+        subject,
+        target,
+        bone: 0,
+        offset: [0.0; 3],
+        rotation: [0.0; 3],
+        collision: false,
+    };
+    let told = |all: &[Fastening]| Some(Order::Fastened(Fastened { all: all.to_vec() }));
+    let all = [fastening(1, 2), fastening(3, 4), fastening(5, car)];
+    let mut scope = Scope::default();
+    assert_eq!(scope.fastened(VIEWER, &all), None, "before its first view");
+    scope.shows(VIEWER, players(&[2, 3, 5]), BTreeSet::new());
+    // The game's own player hangs on 2; 4 and the car are hidden, and named to nobody.
+    let order = told(&all).unwrap();
+    scope.note(&order);
+    assert_eq!(scope.scoped(VIEWER, order), told(&all[..1]));
+    assert_eq!(scope.fastened(VIEWER, &all), None, "told already");
+    let entities = BTreeSet::from([EntityId::new(car).unwrap()]);
+    let entered = scope.shows(VIEWER, players(&[2, 3, 5]), entities);
+    assert!(scope.may_tell(&entered));
+    assert_eq!(scope.fastened(VIEWER, &all), told(&[all[0], all[2]]));
+    // Let go: the list without it.
+    assert_eq!(scope.fastened(VIEWER, &all[1..2]), told(&[]));
 }

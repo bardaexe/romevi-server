@@ -1,23 +1,42 @@
 ---
-title: Moving to protocol 35
-description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34 and 35, and what stays the same.
+title: Moving to protocol 36
+description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35 and 36, and what stays the same.
 audience: developers
 order: 26
 section: Moving over
 ---
 
-# Moving to protocol 35
+# Moving to protocol 36
 
-This build of ROME VI speaks protocol 35. **Your manifests do not change, and your Lua changes
+This build of ROME VI speaks protocol 36. **Your manifests do not change, and your Lua changes
 only if it uses safe zones, a player's look, a vehicle's look or the `name_plates` or
 `character_wheel` game systems** (see [Safe zones are gone](#safe-zones-are-gone),
 [Looks are now skins](#looks-are-now-skins),
 [A vehicle's look is now its parts](#a-vehicles-look-is-now-its-parts) and
 [Names over heads are gone](#names-over-heads-are-gone)).
 
-## What protocol 35 changes
+## What protocol 36 changes
 
-Every game speaks protocol 35 now: players need a game build of protocol 35.
+Every game speaks protocol 36 now: players need a game build of protocol 36.
+
+### Attaching a player
+
+Attaching a player to a player, a ped, a vehicle or an object, held by the server. Nothing you
+have stops working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`player:AttachTo`](ref:method/Player:AttachTo), [`player:Detach`](ref:method/Player:Detach), [`player:GetAttachedTo`](ref:method/Player:GetAttachedTo), [`player:GetAttached`](ref:method/Player:GetAttached), [`Player.OnDetached`](ref:hook/Player.OnDetached) | New: every game shows the fastened player on the target, and the server lets them go when the target dies, leaves or changes bucket | A resource that ran `ATTACH_ENTITY_TO_ENTITY` in every game (an escort, a carry) calls `player:AttachTo` once instead ([Attaching a player](players.md#attaching-a-player)) |
+| Seats | A fastened player's game is refused a seat (`attached`) | Let them go before seating them, or use `player:PutInVehicle`, which does |
+
+### Fireproof vehicles and jumping out
+
+Nothing you have stops working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`vehicle:SetFireproof`](ref:method/Vehicle:SetFireproof), [`vehicle:IsFireproof`](ref:method/Vehicle:IsFireproof) | New: a vehicle that breaks but neither burns nor blows up of itself | Nothing |
+| [`player:LeaveVehicle`](ref:method/Player:LeaveVehicle) | Takes `{ jump = true }`: they jump out at once and the vehicle goes on | Nothing: without it the vehicle still stops first |
 
 ### How tall a person stands
 
@@ -29,6 +48,29 @@ build](characters.md#height-and-build)). Skins without a height are as before.
 | The shape [`Skin`](ref:shape/Skin) | New field `height`: 162 to 192 centimetres in steps of 5 | A clothing menu that builds a new skin from the player's copies `height` too, or they go back to the model's own |
 | The shape [`SkinResult`](ref:shape/SkinResult) | New field `reason`: `'unsupported'` when their game could not give the height | Nothing, unless you want to tell them |
 | Three natives | They set a height, not dirt: `_SET_MISSION_ENTITY_DIRT_PRESET` is now [`_SET_PED_HEIGHT_IN_CENTIMETRES`](ref:native/_SET_PED_HEIGHT_IN_CENTIMETRES), `_SET_MISSION_ENTITY_DIRT_LEVEL` is [`_SET_PED_HEIGHT_IN_FEET_AND_INCHES`](ref:native/_SET_PED_HEIGHT_IN_FEET_AND_INCHES), `_SET_DIRT_PRESET_ON_OUTFIT_COLLECTION` is [`_SET_HEIGHT_OF_OUTFIT_COLLECTION`](ref:native/_SET_HEIGHT_OF_OUTFIT_COLLECTION) | Use the new names; for a height everyone sees, use the skin |
+
+## What protocol 35 changes
+
+Nothing renamed; nothing you have stops working.
+
+### Entries and pages in the pause menu
+
+Resources can add entries to the game's own pause (Esc) menu, each with pages of buttons,
+switches, sliders and choices ([The pause menu](pause-menu.md)).
+
+| Where | What is new | What you do |
+| --- | --- | --- |
+| [`PauseEntry`](ref:class/PauseEntry), [`PausePage`](ref:class/PausePage) | New: entries, and the pages they open | Use them for settings a player changes now and then, instead of a page of your own |
+| [`PauseMenu.SetGameEntry`](ref:function/PauseMenu.SetGameEntry) | New: hides or renames the few entries of the game's own a player can do without | Nothing |
+
+### Fuel, vehicle damage and game movies
+
+| Where | What is new | What you do |
+| --- | --- | --- |
+| [`vehicle_fuel_use`](ref:setting/vehicle_fuel_use) | How fast vehicles use fuel, 1 as in the game, 0 none | Tell owners to set 0 when your resource has a fuel system of its own ([Fuel](vehicles.md#fuel)) |
+| [`reduced_vehicle_damage`](ref:setting/reduced_vehicle_damage) | The server decides it now, off by default; the player's own choice in the game's Settings has no effect on a server | Nothing |
+| The kill shot and crash cameras | Never play on a server | Nothing |
+| [`gfx_movies`](ref:manifest/gfx_movies) | New manifest key: game movies, checked for now and not shown yet | Nothing |
 
 ## What protocol 34 changes
 

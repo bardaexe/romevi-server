@@ -418,13 +418,17 @@ fn decision(allow: bool) -> &'static str {
 /// The principals of a player: their server id and their identifiers.
 pub fn player_principals(player: &crate::ScriptPlayer) -> Vec<String> {
     let mut list = vec![format!("player.{}", player.id)];
-    list.extend(
-        player
-            .identifiers()
-            .into_iter()
-            .map(|identifier| format!("identifier.{identifier}")),
-    );
+    list.extend(identifier_principals(&player.identifiers()));
     list
+}
+
+/// The principals of `identifiers` (`account:3f2a`, `romevi:77`): `identifier.` and each. Someone
+/// who connects has these before they have a server id.
+pub fn identifier_principals(identifiers: &[String]) -> Vec<String> {
+    identifiers
+        .iter()
+        .map(|identifier| format!("identifier.{identifier}"))
+        .collect()
 }
 
 /// A resource's principal.

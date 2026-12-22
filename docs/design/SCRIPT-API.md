@@ -54,8 +54,8 @@ A resource's script sees three kinds of names, and nothing else that ROME VI add
 
 | Kind | What it is | Called as | Names |
 | --- | --- | --- | --- |
-| Class | Something with objects: a player, a vehicle, a promise. | `Class.Function(...)` to find or make one, `object:Method(...)` on one. | `Player`, `Entity`, `Vehicle`, `Ped`, `Object`, `Pickup`, `Bucket`, `Door`, `RelationshipGroup`, `Interaction`, `Menu`, `Area`, `InGameFunction`, `Promise`, `Timer`, `Vector2`, `Vector3`, `Vector4` |
-| Group | Functions with no object. | `Group.Function(...)` | `Server`, `Resource`, `Event`, `Command`, `Permission`, `Storage`, `Files`, `Database`, `Json`, `Hash`, `Thread`, `Http`, `Nui`, `Discord`, `Fight`, `World`, `Streets`, `Key`, `Dialog`, `Voice`, `Wardrobe`, `Textures` |
+| Class | Something with objects: a player, a vehicle, a promise. | `Class.Function(...)` to find or make one, `object:Method(...)` on one. | `Player`, `Entity`, `Vehicle`, `Ped`, `Object`, `Pickup`, `Bucket`, `Door`, `RelationshipGroup`, `Interaction`, `Menu`, `PausePage`, `PauseEntry`, `Area`, `InGameFunction`, `Promise`, `Timer`, `Vector2`, `Vector3`, `Vector4` |
+| Group | Functions with no object. | `Group.Function(...)` | `Server`, `Resource`, `Event`, `Command`, `Permission`, `Storage`, `Files`, `Database`, `Json`, `Hash`, `Thread`, `Http`, `Nui`, `Discord`, `Fight`, `World`, `Streets`, `Key`, `Dialog`, `PauseMenu`, `Voice`, `Wardrobe`, `Textures` |
 | Natives | The game's own functions, by domain. | `Native.Ped.NAME(...)`, `player.Native.Ped.NAME(...)` | `Native` |
 
 Three more classes have objects but no global name, because a script never makes one itself:
@@ -65,7 +65,7 @@ a hook returns).
 Lua's own names stay as Lua has them: `print`, `require`, `pairs`, `string`, `table`, `math` and
 the rest of what the sandbox allows today. Those are the only lower-case globals.
 
-That is 38 global names for the whole API. A name that is not on this list and not Lua's own does
+That is 44 global names for the whole API. A name that is not on this list and not Lua's own does
 not exist: using it is an ordinary Lua error (`attempt to call a nil value (global 'GetPlayers')`).
 
 ### 1.2 Casing
@@ -774,7 +774,7 @@ A player connected to the server. Server scripts only.
 | `player:SetAttributeRank(attribute, rank)` | `boolean, reason?` | Sets one of their character's attribute ranks (the game's number for the stat, 0 to 40; a rank 0 to 100). Kept by this server for their portal account (never shared with other servers) and put on their character at once, at each join, spawn and skin, until the game reads it back (up to 10 seconds). Which number is which stat is not yet checked in the game. Out of range raises. `gone`. **New (protocol 27).** |
 | `player:GetAttributeRank(attribute)` | `integer?` | The rank this server keeps for it; nil for the game's own. **New.** |
 | `player:ClearAttributeRank(attribute)` | `boolean, reason?` | Forgets the kept rank; their game gives the attribute back its own rank. `gone`. **New.** |
-| `player:SetSkin(skin)` | `Promise` | Makes them a person of a model and its wardrobe's pieces (`variants`: a piece's colour key, protocol 23; `height`: one of the game's grown-up heights in centimetres, protocol 35), in their game and for everyone; kept by this server for their portal account once made (never on the portal, never shared with other servers), and made again at their next join before the spawn. Resolves with `{made, missing, reason}` (`reason` `'unsupported'`: made without its height); `gone`, `timeout`. **New (protocol 20).** |
+| `player:SetSkin(skin)` | `Promise` | Makes them a person of a model and its wardrobe's pieces (`variants`: a piece's colour key, protocol 23; `height`: one of the game's grown-up heights in centimetres, protocol 36), in their game and for everyone; kept by this server for their portal account once made (never on the portal, never shared with other servers), and made again at their next join before the spawn. Resolves with `{made, missing, reason}` (`reason` `'unsupported'`: made without its height); `gone`, `timeout`. **New (protocol 20).** |
 | `player:GetSkin()` | `Skin?` | The skin they have, or nil for the story character. **New.** |
 | `player:ClearSkin()` | `Promise` | Back to the story character; the kept skin is removed. **New.** |
 | `player:PreviewSkin(skin?, position?, heading?)` | `Promise` | A still person only they see (a preview before a skin is chosen); nil removes it; it goes when the resource stops. **New.** |
@@ -812,6 +812,11 @@ A player connected to the server. Server scripts only.
 | `player:IsInvincible()` | `boolean` | False once they left. **New.** |
 | `player:SetFrozen(on)` | `boolean, reason?` | Their game holds them in place, and the vehicle they drive. Kept like `SetInvincible`; the server does not police the motion. `gone`. **New (protocol 28).** |
 | `player:IsFrozen()` | `boolean` | False once they left. **New.** |
+| `player:AttachTo(target, options?)` | `boolean, reason?` | Fastens them to a `Player`, `Ped`, `Vehicle` or `Object` (or its id); every game shows it; replaces what they had. `options`: `bone` (a name or a 32-bit tag; nil the origin), `offset`, `rotation` (`Vector3`), `collision` (false). `gone`, `not-spawned`, `dead`, `bucket`, `too-far` (50 m), `invalid` (themselves, a ring). **New (protocol 36).** |
+| `player:Detach()` | `boolean` | Lets them go where they are; false when fastened to nothing. **New.** |
+| `player:GetAttachedTo()` | `Player\|Entity?, AttachOptions?` | What they are fastened to and how. **New.** |
+| `player:GetAttached()` | `Player[]` | The players fastened to this player. **New.** |
+| `Player.OnDetached(fn)` | `Handler` | `fn(player, target, reason)`: `detached`, `target-gone` (target nil), `target-died`, `bucket`, `spawned`, `moved`. Their own death keeps it; their leaving is `Player.OnLeft` alone. While fastened their game takes no seat (`attached`); `PutInVehicle` lets go first. Chains up to 8 deep. **New.** |
 
 A `Player` is also accepted wherever an entity of their game is wanted: as a native's ped or
 entity argument, as a ped's target, as an argument of an in-game function. There is no separate
@@ -950,6 +955,7 @@ here works on all four. Players are not entities. Server scripts only.
 | `entity:GetSimulator()` | `Player?` | The player whose game simulates it now. |
 | `entity:IsFromStreets()` | `boolean` | Whether it came from the game's own traffic and pedestrians. |
 | `entity:SetLifetime(mode)` | `boolean` | When it leaves by itself. `'resource'` (the default): when abandoned and when its resource stops. `'creator'`: also when the player who brought it in leaves. `'forever'`: only when a resource deletes it. |
+| `entity:SetHidden(hidden)`, `entity:IsHidden()` | `boolean, reason?`, `boolean` | Sent to no game, but to who sees all (3.42). **New.** |
 | `entity:SetAlwaysShown(shown)`, `entity:IsAlwaysShown()` | `nil`, `boolean` | Sent to every game in range whatever stands between (3.42). **New.** |
 
 | Hook | Handler | When |
@@ -1938,9 +1944,73 @@ server's `world/sight`). Boxes are the owner's (`occluder` in server.cfg) and th
   `player:SetShownTo(viewer, true|false|nil)` (always, never, by sight; the last resource to set
   a pair decides), `player:SetSeesAll(enabled)`; and their getters `IsAlwaysShown`,
   `GetShownTo(viewer)`, `GetSeesAll()`.
+- `entity:SetHidden(hidden)` and `player:SetHidden(hidden)` (`boolean, reason?`: `gone`), with
+  `IsHidden()`: sent to no game, a mark like the others. Shown all the same to a viewer named with
+  `SetShownTo(viewer, true)` and to one who sees all; hidden beats always shown. A game that is
+  never shown an entity does not simulate it.
 - `player:CanSee(target)`: whether the server shows that player or entity to this player's game
   now, for a resource that sends places itself.
 - With `hit_cover` (`log` by default, `refuse`, `off`) a hit is checked against the boxes (3.10).
+
+### 3.43 `PausePage`
+
+A page of sections and rows in the game's own pause (Esc) menu. **New (protocol 35).**
+
+```lua
+local page = PausePage.Create({ title = 'Garage', sections = {
+    { title = 'My car', rows = {
+        { id = 'bring', kind = 'action', label = 'Bring my car' },
+        { id = 'lock', kind = 'toggle', label = 'Lock when I leave', value = true },
+    } },
+} })
+PauseEntry.Create({ label = 'Garage', pages = { page } })
+PausePage.OnSelected(function(shown, player, selection)
+    if selection.row.id == 'bring' then player:Notify('On its way.') end
+end)
+```
+
+- `PausePage.Create(options)`: `title`, `description`, `sections` (1 to 8, 64 rows together),
+  `backLabel`. The page, or `false, 'limit'`. A row (`PauseRow`): `id`, `kind` (`'action'`,
+  `'text'`, `'toggle'`, `'slider'` from 0 to 10, `'choice'` of 2 to 16 texts, `'page'`), `label`,
+  `description`, `disabled`, `hidden`, `value`, `choices`, `page`, `data` (never sent). There is no
+  row to type into, on purpose: no page can ask for a password.
+- For everyone: `SetTitle`, `SetDescription`, `SetSections`, `SetRow(id, changes)`, `AddRow`,
+  `RemoveRow`, `MoveRow`. For one player: `SetRowFor(player, id, changes|nil)`. Values are kept per
+  player: `GetValue(id, player)`, `SetValue(id, value, player?)`.
+- `page:Open(player)`: `true`, or `false` and `'gone'`, `'not-spawned'`, `'not-shown'`, `'limit'`
+  or `'unsupported'`. `Close(player?)`, `IsOpenFor`, `GetPlayers`, `Delete`; `PausePage.Get`,
+  `All`, `GetOpen(player)`.
+- Hooks: `OnSelected(fn(page, player, { row, index }))` for `action` rows; `OnChanged(fn(page,
+  player, { row, value, previous }))`; `OnOpened(fn(page, player))`; `OnClosed(fn(page, player,
+  reason))` with `'back'`, `'script'`, `'deleted'`, `'left'` or `'busy'`.
+- **The server decides.** Pages are sent ahead, each version with a serial of its own, at most four
+  a second. A game reports "row N of serial S was pressed" or "is now V"; the server checks the
+  serial, the row, its kind and the value, at most ten a second.
+- A script opens a page at most once in three seconds, and not for ten seconds after the player
+  backed out of one a script opened. Escape and back are always the game's.
+- Limits are server.cfg commands: `pause_page_limit` (64) and `pause_page_resource_limit` (16).
+
+### 3.44 `PauseEntry`
+
+An entry in the pause menu with one to six pages, a tab each. **New (protocol 35).**
+
+- `PauseEntry.Create({ label, pages, enabled, visibleTo, inSettings })`: the entry, or `false` and
+  `'limit'` (four are shown to everyone already) or `'invalid'` (a label that starts with
+  `ROME VI`). A player sees at most four, the oldest first.
+- `GetLabel`/`SetLabel`, `GetPages`/`SetPages`, `IsEnabled`/`SetEnabled`, `SetEnabledFor(player,
+  enabled|nil)`, `GetVisibleTo`/`SetVisibleTo`, `Delete`; `PauseEntry.Get`, `All`.
+- `entry:GetPlacement(player)`: `'list'` (a row of the menu's first list), `'settings'` (tabs after
+  the game's own in Settings), or nil and `'hidden'`, `'unsupported'` or `'gone'`. The game
+  chooses; a script works the same either way.
+
+### 3.45 `PauseMenu`
+
+The game's own entries, the few a player can do without (now `'store'`). **New (protocol 35).**
+
+- `PauseMenu.SetGameEntry(name, { hidden, label })`: `true`, or `false` and `'protected'` or
+  `'unknown'`. `GetGameEntries()`, `GetGameEntry(name)`, `ResetGameEntries()`. The later resource
+  wins; a stopped resource's change is taken back.
+- `PauseMenu.GetSupport(player)`: `{ pages, entries, gameEntries }`.
 
 ## 4. Natives
 

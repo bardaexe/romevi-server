@@ -39,6 +39,10 @@ ensure chat                        # start a resource
   `set sv_upnp on`. Variables for your resources still need `set`.
 - An unknown command stops the server with `unsupported directive; see server.cfg.example`.
 - `unset <name>` on the console puts a setting back to its default.
+- Save the file as UTF-8, with or without a byte order mark; lines may end the Windows way or
+  the Linux way. A file Windows PowerShell wrote with `>` or `>>` (UTF-16) is read too. A file
+  saved in an "ANSI" code page stops the server with the line that is not UTF-8: save it again
+  as UTF-8 in your editor.
 
 Below, "Console: live" means `set` on the console changes it at once. "Console: restart"
 means change it in `server.cfg` and restart the server.
@@ -352,6 +356,11 @@ set atms off
 
 A change on the console reaches every game within a few seconds.
 
+**Gas stations.** With `gas_stations off` there is no refuelling, no prompt and no payment at the
+game's gas stations; the pumps stay where they are, as props. Until this kind of place opens on
+servers, that is so with the switch on too: nothing at a pump fills a tank yet. See
+[Fuel](#fuel) for what that means for your players' cars.
+
 **The map works today.** With `map_revealed on` each game uncovers the whole map once the player
 is in the world: it walks the map in the first seconds and lifts the fog wherever it is still
 there, on the radar and the pause map alike. It does so once per session, and again when you turn
@@ -447,6 +456,12 @@ back or stops.
 | [`set personal_vehicles on\|off`](ref:setting/personal_vehicles) | The game's own personal-vehicle system is held, as the cash machines are with `atms` off. Not checked in the game yet | on | live |
 | [`set wasted_screen on\|off`](ref:setting/wasted_screen) | No Wasted text and no red screen while a player is dead, for a server with its own downed and respawn screens. The rest of the HUD is not drawn either until they live again. Not checked in the game yet | on | live |
 | [`set combat_roll on\|off`](ref:setting/combat_roll) | A dodge roll the game itself does not have. On: Jump while aiming rolls the player the way they move (see below). Off by default | off | live |
+| [`set reduced_vehicle_damage on\|off`](ref:setting/reduced_vehicle_damage) | The game's normal vehicle damage. On: the vehicle a player drives takes less damage and deforms less (see below). Off by default | off | live |
+| [`set game_hud on\|off`](ref:setting/game_hud) | The game's own HUD leaves the screen whole, for a server whose resources draw their own | on | live |
+| [`set minimap on\|off`](ref:setting/minimap) | The game's minimap leaves the screen whole | on | live |
+| [`set death_filter on\|off`](ref:setting/death_filter) | On: the game's grey death look stays while a player is dead. Off: it is stopped, so a respawn shows the world as it is | off | live |
+| [`set minimap_auto_hide on\|off`](ref:setting/minimap_auto_hide) | On: the minimap hides when the player stands still, as the player's own setting says. Off: it stays on | off | live |
+| [`set story_door_locks on\|off`](ref:setting/story_door_locks) | On: the doors the game's story keeps locked stay locked. Off: every game opens them, except the doors a resource locks with the `Door` class | off | live |
 
 The game no longer draws other players' names over their heads: a resource that wants names
 draws its own. An older `set name_plates` line is skipped with a note in the log.
@@ -530,6 +545,22 @@ anew. Turned on again, the game shows them as it always does. The cash and bank 
 map's pages stay. A game that cannot find a part of its HUD where it expects it leaves it alone
 and says so in its log (`systems: hud: bank not reached yet: ...`).
 
+**The game's screens.** `game_hud` and `minimap` off take the game's own HUD or its minimap off
+each player's screen whole, within a second, and again if the game makes them anew. On again
+(or when the player leaves your server), they come back as they were. `minimap_auto_hide` is
+about the game hiding the minimap when the player stands still: off (the default) keeps it on,
+but a player who turned the minimap off in the game's own settings keeps it off.
+
+**Deaths and doors.** `death_filter` off (the default) stops the game's grey death look while a
+player is dead and for 5 seconds after, so a respawn does not start in grey. Which of the game's
+screen effects make up that look is still being confirmed, so a player may see part of it for a
+moment. `story_door_locks` off (the default) opens the doors the game's story keeps locked,
+within a few seconds of a join; a door a resource locks with the `Door` class stays as your
+server says. About one locked door in ten is held shut by the game in another way and may stay
+shut. Turning it on again gives the opened doors their locks back. Each game logs what it
+did (`systems: screens: hud taken off (game_hud off)`, `systems: doors: N of the story's
+doors locked, N asked to open now; N kept locked for the server, of N doors`).
+
 **Police.** With `police off` (the default) no player is ever wanted: your resources decide what a
 crime costs, if anything. `police on` gives each player's game the game's own wanted level and
 chases back. A car your resources make for a player is a player's own car to that police, never
@@ -555,6 +586,24 @@ could not start.
 # A server for shooting: everyone may roll.
 set combat_roll on
 ```
+
+**Vehicle damage.** The game has a gameplay setting of its own that reduces the damage to the
+player's vehicle. On your server you decide it, for everyone: with `reduced_vehicle_damage off`
+(the default) every vehicle takes the game's normal damage, and with it on, every vehicle a player
+drives takes less. A player's own choice has no effect while they are on your server, and its row
+is not in the game's Settings screen there. Nothing of the player's settings is changed: off your
+server their own choice counts again. Not checked in the game yet.
+
+```cfg
+# Cars that last longer, for everyone.
+set reduced_vehicle_damage on
+```
+
+**Never on a server: the kill shot and crash cameras.** The game's camera settings let a player
+choose how often a kill shot or a vehicle crash takes over the camera, in slow motion. On a server
+neither ever plays, whatever the player chose, and the two rows are not in the game's Settings
+screen: they would take a player out of a world that goes on without them. There is no switch for
+this. In the story both are the player's own choice again. Not checked in the game yet.
 
 **Not yet active.** `robberies` is read and sent to every game, and a resource can set it for
 one player, but it changes nothing in the game yet: the game's robberies cannot run on a server
@@ -648,6 +697,7 @@ set hit_cover log
 
 | Command | What it does | Default | Console |
 | --- | --- | --- | --- |
+| [`set vehicle_fuel_use n`](ref:setting/vehicle_fuel_use) | How much fuel vehicles use, 0 to 10. 1 is the game's own amount, 0 none (see [Fuel](#fuel)) | 1 | live |
 | [`set vehicle_abandon_seconds n`](ref:setting/vehicle_abandon_seconds) | How long a vehicle nobody is near stays, 0 (for ever) to 604800 s | 600 | live |
 | [`set map_object_reset_seconds n`](ref:setting/map_object_reset_seconds) | How long a display case or another object of the map that players broke or looted stays so before it is whole again, 0 (until a resource puts it back or the server restarts) to 604800 s | 1800 | live |
 | [`set ped_dead_remove_seconds n`](ref:setting/ped_dead_remove_seconds) | How long a dead ped or a street wreck stays, 0 (for ever) to 604800 s | 60 | live |
@@ -657,11 +707,32 @@ set hit_cover log
 | [`set resource_ped_limit n`](ref:setting/resource_ped_limit) | Peds one resource may have at once, 0 to 4096 | 128 | live |
 | [`set interaction_limit n`](ref:setting/interaction_limit) | Interactions (prompts of the game's own that resources put in the world) the server holds at once, 0 to 65536 | 2048 | live |
 | [`set interaction_resource_limit n`](ref:setting/interaction_resource_limit) | Interactions one resource may have at once, 0 to 65536 | 256 | live |
+| [`set pause_page_limit n`](ref:setting/pause_page_limit) | Pages that resources put in the game's pause menu, all together, 0 to 4096 | 64 | live |
+| [`set pause_page_resource_limit n`](ref:setting/pause_page_resource_limit) | Pages of the pause menu one resource may have at once, 0 to 4096 | 16 | live |
 
 ```cfg
 set vehicle_abandon_seconds 900
 set resource_entity_limit 512
 ```
+
+### Fuel
+
+The game has fuel of its own: an engine that runs, electric or not, slowly empties its vehicle's
+tank. `vehicle_fuel_use` says how fast, for every vehicle on your server: `1` is the game's own
+amount, `0.5` half of it, `2` twice, up to `10`. At `0` a tank never drops: engines use nothing,
+and a tank that was shot does not run empty either (it still drips, and can still burn).
+
+The game's gas stations do not fill a tank on a server yet, whatever `gas_stations` says. So
+either let a resource refuel cars (the developer guide shows how, in
+[Vehicles](../developers/vehicles.md#fuel)), or set the use to `0`:
+
+```cfg
+# Nobody runs dry.
+set vehicle_fuel_use 0
+```
+
+A change reaches every game within a few seconds. Off your server the game uses fuel as it always
+does. Not checked in the game yet.
 
 ### The server's radio station
 

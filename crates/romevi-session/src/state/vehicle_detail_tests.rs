@@ -48,6 +48,8 @@ fn a_vehicle_s_detail_round_trips_in_every_combination() {
                         radio,
                         emergency,
                         engine_locked,
+                        // Fireproof with the engine lock (protocol 36): every bit is read back.
+                        fireproof: engine_locked != emergency,
                         dirt,
                         plate,
                         condition,
@@ -103,8 +105,9 @@ fn a_vehicle_s_detail_that_is_not_one_is_refused() {
         read(&[8, 2, b'A', b'B']).unwrap().plate.unwrap().as_str(),
         "AB"
     );
+    assert!(read(&[32]).unwrap().fireproof);
     for bad in [
-        &[32][..],
+        &[64][..],
         &[16, 0, 0, 0, 0],
         &[16, 0x40, 0, 0, 0, 0],
         &[16, 0, 0x40, 0, 0, 0],

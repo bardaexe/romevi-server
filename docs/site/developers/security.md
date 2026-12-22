@@ -39,6 +39,7 @@ player's answer is to leave, and leaving is always possible.
 | Freeze the game or eat its memory from Lua | 16 MiB a resource, 100,000 instructions between two waits, 2 ms a frame for all Lua together |
 | Let one resource read another's state | One Lua state per resource; a page is a site of its own |
 | Reach files, devices, the clipboard or the network through a page | The page program is locked down, and reaches only the sites [`ui_sites`](ref:manifest/ui_sites) lists that the player allowed |
+| Run script through a game movie | A movie runs inside the game's own UI player, in the game itself, so [`gfx_movies`](ref:manifest/gfx_movies) takes only movies without script: the server refuses ActionScript, buttons and placements with actions, binary data, outside files, imports from anything but the game's font library and icon movie, and compressed movies, and the game checks each movie again before it loads |
 | Keep anything after the player leaves | Pages, queued natives and in-game functions end with the session |
 | See the player's telemetry | It goes straight from the game to ROME VI, never through the server |
 
@@ -116,7 +117,9 @@ view needs:
 
 - **Views**: the players and shared entities near the player, in their routing bucket, that the
   player can see. Nothing about anyone farther away, and nothing about anyone an occluder box
-  hides from them ([Visibility](visibility.md)); on doubt the server shows.
+  hides from them ([Visibility](visibility.md)); on doubt the server shows. To hide a player from
+  everyone, use [`player:SetHidden`](ref:method/Player:SetHidden): a native that makes them
+  invisible in each game still sends them there.
 - **Body poses** (how other characters' limbs move): only of the players the view lists at that
   moment. A player the view leaves out is not passed on, however near.
 - **Looks**: players' looks and weapon attachments, and vehicles' looks, only of what the view

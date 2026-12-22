@@ -107,16 +107,19 @@ host is down.
 3. Back on, the notice goes, the seat starts outside the world again (free roam is reported
    anew) and the pages are listed again. A kick, a ban, a server of another protocol version or
    the launcher closing end the tries at once.
-4. Joining again needs the ROME VI portal (a new sign-in ticket). When the launcher refuses the
-   join because it cannot reach the portal (the refusal's code `portal_unreachable`, or its
-   words for launchers without the code), the tries end at once with "The ROME VI portal cannot
-   be reached, so the game could not join again." Taking the seat back (step 1) asks the portal
-   nothing and goes on while it is down: it is not a join, and the server still holds and checks
-   the seat.
+4. Nobody comes on a server while the ROME VI portal cannot be reached, back on a seat neither.
+   Before each try to come back the game asks the launcher (`{"op":"portal"}`). When the launcher says the portal cannot be reached (the
+   refusal's code `portal_unreachable`, with `offline: true` when it found the player's own
+   connection down; or its words, for launchers without the code), the game does not try: the
+   notice stays and it asks again a second later. A launcher that does not answer within 10
+   seconds, or an older one that does not know the question, does not hold the seat back.
 
 When the 60 seconds are over without getting back on, the game closes as below with "The
 connection to the server was lost." If a try is still under way 10 seconds after the window (a
-join the launcher is slow to answer), the game's frame closes it all the same.
+join the launcher is slow to answer), the game's frame closes it all the same. When the portal
+could not be reached at the last try, it says so instead: "The ROME VI portal cannot be reached,
+so the game could not join again.", or "Your internet connection is down, so the game could not
+get back on the server."
 
 **The build's protocol.** `romevi-client.dll` keeps the bytes
 `ROMEVI-SESSION-PROTOCOL=<VERSION>;` in its data (`romevi_session::mark`, kept by a `#[used]`
@@ -572,6 +575,10 @@ stream opens, every minute and when its owner changes a setting. Every frame the
 - sets the pedestrian and vehicle densities to the owner's `population_crowd` and
   `population_traffic` (0 to 1.5, 1 the game's own; they replace the player's own density
   setting on a server: the runtime leaves it off when online);
+- scales the fuel every vehicle's engine takes from its tank to the owner's `vehicle_fuel_use`
+  (0 to 10, 1 the game's own; `romevi_game::fuel` replaces the engine's calls to the game's
+  "take from this tank"; at 0 a leak takes nothing either), and gives the game's own back when
+  the session ends;
 - turns the police off: no wanted level, the server keeps none.
 
 The natives it uses are the table's (`romevi-natives/data/natives.tsv`), each run under the

@@ -263,11 +263,20 @@ pub mod state;
 /// effects resources defined.
 /// Protocol 34: a vehicle's broken doors, tyres and windows in its detail
 /// ([`condition::VehicleCondition`], after the plate); `vehicle.condition`.
-/// Protocol 35: a look may have a height ([`Look`]'s `height`): the orders `look` and
+/// Protocol 35: entries and pages of resources in the game's own pause menu
+/// ([`gameui::pause`]): the packets `ui.pause.*`, and what a game can do of it in `ui.support`.
+/// Protocol 35: the order `world` says how much fuel vehicles use
+/// ([`shared_world::Environment::fuel_use`]).
+/// Protocol 36: the order `fastened` ([`order::Fastened`]) tells a game which players resources
+/// attached to which player or shared entity, at which bone and offset, of those it shows.
+/// Protocol 36: a vehicle's detail says whether it is fireproof ([`entity::VehicleDetail`]).
+/// Protocol 36: the order `seatOrder` that takes a player out can have them jump out at once
+/// ([`order::SeatOrder`]'s `jump`).
+/// Protocol 36: a look may have a height ([`Look`]'s `height`): the orders `look` and
 /// `lookPreview` have `height`, `looks` and `pedLooks` have `heights`, and `look.made` says when the
 /// game could not give it (`heightless`).
-/// Only a game and a server that are both 35 talk.
-pub const VERSION: &str = "35";
+/// Only a game and a server that are both 36 talk.
+pub const VERSION: &str = "36";
 pub mod condition;
 pub mod datagram;
 pub mod dirt;
@@ -298,6 +307,7 @@ pub use push::Pushed;
 mod wire;
 pub use wire::{Duplex, Wire};
 pub mod gameui;
+pub mod gfx;
 pub mod lan;
 pub mod mark;
 pub use mark::PROTOCOL_MARK;

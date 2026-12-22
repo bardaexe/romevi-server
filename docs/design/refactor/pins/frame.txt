@@ -1,7 +1,7 @@
 src/frame/schedule.rs::tick
 frame_view
 close_when_lost
-clock::tick
+before_the_features
 local::read
 prompts::ride
 publish
@@ -20,7 +20,7 @@ voice
 body_poses::tick
 indoors::tick
 resources_ui
-dui::tick
+drawn_over
 hits::tick
 hooks::ordered
 fight::tick

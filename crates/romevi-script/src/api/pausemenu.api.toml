@@ -1,0 +1,76 @@
+[[reason]]
+name = "unknown"
+summary = "There is no such entry."
+
+[[reason]]
+name = "protected"
+summary = "Nobody may change it."
+
+[[class]]
+name = "PauseMenu"
+kind = "group"
+sides = ["server"]
+summary = "The game's own entries in its pause (Esc) menu that a resource may change, and what a player's game can do."
+description = """
+A resource may hide or rename only entries a player can do without: now `'store'`. Settings, the
+map and everything that resumes, saves, loads or quits cannot be changed, whatever a server asks.
+The server keeps the changes, every game applies them, and they are given back when the resource
+stops or the player leaves. When two resources change the same entry, the later change holds.
+"""
+see = ["ref:class/PauseEntry"]
+
+[[class.function]]
+name = "GetGameEntries"
+summary = "The names of the game's entries a resource may change."
+returns = [{ type = "string[]" }]
+
+[[class.function]]
+name = "SetGameEntry"
+summary = "Hides one of the game's own entries, or gives it other words, for everyone."
+description = """
+It replaces what this resource set for the entry before: with neither option the entry is the
+game's own again, unless another resource changed it. A game that cannot do it leaves its menu as
+it is; `PauseMenu.GetSupport` says which can. `'protected'` for an entry nobody may change,
+`'unknown'` for a name that is no entry.
+"""
+params = [
+  { name = "name", type = "string" },
+  { name = "options", type = "PauseGameEntryOptions" },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["unknown", "protected"]
+
+[[class.function]]
+name = "GetGameEntry"
+summary = "What resources changed of one of the game's own entries."
+params = [{ name = "name", type = "string" }]
+returns = [{ type = "PauseGameEntryOptions?", doc = "Nil when it is the game's own." }]
+
+[[class.function]]
+name = "ResetGameEntries"
+summary = "Gives back every entry this resource changed."
+returns = [{ type = "boolean", doc = "False when it had changed none." }]
+
+[[class.function]]
+name = "GetSupport"
+summary = "What of the pause menu a player's game can do."
+description = "Everything is false until their game has said, as it joins."
+params = [{ name = "player", type = "Player" }]
+returns = [{ type = "PauseSupport" }]
+
+[[shape]]
+name = "PauseGameEntryOptions"
+summary = "How one of the game's own entries is changed."
+fields = [
+  { name = "hidden", type = "boolean", optional = true, doc = "Not shown. No game can do this yet: the entry stays." },
+  { name = "label", type = "string", optional = true, doc = "Other words, 1 to 40 bytes. The game's own if left out." },
+]
+
+[[shape]]
+name = "PauseSupport"
+summary = "What `PauseMenu.GetSupport` gives."
+fields = [
+  { name = "pages", type = "boolean", doc = "Pages, as tabs in Settings." },
+  { name = "entries", type = "boolean", doc = "Entries as rows of the menu's first list." },
+  { name = "gameEntries", type = "boolean", doc = "Other words for the game's own entries." },
+]
