@@ -40,6 +40,8 @@ use crate::hooks::sites;
 /// Entity kinds, as the byte at `+0x30` and a handle's type bits have them.
 pub const VEHICLE: u8 = 2;
 pub const PED: u8 = 3;
+/// `IS_ENTITY_AN_OBJECT`'s worker compares the byte with it (`+0x3C2CCC9`).
+pub const OBJECT: u8 = 4;
 
 /// Fields of an entity.
 pub mod field {

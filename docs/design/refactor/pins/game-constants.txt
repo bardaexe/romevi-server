@@ -494,6 +494,7 @@ src/entities/pools.rs: 0x08
 src/entities/pools.rs: 0x84
 src/entities/pools.rs: const VEHICLE: u8 = 2
 src/entities/pools.rs: const PED: u8 = 3
+src/entities/pools.rs: const OBJECT: u8 = 4
 src/entities/pools.rs: const KIND: u64 = 0x30
 src/entities/pools.rs: const POSE: u64 = 0x30
 src/entities/pools.rs: const HANDLE: u64 = 0x9C
@@ -704,6 +705,61 @@ src/entities/weapons/attachments.rs: const ARRAY_ITEMS: usize = 0x28
 src/entities/weapons/attachments.rs: const ITEM_SIZE: usize = 4
 src/entities/weapons/attachments.rs: const MAX_ITEMS: usize = 0x28
 src/entities/weapons/attachments.rs: const LIST_BYTES: usize = ARRAY_ITEMS + MAX_ITEMS * ITEM_SIZE
+src/event_probe.rs: 0x12EB4CC4
+src/event_probe.rs: 0x1A152111
+src/event_probe.rs: 0x1BD90394
+src/event_probe.rs: 0x2687E54E
+src/event_probe.rs: 0x2DAA3DE8
+src/event_probe.rs: 0x394F3921
+src/event_probe.rs: 0x3A4319F1
+src/event_probe.rs: 0x3D093AE9
+src/event_probe.rs: 0x41671DD4
+src/event_probe.rs: 0x41882CB2
+src/event_probe.rs: 0x4688E4A2
+src/event_probe.rs: 0x48313B4A
+src/event_probe.rs: 0x51656EA9
+src/event_probe.rs: 0x536326CA
+src/event_probe.rs: 0x5B7112B4
+src/event_probe.rs: 0x64101D5D
+src/event_probe.rs: 0x6981A5D5
+src/event_probe.rs: 0x72708A7D
+src/event_probe.rs: 0x7E32D3BD
+src/event_probe.rs: 0x7F6F5CF3
+src/event_probe.rs: 0x80B1DD74
+src/event_probe.rs: 0x82159DAF
+src/event_probe.rs: 0x9055121A
+src/event_probe.rs: 0x9513BB24
+src/event_probe.rs: 0x981C2EB3
+src/event_probe.rs: 0x9BFD44E8
+src/event_probe.rs: 0x9DE1E5F8
+src/event_probe.rs: 0xA29B7E66
+src/event_probe.rs: 0xAA9685BB
+src/event_probe.rs: 0xAB0000A4
+src/event_probe.rs: 0xAB4596F9
+src/event_probe.rs: 0xAB5CA883
+src/event_probe.rs: 0xAB797626
+src/event_probe.rs: 0xB0AA0DAC
+src/event_probe.rs: 0xB4D0C0E0
+src/event_probe.rs: 0xB72410B4
+src/event_probe.rs: 0xBA93C454
+src/event_probe.rs: 0xCA62933D
+src/event_probe.rs: 0xCA6D261C
+src/event_probe.rs: 0xCB3A3310
+src/event_probe.rs: 0xD4BFF336
+src/event_probe.rs: 0xD72B258A
+src/event_probe.rs: 0xD75EBAA9
+src/event_probe.rs: 0xDE580022
+src/event_probe.rs: 0xE0A21F1F
+src/event_probe.rs: 0xE27526D0
+src/event_probe.rs: 0xE94F3148
+src/event_probe.rs: 0xEB012729
+src/event_probe.rs: 0xEFA57AFC
+src/event_probe.rs: 0xF0E8FC3E
+src/event_probe.rs: 0xF33E13F9
+src/event_probe.rs: 0xF6A77E46
+src/event_probe.rs: 0xF6D60699
+src/event_probe.rs: 0xFA5110C5
+src/event_probe.rs: 0xFEBEBB22
 src/every_style/fit.rs: 0x1A49A1C5BB7DA0A2
 src/every_style/fit.rs: 0xF1F972A2338A2A96
 src/every_style/fit.rs: 0x9B29D574E588E437
@@ -4438,6 +4494,7 @@ src/pose/target.rs: const PLACE_SHARE: f32 = 0.15
 src/pose/target.rs: const PLACE_SLACK: f32 = 0.005
 src/probe.rs: 0x4460FB0
 src/probe.rs: 0x4461180
+src/probe.rs: 0x3E8EB30
 src/probe.rs: 0x56
 src/probe.rs: 0x57
 src/probe.rs: 0x48
@@ -4450,6 +4507,7 @@ src/probe.rs: const HASH_DIGITS: usize = 8
 src/probe.rs: const MAX_STARTS: usize = 256
 src/probe.rs: const AUTO_SAVE: u64 = 0x446_0FB0
 src/probe.rs: const SCRIPT_SAVE: u64 = 0x446_1180
+src/probe.rs: const QUEUE_SAVE: u64 = 0x3E8_EB30
 src/prompts.rs: 0x62F3388
 src/prompts.rs: 0xEBBA60
 src/prompts.rs: 0x58F2B90
@@ -4622,7 +4680,7 @@ src/script/script.rs: const OWNED_STATE: u32 = 1
 src/script/script.rs: const OWNED_PRIORITY: u32 = 100
 src/script/script.rs: const PROGRAM: usize = 0x270
 src/script/script.rs: const HASH: usize = 0x2B8
-src/script/script.rs: const STACK: usize = 0x2E8
+src/script/script.rs: const ENTRY: usize = 0x2E8
 src/script/script.rs: const STATE: usize = 0x344
 src/script/script.rs: const ID: usize = 0x348
 src/script/script.rs: const PRIORITY: usize = 0x34C

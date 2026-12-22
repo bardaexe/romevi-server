@@ -68,7 +68,9 @@ pub(crate) mod field {
     /// the context's `+0x20`); read in the dump, it is the program object of the thread's script.
     pub const PROGRAM: usize = 0x270;
     pub const HASH: usize = 0x2B8;
-    pub const STACK: usize = 0x2E8;
+    /// The key of the entry it was started at (the thread's start, `+0x1C18340`, copies it there
+    /// from the start's descriptor); 0 for a program with one entry, as `story000`.
+    pub const ENTRY: usize = 0x2E8;
     pub const STATE: usize = 0x344;
     pub const ID: usize = 0x348;
     pub const PRIORITY: usize = 0x34C;
@@ -94,7 +96,8 @@ pub struct Thread {
     pub hash: u32,
     pub state: u32,
     pub priority: u32,
-    pub stack: u64,
+    /// The key of the entry it was started at ([`field::ENTRY`]).
+    pub entry: u64,
     /// The script program it runs ([`field::PROGRAM`]); 0 while it has none.
     pub program: u64,
 }
@@ -138,7 +141,7 @@ pub fn decode(image_base: u64, address: u64, block: &[u8]) -> Option<Thread> {
         hash: u32_at(field::HASH),
         state: u32::from(block[field::STATE]),
         priority: u32_at(field::PRIORITY),
-        stack: u64_at(field::STACK),
+        entry: u64_at(field::ENTRY),
         program: u64_at(field::PROGRAM),
     })
 }
@@ -371,7 +374,7 @@ impl Owner {
                 natives::call(
                     image,
                     natives::START_SCRIPT,
-                    &[u64::from(host.hash), 0, host.stack],
+                    &[u64::from(host.hash), 0, host.entry],
                 )
             })?
         };
@@ -434,7 +437,7 @@ mod tests {
         b[..8].copy_from_slice(&(base + THREAD_VTABLE).to_le_bytes());
         b[field::PROGRAM..field::PROGRAM + 8].copy_from_slice(&0xAAAA_0000u64.to_le_bytes());
         b[field::HASH..field::HASH + 4].copy_from_slice(&HOST_SCRIPT_HASH.to_le_bytes());
-        b[field::STACK..field::STACK + 8].copy_from_slice(&0x1000u64.to_le_bytes());
+        b[field::ENTRY..field::ENTRY + 8].copy_from_slice(&0x1000u64.to_le_bytes());
         b[field::STATE] = 2;
         b[field::STATE + 1] = 0xFF; // only the low byte is the state
         b[field::ID..field::ID + 4].copy_from_slice(&42u32.to_le_bytes());
@@ -454,7 +457,7 @@ mod tests {
                 hash: HOST_SCRIPT_HASH,
                 state: 2,
                 priority: 100,
-                stack: 0x1000,
+                entry: 0x1000,
                 program: 0xAAAA_0000
             }
         );

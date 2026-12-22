@@ -125,8 +125,15 @@ game's own way:
 From the first plan on, the game may start no script by name but `story000` (which also covers
 the framework's own start of its copy). Every start by name goes through one call:
 `START_NEW_SCRIPT_WITH_NAME_HASH` (`+0x3DDF420`) calls its worker `+0x3DDF4F0` at `+0x3DDF4AB`
-(`E8 40 00 00 00`; name hash in `ecx`, the boxed arguments in `rdx`, the stack size in `r8d`;
+(`E8 40 00 00 00`; name hash in `ecx`, the boxed arguments in `rdx`, the entry key in `r8d`;
 the new thread's id in `eax`). That call is the worker's only reference in the image.
+The entry key says at which of its entries the program begins; a street event has one entry for
+each of its places on the map. The thread keeps it at `+0x2E8` (its start, `+0x1C18340`, copies
+the start's descriptor there). Before a thread starts, `+0x3DEBBD0` looks the key up in the
+program's entries (their count at program `+0xC8`, the entries at `+0x100`, 12 bytes each: key,
+code offset, argument cells) and starts nothing when there is no such entry, or when the boxed
+arguments do not fill exactly its cells. So a program whose entry takes an argument, as every
+street event's does, cannot be started without one: the native answers 0.
 `romevi-game/src/hooks/starts.rs` replaces it during attach, hooks switch or not: a refused start
 answers 0, which the game's scripts already treat as "no thread", and each refused hash is
 logged once (`free roam: start of script XXXXXXXX refused`). The story does not move on when a
