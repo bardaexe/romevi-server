@@ -74,6 +74,11 @@ impl Attachments {
         *self = Self::default();
     }
 
+    /// Whether a player's attachments are wanted or fitted.
+    pub(super) fn holds(&self) -> bool {
+        !self.wanted.is_empty() || !self.fitted.is_empty()
+    }
+
     /// Every [`CHECK_EVERY`]: each kept list put right on the weapon in its player's hand.
     pub(super) fn frame(&mut self, armoury: &mut impl Armoury, now: Instant) {
         if self

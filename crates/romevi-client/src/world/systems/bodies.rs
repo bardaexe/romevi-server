@@ -108,3 +108,20 @@ pub(super) fn census(game: &Game, on: bool, peds: &Census) {
     }
     marked.retain(|handle| present.contains(handle));
 }
+
+/// Once a frame while the game leaves a server for another: the marks put here taken off, from a
+/// census of its own.
+pub(super) fn give_back(game: &Game) {
+    if !holds() {
+        return;
+    }
+    // A pool that cannot be read now is read again the next frame.
+    if let Ok(peds) = crate::game::census::take(game.image()).peds {
+        census(game, true, &peds);
+    }
+}
+
+/// Whether a ped is still marked for a server.
+pub(super) fn holds() -> bool {
+    MARKED.lock().is_ok_and(|marked| !marked.is_empty())
+}

@@ -27,7 +27,7 @@ const LAUNCH_LIFE: Duration = Duration::from_secs(30);
 
 /// An explosion or fire within this of one this game already has (ordered, claimed or a
 /// stand-in's), and this soon after it, is its consequence: not claimed.
-const SPREAD_REACH: f32 = 10.0;
+pub(super) const SPREAD_REACH: f32 = 10.0;
 
 const SPREAD_TIME: Duration = Duration::from_secs(20);
 
@@ -101,6 +101,19 @@ impl Local {
             known: VecDeque::new(),
             copies: Vec::new(),
         }
+    }
+
+    /// The places of the fires this game has, the newest last.
+    pub(super) fn fires(&self) -> impl Iterator<Item = [f32; 3]> + '_ {
+        self.known
+            .iter()
+            .filter(|(_, _, explosion)| !explosion)
+            .map(|(at, _, _)| *at)
+    }
+
+    /// Whether this game keeps a fire, an explosion, a launch or a copy of a projectile.
+    pub(super) fn holds(&self) -> bool {
+        !self.known.is_empty() || !self.launches.is_empty() || !self.copies.is_empty()
     }
 
     pub(super) fn remember(&mut self, at: [f32; 3], explosion: bool, now: Instant) {

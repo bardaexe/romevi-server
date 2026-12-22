@@ -32,6 +32,7 @@
 //!   orders and its refusals (action and decision codes in `crate::platform::telemetry`).
 
 mod claims;
+mod leave;
 mod local;
 mod orders;
 mod tick;
@@ -40,5 +41,6 @@ mod tick;
 mod tests;
 
 pub(crate) use claims::observe;
+pub(crate) use leave::{holds, leave};
 pub(crate) use orders::{claims, clear, hooks_status, orders};
 pub(crate) use tick::tick;

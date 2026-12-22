@@ -65,6 +65,13 @@ pub(crate) fn clear() {
     }
 }
 
+/// Whether a state of a server is still wanted or shown here.
+pub(crate) fn holds() -> bool {
+    STATE
+        .lock()
+        .is_ok_and(|state| !state.inbox.is_empty() || state.watch.holds())
+}
+
 /// The player is in another routing bucket: the old bucket's word goes, and the new one's comes.
 pub(crate) fn moved() {
     clear();

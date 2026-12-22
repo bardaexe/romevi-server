@@ -91,6 +91,13 @@ pub(crate) fn clear() {
     }
 }
 
+/// Whether a carry is still shown.
+pub(crate) fn shows() -> bool {
+    STATE
+        .lock()
+        .is_ok_and(|state| state.as_ref().is_some_and(|state| !state.shown.is_empty()))
+}
+
 /// Whether the server says `player` is carried: their stand-in is the carrier's to move.
 pub(crate) fn carried(player: PlayerId) -> bool {
     STATE.lock().ok().is_some_and(|state| {

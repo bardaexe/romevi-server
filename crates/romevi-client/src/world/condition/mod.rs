@@ -40,3 +40,18 @@ pub(crate) fn tick(game: &Game, reading: Option<&Reading>, in_world: bool) {
     let mut body = game::GameBody::new(game);
     with(|kept| kept.frame(&mut body, here, Instant::now()));
 }
+
+/// Leaving the server for another (a switch): what a resource put on the player is taken off,
+/// and the vehicle frozen with them is let go.
+pub(crate) fn leave(game: &Game) {
+    clear();
+    let here = crate::game::local::read(game)
+        .as_ref()
+        .map_or_else(Default::default, game::here);
+    with(|kept| kept.frame(&mut game::GameBody::new(game), here, Instant::now()));
+}
+
+/// Whether a server's condition is still on the player or on a vehicle.
+pub(crate) fn holds() -> bool {
+    with(|kept| kept.holds())
+}

@@ -72,7 +72,7 @@ struct Life {
 
 fn run(link: &Link, counter: &AtomicU64, stop: &AtomicBool) {
     let mut life = Life {
-        settings: Settings::defaults(crate::platform::settings::proximity_voice()),
+        settings: Settings::defaults(crate::platform::target::proximity_voice()),
         refused: None,
         told_old: false,
         decided: None,

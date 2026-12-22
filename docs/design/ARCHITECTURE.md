@@ -169,8 +169,10 @@ src/
   attach/       the four `extern "C"` entry points, setup, tick
   platform/     settings.rs (every environment read), storage, log, fatal, launcher, session
                 (what the frame and the session thread share), telemetry (the records),
+                target (the server the game is for, replaced by a switch), recycle,
                 recorder/ (the flight recorder: ring.rs pure, file.rs the CSV)
-  frame/        schedule.rs (the per-frame order, in one place), free_roam, probe, telemetry
+  frame/        schedule.rs (the per-frame order, in one place), free_roam, probe, telemetry,
+                join_hold/, switch/ (switching servers in place)
   game/         calls.rs (the `Game` facade), local, census, making (an entity made step by step),
                 motion (put or walked after a pose), ped_flags (the flags that hold a ped to a walk),
                 settling (when a newly bound ped's health may first be written)
@@ -232,6 +234,37 @@ hits before the ordered fight and blasts) is behaviour: it lives in `frame/sched
 is pinned. Its first step takes `Session::frame_view` (`platform/session.rs`), the session's
 status, own id, in-world flag, shared entities and other players under one lock; every later step
 reads that view, not the session, so a frame sees one session and takes its lock once.
+
+## Per-server state and the switch
+
+A game run can see more than one server: a switch in place (`frame/switch/`, off unless the
+launcher's developer setting sets `ROMEVI_SWITCH_IN_PLACE=1`) leaves one server and joins the
+next without restarting. Two words keep it apart from a reconnect:
+
+- **Forget**: drop the framework's own state of a server (each module's `clear`, which
+  `world::clear` walks for a reconnect: the same server sends it all again).
+- **Undo**: put the game back as it was before any server (each module's `leave`): delete what
+  the framework made (copies, stand-ins, blips, the cars the player brought in), give back what
+  it changed (the wanted level, the stamina drain, the HUD, the map's fog and holds, interior
+  sets, the clock and weather), then forget.
+
+`frame/switch/inventory.rs` holds `PARTS`, the single list the switch walks: each part's name,
+its `leave(&Game)` and its `holds() -> bool` (anything of a server still held, for the census).
+The stages (`frame/switch/machine.rs`, a rule tested without the game) advance on facts with one
+named limit each: cover, leave (the old session's thread runs its teardown), resources, world
+(every part's `leave`), pages, recycle (a fresh framework script thread, `platform/recycle.rs`
+read by `attach/tick.rs`), census, join (`platform/target.rs` replaced, a new `Session` put in
+`platform/session.rs`'s holder), arrive (the join hold armed again, `Rule::for_switch`). Any part
+that still holds fails the census, and the launcher restarts the game instead.
+
+`frame/switch/statics.tsv` names every static of the in-game crates (the statics pin) with what
+a switch does with it: `server` and the part that puts it back, `run` (kept for the game run)
+or `thread`, each with its reason. Its tests fail when a static has no row or a `server` row names
+no part.
+
+To add a module that holds something of a server: give it a `leave` beside its `clear` (in a new
+`leave.rs` of the module where its file is near the size limit) and a `holds`, add a row to
+`PARTS`, and a row in `statics.tsv` for each new static.
 
 ## Looks (protocol 20)
 

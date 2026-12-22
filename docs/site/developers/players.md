@@ -821,6 +821,13 @@ See [Characters and clothing](characters.md).
 | `'reconnected'` | Their game came back. `Player.OnJoining` follows for the **same** object, and they need a new spawn. |
 | `'crashed'` | Their game told the server it was closing itself after a fault, then its connection ended. A game that comes back in time is heard as `'reconnected'` instead. |
 
+A player who switches to another server from the launcher is heard as `'disconnected'`, once,
+when their game leaves. Nothing of your resource survives in their game, whether the launcher
+restarts it or it switches in place: your pages, in-game functions, entities, blips, streamed
+files and the settings your server gave the game are all gone before the next server's start.
+When they come back, they join afresh: never count on state left in their game from another
+server, or from an earlier visit to yours.
+
 Once a player has left, the object's `Id`, `Name` and `Account` still read.
 [`player:IsConnected()`](ref:method/Player:IsConnected) is false, `Get...` methods return nil,
 `Is...` methods false, and methods that would change something do nothing and return `false`

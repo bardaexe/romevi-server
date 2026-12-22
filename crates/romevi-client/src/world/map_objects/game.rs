@@ -174,6 +174,27 @@ pub(crate) fn tick(game: &Game, reading: Option<&Reading>) {
     write_log(&mut state.watch.counts, &mut state.log, now);
 }
 
+/// Leaving the server for another (a switch): the objects near the player that were broken or
+/// looted on it are whole again, and its word is forgotten.
+pub(crate) fn leave(game: &Game) {
+    super::orders::clear();
+    let reading = crate::game::local::read(game);
+    let Ok(mut guard) = STATE.lock() else {
+        return;
+    };
+    let state = &mut *guard;
+    if let Some(reading) = reading {
+        let mut scene = InGame {
+            game,
+            at: reading.position,
+            refused: &mut state.log.refused,
+        };
+        state.watch.give_back(&mut scene);
+    }
+    state.watch.clear();
+    state.clear = false;
+}
+
 /// The line of what the looks did, once a [`LOG_EVERY`] while anything happened.
 fn write_log(counts: &mut Counts, log: &mut Log, now: Instant) {
     let since = *log.written.get_or_insert(now);

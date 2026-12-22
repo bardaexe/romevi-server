@@ -93,6 +93,33 @@ pub(crate) fn received(features: Option<&Features>) {
     unlocks::received(features);
 }
 
+/// Leaving the server for another (a switch): each system switched off is put back as its
+/// "turned on again" path does (incidents and stunt jumps told on, the stamina drain and focus
+/// given back, the HUD's parts and the prompts shown), then forgotten. The keys need nothing: they are held off
+/// a frame at a time.
+pub(crate) fn leave(game: &Game) {
+    law::leave(game);
+    body::leave(game);
+    hud::leave(game);
+    prompts::leave(game);
+    clear();
+}
+
+/// Once a frame while the world is put back: the bodies closed to a search are opened again.
+pub(crate) fn give_back(game: &Game) {
+    bodies::give_back(game);
+}
+
+/// Whether a body is still closed to a search.
+pub(crate) fn giving_back() -> bool {
+    bodies::holds()
+}
+
+/// Whether a system is still switched off for a server.
+pub(crate) fn holds() -> bool {
+    law::holds() || body::holds() || hud::holds() || prompts::holds() || bodies::holds()
+}
+
 /// The session ended: the next server says again what it wants. What the law step told the game
 /// stays told until then (an off is told again within a second, an on given back once); the
 /// log names the keys again.

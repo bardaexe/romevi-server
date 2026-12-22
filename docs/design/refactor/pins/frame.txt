@@ -1,6 +1,6 @@
 src/frame/schedule.rs::tick
 frame_view
-Status::Offline
+close_when_lost
 clock::tick
 local::read
 prompts::ride
