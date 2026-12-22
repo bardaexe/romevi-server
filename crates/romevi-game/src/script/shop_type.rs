@@ -163,8 +163,8 @@ mod tests {
             of(ARGUMENT, &IMAGE, |address| {
                 let words = self.0.get(&address)?;
                 let mut bytes = [0; OBJECT_BYTES];
-                for (place, word) in bytes.chunks_exact_mut(WORD).zip(words) {
-                    place.copy_from_slice(&word.to_le_bytes());
+                for (place, word) in bytes.as_chunks_mut::<WORD>().0.iter_mut().zip(words) {
+                    *place = word.to_le_bytes();
                 }
                 Some(bytes)
             })

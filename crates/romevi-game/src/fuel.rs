@@ -209,7 +209,7 @@ mod tests {
             move |at: u64| match at {
                 at if at == DRIVE + TANK_COUNT => Some(count),
                 at if at < FIRST => None,
-                at if (at - FIRST) % TANK_BYTES == 0 => Some(capacity.to_bits()),
+                at if (at - FIRST).is_multiple_of(TANK_BYTES) => Some(capacity.to_bits()),
                 _ => Some(12.5f32.to_bits()),
             }
         };
