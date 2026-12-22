@@ -866,6 +866,9 @@ no other files. The console takes the same commands while the server runs, where
 | `set hit_rewind_ms n` | How far back a shot is judged, 0 to 1000 ms (200) | `set` |
 | `set vehicle_abandon_seconds n` | An abandoned vehicle stays, 0 (for ever) to 604800 s (600) | `set` |
 | `set ped_dead_remove_seconds n` | A dead ped or street wreck stays, 0 (for ever) to 604800 s (60) | `set` |
+| `set entity_report_check off\|log\|refuse` | A report of an entity that could not be there: not checked, logged, or refused (log) | `set` |
+| `set vehicle_repair_from_game on\|log\|off` | Whether a game may raise the health of a vehicle it simulates (log) | `set` |
+| `set silent_travel_check off\|log\|refuse` | A player on foot far away after a silence of their game: not checked, logged, or refused (log) | `set` |
 | `set resource_entity_limit n`, `set resource_ped_limit n` | Entities and peds one resource may have, 0 to 4096 (1024, 128) | `set` |
 | `set street_cell_peds n`, `set street_cell_vehicles n` | Shared streets: a cell's pedestrians and cars, 0 to 64 (12, 8); both 0 turns sharing off | `set` |
 | `set street_player_peds n`, `set street_player_vehicles n` | Shared streets: what one game simulates of them, 0 to 256 (48, 32) | `set` |

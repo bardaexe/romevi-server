@@ -671,18 +671,36 @@ fn sync_of_an_old_world_keeps_nothing_and_a_stranger_s_is_refused() {
     };
     let old = sync(world.world_epoch.wrapping_add(1));
     let synced = world
-        .take_sync(PlayerId::new(1), &old, moment(now), Lifetimes::default)
+        .take_sync(
+            PlayerId::new(1),
+            &old,
+            moment(now),
+            Default::default(),
+            Lifetimes::default,
+        )
         .unwrap();
     assert!(synced.death.is_none() && synced.view.candidates.is_empty());
     assert!(synced.decisions.resources.is_empty());
     assert_eq!(world.players[&PlayerId::new(1)].motion.unwrap().sequence, 1);
     let current = sync(world.world_epoch);
     world
-        .take_sync(PlayerId::new(1), &current, moment(now), Lifetimes::default)
+        .take_sync(
+            PlayerId::new(1),
+            &current,
+            moment(now),
+            Default::default(),
+            Lifetimes::default,
+        )
         .unwrap();
     assert_eq!(world.players[&PlayerId::new(1)].motion.unwrap().sequence, 2);
     assert!(matches!(
-        world.take_sync(PlayerId::new(2), &current, moment(now), Lifetimes::default),
+        world.take_sync(
+            PlayerId::new(2),
+            &current,
+            moment(now),
+            Default::default(),
+            Lifetimes::default
+        ),
         Err(Error::Key)
     ));
 }

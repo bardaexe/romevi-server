@@ -13,6 +13,8 @@ const PARTS: &[&[Setting]] = &[
     super::service::SETTINGS,
     super::fights::SETTINGS,
     super::entities::LIFETIME_SETTINGS,
+    super::entities::bounds::REPORT_SETTINGS,
+    super::motion::SETTINGS,
     super::buckets::SETTINGS,
     super::entities::LIMIT_SETTINGS,
     super::streets::SETTINGS,

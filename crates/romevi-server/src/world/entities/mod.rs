@@ -27,6 +27,10 @@
 //!   fight between its peds). A death stays one.
 //! - **Generations.** Each hand-over, and each change a resource makes to its state, raises the
 //!   generation; a report carrying an older one is dropped.
+//! - **Bounds of a report** ([`bounds`]): it moves its entity no farther than anything travels in
+//!   the time since the last one, stays near its game's player, and raises no vehicle's health;
+//!   the owner says whether one outside them is only logged (`entity_report_check`,
+//!   `vehicle_repair_from_game`).
 //! - **Wrecks.** A vehicle's health and wreck are its simulating game's word, from its reports
 //!   and its explosion claims (phase 3); a wreck stays one (only a resource's change undoes it).
 //! - **Seats** are the server's decisions ([`Registry::sit`], [`Registry::leave`]). A seat is
@@ -88,16 +92,18 @@ pub(crate) const LIMIT_SETTINGS: &[Setting] = &[
     ),
 ];
 
+pub(crate) mod bounds;
 pub(crate) mod cells;
 mod entity;
 mod grid;
 pub(crate) mod limits;
-mod lost;
+pub(crate) mod lost;
 mod registry;
 mod seats;
 mod simulate;
 mod upkeep;
 
+pub(crate) use bounds::ReportRules;
 pub(crate) use entity::*;
 pub(crate) use grid::*;
 pub(crate) use limits::Lifetimes;
@@ -143,6 +149,8 @@ pub(crate) const SPREAD_MARGIN: usize = 4;
 /// The most of the streets' own handed over in one round only to spread them.
 pub(crate) const SPREAD_PER_ROUND: usize = 16;
 
+#[cfg(test)]
+mod bounds_tests;
 #[cfg(test)]
 mod lost_tests;
 #[cfg(test)]

@@ -268,7 +268,8 @@ impl Hub {
             ToServer::Take { entity } => self.take_pickup(member, entity),
             ToServer::Lost { entity } => {
                 let now = self.moment().now;
-                self.decide(|world| world.lost_entity(member, entity, now))
+                let check = self.sync_rules().entities.place;
+                self.decide(|world| world.lost_entity(member, entity, now, check))
             }
             ToServer::Street { entities } => self.propose_street(member, &entities),
             ToServer::Appearance { entities } => {

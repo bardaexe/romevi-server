@@ -8,14 +8,17 @@ use crate::app::Hub;
 use crate::world::buckets::{
     DEFAULT_IDLE, MAX_WEATHER_CHANGE_SECONDS, MainSky, RESOURCES_SET_WEATHER_TIME,
 };
-use crate::world::entities::{self, limits::Limits};
+use crate::world::checks::Check;
+use crate::world::entities::{self, ReportRules, bounds, limits::Limits};
 use crate::world::fights;
+use crate::world::motion::SILENT_TRAVEL;
 use crate::world::rules::blasts::Timing;
 use crate::world::rules::peds::ResourceLimits;
 use crate::world::streets::{
     DEFAULT_CELL_PARKED, DEFAULT_CELL_PEDS, DEFAULT_CELL_VEHICLES, DEFAULT_PLAYER_PARKED,
     DEFAULT_PLAYER_PEDS, DEFAULT_PLAYER_VEHICLES,
 };
+use crate::world::sync::SyncRules;
 
 impl Hub {
     /// The hit-rewind window: `hit_rewind_ms` (0 to 1000), 200 when not set.
@@ -49,6 +52,30 @@ impl Hub {
             Some(0) => None,
             Some(seconds) => Some(Duration::from_secs(seconds)),
             None => Some(default),
+        }
+    }
+
+    /// The owner's rules of what a game's sync may say: `entity_report_check`,
+    /// `vehicle_repair_from_game` and `silent_travel_check`, each its default when not set.
+    pub(crate) fn sync_rules(&self) -> SyncRules {
+        let Ok(convars) = self.convars.read() else {
+            return SyncRules::default();
+        };
+        let check = |name: &str| {
+            convars
+                .get(name)
+                .and_then(|word| Check::parse(word))
+                .unwrap_or_default()
+        };
+        SyncRules {
+            entities: ReportRules {
+                place: check(bounds::REPORT_CHECK),
+                repair: convars
+                    .get(bounds::REPAIR)
+                    .and_then(|word| bounds::repair_check(word))
+                    .unwrap_or_default(),
+            },
+            silence: check(SILENT_TRAVEL),
         }
     }
 

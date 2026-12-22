@@ -28,6 +28,8 @@ pub(crate) struct Registry {
     pub(crate) routing: crate::world::routing::Routing,
     pub(super) issued: u32,
     pub(super) maintained: Option<Instant>,
+    /// How many entities each player's game lost in the current minute (`lost`).
+    pub(super) losses: super::lost::Losses,
 }
 
 /// Half the range of a wrapping counter: one at most this far ahead of another is newer.
@@ -126,6 +128,7 @@ impl Registry {
                 cell,
                 appearance: Default::default(),
                 lost: Vec::new(),
+                track: Default::default(),
             },
         );
         Ok(id)
@@ -309,10 +312,12 @@ impl Registry {
         let mut body = entity.body.unpack().map_err(|_| Refusal::State)?;
         edit(&mut body);
         let packed = PackedBody::pack(&body).map_err(|_| Refusal::State)?;
+        self.grant(id, &packed);
         self.set_body(id, packed);
         if let Some(entity) = self.entities.get_mut(&id) {
             entity.generation = entity.generation.wrapping_add(1).max(1);
             entity.reported = None;
+            entity.track.restart();
         }
         Ok(())
     }
@@ -352,8 +357,17 @@ impl Registry {
         let mut body = entity.body.unpack().map_err(|_| Refusal::State)?;
         edit(&mut body);
         let packed = PackedBody::pack(&body).map_err(|_| Refusal::State)?;
+        self.grant(id, &packed);
         self.set_body(id, packed);
         Ok(())
+    }
+
+    /// The server's word gives `id` the state `to`: a health it raises may be reported.
+    fn grant(&mut self, id: EntityId, to: &PackedBody) {
+        if let Some(entity) = self.entities.get_mut(&id) {
+            let from = entity.body;
+            entity.track.grant(&from, to);
+        }
     }
 
     /// Add a position to a ped's history, at the server's clock `at`.

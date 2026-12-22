@@ -170,6 +170,8 @@ pub(crate) struct Entity {
     pub appearance: romevi_session::packet::Appearance,
     /// The games that lost it lately, and when (`Registry::lost`).
     pub(super) lost: Vec<(PlayerId, Instant)>,
+    /// How it was reported lately (`bounds`).
+    pub(super) track: super::bounds::Track,
 }
 
 impl Entity {
@@ -293,6 +295,7 @@ impl Entity {
         self.simulator = simulator;
         self.generation = self.generation.wrapping_add(1).max(1);
         self.reported = None;
+        self.track.restart();
         Some(Happening::Simulator {
             entity: self.id,
             from,

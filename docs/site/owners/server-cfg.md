@@ -552,6 +552,29 @@ set vehicle_abandon_seconds 900
 set resource_entity_limit 512
 ```
 
+### What games report of what they simulate
+
+Each shared vehicle, ped and physical object is simulated by one player's game, which tells the
+server where it is. These rules say what happens when a report cannot be right. With `log`
+nothing changes for your players and the server's log says what would have been refused, at most
+one line every 10 seconds for each player and rule. Play for a while with `log`; when ordinary
+play gives no such lines, refuse them.
+
+| Command | What it does | Default | Console |
+| --- | --- | --- | --- |
+| [`set entity_report_check off\|log\|refuse`](ref:setting/entity_report_check) | A report that moves an entity farther than anything travels in that time, or of an entity more than 300 m from the player whose game simulates it, and more than 60 lost entities a minute | log | live |
+| [`set vehicle_repair_from_game on\|log\|off`](ref:setting/vehicle_repair_from_game) | Whether a game may raise the health of a vehicle it simulates; `off`: only your resources repair | log | live |
+| [`set silent_travel_check off\|log\|refuse`](ref:setting/silent_travel_check) | A player on foot who is far from where they were after their game was silent for more than a second | log | live |
+
+A refused report is only not passed on: the others keep seeing the vehicle or the player as they
+were, and the game that sent it is not corrected. An entity refused three times in a row is
+simulated by another game near it from then on.
+
+```text
+player 3: entity 1048612 moved 640 m since its last report (entity_report_check: taken, would be refused)
+player 5: entity 1048580 engine health 310 to 1000, body health 420 to 1000 (vehicle_repair_from_game: taken, would be refused)
+```
+
 ### The server's radio station
 
 A server can have its own radio station: a stream on the web that cars tuned to it play

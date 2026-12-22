@@ -4,6 +4,7 @@
 //! An entity its simulating game lost (the game removed its copy, or could not make it): it goes
 //! to another game that shows it, never straight back to one that lost it.
 
+use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
 use romevi_session::PlayerId;
@@ -14,6 +15,12 @@ use super::*;
 /// A game that lost an entity is not handed it again for this long: two games that each lose it
 /// would otherwise pass it back and forth.
 pub(crate) const LOST_BLOCK: Duration = Duration::from_secs(30);
+/// Entities a game loses in a minute, at most: a few when its pools fill.
+pub(crate) const MAX_LOST_PER_MINUTE: u32 = 60;
+const MINUTE: Duration = Duration::from_secs(60);
+
+/// How many entities each player's game lost in the current minute, and since when it runs.
+pub(super) type Losses = BTreeMap<PlayerId, (Instant, u32)>;
 
 impl Registry {
     /// `player`'s game lost `id`, which it simulates. Nobody simulates it, nor what is simulated
@@ -41,6 +48,22 @@ impl Registry {
             happenings.extend(self.hand(member, None));
         }
         Ok(happenings)
+    }
+
+    /// Whether `player`'s game may lose `id` at `now`, as [`MAX_LOST_PER_MINUTE`] has it. An
+    /// entity it does not simulate counts for nothing.
+    pub(crate) fn may_lose(&mut self, player: PlayerId, id: EntityId, now: Instant) -> bool {
+        if self
+            .get(id)
+            .is_none_or(|entity| entity.simulator != Some(player))
+        {
+            return true;
+        }
+        self.losses
+            .retain(|_, (since, _)| now.saturating_duration_since(*since) < MINUTE);
+        let (_, count) = self.losses.entry(player).or_insert((now, 0));
+        *count = count.saturating_add(1);
+        *count <= MAX_LOST_PER_MINUTE
     }
 
     /// `id` and what is simulated with it: the vehicle it sits in or is, and the peds seated in

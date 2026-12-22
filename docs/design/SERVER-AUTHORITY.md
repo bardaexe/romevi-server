@@ -566,6 +566,19 @@ one still empty and moving within 80 m of the player for 6 s is deleted in that 
 `population_traffic`) and `street_player_parked` (64 a game), apart from the traffic's limits,
 both in settling a proposal and in spreading a crowd's simulation.
 
+**Bounds of what a simulating game reports** (`world/entities/bounds.rs`, `world/motion.rs`). A
+report moves its entity at most 150 m/s times the time since the last one taken (3 s at most, and
+250 ms more for uneven arrival) and stays within `RELEVANT_RADIUS` of its game's player; an entity
+within 25 m of that player is always in bounds. A new generation (a hand-over, a resource's change)
+starts the measure over. `entity_report_check` says what one outside gets; refused `STRIKES` (3)
+times in a row, the entity goes through `Registry::lost`. The same setting covers more than 60
+`entity.lost` a minute. A vehicle's health rises only to what the server's word gave it
+(`Track::granted`, kept until a report reaches it, so an order that is still on its way is no
+rise), or as `vehicle_repair_from_game` says. A player on foot gets 150 m plus 12 m/s for a silence
+longer than a second (`silent_travel_check`). All three only log by default until they are tried
+in the game. Nothing here sends a game a correction. A game that sends syncs without a pose is
+sent an empty view and is in nobody's, so it needs no rule of its own.
+
 **The world's lock, measured and shortened.** Timing the steps of a sync at 128 players showed
 the view (choosing what it carries and encoding it) took most of the time under the lock, and
 waiting for the lock most of the rest; the simulator rule's search of players near each entity

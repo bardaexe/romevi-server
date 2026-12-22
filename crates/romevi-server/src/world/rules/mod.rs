@@ -20,6 +20,8 @@ mod spectators;
 #[cfg(test)]
 mod spectators_tests;
 pub(crate) mod streets;
+#[cfg(test)]
+mod sync_tests;
 pub(crate) mod systems;
 mod vehicles;
 

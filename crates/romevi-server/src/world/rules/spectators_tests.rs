@@ -108,11 +108,11 @@ fn a_spectator_s_view_follows_the_feed_and_nobody_is_shown_their_body() {
         requires_spawn: false,
     };
     let theirs = world
-        .take_sync(id(1), &sync, moment, Lifetimes::default)
+        .take_sync(id(1), &sync, moment, Default::default(), Lifetimes::default)
         .unwrap();
     assert_eq!(theirs.view.at.unwrap().position(), FAR);
     let others = world
-        .take_sync(id(2), &sync, moment, Lifetimes::default)
+        .take_sync(id(2), &sync, moment, Default::default(), Lifetimes::default)
         .unwrap();
     assert!(
         others.view.others.is_empty(),

@@ -383,6 +383,33 @@ summary = "How long a dead ped or a street wreck stays before it leaves the worl
 example = "60"
 
 [[setting]]
+name = "entity_report_check"
+summary = "What a game's report of an entity it simulates gets when the entity could not be there: `off` (not checked), `log` (taken, and logged) or `refuse`."
+description = """
+A report is outside the bounds when it moves the entity farther than anything travels since the
+last one (150 metres a second), or when the entity is more than 300 m from the player whose game
+simulates it. An entity near that player, such as the car they drive, is always within them, and
+what a resource does (`entity:SetPosition`) is what the next report is measured from. Refused,
+the others keep seeing the entity where it was, and after three in a row another game near it
+simulates it. More than 60 entities a game says it lost in a minute get the same.
+"""
+example = "refuse"
+see = ["ref:setting/vehicle_repair_from_game", "ref:hook/Entity.OnSimulatorChanged"]
+
+[[setting]]
+name = "vehicle_repair_from_game"
+summary = "Whether the game that simulates a vehicle may raise its health: `on`, `log` (taken, and logged) or `off`."
+description = "`off`: a vehicle's health only falls in a game's reports, and rises by a resource's word (`vehicle:SetEngineHealth`, `vehicle:SetBodyHealth`). Nothing is sent back to the game: the player's own car stays as their game has it, and the others see the server's value."
+example = "off"
+see = ["ref:method/Vehicle:SetEngineHealth", "ref:method/Vehicle:SetBodyHealth", "ref:setting/entity_report_check"]
+
+[[setting]]
+name = "silent_travel_check"
+summary = "What a player on foot gets who is far from where they were after their game was silent for more than a second: `off` (not checked), `log` (taken, and logged) or `refuse`."
+description = "On foot a silence earns 150 m and then 12 metres a second. A player in a vehicle, in the air, swimming, thrown or carried is not checked, and a spawn or a move by a resource starts over. Refused, the others see the player where they were until they are within reach; the player's own game is not moved."
+example = "refuse"
+
+[[setting]]
 name = "routing_bucket_idle_seconds"
 summary = "How long a routing bucket other than 0 that no player is in stays open, in seconds; then it closes as `bucket:Close` closes it (its entities leave the world). 0: only resources close buckets."
 example = "300"
