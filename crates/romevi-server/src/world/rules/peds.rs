@@ -6,7 +6,9 @@
 //! health and relationship groups.
 use std::time::Instant;
 
-use romevi_session::entity::{Body, Detail, EntityId, Kind, PedDetail, Task, ped, ped_flag};
+use romevi_session::entity::{
+    Body, Detail, EntityId, Kind, PedDetail, Take, Task, ped, ped_flag, take,
+};
 use romevi_session::order::{Damage, Order};
 use romevi_session::{Error, PlayerId, resource::Event};
 use serde_json::json;
@@ -331,10 +333,15 @@ impl<L> World<L> {
         let (_, max) = entity.health();
         let was = entity.dead();
         let health = health.clamp(0.0, max);
-        self.entities.change(id, |body| {
+        // A death takes the armour, as a player's.
+        let changed = if health <= 0.0 {
+            Take::parts(take::ENGINE_HEALTH | take::BODY_HEALTH)
+        } else {
+            Take::parts(take::ENGINE_HEALTH)
+        };
+        self.entities.change(id, changed, |body| {
             body.engine = health;
             if health <= 0.0 {
-                // A death takes the armour, as a player's.
                 body.body = 0.0;
                 body.flags |= ped::DEAD;
             } else {
@@ -358,7 +365,9 @@ impl<L> World<L> {
             return Err(Refusal::Unknown);
         }
         self.entities
-            .change(id, |body| body.body = armour.clamp(0.0, ped::MAX_HEALTH))
+            .change(id, Take::parts(take::BODY_HEALTH), |body| {
+                body.body = armour.clamp(0.0, ped::MAX_HEALTH);
+            })
     }
 
     /// `ped.task` from `member`'s game: the task numbered `number` of ped `entity` ended there.

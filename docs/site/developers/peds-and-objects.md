@@ -267,6 +267,24 @@ Command.Register('barrier', function(player)
 end)
 ```
 
+An object faces its heading when it is made. To lay it flat or on its side, turn it whole with
+[`object:SetRotation(rotation)`](ref:method/Entity:SetRotation) right after `Object.Create`: it
+appears turned so in every game, a game that comes later included.
+[`object:GetRotation()`](ref:method/Entity:GetRotation) reads it back as pitch (`x`), roll (`y`)
+and heading (`z`), in degrees from -180 to 180.
+
+```lua
+Command.Register('fallen', function(player)
+    if not player then return end
+    local barrier = Object.Create('prop_am_barrier_rope_01c', Vector3(-995.0, -2695.0, 20.0))
+    barrier:SetFrozen(true)
+    barrier:SetRotation(Vector3(90.0, 0.0, 0.0))
+end)
+```
+
+A ped stands upright: `SetRotation` on a ped stores its pitch and roll, and `GetRotation` reads
+them back, but every game shows its heading only.
+
 ## Pickups
 
 A [`Pickup`](ref:class/Pickup) is an object a player takes by walking into it. What it gives is

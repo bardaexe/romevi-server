@@ -253,8 +253,11 @@ pub mod state;
 /// game places the voice there instead of on the speaker's stand-in. The players' looks, their
 /// weapon attachments and sits, the carries and the vehicles' looks are sent to a game only for
 /// what it shows, when it comes into its view.
-/// Only a game and a server that are both 30 talk.
-pub const VERSION: &str = "30";
+/// Protocol 31: a shared entity's entry carries what its simulating game takes up at a new
+/// generation ([`entity::Take`]): the whole body when it is handed over, otherwise only the parts
+/// a resource changed, so a resource's change no longer sets a moving vehicle back.
+/// Only a game and a server that are both 31 talk.
+pub const VERSION: &str = "31";
 pub mod datagram;
 pub mod dirt;
 pub mod discovery;

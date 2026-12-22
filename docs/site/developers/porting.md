@@ -230,6 +230,8 @@ has every argument and result.
 | `DoesEntityExist(entity)` | [`entity:Exists()`](ref:method/Entity:Exists) | By id: `Entity.Get(id) ~= nil`. |
 | `GetEntityCoords`, `SetEntityCoords` | [`entity:GetPosition()`](ref:method/Entity:GetPosition), [`entity:SetPosition(position)`](ref:method/Entity:SetPosition) | |
 | `GetEntityHeading`, `SetEntityHeading` | [`entity:GetHeading()`](ref:method/Entity:GetHeading), [`entity:SetHeading(heading)`](ref:method/Entity:SetHeading) | Degrees. |
+| `GetEntityRotation`, `SetEntityRotation` | [`entity:GetRotation()`](ref:method/Entity:GetRotation), [`entity:SetRotation(rotation)`](ref:method/Entity:SetRotation) | Degrees: `x` pitch, `y` roll, `z` heading, each -180 to 180. The server keeps it and every game shows it; a ped shows its heading only. |
+| `SetVehicleDoorOpen`, `SetVehicleDoorShut`, `GetVehicleDoorAngleRatio` (open or not) | [`vehicle:SetDoorOpen(door, open)`](ref:method/Vehicle:SetDoorOpen), [`vehicle:IsDoorOpen(door)`](ref:method/Vehicle:IsDoorOpen), [`vehicle:GetOpenDoors()`](ref:method/Vehicle:GetOpenDoors) | Doors 0 to 5 (front left 0, rear left 1, front right 2, rear right 3, hood 4, boot 5, as read on one car). No angle, no loose or instant flag; `false, 'destroyed'` on a wreck. |
 | `GetEntityVelocity`, `SetEntityVelocity`, `GetEntitySpeed` | [`entity:GetVelocity()`](ref:method/Entity:GetVelocity), [`entity:SetVelocity(velocity)`](ref:method/Entity:SetVelocity), [`entity:GetSpeed()`](ref:method/Entity:GetSpeed) | Metres per second. |
 | `GetEntityModel(entity)` | [`entity.Model`](ref:property/Entity.Model) | The 64-bit model key. Compare with `Hash.Model(name)`. |
 | `GetEntityType(entity)` | [`entity.Kind`](ref:property/Entity.Kind) | `'vehicle'`, `'ped'`, `'object'` or `'pickup'`. |

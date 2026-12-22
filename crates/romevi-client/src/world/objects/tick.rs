@@ -9,14 +9,15 @@ use std::time::{Duration, Instant};
 
 use romevi_game::spawn::Progress;
 use romevi_session::PlayerId;
-use romevi_session::entity::{self, EntityId, ObjectDetail, PackedBody, Report, Role, object_flag};
+use romevi_session::entity::{
+    self, EntityId, ObjectDetail, PackedBody, Report, Role, Take, object_flag,
+};
 use romevi_session::packet::ToServer;
 use serde_json::json;
 
 use crate::game::local::{ROTATION_ORDER, Reading};
-use crate::game::motion;
 use crate::game::native;
-use crate::game::{Game, entity as handle};
+use crate::game::{Game, entity as handle, motion, take_up};
 use crate::platform::telemetry::{self, Entity, Record, act, decision};
 
 use super::copies::{
@@ -243,7 +244,14 @@ fn simulate_or_follow(
     }
     if simulating {
         if copy.generation != shared.generation {
-            motion::put(game, &object, shared.body.position, shared.body.heading());
+            // Only what the server changed, its pitch and roll included; all of it for a copy
+            // new to this game.
+            let take = if copy.generation == 0 {
+                Take::ALL
+            } else {
+                shared.take
+            };
+            take_up::place(game, &object, &shared.body, take);
             copy.generation = shared.generation;
         }
         if let Some(state) = state(game, &object)

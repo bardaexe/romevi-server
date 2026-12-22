@@ -169,6 +169,42 @@ end)
 
 reader('IsDestroyed', 'destroyed', false)
 
+-- Doors ------------------------------------------------------------------------------------
+
+-- The game's door numbers (romevi_session::entity::door): 0 to 5.
+local LAST_DOOR = 5
+
+local function doorArg(where, door)
+    door = api.Arg(where, 1, door, 'integer', 'door')
+    if door < 0 or door > LAST_DOOR then
+        api.Fail('%s: argument 1 (door) must be from 0 to %d, not %d', where, LAST_DOOR, door)
+    end
+    return door
+end
+
+Vehicle:Method('IsDoorOpen', function(self, door)
+    local where = 'vehicle:IsDoorOpen'
+    door = doorArg(where, door)
+    local found = api.State(self)
+    if not found then return false end
+    return E(where).doorOpen(found.id, door)
+end)
+
+Vehicle:Method('GetOpenDoors', function(self)
+    local found = api.State(self)
+    if not found then return {} end
+    return E('vehicle:GetOpenDoors').openDoors(found.id)
+end)
+
+Vehicle:Method('SetDoorOpen', function(self, door, open)
+    local where = 'vehicle:SetDoorOpen'
+    door = doorArg(where, door)
+    api.Arg(where, 2, open, 'boolean', 'open')
+    local found = api.State(self)
+    if not found then return false, 'gone' end
+    return api.Answer(where, E(where).setDoorOpen(found.id, door, open))
+end)
+
 -- Parts ------------------------------------------------------------------------------------
 
 local MAX_PARTS = 256

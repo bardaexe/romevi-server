@@ -146,7 +146,16 @@ Without boxes nothing changes. `set hit_cover off` turns the hit and explosion c
 
 ## What changed in this build
 
-This build speaks **protocol 30**. Five switches are gone, and what they did is now the same on
+This build speaks **protocol 31**. A server's pages, and its radio station, reach a site on the
+web only once the player ticked it for your server: a page that loads a library or a font from the
+web misses it until then, so your resources should ship such files themselves (see
+[Moving to protocol 31](../developers/migrating.md#sites-on-the-web-need-the-players-yes)). When a
+resource changes a car someone is driving (opens a door, turns it, starts or stops its engine), the
+car drives on where it is instead of jumping back a little, and resources can turn vehicles and
+objects whole and open and shut vehicles' doors. You can also put [relays](relay.md) of your own in
+front of your server. Players need a game build of protocol 31 to join; the launcher brings it.
+
+Protocol 30, the build before, took five switches away, and what they did is now the same on
 every server: the game draws no names over players' heads (`name_plates`; a resource draws its
 own), its "Explore Leonida" map entry is always removed (`map_idle_entry`), other players' bodies
 always show as their own games drew them, with the clips each body plays (`body_poses`,
@@ -158,10 +167,9 @@ Your server also tells each game less about players it cannot see: someone behin
 building or a box you place is left out of the other player's game until they could come into
 view ([Visibility](visibility.md)). A server runs any number of resources now
 (before: 64), and `set money_enabled off` takes the framework's money away for servers whose
-resources keep their own. Players need a game build of protocol 30 to join; the launcher brings
-it.
+resources keep their own.
 
-Protocol 29, the build before, made a vehicle's number plate, its dirt and a locked engine the
+Protocol 29, an earlier build, made a vehicle's number plate, its dirt and a locked engine the
 same in every player's game, and resources can set them (for keys, car washes and their own
 plates). What the game keeps locked until its story is played, such as weapons, vehicle parts,
 clothes and hairstyles, is open to everyone on your server, with
@@ -328,9 +336,9 @@ when it goes from Dev to Release.
 ## Which games can join which servers
 
 A game and a server talk only when both speak the same **protocol**: the version of the
-conversation between them. This server build speaks protocol 30, so it needs a game build of
-protocol 30 as well: protocol 29 games cannot join it, nor can this build's games join a protocol
-29 server. A game of another protocol, older or newer, is refused when it joins, and the player
+conversation between them. This server build speaks protocol 31, so it needs a game build of
+protocol 31 as well: protocol 30 games cannot join it, nor can this build's games join a protocol
+30 server. A game of another protocol, older or newer, is refused when it joins, and the player
 is told the protocol does not match.
 
 In practice:
