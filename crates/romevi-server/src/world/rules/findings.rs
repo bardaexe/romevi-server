@@ -5,12 +5,33 @@
 use std::time::Instant;
 
 use romevi_session::PlayerId;
+use romevi_session::packet::ToServer;
 
 use crate::world::World;
+use crate::world::budgets::{self, BUDGET_CHECK};
 use crate::world::checks::Check;
 use crate::world::decisions::Decisions;
 
 impl<L> World<L> {
+    /// Whether a packet of `player`'s game goes on at `now`: within the budget of its kind, or
+    /// past it while `check` does not refuse. One past it is said in `decisions`.
+    pub(crate) fn within_budget(
+        &mut self,
+        decisions: &mut Decisions,
+        (player, packet): (PlayerId, &ToServer),
+        check: Check,
+        now: Instant,
+    ) -> bool {
+        let Some(budget) = budgets::of(packet) else {
+            return true;
+        };
+        if check == Check::Off || self.budgets.take(player, budget, now) {
+            return true;
+        }
+        let detail = || format!("more {} packets than a game sends", budget.name);
+        !self.found(decisions, player, (BUDGET_CHECK, check), detail, now)
+    }
+
     /// `player`'s game reported something outside the bounds of `rule`, whose setting says
     /// `check`: said in `decisions` (nothing when it is off), and whether to refuse it.
     pub(crate) fn found(

@@ -184,6 +184,7 @@ impl<L> World<L> {
     /// by its orphan mode (2, `SetEntityOrphanMode`). Its spectators are let go.
     pub(crate) fn resource_stopped(&mut self, name: &str) -> Decisions {
         self.set_street_model_allowed(name, None, true);
+        self.set_proposal_allowed(name, None);
         self.fight_rules.stopped(name);
         self.blasts.rules.stopped(name);
         let mut happenings = Vec::new();

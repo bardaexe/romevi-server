@@ -37,6 +37,12 @@ pub(crate) enum Refusal {
     Invincible = 10,
     /// Farther than the shooter's defined weapon reaches (`Weapon.Define`'s `range`).
     Range = 11,
+    // 12 and 13 are kept for the checks of cover.
+    /// A weapon a resource does not allow, the server did not give where only those count, or
+    /// one the shooter's game did not show in their hand.
+    Weapon = 14,
+    /// Faster than a resource lets the weapon fire.
+    Pace = 15,
 }
 
 /// One side of a hit, as the referee sees it: a player, or a shared ped (by its entity id).
@@ -48,6 +54,8 @@ pub(crate) struct Fighter<'a> {
     pub position: Option<[f32; 3]>,
     /// A player (whose weapon may be one a resource defined), not a shared ped.
     pub player: bool,
+    /// How far from it a shot of its may leave, in metres.
+    pub slack: f32,
 }
 
 impl<'a> Fighter<'a> {
@@ -59,6 +67,7 @@ impl<'a> Fighter<'a> {
             history: &standing.history,
             position,
             player: true,
+            slack: ORIGIN_SLACK,
         }
     }
 }
@@ -66,6 +75,20 @@ impl<'a> Fighter<'a> {
 /// The straight-line distance between two points, in metres.
 pub(crate) fn distance(a: [f32; 3], b: [f32; 3]) -> f32 {
     (0..3).map(|i| (a[i] - b[i]).powi(2)).sum::<f32>().sqrt()
+}
+
+/// How far `origin` is from the shooter at server time `now` or anywhere they were within the
+/// rewind `window`: the shot was on its way that long.
+pub(crate) fn strayed(
+    origin: [f32; 3],
+    history: &History,
+    from: [f32; 3],
+    (now, window): (u32, u32),
+) -> f32 {
+    history
+        .since(now.wrapping_sub(window))
+        .map(|place| distance(origin, place))
+        .fold(distance(origin, from), f32::min)
 }
 
 /// The time a hit is judged at: what the shooter saw, but no older than the window and no
@@ -134,7 +157,7 @@ pub(crate) fn judge(
             return Err(Refusal::Reach);
         }
     } else {
-        if distance(shot.origin, from) > ORIGIN_SLACK {
+        if strayed(shot.origin, shooter.history, from, (now, window)) > shooter.slack {
             return Err(Refusal::Origin);
         }
         let length = shot.direction.iter().map(|c| c * c).sum::<f32>().sqrt();
@@ -151,6 +174,7 @@ pub(crate) fn judge(
             return Err(Refusal::Ray);
         }
     }
+    within_limits(shot, from, rules)?;
     if !rules.friendly_fire && rules.teammates(PlayerId::new(shooter.id), PlayerId::new(target.id))
     {
         return Err(Refusal::FriendlyFire);
@@ -163,6 +187,18 @@ pub(crate) fn judge(
         return Ok(rules.damage(shot.weapon));
     };
     defined_damage(shot, from, variant, rules.damage(shot.weapon))
+}
+
+/// Whether resources let the shot's weapon hurt, and that far from the shooter at `from`.
+fn within_limits(shot: &Shot, from: [f32; 3], rules: &Rules) -> Result<(), Refusal> {
+    if !rules.limits.allowed(shot.weapon) {
+        return Err(Refusal::Weapon);
+    }
+    let range = rules.limits.range(shot.weapon);
+    if range.is_some_and(|range| distance(from, shot.hit.point) > range) {
+        return Err(Refusal::Range);
+    }
+    Ok(())
 }
 
 /// A hit with a weapon a resource defined: refused beyond its range; its damage (the base

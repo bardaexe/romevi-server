@@ -35,6 +35,14 @@ Vehicle:Function('GetUpgrades', function(model)
     return P.vehicleUpgrades(api.Model('Vehicle.GetUpgrades', 1, model))
 end)
 
+Vehicle:Function('SetProposalAllowed', function(model, allowed)
+    local where = 'Vehicle.SetProposalAllowed'
+    model = api.Model(where, 1, model)
+    api.Arg(where, 2, allowed, 'boolean', 'allowed')
+    if P.proposalModel then P.proposalModel(model, allowed) end
+    return true
+end)
+
 local function reader(name, primitive, default)
     Vehicle:Method(name, function(self)
         local found = api.State(self)

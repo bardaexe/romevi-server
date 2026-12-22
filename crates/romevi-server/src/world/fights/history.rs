@@ -26,6 +26,14 @@ impl History {
         self.0.push_back((at, position));
     }
 
+    /// Every place kept from `at` on.
+    pub(crate) fn since(&self, at: u32) -> impl Iterator<Item = [f32; 3]> + '_ {
+        self.0
+            .iter()
+            .filter(move |(then, _)| then.wrapping_sub(at) as i32 >= 0)
+            .map(|(_, place)| *place)
+    }
+
     /// Where the player was at `at`: between the two samples around it, the oldest before
     /// them all and the newest after.
     pub(crate) fn at(&self, at: u32) -> Option<[f32; 3]> {

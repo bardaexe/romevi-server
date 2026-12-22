@@ -322,7 +322,7 @@ fn settings_read_as_the_owner_set_them() {
         Settings::from_convars(&convars(&[])),
         Settings {
             start: NONE,
-            from_game: true
+            from_game: FromGame::Log
         }
     );
     let set = Settings::from_convars(&convars(&[
@@ -337,7 +337,7 @@ fn settings_read_as_the_owner_set_them() {
             bank: 500
         }
     );
-    assert!(!set.from_game);
+    assert_eq!(set.from_game, FromGame::Off);
     let odd = Settings::from_convars(&convars(&[
         ("money_start_cash", "2147483648"),
         ("money_start_bank", "-1"),
@@ -356,7 +356,7 @@ fn settings_read_as_the_owner_set_them() {
     for (name, default) in [
         ("money_start_cash", "0"),
         ("money_start_bank", "0"),
-        ("money_from_game", "on"),
+        ("money_from_game", "log"),
     ] {
         assert_eq!(crate::world::default_of(name).as_deref(), Some(default));
     }
@@ -535,14 +535,17 @@ fn a_game_s_own_change_is_made_unless_refused() {
     assert_eq!(
         shared.settle_money(
             proposal(Change::Remove(Purse::Cash, 10), Cause::Spend),
-            true
+            Answer::REFUSED
         ),
         Err(Refusal::Refused)
     );
     assert_eq!(cash(shared.money(), "acc1"), 40);
     assert_eq!(
         shared
-            .settle_money(proposal(Change::Deposit(30), Cause::Transfer), false)
+            .settle_money(
+                proposal(Change::Deposit(30), Cause::Transfer),
+                Answer::SILENT
+            )
             .unwrap()
             .1,
         Balances { cash: 10, bank: 30 }
@@ -551,7 +554,7 @@ fn a_game_s_own_change_is_made_unless_refused() {
     assert_eq!(
         shared.settle_money(
             proposal(Change::Remove(Purse::Bank, 31), Cause::Spend),
-            false
+            Answer::SILENT
         ),
         Err(Refusal::NotEnough)
     );
@@ -575,4 +578,43 @@ fn a_game_s_own_change_is_made_unless_refused() {
         causes,
         [Cause::Gain, Cause::Transfer, Cause::Transfer, Cause::Spend]
     );
+}
+
+#[test]
+fn a_gain_counts_by_a_resource_s_yes_when_the_owner_says_spend() {
+    let server = crate::Server::bind(crate::ServerOptions {
+        listen: "127.0.0.1:0".parse().unwrap(),
+        capacity: 4,
+        key: String::new(),
+    })
+    .unwrap();
+    let shared = &server.shared;
+    let gain = || proposal(Change::Add(Purse::Cash, 100), Cause::Gain);
+    let agreed = Answer {
+        refused: false,
+        agreed: true,
+    };
+    // The default only says so: it counts as it did.
+    assert!(shared.settle_money(gain(), Answer::SILENT).is_ok());
+    let set = |word: &str| {
+        let mut convars = shared.convars.write().unwrap();
+        convars.insert(FROM_GAME.into(), word.into());
+    };
+    set("spend");
+    let refused = Err(Refusal::Refused);
+    assert_eq!(shared.settle_money(gain(), Answer::SILENT), refused);
+    assert!(shared.settle_money(gain(), agreed).is_ok());
+    // One handler's no is stronger than another's yes.
+    let split = Answer {
+        refused: true,
+        agreed: true,
+    };
+    assert_eq!(shared.settle_money(gain(), split), refused);
+    let spend = proposal(Change::Remove(Purse::Cash, 50), Cause::Spend);
+    assert!(shared.settle_money(spend, Answer::SILENT).is_ok());
+    set("off");
+    assert_eq!(shared.settle_money(gain(), agreed), refused);
+    set("on");
+    assert!(shared.settle_money(gain(), Answer::SILENT).is_ok());
+    assert_eq!(cash(shared.money(), "acc1"), 250);
 }

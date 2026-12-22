@@ -864,6 +864,11 @@ no other files. The console takes the same commands while the server runs, where
 | `set population_crowd n`, `set population_traffic n` | The streets' pedestrians and traffic, 0 to 1.5 (1) | `set` |
 | `set telemetry on\|off` | Players' telemetry to the portal (on) | `set` |
 | `set hit_rewind_ms n` | How far back a shot is judged, 0 to 1000 ms (200) | `set` |
+| `set shot_check off\|log\|refuse` | A hit with a weapon that was not in the shooter's hand, or that left away from them (log) | `set` |
+| `set weapons_from_game on\|log\|off` | Whether hits count with weapons `player:GiveWeapon` did not give (on) | `set` |
+| `set player_health_check off\|log\|refuse`, `set player_max_health n`, `set health_regen_from_game n` | A health above its limits (log); the most a maximum may be, 1 to 65535 (200); health coming back a second, 0 to 100 (5) | `set` |
+| `set unknown_model_check off\|log\|refuse`, `set known_model_players n` | A model games bring in that few accounts' games have (log); how many make it known, 0 to 16 (3) | `set` |
+| `set packet_budget_check off\|log\|refuse` | More packets of one kind than a game sends (log) | `set` |
 | `set blast_claim_check off\|log\|refuse` | An explosion or a fire a game reports with no cause the server knows of: not checked, logged, or refused (log) | `set` |
 | `set blast_claim_reach n`, `set blast_claims_per_minute n` | How near its player a blast needs no cause, 0 to 1500 m (150); how many a game reports in a minute, 0 (no limit) to 1200 (120) | `set` |
 | `set vehicle_abandon_seconds n` | An abandoned vehicle stays, 0 (for ever) to 604800 s (600) | `set` |
@@ -882,7 +887,7 @@ no other files. The console takes the same commands while the server runs, where
 | `set real_estate`, `activities`, `world_events` `on\|off` | Property for sale, the game's activities, its street events (off); not yet active | `set` |
 | `set body_poses on\|off`, `set body_pose_clips on\|off` | Other players' bodies as their games drew them (on), and the clips each body plays (off) | `set` |
 | `set money_start_cash n`, `set money_start_bank n` | Cash and bank of a portal account the server sees for the first time, 0 to 2147483647 dollars (0, 0) | `set` |
-| `set money_from_game on\|off` | Whether money the game itself hands out counts (on) | `set` |
+| `set money_from_game on\|log\|spend\|off` | Whether money the game itself hands out counts: yes, yes and logged when no resource agreed, only when one agreed, never (log) | `set` |
 | `set interaction_limit n`, `set interaction_resource_limit n` | Interactions (`Interaction`) the server and one resource may have, 0 to 65536 (2048, 256) | `set` |
 | `set name "value"` | Any other name is a variable for resources (`Server.GetSetting`) | `set` |
 

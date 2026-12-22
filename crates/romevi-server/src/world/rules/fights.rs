@@ -11,7 +11,7 @@ use romevi_session::packet::Hit;
 use romevi_session::{Error, PlayerId};
 
 use crate::world::decisions::Decisions;
-use crate::world::fights::{self, Claim, Death, Fighter, Refusal, Shot, died};
+use crate::world::fights::{self, Claim, Death, Fighter, Refusal, Shot, ShotRules, died};
 use crate::world::roster::{Requester, Sight};
 use crate::world::{Moment, World};
 
@@ -35,14 +35,15 @@ impl<L: Sight> World<L> {
     }
 
     /// A shot from `member`'s game (`fight.shot`): its player's, or (`claim.shooter`) a shared
-    /// ped's that game simulates, judged with the hit-rewind `window` (ms). The target is a
+    /// ped's that game simulates, judged with the hit-rewind `window` (ms) and the owner's
+    /// `rules` of shots. The target is a
     /// player, or a shared ped by its entity id (`crate::world::peds`).
     pub(crate) fn shot(
         &mut self,
         member: &Requester,
         claim: Claim,
         moment: Moment,
-        window: u32,
+        (window, rules): (u32, ShotRules),
     ) -> Result<Decisions, Error> {
         let mut decisions = Decisions::default();
         let shooter = match claim.shooter {
@@ -51,6 +52,9 @@ impl<L: Sight> World<L> {
         };
         self.rate_shot(member, shooter, moment.now)?;
         self.keep_ray(member.id, shooter, &claim, moment.now);
+        let fired = shooter
+            .is_none()
+            .then(|| self.fired(member.id, &claim, moment.now));
         let Some(hit) = claim.hit else {
             return Ok(decisions);
         };
@@ -67,6 +71,15 @@ impl<L: Sight> World<L> {
             .and_then(|(by, on)| {
                 fights::judge(&shot, moment.clock, window, &by, &on, &self.fight_rules)
             });
+        // What a hit of the player's own has to fit besides.
+        let verdict = match (verdict, fired) {
+            (Ok(points), Some(fired)) => {
+                let by = (member.id, fired);
+                self.shot_fits(&mut decisions, by, &shot, (moment, window), rules)
+                    .map(|()| points)
+            }
+            (verdict, _) => verdict,
+        };
         self.take_verdict(
             member.id,
             (attacker, claim.weapon),
@@ -247,7 +260,10 @@ impl<L: Sight> World<L> {
                     .pose(player)
                     .filter(|_| self.fighting(player, requires_spawn));
                 self.seats.get(&player).map(|seat| {
-                    Fighter::player(player, &seat.standing, pose.map(|pose| pose.position()))
+                    let place = pose.map(|pose| pose.position());
+                    let mut fighter = Fighter::player(player, &seat.standing, place);
+                    fighter.slack = self.origin_slack(player);
+                    fighter
                 })
             }
         }

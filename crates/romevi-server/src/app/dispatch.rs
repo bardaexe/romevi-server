@@ -62,7 +62,11 @@ impl Hub {
             worlds,
             harms,
             findings,
+            models,
         } = decisions;
+        if !models.is_empty() {
+            self.keep_models(&models);
+        }
         for finding in findings {
             info!("player", "{finding}");
         }

@@ -2,12 +2,19 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! One player's health, armour and fight state as the server keeps it.
+#[cfg(test)]
+use super::REGEN_PER_SECOND;
 use super::{
-    DEFAULT_MAX_HEALTH, History, KILL_CREDIT, MAX_ARMOUR, MAX_SHOTS_PER_SECOND, REGEN_PER_SECOND,
-    Rays, SET_GRACE,
+    DEFAULT_MAX_HEALTH, History, KILL_CREDIT, MAX_ARMOUR, MAX_SHOTS_PER_SECOND, Rays, SET_GRACE,
+    Shown,
 };
+use crate::world::allowance::Allowance;
 use romevi_session::{Combat, PlayerId, Transform, action};
+use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
+
+/// The seconds of fire a player may have saved up when a resource limits a weapon's rate.
+const PACE_SECONDS: f32 = 2.0;
 
 /// A death the server declared or a game reported.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -78,6 +85,11 @@ pub(crate) struct Standing {
     shots: Option<(Instant, u32)>,
     /// The latest shots their game reported.
     pub(crate) rays: Rays,
+    /// The weapons their game showed in their hand lately.
+    pub(crate) shown: Shown,
+    /// How fast each weapon a resource limits was fired lately, and the moment of its last shot
+    /// (`seen`): the pellets of one shot are one.
+    pace: BTreeMap<u32, (Allowance, u32)>,
     /// When a resource last set the health.
     set_at: Option<Instant>,
 }
@@ -85,9 +97,16 @@ pub(crate) struct Standing {
 impl Standing {
     /// Take the player's own game's report of its character, at `now` (server clock `at` in
     /// milliseconds). Returns the death the game reports, once.
-    pub(crate) fn observe(&mut self, pose: Transform, now: Instant, at: u32) -> Option<Death> {
+    /// Health it reports is taken up only by `regen` a second.
+    pub(crate) fn observe_healing(
+        &mut self,
+        pose: Transform,
+        (now, at): (Instant, u32),
+        regen: f32,
+    ) -> Option<Death> {
         self.history.push(at, pose.position());
         let combat = pose.combat()?;
+        self.shown.note(combat.weapon, now);
         if combat.max_health > 0 {
             self.max_health = Some(f32::from(combat.max_health));
         }
@@ -107,7 +126,7 @@ impl Standing {
         self.health = Some(match self.health {
             None => reported,
             Some(kept) if !dead && held => kept,
-            Some(kept) => reported.min(kept + REGEN_PER_SECOND * elapsed),
+            Some(kept) => reported.min(kept + regen * elapsed),
         });
         if !dead || self.dead {
             return None;
@@ -122,6 +141,32 @@ impl Standing {
             weapon: credit.map_or(0, |(_, weapon, _)| weapon),
             bone: 0,
         })
+    }
+
+    /// [`Standing::observe_healing`] at the default rate.
+    #[cfg(test)]
+    pub(crate) fn observe(&mut self, pose: Transform, now: Instant, at: u32) -> Option<Death> {
+        self.observe_healing(pose, (now, at), REGEN_PER_SECOND)
+    }
+
+    /// Whether a shot with `weapon`, seen at `seen`, is within `per_second`: over a while, as
+    /// shots that waited on a bad connection come together.
+    pub(crate) fn paced(
+        &mut self,
+        (weapon, seen): (u32, u32),
+        per_second: f32,
+        now: Instant,
+    ) -> bool {
+        let burst = (per_second * PACE_SECONDS).max(1.0);
+        let (allowance, last) = self
+            .pace
+            .entry(weapon)
+            .or_insert_with(|| (Allowance::full(burst, now), seen.wrapping_sub(1)));
+        if *last == seen {
+            return true;
+        }
+        *last = seen;
+        allowance.take((per_second, burst), now)
     }
 
     /// What others are shown of this player: `pose` with the server's health.

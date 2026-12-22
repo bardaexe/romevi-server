@@ -534,6 +534,21 @@ set the rest of the rules (damage, teams); see the developer guide's
 set hit_rewind_ms 250
 ```
 
+### Shots and health games report
+
+| Command | What it does | Default | Console |
+| --- | --- | --- | --- |
+| [`set shot_check off\|log\|refuse`](ref:setting/shot_check) | A hit with a weapon that was not in the shooter's hand, or whose shot left away from them | log | live |
+| [`set weapons_from_game on\|log\|off`](ref:setting/weapons_from_game) | Whether hits count with weapons your resources did not give (`player:GiveWeapon`) | on | live |
+| [`set player_health_check off\|log\|refuse`](ref:setting/player_health_check) | A health above its maximum, or a maximum above `player_max_health` | log | live |
+| [`set player_max_health n`](ref:setting/player_max_health) | The most a player's maximum health may be, 1 to 65535 | 200 | live |
+| [`set health_regen_from_game n`](ref:setting/health_regen_from_game) | How fast health may come back by itself, 0 to 100 a second | 5 | live |
+
+With `log` nothing changes for your players, and the server's log says what `refuse` would have
+refused, at most one line every 10 seconds for each player and rule. A player who switches weapons
+and fires at once is never kept waiting, whatever `shot_check` is. If your resources raise
+players' maximum health, raise `player_max_health` with it before you set `refuse`.
+
 ### Explosions and fires games report
 
 | Command | What it does | Default | Console |
@@ -596,6 +611,20 @@ player 3: entity 1048612 moved 640 m since its last report (entity_report_check:
 player 5: entity 1048580 engine health 310 to 1000, body health 420 to 1000 (vehicle_repair_from_game: taken, would be refused)
 ```
 
+### Models games bring in, and how much games send
+
+| Command | What it does | Default | Console |
+| --- | --- | --- | --- |
+| [`set unknown_model_check off\|log\|refuse`](ref:setting/unknown_model_check) | A vehicle or pedestrian a game brings in whose model the server does not know | log | live |
+| [`set known_model_players n`](ref:setting/known_model_players) | How many portal accounts' games must have a model in their streets before it is known, 0 (every model is) to 16 | 3 | live |
+| [`set packet_budget_check off\|log\|refuse`](ref:setting/packet_budget_check) | More packets of one kind than a game sends | log | live |
+
+The streets are filled by the players' own games, all from the same traffic and people, so the
+server learns the ordinary models from its first players and remembers them. With `refuse`, a rare
+car a player takes stays in their own game until enough players' games have shown it. A resource
+that wants a model let in, or kept out, says so with
+[`Vehicle.SetProposalAllowed`](ref:function/Vehicle.SetProposalAllowed).
+
 ### The server's radio station
 
 A server can have its own radio station: a stream on the web that cars tuned to it play
@@ -653,7 +682,7 @@ like anyone else; there is no setting to require telemetry. See the player's vie
 | --- | --- | --- | --- |
 | [`set money_start_cash n`](ref:setting/money_start_cash) | The cash of a portal account your server sees for the first time, 0 to 2147483647 dollars | 0 | live |
 | [`set money_start_bank n`](ref:setting/money_start_bank) | Its bank balance, 0 to 2147483647 dollars | 0 | live |
-| [`set money_from_game on\|off`](ref:setting/money_from_game) | Whether money the game itself hands out (loot, a pawn shop's pay, a robbery) counts | on | live |
+| [`set money_from_game on\|log\|spend\|off`](ref:setting/money_from_game) | Whether money the game itself hands out (loot, a pawn shop's pay, a robbery) counts | log | live |
 
 ```cfg
 set money_start_cash 500
@@ -673,9 +702,11 @@ folder when moving the server.
 - The players' games show the server's cash and bank as their own (a game's bank may have room
   for less), and report what they do with
   money by themselves (pickups, shops, robberies, cash machines).
-- With `money_from_game off`, money the game hands out is refused and the player keeps the
-  balance your server has (their game is given it back); money the game takes and moves between
-  cash and bank still counts.
+- `money_from_game` says whether money the game hands out counts. With `on` it does unless a
+  resource refuses it. With `log` it does too, and the server's log says when no resource agreed
+  to it. With `spend` it counts only when a resource agrees. With `off` it never does. Refused, the
+  player keeps the balance your server has and their game is given it back. Money the game takes
+  and moves between cash and bank counts in every case.
 
 ## Updates
 

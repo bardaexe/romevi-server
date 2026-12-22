@@ -423,9 +423,9 @@ fn a_handler_may_refuse_a_change_the_game_made() {
             change,
             cause,
         };
-        let allowed = host.money_asked(&proposal);
+        let answer = host.money_asked(&proposal);
         turn(host);
-        (allowed, shared.settle_money(proposal, !allowed))
+        (!answer.refused, shared.settle_money(proposal, answer))
     };
     // A big gain is refused: the server's balance stays.
     let (allowed, settled) = propose(&mut host, Change::Add(Purse::Cash, 500), Cause::Gain);
@@ -537,4 +537,30 @@ fn players_allowed_command_money_run_it() {
         ]]
     );
     drop(member);
+}
+
+#[test]
+fn a_handler_that_returns_true_agrees_and_silence_does_not() {
+    let fixture = Fixture::new(
+        r#"
+        Player.OnMoneyChanging(function(player, change)
+            if change.new - change.old == 10 then return true end
+        end)
+        "#,
+    );
+    let mut host = fixture.host();
+    host.players(vec![player(1, Some("acc1"))]);
+    turn(&mut host);
+    let mut answer = |amount| {
+        let proposal = Proposal {
+            player: 1,
+            account: "acc1".into(),
+            change: Change::Add(Purse::Cash, amount),
+            cause: Cause::Gain,
+        };
+        let answer = host.money_asked(&proposal);
+        (answer.refused, answer.agreed)
+    };
+    assert_eq!(answer(10), (false, true));
+    assert_eq!(answer(20), (false, false));
 }

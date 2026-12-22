@@ -15,7 +15,8 @@ use crate::world::checks::Check;
 use crate::world::decisions::Decisions;
 use crate::world::entities::bounds::{REPAIR, REPORT_CHECK, Receipt, Reported};
 use crate::world::entities::{self, Happening, Lifetimes, ReportRules};
-use crate::world::fights::Death;
+use crate::world::fights::bounds::HEALTH_CHECK;
+use crate::world::fights::{Death, HealthRules, within_health};
 use crate::world::rules::told;
 use crate::world::views::{self, Candidate};
 use crate::world::{Moment, World, motion};
@@ -37,6 +38,8 @@ pub(crate) struct SyncRules {
     pub(crate) entities: ReportRules,
     /// Of a player on foot who turns up far away after a silence.
     pub(crate) silence: Check,
+    /// Of the player's health.
+    pub(crate) health: HealthRules,
 }
 
 /// What a player's view is made of, taken under the world's lock and made after it.
@@ -75,7 +78,12 @@ impl<L> World<L> {
         let mut decisions = Decisions::default();
         let far =
             seeing && self.silent_travel(id, sync, (rules.silence, moment.now), &mut decisions);
-        let (mut happenings, death) = self.take_motion(id, sync, (seeing && !far, moment))?;
+        let health = HealthRules {
+            check: self.health_check(id, sync, (rules.health, moment.now), &mut decisions),
+            ..rules.health
+        };
+        let (mut happenings, death) =
+            self.take_motion(id, sync, (seeing && !far, moment), health)?;
         if seeing {
             let reports = (sync, rules.entities);
             happenings.extend(self.take_reports(id, reports, moment, &mut decisions));
@@ -101,6 +109,27 @@ impl<L> World<L> {
         })
     }
 
+    /// The owner's rule of the health in `sync`, which is said in `decisions` when it is above
+    /// its limits.
+    fn health_check(
+        &mut self,
+        id: PlayerId,
+        sync: &Sync,
+        (rules, now): (HealthRules, Instant),
+        decisions: &mut Decisions,
+    ) -> Check {
+        let combat = sync
+            .sample
+            .and_then(|sample| sample.unpack().ok())
+            .filter(|pose| within_health(*pose, rules.most).is_some())
+            .and_then(|pose| pose.combat());
+        if let Some(combat) = combat {
+            let detail = || format!("health {} of {}", combat.health, combat.max_health);
+            self.found(decisions, id, (HEALTH_CHECK, rules.check), detail, now);
+        }
+        rules.check
+    }
+
     /// The player's motion from `sync`, kept when it is newer, `taken` (in the world and of the
     /// current one) and the checks accept it; the seat they left, and a death their game
     /// reported.
@@ -109,12 +138,17 @@ impl<L> World<L> {
         id: PlayerId,
         sync: &Sync,
         (taken, moment): (bool, Moment),
+        health: HealthRules,
     ) -> Result<(Vec<Happening>, Option<Death>), Error> {
         let transform = sync
             .sample
             .map(|sample| sample.unpack())
             .transpose()?
-            .map(motion::sanitize);
+            .map(motion::sanitize)
+            .map(|pose| match health.check {
+                Check::Refuse => within_health(pose, health.most).unwrap_or(pose),
+                Check::Off | Check::Log => pose,
+            });
         let motion = Motion {
             sequence: sync.sequence,
             transform,
@@ -137,7 +171,8 @@ impl<L> World<L> {
             seat.idle.update(transform, moment.now);
             if let Some(pose) = transform {
                 seat.model = pose.model();
-                death = seat.standing.observe(pose, moment.now, moment.clock);
+                let when = (moment.now, moment.clock);
+                death = seat.standing.observe_healing(pose, when, health.regen);
             }
             let in_vehicle = transform
                 .is_some_and(|pose| pose.ride().is_some() || pose.action().has(action::IN_VEHICLE));

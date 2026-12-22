@@ -6,12 +6,13 @@ use std::time::{Duration, Instant};
 
 use romevi_session::entity::{Body, EntityId, Kind, PackedBody, Report};
 use romevi_session::state::{Packed, Sync};
-use romevi_session::{Motion, Player, PlayerId, Transform};
+use romevi_session::{Combat, Motion, Player, PlayerId, Transform};
 
 use crate::world::checks::Check;
 use crate::world::entities::bounds::STRIKES;
 use crate::world::entities::lost::MAX_LOST_PER_MINUTE;
 use crate::world::entities::{Lifetimes, Origin, ReportRules};
+use crate::world::fights::HealthRules;
 use crate::world::roster::{Requester, Seat};
 use crate::world::sync::{SyncRules, Synced};
 use crate::world::views::Viewer;
@@ -25,6 +26,11 @@ const STRICT: SyncRules = SyncRules {
         repair: Check::Refuse,
     },
     silence: Check::Refuse,
+    health: HealthRules {
+        check: Check::Refuse,
+        most: 200,
+        regen: 5.0,
+    },
 };
 
 /// Player 1 at the origin and player 2 beside them, both in the world.
@@ -207,4 +213,30 @@ fn past_the_minute_s_number_a_lost_entity_stays_with_its_game_when_refused() {
     let logged = world.lost_entity(&member, car.get(), now, Check::Log);
     assert!(logged.is_ok());
     assert_eq!(world.entities.get(car).unwrap().simulator, None);
+}
+
+#[test]
+fn a_health_above_the_owner_s_limit_is_held_to_it_when_refused() {
+    let now = Instant::now();
+    let combat = |health, max_health| Combat {
+        weapon: 0,
+        health,
+        max_health,
+        aim: None,
+    };
+    let strong = at(0.0).with_combat(Some(combat(5000, 5000))).unwrap();
+    for (check, kept) in [
+        (Check::Off, (5000.0, 5000.0)),
+        (Check::Log, (5000.0, 5000.0)),
+        (Check::Refuse, (200.0, 200.0)),
+    ] {
+        let mut world = world(now);
+        let mut rules = STRICT;
+        rules.health.check = check;
+        let synced = take(&mut world, &sync(2, Some(strong), Vec::new()), now, rules);
+        let said = usize::from(check != Check::Off);
+        assert_eq!(synced.decisions.findings.len(), said);
+        let seat = &world.seats[&PlayerId::new(1)];
+        assert_eq!(seat.standing.health(), kept);
+    }
 }

@@ -14,7 +14,6 @@ use romevi_session::state::Sync;
 use romevi_session::{Error, Motion, Player, PlayerId, Transform};
 
 use crate::world::decisions::Decisions;
-use crate::world::entities::limits::Limits;
 use crate::world::entities::{Happening, Lifetimes, Origin, Refusal, Removal};
 use crate::world::roster::{GRACE, Requester, Seat};
 use crate::world::routing::Sky;
@@ -202,10 +201,12 @@ fn fights_a_shot_is_the_seat_holder_s_and_without_a_hit_decides_nothing() {
         connection: 7,
     };
     assert!(matches!(
-        world.shot(&stranger, claim(), moment(now), 200),
+        world.shot(&stranger, claim(), moment(now), (200, Default::default())),
         Err(Error::Key)
     ));
-    let decisions = world.shot(&member(1), claim(), moment(now), 200).unwrap();
+    let decisions = world
+        .shot(&member(1), claim(), moment(now), (200, Default::default()))
+        .unwrap();
     assert!(decisions.orders.is_empty() && decisions.resources.is_empty());
 }
 
@@ -247,7 +248,7 @@ fn vehicles_a_proposal_from_outside_the_world_is_refused_and_one_inside_brings_a
     assert_eq!(orders_to(&refused, 2), ["proposal"]);
     let (asked, decisions) = world.ask(propose(1), moment(now));
     assert!(decisions.orders.is_empty());
-    let decisions = world.settle(asked.unwrap(), false, moment(now));
+    let decisions = world.settle(asked.unwrap(), false, moment(now), Default::default());
     assert_eq!(orders_to(&decisions, 1), ["proposal"]);
     assert!(names(&decisions.resources).contains(&"romevi:entityCreated"));
     assert_eq!(world.entities_of(Kind::Vehicle).len(), 1);
@@ -491,7 +492,7 @@ fn streets_a_model_kept_out_is_refused_as_the_resources_refusal() {
         }],
     };
     assert!(world.street_events(&asked).is_empty());
-    let decisions = world.settle_street(asked, &BTreeSet::new(), Limits::default(), moment(now));
+    let decisions = world.settle_street(asked, &BTreeSet::new(), Default::default(), moment(now));
     assert_eq!(orders_to(&decisions, 1), ["streetAnswer"]);
     let romevi_session::Order::StreetAnswer(answer) = &decisions.orders[0].1 else {
         panic!("the streets' answer");

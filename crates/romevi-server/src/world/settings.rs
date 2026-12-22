@@ -19,11 +19,13 @@ const PARTS: &[&[Setting]] = &[
     super::buckets::SETTINGS,
     super::entities::LIMIT_SETTINGS,
     super::streets::SETTINGS,
+    super::entities::known_models::MODEL_SETTINGS,
     &super::features::SETTINGS,
     super::radio::SETTINGS,
     super::money::SETTINGS,
     super::gameui::SETTINGS,
     super::phone::SETTINGS,
+    super::budgets::SETTINGS,
 ];
 
 /// The world's settings.

@@ -80,6 +80,9 @@ yet.
 | Function | What it does |
 | --- | --- |
 | [`Fight.SetWeaponDamage(weapon, damage?)`](ref:function/Fight.SetWeaponDamage) | A weapon's damage per hit, 0 to 1000 points of a 100-point bar. nil goes back to the table above. |
+| [`Fight.SetWeaponAllowed(weapon, allowed)`](ref:function/Fight.SetWeaponAllowed) | Whether hits with a weapon count; `'all'` for every weapon (each one's own setting is forgotten). |
+| [`Fight.SetWeaponFireRate(weapon, perSecond?)`](ref:function/Fight.SetWeaponFireRate) | The most shots a second that count, up to 30, as an average over about two seconds. nil goes back to 30. |
+| [`Fight.SetWeaponRange(weapon, metres?)`](ref:function/Fight.SetWeaponRange) | How far hits count, up to 1500 m. nil goes back to that. |
 | [`Fight.SetFriendlyFire(enabled)`](ref:function/Fight.SetFriendlyFire) | Whether players of the same team hurt each other. On until a resource turns it off. |
 
 A player's team is set on the player: [`player:SetTeam(team)`](ref:method/Player:SetTeam), a name,

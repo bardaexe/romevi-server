@@ -412,7 +412,7 @@ Settings {
         ),
         (
             "money_from_game",
-            "on",
+            "log",
         ),
         (
             "resource_entity_limit",

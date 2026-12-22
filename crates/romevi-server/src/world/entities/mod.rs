@@ -96,6 +96,7 @@ pub(crate) mod bounds;
 pub(crate) mod cells;
 mod entity;
 mod grid;
+pub(crate) mod known_models;
 pub(crate) mod limits;
 pub(crate) mod lost;
 mod registry;

@@ -22,6 +22,7 @@ mod scheduler;
 pub mod surface;
 // The modules' paths from before they moved into `classes/` and `sandbox/`.
 pub use blasts::Blast;
+pub use classes::Said;
 use classes::command::{self as commands, spec};
 pub use classes::discord as presence;
 pub use classes::photo::Taken as Photo;

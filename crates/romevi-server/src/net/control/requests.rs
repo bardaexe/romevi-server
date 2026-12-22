@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The requests of a control stream whose seat it holds.
+use crate::world::budgets::for_resources;
 use crate::world::fights::Claim;
 use crate::world::vehicles::Pending;
 use crate::{
@@ -221,7 +222,12 @@ impl Hub {
         packet: &[u8],
     ) -> Option<Result<(), Error>> {
         use romevi_session::packet::ToServer;
-        Some(match ToServer::decode(packet).ok()? {
+        let packet = ToServer::decode(packet).ok()?;
+        // The resources' own are counted where they are taken.
+        if !for_resources(&packet) && !self.within_budget(member.id, &packet) {
+            return Some(Ok(()));
+        }
+        Some(match packet {
             claim @ (ToServer::Explosion(_)
             | ToServer::Projectile(_)
             | ToServer::Fire(_)
@@ -231,26 +237,7 @@ impl Hub {
                 let judged = self.world(|world| world.blast_claim(member, &claim, timing))?;
                 return Some(judged.map(|decisions| self.dispatch(decisions)));
             }
-            ToServer::Shot {
-                seen,
-                weapon,
-                origin,
-                direction,
-                hit,
-                shooter,
-            } => {
-                let claim = Claim {
-                    seen,
-                    weapon,
-                    origin,
-                    direction,
-                    hit,
-                    shooter,
-                };
-                let (moment, window) = (self.moment(), self.rewind_window());
-                self.world(|world| world.shot(member, claim, moment, window))
-                    .map(|decisions| self.dispatch(decisions))
-            }
+            packet @ ToServer::Shot { .. } => self.shot_packet(member, packet),
             packet @ (ToServer::Propose { .. } | ToServer::Seat { .. }) => {
                 self.vehicle_packet(member, packet)
             }
@@ -281,6 +268,35 @@ impl Hub {
             }
             _ => return None,
         })
+    }
+
+    /// A game's shot: judged, and what it did carried out.
+    fn shot_packet(
+        &self,
+        member: &Requester,
+        packet: romevi_session::packet::ToServer,
+    ) -> Result<(), Error> {
+        let romevi_session::packet::ToServer::Shot {
+            seen,
+            weapon,
+            origin,
+            direction,
+            hit,
+            shooter,
+        } = packet
+        else {
+            return Ok(());
+        };
+        let claim = Claim {
+            seen,
+            weapon,
+            origin,
+            direction,
+            hit,
+            shooter,
+        };
+        let (moment, rules) = (self.moment(), self.shot_rules());
+        self.decide(|world| world.shot(member, claim, moment, rules))
     }
 
     /// A game's vehicle proposal or seat request: put to the resources, then settled.

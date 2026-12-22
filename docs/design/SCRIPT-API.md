@@ -839,12 +839,8 @@ range. Taking more than there is gives `not-enough` and takes nothing. A deposit
 is one transaction; the limit counts on the receiving side. An account seen for the first time
 starts with the owner's `money_start_cash` and `money_start_bank`, once. The console's `money`
 (ACE `command.money`) shows and changes a connected player's balances, heard as cause
-`'console'`. `set money_from_game off` refuses the game's own gains before any handler is
-asked. Each game is told its player's balances (the order `money`) when its push stream opens and
-on every change, writes the cash into the game's wallet and sets the game's bank to the
-server's through the game's own transactions (a deposit, as far as its tiers have room, or a
-removal from its stacks, a few at a time), and reports its own changes (`money.moved`, read as transfer, gain or spend); a refused one is
-put back by telling the game the balances again.
+`'console'`. `money_from_game` says what the game's own gains need: `on` and `log` nothing, `spend` a handler
+that returns `true`, and `off` refuses them before any handler is asked.
 
 #### 3.1.3 Data
 
@@ -1181,6 +1177,9 @@ The rules of fights: the server decides what every hit does.
 | Function | Returns | Meaning |
 | --- | --- | --- |
 | `Fight.SetWeaponDamage(weapon, damage?)` | `boolean` | A weapon's damage per hit, 0 to 1000 points of a 100-point bar; nil goes back to the server's table. |
+| `Fight.SetWeaponAllowed(weapon, allowed)` | `boolean` | Whether hits with a weapon count; `'all'` for every weapon. **New.** |
+| `Fight.SetWeaponFireRate(weapon, perSecond?)` | `boolean` | The most shots a second that count, up to 30; nil goes back to that. **New.** |
+| `Fight.SetWeaponRange(weapon, metres?)` | `boolean` | How far hits count, up to 1500 m; nil goes back to that. **New.** |
 | `Fight.SetFriendlyFire(enabled)` | `boolean` | Whether players of the same team (`player:SetTeam`) can hurt each other. |
 
 ### 3.11 `World`
@@ -1461,7 +1460,8 @@ A resource's page in a player's game (`ui_page` in the manifest).
 
 `Nui.SetCallbackLimit(name, count?, milliseconds?)` limits each player's page to `count` calls of
 `name` in any `milliseconds` (1 to 10,000 in 1 to 3,600,000); a call past it gets status 429 before
-any handler hears it. No `count` lifts the limit. **New.**
+any handler hears it. No `count` lifts the limit. **New.** `Nui.SetCallbackSize(name, bytes?)` limits
+the data one call carries, as JSON; more gets status 413. **New.**
 
 In an in-game function the same group has no player argument: `Nui.Send(data)`,
 `Nui.SetFocus(focus, cursor?)`, and `Nui.OnCallback(name, fn)` with `fn(data)`, which takes the

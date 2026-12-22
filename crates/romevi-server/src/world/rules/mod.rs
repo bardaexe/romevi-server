@@ -12,9 +12,15 @@ mod findings;
 mod happenings;
 pub(crate) mod harm;
 mod lost;
+mod models;
+#[cfg(test)]
+mod models_tests;
 mod objects;
 pub(crate) mod peds;
 mod seats;
+mod shots;
+#[cfg(test)]
+mod shots_tests;
 mod sits;
 mod spectators;
 #[cfg(test)]

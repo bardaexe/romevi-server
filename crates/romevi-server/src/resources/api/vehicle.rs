@@ -250,5 +250,6 @@ fn look(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
     )
 }
 
+pub(in crate::resources) mod proposals;
 #[cfg(test)]
 mod tests;

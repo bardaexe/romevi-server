@@ -372,6 +372,70 @@ summary = "How far back a shot is judged against where its target was, in millis
 example = "200"
 
 [[setting]]
+name = "shot_check"
+summary = "What a hit gets that does not fit what the shooter's game shows of them: `off` (not checked), `log` (taken, and logged) or `refuse`."
+description = """
+A hit is with a weapon that was in the shooter's hand within the last second and a half, and its
+shot leaves near them: within 6 m of where they are or were within `hit_rewind_ms`, farther when
+they move fast. The first shots after a weapon is drawn never wait. Blows and shots from a
+vehicle are not checked. Whatever this is, a shot leaves within 10 m of a shooter on foot.
+"""
+example = "refuse"
+see = ["ref:setting/hit_rewind_ms", "ref:setting/weapons_from_game"]
+
+[[setting]]
+name = "weapons_from_game"
+summary = "Whether hits count with a weapon your resources did not give the player: `on`, `log` (they do, and are logged) or `off`."
+description = "`off` is for servers whose resources hand out every weapon with `player:GiveWeapon`: a hit with any other weapon hurts nobody. Weapons given with a native are not known to the server. Fists, and weapons fired from a vehicle, always count."
+example = "off"
+see = ["ref:method/Player:GiveWeapon", "ref:function/Fight.SetWeaponAllowed"]
+
+[[setting]]
+name = "player_health_check"
+summary = "What a player's health gets that is above its limits in what their game reports: `off` (not checked), `log` (taken, and logged) or `refuse` (held to them)."
+description = "The limits: a maximum of at most `player_max_health`, and a health of at most that maximum. The player's own game is not changed."
+example = "refuse"
+see = ["ref:setting/player_max_health", "ref:setting/health_regen_from_game"]
+
+[[setting]]
+name = "player_max_health"
+summary = "The most a player's maximum health may be, in the game's own units."
+description = "Raise it when your resources raise players' health above the game's own 200. `player_health_check` says what a game that reports more gets."
+example = "200"
+see = ["ref:setting/player_health_check"]
+
+[[setting]]
+name = "health_regen_from_game"
+summary = "How fast a player's health may come back by itself, in the game's units a second."
+description = "0: only your resources heal (`player.Health`, `player:Spawn`). A health that comes back faster in a player's game is taken up at this pace."
+example = "5"
+see = ["ref:setting/player_health_check"]
+
+[[setting]]
+name = "unknown_model_check"
+summary = "What a vehicle or a pedestrian of a model the server does not know gets when a game brings it into the shared world: `off` (not checked), `log` (taken, and logged) or `refuse`."
+description = """
+A model is known once the games of `known_model_players` portal accounts had it in their own
+streets, or a resource allowed it (`Vehicle.SetProposalAllowed`). The server remembers it across
+restarts. Until that many accounts have played, every model is known. Refused, the vehicle or
+pedestrian stays in the player's own game only. What your resources create is never checked.
+"""
+example = "refuse"
+see = ["ref:setting/known_model_players", "ref:function/Vehicle.SetProposalAllowed"]
+
+[[setting]]
+name = "known_model_players"
+summary = "How many portal accounts' games must have a model in their streets before the server knows it; 0: every model is known."
+example = "3"
+see = ["ref:setting/unknown_model_check"]
+
+[[setting]]
+name = "packet_budget_check"
+summary = "What a packet gets when a game sends far more of its kind than the game ever does: `off` (not counted), `log` (taken, and logged) or `refuse` (dropped)."
+description = "Each kind of packet has its own budget, about four times what a busy game sends, with room for what a bad connection delivers at once. A dropped packet never ends the connection. Shots, explosions, page calls and reports have limits of their own that this does not change."
+example = "refuse"
+
+[[setting]]
 name = "blast_claim_check"
 summary = "What an explosion or a fire a game reports gets when the server knows no cause of it: `off` (not checked), `log` (taken, and logged) or `refuse`."
 description = """
@@ -986,9 +1050,15 @@ see = ["ref:setting/money_start_cash", "ref:method/Player:GetBank"]
 
 [[setting]]
 name = "money_from_game"
-summary = "Whether money the game itself hands out (loot, a pawn shop's pay, a robbery) counts on your server."
-description = "Off: such money is refused and the player keeps the balance your server has. Money the game takes (a fee, a bet) and moves between cash and bank still counts. The player's game is given your server's balance back."
-example = "off"
+summary = "Whether money the game itself hands out (loot, a pawn shop's pay, a robbery) counts on your server: `on`, `log`, `spend` or `off`."
+description = """
+`on`: it counts unless a handler of `Player.OnMoneyChanging` refuses it. `log`: the same, and the
+log says when no handler agreed to it. `spend`: it counts only when a handler agrees, by
+returning `true`. `off`: it never does, and no handler is asked. Money the game takes (a fee, a
+bet) and moves between cash and bank counts in every case. Refused, the player keeps the balance
+your server has, and their game is given it back.
+"""
+example = "spend"
 see = ["ref:hook/Player.OnMoneyChanging"]
 
 [[setting]]

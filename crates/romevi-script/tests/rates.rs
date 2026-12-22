@@ -111,6 +111,31 @@ fn a_callback_past_its_limit_is_refused_before_any_handler() {
 }
 
 #[test]
+fn a_callback_that_carries_too_much_is_refused_before_any_handler() {
+    let mut runtime = started(&[(
+        "shop",
+        r#"
+        Nui.SetCallbackSize('buy', 10)
+        Nui.OnCallback('buy', function(player, data) print('bought') return true end)
+        Nui.OnCallback('look', function(player, data) return true end)
+        local ok, why = pcall(Nui.SetCallbackSize, 'buy', 0)
+        print(why)
+        "#,
+    )]);
+    assert!(printed(&mut runtime)[0].contains("argument 2 (bytes) must be 1 to 262144, not 0"));
+    runtime.set_players(&[at(3, None)]);
+    tick(&mut runtime, 0);
+    runtime.nui_callback("shop", "buy", (3, 1), &json!("12345678"));
+    runtime.nui_callback("shop", "buy", (3, 2), &json!("123456789"));
+    runtime.nui_callback("shop", "look", (3, 3), &json!("123456789"));
+    // One no resource registered reaches no script.
+    runtime.nui_callback("shop", "sell", (3, 4), &json!(null));
+    let answers = [(1, 200), (2, 413), (3, 200), (4, 404)];
+    assert_eq!(replies(&runtime.drain()), answers);
+    clean(&runtime);
+}
+
+#[test]
 fn reports_past_a_runs_limit_are_dropped() {
     let mut runtime = started(&[(
         "speed",

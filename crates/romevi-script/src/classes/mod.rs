@@ -30,6 +30,7 @@ pub(crate) mod world;
 // The API's Lua files (`API_FILES`), listed by `build.rs`.
 include!(concat!(env!("OUT_DIR"), "/api_files.rs"));
 
+pub use event::Said;
 pub(crate) use event::*;
 pub(crate) use ingamefunction::*;
 pub use install::*;

@@ -587,6 +587,19 @@ longer than a second (`silent_travel_check`). All three only log by default unti
 in the game. Nothing here sends a game a correction. A game that sends syncs without a pose is
 sent an empty view and is in nobody's, so it needs no rule of its own.
 
+**What a shot, a health, a model and a packet have to fit.** A hit of a player's own
+(`world/rules/shots.rs`) is with a weapon a pose showed in their hand within 1.5 s
+(`fights::Shown`; shots may be ahead of the pose by 0.5 s, so none waits) and leaves within 6 m of
+where they are or were within the rewind window, plus a quarter of a second of their speed
+(`shot_check`); a shooter who rides is held to 25 m only. `weapons_from_game` counts only what
+`player:GiveWeapon` gave. Resources limit a weapon with `Fight.SetWeaponAllowed`, `SetWeaponFireRate`
+and `SetWeaponRange` (`fights::limits`; the pellets of a shot share its `seen` and count once). A
+health is at most its maximum and that at most `player_max_health` (`player_health_check`). A model
+a game brings in is known from the street proposals of `known_model_players` accounts
+(`entities::known_models`, kept in the world file) or a resource's word. Each kind of packet has a
+budget (`world/budgets.rs`): an average and a burst, about four times the most a game sends, which
+`packet_budget_check` holds. All of them log by default.
+
 **The world's lock, measured and shortened.** Timing the steps of a sync at 128 players showed
 the view (choosing what it carries and encoding it) took most of the time under the lock, and
 waiting for the lock most of the rest; the simulator rule's search of players near each entity

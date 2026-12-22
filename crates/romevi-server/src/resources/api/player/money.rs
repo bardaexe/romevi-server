@@ -154,24 +154,26 @@ pub(in crate::resources) fn money_changed(
     );
 }
 
-/// `Player.OnMoneyChanging`, once for each balance that goes from `old` to `new`: whether every
-/// handler allowed it. Every handler runs, also after one refused.
+/// `Player.OnMoneyChanging`, once for each balance that goes from `old` to `new`: whether a
+/// handler refused, and whether one agreed. Every handler runs, also after one refused.
 pub(in crate::resources) fn money_asked(
     runtime: &mut Runtime,
     player: u64,
     old: crate::world::money::Balances,
     new: crate::world::money::Balances,
     cause: crate::world::money::Cause,
-) -> bool {
-    let mut allowed = true;
+) -> Answer {
+    let mut answer = Answer::SILENT;
     for purse in [
         crate::world::money::Purse::Cash,
         crate::world::money::Purse::Bank,
     ] {
         if old.of(purse) != new.of(purse) {
             let change = money_change(purse, old.of(purse), new.of(purse), cause);
-            allowed &= hook(runtime, "Player.OnMoneyChanging", &[json!(player), change]);
+            let said = runtime.ask("Player.OnMoneyChanging", &[json!(player), change]);
+            answer.refused |= said.refused;
+            answer.agreed |= said.agreed;
         }
     }
-    allowed
+    answer
 }

@@ -114,6 +114,7 @@ impl Server {
             money: Default::default(),
             player_data: Default::default(),
             attribute_ranks: Default::default(),
+            known_models: Default::default(),
             looks: Default::default(),
             // Account servers want the launcher from the start.
             require_launcher: AtomicBool::new(account_only),
@@ -206,6 +207,11 @@ impl Server {
         let ranks = crate::store::attribute_ranks::Store::open(path)?;
         if self.shared.attribute_ranks.set(ranks).is_err() {
             anyhow::bail!("the attribute ranks store is already configured");
+        }
+        let models = crate::store::known_models::Store::open(path)?;
+        self.shared.know_models(&models.load()?);
+        if self.shared.known_models.set(models).is_err() {
+            anyhow::bail!("the known models store is already configured");
         }
         Ok(())
     }

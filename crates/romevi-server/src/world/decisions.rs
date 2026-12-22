@@ -25,6 +25,8 @@ pub(crate) struct Decisions {
     pub(crate) harms: Vec<Harm>,
     /// Reports of games a rule found outside its bounds, for the log.
     pub(crate) findings: Vec<Finding>,
+    /// Models the server now knows an account's game has, for the world's database.
+    pub(crate) models: Vec<(u64, String)>,
 }
 
 /// Damage to a player the referee took: a hit, an explosion or a fire, before it is dealt.
@@ -57,6 +59,7 @@ impl Decisions {
             worlds,
             harms,
             findings,
+            models,
         } = other;
         self.orders.extend(orders);
         self.everyone.extend(everyone);
@@ -64,6 +67,7 @@ impl Decisions {
         self.worlds.extend(worlds);
         self.harms.extend(harms);
         self.findings.extend(findings);
+        self.models.extend(models);
     }
 
     /// `order` to the games of `to`, once each.

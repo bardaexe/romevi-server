@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! What the world's rules are given of the owner's settings (the convars), read for each call.
+use std::collections::BTreeMap;
 use std::time::Duration;
 
 use crate::app::Hub;
@@ -10,8 +11,12 @@ use crate::world::buckets::{
     DEFAULT_IDLE, MAX_WEATHER_CHANGE_SECONDS, MainSky, RESOURCES_SET_WEATHER_TIME,
 };
 use crate::world::checks::Check;
+use crate::world::entities::known_models::{self, ModelRules};
 use crate::world::entities::{self, ReportRules, bounds, limits::Limits};
-use crate::world::fights;
+use crate::world::fights::bounds::{
+    FROM_GAME, HEALTH_CHECK, MAX_HEALTH, REGEN, SHOT_CHECK, from_game_check,
+};
+use crate::world::fights::{self, HealthRules, ShotRules};
 use crate::world::motion::SILENT_TRAVEL;
 use crate::world::rules::blasts::Timing;
 use crate::world::rules::peds::ResourceLimits;
@@ -20,6 +25,25 @@ use crate::world::streets::{
     DEFAULT_PLAYER_PEDS, DEFAULT_PLAYER_VEHICLES,
 };
 use crate::world::sync::SyncRules;
+
+/// The owner's rules of the health games report: `player_health_check`, `player_max_health` and
+/// `health_regen_from_game`.
+fn health_rules(convars: &BTreeMap<String, String>) -> HealthRules {
+    let default = HealthRules::default();
+    let word = |name: &str| convars.get(name).map(|value| value.trim());
+    HealthRules {
+        check: word(HEALTH_CHECK)
+            .and_then(Check::parse)
+            .unwrap_or(default.check),
+        most: word(MAX_HEALTH)
+            .and_then(|value| value.parse().ok())
+            .unwrap_or(default.most),
+        regen: word(REGEN)
+            .and_then(|value| value.parse().ok())
+            .filter(|regen: &f32| regen.is_finite() && *regen >= 0.0)
+            .unwrap_or(default.regen),
+    }
+}
 
 impl Hub {
     /// The hit-rewind window: `hit_rewind_ms` (0 to 1000), 200 when not set.
@@ -31,6 +55,23 @@ impl Hub {
             .map_or(fights::DEFAULT_REWIND_MS, |ms| {
                 ms.min(fights::MAX_REWIND_MS)
             })
+    }
+
+    /// How a shot is judged: the hit-rewind window, and the owner's rules `shot_check` and
+    /// `weapons_from_game`.
+    pub(crate) fn shot_rules(&self) -> (u32, ShotRules) {
+        let window = self.rewind_window();
+        let mut rules = ShotRules::default();
+        if let Ok(convars) = self.convars.read() {
+            let word = |name: &str| convars.get(name).map(String::as_str);
+            if let Some(check) = word(SHOT_CHECK).and_then(Check::parse) {
+                rules.check = check;
+            }
+            if let Some(check) = word(FROM_GAME).and_then(from_game_check) {
+                rules.from_game = check;
+            }
+        }
+        (window, rules)
     }
 
     /// When a blast is judged: now, and the hit-rewind window a burn's history is read with.
@@ -96,7 +137,24 @@ impl Hub {
                     .unwrap_or_default(),
             },
             silence: check(SILENT_TRAVEL),
+            health: health_rules(&convars),
         }
+    }
+
+    /// The owner's rules of the models games bring in: `unknown_model_check` and
+    /// `known_model_players`.
+    pub(crate) fn model_rules(&self) -> ModelRules {
+        let mut rules = ModelRules::default();
+        if let Ok(convars) = self.convars.read() {
+            let word = |name: &str| convars.get(name).map(|value| value.trim());
+            if let Some(check) = word(known_models::MODEL_CHECK).and_then(Check::parse) {
+                rules.check = check;
+            }
+            if let Some(players) = word(known_models::PLAYERS).and_then(|n| n.parse().ok()) {
+                rules.players = players;
+            }
+        }
+        rules
     }
 
     /// How long an abandoned vehicle stays (`vehicle_abandon_seconds`, 600 when not set) and a

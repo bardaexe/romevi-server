@@ -201,7 +201,9 @@ fn a_blast_where_a_shot_of_theirs_went_is_taken() {
             shooter: None,
         };
         let strict = timing(now, Check::Refuse);
-        world.shot(&member(1), shot, strict.moment, 200).unwrap();
+        world
+            .shot(&member(1), shot, strict.moment, (200, Default::default()))
+            .unwrap();
     };
     let strict = timing(now, Check::Refuse);
     // A shot that did not leave near them is nobody's cause.

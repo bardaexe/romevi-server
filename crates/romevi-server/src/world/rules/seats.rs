@@ -92,6 +92,8 @@ impl<L> World<L> {
         self.seats.remove(&id);
         self.spectators.forget(id);
         self.findings.forget(id);
+        self.budgets.forget(id);
+        self.fight_rules.forget(id);
         self.entities.routing.forget(id);
         self.system_rules
             .forget(crate::world::features::rules::Scope::Player(id));

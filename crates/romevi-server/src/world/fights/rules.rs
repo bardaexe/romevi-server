@@ -2,12 +2,15 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! What resources set for fights: weapon damage, teams and friendly fire, defined weapons.
+use super::limits::{self, WeaponLimits};
 use super::weapons;
 use romevi_session::PlayerId;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// The most damage a resource may give a weapon.
 const MAX_WEAPON_DAMAGE: f32 = 1000.0;
+/// The most weapons kept as given to one player: more than a character carries.
+const MAX_GIVEN: usize = 64;
 
 /// Who set each of a set of rules (by `K`, what the rule is about): a resource's rules go when
 /// it stops. A rule set back to the default has no owner; a rule another resource changes is
@@ -58,6 +61,10 @@ pub(crate) enum Owned {
     FriendlyFire,
     Team(PlayerId),
     Variant(PlayerId),
+    /// Whether a weapon (none: every weapon) may hurt.
+    Allowed(Option<u32>),
+    FireRate(u32),
+    Range(u32),
 }
 
 /// What resources set for fights.
@@ -70,6 +77,11 @@ pub(crate) struct Rules {
     pub teams: BTreeMap<PlayerId, String>,
     /// The weapon each player holds as one a resource defined (`Weapon.Define`), and its values.
     pub variants: BTreeMap<PlayerId, (u32, romevi_script::WeaponVariant)>,
+    /// What each weapon may do.
+    pub limits: WeaponLimits,
+    /// The weapons the server gave each player (`player:GiveWeapon`): not a resource's rule, so
+    /// they stay when it stops.
+    given: BTreeMap<PlayerId, BTreeSet<u32>>,
     /// The resource that set each.
     owners: Owners<Owned>,
 }
@@ -81,7 +93,21 @@ impl Default for Rules {
             friendly_fire: true,
             teams: BTreeMap::new(),
             variants: BTreeMap::new(),
+            limits: WeaponLimits::default(),
+            given: BTreeMap::new(),
             owners: Owners::default(),
+        }
+    }
+}
+
+/// `map`'s `weapon` is `value`, or has none.
+fn set(map: &mut BTreeMap<u32, f32>, weapon: u32, value: Option<f32>) {
+    match value {
+        Some(value) => {
+            map.insert(weapon, value);
+        }
+        None => {
+            map.remove(&weapon);
         }
     }
 }
@@ -124,7 +150,55 @@ impl Rules {
                 weapon,
                 variant,
             } => self.hold(owner, PlayerId::new(player), weapon, variant),
+            FightRule::WeaponAllowed { weapon, allowed } => self.allow(owner, weapon, allowed),
+            FightRule::WeaponFireRate { weapon, per_second } => {
+                let rate = per_second.filter(|rate| limits::valid_rate(*rate));
+                self.owners
+                    .mark(Owned::FireRate(weapon), owner, rate.is_some());
+                set(&mut self.limits.rates, weapon, rate);
+            }
+            FightRule::WeaponRange { weapon, metres } => {
+                let range = metres.filter(|metres| limits::valid_range(*metres));
+                self.owners
+                    .mark(Owned::Range(weapon), owner, range.is_some());
+                set(&mut self.limits.ranges, weapon, range);
+            }
+            FightRule::Given { player, weapon, on } => {
+                self.give(PlayerId::new(player), weapon, on);
+            }
         }
+    }
+
+    /// `owner` allows `weapon` (none: every weapon, each one's own word forgotten) or not.
+    fn allow(&mut self, owner: &str, weapon: Option<u32>, allowed: bool) {
+        if weapon.is_none() {
+            self.owners.retain(|key| !matches!(key, Owned::Allowed(_)));
+        }
+        self.owners
+            .mark(Owned::Allowed(weapon), owner, weapon.is_some() || !allowed);
+        self.limits.allow(weapon, allowed);
+    }
+
+    /// The server gave `player` `weapon` (`on`), or gives it no longer.
+    fn give(&mut self, player: PlayerId, weapon: u32, on: bool) {
+        let given = self.given.entry(player).or_default();
+        if !on {
+            given.remove(&weapon);
+        } else if given.len() < MAX_GIVEN {
+            given.insert(weapon);
+        }
+    }
+
+    /// Whether the server gave `player` `weapon`.
+    pub(crate) fn gave(&self, player: PlayerId, weapon: u32) -> bool {
+        self.given
+            .get(&player)
+            .is_some_and(|given| given.contains(&weapon))
+    }
+
+    /// `player` left: what the server gave them goes.
+    pub(crate) fn forget(&mut self, player: PlayerId) {
+        self.given.remove(&player);
     }
 
     /// Player `player` holds `weapon` as `variant` (none: the game's own weapon).
@@ -179,6 +253,13 @@ impl Rules {
                 }
                 Owned::Variant(player) => {
                     self.variants.remove(&player);
+                }
+                Owned::Allowed(weapon) => self.limits.forget_allowed(weapon),
+                Owned::FireRate(weapon) => {
+                    self.limits.rates.remove(&weapon);
+                }
+                Owned::Range(weapon) => {
+                    self.limits.ranges.remove(&weapon);
                 }
             }
         }

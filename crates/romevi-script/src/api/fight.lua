@@ -44,6 +44,40 @@ Fight:Function('SetWeaponDamage', function(weapon, damage)
     return send('Fight.SetWeaponDamage', { rule = 'weapon_damage', weapon = weapon, damage = damage })
 end)
 
+Fight:Function('SetWeaponAllowed', function(weapon, allowed)
+    local where = 'Fight.SetWeaponAllowed'
+    if weapon == 'all' then weapon = nil else weapon = api.WeaponHash(where, 1, weapon) end
+    api.Arg(where, 2, allowed, 'boolean', 'allowed')
+    return send(where, { rule = 'weapon_allowed', weapon = weapon, allowed = allowed })
+end)
+
+-- A limit of a weapon: a number above 0 and at most `most`, or nil for the server's own.
+local function limit(where, value, most, name)
+    if value == nil then return nil end
+    api.Arg(where, 2, value, 'number', name)
+    if value ~= value or value <= 0 or value > most then
+        api.Fail('%s: argument 2 (%s) must be more than 0 and at most %d, or nil', where, name, most)
+    end
+    return value + 0.0
+end
+
+-- The most shots a second any weapon has, and the farthest any reaches (the referee's limits).
+local MAX_RATE, MAX_RANGE = 30, 1500
+
+Fight:Function('SetWeaponFireRate', function(weapon, perSecond)
+    local where = 'Fight.SetWeaponFireRate'
+    weapon = api.WeaponHash(where, 1, weapon)
+    perSecond = limit(where, perSecond, MAX_RATE, 'perSecond')
+    return send(where, { rule = 'weapon_fire_rate', weapon = weapon, per_second = perSecond })
+end)
+
+Fight:Function('SetWeaponRange', function(weapon, metres)
+    local where = 'Fight.SetWeaponRange'
+    weapon = api.WeaponHash(where, 1, weapon)
+    metres = limit(where, metres, MAX_RANGE, 'metres')
+    return send(where, { rule = 'weapon_range', weapon = weapon, metres = metres })
+end)
+
 Fight:Function('SetFriendlyFire', function(enabled)
     api.Arg('Fight.SetFriendlyFire', 1, enabled, 'boolean', 'enabled')
     return send('Fight.SetFriendlyFire', { rule = 'friendly_fire', enabled = enabled })

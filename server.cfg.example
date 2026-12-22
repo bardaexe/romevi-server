@@ -202,8 +202,9 @@ set phone_app_settings on
 set money_start_cash 0
 set money_start_bank 0
 
-# Whether money the game itself hands out (loot, a pawn shop's pay, a robbery) counts.
-set money_from_game on
+# Whether money the game itself hands out (loot, a pawn shop's pay, a robbery) counts: on, log
+# (it does, and the log says when no resource agreed to it), spend (only when one agrees) or off.
+set money_from_game log
 
 # --- Resources --------------------------------------------------------------------------
 

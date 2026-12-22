@@ -506,6 +506,11 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
         ("population_traffic", "1.5"),
         ("telemetry", "off"),
         ("hit_rewind_ms", "250"),
+        ("shot_check", "refuse"),
+        ("weapons_from_game", "off"),
+        ("player_health_check", "refuse"),
+        ("player_max_health", "250"),
+        ("health_regen_from_game", "2.5"),
         ("blast_claim_check", "refuse"),
         ("blast_claim_reach", "300"),
         ("blast_claims_per_minute", "0"),
@@ -525,6 +530,8 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
         ("street_player_peds", "40"),
         ("street_player_vehicles", "24"),
         ("street_player_parked", "48"),
+        ("unknown_model_check", "refuse"),
+        ("known_model_players", "5"),
         ("map_revealed", "off"),
         ("map_idle_entry", "on"),
         ("gun_shops", "off"),
@@ -611,6 +618,7 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
         ("phone_app_realestate", "off"),
         ("phone_app_video", "on"),
         ("phone_app_settings", "off"),
+        ("packet_budget_check", "refuse"),
     ];
     assert_eq!(
         good.iter().map(|(k, _)| *k).collect::<Vec<_>>(),
@@ -639,6 +647,11 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
         ("population_traffic", "lots"),
         ("telemetry", "maybe"),
         ("hit_rewind_ms", "1001"),
+        ("shot_check", "on"),
+        ("weapons_from_game", "refuse"),
+        ("player_health_check", ""),
+        ("player_max_health", "0"),
+        ("health_regen_from_game", "101"),
         ("blast_claim_check", "on"),
         ("blast_claim_reach", "1501"),
         ("blast_claims_per_minute", "1201"),
@@ -657,6 +670,8 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
         ("street_player_peds", "257"),
         ("street_player_vehicles", ""),
         ("street_player_parked", "-1"),
+        ("unknown_model_check", "maybe"),
+        ("known_model_players", "17"),
         ("map_revealed", "sometimes"),
         ("atms", ""),
         ("money_start_cash", "2147483648"),
@@ -664,6 +679,7 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
         ("money_from_game", "sometimes"),
         ("interaction_limit", "65537"),
         ("interaction_resource_limit", "-1"),
+        ("packet_budget_check", "on"),
     ] {
         std::fs::write(root.join("server.cfg"), format!("set {key} \"{value}\"\n")).unwrap();
         let error = format!(
