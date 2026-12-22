@@ -148,6 +148,9 @@ pub enum Takes {
     Whole(u64, u64, &'static str),
     /// `on` or `off` (also `1`/`0`, `true`/`false`, `yes`/`no`).
     Switch,
+    /// One of these words, in any case (where `on` or `off` is one of them, also its other
+    /// spellings: `1`/`0`, `true`/`false`, `yes`/`no`).
+    Choice(&'static [&'static str]),
     /// Text the owning module checks itself.
     Text,
 }
@@ -158,6 +161,8 @@ pub enum Value {
     Number(f64),
     Whole(u64),
     Switch(bool),
+    /// One of the words of a [`Takes::Choice`].
+    Word(&'static str),
     /// Nothing: the setting is off, or the server has no default for it.
     Unset,
 }
@@ -169,6 +174,7 @@ impl Value {
             Value::Number(number) => Some(number.to_string()),
             Value::Whole(number) => Some(number.to_string()),
             Value::Switch(on) => Some(if on { "on" } else { "off" }.to_owned()),
+            Value::Word(word) => Some(word.to_owned()),
             Value::Unset => None,
         }
     }
@@ -221,8 +227,29 @@ impl Setting {
             },
             Takes::Switch if super::switch(value).is_some() => Ok(()),
             Takes::Switch => bail!("{name} must be on or off"),
+            Takes::Choice(words) if choice(words, value).is_some() => Ok(()),
+            Takes::Choice(words) => bail!("{name} must be {}", listed(words)),
             Takes::Text => Ok(()),
         }
+    }
+}
+
+/// Which of `words` a setting's `value` is ([`Takes::Choice`]).
+pub(crate) fn choice(words: &[&'static str], value: &str) -> Option<&'static str> {
+    let value = value.trim();
+    let switched = super::switch(value).map(|on| if on { "on" } else { "off" });
+    words
+        .iter()
+        .copied()
+        .find(|word| word.eq_ignore_ascii_case(value) || switched == Some(*word))
+}
+
+/// `words` as a message lists them: `off, log or refuse`.
+fn listed(words: &[&str]) -> String {
+    match words {
+        [] => String::new(),
+        [only] => (*only).to_owned(),
+        [rest @ .., last] => format!("{} or {last}", rest.join(", ")),
     }
 }
 

@@ -213,6 +213,8 @@ pub enum Takes {
     Whole(u64, u64, &'static str),
     /// `on` or `off` (also `1`/`0`, `true`/`false`, `yes`/`no`).
     Switch,
+    /// One of these words.
+    Choice(&'static [&'static str]),
     /// Text.
     Text,
 }
@@ -231,6 +233,7 @@ pub fn world_settings() -> Vec<(&'static str, Takes)> {
                     T::Number(low, high, unit) => Takes::Number(low, high, unit),
                     T::Whole(low, high, unit) => Takes::Whole(low, high, unit),
                     T::Switch => Takes::Switch,
+                    T::Choice(words) => Takes::Choice(words),
                     T::Text => Takes::Text,
                 },
             )

@@ -15,7 +15,9 @@ store = ["log", "config"]
 # The world's rules. Inside it: the base parts use no other part; features use the base parts and
 # never each other; `world` itself (mod.rs) and `world/sync` use everything in it.
 world = ["log", "config", "world"]
-"world/decisions" = ["log", "config"]
+# What a rule does with a report outside its bounds, and what it found.
+"world/checks" = ["log", "config"]
+"world/decisions" = ["log", "config", "world/checks"]
 "world/routing" = ["log", "config"]
 "world/motion" = ["log", "config"]
 "world/fights" = ["log", "config", "world/decisions"]

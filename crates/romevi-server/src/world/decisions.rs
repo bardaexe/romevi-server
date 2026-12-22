@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! What the rules decide, for the server to carry out.
+use crate::world::checks::Finding;
 use romevi_session::order::Cause;
 use romevi_session::{Order, PlayerId, resource::Event};
 
@@ -22,6 +23,8 @@ pub(crate) struct Decisions {
     /// Damage to players the referee took, not yet dealt: the resources may refuse each
     /// (`Player.OnDamaged`), then the world deals it (`World::harm`).
     pub(crate) harms: Vec<Harm>,
+    /// Reports of games a rule found outside its bounds, for the log.
+    pub(crate) findings: Vec<Finding>,
 }
 
 /// Damage to a player the referee took: a hit, an explosion or a fire, before it is dealt.
@@ -53,12 +56,14 @@ impl Decisions {
             resources,
             worlds,
             harms,
+            findings,
         } = other;
         self.orders.extend(orders);
         self.everyone.extend(everyone);
         self.resources.extend(resources);
         self.worlds.extend(worlds);
         self.harms.extend(harms);
+        self.findings.extend(findings);
     }
 
     /// `order` to the games of `to`, once each.
