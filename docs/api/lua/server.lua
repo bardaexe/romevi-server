@@ -10135,7 +10135,7 @@ function Vehicle_methods:IsLocked() end
 
 ---Locks or unlocks it.
 ---
----A locked vehicle's seats are refused to anyone outside it.
+---A locked vehicle's seats are refused to anyone outside it, and its wheel to anyone but whoever was at it before the lock: a passenger cannot move over to it.
 ---
 ---**Create a locked vehicle**
 ---```lua
