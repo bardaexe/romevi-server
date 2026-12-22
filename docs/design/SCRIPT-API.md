@@ -621,6 +621,7 @@ is an argument, or a field (`reporter`) where there may be none.
 | `romevi:streetEntity` | resources | `Streets.OnProposed(fn(player, proposal))` | Asks. `proposal = { model, kind, position }`. |
 | `romevi:vehicleDestroyed` | resources | `Vehicle.OnDestroyed(fn(vehicle))` |  |
 | `romevi:vehiclePlateChanged` | resources | `Vehicle.OnPlateChanged(fn(vehicle, plate, previous))` |  |
+| `romevi:vehicleFilledUp` | resources | `Vehicle.OnFilledUp(fn(vehicle, player, fillUp))` | Protocol 39 |
 | `romevi:vehicleConditionChanged` | resources | `Vehicle.OnConditionChanged(fn(vehicle, condition, previous))` |  |
 | `romevi:vehicleProposed` | resources | `Vehicle.OnProposed(fn(player, proposal))` | Asks. `proposal = { model, position, heading }`. |
 | `routingBucketClosed` | resources | `Bucket.OnClosed(fn(bucket))` |  |
@@ -1035,6 +1036,7 @@ it.
 | `Vehicle.OnLeft(fn)` | `fn(vehicle, player, seat)` | A player left a seat. |
 | `Vehicle.OnPedLeft(fn)` | `fn(vehicle, ped, seat)` | A ped left a seat. |
 | `Vehicle.OnDestroyed(fn)` | `fn(vehicle)` | It was wrecked. |
+| `Vehicle.OnFilledUp(fn)` | `fn(vehicle, player, fillUp)` | A fill-up at a gas station that was paid (`from`, `to`, `cost`); the payment is asked with `Player.OnMoneyChanging`, cause `'purchase'`. **New (protocol 39).** |
 | `Vehicle.OnConditionChanged(fn)` | `fn(vehicle, condition, previous)` | A part broke in the simulating game, or a resource changed them. **New.** |
 | `Vehicle.OnPlateChanged(fn)` | `fn(vehicle, plate, previous)` | Its plate became known or changed; `previous` is nil the first time. Not for a car of the streets, which arrives with its plate. **New.** |
 

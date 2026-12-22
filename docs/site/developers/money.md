@@ -212,7 +212,7 @@ end)
 | --- | --- |
 | `account` | `'cash'` or `'bank'`. |
 | `old`, `new` | The balance before and after. |
-| `cause` | Why: `'script'` (a resource), `'console'` (the console's `money`), and from the player's game `'transfer'` (an ATM or the bank app), `'gain'` (money the game handed out: loot, a sale) or `'spend'` (money the game took: a fee, a bet, a purchase). `'purchase'` is kept for a later update that tells a purchase apart from other spends; the game does not report it yet. |
+| `cause` | Why: `'script'` (a resource), `'console'` (the console's `money`), and from the player's game `'transfer'` (an ATM or the bank app), `'gain'` (money the game handed out: loot, a sale) or `'spend'` (money the game took: a fee, a bet, a purchase in a shop) or `'purchase'` (a fill-up at a gas station: refused, the tank is not filled either) |
 
 The hook runs shortly after the change, never in the middle of the call that made it: a
 handler that changes money again does not run inside your own `AddCash`.

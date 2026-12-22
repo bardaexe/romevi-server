@@ -114,7 +114,7 @@ set population_crowd 1
 set population_traffic 1
 
 # How much fuel vehicles use: 1 is the game's own amount, 0 none (tanks stay full), up to 10.
-# The game's gas stations do not fill a tank on a server yet: 0, or a resource that refuels.
+# Players fill up at the game's gas stations while gas_stations is on.
 set vehicle_fuel_use 1
 
 # Shared streets: what a 128 m cell holds (scaled by the population settings above), and the

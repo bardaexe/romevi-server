@@ -357,9 +357,8 @@ set atms off
 A change on the console reaches every game within a few seconds.
 
 **Gas stations.** With `gas_stations off` there is no refuelling, no prompt and no payment at the
-game's gas stations; the pumps stay where they are, as props. Until this kind of place opens on
-servers, that is so with the switch on too: nothing at a pump fills a tank yet. See
-[Fuel](#fuel) for what that means for your players' cars.
+game's gas stations; the pumps stay where they are, as props. On, players fill up there as in the
+game and pay the game's price with the money your server keeps ([Fuel](#fuel)).
 
 **The map works today.** With `map_revealed on` each game uncovers the whole map once the player
 is in the world: it walks the map in the first seconds and lifts the fog wherever it is still
@@ -638,7 +637,7 @@ set weapon_drops off
 **Always off on a server.** Some parts of the game never run on a ROME VI server and have no
 switch: the story's missions and what starts them, the tutorials, random encounters written as
 missions, and saving the story's progress. The shops' counters, the robberies, the activities,
-buying property and refuelling are programs of the game's own that a server does not run yet;
+and buying property are programs of the game's own that a server does not run yet;
 their switches are ready for when they can.
 
 ## Fights
@@ -764,9 +763,11 @@ tank. `vehicle_fuel_use` says how fast, for every vehicle on your server: `1` is
 amount, `0.5` half of it, `2` twice, up to `10`. At `0` a tank never drops: engines use nothing,
 and a tank that was shot does not run empty either (it still drips, and can still burn).
 
-The game's gas stations do not fill a tank on a server yet, whatever `gas_stations` says. So
-either let a resource refuel cars (the developer guide shows how, in
-[Vehicles](../developers/vehicles.md#fuel)), or set the use to `0`:
+Players fill up at the game's gas stations, unless you turn `gas_stations` off. The game's price is
+taken from the money your server keeps; whoever has too little gets no fuel. With `money_enabled
+off`, and for a player without a portal account, it costs nothing. A resource can refuse a payment,
+hear each fill-up, or fill a tank itself ([Vehicles](../developers/vehicles.md#fuel)). For cars
+that never run dry, set the use to `0`:
 
 ```cfg
 # Nobody runs dry.

@@ -460,7 +460,7 @@ example = "0.5"
 [[setting]]
 name = "vehicle_fuel_use"
 summary = "How much fuel vehicles use: 1 is the game's own amount, 0.5 half of it, 2 twice, 0 none. At 0 a tank never drops, and a shot tank does not run empty either."
-description = "For every vehicle, electric ones too, whichever game simulates it; it replaces nothing the player can set. Nothing at the game's gas stations fills a tank on a server yet, so with fuel in use a resource has to. A change reaches every game within a few seconds. Not checked in the game yet."
+description = "For every vehicle, electric ones too, whichever game simulates it; it replaces nothing the player can set. Players fill up at the game's gas stations while `gas_stations` is on. A change reaches every game within a few seconds. Not checked in the game yet."
 example = "0"
 see = ["ref:setting/gas_stations"]
 
@@ -811,7 +811,7 @@ example = "off"
 
 [[setting]]
 name = "gas_stations"
-summary = "Gas stations in every player's game: off, no blip, no refuelling, no prompt and no payment there; the pumps stay as props. Not yet active: nothing fills a tank at a gas station on a server either way, until this kind of place opens in a later update."
+summary = "Gas stations in every player's game: off, no blip, no refuelling, no prompt and no payment there; the pumps stay as props. On, players fill up there at the game's own price, paid with the money the server keeps."
 example = "off"
 see = ["ref:setting/vehicle_fuel_use"]
 
