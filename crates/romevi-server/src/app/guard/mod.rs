@@ -115,6 +115,7 @@ impl Hub {
                 self.observe_seat(id, Stage::Spawned);
             }
         }
+        self.observe_held();
         let holds = self.guard.holds().everything();
         self.observe_all(holds);
     }
@@ -139,6 +140,7 @@ impl Hub {
     pub(crate) fn guard_upkeep(&self, known: &mut BTreeSet<u64>, now: Instant) {
         let ended = self.guard.holds().expire(now);
         self.observe_all(ended);
+        self.observe_held();
         let here: BTreeSet<u64> =
             self.world(|world| world.seats.keys().map(|id| id.get()).collect());
         for gone in known.difference(&here) {

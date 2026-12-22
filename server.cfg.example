@@ -80,14 +80,14 @@ set hit_rewind_ms 200
 # record: only keep what the anti-cheat and your resources say; live: raise flags. The same for
 # one category while the mode is live. See https://docs.romevi.net/owners/anti-cheat
 # set anticheat_mode record
-# set anticheat_movement live
-# set anticheat_combat live
-# set anticheat_entity live
-# set anticheat_economy live
-# set anticheat_protocol live
-# set anticheat_integrity live
-# set anticheat_environment live
-# set anticheat_resource live
+# set anticheat_category_movement live
+# set anticheat_category_combat live
+# set anticheat_category_entity live
+# set anticheat_category_economy live
+# set anticheat_category_protocol live
+# set anticheat_category_integrity live
+# set anticheat_category_environment live
+# set anticheat_category_resource live
 # What happens at a suspect flag (none or kick) and at a confirmed one (ban, kick or none), and
 # how many days that ban lasts (0: for ever).
 # set anticheat_on_suspect none

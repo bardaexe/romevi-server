@@ -8,6 +8,7 @@ mod condition;
 #[cfg(test)]
 mod condition_tests;
 mod emergency;
+pub(crate) mod held;
 mod proposals;
 mod radio;
 mod resources;

@@ -88,6 +88,8 @@ pub(crate) enum Key {
     Spectating,
     Carried,
     Attached,
+    /// What resources made of the vehicles they ride in or simulate.
+    Vehicle,
     /// A run of an in-game function, by its number.
     Run(u64),
     /// An exemption, by its number.
@@ -106,6 +108,7 @@ impl Key {
             Self::Run(task) => (5, task),
             Self::Stated(id) => (6, id),
             Self::Attached => (7, 0),
+            Self::Vehicle => (8, 0),
         };
         (kind << KIND) | (number & ((1 << KIND) - 1))
     }
@@ -163,16 +166,21 @@ impl Holds {
 
     /// The players moved by another now, as `by` says it, are `moved` and no others.
     pub(crate) fn moved(&mut self, by: Key, moved: &BTreeSet<u64>) -> Vec<About> {
+        let on = effect::MOVES | effect::VELOCITY | effect::COLLISION;
+        self.whole(by, &moved.iter().map(|player| (*player, on)).collect())
+    }
+
+    /// `key` goes on for the players of `all`, each with its effects, and for no others.
+    pub(crate) fn whole(&mut self, key: Key, all: &BTreeMap<u64, u32>) -> Vec<About> {
         let before: Vec<u64> = self
             .open
             .keys()
-            .filter(|(player, key)| *key == by && !moved.contains(player))
+            .filter(|(player, open)| *open == key && !all.contains_key(player))
             .map(|(player, _)| *player)
             .collect();
         let over = before.into_iter().map(|player| (player, 0));
-        let on = effect::MOVES | effect::VELOCITY | effect::COLLISION;
-        over.chain(moved.iter().map(|player| (*player, on)))
-            .filter_map(|(player, effects)| self.set(player, by, effects))
+        over.chain(all.iter().map(|(player, effects)| (*player, *effects)))
+            .filter_map(|(player, effects)| self.set(player, key, effects))
             .collect()
     }
 
@@ -355,6 +363,7 @@ mod tests {
             Key::Spectating,
             Key::Carried,
             Key::Attached,
+            Key::Vehicle,
             Key::Run(1),
             Key::Stated(1),
         ];

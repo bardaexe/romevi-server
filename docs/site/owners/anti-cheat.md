@@ -55,7 +55,7 @@ server; yours cannot lift it.
 | Command | What it does | Default |
 | --- | --- | --- |
 | [`set anticheat_mode record\|live`](ref:setting/anticheat_mode) | Only record, or raise flags | record |
-| [`set anticheat_<category> record\|live`](ref:setting/anticheat_movement) | The same for one category, while the mode is `live`: `anticheat_movement`, `anticheat_combat`, `anticheat_entity`, `anticheat_economy`, `anticheat_protocol`, `anticheat_integrity`, `anticheat_environment`, `anticheat_resource` | live |
+| [`set anticheat_category_<category> record\|live`](ref:setting/anticheat_category_movement) | The same for one category, while the mode is `live`: `anticheat_category_movement`, `anticheat_category_combat`, `anticheat_category_entity`, `anticheat_category_economy`, `anticheat_category_protocol`, `anticheat_category_integrity`, `anticheat_category_environment`, `anticheat_category_resource` | live |
 | [`set anticheat_on_suspect none\|kick`](ref:setting/anticheat_on_suspect) | What the server does when a flag becomes `suspect` | none |
 | [`set anticheat_on_confirmed ban\|kick\|none`](ref:setting/anticheat_on_confirmed) | What it does at `confirmed` | ban |
 | [`set anticheat_ban_days n`](ref:setting/anticheat_ban_days) | How long that ban lasts, 1 to 3650 days; 0 for ever | 0 |

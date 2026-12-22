@@ -33,14 +33,14 @@ const fn category(name: &'static str) -> Setting {
 
 pub(crate) const SETTINGS: &[Setting] = &[
     Setting::live(MODE, MODES, Value::Word(RECORD), module_path!()),
-    category("anticheat_movement"),
-    category("anticheat_combat"),
-    category("anticheat_entity"),
-    category("anticheat_economy"),
-    category("anticheat_protocol"),
-    category("anticheat_integrity"),
-    category("anticheat_environment"),
-    category("anticheat_resource"),
+    category("anticheat_category_movement"),
+    category("anticheat_category_combat"),
+    category("anticheat_category_entity"),
+    category("anticheat_category_economy"),
+    category("anticheat_category_protocol"),
+    category("anticheat_category_integrity"),
+    category("anticheat_category_environment"),
+    category("anticheat_category_resource"),
     Setting::live(
         ON_SUSPECT,
         Takes::Choice(&["none", "kick"]),
@@ -111,7 +111,12 @@ impl Rules {
             recorded: Category::ALL
                 .iter()
                 .copied()
-                .filter(|category| is(&format!("anticheat_{}", category_word(*category)), RECORD))
+                .filter(|category| {
+                    is(
+                        &format!("anticheat_category_{}", category_word(*category)),
+                        RECORD,
+                    )
+                })
                 .collect(),
             on_suspect: is(ON_SUSPECT, "kick").then_some(Action::Kick),
             on_confirmed,
@@ -186,7 +191,7 @@ mod tests {
     fn the_owner_chooses_what_raises_flags_and_what_happens_at_one() {
         let rules = rules(&[
             (MODE, "live"),
-            ("anticheat_combat", "Record"),
+            ("anticheat_category_combat", "Record"),
             (ON_SUSPECT, "kick"),
             (BAN_DAYS, "2"),
         ]);
@@ -242,7 +247,7 @@ mod tests {
     #[test]
     fn every_category_has_its_setting_and_none_takes_off() {
         for category in Category::ALL {
-            let name = format!("anticheat_{}", category_word(*category));
+            let name = format!("anticheat_category_{}", category_word(*category));
             assert!(
                 SETTINGS.iter().any(|setting| setting.name == name),
                 "{name}"
@@ -252,6 +257,21 @@ mod tests {
             if let Takes::Choice(words) = setting.takes {
                 assert!(!words.contains(&"off"), "{}", setting.name);
             }
+        }
+    }
+
+    #[test]
+    fn the_first_names_of_the_categories_are_skipped_with_the_new_one() {
+        use crate::config::retired::{Fate, SETTINGS};
+        for category in Category::ALL {
+            let word = category_word(*category);
+            let old = format!("anticheat_{word}");
+            let found = SETTINGS.iter().find(|retired| retired.name == old);
+            let now = format!("anticheat_category_{word} ");
+            assert!(
+                matches!(found.unwrap().fate, Fate::Note(note) if note.contains(&now)),
+                "{old}"
+            );
         }
     }
 }

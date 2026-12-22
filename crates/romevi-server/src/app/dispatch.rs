@@ -67,6 +67,9 @@ impl Hub {
             pouches,
         } = decisions;
         self.observe_orders(&orders, &everyone);
+        if self.guard.feed.is_open() && Self::held_changed(&everyone, &resources) {
+            self.observe_held();
+        }
         self.keep_ammo(&pouches);
         if !models.is_empty() {
             self.keep_models(&models);
