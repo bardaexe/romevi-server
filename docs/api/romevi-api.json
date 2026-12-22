@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "31",
+  "protocol": "32",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -25,16 +25,16 @@
     "aces": 38,
     "classes": 63,
     "commands": 41,
-    "convars": 130,
+    "convars": 133,
     "globals": 2,
     "manifest": 12,
-    "members": 714,
+    "members": 718,
     "natives": 6829,
     "page": 4,
     "principals": 7,
     "reasons": 23,
-    "settings": 171,
-    "shapes": 64
+    "settings": 174,
+    "shapes": 68
   },
   "classes": [
     {
@@ -16754,7 +16754,7 @@
             "server"
           ],
           "summary": "Turns one game system or place type on or off in this player's game only.",
-          "description": "`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,\n`emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,\n`police`, `robberies`, `money_hud`, `health_hud`, `stamina`, `rentals`, `trunk_loot`,\n`personal_vehicles`, `combat_roll`, the unlocks such as `unlock_vehicle_liveries`, the prompts such\nas `trunk_prompt`) or a place type\n(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.cfg and over their\nbucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this resource's rule back.\nTheir game is told at once.\n\nA name that is neither is a mistake in the script: the call raises an error that names the\nclosest one. A system the game cannot turn on yet (`robberies`, the place types whose places\nare not open yet) takes the value and changes nothing in the game until it can.\n\nThe rule is this resource's: when another resource sets the same name for this player, the later\ncall wins, and when one takes its rule back or stops, the other's counts again. It keeps while\ntheir game reconnects and goes when they leave or the resource stops.",
+          "description": "`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,\n`emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,\n`police`, `robberies`, `money_hud`, `health_hud`, `stamina`, `rentals`, `trunk_loot`,\n`body_loot`, `weapon_drops`, `personal_vehicles`, `combat_roll`, the unlocks such as\n`unlock_vehicle_liveries`, the prompts such as `trunk_prompt`) or a place type\n(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.cfg and over their\nbucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this resource's rule back.\nTheir game is told at once.\n\nA name that is neither is a mistake in the script: the call raises an error that names the\nclosest one. A system the game cannot turn on yet (`robberies`, the place types whose places\nare not open yet) takes the value and changes nothing in the game until it can.\n\nThe rule is this resource's: when another resource sets the same name for this player, the later\ncall wins, and when one takes its rule back or stops, the other's counts again. It keeps while\ntheir game reconnects and goes when they leave or the resource stops.",
           "params": [
             {
               "name": "name",
@@ -26210,8 +26210,8 @@
       ],
       "extends": null,
       "global": true,
-      "summary": "Explosions, projectiles and fire.",
-      "description": "The server decides every explosion, rocket, grenade and fire a player's game reports, by the rules\nset here, and computes the damage to players from distance. Explosion types are the game's, 0 to\n1023. The rules a resource set go when it stops.",
+      "summary": "Explosions, projectiles and fire, and the map's broken and looted objects.",
+      "description": "The server decides every explosion, rocket, grenade and fire a player's game reports, by the rules\nset here, and computes the damage to players from distance. Explosion types are the game's, 0 to\n1023. The rules a resource set go when it stops.\n\nAn object of the game's own map (a display case, a till, a crate) that a player breaks or loots is\nbroken or looted for everyone: their game tells the server, which holds it and tells the games near\nit, and a player who comes near later finds it the same. A map object has no id: it is named by\nits model and the place it stands, in one routing bucket (bucket 0 unless the options name\nanother). The server puts held objects back after `map_object_reset_seconds`, and resources read,\nset and put them back here.",
       "call": null,
       "operators": [],
       "properties": [],
@@ -26558,6 +26558,160 @@
             }
           ],
           "defined_in": "crates/romevi-script/src/api/world.api.toml"
+        },
+        {
+          "id": "ref:function/World.GetMapObjects",
+          "name": "GetMapObjects",
+          "sides": [
+            "server"
+          ],
+          "summary": "The map's objects the server holds as broken or looted near a place, nearest first.",
+          "description": "",
+          "params": [
+            {
+              "name": "position",
+              "type": "Vector3|Vector4|table",
+              "optional": false,
+              "variadic": false,
+              "doc": "The centre, on the map."
+            },
+            {
+              "name": "radius",
+              "type": "number",
+              "optional": false,
+              "variadic": false,
+              "doc": "In metres, more than 0 and up to 500."
+            },
+            {
+              "name": "options",
+              "type": "MapObjectOptions",
+              "optional": true,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "MapObject[]",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "List what is broken or looted around the player",
+              "lua": "Command.Register('broken', function(player)\n    if not player then return end\n    for _, object in ipairs(World.GetMapObjects(player:GetPosition(), 50)) do\n        print(object.model, object.position, object.broken, object.looted)\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/world.api.toml"
+        },
+        {
+          "id": "ref:function/World.SetMapObject",
+          "name": "SetMapObject",
+          "sides": [
+            "server"
+          ],
+          "summary": "The server's word on one object of the map: broken, looted, or both false to put it back whole, in every game.",
+          "description": "An object the server holds within 0.12 m of the position with the same model is the same object. A game near it gives its own object of that model at that place the state; a game that comes near later does so on arrival.",
+          "params": [
+            {
+              "name": "model",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The model's name or its 64-bit key (`Hash.Model(name)`)."
+            },
+            {
+              "name": "position",
+              "type": "Vector3|Vector4|table",
+              "optional": false,
+              "variadic": false,
+              "doc": "Where the object stands in the map."
+            },
+            {
+              "name": "state",
+              "type": "MapObjectState",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "options",
+              "type": "MapObjectOptions",
+              "optional": true,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when the model or place is not one."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Put one object back whole",
+              "lua": "Command.Register('mend', function(player)\n    if not player then return end\n    local nearest = World.GetMapObjects(player:GetPosition(), 10)[1]\n    if nearest then\n        World.SetMapObject(nearest.model, nearest.position, { broken = false, looted = false })\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/world.api.toml"
+        },
+        {
+          "id": "ref:function/World.ResetMapObjects",
+          "name": "ResetMapObjects",
+          "sides": [
+            "server"
+          ],
+          "summary": "Puts back whole every held object of the map near a place, or every one of the bucket.",
+          "description": "Give both the position and the radius, or neither: `World.ResetMapObjects()` puts back every held object of bucket 0, `World.ResetMapObjects(nil, nil, { bucket = 2 })` those of bucket 2.",
+          "params": [
+            {
+              "name": "position",
+              "type": "Vector3|Vector4|table",
+              "optional": true,
+              "variadic": false,
+              "doc": "The centre, on the map."
+            },
+            {
+              "name": "radius",
+              "type": "number",
+              "optional": true,
+              "variadic": false,
+              "doc": "In metres, more than 0 and up to 500."
+            },
+            {
+              "name": "options",
+              "type": "MapObjectOptions",
+              "optional": true,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "integer",
+              "doc": "How many were put back."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Put back everything broken within 30 m of the player",
+              "lua": "Command.Register('reopen', function(player)\n    if not player then return end\n    local count = World.ResetMapObjects(player:GetPosition(), 30)\n    print(count .. ' objects put back')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/world.api.toml"
         }
       ],
       "methods": [],
@@ -26652,6 +26806,42 @@
             {
               "title": "Print each fire the server takes",
               "lua": "World.OnFire(function(fire)\n    print('Fire at', fire.position.x, fire.position.y)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/world.api.toml"
+        },
+        {
+          "id": "ref:hook/World.OnMapObjectChanged",
+          "name": "OnMapObjectChanged",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "object",
+              "type": "MapObjectChange",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": true,
+              "variadic": false,
+              "doc": "The player whose game reported it; nil when a resource or the reset timer did it."
+            }
+          ],
+          "asks": false,
+          "summary": "An object of the map broke, was looted or was put back.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Pay a player who loots an object, and reopen the place after ten minutes",
+              "lua": "World.OnMapObjectChanged(function(object, player)\n    if not object.looted or not player then return end\n    player:AddCash(250)\n    Timer.After(10 * 60 * 1000, function()\n        World.ResetMapObjects(object.position, 20, { bucket = object.bucket })\n    end)\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/world.api.toml"
@@ -27422,6 +27612,122 @@
       "since": null,
       "see": [],
       "defined_in": "crates/romevi-script/src/api/interaction.api.toml"
+    },
+    {
+      "id": "ref:shape/MapObject",
+      "name": "MapObject",
+      "summary": "An object of the map the server holds as broken or looted (`World.GetMapObjects`).",
+      "description": "",
+      "fields": [
+        {
+          "name": "model",
+          "type": "integer",
+          "optional": false,
+          "doc": "Its 64-bit model key."
+        },
+        {
+          "name": "position",
+          "type": "Vector3",
+          "optional": false,
+          "doc": "Where it stands in the map."
+        },
+        {
+          "name": "broken",
+          "type": "boolean",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "looted",
+          "type": "boolean",
+          "optional": false,
+          "doc": ""
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/world.api.toml"
+    },
+    {
+      "id": "ref:shape/MapObjectChange",
+      "name": "MapObjectChange",
+      "summary": "What `World.OnMapObjectChanged` hands over: a `MapObject` and its bucket. Both false: it was put back.",
+      "description": "",
+      "fields": [
+        {
+          "name": "model",
+          "type": "integer",
+          "optional": false,
+          "doc": "Its 64-bit model key."
+        },
+        {
+          "name": "position",
+          "type": "Vector3",
+          "optional": false,
+          "doc": "Where it stands in the map."
+        },
+        {
+          "name": "broken",
+          "type": "boolean",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "looted",
+          "type": "boolean",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "bucket",
+          "type": "integer",
+          "optional": false,
+          "doc": "The routing bucket's number."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/world.api.toml"
+    },
+    {
+      "id": "ref:shape/MapObjectOptions",
+      "name": "MapObjectOptions",
+      "summary": "The last argument of `World.GetMapObjects`, `World.SetMapObject` and `World.ResetMapObjects`.",
+      "description": "",
+      "fields": [
+        {
+          "name": "bucket",
+          "type": "Bucket|integer",
+          "optional": true,
+          "doc": "The routing bucket; 0 when left out."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/world.api.toml"
+    },
+    {
+      "id": "ref:shape/MapObjectState",
+      "name": "MapObjectState",
+      "summary": "What `World.SetMapObject` gives an object. A key left out is false.",
+      "description": "",
+      "fields": [
+        {
+          "name": "broken",
+          "type": "boolean",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "looted",
+          "type": "boolean",
+          "optional": true,
+          "doc": ""
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/world.api.toml"
     },
     {
       "id": "ref:shape/MarkerOptions",
@@ -30972,6 +31278,28 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/body_loot",
+      "name": "body_loot",
+      "summary": "Searching people who are dead or knocked out, players and the game's own people alike. Off: nobody can, and the game offers no search of them.",
+      "description": "Each game marks everyone who goes down as already searched, so no money and no item comes from them. The mark goes when they are up again, and when the setting is on again. Trunks have their own setting (`trunk_loot`), and `loot_prompt` hides the game's loot prompt everywhere, not only on bodies. Not checked in the game yet.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set body_loot \"off\"",
+      "see": [
+        "ref:setting/weapon_drops",
+        "ref:setting/trunk_loot",
+        "ref:setting/loot_prompt",
+        "ref:method/Player:SetGameSystem"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/body_pose_clips",
       "name": "body_pose_clips",
       "summary": "Skipped with a note: the clips each player's body plays always go with its pose.",
@@ -31643,6 +31971,30 @@
       "status": "ignored",
       "example": "set map_idle_entry \"off\"",
       "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/map_object_reset_seconds",
+      "name": "map_object_reset_seconds",
+      "summary": "How long an object of the map that a player broke or looted (a display case, a till) stays so before the server puts it back whole in every game; 0: until a resource puts it back.",
+      "description": "",
+      "type": "whole",
+      "takes": "a whole number from 0 to 604800 seconds",
+      "range": {
+        "min": 0.0,
+        "max": 604800.0,
+        "unit": "seconds"
+      },
+      "default": "1800",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set map_object_reset_seconds \"1800\"",
+      "see": [
+        "ref:function/World.ResetMapObjects",
+        "ref:hook/World.OnMapObjectChanged"
+      ],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
@@ -33798,6 +34150,26 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/weapon_drops",
+      "name": "weapon_drops",
+      "summary": "People who die or are knocked out leave their weapons on the ground. Off: nothing falls, neither the weapon in their hand nor a holstered one.",
+      "description": "It holds for players and for every person in the game. A weapon is not shot out of a living person's hand either. A weapon already on the ground when it is turned off stays until the game clears it away. What your resources give, place or drop on purpose is not touched. Not checked in the game yet.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set weapon_drops \"off\"",
+      "see": [
+        "ref:setting/body_loot",
+        "ref:method/Player:SetGameSystem"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/weapon_wheel",
       "name": "weapon_wheel",
       "summary": "The weapon wheel in every player's game. Off: the key that opens it does nothing; the weapon in hand stays.",
@@ -34012,6 +34384,14 @@
       "setting": "ref:setting/bars"
     },
     {
+      "id": "ref:convar/body_loot",
+      "name": "body_loot",
+      "summary": "Searching people who are dead or knocked out, players and the game's own people alike. Off: nobody can, and the game offers no search of them.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/body_loot"
+    },
+    {
       "id": "ref:convar/car_washes",
       "name": "car_washes",
       "summary": "Car washes in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
@@ -34218,6 +34598,14 @@
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/loot_prompt"
+    },
+    {
+      "id": "ref:convar/map_object_reset_seconds",
+      "name": "map_object_reset_seconds",
+      "summary": "How long an object of the map that a player broke or looted (a display case, a till) stays so before the server puts it back whole in every game; 0: until a resource puts it back.",
+      "type": "whole",
+      "default": "1800",
+      "setting": "ref:setting/map_object_reset_seconds"
     },
     {
       "id": "ref:convar/map_revealed",
@@ -34922,6 +35310,14 @@
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/wasted_screen"
+    },
+    {
+      "id": "ref:convar/weapon_drops",
+      "name": "weapon_drops",
+      "summary": "People who die or are knocked out leave their weapons on the ground. Off: nothing falls, neither the weapon in their hand nor a holstered one.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/weapon_drops"
     },
     {
       "id": "ref:convar/weapon_wheel",
