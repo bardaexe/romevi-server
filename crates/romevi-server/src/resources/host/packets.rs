@@ -165,7 +165,10 @@ impl Host {
             | ToServer::Burning { .. }
             | ToServer::Hooks { .. }
             | ToServer::MoneyMoved { .. }
-            | ToServer::MapObject(_) => {}
+            | ToServer::MapObject(_)
+            | ToServer::AmmoType { .. }
+            | ToServer::AmmoGained { .. }
+            | ToServer::AmmoReport { .. } => {}
             // And these were taken before (`take`).
             ToServer::NuiCallback { .. }
             | ToServer::NuiReleased { .. }

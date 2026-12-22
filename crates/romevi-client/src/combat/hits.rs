@@ -39,6 +39,7 @@ use romevi_session::PlayerId;
 use romevi_session::entity::EntityId;
 use romevi_session::packet::Hit;
 
+use crate::combat::ammo;
 use crate::combat::fight::{self, Report};
 use crate::game::local::Reading;
 
@@ -176,12 +177,39 @@ pub(crate) unsafe fn tick(image: &Image, reading: Option<&Reading>, me: Option<P
         known.insert(local, me.get());
     }
     let (shots, struck, blasts) = sort_events(image, &known, &peds, local, me);
+    note_launches(&blasts, local);
     observe_blasts(image, &blasts, reading, local, me, &simulated);
     if let Ok(mut stand_ins) = STAND_INS.lock() {
         *stand_ins = known;
     }
-    for report in reports(&shots, &struck, reading) {
+    let pull = pull_of(&shots, reading);
+    for mut report in reports(&shots, &struck, reading) {
+        if report.shooter.is_none() {
+            report.pull = pull;
+        }
         fight::report(report);
+    }
+}
+
+/// The pull of the trigger this frame's reports belong to: the shots of one frame are one, and a
+/// hit that comes after its shot is the last one's.
+fn pull_of(shots: &[Shot], reading: Option<&Reading>) -> u8 {
+    match reading.map(|me| me.weapon).filter(|weapon| *weapon != 0) {
+        Some(weapon) if !shots.is_empty() => ammo::pulled(weapon),
+        _ => ammo::last_pull(),
+    }
+}
+
+/// The projectiles among `events` that the local player (at `local`) launched or threw: each
+/// spends a round.
+fn note_launches(events: &[Event], local: u64) {
+    for event in events {
+        if let Event::Projectile(projectile) = event
+            && local != 0
+            && projectile.owner == local
+        {
+            ammo::launched(projectile.weapon);
+        }
     }
 }
 
@@ -315,6 +343,7 @@ pub(crate) fn reports(shots: &[Shot], struck: &[Struck], me: Option<&Reading>) -
             direction,
             hit: Some(to_hit(hit)),
             shooter: Some(ped),
+            pull: 0,
         });
     }
     let mut hits = struck.iter().filter(|hit| hit.shooter.is_none());
@@ -334,6 +363,7 @@ pub(crate) fn reports(shots: &[Shot], struck: &[Struck], me: Option<&Reading>) -
             direction,
             hit: hit.map(to_hit),
             shooter: None,
+            pull: 0,
         });
     }
     for hit in hits {
@@ -347,6 +377,7 @@ pub(crate) fn reports(shots: &[Shot], struck: &[Struck], me: Option<&Reading>) -
             direction,
             hit: Some(to_hit(hit)),
             shooter: None,
+            pull: 0,
         });
     }
     out

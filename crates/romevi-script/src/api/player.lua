@@ -427,6 +427,60 @@ local function attachmentHashes(where, index, list)
     return hashes
 end
 
+-- The most rounds the server keeps of one kind (world/ammo).
+local MAX_ROUNDS = 9999
+
+local function roundsArg(where, index, value, name)
+    value = api.Arg(where, index, value, 'integer', name)
+    if value < 0 or value > MAX_ROUNDS then
+        api.Fail('%s: argument %d (%s) must be 0 to %d rounds, not %d', where, index, name, MAX_ROUNDS, value)
+    end
+    return value
+end
+
+-- A method that changes the rounds of what a weapon takes: `change(id, weapon, rounds)`.
+local function ammoMethod(name, change)
+    Player:Method(name, function(self, weapon, rounds)
+        local where = 'player:' .. name
+        weapon = api.WeaponHash(where, 1, weapon)
+        rounds = roundsArg(where, 2, rounds, 'rounds')
+        local id, found = now(self)
+        if not found or not P.giveAmmo then return false, 'gone' end
+        if not change(id, weapon, rounds) then return false, 'gone' end
+        return true
+    end)
+end
+
+ammoMethod('GiveAmmo', function(id, weapon, rounds) return P.giveAmmo(id, weapon, rounds) end)
+ammoMethod('RemoveAmmo', function(id, weapon, rounds) return P.giveAmmo(id, weapon, -rounds) end)
+ammoMethod('SetAmmo', function(id, weapon, rounds) return P.setAmmo(id, weapon, rounds) end)
+
+Player:Method('GetAmmo', function(self, weapon)
+    weapon = api.WeaponHash('player:GetAmmo', 1, weapon)
+    local id, found = now(self)
+    if not found or not P.ammo then return 0 end
+    return P.ammo(id, weapon) or 0
+end)
+
+Player:Method('GetAllAmmo', function(self)
+    local id, found = now(self)
+    local all = {}
+    if not found or not P.allAmmo then return all end
+    for _, held in ipairs(P.allAmmo(id)) do all[held[1]] = held[2] end
+    return all
+end)
+
+-- Rounds of one ammunition type: `change = { ammo, old, new, cause }`.
+local function ammoChange(id, change)
+    local player = api.Player(id)
+    if not player or type(change) ~= 'table' then return end
+    return player, { ammo = change.ammo, old = change.old, new = change.new, cause = change.cause }
+end
+
+Player:Hook('OnAmmoChanged', { from = ammoChange })
+
+Player:Hook('OnAmmoChanging', { asks = true, from = ammoChange })
+
 -- Tell the referee that the server gave the player a weapon, or gives it no longer
 -- (`weapons_from_game`). Without the server (the runtime's own tests) there is none to tell.
 local function given(id, weapon, on)
@@ -440,8 +494,12 @@ Player:Method('GiveWeapon', function(self, weapon, options)
     if weapon == 0 then api.Fail('player:GiveWeapon: argument 1 (weapon) must name a weapon, not 0') end
     api.Arg('player:GiveWeapon', 2, options, 'table?', 'options')
     for key in pairs(options or {}) do
-        if key ~= 'attachments' then api.Unknown('A weapon option', key, { 'attachments' }) end
+        if key ~= 'attachments' and key ~= 'ammo' then
+            api.Unknown('A weapon option', key, { 'attachments', 'ammo' })
+        end
     end
+    local rounds = options and options.ammo
+    if rounds ~= nil then rounds = roundsArg('player:GiveWeapon', 2, rounds, 'options.ammo') end
     local attachments = options and options.attachments
         and attachmentHashes('player:GiveWeapon', 2, options.attachments) or {}
     local id, found = now(self)
@@ -450,6 +508,10 @@ Player:Method('GiveWeapon', function(self, weapon, options)
     local problem = P.setPlayerWeapon(id, weapon, attachments)
     if problem then api.Fail('player:GiveWeapon: argument 2 (options.attachments): %s', problem) end
     given(id, weapon, true)
+    -- With a number the server holds that many; without one, what the game gives it with.
+    if P.giveAmmo then
+        if rounds then P.giveAmmo(id, weapon, rounds) else P.expectLoad(id, weapon) end
+    end
     if api.HoldWeapon then api.HoldWeapon(id, defined) end
     return true
 end)

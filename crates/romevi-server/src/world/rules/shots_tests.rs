@@ -86,6 +86,7 @@ fn hit(
             bone: 0,
         }),
         shooter: None,
+        pull: 0,
     };
     let moment = Moment {
         now,

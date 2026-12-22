@@ -97,6 +97,23 @@ pub struct Armour {
     pub amount: i64,
 }
 
+/// The player's ammunition, which the server holds (protocol 39): rounds by ammunition type, the
+/// clip and the reserve together. The game changes its own by what the order says, never to a
+/// total: shots still on their way to the server are in its count and not in the server's.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Ammo {
+    /// The game's own ammunition goes first, all of it: when the session starts, so nothing
+    /// comes along from elsewhere. What follows is then all there is.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub fresh: bool,
+    /// Rounds more, or fewer when negative, of the ammunition each of these weapons takes.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub weapons: Vec<(u32, i32)>,
+    /// The same, by ammunition type.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub types: Vec<(u32, i32)>,
+}
+
 /// How many character attributes the game has, numbered from 0 (protocol 27). Seen in the game's
 /// character attribute data, not yet checked in the game.
 pub const ATTRIBUTES: u8 = 41;

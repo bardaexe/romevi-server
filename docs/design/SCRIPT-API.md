@@ -166,7 +166,7 @@ end)
 - Handlers run in the order they were registered, the resources in the order they started. Each
   runs until it ends or first waits, then the next one starts. An error in one is logged with the
   resource, the hook and the traceback, and the others still run.
-- **Hooks that ask.** Seven hooks are questions: `Vehicle.OnProposed`, `Vehicle.OnEntering`,
+- **Hooks that ask.** Eight hooks are questions: `Vehicle.OnProposed`, `Vehicle.OnEntering`,
   `Pickup.OnPickingUp`, `Streets.OnProposed`, `Player.OnMoneyChanging`, `Player.OnDamaged` and
   `Player.OnConnecting` (3.1.4). A
   handler that returns `false`, or calls `Event.Cancel()`, refuses; any other result allows. One refusal is enough, and every handler still runs. The answer is what the
@@ -768,6 +768,9 @@ A player connected to the server. Server scripts only.
 | `player:GetArmour()` | `number` | Their armour. **New.** |
 | `player:SetArmour(armour)` | `boolean, reason?` | Sets it, 0 to 100. The server keeps it and their game applies it. **New.** |
 | `player:GiveWeapon(weapon, options?)` | `boolean, reason?` | Puts this weapon in their hands: one weapon, as a ped has. `options.attachments`: the attachments on it, by name or hash. **New.** |
+| `player:GiveAmmo(weapon, rounds)`, `player:RemoveAmmo(weapon, rounds)`, `player:SetAmmo(weapon, rounds)` | `boolean, reason?` | The rounds of what the weapon takes, held by the server by kind of ammunition; 0 to 9999. `GiveWeapon`'s `options.ammo` gives some with it. **New.** |
+| `player:GetAmmo(weapon)` | `integer` | The rounds of what the weapon takes. **New.** |
+| `player:GetAllAmmo()` | `table` | Rounds by kind of ammunition (its hash). **New.** |
 | `player:RemoveWeapon()` | `boolean` | Takes the weapon the server gave, and its attachments. **New.** |
 | `player:SetWeaponAttachments(attachments)` | `boolean, reason?` | Replaces the attachments on the server's weapon; every game puts them on. `unarmed`. **New (protocol 21).** |
 | `player:GetWeaponAttachments()` | `integer[]` | Their hashes, in the order given. **New (protocol 21).** |
@@ -840,6 +843,8 @@ entity argument, as a ped's target, as an argument of an in-game function. There
 | `Player.OnCarried(fn)` | `fn(carrier, carried)` | A carry started (`player:Carry`). **New.** |
 | `Player.OnCarryEnded(fn)` | `fn(carrier, carried, reason)` | A carry ended: `reason` `'dropped'`, `'stopped'`, `'died'`, `'left'`, `'in-vehicle'`, `'bucket'`, `'teleported'` or `'too-far'`. Either may have left; their objects' properties still read. **New.** |
 | `Player.OnMoneyChanged(fn)` | `fn(player, change)` | A balance of theirs changed. `change = { account, old, new, cause }`: `account` `'cash'` or `'bank'`; `cause` `'script'`, `'purchase'`, `'transfer'`, `'gain'`, `'spend'` or `'console'`. Heard after the call that made it, once per balance. **New.** |
+| `Player.OnAmmoChanged(fn)` | `fn(player, change)` | Rounds changed other than by a shot: `{ ammo, old, new, cause }`, `cause` `'script'` or `'gain'`. **New.** |
+| `Player.OnAmmoChanging(fn)` | `fn(player, change)` | **Asks.** The game's own world gave rounds. They are taken back unless a handler returns `true`: the one hook where silence refuses. **New.** |
 | `Player.OnMoneyChanging(fn)` | `fn(player, change)` | **Asks.** Their game changed its own money (a transfer, a gain, a spend). Return `false` to refuse: the server's balances stay. A resource's own change and the console's are not asked. **New.** |
 <!-- bone: the game's bone tag (a joaat hash of the bone's name), 0 unknown. part: 'head', 'neck', 'torso', 'pelvis', 'leftArm', 'rightArm', 'leftHand', 'rightHand', 'leftLeg', 'rightLeg', 'leftFoot', 'rightFoot', or nil; the server names it from the tag. A death's bone and part are the killing blow's. -->
 

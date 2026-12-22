@@ -101,6 +101,7 @@ fn shoot(server: &Server, shooter: &mut Connection, target: PlayerId) {
                 bone: 0,
             }),
             shooter: None,
+            pull: 0,
         })
         .unwrap();
 }

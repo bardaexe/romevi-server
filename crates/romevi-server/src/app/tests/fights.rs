@@ -158,6 +158,7 @@ fn a_hit_the_server_takes_is_ordered_to_both_games_until_the_victim_dies() {
                     bone: 0,
                 }),
                 shooter: None,
+                pull: 0,
             })
             .unwrap();
     };
@@ -244,6 +245,7 @@ fn hits_are_put_to_resources_with_the_bone_and_the_part_and_the_last_one_kills()
                 bone,
             }),
             shooter: None,
+            pull: 0,
         };
         let (moment, window) = (server.shared.moment(), server.shared.rewind_window());
         let sight = server.shared.sight_settings();

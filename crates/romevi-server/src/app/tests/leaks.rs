@@ -73,8 +73,9 @@ pub(crate) fn reveals(order: &Order) -> Reveal {
         | Order::MarkerDrop(_)
         | Order::MarksClear(_)
         | Order::Station(_)
-        // The viewer's own person, as a resource holds it.
+        // The viewer's own person and rounds, as the server holds them.
         | Order::Condition(_)
+        | Order::Ammo(_)
         // The game's own textures, the same for everyone.
         | Order::TextureReplacements(_)
         // How the effects resources defined sound: numbers, nobody's.

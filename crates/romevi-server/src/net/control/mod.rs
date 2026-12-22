@@ -12,7 +12,7 @@ mod resume;
 use crate::{
     app::Hub,
     net::connection::{Link, refusal},
-    world::roster::GRACE,
+    world::{decisions::Decisions, roster::GRACE},
 };
 use romevi_session::{Duplex, Error, PlayerId, Wire};
 use std::{sync::atomic::Ordering, time::Instant};
@@ -58,6 +58,8 @@ impl Drop for Member<'_> {
         }
         lobby.file_player(self.id);
         lobby.roster_changed();
+        let mut decisions = Decisions::default();
+        lobby.keep_pouch(self.id, Instant::now(), true, &mut decisions);
         debug!(
             "player",
             "{} (player {}) lost their connection; the seat is kept {} s",
@@ -65,6 +67,8 @@ impl Drop for Member<'_> {
             self.id.get(),
             GRACE.as_secs()
         );
+        drop(lobby);
+        shared.dispatch(decisions);
     }
 }
 

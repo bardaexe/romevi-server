@@ -6,6 +6,7 @@
 //! (`files`), and the world file (`world`, and in it the players' persisted data, `player_data`,
 //! and the character attribute ranks resources set, `attribute_ranks`).
 pub mod accounts;
+pub(crate) mod ammo;
 pub(crate) mod attribute_ranks;
 pub(crate) mod bans;
 pub(crate) mod files;

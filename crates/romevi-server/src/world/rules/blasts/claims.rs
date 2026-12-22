@@ -12,6 +12,7 @@ use serde_json::json;
 use super::causes::Sighted;
 use super::{Boom, Timing};
 use crate::world::World;
+use crate::world::ammo::Trigger;
 use crate::world::blasts::orders::{PROJECTILE, event, refuse};
 use crate::world::blasts::{MAX_CLAIM_SCALE, PROJECTILE_RANGE, path_distance};
 use crate::world::decisions::Decisions;
@@ -110,10 +111,14 @@ impl<L: Sight> World<L> {
         let mut decisions = Decisions::default();
         self.blast_claimer(member, moment)?;
         let position = self.blast_alive(member.id, moment.requires_spawn);
-        match self
+        // The round is spent whatever becomes of the launch: the game fired it.
+        let fired = (claim.weapon, Trigger::Launch);
+        let loaded = self.spend_round(member.id, fired, true, moment.now);
+        self.keep_pouch(member.id, moment.now, false, &mut decisions);
+        let judged = self
             .blasts
-            .judge_launch(claim, member.id, position, moment.now)
-        {
+            .judge_launch(claim, member.id, position, moment.now);
+        match judged.and_then(|id| loaded.then_some(id).ok_or(Refusal::Rules)) {
             Err(refusal) => refuse(
                 &mut decisions,
                 member.id,

@@ -180,6 +180,17 @@ pub(super) fn delays_line(delays: &[(romevi_session::PlayerId, f64)]) -> Option<
     Some(line)
 }
 
+/// What the fight has for the server: whether the hooks are on, what the weapons take and what was
+/// gained before the shots with them, then the shots and the blasts.
+fn shots(seen: &Shown) -> Vec<romevi_session::packet::ToServer> {
+    let mut shots: Vec<_> = crate::combat::blasts::hooks_status().into_iter().collect();
+    shots.extend(crate::combat::ammo::requests());
+    shots.extend(crate::combat::fight::reports(|target| seen.of(target)));
+    shots.extend(crate::combat::aim::reports());
+    shots.extend(crate::combat::blasts::claims(seen.of(None)));
+    shots
+}
+
 /// The server's orders for this player (spawn, teleport, answers) carried out, and what this
 /// game has to tell the server sent.
 pub(super) fn turn(
@@ -214,10 +225,7 @@ pub(super) fn turn(
     hand_out(orders);
     // This player's shots, and what exploded, was launched or caught fire here, with the
     // server's time of what the game shows; once a session, whether the game hooks are on.
-    let mut shots: Vec<_> = crate::combat::blasts::hooks_status().into_iter().collect();
-    shots.extend(crate::combat::fight::reports(|target| seen.of(target)));
-    shots.extend(crate::combat::aim::reports());
-    shots.extend(crate::combat::blasts::claims(seen.of(None)));
+    let shots = shots(seen);
     if !shots.is_empty() {
         match connection.push_all(&shots) {
             Ok(_) => {}

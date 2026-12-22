@@ -118,6 +118,7 @@ fn fights_an_invincible_player_refuses_a_hit_and_takes_no_blast_but_a_resource_s
             bone: 0,
         }),
         shooter: None,
+        pull: 0,
     };
     let decisions = world
         .shot(

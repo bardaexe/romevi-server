@@ -46,6 +46,8 @@ pub(crate) enum Refusal {
     Weapon = 14,
     /// Faster than a resource lets the weapon fire.
     Pace = 15,
+    /// The server has no round for it (`crate::world::ammo`).
+    Rounds = 16,
 }
 
 impl Refusal {
@@ -53,7 +55,7 @@ impl Refusal {
     /// server's to know.
     pub(crate) const fn told(self) -> u32 {
         match self {
-            Self::Weapon | Self::Pace => Self::Weapon as u32,
+            Self::Weapon | Self::Pace | Self::Rounds => Self::Weapon as u32,
             other => other as u32,
         }
     }
@@ -136,6 +138,8 @@ pub(crate) struct Claim {
     pub hit: Option<Hit>,
     /// The shared ped that fired, by its entity id; none for the game's own player.
     pub shooter: Option<u32>,
+    /// The pull of the trigger it belongs to (0: not said).
+    pub pull: u8,
 }
 
 /// Judge a hit at server time `now` with the rewind `window`: the points of damage it takes,

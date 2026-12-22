@@ -200,6 +200,7 @@ fn a_blast_where_a_shot_of_theirs_went_is_taken() {
             direction: [1.0, 0.0, 0.0],
             hit: None,
             shooter: None,
+            pull: 0,
         };
         let strict = timing(now, Check::Refuse);
         world

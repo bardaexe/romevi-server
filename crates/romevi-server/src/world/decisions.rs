@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! What the rules decide, for the server to carry out.
+use crate::world::ammo::Gain;
 use crate::world::checks::Finding;
 use romevi_session::order::Cause;
 use romevi_session::{Order, PlayerId, resource::Event};
@@ -27,7 +28,14 @@ pub(crate) struct Decisions {
     pub(crate) findings: Vec<Finding>,
     /// Models the server now knows an account's game has, for the world's database.
     pub(crate) models: Vec<(u64, String)>,
+    /// Rounds the games' own worlds gave, put to the resources (`Player.OnAmmoChanging`).
+    pub(crate) gains: Vec<Gain>,
+    /// The ammunition of accounts, for the world's database: rounds by type.
+    pub(crate) pouches: Vec<Kept>,
 }
+
+/// An account's ammunition as it is kept: rounds by type.
+pub(crate) type Kept = (String, Vec<(u32, u32)>);
 
 /// Damage to a player the referee took: a hit, an explosion or a fire, before it is dealt.
 #[derive(Clone, Debug, PartialEq)]
@@ -60,6 +68,8 @@ impl Decisions {
             harms,
             findings,
             models,
+            gains,
+            pouches,
         } = other;
         self.orders.extend(orders);
         self.everyone.extend(everyone);
@@ -68,6 +78,8 @@ impl Decisions {
         self.harms.extend(harms);
         self.findings.extend(findings);
         self.models.extend(models);
+        self.gains.extend(gains);
+        self.pouches.extend(pouches);
     }
 
     /// `order` to the games of `to`, once each.

@@ -45,6 +45,8 @@ pub(super) enum Request {
     Street(Asked),
     /// A change a game made to its own money.
     Money(crate::world::money::Proposal),
+    /// Rounds a game's own world gave its player.
+    Ammo(crate::world::ammo::Gain),
     /// Damage to players the referee took, before it is dealt.
     Harms(Vec<crate::world::decisions::Harm>),
     /// A player connecting, by arrival number: `Player.OnConnecting`.
@@ -188,6 +190,12 @@ impl Service {
                 | mpsc::TrySendError::Disconnected(Request::Money(proposal)) => proposal,
                 _ => unreachable!("the request sent is handed back"),
             })
+    }
+
+    /// Ask the resources about rounds a game's own world gave (`Player.OnAmmoChanging`); it is
+    /// settled once they answered. False when their queue is full.
+    pub(crate) fn ammo(&self, gain: crate::world::ammo::Gain) -> bool {
+        self.requests.try_send(Request::Ammo(gain)).is_ok()
     }
 
     /// Ask the resources about damage to players (`Player.OnDamaged`); what they allow is dealt

@@ -277,8 +277,11 @@ pub mod state;
 /// Protocol 38: in-game functions are Pluto 0.14.0 (they were Lua 5.4), `fn.define` says whether
 /// the resource is in Pluto's compatible mode (`compatible`), and a script's path may end in
 /// `.pluto`.
-/// Only a game and a server that are both 38 talk.
-pub const VERSION: &str = "38";
+/// Protocol 39: the server holds the player's ammunition: the order `ammo` ([`order::Ammo`]), the
+/// packets `ammo.type`, `ammo.gained` and `ammo.report`, and the number of the pull (`pull`) on a
+/// shot.
+/// Only a game and a server that are both 39 talk.
+pub const VERSION: &str = "39";
 pub mod condition;
 pub mod datagram;
 pub mod dirt;

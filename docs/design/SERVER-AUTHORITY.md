@@ -652,6 +652,13 @@ known from other players' streets (kept in the world file) or by a resource's wo
 packet has a budget. Each check has a setting that takes `off`, `log` or `refuse`, and logs by
 default. A game is told that a hit was not taken, never by which of these rules.
 
+**Ammunition** (protocol 39, `world/ammo/`, `romevi-client` `combat/ammo/`). The server holds each
+player's rounds by ammunition type, the clip with the reserve, and keeps them per account in the
+world file. Resources give and take rounds; the game shows them and fires at once, without asking
+first. The order `ammo` carries changes, and totals only when a session starts. Rounds the game's
+own world hands out are put to the resources (`Player.OnAmmoChanging`). Vehicles' weapons have no
+end until a resource sets a number. Not tested in the game yet.
+
 **The world's lock, measured and shortened.** Timing the steps of a sync at 128 players showed
 the view (choosing what it carries and encoding it) took most of the time under the lock, and
 waiting for the lock most of the rest; the simulator rule's search of players near each entity

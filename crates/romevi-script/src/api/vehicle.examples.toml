@@ -529,3 +529,23 @@ Resource.OnStarted(function(name)
     Vehicle.SetProposalAllowed('airbus', false)
 end)
 '''
+
+[["ref:method/Vehicle:SetWeaponAmmo"]]
+title = "Give a new vehicle's weapon 100 rounds"
+lua = '''
+Command.Register('arm', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if vehicle then vehicle:SetWeaponAmmo('WEAPONSPEC_PISTOL_SERVICE_DEFAULT', 100) end
+end)
+'''
+
+[["ref:method/Vehicle:GetWeaponAmmo"]]
+title = "Print the rounds left of a vehicle's weapon"
+lua = '''
+Command.Register('armed', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if vehicle then print(vehicle:GetWeaponAmmo('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')) end
+end)
+'''
