@@ -44,7 +44,7 @@ const LISTS: [(&str, &str); 5] = [
 const TEXTS: [&str; 3] = ["description", "author", "version"];
 
 /// Every key a manifest has.
-pub const KEYS: [&str; 19] = [
+pub const KEYS: [&str; 21] = [
     "replace",
     "data_files",
     "data_file",
@@ -61,6 +61,8 @@ pub const KEYS: [&str; 19] = [
     "ui_site",
     "dui_pages",
     "dui_page",
+    "gfx_movies",
+    "gfx_movie",
     "description",
     "author",
     "version",

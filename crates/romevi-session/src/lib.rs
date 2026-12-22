@@ -252,6 +252,7 @@ pub use push::Pushed;
 mod wire;
 pub use wire::{Duplex, Wire};
 pub mod gameui;
+pub mod gfx;
 pub mod lan;
 pub mod mark;
 pub use mark::PROTOCOL_MARK;
