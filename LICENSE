@@ -67,6 +67,7 @@ stated below.
      examples/
      tools/vscode/ (except its copy of the native data, section 4)
      crates/romevi-abi/
+     crates/romevi-guard-api/
      docs/api/ (except its native data, section 4)
      the script API definitions and their examples: crates/**/*.api.toml,
        crates/**/*.examples.toml, crates/romevi-script/src/api/*.lua
