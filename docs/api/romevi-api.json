@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "35",
+  "protocol": "36",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -28,13 +28,13 @@
     "convars": 137,
     "globals": 2,
     "manifest": 13,
-    "members": 785,
+    "members": 794,
     "natives": 6829,
     "page": 4,
     "principals": 7,
     "reasons": 27,
     "settings": 178,
-    "shapes": 79
+    "shapes": 81
   },
   "classes": [
     {
@@ -621,6 +621,72 @@
             {
               "title": "Print every identifier of a connecting player",
               "lua": "Player.OnConnecting(function(arrival)\n    for _, identifier in ipairs(arrival:GetIdentifiers()) do\n        print(arrival.Name, identifier)\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/arrival.api.toml"
+        },
+        {
+          "id": "ref:method/Arrival:IsAdmin",
+          "name": "IsAdmin",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether they are in `group.admin`, by their identifiers.",
+          "description": "What `player:IsAdmin()` will say once they are in, asked before they have a player id: the\nserver's owner, or an account or profile `add_principal` made a member. Rules written for\n`player.<id>` do not count yet.",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:method/Player:IsAdmin"
+          ],
+          "examples": [
+            {
+              "title": "Keep the server closed to everyone but its admins",
+              "lua": "local closed = true\n\nPlayer.OnConnecting(function(arrival)\n    if closed and not arrival:IsAdmin() then\n        return arrival:Refuse('The server is closed for maintenance. Try again later.')\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/arrival.api.toml"
+        },
+        {
+          "id": "ref:method/Arrival:IsAllowed",
+          "name": "IsAllowed",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether they are allowed an ACE object, by their identifiers.",
+          "description": "What `player:IsAllowed(object)` will say once they are in, asked before they have a player id, so\na resource can let staff past a queue or a closed server. Their identifiers' principals count\ntogether: a deny on any of them wins. Rules written for `player.<id>` do not count yet.",
+          "params": [
+            {
+              "name": "object",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "Such as `'command.kick'`."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:method/Player:IsAllowed"
+          ],
+          "examples": [
+            {
+              "title": "Let staff past a full queue",
+              "lua": "Player.OnConnecting(function(arrival)\n    if arrival:IsAllowed('queue.skip') then\n        print(arrival.Name, 'skips the queue')\n        return\n    end\n    if #Player.All() >= 30 then\n        return arrival:Refuse('The server is full. Try again in a few minutes.')\n    end\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/arrival.api.toml"
@@ -17701,8 +17767,16 @@
             "server"
           ],
           "summary": "Takes them out of their vehicle; their game is ordered to.",
-          "description": "`Vehicle.OnLeft` follows.",
-          "params": [],
+          "description": "They get out the game's own way: a moving vehicle they drive is brought to a stop first. With\n`{ jump = true }` they jump out at once and the vehicle goes on: from a fast car or from the air\nthey can be hurt or killed by the fall. `Vehicle.OnLeft` follows.",
+          "params": [
+            {
+              "name": "options",
+              "type": "PlayerLeaveOptions",
+              "optional": true,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
           "returns": [
             {
               "type": "boolean",
@@ -17716,7 +17790,7 @@
           "examples": [
             {
               "title": "Take the player out of their vehicle",
-              "lua": "Command.Register('out', function(player)\n    if not player then return end\n    player:LeaveVehicle()\nend)\n"
+              "lua": "Command.Register('out', function(player)\n    if not player then return end\n    player:LeaveVehicle()\nend)\n\nCommand.Register('bail', function(player)\n    if not player then return end\n    -- Out at once, the car going on without them.\n    player:LeaveVehicle({ jump = true })\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
@@ -18679,6 +18753,144 @@
             {
               "title": "Hold a player for a five-second countdown before a race",
               "lua": "Command.Register('countdown', function(player)\n    if not player or player:IsFrozen() then return end\n    player:SetFrozen(true)\n    Thread.Create(function()\n        Thread.Wait(5000)\n        player:SetFrozen(false)\n    end)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:AttachTo",
+          "name": "AttachTo",
+          "sides": [
+            "server"
+          ],
+          "summary": "Fastens them to a player, a ped, a vehicle or an object, as every game shows it.",
+          "description": "Replaces what they were fastened to. They move with the target until a resource calls\n`player:Detach`, the target is deleted, leaves or dies, either goes to another routing bucket, or\na resource spawns them, moves them or puts them in a vehicle (`Player.OnDetached` says which).\nTheir own death does not let them go: carrying someone who is down is the point.\n\nWhile fastened their game takes no seat in a vehicle (the seat is refused as `attached`, and\n`Vehicle.OnEntering` is not asked). Any number of players may be fastened to one target, and\nchains go up to 8 deep. The pose (carried over a shoulder, hands behind the back) is yours: play\nan animation on each with `player:PlayAnimation`.",
+          "params": [
+            {
+              "name": "target",
+              "type": "Player|Ped|Vehicle|Object|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "What they are fastened to, or its id."
+            },
+            {
+              "name": "options",
+              "type": "AttachOptions?",
+              "optional": false,
+              "variadic": false,
+              "doc": "Where and how; the target's origin, colliding with nothing, if left out."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "not-spawned",
+            "dead",
+            "bucket",
+            "too-far",
+            "invalid"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Escort a player: they walk half a metre in front of you",
+              "lua": "Command.Register('escort', function(player, args)\n    local target = Player.Get(args[1])\n    if not player or not target then return end\n    local ok, why = target:AttachTo(player, { offset = Vector3(0.0, 0.5, 0.0) })\n    if not ok then print('Could not escort: ' .. why) end\nend, { params = { { name = 'id', type = 'integer' } }, restricted = true })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:Detach",
+          "name": "Detach",
+          "sides": [
+            "server"
+          ],
+          "summary": "Lets them go where they are.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when they were fastened to nothing."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Let go of whoever you are escorting",
+              "lua": "Command.Register('release', function(player)\n    if not player then return end\n    for _, escorted in ipairs(player:GetAttached()) do\n        escorted:Detach()\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:GetAttachedTo",
+          "name": "GetAttachedTo",
+          "sides": [
+            "server"
+          ],
+          "summary": "What they are fastened to, and how.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Player|Ped|Vehicle|Object?",
+              "doc": "Nil when they are fastened to nothing."
+            },
+            {
+              "type": "AttachOptions?",
+              "doc": "How: the bone as its tag (a name you gave comes back as its hash)."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Tell a player what they are fastened to",
+              "lua": "Command.Register('fastened', function(player)\n    if not player then return end\n    local target, options = player:GetAttachedTo()\n    if not target then\n        print(player.Name .. ' is free')\n    elseif Player.Is(target) then\n        print(player.Name .. ' is fastened to ' .. target.Name .. ' at bone ' .. tostring(options.bone))\n    else\n        print(player.Name .. ' is fastened to entity ' .. target.Id)\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:GetAttached",
+          "name": "GetAttached",
+          "sides": [
+            "server"
+          ],
+          "summary": "The players fastened to this player.",
+          "description": "To find who is fastened to a ped, a vehicle or an object, filter `Player.All()` by `player:GetAttachedTo()`.",
+          "params": [],
+          "returns": [
+            {
+              "type": "Player[]",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Count the players someone carries",
+              "lua": "Command.Register('carrying', function(player)\n    if not player then return end\n    print(player.Name .. ' carries ' .. #player:GetAttached() .. ' players')\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
@@ -20684,6 +20896,49 @@
             {
               "title": "Log why a carry ended",
               "lua": "Player.OnCarryEnded(function(carrier, carried, reason)\n    print(carrier.Name, 'no longer carries', carried.Name, '(' .. reason .. ')')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:hook/Player.OnDetached",
+          "name": "OnDetached",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "target",
+              "type": "Player|Ped|Vehicle|Object?",
+              "optional": false,
+              "variadic": false,
+              "doc": "What they were fastened to; nil when it is gone."
+            },
+            {
+              "name": "reason",
+              "type": "'detached'|'target-gone'|'target-died'|'bucket'|'spawned'|'moved'",
+              "optional": false,
+              "variadic": false,
+              "doc": "`'detached'`: a resource let them go. `'target-gone'`: it was deleted, or that player left. `'target-died'`: that player or ped died. `'bucket'`: they are no longer in one routing bucket. `'spawned'`: a resource spawned them. `'moved'`: a resource moved them or put them in a vehicle."
+            }
+          ],
+          "asks": false,
+          "summary": "A player fastened with `player:AttachTo` was let go.",
+          "description": "Not heard when the fastened player leaves: `Player.OnLeft` is.",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say why an escorted player was let go",
+              "lua": "Player.OnDetached(function(player, target, reason)\n    if reason == 'target-died' then\n        print(player.Name .. ' is free: their escort is down')\n    elseif reason == 'target-gone' then\n        print(player.Name .. ' is free: their escort is gone')\n    end\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
@@ -25356,6 +25611,74 @@
           "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
         },
         {
+          "id": "ref:method/Vehicle:IsFireproof",
+          "name": "IsFireproof",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a resource made it fireproof.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say whether the car you sit in is fireproof",
+              "lua": "Command.Register('isfireproof', function(player)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if not vehicle then return end\n    print(vehicle:IsFireproof() and 'Fireproof' or 'It can burn')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:SetFireproof",
+          "name": "SetFireproof",
+          "sides": [
+            "server"
+          ],
+          "summary": "Keeps it from catching fire or blowing up of itself, in every game, or lets it again.",
+          "description": "Fireproof, every player's game keeps its copy's engine from catching fire and its petrol tank\nfrom bursting, and the server takes no fire or explosion of it that a game reports. It still takes\ndamage and still breaks: once its engine's health is gone it is a wreck that will not start,\nwithout an explosion. `Destroy` still wrecks it, and an explosion near it still hurts the people\naround. It stays fireproof until a resource sets it back, for as long as the vehicle is in the\nworld.",
+          "params": [
+            {
+              "name": "on",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Make the car you sit in fireproof, or not",
+              "lua": "Command.Register('fireproof', function(player)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if not vehicle then return end\n    local on = not vehicle:IsFireproof()\n    vehicle:SetFireproof(on)\n    print(on and 'Fireproof' or 'It can burn again')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
           "id": "ref:method/Vehicle:GetPlate",
           "name": "GetPlate",
           "sides": [
@@ -29647,6 +29970,41 @@
       "defined_in": "crates/romevi-script/src/api/area.api.toml"
     },
     {
+      "id": "ref:shape/AttachOptions",
+      "name": "AttachOptions",
+      "summary": "Where and how `player:AttachTo` fastens a player.",
+      "description": "",
+      "fields": [
+        {
+          "name": "bone",
+          "type": "string|integer",
+          "optional": true,
+          "doc": "A bone of the target: its name as the game has it (`SKEL_Spine3`) or its 32-bit tag. Nil for the target's origin."
+        },
+        {
+          "name": "offset",
+          "type": "Vector3",
+          "optional": true,
+          "doc": "Metres from the bone (or the origin), in its space; zero if left out."
+        },
+        {
+          "name": "rotation",
+          "type": "Vector3",
+          "optional": true,
+          "doc": "Degrees, in the bone's space; zero if left out."
+        },
+        {
+          "name": "collision",
+          "type": "boolean",
+          "optional": true,
+          "doc": "Whether the fastened player collides with the world; false if left out."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/player.api.toml"
+    },
+    {
       "id": "ref:shape/BlipOptions",
       "name": "BlipOptions",
       "summary": "What `Blip.Create` takes about a blip.",
@@ -31725,6 +32083,23 @@
       "defined_in": "crates/romevi-script/src/api/player.api.toml"
     },
     {
+      "id": "ref:shape/PlayerLeaveOptions",
+      "name": "PlayerLeaveOptions",
+      "summary": "What `player:LeaveVehicle` takes.",
+      "description": "",
+      "fields": [
+        {
+          "name": "jump",
+          "type": "boolean",
+          "optional": true,
+          "doc": "Jump out at once, the vehicle moving or not. False when left out: the vehicle stops first."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/player.api.toml"
+    },
+    {
       "id": "ref:shape/PreloadOptions",
       "name": "PreloadOptions",
       "summary": "What `player:Preload` loads.",
@@ -32354,7 +32729,7 @@
     {
       "id": "ref:reason/invalid",
       "name": "invalid",
-      "summary": "The amount is not one (negative, or not a whole number), or a voice range of that name does not exist, or an entry's label is not one it may have.",
+      "summary": "The amount is not one (negative, or not a whole number), a voice range of that name does not exist, an entry's label is not one it may have, or a player would be fastened to themselves or in a ring (`player:AttachTo`).",
       "defined_in": "crates/romevi-script/src/api/class.api.toml"
     },
     {
