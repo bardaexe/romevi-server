@@ -801,6 +801,10 @@ A player connected to the server. Server scripts only.
 | `player:GetProfile(fields)` | `Promise` | Asks the portal for fields of their profile (3.1.1). |
 | `player:Preload(what)` | `Task` | Loads models, animation dictionaries and collision in their game (5.5). |
 | `player:DisableControls(controls, pad?)` | `Task` | Disables game controls in their game until the task is cancelled (5.5). |
+| `player:SetInvincible(on)` | `boolean, reason?` | Nothing in the world hurts them: the referee refuses every hit, explosion and fire, their game takes no damage; `SetHealth` still works. One value per player, last call wins, kept with the seat (respawns, skins, buckets, `RESUME`), gone on leave. `gone`. **New (protocol 28).** |
+| `player:IsInvincible()` | `boolean` | False once they left. **New.** |
+| `player:SetFrozen(on)` | `boolean, reason?` | Their game holds them in place, and the vehicle they drive. Kept like `SetInvincible`; the server does not police the motion. `gone`. **New (protocol 28).** |
+| `player:IsFrozen()` | `boolean` | False once they left. **New.** |
 
 A `Player` is also accepted wherever an entity of their game is wanted: as a native's ped or
 entity argument, as a ped's target, as an argument of an in-game function. There is no separate

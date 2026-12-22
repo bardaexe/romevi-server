@@ -113,8 +113,11 @@ pub const SCENERY_HIDE: &str = "sceneryHide";
 /// [`Order::Photo`]'s name.
 pub const PHOTO: &str = "photo";
 
+/// [`Order::Condition`]'s name.
+pub const CONDITION: &str = "condition";
+
 /// Every order's name, in the order of [`Order`]'s variants.
-pub const NAMES: [&str; 50] = [
+pub const NAMES: [&str; 51] = [
     WORLD,
     FEATURES,
     SPAWN,
@@ -165,6 +168,7 @@ pub const NAMES: [&str; 50] = [
     SCENERY_HIDE,
     PHOTO,
     PED_LOOKS,
+    CONDITION,
 ];
 
 impl Order {
@@ -221,6 +225,7 @@ impl Order {
             Self::SceneryHide(_) => SCENERY_HIDE,
             Self::Photo(_) => PHOTO,
             Self::PedLooks(_) => PED_LOOKS,
+            Self::Condition(_) => CONDITION,
         }
     }
 }

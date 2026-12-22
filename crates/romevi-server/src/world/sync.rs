@@ -5,7 +5,7 @@
 //! the entities it simulates, the entities' upkeep, and what its view is made of. The server
 //! reads the sync with the player's viewer and makes the view under the viewer's own lock
 //! (`crate::app::sync`).
-use romevi_session::entity::Kind;
+use romevi_session::entity::{Kind, player_flag};
 use romevi_session::state::Sync;
 use romevi_session::{Error, Motion, PlayerId, Transform, action};
 
@@ -125,7 +125,10 @@ impl<L> World<L> {
             seat.idle.update(transform, moment.now);
             if let Some(pose) = transform {
                 seat.model = pose.model();
-                death = seat.standing.observe(pose, moment.now, moment.clock);
+                let invincible = seat.condition & player_flag::INVINCIBLE != 0;
+                death = seat
+                    .standing
+                    .observe(pose, (moment.now, moment.clock), invincible);
             }
             let in_vehicle = transform
                 .is_some_and(|pose| pose.ride().is_some() || pose.action().has(action::IN_VEHICLE));

@@ -21,10 +21,10 @@ mod tests;
 pub use crate::radio::Station;
 pub use bodies::{
     ATTRIBUTES, Animation, Appearances, Armour, AttributeRanks, Become, BlastRefused, Carries,
-    Cause, Claim, Damage, Explosion, Fire, FlightRecord, GiveWeapon, InteriorSet, LookPreview,
-    Looks, MAX_ATTRIBUTE_RANK, MapPart, Money, PassThrough, PedLooks, PhoneModels, Pickup,
-    Projectile, Proposal, Refused, Relationships, SceneryHide, Seat, SeatOrder, Sits, Spawn,
-    SpawnHeld, SpawnTaken, Spawned, Spectate, StreetAnswer, Streets, Teleport, VehicleLooks,
+    Cause, Claim, Condition, Damage, Explosion, Fire, FlightRecord, GiveWeapon, InteriorSet,
+    LookPreview, Looks, MAX_ATTRIBUTE_RANK, MapPart, Money, PassThrough, PedLooks, PhoneModels,
+    Pickup, Projectile, Proposal, Refused, Relationships, SceneryHide, Seat, SeatOrder, Sits,
+    Spawn, SpawnHeld, SpawnTaken, Spawned, Spectate, StreetAnswer, Streets, Teleport, VehicleLooks,
     WeaponAttachments,
 };
 pub use marks::{BlipDrop, BlipMove, BlipPut, MarkerDrop, MarkerPut, MarksClear};
@@ -153,4 +153,7 @@ pub enum Order {
     /// What shared peds are drawn as (protocol 28): all of them when the push stream opens, one
     /// when it changes or goes.
     PedLooks(PedLooks),
+    /// Whether this player is invincible and frozen, as resources set it (protocol 28): when it
+    /// changes, and when the push stream opens while either is on.
+    Condition(Condition),
 }

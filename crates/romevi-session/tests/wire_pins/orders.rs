@@ -6,6 +6,7 @@
 use std::collections::BTreeMap;
 
 use romevi_session::{
+    entity,
     features::{self, Features},
     order::{self, Order},
     phone,
@@ -299,6 +300,9 @@ pub(crate) fn orders() -> Vec<Order> {
         }),
         Order::PhoneModels(order::PhoneModels {
             players: vec![(3, romevi_session::phone::MODELS[0]), (4, 0)],
+        }),
+        Order::Condition(order::Condition {
+            flags: entity::player_flag::INVINCIBLE | entity::player_flag::FROZEN,
         }),
     ]
 }

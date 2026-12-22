@@ -75,6 +75,8 @@ src/world/attributes/game.rs::reset: _SET_ATTRIBUTE_BASE_RANK_TO_DEFAULT/2
 src/world/body_poses/show.rs::dying: IS_PED_DEAD_OR_DYING/2 IS_PED_RAGDOLL
 src/world/body_poses/show.rs::play: REQUEST_ANIM_DICT HAS_ANIM_DICT_LOADED/1 PLAY_ENTITY_SCRIPTED_ANIM
 src/world/body_poses/show.rs::stop_clip: STOP_ANIM_TASK/5
+src/world/condition/game.rs::invincible: SET_ENTITY_INVINCIBLE/2 PLAYER_ID/0 SET_PLAYER_INVINCIBLE/2
+src/world/condition/game.rs::freeze: FREEZE_ENTITY_POSITION/2
 src/world/interiors.rs::apply: GET_INTERIOR_AT_COORDS/1 IS_VALID_INTERIOR IS_INTERIOR_READY IS_INTERIOR_ENTITY_SET_ACTIVE/2 ACTIVATE_INTERIOR_ENTITY_SET/4 DEACTIVATE_INTERIOR_ENTITY_SET/3
 src/world/look/own.rs::player_place: GET_ENTITY_COORDS/2 GET_ENTITY_HEADING
 src/world/look/own.rs::making: SET_ENTITY_AS_MISSION_ENTITY/3 SET_ENTITY_VISIBLE/2 FREEZE_ENTITY_POSITION/2 SET_ENTITY_COLLISION/4

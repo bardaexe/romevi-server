@@ -7,6 +7,8 @@
 pub(crate) mod blasts;
 mod buckets;
 mod carries;
+#[cfg(test)]
+mod condition_tests;
 mod fights;
 mod happenings;
 pub(crate) mod harm;

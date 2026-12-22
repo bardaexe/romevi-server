@@ -115,6 +115,17 @@ pub mod ped_flag {
     pub const KNOWN: u8 = (1 << 3) - 1;
 }
 
+/// What the server holds of a player's own body, as bits of the order `condition`
+/// ([`crate::order::Condition`]): the ped's bit values, for the same meaning.
+pub mod player_flag {
+    /// Nothing in the world hurts them: the referee refuses every hit, explosion and fire on
+    /// them, and their own game takes no damage.
+    pub const INVINCIBLE: u8 = super::ped_flag::INVINCIBLE;
+    /// Their game holds them where they are, and the vehicle they drive.
+    pub const FROZEN: u8 = super::ped_flag::FROZEN;
+    pub const KNOWN: u8 = INVINCIBLE | FROZEN;
+}
+
 /// A ped as the server decided it: what views carry beside its body.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PedDetail {

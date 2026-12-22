@@ -140,7 +140,8 @@ nothing.
 
 This build speaks **protocol 28**. Resources can dress the peds they make in skins that every
 player sees, turn a ped to face a way, and have one go along with a player, on foot and in their
-vehicle. Players need a game build of protocol 28 to join; the launcher brings it.
+vehicle. They can also make a player invincible or hold them in place, kept by the server.
+Players need a game build of protocol 28 to join; the launcher brings it.
 
 Protocol 27, the build before, has the server keep more of what every game shows: a player's
 armour, their character's attribute ranks, who carries whom, spectators, who sits where, the phone

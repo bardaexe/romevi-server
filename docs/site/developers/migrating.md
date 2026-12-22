@@ -35,6 +35,15 @@ sees it dressed the same. Nothing renamed, nothing you have changes.
 | --- | --- | --- |
 | [`ped:SetSkin`](ref:method/Ped:SetSkin), [`ped:GetSkin`](ref:method/Ped:GetSkin), [`ped:ClearSkin`](ref:method/Ped:ClearSkin) | New: a skin of the ped's own model, its pieces and colours, kept by the server and worn in every game | Use it where you dressed a ped with natives in one player's game ([Skins](peds-and-objects.md#skins)) |
 
+### Invincible and frozen players
+
+A player's invincible and frozen state, held by the server. Nothing you have stops working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`player:SetInvincible`](ref:method/Player:SetInvincible), [`player:IsInvincible`](ref:method/Player:IsInvincible) | New: the server refuses all harm to them and their game takes none; kept through respawns, skin changes and reconnects | A resource that ran `player.Native.Entity.SET_ENTITY_INVINCIBLE` (or `SET_PLAYER_INVINCIBLE`) on each spawn calls `player:SetInvincible(true)` once instead: the native alone did not stop the server's referee |
+| [`player:SetFrozen`](ref:method/Player:SetFrozen), [`player:IsFrozen`](ref:method/Player:IsFrozen) | New: their game holds them in place, and the vehicle they drive | A resource that ran `player.Native.Entity.FREEZE_ENTITY_POSITION` on each spawn calls `player:SetFrozen(true)` once instead |
+
 ## What protocol 27 adds
 
 Protocol 27 brings more of what every game shows under the server: armour, attribute ranks,

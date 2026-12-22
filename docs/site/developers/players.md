@@ -526,6 +526,60 @@ The spectator's game keeps its own controls and HUD: hide or disable what you do
 [natives](natives.md) in their game. This is built on the server and in the game client, and
 **not tried in the game yet**.
 
+## Invincible and frozen
+
+| Method | Returns |
+| --- | --- |
+| [`player:SetInvincible(on)`](ref:method/Player:SetInvincible) | `true`, or `false` and [`'gone'`](ref:reason/gone). Nothing in the world hurts them while on. |
+| [`player:IsInvincible()`](ref:method/Player:IsInvincible) | Whether they are invincible; false once they left. |
+| [`player:SetFrozen(on)`](ref:method/Player:SetFrozen) | `true`, or `false` and `'gone'`. Their game holds them where they are while on. |
+| [`player:IsFrozen()`](ref:method/Player:IsFrozen) | Whether they are frozen; false once they left. |
+
+- **Invincible:** the server refuses every hit, explosion and fire on them (the shooter's game is
+  told the hit was refused, and [`Player.OnDamaged`](ref:hook/Player.OnDamaged) is not asked),
+  and their own game takes no damage from falls, drowning or collisions. A game that reports a
+  lower health while they are invincible is not believed. Your own
+  [`player:SetHealth`](ref:method/Player:SetHealth) still works on them: `0` kills them.
+- **Frozen:** their game holds them in place: on foot their person, and while they drive, the
+  vehicle too (it is let go when they leave the driver's seat or are let go). The server does not
+  check a frozen player's movement: it is their game that holds them.
+- **One value per player, shared by every resource.** The last call wins, whichever resource
+  made it, and every resource reads the same answer. A resource that stops does not undo it.
+- **Kept with the seat:** through respawns, skin changes, bucket changes and a reconnect within
+  the 60 seconds; gone when they leave, and not saved for their next visit (keep it with
+  [`player:SetData`](ref:method/Player:SetData) if you want that). It may be set before they
+  spawn: their game applies it once they are in the world, and again whenever their person is
+  made anew.
+
+A safe zone where nobody is hurt, built from an [area](areas.md):
+
+```lua
+local zone = Area.CreateSphere(Vector3(120.0, -1300.0, 29.0), 80.0)
+
+Area.OnEntered(function(area, player)
+    if area == zone then player:SetInvincible(true) end
+end)
+
+Area.OnLeft(function(area, player)
+    if area == zone then player:SetInvincible(false) end
+end)
+```
+
+An admin freeze:
+
+```lua
+Command.Register('freeze', function(admin, args)
+    local target = Player.Get(args[1])
+    if not target then return end
+    target:SetFrozen(not target:IsFrozen())
+    print(target.Name, target:IsFrozen() and 'is frozen' or 'can move again')
+end, { params = { { name = 'id', type = 'integer' } }, restricted = true })
+```
+
+For a cutscene, freeze them and make them invincible before it, and undo both after.
+
+This is built on the server and in the game client, and **not tried in the game yet**.
+
 ## Vehicles
 
 | Method | Returns |

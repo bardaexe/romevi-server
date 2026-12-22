@@ -69,7 +69,7 @@ pub(super) fn member(id: u64) -> Requester {
     }
 }
 
-fn moment(now: Instant) -> Moment {
+pub(super) fn moment(now: Instant) -> Moment {
     Moment {
         now,
         clock: 10_000,
@@ -77,7 +77,7 @@ fn moment(now: Instant) -> Moment {
     }
 }
 
-fn names(events: &[(u64, Event)]) -> Vec<&str> {
+pub(super) fn names(events: &[(u64, Event)]) -> Vec<&str> {
     events
         .iter()
         .map(|(_, event)| event.name.as_str())
@@ -85,7 +85,7 @@ fn names(events: &[(u64, Event)]) -> Vec<&str> {
 }
 
 /// The orders `to` got, by name.
-fn orders_to(decisions: &Decisions, to: u64) -> Vec<&str> {
+pub(super) fn orders_to(decisions: &Decisions, to: u64) -> Vec<&str> {
     decisions
         .orders
         .iter()

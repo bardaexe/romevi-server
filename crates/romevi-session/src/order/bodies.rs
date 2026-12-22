@@ -475,3 +475,10 @@ pub struct Carries {
 pub struct Sits {
     pub players: Vec<(u64, Option<crate::sit::Sit>)>,
 }
+
+/// What the server holds of this game's player's own body (protocol 28): the bits of
+/// [`crate::entity::player_flag`]. Each order is the whole state: it replaces the one before.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Condition {
+    pub flags: u8,
+}
