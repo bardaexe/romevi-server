@@ -61,7 +61,11 @@ impl Hub {
             resources,
             worlds,
             harms,
+            findings,
         } = decisions;
+        for finding in findings {
+            info!("player", "{finding}");
+        }
         if !orders.is_empty()
             && let Ok(streams) = self.streams.lock()
         {

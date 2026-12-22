@@ -12,6 +12,7 @@ pub(crate) mod blasts;
 pub(crate) mod body_poses;
 pub(crate) mod buckets;
 pub(crate) mod carries;
+pub(crate) mod checks;
 pub(crate) mod collisions;
 pub(crate) mod decisions;
 pub(crate) mod entities;
@@ -96,6 +97,8 @@ pub(crate) struct World<L> {
     pub(crate) sits: sits::Sits,
     /// The models resources keep out of the streets, and which resources keep each out.
     pub(crate) street_models: BTreeMap<u64, BTreeSet<String>>,
+    /// What the rules found lately, so the log gets one line for many.
+    pub(crate) findings: checks::Findings,
     /// The earliest time a seat can be due to be freed (its grace over, or its wait for free
     /// roam): the seats are walked for expiry only from then (`rules::seats`). None until the
     /// first walk.
@@ -126,6 +129,7 @@ impl<L> World<L> {
             spectators: spectators::Spectators::default(),
             sits: sits::Sits::default(),
             street_models: BTreeMap::new(),
+            findings: checks::Findings::default(),
             next_expiry: None,
             #[cfg(test)]
             expiry_walks: 0,
