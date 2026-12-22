@@ -9130,10 +9130,11 @@ function Player_methods:GetAttached() end
 ---`emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,
 ---`police`, `robberies`, `money_hud`, `health_hud`, `stamina`, `rentals`, `trunk_loot`,
 ---`body_loot`, `weapon_drops`, `personal_vehicles`, `combat_roll`, `reduced_vehicle_damage`,
----the unlocks such as `unlock_vehicle_liveries`, the prompts such as `trunk_prompt`) or a place type
----(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.cfg and over their
----bucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this resource's rule back.
----Their game is told at once.
+---`game_hud`, `minimap`, `death_filter`, `minimap_auto_hide`, `story_door_locks`, the unlocks such as
+---`unlock_vehicle_liveries`, the prompts such as `trunk_prompt`) or a place type
+---(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.cfg
+---and over their bucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this
+---resource's rule back. Their game is told at once.
 ---
 ---A name that is neither is a mistake in the script: the call raises an error that names the
 ---closest one. A system the game cannot turn on yet (`robberies`, the place types whose places

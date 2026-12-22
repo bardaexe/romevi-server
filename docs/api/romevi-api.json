@@ -25,7 +25,7 @@
     "aces": 38,
     "classes": 66,
     "commands": 41,
-    "convars": 137,
+    "convars": 142,
     "globals": 2,
     "manifest": 13,
     "members": 794,
@@ -33,7 +33,7 @@
     "page": 4,
     "principals": 7,
     "reasons": 27,
-    "settings": 178,
+    "settings": 183,
     "shapes": 81
   },
   "classes": [
@@ -18902,7 +18902,7 @@
             "server"
           ],
           "summary": "Turns one game system or place type on or off in this player's game only.",
-          "description": "`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,\n`emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,\n`police`, `robberies`, `money_hud`, `health_hud`, `stamina`, `rentals`, `trunk_loot`,\n`body_loot`, `weapon_drops`, `personal_vehicles`, `combat_roll`, `reduced_vehicle_damage`,\nthe unlocks such as `unlock_vehicle_liveries`, the prompts such as `trunk_prompt`) or a place type\n(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.cfg and over their\nbucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this resource's rule back.\nTheir game is told at once.\n\nA name that is neither is a mistake in the script: the call raises an error that names the\nclosest one. A system the game cannot turn on yet (`robberies`, the place types whose places\nare not open yet) takes the value and changes nothing in the game until it can.\n\nThe rule is this resource's: when another resource sets the same name for this player, the later\ncall wins, and when one takes its rule back or stops, the other's counts again. It keeps while\ntheir game reconnects and goes when they leave or the resource stops.",
+          "description": "`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,\n`emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,\n`police`, `robberies`, `money_hud`, `health_hud`, `stamina`, `rentals`, `trunk_loot`,\n`body_loot`, `weapon_drops`, `personal_vehicles`, `combat_roll`, `reduced_vehicle_damage`,\n`game_hud`, `minimap`, `death_filter`, `minimap_auto_hide`, `story_door_locks`, the unlocks such as\n`unlock_vehicle_liveries`, the prompts such as `trunk_prompt`) or a place type\n(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.cfg\nand over their bucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this\nresource's rule back. Their game is told at once.\n\nA name that is neither is a mistake in the script: the call raises an error that names the\nclosest one. A system the game cannot turn on yet (`robberies`, the place types whose places\nare not open yet) takes the value and changes nothing in the game until it can.\n\nThe rule is this resource's: when another resource sets the same name for this player, the later\ncall wins, and when one takes its rule back or stops, the other's counts again. It keeps while\ntheir game reconnects and goes when they leave or the resource stops.",
           "params": [
             {
               "name": "name",
@@ -34939,6 +34939,23 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/death_filter",
+      "name": "death_filter",
+      "summary": "The game's grey death look in every player's game. Off (the default): it is stopped while the player is dead and for 5 seconds after, so a respawn shows the world as it is.",
+      "description": "Which of the game's screen effects make the death look is still being confirmed in the game: a player may see part of it for a moment.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "off",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set death_filter \"on\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/development_mode",
       "name": "development_mode",
       "summary": "A development server for testing on this PC: no license key, not listed on the portal, and players without an account (the `romevi-server bot` command's headless players) may join.",
@@ -35077,6 +35094,25 @@
       "status": "ignored",
       "example": "set game_files \"\"files/game\"\"",
       "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/game_hud",
+      "name": "game_hud",
+      "summary": "The game's own HUD in every player's game. Off: it leaves the screen whole, for a server whose resources draw their own.",
+      "description": "Each game takes the HUD off itself and puts it back as it was when the switch is on again. The minimap is its own switch (`minimap`).",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set game_hud \"off\"",
+      "see": [
+        "ref:setting/minimap"
+      ],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
@@ -35480,6 +35516,45 @@
       "status": "ignored",
       "example": "set master_directory \"on\"",
       "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/minimap",
+      "name": "minimap",
+      "summary": "The game's minimap in every player's game. Off: it leaves the screen whole.",
+      "description": "Each game takes the minimap off itself and puts it back as it was when the switch is on again.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set minimap \"off\"",
+      "see": [
+        "ref:setting/game_hud",
+        "ref:setting/minimap_auto_hide"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/minimap_auto_hide",
+      "name": "minimap_auto_hide",
+      "summary": "The game hides the minimap when the player stands still, if the player's own setting says so. Off (the default): the minimap stays on.",
+      "description": "A player who turned the minimap off in the game's settings keeps it off either way.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "off",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set minimap_auto_hide \"on\"",
+      "see": [
+        "ref:setting/minimap"
+      ],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
@@ -36657,6 +36732,23 @@
       "convar": true,
       "status": "active",
       "example": "set stamina \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/story_door_locks",
+      "name": "story_door_locks",
+      "summary": "The doors the game's story keeps locked. Off (the default): every game opens them, except the doors a resource locks with the `Door` class, which stay as the server says.",
+      "description": "Turning it on again gives the opened doors their locks back. About one locked door in ten is held shut by the game in another way and may stay shut. Not checked in the game yet.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "off",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set story_door_locks \"on\"",
       "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
@@ -37987,6 +38079,14 @@
       "setting": "ref:setting/convenience_stores"
     },
     {
+      "id": "ref:convar/death_filter",
+      "name": "death_filter",
+      "summary": "The game's grey death look in every player's game. Off (the default): it is stopped while the player is dead and for 5 seconds after, so a respawn shows the world as it is.",
+      "type": "switch",
+      "default": "off",
+      "setting": "ref:setting/death_filter"
+    },
+    {
       "id": "ref:convar/emote_wheel",
       "name": "emote_wheel",
       "summary": "The emote wheel in every player's game. Off: the key that opens it does nothing.",
@@ -38017,6 +38117,14 @@
       "type": "whole",
       "default": "256",
       "setting": "ref:setting/files_max_resource_mb"
+    },
+    {
+      "id": "ref:convar/game_hud",
+      "name": "game_hud",
+      "summary": "The game's own HUD in every player's game. Off: it leaves the screen whole, for a server whose resources draw their own.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/game_hud"
     },
     {
       "id": "ref:convar/garages",
@@ -38153,6 +38261,22 @@
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/map_revealed"
+    },
+    {
+      "id": "ref:convar/minimap",
+      "name": "minimap",
+      "summary": "The game's minimap in every player's game. Off: it leaves the screen whole.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/minimap"
+    },
+    {
+      "id": "ref:convar/minimap_auto_hide",
+      "name": "minimap_auto_hide",
+      "summary": "The game hides the minimap when the player stands still, if the player's own setting says so. Off (the default): the minimap stays on.",
+      "type": "switch",
+      "default": "off",
+      "setting": "ref:setting/minimap_auto_hide"
     },
     {
       "id": "ref:convar/mod_shops",
@@ -38593,6 +38717,14 @@
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/stamina"
+    },
+    {
+      "id": "ref:convar/story_door_locks",
+      "name": "story_door_locks",
+      "summary": "The doors the game's story keeps locked. Off (the default): every game opens them, except the doors a resource locks with the `Door` class, which stay as the server says.",
+      "type": "switch",
+      "default": "off",
+      "setting": "ref:setting/story_door_locks"
     },
     {
       "id": "ref:convar/street_cell_parked",
