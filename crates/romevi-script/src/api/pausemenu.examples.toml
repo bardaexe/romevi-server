@@ -14,9 +14,11 @@
 
 
 [["ref:class/PauseMenu"]]
-title = "Give the game's store entry other words"
+title = "Give the game's store entry other words with a command"
 lua = '''
-PauseMenu.SetGameEntry('store', { label = 'Shop' })
+Command.Register('renamestore', function()
+    PauseMenu.SetGameEntry('store', { label = 'Shop' })
+end)
 '''
 
 [["ref:function/PauseMenu.GetGameEntries"]]
@@ -28,23 +30,26 @@ end
 '''
 
 [["ref:function/PauseMenu.SetGameEntry"]]
-title = "Hide the game's store entry"
+title = "Give the game's store entry other words"
 lua = '''
-local changed, why = PauseMenu.SetGameEntry('store', { hidden = true })
-print(changed, why)
+local changed, why = PauseMenu.SetGameEntry('store', { label = 'Shop' })
+if not changed then
+    print('The store entry stays as it is:', why)
+end
 '''
 
 [["ref:function/PauseMenu.GetGameEntry"]]
 title = "Print the words the game's store entry was given"
 lua = '''
 PauseMenu.SetGameEntry('store', { label = 'Shop' })
-print(PauseMenu.GetGameEntry('store').label)
+local entry = PauseMenu.GetGameEntry('store')
+print(entry.label)
 '''
 
 [["ref:function/PauseMenu.ResetGameEntries"]]
 title = "Give the store entry back with a command"
 lua = '''
-PauseMenu.SetGameEntry('store', { hidden = true })
+PauseMenu.SetGameEntry('store', { label = 'Shop' })
 
 Command.Register('storeback', function()
     print(PauseMenu.ResetGameEntries())

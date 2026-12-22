@@ -85,7 +85,7 @@ end)
 '''
 
 [["ref:function/PausePage.GetOpen"]]
-title = "Print which page of this resource a player has on screen"
+title = "Print whether a player has this page on screen"
 lua = '''
 local page = PausePage.Create({
     title = 'Garage',
@@ -95,11 +95,9 @@ local page = PausePage.Create({
 })
 PauseEntry.Create({ label = 'Garage', pages = { page } })
 
-Command.Register('whatpage', function()
-    for _, player in ipairs(Player.All()) do
-        local open = PausePage.GetOpen(player)
-        print(player.Name, open and open:GetTitle() or 'none')
-    end
+Command.Register('whatpage', function(player)
+    if not player then return end
+    print(PausePage.GetOpen(player) == page)
 end)
 '''
 
