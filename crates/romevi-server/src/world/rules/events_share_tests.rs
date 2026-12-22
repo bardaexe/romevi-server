@@ -152,7 +152,7 @@ fn an_event_s_car_keeps_its_plate_and_dirt() {
     let car = Ambient {
         appearance: Appearance {
             plate: Some("AB 123".into()),
-            dirt: Some(7.0),
+            dirt: Some(0.5),
             ..Appearance::default()
         },
         ..car(7, 20.0)
