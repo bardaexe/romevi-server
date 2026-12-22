@@ -22,10 +22,12 @@ FROM ${RUST_IMAGE} AS build
 # server names it in its log and compares it with the portal's newest build.
 ARG ROMEVI_SERVER_BUILD=
 
-# musl for the static program; PowerShell and cargo-about for the packaging script, as in CI.
+# Zig, through cargo-zigbuild, compiles the C++ parts and links the static (musl) program;
+# PowerShell and cargo-about are for the packaging script. All as in CI.
 RUN set -eux; \
     apt-get update; \
-    apt-get install -y --no-install-recommends ca-certificates curl musl-tools; \
+    apt-get install -y --no-install-recommends ca-certificates curl python3-pip; \
+    pip3 install --no-cache-dir --break-system-packages ziglang==0.17.1 cargo-zigbuild==0.25.1; \
     curl -fsSL -o /tmp/microsoft.deb https://packages.microsoft.com/config/debian/12/packages-microsoft-prod.deb; \
     dpkg -i /tmp/microsoft.deb; \
     rm /tmp/microsoft.deb; \
@@ -50,7 +52,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/src/target \
     set -eux; \
     ROMEVI_SERVER_BUILD="${ROMEVI_SERVER_BUILD}" \
-        cargo build --release --locked --target x86_64-unknown-linux-musl -p romevi-server --bin romevi-server; \
+        cargo zigbuild --release --locked --target x86_64-unknown-linux-musl -p romevi-server --bin romevi-server; \
     pwsh -NoProfile -File scripts/Package-Server.ps1 -Platform Linux -OutputDirectory /out/package; \
     rm /out/package.zip
 
