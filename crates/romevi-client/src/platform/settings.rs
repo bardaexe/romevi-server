@@ -311,7 +311,7 @@ pub fn pages_strict_handles() -> bool {
 
 /// The switch of the framework's drawing layer: `0` turns it off. The launcher sets it for a
 /// safe start after the game failed to start several times in a row: nothing of the framework
-/// is drawn over the game (pages, pages in the world, name plates, notices, the voice's sign),
+/// is drawn over the game (pages, pages in the world, notices, the voice's sign),
 /// and the pages' host is never started.
 pub const DRAWING_LAYER: &str = "ROMEVI_DRAWING_LAYER";
 
