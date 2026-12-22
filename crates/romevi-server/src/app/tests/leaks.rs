@@ -364,6 +364,7 @@ fn an_order_naming_a_player_reveals_them() {
         damage: 1.0,
         health: 99.0,
         dead: false,
+        armour: None,
         bone: 0,
         cause: None,
     });
