@@ -4,7 +4,8 @@
 -- pause-garage: press Esc, open the garage and try each row.
 --
 --   /garage          opens the page (where the player's game can)
---   /garage rename   changes a row for everyone, also while the page is open
+--   /garage rename   changes a row for everyone, also while the page is open; in the server
+--                    window too: garage rename
 --   /garage only     shows a row to the player who types it, and to nobody else
 
 local paperwork = PausePage.Create({
@@ -50,12 +51,16 @@ PausePage.OnChanged(function(shown, player, change)
     print(player.Name, 'set', change.row.id, 'from', change.previous, 'to', change.value)
 end)
 
+local renamed = 0
+
 Command.Register('garage', function(player, args)
-    if not player then return end
     if args[1] == 'rename' then
-        page:SetRow('bring', { label = 'Bring my car (' .. os.date('%H:%M:%S') .. ')' })
+        renamed = renamed + 1
+        page:SetRow('bring', { label = 'Bring my car (' .. renamed .. ')' })
         return 'Renamed.'
-    elseif args[1] == 'only' then
+    end
+    if not player then return 'Only "garage rename" works from the server window.' end
+    if args[1] == 'only' then
         page:SetRowFor(player, 'secret', { hidden = false })
         return 'Only you see the offer.'
     end
