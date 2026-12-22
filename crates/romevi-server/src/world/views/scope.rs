@@ -2,18 +2,21 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! What a game is told of the looks of what it shows, and only of that: the players' looks
-//! (`Order::Looks`), their weapon attachments (`Order::WeaponAttachments`) and the shared
-//! vehicles' looks (`Order::VehicleLooks`).
+//! (`Order::Looks`), their weapon attachments (`Order::WeaponAttachments`), where they sit
+//! (`Order::Sits`), who carries whom (`Order::Carries`) and the shared vehicles' looks
+//! (`Order::VehicleLooks`).
 //!
 //! Each game's [`Given`] is what its last view showed. A look that changes is told only to the
 //! games that show its subject; one that comes into a game's view is told then, as it is now. A
 //! push stream that opens starts with nothing given, so its game is told the looks of
 //! everything it is shown as its first view comes. A game keeps the looks it was told by id: a
-//! vehicle that lost its look while out of view is told it has none when it comes back.
+//! vehicle that lost its look while out of view is told it has none when it comes back, and so
+//! is a player who stood up. A carry is told while the game shows both players.
 use std::collections::{BTreeMap, BTreeSet};
 
 use romevi_session::entity::EntityId;
-use romevi_session::order::{Looks, VehicleLooks, WeaponAttachments};
+use romevi_session::order::{Carries, Looks, Sits, VehicleLooks, WeaponAttachments};
+use romevi_session::sit::Sit;
 use romevi_session::{Order, PlayerId};
 
 /// What each game was shown at its last view, and the vehicles it was told a look of.
@@ -29,17 +32,30 @@ pub(crate) struct Given {
     pub(crate) entities: BTreeSet<EntityId>,
     /// The vehicles this game was told a look of that it may still keep.
     looked: BTreeSet<EntityId>,
+    /// The players this game was told a sit of that it may still keep.
+    seated: BTreeSet<PlayerId>,
+    /// The carries this game was told last, `(carrier, carried)`.
+    carries: Vec<(u64, u64)>,
 }
 
-/// The vehicles that came into a game's view: those with a look of a resource's, and those the
-/// game was told one of before.
+/// What came into a game's view.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Entered {
     pub(crate) entities: Vec<EntityId>,
+    pub(crate) players: Vec<PlayerId>,
+    /// Whether a player left the view.
+    pub(crate) players_left: bool,
+}
+
+impl Entered {
+    /// Nothing came into the view, and no player left it.
+    pub(crate) fn is_empty(&self) -> bool {
+        self.entities.is_empty() && self.players.is_empty() && !self.players_left
+    }
 }
 
 impl Scope {
-    /// `viewer`'s view shows `players` and `entities` now: the entities that came into it.
+    /// `viewer`'s view shows `players` and `entities` now: what came into it.
     pub(crate) fn shows(
         &mut self,
         viewer: PlayerId,
@@ -47,10 +63,14 @@ impl Scope {
         entities: BTreeSet<EntityId>,
     ) -> Entered {
         let given = self.games.entry(viewer).or_default();
-        let entered = entities.difference(&given.entities).copied().collect();
+        let entered = Entered {
+            entities: entities.difference(&given.entities).copied().collect(),
+            players: players.difference(&given.players).copied().collect(),
+            players_left: given.players.difference(&players).next().is_some(),
+        };
         given.players = players;
         given.entities = entities;
-        Entered { entities: entered }
+        entered
     }
 
     /// `viewer`'s push stream opened or closed: nothing is given to it any more.
@@ -97,12 +117,62 @@ impl Scope {
             .collect()
     }
 
+    /// What `viewer`'s game is told of where the players who `entered` its view sit, `sit`
+    /// giving each one's: those who sit, and none for each who stands but whose sit the game was
+    /// told before; at most `per_order` in an order.
+    pub(crate) fn entered_sits(
+        &mut self,
+        viewer: PlayerId,
+        entered: &Entered,
+        (sit, per_order): (impl Fn(PlayerId) -> Option<Sit>, usize),
+    ) -> Vec<Order> {
+        let Some(given) = self.games.get_mut(&viewer) else {
+            return Vec::new();
+        };
+        let sits: Vec<(u64, Option<Sit>)> = entered
+            .players
+            .iter()
+            .map(|id| (id.get(), sit(*id)))
+            .filter(|(id, sit)| sit.is_some() || given.seated.contains(&PlayerId::new(*id)))
+            .collect();
+        given.told_sits(&sits);
+        sits.chunks(per_order.max(1))
+            .map(|chunk| {
+                Order::Sits(Sits {
+                    players: chunk.to_vec(),
+                })
+            })
+            .collect()
+    }
+
+    /// The carries `viewer`'s game is told when these `pairs` are all there are: those whose two
+    /// players it shows (or is one of); none when it was told the same last.
+    pub(crate) fn carries(&mut self, viewer: PlayerId, pairs: &[(u64, u64)]) -> Option<Order> {
+        let given = self.games.get_mut(&viewer)?;
+        let shows = |id: u64| id == viewer.get() || given.players.contains(&PlayerId::new(id));
+        let pairs: Vec<(u64, u64)> = pairs
+            .iter()
+            .copied()
+            .filter(|(carrier, carried)| shows(*carrier) && shows(*carried))
+            .collect();
+        if pairs == given.carries {
+            return None;
+        }
+        given.carries.clone_from(&pairs);
+        Some(Order::Carries(Carries { pairs }))
+    }
+
     /// `order` as `viewer`'s game is told it: of the looks it carries, those of what the game
     /// shows (and the game's own player's); none when none is left. Other orders pass whole.
     pub(crate) fn scoped(&mut self, viewer: PlayerId, order: Order) -> Option<Order> {
-        let Order::VehicleLooks(told) = order else {
-            let players = self.players(viewer);
-            return cut_players(order, viewer, &players);
+        let told = match order {
+            Order::VehicleLooks(told) => told,
+            Order::Sits(told) => return self.sits(viewer, told),
+            Order::Carries(told) => return self.carries(viewer, &told.pairs),
+            order => {
+                let players = self.players(viewer);
+                return cut_players(order, viewer, &players);
+            }
         };
         let given = self.games.get_mut(&viewer)?;
         let looks: Vec<_> = told
@@ -112,6 +182,18 @@ impl Scope {
             .collect();
         given.told(&looks);
         (!looks.is_empty()).then_some(Order::VehicleLooks(VehicleLooks { looks }))
+    }
+
+    /// The sits of `told` that `viewer`'s game is told: of the players it shows, and its own.
+    fn sits(&mut self, viewer: PlayerId, told: Sits) -> Option<Order> {
+        let given = self.games.get_mut(&viewer)?;
+        let players: Vec<_> = told
+            .players
+            .into_iter()
+            .filter(|(id, _)| *id == viewer.get() || given.players.contains(&PlayerId::new(*id)))
+            .collect();
+        given.told_sits(&players);
+        (!players.is_empty()).then_some(Order::Sits(Sits { players }))
     }
 }
 
@@ -150,6 +232,20 @@ impl Given {
                 self.looked.remove(&id);
             } else {
                 self.looked.insert(id);
+            }
+        }
+    }
+}
+
+impl Given {
+    /// The game was told these sits: it keeps those of players who sit.
+    fn told_sits(&mut self, sits: &[(u64, Option<Sit>)]) {
+        for (id, sit) in sits {
+            let id = PlayerId::new(*id);
+            if sit.is_some() {
+                self.seated.insert(id);
+            } else {
+                self.seated.remove(&id);
             }
         }
     }

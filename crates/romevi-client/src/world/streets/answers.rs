@@ -19,6 +19,7 @@ use crate::world::registry;
 
 use super::cover::{Clearing, Lane, hold};
 use super::deletions::{delete, deletes, waits_for_copy};
+use super::leaving::{Leaving, leave};
 use super::state::{Proposed, Streets, guid};
 use super::tick::LISTED_WITHIN;
 
@@ -78,10 +79,11 @@ pub(super) fn answered(
         .retain(|_, own| now.saturating_duration_since(own.since) < LISTED_WITHIN * UNANSWERED_FOR);
 }
 
-/// One refused: a resource's refusal goes at once (the server's owner does not want it); a
-/// double, another game's cell or the street full waits for the shared ones to stand for it
+/// One refused: a resource's refusal goes as soon as nothing holds on to it (the server's owner
+/// does not want it; a car is queued, `super::leaving`, someone in it goes with it); a double,
+/// another game's cell or the street full waits for the shared ones to stand for it
 /// (`super::cover`), someone in a car with their car; any other stays this game's own. `cars`
-/// are the cars of the answer that wait, by reference, with their pool handles.
+/// are the cars of the answer that wait or are queued, by reference, with their pool handles.
 fn refused_one(
     game: &Game,
     streets: &mut Streets,
@@ -93,7 +95,7 @@ fn refused_one(
     if !deletes(code) {
         streets.own.insert(own.handle, now);
     } else if !waits_for_copy(code) {
-        delete(game, streets, own.handle, own.guid, now);
+        refused_by_resource(game, streets, cars, (reference, own), now);
     } else if let Some(car) = own.car {
         // With its car, when the car waits too; otherwise it stays (out of a car it would leave
         // a car that drives itself).
@@ -119,6 +121,34 @@ fn refused_one(
         if own.kind == Kind::Vehicle {
             cars.insert(reference, own.handle);
         }
+    }
+}
+
+/// One a resource refused: a car queued to go (`super::leaving`), someone in a queued car with
+/// it, anyone else deleted at once.
+fn refused_by_resource(
+    game: &Game,
+    streets: &mut Streets,
+    cars: &mut BTreeMap<u32, u32>,
+    (reference, own): (u32, Proposed),
+    now: Instant,
+) {
+    if own.kind == Kind::Vehicle {
+        leave(
+            streets,
+            own.handle,
+            Leaving::new(own.guid, Kind::Vehicle, now),
+        );
+        cars.insert(reference, own.handle);
+        return;
+    }
+    let queued = own
+        .car
+        .and_then(|car| cars.get(&car))
+        .and_then(|handle| streets.leaving.get_mut(handle));
+    match queued {
+        Some(leaving) => leaving.riders.push((own.handle, own.guid)),
+        None => delete(game, streets, own.handle, own.guid, now),
     }
 }
 

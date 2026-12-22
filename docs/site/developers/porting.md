@@ -171,6 +171,7 @@ has every argument and result.
 | `GetConvar(name, default)`, `GetConvarInt(name, default)` | [`Server.GetSetting(name, default?)`](ref:function/Server.GetSetting) | The result has the default's type: a number default gives a number. |
 | `GetCurrentResourceName()` | [`Resource.Name`](ref:property/Resource.Name) | A property. Also in an in-game function. |
 | `LoadResourceFile(GetCurrentResourceName(), path)` | [`Resource.LoadFile(path)`](ref:function/Resource.LoadFile) | This resource's own files only. |
+| `SaveResourceFile(GetCurrentResourceName(), path, text, -1)` | [`Files.Write(name, text)`](ref:function/Files.Write), read back with [`Files.Read(name)`](ref:function/Files.Read) | A folder of files apart from the resource's own; `Resource.LoadFile` never sees them. |
 | `exports('Balance', fn)` | [`Resource.Export('Balance', fn)`](ref:function/Resource.Export) | |
 | `exports.bank:Balance(player)` | [`Resource.Import('bank').Balance(player)`](ref:function/Resource.Import) | A dot, no `self`. List `bank` under `dependencies`. |
 | `AddEventHandler(name, fn)` for a resource's own event | [`Event.On(name, fn)`](ref:function/Event.On) | The server's events are hooks ([below](#events)). |
@@ -205,6 +206,7 @@ has every argument and result.
 | `TaskLeaveVehicle` on a player's ped | [`player:LeaveVehicle()`](ref:method/Player:LeaveVehicle) | |
 | `GetPlayerRoutingBucket`, `SetPlayerRoutingBucket` | [`player:GetBucket()`](ref:method/Player:GetBucket), [`player:SetBucket(bucket)`](ref:method/Player:SetBucket) | A `Bucket`, or its number. |
 | `SetLocalPlayerAsGhost`, `SetEntityNoCollisionEntity` between players | [`player:SetCollidesWithPlayers(false)`](ref:method/Player:SetCollidesWithPlayers), [`player:SetCollidesWith(other, false)`](ref:method/Player:SetCollidesWith) | Kept by the server and shown in every game; the nine nearest players at a time. Damage is a `Fight` rule. |
+| `NetworkSetInSpectatorMode`, a scripted camera that follows another player | [`player:Spectate(target, look?)`](ref:method/Player:Spectate), [`player:StopSpectating()`](ref:method/Player:StopSpectating) | Kept by the server: the camera follows a player, an entity or sits at a place, the body stays parked, and what the spectator's game is sent follows the camera. |
 | `DoScreenFadeOut`, `DoScreenFadeIn` | [`_INITIATE_SCREEN_FADE_OUT`](ref:native/_INITIATE_SCREEN_FADE_OUT) and [`_REVOKE_SCREEN_FADE_OUT`](ref:native/_REVOKE_SCREEN_FADE_OUT) in an in-game function | A request with an owner of your choosing; revoke it with the same owner. |
 
 ### Commands and keys

@@ -4,7 +4,7 @@
 use std::time::{Duration, Instant};
 
 use romevi_session::PlayerId;
-use romevi_session::entity::EntityId;
+use romevi_session::entity::{ENTITY_BASE, EntityId};
 
 use super::{eye, person, scene, vehicle, wall};
 use crate::world::sight::pairs::{Lens, Target};
@@ -17,8 +17,9 @@ fn player(id: u64) -> Subject {
     Subject::Player(PlayerId::new(id))
 }
 
-fn entity(id: u64) -> Subject {
-    Subject::Entity(EntityId::new(id).unwrap())
+/// The `number`th shared entity.
+fn entity(number: u64) -> Subject {
+    Subject::Entity(EntityId::new(u64::from(ENTITY_BASE) + number).unwrap())
 }
 
 /// The settings without the margin and the look-ahead, to try one test at a time.

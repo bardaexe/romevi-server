@@ -2,7 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! Who a player is: sign-in (`auth`) and its tickets and tokens, player names (kept with the
-//! profiles in `store::names`), the launcher's sign-in streams and moderation (kicks and bans).
+//! profiles in `store::names`), the launcher's sign-in streams, moderation (kicks and bans) and
+//! the players connecting while resources decide (`arrivals`).
+pub(crate) mod arrivals;
+#[cfg(test)]
+mod arrivals_tests;
 pub mod auth;
 pub(crate) mod launcher;
 pub(crate) mod moderation;

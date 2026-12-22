@@ -93,11 +93,21 @@ fn own_address(router: &Router) -> Option<Ipv4Addr> {
     let IpAddr::V4(router_ip) = ssdp::host_of(&router.control)? else {
         return None;
     };
-    let socket = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)).ok()?;
+    let socket = UdpSocket::bind(local_toward(router_ip.into())).ok()?;
     socket.connect((router_ip, 1)).ok()?;
     match socket.local_addr().ok()?.ip() {
         IpAddr::V4(ip) if !ip.is_unspecified() => Some(ip),
         _ => None,
+    }
+}
+
+/// The local address a socket toward `peer` binds (any free port): the loopback for a peer on
+/// this PC (the tests' router), which the firewall never asks about; every address otherwise.
+fn local_toward(peer: IpAddr) -> (Ipv4Addr, u16) {
+    if peer.is_loopback() {
+        (Ipv4Addr::LOCALHOST, 0)
+    } else {
+        (Ipv4Addr::UNSPECIFIED, 0)
     }
 }
 

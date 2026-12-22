@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The looks each game is told follow what it shows (`crate::world::views::Scope`): what a view
-//! showed noted, the vehicles' looks that came into it sent, and the orders of looks for every
-//! game cut to what each shows. The players' looks and weapon attachments are cut the same way
+//! showed noted, the vehicles' looks, the players' sits and the carries that came into it sent,
+//! and the orders of these for every game cut to what each shows. The players' looks and weapon attachments are cut the same way
 //! where the resources' host hands them on (`crate::resources::host`).
 //!
 //! Locks: the scope's alone, or under the world's; the streams' after it is let go. A vehicle
@@ -18,14 +18,19 @@ use romevi_session::{Order, PlayerId};
 
 use crate::app::Hub;
 use crate::world::decisions::Outgoing;
+use crate::world::sits::SITS_PER_ORDER;
 use crate::world::vehicles::looks::LOOKS_PER_ORDER;
 use crate::world::views::Scope;
 
-/// Whether `order` is one of the looks the scope cuts.
+/// Whether `order` is one the scope cuts.
 fn scoped_kind(order: &Order) -> bool {
     matches!(
         order,
-        Order::Looks(_) | Order::WeaponAttachments(_) | Order::VehicleLooks(_)
+        Order::Looks(_)
+            | Order::WeaponAttachments(_)
+            | Order::VehicleLooks(_)
+            | Order::Sits(_)
+            | Order::Carries(_)
     )
 }
 
@@ -35,22 +40,25 @@ impl Hub {
     }
 
     /// `viewer`'s view showed `players` and `entities`: the looks of the vehicles that came
-    /// into it are sent to its game. Called with the viewer's lock let go.
+    /// into it, where its new players sit and the carries it shows now are sent to its game. Called with the viewer's lock let go.
     pub(crate) fn scope_view(
         &self,
         viewer: PlayerId,
         (players, entities): (BTreeSet<PlayerId>, BTreeSet<EntityId>),
     ) {
         let entered = self.scope().shows(viewer, players, entities);
-        if entered.entities.is_empty() {
+        if entered.is_empty() {
             return;
         }
         self.world(|world| {
             let looks = &world.vehicle_looks;
             let look = |id| looks.get(id).map(|look| (look.preset, look.parts.clone()));
-            let told = self
-                .scope()
-                .entered_looks(viewer, &entered, (look, LOOKS_PER_ORDER));
+            let mut scope = self.scope();
+            let mut told = scope.entered_looks(viewer, &entered, (look, LOOKS_PER_ORDER));
+            let sit = |id| world.sits.get(id);
+            told.extend(scope.entered_sits(viewer, &entered, (sit, SITS_PER_ORDER)));
+            told.extend(scope.carries(viewer, &world.carries.pairs()));
+            drop(scope);
             for order in told {
                 self.send_order(viewer, order);
             }

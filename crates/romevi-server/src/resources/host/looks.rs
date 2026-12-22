@@ -127,6 +127,12 @@ impl Host {
     pub(super) fn settle(&mut self, ended: Vec<Settled>) {
         for settled in ended {
             self.log_settled(&settled);
+            let made = matches!(settled.outcome, Outcome::Answered { made: true, .. });
+            // A skin made (or the game's own character back) is a new character: it is given
+            // the player's attribute ranks again. A preview is someone else.
+            if made && settled.asked != Asked::Preview {
+                crate::resources::api::player::attributes::skin_made(&self.book, settled.player);
+            }
             if settled.changed {
                 self.keep(settled.player, &settled.asked);
                 self.tell_everyone_the_look_of(settled.player);

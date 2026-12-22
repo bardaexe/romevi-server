@@ -5,7 +5,8 @@
 use std::collections::BTreeSet;
 
 use romevi_session::entity::{ENTITY_BASE, EntityId};
-use romevi_session::order::{Looks, MarksClear, VehicleLooks, WeaponAttachments};
+use romevi_session::order::{Carries, Looks, MarksClear, Sits, VehicleLooks, WeaponAttachments};
+use romevi_session::sit::Sit;
 use romevi_session::{Order, PlayerId};
 
 use super::Scope;
@@ -136,4 +137,71 @@ fn many_vehicles_coming_into_view_are_told_in_orders_that_fit_a_packet() {
             .unwrap();
         assert!(bytes.len() <= romevi_session::packet::MAX_PACKET);
     }
+}
+
+const BENCH: Sit = Sit {
+    scenario: 7,
+    at: [10.0, 0.0, 0.0],
+    heading: 90.0,
+};
+
+fn sits(players: &[(u64, Option<Sit>)]) -> Order {
+    Order::Sits(Sits {
+        players: players.to_vec(),
+    })
+}
+
+#[test]
+fn a_sit_is_told_only_to_games_that_show_the_player_and_when_they_come_into_view() {
+    let mut scope = Scope::default();
+    scope.shows(VIEWER, players(&[2]), BTreeSet::new());
+    // Of two players who sit down, the one the game shows (and its own player's sit).
+    let told = scope.scoped(
+        VIEWER,
+        sits(&[(1, Some(BENCH)), (2, Some(BENCH)), (3, Some(BENCH))]),
+    );
+    assert_eq!(told, Some(sits(&[(1, Some(BENCH)), (2, Some(BENCH))])));
+    // The hidden one, once they come into view.
+    let entered = scope.shows(VIEWER, players(&[3]), BTreeSet::new());
+    let told = scope.entered_sits(VIEWER, &entered, (|_| Some(BENCH), PER_ORDER));
+    assert_eq!(told, [sits(&[(3, Some(BENCH))])]);
+    // Player 2 stood up out of view: said when they are back, once.
+    assert_eq!(scope.scoped(VIEWER, sits(&[(2, None)])), None);
+    let entered = scope.shows(VIEWER, players(&[2, 3]), BTreeSet::new());
+    let told = scope.entered_sits(VIEWER, &entered, (|_| None, PER_ORDER));
+    assert_eq!(told, [sits(&[(2, None)])]);
+    scope.shows(VIEWER, players(&[3]), BTreeSet::new());
+    let entered = scope.shows(VIEWER, players(&[2, 3]), BTreeSet::new());
+    let told = scope.entered_sits(VIEWER, &entered, (|_| None, PER_ORDER));
+    assert!(told.is_empty());
+}
+
+#[test]
+fn a_carry_is_told_while_the_game_shows_both_players() {
+    let carries = |pairs: &[(u64, u64)]| {
+        Order::Carries(Carries {
+            pairs: pairs.to_vec(),
+        })
+    };
+    let all = [(1, 2), (3, 4)];
+    let mut scope = Scope::default();
+    assert_eq!(
+        scope.scoped(VIEWER, carries(&all)),
+        None,
+        "before its first view"
+    );
+    scope.shows(VIEWER, players(&[2, 3]), BTreeSet::new());
+    // The game's own player carries 2; of the other pair only the carrier is shown.
+    assert_eq!(
+        scope.scoped(VIEWER, carries(&all)),
+        Some(carries(&[(1, 2)]))
+    );
+    assert_eq!(scope.carries(VIEWER, &all), None, "told already");
+    let entered = scope.shows(VIEWER, players(&[2, 3, 4]), BTreeSet::new());
+    assert_eq!(entered.players, [PlayerId::new(4)]);
+    assert_eq!(scope.carries(VIEWER, &all), Some(carries(&all)));
+    // Out of view again: the pair is let go of.
+    let left = scope.shows(VIEWER, players(&[2, 3]), BTreeSet::new());
+    assert!(left.players_left && !left.is_empty());
+    assert_eq!(scope.carries(VIEWER, &all), Some(carries(&[(1, 2)])));
 }

@@ -71,6 +71,9 @@ pub(super) struct Vehicles {
     pub(super) kept: BTreeSet<u128>,
     /// The seat asked for and not answered.
     pub(super) asked: Option<(EntityId, i8, Instant)>,
+    /// The passenger seat asked for in place of one another player holds (`super::board`), and
+    /// when: put in when granted.
+    pub(super) boarding: Option<(EntityId, i8, Instant)>,
     /// Since when the game shows the player out of the vehicle the server seats them in, and
     /// whether the server was told.
     pub(super) out: Option<(Instant, bool)>,
@@ -86,6 +89,8 @@ pub(super) struct Vehicles {
     /// What this game did with each copy's radio (`super::radio`), and when it last looked.
     pub(super) radios: BTreeMap<EntityId, super::radio::Tuning>,
     pub(super) radio_checked: Option<Instant>,
+    /// The copies this game made traffic give way to (`super::emergency`).
+    pub(super) yielding: super::emergency::Yielding,
 }
 
 pub(super) static VEHICLES: LazyLock<Mutex<Vehicles>> = LazyLock::new(Mutex::default);

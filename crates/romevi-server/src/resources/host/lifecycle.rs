@@ -5,7 +5,7 @@
 //! a refresh, and the states the console shows.
 
 use super::Host;
-use crate::resources::api::{entity, player, storage};
+use crate::resources::api::{entity, files, player, storage};
 use crate::resources::{
     catalog::{self, Bundle},
     entry,
@@ -51,6 +51,8 @@ impl Host {
         }
         let db = storage::open(&database)?;
         storage::install(&mut runtime, db, world.clone());
+        let data = database.parent().unwrap_or(std::path::Path::new("."));
+        files::install(&mut runtime, data.join(files::FOLDER));
         // Everything is installed before a resource starts: scripts see it from their first
         // line.
         let book = player::Players::default();
@@ -81,9 +83,7 @@ impl Host {
             pushes: BTreeMap::new(),
             reports: BTreeMap::new(),
             published: None,
-            hashes: crate::resources::assets::hash_cache::HashCache::open(
-                database.parent().unwrap_or(std::path::Path::new(".")),
-            ),
+            hashes: crate::resources::assets::hash_cache::HashCache::open(data),
             assets_published: None,
             listeners: BTreeMap::new(),
             in_world: std::collections::BTreeSet::new(),
@@ -96,6 +96,7 @@ impl Host {
             marks_maintained: None,
             phones,
             connections: BTreeMap::new(),
+            photos: BTreeMap::new(),
             answers: BTreeMap::new(),
             script_time: Default::default(),
             #[cfg(test)]
@@ -135,7 +136,10 @@ impl Host {
                     info!("resource", "{name} started{}", describe(&bundle));
                     self.bundles.push(bundle);
                 }
-                Err(reason) => self.failed.push((name, reason)),
+                Err(reason) => {
+                    player::start_failed(&self.book, &name);
+                    self.failed.push((name, reason));
+                }
             }
         }
         for (name, reason) in &self.failed {
@@ -284,6 +288,7 @@ impl Host {
                     self.bundles.push(bundle);
                 }
                 Err(why) => {
+                    player::start_failed(&self.book, &name);
                     failures.push(format!("{name} did not start: {why}"));
                     self.failed.push((name, why));
                 }
@@ -355,6 +360,7 @@ impl Host {
         }
         if let Err(error) = self.runtime.start(&bundle.scripts) {
             let reason = romevi_script::describe_failure(name, &error);
+            player::start_failed(&self.book, name);
             self.flag(name, &reason);
             anyhow::bail!("{name} did not start: {reason}");
         }
@@ -376,7 +382,8 @@ impl Host {
         self.failed.push((name.to_owned(), why.to_owned()));
     }
 
-    /// Resource `name` stopped: the peds and objects it made leave the world (`World::resource_stopped`).
+    /// Resource `name` stopped: the peds and objects it made leave the world
+    /// (`World::resource_stopped`), and it lets go of the players it held while they connected.
     pub(super) fn stopped(&self, name: &str) {
         crate::resources::api::phone::lock(&self.phones).stopped(name);
         player::stopped(&self.book, name);
@@ -389,6 +396,8 @@ impl Host {
             .stopped(name);
         if let Some(shared) = self.world.as_ref().and_then(std::sync::Weak::upgrade) {
             shared.dispatch(shared.world(|world| world.resource_stopped(name)));
+            // Those it held while they connected: let in when nobody else holds them.
+            shared.arrivals_stopped(name);
         }
     }
 }

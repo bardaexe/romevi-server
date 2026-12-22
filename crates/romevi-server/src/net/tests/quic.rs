@@ -99,9 +99,10 @@ fn a_game_joins_asks_listens_moves_talks_and_is_looked_at_over_quic() {
         (frame.speaker, frame.heard, frame.speech),
         (
             first.player_id.get(),
+            // Where the speaker is: their last state's place.
             Heard::Near {
                 range: 30.0,
-                at: [0.0; 3],
+                at: [0.5, 0.0, 0.0],
             },
             &b"opus"[..]
         )
@@ -274,13 +275,17 @@ fn a_kick_a_ban_the_story_and_the_launcher_close_the_game_with_their_code() {
                 connection,
                 removal: moderation::Removal::Kick,
                 reason: crate::store::bans::Reason::parse("rude").unwrap(),
+                length: None,
             },
         })
         .unwrap();
-    assert!(matches!(
-        closed_within(&kicked, Duration::from_secs(1)),
-        Error::Kicked
-    ));
+    // With the reason the console gave, shown to the player.
+    let error = closed_within(&kicked, Duration::from_secs(1));
+    assert!(
+        matches!(&error, Error::Kicked(Some(text)) if text == "rude"),
+        "{error}"
+    );
+    assert_eq!(error.to_string(), "You were removed from this server: rude");
     // Each removal's code reads as its own error.
     for (close, name) in [
         (Close::Banned, "banned"),

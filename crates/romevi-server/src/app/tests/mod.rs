@@ -11,6 +11,7 @@ mod fights;
 mod leaks;
 mod objects;
 mod peds;
+mod sits;
 mod streets;
 mod streets_load;
 mod vehicles;

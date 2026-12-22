@@ -6,6 +6,7 @@
 //! decided (`crate::world::decisions::Decisions`) for the server to carry out.
 pub(crate) mod blasts;
 mod buckets;
+mod carries;
 mod fights;
 mod happenings;
 pub(crate) mod harm;
@@ -14,7 +15,12 @@ mod objects;
 pub(crate) mod peds;
 mod seats;
 pub(crate) mod sight;
+mod sits;
+mod spectators;
+#[cfg(test)]
+mod spectators_tests;
 pub(crate) mod streets;
+pub(crate) mod systems;
 mod vehicles;
 
 pub(crate) use happenings::told;

@@ -10,8 +10,9 @@
 //!   hooks feed it (`crate::combat::hits`), when `ROMEVI_GAME_HOOKS` is on.
 //! - **Orders.** `Order::Damage` is shown as a hit the game plays (`crate::combat::shown`): on
 //!   the local player, and on a stand-in, which this game cannot hurt otherwise; the health is
-//!   the server's afterwards, and a death is the server's alone. `Order::Refused` says a hit was
-//!   not taken. Both are recorded for telemetry.
+//!   the server's afterwards, and so is the armour (the order's `armour`) of the local player and
+//!   of a shared ped's copies, and a death is the server's alone. `Order::Refused` says a hit
+//!   was not taken. Both are recorded for telemetry.
 
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::Mutex;
@@ -40,6 +41,8 @@ pub(crate) enum Order {
         health: f32,
         dead: bool,
         bone: u32,
+        /// The target's armour, the server's (a player's or a shared ped's).
+        armour: Option<f32>,
     },
     Refused {
         target: PlayerId,
@@ -79,6 +82,10 @@ pub(crate) fn read(order: &romevi_session::Order) -> Option<Order> {
             health: number(damage.health)?.max(0.0),
             dead: damage.dead,
             bone: damage.bone,
+            armour: match damage.armour {
+                Some(armour) => Some(number(armour)?.max(0.0)),
+                None => None,
+            },
         }),
         romevi_session::Order::Refused(refused) => Some(Order::Refused {
             target: id(refused.target)?,
@@ -205,6 +212,7 @@ pub(crate) fn tick(game: &Game, me: Option<PlayerId>) {
                 health,
                 dead,
                 bone,
+                armour,
             } => damaged(
                 game,
                 me,
@@ -216,6 +224,7 @@ pub(crate) fn tick(game: &Game, me: Option<PlayerId>) {
                     health,
                     dead,
                     bone,
+                    armour,
                 },
             ),
         }
@@ -232,6 +241,7 @@ struct Dealt {
     health: f32,
     dead: bool,
     bone: u32,
+    armour: Option<f32>,
 }
 
 /// The order `refused`: recorded.
@@ -289,7 +299,7 @@ fn killer(attacker: Option<PlayerId>) -> Value {
         .map_or(Value::Null, crate::game::entity)
 }
 
-/// A shared ped: its health in this game's copy.
+/// A shared ped: its health and armour in this game's copy.
 fn shared_ped_damaged(
     game: &Game,
     me: Option<PlayerId>,
@@ -305,8 +315,9 @@ fn shared_ped_damaged(
         health,
         dead,
         bone,
+        armour,
     } = *dealt;
-    crate::world::peds::damaged(game, ped, health, dead, killer);
+    crate::world::peds::damaged(game, ped, (health, armour), dead, killer);
     if attacker == me && damage > 0.0 {
         telemetry::record(Record::Damage {
             given: true,
@@ -320,8 +331,8 @@ fn shared_ped_damaged(
     }
 }
 
-/// The local player: the hit shown, the server's health after it (held a while), and at 0 the
-/// death, in this game.
+/// The local player: the hit shown, the server's health and armour after it (held a while), and
+/// at 0 the death, in this game.
 fn local_player_damaged(game: &Game, dealt: &Dealt, killer: Value) {
     let Dealt {
         attacker,
@@ -330,12 +341,17 @@ fn local_player_damaged(game: &Game, dealt: &Dealt, killer: Value) {
         health,
         dead,
         bone,
+        armour,
         ..
     } = *dealt;
     if let Some(ped) = game.ped() {
         let before = shown::health_of(game, &ped);
         let plan = shown::plan(before, health, dead, damage);
         let after = shown::show(game, &ped, plan, (bone, weapon), &killer);
+        let armour = armour.map(shown::armour_argument);
+        if let Some(armour) = armour {
+            shown::set_armour(game, &ped, armour);
+        }
         tracing::info!(
             "hit shown on this player: weapon {weapon:08X}, bone {bone:08X}, the game took {} \
              ({before:?} to {after:?}); health set to the server's {}{}",
@@ -350,7 +366,7 @@ fn local_player_damaged(game: &Game, dealt: &Dealt, killer: Value) {
             );
         }
         if let Ok(mut settle) = SETTLE.lock() {
-            *settle = Settle::after(plan, dead);
+            *settle = Settle::after(plan, dead, armour);
         }
     }
     if damage > 0.0 {
@@ -374,7 +390,7 @@ fn local_player_damaged(game: &Game, dealt: &Dealt, killer: Value) {
 }
 
 /// Once a frame after a hit: the local player's health back to the server's when the game took
-/// more for that hit later.
+/// more for that hit later, and their armour set to the server's.
 fn settle(game: &Game) {
     let Ok(mut held) = SETTLE.lock() else {
         return;
@@ -386,12 +402,15 @@ fn settle(game: &Game) {
         *held = None;
         return;
     };
-    let (set, going) = settle.step(shown::health_of(game, &ped));
-    if let Some(health) = set {
+    let frame = settle.step(shown::health_of(game, &ped));
+    if let Some(health) = frame.health {
         tracing::info!("this player's health held at the server's {health} after a hit");
         shown::set_health(game, &ped, health, &Value::Null);
     }
-    if !going {
+    if let Some(armour) = frame.armour {
+        shown::set_armour(game, &ped, armour);
+    }
+    if !frame.going {
         *held = None;
     }
 }
@@ -406,6 +425,7 @@ fn stand_in_damaged(game: &Game, me: Option<PlayerId>, dealt: &Dealt, killer: &V
         health,
         dead,
         bone,
+        ..
     } = *dealt;
     if damage > 0.0
         && let Some(guid) = crate::world::registry::stand_in(target)
@@ -470,7 +490,7 @@ mod tests {
             vec![
                 // `SKEL_Head`'s tag in this game.
                 json!({"target": 2, "attacker": 1, "weapon": 7, "damage": 50.0,
-                "health": 150.0, "dead": false, "bone": 0x34C5_3E77u32}),
+                "health": 150.0, "dead": false, "bone": 0x34C5_3E77u32, "armour": 20.0}),
             ],
         );
         assert_eq!(
@@ -483,6 +503,7 @@ mod tests {
                 health: 150.0,
                 dead: false,
                 bone: 0x34C5_3E77,
+                armour: Some(20.0),
             })
         );
         // A death the player's own world caused names no attacker.
@@ -498,6 +519,7 @@ mod tests {
             Some(Order::Damage {
                 attacker: None,
                 dead: true,
+                armour: None,
                 ..
             })
         ));

@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The fight referee (`crate::world::fights` holds the rules and the orders): a game's shot
-//! judged and its hit taken, a resource's health, a death a game reported.
+//! judged and its hit taken, a resource's health and armour, a death a game reported.
 use std::time::Instant;
 
 use romevi_session::entity::EntityId;
-use romevi_session::order::{Damage, Order, Refused};
+use romevi_session::order::{Armour, Damage, Order, Refused};
 use romevi_session::packet::Hit;
 use romevi_session::{Error, PlayerId};
 
@@ -109,6 +109,7 @@ impl<L: Sight> World<L> {
             .standing
             .set(health, now)
             .ok_or("dead (player:Spawn brings them back), or not a number")?;
+        let armour = seat.standing.armour();
         self.pose_changed();
         let watchers = self.watchers(id, id);
         let order = Order::Damage(Damage {
@@ -120,6 +121,7 @@ impl<L: Sight> World<L> {
             dead: killed,
             bone: 0,
             cause: None,
+            armour: Some(armour),
         });
         decisions.order(watchers, &order);
         if killed {
@@ -135,6 +137,43 @@ impl<L: Sight> World<L> {
             );
         }
         Ok(decisions)
+    }
+
+    /// Player `id`'s armour as the server keeps it (the game's units); none for a player not
+    /// here.
+    pub(crate) fn player_armour(&self, id: PlayerId) -> Option<f32> {
+        let seat = self.seats.get(&id).filter(|seat| seat.left.is_none())?;
+        Some(seat.standing.armour())
+    }
+
+    /// A resource sets player `id`'s armour (`player:SetArmour`) to `armour` (the game's units,
+    /// at most `fights::MAX_ARMOUR`): kept by the server and ordered to their game. Refused for
+    /// a player not here or dead.
+    pub(crate) fn set_player_armour(
+        &mut self,
+        id: PlayerId,
+        armour: f32,
+    ) -> Result<Decisions, &'static str> {
+        let mut decisions = Decisions::default();
+        let seat = self
+            .seats
+            .get_mut(&id)
+            .filter(|seat| seat.left.is_none())
+            .ok_or("no such player")?;
+        let armour = seat
+            .standing
+            .set_armour(armour)
+            .ok_or("dead (player:Spawn brings them back), or not a number")?;
+        decisions.order([id], &armour_order(armour));
+        Ok(decisions)
+    }
+
+    /// The order that gives player `id`'s game their armour again after a spawn it confirmed.
+    /// None for a player not here or with no armour.
+    pub(crate) fn spawn_armour(&self, id: PlayerId) -> Option<Order> {
+        self.player_armour(id)
+            .filter(|armour| *armour > 0.0)
+            .map(armour_order)
     }
 
     /// A death the player's own game reported (its world killed them): ordered to the games
@@ -173,13 +212,14 @@ impl<L: Sight> World<L> {
     }
 
     /// Whether player `id` is in the fight's world: seated, the current world loaded and, where
-    /// the server spawns, spawned.
+    /// the server spawns, spawned. A spectator neither shoots nor is shot.
     fn fighting(&self, id: PlayerId, requires_spawn: bool) -> bool {
-        self.seats.get(&id).is_some_and(|seat| {
-            seat.left.is_none()
-                && seat.loaded == Some(self.world_epoch)
-                && (!requires_spawn || seat.spawned)
-        })
+        !self.spectating(id)
+            && self.seats.get(&id).is_some_and(|seat| {
+                seat.left.is_none()
+                    && seat.loaded == Some(self.world_epoch)
+                    && (!requires_spawn || seat.spawned)
+            })
     }
 
     /// One side of a fight in routing bucket `bucket`: a shared ped by its entity id, or a
@@ -297,4 +337,12 @@ impl<L: Sight> World<L> {
         ));
         Ok(())
     }
+}
+
+/// The order that sets a player's armour in their game to `armour`, in whole units as the game
+/// takes it.
+fn armour_order(armour: f32) -> Order {
+    Order::Armour(Armour {
+        amount: armour.round() as i64,
+    })
 }

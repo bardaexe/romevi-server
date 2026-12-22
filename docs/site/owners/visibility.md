@@ -55,8 +55,10 @@ heard (`Fight.SetWeaponLoudness`), for example for one with a suppressor.
 
 A voice behind a wall is heard from where its speaker stands, without the speaker being drawn.
 
-Players' looks and weapon attachments, and vehicles' looks, follow the view too: a game is told
-them for what it shows, as it comes into view, and changes only while it is shown.
+Players' looks and weapon attachments, where they sit, who carries whom, and vehicles' looks
+follow the view too: a game is told them for what it shows, as it comes into view, and changes
+only while it is shown. The phone a resource gave a player ([`phone:SetModel`](ref:method/PlayerPhone:SetModel))
+is told to every game: it says nothing of where they are.
 
 ## The settings
 
