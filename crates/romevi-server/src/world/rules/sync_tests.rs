@@ -51,6 +51,7 @@ fn world(now: Instant) -> World<()> {
         );
         let mut seat = Seat::new((), id.get(), now);
         seat.loaded = Some(world.world_epoch);
+        seat.heard = Some(now);
         seat.motion.authorize_teleport(at(x), now);
         world.seats.insert(id, seat);
     }
