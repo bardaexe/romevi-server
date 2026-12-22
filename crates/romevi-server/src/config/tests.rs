@@ -510,6 +510,7 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
         ("ped_dead_remove_seconds", "90"),
         ("routing_bucket_idle_seconds", "600"),
         ("weather_change_seconds", "30"),
+        ("resources_set_weather_time", "on"),
         ("resource_entity_limit", "512"),
         ("resource_ped_limit", "64"),
         ("street_cell_peds", "10"),
@@ -558,6 +559,31 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
         ("money_hud", "off"),
         ("stamina", "off"),
         ("name_plates", "off"),
+        ("rentals", "off"),
+        ("trunk_loot", "off"),
+        ("personal_vehicles", "off"),
+        ("vehicle_call_prompt", "off"),
+        ("trunk_prompt", "off"),
+        ("rob_prompt", "off"),
+        ("loot_prompt", "off"),
+        ("pickup_prompt", "off"),
+        ("seat_rest_prompt", "off"),
+        ("order_food_prompt", "off"),
+        ("tip_prompt", "off"),
+        ("lift_prompt", "off"),
+        ("hold_hands_prompt", "off"),
+        ("restrain_prompt", "off"),
+        ("talk_prompt", "off"),
+        ("hail_prompt", "off"),
+        ("pick_lock_prompt", "off"),
+        ("clone_key_prompt", "off"),
+        ("revive_prompt", "off"),
+        ("surrender_prompt", "off"),
+        ("hand_over_weapon_prompt", "off"),
+        ("photo_studio_prompt", "off"),
+        ("security_system_prompt", "off"),
+        ("wasted_screen", "off"),
+        ("combat_roll", "on"),
         ("game_hud", "off"),
         ("minimap", "off"),
         ("death_filter", "on"),
@@ -615,6 +641,7 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
         ("vehicle_abandon_seconds", "-1"),
         ("ped_dead_remove_seconds", "1.5"),
         ("routing_bucket_idle_seconds", "604801"),
+        ("resources_set_weather_time", "maybe"),
         ("resource_entity_limit", "5000"),
         ("resource_ped_limit", "x"),
         ("street_cell_peds", "65"),
@@ -638,6 +665,23 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
         );
         assert!(error.contains(&format!("{key} must be")), "{error}");
     }
+    // Resources set the main world's weather and time only when the owner says so.
+    let main_sky = REGISTRY
+        .settings()
+        .find(|setting| setting.name == "resources_set_weather_time")
+        .unwrap();
+    assert_eq!(main_sky.default, Value::Switch(false));
+    assert!(main_sky.when == crate::config::When::Live);
+    std::fs::write(
+        root.join("server.cfg"),
+        "set resources_set_weather_time maybe\n",
+    )
+    .unwrap();
+    let error = format!(
+        "{:#}",
+        Settings::load(&root.join("server.cfg"), &REGISTRY).unwrap_err()
+    );
+    assert!(error.contains("must be on or off"), "{error}");
     for bad in ["sv_maxclients 0", "sv_maxclients 2049"] {
         std::fs::write(root.join("server.cfg"), bad).unwrap();
         let error = format!(

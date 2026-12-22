@@ -46,6 +46,12 @@ name = "Count"
 summary = "How many players are on the server."
 returns = [{ type = "integer" }]
 
+[[class.function]]
+name = "GetArrivals"
+summary = "Everyone connecting now, while resources decide on them, oldest first."
+returns = [{ type = "Arrival[]" }]
+see = ["ref:hook/Player.OnConnecting"]
+
 [[class.property]]
 name = "Id"
 type = "integer"
@@ -110,7 +116,7 @@ returns = [{ type = "boolean", doc = "False once they left." }]
 name = "Kick"
 summary = "Disconnects them."
 description = "They leave with `Player.OnLeft`'s reason `'kicked'`."
-params = [{ name = "reason", type = "string", optional = true, doc = "Shown to them; up to 256 bytes." }]
+params = [{ name = "reason", type = "string", optional = true, doc = "Shown to them (\"You were removed from this server: ...\"); up to 256 bytes." }]
 returns = [{ type = "boolean", doc = "False once they left." }]
 
 [[class.method]]
@@ -250,16 +256,18 @@ returns = [{ type = "boolean", doc = "False before their game reported, and once
 
 [[class.method]]
 name = "GetArmour"
-summary = "Their armour, as resources set it."
-description = "0 until a resource sets it, and again after they die."
-returns = [{ type = "number" }]
+summary = "Their armour, in the game's units, as the server keeps it."
+description = "0 until a resource sets it, and again after they die. The server's damage lowers it: a hit, an explosion or a fire takes the armour first, until it is empty, and the rest comes off their health."
+returns = [{ type = "number", doc = "0 once they left." }]
 
 [[class.method]]
 name = "SetArmour"
 summary = "Sets their armour; the server keeps it and their game applies it."
 description = """
-Their game is ordered at once, and again after each spawn it confirms. A death takes the armour:
-it is 0 afterwards until a resource sets it again.
+The server keeps their armour as it keeps their health: their game is ordered at once, and again
+after each spawn it confirms, and every hit the server deals takes the armour first, until it is
+empty, before their health. A death takes the armour: it is 0 afterwards until a resource sets it
+again.
 """
 params = [{ name = "armour", type = "number", doc = "0 to 100, rounded to a whole number." }]
 returns = [{ type = "boolean" }, { type = "reason?" }]
@@ -370,6 +378,81 @@ description = "False while any resource makes them pass through every other play
 returns = [{ type = "boolean" }]
 
 [[class.method]]
+name = "Carry"
+summary = "Picks another player up and carries them, seen by every player."
+description = """
+The server checks and keeps the carry: both players are in the world and alive, on foot, in the
+same routing bucket and within 3 m of each other, and neither already carries someone or is
+carried. Every game that sees them shows it with the game's own carry, players who come near
+later and games that join later too; the carried player's own game shows them carried.
+
+The carry holds until a resource drops it (`player:Drop`), this resource stops, either player
+dies, leaves, gets in a vehicle, moves to another routing bucket or is teleported, or the two end
+up more than 10 m apart. `Player.OnCarried` and `Player.OnCarryEnded` are heard. Raises for the
+player themselves.
+"""
+params = [{ name = "player", type = "Player|integer", doc = "The player to pick up." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "not-spawned", "dead", "in-vehicle", "bucket", "too-far", "taken"]
+see = ["ref:method/Player:Drop", "ref:hook/Player.OnCarried"]
+
+[[class.method]]
+name = "Drop"
+summary = "Ends the carry they are in: the carrier puts the carried player down."
+description = "Works on either player of the carry. `Player.OnCarryEnded` follows with `'dropped'`."
+returns = [{ type = "boolean", doc = "False when they carry nobody and nobody carries them." }]
+
+[[class.method]]
+name = "GetCarrier"
+summary = "The player who carries them."
+returns = [{ type = "Player?", doc = "Nil when nobody carries them." }]
+
+[[class.method]]
+name = "GetCarried"
+summary = "The player they carry."
+returns = [{ type = "Player?", doc = "Nil when they carry nobody." }]
+
+[[class.method]]
+name = "Spectate"
+summary = "Makes them a spectator: their game watches a place, a player or an entity from a camera the server places."
+description = """
+Their body stays parked where it is, hidden, frozen and out of harm; it keeps their place
+(`GetPosition` reads it). Their game's camera is put at `target`, looking at `look` (level and
+to the north without one), or follows another player or a shared entity from behind and above
+once its game has made it. What their game is sent of the world follows the camera: the players
+and entities near it, not near their body. Call it again to move the feed; nothing of theirs
+moves with it.
+
+While they spectate, nobody is shown their body, they neither shoot nor are shot, and the
+server picks no other game near them for anything: their game simulates no shared vehicle,
+ped or object (what it did goes to the next nearest game), populates no street and has no
+proposal, seat or pickup taken. They leave their vehicle when they start.
+
+The resource that made them a spectator holds them: another one is refused (`not-yours`) until
+it lets go (`StopSpectating`) or stops. A feed whose player left or whose entity went stays
+where it last was. A game that reconnects is no spectator any more: spectate them again in
+`Player.OnSpawned`.
+"""
+params = [
+  { name = "target", type = "Player|Entity|Vector3", doc = "Another player to follow, a shared vehicle, ped or object to follow, or the place to watch from." },
+  { name = "look", type = "Vector3", optional = true, doc = "What the camera looks at, with a place only." },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "not-spawned", "bucket", "not-yours", "refused"]
+
+[[class.method]]
+name = "StopSpectating"
+summary = "Gives them their camera and body back."
+description = "Their game shows them again, where their body was parked. True also when they were no spectator; `not-yours` while another resource holds them."
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "not-yours"]
+
+[[class.method]]
+name = "IsSpectating"
+summary = "Whether a resource made them a spectator."
+returns = [{ type = "boolean" }]
+
+[[class.method]]
 name = "SetOnFire"
 summary = "Sets them alight."
 params = [{ name = "owner", type = "Player|integer", optional = true, doc = "The player blamed for the fire's damage." }]
@@ -382,21 +465,24 @@ summary = "Turns one game system or place type on or off in this player's game o
 description = """
 `name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,
 `character_wheel`, `emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,
-`police`, `robberies`, `money_hud`, `stamina`, `name_plates`, `game_hud`, `minimap`,
-`death_filter`, `minimap_auto_hide`, `story_door_locks`) or a place type (`atms`, `gun_shops`, `banks`, ...). What you
-set here wins over what the owner set in server.cfg, for this player alone; `nil` gives it back
-to the owner's setting. Their game is told at once.
+`police`, `robberies`, `money_hud`, `stamina`, `name_plates`, `rentals`, `trunk_loot`,
+`personal_vehicles`, `wasted_screen`, `combat_roll`, `game_hud`, `minimap`, `death_filter`,
+`minimap_auto_hide`, `story_door_locks`, the prompts such as `trunk_prompt`) or a place type
+(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.cfg
+and over their bucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this
+resource's rule back. Their game is told at once.
 
 A name that is neither is a mistake in the script: the call raises an error that names the
 closest one. A system the game cannot turn on yet (`robberies`, the place types whose places
 are not open yet) takes the value and changes nothing in the game until it can.
 
-What a player was set keeps while their game reconnects and goes when they leave. It belongs to
-no resource: the last call wins, and a resource that stops does not undo it.
+The rule is this resource's: when another resource sets the same name for this player, the later
+call wins, and when one takes its rule back or stops, the other's counts again. It keeps while
+their game reconnects and goes when they leave or the resource stops.
 """
 params = [
   { name = "name", type = "string", doc = "The setting's name, such as `phone` or `atms`." },
-  { name = "enabled", type = "boolean", optional = true, doc = "On or off; nil for the owner's setting." },
+  { name = "enabled", type = "boolean", optional = true, doc = "On or off; nil takes this resource's rule back." },
 ]
 returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["gone"]
@@ -404,7 +490,7 @@ reasons = ["gone"]
 [[class.method]]
 name = "IsGameSystemEnabled"
 summary = "Whether a game system or place type is on in this player's game."
-description = "What their game is told now: what a resource set for them with `player:SetGameSystem`, else the owner's setting. An unknown name raises an error, as for `SetGameSystem`."
+description = "What their game is told now: the latest resource's rule for them (`player:SetGameSystem`), else the latest for their bucket (`bucket:SetGameSystem`), else the owner's setting. An unknown name raises an error, as for `SetGameSystem`."
 params = [{ name = "name", type = "string", doc = "The setting's name, such as `phone` or `atms`." }]
 returns = [{ type = "boolean", doc = "False once they left." }]
 
@@ -571,6 +657,34 @@ params = [{ name = "held", type = "boolean" }]
 returns = [{ type = "boolean", doc = "False once they left." }]
 
 [[class.hook]]
+name = "OnConnecting"
+summary = "A player's game asked to join and passed the server's own checks."
+description = """
+Asks: returning `false` or `Event.Cancel()` before the first wait refuses them with the game's
+own words (`arrival:Refuse` gives yours). A handler that neither holds (`arrival:Hold`) nor
+refuses before it first waits has allowed. The server's own checks come first: the key, the
+sign-in, the server's bans and the launcher. Heard again when a game whose seat was lost joins
+anew; not when it takes its seat back. Without a handler, players join as before.
+"""
+asks = true
+args = [{ name = "arrival", type = "Arrival" }]
+see = ["ref:class/Arrival", "ref:hook/Player.OnConnectingEnded"]
+
+[[class.hook]]
+name = "OnConnectingEnded"
+summary = "A wait a resource held or refused is over."
+description = """
+`'joined'` is heard just before `Player.OnJoining` (`arrival:GetPlayer()` gives the player),
+`'refused'` when a resource refused them, `'left'` when their game went away while held. Not
+heard for an arrival nobody held or refused.
+"""
+asks = false
+args = [
+  { name = "arrival", type = "Arrival" },
+  { name = "outcome", type = "'joined'|'refused'|'left'" },
+]
+
+[[class.hook]]
 name = "OnJoining"
 summary = "A player's game reached the server's world."
 description = "They are hidden until a resource spawns them (`player:Spawn`); their game keeps its loading screen up until then, unless a resource holds their spawn (`player:SetSpawnHold`). Heard again when their game reconnects. Not heard for the players already here when a resource starts: its top level finds those with `Player.All()`."
@@ -597,10 +711,11 @@ args = [{ name = "player", type = "Player" }]
 name = "OnDamaged"
 summary = "A player is about to be hurt."
 description = """
-Asked before the server lowers their health, for every hit, explosion and fire. Return `false`,
-or call `Event.Cancel()`, to refuse it: their health stays, and no game shows the damage. One
-refusal is enough; every handler still runs. A handler that waits before it answers has allowed.
-`hit.health` is what their health will be if the hit stands.
+Asked before the server lowers their armour and health, for every hit, explosion and fire. Return
+`false`, or call `Event.Cancel()`, to refuse it: their armour and health stay, and no game shows the
+damage. One refusal is enough; every handler still runs. A handler that waits before it answers
+has allowed. The armour takes the damage first, until it is empty, and the rest comes off their
+health: `hit.armour` and `hit.health` are what they will be if the hit stands.
 """
 asks = true
 args = [
@@ -617,14 +732,36 @@ args = [
   { name = "death", type = "PlayerDeath" },
 ]
 
+[[class.hook]]
+name = "OnCarried"
+summary = "A player picked another up (`player:Carry`)."
+asks = false
+args = [
+  { name = "carrier", type = "Player" },
+  { name = "carried", type = "Player" },
+]
+
+[[class.hook]]
+name = "OnCarryEnded"
+summary = "A carry ended."
+description = "Heard also when either player left: their object's `Id`, `Name` and `Account` still read."
+asks = false
+args = [
+  { name = "carrier", type = "Player" },
+  { name = "carried", type = "Player" },
+  { name = "reason", type = "'dropped'|'stopped'|'died'|'left'|'in-vehicle'|'bucket'|'teleported'|'too-far'" },
+]
+
 [[shape]]
 name = "PlayerHit"
 summary = "What `Player.OnDamaged` hands over about one hit, before it is taken."
 fields = [
-  { name = "attacker", type = "Player|Ped", optional = true, doc = "The player or the ped who hit them; nil for nobody (a fall, a fire nobody started)." },
+  { name = "attacker", type = "Player|Ped", optional = true, doc = "The player or the ped who hit them; nil for nobody (a fall, a fire nobody started). An attacker who has left the server since is still named, as a player who left: their properties still read, their methods find nothing." },
   { name = "weapon", type = "integer", doc = "The weapon's 32-bit hash; 0 for none." },
-  { name = "damage", type = "number", doc = "The health taken, in the game's units." },
+  { name = "damage", type = "number", doc = "The health taken, in the game's units: what the armour did not take." },
   { name = "health", type = "number", doc = "Their health after it, if it stands." },
+  { name = "armourDamage", type = "number", doc = "The armour taken, in the game's units; 0 when they had none." },
+  { name = "armour", type = "number", doc = "Their armour after it, if it stands; 0 when it kills." },
   { name = "bone", type = "integer", doc = "The game's tag of the bone hit (the hash of the bone's name: `SKEL_Head` is `0x34C53E77`); 0 when unknown, and for explosions and fire." },
   { name = "part", type = "'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot'", optional = true, doc = "The body part of that bone; nil when unknown." },
   { name = "cause", type = "'explosion'|'fire'", optional = true, doc = "Nil for a hit; otherwise what hurt them." },
@@ -634,7 +771,7 @@ fields = [
 name = "PlayerDeath"
 summary = "What `Player.OnDied` hands over about a death."
 fields = [
-  { name = "killer", type = "Player|Ped", optional = true, doc = "The player or the ped who last hit them in the 10 seconds before; nil for nobody (their own fall, a resource's `player:SetHealth(0)`)." },
+  { name = "killer", type = "Player|Ped", optional = true, doc = "The player or the ped who last hit them in the 10 seconds before; nil for nobody (their own fall, a resource's `player:SetHealth(0)`). A killer who has left the server since is still named, as a player who left: their properties still read, their methods find nothing." },
   { name = "weapon", type = "integer", doc = "The killing weapon's 32-bit hash; 0 for none." },
   { name = "bone", type = "integer", doc = "The killing blow's bone tag; 0 when unknown." },
   { name = "part", type = "'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot'", optional = true, doc = "The killing blow's body part; nil when unknown." },
@@ -697,6 +834,54 @@ summary = "Whether the value under a key is saved for their account, and comes b
 params = [{ name = "key", type = "string", doc = "1 to 64 bytes." }]
 returns = [{ type = "boolean", doc = "False when there is no such key." }]
 
+[[class.method]]
+name = "SetAttributeRank"
+summary = "Sets one of their character's attribute ranks; the server keeps it for this server only."
+description = """
+An attribute is the game's number for one of the character's stats, 0 to 40, and its rank is 0 to
+100. The server keeps the rank under their portal account in its own world file
+(`db/world.sqlite`), so a player has other ranks on each server, and gives it back when they join
+again. A player without an account has it for this visit only.
+
+Their game is told at once, and again when they join, after each spawn it confirms and after a
+skin is made; it puts the rank on their character, trying again for up to 10 seconds until the
+game reads it back. Attributes no resource set keep the game's own ranks.
+
+Which number is which stat is the game's, and is not yet checked in the game: its character data
+suggests 30 is the most health, 31 the most stamina and 33 the most focus. What a rank changes in
+play, and whether the game's own scripts set one back, is not yet checked either.
+
+A number that is not whole or out of range raises, as it does when the server's database fails.
+"""
+params = [
+  { name = "attribute", type = "integer", doc = "The game's number for the attribute, 0 to 40." },
+  { name = "rank", type = "integer", doc = "0 to 100." },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+see = ["ref:method/Player:GetAttributeRank", "ref:method/Player:ClearAttributeRank"]
+
+[[class.method]]
+name = "GetAttributeRank"
+summary = "The rank this server keeps for one of their character's attributes; nil when it keeps none."
+description = """
+What a resource set with `player:SetAttributeRank`, on this server. Nil means their character has
+the game's own rank, which the server does not read. Nil once they left.
+"""
+params = [{ name = "attribute", type = "integer", doc = "The game's number for the attribute, 0 to 40." }]
+returns = [{ type = "integer?", doc = "0 to 100." }]
+
+[[class.method]]
+name = "ClearAttributeRank"
+summary = "Gives one of their character's attributes back to the game's own rank."
+description = """
+The server forgets the rank it kept for their account on this server, and their game puts the
+attribute back to the game's default at once. An attribute with no kept rank is left as it is.
+"""
+params = [{ name = "attribute", type = "integer", doc = "The game's number for the attribute, 0 to 40." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
 [[class.hook]]
 name = "OnDataChanged"
 summary = "A key of a player's shared data changed."
@@ -719,7 +904,8 @@ description = """
 Heard for each balance that changed: a deposit is two changes, cash and bank. Heard shortly after
 the change, never in the middle of the call that made it. `change.cause` says why: `script` (a
 resource), `console` (the console's `money`), and from players' games `transfer` (an ATM or the
-bank app), `gain` (money the game handed out), `spend` (money the game took) or `purchase`.
+bank app), `gain` (money the game handed out) or `spend` (money the game took, a purchase
+included). `purchase` is kept for a later update; the games do not report it yet.
 """
 asks = false
 args = [
@@ -733,7 +919,8 @@ summary = "A player's game changed its money by itself; return `false` to refuse
 description = """
 Asked only for what the game did on its own: a transfer at an ATM, money it handed out, money it
 took. A resource's own changes and the console's are not asked. A transfer asks once for each
-balance; refusing either refuses both. Refused, the server's balances stay as they were.
+balance; refusing either refuses both. Refused, the server's balances stay as they were and the
+player's game is given them back.
 """
 asks = true
 args = [

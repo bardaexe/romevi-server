@@ -106,3 +106,62 @@ Player.OnSpawned(function(player)
     flash:Run(player)
 end)
 '''
+
+[["ref:method/Dui:SetOnPhone"]]
+title = "Show a page on the phone's screen and pass the phone's keys on to it"
+lua = '''
+local phoneScreen = InGameFunction(function()
+    local screen = Dui.Create('ui/phone.html', { width = 512, height = 1024 })
+    screen:SetOnPhone(true)
+    while true do
+        for _, key in ipairs({ 'UP', 'DOWN', 'LEFT', 'RIGHT', 'RETURN', 'BACK' }) do
+            if Key.WasPressed(key) then
+                screen:Send({ key = key })
+            end
+        end
+        Thread.Wait(0)
+    end
+end)
+
+Player.OnSpawned(function(player)
+    phoneScreen:Run(player)
+end)
+'''
+
+[["ref:method/Dui:SetPhoneApp"]]
+title = "Keep the stock camera under a camera app on the phone's screen"
+lua = '''
+local cameraApp = InGameFunction(function()
+    local screen = Dui.Create('ui/camera.html', { width = 512, height = 1024 })
+    screen:SetOnPhone(true)
+    screen:SetPhoneApp('camera')
+    while true do
+        -- The page says "E for the camera": the player's Enter after it opens the game's camera.
+        if Key.WasPressed('E') then
+            screen:OpenPhoneApp()
+        end
+        Thread.Wait(0)
+    end
+end)
+
+Player.OnSpawned(function(player)
+    cameraApp:Run(player)
+end)
+'''
+
+[["ref:method/Dui:OpenPhoneApp"]]
+title = "Let the player open the stock camera from a page on the phone's screen"
+lua = '''
+local cameraButton = InGameFunction(function()
+    local screen = Dui.Create('ui/camera.html', { width = 512, height = 1024 })
+    screen:SetOnPhone(true)
+    screen:SetPhoneApp('camera')
+    screen:Send({ hint = 'Press Enter for the camera' })
+    screen:OpenPhoneApp()
+    Thread.Wait(60000)
+end)
+
+Player.OnSpawned(function(player)
+    cameraButton:Run(player)
+end)
+'''

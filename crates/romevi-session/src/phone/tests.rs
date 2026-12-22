@@ -221,3 +221,18 @@ fn the_phone_in_hand_rides_in_the_action_flags() {
         "the last place is no state"
     );
 }
+
+#[test]
+fn phone_models_keep_only_the_game_s_phones_by_player() {
+    use crate::order::PhoneModels;
+    use std::collections::BTreeMap;
+    let mut table = BTreeMap::new();
+    let told = |players: Vec<(u64, u64)>| PhoneModels { players };
+    told(vec![(1, MODELS[2]), (2, MODELS[4])]).apply(&mut table);
+    assert_eq!(table, BTreeMap::from([(1, MODELS[2]), (2, MODELS[4])]));
+    // Model 0 gives the game's pick back; a key that is no phone of the game is never kept.
+    told(vec![(1, 0), (2, 0x1234)]).apply(&mut table);
+    assert!(table.is_empty());
+    assert!(MODELS.iter().all(|&model| is_model(model)));
+    assert!(!is_model(0));
+}

@@ -9,7 +9,7 @@ use romevi_session::features::{Features, SYSTEMS};
 use serde_json::{Value, json};
 
 use super::screens::{SCREENS, Step, step};
-use super::{CENSUS_SYSTEMS, census_values, doors, effects, minimap};
+use super::{SHOWN_SYSTEMS, doors, effects, minimap, shown_values};
 
 fn features(systems: &[(&str, bool)]) -> Features {
     let systems: serde_json::Map<String, Value> = systems
@@ -27,15 +27,15 @@ fn features(systems: &[(&str, bool)]) -> Features {
 #[test]
 fn the_defaults_show_the_screens_and_take_the_story_s_doors_and_death_look_off() {
     let defaults = features(&[]);
-    assert_eq!(census_values(&defaults), [true, true, false, false, false]);
-    for system in CENSUS_SYSTEMS {
+    assert_eq!(shown_values(&defaults), [true, true, false, false, false]);
+    for system in SHOWN_SYSTEMS {
         assert!(
             SYSTEMS.iter().any(|(known, _)| *known == system),
             "{system}"
         );
     }
     for (system, _) in SCREENS {
-        assert!(CENSUS_SYSTEMS.contains(&system));
+        assert!(SHOWN_SYSTEMS.contains(&system));
     }
 }
 

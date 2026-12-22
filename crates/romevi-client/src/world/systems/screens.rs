@@ -122,7 +122,7 @@ fn log_names(game: &Game, state: &mut Screens) {
     }
 }
 
-/// The movie names the game draws now, for the census.
+/// The movie names the game draws now, for the log.
 pub(super) fn names(game: &Game) -> Vec<String> {
     // SAFETY: as in `tick`.
     unsafe { screens::names(game.image()) }.unwrap_or_default()

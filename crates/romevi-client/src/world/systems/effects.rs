@@ -55,7 +55,7 @@ pub(super) fn tick(game: &Game, features: &Features, now: Instant) {
                 "systems: death: effects running: {}",
                 listed(&effects::running(game.image()))
             );
-            super::census(game);
+            super::log_shown(game);
         }
     } else {
         death.logged = false;

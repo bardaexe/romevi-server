@@ -2,7 +2,7 @@
 name = "Map"
 kind = "group"
 sides = ["server"]
-summary = "Placements from the resource's map files: props the server puts in the world for every player."
+summary = "Placements from the resource's map files, and the game's own map parts and scenery objects, shown or hidden for every player."
 description = """
 A map file is a Lua file the manifest lists under `maps`. It returns a list of placements, and
 nothing else runs in it (no API, no globals):
@@ -21,6 +21,16 @@ game simulates it and it stays exactly there). Every placement becomes an `Objec
 resource and counts toward its entity limit (`resource_entity_limit`). The maps the manifest lists
 load before the resource's scripts run; their objects go when the resource stops, or with
 `Map.Unload`. A map file has at most 1024 placements.
+
+The game's own world can be changed too. A map part is one of the named sections the game ships
+and shows or keeps hidden (a building in its other state, a closed road, an interior's shell):
+`Map.SetPartShown` shows or hides one. A scenery object is one the game places itself (a bench,
+a lamp post), named by its model and its place: `Map.HideObject` hides one. The server keeps what
+each resource holds and every game in the world applies it, a game whose player enters the world
+later too. When several resources change the same thing, the latest is what players see. What a
+resource holds is given back when it stops, or when its start fails: a map part no running
+resource holds goes back to what each game had before the server first changed it, and a hidden
+object shows again. They are the same in every routing bucket.
 """
 
 [[class.function]]
@@ -55,3 +65,68 @@ name = "GetObjects"
 summary = "The objects of a loaded map that are still there; an empty list when it is not loaded."
 params = [{ name = "name", type = "string", doc = "The map file's path or name." }]
 returns = [{ type = "Object[]" }]
+
+[[class.function]]
+name = "SetPartShown"
+summary = "Shows or hides one of the game's map parts for every player."
+description = """
+The latest resource to change a part is what players see. At most 1024 parts for all resources
+together; one more is refused with `'limit'`.
+"""
+params = [
+  { name = "part", type = "string|integer", doc = "The part's name in the game (1 to 128 bytes), or its 64-bit key." },
+  { name = "shown", type = "boolean" },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["limit"]
+
+[[class.function]]
+name = "ResetPart"
+summary = "Lets go of a map part this resource changed; false when it had not changed it."
+description = """
+The resource that changed the part before it is in charge again. When none is left, each game
+puts the part back as it was before the server first changed it.
+"""
+params = [{ name = "part", type = "string|integer", doc = "The part's name in the game, or its 64-bit key." }]
+returns = [{ type = "boolean" }]
+
+[[class.function]]
+name = "GetPartShown"
+summary = "Whether a map part is shown as resources hold it; nil when no running resource holds it."
+params = [{ name = "part", type = "string|integer", doc = "The part's name in the game, or its 64-bit key." }]
+returns = [{ type = "boolean?" }]
+
+[[class.function]]
+name = "HideObject"
+summary = "Hides one of the game's own scenery objects for every player."
+description = """
+The object is the one of this model whose origin is at this place, to the centimetre: where the
+game puts the model, not a point on its surface. Objects a resource or a map file made are never
+taken. A player's game hides it while they are within 500 m of it. At most 1024 hidden objects for
+all resources together; one more is refused with `'limit'`.
+"""
+params = [
+  { name = "model", type = "string|integer", doc = "The model's name or its 64-bit key." },
+  { name = "position", type = "Vector3", doc = "The object's origin, on the map." },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["limit"]
+
+[[class.function]]
+name = "ShowObject"
+summary = "Shows a scenery object this resource hid; false when it had not hidden it."
+description = "It stays hidden while another running resource hides it too."
+params = [
+  { name = "model", type = "string|integer", doc = "The model's name or its 64-bit key." },
+  { name = "position", type = "Vector3", doc = "The object's origin." },
+]
+returns = [{ type = "boolean" }]
+
+[[class.function]]
+name = "IsObjectHidden"
+summary = "Whether a running resource hides this scenery object."
+params = [
+  { name = "model", type = "string|integer", doc = "The model's name or its 64-bit key." },
+  { name = "position", type = "Vector3", doc = "The object's origin." },
+]
+returns = [{ type = "boolean" }]

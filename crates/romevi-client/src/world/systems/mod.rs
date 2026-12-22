@@ -12,6 +12,12 @@
 //!   game's drain is given back); focus, the special ability, is always disabled on a server.
 //! - **The HUD** ([`hud`]): `money_hud` off takes the cash and the bank off the HUD, `stamina` off
 //!   the stamina bar; the focus bar is always hidden.
+//! - **Trunks** ([`trunks`]): `trunk_loot` off empties the stock items of every car's trunk in
+//!   the game, a census of its vehicles at a time ([`census`]).
+//! - **The game's prompts** ([`prompts`]): `vehicle_call_prompt`, `trunk_prompt` and the others
+//!   off switch the game's own player actions they name off, once a second.
+//! - **The Wasted screen** ([`wasted`]): `wasted_screen` off hides its text and its red screen
+//!   while the player is dead.
 //! - **The game's screens** ([`screens`]): `game_hud` and `minimap` off take the game's HUD movie
 //!   or its minimap off the screen whole, and put them back when on again or once the session
 //!   has ended.
@@ -22,11 +28,11 @@
 //! - **The story's doors** ([`doors`]): `story_door_locks` off opens the doors the story keeps
 //!   locked, except those the server locks.
 //!
-//! When one of these last five changes, or the player dies, the census logs what the game shows:
+//! When one of these last five changes, or the player dies, the log says what the game shows:
 //! its movies, its running effects, the player's minimap setting and its locked doors.
 //!
-//! The map categories some systems govern (`collectibles`, `photo_ops`, the stunt jumps' icons)
-//! are held by the places' own step (`crate::world::places`). `police` is carried out with the
+//! The map categories some systems govern (`collectibles`, `photo_ops`, `personal_vehicles`, the
+//! stunt jumps' icons, `rentals`) are held by the places' own step (`crate::world::places`). `police` is carried out with the
 //! wanted level in the world's settings; `robberies` is not yet active. Until the server's
 //! features arrive, nothing here changes the game.
 
@@ -37,7 +43,10 @@ mod effects;
 mod hud;
 mod law;
 mod minimap;
+mod prompts;
 mod screens;
+mod trunks;
+mod wasted;
 
 #[cfg(test)]
 mod screen_tests;
@@ -50,9 +59,10 @@ use std::time::Instant;
 use romevi_session::features::Features;
 
 use crate::game::Game;
+use crate::game::census::Population;
 
-/// The systems of the census, in [`romevi_session::features::SYSTEMS`]' terms.
-pub(super) const CENSUS_SYSTEMS: [&str; 5] = [
+/// The systems whose change logs what the game shows, in [`romevi_session::features::SYSTEMS`]' terms.
+pub(super) const SHOWN_SYSTEMS: [&str; 5] = [
     "game_hud",
     "minimap",
     effects::SYSTEM,
@@ -60,18 +70,21 @@ pub(super) const CENSUS_SYSTEMS: [&str; 5] = [
     doors::SYSTEM,
 ];
 
-/// The census systems' values when the census was last logged.
-static CENSUS: Mutex<Option<[bool; CENSUS_SYSTEMS.len()]>> = Mutex::new(None);
+/// The values of [`SHOWN_SYSTEMS`] when they were last looked at.
+static SHOWN: Mutex<Option<[bool; SHOWN_SYSTEMS.len()]>> = Mutex::new(None);
 
-/// The census systems' values in `features`.
-pub(super) fn census_values(features: &Features) -> [bool; CENSUS_SYSTEMS.len()] {
-    CENSUS_SYSTEMS.map(|system| features.system(system))
+/// The values of [`SHOWN_SYSTEMS`] in `features`.
+pub(super) fn shown_values(features: &Features) -> [bool; SHOWN_SYSTEMS.len()] {
+    SHOWN_SYSTEMS.map(|system| features.system(system))
 }
 
 /// Once a frame, after the places' step. `free_roam`: the story is ended and the player is in
 /// the server's world.
 pub(crate) fn tick(game: &Game, free_roam: bool) {
     let now = Instant::now();
+    if !free_roam {
+        wasted::release();
+    }
     let features = crate::platform::features::current().filter(|_| free_roam);
     // Outside free roam or a session, the screens' movies are given back.
     screens::tick(game, features.as_ref(), now);
@@ -82,26 +95,28 @@ pub(crate) fn tick(game: &Game, free_roam: bool) {
     law::tick(game, &features, now);
     body::tick(game, &features);
     hud::tick(game, &features, now);
+    prompts::tick(game, &features, now);
+    wasted::tick(game, &features);
     effects::tick(game, &features, now);
     minimap::tick(game, &features, now);
     doors::tick(game, &features, now);
-    census_on_change(game, &features);
+    log_shown_on_change(game, &features);
 }
 
-/// The census, when one of its systems changed.
-fn census_on_change(game: &Game, features: &Features) {
-    let values = census_values(features);
-    let Ok(mut last) = CENSUS.lock() else {
+/// What the game shows logged, when one of [`SHOWN_SYSTEMS`] changed.
+fn log_shown_on_change(game: &Game, features: &Features) {
+    let values = shown_values(features);
+    let Ok(mut last) = SHOWN.lock() else {
         return;
     };
     if last.replace(values).is_some_and(|last| last != values) {
-        census(game);
+        log_shown(game);
     }
 }
 
 /// Log what the game shows: its movies, its running effects, the player's minimap setting and
 /// its locked doors.
-fn census(game: &Game) {
+fn log_shown(game: &Game) {
     let image = game.image();
     let setting = romevi_game::screens::minimap_setting(image)
         .map_or_else(|| "unknown".to_owned(), |setting| setting.to_string());
@@ -114,9 +129,26 @@ fn census(game: &Game) {
     );
 }
 
+/// After each census of the game's population (`population`, when one was taken this frame), in
+/// free roam: the trunks' step.
+pub(crate) fn census(game: &Game, free_roam: bool, population: Option<&Population>) {
+    let Some(Ok(vehicles)) = population.map(|population| &population.vehicles) else {
+        return;
+    };
+    if !free_roam {
+        return;
+    }
+    let Some(features) = crate::platform::features::current() else {
+        return;
+    };
+    trunks::tick(game, features.system("trunk_loot"), vehicles);
+}
+
 /// The session ended: the next server says again what it wants. What the law step told the game
 /// stays told until then (an off is told again within a second, an on given back once); the
 /// log names the keys again.
 pub(crate) fn clear() {
     controls::clear();
+    trunks::clear();
+    wasted::release();
 }

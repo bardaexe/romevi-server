@@ -192,16 +192,34 @@ fn an_entity_at_rest_costs_nothing_and_a_change_only_its_part() {
     bad.varint(5);
     bad.u8(entity_part::REMOVED);
     assert!(read_entity(&mut Reader::new(&bad.0), None).is_err());
-    // A radio tuned: its detail alone (seats and the station), read back as it was.
+    // A radio tuned: its detail alone (seats, the station and the flags), read back as it was.
     let tuned = PackedEntity {
         detail: crate::entity::Detail::with_radio(crate::radio::SERVER),
         ..car(1.0)
     };
     let mut out = Writer::default();
     write_entity(&mut out, id, Some(&tuned), Some(&car(1.0)));
-    assert_eq!(out.0.len(), 3 + 1 + 1 + 2 * 2 + 4);
+    assert_eq!(out.0.len(), 3 + 1 + 1 + 2 * 2 + 4 + 1);
     let (_, back) = read_entity(&mut Reader::new(&out.0), Some(&car(1.0))).unwrap();
     assert_eq!(back, Some(tuned.clone()));
+    // An emergency vehicle with nothing tuned: its flag alone, read back as it was.
+    let emergency = PackedEntity {
+        detail: crate::entity::Detail::vehicle(
+            crate::radio::UNKNOWN,
+            crate::entity::vehicle_flag::EMERGENCY,
+        ),
+        ..car(1.0)
+    };
+    assert_ne!(emergency.detail, crate::entity::Detail::None);
+    let mut out = Writer::default();
+    write_entity(&mut out, id, Some(&emergency), Some(&car(1.0)));
+    let (_, back) = read_entity(&mut Reader::new(&out.0), Some(&car(1.0))).unwrap();
+    assert_eq!(back, Some(emergency.clone()));
+    // A flag this protocol does not know is dropped when read.
+    let last = out.0.len() - 1;
+    out.0[last] = 0x80;
+    let (_, back) = read_entity(&mut Reader::new(&out.0), Some(&car(1.0))).unwrap();
+    assert_eq!(back, Some(car(1.0)));
     // Back to nothing known: no detail at all, as before.
     let mut out = Writer::default();
     write_entity(&mut out, id, Some(&car(1.0)), Some(&tuned));
