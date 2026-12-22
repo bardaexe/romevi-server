@@ -5,7 +5,53 @@ use std::time::{Duration, Instant};
 
 use romevi_session::entity::{door, status};
 
-use super::shown::{HORN_AGAIN, REWRITE_EVERY, Shown, describe};
+use super::shown::{
+    DOOR_SWING, HORN_AGAIN, HeldDoors, REWRITE_EVERY, Shown, describe, doors_to_write,
+};
+
+/// At a new generation only the doors the server names are written, and of those only the ones
+/// the game shows otherwise: nothing past the doors the protocol knows.
+#[test]
+fn only_the_doors_the_server_names_and_the_game_shows_otherwise_are_written() {
+    let (front_left, front_right, boot) = (1 << 0, 1 << 2, 1 << 5);
+    assert_eq!(doors_to_write(boot, boot, boot), 0, "as told already");
+    assert_eq!(doors_to_write(0, front_right, front_right), front_right);
+    // The player opened the front left by hand: a change of the boot leaves it be.
+    assert_eq!(doors_to_write(front_left, boot, boot), boot);
+    assert_eq!(doors_to_write(front_left, 0, door::KNOWN), front_left);
+    assert_eq!(doors_to_write(0, 0xFF, 0xFF), door::KNOWN);
+}
+
+/// A door told to open is reported open while it swings, so no game sees it shut again; it is
+/// let go once it reads open, or once the swing is over.
+#[test]
+fn a_swinging_door_is_reported_as_told_until_it_reads_so() {
+    let start = Instant::now();
+    let boot = 1 << 5;
+    let mut held = HeldDoors::default();
+    assert_eq!(held.report(0b1, start), 0b1, "nothing held");
+    held.hold(boot, boot, start);
+    let soon = start + Duration::from_millis(100);
+    assert_eq!(held.report(0, soon), boot);
+    assert_eq!(
+        held.report(0b1, soon),
+        0b1 | boot,
+        "other doors read as they are"
+    );
+    assert_eq!(held.report(boot, soon), boot);
+    assert_eq!(held, HeldDoors::default(), "it reads open: let go");
+    assert_eq!(
+        held.report(0, soon),
+        0,
+        "a player shuts it afterwards: shut"
+    );
+    // One that never reads as told is let go after the swing.
+    held.hold(boot, boot, start);
+    assert_eq!(held.report(0, start + DOOR_SWING), 0);
+    // Held shut the same way.
+    held.hold(boot, 0, start);
+    assert_eq!(held.report(boot, soon), 0);
+}
 
 #[test]
 fn a_new_copy_is_shown_everything_then_only_what_changes() {

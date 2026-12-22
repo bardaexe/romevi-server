@@ -103,6 +103,29 @@ Command.Register('turncar', function(player)
 end)
 '''
 
+[["ref:method/Entity:GetRotation"]]
+title = "Print the pitch, roll and heading of the vehicle the player is in"
+lua = '''
+Command.Register('tilt', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return 'You are not in a vehicle' end
+    local rotation = vehicle:GetRotation()
+    return ('pitch %.1f, roll %.1f, heading %.1f'):format(rotation.x, rotation.y, rotation.z)
+end)
+'''
+
+[["ref:method/Entity:SetRotation"]]
+title = "Lay a new barrier on its side in front of the player"
+lua = '''
+Command.Register('barrier', function(player)
+    if not player then return end
+    local at = player:GetPosition() + Vector3(0.0, 2.0, 0.0)
+    local barrier = Object.Create('prop_am_barrier_rope_01c', at)
+    barrier:SetRotation(Vector3(90.0, 0.0, 0.0))
+end)
+'''
+
 [["ref:method/Entity:GetVelocity"]]
 title = "Print the velocity of a new vehicle"
 lua = '''

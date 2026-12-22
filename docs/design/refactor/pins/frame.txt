@@ -18,7 +18,6 @@ shared_entities
 others::tick
 voice
 body_poses::tick
-plates::tick
 indoors::tick
 resources_ui
 dui::tick

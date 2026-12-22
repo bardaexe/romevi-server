@@ -16,3 +16,10 @@ summary = "A model's 64-bit key: vehicles, peds, objects."
 description = "Not the same number as `Hash.Of`."
 params = [{ name = "name", type = "string" }]
 returns = [{ type = "integer" }]
+
+[[class.function]]
+name = "Texture"
+summary = "A texture's 64-bit key: what a model's material names a texture by, and what `Textures.Replace` takes."
+description = "The same number as `Hash.Model` gives for the name, with `\\` read as `/`."
+params = [{ name = "name", type = "string" }]
+returns = [{ type = "integer" }]

@@ -8,6 +8,8 @@ use crate::resources::tests::{Fixture, SEEN, player, seen};
 use crate::world::voice::Membership;
 use serde_json::{Value, json};
 
+mod effects;
+
 const RADIO: &str = r#"
     local function r(ok, why) if ok == nil then return 'nil' end return ok and 'ok' or why end
     Command.Register('off', function()

@@ -34,6 +34,18 @@ Written by `romevi-game`'s crash catalogue (`src/crashes/`): do not edit by hand
 | `ped-teardown-link-set` | `+0x50E0BEB` | A person's task teardown sets a link on an owner that is gone. | `ped teardown link set` | stub test | guarded |
 | `ped-teardown-link-clear` | `+0x50E0BD0` | A person's task teardown clears a link on an owner that is gone. | `ped teardown link clear` | stub test | guarded |
 | `ped-teardown-owner-match` | `+0x4E6E536` | A person's task teardown matches listeners against an owner that is gone. | `ped teardown owner match` | stub test | guarded |
+| `owner-map` | `+0x1B392D5` | An owner's map of the entities touching it, changed by two jobs at once. | `owner map` | stub test | guarded |
+| `owner-map-reader` | not known | The job that takes an entity out of an owner's map, while another changes it. | `owner map reader` | stub test | guarded |
+| `task-link` | `+0x9F2500` | A motion task's link to an object that was freed. | `task link` | stub test | guarded |
+| `task-link-twin` | `+0xA7B72F` | The second motion task's link to an object that was freed. | `task link twin` | stub test | guarded |
+| `record-owner-gone` | `+0x4EFD38F` | A person's record whose owner is gone. | `record owner` | stub test | guarded |
+| `update-handle-gone` | `+0x821440` | An object's update whose handle is gone at its end. | `update handle` | stub test | guarded |
+| `part-entity-gone` | `+0x24F5759` | A vehicle part's update reads its linked entity after it is gone. | `part entity` | stub test | guarded |
+| `part-entity-kind` | `+0x24F5438` | A vehicle part's update asks the kind of an entity that is gone. | `part entity kind` | stub test | guarded |
+| `part-entity-nearby` | `+0x24F4FD5` | A vehicle part's update looks up near an entity that is gone. | `part entity nearby` | stub test | guarded |
+| `part-body-gone` | `+0x24F53C3` | A vehicle part's physics body is gone. | `part body` | stub test | guarded |
+| `ranked-parts-full` | `+0x388B7C5` | The frame's list of ranked parts overruns. | `ranked parts` | stub test | guarded |
+| `vehicle-record-missing` | `+0x4FE1A18` | A vehicle's update without its records. | `vehicle record` | stub test | guarded |
 | `closest-vehicle-without-seats` | `+0x4AAD563` | `GET_CLOSEST_VEHICLE` near a vehicle without seats. | none | in the game | guarded |
 | `list walk` | `+0x1EC8C2F` | A list walk reaches an entry that is gone. | `list walk` | stub test | guarded |
 | `part update` | `+0x506E0A0` | A part's update reads a part that is gone. | `part update` | stub test | guarded |
@@ -129,6 +141,30 @@ Written by `romevi-game`'s crash catalogue (`src/crashes/`): do not edit by hand
 **`ped-teardown-link-clear`.** The teardown reads the task's owner unchecked on its way out; the guard clears nothing. The offset is read from the code, not from a report. Reached: not seen on its own; the same teardown as the link set.
 
 **`ped-teardown-owner-match`.** The match passes the owner on unchecked; the guard answers no match. Reached: a person's task ending with its owner gone (seen 2026-12-20).
+
+**`owner-map`.** One job grows the map while another reads its old buckets; the guard lets one job in at a time. Reached: many people about (the commonest crash with three to six players).
+
+**`owner-map-reader`.** The same map; the guard shares the first job's lock. Reached: many people about.
+
+**`task-link`.** The link is not owned, so its memory may be used again; the guard checks the object's vtable first. Reached: big crowds.
+
+**`task-link-twin`.** The same code as the first task's; the same check. Reached: big crowds.
+
+**`record-owner-gone`.** The record's owner is read unchecked while the person is taken down. Reached: playing with other players near (crash reports).
+
+**`update-handle-gone`.** The update checks its handle at the start and looks it up again unchecked at the end. Reached: playing with other players near (crash reports).
+
+**`part-entity-gone`.** The link is checked once at the start and read again after calls that may clear it. Reached: five to seven players about.
+
+**`part-entity-kind`.** The link is checked once at the start and read again after calls that may clear it. Reached: five to seven players about.
+
+**`part-entity-nearby`.** The link is checked once at the start and read again after calls that may clear it. Reached: five to seven players about.
+
+**`part-body-gone`.** The update calls through the body its handle finds without checking it found one. Reached: two players' cars bumping (seen 2026-12-21).
+
+**`ranked-parts-full`.** The list is as long as an earlier count that leaves some parts out; the guard skips a part with no room left. Reached: two and five players about.
+
+**`vehicle-record-missing`.** The update tests the first record only and reads the second unchecked. Reached: playing with other players near (crash reports).
 
 **`closest-vehicle-without-seats`.** Its filter reads the seat component lookup's answer unchecked; the call is repaired to give a blank component. Reached: the native near a vehicle without a seat component.
 

@@ -195,8 +195,9 @@ name (`romevi_session::features::SYSTEMS` lists them with their defaults). Once 
 begun, `romevi-client/src/world/systems/` carries them out from the frame (right after the
 places' step):
 
-- **Keys** (`controls.rs`): `phone`, `phone_camera`, `weapon_wheel`, `character_wheel` and
-  `emote_wheel` off run `DISABLE_CONTROL_ACTION(0, action, true)` every frame for
+- **Keys** (`controls.rs`): `phone`, `phone_camera`, `weapon_wheel` and `emote_wheel` off,
+  and the story's character wheel always (it is no game system since protocol 30), run
+  `DISABLE_CONTROL_ACTION(0, action, true)` every frame for
   `INPUT_PHONE` (`0x4CF871D0`), `INPUT_PHONE_CAMERA_TAP` (`0x360F061B`), `INPUT_OPEN_WHEEL_MENU`
   (`0xAC4BD4F1`), `INPUT_CHARACTER_WHEEL` (`0x972F8D1E`) and `INPUT_OPEN_EMOTE_WHEEL`
   (`0xE2B557A3`): each the joaat hash of the action's name. The game UI for resources disables
@@ -206,12 +207,6 @@ places' step):
   `SET_STUNT_JUMPS_CAN_TRIGGER(false)`. Told on the change and again every second while off,
   the opposite once when turned on; never touched while it was never off. The first two natives
   carry proposed names (the game's scripts call them together); their effect is unchecked.
-- **Name plates** (`world/plates.rs`, drawn by `pages/compose/plates.rs`): `name_plates` on (the
-  default) draws the names of the four nearest other players within 50 m over their heads. Of the
-  eight nearest, two a frame are checked with `IS_ENTITY_ON_SCREEN` and `IS_ENTITY_OCCLUDED`
-  (an answer counts for 500 ms); the point 1.1 m over the stand-in is projected with
-  `GET_SCREEN_COORD_FROM_WORLD_COORD`. Each name is painted once with GDI into a small picture
-  and blended over the frame under the pages. The names come from the server's list of players.
 - **Combat roll** (`world/roll/`, GPL, with the pose in `romevi_game::roll`): `combat_roll` on
   (off by default) makes Jump while aiming (`IS_PLAYER_FREE_AIMING`, `IS_CONTROL_JUST_PRESSED`
   of `INPUT_JUMP`) a one-second roll. The body glides along the way it moves (or faces), moved
@@ -223,7 +218,7 @@ places' step):
   up for the others. The tumble is worked out from the local skeleton's own bones (legs, arms,
   spine and the bone shared by the torso and hips found by their lengths) and handed to the pose
   hooks as the local player's own target with the stand-ins' (`world/body_poses/show.rs`), so it
-  needs `body_poses` on and the rig learned (the roll has the hooks watch the local skeleton
+  needs the rig learned (the roll has the hooks watch the local skeleton
   every second). A Jump kept for a queued roll that is then refused is given back with
   `TASK_JUMP`. None of it has been checked in the game yet: the actions' hashes for sprint and
   crouch, the headings' unit, the line test's out-arguments, and whether the pose data's
@@ -250,14 +245,27 @@ places' step):
   through the car's script value (`hooks::entity_value`). Permanent for that car; on again, the
   cars seen are forgotten. That the table exists and keeps a trunk empty needs checking in the
   game.
+- **Bodies** (`bodies.rs`, at each census of the ped pool): `body_loot` off marks everyone dead
+  (`IS_PED_DEAD_OR_DYING`) or knocked out (`IS_PED_INCAPACITATED`) as fully looted
+  (`_SET_ENTITY_FULLY_LOOTED`, bit 16 of the entity's `+0xEC`, which about 25 places of the game's
+  interaction and loot code test), and takes its own marks off when they are up again or the
+  system is on. `weapon_drops` off answers no at `+0x1A4C6C0(ped handle)`, the question the game
+  asks before a ped's weapons fall: from the request when it goes down (`+0x14FD3BE`), from the
+  deferred drop (`+0x43C185E`) and in the drop (`+0x1A4BFDC` in `+0x1A4BFB0`, which goes through
+  every weapon of its inventory). It also skips the one call (`+0x25236E1`) to the drop of a weapon
+  shot out of a hand (`+0x5BB2250`). `SET_PED_DROPS_WEAPONS_WHEN_DEAD(ped, reasons, on)` sets
+  (`on` true) or clears bits of a byte that are reasons **not** to drop: 1 when dead, 4 when
+  knocked out, 2 when shot out of the hand (what 8 is for is not known); the native's name says
+  the opposite. `MAKE_PED_DROP_WEAPON` and its GUID form do not ask the question. Read from the
+  code; not seen in the game.
 - **The HUD** (`hud.rs`, once a second, with `romevi-game/src/hud.rs`): `money_hud` off hides the
-  cash and the bank, `stamina` off the stamina bar; the focus bar is always hidden. The HUD manager
+  cash and the bank, `health_hud` off the health bar, `stamina` off the stamina bar; the focus bar is always hidden. The HUD manager
   (pointer at image `+0x78AEED0`) holds a node of visibility rules per element (pointers at
   `+0x20`, by slot); one rule of each node is an "any of" condition (vtable `+0x61B0E60`) with an
   array of conditions and its 16-bit count at `+0x10`. Hiding writes that count as 0; showing
   writes back the game's count. Slots, rule counts, the rule and the number of conditions per
-  element are KeepMyHUD v1.0.1's (cash 5/1/0/14, bank 7/2/1/13, stamina 63/3/2/11, focus
-  60/3/2/9). Every pointer, kind, slot, count and the vtable are checked first, and only the
+  element are KeepMyHUD v1.0.1's (cash 5/1/0/14, bank 7/2/1/13, health 62/2/1/10, stamina
+  63/3/2/11, focus 60/3/2/9). Every pointer, kind, slot, count and the vtable are checked first, and only the
   game's count or 0 is ever changed. The pause map's cash and bank are not touched.
 - **The game's screens** (`screens.rs`, once a second, with `romevi-game/src/screens.rs`):
   `game_hud` off takes the movies named `hud` out of the game's UI draw list, `minimap` off those

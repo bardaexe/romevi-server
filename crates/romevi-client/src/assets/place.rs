@@ -29,6 +29,8 @@ pub struct Placed {
     pub kind: Kind,
     /// The path the game opens.
     pub path: String,
+    /// Where it is on this machine.
+    pub host: PathBuf,
     pub replace: bool,
     /// Whether this client gives files of its kind to the game.
     pub registers: bool,
@@ -81,6 +83,7 @@ impl Mount {
             return Err(CacheError::Rule);
         }
         cache.place(&file.hash, file.size, leaf, &self.host)?;
+        let host = self.host.join(&file.hash[..MOUNT_DIGITS]).join(leaf);
         let registers = romevi_session::assets::kind::extension_of(leaf)
             .is_some_and(|extension| extension.registers || tried(extension.extension));
         Ok(Placed {
@@ -88,6 +91,7 @@ impl Mount {
             hash: file.hash.clone(),
             kind: file.kind,
             path,
+            host,
             replace: file.replace,
             registers,
         })
@@ -105,7 +109,7 @@ fn valid_drive(drive: &str) -> bool {
 const TRY: &str = "ROMEVI_ASSETS_TRY";
 
 /// Whether the developer asked to give files of `extension` to the game.
-fn tried(extension: &str) -> bool {
+pub(super) fn tried(extension: &str) -> bool {
     crate::platform::settings::text(TRY).is_some_and(|list| {
         list.split(',')
             .any(|one| one.trim().eq_ignore_ascii_case(extension))

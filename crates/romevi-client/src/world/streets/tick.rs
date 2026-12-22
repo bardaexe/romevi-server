@@ -40,7 +40,7 @@ pub(super) const MAKING_REACH: f32 = 5.0;
 /// Once a frame, before the copies are made: answers taken up, this game's population dealt
 /// with when a census was taken (`population`), street drivers given their drive. `entities`
 /// are the shared ones near the player. The registry says afterwards whether the player's
-/// routing bucket has no population.
+/// routing bucket has no population, and the population at the source has its rule.
 pub(crate) fn tick(
     game: &Game,
     me: Option<PlayerId>,
@@ -52,6 +52,9 @@ pub(crate) fn tick(
     advance(game, me, shown, entities, reading, population);
     if let Ok(streets) = STATE.lock() {
         registry::write_streets_empty(streets.empty);
+        if let Some(mode) = crate::platform::settings::population_at_source() {
+            super::source::hand_over(mode, shown, &streets, Instant::now());
+        }
     }
 }
 
@@ -102,6 +105,7 @@ fn reset(streets: &mut Streets) {
         } else {
             orders
         },
+        plates: streets.plates,
         ..Streets::default()
     };
 }

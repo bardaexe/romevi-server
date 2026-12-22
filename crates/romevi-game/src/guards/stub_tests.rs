@@ -847,6 +847,372 @@ fn second_array_loop_checks_base_and_preserves_record_extent() {
     }
 }
 
+// The guards of a vehicle part's update, the ranked parts, a vehicle's record and what owners
+// hold: from FasterMP commits 961e3dcc, bcd2830b, b3d64bc3 and b9c248fb
+// (`mods/sixm/src/native_guards.rs` tests), changed by the ROME VI contributors, 2026: the stubs
+// count nothing, so the tests check only the way each call takes, and nothing is timed.
+
+static MAP_INSIDE: AtomicUsize = AtomicUsize::new(0);
+static MAP_MOST_INSIDE: AtomicUsize = AtomicUsize::new(0);
+static MAP_RUNS: AtomicUsize = AtomicUsize::new(0);
+/// What the job does from there: works on the map its argument names.
+extern "system" fn use_map(job: *const u32) -> u64 {
+    MAP_MOST_INSIDE.fetch_max(
+        MAP_INSIDE.fetch_add(1, Ordering::SeqCst) + 1,
+        Ordering::SeqCst,
+    );
+    for _ in 0..200 {
+        std::hint::spin_loop();
+    }
+    MAP_RUNS.fetch_add(1, Ordering::SeqCst);
+    MAP_INSIDE.fetch_sub(1, Ordering::SeqCst);
+    // SAFETY: the job's first word, which the test gives.
+    u64::from(unsafe { job.read() })
+}
+
+#[test]
+fn owner_map_jobs_run_one_at_a_time() {
+    use super::owners::{OWNER_READ_BYTES, serial};
+    let lock = std::sync::atomic::AtomicU32::new(0);
+    // After the reader's own head (three pushes, 20h, its compare): the map's work, then the
+    // head's frame given back.
+    let on = [
+        &[0x48, 0x89, 0xC9][..],
+        &call(use_map as *const () as usize),
+        &[0x48, 0x83, 0xC4, 0x20, 0x5B, 0x5F, 0x5E, 0xC3],
+    ]
+    .concat();
+    let h = Harness::new(&[], &on, &[0xC3], |resume, _| {
+        serial(
+            &OWNER_READ_BYTES,
+            resume,
+            lock.as_ptr() as usize,
+            nap as *const () as usize,
+        )
+    });
+    let at = h.0 as usize;
+    let run = move |job: usize| {
+        // SAFETY: the harness's stub, a function of one argument.
+        let f: extern "system" fn(usize) -> u64 = unsafe { std::mem::transmute(at) };
+        f(job)
+    };
+    let job = [0x1234u32, 0];
+    let j = job.as_ptr() as usize;
+    assert_eq!(run(j), 0x1234, "the function's answer comes back");
+    const ROUNDS: usize = 2000;
+    const THREADS: usize = 8;
+    let start = std::sync::Barrier::new(THREADS);
+    MAP_RUNS.store(0, Ordering::SeqCst);
+    std::thread::scope(|s| {
+        for _ in 0..THREADS {
+            s.spawn(|| {
+                for _ in 0..ROUNDS {
+                    start.wait();
+                    assert_eq!(run(j), 0x1234);
+                }
+            });
+        }
+    });
+    assert_eq!(
+        (
+            MAP_RUNS.load(Ordering::SeqCst),
+            MAP_MOST_INSIDE.load(Ordering::SeqCst)
+        ),
+        (THREADS * ROUNDS, 1)
+    );
+    assert_eq!(lock.load(Ordering::SeqCst), 0);
+    // A holder that faulted and never gave it back: taken over, then free.
+    lock.store(1, Ordering::SeqCst);
+    assert_eq!(run(j), 0x1234);
+    assert_eq!(lock.load(Ordering::SeqCst), 0);
+}
+
+#[test]
+fn a_part_with_no_room_left_in_the_list_is_not_ranked() {
+    use super::parts::rank;
+    // push rbp, rdi, r13, r14; R13 the entries so far (first argument), the list's room the
+    // second (RDI 0, RBP-40h at room*16); the part flags read at R14+30h, RCX 0.
+    let wrapper = [
+        0x55, 0x57, 0x41, 0x55, 0x41, 0x56, 0x49, 0x89, 0xCD, 0x48, 0x89, 0xD5, 0x48, 0xC1, 0xE5,
+        0x04, 0x48, 0x83, 0xC5, 0x40, 0x31, 0xFF, 0x31, 0xC9, 0x49, 0x89, 0xE6,
+    ];
+    let back = [0x41, 0x5E, 0x41, 0x5D, 0x5F, 0x5D, 0xC3];
+    let added = [&[0x4C, 0x89, 0xE8][..], &back].concat(); // mov rax,r13: one more
+    let next = [&[0xB8, 0x55, 0, 0, 0][..], &back].concat();
+    let h = Harness::new(&wrapper, &added, &next, rank);
+    for (so_far, room, answer) in [
+        (0, 4, 1),
+        (3, 4, 4),
+        (0, 1, 1),
+        (4, 4, 0x55),
+        (9, 4, 0x55),
+        (0, 0, 0x55),
+    ] {
+        // SAFETY: the harness's code, with only its own frame.
+        assert_eq!(
+            unsafe { h.call(so_far, room) },
+            answer,
+            "{so_far} of {room}"
+        );
+    }
+}
+
+#[test]
+fn a_record_whose_owner_went_answers_nothing() {
+    use super::owners::{RECORD_OWNER_NONE_BYTES, record_owner};
+    // push rsi; push rdi; sub rsp,28h. Found: the owner's handle plus the slot (ESI).
+    let wrapper = [0x56, 0x57, 0x48, 0x83, 0xEC, 0x28];
+    let found = [&[0x8D, 0x04, 0x31][..], &RECORD_OWNER_NONE_BYTES].concat(); // lea eax,[rcx+rsi]
+    let h = Harness::new(&wrapper, &found, &RECORD_OWNER_NONE_BYTES, record_owner);
+    let mut owner = [0u32; 0xA0 / 4];
+    owner[0x9C / 4] = 0xBEE0;
+    let mut record = [0usize; 4];
+    record[2] = owner.as_ptr() as usize;
+    // SAFETY: the stand-ins are ours and live for the calls.
+    assert_eq!(unsafe { h.call(record.as_ptr() as usize, 7) }, 0xBEE7);
+    record[2] = 0;
+    // SAFETY: as above.
+    assert_eq!(unsafe { h.call(record.as_ptr() as usize, 7) }, 0);
+}
+
+#[test]
+fn an_update_whose_handle_went_marks_nothing() {
+    use super::owners::handle;
+    // push rdi; RDI the pages (second argument), and from the handle (first): EAX the handle,
+    // EDX its page, ECX its generation; R9D the generation's place, as the update has them.
+    let wrapper = [
+        0x57, 0x48, 0x89, 0xD7, 0x89, 0xC8, 0x89, 0xCA, 0xC1, 0xEA, 0x11, 0x83, 0xE2, 0x1F, 0xC1,
+        0xE9, 0x16, 0x41, 0xB9, 0x11, 0x0A, 0, 0,
+    ];
+    let end = [0x5F, 0xC3]; // pop rdi; ret
+    let h = Harness::new(&wrapper, &[0xCC], &end, |_, end| handle(end));
+    // Page 3: four objects of 100h, slot 2 of generation 5, flag 1.
+    let items = vec![0u32; 4 * 0x40];
+    let mut generations = [0u32; 4];
+    generations[2] = (5 << 17) | 1;
+    let page = [
+        items.as_ptr() as usize,
+        0x100,
+        0,
+        0,
+        0,
+        generations.as_ptr() as usize,
+        1,
+    ];
+    let mut pages = [0usize; 32];
+    pages[3] = page.as_ptr() as usize;
+    // SAFETY: a word of the stand-in objects.
+    let mark =
+        |items: &Vec<u32>| unsafe { items.as_ptr().add(2 * 0x40 + 0xEC / 4).read_volatile() };
+    let ours = (5 << 22) | (3 << 17) | 2;
+    // SAFETY: the stand-ins are ours and live for the calls.
+    unsafe { h.call(ours, pages.as_ptr() as usize) };
+    assert_eq!(mark(&items), 2, "marked");
+    // SAFETY: as above.
+    unsafe { h.call((6 << 22) | (3 << 17) | 2, pages.as_ptr() as usize) };
+    assert_eq!(
+        mark(&items),
+        2,
+        "another generation: no object, nothing written"
+    );
+    pages[3] = 0;
+    // SAFETY: as above.
+    unsafe { h.call(ours, pages.as_ptr() as usize) };
+}
+
+#[test]
+fn a_part_whose_entity_went_takes_the_way_for_another_kind() {
+    use super::parts::link;
+    // push r14; mov rax,rcx (the part). On: the entity's +9Ch; other: 55h.
+    let wrapper = [0x41, 0x56, 0x48, 0x89, 0xC8];
+    let on = [0x89, 0xC8, 0x41, 0x5E, 0xC3]; // mov eax,ecx; pop r14; ret
+    let other = [0xB8, 0x55, 0, 0, 0, 0x41, 0x5E, 0xC3];
+    let h = Harness::new(&wrapper, &on, &other, link);
+    let mut entity = [0u32; 0xA0 / 4];
+    entity[0x9C / 4] = 0xBEEF;
+    let mut part = [0usize; 0x118 / 8];
+    part[0x110 / 8] = entity.as_ptr() as usize;
+    // SAFETY: the stand-ins are ours and live for the calls.
+    assert_eq!(unsafe { h.call(part.as_ptr() as usize, 0) }, 0xBEEF);
+    part[0x110 / 8] = 0;
+    // SAFETY: as above.
+    assert_eq!(unsafe { h.call(part.as_ptr() as usize, 0) }, 0x55);
+}
+
+#[test]
+fn a_part_whose_entity_went_is_not_of_kind_two() {
+    use super::parts::kind;
+    let wrapper = [0x48, 0x89, 0xC8]; // mov rax,rcx
+    let h = Harness::new(
+        &wrapper,
+        &[0xB8, 1, 0, 0, 0, 0xC3],
+        &[0xB8, 2, 0, 0, 0, 0xC3],
+        kind,
+    );
+    let mut entity = [0u8; 0x40];
+    let mut part = [0usize; 0x118 / 8];
+    part[0x110 / 8] = entity.as_mut_ptr() as usize;
+    for (entity_kind, way) in [(2u8, 1), (3, 2), (0, 2)] {
+        entity[0x30] = entity_kind;
+        // SAFETY: the stand-ins are ours and live for the calls.
+        assert_eq!(unsafe { h.call(part.as_ptr() as usize, 0) }, way);
+    }
+    part[0x110 / 8] = 0;
+    // SAFETY: as above.
+    assert_eq!(unsafe { h.call(part.as_ptr() as usize, 0) }, 2);
+}
+
+extern "system" fn near_lookup(id: u32) -> usize {
+    id as usize + 1
+}
+
+#[test]
+fn a_part_whose_entity_went_finds_nothing_near() {
+    use super::parts::near;
+    // push rbx; push rdi; sub rsp,48h; mov rbx,rcx; mov [rsp+40h],rdx: the entity, and the part
+    // where the update keeps it.
+    let wrapper = [
+        0x53, 0x57, 0x48, 0x83, 0xEC, 0x48, 0x48, 0x89, 0xCB, 0x48, 0x89, 0x54, 0x24, 0x40,
+    ];
+    let end = [0x48, 0x83, 0xC4, 0x48, 0x5F, 0x5B, 0xC3];
+    let on = [&[0x48, 0x89, 0xF8][..], &end].concat(); // mov rax,rdi: what was found
+    // The end: what RAX holds there, RDI none (hang if not).
+    let none = [&[0x48, 0x85, 0xFF, 0x75, 0xFE][..], &end].concat();
+    let h = Harness::new(&wrapper, &on, &none, |resume, none| {
+        near(resume, none, near_lookup as *const () as usize)
+    });
+    let mut entity = [0u32; 0xA0 / 4];
+    entity[0x9C / 4] = 7;
+    // SAFETY: the stand-in is ours and lives for the calls.
+    assert_eq!(unsafe { h.call(entity.as_ptr() as usize, 0x1234) }, 8);
+    // SAFETY: as above.
+    assert_eq!(unsafe { h.call(0, 0x1234) }, 0x1234);
+}
+
+#[test]
+fn a_part_whose_body_went_ends_its_update() {
+    use super::parts::body;
+    // push rbx; mov rax,rcx; mov rbx,rdx: the part and its body.
+    let wrapper = [0x53, 0x48, 0x89, 0xC8, 0x48, 0x89, 0xD3];
+    // On: what the title's own call is given: RAX (the body's vtable) plus RDX (the handle) plus
+    // R8B, and RCX the body (hang if not).
+    let on = [
+        0x48, 0x39, 0xD9, 0x75, 0xFE, // cmp rcx,rbx; jnz $
+        0x48, 0x01, 0xD0, 0x45, 0x0F, 0xB6, 0xC0, 0x4C, 0x01,
+        0xC0, // add rax,rdx; movzx r8d,r8b; add rax,r8
+        0x5B, 0xC3, // pop rbx; ret
+    ];
+    let none = [0xB8, 0x55, 0, 0, 0, 0x5B, 0xC3];
+    let h = Harness::new(&wrapper, &on, &none, body);
+    let mut part = [0usize; 0x120 / 8];
+    part[0x118 / 8] = 0x30;
+    let physics = [0x1000usize];
+    // SAFETY: the stand-ins are ours and live for the calls.
+    assert_eq!(
+        unsafe { h.call(part.as_ptr() as usize, physics.as_ptr() as usize) },
+        0x1031
+    );
+    part[0x118 / 8] = 0xFFFF_FFFF_0000_0000;
+    // SAFETY: as above.
+    assert_eq!(unsafe { h.call(part.as_ptr() as usize, 0) }, 0x55);
+}
+
+#[test]
+fn a_vehicle_with_no_record_is_as_one_with_no_entries() {
+    use super::parts::record;
+    // push r14; push r15; sub rsp,28h; mov r14,rcx (the record)
+    let wrapper = [
+        0x41, 0x56, 0x41, 0x57, 0x48, 0x83, 0xEC, 0x28, 0x49, 0x89, 0xCE,
+    ];
+    let end = [0x48, 0x83, 0xC4, 0x28, 0x41, 0x5F, 0x41, 0x5E, 0xC3];
+    let valid = [&[0x41, 0x8B, 0x86, 0x58, 2, 0, 0][..], &end].concat(); // mov eax,[r14+258h]
+    let none = [&[0xB8, 0xFF, 0xFF, 0xFF, 0xFF][..], &end].concat(); // mov eax,-1
+    let h = Harness::new(&wrapper, &valid, &none, record);
+    let mut entries = [0u32; 0x260 / 4];
+    // SAFETY: the stand-in is ours and lives for the calls.
+    unsafe {
+        assert_eq!(h.call(0, 0) as u32, u32::MAX, "no record");
+        assert_eq!(
+            h.call(entries.as_ptr() as usize, 0) as u32,
+            u32::MAX,
+            "no entries"
+        );
+        entries.as_mut_ptr().add(0x258 / 4).write_volatile(3);
+        assert_eq!(
+            h.call(entries.as_ptr() as usize, 0) as u32,
+            3,
+            "on with the entries"
+        );
+    }
+}
+
+extern "system" fn is_a(_: usize, kind: u32) -> u64 {
+    if kind == 0x342F_B499 { 0xAB } else { 0xEE }
+}
+extern "system" fn not_this(_: usize, _: u32) -> u64 {
+    0xCD
+}
+
+#[test]
+fn a_task_link_to_a_freed_object_takes_the_way_for_no_link() {
+    use super::owners::{Range, TASK_CALL, task_link};
+    // push r14; mov r14,rcx; sub rsp,20h. On: the title's own call [rax+8].
+    let wrapper = [0x41, 0x56, 0x49, 0x89, 0xCE, 0x48, 0x83, 0xEC, 0x20];
+    let end = [0x48, 0x83, 0xC4, 0x20, 0x41, 0x5E, 0xC3];
+    let on = [&TASK_CALL[..], &end].concat();
+    let none = [&[0xB8, 0x55, 0, 0, 0][..], &end].concat();
+    #[repr(align(16))]
+    struct Tables([usize; 8]);
+    let mut tables = Tables([0; 8]);
+    let (a, b) = (is_a as *const () as usize, not_this as *const () as usize);
+    tables.0[1] = a; // a vtable at 0, its type check at +8
+    tables.0[5] = b; // another at 20h whose entry is the stop
+    let t = tables.0.as_ptr() as usize;
+    let vtables = Range {
+        from: t,
+        to: t + 0x30,
+    };
+    let code = Range {
+        from: a.min(b),
+        to: a.max(b) + 1,
+    };
+    let h = Harness::new(&wrapper, &on, &none, |call_at, none| {
+        task_link(call_at, none, &vtables, &code, b)
+    });
+    let mut object = [t, 0];
+    let mut controller = [0usize; 4];
+    // SAFETY: the stand-ins are ours and live for the calls.
+    let run = |controller: &[usize; 4]| unsafe { h.call(controller.as_ptr() as usize, 0) };
+    assert_eq!(run(&controller), 0x55, "no link: the title's own way");
+    controller[3] = object.as_ptr() as usize;
+    assert_eq!(
+        run(&controller),
+        0xAB,
+        "a live object's check runs, with its type"
+    );
+    let wild = [
+        0x30usize,
+        8,
+        0x1_0000_0000,
+        t + 0x20,
+        t + 0x30,
+        t + 0x18 + 4,
+    ];
+    let slot = object.as_mut_ptr();
+    for vtable in wild {
+        // SAFETY: the stand-in object's first word.
+        unsafe { slot.write_volatile(vtable) };
+        assert_eq!(run(&controller), 0x55, "vtable {vtable:#x}");
+    }
+    // An entry outside the code.
+    // SAFETY: words of the stand-ins.
+    unsafe {
+        tables.0.as_mut_ptr().add(3).write_volatile(0x1234);
+        slot.write_volatile(t + 0x10);
+    }
+    assert_eq!(run(&controller), 0x55);
+}
+
 // The guards for links read again and for a person's task teardown: from FasterMP commit
 // 0f6b34fe (`mods/sixm/src/native_guards.rs` and `mods/sixm/src/crashfix.rs` tests), changed
 // by the ROME VI contributors, 2026: the stubs count nothing, so the tests check only the way

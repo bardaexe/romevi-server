@@ -7,7 +7,9 @@
 //! connection to the server, and the server hands each frame on at once to everyone who hears
 //! it ([`client`], [`packet`]). The server decides who hears whom and how far each voice
 //! carries; the game only fades and pans what it receives by distance and direction
-//! ([`codec::gains`]), and plays what comes on a channel as it is.
+//! ([`codec::gains`]), and plays what comes on a channel as it is. A frame the server says is
+//! heard through an effect (a radio's thin sound, a muffled voice, an echo) goes through it
+//! first ([`effects`]); without one a voice stays as it is.
 //!
 //! The game side ([`engine`]) is a set of background workers (capture, receive, playback)
 //! that the game's own threads drive through a small shared state ([`state::Voice`]) without
@@ -21,10 +23,12 @@
 pub mod client;
 pub mod codec;
 mod device;
+pub mod effects;
 pub mod engine;
 pub mod packet;
 pub mod stages;
 pub mod state;
+pub mod wav;
 
 /// Samples a second, captured, sent and played.
 pub const SAMPLE_RATE: u32 = 48_000;

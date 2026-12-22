@@ -12,6 +12,9 @@
 //!   their native handlers get a logging hook at attach, which only counts);
 //! - `forced-save`: the game starts as a continued game, without a save and without a load (the
 //!   crash guard `forced-save-continue`), until the in-game tests show it joins as before;
+//! - `unlocks`: how many of the game's unlocks each kind has, how many the game opened itself
+//!   and how many the server's settings open, and which ids of no known kind the game asks about
+//!   ([`crate::unlocks`]);
 //! - a script's name hash, 8 hex digits (`9866AF61`): that script may start, and run, in free
 //!   roam. Implies `starts`.
 //!
@@ -46,6 +49,7 @@ pub struct Probe {
     pub saves: bool,
     /// The game starts as a continued one (`crate::guards`, `forced-save-continue`).
     pub forced_save: bool,
+    pub unlocks: bool,
     pub allowed: Vec<u32>,
     /// Words that meant nothing, for the log.
     pub ignored: Vec<String>,
@@ -69,6 +73,7 @@ impl Probe {
                 "starts" => probe.starts = true,
                 "saves" => probe.saves = true,
                 "forced-save" => probe.forced_save = true,
+                "unlocks" => probe.unlocks = true,
                 other => {
                     let hex = other.strip_prefix("0x").unwrap_or(other);
                     match u32::from_str_radix(hex, 16) {
@@ -88,7 +93,7 @@ impl Probe {
 
     /// Whether it does anything.
     pub fn on(&self) -> bool {
-        self.starts || self.saves || self.forced_save
+        self.starts || self.saves || self.forced_save || self.unlocks
     }
 }
 
@@ -107,6 +112,11 @@ fn current() -> Option<&'static Probe> {
 /// Whether the probe asks for the continued start.
 pub fn forced_save() -> bool {
     current().is_some_and(|p| p.forced_save)
+}
+
+/// Whether the unlocks are to be counted for the log.
+pub fn unlocks() -> bool {
+    current().is_some_and(|p| p.unlocks)
 }
 
 /// Whether the probe lets the script `hash` start and run in free roam.
@@ -225,7 +235,10 @@ mod tests {
         assert_eq!(some.allowed, [0x9866_AF61, 0x0E8E_47D1]);
         assert_eq!(some.ignored, ["nonsense", "12345"]);
         let only = Probe::parse("starts");
-        assert!(only.starts && !only.saves);
+        assert!(only.starts && !only.saves && !only.unlocks);
+        let unlocks = Probe::parse("unlocks");
+        assert!(unlocks.on() && unlocks.unlocks && !unlocks.starts && !unlocks.saves);
+        assert!(!Probe::parse("1").unlocks, "asked for by its name alone");
         assert!(
             Probe::parse("00000000").allowed.is_empty(),
             "no script is 0"

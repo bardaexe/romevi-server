@@ -14,6 +14,7 @@ use std::{
 };
 
 use romevi_session::datagram::voice::Heard;
+use romevi_session::voice_effect::NO_EFFECT;
 use romevi_voice::{VoiceError, packet::is_newer};
 
 use crate::world::voice::Talk;
@@ -147,7 +148,13 @@ impl Relay {
             .filter(|listener| listener.id != speaker && !self.talk.muted(listener.id, speaker))
             .filter_map(|listener| {
                 if near(listener, from, range) {
-                    Some((listener.id, Heard::Near { range }))
+                    Some((
+                        listener.id,
+                        Heard::Near {
+                            range,
+                            at: from.position,
+                        },
+                    ))
                 } else if listener.world == from.world && on_channel.contains(&listener.id) {
                     Some((listener.id, Heard::Channel))
                 } else {
@@ -164,6 +171,18 @@ impl Relay {
         match how {
             Heard::Near { .. } => self.talk.volume(listener, speaker),
             Heard::Channel => self.talk.channel_hearing(listener, speaker),
+        }
+    }
+
+    /// The id of the effect `listener` hears `speaker`'s frame through; `NO_EFFECT` without a
+    /// lookup while resources defined none.
+    pub(crate) fn effect(&self, listener: u64, speaker: u64, how: &Heard) -> u8 {
+        if self.talk.effects.is_empty() {
+            return NO_EFFECT;
+        }
+        match how {
+            Heard::Near { .. } => self.talk.effects.heard_near(listener, speaker),
+            Heard::Channel => self.talk.channel_effect(listener, speaker),
         }
     }
 

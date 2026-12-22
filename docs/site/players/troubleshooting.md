@@ -23,6 +23,26 @@ section: Help
   channel, then **Join** a server.
 - **A build behaves strangely after an update.** ⋮ › **Reinstall** downloads it again. Your saves
   stay.
+- **"The game is already running or still closing (a game process exists)."** A game from your
+  builds is still running, often without a window: it is still starting, or it hangs after its
+  window closed, or the launcher was closed and opened again while it ran. The launcher never
+  starts a second game. Wait a moment and press **Play** again; if it stays, end the game in
+  Task Manager (the launcher only ends a game it started itself).
+
+### "The game did not start the last times"
+
+When the game closed before reaching the world two times in a row, without you stopping it and
+without a reason from a server, the launcher's next start is a **safe start**. It says how far
+the game got the last time (the process, the window, the in-game layer, the join, or the world)
+and starts the game without the in-game layer: the pages, name plates and notices of servers do
+not show, and nothing else changes.
+
+- If the safe start reaches the world, the next start is a normal one again. If that one fails
+  too, the start after it is safe again.
+- If the game starts in the safe start but not in a normal one, press **Fix** and verify the
+  build: a damaged file of the in-game layer is the usual cause. If it stays, send a problem
+  report (below).
+- A server refusing you (full, banned) is not a failed start and never leads to a safe start.
 
 ## The game crashes
 

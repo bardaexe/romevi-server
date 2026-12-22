@@ -4,20 +4,25 @@
 //! The game systems the server's owner (or a resource, for this player) switched on or off
 //! ([`romevi_session::features::Features::systems`]), carried out once free roam has begun:
 //!
-//! - **Keys** ([`controls`]): `phone`, `phone_camera`, `weapon_wheel`, `character_wheel` and
-//!   `emote_wheel` off disable the game's action that opens each, every frame.
+//! - **Keys** ([`controls`]): `phone`, `phone_camera`, `weapon_wheel` and `emote_wheel` off
+//!   disable the game's action that opens each, every frame; the story's character wheel is
+//!   disabled so on every server.
 //! - **Law and stunts** ([`law`]): `police_incidents` and `stunt_jumps` off tell the game so once
 //!   a second; turned on again, the game is told the opposite once.
 //! - **The character** ([`body`]): `stamina` off keeps stamina from running out (on again, the
 //!   game's drain is given back); focus, the special ability, is always disabled on a server.
-//! - **The HUD** ([`hud`]): `money_hud` off takes the cash and the bank off the HUD, `stamina` off
-//!   the stamina bar; the focus bar is always hidden.
+//! - **The HUD** ([`hud`]): `money_hud` off takes the cash and the bank off the HUD, `health_hud`
+//!   off the health bar, `stamina` off the stamina bar; the focus bar is always hidden.
 //! - **Trunks** ([`trunks`]): `trunk_loot` off empties the stock items of every car's trunk in
 //!   the game, a census of its vehicles at a time ([`census`]).
+//! - **Bodies** ([`bodies`]): `body_loot` off closes everyone who is dead or knocked out to a
+//!   search, a census at a time; `weapon_drops` off keeps their weapons from falling.
 //! - **The game's prompts** ([`prompts`]): `vehicle_call_prompt`, `trunk_prompt` and the others
 //!   off switch the game's own player actions they name off, once a second.
 //! - **The Wasted screen** ([`wasted`]): `wasted_screen` off hides its text and its red screen
 //!   while the player is dead.
+//! - **Unlocks** ([`unlocks`]): `unlock_weapons`, `unlock_clothing` and the others open what the
+//!   game locks behind story progress; off, the game's own locks count.
 //! - **The game's screens** ([`screens`]): `game_hud` and `minimap` off take the game's HUD movie
 //!   or its minimap off the screen whole, and put them back when on again or once the session
 //!   has ended.
@@ -36,6 +41,7 @@
 //! wanted level in the world's settings; `robberies` is not yet active. Until the server's
 //! features arrive, nothing here changes the game.
 
+mod bodies;
 mod body;
 mod controls;
 mod doors;
@@ -46,6 +52,7 @@ mod minimap;
 mod prompts;
 mod screens;
 mod trunks;
+mod unlocks;
 mod wasted;
 
 #[cfg(test)]
@@ -81,9 +88,11 @@ pub(super) fn shown_values(features: &Features) -> [bool; SHOWN_SYSTEMS.len()] {
 /// Once a frame, after the places' step. `free_roam`: the story is ended and the player is in
 /// the server's world.
 pub(crate) fn tick(game: &Game, free_roam: bool) {
+    unlocks::tick(game.image(), free_roam);
     let now = Instant::now();
     if !free_roam {
         wasted::release();
+        bodies::release();
     }
     let features = crate::platform::features::current().filter(|_| free_roam);
     // Outside free roam or a session, the screens' movies are given back.
@@ -97,6 +106,7 @@ pub(crate) fn tick(game: &Game, free_roam: bool) {
     hud::tick(game, &features, now);
     prompts::tick(game, &features, now);
     wasted::tick(game, &features);
+    bodies::tick(&features);
     effects::tick(game, &features, now);
     minimap::tick(game, &features, now);
     doors::tick(game, &features, now);
@@ -130,18 +140,25 @@ fn log_shown(game: &Game) {
 }
 
 /// After each census of the game's population (`population`, when one was taken this frame), in
-/// free roam: the trunks' step.
+/// free roam: the trunks' and the bodies' steps.
 pub(crate) fn census(game: &Game, free_roam: bool, population: Option<&Population>) {
-    let Some(Ok(vehicles)) = population.map(|population| &population.vehicles) else {
+    let Some(population) = population.filter(|_| free_roam) else {
         return;
     };
-    if !free_roam {
-        return;
-    }
     let Some(features) = crate::platform::features::current() else {
         return;
     };
-    trunks::tick(game, features.system("trunk_loot"), vehicles);
+    if let Ok(vehicles) = &population.vehicles {
+        trunks::tick(game, features.system("trunk_loot"), vehicles);
+    }
+    if let Ok(peds) = &population.peds {
+        bodies::census(game, features.system(bodies::BODY_LOOT), peds);
+    }
+}
+
+/// The server's features arrived, on the session's thread.
+pub(crate) fn received(features: Option<&Features>) {
+    unlocks::received(features);
 }
 
 /// The session ended: the next server says again what it wants. What the law step told the game
@@ -150,5 +167,7 @@ pub(crate) fn census(game: &Game, free_roam: bool, population: Option<&Populatio
 pub(crate) fn clear() {
     controls::clear();
     trunks::clear();
+    unlocks::clear();
+    bodies::release();
     wasted::release();
 }

@@ -1,13 +1,13 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! A player's text requests (`RESOURCES`, `UI`) answered, their game's answer to a spawn
+//! A player's text requests (`RESOURCES [start]`, `UI`) answered, their game's answer to a spawn
 //! taken, and the push frame of what waits for their game.
 
 use super::{Host, WorldAction};
-use crate::resources::catalog::{self, Bundle};
+use crate::resources::catalog;
 use romevi_session::{
-    Error, FRAME_LIMIT,
+    Error,
     order::Spawned,
     packet::{self},
     resource,
@@ -18,11 +18,11 @@ use std::time::{Duration, Instant};
 const ANSWER_WINDOW: Duration = Duration::from_secs(1);
 
 impl Host {
-    /// A player's text request: `RESOURCES` or `UI <name>`.
+    /// A player's text request: `RESOURCES [start]` or `UI <name>`.
     pub fn frame(&mut self, frame: &str) -> Result<String, Error> {
         let mut words = frame.split_whitespace();
         match words.next() {
-            Some("RESOURCES") if words.next().is_none() => self.resources_frame(),
+            Some("RESOURCES") => self.resources_frame(frame),
             Some("UI") => {
                 let (Some(name), None) = (words.next(), words.next()) else {
                     return Err(Error::BadFrame);
@@ -37,25 +37,19 @@ impl Host {
         }
     }
 
-    /// `RESOURCES <count> <name>:<version>...`: the running resources.
-    fn resources_frame(&self) -> Result<String, Error> {
+    /// `RESOURCES <start>`: a page of the running resources, from the `start`-th on
+    /// (`RESOURCES <total> <start> <list hash> <name>:<version>...`).
+    fn resources_frame(&self, frame: &str) -> Result<String, Error> {
+        let start = resource::parse_request(frame)?;
+        // In name order, so each bundle is looked up, not searched for.
         let running = self.runtime.names();
-        let listed: Vec<&Bundle> = self
+        let listed: Vec<resource::ResourceInfo> = self
             .bundles
             .iter()
-            .filter(|bundle| running.contains(&bundle.info.name))
+            .filter(|bundle| running.binary_search(&bundle.info.name).is_ok())
+            .map(|bundle| bundle.info.clone())
             .collect();
-        let mut answer = format!("RESOURCES {}", listed.len());
-        for bundle in listed {
-            answer.push(' ');
-            answer.push_str(&bundle.info.name);
-            answer.push(':');
-            answer.push_str(&bundle.info.version_hash);
-        }
-        if answer.len() > FRAME_LIMIT {
-            return Err(Error::Resource);
-        }
-        Ok(answer)
+        Ok(resource::answer(&listed, start))
     }
 
     /// A player's game says it carried out a spawn (`spawned`): counted against its rate, and

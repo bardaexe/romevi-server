@@ -41,14 +41,25 @@ pub fn drawn_lately() -> bool {
     drawn != 0 && FRAMES.load(Ordering::Acquire).saturating_sub(drawn) <= LATELY
 }
 
+/// The count of the frame presented now; none in a safe start (the drawing layer is off):
+/// nothing of the framework's is presented then, and no frame is counted.
+fn next_frame() -> Option<u64> {
+    if !crate::platform::settings::drawing_layer() {
+        return None;
+    }
+    crate::pages::stats::presented();
+    Some(FRAMES.fetch_add(1, Ordering::AcqRel) + 1)
+}
+
 /// One frame: draw the pages over `present`'s back buffer, if there is anything to show.
 /// True when something was drawn.
 ///
 /// # Safety
 /// `present` is valid for the call, as `romevi_present_v1` says.
 pub unsafe fn present(present: *const Present) -> bool {
-    let frame = FRAMES.fetch_add(1, Ordering::AcqRel) + 1;
-    crate::pages::stats::presented();
+    let Some(frame) = next_frame() else {
+        return false;
+    };
     if present.is_null() || BROKEN.load(Ordering::Acquire) {
         return false;
     }
@@ -85,8 +96,6 @@ pub unsafe fn present(present: *const Present) -> bool {
     // SAFETY: as below.
     let mut drawn =
         unsafe { compose.draw_quads(device, list, target, present, &content.duis, &keep) };
-    // SAFETY: as below; over the pages in the world, under the pages over the screen.
-    drawn |= unsafe { compose.draw_plates(device, list, target, present, &content.plates, &keep) };
     if let Some(picture) = content.picture {
         let focused = crate::pages::host::focused();
         // SAFETY: an open list on `device`, live objects, the back buffer in the render-target
@@ -137,7 +146,6 @@ pub(super) unsafe fn lent(
 struct Shown {
     picture: Option<&'static romevi_nui::shm::Shared>,
     notice: Option<[String; 2]>,
-    plates: Vec<crate::platform::plates::Plate>,
     duis: Vec<crate::pages::dui::Drawn>,
     badge: Option<crate::pages::voice_badge::Badge>,
     phone: Option<std::sync::Arc<crate::pages::dui::Memory>>,
@@ -155,7 +163,6 @@ fn shown(present: &Present) -> Option<Shown> {
         Shown {
             picture: None,
             notice,
-            plates: Vec::new(),
             duis: Vec::new(),
             badge: None,
             phone: None,
@@ -164,16 +171,12 @@ fn shown(present: &Present) -> Option<Shown> {
         Shown {
             picture: crate::pages::host::picture(),
             notice,
-            plates: crate::platform::plates::current(),
             duis: crate::pages::dui::drawn(present.width, present.height),
             badge: crate::pages::voice_badge::current(),
             phone: crate::pages::dui::on_phone(),
         }
     };
-    let nothing = shown.picture.is_none()
-        && shown.notice.is_none()
-        && shown.duis.is_empty()
-        && shown.plates.is_empty();
+    let nothing = shown.picture.is_none() && shown.notice.is_none() && shown.duis.is_empty();
     (!nothing || shown.badge.is_some() || shown.phone.is_some()).then_some(shown)
 }
 

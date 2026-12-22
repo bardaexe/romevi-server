@@ -41,6 +41,8 @@ mod instances;
 #[cfg(all(windows, target_arch = "x86_64"))]
 pub(crate) mod kernel;
 mod listeners;
+mod owners;
+mod parts;
 pub mod patch;
 mod ped_arrays;
 pub mod place;
@@ -91,7 +93,9 @@ pub fn install(image: &Image) -> Vec<(&'static str, Outcome)> {
         done.push((site.name, put(&read, &site)));
     }
     if helpers.locks == 0 {
-        done.push(("contacts given back", Outcome::Skipped(NO_LOCKS)));
+        for name in ["contacts given back", "owner map", "owner map reader"] {
+            done.push((name, Outcome::Skipped(NO_LOCKS)));
+        }
     }
     if counters == 0 {
         for name in engine::COUNTING {
@@ -148,12 +152,13 @@ mod os {
         }
     }
 
-    /// The contact lists' locks: zeroed memory of their own, for as long as the game runs.
+    /// The guards' locks (the contact lists', the owner map's): zeroed memory of their own, for
+    /// as long as the game runs.
     pub(super) fn locks() -> usize {
         if sleep() == 0 {
             return 0;
         }
-        let size = super::world::CONTACTS_LOCKS * size_of::<u32>();
+        let size = super::sites::LOCK_WORDS * size_of::<u32>();
         // New memory of our own, zeroed by the system, never freed.
         kernel::allocate(size, READWRITE) as usize
     }

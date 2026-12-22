@@ -3,7 +3,10 @@
 
 //! The roster: seats taken, placed in the world, taken back and freed.
 use crate::world::World;
+use crate::world::decisions::Decisions;
 use crate::world::roster::{GRACE, Handover};
+use romevi_session::entity::player_flag;
+use romevi_session::order::{Condition, Order};
 use romevi_session::{FREE_ROAM_WITHIN, Motion, PlayerId};
 use std::time::{Duration, Instant};
 
@@ -51,6 +54,7 @@ impl<L> World<L> {
         if let Some(player) = self.players.get_mut(&id) {
             player.motion = None;
         }
+        self.file_player(id);
         self.pose_changed();
     }
 
@@ -82,8 +86,50 @@ impl<L> World<L> {
                 transform: Some(first),
             });
         }
+        self.file_player(id);
         self.pose_changed();
         true
+    }
+
+    /// A resource makes player `id` invincible or frozen (`flag`, a
+    /// [`player_flag`] bit), or not: one value per player, the last call wins. Their game alone is
+    /// ordered, and only when the value changed. Refused for a player not seated.
+    pub(crate) fn set_player_condition(
+        &mut self,
+        id: PlayerId,
+        flag: u8,
+        on: bool,
+    ) -> Result<Decisions, &'static str> {
+        let mut decisions = Decisions::default();
+        // A seat in its grace keeps it too: the game hears it when its push stream opens again.
+        let seat = self.seats.get_mut(&id).ok_or("no such player")?;
+        let flags = if on {
+            seat.condition | flag
+        } else {
+            seat.condition & !flag
+        } & player_flag::KNOWN;
+        if flags != seat.condition {
+            seat.condition = flags;
+            decisions.order([id], &Order::Condition(Condition { flags }));
+        }
+        Ok(decisions)
+    }
+
+    /// Player `id`'s condition bits; 0 for a player not here.
+    pub(crate) fn player_condition(&self, id: PlayerId) -> u8 {
+        self.seats.get(&id).map_or(0, |seat| seat.condition)
+    }
+
+    /// Whether player `id` is invincible: nothing in the world hurts them.
+    pub(crate) fn player_invincible(&self, id: PlayerId) -> bool {
+        self.player_condition(id) & player_flag::INVINCIBLE != 0
+    }
+
+    /// What player `id`'s game is told when its push stream opens: their condition, when a
+    /// resource set any (a new session starts with none).
+    pub(crate) fn condition_order(&self, id: PlayerId) -> Option<Order> {
+        let flags = self.player_condition(id);
+        (flags != 0).then_some(Order::Condition(Condition { flags }))
     }
 
     /// Free `id`'s seat: the seat, its routing bucket, the game-system rules resources set for
@@ -92,6 +138,8 @@ impl<L> World<L> {
         self.seats.remove(&id);
         self.spectators.forget(id);
         self.entities.routing.forget(id);
+        self.player_grid.file(id, None);
+        self.sight.marks_mut().left(id);
         self.system_rules
             .forget(crate::world::features::rules::Scope::Player(id));
         if self.players.remove(&id).is_some() {
@@ -155,6 +203,7 @@ impl<L> World<L> {
         if let Some(player) = self.players.get_mut(&handover.id) {
             player.motion = None;
         }
+        self.file_player(handover.id);
         self.roster_changed();
         info!(
             "player",

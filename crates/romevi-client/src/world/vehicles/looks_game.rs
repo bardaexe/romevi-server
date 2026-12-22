@@ -38,7 +38,7 @@ pub(crate) fn orders(received: &[Order]) {
     }
 }
 
-/// The session started over: the server tells every look again when the stream opens.
+/// The session started over: the server tells each look again as the views show its vehicle.
 pub(crate) fn clear() {
     with(Looks::clear);
 }

@@ -112,8 +112,9 @@ ensure chat
 ensure nui-demo
 ```
 
-`server.cfg` is the only start list: a server with no `ensure` lines starts with no resources. A
-server runs at most 64 resources.
+`server.cfg` is the only start list: a server with no `ensure` lines starts with no resources. There is
+no limit on how many resources a server runs: a full game mode with a few hundred resources
+starts like a small one.
 
 ## The resource commands
 
@@ -195,7 +196,7 @@ page: HTML, CSS, JavaScript, images, fonts) and its **streamed assets** (the fil
 | Setting | Default | What it does |
 | --- | --- | --- |
 | [`assets`](ref:setting/assets) | `on` | Whether resources may stream assets at all. |
-| [`assets_replace`](ref:setting/assets_replace) | `on` | Whether a resource may replace the game's own assets. |
+| [`assets_replace`](ref:setting/assets_replace) | `on` | Whether a resource may replace the game's own assets, its textures among them (`replace`, `Textures.Replace`). |
 | [`assets_max_file_mb`](ref:setting/assets_max_file_mb) | `256` | The largest file, in MiB (at most 2048). |
 | [`assets_max_resource_mb`](ref:setting/assets_max_resource_mb) | `2048` | The most one resource streams, in MiB. |
 | [`assets_max_total_mb`](ref:setting/assets_max_total_mb) | `8192` | The most every running resource streams together, in MiB. |

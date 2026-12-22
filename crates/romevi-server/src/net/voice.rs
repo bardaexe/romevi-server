@@ -17,7 +17,7 @@ use crate::{
     config::{Setting, Takes, VOICE_RADIUS, Value, When},
 };
 use romevi_session::{
-    Error, PlayerId,
+    Error, Order, PlayerId,
     datagram::{
         Packet,
         voice::{self, Heard},
@@ -26,7 +26,8 @@ use romevi_session::{
 };
 
 mod relay;
-use crate::world::voice::Talk;
+use crate::world::decisions::Decisions;
+use crate::world::voice::{Talk, effects::Effects};
 use relay::Presence;
 pub(crate) use relay::Relay;
 
@@ -47,6 +48,16 @@ pub(crate) const SETTINGS: &[Setting] = &[Setting {
 
 /// What the console says to a radius it cannot take.
 const RADIUS_RANGE: &str = "the voice radius is 1 to 100 metres";
+
+/// Who a frame of speech goes to, and how they hear it.
+struct Listener {
+    id: u64,
+    heard: Heard,
+    /// In percent.
+    volume: u8,
+    /// The id of the effect they hear it through.
+    effect: u8,
+}
 
 /// The events that tell the resources each player started or stopped talking.
 fn talking_events(changes: impl Iterator<Item = (u64, bool)>) -> Vec<(u64, Event)> {
@@ -117,7 +128,7 @@ impl Hub {
         let (sequence, speech) = voice::spoken(packet)?;
         let (roster, connections) = self.voice_roster(member.id, member.connection)?;
         let speaker = member.id.get();
-        let (listeners, started): (Vec<(u64, Heard, u8)>, bool) = {
+        let (listeners, started): (Vec<Listener>, bool) = {
             let mut relay = relay.lock().unwrap_or_else(|e| e.into_inner());
             let heard = relay
                 .route(speaker, sequence, &roster, now)
@@ -125,7 +136,12 @@ impl Hub {
             let started = relay.talk.heard(speaker, now);
             let listeners = heard
                 .into_iter()
-                .map(|(listener, how)| (listener, how, relay.volume(listener, speaker, &how)))
+                .map(|(id, heard)| Listener {
+                    id,
+                    heard,
+                    volume: relay.volume(id, speaker, &heard),
+                    effect: relay.effect(id, speaker, &heard),
+                })
                 .collect();
             (listeners, started)
         };
@@ -133,15 +149,16 @@ impl Hub {
             self.tell_talking(&[(speaker, true)]);
         }
         let mut out = Vec::with_capacity(listeners.len());
-        for (listener, heard, volume) in listeners {
-            let Some(&connection) = connections.get(&listener) else {
+        for listener in listeners {
+            let Some(&connection) = connections.get(&listener.id) else {
                 continue;
             };
             let frame = voice::Relayed {
                 speaker,
-                heard,
+                heard: listener.heard,
                 sequence,
-                volume,
+                volume: listener.volume,
+                effect: listener.effect,
                 speech,
             };
             out.push((connection, voice::relay(&frame)?));
@@ -170,6 +187,31 @@ impl Hub {
         Some(change(
             &mut relay.lock().unwrap_or_else(|e| e.into_inner()).talk,
         ))
+    }
+
+    /// The voice effects as a game gets them when its push stream opens; none while voice is off
+    /// or no effect is defined.
+    pub(crate) fn voice_effects_order(&self) -> Option<Order> {
+        self.voice_talk(|talk| (!talk.effects.is_empty()).then(|| talk.effects.order()))?
+    }
+
+    /// Changes the table of voice effects through `change`; when it says it did, every game
+    /// gets the table. None while voice is off.
+    pub(crate) fn change_voice_effects<E>(
+        &self,
+        change: impl FnOnce(&mut Effects) -> Result<bool, E>,
+    ) -> Option<Result<bool, E>> {
+        let (changed, order) = self.voice_talk(|talk| {
+            let changed = change(&mut talk.effects);
+            (changed, talk.effects.order())
+        })?;
+        if matches!(changed, Ok(true)) {
+            self.dispatch(Decisions {
+                everyone: vec![order],
+                ..Decisions::default()
+            });
+        }
+        Some(changed)
     }
 
     /// Checks the seat is still this connection's (and its launcher lease still valid, where

@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use romevi_session::entity::{
     Detail, ENTITY_BASE, EntityId, Kind, ObjectDetail, PackedBody, PackedEntity, PedDetail, Role,
-    STREET, object_flag, ped, status,
+    STREET, Take, object_flag, ped, status,
 };
 use romevi_session::{DRIVER, PlayerId};
 
@@ -78,6 +78,10 @@ pub(crate) enum Refusal {
     /// A car of the streets that moves with nobody at the wheel: the game's traffic before it
     /// got a driver, never shared.
     Driverless = 14,
+    /// Its engine is locked (`vehicle:SetEngineLocked`): it cannot be started.
+    EngineLocked = 15,
+    /// It is a wreck, and stays one.
+    Destroyed = 16,
 }
 
 /// Why an entity left the world.
@@ -147,6 +151,9 @@ pub(crate) struct Entity {
     pub bucket: u32,
     pub simulator: Option<PlayerId>,
     pub generation: u32,
+    /// What its simulator takes up of `body` at this generation: everything a resource changed
+    /// since that game last reported it, or the whole body when it was handed over.
+    pub take: Take,
     pub body: PackedBody,
     pub seats: BTreeMap<i8, PlayerId>,
     pub locked: bool,
@@ -168,6 +175,9 @@ pub(crate) struct Entity {
     pub(super) cell: (i32, i32),
     /// How one of the streets' own looks, as its game proposed it (`crate::world::streets`).
     pub appearance: romevi_session::packet::Appearance,
+    /// When a resource last set a vehicle's dirt (`World::set_dirt`): its simulator's reading
+    /// is not taken for a moment after.
+    pub dirt_decided: Option<Instant>,
     /// The games that lost it lately, and when (`Registry::lost`).
     pub(super) lost: Vec<(PlayerId, Instant)>,
 }
@@ -275,6 +285,7 @@ impl Entity {
             body: self.body,
             simulator: self.simulator.map_or(0, PlayerId::get),
             generation: self.generation,
+            take: self.take,
             seats: self
                 .seats
                 .iter()
@@ -292,6 +303,7 @@ impl Entity {
         let from = self.simulator;
         self.simulator = simulator;
         self.generation = self.generation.wrapping_add(1).max(1);
+        self.take = Take::ALL;
         self.reported = None;
         Some(Happening::Simulator {
             entity: self.id,

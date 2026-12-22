@@ -120,6 +120,9 @@ pub const ENTITY_FROM_VALUE: u64 = 0x7B_A630;
 pub const VEHICLE_VALUE: u64 = 0x1FB_BAC0;
 /// A ped's, the same way (`GET_PED_IN_VEHICLE_SEAT`'s worker ends in a tail jump to it).
 pub const PED_VALUE: u64 = 0x2A_6520;
+/// An object's, the same way: the same function as a ped's (`GET_CLOSEST_OBJECT_OF_TYPE`'s
+/// worker calls `+0x2A6520(object, out, 2)` at `+0x4C200F2`).
+pub const OBJECT_VALUE: u64 = 0x2A_6520;
 
 /// The pool table: one pointer per entity type, to `{ base, stride: u32, .., generations @ +0x28 }`.
 pub const POOLS: u64 = 0xABB_E7C0;
@@ -265,6 +268,7 @@ mod tests {
             ENTITY_FROM_VALUE,
             VEHICLE_VALUE,
             PED_VALUE,
+            OBJECT_VALUE,
             crate::lock::SCRIPT_LOCK + 0x10,
             crate::lock::ACQUIRE,
             crate::lock::RELEASE,

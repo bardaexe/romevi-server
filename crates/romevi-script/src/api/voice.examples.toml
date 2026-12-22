@@ -310,6 +310,145 @@ Voice.OnTalkingChanged(function(player, talking)
 end)
 '''
 
+[["ref:function/Voice.SetEffect"]]
+title = "Make a radio sound and give it to a channel"
+lua = '''
+Voice.SetEffect('radio', { highpass = 350, lowpass = 3000, drive = 35, noise = 8, squelch = 60 })
+Voice.SetChannelEffect('police', 'radio')
+
+Player.OnSpawned(function(player)
+    Voice.JoinChannel(player, 'police', 'radio')
+end)
+'''
+
+[["ref:function/Voice.RemoveEffect"]]
+title = "Take an effect away"
+lua = '''
+Command.Register('plainradio', function()
+    print(Voice.RemoveEffect('radio') and 'the radio sounds plain now' or 'there was no radio effect')
+end)
+'''
+
+[["ref:function/Voice.GetEffect"]]
+title = "Print an effect's numbers"
+lua = '''
+Voice.SetEffect('muffled', { lowpass = 700, volume = 80 })
+local muffled = Voice.GetEffect('muffled')
+if muffled then
+    print('cuts above', muffled.lowpass, 'Hz at', muffled.volume .. '%')
+end
+'''
+
+[["ref:function/Voice.GetEffects"]]
+title = "List every effect"
+lua = '''
+for name in pairs(Voice.GetEffects()) do
+    print(name)
+end
+'''
+
+[["ref:function/Voice.SetChannelEffect"]]
+title = "A phone call that sounds like one"
+lua = '''
+Voice.SetEffect('phone', { highpass = 300, lowpass = 3400, drive = 10 })
+
+Command.Register('call', function(player, args)
+    local other = Player.Get(args[1])
+    if not player or not other then return end
+    local call = 'call-' .. player.Id
+    Voice.SetChannelEffect(call, 'phone')
+    Voice.JoinChannel(player, call)
+    Voice.JoinChannel(other, call)
+end, { params = { { name = 'id', type = 'integer' } } })
+'''
+
+[["ref:function/Voice.GetChannelEffect"]]
+title = "Say what a channel sounds like"
+lua = '''
+Command.Register('policesound', function()
+    print('police:', Voice.GetChannelEffect('police') or 'plain')
+end)
+'''
+
+[["ref:function/Voice.SetPlayerEffect"]]
+title = "A megaphone"
+lua = '''
+Voice.SetRange('megaphone', 80)
+Voice.SetEffect('megaphone', { highpass = 500, lowpass = 4000, drive = 55, fade = 0.5, volume = 130 })
+
+Command.Register('megaphone', function(player)
+    if not player then return end
+    local on = Voice.GetPlayerEffect(player) ~= 'megaphone'
+    Voice.SetPlayerRange(player, on and 'megaphone' or nil)
+    Voice.SetPlayerEffect(player, on and 'megaphone' or nil)
+end)
+'''
+
+[["ref:function/Voice.GetPlayerEffect"]]
+title = "Print a player's own effect"
+lua = '''
+Command.Register('myvoice', function(player)
+    if player then print(player.Name, Voice.GetPlayerEffect(player) or 'plain') end
+end)
+'''
+
+[["ref:function/Voice.SetListenerEffect"]]
+title = "Everything sounds dull while a player is down"
+lua = '''
+Voice.SetEffect('dull', { lowpass = 500, volume = 60 })
+
+Player.OnDied(function(player)
+    Voice.SetListenerEffect(player, 'dull', 'all')
+end)
+
+Player.OnSpawned(function(player)
+    Voice.SetListenerEffect(player, nil)
+end)
+'''
+
+[["ref:function/Voice.GetListenerEffect"]]
+title = "Print what a player hears through"
+lua = '''
+Command.Register('myears', function(player)
+    if not player then return end
+    local effect, scope = Voice.GetListenerEffect(player)
+    print(player.Name, effect or 'plain', scope)
+end)
+'''
+
+[["ref:function/Voice.SetPairEffect"]]
+title = "Two players who hear each other plain"
+lua = '''
+Command.Register('clear', function(player, args)
+    local other = Player.Get(args[1])
+    if not player or not other then return end
+    Voice.SetPairEffect(player, other, false)
+    Voice.SetPairEffect(other, player, false)
+end, { params = { { name = 'id', type = 'integer' } } })
+'''
+
+[["ref:function/Voice.GetPairEffect"]]
+title = "Say what is set for a pair"
+lua = '''
+Command.Register('pair', function(player, args)
+    local other = Player.Get(args[1])
+    if not player or not other then return end
+    local effect = Voice.GetPairEffect(player, other)
+    print(effect == nil and 'nothing set' or effect == false and 'plain' or effect)
+end, { params = { { name = 'id', type = 'integer' } } })
+'''
+
+[["ref:function/Voice.GetHeardEffect"]]
+title = "Check what a player hears another through"
+lua = '''
+Command.Register('hears', function(player, args)
+    local other = Player.Get(args[1])
+    if not player or not other then return end
+    print('near:', Voice.GetHeardEffect(player, other) or 'plain')
+    print('on the police channel:', Voice.GetHeardEffect(player, other, 'police') or 'plain')
+end, { params = { { name = 'id', type = 'integer' } } })
+'''
+
 [["ref:function/Voice.SetLocalMuted@ingame"]]
 title = "Mute a player in one player's game only"
 lua = '''

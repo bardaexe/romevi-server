@@ -9,22 +9,53 @@ use romevi_session::Order;
 use romevi_session::PlayerId;
 use romevi_session::order::Money;
 
+use std::sync::atomic::Ordering;
+
 use crate::app::{Hub, Requester};
 use crate::world::decisions::Decisions;
 use crate::world::money::{Balances, Proposal, account_key, game_changes};
 
 impl Hub {
     /// The order `money` for the player `id`: their balances (their start amounts the first
-    /// time); none when they have no portal account or the database fails.
+    /// time); none when they have no portal account, the server keeps no money or the database
+    /// fails.
     pub(crate) fn money_order(&self, id: PlayerId) -> Option<Order> {
+        let settings = self.money_settings();
+        if !settings.enabled {
+            return None;
+        }
         let account = self.world(|world| world.seats.get(&id)?.account.clone())?;
         let key = account_key(&account)?;
-        let balances = self.money().seen(key, self.money_settings().start).ok()?;
+        let balances = self.money().seen(key, settings.start).ok()?;
         Some(money_order(balances))
     }
 
-    /// Tell the games of every player of `account` (without `account:`) its balances now.
+    /// The server keeps money again (`money_enabled` turned on while players are in): every
+    /// game is told its player's balances, once.
+    pub(crate) fn follow_money(&self) {
+        if !self.money_settings().enabled {
+            self.money_was_off.store(true, Ordering::Release);
+            return;
+        }
+        if !self.money_was_off.swap(false, Ordering::AcqRel) {
+            return;
+        }
+        let players: Vec<PlayerId> = self.world(|world| world.seats.keys().copied().collect());
+        let mut decisions = Decisions::default();
+        for id in players {
+            if let Some(told) = self.money_order(id) {
+                decisions.order([id], &told);
+            }
+        }
+        self.dispatch(decisions);
+    }
+
+    /// Tell the games of every player of `account` (without `account:`) its balances now;
+    /// nothing while the server keeps no money.
     pub(crate) fn show_money(&self, account: &str) {
+        if !self.money_settings().enabled {
+            return;
+        }
         let Ok(Some(balances)) = self.money().balances(account) else {
             return;
         };

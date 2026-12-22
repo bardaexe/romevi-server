@@ -211,14 +211,7 @@ pub(super) fn turn(
     {
         crate::platform::recorder::write_in_background(crate::platform::recorder::Reason::Asked);
     }
-    // What exists in this game: the map, the places. Kept for the main thread (`places`).
-    crate::world::features(orders);
-    // The server's own radio station, played when a car near is tuned to it.
-    crate::pages::radio::receive(orders);
-    crate::pages::radio::tick();
-    // Photos of the frame the server asked for, once the player shares screenshots with it.
-    crate::pages::photo::receive(orders);
-    crate::world::orders(orders);
+    hand_out(orders);
     // This player's shots, and what exploded, was launched or caught fire here, with the
     // server's time of what the game shows; once a session, whether the game hooks are on.
     let mut shots: Vec<_> = crate::combat::blasts::hooks_status().into_iter().collect();
@@ -251,6 +244,22 @@ pub(super) fn turn(
         }
     }
     Ok(())
+}
+
+/// Each order handed to the module it is for.
+fn hand_out(orders: &[Order]) {
+    // What exists in this game: the map, the places. Kept for the main thread (`places`).
+    crate::world::features(orders);
+    // The server's own radio station, played when a car near is tuned to it.
+    crate::pages::radio::receive(orders);
+    crate::pages::radio::tick();
+    // The voice effects resources defined: the frames of speech name them.
+    crate::voice::receive_effects(orders);
+    // Photos of the frame the server asked for, once the player shares screenshots with it.
+    crate::pages::photo::receive(orders);
+    crate::world::orders(orders);
+    // The server's map of textures replaced in this game.
+    crate::assets::orders(orders);
 }
 
 /// The parts of the photos the server asked for, a few at a time.

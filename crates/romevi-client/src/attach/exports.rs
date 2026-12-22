@@ -72,6 +72,7 @@ pub unsafe extern "C" fn romevi_input_v1(input: *const crate::pages::host::Input
 }
 
 /// A frame is about to be presented: the pages are drawn over it (`crate::pages::compose`).
+/// With the drawing layer off (`ROMEVI_DRAWING_LAYER=0`, a safe start) it returns at once.
 ///
 /// # Safety
 /// `present` is valid for the call, as `crate::pages::compose::Present` says.

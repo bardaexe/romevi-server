@@ -182,6 +182,45 @@ before the page listens reaches it once it does. `Nui.call` from a page in the w
 resource's callbacks, as the page over the screen's calls do. A page in the world cannot be
 clicked or typed into yet.
 
+## Text over a place or a player
+
+A sign or a fixed label is a page on a surface, as above. Text that must face the camera and
+keep its size at any distance (a name over a player, a label over a door) is drawn by the
+resource's page over the screen instead: an in-game function finds where each place is on the
+screen every frame and sends the screen places to the page, which puts its labels there.
+
+- `GRAPHICS.GET_SCREEN_COORD_FROM_WORLD_COORD(position, Native.Out('float'), Native.Out('float'))`
+  gives whether the place is on the screen, then its `x` and `y`, each from 0 to 1.
+- For an entity, `ENTITY.IS_ENTITY_ON_SCREEN(entity)` and `ENTITY.IS_ENTITY_OCCLUDED(entity)` say
+  whether it is in view and whether something hides it, and `ENTITY.GET_ENTITY_COORDS(entity,
+  true)` where it is. A `Player` given as the function's argument arrives as their ped.
+
+```lua
+Labels = InGameFunction(function(targets)
+    -- How far above a player's feet the label goes, in metres; 0 ms waits one frame.
+    local LABEL_HEIGHT, FRAME_MS = 1.1, 0
+    while true do
+        local shown = {}
+        for name, ped in pairs(targets) do
+            if ped and Native.Entity.IS_ENTITY_ON_SCREEN(ped)
+                and not Native.Entity.IS_ENTITY_OCCLUDED(ped) then
+                local at = Native.Entity.GET_ENTITY_COORDS(ped, true)
+                local onScreen, x, y = Native.Graphics.GET_SCREEN_COORD_FROM_WORLD_COORD(
+                    Vector3(at.x, at.y, at.z + LABEL_HEIGHT), Native.Out('float'), Native.Out('float'))
+                if onScreen then shown[#shown + 1] = { text = name, x = x, y = y } end
+            end
+        end
+        Nui.Send({ labels = shown })
+        Thread.Wait(FRAME_MS)
+    end
+end)
+```
+
+The server runs it in a player's game with the players to label, by name
+(`Labels:Run(viewer, { [other.Name] = other })`), and the page places each label at `x * 100` %
+across and `y * 100` % down. Sending every frame is the most a page takes; a label that may lag
+a little can be sent less often. These natives are not tried in the game yet.
+
 ## How it is drawn
 
 - A surface is drawn **over the game's picture**: something that stands between the camera and

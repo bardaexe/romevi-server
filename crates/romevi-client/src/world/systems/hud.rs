@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The parts of the game's own HUD that follow a game system: `money_hud` off takes the cash and
-//! the bank off the HUD, `stamina` off the stamina bar; the focus bar is always hidden on a
+//! the bank off the HUD, `health_hud` off the health bar, `stamina` off the stamina bar; the focus bar is always hidden on a
 //! server, where focus is always off ([`romevi_game::hud`]). Checked every [`HUD_EVERY`]: the game may make its HUD again (after a
 //! load), and the check reads a few pointers. An element whose switch was never off is never
 //! touched; each element's outcome is logged when it changes.
@@ -44,6 +44,7 @@ impl From<Applied> for Outcome {
 pub(super) fn system(element: Element) -> Option<&'static str> {
     match element {
         Element::Cash | Element::Bank => Some("money_hud"),
+        Element::Health => Some("health_hud"),
         Element::Stamina => Some("stamina"),
         Element::Focus => None,
     }
