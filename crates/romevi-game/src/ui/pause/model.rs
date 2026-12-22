@@ -214,7 +214,7 @@ pub(super) fn rows(tab: usize) -> Option<Rows> {
     let held = &MODEL[tab];
     for _ in 0..TRIES {
         let version = held.version.load(Ordering::Acquire);
-        if version % 2 != 0 {
+        if !version.is_multiple_of(2) {
             std::hint::spin_loop();
             continue;
         }
