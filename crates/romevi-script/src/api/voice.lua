@@ -211,3 +211,79 @@ Voice:Function('GetVolume', function(listener, speaker)
     if not listenerId or not on() then return DEFAULT_VOLUME end
     return P.voiceVolume(listenerId, speakerId) or DEFAULT_VOLUME
 end)
+
+-- Talking --------------------------------------------------------------------------------------
+-- Who is talking: their voice reached the server's relay in the last 300 ms.
+
+Voice:Function('IsTalking', function(player)
+    local id = here('Voice.IsTalking', player)
+    if not id or not on() then return false end
+    return P.voiceTalking(id) == true
+end)
+
+Voice:Function('GetTalking', function()
+    if not on() then return {} end
+    local ids = P.voiceTalkers()
+    sort(ids)
+    local players = {}
+    for _, id in ipairs(ids) do
+        local player = api.Player(id)
+        if player then players[#players + 1] = player end
+    end
+    return players
+end)
+
+Voice:Function('GetHeardChannels', function(player)
+    local id = here('Voice.GetHeardChannels', player)
+    if not id or not on() then return {} end
+    return P.voiceHeardChannels(id)
+end)
+
+Voice:Hook('OnTalkingChanged', {
+    from = function(playerId, talking)
+        local who = api.Player(playerId)
+        if who == nil then return end
+        return who, talking == true
+    end,
+})
+
+-- Channel volumes ------------------------------------------------------------------------------
+-- How loud one listener hears one channel, on top of how loud they hear each speaker.
+
+-- The id of a listener argument, or an error.
+local function listenerOf(where, listener)
+    local id = api.PlayerId(listener)
+    if not id then
+        api.Fail("%s: argument 1 (listener) must be a Player or a player's id, not %s", where,
+            api.ClassOf(listener) or type(listener))
+    end
+    if api.Player(id) == nil then return nil end
+    return id
+end
+
+Voice:Function('SetChannelVolume', function(listener, channel, percent)
+    local where = 'Voice.SetChannelVolume'
+    local id = listenerOf(where, listener)
+    name(where, 2, channel, 'channel')
+    if mathtype(percent) ~= 'integer' or percent < 0 or percent > MAX_VOLUME then
+        api.Fail('%s: argument 3 (percent) must be a whole number from 0 to %d, not %s', where,
+            MAX_VOLUME, tostring(percent))
+    end
+    if not on() then return false, 'unsupported' end
+    if not id then return false, 'gone' end
+    return answer(P.voiceSetChannelVolume(id, channel, percent))
+end)
+
+Voice:Function('GetChannelVolume', function(listener, channel)
+    local where = 'Voice.GetChannelVolume'
+    local id = listenerOf(where, listener)
+    name(where, 2, channel, 'channel')
+    if not id or not on() then return DEFAULT_VOLUME end
+    return P.voiceChannelVolume(id, channel) or DEFAULT_VOLUME
+end)
+
+Voice:Function('GetChannelVolumes', function(listener)
+    local id = listenerOf('Voice.GetChannelVolumes', listener)
+    if not id or not on() then return {} end
+    return P.voiceChannelVolumes(id) or {}
+end)

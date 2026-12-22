@@ -119,6 +119,28 @@ fn a_death_the_game_reports_credits_a_recent_attacker() {
 }
 
 #[test]
+fn a_hit_that_took_nothing_does_not_take_the_kill() {
+    let start = Instant::now();
+    let (attacker, bystander) = (PlayerId::new(4), PlayerId::new(5));
+    let weapon = 0x1B06_D571;
+    let mut standing = Standing::default();
+    standing.observe(pose(200, 0), start, 0);
+    standing.harm(30.0, Some(attacker), weapon, start);
+    let nothing = standing.harm(0.0, Some(bystander), 7, later(start, 1.0));
+    assert_eq!(nothing.health, 170.0);
+    // Nor does a blow of the world's own that took nothing clear the attacker.
+    standing.harm(0.0, None, 0, later(start, 1.5));
+    assert_eq!(
+        standing.observe(pose(0, 0), later(start, 2.0), 0),
+        Some(Death {
+            killer: Some(attacker),
+            weapon,
+            bone: 0
+        })
+    );
+}
+
+#[test]
 fn a_set_health_is_held_through_the_grace_time() {
     let start = Instant::now();
     let mut standing = Standing::default();

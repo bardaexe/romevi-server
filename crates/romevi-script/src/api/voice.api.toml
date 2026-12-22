@@ -198,6 +198,85 @@ params = [
 returns = [{ type = "integer", doc = "100 unless a resource changed it." }]
 
 [[class.function]]
+side = "server"
+name = "IsTalking"
+summary = "Whether a player is talking."
+description = """
+Their voice reached the server in the last 300 ms. Talking is what the server hands on: a player
+the server does not take a voice from (one without a position yet) is not talking, and a player
+muted for everyone still is.
+"""
+params = [{ name = "player", type = "Player|integer" }]
+returns = [{ type = "boolean", doc = "False while the server has no voice." }]
+
+[[class.function]]
+side = "server"
+name = "GetTalking"
+summary = "Everyone talking now, by id."
+returns = [{ type = "Player[]" }]
+
+[[class.function]]
+side = "server"
+name = "GetHeardChannels"
+summary = "The channels a player's voice goes to when they talk."
+description = """
+The channels they are in to `talk`, and those they are on the `radio` of while transmitting
+(`Voice.SetTransmitting`). Near them they are always heard as well.
+"""
+params = [{ name = "player", type = "Player|integer" }]
+returns = [{ type = "string[]", doc = "Channel names, in order." }]
+
+[[class.function]]
+side = "server"
+name = "SetChannelVolume"
+summary = "How loud a listener hears a channel, in percent."
+description = """
+100 is as the channel's speakers come, 0 silent, 200 twice as loud. A voice heard on a channel
+plays at the listener's volume for that speaker (`Voice.SetVolume`) times the channel's volume,
+over 100, at most 200; when a speaker reaches them on several channels, the loudest counts. A
+listener near the speaker hears them as near, at the speaker's volume alone. Kept until changed or
+the listener leaves the server, also while they are out of the channel.
+"""
+params = [
+  { name = "listener", type = "Player|integer", doc = "Who hears." },
+  { name = "channel", type = "string", doc = "The channel's name." },
+  { name = "percent", type = "integer", doc = "0 to 200." },
+]
+returns = [{ type = "boolean" }, { type = "reason?", doc = "Why not." }]
+reasons = ["gone", "invalid", "unsupported"]
+
+[[class.function]]
+side = "server"
+name = "GetChannelVolume"
+summary = "How loud a listener hears a channel, in percent."
+params = [
+  { name = "listener", type = "Player|integer" },
+  { name = "channel", type = "string" },
+]
+returns = [{ type = "integer", doc = "100 unless a resource changed it." }]
+
+[[class.function]]
+side = "server"
+name = "GetChannelVolumes"
+summary = "Every channel volume a resource set for a listener."
+params = [{ name = "listener", type = "Player|integer" }]
+returns = [{ type = "table<string, integer>", doc = "Each channel's name and its percent; channels at 100 are left out." }]
+
+[[class.hook]]
+name = "OnTalkingChanged"
+side = "server"
+summary = "A player started or stopped talking."
+description = """
+Started: the first frame of their voice the server takes. Stopped: 300 ms after their last, so
+the pauses between words are not a stop. A player who leaves while talking gets no stop.
+"""
+asks = false
+args = [
+  { name = "player", type = "Player" },
+  { name = "talking", type = "boolean" },
+]
+
+[[class.function]]
 side = "ingame"
 name = "SetLocalMuted"
 summary = "Whether this game plays another player's voice."

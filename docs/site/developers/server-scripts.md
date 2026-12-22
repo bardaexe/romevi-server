@@ -133,6 +133,10 @@ handler, a command, a timer's call or a thread. A loop that never waits is stopp
 a script ran too long without returning (100,000 Lua instructions); move long work into Thread.Create and Thread.Wait between steps
 ```
 
+Library functions that do much in one call count too, by the length of the list or the text they
+work on (`table.insert` at the front of a list, `table.sort`, `string.rep`). Lists and texts of an
+ordinary size cost next to nothing.
+
 A script stopped by the limit does not run its error handler (the second argument of `xpcall`); for
 every other error it runs as always. The same holds in in-game functions.
 
