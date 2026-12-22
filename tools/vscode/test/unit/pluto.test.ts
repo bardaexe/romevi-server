@@ -23,7 +23,7 @@ async function check(text: string, compatible = false): Promise<PlutoProblem[]> 
   const checker = new PlutoChecker(WORKER, GENEROUS_LIMIT_MS);
   try {
     const problems = await checker.check(text, { compatible });
-    assert.ok(problems, 'the check was made');
+    assert.ok(!problems.some((p) => p.code === 'not-checked'), 'the check was made');
     return problems;
   } finally {
     checker.dispose();
@@ -90,12 +90,59 @@ test('a script that takes too long is stopped, and the next one is checked', asy
   }
 });
 
+test('a large script is checked to its end, and so are those after it', async () => {
+  const checker = new PlutoChecker(WORKER, GENEROUS_LIMIT_MS);
+  const line = "print('größe')\n";
+  // Beyond the WebAssembly stack (64 KiB), and close to the largest script a server takes.
+  const sizes = [100 * 1024, 1024 * 1024, MAX_SCRIPT_BYTES - 1024];
+  try {
+    for (const size of sizes) {
+      const lines = Math.floor(size / Buffer.byteLength(line));
+      const text = line.repeat(lines);
+      assert.deepEqual(errors(await checker.check(text, { compatible: false })), [], `${size} bytes`);
+      const problems = errors(await checker.check(`${text}local x = = 1`, { compatible: false }));
+      assert.deepEqual(problems.map((p) => [p.code, p.line, p.startColumn]), [['syntax', lines, 10]], `${size} bytes`);
+    }
+    assert.deepEqual(errors(await checker.check('local x = = 1', { compatible: false })).map((p) => p.line), [0]);
+  } finally {
+    checker.dispose();
+  }
+});
+
+test('a check that fails is reported, and the next script gets a new worker', async () => {
+  // Each worker fails for good after one bad text, as a broken compiler does.
+  const root = tempTree({
+    'worker.js': `const { parentPort } = require('worker_threads');
+let broken = false;
+parentPort.on('message', (m) => {
+  if (m.text === 'exit') process.exit(3);
+  if (m.text === 'throw') throw new Error('thrown');
+  broken ||= m.text === 'fail';
+  parentPort.postMessage({ id: m.id, warnings: [], failed: broken ? 'memory access out of bounds' : undefined });
+});
+`,
+  });
+  const checker = new PlutoChecker(path.join(root, 'worker.js'), GENEROUS_LIMIT_MS);
+  try {
+    for (const [text, why] of [['fail', /memory access out of bounds/], ['exit', /stopped with code 3/], ['throw', /thrown/]] as const) {
+      const problems = await checker.check(text, { compatible: false });
+      assert.deepEqual(problems.map((p) => [p.code, p.severity]), [['not-checked', 'warning']], text);
+      assert.match(problems[0]!.message, why);
+      assert.deepEqual(await checker.check('good', { compatible: false }), [], `after ${text}`);
+    }
+  } finally {
+    checker.dispose();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('which files are checked: a resource\'s scripts, and .pluto anywhere', async () => {
   assert.ok(isCheckedFile('a.pluto', false) && isCheckedFile('a.pluto', true) && isCheckedFile('a.lua', true));
   assert.ok(!isCheckedFile('a.lua', false) && !isCheckedFile('a.json', true));
   const checker = new PlutoChecker(WORKER, GENEROUS_LIMIT_MS);
   try {
-    assert.equal(await checker.check(' '.repeat(MAX_SCRIPT_BYTES + 1), { compatible: false }), undefined);
+    const [problem, ...rest] = await checker.check(' '.repeat(MAX_SCRIPT_BYTES + 1), { compatible: false });
+    assert.deepEqual([problem!.code, problem!.message, rest], ['not-checked', 'Pluto could not check this file: it is larger than 4 MiB', []]);
   } finally {
     checker.dispose();
   }

@@ -60,10 +60,6 @@ export class PlutoCheck implements vscode.Disposable {
     const problems = await this.checker.check(document.getText(), { compatible });
     // Typed on meanwhile, or closed: a newer check (or none) is due.
     if (document.isClosed || document.version !== version) return;
-    if (!problems) {
-      this.diagnostics.delete(document.uri);
-      return;
-    }
     this.diagnostics.set(document.uri, problems.map((p) => toDiagnostic(document, p)));
   }
 

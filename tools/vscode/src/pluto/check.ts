@@ -56,10 +56,10 @@ export class PlutoChecker {
     private readonly timeLimitMs = COMPILE_TIME_LIMIT_MS,
   ) {}
 
-  /** The problems Pluto finds in `text`; `undefined` when the check could not be made. */
-  check(text: string, options: CheckOptions): Promise<PlutoProblem[] | undefined> {
-    const run = this.queue.then(() => this.checkNow(text, options));
-    this.queue = run.catch(() => undefined);
+  /** The problems Pluto finds in `text`. A check that could not be made is one of them, never silence. */
+  check(text: string, options: CheckOptions): Promise<PlutoProblem[]> {
+    const run = this.queue.then(() => this.checkNow(text, options)).catch((error: Error) => [notChecked(error.message)]);
+    this.queue = run;
     return run;
   }
 
@@ -68,8 +68,8 @@ export class PlutoChecker {
     this.worker = undefined;
   }
 
-  private async checkNow(text: string, options: CheckOptions): Promise<PlutoProblem[] | undefined> {
-    if (Buffer.byteLength(text, 'utf8') > MAX_SCRIPT_BYTES) return undefined;
+  private async checkNow(text: string, options: CheckOptions): Promise<PlutoProblem[]> {
+    if (Buffer.byteLength(text, 'utf8') > MAX_SCRIPT_BYTES) return [notChecked(`it is larger than ${MAX_SCRIPT_BYTES / 1024 / 1024} MiB`)];
     const refused = compileTimeCalls(text, options);
     if (refused.length) return refused;
     const prefix = options.compatible ? COMPATIBLE_PREFIX : '';
@@ -77,7 +77,11 @@ export class PlutoChecker {
     if (answer === 'timeout') {
       return [{ line: 0, startColumn: 0, endColumn: 0, severity: 'information', code: 'time-limit', message: `Pluto's check of this file was stopped after ${this.timeLimitMs / 1000} seconds` }];
     }
-    if (answer.failed) return undefined;
+    if (answer.failed !== undefined) {
+      // What a failed compiler left behind is unknown: the next script gets a new one.
+      this.dispose();
+      return [notChecked(answer.failed)];
+    }
     const lines = text.split('\n');
     const problems: PlutoProblem[] = [];
     if (answer.error) problems.push(problemOf(answer.error, 'error', lines, prefix.length));
@@ -93,6 +97,7 @@ export class PlutoChecker {
         clearTimeout(timer);
         worker.off('message', onMessage);
         worker.off('error', onError);
+        worker.off('exit', onExit);
         resolve(answer);
       };
       const onMessage = (answer: CompileAnswer) => {
@@ -102,6 +107,10 @@ export class PlutoChecker {
         this.worker = undefined;
         done({ id, warnings: [], failed: error.message });
       };
+      const onExit = (code: number) => {
+        this.worker = undefined;
+        done({ id, warnings: [], failed: `the checker stopped with code ${code}` });
+      };
       const timer = setTimeout(() => {
         void worker.terminate();
         this.worker = undefined;
@@ -109,9 +118,15 @@ export class PlutoChecker {
       }, this.timeLimitMs);
       worker.on('message', onMessage);
       worker.on('error', onError);
+      worker.on('exit', onExit);
       worker.postMessage({ id, text });
     });
   }
+}
+
+/** The problem that says a script was not checked, and why. */
+function notChecked(why: string): PlutoProblem {
+  return { line: 0, startColumn: 0, endColumn: 0, severity: 'warning', code: 'not-checked', message: `Pluto could not check this file: ${why}` };
 }
 
 /**

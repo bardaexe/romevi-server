@@ -7,7 +7,8 @@ ROME VI's scripts are Pluto 0.14.
 - `.pluto` files are scripts like `.lua` files, and both are highlighted with Pluto's own grammar;
   lines are indented after `class`, `enum` and `switch`.
 - Syntax errors and warnings from Pluto's own parser, as the server compiles the script, with the
-  resource's `compatible_mode`. Scripts are never run, and only trusted workspaces are checked.
+  resource's `compatible_mode`. Scripts are never run, and only trusted workspaces are checked. A
+  script of any size a server takes is checked, and one that could not be checked says so.
 - `manifest.pluto` beside `manifest.lua` everywhere: completion, hover, checks, New Resource. A
   folder with both, and a list with both `x.pluto` and `x.lua`, are errors, as on the server.
 - The manifest key `compatible_mode`, and checks of `maps`.
