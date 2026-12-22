@@ -1185,6 +1185,8 @@ shields.
 | --- | --- | --- |
 | `Fight.SetWeaponDamage(weapon, damage?)` | `boolean` | A weapon's damage per hit, 0 to 1000 points of a 100-point bar; nil goes back to the server's table. |
 | `Fight.SetFriendlyFire(enabled)` | `boolean` | Whether players of the same team (`player:SetTeam`) can hurt each other. |
+| `Fight.SetWeaponLoudness(weapon, metres?)` | `boolean` | How far a weapon's shots are heard, 0 to 1000 m; nil goes back to 250 m. A shooter is shown through cover within it (3.40). |
+| `Fight.GetWeaponLoudness(weapon)` | `number` | How far a weapon's shots are heard, in metres. |
 
 ### 3.11 `World`
 

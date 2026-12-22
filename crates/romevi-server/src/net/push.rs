@@ -61,6 +61,9 @@ impl Hub {
         if let Ok(mut streams) = self.streams.lock() {
             streams.insert(id, (connection, send.clone()));
         }
+        // A new stream's game has no looks yet: it is told them as its views show what they
+        // are of.
+        self.scope_forget(id);
         if let Some(service) = self.resources.get() {
             service.listen(id, connection, send)?;
         }
@@ -71,12 +74,13 @@ impl Hub {
                 .is_some_and(|(open, _)| *open == connection)
         {
             streams.remove(&id);
+            self.scope_forget(id);
         }
         result
     }
 
-    /// The push stream of the seat `(id, connection)`: `LISTENING`, the relationship groups,
-    /// the vehicles' looks, who carries whom and the player's money, then the world's order
+    /// The push stream of the seat `(id, connection)`: `LISTENING`, the relationship groups
+    /// and the player's money, then the world's order
     /// whenever it is due and everything that comes on `pushed`, until the seat is no longer this
     /// connection's or the channel closes.
     pub(crate) fn serve_pushes<S: Duplex>(
@@ -91,16 +95,6 @@ impl Hub {
         wire.write("LISTENING")?;
         if let Some(groups) = self.world(|world| world.relations.order()) {
             write_orders(wire, [groups])?;
-        }
-        // One write each: every order fits a packet, all of them may not.
-        for looks in self.world(|world| world.vehicle_looks.everyone()) {
-            write_orders(wire, [looks])?;
-        }
-        if let Some(carries) = self.world(|world| world.carries.opening()) {
-            write_orders(wire, [carries])?;
-        }
-        for sits in self.world(|world| world.sits.everyone()) {
-            write_orders(wire, [sits])?;
         }
         if let Some(money) = self.money_order(id) {
             write_orders(wire, [money])?;

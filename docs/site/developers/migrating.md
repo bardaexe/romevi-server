@@ -13,6 +13,18 @@ only if it uses safe zones, a player's look or a vehicle's look** (see
 [Safe zones are gone](#safe-zones-are-gone), [Looks are now skins](#looks-are-now-skins) and
 [A vehicle's look is now its parts](#a-vehicles-look-is-now-its-parts)).
 
+## What protocol 38 adds
+
+Players are told less about whom they cannot see. Nothing you have stops working, and no name
+changed.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| Proximity voice | A speaker a wall hides is still heard from where they stand: the voice carries the place | Nothing |
+| Skins, weapon attachments, sits, carries and vehicles' looks | Sent to a player's game when it comes to show the player or vehicle, not to everyone at once | Nothing |
+| [`Fight.SetWeaponLoudness`](ref:function/Fight.SetWeaponLoudness), [`Fight.GetWeaponLoudness`](ref:function/Fight.GetWeaponLoudness) | New: how far a weapon's shot is heard, which is how far its shooter stays shown through walls | Use it for a silenced weapon or a loud one ([Visibility](visibility.md)) |
+| Protocol | 27 | 38. Players need a game build of protocol 38 |
+
 ## What protocol 27 adds
 
 Protocol 27 brings more of what every game shows under the server: armour, attribute ranks,

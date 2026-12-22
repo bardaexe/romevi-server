@@ -109,6 +109,13 @@ view needs:
   hides from them ([Visibility](visibility.md)); on doubt the server shows.
 - **Body poses** (how other characters' limbs move): only of the players the view lists at that
   moment. A player the view leaves out is not passed on, however near.
+- **Looks**: players' looks and weapon attachments, and vehicles' looks, only of what the view
+  shows, as it comes into view.
+- **Voice**: with each frame of a voice the listener hears, where its speaker stands, so the
+  voice is placed right without the speaker being sent.
+- **What is heard**: someone who just fired (within 250 m, or the weapon's range), a moving car
+  with its engine on (70 m), a horn or a siren (150 m) is shown through walls: the ears tell as
+  much.
 - **The player list**: names and ids of everyone on the server, never a place. Looking at a
   running server from outside (`romevi-server inspect`) reads the same list and needs the
   server's join key.

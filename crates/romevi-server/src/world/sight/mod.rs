@@ -14,7 +14,7 @@
 //! **On doubt, show.** A false "hidden" is an invisible enemy who can shoot; a false "shown" is
 //! only a leak. So a pair is judged cheapest test first and the first that says "shown" ends it
 //! ([`verdict`]): what the viewer simulates or sits in, a resource's marks ([`marks`]), the near
-//! bubble, the hold after it was last in sight, then rays: eye to target now, then between
+//! bubble, what is heard ([`loud`]), the hold after it was last in sight, then rays: eye to target now, then between
 //! points round the eye and round the target (the third-person camera, the target's size, a few
 //! metres before a corner), then both moved along their velocity by the look-ahead. A pair the
 //! ray budget could not check in time is shown ([`pairs`]).
@@ -24,6 +24,7 @@
 pub(crate) mod book;
 pub(crate) mod boxes;
 pub(crate) mod cells;
+pub(crate) mod loud;
 pub(crate) mod map;
 pub(crate) mod march;
 pub(crate) mod marks;

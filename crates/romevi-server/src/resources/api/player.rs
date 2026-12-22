@@ -82,6 +82,7 @@ mod departed_tests;
 #[cfg(test)]
 mod health_tests;
 mod look;
+pub(in crate::resources) use attachments::attachments_of;
 pub(in crate::resources) use look::{LOOK_MADE, with_looks};
 mod holds;
 #[cfg(test)]
@@ -323,6 +324,7 @@ pub(in crate::resources) fn install(
         super::voice::primitives(lua, world.as_ref())?;
         super::assets::primitives(lua, world.as_ref())?;
         super::occluder::primitives(name, lua, world.as_ref())?;
+        super::fight::primitives(name, lua, world.as_ref())?;
         super::streets::primitives(name, lua, world.as_ref())?;
         super::arrival::primitives(name, lua, world.as_ref())
     });

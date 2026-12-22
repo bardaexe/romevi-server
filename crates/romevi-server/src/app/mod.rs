@@ -20,6 +20,7 @@ mod portal;
 mod questions;
 pub(crate) mod reach;
 mod registry;
+mod scope;
 pub(crate) mod server;
 mod settings;
 mod sight;

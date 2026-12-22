@@ -82,22 +82,6 @@ fn clearing_takes_the_look_once_made_and_everyone_hears_an_empty_entry() {
         panic!("looks")
     };
     assert_eq!(drawn.looks, vec![(1, 0, vec![])]);
-    assert_eq!(looks.everyone(), None, "nobody has a look");
-}
-
-#[test]
-fn a_game_whose_push_stream_opens_hears_every_look() {
-    let mut looks = Looks::default();
-    looks.joined(1, Some(look()));
-    looks.joined(2, Some(Look::new(BODY, vec![HEAD])));
-    looks.joined(3, None);
-    let Some(Order::Looks(drawn)) = looks.everyone() else {
-        panic!("looks")
-    };
-    assert_eq!(
-        drawn.looks,
-        vec![(1, BODY, vec![HEAD, EYES]), (2, BODY, vec![HEAD])]
-    );
 }
 
 #[test]

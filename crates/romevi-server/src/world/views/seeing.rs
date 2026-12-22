@@ -5,13 +5,14 @@
 //! (`crate::world::sight`): what is hidden is left out of what the view may carry, exactly as
 //! what is out of range, so the view, its deltas and its encoder stay as they are. And what left
 //! the view lately, which a hit is judged against.
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::time::{Duration, Instant};
 
 use romevi_session::entity::EntityId;
 use romevi_session::{PlayerId, Transform};
 
 use super::{Candidate, LEAVE_RADIUS, Viewer};
+use crate::world::sight::loud::louder;
 use crate::world::sight::pairs::{Lens, Target};
 use crate::world::sight::points::{Body, Eye, PERSON, size};
 use crate::world::sight::{DROPPED_KEEP, Reason, Subject};
@@ -24,6 +25,8 @@ pub(crate) struct Seen<'a> {
     pub(crate) rides: &'a [(PlayerId, EntityId)],
     /// What a spectator follows: always shown to them.
     pub(crate) followed: Option<Subject>,
+    /// Who fired lately, heard how far (metres).
+    pub(crate) shots: &'a BTreeMap<Subject, f32>,
 }
 
 /// A player's pose as sight takes it: their place, and the velocity of what carries them.
@@ -57,6 +60,7 @@ impl Viewer {
                     subject,
                     body,
                     own: seen.followed == Some(subject),
+                    loud: seen.shots.get(&subject).copied(),
                 })
             })
             .collect();
@@ -68,6 +72,10 @@ impl Viewer {
                 size: size(candidate.kind),
             },
             own: candidate.mine || seen.followed == Some(Subject::Entity(candidate.id)),
+            loud: louder(
+                candidate.loud,
+                seen.shots.get(&Subject::Entity(candidate.id)).copied(),
+            ),
         }));
         let couples: Vec<(Subject, Subject)> = seen
             .rides

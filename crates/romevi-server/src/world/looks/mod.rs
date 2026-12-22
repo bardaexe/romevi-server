@@ -7,8 +7,9 @@
 //!   their portal account from the moment they join. None: the game's own character.
 //! - **Orders and answers.** Each look order to a player's own game (`look`, `lookPreview`) has
 //!   a token; the game answers it (`look.made`) and only an answer from that player's game, for
-//!   a token still waited on, counts. A made `look` changes the player's look, which every game
-//!   hears (`looks`); every game hears all of them when its push stream opens.
+//!   a token still waited on, counts. A made `look` changes the player's look, which the games
+//!   that show the player hear (`looks`); a game hears a player's when they come into its view
+//!   (`crate::world::views::Scope`).
 //! - **Joining with a look.** Once a returning player's game is in free roam, it is ordered to
 //!   make their look, and a spawn a resource ordered waits until it answered or
 //!   [`JOIN_WAIT`] passed, so nobody sees the game's own character first.
@@ -205,19 +206,8 @@ impl Looks {
         }))
     }
 
-    /// Every player's look, for a game whose push stream opened; none when nobody has one.
-    pub(crate) fn everyone(&self) -> Option<Order> {
-        if self.current.is_empty() {
-            return None;
-        }
-        Some(drawn::order(
-            self.current
-                .iter()
-                .map(|(player, look)| (*player, Some(look))),
-        ))
-    }
-
-    /// Player `player`'s look, for every game: an empty entry for the game's own character.
+    /// Player `player`'s look, for the games that show them: an empty entry for the game's own
+    /// character.
     pub(crate) fn entry(&self, player: u64) -> Order {
         drawn::order(std::iter::once((player, self.current.get(&player))))
     }

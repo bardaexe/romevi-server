@@ -96,7 +96,7 @@ impl Hub {
         self.load.held(since);
         let mut parts = synced.view;
         let sight = self.sight_settings();
-        let (view, nearby) = {
+        let (view, nearby, listed) = {
             let mut viewer = viewer.lock().unwrap_or_else(|e| e.into_inner());
             let view = parts.view(&mut viewer, &sight, sync.ack);
             self.count_view(&viewer, &view, &parts.held);
@@ -104,8 +104,10 @@ impl Hub {
             // passed on, whatever its distance.
             let nearby =
                 crate::world::body_poses::distances(parts.at, &parts.others, viewer.shown());
-            (view, nearby)
+            (view, nearby, viewer.listed())
         };
+        // The looks of what came into the view, after the viewer's lock is let go.
+        self.scope_view(id, listed);
         self.dispatch(synced.decisions);
         if let Some(death) = synced.death {
             let decisions = self.world(|world| world.reported_death(id, death));

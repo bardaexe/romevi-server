@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! What the world keeps of sight: the occluder boxes and the scene made of them, the resources'
-//! marks, and what the cover checks counted.
+//! marks, the shots heard lately, and what the cover checks counted.
 use std::sync::Arc;
 
+use super::loud::Shots;
 use super::scene::Ground;
 use super::{Marks, Occluders, Scene};
 
@@ -20,6 +21,8 @@ pub(crate) struct Book {
     ground: Ground,
     epoch: u64,
     pub(crate) counts: Counts,
+    /// Who fired lately, heard how far.
+    pub(crate) shots: Shots,
 }
 
 /// What the cover checks did since the server started.

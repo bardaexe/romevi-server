@@ -740,12 +740,11 @@ fn carries_a_carry_is_checked_kept_told_and_dropped() {
     assert_eq!(names(&carried.resources), [CARRY_STARTED]);
     assert_eq!(world.carry_of(two), Some((1, 2)));
     assert_eq!(world.carry_of(one), Some((1, 2)));
-    // Busy on both sides; a game that opens its stream is told.
+    // Busy on both sides.
     assert_eq!(
         world.carry(two, one, "rescue", false).err(),
         Some(Refused::Busy)
     );
-    assert_eq!(world.carries.opening(), Some(world.carries.order()));
     // Nothing broke: a sync's check ends nothing.
     assert!(carries_told(&world.check_carries(false)).is_none());
     let dropped = world.drop_carry(two).unwrap();
