@@ -4,11 +4,15 @@
 //! What scripts decide about voice: named ranges (how far a voice carries), each player's
 //! range, channels whose members hear each other wherever they are, and how one listener hears
 //! one speaker (muted, or louder or quieter), how loud one listener hears one channel, and who
-//! is talking (their voice reached the relay in the last [`TALKING_HANG`]). Pure data, the time
-//! passed in: the voice relay asks it who a speaker reaches, and how loud.
+//! is talking (their voice reached the relay in the last [`TALKING_HANG`]), and through which
+//! effect each voice is heard ([`effects`]). Pure data, the time passed in: the voice relay asks
+//! it who a speaker reaches, how loud and through what.
 use romevi_session::datagram::voice::{DEFAULT_VOLUME, MAX_VOLUME};
+use romevi_session::voice_effect::NO_EFFECT;
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::{Duration, Instant};
+
+pub(crate) mod effects;
 
 /// How long after their last frame a speaker still counts as talking: the gaps between words
 /// are not a stop.
@@ -94,6 +98,8 @@ pub(crate) struct Talk {
     channel_volumes: BTreeMap<(u64, String), u8>,
     /// Who is talking: when the relay last took a frame of theirs.
     talking: BTreeMap<u64, Instant>,
+    /// The voice effects, and where each applies.
+    pub(crate) effects: effects::Effects,
 }
 
 /// A name of 1 to [`MAX_NAME`] bytes, printable and without spaces.
@@ -307,21 +313,35 @@ impl Talk {
     /// 100, at most [`MAX_VOLUME`]. The pair volume alone when they share none.
     pub(crate) fn channel_hearing(&self, listener: u64, speaker: u64) -> u8 {
         let pair = u32::from(self.volume(listener, speaker));
-        let loudest = self
-            .heard_channels(speaker)
+        let Some((_, channel)) = self.counting_channel(listener, speaker) else {
+            return pair as u8;
+        };
+        let product = pair * u32::from(channel) / u32::from(DEFAULT_VOLUME);
+        product.min(u32::from(MAX_VOLUME)) as u8
+    }
+
+    /// The channel that counts when `listener` hears `speaker` on one: the loudest for the
+    /// listener among those the speaker is heard on and the listener is in (the first by name
+    /// when several are as loud), and that volume. None when they share none.
+    fn counting_channel(&self, listener: u64, speaker: u64) -> Option<(&str, u8)> {
+        self.heard_channels(speaker)
             .into_iter()
             .filter(|name| {
                 self.channels
                     .get(*name)
                     .is_some_and(|members| members.contains_key(&listener))
             })
-            .map(|name| u32::from(self.channel_volume(listener, name)))
-            .max();
-        let Some(channel) = loudest else {
-            return pair as u8;
-        };
-        let product = pair * channel / u32::from(DEFAULT_VOLUME);
-        product.min(u32::from(MAX_VOLUME)) as u8
+            .map(|name| (name, self.channel_volume(listener, name)))
+            // Backwards by name, since the last of the loudest is the one taken.
+            .rev()
+            .max_by_key(|(_, volume)| *volume)
+    }
+
+    /// The id of the effect `listener` hears `speaker` through on a channel (the one that
+    /// counts for them), or `NO_EFFECT`.
+    pub(crate) fn channel_effect(&self, listener: u64, speaker: u64) -> u8 {
+        self.counting_channel(listener, speaker)
+            .map_or(NO_EFFECT, |(name, _)| self.effects.heard_on(listener, name))
     }
 
     /// The relay took a frame of `speaker`'s at `now`: whether they just started talking.
@@ -360,6 +380,7 @@ impl Talk {
         self.channel_volumes
             .retain(|(listener, _), _| *listener != id);
         self.talking.remove(&id);
+        self.effects.forget(id);
         self.choices.remove(&id);
         self.channels.retain(|_, members| {
             members.remove(&id);

@@ -258,8 +258,11 @@ pub mod state;
 /// a resource changed, so a resource's change no longer sets a moving vehicle back.
 /// Protocol 32: the map's broken and looted objects ([`map_object`]: the packet `map.object`,
 /// the order `mapObjects`).
-/// Only a game and a server that are both 32 talk.
-pub const VERSION: &str = "32";
+/// Protocol 33: a relayed frame of speech carries the voice effect its listener hears it through
+/// ([`datagram::voice`]), and the order `voiceEffects` ([`voice_effect`]) gives every game the
+/// effects resources defined.
+/// Only a game and a server that are both 33 talk.
+pub const VERSION: &str = "33";
 pub mod datagram;
 pub mod dirt;
 pub mod discovery;
@@ -284,6 +287,7 @@ pub mod plate;
 pub mod push;
 pub mod radio;
 pub mod sit;
+pub mod voice_effect;
 pub use push::Pushed;
 mod wire;
 pub use wire::{Duplex, Wire};

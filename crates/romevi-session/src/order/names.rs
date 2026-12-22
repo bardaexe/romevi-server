@@ -122,8 +122,11 @@ pub const TEXTURE_REPLACEMENTS: &str = "textureReplacements";
 /// [`Order::MapObjects`]'s name.
 pub const MAP_OBJECTS: &str = "mapObjects";
 
+/// [`Order::VoiceEffects`]'s name.
+pub const VOICE_EFFECTS: &str = "voiceEffects";
+
 /// Every order's name, in the order of [`Order`]'s variants.
-pub const NAMES: [&str; 53] = [
+pub const NAMES: [&str; 54] = [
     WORLD,
     FEATURES,
     SPAWN,
@@ -177,6 +180,7 @@ pub const NAMES: [&str; 53] = [
     CONDITION,
     TEXTURE_REPLACEMENTS,
     MAP_OBJECTS,
+    VOICE_EFFECTS,
 ];
 
 impl Order {
@@ -236,6 +240,7 @@ impl Order {
             Self::Condition(_) => CONDITION,
             Self::TextureReplacements(_) => TEXTURE_REPLACEMENTS,
             Self::MapObjects(_) => MAP_OBJECTS,
+            Self::VoiceEffects(_) => VOICE_EFFECTS,
         }
     }
 }

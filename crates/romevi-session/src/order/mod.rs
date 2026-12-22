@@ -23,6 +23,7 @@ mod texture_tests;
 mod variant_tests;
 
 pub use crate::radio::Station;
+pub use crate::voice_effect::VoiceEffects;
 pub use bodies::{
     ATTRIBUTES, Animation, Appearances, Armour, AttributeRanks, Become, BlastRefused, Carries,
     Cause, Claim, Condition, Damage, Explosion, Fire, FlightRecord, GiveWeapon, InteriorSet,
@@ -167,4 +168,7 @@ pub enum Order {
     /// Give each of these objects of the map the state named (protocol 32): sent to the games
     /// near one when it changes, and to a game that comes near held ones. State 0 puts one back.
     MapObjects(MapObjects),
+    /// Every voice effect resources defined (protocol 49, [`crate::voice_effect`]): when the push
+    /// stream opens, and when one is defined, changed or removed.
+    VoiceEffects(VoiceEffects),
 }
