@@ -28,7 +28,7 @@ fields = [
 
 [[struct]]
 native = "ATTACH_ENTITY_TO_ENTITY_PHYSICALLY"
-parameter = "p18"
+parameter = "args"
 fields = [
     { offset = 0x08, kind = "entity" },
     { offset = 0x18, kind = "vector3" },
@@ -379,7 +379,7 @@ fields = [
 # What is attached (`+0x3C2A94F`, `+0x130D450`).
 [[struct]]
 native = "_QUERY_ENTITY_ATTACHED_AT_SLOT"
-parameter = "outEntity"
+parameter = "outAttachment"
 fields = [
     { offset = 0x00, kind = "int", note = "the first dword of the attachment's +0 object, 0 without one" },
     { offset = 0x04, kind = "entity", name = "entity", note = "the attached entity" },

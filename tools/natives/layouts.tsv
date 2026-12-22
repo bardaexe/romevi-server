@@ -1,7 +1,7 @@
 # Buffer layouts of native parameters (docs/design/NATIVES-TRACED.md, batch "native buffers").
 # Written by the layout audit; `hand` rows were read by hand. Read by generate.py.
 # hash	parameter	layout	by	evidence
-5E9BCB7E49D65BC3	p18	at8,in60,size60	hand	+0x5DAB377 cmp word [class+0x70], 0x60; fields to +0x60
+5E9BCB7E49D65BC3	args	at8,in60,size60	hand	+0x5DAB377 cmp word [class+0x70], 0x60; fields to +0x60
 95D5986334365DE0	args	in68	audit	candidate (clean read-only): 3EB3ABA 3EB3ACB 3EB3AE5 3EB3AF8
 12BD107A5DF6EB7D	guid	in10	audit	10FF7B0 10FF7B6 10FF7B9 10FF7C8
 C10B2518DEDEC47C	outData	at8	audit	2A65A3 2A65A9 2A65AC 2A65B3

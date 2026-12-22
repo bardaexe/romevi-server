@@ -15,7 +15,7 @@ const LAYOUTS: [(&str, &str, &str); 65] = [
     ("TASK_FOLLOW_NAV_MESH_TO_COORD", "args", "at8,in78,ptr70"),
     (
         "ATTACH_ENTITY_TO_ENTITY_PHYSICALLY",
-        "p18",
+        "args",
         "at8,in60,size60",
     ),
     ("_CONSTRAIN_ENTITY_TO_ENTITY", "any1", "at8,in48,size40"),
@@ -253,7 +253,7 @@ fn the_nav_mesh_struct_s_vectors_are_aligned_for_the_game_s_loads() {
 fn a_class_the_native_checks_is_made_by_the_call() {
     // `cmp word [class+0x70], 0x60`, the class read through offset 0 with no null test.
     let attach = named("ATTACH_ENTITY_TO_ENTITY_PHYSICALLY");
-    let at = index_of(attach, "p18");
+    let at = index_of(attach, "args");
     let mut scratch = Scratch::heap(SCRATCH_BYTES);
     for value in [
         Value::Null,
@@ -367,14 +367,14 @@ fn a_struct_is_checked_against_its_layout_on_both_ends() {
     refused_on_both_ends(area, "shape", Value::Null, "class");
     refused_on_both_ends(
         "ATTACH_ENTITY_TO_ENTITY_PHYSICALLY",
-        "p18",
+        "args",
         json!({"struct": {"size": 0x60, "class": SPHERE}}),
         "takes no class",
     );
     // The header is the call's: a resource cannot put an address there.
     refused_on_both_ends(
         "ATTACH_ENTITY_TO_ENTITY_PHYSICALLY",
-        "p18",
+        "args",
         json!({"struct": {"size": 0x60, "set": [[0, "int64", 0x7FF6_0000_0000u64]]}}),
         "class header",
     );
@@ -431,7 +431,7 @@ fn what_comes_back_holds_no_address_and_goes_round_again() {
     // A class header goes back as zeros.
     drop(call);
     let attach = named("ATTACH_ENTITY_TO_ENTITY_PHYSICALLY");
-    let at = index_of(attach, "p18");
+    let at = index_of(attach, "args");
     let wire = prepare(
         attach,
         &wire_with(attach, at, json!({"struct": {"size": 0x60}})),
