@@ -236,7 +236,7 @@ ui_sites {
   `a page may not reach https://...`.
 - **Each player decides.** The first time your pages list a site, the player's game asks them
   whether your server's pages may reach it: the prompt names your server and every site not
-  decided yet. Until the player allows a site, requests to it fail as above, and after a no
+  decided yet, and the player ticks the ones they allow. Until the player allows a site, requests to it fail as above, and after a no
   they keep failing. Their answer is kept on their PC for your server, and they can take it
   back in the launcher (Settings, General, Privacy); the page is loaded again when it changes.
   Nothing on the server can answer the prompt or see the answer, so build your page to work, or

@@ -361,6 +361,16 @@ impl Pages {
                 || self.site_listed(&host, address.port.unwrap_or(HTTPS_PORT)))
     }
 
+    /// Whether a request sent on to another address by a site ([`Route::Web`]) may go there.
+    /// The engine names only the address first asked for, so the new one cannot be checked
+    /// here. A request of one of our own pages (`referrer`) is checked by the engine against
+    /// the page's policy; one from inside a site's own frame has none, and is refused.
+    pub fn may_be_sent_on(&self, referrer: Option<&str>) -> bool {
+        referrer
+            .and_then(parse)
+            .is_some_and(|from| self.hosts.contains_key(&from.host.to_ascii_lowercase()))
+    }
+
     /// The answer to a file of `resource`'s page: its bytes as the game read them (`None`:
     /// no such file). HTML gets the bridge first, and the page's limits on what it loads.
     pub fn file(&self, resource: &str, path: &str, bytes: Option<Vec<u8>>) -> Answer {
@@ -371,14 +381,16 @@ impl Pages {
             return Answer::text(STATUS_NOT_FOUND, "not a file of this page");
         };
         let mime = nui::mime(path);
-        if mime != "text/html" {
-            return Answer::new(STATUS_OK, mime, bytes);
-        }
-        let mut answer = Answer::new(
-            STATUS_OK,
-            "text/html; charset=utf-8",
-            prepare(resource, &shown.token, self.dui, &bytes),
-        );
+        let mut answer = if mime == "text/html" {
+            Answer::new(
+                STATUS_OK,
+                "text/html; charset=utf-8",
+                prepare(resource, &shown.token, self.dui, &bytes),
+            )
+        } else {
+            Answer::new(STATUS_OK, mime, bytes)
+        };
+        // On every file, not the HTML alone: a worker's limits are those of its own script.
         answer
             .headers
             .push(("content-security-policy", policy(&shown.sites)));
@@ -620,6 +632,31 @@ mod tests {
             pages.route("DELETE", "https://shop.sabc/ui/index.html", false, none),
             Route::Refused { status: 405, .. }
         ));
+    }
+
+    #[test]
+    fn a_site_sends_on_only_what_a_page_of_ours_asked_for() {
+        let mut pages = Pages::default();
+        pages
+            .add("hud", "sabc", &["https://cdn.example.com".into()])
+            .unwrap();
+        // The engine checks these against the page's own policy, at the new address.
+        assert!(pages.may_be_sent_on(Some("https://hud.sabc/")));
+        // From inside a site's frame, or from who knows where: nothing checks the new address.
+        assert!(!pages.may_be_sent_on(Some("https://cdn.example.com/")));
+        assert!(!pages.may_be_sent_on(Some("https://hud.sabc.example.com/")));
+        assert!(!pages.may_be_sent_on(None));
+    }
+
+    #[test]
+    fn a_workers_script_carries_the_pages_limits() {
+        let mut pages = Pages::default();
+        pages.add("hud", "sabc", &[]).unwrap();
+        let script = pages.file("hud", "ui/worker.js", Some(b"1".to_vec()));
+        assert_eq!(script.body, b"1");
+        assert!(script.headers.iter().any(|(name, policy)| {
+            *name == "content-security-policy" && policy.starts_with("default-src 'self'")
+        }));
     }
 
     #[test]

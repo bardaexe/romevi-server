@@ -36,8 +36,11 @@ pub struct Prompt {
 #[derive(Debug, Default)]
 pub struct Consent {
     answers: BTreeMap<String, Answer>,
+    /// The answers given here that the launcher has not taken yet: they count before what it says.
+    given: BTreeMap<String, Answer>,
     open: Option<Prompt>,
-    /// Sites the player closed the prompt on without an answer: not asked again this session.
+    /// Sites the player closed the prompt on without an answer, or whose answer the launcher did
+    /// not keep: not reached, and not asked again this session.
     later: BTreeSet<String>,
 }
 
@@ -53,7 +56,8 @@ impl Consent {
 
     /// The launcher's answers now, for every site asked about: those it left out are not
     /// decided. Whether what is allowed changed.
-    pub fn heard(&mut self, answers: BTreeMap<String, Answer>) -> bool {
+    pub fn heard(&mut self, mut answers: BTreeMap<String, Answer>) -> bool {
+        answers.extend(self.given.clone());
         let allowed = |answers: &BTreeMap<String, Answer>| -> BTreeSet<String> {
             answers
                 .iter()
@@ -91,10 +95,15 @@ impl Consent {
         self.open.as_ref()
     }
 
-    /// The player answered prompt `id`: `Some(true)` allow, `Some(false)` refuse, `None` closed
-    /// it without an answer. The sites to tell the launcher about, with the answer; none when
-    /// `id` is not the prompt open (an answer the player did not give), or for a close.
-    pub fn answer(&mut self, id: &str, allow: Option<bool>) -> Option<(Vec<String>, bool)> {
+    /// The player answered prompt `id`: the sites they allowed (every other one it asked about
+    /// is refused), or `None` when they closed it without an answer. The answers to tell the
+    /// launcher; none when `id` is not the prompt open (an answer the player did not give), or
+    /// for a close.
+    pub fn answer(
+        &mut self,
+        id: &str,
+        allow: Option<&BTreeSet<String>>,
+    ) -> Option<Vec<(String, Answer)>> {
         if self.open.as_ref().is_none_or(|prompt| prompt.id != id) {
             return None;
         }
@@ -103,15 +112,35 @@ impl Consent {
             self.later.extend(prompt.sites);
             return None;
         };
-        let answer = if allow {
-            Answer::Allowed
-        } else {
-            Answer::Refused
-        };
-        for site in &prompt.sites {
-            self.answers.insert(site.clone(), answer);
-        }
-        Some((prompt.sites, allow))
+        let answers: Vec<(String, Answer)> = prompt
+            .sites
+            .into_iter()
+            .map(|site| {
+                let answer = if allow.contains(&site) {
+                    Answer::Allowed
+                } else {
+                    Answer::Refused
+                };
+                (site, answer)
+            })
+            .collect();
+        self.answers.extend(answers.iter().cloned());
+        self.given.extend(answers.iter().cloned());
+        Some(answers)
+    }
+
+    /// The launcher has the answer about `site`: from now on what it says counts.
+    pub fn kept(&mut self, site: &str) {
+        self.given.remove(site);
+    }
+
+    /// The launcher does not keep the answer about `site` (it keeps no more): the player could
+    /// not take a yes back, so the site is not reached, and not asked about again this session.
+    /// Whether it was allowed.
+    pub fn not_kept(&mut self, site: &str) -> bool {
+        self.given.remove(site);
+        self.later.insert(site.to_owned());
+        self.answers.remove(site) == Some(Answer::Allowed)
     }
 
     /// The prompt goes without an answer (the game left the server, or its sites are no longer
@@ -155,8 +184,8 @@ mod tests {
         // One prompt at a time.
         assert_eq!(consent.ask(&listed, OTHER.into()), None);
         assert_eq!(
-            consent.answer(ID, Some(true)),
-            Some((vec!["https://b.example.com".to_owned()], true))
+            consent.answer(ID, Some(&sites(&["https://b.example.com"]))),
+            Some(vec![("https://b.example.com".to_owned(), Answer::Allowed)])
         );
         let all: Vec<String> = listed.iter().cloned().collect();
         assert_eq!(consent.allowed(&all), ["https://b.example.com"]);
@@ -169,8 +198,8 @@ mod tests {
         let mut consent = Consent::default();
         let listed = sites(&["https://a.example.com"]);
         consent.ask(&listed, ID.into()).expect("asked");
-        assert_eq!(consent.answer(OTHER, Some(true)), None);
-        assert_eq!(consent.answer("", Some(true)), None);
+        assert_eq!(consent.answer(OTHER, Some(&listed)), None);
+        assert_eq!(consent.answer("", Some(&listed)), None);
         assert!(
             consent
                 .allowed(&["https://a.example.com".into()])
@@ -186,6 +215,52 @@ mod tests {
         let listed = sites(&["https://a.example.com"]);
         assert_eq!(consent.ask(&listed, "1".into()), None);
         assert_eq!(consent.open(), None);
+    }
+
+    #[test]
+    fn each_site_has_its_own_answer() {
+        let mut consent = Consent::default();
+        let listed = sites(&["https://a.example.com", "https://b.example.com"]);
+        consent.ask(&listed, ID.into()).expect("asked");
+        // A site the prompt did not ask about is not decided by naming it.
+        let allow = sites(&["https://a.example.com", "https://other.example.com"]);
+        consent.answer(ID, Some(&allow)).expect("taken");
+        let all: Vec<String> = listed.iter().chain(&allow).cloned().collect();
+        assert_eq!(
+            consent.allowed(&all),
+            ["https://a.example.com", "https://a.example.com"]
+        );
+        assert_eq!(consent.ask(&listed, OTHER.into()), None);
+    }
+
+    #[test]
+    fn an_answer_counts_until_the_launcher_has_it() {
+        let mut consent = Consent::default();
+        let listed = sites(&["https://a.example.com"]);
+        let all: Vec<String> = listed.iter().cloned().collect();
+        consent.ask(&listed, ID.into()).expect("asked");
+        consent.answer(ID, Some(&listed)).expect("taken");
+        // What the launcher said before it had the answer changes nothing, and asks nothing.
+        assert!(!consent.heard(BTreeMap::new()));
+        assert_eq!(consent.allowed(&all), all);
+        assert_eq!(consent.ask(&listed, OTHER.into()), None);
+        // Once it has it, its word counts: forgotten there, the site is asked about again.
+        consent.kept(&all[0]);
+        assert!(consent.heard(BTreeMap::new()));
+        assert!(consent.ask(&listed, OTHER.into()).is_some());
+    }
+
+    #[test]
+    fn an_answer_the_launcher_does_not_keep_reaches_nothing_and_asks_no_more() {
+        let mut consent = Consent::default();
+        let listed = sites(&["https://a.example.com"]);
+        let all: Vec<String> = listed.iter().cloned().collect();
+        consent.ask(&listed, ID.into()).expect("asked");
+        consent.answer(ID, Some(&listed)).expect("taken");
+        assert!(consent.not_kept(&all[0]));
+        assert!(consent.allowed(&all).is_empty());
+        consent.heard(BTreeMap::new());
+        assert_eq!(consent.ask(&listed, OTHER.into()), None);
     }
 
     #[test]

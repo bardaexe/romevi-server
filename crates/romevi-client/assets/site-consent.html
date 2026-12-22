@@ -24,6 +24,8 @@
   #sites { margin: 14px 0; padding: 0; list-style: none; max-height: 180px; overflow-y: auto; }
   #sites li { padding: 7px 10px; margin: 0 0 4px; border-radius: 8px; background: rgba(255, 255, 255, 0.05);
               font-family: Consolas, "Cascadia Mono", monospace; font-size: 13px; word-break: break-all; }
+  #sites label { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+  #sites input { flex: none; width: 16px; height: 16px; margin: 0; }
   .small { margin-top: 10px; font-size: 12px; color: #8d879b; }
   .buttons { display: flex; flex-direction: row-reverse; gap: 8px; margin-top: 20px; }
   button.act { height: 36px; padding: 0 16px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.14);
@@ -31,22 +33,23 @@
   button.act:hover { background: rgba(255, 255, 255, 0.12); }
   button.primary { background: #b9a2ff; border-color: #b9a2ff; color: #16131f; }
   button.primary:hover { background: #c9b7ff; }
+  button.act:disabled { opacity: 0.45; cursor: default; }
 </style>
 </head>
 <body>
 <div id="veil">
   <div id="card" role="dialog" aria-modal="true" aria-labelledby="title">
     <button id="close" aria-label="Close">&#215;</button>
-    <h1 id="title">Let this server reach these sites on the web?</h1>
+    <h1 id="title">Let this server's pages reach sites on the web?</h1>
     <p id="asks"></p>
     <ul id="sites"></ul>
-    <p>Those sites see your IP address and anything the pages send them. Until you allow a site,
+    <p>Tick the sites you allow; the others are not reached. Those sites see your IP address and anything the pages send them. Until you allow a site,
       the server's pages cannot reach it and its radio station does not play from it.</p>
     <p class="small">Only your click here answers this: a server cannot answer it for you. You can
       take it back in the launcher, in Settings, General, Privacy.</p>
     <div class="buttons">
-      <button id="allow" class="act primary">Allow</button>
-      <button id="refuse" class="act">Don't allow</button>
+      <button id="allow" class="act primary">Allow ticked sites</button>
+      <button id="refuse" class="act">Allow none</button>
     </div>
   </div>
 </div>
@@ -55,7 +58,10 @@
 // web, and the player decides whether they may reach them. The launcher keeps the answer.
 (function () {
   var resource = window.GetParentResourceName ? GetParentResourceName() : '__romevi-sites';
-  var current = null;
+  var current = null, boxes = [], armed = false, arming = null;
+  // The buttons take no click for this long after the question comes up: a click meant for what
+  // was there before is not an answer.
+  var ARMED_AFTER_MS = 800;
   var $ = function (id) { return document.getElementById(id); };
 
   function call(name, body) {
@@ -77,12 +83,35 @@
     line.appendChild(document.createTextNode(' has pages or a radio station that load from these sites:'));
     var list = $('sites');
     list.textContent = '';
+    boxes = [];
     prompt.sites.forEach(function (site) {
       var item = document.createElement('li');
-      item.textContent = String(site);
+      var label = document.createElement('label');
+      var box = document.createElement('input');
+      box.type = 'checkbox';
+      box.addEventListener('change', ready);
+      label.appendChild(box);
+      label.appendChild(document.createTextNode(String(site)));
+      item.appendChild(label);
       list.appendChild(item);
+      boxes.push({ site: String(site), box: box });
     });
+    armed = false;
+    clearTimeout(arming);
+    arming = setTimeout(function () { armed = true; ready(); }, ARMED_AFTER_MS);
+    ready();
     $('veil').classList.add('open');
+  }
+
+  function ticked() {
+    return boxes.filter(function (entry) { return entry.box.checked; })
+      .map(function (entry) { return entry.site; });
+  }
+
+  // Which buttons can be clicked now.
+  function ready() {
+    $('allow').disabled = !armed || !ticked().length;
+    $('refuse').disabled = !armed;
   }
 
   function hide() {
@@ -97,13 +126,15 @@
     call('answer', body);
   }
 
-  $('allow').addEventListener('click', function () { answer(true); });
-  $('refuse').addEventListener('click', function () { answer(false); });
+  $('allow').addEventListener('click', function () { if (armed) answer(ticked()); });
+  $('refuse').addEventListener('click', function () { if (armed) answer([]); });
   $('close').addEventListener('click', function () { answer(null); });
   document.addEventListener('keydown', function (event) {
     if (current && event.key === 'Escape') answer(null);
   });
   window.addEventListener('message', function (event) {
+    // Only the frame holder speaks to this page: another page's message is not the game's.
+    if (event.source !== window.parent) return;
     var data = event.data;
     if (!data || data.__nui) return;
     if (data.type === 'show') show(data.prompt);

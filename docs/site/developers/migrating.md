@@ -1,19 +1,40 @@
 ---
-title: Moving to protocol 30
+title: Moving to protocol 31
 description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29 and 30, and what stays the same.
 audience: developers
 order: 26
 section: Moving over
 ---
 
-# Moving to protocol 30
+# Moving to protocol 31
 
-This build of ROME VI speaks protocol 30. **Your manifests do not change, and your Lua changes
+This build of ROME VI speaks protocol 31. **Your manifests do not change, and your Lua changes
 only if it uses safe zones, a player's look, a vehicle's look or the `name_plates` or
 `character_wheel` game systems** (see [Safe zones are gone](#safe-zones-are-gone),
 [Looks are now skins](#looks-are-now-skins),
 [A vehicle's look is now its parts](#a-vehicles-look-is-now-its-parts) and
 [Names over heads are gone](#names-over-heads-are-gone)).
+
+## What protocol 31 changes
+
+Every game speaks protocol 31 now: players need a game build of protocol 31.
+
+### Sites on the web need the player's yes
+
+**If a page of yours loads anything from the web, put it in the resource.** Your manifests do not
+change, but a site a page lists in [`ui_sites`](ref:manifest/ui_sites) is reached only once the
+player ticked it for your server. Their game asks them the first time; until then, and after a no,
+every request to it fails as if the site were down, and the rest of the page loads as always.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| Libraries (`<script src="https://...">`), style sheets and fonts from the web | Not there until the player allows the site, so the page may not start or looks wrong | Download them, put them beside your page, list them in `files` and load them from there; then take the site out of `ui_sites` |
+| Pictures, videos and services that must come from the web | The same | Keep the site in `ui_sites`, and make the page work, or say what is missing, without it |
+| A frame of an allowed site | What it asks for and is sent on (redirected) to another address fails | Use the final address |
+| The server's radio station ([`radio_station_url`](ref:setting/radio_station_url)) | Silent for a player until they allow its site | Nothing |
+
+Nothing on your server can answer for the player, or see what they answered. See
+[Pages](pages.md).
 
 ## What protocol 30 changes
 
@@ -139,15 +160,6 @@ carries, spectators, seats, phones, emergency vehicles, the game's own money and
 and scenery objects, photos of a player's game, and players held while they join. Almost all of
 it is new; the changes to what you have are armour, which now takes part of each hit, and a
 kick, which now shows the player its reason. Nothing renamed.
-
-### Sites on the web need the player's yes
-
-Your manifests do not change. A site a page lists in [`ui_sites`](ref:manifest/ui_sites) is
-reached only once the player allowed it for your server: their game asks them the first time,
-and a site they have not allowed fails as if it were down. Make your page work, or say what is
-missing, without its sites, or ship the files with the resource. See [Pages](pages.md).
-The server's radio station ([`radio_station_url`](ref:setting/radio_station_url)) is asked about
-the same way: a player hears it only once they allowed its site.
 
 ### Armour
 

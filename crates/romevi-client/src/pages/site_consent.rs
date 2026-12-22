@@ -66,7 +66,7 @@ struct State {
     /// The server's name as the launcher lists it.
     server: String,
     /// Answers given here, for the launcher: a site and whether it is allowed.
-    answers: VecDeque<(String, bool)>,
+    answers: VecDeque<(String, Answer)>,
     /// The launcher keeps the answers: without it, nothing is allowed.
     kept: bool,
 }
@@ -199,11 +199,12 @@ fn ask_player() {
     focus(true);
 }
 
-/// The page's answer: `{id, allow}` with `allow` true, false or null (closed).
+/// The page's answer: `{id, allow}`, `allow` the sites the player allowed (the others asked about
+/// are refused), or null when they closed it.
 #[derive(Debug, Deserialize)]
 struct Answered {
     id: String,
-    allow: Option<bool>,
+    allow: Option<BTreeSet<String>>,
 }
 
 /// From the session thread: whether the page's call is the prompt's (then it is answered here,
@@ -251,15 +252,12 @@ fn answer(answered: &Answered) -> (u16, Value) {
             json!({ "error": "that prompt is not open" }),
         );
     }
-    let given = with(|state| state.consent.answer(&answered.id, answered.allow));
+    let given = with(|state| state.consent.answer(&answered.id, answered.allow.as_ref()));
     focus(false);
-    if let Some((sites, allow)) = given {
-        with(|state| {
-            state
-                .answers
-                .extend(sites.into_iter().map(|site| (site, allow)))
-        });
-        if allow {
+    if let Some(answers) = given {
+        let allowed = answers.iter().any(|(_, said)| *said == Answer::Allowed);
+        with(|state| state.answers.extend(answers));
+        if allowed {
             crate::pages::host::reshow_with_sites();
         }
     }
@@ -277,12 +275,28 @@ pub(crate) fn start(link: Link, counter: Arc<AtomicU64>) -> Stop {
     Stop { stop, worker }
 }
 
-/// Tell the launcher the answers given here, one site at a time.
+/// Tell the launcher the answers given here, one site at a time. One it did not hear waits for
+/// the next round; a site whose answer it does not keep is not reached.
 fn send_answers(link: &Link, counter: &AtomicU64) {
-    while let Some((site, allow)) = with(|state| state.answers.pop_front()) {
+    while let Some((site, said)) = with(|state| state.answers.pop_front()) {
         let n = counter.fetch_add(1, Ordering::AcqRel) + 1;
-        if let Err(error) = link.request(n, &Request::SiteAnswer { site, allow }) {
-            tracing::warn!("sites: the launcher did not take an answer ({error})");
+        let request = Request::SiteAnswer {
+            site: site.clone(),
+            allow: said == Answer::Allowed,
+        };
+        match link.request(n, &request) {
+            Ok(_) => with(|state| state.consent.kept(&site)),
+            Err(launcher::Error::Refused(why)) => {
+                tracing::warn!("sites: the launcher does not keep the answer about {site} ({why})");
+                if with(|state| state.consent.not_kept(&site)) {
+                    crate::pages::host::reshow_with_sites();
+                }
+            }
+            Err(error) => {
+                tracing::warn!("sites: the launcher did not hear an answer ({error})");
+                with(|state| state.answers.push_front((site, said)));
+                return;
+            }
         }
     }
 }

@@ -64,9 +64,10 @@ sees your IP address, as any server you connect to does.
 A server's pages (its menus, HUDs and phone apps) load from the server alone, unless they list
 sites on the web, and a server's own radio station plays from a site on the web. The first time a
 server's pages list a site, or its station plays from one, the game asks you whether it may be
-reached: the prompt names the server and the sites. Until you allow it, the station is silent. Those sites would see your IP address and
-anything the pages send them. Until you allow a site, the pages cannot reach it, and **Don't
-allow** keeps it out. Closing the prompt asks again the next time you join.
+reached: the prompt names the server and the sites, and you tick the ones you allow. Those sites
+would see your IP address and anything the pages send them. Until you allow a site, the pages
+cannot reach it and the station is silent, and **Allow none** keeps them all out. Closing the
+prompt asks again the next time you join.
 
 Only your click on that prompt answers it: nothing a server sends can answer for you, and the
 server is never told what you chose. Your answers are kept on your PC by the launcher, for each
