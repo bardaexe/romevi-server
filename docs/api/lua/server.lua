@@ -7827,7 +7827,8 @@ function Player_methods:IsFrozen() end
 ---
 ---`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,
 ---`emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,
----`police`, `robberies`, `money_hud`, `health_hud`, `stamina`, `rentals`, `trunk_loot`,
+---`police`, `robberies`, `world_events_crimes`, `world_events_encounters`, `world_events_police`,
+---`world_events_ambient`, `money_hud`, `health_hud`, `stamina`, `rentals`, `trunk_loot`,
 ---`personal_vehicles`, `combat_roll`, the unlocks such as `unlock_vehicle_liveries`, the prompts such
 ---as `trunk_prompt`) or a place type
 ---(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.cfg and over their
@@ -7835,7 +7836,7 @@ function Player_methods:IsFrozen() end
 ---Their game is told at once.
 ---
 ---A name that is neither is a mistake in the script: the call raises an error that names the
----closest one. A system the game cannot turn on yet (`robberies`, the place types whose places
+---closest one. A system the game cannot turn on yet (`robberies`, the street events' kinds, the place types whose places
 ---are not open yet) takes the value and changes nothing in the game until it can.
 ---
 ---The rule is this resource's: when another resource sets the same name for this player, the later

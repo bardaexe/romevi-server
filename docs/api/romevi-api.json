@@ -22,10 +22,10 @@
     "shape": "A plain table with named fields: ref:shape/CommandOptions"
   },
   "counts": {
-    "aces": 37,
+    "aces": 39,
     "classes": 63,
-    "commands": 40,
-    "convars": 130,
+    "commands": 42,
+    "convars": 139,
     "globals": 2,
     "manifest": 12,
     "members": 709,
@@ -33,7 +33,7 @@
     "page": 4,
     "principals": 7,
     "reasons": 22,
-    "settings": 168,
+    "settings": 177,
     "shapes": 64
   },
   "classes": [
@@ -16686,7 +16686,7 @@
             "server"
           ],
           "summary": "Turns one game system or place type on or off in this player's game only.",
-          "description": "`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,\n`emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,\n`police`, `robberies`, `money_hud`, `health_hud`, `stamina`, `rentals`, `trunk_loot`,\n`personal_vehicles`, `combat_roll`, the unlocks such as `unlock_vehicle_liveries`, the prompts such\nas `trunk_prompt`) or a place type\n(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.cfg and over their\nbucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this resource's rule back.\nTheir game is told at once.\n\nA name that is neither is a mistake in the script: the call raises an error that names the\nclosest one. A system the game cannot turn on yet (`robberies`, the place types whose places\nare not open yet) takes the value and changes nothing in the game until it can.\n\nThe rule is this resource's: when another resource sets the same name for this player, the later\ncall wins, and when one takes its rule back or stops, the other's counts again. It keeps while\ntheir game reconnects and goes when they leave or the resource stops.",
+          "description": "`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,\n`emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,\n`police`, `robberies`, `world_events_crimes`, `world_events_encounters`, `world_events_police`,\n`world_events_ambient`, `money_hud`, `health_hud`, `stamina`, `rentals`, `trunk_loot`,\n`personal_vehicles`, `combat_roll`, the unlocks such as `unlock_vehicle_liveries`, the prompts such\nas `trunk_prompt`) or a place type\n(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.cfg and over their\nbucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this resource's rule back.\nTheir game is told at once.\n\nA name that is neither is a mistake in the script: the call raises an error that names the\nclosest one. A system the game cannot turn on yet (`robberies`, the street events' kinds, the place types whose places\nare not open yet) takes the value and changes nothing in the game until it can.\n\nThe rule is this resource's: when another resource sets the same name for this player, the later\ncall wins, and when one takes its rule back or stops, the other's counts again. It keeps while\ntheir game reconnects and goes when they leave or the resource stops.",
           "params": [
             {
               "name": "name",
@@ -29194,6 +29194,68 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:command/add_world_event_free_zone",
+      "name": "add_world_event_free_zone",
+      "aliases": [],
+      "contexts": [
+        "server.cfg",
+        "console",
+        "resource"
+      ],
+      "group": "Settings",
+      "summary": "Keeps a sphere of the map free of the game's street events: none starts in it. Not yet active, as `world_events`.",
+      "description": "A zone of the same name is replaced. The radius is 1 to 10,000 metres, and a server keeps up to 256 zones. On the console it counts until the server restarts.",
+      "usage": "add_world_event_free_zone <name> <x> <y> <z> <radius>",
+      "params": [
+        {
+          "name": "name",
+          "type": "string",
+          "optional": false,
+          "choices": [],
+          "doc": "Your name for the zone"
+        },
+        {
+          "name": "x",
+          "type": "number",
+          "optional": false,
+          "choices": [],
+          "doc": "Its middle"
+        },
+        {
+          "name": "y",
+          "type": "number",
+          "optional": false,
+          "choices": [],
+          "doc": "Its middle"
+        },
+        {
+          "name": "z",
+          "type": "number",
+          "optional": false,
+          "choices": [],
+          "doc": "Its middle"
+        },
+        {
+          "name": "radius",
+          "type": "number",
+          "optional": false,
+          "choices": [],
+          "doc": "Metres, 1 to 10000"
+        }
+      ],
+      "options": [],
+      "ace": "command.add_world_event_free_zone",
+      "status": "active",
+      "default": null,
+      "live": true,
+      "console": null,
+      "example": "add_world_event_free_zone spawn 250.0 -1200.0 8.0 150",
+      "see": [
+        "ref:setting/world_events"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:command/admin",
       "name": "admin",
       "aliases": [],
@@ -29960,6 +30022,38 @@
       "live": true,
       "console": null,
       "example": "remove_principal identifier.account:3f2a-77 group.admin",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:command/remove_world_event_free_zone",
+      "name": "remove_world_event_free_zone",
+      "aliases": [],
+      "contexts": [
+        "server.cfg",
+        "console",
+        "resource"
+      ],
+      "group": "Settings",
+      "summary": "Takes back a zone `add_world_event_free_zone` added.",
+      "description": "",
+      "usage": "remove_world_event_free_zone <name>",
+      "params": [
+        {
+          "name": "name",
+          "type": "string",
+          "optional": false,
+          "choices": [],
+          "doc": "As it was added"
+        }
+      ],
+      "options": [],
+      "ace": "command.remove_world_event_free_zone",
+      "status": "active",
+      "default": null,
+      "live": true,
+      "console": null,
+      "example": "remove_world_event_free_zone spawn",
       "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
@@ -33589,10 +33683,125 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/world_event_cooldown",
+      "name": "world_event_cooldown",
+      "summary": "How many seconds pass before the same player's game may run another street event. Not yet active, as `world_events`.",
+      "description": "",
+      "type": "whole",
+      "takes": "a whole number from 0 to 3600",
+      "range": {
+        "min": 0.0,
+        "max": 3600.0,
+        "unit": null
+      },
+      "default": "180",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set world_event_cooldown \"180\"",
+      "see": [
+        "ref:setting/world_events"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/world_event_entities",
+      "name": "world_event_entities",
+      "summary": "How many shared people, vehicles and things one street event may hold. Not yet active, as `world_events`.",
+      "description": "",
+      "type": "whole",
+      "takes": "a whole number from 1 to 64",
+      "range": {
+        "min": 1.0,
+        "max": 64.0,
+        "unit": null
+      },
+      "default": "24",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set world_event_entities \"24\"",
+      "see": [
+        "ref:setting/world_events"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/world_event_limit",
+      "name": "world_event_limit",
+      "summary": "How many street events run at once in one routing bucket. 0: none. Not yet active, as `world_events`.",
+      "description": "",
+      "type": "whole",
+      "takes": "a whole number from 0 to 64",
+      "range": {
+        "min": 0.0,
+        "max": 64.0,
+        "unit": null
+      },
+      "default": "8",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set world_event_limit \"8\"",
+      "see": [
+        "ref:setting/world_events"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/world_event_reward_limit",
+      "name": "world_event_reward_limit",
+      "summary": "How much cash one player may gain from one street event. 0: events pay nothing. Not yet active, as `world_events`.",
+      "description": "",
+      "type": "whole",
+      "takes": "a whole number from 0 to 2147483647",
+      "range": {
+        "min": 0.0,
+        "max": 2147483647.0,
+        "unit": null
+      },
+      "default": "10000",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set world_event_reward_limit \"10000\"",
+      "see": [
+        "ref:setting/world_events"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/world_event_spacing",
+      "name": "world_event_spacing",
+      "summary": "How many metres lie between two running street events. Not yet active, as `world_events`.",
+      "description": "",
+      "type": "whole",
+      "takes": "a whole number from 50 to 1000",
+      "range": {
+        "min": 50.0,
+        "max": 1000.0,
+        "unit": null
+      },
+      "default": "200",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set world_event_spacing \"200\"",
+      "see": [
+        "ref:setting/world_events"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/world_events",
       "name": "world_events",
-      "summary": "The game's random street events in every player's game. Off by default. Not yet active.",
-      "description": "",
+      "summary": "The game's own street events (muggings, accidents, strangers with a problem) in the shared world. Off by default. Not yet active: no event starts whatever this says.",
+      "description": "Which kinds there are is set with `world_events_crimes`, `world_events_encounters`, `world_events_police` and `world_events_ambient`.",
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
       "range": null,
@@ -33602,7 +33811,86 @@
       "convar": true,
       "status": "active",
       "example": "set world_events \"on\"",
-      "see": [],
+      "see": [
+        "ref:setting/world_events_crimes",
+        "ref:setting/world_event_limit"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/world_events_ambient",
+      "name": "world_events_ambient",
+      "summary": "What the people and drivers on the streets do by themselves: run across the road, drive recklessly, commit crimes, be chased by police. Not yet active: the game does this whatever this says.",
+      "description": "",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set world_events_ambient \"off\"",
+      "see": [
+        "ref:setting/world_events"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/world_events_crimes",
+      "name": "world_events_crimes",
+      "summary": "Street events that are crimes: muggings, robberies of passers-by, carjackings, gang attacks. Not yet active, as `world_events`.",
+      "description": "A resource can set it for one player or one routing bucket with `SetGameSystem`.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set world_events_crimes \"off\"",
+      "see": [
+        "ref:setting/world_events"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/world_events_encounters",
+      "name": "world_events_encounters",
+      "summary": "Street events with strangers, accidents and oddities. Not yet active, as `world_events`.",
+      "description": "",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set world_events_encounters \"off\"",
+      "see": [
+        "ref:setting/world_events"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/world_events_police",
+      "name": "world_events_police",
+      "summary": "Street events with police in them. They have officers of their own, so they are there with `police off` too. Not yet active, as `world_events`.",
+      "description": "",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set world_events_police \"off\"",
+      "see": [
+        "ref:setting/world_events"
+      ],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
@@ -34674,12 +34962,84 @@
       "setting": "ref:setting/weather_change_seconds"
     },
     {
+      "id": "ref:convar/world_event_cooldown",
+      "name": "world_event_cooldown",
+      "summary": "How many seconds pass before the same player's game may run another street event. Not yet active, as `world_events`.",
+      "type": "whole",
+      "default": "180",
+      "setting": "ref:setting/world_event_cooldown"
+    },
+    {
+      "id": "ref:convar/world_event_entities",
+      "name": "world_event_entities",
+      "summary": "How many shared people, vehicles and things one street event may hold. Not yet active, as `world_events`.",
+      "type": "whole",
+      "default": "24",
+      "setting": "ref:setting/world_event_entities"
+    },
+    {
+      "id": "ref:convar/world_event_limit",
+      "name": "world_event_limit",
+      "summary": "How many street events run at once in one routing bucket. 0: none. Not yet active, as `world_events`.",
+      "type": "whole",
+      "default": "8",
+      "setting": "ref:setting/world_event_limit"
+    },
+    {
+      "id": "ref:convar/world_event_reward_limit",
+      "name": "world_event_reward_limit",
+      "summary": "How much cash one player may gain from one street event. 0: events pay nothing. Not yet active, as `world_events`.",
+      "type": "whole",
+      "default": "10000",
+      "setting": "ref:setting/world_event_reward_limit"
+    },
+    {
+      "id": "ref:convar/world_event_spacing",
+      "name": "world_event_spacing",
+      "summary": "How many metres lie between two running street events. Not yet active, as `world_events`.",
+      "type": "whole",
+      "default": "200",
+      "setting": "ref:setting/world_event_spacing"
+    },
+    {
       "id": "ref:convar/world_events",
       "name": "world_events",
-      "summary": "The game's random street events in every player's game. Off by default. Not yet active.",
+      "summary": "The game's own street events (muggings, accidents, strangers with a problem) in the shared world. Off by default. Not yet active: no event starts whatever this says.",
       "type": "switch",
       "default": "off",
       "setting": "ref:setting/world_events"
+    },
+    {
+      "id": "ref:convar/world_events_ambient",
+      "name": "world_events_ambient",
+      "summary": "What the people and drivers on the streets do by themselves: run across the road, drive recklessly, commit crimes, be chased by police. Not yet active: the game does this whatever this says.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/world_events_ambient"
+    },
+    {
+      "id": "ref:convar/world_events_crimes",
+      "name": "world_events_crimes",
+      "summary": "Street events that are crimes: muggings, robberies of passers-by, carjackings, gang attacks. Not yet active, as `world_events`.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/world_events_crimes"
+    },
+    {
+      "id": "ref:convar/world_events_encounters",
+      "name": "world_events_encounters",
+      "summary": "Street events with strangers, accidents and oddities. Not yet active, as `world_events`.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/world_events_encounters"
+    },
+    {
+      "id": "ref:convar/world_events_police",
+      "name": "world_events_police",
+      "summary": "Street events with police in them. They have officers of their own, so they are there with `police off` too. Not yet active, as `world_events`.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/world_events_police"
     }
   ],
   "manifest": [
@@ -34887,6 +35247,13 @@
       "command": "ref:command/add_principal"
     },
     {
+      "id": "ref:ace/command.add_world_event_free_zone",
+      "object": "command.add_world_event_free_zone",
+      "summary": "Run the console command `add_world_event_free_zone` from a resource's `Command.Run`.",
+      "allowed_by_default": [],
+      "command": "ref:command/add_world_event_free_zone"
+    },
+    {
       "id": "ref:ace/command.admin",
       "object": "command.admin",
       "summary": "Run the console command `admin` from a resource's `Command.Run`.",
@@ -35025,6 +35392,13 @@
       "summary": "Run the console command `remove_principal` from a resource's `Command.Run`.",
       "allowed_by_default": [],
       "command": "ref:command/remove_principal"
+    },
+    {
+      "id": "ref:ace/command.remove_world_event_free_zone",
+      "object": "command.remove_world_event_free_zone",
+      "summary": "Run the console command `remove_world_event_free_zone` from a resource's `Command.Run`.",
+      "allowed_by_default": [],
+      "command": "ref:command/remove_world_event_free_zone"
     },
     {
       "id": "ref:ace/command.resources",
