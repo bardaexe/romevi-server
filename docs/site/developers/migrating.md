@@ -1,17 +1,41 @@
 ---
-title: Moving to protocol 29
-description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25, 26, 27, 28 and 29, and what stays the same.
+title: Moving to protocol 30
+description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29 and 30, and what stays the same.
 audience: developers
 order: 26
 section: Moving over
 ---
 
-# Moving to protocol 29
+# Moving to protocol 30
 
-This build of ROME VI speaks protocol 29. **Your manifests do not change, and your Lua changes
-only if it uses safe zones, a player's look or a vehicle's look** (see
-[Safe zones are gone](#safe-zones-are-gone), [Looks are now skins](#looks-are-now-skins) and
-[A vehicle's look is now its parts](#a-vehicles-look-is-now-its-parts)).
+This build of ROME VI speaks protocol 30. **Your manifests do not change, and your Lua changes
+only if it uses safe zones, a player's look, a vehicle's look or the `name_plates` or
+`character_wheel` game systems** (see [Safe zones are gone](#safe-zones-are-gone),
+[Looks are now skins](#looks-are-now-skins),
+[A vehicle's look is now its parts](#a-vehicles-look-is-now-its-parts) and
+[Names over heads are gone](#names-over-heads-are-gone)).
+
+## What protocol 30 changes
+
+Every game speaks protocol 30 now: players need a game build of protocol 30.
+
+Five of the owner's switches are gone, and what they did is now fixed on every server. Nothing
+was added, and nothing else renamed.
+
+| What is gone | What every server does now |
+| --- | --- |
+| `name_plates` | The game draws no names over other players' heads; a resource draws its own ([below](#names-over-heads-are-gone)) |
+| `map_idle_entry` | The game's own "Explore Leonida" entry is never on the map |
+| `body_poses` | Other players' bodies show as their own games drew them |
+| `body_pose_clips` | The clips each player's body plays go with its pose and play on their stand-ins |
+| `character_wheel` | The story's character switch wheel is disabled, always: no resource can turn it on |
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| `set name_plates`, `set map_idle_entry`, `set body_poses`, `set body_pose_clips`, `set character_wheel` | Removed: a line that still sets one is skipped with a one-line note in the log, and the server starts as before | Remove the lines |
+| [`player:SetGameSystem`](ref:method/Player:SetGameSystem), [`player:IsGameSystemEnabled`](ref:method/Player:IsGameSystemEnabled) | `'name_plates'` and `'character_wheel'` are no game systems any more: the call raises an error that names the closest one | Take the call out; draw names yourself ([below](#names-over-heads-are-gone)) |
+| [`player:GetGameSystems`](ref:method/Player:GetGameSystems) | The table has no `name_plates` and no `character_wheel` | Nothing, unless you read them: names over heads are never drawn and the character wheel is always disabled |
+| [`Server.GetSetting`](ref:function/Server.GetSetting) | The five names are no settings any more: it gives the default you pass | Don't ask for them |
 
 ## What protocol 29 adds
 
@@ -372,6 +396,59 @@ first of all). Nothing a resource calls changed.
   from a resource that calls `SetSkin` (see [Characters and clothing](characters.md)). A copy of
   the screen written out with `export-resource` is an ordinary resource now: `ensure character`
   starts it. A resource of yours named `character` no longer stands in for anything.
+
+## Names over heads are gone
+
+The game no longer draws the names of the nearest other players over their heads, and the
+`name_plates` switch went with them. The natives that built them stay, so a resource draws its
+own: an in-game function finds where a player's head is on the screen and sends it to the
+resource's [page](pages.md), which shows the name there.
+
+```lua
+local tags = InGameFunction(function()
+    local others = {}
+    Server.OnMessage(function(list) others = list end)
+    while true do
+        local shown = {}
+        for _, other in ipairs(others) do
+            local ped = other.ped -- nil while this game does not show that player
+            if ped and Native.Entity.IS_ENTITY_ON_SCREEN(ped)
+                and not Native.Entity.IS_ENTITY_OCCLUDED(ped) then
+                local head = Native.Entity.GET_ENTITY_COORDS(ped, false) + Vector3(0, 0, 1.1)
+                local on, x, y = Native.Graphics.GET_SCREEN_COORD_FROM_WORLD_COORD(
+                    head, Native.Out('float'), Native.Out('float'))
+                if on then shown[#shown + 1] = { name = other.name, x = x, y = y } end
+            end
+        end
+        Nui.Send({ tags = shown }) -- x and y are shares of the screen, 0 to 1
+        Thread.Wait(100)
+    end
+end)
+
+local running = {}
+
+Player.OnSpawned(function(player)
+    if not running[player] then running[player] = tags:Run(player) end
+end)
+
+Player.OnLeft(function(player)
+    running[player] = nil
+end)
+
+Timer.Every(1000, function()
+    for player, task in pairs(running) do
+        local list = {}
+        for _, other in pairs(Player.All()) do
+            if other ~= player then list[#list + 1] = { ped = other, name = other.Name } end
+        end
+        task:Send(list)
+    end
+end)
+```
+
+A `Player` sent to the game arrives as the ped that game shows for them, so the list is sent
+again every second for players who come into range. Keep the distance, the number of names and
+how often the page is told to what your server needs.
 
 ## Safe zones are gone
 

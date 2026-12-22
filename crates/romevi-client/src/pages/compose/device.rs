@@ -110,8 +110,6 @@ pub(super) struct Compose {
         crate::pages::notice::Panel,
     )>,
     pub(super) badge_uploads: Uploads,
-    /// The names painted for the name plates.
-    pub(super) plates: super::plates::Plates,
     /// What draws the pages in the world, made the first time one shows; its error when it
     /// could not be made (not tried again).
     pub(super) quads: Option<Result<super::quads::Quads, String>>,
@@ -226,7 +224,6 @@ impl Compose {
                 notice: None,
                 badge: None,
                 badge_uploads: Uploads::default(),
-                plates: super::plates::Plates::default(),
                 quads: None,
             })
         }

@@ -1,14 +1,17 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! What exists in every player's game: the map (`map_revealed`, `map_idle_entry`), each place
-//! type (shops, banks, clubs, ...), the game's activities and street events, and each game system
-//! (the phone, the wheels, the law, ...), and whether players' body poses and their clips are
-//! shared (`body_poses`, `body_pose_clips`). The owner sets each with a switch in server.cfg or on
-//! the console (`set gun_shops off`, `set phone off`); the server tells every game in its order
+//! What exists in every player's game: the map's fog (`map_revealed`), each place type (shops,
+//! banks, clubs, ...), the game's activities and street events, and each game system (the phone,
+//! the wheels, the law, ...). The owner sets each with a switch in server.cfg or on the console
+//! (`set gun_shops off`, `set phone off`); the server tells every game in its order
 //! (`Order::Features`, schema 2), sent with the world's: when the push stream opens, every minute
 //! and when a setting changes. A resource may turn a place type or a game system on or off for
 //! one player ([`Overrides`]); that player's order carries it laid over the owner's switches.
+//!
+//! What no owner changes has no switch: the game's "Explore Leonida" map entry is always
+//! removed, players' body poses and their clips are always shared and the story's character
+//! wheel is always disabled.
 //!
 //! The place types and the game systems travel as maps from the setting's name to its switch, so
 //! a new one changes no schema: a game ignores a name it does not know, takes a place type that
@@ -54,18 +57,12 @@ pub(crate) const SYSTEMS: [(&str, bool); romevi_session::features::SYSTEMS.len()
 
 /// The other switches of this module and their defaults.
 pub(crate) const MAP_REVEALED: (&str, bool) = ("map_revealed", true);
-pub(crate) const MAP_IDLE_ENTRY: (&str, bool) = ("map_idle_entry", false);
 pub(crate) const ACTIVITIES: (&str, bool) = ("activities", false);
 pub(crate) const WORLD_EVENTS: (&str, bool) = ("world_events", false);
-/// Players' body poses are passed on to the games near them.
-pub(crate) const BODY_POSES: (&str, bool) = ("body_poses", true);
-/// With the poses, the clips each player's body plays. Off: a clip played on a stand-in may hold
-/// its walk back, so the server's owner turns it on.
-pub(crate) const BODY_POSE_CLIPS: (&str, bool) = ("body_pose_clips", false);
 
-/// The switches besides the place types' and the game systems': the map revealed, the map's
-/// idle entry, the activities, the street events, the body poses and their clips.
-const OTHER_SWITCHES: usize = 6;
+/// The switches besides the place types' and the game systems': the map revealed, the
+/// activities and the street events.
+const OTHER_SWITCHES: usize = 3;
 
 /// How many settings this module has.
 const SWITCHES: usize = PLACES.len() + OTHER_SWITCHES + SYSTEMS.len();
@@ -74,16 +71,13 @@ const SWITCHES: usize = PLACES.len() + OTHER_SWITCHES + SYSTEMS.len();
 /// each game system, as settings, in the order the console and the reference show them.
 pub(crate) const SETTINGS: [Setting; SWITCHES] = {
     let mut list = [switch(MAP_REVEALED); SWITCHES];
-    list[1] = switch(MAP_IDLE_ENTRY);
     let mut place = 0;
     while place < PLACES.len() {
-        list[2 + place] = switch(PLACES[place]);
+        list[1 + place] = switch(PLACES[place]);
         place += 1;
     }
-    list[2 + PLACES.len()] = switch(ACTIVITIES);
-    list[3 + PLACES.len()] = switch(WORLD_EVENTS);
-    list[4 + PLACES.len()] = switch(BODY_POSES);
-    list[5 + PLACES.len()] = switch(BODY_POSE_CLIPS);
+    list[1 + PLACES.len()] = switch(ACTIVITIES);
+    list[2 + PLACES.len()] = switch(WORLD_EVENTS);
     let mut system = 0;
     while system < SYSTEMS.len() {
         list[OTHER_SWITCHES + PLACES.len() + system] = switch(SYSTEMS[system]);
@@ -101,15 +95,12 @@ const fn switch((name, default): (&'static str, bool)) -> Setting {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Features {
     pub map_revealed: bool,
-    pub map_idle_entry: bool,
     /// One per [`PLACES`], in its order.
     pub places: [bool; PLACES.len()],
     pub activities: bool,
     pub world_events: bool,
     /// One per [`SYSTEMS`], in its order.
     pub systems: [bool; SYSTEMS.len()],
-    pub body_poses: bool,
-    pub body_pose_clips: bool,
     /// The server hands voice on (`set voice_radius`); not a switch of its own.
     pub voice: bool,
 }
@@ -175,13 +166,10 @@ impl Features {
         };
         Self {
             map_revealed: switch(MAP_REVEALED),
-            map_idle_entry: switch(MAP_IDLE_ENTRY),
             places: PLACES.map(switch),
             activities: switch(ACTIVITIES),
             world_events: switch(WORLD_EVENTS),
             systems: SYSTEMS.map(switch),
-            body_poses: switch(BODY_POSES),
-            body_pose_clips: switch(BODY_POSE_CLIPS),
             voice: false,
         }
     }
@@ -238,13 +226,10 @@ impl Features {
             schema: SCHEMA,
             revision,
             map_revealed: self.map_revealed,
-            map_idle_entry: self.map_idle_entry,
             places: named(&PLACES, &self.places),
             activities: self.activities,
             world_events: self.world_events,
             systems: named(&SYSTEMS, &self.systems),
-            body_poses: self.body_poses,
-            body_pose_clips: self.body_pose_clips,
             voice: self.voice,
         })
     }
@@ -265,10 +250,8 @@ mod tests {
     fn defaults_are_the_owner_s_table() {
         let features = Features::default();
         assert!(features.map_revealed);
-        assert!(!features.map_idle_entry);
         assert!(!features.activities);
         assert!(!features.world_events);
-        assert!(features.body_poses && !features.body_pose_clips);
         for (name, default) in PLACES {
             assert_eq!(features.place(name), Some(default), "{name}");
         }
@@ -278,17 +261,10 @@ mod tests {
 
     #[test]
     fn each_switch_is_read_on_its_own() {
-        let names = [
-            MAP_REVEALED.0,
-            MAP_IDLE_ENTRY.0,
-            ACTIVITIES.0,
-            WORLD_EVENTS.0,
-            BODY_POSES.0,
-            BODY_POSE_CLIPS.0,
-        ]
-        .into_iter()
-        .chain(PLACES.map(|(name, _)| name))
-        .chain(SYSTEMS.map(|(name, _)| name));
+        let names = [MAP_REVEALED.0, ACTIVITIES.0, WORLD_EVENTS.0]
+            .into_iter()
+            .chain(PLACES.map(|(name, _)| name))
+            .chain(SYSTEMS.map(|(name, _)| name));
         let base = Features::default();
         for name in names {
             let default = crate::world::default_of(name).unwrap() == "on";
@@ -296,11 +272,8 @@ mod tests {
                 Features::from_convars(&convars(&[(name, if default { "off" } else { "on" })]));
             let differences = [
                 flipped.map_revealed != base.map_revealed,
-                flipped.map_idle_entry != base.map_idle_entry,
                 flipped.activities != base.activities,
                 flipped.world_events != base.world_events,
-                flipped.body_poses != base.body_poses,
-                flipped.body_pose_clips != base.body_pose_clips,
             ]
             .into_iter()
             .chain(flipped.places.iter().zip(base.places).map(|(a, b)| *a != b))
@@ -318,10 +291,10 @@ mod tests {
         // Other spellings, and something that is not a switch (the default).
         let odd = Features::from_convars(&convars(&[
             ("map_revealed", "0"),
-            ("map_idle_entry", "yes"),
+            ("activities", "yes"),
             ("banks", "maybe"),
         ]));
-        assert!(!odd.map_revealed && odd.map_idle_entry);
+        assert!(!odd.map_revealed && odd.activities);
         assert_eq!(odd.place("banks"), Some(true));
     }
 
@@ -342,9 +315,8 @@ mod tests {
         };
         let received = received.checked().unwrap();
         assert_eq!(received.revision, 42);
-        assert!(!received.map_revealed && !received.map_idle_entry);
+        assert!(!received.map_revealed);
         assert!(received.activities && !received.world_events);
-        assert!(received.body_poses && !received.body_pose_clips);
         assert!(!received.place("gun_shops"));
         assert!(received.place("banks"));
         assert!(!received.place("real_estate"));
@@ -353,17 +325,10 @@ mod tests {
 
     #[test]
     fn every_setting_is_a_world_setting_with_a_default() {
-        for name in [
-            MAP_REVEALED.0,
-            MAP_IDLE_ENTRY.0,
-            ACTIVITIES.0,
-            WORLD_EVENTS.0,
-            BODY_POSES.0,
-            BODY_POSE_CLIPS.0,
-        ]
-        .into_iter()
-        .chain(PLACES.map(|(name, _)| name))
-        .chain(SYSTEMS.map(|(name, _)| name))
+        for name in [MAP_REVEALED.0, ACTIVITIES.0, WORLD_EVENTS.0]
+            .into_iter()
+            .chain(PLACES.map(|(name, _)| name))
+            .chain(SYSTEMS.map(|(name, _)| name))
         {
             let setting = crate::world::setting(name).unwrap_or_else(|| panic!("{name}"));
             assert_eq!(setting.takes, Takes::Switch, "{name}");
@@ -387,9 +352,9 @@ mod tests {
                 "{name}"
             );
         }
-        // Today's behaviour stays the default, except the character wheel.
+        // Today's behaviour stays the default; the character wheel is no switch at all.
         assert_eq!(features.switch("phone"), Some(true));
-        assert_eq!(features.switch("character_wheel"), Some(false));
+        assert_eq!(features.switch("character_wheel"), None);
         assert_eq!(features.switch("police"), Some(false));
         assert_eq!(features.switch("robberies"), Some(false));
         assert_eq!(features.switch("combat_roll"), Some(false));
@@ -438,7 +403,15 @@ mod tests {
     fn only_place_types_and_game_systems_may_be_overridden() {
         assert_eq!(overridable("phone"), Some("phone"));
         assert_eq!(overridable("gun_shops"), Some("gun_shops"));
-        for other in ["map_revealed", "activities", "sv_maxclients", "", "Phone"] {
+        for other in [
+            "map_revealed",
+            "activities",
+            "sv_maxclients",
+            "",
+            "Phone",
+            "character_wheel",
+            "name_plates",
+        ] {
             assert_eq!(overridable(other), None, "{other}");
         }
         assert_eq!(closest_overridable("phnoe"), "phone");

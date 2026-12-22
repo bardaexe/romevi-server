@@ -161,8 +161,8 @@ pub mod state;
 /// Also 20: players' body poses ([`body_pose`]) on a datagram lane of
 /// their own (`BODY_POSE`): a game sends the bones its player's animation moved and the clips it
 /// played, and the server passes each player's newest on to the games near them, the nearest
-/// most often; the order `features` says whether a server shares them (`bodyPoses`) and their
-/// clips (`bodyPoseClips`).
+/// most often. (Until protocol 41 the order `features` said whether a server shared them and
+/// their clips; since, every server shares both.)
 /// Also 20: a shared vehicle's body carries what its driver's game shows and does: its
 /// headlights, high beams, brake lights, indicators and horn ([`entity::status`]), its open doors
 /// ([`entity::door`], with the status) and its driver's steering, throttle, brake and handbrake
@@ -241,8 +241,12 @@ pub mod state;
 /// Protocol 29: the asset index lists streamed textures (`.dds`, kind `texture`), and the order
 /// `textureReplacements` ([`order::TextureReplacements`]) gives a game the whole map of the
 /// game's textures that show a streamed one instead.
-/// Only a game and a server that are both 29 talk.
-pub const VERSION: &str = "29";
+/// Protocol 30: the game systems `name_plates` and `character_wheel` are gone from the order
+/// `features`, and so are its `mapIdleEntry`, `bodyPoses` and `bodyPoseClips`: the game no longer
+/// draws names over players' heads, its "Explore Leonida" map entry is always removed, players'
+/// body poses and their clips are always shared and the character wheel is always disabled.
+/// Only a game and a server that are both 30 talk.
+pub const VERSION: &str = "30";
 pub mod datagram;
 pub mod dirt;
 pub mod discovery;

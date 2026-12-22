@@ -154,7 +154,6 @@ src/
   attach/       the four `extern "C"` entry points, setup, tick
   platform/     settings.rs (every environment read), storage, log, fatal, launcher, session
                 (what the frame and the session thread share), telemetry (the records),
-                plates (the name plates the frame works out and the present draws)
                 recorder/ (the flight recorder: ring.rs pure, file.rs the CSV)
   frame/        schedule.rs (the per-frame order, in one place), free_roam, probe, telemetry
   game/         calls.rs (the `Game` facade), local, census, making (an entity made step by step),
@@ -165,7 +164,7 @@ src/
   world/        the shared world in this game: mod.rs (orders, requests, clear, moved),
                 registry.rs (server id to game handle, for every kind), spawn/, look/, others/,
                 vehicles/ (with looks.rs: resources' vehicle looks), peds/, objects/, streets/,
-                places/, indoors, marks/ (blips and markers), plates (name plates), money/
+                places/, indoors, marks/ (blips and markers), money/
                 (the server's money in the game's own, and the game's own changes reported),
                 interiors, map_parts, scenery/ (the game's own world as resources change it),
                 roll/ (GPL: the combat roll),

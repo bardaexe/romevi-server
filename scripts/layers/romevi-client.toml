@@ -36,7 +36,6 @@ world = ["platform", "game", "world", "combat", "gameui"]
 "world/streets" = ["platform", "game", "world/registry", "world/vehicles", "world/peds"]
 "world/places" = ["platform", "game", "world/registry"]
 "world/marks" = ["platform", "game", "world/registry"]
-"world/plates" = ["platform", "game", "world/registry"]
 "world/roll" = ["platform", "game"]
 # Exception: the interiors' entity sets are put right in the indoors step (`interiors::tick`).
 "world/indoors" = ["platform", "game", "world/registry", "world/interiors"]

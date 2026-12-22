@@ -16,9 +16,8 @@ fn features(systems: &[(&str, bool)]) -> Features {
         .map(|(name, on)| ((*name).to_owned(), json!(on)))
         .collect();
     Features::parse(&json!({
-        "schema": 2, "revision": 1, "mapRevealed": true, "mapIdleEntry": false,
-        "places": {}, "activities": false, "worldEvents": false, "systems": systems,
-        "bodyPoses": true, "bodyPoseClips": false
+        "schema": 2, "revision": 1, "mapRevealed": true,
+        "places": {}, "activities": false, "worldEvents": false, "systems": systems
     }))
     .unwrap()
 }
@@ -31,27 +30,35 @@ fn all_on() -> Features {
 
 #[test]
 fn each_key_switch_disables_its_own_action() {
-    assert_eq!(controls::disabled(&all_on()).count(), 0);
-    assert!(controls::calls(&all_on()).is_empty());
-    for (name, action) in CONTROLS {
+    // Every switch on: only the keys always off are disabled.
+    let always: Vec<u32> = CONTROLS
+        .iter()
+        .filter(|(name, _)| controls::ALWAYS_OFF.contains(name))
+        .map(|(_, action)| *action)
+        .collect();
+    assert_eq!(controls::disabled(&all_on()).collect::<Vec<_>>(), always);
+    assert_eq!(controls::calls(&all_on()).len(), always.len());
+    let switched = CONTROLS
+        .iter()
+        .filter(|(name, _)| !controls::ALWAYS_OFF.contains(name));
+    for (name, action) in switched {
         let mut switches: Vec<(&str, bool)> =
             CONTROLS.iter().map(|(name, _)| (*name, true)).collect();
-        switches.retain(|(other, _)| *other != name);
-        switches.push((name, false));
+        switches.retain(|(other, _)| other != name);
+        switches.push((*name, false));
         let off = features(&switches);
-        assert_eq!(
-            controls::disabled(&off).collect::<Vec<_>>(),
-            [action],
-            "{name}"
-        );
-        assert_eq!(controls::off(&off), [name]);
+        let mut disabled: Vec<u32> = controls::disabled(&off).collect();
+        disabled.retain(|disabled| !always.contains(disabled));
+        assert_eq!(disabled, [*action], "{name}");
+        assert!(controls::off(&off).contains(name), "{name}");
     }
     // The actions are the game's: the joaat hash of each action's name.
     assert_eq!(PHONE, 0x4CF8_71D0);
     assert_eq!(WEAPON_WHEEL, 0xAC4B_D4F1);
-    // Every key system is one of the session's game systems.
+    // Every key but the ones always off is one of the session's game systems; those are not.
     for (name, _) in CONTROLS {
-        assert!(SYSTEMS.iter().any(|(known, _)| *known == name), "{name}");
+        let system = SYSTEMS.iter().any(|(known, _)| *known == name);
+        assert_eq!(system, !controls::ALWAYS_OFF.contains(&name), "{name}");
     }
 }
 
@@ -65,6 +72,16 @@ fn the_defaults_disable_only_the_character_wheel() {
 }
 
 #[test]
+fn the_character_wheel_stays_disabled_whatever_the_server_names() {
+    let named = features(&[("character_wheel", true)]);
+    assert_eq!(
+        controls::disabled(&named).collect::<Vec<_>>(),
+        [controls::CHARACTER_WHEEL]
+    );
+    assert_eq!(controls::off(&named), ["character_wheel"]);
+}
+
+#[test]
 fn the_frame_runs_one_disable_per_key_that_is_off() {
     let off = features(&[("phone", false), ("weapon_wheel", false)]);
     let calls = controls::calls(&off);
@@ -72,7 +89,7 @@ fn the_frame_runs_one_disable_per_key_that_is_off() {
         .iter()
         .map(|(native, args)| (native.name(), args.clone()))
         .collect();
-    // In the table's order; the character wheel is off by default.
+    // In the table's order; the character wheel is always off.
     let disable = |action: u32| {
         (
             "DISABLE_CONTROL_ACTION",
@@ -88,9 +105,9 @@ fn the_frame_runs_one_disable_per_key_that_is_off() {
         ]
     );
     assert_eq!(
-        controls::line(&["phone"]),
-        "systems: keys disabled: phone; keys left to the game: phone_camera, weapon_wheel, \
-         character_wheel, emote_wheel"
+        controls::line(&controls::off(&off)),
+        "systems: keys disabled: phone, weapon_wheel, character_wheel; keys left to the game: \
+         phone_camera, emote_wheel"
     );
 }
 

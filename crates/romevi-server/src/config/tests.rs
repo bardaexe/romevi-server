@@ -217,6 +217,22 @@ fn set_lines_store_variables_and_check_the_servers_own_settings() {
             .any(|(name, _)| name == "character_creator")
     );
 
+    // The built-in names over heads went, and the switches whose behaviour is fixed now: each
+    // loads with a note and sets nothing.
+    let mut fixed = Settings::default();
+    for line in [
+        "set name_plates on",
+        "name_plates off",
+        "set map_idle_entry on",
+        "set body_poses off",
+        "set body_pose_clips off",
+        "set character_wheel on",
+        "character_wheel on",
+    ] {
+        run(&mut fixed, line).unwrap();
+    }
+    assert!(fixed.convars.is_empty());
+
     let mut ignored = Settings::default();
     for line in [
         "set master_directory on",
@@ -520,7 +536,6 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
         ("street_player_vehicles", "24"),
         ("street_player_parked", "48"),
         ("map_revealed", "off"),
-        ("map_idle_entry", "on"),
         ("gun_shops", "off"),
         ("clothing_shops", "on"),
         ("barbers", "off"),
@@ -543,12 +558,9 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
         ("real_estate", "on"),
         ("activities", "off"),
         ("world_events", "on"),
-        ("body_poses", "off"),
-        ("body_pose_clips", "on"),
         ("phone", "off"),
         ("phone_camera", "off"),
         ("weapon_wheel", "off"),
-        ("character_wheel", "on"),
         ("emote_wheel", "off"),
         ("stunt_jumps", "off"),
         ("collectibles", "off"),
@@ -559,7 +571,6 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
         ("money_hud", "off"),
         ("health_hud", "off"),
         ("stamina", "off"),
-        ("name_plates", "off"),
         ("rentals", "off"),
         ("trunk_loot", "off"),
         ("personal_vehicles", "off"),
