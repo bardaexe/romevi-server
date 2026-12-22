@@ -77,10 +77,6 @@ src/world/body_poses/show.rs::play: REQUEST_ANIM_DICT HAS_ANIM_DICT_LOADED/1 PLA
 src/world/body_poses/show.rs::stop_clip: STOP_ANIM_TASK/5
 src/world/condition/game.rs::invincible: SET_ENTITY_INVINCIBLE/2 PLAYER_ID/0 SET_PLAYER_INVINCIBLE/2
 src/world/condition/game.rs::freeze: FREEZE_ENTITY_POSITION/2
-src/world/fastened/game.rs::bone_index: GET_PED_BONE_INDEX/2 GET_ENTITY_BONE_INDEX_BY_NAME/2
-src/world/fastened/game.rs::attached: IS_ENTITY_ATTACHED_TO_ENTITY/2
-src/world/fastened/game.rs::attach: ATTACH_ENTITY_TO_ENTITY/11
-src/world/fastened/game.rs::detach: DETACH_ENTITY/3
 src/world/interiors.rs::apply: GET_INTERIOR_AT_COORDS/1 IS_VALID_INTERIOR IS_INTERIOR_READY IS_INTERIOR_ENTITY_SET_ACTIVE/2 ACTIVATE_INTERIOR_ENTITY_SET/4 DEACTIVATE_INTERIOR_ENTITY_SET/3
 src/world/look/own.rs::player_place: GET_ENTITY_COORDS/2 GET_ENTITY_HEADING
 src/world/look/own.rs::making: SET_ENTITY_AS_MISSION_ENTITY/3 SET_ENTITY_VISIBLE/2 FREEZE_ENTITY_POSITION/2 SET_ENTITY_COLLISION/4
@@ -121,6 +117,10 @@ src/world/others/carry.rs::ask: TASK_CARRIABLE/6
 src/world/others/carry.rs::hang_on: ATTACH_ENTITY_TO_ENTITY/11
 src/world/others/carry.rs::put_down: _REMOVE_TASK_CARRIABLE GET_ENTITY_ATTACHED_TO DETACH_ENTITY/3
 src/world/others/check.rs::check: GET_ENTITY_COORDS/2 IS_ENTITY_A_MISSION_ENTITY IS_ENTITY_VISIBLE IS_ENTITY_ON_SCREEN GET_ENTITY_ALPHA GET_ENTITY_HEALTH _GET_EQUIPPED_OUTFIT_FOR_PED
+src/world/others/fastened/game.rs::bone_index: GET_PED_BONE_INDEX/2 GET_ENTITY_BONE_INDEX_BY_NAME/2
+src/world/others/fastened/game.rs::attached: IS_ENTITY_ATTACHED_TO_ENTITY/2
+src/world/others/fastened/game.rs::attach: ATTACH_ENTITY_TO_ENTITY/11
+src/world/others/fastened/game.rs::detach: DETACH_ENTITY/3
 src/world/others/follow.rs::seat_driver: SET_ENTITY_AS_MISSION_ENTITY/3 SET_PED_INTO_VEHICLE/3 SET_ENTITY_VELOCITY/2
 src/world/others/follow.rs::ride_along: SET_PED_INTO_VEHICLE/3
 src/world/others/follow.rs::on_foot: CLEAR_PED_TASKS_IMMEDIATELY/3
