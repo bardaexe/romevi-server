@@ -49,8 +49,7 @@ impl Host {
             runtime.use_convars(Arc::clone(&shared.convars));
             runtime.use_permissions(Arc::clone(&shared.permissions));
         }
-        let db = storage::open(&database)?;
-        storage::install(&mut runtime, db, world.clone());
+        storage::install(&mut runtime, storage::open(&database)?, world.clone());
         let data = database.parent().unwrap_or(std::path::Path::new("."));
         files::install(&mut runtime, data.join(files::FOLDER));
         // Everything is installed before a resource starts: scripts see it from their first
