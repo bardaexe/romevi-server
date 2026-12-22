@@ -25,7 +25,7 @@
     "aces": 38,
     "classes": 66,
     "commands": 41,
-    "convars": 142,
+    "convars": 143,
     "globals": 2,
     "manifest": 13,
     "members": 794,
@@ -33,7 +33,7 @@
     "page": 4,
     "principals": 7,
     "reasons": 27,
-    "settings": 183,
+    "settings": 184,
     "shapes": 81
   },
   "classes": [
@@ -37352,6 +37352,27 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/unlock_radio",
+      "name": "unlock_radio",
+      "summary": "The radio station and the songs and shows the game's story adds later, open to every player from the start. Off: the radio plays what a new game has.",
+      "description": "A new game has 22 stations on its radio wheel and keeps one more, and part of what most stations play, for later in the story. Each game opens them itself in the server's world and locks exactly those again when the setting is off or the player leaves; nothing reaches a save. A show may talk about things that happen in the story. The server's own station (`radio_station_url`) is not affected. Not checked in the game yet.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set unlock_radio \"off\"",
+      "see": [
+        "ref:setting/radio_station_url",
+        "ref:method/Player:SetGameSystem",
+        "ref:method/Bucket:SetGameSystem"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/unlock_tattoos",
       "name": "unlock_tattoos",
       "summary": "Every tattoo, open to every player from the start instead of locked behind the story's progress. Off: the game's own locks count again.",
@@ -38869,6 +38890,14 @@
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/unlock_makeup"
+    },
+    {
+      "id": "ref:convar/unlock_radio",
+      "name": "unlock_radio",
+      "summary": "The radio station and the songs and shows the game's story adds later, open to every player from the start. Off: the radio plays what a new game has.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/unlock_radio"
     },
     {
       "id": "ref:convar/unlock_tattoos",
