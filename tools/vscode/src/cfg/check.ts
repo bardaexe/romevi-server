@@ -176,13 +176,13 @@ function checkParam(command: ApiCommand, param: CommandParam, word: Word, add: A
 function checkSet(key: Word, value: Word, ref: Reference, add: Add): void {
   const setting = ref.settings.get(key.value);
   if (!setting) {
-    // A variable for resources (GetConvar).
+    // A variable for resources (`Server.GetSetting`).
     if (key.value.length < 1 || key.value.length > 64 || !/^[A-Za-z0-9_\-.:]+$/.test(key.value)) {
       add(key, 'error', 'variable-name', "a variable's name is up to 64 letters, digits, _ - . or :");
     } else {
       const guess = near(key.value, [...ref.settings.values()].filter((s) => s.status === 'active').map((s) => s.name));
       if (guess && guess !== key.value) {
-        add(key, 'information', 'variable', `\`${key.value}\` is not one of the server's settings, so it is a variable for resources (GetConvar). Did you mean \`${guess}\`?`);
+        add(key, 'information', 'variable', `\`${key.value}\` is not one of the server's settings, so it is a variable for resources (`Server.GetSetting`). Did you mean \`${guess}\`?`);
       }
     }
     if (value.value.length > 1024 || /[\x00-\x1f\x7f]/.test(value.value)) {

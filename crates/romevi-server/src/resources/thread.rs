@@ -193,6 +193,8 @@ fn handle(
         }
         Request::Shutdown(done) => {
             host.stop_all();
+            // What the stop handlers asked for goes out before the server closes the connections.
+            apply(server, host);
             publish(server, host);
             let _ = done.send(());
         }

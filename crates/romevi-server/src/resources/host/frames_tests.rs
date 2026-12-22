@@ -136,6 +136,39 @@ fn a_focus_taken_back_reaches_the_resource_whose_page_it_was() {
     );
 }
 
+/// The server closes: what a stop handler sends its page still goes out, and a resource whose page
+/// is there is not said to have none.
+#[test]
+fn a_page_hears_its_resource_s_last_message_when_the_server_closes() {
+    use romevi_session::packet::ToClient;
+    let fixture = Fixture::new();
+    fixture.resource(
+        "menu",
+        "script 'server.lua'\nui_page 'ui.html'\nfiles { 'ui.html' }",
+        "Resource.OnStopping(function(name)
+            if name == Resource.Name then Nui.SendAll({ type = 'bye' }) end
+        end)",
+    );
+    std::fs::write(fixture.0.join("menu/ui.html"), "<!doctype html>").unwrap();
+    let mut host = fixture.host(&["menu"]);
+    assert!(host.failed.is_empty(), "{:?}", host.failed);
+    host.players(vec![player(1)]);
+    host.outgoing();
+    host.packets.clear();
+    host.stop_all();
+    assert!(host.running_names().is_empty());
+    host.outgoing();
+    let (sent, _) = &host.packets[&1];
+    let said: Vec<serde_json::Value> = sent
+        .iter()
+        .filter_map(|bytes| match ToClient::decode(bytes) {
+            Ok(ToClient::NuiMessage { data, .. }) => Some(data),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(said, [serde_json::json!({ "type": "bye" })]);
+}
+
 /// The in-game function example (`examples/resources/[examples]/hud-demo`) starts as it is, a
 /// player's game gets it, and it runs there: the page hears the HUD, F7 opens the panel, and the
 /// panel's button reaches the server as a report.

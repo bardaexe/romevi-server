@@ -198,7 +198,7 @@ impl Host {
         } else {
             warn!(
                 "script",
-                "SetEntityCoords({player}) did nothing: no player {player} is on the server"
+                "player:SetPosition did nothing: no player {player} is on the server"
             );
         }
     }
@@ -232,14 +232,14 @@ impl Host {
 
     /// A message to a resource's page.
     fn nui_message(&mut self, target: i64, resource: String, data: serde_json::Value) {
-        if self.has_page(&resource, "SendNUIMessage") {
+        if self.has_page(&resource, "Nui.Send") {
             self.send(target, &ToClient::NuiMessage { resource, data });
         }
     }
 
     /// A resource's page given or denied the keyboard and the cursor.
     fn nui_focus(&mut self, target: i64, resource: String, focus: bool, cursor: bool) {
-        if self.has_page(&resource, "SetNuiFocus") {
+        if self.has_page(&resource, "Nui.SetFocus") {
             self.send(
                 target,
                 &ToClient::NuiFocus {
