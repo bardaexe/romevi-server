@@ -100,6 +100,7 @@ pub(crate) const LIMIT_SETTINGS: &[Setting] = &[
 
 pub(crate) mod bounds;
 pub(crate) mod cells;
+mod door_moves;
 mod entity;
 mod grid;
 pub(crate) mod known_models;

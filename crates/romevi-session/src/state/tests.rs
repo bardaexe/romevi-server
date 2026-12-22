@@ -426,6 +426,13 @@ fn peds_and_objects_carry_their_detail_and_a_change_of_task_costs_only_the_detai
             role: Role::Door,
             flags,
             door: 0xD00D,
+            held: (flags & object_flag::LOCKED == 0).then_some(crate::held_door::Held {
+                open: 100,
+                pace: crate::held_door::Pace::Timed {
+                    from: 20,
+                    left: 3200,
+                },
+            }),
         }),
     };
     let tasks = [

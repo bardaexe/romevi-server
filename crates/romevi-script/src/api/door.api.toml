@@ -2,7 +2,7 @@
 name = "Door"
 kind = "class"
 sides = ["server"]
-summary = "A door of the map that the server keeps locked or unlocked for everyone."
+summary = "A door of the map that the server keeps locked, or holds open, for everyone."
 description = """
 A resource names its doors; the names are its own, so two resources can each have a door called
 `'gate'`. Opening an unlocked door is each game's own. A resource's doors go back to the game
@@ -58,6 +58,36 @@ returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["gone"]
 
 [[class.method]]
+name = "GetOpen"
+summary = "How far open the server holds it, or is moving it to."
+returns = [{ type = "number?", doc = "0 shut to 1 wide open (below 0 the other way); nil when `SetOpen` does not hold it." }]
+
+[[class.method]]
+name = "SetOpen"
+summary = "Opens or shuts it and holds it there, for everyone."
+description = """
+For doors that swing and doors that slide: garage doors, gates, vault doors. With `seconds` every
+game moves it evenly over that time; without, the game moves it with its own speed and sound. It
+stays where it is held: the game does not shut it behind people, and who comes later finds it so.
+
+A locked door can be opened this way, and only this way: its lock counts again once it is shut.
+`SetOpen()` lets go of it: it shuts, and opening it is each game's own again.
+"""
+params = [
+  { name = "open", type = "boolean|number", optional = true, doc = "`true` or 1 wide open, `false` or 0 shut, or a share between; below 0 a hinged door opens the other way. Nothing: it is not held any more." },
+  { name = "options", type = "DoorOptions", optional = true },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
 name = "Remove"
 summary = "Gives the door back to the game."
 returns = [{ type = "boolean", doc = "False when it was already removed." }]
+
+[[shape]]
+name = "DoorOptions"
+summary = "How `door:SetOpen` moves a door."
+fields = [
+  { name = "seconds", type = "number", optional = true, doc = "How long it takes, 0 (at once) to 60. Left out: as the game moves such a door." },
+]

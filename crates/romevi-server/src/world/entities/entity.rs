@@ -172,6 +172,8 @@ pub(crate) struct Entity {
     /// A ped's fight.
     pub life: Life,
     pub pickup: Pickup,
+    /// A door on its way to where a resource holds it.
+    pub(super) door_move: Option<super::door_moves::DoorMove>,
     /// The number of the sync its simulator last reported it in.
     pub(super) reported: Option<u32>,
     /// Since when nobody sat in it or came near.

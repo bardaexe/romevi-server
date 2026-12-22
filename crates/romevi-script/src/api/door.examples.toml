@@ -92,3 +92,25 @@ Command.Register('door', function(player, args)
     print(args[1], 'is a door:', Door.Is(door))
 end, { params = { { name = 'name' } } })
 '''
+
+[["ref:method/Door:SetOpen"]]
+title = "Open the gate slowly and shut it after ten seconds"
+lua = '''
+Command.Register('gateopen', function(player)
+    local door = Door.Add('gate', 'prop_am_gate_compound_02b_l', Vector3(-990.0, -2700.0, 20.0))
+    door:SetLocked(true)
+    door:SetOpen(true, { seconds = 4 })
+    Thread.Wait(10000)
+    door:SetOpen(false, { seconds = 4 })
+end)
+'''
+
+[["ref:method/Door:GetOpen"]]
+title = "Open a shut gate, shut an open one"
+lua = '''
+Command.Register('gateswitch', function(player)
+    local door = Door.Get('gate')
+        or Door.Add('gate', 'prop_am_gate_compound_02b_l', Vector3(-990.0, -2700.0, 20.0))
+    door:SetOpen((door:GetOpen() or 0) == 0, { seconds = 4 })
+end)
+'''

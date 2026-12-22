@@ -486,6 +486,61 @@ fn objects_a_door_is_its_resource_s_and_removed_once() {
 }
 
 #[test]
+fn objects_a_held_door_is_said_where_it_is_until_it_rests() {
+    use romevi_session::held_door::{Held, Pace};
+    let now = Instant::now();
+    let after = |seconds: f32| now + Duration::from_secs_f32(seconds);
+    let mut world = world(&[], now);
+    let (id, _) = world
+        .add_door("doors", (77, MODEL, [0.0; 3]), LIMITS)
+        .unwrap();
+    let said = |world: &World<()>| world.entities.get(id).unwrap().object().unwrap().held;
+    assert_eq!((said(&world), world.door_held(77)), (None, None));
+    let four = Some(Duration::from_secs(4));
+    world.hold_door(77, (Some(100), four), now).unwrap();
+    let timed = |open, from, left| {
+        let pace = Pace::Timed { from, left };
+        Some(Held { open, pace })
+    };
+    assert_eq!(said(&world), timed(100, 0, 4000));
+    world.entities.maintain(after(1.0), &[], None);
+    assert_eq!(said(&world), timed(100, 25, 3000));
+    // Turned round on its way: from where it is.
+    world.hold_door(77, (Some(0), four), after(2.0)).unwrap();
+    assert_eq!(said(&world), timed(0, 50, 4000));
+    assert_eq!(world.door_held(77), Some(0));
+    world.entities.maintain(after(6.0), &[], None);
+    let rest = |open| {
+        Some(Held {
+            open,
+            pace: Pace::Rest,
+        })
+    };
+    assert_eq!(said(&world), rest(0));
+    // At once, and as the game does it.
+    world
+        .hold_door(77, (Some(-50), Some(Duration::ZERO)), after(7.0))
+        .unwrap();
+    assert_eq!(said(&world), rest(-50));
+    world.hold_door(77, (Some(100), None), after(8.0)).unwrap();
+    let own = Held {
+        open: 100,
+        pace: Pace::Own,
+    };
+    assert_eq!(said(&world), Some(own));
+    world.entities.maintain(after(14.0), &[], None);
+    assert_eq!(said(&world), rest(100));
+    let far = (Some(101), None);
+    assert_eq!(world.hold_door(77, far, now), Err(Refusal::State));
+    assert_eq!(
+        world.hold_door(78, (None, None), now),
+        Err(Refusal::Unknown)
+    );
+    world.hold_door(77, (None, None), after(15.0)).unwrap();
+    assert_eq!(said(&world), None);
+}
+
+#[test]
 fn streets_a_model_kept_out_is_refused_as_the_resources_refusal() {
     let now = Instant::now();
     let mut world = world(&[(1, [0.0; 3])], now);

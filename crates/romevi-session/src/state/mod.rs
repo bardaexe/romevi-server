@@ -31,7 +31,7 @@
 mod condition;
 mod delta;
 mod entities;
-mod packed;
+pub(crate) mod packed;
 mod sync;
 #[cfg(test)]
 mod tests;

@@ -327,6 +327,7 @@ and turning each saved look into a skin: a model and a list of pieces.
 | `CreatePickup` | [`Pickup.Create(model, position, respawnMs?)`](ref:function/Pickup.Create) | The respawn time in milliseconds. [`Pickup.OnCollected`](ref:hook/Pickup.OnCollected) says who took it. |
 | `AddDoorToSystem(hash, model, x, y, z, ...)` | [`Door.Add(name, model, position)`](ref:function/Door.Add) | A name of the resource's choosing, not a hash. |
 | `DoorSystemSetDoorState`, `DoorSystemGetDoorState` | [`door:SetLocked(locked)`](ref:method/Door:SetLocked), [`door:IsLocked()`](ref:method/Door:IsLocked) | A boolean. |
+| `DoorSystemSetOpenRatio`, `DoorSystemSetHoldOpen`, `DoorSystemSetAutomaticRate`, `SetEntityHeading` on a vault door | [`door:SetOpen(open, { seconds })`](ref:method/Door:SetOpen) | On the server, the same for everyone; late joiners find it so. The game does not shut it by itself. |
 | `IsDoorRegisteredWithSystem(hash)` | `Door.Get(name) ~= nil` | |
 | `RemoveDoorFromSystem(hash)` | [`door:Remove()`](ref:method/Door:Remove) | |
 | `AddBlipForCoord`, `AddBlipForRadius`, `AddBlipForEntity` | [`Blip.Create(target, options)`](ref:function/Blip.Create) | Made on the server, for everyone or `visibleTo`. |

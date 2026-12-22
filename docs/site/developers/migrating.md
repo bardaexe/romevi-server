@@ -1,15 +1,28 @@
 ---
-title: Moving to protocol 39
-description: What changed for resource authors in protocol 39 and when scripts became Pluto (protocol 38), and what changed in protocols 19 to 37 for authors and for tools that read the reference.
+title: Moving to protocol 40
+description: What changed for resource authors in protocols 39 and 40 and when scripts became Pluto (protocol 38), and what changed in protocols 19 to 37 for authors and for tools that read the reference.
 audience: developers
 order: 26
 section: Moving over
 ---
 
-# Moving to protocol 39
+# Moving to protocol 40
 
-This build of ROME VI speaks protocol 39. Since protocol 38, scripts and in-game functions run on **Pluto 0.14**, a
+This build of ROME VI speaks protocol 40. Since protocol 38, scripts and in-game functions run on **Pluto 0.14**, a
 superset of Lua 5.5; before, they ran on Lua 5.4.
+
+## What protocol 40 adds
+
+Players need a game build of protocol 40.
+
+### Doors the server holds open
+
+Nothing you have stops working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`door:SetOpen`](ref:method/Door:SetOpen), [`door:GetOpen`](ref:method/Door:GetOpen) | New: a door, gate or garage door opened, shut and held there for everyone, over a time you choose | Use it instead of moving a door in each player's game ([Garage doors, gates and vaults](peds-and-objects.md#garage-doors-gates-and-vaults)) |
+| [`door:Remove`](ref:method/Door:Remove) | A door that was locked is unlocked again when it goes back to the game | Nothing |
 
 ## What protocol 39 changes
 

@@ -9,19 +9,21 @@
 //!   stays where the server has it; a physical one is the simulating game's to move, which
 //!   reports it with each sync, and every other game puts its copy where the views have it.
 //! - **Doors.** A door of the map: the resource names it by its model and
-//!   position (or by the game's own hash for it), and its lock is applied here
-//!   (`_SET_DOOR_LOCK_STATE`) whenever the server's word changes. The player opening one near
-//!   them is recorded for telemetry.
+//!   position (or by the game's own hash for it); its lock, and how far the server holds it open,
+//!   are applied here ([`held`]). The player opening one near them is recorded for telemetry.
 //! - **Pickups.** A copy like a frozen prop, hidden while taken. The local player within
 //!   [`tick::REACH`] of one, on foot and alive, claims it (`pickup.take`); the server answers
 //!   with the order `pickup`, and what it gives is the resource's.
 
 mod copies;
 mod doors;
+mod held;
 mod leave;
 mod orders;
 mod tick;
 
+#[cfg(test)]
+mod held_tests;
 #[cfg(test)]
 mod tests;
 

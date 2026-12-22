@@ -388,9 +388,9 @@ end)
 
 ## Doors
 
-A [`Door`](ref:class/Door) is a door of the map that the server keeps locked or unlocked for
-everyone. The game has no door system of its own: each game finds the door by its model and
-place, and applies the lock. Opening an unlocked door is each game's own.
+A [`Door`](ref:class/Door) is a door of the map that the server keeps locked or unlocked, and can
+hold open or shut, for everyone: a house's front door as well as a garage door, a gate or a vault. The game has no door system of its own: each game finds the door by its model and
+place, and applies the lock. Opening an unlocked door is each game's own, unless the server holds it.
 
 | Call | Returns | Meaning |
 | --- | --- | --- |
@@ -399,6 +399,8 @@ place, and applies the lock. Opening an unlocked door is each game's own.
 | [`Door.All()`](ref:function/Door.All) | `Door[]` | This resource's doors, by name. |
 | [`door.Name`](ref:property/Door.Name) | `string` | Its name, 1 to 64 bytes. |
 | [`door:IsLocked()`](ref:method/Door:IsLocked), [`door:SetLocked(locked)`](ref:method/Door:SetLocked) | `boolean`; `boolean, reason?` | Whether it is locked; locks or unlocks it, and every game near it applies that. |
+| [`door:SetOpen(open, options?)`](ref:method/Door:SetOpen) | `boolean, reason?` | Opens or shuts it and holds it there, in every game: `true`, `false`, or a share from 0 to 1. `seconds` in the options says how long it takes. Without `open` it is not held any more. |
+| [`door:GetOpen()`](ref:method/Door:GetOpen) | `number?` | How far open it is held, or on its way to be; `nil` when it is not held. |
 | [`door:Remove()`](ref:method/Door:Remove) | `boolean` | Gives the door back to the game. |
 
 A resource names its doors, and the names are its own: two resources can each have a door called
@@ -419,6 +421,33 @@ Command.Register('opengate', function(player)
     end
 end)
 ```
+
+### Garage doors, gates and vaults
+
+A door only a script opens stays locked, and [`door:SetOpen`](ref:method/Door:SetOpen) moves it:
+
+```lua
+local gate = Door.Add('gate', 'prop_am_gate_compound_02b_l', Vector3(-975.0, -2690.0, 20.0))
+gate:SetLocked(true)
+
+Command.Register('gate', function(player)
+    if not player then return end
+    gate:SetOpen((gate:GetOpen() or 0) == 0, { seconds = 4 })
+end)
+```
+
+- **The lock is for players.** `SetOpen` opens a locked door too, and the lock counts again once the
+  door is shut. Until then anyone can walk through.
+- **With `seconds`** (up to 60) every game moves the door evenly over that time, so it is at the same
+  place for everyone, also for a player who comes while it moves. **Without**, the game moves it with its
+  own speed and sound, which can differ a little between games.
+- **It stays there.** The game does not shut a held door behind people, and who comes near an hour later
+  finds it open. `gate:SetOpen()` lets go: it shuts, and opening it is each game's own again.
+- **A share** such as `0.3` opens it that far. Below 0 a hinged door opens the other way.
+- **What stands in the way** of a door that moves is each game's own physics: keep a car out of a gate
+  before you shut it.
+
+Holding doors open is read in the game's code and **not tried in the game yet**.
 
 ## What they share with vehicles
 

@@ -513,6 +513,14 @@ fn door() -> PackedEntity {
             role: Role::Door,
             flags: entity::object_flag::FROZEN | entity::object_flag::LOCKED,
             door: 0xDEAD_BEEF,
+            // Held open (protocol 40).
+            held: Some(romevi_session::held_door::Held {
+                open: 100,
+                pace: romevi_session::held_door::Pace::Timed {
+                    from: 25,
+                    left: 3000,
+                },
+            }),
         }),
     }
 }

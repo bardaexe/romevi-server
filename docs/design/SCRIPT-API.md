@@ -1190,7 +1190,7 @@ running clock.
 
 ### 3.8 `Door`
 
-A door of the map that the server keeps locked or unlocked for everyone. A resource names its
+A door of the map that the server keeps locked or holds open for everyone. A resource names its
 doors; the names are its own.
 
 | Find or make | Returns | Meaning |
@@ -1207,6 +1207,8 @@ doors; the names are its own.
 | --- | --- | --- |
 | `door:IsLocked()` | `boolean` | Whether it is locked. |
 | `door:SetLocked(locked)` | `boolean` | Locks or unlocks it; every game near it applies that. |
+| `door:SetOpen(open?, { seconds }?)` | `boolean, reason?` | Holds it open so far (`true`, `false`, -1 to 1) in every game, evenly over `seconds` or as the game moves it; without `open`, not any more. Opens a locked door; the lock counts again once it is shut. **New.** |
+| `door:GetOpen()` | `number?` | How far open it is held; nil when it is not. **New.** |
 | `door:Remove()` | `boolean` | Gives the door back to the game. |
 
 ### 3.9 `RelationshipGroup`

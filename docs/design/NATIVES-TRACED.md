@@ -3363,3 +3363,19 @@ Read on game build 1.0.2.1 (offsets from the image base) with a disassembler; no
   animation's height variables. While a check on the ped's ragdoll holds it does nothing, so a
   height is set on a ped that is up.
 - `+0x24A60B0`, which puts one ped in another's place, hands the old one's scale to the new one.
+
+## Doors of the map: how far open
+
+- `_SET_DOOR_OPEN_RATIO(door, ratio, atOnce, by)` (worker `+0x5E8200`): the ratio is held to -1 to 1
+  and written to the door's record as its goal (`+0xEE`, `+0xF0`, half floats); `by` goes to `+0x101`
+  (0 to 2 in the game's scripts, not followed). For a door that is not in the world the record alone
+  changes (`+0xE4`, `+0xEA`). For one that is, bit 1 of `+0x102` is the third argument: set, the door
+  is there at once (`+0x121ADAD`); not set, its kind moves it (`+0x633F280`, six kinds, one of them
+  for hinges, others that slide).
+- **A locked door refuses it** (`+0x2C17F30`): with bit 0 of the flags at `+0x34` set only a ratio
+  of about 0 is taken, and with bit 20 or 21 (or bit 19 without 21) none.
+- `_GET_DOOR_TARGET_OPEN_RATIO` is the goal, `_GET_DOOR_OPEN_RATIO` where it is.
+- `_OVERRIDE_DOOR_SPEED` does nothing in this build: its worker (`+0x3CE0F60`) only looks the door up.
+  The speed is in tuning data that doors of a kind share (`+0x44`), so a door cannot be given its own.
+- `_SET_DOOR_AUTOMATIC_DISTANCE` is how near one must be for a door that opens by itself; 3 metres for
+  all 1250 doors of the dump.

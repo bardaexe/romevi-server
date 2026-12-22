@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 
 use romevi_session::PlayerId;
 use romevi_session::entity::{Body, Detail, EntityId, Kind, ObjectDetail, Role, object_flag};
+use romevi_session::held_door;
 use romevi_session::resource::Event;
 use serde_json::json;
 
@@ -161,6 +162,32 @@ impl<L> World<L> {
     pub(crate) fn lock_door(&mut self, hash: u32, locked: bool) -> Result<(), Refusal> {
         let id = self.entities.door(hash).ok_or(Refusal::Unknown)?;
         self.set_object_flag(id, Some(Role::Door), object_flag::LOCKED, locked)
+    }
+
+    /// `door:SetOpen`: hold door `hash` `open` percent open, there after `lasts` (none: as the game
+    /// moves it); no `open`: opening it is each game's own again.
+    pub(crate) fn hold_door(
+        &mut self,
+        hash: u32,
+        (open, lasts): (Option<i8>, Option<Duration>),
+        now: Instant,
+    ) -> Result<(), Refusal> {
+        let longest = Duration::from_millis(u64::from(held_door::LONGEST_MS));
+        if open.is_some_and(|open| !(-held_door::WIDE..=held_door::WIDE).contains(&open))
+            || lasts.is_some_and(|lasts| lasts > longest)
+        {
+            return Err(Refusal::State);
+        }
+        let id = self.entities.door(hash).ok_or(Refusal::Unknown)?;
+        let door = self.entities.get_mut(id).ok_or(Refusal::Unknown)?;
+        door.hold_door(open, lasts, now);
+        Ok(())
+    }
+
+    /// How far open door `hash` is held, in percent, or on its way to be; none when it is not held.
+    pub(crate) fn door_held(&self, hash: u32) -> Option<i8> {
+        let id = self.entities.door(hash)?;
+        Some(self.entities.get(id)?.object()?.held?.open)
     }
 
     /// Set or clear an object's flag (frozen, locked); `role` it must have, if any.

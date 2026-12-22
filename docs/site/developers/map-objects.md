@@ -110,4 +110,4 @@ objects.
 | `GetMapObjects` and `ResetMapObjects` radius | up to 500 m |
 
 A server restart puts every object back. Doors of the map are not map objects: the
-[`Door`](ref:class/Door) class keeps them locked or open.
+[`Door`](ref:class/Door) class keeps them locked, or holds them open.

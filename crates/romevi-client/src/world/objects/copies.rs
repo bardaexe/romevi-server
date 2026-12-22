@@ -20,7 +20,6 @@ use crate::game::{Game, entity as handle};
 use crate::platform::telemetry::{self, Entity, Record, decision};
 use crate::world::registry;
 
-use super::doors::door;
 use super::orders::Answer;
 
 /// Frames a model may take to load.
@@ -47,9 +46,8 @@ pub(super) struct Copy {
     pub(super) applied: Option<ObjectDetail>,
     /// A door: open past [`OPENED`] when last looked at.
     pub(super) open: bool,
-    /// A door the server locks: the game's door (`_SET_DOOR_LOCK_STATE`'s first argument), so
-    /// the pass that opens the story's doors leaves it locked (`crate::world::systems`).
-    pub(super) locked_door: Option<u64>,
+    /// A door: how this game has it, by the server's word.
+    pub(super) door: super::held::Door,
 }
 
 #[derive(Default)]
@@ -73,7 +71,7 @@ pub(crate) fn locked_doors() -> Vec<u64> {
     objects
         .copies
         .values()
-        .filter_map(|copy| copy.locked_door)
+        .filter_map(|copy| copy.door.locked_door())
         .collect()
 }
 
@@ -150,33 +148,13 @@ pub(super) fn made(game: &Game, guid: u128, position: [f32; 3], heading: f32) {
     motion::put(game, &object, position, heading);
 }
 
-/// Apply what the server decided of a copy: frozen, hidden, a door's lock. False when a door is
-/// not found yet, or the prop's copy is not made yet (it is tried again).
-pub(super) fn apply(
-    game: &Game,
-    id: EntityId,
-    copy: &mut Copy,
-    model: u64,
-    position: [f32; 3],
-    detail: &ObjectDetail,
-) -> bool {
+/// Apply what the server decided of a prop's copy: frozen, hidden, solid. False when the copy is
+/// not made yet (it is tried again). A door has its own step ([`super::held`]).
+pub(super) fn apply(game: &Game, copy: &mut Copy, detail: &ObjectDetail) -> bool {
     let before = copy.applied.as_ref().map(|before| before.flags);
     let changed = |flag: u8| before.is_none_or(|flags| (flags ^ detail.flags) & flag != 0);
     match copy.body {
-        Body::Door => {
-            if changed(object_flag::LOCKED) {
-                let Some(door) = door(game, model, position) else {
-                    return false;
-                };
-                let locked = detail.flags & object_flag::LOCKED != 0;
-                copy.locked_door = door.as_i64().filter(|_| locked).map(|door| door as u64);
-                game.run(
-                    native!("_SET_DOOR_LOCK_STATE"),
-                    &[door, json!(i32::from(locked))],
-                );
-                record(decision::DOOR_STATE, id, if locked { 1.0 } else { 0.0 }, 0);
-            }
-        }
+        Body::Door => {}
         Body::Live(guid) => {
             let object = handle(guid);
             if changed(object_flag::FROZEN) {

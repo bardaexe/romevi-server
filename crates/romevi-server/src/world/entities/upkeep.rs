@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! A round of upkeep: hand-overs, seats of players gone, pickups, and what leaves the world.
+//! A round of upkeep: hand-overs, seats of players gone, pickups, doors on their way, and what leaves the world.
 
 use std::time::Instant;
 
@@ -164,6 +164,7 @@ impl Round<'_> {
         at: [f32; 3],
         happenings: &mut Vec<Happening>,
     ) -> Option<Removal> {
+        entity.move_door(self.now);
         if let Some(reason) = self.pickup(entity, happenings) {
             return Some(reason);
         }
