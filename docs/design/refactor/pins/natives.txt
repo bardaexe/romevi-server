@@ -90,6 +90,8 @@ src/world/look/preview.rs::still: SET_ENTITY_AS_MISSION_ENTITY/3 SET_ENTITY_VISI
 src/world/look/vitals.rs::read: GET_ENTITY_HEALTH GET_ENTITY_MAX_HEALTH/2
 src/world/look/vitals.rs::set_max: SET_PED_MAX_HEALTH/2
 src/world/look/vitals.rs::set_health: SET_ENTITY_HEALTH/6
+src/world/map_objects/game.rs::give: _DAMAGE_OBJECT_FRAGMENT_BY_INDEX/2 BREAK_ENTITY_GLASS/8 _SET_ENTITY_FULLY_LOOTED/2
+src/world/map_objects/game.rs::restore: FIX_OBJECT_FRAGMENT _SET_ENTITY_FULLY_LOOTED/2
 src/world/map_parts.rs::shown: IS_IPL_ACTIVE_HASH/1
 src/world/map_parts.rs::set: REQUEST_IPL_HASH REMOVE_IPL_HASH
 src/world/marks/game.rs::add: BLIP_ADD_FOR_RADIUS/4 BLIP_ADD_FOR_COORDS/2

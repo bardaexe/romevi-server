@@ -119,8 +119,11 @@ pub const CONDITION: &str = "condition";
 /// [`Order::TextureReplacements`]'s name.
 pub const TEXTURE_REPLACEMENTS: &str = "textureReplacements";
 
+/// [`Order::MapObjects`]'s name.
+pub const MAP_OBJECTS: &str = "mapObjects";
+
 /// Every order's name, in the order of [`Order`]'s variants.
-pub const NAMES: [&str; 52] = [
+pub const NAMES: [&str; 53] = [
     WORLD,
     FEATURES,
     SPAWN,
@@ -173,6 +176,7 @@ pub const NAMES: [&str; 52] = [
     PED_LOOKS,
     CONDITION,
     TEXTURE_REPLACEMENTS,
+    MAP_OBJECTS,
 ];
 
 impl Order {
@@ -231,6 +235,7 @@ impl Order {
             Self::PedLooks(_) => PED_LOOKS,
             Self::Condition(_) => CONDITION,
             Self::TextureReplacements(_) => TEXTURE_REPLACEMENTS,
+            Self::MapObjects(_) => MAP_OBJECTS,
         }
     }
 }

@@ -223,5 +223,10 @@ pub(crate) fn to_server() -> Vec<ToServer> {
             id: 8,
             why: "the game draws in HDR".into(),
         }),
+        ToServer::MapObject(romevi_session::map_object::MapObject {
+            model: 0xF00D_0000_0000_BEEF,
+            position: [12.5, -40.25, 30.0],
+            state: romevi_session::map_object::map_object_state::LOOTED,
+        }),
     ]
 }

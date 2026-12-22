@@ -525,3 +525,10 @@ fn texture_name(name: &str) -> bool {
             .chars()
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '_' | '-'))
 }
+
+/// Objects of the map and the state each must have (protocol 40): at most
+/// [`crate::map_object::MAX_MAP_OBJECTS`]. State 0 puts the object back whole.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct MapObjects {
+    pub objects: Vec<crate::map_object::MapObject>,
+}

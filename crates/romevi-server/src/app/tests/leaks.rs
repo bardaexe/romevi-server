@@ -163,6 +163,11 @@ pub(crate) fn reveals(order: &Order) -> Reveal {
         Order::BlipMove(moved) => {
             place(Vec::new(), moved.blips.iter().map(|(_, at)| *at).collect())
         }
+        // Broken and looted objects of the map near the viewer: where the object stands.
+        Order::MapObjects(put) => place(
+            Vec::new(),
+            put.objects.iter().map(|object| object.position).collect(),
+        ),
         Order::MarkerPut(put) => place(
             Vec::new(),
             put.markers.iter().map(|marker| marker.position).collect(),

@@ -39,6 +39,8 @@ impl Registry {
             abandon,
             dead,
             streets,
+            // The map's objects are the world's to put back (`World::maintain_map_objects`).
+            map_objects: _,
         } = lifetimes.into();
         self.maintained = Some(now);
         self.forget_losses(now);

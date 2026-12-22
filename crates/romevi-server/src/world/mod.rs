@@ -107,6 +107,8 @@ pub(crate) struct World<L> {
     pub(crate) textures: textures::Textures,
     /// The models resources keep out of the streets, and which resources keep each out.
     pub(crate) street_models: BTreeMap<u64, BTreeSet<String>>,
+    /// The map's broken and looted objects, and who was told of which.
+    pub(crate) map_objects: objects::map::MapObjects,
     /// The earliest time a seat can be due to be freed (its grace over, or its wait for free
     /// roam): the seats are walked for expiry only from then (`rules::seats`). None until the
     /// first walk.
@@ -141,6 +143,7 @@ impl<L> World<L> {
             sits: sits::Sits::default(),
             textures: textures::Textures::default(),
             street_models: BTreeMap::new(),
+            map_objects: objects::map::MapObjects::default(),
             next_expiry: None,
             #[cfg(test)]
             expiry_walks: 0,

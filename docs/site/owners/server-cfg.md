@@ -649,6 +649,7 @@ set hit_cover log
 | Command | What it does | Default | Console |
 | --- | --- | --- | --- |
 | [`set vehicle_abandon_seconds n`](ref:setting/vehicle_abandon_seconds) | How long a vehicle nobody is near stays, 0 (for ever) to 604800 s | 600 | live |
+| [`set map_object_reset_seconds n`](ref:setting/map_object_reset_seconds) | How long a display case or another object of the map that players broke or looted stays so before it is whole again, 0 (until a resource puts it back or the server restarts) to 604800 s | 1800 | live |
 | [`set ped_dead_remove_seconds n`](ref:setting/ped_dead_remove_seconds) | How long a dead ped or a street wreck stays, 0 (for ever) to 604800 s | 60 | live |
 | [`set routing_bucket_idle_seconds n`](ref:setting/routing_bucket_idle_seconds) | How long a routing bucket nobody is in stays open, 0 (until a resource closes it) to 604800 s | 300 | live |
 | [`set weather_change_seconds n`](ref:setting/weather_change_seconds) | How long a routing bucket's weather (the main world's too, when resources set it) takes to change when a resource sets it without saying how long, 0 (at once) to 600 s. Meanwhile the players see both weathers, the new one more and more | 0 | live |

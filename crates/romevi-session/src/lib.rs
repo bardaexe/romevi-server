@@ -256,8 +256,10 @@ pub mod state;
 /// Protocol 31: a shared entity's entry carries what its simulating game takes up at a new
 /// generation ([`entity::Take`]): the whole body when it is handed over, otherwise only the parts
 /// a resource changed, so a resource's change no longer sets a moving vehicle back.
-/// Only a game and a server that are both 31 talk.
-pub const VERSION: &str = "31";
+/// Protocol 32: the map's broken and looted objects ([`map_object`]: the packet `map.object`,
+/// the order `mapObjects`).
+/// Only a game and a server that are both 32 talk.
+pub const VERSION: &str = "32";
 pub mod datagram;
 pub mod dirt;
 pub mod discovery;
@@ -265,6 +267,7 @@ pub mod features;
 pub mod files;
 pub use files::Files;
 pub mod look;
+pub mod map_object;
 pub mod native_args;
 pub use look::Look;
 pub mod vehicle_look;

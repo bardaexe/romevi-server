@@ -13,6 +13,7 @@ mod fights;
 mod happenings;
 pub(crate) mod harm;
 mod lost;
+mod map_objects;
 mod objects;
 mod ped_looks;
 pub(crate) mod peds;

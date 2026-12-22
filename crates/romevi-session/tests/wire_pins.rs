@@ -131,6 +131,7 @@ fn to_server_name(packet: &ToServer) -> &'static str {
         ToServer::MoneyMoved { .. } => "money_moved",
         ToServer::PhotoPart(_) => "photo_part",
         ToServer::PhotoFailed(_) => "photo_failed",
+        ToServer::MapObject(_) => "map_object",
     }
 }
 

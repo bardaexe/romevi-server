@@ -348,6 +348,18 @@ the wardrobe, for example) by adding to `romevi_session::Look` and these steps, 
   only with the developer switch `ROMEVI_POPULATION_AT_SOURCE` (`platform/settings.rs`); the pure
   `refuses(rule, ...)` decides. The client's `world/streets/source.rs` builds the `Rule` from the
   streets' state each tick and logs the hooks' counts beside the streets' deletions.
+- **Broken and looted map objects (protocol 40).** `romevi_session::map_object` (`MapObject`:
+  model, position, state bits `BROKEN`/`LOOTED`; the packet `map.object`, the order
+  `mapObjects`). The server holds them per bucket in `world/objects/map.rs` (`MapObjects`: held
+  objects, who was told what, each player's report allowance); `world/rules/map_objects.rs`
+  takes a report, a resource's set or reset, and the upkeep from `take_sync` (expiry by
+  `map_object_reset_seconds`, games told as they come within 150 m). `romevi_game::map_objects`
+  reads the object pool (entry 4) without calling the game (`pools::each_live`): each live
+  object's place, archetype and the broken and looted bits. The game (`world/map_objects/`:
+  `orders.rs`, `watch.rs` pure behind the `Scene` trait, `game.rs`) looks every half second
+  within 25 m at the end of the objects' frame step, reports gained bits, and gives what the
+  server holds with `_DAMAGE_OBJECT_FRAGMENT_BY_INDEX`, `BREAK_ENTITY_GLASS`,
+  `_SET_ENTITY_FULLY_LOOTED` (state 0: `FIX_OBJECT_FRAGMENT` and un-looting).
 
 ## Sits (protocol 27)
 

@@ -285,6 +285,9 @@ end)
 A ped stands upright: `SetRotation` on a ped stores its pitch and roll, and `GetRotation` reads
 them back, but every game shows its heading only.
 
+The map's own objects (a display case, a till) are not `Object`s: what players break or loot of
+them is shared on its own, see [Broken and looted map objects](map-objects.md).
+
 ## Pickups
 
 A [`Pickup`](ref:class/Pickup) is an object a player takes by walking into it. What it gives is
