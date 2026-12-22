@@ -43,6 +43,7 @@ every server sent before. So the server shows whenever it is not sure:
 | Anything within `visibility_near` (10 m) | Everyone that near | Footsteps, bodies that collide, thin cover |
 | Explosions, projectiles in flight, fire | Everyone in range | They are loud and bright |
 | What a resource marked (`SetAlwaysShown`, `SetShownTo`, `SetSeesAll`) | As marked | Team-mates, objectives, admins |
+| What a resource hid (`SetHidden`) | Only who it is shown to by name, and who sees all | Admins who watch unseen |
 | The player list: names and ids | Everyone | The player list, scoreboards, voice controls; no positions |
 
 Players' looks and weapon attachments, and vehicles' looks, are still sent to every game for

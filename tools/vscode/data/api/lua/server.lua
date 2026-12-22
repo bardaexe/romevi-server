@@ -241,6 +241,18 @@
 ---@field title? string At most 60 bytes: for `'card'`, `'big'` and `'banner'`.
 ---@field duration? integer 1000 to 30000 milliseconds. The kind's own if left out.
 
+---What `Occluder.CreateBox` takes about a box.
+---@class OccluderBoxOptions
+---@field heading? number Degrees, -360 to 360, as an entity's heading. 0 when left out.
+---@field bucket? Bucket|integer The only routing bucket it blocks sight in. Every bucket when left out.
+
+---What `occluder:GetShape` gives.
+---@class OccluderShape
+---@field center Vector3 Its middle.
+---@field size Vector3 Its full sides, in metres.
+---@field heading number Degrees.
+---@field bucket? Bucket|integer Its bucket; nil for every bucket.
+
 ---How a ped died.
 ---@class PedDeath
 ---@field killer? Player|Ped The player or ped who killed it, or nil. A player who has left the server since is still named, as a player who left: their properties still read, their methods find nothing.
@@ -2553,6 +2565,66 @@ function Entity_methods:GetAllData() end
 ---@return boolean
 ---@return reason?
 function Entity_methods:ClearData(key) end
+
+---Sends it to every game in range whatever stands between, or leaves it to sight again.
+---
+---For what players must see through walls: an objective, a vehicle to find. Each resource's call
+---holds on its own, until it lets go (`false`) or stops. Raises once the server holds 4,096 marks.
+---
+---**Keep the objective's van shown through walls**
+---```lua
+---local van = Vehicle.Create('airbus', Vector3(-990.0, -2700.0, 20.0))
+---van:SetAlwaysShown(true)
+---print('The van is shown through walls')
+---```
+---@param shown boolean True: always shown in range. False: this resource lets go.
+function Entity_methods:SetAlwaysShown(shown) end
+
+---Whether some resource keeps it shown whatever stands between.
+---
+---**Check whether a vehicle is kept shown**
+---```lua
+---local van = Vehicle.Create('airbus', Vector3(-990.0, -2700.0, 20.0))
+---van:SetAlwaysShown(true)
+---print(van:IsAlwaysShown())
+---```
+---@return boolean
+function Entity_methods:IsAlwaysShown() end
+
+---Hides it from everyone: the server sends it to no game, or this resource lets go.
+---
+---Whatever the distance and whatever stands between, no game receives it, so no cheat can show it.
+---Still shown to a player who sees all (`player:SetSeesAll(true)`); being kept always shown does not
+---show it. No game that is not shown it simulates it: with nobody else near, it stays where it is. A
+---player who drives or sits in it still has it. Each resource's call holds on its own, until it lets
+---go (`false`) or stops. Raises once the server holds 4,096 marks.
+---
+---**Hide the vehicle a player is in from everyone else**
+---```lua
+---Command.Register('hidecar', function(player)
+---    if not player then return end
+---    local vehicle = player:GetVehicle()
+---    if not vehicle then return 'You are not in a vehicle' end
+---    vehicle:SetHidden(not vehicle:IsHidden())
+---end)
+---```
+---@param hidden boolean True: sent to no game. False: this resource lets go.
+---@return boolean
+---@return string? reason
+function Entity_methods:SetHidden(hidden) end
+
+---Whether some resource hides it from everyone.
+---
+---False when it is gone.
+---
+---**Check whether a vehicle is hidden**
+---```lua
+---local van = Vehicle.Create('airbus', Vector3(-990.0, -2700.0, 20.0))
+---van:SetHidden(true)
+---print(van:IsHidden())
+---```
+---@return boolean
+function Entity_methods:IsHidden() end
 
 ---What vehicles, peds, objects and pickups have in common.
 ---@class romevi.class.Entity
@@ -4968,6 +5040,127 @@ function Object.Get(id) end
 ---```
 ---@return Object[]
 function Object.All() end
+
+---A resource's own box that blocks sight: what it hides from a player is not sent to their game.
+---
+---The server leaves out of each player's view the players and entities that such boxes hide from
+---them, from wherever their camera could be within a moment, and shows them again before they
+---come round the corner. Boxes are for walls the server does not know of: a building of a
+---resource, a level's walls, the sides of an arena. With the server setting `hit_cover`, a hit
+---whose shot no ray from round the shooter could have made through the boxes is logged or
+---refused, and an explosion does not hurt a player behind one.
+---
+---A box belongs to the resource that made it: another resource's are not in `Get` or `All`. It goes
+---when `occluder:Delete()` is called or its resource stops. A resource has at most 4,096. Nothing of
+---it reaches the players' games. Only what is in a box blocks sight: on doubt, the server shows.
+---
+---**Wall off an arena so nobody outside sees in**
+---```lua
+---local walls = {
+---    Occluder.CreateBox(Vector3(-990.0, -2680.0, 25.0), Vector3(40.0, 1.0, 12.0)),
+---    Occluder.CreateBox(Vector3(-990.0, -2720.0, 25.0), Vector3(40.0, 1.0, 12.0)),
+---}
+---print('Arena walls:', #walls)
+---```
+---
+---See: ref:method/Player:CanSee, ref:method/Entity:SetAlwaysShown
+---@class Occluder
+---@field Id integer Its id.
+local Occluder_methods = {}
+
+---Whether the box is still there.
+---
+---**A deleted box is gone**
+---```lua
+---local wall = Occluder.CreateBox(Vector3(-990.0, -2700.0, 20.0), Vector3(10.0, 0.5, 4.0))
+---wall:Delete()
+---print(wall:Exists())
+---```
+---@return boolean
+function Occluder_methods:Exists() end
+
+---Its shape, as it was made.
+---
+---**Print where a box is**
+---```lua
+---local wall = Occluder.CreateBox(Vector3(-990.0, -2700.0, 20.0), Vector3(10.0, 0.5, 4.0))
+---local shape = wall:GetShape()
+---print(shape.center, shape.size, shape.heading)
+---```
+---@return OccluderShape? # Nil once it was deleted.
+function Occluder_methods:GetShape() end
+
+---Takes the box away.
+---
+---**Take the arena walls down after a round**
+---```lua
+---Command.Register('opendoors', function(player)
+---    for _, wall in ipairs(Occluder.All()) do
+---        wall:Delete()
+---    end
+---end)
+---```
+---@return boolean # False when it was deleted already.
+function Occluder_methods:Delete() end
+
+---A resource's own box that blocks sight: what it hides from a player is not sent to their game.
+---@class romevi.class.Occluder
+Occluder = {}
+
+---Whether a value is an `Occluder`.
+---
+---**Check whether a value is an occluder**
+---```lua
+---local wall = Occluder.CreateBox(Vector3(-990.0, -2700.0, 20.0), Vector3(10.0, 0.5, 4.0))
+---print('A box:', Occluder.Is(wall))
+---print('A word:', Occluder.Is('wall'))
+---```
+---@param value any Anything.
+---@return boolean
+function Occluder.Is(value) end
+
+---A new box that blocks sight, turned by a heading.
+---
+---`size` is the box's full sides: `x` across, `y` along and `z` up, each above 0 and at most 2,000
+---metres. With a heading the box turns about the vertical as an entity does. Without a bucket it
+---blocks sight in every routing bucket. Raises when the resource has 4,096 boxes already.
+---
+---**A turned wall in one bucket only**
+---```lua
+---local wall = Occluder.CreateBox(Vector3(-990.0, -2700.0, 20.0), Vector3(20.0, 0.5, 6.0), {
+---    heading = 45.0,
+---    bucket = 3,
+---})
+---print('Wall', wall.Id)
+---```
+---@param center Vector3|table Its middle.
+---@param size Vector3|table Its sides, in metres.
+---@param options? OccluderBoxOptions Its heading and bucket.
+---@return Occluder
+function Occluder.CreateBox(center, size, options) end
+
+---This resource's box with this id.
+---
+---**Find a box again by its id**
+---```lua
+---local wall = Occluder.CreateBox(Vector3(-990.0, -2700.0, 20.0), Vector3(10.0, 0.5, 4.0))
+---local id = wall.Id
+---print('Found again:', Occluder.Get(id) == wall)
+---```
+---@param id integer
+---@return Occluder? # Nil when there is none, or it was deleted.
+function Occluder.Get(id) end
+
+---Every box of this resource, by id.
+---
+---**Count this resource's boxes**
+---```lua
+---Command.Register('walls', function(player)
+---    return 'Boxes: ' .. #Occluder.All()
+---end)
+---```
+---@return Occluder[]
+function Occluder.All() end
 
 ---A shared ped the server keeps: its health, armour, weapon and task.
 ---
@@ -8062,6 +8255,156 @@ function Player_methods:ClearNotices(kind) end
 ---@return boolean
 ---@return reason?
 function Player_methods:SetObjective(text) end
+
+---Sends the player to every game in range whatever stands between, or leaves them to sight again.
+---
+---For a player everyone must see: a target, a runner with the flag. Each resource's call holds on
+---its own, until it lets go (`false`), stops, or the player leaves. Raises once the server holds
+---4,096 marks.
+---
+---**Everyone sees the flag carrier**
+---```lua
+---Command.Register('takeflag', function(player)
+---    if not player then return end
+---    player:SetAlwaysShown(true)
+---end)
+---```
+---@param shown boolean True: always shown in range. False: this resource lets go.
+function Player_methods:SetAlwaysShown(shown) end
+
+---Whether some resource keeps the player shown whatever stands between.
+---
+---**Tell a player whether they are shown to all**
+---```lua
+---Command.Register('shown', function(player)
+---    if not player then return end
+---    return player:IsAlwaysShown() and 'Everyone sees you' or 'Walls hide you'
+---end)
+---```
+---@return boolean
+function Player_methods:IsAlwaysShown() end
+
+---Hides the player from everyone: the server sends them to no other game, or this resource lets go.
+---
+---Whatever the distance and whatever stands between, no other game receives them, so no cheat can
+---show them. Their own game does not change: they still see their body. Still shown to a player they
+---are shown to by name (`player:SetShownTo(viewer, true)`) and to one who sees all
+---(`viewer:SetSeesAll(true)`); being kept always shown does not show them. The vehicle they drive is
+---not hidden with them. Each resource's call holds on its own, until it lets go (`false`), stops, or
+---the player leaves. Raises once the server holds 4,096 marks.
+---
+---**Hide yourself from everyone, or come back**
+---```lua
+---Command.Register('hide', function(player)
+---    if not player then return end
+---    player:SetHidden(not player:IsHidden())
+---    return player:IsHidden() and 'Nobody sees you' or 'Everyone sees you again'
+---end, { restricted = true })
+---```
+---@param hidden boolean True: sent to no other game. False: this resource lets go.
+---@return boolean
+---@return string? reason
+function Player_methods:SetHidden(hidden) end
+
+---Whether some resource hides the player from everyone.
+---
+---False once they left.
+---
+---**Count the players who are hidden**
+---```lua
+---Command.Register('hiddencount', function()
+---    local count = 0
+---    for _, player in ipairs(Player.All()) do
+---        if player:IsHidden() then count = count + 1 end
+---    end
+---    print(count, 'hidden')
+---end)
+---```
+---@return boolean
+function Player_methods:IsHidden() end
+
+---Whether the server shows a player or an entity to this player's game now.
+---
+---For a resource that sends places itself (blips, its own events): send them only for what the
+---player can see, and nothing of what they cannot reaches their game. False out of range, in
+---another bucket, behind cover, or hidden.
+---
+---**Send a place only to a player who can see it**
+---```lua
+---Command.Register('ping', function(player, args)
+---    if not player then return end
+---    local target = Player.Get(tonumber(args[1]))
+---    if target and player:CanSee(target) then
+---        print(target.Name, 'is in sight of', player.Name)
+---    end
+---end, { params = { { name = 'id', type = 'integer' } } })
+---```
+---@param target Player|Entity|integer The player or entity, or its id.
+---@return boolean
+function Player_methods:CanSee(target) end
+
+---Shows the player to one viewer whatever stands between, never shows them, or leaves it to sight.
+---
+---`true`: always shown to that viewer in range (a team-mate). `false`: never sent to that viewer's
+---game (a hidden role). `nil`: this resource lets go. The resource that set it last decides.
+---Holds until the resource stops or either player leaves. Raises for the player themselves, or
+---once the server holds 4,096 marks.
+---
+---**Team-mates see each other through walls**
+---```lua
+---Command.Register('team', function(player, args)
+---    if not player then return end
+---    local mate = Player.Get(tonumber(args[1]))
+---    if mate then
+---        player:SetShownTo(mate, true)
+---        mate:SetShownTo(player, true)
+---    end
+---end, { params = { { name = 'id', type = 'integer' } } })
+---```
+---@param viewer Player|integer The player who sees, or not.
+---@param shown boolean? True: always. False: never. Nil: by sight.
+function Player_methods:SetShownTo(viewer, shown) end
+
+---What resources set of showing this player to one viewer.
+---
+---**Check whether a player is kept from another's game**
+---```lua
+---Command.Register('hidden', function(player, args)
+---    if not player then return end
+---    local other = Player.Get(tonumber(args[1]))
+---    if other then return tostring(other:GetShownTo(player)) end
+---end, { params = { { name = 'id', type = 'integer' } } })
+---```
+---@param viewer Player|integer The player who sees, or not.
+---@return boolean? # True: always. False: never. Nil: by sight.
+function Player_methods:GetShownTo(viewer) end
+
+---Sends this player's game everything in range whatever stands between, or leaves it to sight.
+---
+---For admins and referees. Each resource's call holds on its own, until it lets go (`false`), stops,
+---or the player leaves. Never shown (`SetShownTo(viewer, false)`) still holds.
+---
+---**An admin sees everyone in range**
+---```lua
+---Command.Register('seeall', function(player)
+---    if not player then return end
+---    player:SetSeesAll(not player:GetSeesAll())
+---end)
+---```
+---@param enabled boolean True: sees everything in range. False: this resource lets go.
+function Player_methods:SetSeesAll(enabled) end
+
+---Whether some resource lets this player see everything in range.
+---
+---**Tell an admin whether they see everything**
+---```lua
+---Command.Register('seeing', function(player)
+---    if not player then return end
+---    return player:GetSeesAll() and 'You see everything in range' or 'Walls hide what they hide'
+---end)
+---```
+---@return boolean
+function Player_methods:GetSeesAll() end
 
 ---A photo of the player's game, as a PNG; only while the player shares screenshots with this server.
 ---

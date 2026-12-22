@@ -221,6 +221,7 @@ has every argument and result.
 | `DeleteEntity(entity)` | `entity:Delete()` | |
 | `DoesEntityExist(entity)` | `entity:Exists()` | By id: `Entity.Get(id) ~= nil`. |
 | `GetEntityCoords`, `SetEntityCoords` | `entity:GetPosition()`, `entity:SetPosition(position)` | |
+| `SetEntityVisible(entity, false)`, to hide a player or an entity from others | `player:SetHidden(hidden)`, `entity:SetHidden(hidden)` | On the server: sent to no game, so nothing can show it. Their own game still draws them. |
 | `GetEntityHeading`, `SetEntityHeading` | `entity:GetHeading()`, `entity:SetHeading(heading)` | Degrees. |
 | `GetEntityVelocity`, `SetEntityVelocity`, `GetEntitySpeed` | `entity:GetVelocity()`, `entity:SetVelocity(velocity)`, `entity:GetSpeed()` | Metres per second. |
 | `GetEntityModel(entity)` | `entity.Model` | The 64-bit model key. Compare with `Hash.Model(name)`. |

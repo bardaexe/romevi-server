@@ -229,6 +229,7 @@ has every argument and result.
 | `DeleteEntity(entity)` | [`entity:Delete()`](ref:method/Entity:Delete) | |
 | `DoesEntityExist(entity)` | [`entity:Exists()`](ref:method/Entity:Exists) | By id: `Entity.Get(id) ~= nil`. |
 | `GetEntityCoords`, `SetEntityCoords` | [`entity:GetPosition()`](ref:method/Entity:GetPosition), [`entity:SetPosition(position)`](ref:method/Entity:SetPosition) | |
+| `SetEntityVisible(entity, false)`, to hide a player or an entity from others | [`player:SetHidden(hidden)`](ref:method/Player:SetHidden), [`entity:SetHidden(hidden)`](ref:method/Entity:SetHidden) | On the server: sent to no game, so nothing can show it. Their own game still draws them. |
 | `GetEntityHeading`, `SetEntityHeading` | [`entity:GetHeading()`](ref:method/Entity:GetHeading), [`entity:SetHeading(heading)`](ref:method/Entity:SetHeading) | Degrees. |
 | `GetEntityVelocity`, `SetEntityVelocity`, `GetEntitySpeed` | [`entity:GetVelocity()`](ref:method/Entity:GetVelocity), [`entity:SetVelocity(velocity)`](ref:method/Entity:SetVelocity), [`entity:GetSpeed()`](ref:method/Entity:GetSpeed) | Metres per second. |
 | `GetEntityModel(entity)` | [`entity.Model`](ref:property/Entity.Model) | The 64-bit model key. Compare with `Hash.Model(name)`. |

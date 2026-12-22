@@ -260,6 +260,48 @@ fn near_and_marked_beat_cover_and_never_shown_beats_them() {
 }
 
 #[test]
+fn a_hidden_subject_is_shown_only_by_name_and_to_who_sees_all() {
+    use crate::world::sight::marks::{MAX_MARKS, Mark};
+    let two = player(2);
+    let mut marks = Marks::default();
+    assert!(!marks.hides());
+    assert!(marks.set_hidden(two, "admin", true));
+    assert!(marks.set_hidden(two, "event", true));
+    assert!(marks.hidden(two) && marks.hides());
+    assert_eq!(marks.of(VIEWER, two), Mark::Never);
+    // Always shown does not show it; seeing all does, and so does its name.
+    assert!(marks.set_always(two, "flag", true));
+    assert_eq!(marks.of(VIEWER, two), Mark::Never);
+    assert!(marks.set_sees_all(VIEWER, "admin", true));
+    assert_eq!(marks.of(VIEWER, two), Mark::Shown);
+    assert!(marks.set_shown_to((VIEWER, two), "roles", Some(false)));
+    assert_eq!(marks.of(VIEWER, two), Mark::Never);
+    assert!(marks.set_sees_all(VIEWER, "admin", false));
+    assert!(marks.set_shown_to((VIEWER, two), "roles", Some(true)));
+    assert_eq!(marks.of(VIEWER, two), Mark::Shown);
+    assert!(marks.set_shown_to((VIEWER, two), "roles", None));
+    // Every resource that hid it must let go, or stop.
+    assert!(marks.set_hidden(two, "admin", false));
+    assert_eq!(marks.of(VIEWER, two), Mark::Never);
+    assert!(marks.stopped("event"));
+    assert!(!marks.hidden(two) && !marks.hides());
+    assert_eq!(marks.of(VIEWER, two), Mark::Shown);
+    // A player who leaves, and an entity that goes, take theirs along.
+    assert!(marks.set_hidden(two, "admin", true));
+    marks.left(PlayerId::new(2));
+    assert!(marks.set_hidden(entity(7), "admin", true));
+    assert_eq!(marks.entities().count(), 1);
+    marks.forget(entity(7));
+    assert!(marks.is_empty());
+    // The limit counts what is hidden, not how many hide it.
+    for id in 0..MAX_MARKS as u64 {
+        assert!(marks.set_hidden(player(id + 1), "admin", true));
+    }
+    assert!(marks.set_hidden(two, "event", true));
+    assert!(!marks.set_hidden(player(MAX_MARKS as u64 + 1), "admin", true));
+}
+
+#[test]
 fn what_the_viewer_owns_is_shown_and_riders_follow_their_vehicle() {
     let scene = scene(&[wall(10.0, (-20.0, 20.0))]);
     let settings = Settings::default();

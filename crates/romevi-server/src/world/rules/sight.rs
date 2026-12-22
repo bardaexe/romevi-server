@@ -27,6 +27,15 @@ pub(crate) fn subject_of(id: u64) -> Subject {
     }
 }
 
+/// Why something was not hidden, or let go.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum NotHidden {
+    /// The player left, or the entity is gone.
+    Gone,
+    /// The server holds as many marks as it can.
+    Limit,
+}
+
 /// An eye at a point (a shot's origin, a blast's centre): its own place is that far below.
 fn eye_at(point: [f32; 3], bucket: u32) -> Eye {
     Eye {
@@ -92,6 +101,35 @@ impl<L> World<L> {
     ) -> bool {
         self.forget_gone_marks();
         self.sight.marks_mut().set_always(subject, resource, shown)
+    }
+
+    /// Whether `subject` is on the server.
+    fn present(&self, subject: Subject) -> bool {
+        match subject {
+            Subject::Player(id) => self.players.contains_key(&id),
+            Subject::Entity(id) => self.entities.get(id).is_some(),
+        }
+    }
+
+    /// `resource` hides `subject` from everyone (but whom it is shown to by name, and those who
+    /// see all), or lets go.
+    pub(crate) fn set_hidden(
+        &mut self,
+        subject: Subject,
+        resource: &str,
+        hidden: bool,
+    ) -> Result<(), NotHidden> {
+        self.forget_gone_marks();
+        if !self.present(subject) {
+            return Err(NotHidden::Gone);
+        }
+        let held = self.sight.marks_mut().set_hidden(subject, resource, hidden);
+        if held { Ok(()) } else { Err(NotHidden::Limit) }
+    }
+
+    /// Whether some resource hides `subject`; false when it is gone.
+    pub(crate) fn is_hidden(&self, subject: Subject) -> bool {
+        self.sight.marks().hidden(subject) && self.present(subject)
     }
 
     /// `resource` makes `subject` always (`Some(true)`) or never (`Some(false)`) shown to

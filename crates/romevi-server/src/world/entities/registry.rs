@@ -26,6 +26,8 @@ pub(crate) struct Registry {
     pub(crate) streets: super::cells::Cells,
     /// Which routing bucket each player is in, and the open buckets' settings.
     pub(crate) routing: crate::world::routing::Routing,
+    /// Which games an entity is never shown to: none of them simulates it, nor what goes with it.
+    pub(super) withheld: BTreeMap<EntityId, BTreeSet<PlayerId>>,
     pub(super) issued: u32,
     pub(super) maintained: Option<Instant>,
 }

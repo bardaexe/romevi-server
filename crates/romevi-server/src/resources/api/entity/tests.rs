@@ -138,6 +138,27 @@ fn script(body: &str) -> String {
 }
 
 #[test]
+fn an_entity_is_hidden_until_the_resource_lets_go() {
+    let mut world = World::new();
+    world.start(&[(
+        "garage",
+        &script(
+            r#"
+        local car = Vehicle.Create('airbus', Vector3(10.0, 20.0, 1.0))
+        assert(not car:IsHidden())
+        assert(car:SetHidden(true) == true and car:IsHidden())
+        assert(car:SetHidden(false) == true and not car:IsHidden())
+        fails('hidden', car.SetHidden, car, 'yes')
+        fails('hidden', car.SetHidden, car)
+        assert(car:SetHidden(true) and car:Delete())
+        local ok, why = car:SetHidden(true)
+        assert(ok == false and why == 'gone' and not car:IsHidden())
+        "#,
+        ),
+    )]);
+}
+
+#[test]
 fn vehicles_are_created_read_changed_and_deleted_as_objects() {
     let mut world = World::new();
     world.start(&[(

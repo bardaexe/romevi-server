@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The server's half of `Occluder` (`romevi-script/src/api/occluder.lua`) and of the sight
-//! methods of `Entity` and `Player` (`SetAlwaysShown`, `SetShownTo`, `SetSeesAll`, `CanSee`):
-//! the rules are `crate::world::sight`.
+//! methods of `Entity` and `Player` (`SetAlwaysShown`, `SetHidden`, `SetShownTo`, `SetSeesAll`,
+//! `CanSee`): the rules are `crate::world::sight`.
 use std::sync::Weak;
 
 use romevi_script::mlua::{self, IntoLuaMulti, Lua, Table};
@@ -24,6 +24,7 @@ pub(super) fn primitives(name: &str, lua: &Lua, world: Option<&Weak<Hub>>) -> ml
     let primitives = romevi_script::primitives(lua)?;
     occluders(name, lua, &primitives, world)?;
     marks(name, lua, &primitives, world)?;
+    hiding(name, lua, &primitives, world)?;
     let hub = world.clone();
     set(
         lua,
@@ -125,6 +126,35 @@ fn occluders(name: &str, lua: &Lua, primitives: &Table, world: &Weak<Hub>) -> ml
                 .ok()
                 .zip(upgrade(&hub))
                 .is_some_and(|(id, hub)| hub.remove_occluder(&resource, id)))
+        })?,
+    )
+}
+
+/// Hidden from everyone: `setHidden(id, hidden)` (whether it was done, or `gone` or `limit`) and
+/// `hidden(id)`.
+fn hiding(name: &str, lua: &Lua, primitives: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
+    let (hub, resource) = (world.clone(), name.to_owned());
+    set(
+        lua,
+        primitives,
+        "setHidden",
+        lua.create_function(move |_, (subject, hidden): (i64, bool)| {
+            let Some(hub) = upgrade(&hub) else {
+                return Ok((false, Some("gone")));
+            };
+            Ok(match hub.set_hidden(&resource, id(subject), hidden) {
+                Ok(()) => (true, None),
+                Err(why) => (false, Some(why)),
+            })
+        })?,
+    )?;
+    let hub = world.clone();
+    set(
+        lua,
+        primitives,
+        "hidden",
+        lua.create_function(move |_, subject: i64| {
+            Ok(upgrade(&hub).is_some_and(|hub| hub.is_hidden(id(subject))))
         })?,
     )
 }

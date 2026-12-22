@@ -62,6 +62,11 @@ impl<L> World<L> {
             return Vec::new();
         }
         let presences = self.presences(now, requires_spawn);
+        let withheld = self
+            .sight
+            .marks()
+            .withheld(presences.iter().map(|presence| presence.id));
+        self.entities.withhold(withheld);
         self.entities.maintain(now, &presences, lifetimes())
     }
 

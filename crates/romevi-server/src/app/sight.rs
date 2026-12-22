@@ -7,7 +7,7 @@ use romevi_session::PlayerId;
 
 use crate::app::Hub;
 use crate::config::occluder::OccluderLine;
-use crate::world::rules::sight::subject_of;
+use crate::world::rules::sight::{NotHidden, subject_of};
 use crate::world::sight::boxes::Refused;
 use crate::world::sight::pairs::Spent;
 use crate::world::sight::{Occluder, Subject};
@@ -95,6 +95,26 @@ impl Hub {
     /// Whether some resource holds player or entity `id` always shown.
     pub(crate) fn always_shown(&self, id: u64) -> bool {
         self.world(|world| world.sight.marks().always(subject_of(id)))
+    }
+
+    /// `resource` hides player or entity `id` from everyone, or lets go; or why not (`gone`,
+    /// `limit`).
+    pub(crate) fn set_hidden(
+        &self,
+        resource: &str,
+        id: u64,
+        hidden: bool,
+    ) -> Result<(), &'static str> {
+        self.world(|world| world.set_hidden(subject_of(id), resource, hidden))
+            .map_err(|refused| match refused {
+                NotHidden::Gone => "gone",
+                NotHidden::Limit => "limit",
+            })
+    }
+
+    /// Whether some resource hides player or entity `id`.
+    pub(crate) fn is_hidden(&self, id: u64) -> bool {
+        self.world(|world| world.is_hidden(subject_of(id)))
     }
 
     /// `resource` makes `subject` (a player's or entity's id) always or never shown to

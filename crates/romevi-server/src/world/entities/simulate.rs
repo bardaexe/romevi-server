@@ -3,7 +3,7 @@
 
 //! Which game simulates each entity, and what their reports may change.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use romevi_session::PlayerId;
 use romevi_session::entity::{EntityId, Kind, Report, ped, ped_flag, status};
@@ -56,6 +56,23 @@ impl Registry {
             .get(&player)
             .map(|ids| ids.iter().copied().collect())
             .unwrap_or_default()
+    }
+
+    /// The games each entity is never shown to (the resources' marks): from the next round of
+    /// [`Registry::maintain`] on none of them simulates it. A player who drives a vehicle
+    /// simulates it all the same.
+    pub(crate) fn withhold(&mut self, withheld: BTreeMap<EntityId, BTreeSet<PlayerId>>) {
+        self.withheld = withheld;
+    }
+
+    /// Whether `player`'s game is never shown `id`, or what is simulated with it.
+    fn withheld_from(&self, id: EntityId, player: PlayerId) -> bool {
+        !self.withheld.is_empty()
+            && self.unit_of(id).iter().any(|member| {
+                self.withheld
+                    .get(member)
+                    .is_some_and(|from| from.contains(&player))
+            })
     }
 
     /// Give `id` to `simulator` now (a new generation), as the registry does on its own.
@@ -279,28 +296,31 @@ impl<'a> Choice<'a> {
     }
 
     /// The players of `entity`'s bucket within `radius` of it, with how far each is: not those
-    /// whose game lost it lately (`Registry::lost`).
+    /// whose game lost it lately (`Registry::lost`) or is never shown it.
     fn near(&self, entity: &Entity, radius: f32) -> Vec<(PlayerId, f32)> {
         let mut near = self.nearby.within(entity.bucket, entity.position(), radius);
-        near.retain(|(id, _)| !entity.lost_by(*id));
+        near.retain(|(id, _)| !entity.lost_by(*id) && !self.registry.withheld_from(entity.id, *id));
         near
+    }
+
+    /// `entity`'s simulator while it may keep it: within `keep`, and shown it.
+    fn keeper(&self, entity: &Entity, keep: f32) -> Option<PlayerId> {
+        entity.simulator.filter(|current| {
+            self.distance_of(*current, entity)
+                .is_some_and(|d| d <= keep)
+                && !self.registry.withheld_from(entity.id, *current)
+        })
     }
 
     /// Any entity but the streets' own: its simulator keeps it while within `keep`; then the
     /// nearest player within SIMULATE_RADIUS takes it.
     fn rule(&self, entity: &Entity, keep: f32) -> Option<PlayerId> {
-        entity
-            .simulator
-            .filter(|current| {
-                self.distance_of(*current, entity)
-                    .is_some_and(|d| d <= keep)
-            })
-            .or_else(|| {
-                self.near(entity, SIMULATE_RADIUS)
-                    .into_iter()
-                    .min_by(|a, b| a.1.total_cmp(&b.1))
-                    .map(|(id, _)| id)
-            })
+        self.keeper(entity, keep).or_else(|| {
+            self.near(entity, SIMULATE_RADIUS)
+                .into_iter()
+                .min_by(|a, b| a.1.total_cmp(&b.1))
+                .map(|(id, _)| id)
+        })
     }
 
     /// The streets' own (with what goes with them, `unit`): kept as any entity, but handed to a
@@ -311,10 +331,7 @@ impl<'a> Choice<'a> {
     fn spread(&mut self, entity: &Entity, keep: f32, unit: &[Lane]) -> Option<PlayerId> {
         let populator = self.registry.streets.populator(entity.bucket, entity.cell);
         let candidates = self.near(entity, SIMULATE_RADIUS);
-        match entity.simulator.filter(|current| {
-            self.distance_of(*current, entity)
-                .is_some_and(|d| d <= keep)
-        }) {
+        match self.keeper(entity, keep) {
             Some(current) => {
                 if self.spread_moves < SPREAD_PER_ROUND
                     && let Some(other) = self.lightest(&candidates, populator, unit, Some(current))

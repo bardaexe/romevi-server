@@ -106,7 +106,9 @@ view needs:
 
 - **Views**: the players and shared entities near the player, in their routing bucket, that the
   player can see. Nothing about anyone farther away, and nothing about anyone an occluder box
-  hides from them ([Visibility](visibility.md)); on doubt the server shows.
+  hides from them ([Visibility](visibility.md)); on doubt the server shows. To hide a player from
+  everyone, use [`player:SetHidden`](ref:method/Player:SetHidden): a native that makes them
+  invisible in each game still sends them there.
 - **Body poses** (how other characters' limbs move): only of the players the view lists at that
   moment. A player the view leaves out is not passed on, however near.
 - **The player list**: names and ids of everyone on the server, never a place. Looking at a
