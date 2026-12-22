@@ -338,7 +338,8 @@ mod tests {
         ] {
             assert!(settings.contains(&name), "{name}");
         }
-        assert!(!settings.contains(&"telemetry"), "a world setting");
+        assert!(settings.contains(&"telemetry"), "a retired one");
+        assert!(!settings.contains(&"population_crowd"), "a world setting");
         assert!(super::restart_settings().contains(&"license_key"));
         assert_eq!(
             super::start_only(),

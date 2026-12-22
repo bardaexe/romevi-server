@@ -689,9 +689,11 @@ and the server checks each report before a resource hears it.
 
 What the player does is recorded and sent straight to the portal, never through the game
 server (`romevi-client/src/net/telemetry/`; the format, endpoint and answers are the portal's
-`docs/telemetry.md`). It needs both sides: it is on unless the server's owner sets `telemetry
-off`, which the server tells the game in the order `world`, or the player turns it off in the
-launcher (Settings › Privacy). The launcher passes the player's choice as `ROMEVI_TELEMETRY` (`0`
+`docs/telemetry.md`). It is part of playing on servers: neither the server nor the player turns it
+off, and the player accepts it in the launcher before their first join. The launcher says no until
+then and while its Developer mode is on; a server without a portal id (development mode) gets no
+token, so nothing is sent for it. The order `world` still carries `telemetry`, always true; a
+server of an older version may say no. The launcher passes its answer as `ROMEVI_TELEMETRY` (`0`
 declined, `1` allowed; missing, from an older launcher, counts as allowed), and answers it live
 on the pipe (`{"op":"telemetry-consent"}` → `{"telemetry": bool}`), which the telemetry thread
 asks every 5 seconds and again before each batch leaves; an older launcher that does not know

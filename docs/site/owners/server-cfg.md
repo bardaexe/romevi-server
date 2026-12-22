@@ -813,23 +813,31 @@ deletes it.
 
 ## Telemetry
 
-| Command | What it does | Default | Console |
-| --- | --- | --- | --- |
-| [`set telemetry on\|off`](ref:setting/telemetry) | Players' gameplay telemetry to the ROME VI portal | on | live |
+There is no setting for telemetry: it is part of every server, and neither you nor your players can
+turn it off. This is what happens while someone plays on your server.
 
-```cfg
-set telemetry off
-```
+**What is recorded**, by each player's own game:
 
-With telemetry on, each player's game records what the player does and sends it straight to
-the portal, never through your server. You cannot read it, redirect it or add to it. With it
-off, nothing is recorded for your server.
+- their position and heading, ten times a second;
+- what they do: shooting, aiming, melee, reloading, changing weapons, jumping, climbing, falling,
+  getting in and out of vehicles, pickups, doors, and explosions and fires they cause;
+- each shot's path, what it hit, the damage given and taken, and deaths;
+- what your server ordered their game to do about these: damage, respawns, positions, seats,
+  weapons.
 
-Each player decides too: a player can turn it off in their launcher (**Settings › Privacy ›
-Send gameplay telemetry**), and then nothing of theirs is recorded on any server. Telemetry
-happens only when your server **and** the player allow it. A player who turned it off joins
-like anyone else; there is no setting to require telemetry. See the player's view in
-[Privacy and telemetry](../players/privacy.md).
+Each record has the time, your server, the game's version and the ROME VI accounts of the players
+it involves. Chat, voice, your resources' code and data, and your console are not recorded.
+
+**Where it goes.** Straight from the player's game to ROME VI, never through your server. You cannot
+read it, redirect it or add to it. It is kept for 90 days, for anti-cheat work.
+
+**What players are told.** The launcher shows them what is recorded before their first join, and they
+accept it to play on servers. See [Privacy and telemetry](../players/privacy.md).
+
+**It never affects play.** When a record cannot be sent, the game goes on as always.
+
+Nothing is sent for a server in [development mode](testing-with-bots.md), or from the game of a
+player in the launcher's Developer mode.
 
 ## Money
 
@@ -954,6 +962,7 @@ drew them); remove the line`, and the server starts as before. Remove the lines.
 | `set body_poses` | Other players' bodies show as their own games drew them |
 | `set body_pose_clips` | The clips each body plays go with its pose |
 | `set character_wheel` | The story's character switch wheel is disabled |
+| `set telemetry` | Players' games record what they do and send it to ROME VI ([Telemetry](#telemetry)) |
 | `set name_plates` | The game draws no names over players' heads; a resource draws its own |
 
 These once did something and now stop the server with

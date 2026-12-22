@@ -75,7 +75,7 @@ test('values out of range, of the wrong kind, and arguments missing', () => {
     'sv_maxclients 2049',
     'set population_crowd 2',
     'set hit_rewind_ms 1.5',
-    'set telemetry maybe',
+    'set money_hud maybe',
     'set voice_radius 500',
     'set verbosity loud',
     'add_ace group.admin command maybe',
@@ -93,7 +93,7 @@ test('values out of range, of the wrong kind, and arguments missing', () => {
     'sv_maxclients must be 1 to 2048',
     'population_crowd must be 0 to 1.5',
     'hit_rewind_ms must be a whole number, 0 to 1000 milliseconds',
-    'telemetry must be on or off',
+    'money_hud must be on or off',
     'voice_radius must be 1 to 100',
     'verbosity must be one of `error`, `warn`, `info`, `debug`, `trace`, not `loud`',
     '`add_ace` takes `allow` or `deny` as its decision, not `maybe`',
@@ -118,7 +118,7 @@ test('values out of range, of the wrong kind, and arguments missing', () => {
     check('endpoint_add_udp "0.0.0.0:1"\nendpoint_add_udp "0.0.0.0:2"').map((f) => f.code),
     ['duplicate-endpoint'],
   );
-  assert.deepEqual(check('sv_maxclients 32\nset population_crowd 0.5\nset telemetry off\nset voice_radius 30\nset verbosity debug\nset my_var "anything"\nadd_blocked_name admin'), []);
+  assert.deepEqual(check('sv_maxclients 32\nset population_crowd 0.5\nset money_hud off\nset voice_radius 30\nset verbosity debug\nset my_var "anything"\nadd_blocked_name admin'), []);
 });
 
 test('ensure and start: resources and [categories] from the resources folder', () => {
@@ -155,5 +155,5 @@ test('setting ranges and choices come from the reference', () => {
   const ref = reference();
   assert.deepEqual(settingRange(ref.settings.get('voice_radius')!), { min: 1, max: 100, unit: null });
   assert.deepEqual(settingChoices(ref.settings.get('verbosity')!), ['error', 'warn', 'info', 'debug', 'trace']);
-  assert.deepEqual(settingChoices(ref.settings.get('telemetry')!), ['on', 'off']);
+  assert.deepEqual(settingChoices(ref.settings.get('money_hud')!), ['on', 'off']);
 });

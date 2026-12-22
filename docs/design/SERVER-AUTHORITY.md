@@ -683,7 +683,7 @@ Vehicles bring the registry, which phases 3 to 5 reuse.
 
 ## 8. Telemetry
 
-On by default. Its purpose is future anti-cheat development: knowing what real play looks
+Part of playing on servers. Its purpose is future anti-cheat development: knowing what real play looks
 like before writing rules about it.
 
 What is recorded, for each player:
@@ -703,10 +703,11 @@ How it travels:
   player, in compressed batches once a minute. It does **not** pass through the server.
   Servers are untrusted (`docs/framework/SECURITY.md`, rule 2): data a server relayed could
   be forged to get a player banned.
-- **The server owner can only turn it off**, with a convar (proposed `telemetry`, on by
-  default). An owner cannot read it, redirect it or add to it. **The player can turn it off
-  too**, in the launcher's Settings › Privacy (on by default); it needs both, and a player who
-  turned it off still joins every server.
+- **Nobody turns it off** (the owner's decision of 2026-12-22): it is disclosed instead. The
+  player reads what is recorded and accepts it in the launcher before their first join, and the
+  hosting guide tells server owners. An owner cannot read it, redirect it or add to it. Nothing is
+  recorded in the launcher's Developer mode, and nothing is sent for a server in development
+  mode.
 - **The portal stores it in object storage, not Postgres**, keeps it **90 days**, and deletes
   a player's telemetry with their account. **The privacy policy must say all of this** before
   it is switched on.
@@ -762,4 +763,4 @@ Answered by the owner on 2026-12-13.
 | 14 | The game's own network layer | The build is frozen, so studying it is a one-time cost. Its use for entity sync depends on `docs/design/GAME-NETWORK.md` |
 | 15 | Legacy client scripts | May create entities only their own player sees, never shared |
 | | Anti-cheat | Not developed now (section 9) |
-| | Telemetry | On by default; from the game straight to the portal; the owner can only turn it off; object storage, 90 days, deleted with the account (section 8) |
+| | Telemetry | From the game straight to the portal; nobody turns it off, it is disclosed; object storage, 90 days, deleted with the account (section 8) |
