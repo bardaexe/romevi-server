@@ -126,7 +126,7 @@ end)
 | `minimap` | The game's minimap leaves the screen whole. On again: it comes back as it was. |
 | `death_filter` | The game's grey death look is stopped while the player is dead (off by default). On: the game's look. |
 | `minimap_auto_hide` | The minimap stays on when the player stands still (off by default). On: it hides as the player's own setting says. |
-| `story_door_locks` | The doors the game's story keeps locked open, except the doors a `Door` locks (off by default). On: nothing is opened; the doors stay as they are. |
+| `story_door_locks` | The doors the game's story keeps locked open, except the doors a `Door` locks (off by default). On: the story's locks count again. |
 | `rentals` | The game's scooter rentals stay held: their icons leave the map. |
 | `trunk_loot` | The items the game stocks in cars' trunks are taken away, car by car. A car emptied stays empty when it is turned on again. |
 | `body_loot` | This player's game offers no search of people who are dead or knocked out, players or not. Bodies already lying there close within a moment. Not checked in the game yet. |

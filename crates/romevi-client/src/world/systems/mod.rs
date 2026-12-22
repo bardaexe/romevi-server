@@ -95,8 +95,9 @@ pub(crate) fn tick(game: &Game, free_roam: bool) {
         bodies::release();
     }
     let features = crate::platform::features::current().filter(|_| free_roam);
-    // Outside free roam or a session, the screens' movies are given back.
+    // Outside free roam or a session, the screens' movies and the doors' locks are given back.
     screens::tick(game, features.as_ref(), now);
+    doors::tick(game, features.as_ref(), now);
     let Some(features) = features else {
         return;
     };
@@ -109,7 +110,6 @@ pub(crate) fn tick(game: &Game, free_roam: bool) {
     bodies::tick(&features);
     effects::tick(game, &features, now);
     minimap::tick(game, &features, now);
-    doors::tick(game, &features, now);
     log_shown_on_change(game, &features);
 }
 

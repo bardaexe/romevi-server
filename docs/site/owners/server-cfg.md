@@ -544,11 +544,12 @@ but a player who turned the minimap off in the game's own settings keeps it off.
 **Deaths and doors.** `death_filter` off (the default) stops the game's grey death look while a
 player is dead and for 5 seconds after, so a respawn does not start in grey. Which of the game's
 screen effects make up that look is still being confirmed, so a player may see part of it for a
-moment. `story_door_locks` off (the default) opens, every 2 seconds, the doors the game's story
-keeps locked; a door a resource locks with the `Door` class stays as your server says. Turning
-it on again does not lock them again: the game's own scripts decide that. Each game logs what it
-did (`systems: screens: hud taken off (game_hud off)`, `systems: doors: N of the story's locked
-doors opened, N kept locked for the server, of N doors`).
+moment. `story_door_locks` off (the default) opens the doors the game's story keeps locked,
+within a few seconds of a join; a door a resource locks with the `Door` class stays as your
+server says. About one locked door in ten is held shut by the game in another way and may stay
+shut. Turning it on again gives the opened doors their locks back. Each game logs what it
+did (`systems: screens: hud taken off (game_hud off)`, `systems: doors: N of the story's
+doors locked, N asked to open now; N kept locked for the server, of N doors`).
 
 **Police.** With `police off` (the default) no player is ever wanted: your resources decide what a
 crime costs, if anything. `police on` gives each player's game the game's own wanted level and

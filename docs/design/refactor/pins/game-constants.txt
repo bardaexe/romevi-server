@@ -529,6 +529,7 @@ src/doors.rs: 0x80
 src/doors.rs: 0x633F2B0
 src/doors.rs: 0x10
 src/doors.rs: 0x34
+src/doors.rs: 0x10
 src/doors.rs: const MAP: u64 = 0x7C2_2880
 src/doors.rs: const GROUPS: u64 = 0x8
 src/doors.rs: const SLOTS: u64 = 16
@@ -540,6 +541,7 @@ src/doors.rs: const RECORD_VTABLE: u64 = 0x633_F2B0
 src/doors.rs: const RECORD_HASH: u64 = 0x10
 src/doors.rs: const RECORD_FLAGS: u64 = 0x34
 src/doors.rs: const LOCKED: u32 = 1
+src/doors.rs: const LOCKED_FLAG: i64 = 0x10
 src/doors.rs: const MAX_DOOR_GROUPS: u32 = 4096
 src/effects.rs: 0xAB76268
 src/effects.rs: 0xAB76270
