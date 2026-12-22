@@ -126,6 +126,13 @@
 ---@field smallText? string The small image's hover text, 2 to 128 characters.
 ---@field buttons? DiscordButton[] Up to two buttons.
 
+---What `Entity.OnDataChanged` hands over about one key.
+---@class EntityDataChange
+---@field key string The key.
+---@field value any The value now; nil when it was cleared.
+---@field old any The value before; nil when there was none.
+---@field resource string The resource that changed it.
+
 ---What `World.CreateExplosion` takes besides the place and the type.
 ---@class ExplosionOptions
 ---@field scale? number 0 to 4; 1 when left out.
@@ -1261,7 +1268,7 @@ function Blip.All() end
 ---
 ---Players and entities in different buckets do not see or touch each other: each bucket has its own
 ---players, vehicles, peds, objects, streets, time of day and weather. Bucket 0 is where everyone
----starts; it follows the server's clock and weather and never closes.
+---starts, the main world; it never closes.
 ---
 ---A bucket is its number, from 0 to 4294967295. It needs no creating: it opens when a player or an
 ---entity is put in it or one of its settings is set, and `Bucket.Get` gives the same object for a
@@ -1269,9 +1276,17 @@ function Blip.All() end
 ---been in for a while closes on its own (the server setting `routing_bucket_idle_seconds`, 300 when
 ---not set; 0 never).
 ---
----A bucket starts with bucket 0's time and weather of the moment it opens, and from then on keeps
----its own: its clock runs as the server's does, until it is set or frozen. Setting the time or the
----weather of bucket 0, freezing its clock or closing it is a mistake, and raises.
+---Bucket 0's time and weather are the server's: its clock, 30 times faster than real time, and the
+---weather the owner set. When the owner turns on the server setting `resources_set_weather_time`,
+---resources set them as they set any bucket's: the first change starts from the server's, and
+---turning the setting off gives them back to the server at once. Without the setting, setting
+---bucket 0's weather or time, its clock's speed or freezing it raises. A resource that runs on any
+---server asks first: `Server.GetSetting('resources_set_weather_time', false)`. Nothing a resource
+---set is kept when the server restarts. Closing bucket 0 always raises.
+---
+---A bucket starts with bucket 0's time, weather, clock speed and stopped or running clock of the
+---moment it opens, and from then on keeps its own: its clock runs on at its speed until it is set,
+---frozen or given another speed.
 ---
 ---Wherever a bucket is asked for, its number works too. `tostring(bucket)` gives `Bucket 3`.
 ---
@@ -1347,7 +1362,7 @@ function Bucket_methods:SetEntityLockdown(mode) end
 
 ---Its weather's hash.
 ---
----Nil while the game chooses its own weather. For bucket 0, the server's weather.
+---Nil while the game chooses its own weather. For bucket 0, the server's weather unless a resource set it.
 ---
 ---**Print the weather hash of bucket 5**
 ---```lua
@@ -1364,8 +1379,11 @@ function Bucket_methods:GetWeather() end
 ---it at once when `seconds` is 0, or over `seconds`: they show both weathers, the new one more and
 ---more, until only it is left. A player who joins the bucket during the change sees it from where it
 ---is. Another change while one is under way starts from the weather that shows most. A change to or
----from the game's own weather (`GetWeather` nil) is always at once. Not bucket 0, which has the
----server's weather.
+---from the game's own weather (`GetWeather` nil) is always at once. On bucket 0 only when the
+---owner turned `resources_set_weather_time` on: without it, it raises.
+---
+---Each player's game is set to it again every second: a script that sets the weather in one game
+---itself is overridden there.
 ---
 ---**Clear weather at once, or rain over a minute, in bucket 5**
 ---```lua
@@ -1384,7 +1402,7 @@ function Bucket_methods:SetWeather(weather, seconds) end
 
 ---Its time of day: the hour and the minute.
 ---
----For bucket 0, the server's.
+---For bucket 0, the server's unless a resource set it.
 ---
 ---**Print the time of day in bucket 5**
 ---```lua
@@ -1399,8 +1417,11 @@ function Bucket_methods:GetTime() end
 
 ---Sets its time of day.
 ---
----Its clock goes on from there, unless it is frozen, when it stays there. Not bucket 0, which has
----the server's time.
+---Its clock goes on from there at its speed, unless it is frozen, when it stays there. On bucket 0
+---only when the owner turned `resources_set_weather_time` on: without it, it raises.
+---
+---Each player's game is set to it every frame: a script that sets the clock in one game itself is
+---overridden there.
 ---
 ---**Set bucket 5 to noon**
 ---```lua
@@ -1413,9 +1434,24 @@ function Bucket_methods:GetTime() end
 ---@return boolean # True.
 function Bucket_methods:SetTime(hour, minute) end
 
+---Whether its clock stands still.
+---
+---Bucket 0 while it follows the server's clock: false.
+---
+---**Print whether the clock of bucket 5 stands still**
+---```lua
+---Command.Register('clockstopped', function()
+---    print('Clock stopped:', Bucket.Get(5):IsTimeFrozen())
+---end)
+---```
+---@return boolean
+function Bucket_methods:IsTimeFrozen() end
+
 ---Stops or starts its clock.
 ---
----Stopped, its time stays where it is now until it is set or started again. Not bucket 0.
+---Stopped, its time stays where it is now until it is set or started again; started, it runs on at
+---its speed. On bucket 0 only when the owner turned `resources_set_weather_time` on: without it, it
+---raises.
 ---
 ---**Stop the clock of bucket 5 at midnight**
 ---```lua
@@ -1429,11 +1465,48 @@ function Bucket_methods:SetTime(hour, minute) end
 ---@return boolean # True.
 function Bucket_methods:SetTimeFrozen(frozen) end
 
+---How many times faster than real time its clock runs.
+---
+---30 until a resource sets another speed: a game day in 48 real minutes. Frozen or not, the speed it runs at when it runs.
+---
+---**Print how fast the clock of bucket 5 runs**
+---```lua
+---Command.Register('clockspeed', function()
+---    print('Times real time:', Bucket.Get(5):GetTimeSpeed())
+---end)
+---```
+---@return number
+function Bucket_methods:GetTimeSpeed() end
+
+---Sets how many times faster than real time its clock runs.
+---
+---The time goes on from where it is now at the new speed. A frozen clock stays frozen and runs at it
+---once started. 1 is real time, 30 the server's own clock, 1440 a game day in a real minute. To stop
+---the clock, `SetTimeFrozen(true)`: speed 0 raises. On bucket 0 only when the owner turned
+---`resources_set_weather_time` on: without it, it raises.
+---
+---**Run the main world's clock in real time when the server allows it**
+---```lua
+---Command.Register('realtime', function()
+---    if not Server.GetSetting('resources_set_weather_time', false) then
+---        print('Turn on resources_set_weather_time in server.cfg first')
+---        return
+---    end
+---    local main = Bucket.Get(0)
+---    local now = os.date('*t')
+---    main:SetTime(now.hour, now.min)
+---    main:SetTimeSpeed(1)
+---end)
+---```
+---@param speed number Above 0, at most 1440.
+---@return boolean # True.
+function Bucket_methods:SetTimeSpeed(speed) end
+
 ---Moves its players to bucket 0, removes its entities and forgets its settings.
 ---
 ---Its players leave the vehicles they sit in and are in bucket 0 at once. Its vehicles, peds and
 ---objects leave the world. Its population, lockdown, time and weather are forgotten: if it opens
----again, it starts anew. `Bucket.OnClosed` follows. Not bucket 0.
+---again, it starts anew. `Bucket.OnClosed` follows. Not bucket 0, which never closes: it raises.
 ---
 ---**Close bucket 5 and send its players to bucket 0**
 ---```lua
@@ -2175,6 +2248,88 @@ function Entity_methods:IsFromStreets() end
 ---@return reason?
 function Entity_methods:SetLifetime(mode) end
 
+---Keeps a value on the entity, by key, for every resource to read.
+---
+---Every resource of the server reads it with `entity:GetData`, and `Entity.OnDataChanged` tells
+---each of them, shortly after the call. A value is a string, a number, a boolean or a table, kept as
+---JSON (as `Storage` keeps it): a list stays a list, a vector becomes a table with `x`, `y` and `z`,
+---and an API object, a function or a table that holds itself raises. Nil clears the key, as
+---`entity:ClearData(key)` does.
+---
+---The value lasts as long as the entity: it is not saved, and it stays when the resource that set
+---it stops. `Entity.OnRemoved` still reads it; after that it is gone. No player's game sees it.
+---
+---An entity has at most 256 keys.
+---
+---**Mark a car as rented by the player who asked for it**
+---```lua
+---Command.Register('rent', function(player)
+---    if not player then return end
+---    local car = Vehicle.Create('airbus', player:GetPosition())
+---    local ok, reason = car:SetData('renter', player.Account)
+---    print(ok and ('Car ' .. car.Id .. ' rented') or ('Not rented: ' .. reason))
+---end)
+---```
+---
+---See: ref:method/Entity:GetData, ref:hook/Entity.OnDataChanged
+---@param key string 1 to 64 bytes.
+---@param value string|number|boolean|table|nil Up to 64 KiB as JSON; nil clears the key.
+---@return boolean
+---@return reason?
+function Entity_methods:SetData(key, value) end
+
+---The value kept on the entity under a key; nil when there is none.
+---
+---Whichever resource set it. A table comes back as a new table with the same contents; a vector set comes back as a table with `x`, `y` and `z`. It still reads inside `Entity.OnRemoved`, and is nil after.
+---
+---**Say who rented the car a player gets into**
+---```lua
+---Vehicle.OnEntered(function(vehicle, player, seat)
+---    local renter = vehicle:GetData('renter')
+---    if renter then
+---        print(player.Name, 'got into a car rented by', renter)
+---    end
+---end)
+---```
+---@param key string 1 to 64 bytes.
+---@return any
+function Entity_methods:GetData(key) end
+
+---Every value kept on the entity, by key.
+---
+---A new table each call; empty once it is gone (after `Entity.OnRemoved`).
+---
+---**List every value kept on an entity**
+---```lua
+---Command.Register('entitydata', function(player, args)
+---    local entity = Entity.Get(args[1])
+---    if not entity then return 'no such entity' end
+---    for key, value in pairs(entity:GetAllData()) do
+---        print(key, Json.Encode(value))
+---    end
+---end, { params = { { name = 'id', type = 'integer' } } })
+---```
+---@return table<string, any>
+function Entity_methods:GetAllData() end
+
+---Clears one key of the entity's data, or every key.
+---
+---`Entity.OnDataChanged` follows for each key that was there, with `value` nil.
+---
+---**Return a rented car: forget everything kept on it**
+---```lua
+---Command.Register('return', function(player, args)
+---    local car = Vehicle.Get(args[1])
+---    if not car then return 'no such car' end
+---    local ok, reason = car:ClearData()
+---    print(ok and 'Car returned' or ('Not returned: ' .. reason))
+---end, { params = { { name = 'id', type = 'integer' } } })
+---```
+---@param key? string The key; every key when left out.
+---@return boolean
+---@return reason?
+function Entity_methods:ClearData(key) end
+
 ---What vehicles, peds, objects and pickups have in common.
 ---@class romevi.class.Entity
 Entity = {}
@@ -2270,6 +2425,24 @@ function Entity.OnRemoved(fn) end
 ---@param fn fun(entity: Vehicle|Ped|Object|Pickup, simulator: Player?, previous: Player?) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Entity.OnSimulatorChanged(fn) end
+
+---A key of an entity's shared data changed.
+---
+---Heard by every resource, shortly after the `entity:SetData` or `entity:ClearData` that changed
+---it, never in the middle of that call. Setting a key to the value it had already is no change. The
+---data an entity takes with it when it leaves the world is not heard.
+---
+---**Print every change to the data kept on entities**
+---```lua
+---Entity.OnDataChanged(function(entity, change)
+---    print(entity, change.key, Json.Encode(change.old), '->', Json.Encode(change.value), 'by', change.resource)
+---end)
+---```
+---
+---See: ref:method/Entity:SetData
+---@param fn fun(entity: Vehicle|Ped|Object|Pickup, change: EntityDataChange) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Entity.OnDataChanged(fn) end
 
 ---A resource's own events, between resources on the server.
 ---

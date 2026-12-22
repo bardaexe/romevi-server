@@ -31,6 +31,9 @@ is, who sits in which seat, and which player's game simulates it.
   the network.
 - Collisions are the game's: shared cars crash into each other and into players.
 
+Resources can keep their own named values on a vehicle, such as its owner or its fuel, that
+every resource reads: see [Entity data](entity-data.md).
+
 ## Creating a vehicle
 
 [`Vehicle.Create(model, position, heading?)`](ref:function/Vehicle.Create) makes a new vehicle

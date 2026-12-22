@@ -16,7 +16,7 @@ packet.to_client.ui_dialog_close	{"t":"ui.dialog.close","id":2}
 packet.to_client.ui_notice	{"t":"ui.notice","kind":"toast","title":"Bank","text":"Paid $5","ms":4000}
 packet.to_client.ui_notice_clear	{"t":"ui.notice.clear","kind":"tip"}
 packet.to_client.ui_objective	{"t":"ui.objective","text":"Find the car"}
-packet.to_client.order.world	{"t":"order","order":"world","schema":2,"id":"0123456789abcdef0123456789abcdef","seconds":43200,"weather":669657108,"revision":7,"crowd":1.0,"traffic":0.5,"telemetry":true,"bucket":2,"frozen":true,"blend":{"from":916995460,"elapsed_ms":12000,"duration_ms":30000}}
+packet.to_client.order.world	{"t":"order","order":"world","schema":2,"id":"0123456789abcdef0123456789abcdef","seconds":43200,"weather":669657108,"revision":7,"crowd":1.0,"traffic":0.5,"telemetry":true,"bucket":2,"frozen":true,"blend":{"from":916995460,"elapsed_ms":12000,"duration_ms":30000},"speed":60.0}
 packet.to_client.order.features	{"t":"order","order":"features","schema":2,"revision":3,"mapRevealed":true,"mapIdleEntry":false,"places":{"banks":true,"gun_shops":false},"activities":true,"worldEvents":false,"systems":{"phone":false,"weapon_wheel":true},"bodyPoses":true,"bodyPoseClips":false,"voice":true}
 packet.to_client.order.spawn	{"t":"order","order":"spawn","x":1.25,"y":-2.5,"z":30.0,"heading":0.5,"token":"abababababababababababababababab"}
 packet.to_client.order.spawnTaken	{"t":"order","order":"spawnTaken","token":"abababababababababababababababab"}

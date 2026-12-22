@@ -144,7 +144,11 @@ player who comes later finds it so. The server holds them for
 [`map_object_reset_seconds`](server-cfg.md#vehicles-and-entities) (30 minutes unless you set
 it), then they are whole again.
 
-Protocol 21 adds blips' own names and colours on the map, and players
+Protocol 26 came before it: resources can run the main world's weather and time when you
+allow it: [`set resources_set_weather_time on`](server-cfg.md#world). It is off by default, so
+the main world keeps the server's clock and `world_weather` until you turn it on.
+
+Protocol 21, an earlier build, adds blips' own names and colours on the map, and players
 passing through each other where a resource says so. Protocol 20, the build before, adds the game
 systems to what the server tells every game:
 the phone, the weapon, emote and character wheels, the stunt jumps, the collectibles' and photo

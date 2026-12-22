@@ -126,6 +126,13 @@
 ---@field smallText? string The small image's hover text, 2 to 128 characters.
 ---@field buttons? DiscordButton[] Up to two buttons.
 
+---What `Entity.OnDataChanged` hands over about one key.
+---@class EntityDataChange
+---@field key string The key.
+---@field value any The value now; nil when it was cleared.
+---@field old any The value before; nil when there was none.
+---@field resource string The resource that changed it.
+
 ---What `World.CreateExplosion` takes besides the place and the type.
 ---@class ExplosionOptions
 ---@field scale? number 0 to 4; 1 when left out.

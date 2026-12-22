@@ -3,21 +3,27 @@
 
 //! Routing buckets (`crate::world::buckets` and `crate::world::routing` hold the rules): a
 //! player or an entity moved, a bucket's settings changed, a bucket closed. Bucket 0's sky
-//! (`zero`) is the server's clock and weather, which the server reads for each call.
+//! (`zero`) is the server's clock and weather, which the server reads for each call; bucket 0
+//! has a sky of its own only when the owner lets resources set it ([`MainSky`]).
 use std::time::{Duration, Instant};
 
 use romevi_session::PlayerId;
 use romevi_session::entity::EntityId;
 use romevi_session::resource::Event;
+use romevi_session::shared_world::valid_speed;
 use serde_json::json;
 
 use crate::world::World;
-use crate::world::buckets::{self, ZERO_FOLLOWS};
+use crate::world::buckets::{self, MAIN_IS_SERVERS, MainSky};
 use crate::world::decisions::Decisions;
 use crate::world::entities::{Happening, Refusal, Removal};
-use crate::world::routing::{Lockdown, Place, Sky};
+use crate::world::routing::{Lockdown, Place, Routing, Sky};
 use crate::world::rules::told;
 use crate::world::vehicles::seat_order;
+
+/// Why a clock's speed is refused: one that is not above 0 and at most
+/// [`romevi_session::shared_world::MAX_CLOCK_SPEED`].
+const BAD_SPEED: &str = "a clock's speed is above 0 and at most 1440";
 
 /// What tells a bucket's order `world` apart from the one sent before: the bucket and its
 /// revision.
@@ -186,47 +192,88 @@ impl<L> World<L> {
         );
     }
 
-    /// `SetRoutingBucketTime`: seconds after midnight. Refused for bucket 0.
+    /// A change to `bucket`'s sky by `change`, when `main` lets a resource make it: refused for
+    /// bucket 0 while it is the server's.
+    fn sky_changed(
+        &mut self,
+        bucket: u32,
+        main: MainSky,
+        change: impl FnOnce(&mut Routing) -> bool,
+    ) -> Result<Decisions, &'static str> {
+        if !main.allows(bucket) {
+            return Err(MAIN_IS_SERVERS);
+        }
+        let changed = change(&mut self.entities.routing);
+        Ok(self.bucket_changed(bucket, changed))
+    }
+
+    /// `SetRoutingBucketTime`: seconds after midnight.
     pub(crate) fn set_bucket_time(
         &mut self,
         bucket: u32,
         seconds: u32,
+        main: MainSky,
         (zero, now): (Sky, Instant),
     ) -> Result<Decisions, &'static str> {
-        let changed = self.entities.routing.set_time(bucket, seconds, zero, now);
-        changed
-            .then(|| self.bucket_changed(bucket, changed))
-            .ok_or(ZERO_FOLLOWS)
+        self.sky_changed(bucket, main, |routing| {
+            routing.set_time(bucket, seconds, zero, now)
+        })
     }
 
-    /// `FreezeRoutingBucketTime`. Refused for bucket 0.
+    /// `FreezeRoutingBucketTime`.
     pub(crate) fn freeze_bucket_time(
         &mut self,
         bucket: u32,
         frozen: bool,
+        main: MainSky,
         (zero, now): (Sky, Instant),
     ) -> Result<Decisions, &'static str> {
-        let changed = self.entities.routing.freeze(bucket, frozen, zero, now);
-        changed
-            .then(|| self.bucket_changed(bucket, changed))
-            .ok_or(ZERO_FOLLOWS)
+        self.sky_changed(bucket, main, |routing| {
+            routing.freeze(bucket, frozen, zero, now)
+        })
+    }
+
+    /// How many times faster than real time `bucket`'s clock runs: above 0, at most
+    /// [`romevi_session::shared_world::MAX_CLOCK_SPEED`].
+    pub(crate) fn set_bucket_speed(
+        &mut self,
+        bucket: u32,
+        speed: f32,
+        main: MainSky,
+        (zero, now): (Sky, Instant),
+    ) -> Result<Decisions, &'static str> {
+        if !valid_speed(speed) {
+            return Err(BAD_SPEED);
+        }
+        self.sky_changed(bucket, main, |routing| {
+            routing.set_speed(bucket, speed, zero, now)
+        })
     }
 
     /// `SetRoutingBucketWeather`: `weather`, changing to it over a while (at once for zero).
-    /// Refused for bucket 0.
     pub(crate) fn set_bucket_weather(
         &mut self,
         bucket: u32,
         weather: (u32, Duration),
+        main: MainSky,
         (zero, now): (Sky, Instant),
     ) -> Result<Decisions, &'static str> {
-        let changed = self
-            .entities
-            .routing
-            .set_weather(bucket, weather, zero, now);
-        changed
-            .then(|| self.bucket_changed(bucket, changed))
-            .ok_or(ZERO_FOLLOWS)
+        self.sky_changed(bucket, main, |routing| {
+            routing.set_weather(bucket, weather, zero, now)
+        })
+    }
+
+    /// Bucket 0 follows the server's clock and weather again (the owner turned
+    /// `resources_set_weather_time` off): its games are sent them at once, when it had its own.
+    pub(crate) fn release_main_sky(&mut self) -> Decisions {
+        let changed = self.entities.routing.release_main();
+        if changed {
+            info!(
+                "resource",
+                "bucket 0's weather and time are the server's again (resources_set_weather_time is off)"
+            );
+        }
+        self.bucket_changed(0, changed)
     }
 
     /// `DeleteRoutingBucket`: whether it was open. Refused for bucket 0.
