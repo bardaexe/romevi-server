@@ -36,6 +36,8 @@ jobs:
         run: python scripts/check-layers.py
       - name: Sizes
         run: python scripts/check-sizes.py
+      - name: Example files the server package takes
+        run: python scripts/check-packaging.py
       - name: Pins
         run: python scripts/pins.py --check
       - name: Formatting

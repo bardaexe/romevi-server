@@ -466,6 +466,7 @@ The ported GPL files are exempt (`crates/romevi-prompts/**`, `romevi-game/src/ca
 | `scripts/check-licenses.py` | `scripts/license-map.toml` | every file names the license of its path |
 | `scripts/check-layers.py` | `scripts/layers/<crate>.toml` | the crates a crate names, the modules a module references, forbidden words, class stems |
 | `scripts/check-sizes.py` | `scripts/sizes/<crate>.toml` | file and function sizes |
+| `scripts/check-packaging.py` | `$allowed` in `scripts/Package-Server.ps1` | the server package takes every example file |
 | `scripts/pins.py --check` | `docs/design/refactor/pins/` | what in-game code does, read from the source |
 
 Each layers file has a `[known]` list and each sizes file `[[exception]]` entries: what is wrong
