@@ -3,18 +3,20 @@
 
 //! Routing buckets, the server's side (`world::buckets` and `world::routing` hold the rules, and
 //! the `World` methods in `world::rules::buckets` decide): each call is given bucket 0's sky,
-//! which the world database keeps, and the time.
+//! which the world database keeps, and the time; a change to a bucket's sky also who has bucket
+//! 0's (`resources_set_weather_time`).
 use std::time::{Duration, Instant};
 
 use romevi_session::PlayerId;
 use romevi_session::entity::EntityId;
 
 use crate::app::Hub;
+use crate::world::buckets::MainSky;
 use crate::world::entities::Refusal;
 use crate::world::routing::{Lockdown, Place, Sky};
 
 impl Hub {
-    /// Bucket 0's sky now: the server's clock and weather.
+    /// The server's own sky now, its clock and weather: bucket 0's while it follows them.
     pub(crate) fn zero_sky(&self) -> Sky {
         let wall = crate::app::hub::wall_clock();
         self.world_store
@@ -23,7 +25,7 @@ impl Hub {
     }
 
     /// Bucket 0's sky and the time: what a bucket's rule is given.
-    fn sky_now(&self) -> (Sky, Instant) {
+    pub(super) fn sky_now(&self) -> (Sky, Instant) {
         (self.zero_sky(), Instant::now())
     }
 
@@ -85,20 +87,28 @@ impl Hub {
         self.world(|world| world.set_bucket_lockdown(bucket, mode, sky));
     }
 
-    /// `SetRoutingBucketTime`: seconds after midnight. Refused for bucket 0.
+    /// `SetRoutingBucketTime`: seconds after midnight. Refused for bucket 0 while it is the
+    /// server's.
     pub(crate) fn set_bucket_time(&self, bucket: u32, seconds: u32) -> Result<(), &'static str> {
-        let sky = self.sky_now();
-        self.decide(|world| world.set_bucket_time(bucket, seconds, sky))
+        let (main, sky) = (self.main_sky(), self.sky_now());
+        self.decide(|world| world.set_bucket_time(bucket, seconds, main, sky))
     }
 
-    /// `FreezeRoutingBucketTime`. Refused for bucket 0.
+    /// `FreezeRoutingBucketTime`. Refused for bucket 0 while it is the server's.
     pub(crate) fn freeze_bucket_time(&self, bucket: u32, frozen: bool) -> Result<(), &'static str> {
-        let sky = self.sky_now();
-        self.decide(|world| world.freeze_bucket_time(bucket, frozen, sky))
+        let (main, sky) = (self.main_sky(), self.sky_now());
+        self.decide(|world| world.freeze_bucket_time(bucket, frozen, main, sky))
+    }
+
+    /// How many times faster than real time `bucket`'s clock runs. Refused for bucket 0 while
+    /// it is the server's.
+    pub(crate) fn set_bucket_speed(&self, bucket: u32, speed: f32) -> Result<(), &'static str> {
+        let (main, sky) = (self.main_sky(), self.sky_now());
+        self.decide(|world| world.set_bucket_speed(bucket, speed, main, sky))
     }
 
     /// `SetRoutingBucketWeather`, changing over `over` (`weather_change_seconds` when none).
-    /// Refused for bucket 0.
+    /// Refused for bucket 0 while it is the server's.
     pub(crate) fn set_bucket_weather(
         &self,
         bucket: u32,
@@ -106,8 +116,17 @@ impl Hub {
         over: Option<Duration>,
     ) -> Result<(), &'static str> {
         let over = over.unwrap_or_else(|| self.weather_change());
-        let sky = self.sky_now();
-        self.decide(|world| world.set_bucket_weather(bucket, (weather, over), sky))
+        let (main, sky) = (self.main_sky(), self.sky_now());
+        self.decide(|world| world.set_bucket_weather(bucket, (weather, over), main, sky))
+    }
+
+    /// Bucket 0 back to the server's clock and weather when the owner has
+    /// `resources_set_weather_time` off; its games are sent them at once. Every resource tick.
+    pub(crate) fn follow_main_sky(&self) {
+        if self.main_sky() == MainSky::Servers {
+            let decisions = self.world(|world| world.release_main_sky());
+            self.dispatch(decisions);
+        }
     }
 
     /// `DeleteRoutingBucket`: whether it was open. Refused for bucket 0.

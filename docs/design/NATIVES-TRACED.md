@@ -762,7 +762,7 @@ What the ports of other platforms' resources looked for, and what this build has
 | Network id of an entity | none: `NETWORK_HAS_CONTROL_OF_NETWORK_ID`, `NETWORK_REQUEST_CONTROL_OF_NETWORK_ID`, `SET_NETWORK_ID_EXISTS_ON_ALL_MACHINES` and `_NETWORK_GET_PLAYER_OWNER_OF_NETWORK_ID` read none of their cells in this build |
 | Plate text | none found: no native reaches a plate text. `_RESET_VEHICLE_NUMBER_PLATE_TEXT` reaches the vehicle's look component (`+0x3D45840`, the same code as `SET_VEHICLE_MOD_KIT` and `VI_SET_VEHICLE_LOOK_PRESET`), which formats a number and applies a look again |
 | Hiding the radar or HUD parts | none found by name or reach; the framework takes HUD parts off through the HUD manager's rules (`romevi_game::hud`) |
-| A frontend sound | the audio asset and sound-set natives (`_AUDIO_SOUND_SET_CREATE`, `_AUDIO_SOUND_SET_SOUND_CREATE`, `_AUDIO_SOUND_SET_SOUND_PLAY_FRONTEND`) take handles of script objects the game's scripts make; not usable from a resource yet |
+| A frontend sound | the sound-set natives: `_AUDIO_SOUND_SET_CREATE(soundSetName)` gives a set slot, `_AUDIO_SOUND_SET_SOUND_CREATE(soundSet, soundName)` a sound slot, `_AUDIO_SOUND_SET_SOUND_PLAY_FRONTEND(sound)` plays it (batch 51). Each first records the running game script as the owner; whether a resource's call plays is not known yet (no sound set or sound names are known either) |
 
 ### Batch 10: the player action block
 
@@ -2528,6 +2528,442 @@ is likely a virtual call. Not settled: what value reaches the lookup. Neither ce
 slot before the root is found in the game's own map, so a resource cannot choose the slot
 directly through cell 0; cell 1's way into `+0x2AA6350` is not read. Left callable; open.
 
+### Framework-only natives (a resource refusal)
+
+A new flag, `framework-only` (the table's flags column, `traced.tsv`'s flags field), refuses a
+native to resources while ROME VI's framework still calls it. `Native::refusal()` (what every
+resource path asks: the server's `Native.<Domain>.<NAME>` lookup and `prepare`, the game's
+`marshal` of a wire, in-game functions) gives a reason for it; `Native::framework_refusal()`
+gives none, and the framework's raw path (`Game::raw` -> `invoke_cells`, cells laid out by the
+framework) reads no refusal at all. The framework-names test (`named_tests.rs` in romevi-client)
+holds every native the framework names to `framework_refusal() == None`, and a `framework-only`
+one to be named only as the first argument of `.raw(`, so the framework never sends it down a
+path that refuses it. The reference gives such a native `refused: "framework"`; the natives
+pages say "Refused to resources: only the framework calls it".
+
+`_ADD_WEAPON_OBJECT_COMPONENTS` is the only one: it reads a script array object through
+`components` (count `+0x08`, item size `+0x10`, items `+0x28`, batch 46), which a resource's
+buffer would choose, and the framework builds that array itself to put components on weapon
+objects (`world/attachments/game.rs`). Test:
+`a_framework_only_native_is_refused_to_resources_but_not_to_the_framework`
+(`array_limit_tests.rs`: refused by `callable`, `prepare` and `marshal`; no other row flagged).
+
+### Batch 48: natives that read the script array already in their cell (safety)
+
+Read statically on build 1.0.2.1; nothing was run in the game (the refused natives have no probe;
+the one retype that stays callable is in `natives-probes/51-script-array-cells`). The lead of
+batch 46: the 167 natives reaching the script array maker `+0xAEB590` or the array store
+`+0x14A2360` (`sa-writers.txt`), each read for (a) a worker that reads the array the cell already
+holds and (b) the running-program lookup with no null check. A scan (`sacheck.py`) walks every
+function a native reaches three calls deep and reports, per store `+0x14A2360` or element adder
+(`+0xE5EEE0`, `+0x53C7F30`), whether the cell's first access after its pointer is loaded is a
+read (the old array) or a write (a new array stored first, by a plain store or by the store
+call); `saverify.py` maps the register back to the handler's cell; the rest were read by hand.
+
+**(a) Readers: 61 natives refused.** Two shapes, both from a buffer a resource gives:
+
+- *Append* (`_GET_ALL_TYPES_OF_KIT`'s shape): `[cell]` is loaded and its count `+0x08` compared
+  with its capacity `+0x0C` with no null test. A zeroed buffer faults at once.
+- *Reuse* (`_QUERY_DATA_ITEM_GET_TAGS` `+0x4514990`, `_ROPE_GET_*` `+0x447FC70`, the vehicle and
+  weapon item lists at `+0x4AAxxxx`/`+0x4ABxxxx`): `[cell]` is null-tested; when it is not null and
+  its capacity `+0x0C` holds the new count, the game writes the count to `[cell]+0x08` and the
+  items into that array instead of making one. A zeroed buffer takes the safe branch, but a text
+  given for the `Any*` puts its own bytes in `[cell]` (the call layer copies a string into the
+  pointer's buffer), so a resource would choose where the game writes.
+
+Refused with the array in an `Any*` cell (57): `_FIND_CLOSEST_LOCATIONS_OF_TYPE`, `_FIND_CLOSEST_LOCATIONS_OF_TYPE_WITH_FLAGS`, `_GET_ALL_INVENTORY_ITEMS_FOR_SLOT`, `_GET_ALL_STORED_VEHICLE_STATES`, `_GET_ALL_VALUES_FOR_PLAYER_CHARACTER_CATEGORY`, `_GET_ALL_VEHICLE_MODEL_TAGS`, `_GET_ALL_VEHICLE_PARTS_IN_GROUP`, `_GET_ALL_VEHICLE_TAGS`, `_GET_ALL_ZONES_OF_TYPE_AT_COORD`, `_GET_AMMO_TYPES_FOR_WEAPON_ITEM`, `_GET_AMMO_TYPES_FOR_WEAPON_TYPE`, `_GET_AVAILABLE_LOCAL_PHOTOS`, `_GET_AVAILABLE_VEHICLE_WEAPONS_FOR_PED`, `_GET_EQUIPPED_ITEM_KIT_DATA_FOR_OUTFIT_COLLECTION`, `_GET_GAME_MODE_CONFIG_HASHES`, `_GET_GARMENT_CATEGORY_AND_CONFLICTS`, `_GET_IDENTIFIERS_OF_KIT_ATTRIBUTE`, `_GET_INBOX_REWARDS`, `_GET_INCLUDED_ITEMS_OF_KIT`, `_GET_INVENTORY_ITEMS_OF_VEHICLE`, `_GET_KIT_PROPERTY_VALUES`, `_GET_LAST_COMPLETED_SORTED_LIST_OF_PHOTOS`, `_GET_MAX_AMMO_IN_CLIP_FOR_ITEM`, `_GET_MODEL_ITEMS`, `_GET_MODEL_ITEM_KEYS`, `_GET_MODIFICATIONS_OF_WEAPON_ITEM`, `_GET_MODIFIER_ITEM_KEYS`, `_GET_MODIFIER_KEYS_OF_OBJECT`, `_GET_MODIFIER_KEYS_OF_WEAPON`, `_GET_MODIFIER_TAGS`, `_GET_MOD_ITEMS_IN_SLOT_ON_VEHICLE`, `_GET_MOD_ITEMS_ON_VEHICLE`, `_GET_MOD_KIT_ITEMS`, `_GET_MOD_SLOTS_FOR_VEHICLE`, `_GET_POSSIBLE_PRESETS_FOR_VEHICLE`, `_GET_POSSIBLE_PRESETS_FOR_VEHICLE_ITEM`, `_GET_PREDEFINED_WEAPON_AMMO_ITEMS`, `_GET_RADAR_BLIPS_BY_CATEGORY`, `_GET_ROAD_SPAWN_SEARCH_RESULTS`, `_GET_ROLE_ITEMS_IN_INVENTORY`, `_GET_SHOP_TYPES_FOR_MOD_ITEM`, `_GET_SHOP_TYPES_FOR_VEHICLE_ITEM`, `_GET_SHOP_VEHICLE_PRESETS`, `_GET_VEHICLE_CHILD_MOD_ITEMS`, `_GET_VEHICLE_MODEL_SLOT_ITEMS`, `_INVENTORY_GET_INVENTORY_ITEM_COMPATIBLE_SLOTS`, `_INVENTORY_GET_INVENTORY_ITEM_FIT_SLOT`, `_QUERY_DATA_ITEM_GET_TAGS`, `_ROPE_GET_ENTITY_ROPES`, `_ROPE_GET_WORLD_ROPES`, `_SC_INBOX_ADD_CATEGORY_HASHES_TO_LIST`, `_SC_INBOX_RETRIEVE_MESSAGE_ITEMS`, `_STATUS_OF_LOAD_ALL_GALLERY_PHOTOS`, `_TALLY_GET_COLLECTABLES_IN_GROUP`, `_TRY_GET_LOCATION_MEDIA_INFO`, `_TRY_GET_MATCHING_DISPLAY_MEDIA`, `_TUTORIAL_GET_DATA`.
+
+Four more take the **array object itself in a one-cell `Any`**, now typed `Any*` (cell 1 each:
+the handler's qword load followed into the worker, `anyarr.py`): `_DOES_VEHICLE_MODEL_HAVE_ANY_TAG.tags`
+(`+0x213D1E0`: count `+0x08`, item size `+0x10`, items from `+0x28`, no null test, as batch 46's
+`_DOES_VEHICLE_MODEL_HAVE_ALL_TAGS`), `ITEMDATABASE_FILLOUT_ACQUIRE_COST.any1` (`+0x3E9EE30`: the
+items of `[cell]` from `+0x28` by the item size `+0x10`), `_ITEMDATABASE_GET_ITEM_SUBSETS.any1` and
+`_ITEMDATABASE_GET_ITEM_SUBSET_ENTRIES.any1` (`+0x3E9B500`/`+0x3E9B7A0`: null-tested, then the count
+`+0x08` and the element adder). A one-cell `Any` cannot hold an address a resource chose (the
+memory check refuses numbers pointing into memory in use), so these could only fault.
+
+Retyped on refused rows because the cell is read as an address (`Any` -> `Any*`):
+`_GET_POSSIBLE_PRESETS_FOR_VEHICLE_ITEM.any1` (count `+0x08`, size `+0x10` of the cell's object),
+`_GET_PREDEFINED_WEAPON_AMMO_ITEMS.any1` (the reuse shape at `+0x4AADF40`),
+`_TUTORIAL_GET_DATA.outData`, `_TRY_GET_LOCATION_MEDIA_INFO.outInfo` (stores through the cell).
+`_GET_MODIFIER_KEYS_OF_WEAPON` lost its `guid` layout (`in10`, batch 36): a refused native has none.
+
+Read and left: `_GET_PED_CRIMES_ENTRY` (the scan's hit reads a local of the worker, `+0x2081F90`
+`[rsp+0x80]`; the cell only gets a new array), `_REPORT_PED_CRIME_WITH_ID.any1` (an `Any*` struct:
+`+0x08` dword, `+0x0C` qword, `+0x3C` float, not an array), and `anyarr.py`'s other hits, which are
+registers reused for something else (`_CHECK_LOOT_TABLE_FOR_ENTITY`, `_START_NEW_SCRIPT_WITH_DELEGATE`,
+`_INVOKE_SCRIPT_THREAD_METHOD`, `_SYNC_GET_DATA_AS_OBJECT_OF_TYPE`, `_GET_ALL_ENTITIES_WITH_TAG`),
+task-token cells, or the out structs of the lead below.
+
+**`_GET_ELEMENTS_OF_OUTFIT.any1` -> `outElements:Any*`** (stays callable): cell 1 is loaded whole
+and handed to `+0x3EB2840`, which stores a new array into it first (`mov [rbp], rax` after
+`+0xAEB590`) and then fills that array. As an `Any` it was a number the game wrote to, which
+could only fault; as `Any*` the call layer gives it a buffer. The name is inferred from the
+native's name and the store, not proven by a script.
+
+**(b) The running-program lookup: not refused.** `+0x4F61F00` gives the id of the script thread
+whose scope the game is in and `+0x4F61F30` finds that thread (the framework uses both:
+`romevi-game` `script.rs`, `CURRENT_THREAD_ID`, `LOOKUP_THREAD`). Every native ROME VI runs, the
+framework's and every resource's, runs inside the framework's own script thread's scope
+(`script::within` checks the game switched to that thread before the body runs), so the lookup
+finds that thread and the missing null test is never reached. 62 natives make arrays with only
+this unchecked lookup (`sa-ponly.txt`) and 42 only store a new array into their cell
+(`sa-plain.txt`; `GET_PED_NEARBY_VEHICLES` and `GET_PED_NEARBY_PEDS` among them): all stay
+callable. What they leave in a buffer is a script array's address, nothing a resource can read.
+The kit natives refused for this lookup in "Kit listings" stay refused (they have other reasons).
+
+**Lead (not done): one-cell `Any` parameters the game uses as an address.** `anyarr.py` also
+shows out structs typed `Any` that the game writes through (`_SIMULATED_ROUTE_GET_COORD_AND_DIRECTION.outCoords`,
+`_TRY_GET_DATA_FOR_LOCATION.outData`, `_TRY_GET_LOCATION_DISPLAY_INFO.outInfo`, `_GET_SCRIPT_AREA_INFO.outInfo`,
+`_ITEMDATABASE_GET_ITEM_SHOP_COST.any2`, `_ITEMDATABASE_GET_ITEM_SHOP_OVERRIDE_INFO.any2`,
+`_GET_POSITION_ALONG_ROUTE.any3` with an aligned 16-byte store): a resource can only make them
+fault today; each becomes `Any*` once `verify_outs.py` has checked its accesses.
+
+**For the coordinator:** an `Any*` without a layout takes a text, and the text's bytes become the
+buffer's first cells. Any native that reads an address out of its buffer (not only the script
+array readers above) can be handed one made of ASCII bytes and the zero padding after them.
+Refusing strings for `Any*` parameters that are not text buffers would close the whole class.
+
+**`_CREATE_NEW_SCRIPTED_CONVERSATION_WITH_HASH`** (batch 47's lead, settled for safety): its
+maker `+0x2AA6350(manager, &convoRoot, &foundRoot, i1)` gives up when the manager holds 0x24 (36)
+conversations (`+0xB78`), else allocates one and hands cell 1 to `+0x2A96310`, which stores it at
+conversation `+0x198` beside the root (`+0x188`) and the found root (`+0x18C`). Its only reader
+is `+0x2A9AA80`, which gives a 32-bit value from the conversation's record (`+0x108`: `+0x4C`,
+then `+0x50`), else from its lines (`+0x34`/`+0x38` of each line's `+0xA8`), else cell 1; the
+value goes to `+0x8B2630`, which resolves it through a store lookup of type 0xEF (`+0x5086440`).
+The slot lookup `+0x182A1D0` the pool work named is reached through the conversation's update
+(`+0x2A935E0` -> `+0x2A939C0` -> `+0x182A190`) with the conversation's own `+0x210`, an index into
+a 13-entry table, not cell 1: no resource value reaches the slot. What cell 1 is (by its place, a
+default key the lines can override) is not proven: the name stays `i1`, the row stays callable.
+
+### Batch 49: conversation ids, conversation callbacks, entity trigger keys
+
+Read statically on build 1.0.2.1; nothing was run in the game (probe
+`natives-probes/52-conversations-and-triggers`).
+
+| Natives | Parameter | Evidence |
+|---|---|---|
+| `_GET_SCRIPTED_CONVERSATION_IS_NEAR_END`, `_SET_CONVERSATION_SINGLE_LINE`, `_SET_CONVERSATION_PARTICIPANT_VEHICLE`, `_SET_USE_NULL_CONV_PED_FOR_VOICE` (were `i0`), `SET_ENTITY_FOR_NULL_CONV_PED`, `SET_POSITION_FOR_NULL_CONV_PED` (were `p0`), `ADD_PED_TO_CONVERSATION` (was `index`) | `conversationId` | each worker puts cell 0 in a dword on its stack and hands its address to the conversation manager's lookup `+0x2AA6C00` (manager `[+0xAB739C0]`), the lookup 27 natives reach with a cell named `conversationId` (`convoRoot` in three: the same key) |
+| `_REMOVE_CONVERSATION_CALLBACK` | `callbackId` (was `i1`) | -1 returns false at once (`+0x4C047F0`); else the conversation's listener list (`+0x130`, `+0x199CD20`) drops every listener whose id at `+0x14` equals the cell. `_ADD_CONVERSATION_CALLBACK` returns an int, -1 when it adds none. The name is inferred from that compare |
+| `_REGISTER_SCRIPT_AREA_ENTITY_TRIGGER`, `_UNREGISTER_SCRIPT_AREA_ENTITY_TRIGGER_BY_HASH` (were `scriptArea`, `i1`), `_UNREGISTER_SCRIPT_AREA_ENTITY_TRIGGERS` (was `scriptArea`) | `triggerGroup`, `triggerId` | the trigger key is 12 bytes: the running script's id (`+0x4F61E80`), cell 0, cell 1 (`+0x3C1DF70`, `+0x3C1C310`). `_UNREGISTER_SCRIPT_AREA_ENTITY_TRIGGERS` builds it with cell 1 = 0 and asks `+0x2B00F10` to match cell 0 alone (`dl` = 1), so cell 0 groups triggers and cell 1 tells them apart; neither is looked up as an area (the area is `_REGISTER_SCRIPT_AREA_ENTITY_TRIGGER.area`, cell 2). The names are inferred from the key's shape; no script constant was found for either cell (`lit1.py`) |
+
+Read and left: the script area event triggers (`_SET_/_CLEAR_SCRIPT_AREA_EVENT_TRIGGER`,
+`_IS_SCRIPT_AREA_EVENT_TRIGGER_ACTIVE`, `_UNREGISTER_SCRIPT_AREA_EVENT_TRIGGER_FOR_*`): their cell 0
+does go to the area store (`+0x2082C70` then `+0x4F93D60` kind 0x9C, or `+0x52005B0(0x9C)`), so
+`scriptArea` stays; `_CLEAR_DIALOGUE_HISTORY.i0` reaches `+0x2AA7230`, not the lookup above (not
+read further); `INTERRUPT_CONVERSATION.i0` (cells passed on the stack, not followed).
+
+### Batch 50: out structs the game wrote through a one-cell `Any`
+
+Read statically on build 1.0.2.1; nothing was run in the game (probe `natives-probes/53-out-structs`).
+Each cell was a one-cell `Any`: the game wrote its result to the number a resource gave, which the
+call layer cuts to 32 bits where nothing is mapped, so every call ended the game. As pointers the
+call layer gives each a buffer of its own. Accesses from `verify_outs.py` (depth 6) unless said.
+
+| Native | Parameter | Evidence |
+|---|---|---|
+| `_SIMULATED_ROUTE_GET_COORD_AND_DIRECTION` | `outCoords`, `outDirection` (`Any` -> `Vector3*`) | `+0x447E680` keeps both pointers in a closure for `+0x29509D0` (read by hand): 16-byte aligned stores (`vmovaps`) of a route point and of the direction from `+0xE4FDC0`, nothing when the route has fewer than two points |
+| `_GET_POSITION_ALONG_ROUTE` | `outDirection` (was `any3:Any`, now `Vector3*`) | `+0x4AAE630` hands cell 3 to `+0x55B0E10` as its 7th argument: zeroed, then a 16-byte store of the segment's direction turned by a fixed angle with z = 0 (`vmovaps`). The name is inferred from that and from the native above |
+| `_GET_SCRIPT_AREA_INFO` | `outInfo` (`Any` -> `Any*`) | writes 46 bytes from offset 0 (a 16-byte `vmovaps` first, so the buffer must be 16-aligned: it is) |
+| `_TRY_GET_DATA_FOR_LOCATION` | `outData` (`Any` -> `Any*`) | writes 16 bytes from offset 0 |
+| `_TRY_GET_LOCATION_DISPLAY_INFO` | `outInfo` (`Any` -> `Any*`) | writes 24 bytes from offset 0; two indirect calls get the pointer (not followed; a buffer holds 512 bytes) |
+| `_ITEMDATABASE_GET_ITEM_SHOP_COST` | `outCost` (was `any2:Any`, now `Any*`) | `+0x1906B90`/`+0x1907000` write 32 bytes from offset 0 (qwords at 0, 16, 24, a dword at 8). The name is inferred from the native's name |
+| `_ITEMDATABASE_GET_ITEM_SHOP_OVERRIDE_INFO` | `outInfo` (was `any2:Any`, now `Any*`) | `+0x3E9B9E0` writes 24 bytes from offset 0. The name is inferred from the native's name |
+
+Read and left (the rest of `anyarr.py`'s hits, followed with `verify_outs.py`): no access through
+the cell for `_GET_SCRIPT_TYPE_FROM_ID.scriptId`, `_GET_ALL_ENTITIES_WITH_TAG.any1`,
+`_SYNC_GET_DATA_AS_OBJECT_OF_TYPE.any1` (compared as a key in a map, `+0xC2766D`),
+`_CHECK_LOOT_TABLE_FOR_ENTITY.any0`, the five cancel tokens and `_REGISTER_REPLICATED_OBJECT_ASYNC.any3`
+(kept by value); `anyarr.py`'s hits there are registers reused. `_EVENTS_UI_NOTIFY_FIELD_CHANGED_BY_HASH.any1`,
+`_INVOKE_SCRIPT_THREAD_METHOD.any2`, `_START_NEW_SCRIPT_WITH_DELEGATE.any1`,
+`_INVENTORY_TRANSFER_ITEM.any3` and `_REPORT_PED_CRIME_WITH_ID.any2` go past the depth or into a
+kept copy: not settled.
+
+### Batch 51: text for pointer parameters, the Qbox rows
+
+Read statically on build 1.0.2.1; nothing was run in the game (probe `natives-probes/54-text-and-sounds`).
+
+**Which pointer cells the game reads as text.** Until now the call layer handed a string given for a
+pointer parameter without a layout (`Any*`, `int*`, ...) over as its characters, so a native that
+reads a field of its buffer as an address read one made of letters. Every `Any*` (757) and
+one-cell `Any` (207) cell of the table, refused natives included, was followed from the handler's
+load 6 to 8 calls deep (the layout audit's tracer) three ways:
+
+1. accesses through the cell: a byte read at offset 0 with the pointer walked or indexed (a C
+   string reader), and the script string idiom (`test byte [p+0x14], 4`). 7 allowed cells read a
+   byte at 0; each is a field of a struct read beside others (`_ROPE_*` attachment and key blocks,
+   `_INVENTORY_USE_MISSION_INVENTORY.ref1`, `_SET_PLAYER_LEAD_AND_CONVERSE_TARGET.ref2`, the two
+   `_TRY_GET_LOCATION_*FLAGS` outputs), none walks it. The idiom only in `_PARSEDDATA_GET_SUBNODES`
+   (refused: a script array);
+2. the cell handed to a function a `ScriptString` handler hands its characters to (the 29
+   handlers' first callees): 4 hits, all output buffers in the second argument
+   (`_STRING_TO_TEXT_LABEL.outText`, the three `NETWORK_HANDLE_FROM_*` handles);
+3. the cell handed to an imported C library function (a one-`jmp [rip]` thunk, the import's name
+   from the image's import table): `strlen` gets **`_TEXT_LABEL_TO_STRING`'s cell 0** (and the
+   characters of the two script string natives that copy text); every other hit is `memcpy`
+   into or out of a struct or an output buffer. `_STRING_TO_TEXT_LABEL.outText` is the `memcpy`
+   destination (`+0x3E94F90`: `strlen` of the script string's characters, the length cut to
+   `bufferSize - 1`, `memcpy`, a NUL): written only.
+
+The tracer cannot see through `strlen` itself (an import whose body dispatches on the CPU with an
+indirect jump), which is why the first way missed `_TEXT_LABEL_TO_STRING`; the third way is the
+one that finds a C string reader.
+
+| Native | Change | Evidence |
+|---|---|---|
+| `_TEXT_LABEL_TO_STRING` (`+0x3E928F0`) | `ref0:Any*` -> `text:const char*`; returns `ScriptString` (was `Any`) | the handler hands cell 0 to `+0x3E94D90`: 0 stays 0, else `strlen` (`+0x5F407F0`, the import) and the script string constructor `+0x6B19E0(chars, len, 0)`; the object's address is the result. Cell 1 is not read (`unused1`). The name `text` is inferred; it does no text table lookup |
+
+Decision (coordinator's, 2026-12-21): a string for any pointer parameter is refused, in `prepare`
+(the server) and in `marshal` (the game), with "a Native.Struct, Native.Out(kind) or nil, never a
+string or an address". Text goes to `ScriptString` (the script string object) and `const char*`
+(the characters and a NUL, at most 4,096 bytes, no NUL inside, in the call's scratch). One-cell
+`Any` cells keep taking a string (none is read as text either: see the open list below).
+
+What depended on it: nothing. The framework's calls give no string to a pointer (its pointer
+arguments are structs, `Native.Out` or raw cells it lays out itself); no example, guide or API
+file does. The call scratch shrank with it: a pointer without a layout no longer needs room for a
+4,096-byte text, so the largest call is 29,424 bytes (`VI_GIVE_ITEM_TO_PED_ASYNC`: seven one-cell
+`Any` cells that may each be a text) and `SCRATCH_BYTES` went from 64 KiB to 32 KiB (the test
+keeps it at most twice the largest call).
+
+Found on the way, for the coordinator: the framework's objective line (`romevi-client`
+`gameui/mod.rs`, `UILOG_SET_CACHED_OBJECTIVE`) passes the localized text `_CREATE_LOCALIZED_TEXT`
+returned as a number to `any0:Any*` (typed `Any*` in batch 16: the handler keeps it as a script
+reference). A pointer parameter takes no number, so the call is refused since batch 16; the
+framework's raw path (`Game::raw`) would carry it.
+
+**The Qbox rows** (`plans/QBOX-NATIVES-GAPS.md`, the Qbox natives research; its evidence, checked
+here where said):
+
+| Native | Change | Evidence |
+|---|---|---|
+| `GET_VEHICLE_CLASS` | returns `int` (was `Hash`); confidence `traced` | worker `+0x4AAC1F0`: `byte [model info + 0x3DA] & 0x1F`, 0 for an invalid vehicle; the game's scripts compare the result with 1 to 29 (the game's `eVehicleClass`: 13 cycles, 14 boats, 15 helicopters, 16 planes, 8 motorcycles; not GTA V's numbers) |
+| `GET_VEHICLE_CLASS_FROM_NAME` | returns `int` (was `Hash`) | worker `+0x4AAC230`: the model lookup `+0xBF810`, then the same byte |
+| `_SET_RADAR_CONFIG_TYPE` | `type:int` -> `configType:Hash` | read here: `+0x22DDD10` binary-searches the value in the minimap manager's table (`+0x48`, count u16 `+0x50`, 72-byte entries keyed by a dword); the scripts pass `0xEEC15169`, `0x94EA8DB1`, `0xE85AA1B0`, `0x2A281ECB` |
+| `_AUDIO_SOUND_SET_CREATE` | `i0:int` -> `soundSetName:Hash`; returns the set's slot | read here: `+0x4C0F6E0` compares the value with the hash of each of 4 set slots, else takes a free one (-1 when none) |
+| `_AUDIO_SOUND_SET_SOUND_CREATE` | `i1:int` -> `soundName:Hash`; returns the sound's slot | read here: `+0x4C0F600` bounds `soundSet` by 4 (`cmp edi, 4`) and hands the value to `+0x48634D0`, which compares it with the dword at `+0x10` of each 128-byte sound slot |
+| `_AUDIO_SOUND_SET_SOUND_PLAY_FRONTEND`, `_SOUND_STOP`, `_SOUND_CLEANUP`, `_SOUND_SET_ENTITY`, `_SOUND_SET_TRACKED_ENTITY`, `_SOUND_SET_VARIABLE_FLOAT`, `_SOUND_SET_VARIABLE_INT`, `_SOUND_CHANGE_SOUND` | `soundSet:int` -> `sound:int` (8 natives: the slot `_SOUND_CREATE` returned) | read here: each worker (`+0x4C0F5C0`, `+0x4C0F430`, `+0x4C0F650`, `+0x4C0F570`, `+0x4C0F520`, `+0x4C0F4C0`, `+0x4C0F470`, `+0x4C0F690`) does `shl rax, 7` and `cmp reg, 0x10`: a table of 16 sound slots of 128 bytes, not the 4 set slots; an index of 16 or more picks a spare slot (`cmovb`), so no limit is needed. `_AUDIO_SOUND_SET_CLEANUP` keeps `soundSet` (`cmp esi, 3`). `_SOUND_CHANGE_SOUND.i1` is stored at the slot's `+0x7C`, not where the sound's hash is (`+0x10`): left |
+| `PLAY_SOUND` | none (name kept, it comes from the sources) | the handler reads cells 0-1 (ped), 2-3 (position) and 5; the worker `+0x44F22A0` resolves the ped and gives it an event at the position (kind `0x17BEF`, times 1500 and 3000, `+0x3F7E30`): **the ped reacts to a sound at a position; it plays nothing**. Its example says so |
+| `CREATE_CAMERA`, `CREATE_CAMERA_WITH_PARAMS` | none (examples) | every camera the game's scripts create uses the type `0x019286A9` (179 calls where the constant shows) |
+| `GET_WEAPONTYPE_GROUP` | none (example) | the group hashes the `IS_WEAPON_*` handlers compare with (`GROUP_PISTOL` `0x18D5FA97`, `GROUP_MELEE` `0xD49321D4`, ...): the hash of `GROUP_<NAME>` |
+
+The descriptions of `PLAY_SOUND`, the camera creators, `GET_VEHICLE_CLASS`, the sound-set natives,
+`GET_WEAPONTYPE_GROUP` and `_TEXT_LABEL_TO_STRING` are in their examples (the reference shows them
+under the native).
+
+### Batch 52: one-cell values the game reads through, the five open cells
+
+Batch 51's scan (`b51/anyread.tsv`, checked with `verify_outs.py --depth 6`) found 38 one-cell
+`Any` parameters the game uses as an address: any number but 0 was read or written as memory.
+With strings refused for pointers (batch 51), a pointer parameter is only ever a zeroed buffer of
+512 bytes, a `Native.Out` or a struct with a layout, so a buffer is safe wherever the game reads
+plain fields or a script array whose count it reads first (a zeroed buffer is an empty array).
+Each cell was read by hand for that:
+
+| Native | Parameter | Now | Evidence |
+|---|---|---|---|
+| `_GET_PED_FLAG_FOR_ITEM_INTERACTION` | `outData` | `Any*` | written: 64 bytes |
+| `_GET_LAST_END_POINT_OF_ROUTE_IN_GPS_SLOT` | `any2`, `any3` | `Any*` | each written as one 16-byte vector (four floats, not a script `Vector3`) |
+| `_GET_LIST_ENTRY_OF_FACTION` | `outEntry` | `Any*` | written: 28 bytes |
+| `_INVENTORY_TRY_GET_ITEMS_BY_PATHSET`, `..._DEEP` | `outItems` | `Any*` | written: 8 bytes at `+0` |
+| `_FIND_SPAWN_POSITION_FOR_PED` | `outResult` | `Any*` | written: 256 bytes |
+| `_GET_CHARGE_REPORT_FOR_PED` | `outReport` | `Any*` | written: 155 bytes from `+8` |
+| `_TRY_GET_DISPLAY_MEDIA_INFO` | `outInfo` | `Any*` | written: 32 bytes |
+| `_TRY_GET_LOCATION_ASSET` | `outAsset` | `Any*` | written: 64 bytes |
+| `NETWORK_HANDLE_FROM_STRING` | `outHandle` | `Any*` | written: 12 bytes (a gamer handle, as batch 42's) |
+| `_GET_OBJECT_EFFECT_PARAM_FLOAT` / `_INT` | `outValue` | `float*` / `int*` | one 4-byte write |
+| `_GET_SPORTS_PED_DATA` | `outData` | `Any*` | written: 104 bytes |
+| `_TAG_GET_TRANSFORM`, `_TAG_TRY_GET_TRANSFORM` | `any2`, `any3` | `Any*` | each written as a 16-byte vector |
+| `_TASK_SETUP_ROBBERY_FIXTURE` | `outFixture` | `Any*` | written: 48 bytes |
+| `_SET_ENTITY_OWNER` | `owner` | `Any*` | read: a GUID at `+8` (`+0x18CFF61`, null: nothing done), plain fields to `+0x34` |
+| `_CREATE_LOCALIZED_TEXT` | `args` (name inferred) | `Any*` | a script array of up to nine text arguments: null or count 0 gives none (`+0x3758B1D`), more than nine are not read (`+0x3758BC7`) |
+| `_IS_POINT_IN_AREA_TYPE` | `any0` | `Any*` | read: one 16-byte vector |
+| `_CALCULATE_OBJECT_PATH`, `_SET_SPORTS_PED_DATA` | `any1`, `data` | `Any*` | read: plain fields to `+0x68` (`+0x2DADCE0`) |
+| `_ADD_BUDDY_AREA` | `area` | `Any*` | read: plain fields to `+0x30` |
+| `_CREATE_PED_POPULATION_SET`, `_CREATE_PED_VARIANT`, `_CREATE_PED_WITH_FLAGS` | `any6` | `Any*` | a script array of 32-bit values, null-tested and counted first, at most 16 kept (`+0x115AFB7`-`+0x115AFF7`) |
+| `_SET_ATTENTION_TARGETS_FOR_PED` | `targets` | `Any*` | a script array of GUIDs, null-tested and counted first (`+0x4BE3B5C`-`+0x4BE3B76`) |
+| `_CREATE_SCRIPT_ARGUMENT_PACKET` | `any0` | `Any*` | a script array, counted first (`+0x29CF3F2`) |
+| `_CLEAR_GROUP_POI_INFO` / `_CLEAR_GROUP_POI_STATE` | `any1` | `Any*` / `int*` | read: one 16-byte vector / one int (`+0x2B3C980`) |
+| `_TASK_VEHICLE_DOOR_INTERACT`, `_TASK_VEHICLE_ENTRY_INTERACT` | `any1` | `Any*` | read: 96 bytes copied into the task |
+
+The names `outData`, `outItems`, `outResult`, `outReport`, `outAsset`, `outFixture` and `outValue`
+say only that the game writes there; what the fields mean is not known.
+
+Refused (`deny`), because no buffer or number makes them safe:
+
+| Native | Why | Evidence |
+|---|---|---|
+| `_EVENTS_UI_NOTIFY_FIELD_CHANGED`, `_EVENTS_UI_NOTIFY_FIELD_CHANGED_BY_HASH` | the cell is a game object's address: off the UI thread the game looks it up in its own allocator (`+0x1C294F0` -> `+0x133BDA0`), on it the field's listeners get it (`+0x38ADF0`) | `+0x1517F60`, `+0x56B6B10` |
+| `_INVOKE_SCRIPT_THREAD_METHOD` | runs method `i1` of the script thread `i0` (any thread, `+0x29CDA40`: the thread's method table at `+0x270`) with `any2` as its one argument (`+0x29CD938`, `+0x51860`): the game's script code may follow it as a reference | `+0x29CD780` |
+| `_SET_ENTITY_RENDER_TARGETS` | `i5` sizes a stack block (`i5 * 0x38` bytes, `+0x3C2473D`, stack probe `+0x5647140`) and the item loop runs `i5` times whatever the three arrays hold: a large count overflows the game's stack | `+0x3C24720` |
+| `_SUBMIT_SCRIPT_EVENT_TO_THREAD` | `any1` is a game object: the game reads its type from `+0x10` and follows it (`+0x447B53B`-`+0x447B559`); a zeroed buffer is followed to address `0x70` | `+0x447B520` |
+| `_FIND_SCRIPT_HANDLER_THREADS` | cells 2 and 3 (the table's `entity`) are an output array the game writes thread ids into with no bound (`+0x16B792A`-`+0x16B7935`), counting in `any3`: an entity's handle would be the address written | `+0x16B7720` |
+
+The five cells batch 50 left open:
+
+- `_REPORT_PED_CRIME_WITH_ID.any2` is `crimeId:Hash64` (name inferred from the native's): the
+  game keeps it as 64 bits (`+0x3C1B94A`) and finds an existing crime of the type by comparing it
+  with `+0x118` of each entry (`+0x1DC78FA`); a new one gets it (`+0x2AF472A`). Not an address.
+  `_GENERATE_WANTED_INCIDENT_ID` returns `Hash64`: `(i0 << 32) | counter` (`+0x2AEDDF0`, the counter
+  `+0x2AEDE05`).
+- `_INVENTORY_TRANSFER_ITEM.any3` is `quantity:int`: kept at `+0x28` of the transfer request
+  (`+0x2EDF4A0`) and subtracted from the item's 64-bit count (`+0x95C876`).
+- `_START_NEW_SCRIPT_WITH_DELEGATE.any1` is `argument` (name inferred; the native's other name is
+  `_START_NEW_SCRIPT_WITH_ARGS`): the new script's one argument (`+0x2098D3E`). The delegate in
+  `any0` (`Any*`) is read first, and a zeroed one starts nothing (`+0x2098CB5`, `+0x2098CC9`), so a
+  resource cannot reach the argument. Kept `Any`.
+- `_INVOKE_SCRIPT_THREAD_METHOD.any2` and `_EVENTS_UI_NOTIFY_FIELD_CHANGED_BY_HASH.any1`: refused
+  above.
+
+`UILOG_SET_CACHED_OBJECTIVE.any0` is `text`: the cell is the text object `_CREATE_LOCALIZED_TEXT`
+returns (the handler's write barrier for an object reference, `+0x44CD514`). It stays `Any*`;
+the framework, which typed it a number and was refused since batch 16, now calls it on its raw
+path with the object.
+
+Lead (not done): the game's write barrier (`cmp` with the managed heap's base, `+0xABCE178`) runs
+on a cell's value in 110 natives' handlers (`heap-pointer` in the tracer's records; 95 callable,
+listed in `b52/heapcells.txt`; `b52/objrefs.py` also finds it two calls down). The barrier means
+the game may keep the address or treat it as a game object. Where it is a struct the game copies
+(`TASK_FOLLOW_NAV_MESH_TO_COORD.args`, `PLAY_ENTITY_SCRIPTED_ANIM.args`) a buffer is right; where
+the game keeps the address (callbacks, listeners, registered objects) the call's buffer is gone
+once the call ends; where the cell is an object (`_SUBMIT_SCRIPT_EVENT_TO_THREAD`) a zeroed buffer
+faults. Each needs reading.
+
+### Batch 53: buffers the game keeps, objects it reads from a buffer
+
+Batch 52's lead: `Any*` cells the game treats as an object reference. ROME VI gives every pointer
+cell a zeroed scratch buffer that is gone once the call returns, so a native that keeps the
+address, or reads an object's type from the buffer's first cell, faults (at once or later).
+
+Tool: `verify_refs.py` (`plans/natives-documentation-tools`) is `verify_outs.py` that also follows
+the pointer through the address of the stack slot the game's write barrier spills it to
+(`mov [rsp+X], ptr`, `lea rdx, [rsp+X]`, callee `mov r, [rdx]`), reports stores of it into
+memory (`keep`) and an 8-byte load of the buffer's first cell followed by a dereference of that
+value with no `test` between (`header`). Run over all 634 callable `Any*` cells (depth 6): 43
+`header` hits after dropping the handlers' error stubs (`mov [rax], rcx` of the native hash).
+
+**Kept as a script handle (11, refused).** The script handle allocator `+0x196F390` stores its
+`rdx` in the thread's handle table (`lock cmpxchg [r8+0x1608]`, a GC root). The cell's own pointer
+arrives in `rdx` there (traced, depth 8) for `_ADD_CONVERSATION_CALLBACK`,
+`_ADD_RADIO_STATION_CALLBACK`, `_ADD_SCRIPTED_MUSIC_CALLBACK`, `_ADD_SCRIPTED_MUSIC_EVENT_CALLBACK`
+(each through `+0x48625D0`, `+0x48624F0`), `_REGISTER_ENTITY_EVENT_HANDLER` and its `_DEFERRED`
+form (through `+0x37D3EF0`), `_REGISTER_INTERACTION_CALLBACK` (`+0x37FF820`) and
+`_REGISTER_TRACKED_CALLBACK`. The three `_ADD_RADIO_EMITTER_` callback natives
+(`STATE`/`TOGGLE`/`TUNE`) reach the same `+0x245FF20` -> `+0x48625D0` -> `+0x48624F0` ->
+`+0x196F390` chain with the cell spilled and handed on by address (`+0x4C10510`:
+`mov [rsp+0x28], rdx`, `lea r8, [rsp+0x28]`); the tracer lost it at a conditional copy, so these
+three are refused by the shared chain, not by a full trace.
+
+**An object's type read from the buffer (21, refused).** Each loads the buffer's first cell (an
+object's type pointer in a real call) and reads through it with no null test; the zeroed buffer
+makes that address 0:
+
+| Natives | First cell loaded -> read | Reads |
+|---|---|---|
+| `INVENTORY_COMPARE_GUIDS` | `+0x3EAC866` -> `+0x3EAC873` | `[type+0x10]` = `0xD21B3990DF027728` |
+| `_INVENTORY_ADD_ITEM_BY_GUID` | `+0x3EAE9E8` -> `+0x3EAE9F5` | same type |
+| `_INVENTORY_COMMIT_BUY_AWARD`, `_COMMIT_ITEMS`, `_COMMIT_ITEM_CHANGE`, `_COMMIT_ITEM_REQUEST` | `+0x3EADF9F`, `+0x3EADC00`, `+0x3EADE5F`, `+0x3EADD1F` | `[type+0x10]`, one type hash each |
+| `_INVENTORY_CONSUME_ITEM_REQUEST`, `_CREATE_ITEM_COLLECTION_BY_REQUEST`, `_MOVE_INVENTORY_ITEM`, `_SELL_ITEM` | `+0x3EABFEC`, `+0x3EABEEC`, `+0x3EA6660`, `+0x3EA64CF` | same pattern |
+| `_INVENTORY_SET_TRANSACTION_INFO`, `_SPEND_ITEM`, `_SWAP_INVENTORY_ITEM`, `_UNEQUIP_ITEM`, `_USE_STACKABLE_ITEM` | `+0x3EA600B`, `+0x3EA582F`, `+0x3EA5720`, `+0x3EA4C76`, `+0x3EA4A7D` | same pattern |
+| `_REGISTER_OBJECT` | `+0x59D4370` -> `+0x59D4373` | `[type+0x18]` (after the container lookup succeeds) |
+| `_GET_AREA_DATA_CUSTOM_STRUCT`, `_GET_AREA_DATA_STRUCT_FROM_ARRAY` | `+0x3C1FAB0`, `+0x3C1F0D0` | `[type+0x18]`, a switch on struct type hashes |
+| `_GET_FIXTURE_ROBBERY_INFO`, `_SET_FIXTURE_ROBBERY_INFO` | `+0x190FD35`, `+0x446B569` | `[type+0x18]` once any fixture is registered |
+| `_ADD_PLAYER_INTERACTIVE_FOCUS_AREA_ON_ENTITY` (`unused4`) | `+0x451AB8A` -> `+0x451AB90` | `[class+0x70]` once the entity is found |
+
+The inventory checks only that the buffer's address is not null (`test rcx, rcx`), never its
+first cell. These could become callable with a class layout like the script area shapes'
+(`at8,in70,class...` in `structs.toml`), once the classes behind each type hash are read; until
+then nothing a resource passes is an object. `_ADD_PLAYER_INTERACTIVE_FOCUS_AREA_ON_ENTITY.unused4`
+is used, despite its name.
+
+**Framework only: `_CREATE_MARKER`.** It reads `[[buffer]+0x10]` (`+0x29EB283` -> `+0x29EB286`),
+so a resource's zeroed buffer faults. The framework lays the marker object out itself on its raw
+path (`romevi-client` `world/marks/game.rs`) and gives resources the markers API.
+
+**Not refused, checked:** the class layouts (`ATTACH_ENTITY_TO_ENTITY_PHYSICALLY.p18`,
+`_CONSTRAIN_ENTITY_TO_ENTITY.any1`, `_CREATE_SCRIPT_AREA` / `_SET_SCRIPT_AREA_SHAPE.shape`: ROME VI
+writes the first cell); 17 cells where the game first stores a new array into the buffer, then
+reads it (the item database `outData` cells, the crime lists, the scenario point lists,
+`_GET_DETECTED_ENTITIES`, `_GET_LIST_OF_ONLINE_ITEMS`, `GET_PED_NEARBY_PEDS`/`_VEHICLES`).
+
+**Lead (not done): other kept addresses.** `verify_refs.py` finds a store of the pointer into
+memory for 68 more cells (`keep` lines of `b52/heap-refs.txt` and `b52/anyptr-refs.txt`; one,
+`_ADD_PLAYER_INTERACTIVE_FOCUS_AREA_ON_ENTITY.unused5`, in a native refused above, and four are
+compares it counts as stores): `_SET_RUNNING_SCRIPT_CALLBACK`
+into a global (`+0x1E0FE5F`), the `_REGISTER_ON_DOOR_` callbacks, `_REGISTER_INTERACTION_ON_`,
+`_UNREGISTER_INTERACTION_` and `_REGISTER_PERSCHAR_OUTFIT_` callbacks, the tag scope callbacks and
+others. Many may be stores into a stack block the callee reads; each needs reading.
+
+### Batch 54: rows from the vehicle and world sync plans
+
+The suggestions other agents left for this table (`VEHICLE-AND-ENTITY-SYNC-PLAN.md` section 7,
+`WORLD-SYNC-ADDITIONS-PLAN.md` section 8), each checked again here where it changes a call.
+
+- **`IS_VEHICLE_TYRE_BURST`, `SET_VEHICLE_TYRE_BURST`, `SET_VEHICLE_TYRE_FIXED`: `wheelIndex` held to
+  0 to 7.** The wheel is taken as a byte (`movzx ecx, sil`, `+0x4AA6BD9`) and indexes the
+  eight-entry table of wheel bone ids at `+0x66CEA50` (`+0x4AA6BDD` for the burst test; the
+  setters' workers read the same table at `+0x4A9BE67` and `+0x4A9BDC0`) with no compare: 8 to
+  11 read the window bones that follow at `+0x66CEA70` (the windows' table, batch 39) and 12 to
+  255 the constants after it; the bone id found goes to the bone lookup.
+  The test is true when the tyre's health is below `1000.0`, or with `completely` when it is 0
+  (`+0x4AA6C04`..`+0x4AA6C22`). The first two are `traced` now; all three name the wheel
+  `wheelIndex` (was `wheelID`, `wheelIndex`, `tyreIndex`).
+- **`SET_VEHICLE_DIRT_LEVEL`: `dirtLevel` held to 0.0 to 1.0.** `+0x5E8B733` returns without doing
+  anything for a value below 0.0 or above `1.0` (the constant at `+0x5FC6ED8`); a resource now gets
+  an error naming the range instead of nothing.
+- **Names:** `WASH_DECALS_FROM_VEHICLE.p1` -> `washAmount` (subtracted from each decal's strength,
+  floor 0, `+0x39DF3A7`); `_SET_VEHICLE_CAN_START_ENGINE.toggle` -> `canStart` (bit 0 of the
+  component's `+0x10` is set to its opposite, `+0x4A9E7C0`); `HAS_OBJECT_BEEN_BROKEN.p1` ->
+  `includeNotSetUp` (with it true the test is also true while bit 0 of `+0x34` is clear,
+  `+0x4C1EBB2`; the name is inferred from that test).
+- **Notes, as examples:** `_RESET_VEHICLE_NUMBER_PLATE_TEXT` makes a new random text at the look
+  component's `+0x508`; `IS_VEHICLE_WINDOW_INTACT` is false for a window the model lacks
+  (`+0x4EC045C`); `SET_VEHICLE_DOOR_BROKEN` takes door types `0x707F` only and does nothing to a
+  door already broken off (`+0x4A9E090`); `_SET_ENTITY_FULLY_LOOTED` with false undoes it
+  (`+0x5DAAA26`).
+- **Not applied:** `BE5AA4907B9D41DC` (`NETWORK_USE_LOGARITHMIC_BLENDING_THIS_FRAME`, alias
+  `BREAK_ALL_OBJECT_FRAGMENT_BONES`): the plan proposes the alias as its name in `OBJECT`. The
+  worker it names (`+0x4C1D0B0`, the object's fragment instance, tail call `+0x2696E20`) supports
+  the alias, but the table takes a native's namespace from its sources only (no `traced.tsv`
+  column), and moving it changes the domain resources call it under; left for a batch that adds
+  namespace corrections.
+
+### Batch 55: addresses the game keeps in a script handle table
+
+Batch 53's lead. The script handle allocator `+0x196F390` keeps the address in `rdx`; 13 more
+functions add an entry the same way (a `lock cmpxchg [reg+0x1608]` on the thread's handle table,
+found by its bytes): `+0x16F5F00` (an inlined copy that keeps `[rdx]`), `+0x19AF300`,
+`+0x1E7FE60`, `+0x29CCDF0`, `+0x2ED9280`, `+0x31DAAF0`, `+0x381A110`, `+0x3CDFC90`, `+0x3CE7B70`,
+`+0x3DDF640`, `+0x3DDF950`, `+0x3EA5930`, `+0x3EA6060`. Each spills the address it keeps to a
+stack slot and loads it back for the table (into `r9`: `+0x16F5FD6`, `+0x196F419`, ...). `verify_refs.py`
+now also follows `lea reg, [rsp+X]` slots the handler writes the cell into (the interaction,
+door, tag scope and outfit natives do: `lea rdx, [rsp+0x20]`, `mov [rdx], rcx`), and run over
+the 634 callable `Any*` cells (depth 8) 46 reach a writer with the cell's pointer in the
+argument that writer keeps (8 refused in batch 53). The other 38 cells, in 36 natives, are
+refused:
+
+| Kept by | Natives |
+|---|---|
+| `+0x16F5F00` (`[rdx]`) | `_REGISTER_ON_ANY_DOOR_EVENT`, `_REGISTER_ON_DOOR_ENTITY_CHANGED`, `_REGISTER_ON_DOOR_EVENT`, `_REGISTER_ON_DOOR_FLAG_CHANGED`, `_REGISTER_ON_DOOR_OPEN_RATIO_CHANGED`; `_REGISTER_INTERACTION_CANCELLED_CALLBACK`, `_COMPLETION_CALLBACK`, `_END_CALLBACK`, `_ON_TRIGGERED`, `_ON_USE_BEGIN`, `_ON_USE_CHANGED`, `_ON_USE_ENDED` (through `+0x1914D40`); `_REGISTER_PERSCHAR_OUTFIT_CHANGED_CALLBACK`, `_REGISTER_PERSCHAR_OUTFIT_ITEMS_CHANGED_CALLBACK`; `_TAG_ASSIGN_SCOPE_LOADED_CALLBACK`, `_TAG_ASSIGN_SCOPE_SPAWNED_CALLBACK`, `_TAG_UPDATE_SCOPE_ASYNC_WITH_CALLBACK`; `_SET_ACTIVITY_CALLBACK`, `_SET_INSTANCE_CALLBACK`; `_REGISTER_SCRIPT_EVENT_HANDLER`, `_REGISTER_SCRIPT_TIMER`; `_SYNC_TRY_REGISTER_SCREENSHOT_CALLBACK` |
+| `+0x196F390` (`rdx`) | `_REGISTER_LAW_RECORD_CALLBACK`, `_REGISTER_LAW_RECORD_UPDATE_CALLBACK`, `_REGISTER_GOAL_CONTEXT_CALLBACKS` (`any1`), `_REGISTER_GLOBAL_SAVE_DATA` (`unused2`), `_REGISTER_SAVE_DATA_STRUCT` and `_REGISTER_SAVE_DATA_WRAPPED` (`unused3`: used, despite the names) |
+| `+0x3DDF640` / `+0x3DDF950` (`rdx`; each first reads the thread's `+0x2B0` / `+0x2B4`) | `SETTIMERA` (`value`), `_SET_THIS_SCRIPT_STATE_CALLBACK` |
+| `+0x1E7FE60` (`rdx`) | `_REGISTER_GAMEMODE_CALLBACK` |
+| `+0x2ED9280` (`r8`) | `_INVENTORY_LISTENER_CREATE` (`ref0`, `ref1`) |
+| `+0x31DAAF0` (`r8`) | `_ADD_LISTENER_TO_PED_BLACKBOARD_KEY` (`ref2`) |
+| `+0x3EA6060` (`[r8]`) | `_INVENTORY_SET_ITEM_CHANGED_CALLBACK` |
+| `+0x3EA5930` (`[rdx]`) | `_INVENTORY_SET_TRANSFER_CALLBACK` (`ref1`; `ref0` is only read) |
+| `+0x19AF300` (`[rdx]`, loaded at `+0x19AF400`, kept from `+0x19AF77B`) | `_SERIALIZE_SCRIPT_OBJECT` (`ref0`; by the trace, the path between was not read by hand) |
+
+Also refused: `_SET_RUNNING_SCRIPT_CALLBACK`, which stores the cell's pointer in the global at
+`+0x98C17E0` (`+0x1E0FE5F`, with the write barrier's card mark): kept for good.
+
+`SETTIMERA`'s name comes from the sources; a timer that keeps an object is odd, and the name was
+not checked here. Left: the 12 other `keep` stores of batch 53's lead (`DECOR_SET_PLAYER_INDEX.ref2`,
+`TASK_SWAP_FISHING_BAIT.ref2`, the four `_ADD_PLAYER_INTERACTIVE_FOCUS_` `unused5`,
+`_CREATE_COPY_OF_LOCALIZED_TEXT.text`, the tag entity counts' `[rax+r9*8]` store, `_GET_TYPE_HANDLE.ref0`,
+`_INVENTORY_CREATE_ITEM_COLLECTION_WITH_FILTER.filter`, `_SET_PLAYER_ACTION_PROMPT_PROFILE.profile`):
+stores into an object the game may keep or a block it reads, each to read by hand.
+
 ## Pool handles
 
 Static reading of build 1.0.2.1 (the pool scan of 2026-12-20). Not yet confirmed in the game:
@@ -2708,7 +3144,8 @@ are handed (`PLAY_PED_AMBIENT_SPEECH_NATIVE` and its three siblings, `TASK_ENTER
 `TASK_EXIT_TRANSPORT`, `TASK_ENTER_VEHICLE`, `_SERIALIZE_SCRIPT_OBJECT`,
 `_SETUP_INTERACTION_PARAMETERS`): those are `Any*` argument blocks, not text parameters. A new
 `const char*` row needs its handler read first: in this build a text parameter is a `ScriptString`
-unless its handler takes characters, and none does. Repeat the scan on a new build.
+unless its handler takes characters, and one does: `_TEXT_LABEL_TO_STRING` (batch 51, a table test
+keeps that list too). Repeat the scan on a new build.
 
 **What ROME VI hands over.** The call layer (`romevi_natives`, `script_string.rs`) builds the
 object in the call's scratch: count, capacity, element size 1, flags 0, kind word 9, the
@@ -2729,8 +3166,9 @@ most 4096 bytes, no NUL).
 | `REQUEST_STREAMED_TEXTURE_DICT` (`+0x3C11A90`) | Read as a script array object: count at `+8`, element size at `+0x10`, 16-byte elements from `+0x28` (`+0x3C29170`) | `textureDict:Any*` |
 | `_DATABINDING_ADD_DATA_CONTAINER_FROM_PATH_BY_HASH` (`+0x44BBE70`) | Read as a script array of 32-bit hashes: count at `+8`, element size at `+0x10`, a dword per element from `+0x28`, zeros skipped (`+0x44F9330`) | `path:Any*` |
 
-Strings given for `Any` and for pointer parameters stay plain characters: nothing was found that
-reads those as string objects.
+Strings given for `Any` stay plain characters: nothing was found that reads those as string
+objects. Strings given for pointer parameters are refused since batch 51: none of them is read as
+text.
 
 **Two notes on the hash natives.** `GET_HASH_KEY`'s worker (`+0x4FC2180`) picks a hash function
 by kind from a table (kind 0). `GET_LENGTH_OF_LITERAL_STRING`'s worker is the same dispatcher as

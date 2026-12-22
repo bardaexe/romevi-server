@@ -75,8 +75,13 @@ fn constant<'a>(code: &'a str, name: &str) -> Option<&'a str> {
     Some(&value[..value.find('"')?])
 }
 
-/// Every name given to the macro: the file, and the name (a literal's, or its `const`'s value).
-fn named_in_source() -> Vec<(String, String)> {
+/// The raw path's call (`Game::raw`), which reads no refusal: the only one a `framework-only`
+/// native may be named in.
+const RAW_CALL: &str = ".raw(";
+
+/// Every name given to the macro: the file, the name (a literal's, or its `const`'s value), and
+/// whether the macro is the first argument of a raw call.
+fn named_in_source() -> Vec<(String, String, bool)> {
     let mut named = Vec::new();
     for (file, code) in sources() {
         for (at, _) in code.match_indices(MACRO) {
@@ -94,7 +99,8 @@ fn named_in_source() -> Vec<(String, String)> {
                     })
                     .to_owned()
             };
-            named.push((file.clone(), name));
+            let raw = code[..at].trim_end().ends_with(RAW_CALL);
+            named.push((file.clone(), name, raw));
         }
     }
     named
@@ -108,11 +114,16 @@ fn every_native_the_framework_names_is_found_once_as_the_entry_a_search_gives() 
         "no call site names a native with the macro"
     );
     let table = romevi_natives::table();
-    for (file, name) in named {
+    for (file, name, raw) in named {
         let searched = table
             .find(&name)
             .unwrap_or_else(|| panic!("{file}: this game build has no native {name}"));
-        assert_eq!(searched.refusal(), None, "{file}: {name}");
+        assert_eq!(searched.framework_refusal(), None, "{file}: {name}");
+        // A native refused to resources runs only on the raw path, which reads no refusal.
+        assert!(
+            !searched.framework_only || raw,
+            "{file}: {name} is framework-only: call it with `raw`"
+        );
         let name: &'static str = Box::leak(name.into_boxed_str());
         let site: &'static NamedNative = Box::leak(Box::new(NamedNative::new(name)));
         let first = site.native();

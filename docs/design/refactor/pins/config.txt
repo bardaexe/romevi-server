@@ -183,6 +183,18 @@ Settings {
             "off",
         ),
         (
+            "rentals",
+            "on",
+        ),
+        (
+            "trunk_loot",
+            "on",
+        ),
+        (
+            "personal_vehicles",
+            "on",
+        ),
+        (
             "body_poses",
             "on",
         ),
@@ -235,12 +247,100 @@ Settings {
             "off",
         ),
         (
+            "vehicle_call_prompt",
+            "on",
+        ),
+        (
+            "trunk_prompt",
+            "on",
+        ),
+        (
+            "rob_prompt",
+            "on",
+        ),
+        (
+            "loot_prompt",
+            "on",
+        ),
+        (
+            "pickup_prompt",
+            "on",
+        ),
+        (
+            "seat_rest_prompt",
+            "on",
+        ),
+        (
+            "order_food_prompt",
+            "on",
+        ),
+        (
+            "tip_prompt",
+            "on",
+        ),
+        (
+            "lift_prompt",
+            "on",
+        ),
+        (
+            "hold_hands_prompt",
+            "on",
+        ),
+        (
+            "restrain_prompt",
+            "on",
+        ),
+        (
+            "talk_prompt",
+            "on",
+        ),
+        (
+            "hail_prompt",
+            "on",
+        ),
+        (
+            "pick_lock_prompt",
+            "on",
+        ),
+        (
+            "clone_key_prompt",
+            "on",
+        ),
+        (
+            "revive_prompt",
+            "on",
+        ),
+        (
+            "surrender_prompt",
+            "on",
+        ),
+        (
+            "hand_over_weapon_prompt",
+            "on",
+        ),
+        (
+            "photo_studio_prompt",
+            "on",
+        ),
+        (
+            "security_system_prompt",
+            "on",
+        ),
+        (
+            "wasted_screen",
+            "on",
+        ),
+        (
             "money_hud",
             "on",
         ),
         (
             "stamina",
             "on",
+        ),
+        (
+            "combat_roll",
+            "off",
         ),
         (
             "phone_contacts",
@@ -357,6 +457,18 @@ Settings {
         (
             "assets_download_kib_total",
             "0",
+        ),
+        (
+            "files_max_file_mb",
+            "4",
+        ),
+        (
+            "files_max_resource_mb",
+            "256",
+        ),
+        (
+            "files_max_count",
+            "1000",
         ),
         (
             "telemetry",

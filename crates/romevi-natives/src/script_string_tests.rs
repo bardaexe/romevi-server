@@ -33,6 +33,7 @@ fn synthetic(parameters: &[(&'static str, &'static str)]) -> Native {
         result_cells: 0,
         aliases: Vec::new(),
         denied: false,
+        framework_only: false,
         pools: Vec::new(),
     }
 }

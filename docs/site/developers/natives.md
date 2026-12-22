@@ -99,18 +99,22 @@ By the type the reference gives each parameter:
 | `Hash`, `Hash32` | The 32-bit hash, or the name (hashed as [`Hash.Of`](ref:function/Hash.Of)). | The hash. |
 | `Hash64` named `modelKey` | The model's 64-bit key, or its name (as [`Hash.Model`](ref:function/Hash.Model)). | The key. |
 | Any other `Hash64` | The 64-bit number. | The number. |
-| `ScriptString` | A string (up to 4,096 bytes, no NUL character). | (No native returns one.) |
+| `ScriptString` | A string (up to 4,096 bytes, no NUL character). The game gets it as its own script string. | `true` when the game made one (the text stays in the game). |
+| `const char*` | A string (up to 4,096 bytes, no NUL character). The game gets the plain characters and a zero byte. | (No native returns one.) |
 | `Vector3` | A `Vector3` (three numbers in a row are accepted too). | A `Vector3`. |
 | `Entity`, `Ped`, `Vehicle`, `Object`, `Pickup` | A handle of that game, or an API object: a `Player`, `Ped`, `Vehicle`, `Object` or `Pickup`. | A handle of that game. |
 | `Cam`, `Blip`, `Volume`, `Prompt`, `Interior`, `ScrHandle` and the game's other handles | What an earlier native returned. | The handle. |
 | `Any` | A number, a boolean or a handle. | A number. |
-| A pointer (`int*`, `Vector3*`, `Any*`...) | `Native.Out(kind)`, a [`Native.Struct`](#structs), or a handle where the native takes a GUID's address (`InventoryGuid*`). | What the native wrote, after its own result; a struct comes back filled. |
+| A pointer (`int*`, `Vector3*`, `Any*`...) | `Native.Out(kind)`, a [`Native.Struct`](#structs), or a handle where the native takes a GUID's address (`InventoryGuid*`). Never a string. | What the native wrote, after its own result; a struct comes back filled. |
 | `void` | | Nothing. |
 
 Text is handed to the game in the form the game's own scripts use, so
-`Native.Misc.GET_HASH_KEY('adder')` works as written. A string given for an `Any` or a pointer
-parameter is handed over as plain characters, except where the native's reference says the
-parameter takes a struct or a GUID: there a string is refused.
+`Native.Misc.GET_HASH_KEY('adder')` works as written. A string given for an `Any` is handed over
+as plain characters. A pointer parameter (`Any*` included) never takes a string: no native of this
+build reads its pointer as text, so the characters would be read as the fields of a struct, and a
+field the game follows as an address would be made of letters. The call is refused with an error
+that names the argument; give a [`Native.Struct`](#structs) or `Native.Out(kind)` instead. The
+natives that do read text say so in their type: `ScriptString` or `const char*`.
 
 **Handles.** What a native returns for an entity is that game's own handle for it: an opaque value
 that means something only in that one player's game, and only while the entity lives. It can be
@@ -349,7 +353,19 @@ errors you may see:
   refused, among them the vehicle tag checks (`_DOES_VEHICLE_HAVE_ALL_TAGS`,
   `_DOES_VEHICLE_HAVE_ANY_TAG`), `_REMOVE_WEAPON_OBJECT_COMPONENTS`, the
   `_ENABLE_PED_CONVERSE_` area and volume lists and the texture dictionary requests that take a
-  list.
+  list. So are 61 natives that add to a list the caller already holds in the game's form, or
+  reuse it, instead of making a new one: the vehicle and weapon item listings
+  (`_GET_MOD_ITEMS_ON_VEHICLE`, `_GET_ALL_VEHICLE_TAGS`, `_GET_AMMO_TYPES_FOR_WEAPON_ITEM` and their
+  kin), `_GET_RADAR_BLIPS_BY_CATEGORY`, the rope lists, the photo and inbox lists and a few
+  others. Natives that only hand back a new list in that form (`GET_PED_NEARBY_VEHICLES`,
+  `GET_PED_NEARBY_PEDS`) still run, but what they leave is the game's own list, which a resource
+  cannot read.
+- **Some natives only ROME VI calls.** A native ROME VI itself needs, but which takes something
+  a resource cannot give safely, is refused to resources only: a call from a server script or
+  an in-game function fails with an error saying only ROME VI's framework calls it, while ROME
+  VI's own calls, which build the argument themselves, still run. Today that is
+  `_ADD_WEAPON_OBJECT_COMPONENTS` (it takes a list in the game's own form; ROME VI uses it to
+  put components on weapons in the world). Its reference entry says "Refused to resources".
 - **A handle must be one the game gave.** Volumes, item sets, prompts, interactions, cover
   points, scenario blocking areas, looped particle effects, shape tests, interiors, script
   instances, localized texts and the other numbered handles are found by the game in its own
@@ -368,6 +384,12 @@ errors you may see:
   everyone. `1.0` and above are given to the game as usual. The game's own slow motion (its menus,
   the focus ability, slow motion at death) stays off too while a player is on a server, and the
   pause menu and the map do not pause the world.
+- **Some natives take only the player's own person.**
+  [`GET_VEHICLE_PED_IS_ENTERING`](ref:native/GET_VEHICLE_PED_IS_ENTERING) and
+  [`IS_PED_GETTING_INTO_A_VEHICLE`](ref:native/IS_PED_GETTING_INTO_A_VEHICLE) fault inside the game
+  when asked about anyone else (another player or a person of the street), and the game would
+  stand still soon after. A call with someone else is refused, with an error naming the native and
+  your resource. Ask them about `PLAYER_PED_ID()` only.
 
 ## Trust
 

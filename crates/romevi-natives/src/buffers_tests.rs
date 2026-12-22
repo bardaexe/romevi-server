@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 /// The layouts of the table (`tools/natives/layouts.tsv`), as the layout audit and the hand
 /// reading found them (docs/design/NATIVES-TRACED.md, batch "native buffers"). A new row
 /// fails this list, so that it is looked at.
-const LAYOUTS: [(&str, &str, &str); 66] = [
+const LAYOUTS: [(&str, &str, &str); 65] = [
     ("TASK_FOLLOW_NAV_MESH_TO_COORD", "args", "at8,in78,ptr70"),
     (
         "ATTACH_ENTITY_TO_ENTITY_PHYSICALLY",
@@ -57,7 +57,6 @@ const LAYOUTS: [(&str, &str, &str); 66] = [
     ("_GET_DEFAULT_AMMO_LIST_FOR_INVENTORY_ITEM", "guid", "in10"),
     ("_GET_DEFAULT_AMMO_SLOT_FLAGS_FOR_WEAPON", "guid", "in10"),
     ("_GET_MAX_AMMO_IN_CLIP_BY_GUID", "guid", "in10"),
-    ("_GET_MODIFIER_KEYS_OF_WEAPON", "guid", "in10"),
     ("_GET_PED_HAS_SPACE_FOR_WEAPON_GUID", "guid", "in10"),
     ("_GET_WEAPONTYPE_OF_PED_WEAPON_GUID", "guid", "in10"),
     ("_GET_WEAPON_CATEGORY_FROM_GUID", "guid", "in10"),

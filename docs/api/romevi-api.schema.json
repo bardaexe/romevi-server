@@ -320,8 +320,8 @@
         "confidence": { "type": "string", "description": "How the name is known, as the natives table says: traced, corroborated, ..." },
         "aliases": { "type": "array", "items": { "type": "string" } },
         "refused": {
-          "enum": ["crash", "unnamed", null],
-          "description": "Why it never runs, or null."
+          "enum": ["crash", "framework", "unnamed", null],
+          "description": "Why a resource's call never runs (framework: only ROME VI's framework calls it), or null."
         },
         "limit": {
           "type": "string",

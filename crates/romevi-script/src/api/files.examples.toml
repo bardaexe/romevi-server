@@ -1,0 +1,74 @@
+# Examples of the entries files.api.toml describes, keyed by id: `ref:class/<Class>`,
+# `ref:function/<Class>.<Name>`, `ref:method/<Class>:<Name>`, `ref:property/<Class>.<Name>`,
+# `ref:hook/<Class>.<Name>` (`@ingame` after an in-game entry's id). Each is one table of a
+# `title` and the `lua` of a server script (and for a page example the page's JavaScript,
+# `page`), written as the examples brief says (section 10 of the scripting API's spec):
+#
+#     [["ref:function/Thread.Wait"]]
+#     title = "Print a line every second"
+#     lua = '''
+#     ...the server script...
+#     '''
+#
+# `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:class/Files"]]
+title = "Save a race track as a file and load it back at start"
+lua = '''
+local function save(track)
+    Files.Write('races/' .. track.name .. '.json', Json.Encode(track))
+end
+
+local function load(name)
+    local text = Files.Read('races/' .. name .. '.json')
+    return text and Json.Decode(text)
+end
+
+save({ name = 'airport', laps = 3, checkpoints = { { x = 10, y = 20, z = 5 } } })
+print('Laps:', load('airport').laps)
+'''
+
+[["ref:function/Files.Write"]]
+title = "Keep a log of the day's joins"
+lua = '''
+Player.OnJoining(function(player)
+    local name = 'joins/' .. os.date('%Y-%m-%d') .. '.txt'
+    local before = Files.Read(name) or ''
+    Files.Write(name, before .. player.Name .. '\n')
+end)
+'''
+
+[["ref:function/Files.Read"]]
+title = "Print a saved message of the day"
+lua = '''
+Command.Register('motd', function()
+    print(Files.Read('motd.txt') or 'No message saved yet')
+end)
+'''
+
+[["ref:function/Files.Exists"]]
+title = "Write the default settings once"
+lua = '''
+if not Files.Exists('settings.json') then
+    Files.Write('settings.json', Json.Encode({ rounds = 5, time = 300 }))
+end
+'''
+
+[["ref:function/Files.Delete"]]
+title = "Remove a saved track by its name"
+lua = '''
+Command.Register('deltrack', function(player, args)
+    local removed = Files.Delete('races/' .. args[1] .. '.json')
+    print(removed and 'Removed' or 'No such track')
+end, { params = { { name = 'track', type = 'string' } } })
+'''
+
+[["ref:function/Files.List"]]
+title = "List the saved tracks and their sizes"
+lua = '''
+Command.Register('tracks', function()
+    for _, file in ipairs(Files.List('races')) do
+        print(file.name, file.size .. ' bytes')
+    end
+end)
+'''

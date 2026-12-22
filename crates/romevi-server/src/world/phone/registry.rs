@@ -61,6 +61,10 @@ pub(super) struct Phone {
     /// What the game was sent last.
     pub(super) sent: Option<Setup>,
     pub(super) reports: VecDeque<Instant>,
+    /// The phone a resource keeps for the player, and whether this game heard everyone's since
+    /// it connected (`models`).
+    pub(super) model: Option<super::models::Kept>,
+    pub(super) models_sent: bool,
 }
 
 /// Every player's phone, what the games are to be sent and what resources are to hear.
@@ -80,8 +84,9 @@ impl Registry {
 
     /// Player `id` left: their phone is forgotten.
     pub(crate) fn left(&mut self, id: u64) {
-        self.phones.remove(&id);
+        let gone = self.phones.remove(&id);
         self.out.retain(|(player, _)| *player != id);
+        self.model_left(id, gone);
     }
 
     /// Player `id`'s game reconnected: it is sent everything again, and says again what it can.
@@ -93,6 +98,7 @@ impl Registry {
             phone.state = None;
             phone.open = None;
             phone.reports.clear();
+            phone.models_sent = false;
         }
         self.out.retain(|(player, _)| *player != id);
     }
@@ -116,6 +122,7 @@ impl Registry {
             }
             phone.pictures.stopped(name);
         }
+        self.models_stopped(name);
     }
 
     pub(super) fn phone(&mut self, player: u64) -> Result<&mut Phone, Refused> {
@@ -248,6 +255,7 @@ impl Registry {
     /// the stock apps). A game whose `phone` game system is off shows none of it until it is on;
     /// a game that has not said what its phone can do yet is sent nothing.
     pub(crate) fn flush(&mut self, defaults: &Defaults) {
+        self.flush_models();
         for (&player, phone) in &mut self.phones {
             // A game is sent its phone once it said what its phone can do.
             if phone.support.is_none() {

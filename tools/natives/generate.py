@@ -25,7 +25,9 @@ One row a native, tab separated:
 - parameters: `name:Type` separated by commas.
 - aliases: other names for the same native, separated by commas.
 - flags: `deny` for a native that must never be called (it crashes the game, writes through
-  a pointer it is not given, or takes what a script cannot give, such as a script array).
+  a pointer it is not given, or takes what a script cannot give, such as a script array);
+  `framework-only` for a native resources may not call but ROME VI's framework calls itself
+  with cells it lays out (the framework's raw path does not read the flag).
 - layout: how pointer parameters' buffers are laid out, from layouts.tsv beside this file:
   `parameter=token,token` entries separated by `;` (tokens: `at8`, `in<hex>`, `ptr<hex>`,
   `size<hex>`, `class<hash>|<hash>`; crates/romevi-natives/src/layout.rs says what each means).
@@ -249,7 +251,8 @@ def correct(natives):
 
 # Natives whose handlers were read in this build, one row each (docs/design/NATIVES-TRACED.md):
 # hash, then the name, confidence, return, parameters and flags as the table writes them. An
-# empty field keeps what the sources say; `-` in flags clears a `deny`. Applied after CORRECTIONS.
+# empty field keeps what the sources say; `-` in flags clears a `deny`; `framework-only` refuses
+# the native to resources only. Applied after CORRECTIONS.
 TRACED = Path(__file__).resolve().parent / "traced.tsv"
 COLUMNS = "# hash\trva\tnamespace\tname\tconfidence\treturn\tparameters\taliases\tflags\tlayout\tpools"
 TRACED_FIELDS = ("name", "confidence", "returns", "parameters", "flags")
@@ -398,6 +401,10 @@ def apply_traced(natives):
             native["deny"] = True
         elif row["flags"] == "-":
             native["deny"] = False
+        elif row["flags"] == "framework-only":
+            native["framework"] = True
+        elif row["flags"]:
+            sys.exit(f"traced.tsv: 0x{key:016X}: unknown flags {row['flags']!r}")
     taken = {}
     for native in natives.values():
         for name in [native["name"]] + native["aliases"]:
@@ -427,6 +434,7 @@ def read_table(path):
             "parameters": parse_parameters(parameters),
             "aliases": [a for a in aliases.split(",") if a],
             "deny": flags == "deny",
+            "framework": flags == "framework-only",
         }
     return header, natives
 
@@ -476,7 +484,7 @@ def write_table(out, header, rows):
                     n["returns"],
                     ",".join(f"{name}:{kind}" for name, kind in n["parameters"]),
                     ",".join(n["aliases"]),
-                    "deny" if n["deny"] else "",
+                    flags_column(n),
                     layout_column(n),
                 ]
                 + ([pools_column(n)] if n.get("pools") else [])
@@ -625,6 +633,13 @@ def main():
         print(f"  {what}: {count}")
 
 
+def flags_column(native):
+    """The flags column: `deny` wins over `framework-only`."""
+    if native["deny"]:
+        return "deny"
+    return "framework-only" if native.get("framework") else ""
+
+
 def signature(native):
     parameters = ", ".join(f"{kind} {name}" for name, kind in native["parameters"])
     return f"{native['returns']} {native['name']}({parameters})"
@@ -665,7 +680,9 @@ def write_docs(folder, rows, refused):
         ]
         for n in natives:
             also = ", ".join(f"`{alias}`" for alias in n["aliases"])
-            deny = " **Refused: never callable.**" if n["deny"] else ""
+            deny = (" **Refused: never callable.**" if n["deny"]
+                    else " **Refused to resources: only the framework calls it.**" if n.get("framework")
+                    else "")
             page.append(f"| `{signature(n)}`{deny} | `0x{n['hash']:016X}` | {n['confidence']} | {also} |")
         (folder / f"{space}.md").write_text("\n".join(page) + "\n", encoding="utf-8", newline="\n")
     if refused:

@@ -12,9 +12,15 @@
 //!   game's drain is given back); focus, the special ability, is always disabled on a server.
 //! - **The HUD** ([`hud`]): `money_hud` off takes the cash and the bank off the HUD, `stamina` off
 //!   the stamina bar; the focus bar is always hidden.
+//! - **Trunks** ([`trunks`]): `trunk_loot` off empties the stock items of every car's trunk in
+//!   the game, a census of its vehicles at a time ([`census`]).
+//! - **The game's prompts** ([`prompts`]): `vehicle_call_prompt`, `trunk_prompt` and the others
+//!   off switch the game's own player actions they name off, once a second.
+//! - **The Wasted screen** ([`wasted`]): `wasted_screen` off hides its text and its red screen
+//!   while the player is dead.
 //!
-//! The map categories some systems govern (`collectibles`, `photo_ops`, the stunt jumps' icons)
-//! are held by the places' own step (`crate::world::places`). `police` is carried out with the
+//! The map categories some systems govern (`collectibles`, `photo_ops`, `personal_vehicles`, the
+//! stunt jumps' icons, `rentals`) are held by the places' own step (`crate::world::places`). `police` is carried out with the
 //! wanted level in the world's settings; `robberies` is not yet active. Until the server's
 //! features arrive, nothing here changes the game.
 
@@ -22,6 +28,9 @@ mod body;
 mod controls;
 mod hud;
 mod law;
+mod prompts;
+mod trunks;
+mod wasted;
 
 #[cfg(test)]
 mod tests;
@@ -29,11 +38,13 @@ mod tests;
 use std::time::Instant;
 
 use crate::game::Game;
+use crate::game::census::Population;
 
 /// Once a frame, after the places' step. `free_roam`: the story is ended and the player is in
 /// the server's world.
 pub(crate) fn tick(game: &Game, free_roam: bool) {
     if !free_roam {
+        wasted::release();
         return;
     }
     let Some(features) = crate::platform::features::current() else {
@@ -44,6 +55,23 @@ pub(crate) fn tick(game: &Game, free_roam: bool) {
     law::tick(game, &features, now);
     body::tick(game, &features);
     hud::tick(game, &features, now);
+    prompts::tick(game, &features, now);
+    wasted::tick(game, &features);
+}
+
+/// After each census of the game's population (`population`, when one was taken this frame), in
+/// free roam: the trunks' step.
+pub(crate) fn census(game: &Game, free_roam: bool, population: Option<&Population>) {
+    let Some(Ok(vehicles)) = population.map(|population| &population.vehicles) else {
+        return;
+    };
+    if !free_roam {
+        return;
+    }
+    let Some(features) = crate::platform::features::current() else {
+        return;
+    };
+    trunks::tick(game, features.system("trunk_loot"), vehicles);
 }
 
 /// The session ended: the next server says again what it wants. What the law step told the game
@@ -51,4 +79,6 @@ pub(crate) fn tick(game: &Game, free_roam: bool) {
 /// log names the keys again.
 pub(crate) fn clear() {
     controls::clear();
+    trunks::clear();
+    wasted::release();
 }

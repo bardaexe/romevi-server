@@ -197,26 +197,47 @@ fn a_stand_in_holds_the_phone_its_player_holds() {
     assert_eq!(wanted(&on_foot(0), false), None);
     let later = Some(MIN_CHANGE);
     assert_eq!(
-        step(None, Some(phone::HOME), later),
+        step(None, Some(phone::HOME), later, false),
         Step::Create(phone::HOME)
     );
     assert_eq!(
-        step(None, Some(phone::HOME), None),
+        step(None, Some(phone::HOME), None, false),
         Step::Create(phone::HOME)
     );
     assert_eq!(
-        step(Some(phone::HOME), Some(phone::CAMERA), later),
+        step(Some(phone::HOME), Some(phone::CAMERA), later, false),
         Step::Put(phone::CAMERA)
     );
-    assert_eq!(step(Some(phone::HOME), None, later), Step::Destroy);
+    assert_eq!(step(Some(phone::HOME), None, later, false), Step::Destroy);
     // Nothing to take out for a closing phone; nothing changes faster than the limit.
-    assert_eq!(step(None, Some(phone::CLOSING), later), Step::Nothing);
     assert_eq!(
-        step(Some(phone::HOME), None, Some(MIN_CHANGE / 2)),
+        step(None, Some(phone::CLOSING), later, false),
         Step::Nothing
     );
     assert_eq!(
-        step(Some(phone::HOME), Some(phone::HOME), later),
+        step(Some(phone::HOME), None, Some(MIN_CHANGE / 2), false),
+        Step::Nothing
+    );
+    assert_eq!(
+        step(Some(phone::HOME), Some(phone::HOME), later, false),
+        Step::Nothing
+    );
+    // Its player's phone changed: the one in hand goes, and the new one comes out next.
+    assert_eq!(
+        step(Some(phone::HOME), Some(phone::HOME), later, true),
+        Step::Destroy
+    );
+    assert_eq!(
+        step(None, Some(phone::HOME), later, true),
+        Step::Create(phone::HOME)
+    );
+    assert_eq!(
+        step(
+            Some(phone::HOME),
+            Some(phone::HOME),
+            Some(MIN_CHANGE / 2),
+            true
+        ),
         Step::Nothing
     );
 }

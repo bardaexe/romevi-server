@@ -18,14 +18,20 @@
 //!   loot) is first put to `Player.OnMoneyChanging`, which may refuse it.
 //! - **The console's `money`** (`app::money::command`) shows and changes a connected player's balances;
 //!   players allowed `command.money` may run it too.
+//! - **The game's own money**: each player's game shows the server's balances (the order
+//!   `money`) and reports what it did with money by itself (`money.moved`), read as changes by
+//!   `from_game` and put to the resources as [`Proposal`]s.
 //!
-//! Here: the balances and their changes (`balances`), the owner's settings (`settings`), and
-//! how accounts and amounts are written; the store in the server's database and the console's
-//! `money` are the hub's side, `app/money/`.
+//! Here: the balances and their changes (`balances`), the game's reports read as changes
+//! (`from_game`), the owner's settings (`settings`), and how accounts and amounts are written;
+//! the store in the server's database and the console's `money` are the hub's side,
+//! `app/money/`.
 mod balances;
+mod from_game;
 mod settings;
 
 pub(crate) use balances::{Balances, Cause, Change, Changed, Purse, Refusal};
+pub(crate) use from_game::game_changes;
 pub(crate) use settings::{SETTINGS, Settings};
 
 /// The most either balance holds: the game's own counter (a signed 32-bit number).
