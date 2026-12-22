@@ -11,7 +11,7 @@ Server
 Players
   players                             Who is on the server
   kick <player> [reason...]           Remove a player; they can join again
-  ban <player> [reason...]            Remove a player and keep their account out
+  ban <player> [length] [reason...]   Remove a player and keep their account out, for ever or for a while
   unban <account>                     Let a banned account back in
   flightrecord [player]               Ask a player's game (or every game) to write its flight recorder: the last 90 s of where it put the other players and vehicles
   admins                              Who may run admin commands
@@ -92,9 +92,10 @@ kick <player> [reason...]
   reason        Shown to them
 
 # help ban
-ban <player> [reason...]
-  Remove a player and keep their account out
+ban <player> [length] [reason...]
+  Remove a player and keep their account out, for ever or for a while
   player        The player's id (players lists them)
+  length        How long it lasts: 30m, 12h or 7d (up to 3650d); none for ever
   reason        Shown to them and kept with the ban
 
 # help unban

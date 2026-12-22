@@ -27384,9 +27384,9 @@
         "player"
       ],
       "group": "Players",
-      "summary": "Remove a player and keep their account out",
+      "summary": "Remove a player and keep their account out, for ever or for a while",
       "description": "",
-      "usage": "ban <player> [reason...]",
+      "usage": "ban <player> [length] [reason...]",
       "params": [
         {
           "name": "player",
@@ -27394,6 +27394,13 @@
           "optional": false,
           "choices": [],
           "doc": "The player's id (players lists them)"
+        },
+        {
+          "name": "length",
+          "type": "string",
+          "optional": true,
+          "choices": [],
+          "doc": "How long it lasts: 30m, 12h or 7d (up to 3650d); none for ever"
         },
         {
           "name": "reason",
