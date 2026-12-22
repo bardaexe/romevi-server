@@ -641,10 +641,10 @@ phases above stay small:
 - **Walls**: built (`world/sight/`). The server keeps out of each game what its player cannot
   see behind the occluder boxes and the baked occlusion map, and checks a hit against them
   (`hit_cover`: `log` by default, `refuse` once the game's thin walls are checked). The map
-  costs about 8 KB a 128 m tile of land plus 1.5 KB a 2 m layer of buildings (60 to 150 MB for
-  the whole world) and `visibility_cache_mb` for the shared cache; a ray through it is
-  measured by `app/tests/occlusion.rs`'s timing run (a fraction of a microsecond in a release
-  build), so a full 2048-player server costs one to two cores, spread over the sync handlers.
+  costs about 8 KB a 128 m tile of land plus 1.5 KB a 2 m layer of buildings (estimated: 60
+  to 150 MB for the whole world) and `visibility_cache_mb` for the shared cache. A full
+  2048-player server is estimated at one to two cores, spread over the sync handlers; not
+  measured yet: `app/tests/occlusion.rs` has the timing run of a ray, for a release build.
 - **Plausibility checks** beyond today's `world/motion.rs`: speed by mode and vehicle class, rate
   of fire, ammunition, a shooter's aim against their shot, an entity's speed and jumps.
 - **Witness checks**: asking other players' games to confirm what one game reported.

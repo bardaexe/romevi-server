@@ -162,14 +162,15 @@ Raise `visibility_rays` if the server has the processor time, or use fewer, larg
 
 A box is a few dozen bytes. Each view checks only the players and entities in range against
 the boxes near them, and a pair that was just checked is not checked again for a while. With a
-few hundred boxes and 64 players near each other it is a small part of one core.
+few hundred boxes and 64 players near each other we expect a small part of one core.
 
 The map takes memory once, when it is loaded: about 8 KB for each 128 m tile of land, plus about
-1.5 KB for each 2 m layer of buildings in it; the whole map is in the order of 60 to 150 MB, and
-the log and `visibility` say the real figure. The cache takes what `visibility_cache_mb` gives
-it. A sight check through the map costs well under a microsecond: open land is crossed a whole
-tile at a time, and the checks round a pair are shared through the cache by every player near
-the same place. With the map, 64 players near each other cost a few percent of one core; a full
-server of 2048 players, every view full and everyone moving, one to two cores, spread over the
-cores the server has. `visibility_rays` caps each view, so a loaded server shows a little more;
-it never stalls.
+1.5 KB for each 2 m layer of buildings in it. We expect 60 to 150 MB for the whole map; the log
+and `visibility` say the real figure. The cache takes what `visibility_cache_mb` gives it. Open
+land is crossed a whole tile at a time, and the checks round a pair are shared through the cache
+by every player near the same place.
+
+These are estimates, not measurements: with the map, a few percent of one core for 64 players
+near each other, and one to two cores, spread over those the server has, for 2048 players with
+every view full and everyone moving. `visibility_rays` caps each view, so a loaded server shows a
+little more instead of falling behind.
