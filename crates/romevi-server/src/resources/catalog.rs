@@ -10,6 +10,7 @@ use romevi_session::nui;
 use romevi_session::resource::{self, NameProblem, ResourceInfo, cache::CachedResource};
 mod files;
 mod index;
+mod movies;
 
 use files::{Folders, Pages, Source, load_page};
 pub(super) use index::Index;
@@ -138,6 +139,8 @@ pub(super) enum LoadError {
     Cycle(Vec<String>),
     #[error("{0}")]
     Again(String),
+    #[error("{0}")]
+    Movie(String),
     #[error("{0}")]
     Assets(ScanProblem),
     #[error(
@@ -358,9 +361,10 @@ impl Loader<'_, '_> {
         self.load_dependencies(&manifest)?;
         let (files, ui) = read_listed(&source, &manifest, text)?;
         let streamed = self.streamed(&source, &manifest)?;
+        let movies = movies::read(&source, &manifest)?;
         let info = ResourceInfo {
             name: name.to_owned(),
-            version_hash: version_of(&manifest, ui.as_ref(), &streamed),
+            version_hash: version_of(&manifest, ui.as_ref(), &streamed, &movies),
         };
         let bundle = Bundle {
             scripts: CachedResource {
@@ -466,8 +470,13 @@ fn read_listed(
 
 /// A resource's version. Players see a resource through its pages and its streamed assets, so
 /// they name it: a changed page or asset is a changed resource. A resource with only a page
-/// over the screen keeps the version it always had.
-fn version_of(manifest: &Manifest, ui: Option<&Ui>, streamed: &[ScannedFile]) -> String {
+/// over the screen keeps the version it always had. Its game movies name it too.
+fn version_of(
+    manifest: &Manifest,
+    ui: Option<&Ui>,
+    streamed: &[ScannedFile],
+    movies: &[(String, String)],
+) -> String {
     let mut text = String::new();
     if let Some(ui) = ui {
         if let Some(page) = &manifest.ui_page {
@@ -483,6 +492,9 @@ fn version_of(manifest: &Manifest, ui: Option<&Ui>, streamed: &[ScannedFile]) ->
             "asset {} {}\n",
             scanned.file.path, scanned.file.hash
         ));
+    }
+    for (path, hash) in movies {
+        text.push_str(&format!("gfx_movie {path} {hash}\n"));
     }
     resource::hash(text.as_bytes())
 }
