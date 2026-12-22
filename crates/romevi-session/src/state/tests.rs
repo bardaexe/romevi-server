@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 use super::delta::{read_sample, write_sample};
-use super::entities::{read_entity, varint_len, write_entity};
+use super::entities::{entity_changed, read_entity, varint_len, write_entity};
 use super::packed::{Reader, Writer};
 use super::*;
 use crate::entity::{EntityId, PackedBody, PackedEntity, Report};
@@ -122,6 +122,7 @@ fn car(x: f32) -> PackedEntity {
         body: PackedBody::pack(&crate::entity::Body::at([x, 2.0, 3.0], 90.0)).unwrap(),
         simulator: 4,
         generation: 2,
+        take: crate::entity::Take::NONE,
         seats: vec![(DRIVER, 4), (0, 7)],
         detail: crate::entity::Detail::None,
     }
@@ -219,6 +220,42 @@ fn an_entity_at_rest_costs_nothing_and_a_change_only_its_part() {
     assert!(read_entity(&mut Reader::new(&out.0), None).is_err());
 }
 
+/// What a simulating game takes up travels with the generation (protocol 43), and a take the
+/// protocol does not know is not a state.
+#[test]
+fn what_the_simulator_takes_up_travels_with_its_generation() {
+    use crate::entity::{Take, door, take};
+    let id = EntityId::new(u64::from(crate::entity::ENTITY_BASE) + 1).unwrap();
+    let opened = PackedEntity {
+        generation: 3,
+        take: Take::parts(take::HEADING).with(Take::doors(1 << 5)),
+        ..car(1.0)
+    };
+    let mut out = Writer::default();
+    write_entity(&mut out, id, Some(&opened), Some(&car(1.0)));
+    // Its id, the mask, the simulator and the generation, and the take's two bytes.
+    assert_eq!(out.0.len(), 3 + 1 + 1 + 1 + 2);
+    let (_, back) = read_entity(&mut Reader::new(&out.0), Some(&car(1.0))).unwrap();
+    assert_eq!(back, Some(opened.clone()));
+    // Taken up and reported: the take goes back to none, which costs nothing to say.
+    let reported = PackedEntity {
+        take: Take::NONE,
+        ..opened.clone()
+    };
+    assert_eq!(entity_changed(&reported, Some(&opened)), 0);
+    for unknown in [Take::parts(take::ALL + 1), Take::doors(door::KNOWN + 1)] {
+        let bad = PackedEntity {
+            take: unknown,
+            ..car(1.0)
+        };
+        let mut out = Writer::default();
+        write_entity(&mut out, id, Some(&bad), None);
+        assert!(read_entity(&mut Reader::new(&out.0), None).is_err());
+    }
+    assert_eq!(Take::ALL.with(Take::NONE), Take::ALL);
+    assert!(Take::ALL.has(take::TILT) && !Take::doors(1).has(take::POSITION));
+}
+
 #[test]
 fn an_entry_s_counted_size_is_what_is_written() {
     use crate::entity::Task;
@@ -234,6 +271,7 @@ fn an_entry_s_counted_size_is_what_is_written() {
         PackedEntity {
             simulator: 300,
             generation: 70_000,
+            take: crate::entity::Take::NONE,
             ..car(5.0)
         },
         PackedEntity {
@@ -324,6 +362,7 @@ fn ped(task: crate::entity::Task) -> PackedEntity {
         .unwrap(),
         simulator: 4,
         generation: 1,
+        take: crate::entity::Take::NONE,
         seats: vec![],
         detail: Detail::Ped(PedDetail {
             weapon: 0x1B06_D571,
@@ -350,6 +389,7 @@ fn peds_and_objects_carry_their_detail_and_a_change_of_task_costs_only_the_detai
         body: PackedBody::pack(&crate::entity::Body::at([1.0, 1.0, 1.0], 0.0)).unwrap(),
         simulator: 0,
         generation: 1,
+        take: crate::entity::Take::NONE,
         seats: vec![],
         detail: Detail::Object(ObjectDetail {
             role: Role::Door,

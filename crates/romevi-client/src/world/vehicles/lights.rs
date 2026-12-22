@@ -61,10 +61,10 @@ fn set_channel(game: &Game, vehicle: &Value, hash: u32, on: bool) {
     );
 }
 
-/// What a driven car shows, as [`status`] flags (lights, indicators, horn; the siren and the
-/// engine are read with the rest of its state) and its open doors. `driver` is who sits at its
-/// wheel: the horn is theirs.
-pub(super) fn read(game: &Game, vehicle: &Value, driver: &Value) -> (u16, u8) {
+/// What a driven car shows, as [`status`] flags (lights, indicators, horn; the siren, the engine
+/// and the doors are read with the rest of its state). `driver` is who sits at its wheel: the
+/// horn is theirs.
+pub(super) fn read(game: &Game, vehicle: &Value, driver: &Value) -> u16 {
     let mut flags = 0;
     let high = channel(game, vehicle, HIGH_BEAMS);
     for (on, bit) in [
@@ -92,7 +92,12 @@ pub(super) fn read(game: &Game, vehicle: &Value, driver: &Value) -> (u16, u8) {
             flags |= bit;
         }
     }
-    let doors = (0..door::COUNT)
+    flags
+}
+
+/// The doors a car shows here, as [`door`] bits: each open wider than [`DOOR_OPEN_ABOVE`].
+pub(super) fn doors(game: &Game, vehicle: &Value) -> u8 {
+    (0..door::COUNT)
         .filter(|n| {
             game.float(
                 native!("GET_VEHICLE_DOOR_ANGLE_RATIO"),
@@ -100,8 +105,7 @@ pub(super) fn read(game: &Game, vehicle: &Value, driver: &Value) -> (u16, u8) {
             )
             .is_some_and(|ratio| ratio > DOOR_OPEN_ABOVE)
         })
-        .fold(0, |doors, n| doors | 1 << n);
-    (flags, doors)
+        .fold(0, |doors, n| doors | 1 << n)
 }
 
 /// The car this game drives changed what it shows: a line for the log, as its copies will.
@@ -220,7 +224,7 @@ fn sound(game: &Game, vehicle: &Value, changes: &Changes) {
 }
 
 /// Open or shut each door among `changed` as `doors` has it.
-fn open_doors(game: &Game, vehicle: &Value, doors: u8, changed: u8) {
+pub(super) fn open_doors(game: &Game, vehicle: &Value, doors: u8, changed: u8) {
     for n in (0..door::COUNT).filter(|n| changed & 1 << n != 0) {
         if doors & 1 << n != 0 {
             game.run(

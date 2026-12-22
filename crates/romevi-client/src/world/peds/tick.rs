@@ -9,14 +9,14 @@ use std::time::Instant;
 
 use romevi_session::PlayerId;
 use romevi_session::entity::{
-    self, Body as State, EntityId, PackedBody, PedDetail, Report, Task, ped, ped_flag,
+    self, Body as State, EntityId, PackedBody, PedDetail, Report, Take, Task, ped, ped_flag, take,
 };
 use romevi_session::packet::ToServer;
 use serde_json::{Value, json};
 
 use crate::game::arming::{Armed, arm};
 use crate::game::native;
-use crate::game::{Game, entity as handle, making, motion};
+use crate::game::{Game, entity as handle, making, motion, take_up};
 use crate::platform::telemetry::decision;
 use crate::world::registry;
 
@@ -302,24 +302,19 @@ fn simulate(
 ) {
     let (shared, ped, dead) = (this.shared, &this.ped, this.dead);
     if copy.generation != shared.generation {
+        // Only what the server changed (all of it for a copy new to this game); a ped stays
+        // upright, and walks on as this game moves it.
+        let take = if copy.generation == 0 {
+            Take::ALL
+        } else {
+            shared.take
+        };
         if copy.seated.is_none() {
-            motion::put(game, ped, shared.body.position, shared.body.heading());
+            let placed = Take::parts(take.parts & (take::POSITION | take::HEADING));
+            take_up::place(game, ped, &shared.body, placed);
         }
         if !dead {
-            game.run(
-                native!("SET_ENTITY_HEALTH"),
-                &[
-                    ped.clone(),
-                    json!(shared.body.engine.round() as i64),
-                    Value::Null,
-                    json!(false),
-                    json!(false),
-                ],
-            );
-            game.run(
-                native!("SET_PED_ARMOUR"),
-                &[ped.clone(), json!(shared.body.body.round() as i64)],
-            );
+            take_health(game, ped, &shared.body, take);
         }
         copy.generation = shared.generation;
     }
@@ -337,6 +332,28 @@ fn simulate(
             generation: shared.generation,
             body,
         });
+    }
+}
+
+/// A ped's health and armour, as far as `take` names them.
+fn take_health(game: &Game, ped: &Value, body: &State, take: Take) {
+    if take.has(take::ENGINE_HEALTH) {
+        game.run(
+            native!("SET_ENTITY_HEALTH"),
+            &[
+                ped.clone(),
+                json!(body.engine.round() as i64),
+                Value::Null,
+                json!(false),
+                json!(false),
+            ],
+        );
+    }
+    if take.has(take::BODY_HEALTH) {
+        game.run(
+            native!("SET_PED_ARMOUR"),
+            &[ped.clone(), json!(body.body.round() as i64)],
+        );
     }
 }
 

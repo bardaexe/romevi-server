@@ -450,6 +450,9 @@ pub mod door {
     pub const KNOWN: u8 = (1 << COUNT) - 1;
 }
 
+pub mod take;
+pub use take::Take;
+
 /// The farthest from the map's centre a coordinate may be.
 pub const MAP_LIMIT: f32 = 30_000.0;
 /// An undamaged engine's or body's health.
@@ -602,6 +605,8 @@ pub struct PackedEntity {
     /// The player whose game simulates it; 0 for none (it rests where it is).
     pub simulator: u64,
     pub generation: u32,
+    /// What its simulating game takes up of `body` at this generation.
+    pub take: Take,
     /// Seat by seat, in order (vehicles).
     pub seats: Seats,
     /// What the server decided of a ped or an object.
@@ -627,6 +632,8 @@ pub struct Shared {
     /// The player whose game simulates it, if any.
     pub simulator: Option<crate::PlayerId>,
     pub generation: u32,
+    /// What its simulating game takes up of `body` at this generation.
+    pub take: Take,
     /// Who sits where: a player, or a ped by its entity id as a `PlayerId` (from
     /// [`ENTITY_BASE`]).
     pub seats: Vec<(i8, crate::PlayerId)>,
@@ -648,7 +655,8 @@ impl Shared {
             && packed
                 .detail
                 .object()
-                .is_none_or(|object| object.flags & !object_flag::KNOWN == 0);
+                .is_none_or(|object| object.flags & !object_flag::KNOWN == 0)
+            && packed.take.valid();
         if !valid {
             return Err(Error::BadFrame);
         }
@@ -659,6 +667,7 @@ impl Shared {
             body: packed.body.unpack()?,
             simulator: (packed.simulator != 0).then(|| crate::PlayerId::new(packed.simulator)),
             generation: packed.generation,
+            take: packed.take,
             seats: packed
                 .seats
                 .iter()

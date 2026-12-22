@@ -137,6 +137,33 @@ summary = "Whether it is a wreck."
 returns = [{ type = "boolean" }]
 
 [[class.method]]
+name = "IsDoorOpen"
+summary = "Whether the server has one of its doors open."
+description = """
+A player who opens or shuts a door by hand changes it too: the game that drives the car tells the
+server. A door the model lacks, or one torn off, reads as the server last had it."""
+params = [{ name = "door", type = "integer", doc = "The game's door number, 0 to 5: front left 0, rear left 1, front right 2, rear right 3, the hood 4, the boot 5 (as read on one car)." }]
+returns = [{ type = "boolean", doc = "False when the vehicle is gone." }]
+
+[[class.method]]
+name = "GetOpenDoors"
+summary = "Its open doors, by number."
+returns = [{ type = "integer[]", doc = "The open doors' numbers (0 to 5), rising; empty when none is open or the vehicle is gone." }]
+
+[[class.method]]
+name = "SetDoorOpen"
+summary = "Opens or shuts one of its doors in every game."
+description = """
+The game that drives the car opens or shuts only that door and drives on: a car at speed is not
+set back. A door the model lacks, or one torn off, takes the value and shows nothing."""
+params = [
+    { name = "door", type = "integer", doc = "The game's door number, 0 to 5 (see `IsDoorOpen`)." },
+    { name = "open", type = "boolean", doc = "True opens it, false shuts it." },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "destroyed"]
+
+[[class.method]]
 name = "SetParts"
 summary = "Gives it parts: a version of its model and the parts fitted on it, in every game."
 description = """

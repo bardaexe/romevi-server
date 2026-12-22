@@ -11,7 +11,7 @@ use romevi_session::{
 };
 
 use crate::world::entities::Registry;
-use romevi_session::entity::Body;
+use romevi_session::entity::{Body, Take, take};
 
 use crate::world::entities::Origin;
 
@@ -280,7 +280,7 @@ fn a_view_takes_what_fits_the_most_pressing_first_and_the_rest_in_turn() {
     registry.sit(ME, driven, -1, None, true, now).unwrap();
     for id in &cars {
         registry
-            .change(*id, |body| {
+            .change(*id, Take::ALL, |body| {
                 body.position[2] = 1.0;
                 body.rotation = [1.0, 2.0, 3.0];
                 body.velocity = [1.0, 2.0, 3.0];
@@ -327,7 +327,9 @@ fn the_simulator_is_not_sent_its_own_motion_unless_the_server_overrides_it() {
     assert_eq!(theirs.known().entities[&id].body.position()[0], 20.0);
     // A resource moves it: a new generation, and the server's state goes to the driver.
     registry
-        .change(id, |body| body.position = [50.0, 0.0, 0.0])
+        .change(id, Take::parts(take::POSITION), |body| {
+            body.position = [50.0, 0.0, 0.0];
+        })
         .unwrap();
     let moved = viewer.view(ME, at(0.0), (&[], &registry), HEADER, 2);
     let view = game.read(&moved);
@@ -429,7 +431,9 @@ fn views_encoded_once_are_the_old_encodings_in_random_worlds() {
             if random.one_in(ONE_IN_MOVING) {
                 for id in &made {
                     let shift = random.coordinate(REACH) / REACH as f32;
-                    let _ = registry.change(*id, |body| body.position[0] += shift);
+                    let _ = registry.change(*id, Take::parts(take::POSITION), |body| {
+                        body.position[0] += shift;
+                    });
                 }
             }
             if let Some(id) = made.first().filter(|_| random.one_in(ONE_IN_SEATED)) {

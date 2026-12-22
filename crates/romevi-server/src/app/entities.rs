@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 #[cfg(test)]
 use romevi_session::entity::Kind;
-use romevi_session::entity::{Body, EntityId, ObjectDetail, PedDetail, Role, Task};
+use romevi_session::entity::{Body, EntityId, ObjectDetail, PedDetail, Role, Take, Task};
 
 use crate::app::Hub;
 use crate::world::entities::{Entity, Orphan, Refusal};
@@ -40,10 +40,11 @@ impl Hub {
     pub(crate) fn change_entity(
         &self,
         id: EntityId,
+        take: Take,
         edit: impl FnOnce(&mut Body),
     ) -> Result<(), Refusal> {
         let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
-        lobby.entities.change(id, edit)
+        lobby.entities.change(id, take, edit)
     }
 
     pub(crate) fn lock_vehicle(&self, id: EntityId, locked: bool) -> Result<(), Refusal> {

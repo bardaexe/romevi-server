@@ -31,6 +31,7 @@ src/game/motion.rs::put: SET_ENTITY_COORDS_NO_OFFSET/7 SET_ENTITY_HEADING/2
 src/game/motion.rs::walk: GET_ENTITY_COORDS/2 GET_ENTITY_HEADING SET_ENTITY_HEADING/2 TASK_GO_STRAIGHT_TO_COORD/12 TASK_GO_TO_COORD_WHILE_AIMING_AT_COORD/10
 src/game/ped_flags.rs::get: GET_PED_CONFIG_FLAG/2
 src/game/ped_flags.rs::set: SET_PED_CONFIG_FLAG/3
+src/game/take_up.rs::place: SET_ENTITY_COORDS_NO_OFFSET/7 SET_ENTITY_ROTATION/5 SET_ENTITY_HEADING/2 SET_ENTITY_VELOCITY/2
 src/gameui/mod.rs::take_notices_down: _CLEAR_MESSAGE_REQUEST/2
 src/gameui/mod.rs::text_of: _CREATE_LOCALIZED_TEXT/3
 src/gameui/mod.rs::objective: _UILOG_CLEAR_CACHED_OBJECTIVE/0 UILOG_SET_CACHED_OBJECTIVE/1 _UILOG_PRINT_CACHED_OBJECTIVE/1
@@ -128,7 +129,7 @@ src/world/peds/tasks.rs::ended: CLEAR_PED_SECONDARY_TASK CLEAR_PED_TASKS/3 GET_S
 src/world/peds/tick.rs::relate: ADD_RELATIONSHIP_GROUP/1 SET_RELATIONSHIP_BETWEEN_GROUPS/3
 src/world/peds/tick.rs::hand_over: SET_ENTITY_AS_MISSION_ENTITY/3 SET_BLOCKING_OF_NON_TEMPORARY_EVENTS/2 SET_PED_KEEP_TASK/2 SET_PED_CAN_RAGDOLL/2 CLEAR_PED_TASKS/3
 src/world/peds/tick.rs::seat: SET_PED_INTO_VEHICLE/3
-src/world/peds/tick.rs::simulate: SET_ENTITY_HEALTH/6 SET_PED_ARMOUR/2
+src/world/peds/tick.rs::take_health: SET_ENTITY_HEALTH/6 SET_PED_ARMOUR/2
 src/world/phone/diagnostic.rs::opened: PLAYER_ID/0 PLAYER_PED_ID/0 VI_GET_PLAYER_CHARACTER_HASH/1 _IS_CURRENT_GAME_MODE_USING_AVATAR/0 GET_ENTITY_MODEL/1
 src/world/places/fog.rs::fog_of_war: IS_REVEALED/2 REVEAL/2
 src/world/places/fog.rs::reset_fog: RESET/1
@@ -186,7 +187,8 @@ src/world/vehicles/follow.rs::turn_to: SET_ENTITY_ROTATION/5
 src/world/vehicles/follow.rs::set_velocity: SET_ENTITY_VELOCITY/2
 src/world/vehicles/lights.rs::channel: _GET_LIGHTS_STATE/2
 src/world/vehicles/lights.rs::set_channel: _SET_LIGHTS_STATE/6
-src/world/vehicles/lights.rs::read: _IS_PED_PRESSING_HORN GET_VEHICLE_DOOR_ANGLE_RATIO/2
+src/world/vehicles/lights.rs::read: _IS_PED_PRESSING_HORN
+src/world/vehicles/lights.rs::doors: GET_VEHICLE_DOOR_ANGLE_RATIO/2
 src/world/vehicles/lights.rs::silence: _STOP_VEHICLE_HORN
 src/world/vehicles/lights.rs::write: SET_VEHICLE_ENGINE_ON/5 SET_VEHICLE_LIGHTS/2 SET_VEHICLE_SIREN/2
 src/world/vehicles/lights.rs::sound: _PLAY_VEHICLE_HORN_FOR_DURATION/2 _STOP_VEHICLE_HORN

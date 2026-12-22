@@ -1,17 +1,34 @@
 ---
-title: Moving to protocol 26
-description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25 and 26, and what stays the same.
+title: Moving to protocol 43
+description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25, 26 and 43, and what stays the same.
 audience: developers
 order: 26
 section: Moving over
 ---
 
-# Moving to protocol 26
+# Moving to protocol 43
 
-This build of ROME VI speaks protocol 26. **Your manifests do not change, and your Lua changes
+This build of ROME VI speaks protocol 43. **Your manifests do not change, and your Lua changes
 only if it uses safe zones, a player's look or a vehicle's look** (see
 [Safe zones are gone](#safe-zones-are-gone), [Looks are now skins](#looks-are-now-skins) and
 [A vehicle's look is now its parts](#a-vehicles-look-is-now-its-parts)).
+
+## What protocol 43 adds
+
+Changes that never set a moving vehicle back, an entity's whole rotation and a vehicle's doors.
+When a resource changes a vehicle, ped or object that a player's game simulates, that game takes
+up only what the resource changed and goes on with the rest: a car whose heading, engine, health
+or door a resource changes at speed drives on from where it is (before, it was put back to where
+the server last had it). Nothing renamed; nothing you have stops working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`entity:SetHeading`](ref:method/Entity:SetHeading), [`vehicle:SetEngineOn`](ref:method/Vehicle:SetEngineOn), [`vehicle:SetEngineHealth`](ref:method/Vehicle:SetEngineHealth), [`vehicle:SetBodyHealth`](ref:method/Vehicle:SetBodyHealth), [`vehicle:Destroy`](ref:method/Vehicle:Destroy), [`entity:SetVelocity`](ref:method/Entity:SetVelocity), [`ped:SetHealth`](ref:method/Ped:SetHealth), [`ped:SetArmour`](ref:method/Ped:SetArmour) | The simulating game takes up only that value; the vehicle or ped stays where that game has it | Nothing. Only [`SetPosition`](ref:method/Entity:SetPosition) moves an entity |
+| [`entity:GetRotation`](ref:method/Entity:GetRotation), [`entity:SetRotation`](ref:method/Entity:SetRotation) | New: pitch, roll and heading in degrees; a ped shows its heading only | Use it to lay an object flat or roll a car ([Place and movement](vehicles.md#place-and-movement)) |
+| [`vehicle:IsDoorOpen`](ref:method/Vehicle:IsDoorOpen), [`vehicle:GetOpenDoors`](ref:method/Vehicle:GetOpenDoors), [`vehicle:SetDoorOpen`](ref:method/Vehicle:SetDoorOpen) | New: a vehicle's doors, kept by the server and shown in every game | Use them where you opened a door with a native in one game ([Doors](vehicles.md#doors)) |
+| The reason `destroyed` | New: `SetDoorOpen` on a wreck answers `false, 'destroyed'` | Nothing |
+| A parked car's doors | Follow the game that simulates it, driven or not (before, only while someone drove it) | Nothing |
+| Protocol | 26 | 43. Players need a game build of protocol 43 |
 
 ## What protocol 26 adds
 

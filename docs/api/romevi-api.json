@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "26",
+  "protocol": "43",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -28,11 +28,11 @@
     "convars": 86,
     "globals": 2,
     "manifest": 12,
-    "members": 612,
+    "members": 617,
     "natives": 6829,
     "page": 4,
     "principals": 7,
-    "reasons": 19,
+    "reasons": 20,
     "settings": 116,
     "shapes": 59
   },
@@ -3835,7 +3835,7 @@
             "server"
           ],
           "summary": "Turns it.",
-          "description": "",
+          "description": "Only the heading changes: its pitch and roll stay, and a moving vehicle keeps moving.",
           "params": [
             {
               "name": "heading",
@@ -3865,6 +3865,74 @@
             {
               "title": "Turn a new vehicle to face 180 degrees",
               "lua": "Command.Register('turncar', function(player)\n    if not player then return end\n    local vehicle = Vehicle.Create('airbus', player:GetPosition())\n    vehicle:SetHeading(180.0)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/entity.api.toml"
+        },
+        {
+          "id": "ref:method/Entity:GetRotation",
+          "name": "GetRotation",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its rotation, in degrees: pitch, roll and heading.",
+          "description": "`x` is the pitch, `y` the roll and `z` the heading (the same as `GetHeading()`), each from -180 to\n180, as the game's own rotation has them (its order 2). A ped stands upright in every game: its\npitch and roll are what a resource last set, and only its heading shows.",
+          "params": [],
+          "returns": [
+            {
+              "type": "Vector3?",
+              "doc": "Nil when it is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print the pitch, roll and heading of the vehicle the player is in",
+              "lua": "Command.Register('tilt', function(player)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if not vehicle then return 'You are not in a vehicle' end\n    local rotation = vehicle:GetRotation()\n    return ('pitch %.1f, roll %.1f, heading %.1f'):format(rotation.x, rotation.y, rotation.z)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/entity.api.toml"
+        },
+        {
+          "id": "ref:method/Entity:SetRotation",
+          "name": "SetRotation",
+          "sides": [
+            "server"
+          ],
+          "summary": "Turns it in every game: pitch, roll and heading.",
+          "description": "Each part is brought into -180 to 180 (270 becomes -90). The game that moves it takes only its\nrotation and goes on: a moving vehicle is not set back. A ped takes only the heading and stays\nupright. Right after `Object.Create`, the object appears turned this way.",
+          "params": [
+            {
+              "name": "rotation",
+              "type": "Vector3|table",
+              "optional": false,
+              "variadic": false,
+              "doc": "Degrees: `x` the pitch, `y` the roll, `z` the heading; a `Vector3` or a table with `x`, `y` and `z`."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Lay a new barrier on its side in front of the player",
+              "lua": "Command.Register('barrier', function(player)\n    if not player then return end\n    local at = player:GetPosition() + Vector3(0.0, 2.0, 0.0)\n    local barrier = Object.Create('prop_am_barrier_rope_01c', at)\n    barrier:SetRotation(Vector3(90.0, 0.0, 0.0))\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/entity.api.toml"
@@ -20552,6 +20620,117 @@
           "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
         },
         {
+          "id": "ref:method/Vehicle:IsDoorOpen",
+          "name": "IsDoorOpen",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether the server has one of its doors open.",
+          "description": "A player who opens or shuts a door by hand changes it too: the game that drives the car tells the\nserver. A door the model lacks, or one torn off, reads as the server last had it.",
+          "params": [
+            {
+              "name": "door",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The game's door number, 0 to 5: front left 0, rear left 1, front right 2, rear right 3, the hood 4, the boot 5 (as read on one car)."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when the vehicle is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Tell the player whether the boot of their car is open",
+              "lua": "local BOOT = 5\n\nCommand.Register('boot', function(player)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if not vehicle then return 'You are not in a vehicle' end\n    return vehicle:IsDoorOpen(BOOT) and 'The boot is open' or 'The boot is shut'\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:GetOpenDoors",
+          "name": "GetOpenDoors",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its open doors, by number.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "integer[]",
+              "doc": "The open doors' numbers (0 to 5), rising; empty when none is open or the vehicle is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "List the open doors of the player's car",
+              "lua": "Command.Register('doors', function(player)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if not vehicle then return 'You are not in a vehicle' end\n    local open = vehicle:GetOpenDoors()\n    if #open == 0 then return 'Every door is shut' end\n    return 'Open doors: ' .. table.concat(open, ', ')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:SetDoorOpen",
+          "name": "SetDoorOpen",
+          "sides": [
+            "server"
+          ],
+          "summary": "Opens or shuts one of its doors in every game.",
+          "description": "The game that drives the car opens or shuts only that door and drives on: a car at speed is not\nset back. A door the model lacks, or one torn off, takes the value and shows nothing.",
+          "params": [
+            {
+              "name": "door",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The game's door number, 0 to 5 (see `IsDoorOpen`)."
+            },
+            {
+              "name": "open",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": "True opens it, false shuts it."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "destroyed"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Open the boot of the car the player is in",
+              "lua": "local BOOT = 5\n\nCommand.Register('openboot', function(player)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if not vehicle then return 'You are not in a vehicle' end\n    local ok, why = vehicle:SetDoorOpen(BOOT, true)\n    if not ok then return 'Could not open it: ' .. why end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
           "id": "ref:method/Vehicle:SetParts",
           "name": "SetParts",
           "sides": [
@@ -25098,6 +25277,12 @@
       "id": "ref:reason/dead",
       "name": "dead",
       "summary": "The player or ped is dead.",
+      "defined_in": "crates/romevi-script/src/api/class.api.toml"
+    },
+    {
+      "id": "ref:reason/destroyed",
+      "name": "destroyed",
+      "summary": "The vehicle is a wreck, and stays one.",
       "defined_in": "crates/romevi-script/src/api/class.api.toml"
     },
     {

@@ -164,6 +164,13 @@ entity V". After the driver leaves, their game keeps it until they are far away 
 the nearest player's game takes it, or nobody and it rests. Every hand-over raises the
 generation.
 
+A resource's change (a door, the heading or rotation, the engine, health, a velocity, a place)
+raises the generation too, and the view names what the simulating game takes up at it (protocol
+43, `romevi_session::entity::Take`): the whole body at a hand-over, otherwise only the parts
+resources changed since that game last reported. The game writes those parts and drives on, so
+a change at speed never sets the car back; reports of the older generation are dropped, so no
+game sees the change undone. A door it opens or shuts is reported as told while it swings.
+
 **Collisions between two players' vehicles are accepted as each driver's game simulates
 them**: each game works out its own car against the copy of the other. At high ping the two
 screens can disagree about a crash. There is no host option for this; a resource that wants

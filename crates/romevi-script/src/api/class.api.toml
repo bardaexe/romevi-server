@@ -22,6 +22,10 @@ name = "locked"
 summary = "It is locked."
 
 [[reason]]
+name = "destroyed"
+summary = "The vehicle is a wreck, and stays one."
+
+[[reason]]
 name = "too-far"
 summary = "It is too far away."
 

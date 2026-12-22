@@ -192,6 +192,46 @@ Command.Register('wrecked', function(player)
 end)
 '''
 
+[["ref:method/Vehicle:IsDoorOpen"]]
+title = "Tell the player whether the boot of their car is open"
+lua = '''
+local BOOT = 5
+
+Command.Register('boot', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return 'You are not in a vehicle' end
+    return vehicle:IsDoorOpen(BOOT) and 'The boot is open' or 'The boot is shut'
+end)
+'''
+
+[["ref:method/Vehicle:GetOpenDoors"]]
+title = "List the open doors of the player's car"
+lua = '''
+Command.Register('doors', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return 'You are not in a vehicle' end
+    local open = vehicle:GetOpenDoors()
+    if #open == 0 then return 'Every door is shut' end
+    return 'Open doors: ' .. table.concat(open, ', ')
+end)
+'''
+
+[["ref:method/Vehicle:SetDoorOpen"]]
+title = "Open the boot of the car the player is in"
+lua = '''
+local BOOT = 5
+
+Command.Register('openboot', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return 'You are not in a vehicle' end
+    local ok, why = vehicle:SetDoorOpen(BOOT, true)
+    if not ok then return 'Could not open it: ' .. why end
+end)
+'''
+
 [["ref:method/Vehicle:SetParts"]]
 title = "Give the car a player sits in the version and parts named after /dress"
 lua = '''
