@@ -295,9 +295,7 @@ fn placement(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
         "setPosition",
         lua.create_function(move |_, (id, x, y, z): (i64, f32, f32, f32)| {
             let Some(id) = id_of(id) else { return Ok(GONE) };
-            Ok(answer(
-                server(&hub)?.change_entity(id, |body| body.position = [x, y, z]),
-            ))
+            Ok(answer(server(&hub)?.place_entity(id, [x, y, z])))
         })?,
     )?;
     let hub = world.clone();

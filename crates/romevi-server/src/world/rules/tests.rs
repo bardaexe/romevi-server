@@ -26,16 +26,16 @@ use crate::world::vehicles::Pending;
 use crate::world::{Moment, World};
 
 /// A model no game would make, for the tests' entities.
-const MODEL: u64 = 0x0123_4567_89AB_CDEF;
+pub(super) const MODEL: u64 = 0x0123_4567_89AB_CDEF;
 /// What resources may make, as the owner sets it by default.
-const LIMITS: ResourceLimits = ResourceLimits {
+pub(super) const LIMITS: ResourceLimits = ResourceLimits {
     entities: 100,
     peds: 10,
 };
 
 /// A world of the given players, each at their place, connected on connection `id + 100`,
 /// with the current world loaded.
-fn world(players: &[(u64, [f32; 3])], now: Instant) -> World<()> {
+pub(super) fn world(players: &[(u64, [f32; 3])], now: Instant) -> World<()> {
     let mut world = World::new();
     for (id, at) in players {
         let id = PlayerId::new(*id);
@@ -61,7 +61,7 @@ fn connection(id: PlayerId) -> u64 {
     id.get() + 100
 }
 
-fn member(id: u64) -> Requester {
+pub(super) fn member(id: u64) -> Requester {
     let id = PlayerId::new(id);
     Requester {
         id,

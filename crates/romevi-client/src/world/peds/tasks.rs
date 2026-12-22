@@ -36,6 +36,18 @@ const HUNDREDTHS: f32 = 100.0;
 const ENTER_TIMEOUT_MS: i32 = 20_000;
 /// `TASK_COMBAT_PED`'s `combatFlags`.
 const COMBAT_FLAGS: i32 = 16;
+/// `TASK_ACHIEVE_HEADING`'s `timeout`, in milliseconds: a turn is given up after it.
+const TURN_TIMEOUT_MS: i32 = 5_000;
+/// How long a turn runs before it counts as ended, whatever its heading.
+const TURN_TIMEOUT: Duration = Duration::from_millis(TURN_TIMEOUT_MS as u64);
+/// A turn has ended within this many degrees of its heading.
+const TURN_DONE: f32 = 5.0;
+/// A whole turn, in degrees.
+const FULL_TURN: f32 = 360.0;
+/// A ped riding with a player follows them this far behind, in centimetres, on foot.
+const RIDE_OFFSET: [i16; 3] = [0, -100, 0];
+/// And at this speed, in centimetres a second: it runs to keep up.
+const RIDE_SPEED: u16 = 200;
 /// A ped's guid in the two 64-bit cells natives take: the high half after this shift.
 const HIGH_HALF: u32 = 64;
 
@@ -97,6 +109,17 @@ pub(super) fn start(game: &Game, me: Option<PlayerId>, guid: u128, task: &Task) 
             Some(block) => animate(game, guid, dictionary, &block),
             None => false,
         },
+        Task::Turn { heading } => game.run(
+            native!("TASK_ACHIEVE_HEADING"),
+            &[ped, json!(f32::from_bits(*heading)), json!(TURN_TIMEOUT_MS)],
+        ),
+        // On foot it follows its player; `riding` seats it in their vehicle.
+        Task::Ride { player } => {
+            let Some(other) = target(game, me, *player) else {
+                return false;
+            };
+            follow(game, ped, other, RIDE_OFFSET, RIDE_SPEED)
+        }
         Task::Combat { target: id } => {
             let Some(other) = target(game, me, *id) else {
                 return false;
@@ -147,7 +170,7 @@ fn follow(game: &Game, ped: Value, other: Value, offset: [i16; 3], speed: u16) -
 }
 
 /// `TASK_ENTER_VEHICLE`: `ped` gets into `seat` of `car`.
-fn enter(game: &Game, ped: Value, car: u128, seat: i8) -> bool {
+pub(super) fn enter(game: &Game, ped: Value, car: u128, seat: i8) -> bool {
     game.run(
         native!("TASK_ENTER_VEHICLE"),
         &[
@@ -283,6 +306,22 @@ pub(super) fn ended(game: &Game, ped: &Value, task: &Task, since: Instant, at: [
             native!("IS_PED_IN_ANY_VEHICLE"),
             &[ped.clone(), json!(false), json!(false), json!(false)],
         ),
-        Task::Stand | Task::Wander | Task::Follow { .. } | Task::Combat { .. } => false,
+        Task::Turn { heading } => {
+            since.elapsed() >= TURN_TIMEOUT
+                || game
+                    .float(native!("GET_ENTITY_HEADING"), std::slice::from_ref(ped))
+                    .is_some_and(|now| turned(now, f32::from_bits(*heading)))
+        }
+        Task::Stand
+        | Task::Wander
+        | Task::Follow { .. }
+        | Task::Combat { .. }
+        | Task::Ride { .. } => false,
     }
+}
+
+/// Whether a ped heading `now` faces `heading` (both degrees) within [`TURN_DONE`].
+fn turned(now: f32, heading: f32) -> bool {
+    let apart = (now - heading).rem_euclid(FULL_TURN);
+    apart.min(FULL_TURN - apart) <= TURN_DONE
 }

@@ -180,6 +180,11 @@ fn packets_round_trip_in_both_directions() {
             entity: 1 << 20,
             number: 3,
         },
+        ToServer::RideSeat {
+            entity: 1 << 20,
+            vehicle: (1 << 20) + 1,
+            seat: 0,
+        },
         ToServer::Take { entity: 1 << 20 },
         ToServer::Lost { entity: 1 << 20 },
         ToServer::Street {

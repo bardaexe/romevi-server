@@ -329,6 +329,10 @@ fn ordering(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
                     "combat" => Some(Task::Combat {
                         target: number(0) as u64,
                     }),
+                    "turn" => Task::turn(number(0) as f32),
+                    "ride" => Some(Task::Ride {
+                        player: number(0) as u64,
+                    }),
                     _ => return Err(mlua::Error::runtime("no such task")),
                 };
                 let Some(task) = task else {

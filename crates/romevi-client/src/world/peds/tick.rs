@@ -191,6 +191,7 @@ fn show(
     arm(game, guid, detail.weapon, &mut copy.armed, &mut round.gives);
     seat(game, copy, entities, &this);
     if this.simulating {
+        ride_along(game, &mut peds.outgoing, copy, entities, &this);
         simulate(
             game,
             &mut peds.outgoing,
@@ -203,6 +204,22 @@ fn show(
         walk_copy(game, copy, &this);
     }
     revive(game, copy, &this);
+}
+
+/// A copy this game simulates that rides with a player: seated where the server says, and out
+/// of a vehicle it left it follows its player on foot again (its task starts again).
+fn ride_along(
+    game: &Game,
+    outgoing: &mut Vec<ToServer>,
+    copy: &mut Copy,
+    entities: &[entity::Shared],
+    this: &Shown,
+) {
+    let ped = (this.shared.id, &this.ped);
+    let task = &this.detail.task;
+    if super::riding::step(game, outgoing, &mut copy.riding, entities, ped, task) {
+        copy.task = None;
+    }
 }
 
 /// The copy of `shared`, made a new one (its model loading) when there is none or it rests.
@@ -224,6 +241,7 @@ fn copy_of<'a>(copies: &'a mut BTreeMap<EntityId, Copy>, shared: &entity::Shared
         seated: None,
         tasked: None,
         armed: Armed::Unarmed,
+        riding: Default::default(),
     });
     copy.place = shared.body.position;
     if matches!(copy.body, making::Body::Resting(0)) {
@@ -285,7 +303,8 @@ fn seat(game: &Game, copy: &mut Copy, entities: &[entity::Shared], this: &Shown)
     let (ped, detail, simulating, dead) = (&this.ped, this.detail, this.simulating, this.dead);
     let seat = entity::Shared::seat_of_ped(entities, this.shared.id)
         .and_then(|(vehicle, seat)| Some((registry::vehicle(vehicle)?, seat)));
-    let entering = matches!(detail.task, Task::EnterVehicle { .. })
+    // A simulated ped getting in, or riding along, walks into its seat (`tasks`, `riding`).
+    let entering = matches!(detail.task, Task::EnterVehicle { .. } | Task::Ride { .. })
         && detail.flags & ped_flag::TASK_ENDED == 0;
     if seat != copy.seated && !dead && (!simulating || !entering) {
         if let Some((car, seat)) = seat {

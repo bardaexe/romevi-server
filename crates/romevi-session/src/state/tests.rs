@@ -398,6 +398,8 @@ fn peds_and_objects_carry_their_detail_and_a_change_of_task_costs_only_the_detai
             blend_out_ms: 500,
         },
         Task::Combat { target: base + 5 },
+        Task::turn(-90.0).unwrap(),
+        Task::Ride { player: 4 },
     ];
     for task in tasks {
         let first = View {
@@ -784,4 +786,24 @@ fn a_view_written_in_two_steps_is_byte_equal_to_the_old_encoding() {
         assert_eq!(view.encode(base), whole, "view {number}");
         known = Some(view.seen(base));
     }
+}
+
+#[test]
+fn a_turn_is_kept_within_a_whole_turn_and_a_ride_is_with_a_player() {
+    use crate::entity::{ENTITY_BASE, Task};
+    let Some(Task::Turn { heading }) = Task::turn(-90.0) else {
+        panic!("a turn");
+    };
+    assert_eq!(f32::from_bits(heading), 270.0);
+    assert_eq!(Task::turn(f32::NAN), None);
+    assert!(Task::Ride { player: 3 }.valid());
+    assert!(!Task::Ride { player: 0 }.valid());
+    assert!(
+        !Task::Ride {
+            player: u64::from(ENTITY_BASE)
+        }
+        .valid()
+    );
+    assert!(Task::Ride { player: 3 }.moves() && Task::Wander.moves());
+    assert!(!Task::Stand.moves() && !Task::turn(0.0).unwrap().moves());
 }

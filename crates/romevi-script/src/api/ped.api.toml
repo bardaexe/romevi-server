@@ -234,6 +234,26 @@ returns = [{ type = "boolean", doc = "False when it sits in none." }, { type = "
 reasons = ["gone", "dead"]
 
 [[class.method]]
+name = "TurnTo"
+summary = "Orders it to turn on the spot to face a heading, then stand."
+description = "Kept by the server: a game that simulates it later turns it again until it faces that way."
+params = [{ name = "heading", type = "number", doc = "Degrees, the game's heading." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "dead"]
+
+[[class.method]]
+name = "RideWith"
+summary = "Orders it to go with a player: on foot after them, and along in the vehicle they are in."
+description = """
+Until another order. On foot it follows the player. When the player is in a vehicle, the game that
+simulates the ped finds it a free passenger seat there and the server gives it that seat (every
+game shows it in it); when the player gets out or into another vehicle, the ped gets out too. It
+never takes the driver's seat. The player must be in the ped's routing bucket."""
+params = [{ name = "player", type = "Player|integer", doc = "The player, or their id." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "dead", "bucket"]
+
+[[class.method]]
 name = "PlayAnimation"
 summary = "Orders it to play an animation clip."
 description = "By the game's dictionary and clip names, each 1 to 128 bytes."
@@ -264,8 +284,8 @@ name = "GetTask"
 summary = "Its task: its name, its number and whether it ended."
 description = """
 The name is `'stand'`, `'wander'`, `'goTo'`, `'follow'`, `'enterVehicle'`, `'leaveVehicle'`,
-`'animation'` or `'combat'`; the number counts the orders it was given. Nil before its first
-order.
+`'animation'`, `'combat'`, `'turn'` or `'ride'`; the number counts the orders it was given. Nil
+before its first order.
 """
 returns = [
   { type = "string?", doc = "The task's name." },
