@@ -100,6 +100,38 @@ pub const SETTINGS: &[Retired] = &[
             "was removed (players' games always record what they do on a server and send it to ROME VI; a server cannot turn it off); remove the line",
         ),
     ),
+    retired(
+        "anticheat_movement",
+        Fate::Note("is called anticheat_category_movement now; the line is skipped"),
+    ),
+    retired(
+        "anticheat_combat",
+        Fate::Note("is called anticheat_category_combat now; the line is skipped"),
+    ),
+    retired(
+        "anticheat_entity",
+        Fate::Note("is called anticheat_category_entity now; the line is skipped"),
+    ),
+    retired(
+        "anticheat_economy",
+        Fate::Note("is called anticheat_category_economy now; the line is skipped"),
+    ),
+    retired(
+        "anticheat_protocol",
+        Fate::Note("is called anticheat_category_protocol now; the line is skipped"),
+    ),
+    retired(
+        "anticheat_integrity",
+        Fate::Note("is called anticheat_category_integrity now; the line is skipped"),
+    ),
+    retired(
+        "anticheat_environment",
+        Fate::Note("is called anticheat_category_environment now; the line is skipped"),
+    ),
+    retired(
+        "anticheat_resource",
+        Fate::Note("is called anticheat_category_resource now; the line is skipped"),
+    ),
     retired("sv_description", PORTAL),
     retired("sv_tags", PORTAL),
     retired("sv_region", PORTAL),

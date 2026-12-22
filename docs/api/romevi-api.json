@@ -33,7 +33,7 @@
     "page": 4,
     "principals": 7,
     "reasons": 27,
-    "settings": 215,
+    "settings": 223,
     "shapes": 86
   },
   "classes": [
@@ -36828,8 +36828,8 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
-      "id": "ref:setting/anticheat_combat",
-      "name": "anticheat_combat",
+      "id": "ref:setting/anticheat_category_combat",
+      "name": "anticheat_category_combat",
       "summary": "While `anticheat_mode` is `live`: whether the category `combat` (how players fight) raises flags or is only recorded.",
       "description": "",
       "type": "text",
@@ -36840,15 +36840,15 @@
       "console": "set",
       "convar": true,
       "status": "active",
-      "example": "set anticheat_combat \"live\"",
+      "example": "set anticheat_category_combat \"live\"",
       "see": [
         "ref:setting/anticheat_mode"
       ],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
-      "id": "ref:setting/anticheat_economy",
-      "name": "anticheat_economy",
+      "id": "ref:setting/anticheat_category_economy",
+      "name": "anticheat_category_economy",
       "summary": "While `anticheat_mode` is `live`: whether the category `economy` (money) raises flags or is only recorded.",
       "description": "",
       "type": "text",
@@ -36859,15 +36859,15 @@
       "console": "set",
       "convar": true,
       "status": "active",
-      "example": "set anticheat_economy \"live\"",
+      "example": "set anticheat_category_economy \"live\"",
       "see": [
         "ref:setting/anticheat_mode"
       ],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
-      "id": "ref:setting/anticheat_entity",
-      "name": "anticheat_entity",
+      "id": "ref:setting/anticheat_category_entity",
+      "name": "anticheat_category_entity",
       "summary": "While `anticheat_mode` is `live`: whether the category `entity` (the shared vehicles, people and objects games simulate) raises flags or is only recorded.",
       "description": "",
       "type": "text",
@@ -36878,15 +36878,15 @@
       "console": "set",
       "convar": true,
       "status": "active",
-      "example": "set anticheat_entity \"live\"",
+      "example": "set anticheat_category_entity \"live\"",
       "see": [
         "ref:setting/anticheat_mode"
       ],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
-      "id": "ref:setting/anticheat_environment",
-      "name": "anticheat_environment",
+      "id": "ref:setting/anticheat_category_environment",
+      "name": "anticheat_category_environment",
       "summary": "While `anticheat_mode` is `live`: whether the category `environment` (where and how the game runs) raises flags or is only recorded.",
       "description": "",
       "type": "text",
@@ -36897,15 +36897,15 @@
       "console": "set",
       "convar": true,
       "status": "active",
-      "example": "set anticheat_environment \"live\"",
+      "example": "set anticheat_category_environment \"live\"",
       "see": [
         "ref:setting/anticheat_mode"
       ],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
-      "id": "ref:setting/anticheat_integrity",
-      "name": "anticheat_integrity",
+      "id": "ref:setting/anticheat_category_integrity",
+      "name": "anticheat_category_integrity",
       "summary": "While `anticheat_mode` is `live`: whether the category `integrity` (the player's game and PC) raises flags or is only recorded.",
       "description": "",
       "type": "text",
@@ -36916,10 +36916,152 @@
       "console": "set",
       "convar": true,
       "status": "active",
-      "example": "set anticheat_integrity \"live\"",
+      "example": "set anticheat_category_integrity \"live\"",
       "see": [
         "ref:setting/anticheat_mode"
       ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/anticheat_category_movement",
+      "name": "anticheat_category_movement",
+      "summary": "While `anticheat_mode` is `live`: whether the category `movement` (how players move) raises flags or is only recorded.",
+      "description": "",
+      "type": "text",
+      "takes": "`record` or `live`",
+      "range": null,
+      "default": "live",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set anticheat_category_movement \"live\"",
+      "see": [
+        "ref:setting/anticheat_mode"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/anticheat_category_protocol",
+      "name": "anticheat_category_protocol",
+      "summary": "While `anticheat_mode` is `live`: whether the category `protocol` (what games send the server) raises flags or is only recorded.",
+      "description": "",
+      "type": "text",
+      "takes": "`record` or `live`",
+      "range": null,
+      "default": "live",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set anticheat_category_protocol \"live\"",
+      "see": [
+        "ref:setting/anticheat_mode"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/anticheat_category_resource",
+      "name": "anticheat_category_resource",
+      "summary": "While `anticheat_mode` is `live`: whether the category `resource` (what the server's own resources report) raises flags or is only recorded.",
+      "description": "",
+      "type": "text",
+      "takes": "`record` or `live`",
+      "range": null,
+      "default": "live",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set anticheat_category_resource \"live\"",
+      "see": [
+        "ref:setting/anticheat_mode"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/anticheat_combat",
+      "name": "anticheat_combat",
+      "summary": "Skipped with a note: it is called `anticheat_category_combat` now.",
+      "description": "",
+      "type": "text",
+      "takes": "text",
+      "range": null,
+      "default": null,
+      "live": false,
+      "console": null,
+      "convar": false,
+      "status": "ignored",
+      "example": "set anticheat_combat \"record\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/anticheat_economy",
+      "name": "anticheat_economy",
+      "summary": "Skipped with a note: it is called `anticheat_category_economy` now.",
+      "description": "",
+      "type": "text",
+      "takes": "text",
+      "range": null,
+      "default": null,
+      "live": false,
+      "console": null,
+      "convar": false,
+      "status": "ignored",
+      "example": "set anticheat_economy \"record\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/anticheat_entity",
+      "name": "anticheat_entity",
+      "summary": "Skipped with a note: it is called `anticheat_category_entity` now.",
+      "description": "",
+      "type": "text",
+      "takes": "text",
+      "range": null,
+      "default": null,
+      "live": false,
+      "console": null,
+      "convar": false,
+      "status": "ignored",
+      "example": "set anticheat_entity \"record\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/anticheat_environment",
+      "name": "anticheat_environment",
+      "summary": "Skipped with a note: it is called `anticheat_category_environment` now.",
+      "description": "",
+      "type": "text",
+      "takes": "text",
+      "range": null,
+      "default": null,
+      "live": false,
+      "console": null,
+      "convar": false,
+      "status": "ignored",
+      "example": "set anticheat_environment \"record\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/anticheat_integrity",
+      "name": "anticheat_integrity",
+      "summary": "Skipped with a note: it is called `anticheat_category_integrity` now.",
+      "description": "",
+      "type": "text",
+      "takes": "text",
+      "range": null,
+      "default": null,
+      "live": false,
+      "console": null,
+      "convar": false,
+      "status": "ignored",
+      "example": "set anticheat_integrity \"record\"",
+      "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
@@ -36946,20 +37088,18 @@
     {
       "id": "ref:setting/anticheat_movement",
       "name": "anticheat_movement",
-      "summary": "While `anticheat_mode` is `live`: whether the category `movement` (how players move) raises flags or is only recorded.",
+      "summary": "Skipped with a note: it is called `anticheat_category_movement` now.",
       "description": "",
       "type": "text",
-      "takes": "`record` or `live`",
+      "takes": "text",
       "range": null,
-      "default": "live",
-      "live": true,
-      "console": "set",
-      "convar": true,
-      "status": "active",
-      "example": "set anticheat_movement \"live\"",
-      "see": [
-        "ref:setting/anticheat_mode"
-      ],
+      "default": null,
+      "live": false,
+      "console": null,
+      "convar": false,
+      "status": "ignored",
+      "example": "set anticheat_movement \"record\"",
+      "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
@@ -37005,39 +37145,35 @@
     {
       "id": "ref:setting/anticheat_protocol",
       "name": "anticheat_protocol",
-      "summary": "While `anticheat_mode` is `live`: whether the category `protocol` (what games send the server) raises flags or is only recorded.",
+      "summary": "Skipped with a note: it is called `anticheat_category_protocol` now.",
       "description": "",
       "type": "text",
-      "takes": "`record` or `live`",
+      "takes": "text",
       "range": null,
-      "default": "live",
-      "live": true,
-      "console": "set",
-      "convar": true,
-      "status": "active",
-      "example": "set anticheat_protocol \"live\"",
-      "see": [
-        "ref:setting/anticheat_mode"
-      ],
+      "default": null,
+      "live": false,
+      "console": null,
+      "convar": false,
+      "status": "ignored",
+      "example": "set anticheat_protocol \"record\"",
+      "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
       "id": "ref:setting/anticheat_resource",
       "name": "anticheat_resource",
-      "summary": "While `anticheat_mode` is `live`: whether the category `resource` (what the server's own resources report) raises flags or is only recorded.",
+      "summary": "Skipped with a note: it is called `anticheat_category_resource` now.",
       "description": "",
       "type": "text",
-      "takes": "`record` or `live`",
+      "takes": "text",
       "range": null,
-      "default": "live",
-      "live": true,
-      "console": "set",
-      "convar": true,
-      "status": "active",
-      "example": "set anticheat_resource \"live\"",
-      "see": [
-        "ref:setting/anticheat_mode"
-      ],
+      "default": null,
+      "live": false,
+      "console": null,
+      "convar": false,
+      "status": "ignored",
+      "example": "set anticheat_resource \"record\"",
+      "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
@@ -40909,44 +41045,68 @@
       "setting": "ref:setting/anticheat_ban_days"
     },
     {
-      "id": "ref:convar/anticheat_combat",
-      "name": "anticheat_combat",
+      "id": "ref:convar/anticheat_category_combat",
+      "name": "anticheat_category_combat",
       "summary": "While `anticheat_mode` is `live`: whether the category `combat` (how players fight) raises flags or is only recorded.",
       "type": "text",
       "default": "live",
-      "setting": "ref:setting/anticheat_combat"
+      "setting": "ref:setting/anticheat_category_combat"
     },
     {
-      "id": "ref:convar/anticheat_economy",
-      "name": "anticheat_economy",
+      "id": "ref:convar/anticheat_category_economy",
+      "name": "anticheat_category_economy",
       "summary": "While `anticheat_mode` is `live`: whether the category `economy` (money) raises flags or is only recorded.",
       "type": "text",
       "default": "live",
-      "setting": "ref:setting/anticheat_economy"
+      "setting": "ref:setting/anticheat_category_economy"
     },
     {
-      "id": "ref:convar/anticheat_entity",
-      "name": "anticheat_entity",
+      "id": "ref:convar/anticheat_category_entity",
+      "name": "anticheat_category_entity",
       "summary": "While `anticheat_mode` is `live`: whether the category `entity` (the shared vehicles, people and objects games simulate) raises flags or is only recorded.",
       "type": "text",
       "default": "live",
-      "setting": "ref:setting/anticheat_entity"
+      "setting": "ref:setting/anticheat_category_entity"
     },
     {
-      "id": "ref:convar/anticheat_environment",
-      "name": "anticheat_environment",
+      "id": "ref:convar/anticheat_category_environment",
+      "name": "anticheat_category_environment",
       "summary": "While `anticheat_mode` is `live`: whether the category `environment` (where and how the game runs) raises flags or is only recorded.",
       "type": "text",
       "default": "live",
-      "setting": "ref:setting/anticheat_environment"
+      "setting": "ref:setting/anticheat_category_environment"
     },
     {
-      "id": "ref:convar/anticheat_integrity",
-      "name": "anticheat_integrity",
+      "id": "ref:convar/anticheat_category_integrity",
+      "name": "anticheat_category_integrity",
       "summary": "While `anticheat_mode` is `live`: whether the category `integrity` (the player's game and PC) raises flags or is only recorded.",
       "type": "text",
       "default": "live",
-      "setting": "ref:setting/anticheat_integrity"
+      "setting": "ref:setting/anticheat_category_integrity"
+    },
+    {
+      "id": "ref:convar/anticheat_category_movement",
+      "name": "anticheat_category_movement",
+      "summary": "While `anticheat_mode` is `live`: whether the category `movement` (how players move) raises flags or is only recorded.",
+      "type": "text",
+      "default": "live",
+      "setting": "ref:setting/anticheat_category_movement"
+    },
+    {
+      "id": "ref:convar/anticheat_category_protocol",
+      "name": "anticheat_category_protocol",
+      "summary": "While `anticheat_mode` is `live`: whether the category `protocol` (what games send the server) raises flags or is only recorded.",
+      "type": "text",
+      "default": "live",
+      "setting": "ref:setting/anticheat_category_protocol"
+    },
+    {
+      "id": "ref:convar/anticheat_category_resource",
+      "name": "anticheat_category_resource",
+      "summary": "While `anticheat_mode` is `live`: whether the category `resource` (what the server's own resources report) raises flags or is only recorded.",
+      "type": "text",
+      "default": "live",
+      "setting": "ref:setting/anticheat_category_resource"
     },
     {
       "id": "ref:convar/anticheat_mode",
@@ -40955,14 +41115,6 @@
       "type": "text",
       "default": "record",
       "setting": "ref:setting/anticheat_mode"
-    },
-    {
-      "id": "ref:convar/anticheat_movement",
-      "name": "anticheat_movement",
-      "summary": "While `anticheat_mode` is `live`: whether the category `movement` (how players move) raises flags or is only recorded.",
-      "type": "text",
-      "default": "live",
-      "setting": "ref:setting/anticheat_movement"
     },
     {
       "id": "ref:convar/anticheat_on_confirmed",
@@ -40979,22 +41131,6 @@
       "type": "text",
       "default": "none",
       "setting": "ref:setting/anticheat_on_suspect"
-    },
-    {
-      "id": "ref:convar/anticheat_protocol",
-      "name": "anticheat_protocol",
-      "summary": "While `anticheat_mode` is `live`: whether the category `protocol` (what games send the server) raises flags or is only recorded.",
-      "type": "text",
-      "default": "live",
-      "setting": "ref:setting/anticheat_protocol"
-    },
-    {
-      "id": "ref:convar/anticheat_resource",
-      "name": "anticheat_resource",
-      "summary": "While `anticheat_mode` is `live`: whether the category `resource` (what the server's own resources report) raises flags or is only recorded.",
-      "type": "text",
-      "default": "live",
-      "setting": "ref:setting/anticheat_resource"
     },
     {
       "id": "ref:convar/anticheat_trust_proof",

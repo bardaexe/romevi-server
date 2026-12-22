@@ -343,6 +343,54 @@ summary = "Skipped with a note: players' games always record what they do on a s
 example = "on"
 
 [[setting]]
+name = "anticheat_movement"
+status = "ignored"
+summary = "Skipped with a note: it is called `anticheat_category_movement` now."
+example = "record"
+
+[[setting]]
+name = "anticheat_combat"
+status = "ignored"
+summary = "Skipped with a note: it is called `anticheat_category_combat` now."
+example = "record"
+
+[[setting]]
+name = "anticheat_entity"
+status = "ignored"
+summary = "Skipped with a note: it is called `anticheat_category_entity` now."
+example = "record"
+
+[[setting]]
+name = "anticheat_economy"
+status = "ignored"
+summary = "Skipped with a note: it is called `anticheat_category_economy` now."
+example = "record"
+
+[[setting]]
+name = "anticheat_protocol"
+status = "ignored"
+summary = "Skipped with a note: it is called `anticheat_category_protocol` now."
+example = "record"
+
+[[setting]]
+name = "anticheat_integrity"
+status = "ignored"
+summary = "Skipped with a note: it is called `anticheat_category_integrity` now."
+example = "record"
+
+[[setting]]
+name = "anticheat_environment"
+status = "ignored"
+summary = "Skipped with a note: it is called `anticheat_category_environment` now."
+example = "record"
+
+[[setting]]
+name = "anticheat_resource"
+status = "ignored"
+summary = "Skipped with a note: it is called `anticheat_category_resource` now."
+example = "record"
+
+[[setting]]
 name = "sv_description"
 status = "ignored"
 summary = "Skipped with a note: the server's page is set in the portal."
@@ -1536,49 +1584,49 @@ example = "record"
 see = ["ref:command/anticheat", "ref:class/AntiCheat", "ref:setting/anticheat_on_confirmed"]
 
 [[setting]]
-name = "anticheat_movement"
+name = "anticheat_category_movement"
 summary = "While `anticheat_mode` is `live`: whether the category `movement` (how players move) raises flags or is only recorded."
 example = "live"
 see = ["ref:setting/anticheat_mode"]
 
 [[setting]]
-name = "anticheat_combat"
+name = "anticheat_category_combat"
 summary = "While `anticheat_mode` is `live`: whether the category `combat` (how players fight) raises flags or is only recorded."
 example = "live"
 see = ["ref:setting/anticheat_mode"]
 
 [[setting]]
-name = "anticheat_entity"
+name = "anticheat_category_entity"
 summary = "While `anticheat_mode` is `live`: whether the category `entity` (the shared vehicles, people and objects games simulate) raises flags or is only recorded."
 example = "live"
 see = ["ref:setting/anticheat_mode"]
 
 [[setting]]
-name = "anticheat_economy"
+name = "anticheat_category_economy"
 summary = "While `anticheat_mode` is `live`: whether the category `economy` (money) raises flags or is only recorded."
 example = "live"
 see = ["ref:setting/anticheat_mode"]
 
 [[setting]]
-name = "anticheat_protocol"
+name = "anticheat_category_protocol"
 summary = "While `anticheat_mode` is `live`: whether the category `protocol` (what games send the server) raises flags or is only recorded."
 example = "live"
 see = ["ref:setting/anticheat_mode"]
 
 [[setting]]
-name = "anticheat_integrity"
+name = "anticheat_category_integrity"
 summary = "While `anticheat_mode` is `live`: whether the category `integrity` (the player's game and PC) raises flags or is only recorded."
 example = "live"
 see = ["ref:setting/anticheat_mode"]
 
 [[setting]]
-name = "anticheat_environment"
+name = "anticheat_category_environment"
 summary = "While `anticheat_mode` is `live`: whether the category `environment` (where and how the game runs) raises flags or is only recorded."
 example = "live"
 see = ["ref:setting/anticheat_mode"]
 
 [[setting]]
-name = "anticheat_resource"
+name = "anticheat_category_resource"
 summary = "While `anticheat_mode` is `live`: whether the category `resource` (what the server's own resources report) raises flags or is only recorded."
 example = "live"
 see = ["ref:setting/anticheat_mode"]

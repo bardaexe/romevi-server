@@ -326,3 +326,47 @@ fn what_a_rule_of_the_server_finds_is_recorded_and_raises_no_flag() {
     assert!(signal.prevented);
     assert!(hub.flags_of(Who::Account(profile)).is_empty());
 }
+
+#[test]
+fn held_and_fastened_vehicles_follow_who_rides_in_them_and_who_simulates_them() {
+    let (server, id, _) = playing();
+    let hub = &server.shared;
+    let me = id.get();
+    let body = romevi_session::entity::Body::at([0.0; 3], 0.0);
+    let car = hub.create_vehicle("test", 0x1234, &body).unwrap();
+    hub.guard.feed.open();
+    // What goes on for the player because of vehicles: none at all, or its effects.
+    let mut now = 0;
+    let mut effects = |hub: &Hub| {
+        hub.observe_held();
+        // Something is always told, so that the feed never has to be waited for.
+        hub.observe(0, &Fact::Note { body: Vec::new() });
+        for (player, fact) in told(hub) {
+            if let Fact::Holding { effects, on, .. } = fact {
+                assert_eq!(player, me);
+                now = if on { effects } else { 0 };
+            }
+        }
+        now
+    };
+    hub.set_vehicle_frozen(car, true).unwrap();
+    assert_eq!(effects(hub), 0, "nobody is in it");
+    let seat = |rider: Option<PlayerId>| {
+        hub.world(|world| {
+            let car = world.entities.get_mut(car).unwrap();
+            car.seats = rider.map(|rider| (0, rider)).into_iter().collect();
+        });
+    };
+    seat(Some(id));
+    assert_eq!(effects(hub), effect::VEHICLE | effect::FROZEN);
+    hub.set_vehicle_fireproof(car, true).unwrap();
+    let both = effect::VEHICLE | effect::FROZEN | effect::INVINCIBLE;
+    assert_eq!(effects(hub), both);
+    seat(None);
+    assert_eq!(effects(hub), 0);
+    hub.world(|world| world.entities.hand(car, Some(id)));
+    assert_eq!(effects(hub), both, "their game simulates it");
+    hub.set_vehicle_frozen(car, false).unwrap();
+    hub.set_vehicle_fireproof(car, false).unwrap();
+    assert_eq!(effects(hub), 0);
+}

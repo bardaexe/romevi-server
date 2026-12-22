@@ -11,15 +11,17 @@ use romevi_guard_api::Fact;
 use romevi_guard_api::facts::{Refusal, Stage, effect, name_key};
 use romevi_session::entity::{EntityId, Report};
 use romevi_session::packet::ToServer;
+use romevi_session::resource::Event;
 use romevi_session::state::Sync;
 use romevi_session::{Error, Order, PlayerId};
 
 use crate::app::{Hub, Lobby};
 use crate::guard::functions;
-use crate::guard::holds::About;
+use crate::guard::holds::{About, Key};
 use crate::guard::orders::{self, Meaning};
 use crate::guard::rates::Lane;
 use crate::guard::samples::Sample;
+use crate::world::vehicles;
 
 impl Hub {
     /// Tells the anti-cheat `fact` about `player`, when one runs.
@@ -80,6 +82,44 @@ impl Hub {
         for player in concerned {
             self.observe_effects(player, effects | effect::VEHICLE, place);
         }
+    }
+
+    /// Tells what resources made of vehicles, and what they fastened, to those it concerns now:
+    /// asked when either changes, when somebody gets in or out or another game simulates one, and
+    /// once a second.
+    pub(crate) fn observe_held(&self) {
+        if !self.guard.feed.is_open() {
+            return;
+        }
+        let held = self.world(|world| world.held_for());
+        let effects = held.into_iter().map(|(player, held)| {
+            let mut effects = effect::VEHICLE;
+            for (on, does) in [
+                (held.frozen, effect::FROZEN),
+                (held.unharmed, effect::INVINCIBLE),
+                (
+                    held.fastened,
+                    effect::MOVES | effect::VELOCITY | effect::COLLISION,
+                ),
+            ] {
+                effects |= if on { does } else { 0 };
+            }
+            (player.get(), effects)
+        });
+        let effects = effects.collect();
+        let news = self.guard.holds().whole(Key::Vehicle, &effects);
+        self.observe_all(news);
+    }
+
+    /// Whether what a rule decided changes whom held vehicles and fastened entities concern.
+    pub(crate) fn held_changed(everyone: &[Order], resources: &[(u64, Event)]) -> bool {
+        let riding = [vehicles::ENTERED, vehicles::LEFT, vehicles::SIMULATOR];
+        everyone
+            .iter()
+            .any(|order| matches!(order, Order::Fastened(_)))
+            || resources
+                .iter()
+                .any(|(_, event)| riding.contains(&event.name.as_str()))
     }
 
     /// What became of `id`'s seat.
