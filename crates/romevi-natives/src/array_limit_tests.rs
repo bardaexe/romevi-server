@@ -320,8 +320,13 @@ fn the_script_array_object_readers_are_refused() {
 /// raw path with cells it lays out. `_ADD_WEAPON_OBJECT_COMPONENTS` reads a script array object
 /// through `components` (batch 46) and is how the framework puts components on weapon objects.
 /// In table order. `_CREATE_MARKER` (batch 53): the game reads the type of the object in its
-/// buffer, so a zeroed one faults; the framework lays the object out itself.
-const FRAMEWORK_ONLY: &[&str] = &["_CREATE_MARKER", "_ADD_WEAPON_OBJECT_COMPONENTS"];
+/// buffer, so a zeroed one faults; the framework lays the object out itself. `VI_CREATE_PED_ASYNC`
+/// is how the framework creates peds; resources have `Ped.Create`.
+const FRAMEWORK_ONLY: &[&str] = &[
+    "_CREATE_MARKER",
+    "VI_CREATE_PED_ASYNC",
+    "_ADD_WEAPON_OBJECT_COMPONENTS",
+];
 
 #[test]
 fn a_framework_only_native_is_refused_to_resources_but_not_to_the_framework() {

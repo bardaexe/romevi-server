@@ -52,6 +52,8 @@ mod index_limit_tests;
 mod kinds;
 mod layout;
 mod limits;
+#[cfg(test)]
+mod not_available_tests;
 mod own_ped;
 pub mod pools;
 #[cfg(test)]
