@@ -85,8 +85,6 @@ pub unsafe fn present(present: *const Present) -> bool {
     // SAFETY: as below.
     let mut drawn =
         unsafe { compose.draw_quads(device, list, target, present, &content.duis, &keep) };
-    // SAFETY: as below; over the pages in the world, under the pages over the screen.
-    drawn |= unsafe { compose.draw_plates(device, list, target, present, &content.plates, &keep) };
     if let Some(picture) = content.picture {
         let focused = crate::pages::host::focused();
         // SAFETY: an open list on `device`, live objects, the back buffer in the render-target
@@ -137,7 +135,6 @@ pub(super) unsafe fn lent(
 struct Shown {
     picture: Option<&'static romevi_nui::shm::Shared>,
     notice: Option<crate::pages::notice::Shown>,
-    plates: Vec<crate::platform::plates::Plate>,
     duis: Vec<crate::pages::dui::Drawn>,
     badge: Option<crate::pages::voice_badge::Badge>,
     phone: Option<std::sync::Arc<crate::pages::dui::Memory>>,
@@ -157,7 +154,6 @@ fn shown(present: &Present) -> Option<Shown> {
         Shown {
             picture: None,
             notice,
-            plates: Vec::new(),
             duis: Vec::new(),
             badge: None,
             phone: None,
@@ -166,16 +162,12 @@ fn shown(present: &Present) -> Option<Shown> {
         Shown {
             picture: crate::pages::host::picture(),
             notice,
-            plates: crate::platform::plates::current(),
             duis: crate::pages::dui::drawn(present.width, present.height),
             badge: crate::pages::voice_badge::current(),
             phone: crate::pages::dui::on_phone(),
         }
     };
-    let nothing = shown.picture.is_none()
-        && shown.notice.is_none()
-        && shown.duis.is_empty()
-        && shown.plates.is_empty();
+    let nothing = shown.picture.is_none() && shown.notice.is_none() && shown.duis.is_empty();
     (!nothing || shown.badge.is_some() || shown.phone.is_some()).then_some(shown)
 }
 

@@ -505,10 +505,10 @@ name = "SetGameSystem"
 summary = "Turns one game system or place type on or off in this player's game only."
 description = """
 `name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,
-`character_wheel`, `emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,
-`police`, `robberies`, `money_hud`, `health_hud`, `stamina`, `name_plates`, `rentals`, `trunk_loot`,
-`personal_vehicles`, `combat_roll`, the unlocks such as `unlock_vehicle_liveries`, the prompts such
-as `trunk_prompt`) or a place type
+`emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,
+`police`, `robberies`, `money_hud`, `health_hud`, `stamina`, `rentals`, `trunk_loot`,
+`body_loot`, `weapon_drops`, `personal_vehicles`, `combat_roll`, the unlocks such as
+`unlock_vehicle_liveries`, the prompts such as `trunk_prompt`) or a place type
 (`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.cfg and over their
 bucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this resource's rule back.
 Their game is told at once.
@@ -543,7 +543,7 @@ returns = [{ type = "table<string, boolean>?", doc = "On or off by setting name;
 [[class.method]]
 name = "GetCash"
 summary = "The cash they carry, as the server keeps it."
-description = "This server keeps it in its own database under their portal account, across visits and restarts; another server has its own. A player the server sees for the first time starts with `money_start_cash`. 0 for a player without a portal account, and once they left."
+description = "This server keeps it in its own database under their portal account, across visits and restarts; another server has its own. A player the server sees for the first time starts with `money_start_cash`. 0 for a player without a portal account, once they left, and while the server keeps no money (`set money_enabled off`)."
 returns = [{ type = "integer", doc = "0 to 2,147,483,647." }]
 
 [[class.method]]
@@ -552,7 +552,7 @@ summary = "Sets their cash."
 description = "`Player.OnMoneyChanged` follows with cause `script` when it changed."
 params = [{ name = "amount", type = "integer", doc = "Whole dollars, 0 or more." }]
 returns = [{ type = "boolean" }, { type = "reason?" }]
-reasons = ["invalid", "limit", "gone", "no-account"]
+reasons = ["invalid", "limit", "gone", "no-account", "unsupported"]
 
 [[class.method]]
 name = "AddCash"
@@ -560,7 +560,7 @@ summary = "Gives them cash."
 description = "Refused with `limit`, and nothing changes, when they would have more than 2,147,483,647."
 params = [{ name = "amount", type = "integer", doc = "Whole dollars, 0 or more." }]
 returns = [{ type = "boolean" }, { type = "reason?" }]
-reasons = ["invalid", "limit", "gone", "no-account"]
+reasons = ["invalid", "limit", "gone", "no-account", "unsupported"]
 
 [[class.method]]
 name = "RemoveCash"
@@ -568,12 +568,12 @@ summary = "Takes cash from them."
 description = "Refused with `not-enough`, and nothing is taken, when they have less."
 params = [{ name = "amount", type = "integer", doc = "Whole dollars, 0 or more." }]
 returns = [{ type = "boolean" }, { type = "reason?" }]
-reasons = ["invalid", "not-enough", "gone", "no-account"]
+reasons = ["invalid", "not-enough", "gone", "no-account", "unsupported"]
 
 [[class.method]]
 name = "GetBank"
 summary = "Their bank balance, as the server keeps it."
-description = "This server keeps it in its own database under their portal account, across visits and restarts; another server has its own. A player the server sees for the first time starts with `money_start_bank`. 0 for a player without a portal account, and once they left."
+description = "This server keeps it in its own database under their portal account, across visits and restarts; another server has its own. A player the server sees for the first time starts with `money_start_bank`. 0 for a player without a portal account, once they left, and while the server keeps no money (`set money_enabled off`)."
 returns = [{ type = "integer", doc = "0 to 2,147,483,647." }]
 
 [[class.method]]
@@ -582,7 +582,7 @@ summary = "Sets their bank balance."
 description = "`Player.OnMoneyChanged` follows with cause `script` when it changed."
 params = [{ name = "amount", type = "integer", doc = "Whole dollars, 0 or more." }]
 returns = [{ type = "boolean" }, { type = "reason?" }]
-reasons = ["invalid", "limit", "gone", "no-account"]
+reasons = ["invalid", "limit", "gone", "no-account", "unsupported"]
 
 [[class.method]]
 name = "AddBank"
@@ -590,7 +590,7 @@ summary = "Pays money into their bank account."
 description = "Refused with `limit`, and nothing changes, when the balance would pass 2,147,483,647."
 params = [{ name = "amount", type = "integer", doc = "Whole dollars, 0 or more." }]
 returns = [{ type = "boolean" }, { type = "reason?" }]
-reasons = ["invalid", "limit", "gone", "no-account"]
+reasons = ["invalid", "limit", "gone", "no-account", "unsupported"]
 
 [[class.method]]
 name = "RemoveBank"
@@ -598,7 +598,7 @@ summary = "Takes money from their bank account."
 description = "Refused with `not-enough`, and nothing is taken, when the balance is lower."
 params = [{ name = "amount", type = "integer", doc = "Whole dollars, 0 or more." }]
 returns = [{ type = "boolean" }, { type = "reason?" }]
-reasons = ["invalid", "not-enough", "gone", "no-account"]
+reasons = ["invalid", "not-enough", "gone", "no-account", "unsupported"]
 
 [[class.method]]
 name = "Deposit"
@@ -606,7 +606,7 @@ summary = "Moves cash into their bank account."
 description = "One change: both balances move, or neither. `not-enough` when they carry less cash; `limit` when the bank balance would pass 2,147,483,647."
 params = [{ name = "amount", type = "integer", doc = "Whole dollars, 0 or more." }]
 returns = [{ type = "boolean" }, { type = "reason?" }]
-reasons = ["invalid", "not-enough", "limit", "gone", "no-account"]
+reasons = ["invalid", "not-enough", "limit", "gone", "no-account", "unsupported"]
 
 [[class.method]]
 name = "Withdraw"
@@ -614,14 +614,14 @@ summary = "Moves money from their bank account to their cash."
 description = "One change: both balances move, or neither. `not-enough` when the bank balance is lower; `limit` when their cash would pass 2,147,483,647."
 params = [{ name = "amount", type = "integer", doc = "Whole dollars, 0 or more." }]
 returns = [{ type = "boolean" }, { type = "reason?" }]
-reasons = ["invalid", "not-enough", "limit", "gone", "no-account"]
+reasons = ["invalid", "not-enough", "limit", "gone", "no-account", "unsupported"]
 
 [[class.function]]
 name = "GetMoney"
 summary = "The cash and bank this server keeps for a portal account, connected or not."
 description = "For an account whose player is not here: a shop that pays out later, a leaderboard. For a player who is here, `player:GetCash()` and `player:GetBank()` say the same."
 params = [{ name = "account", type = "string", doc = "As `player.Account` gives it (`account:3f2a-77`), with or without `account:`." }]
-returns = [{ type = "MoneyBalances?", doc = "Nil when the server never saw this account." }]
+returns = [{ type = "MoneyBalances?", doc = "Nil when the server never saw this account, and while it keeps no money (`set money_enabled off`)." }]
 
 [[class.function]]
 name = "SetMoney"
@@ -633,7 +633,7 @@ params = [
   { name = "bank", type = "integer", doc = "Whole dollars, 0 to 2,147,483,647." },
 ]
 returns = [{ type = "boolean" }, { type = "reason?" }]
-reasons = ["invalid", "limit"]
+reasons = ["invalid", "limit", "unsupported"]
 
 [[class.method]]
 name = "SetSkin"
@@ -947,6 +947,7 @@ the change, never in the middle of the call that made it. `change.cause` says wh
 resource), `console` (the console's `money`), and from players' games `transfer` (an ATM or the
 bank app), `gain` (money the game handed out) or `spend` (money the game took, a purchase
 included). `purchase` is kept for a later update; the games do not report it yet.
+Never heard while the server keeps no money (`set money_enabled off`).
 """
 asks = false
 args = [
@@ -962,6 +963,8 @@ Asked only for what the game did on its own: a transfer at an ATM, money it hand
 took. A resource's own changes and the console's are not asked. A transfer asks once for each
 balance; refusing either refuses both. Refused, the server's balances stay as they were and the
 player's game is given them back.
+Never asked while the server keeps no money (`set money_enabled off`): the game's changes are
+refused then.
 """
 asks = true
 args = [

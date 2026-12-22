@@ -307,6 +307,42 @@ Done since: objects (`Creation::object`), giving a weapon (`Creation::give`) and
    eating) are played by the game's item interaction system, not by its scripts; clips whose
    names start with `i_` are a second set of the same lengths whose meaning is not known.
 
+## Map objects: broken and looted
+
+Traced for the broken and looted objects of the map (`romevi_game::map_objects`,
+`romevi-client/src/world/map_objects/`). Read from the pools without calling the game; given
+with the natives below.
+
+- **The object pool is entry 4 of the pool table** (`hooks::sites::POOLS`, `+0xABBE7C0`), the
+  same kind of pool as the vehicles' (2) and the peds' (3): slot size `0x110`, capacity 27,500;
+  every live slot's kind byte (`+0x30`) is 4 and its handle's type bits are 4. Its entities'
+  vtable (`+0x633E180`) answers the class id `0x9CEC50B6` in slot 1 (`+0x2BF7410`), the id the
+  object natives' resolver asks for (`+0x133BBD0`).
+- **Model:** `[object+0x20]` is the archetype; the 64-bit model key is at `archetype+0x60`
+  (read at `+0xC5166F`).
+- **Broken:** `HAS_OBJECT_BEEN_BROKEN(object, p1)` (worker `+0x4C1EB80`) is bit 1 (value 2) of
+  the dword at `object+0xB0` (read at `+0x4C1EBAC`). With `p1` true it also answers true while
+  bit 0 of the byte `+0x34` is clear (`+0x4C1EBB2`): pass false.
+- **Looted:** `_IS_ENTITY_FULLY_LOOTED` (worker `+0x3C2C6D0`) is bit 0 of the byte at
+  `object+0xEE` (read at `+0x3C2C6F9`). `_SET_ENTITY_FULLY_LOOTED(entity, looted)` (worker
+  `+0x5DAA9C0`) does nothing when the bit already is `looted`; true sets bit 16 of the dword
+  `+0xEC` and calls `+0x286EA90`; false undoes it (`+0x5DAAA26`: `+0x15A1C30`, `+0x15A1AB0`,
+  the bit cleared, `+0x302C290`).
+- **Breaking:** `_DAMAGE_OBJECT_FRAGMENT_BY_INDEX(object, index)` (worker `+0x4C20410`) refuses
+  `0xFFFF` and an index at or past the fragment type's child count (the word at
+  `[[frag+0x1A8]+0x36]`, checked at `+0x4C20460`), skips a child already broken (`+0x4E3F970`),
+  else calls `+0x2697080`. `BREAK_ENTITY_GLASS` is in the table as traced.
+- **Repair:** `FIX_OBJECT_FRAGMENT(object)` (worker `+0x4C1D070`) tail-calls `+0x2BF83F0`.
+- `0xBE5AA4907B9D41DC` (table name `NETWORK_USE_LOGARITHMIC_BLENDING_THIS_FRAME`, alias
+  `BREAK_ALL_OBJECT_FRAGMENT_BONES`): its worker `+0x4C1D0B0` resolves an object, takes its
+  fragment instance (`+0x4E258F0`) and tail-calls `+0x2696E20`, beside the per-child breaker
+  `+0x2697080`. The alias is the true meaning. Not called by the framework.
+- **A script value for an object** comes from `+0x2A6520(entity, out, 2)` (`sites::OBJECT_VALUE`;
+  `GET_CLOSEST_OBJECT_OF_TYPE`'s worker calls it at `+0x4C200F2`). Each value takes a slot of
+  the game's handle pool, so one is made only for an object a state is given to.
+- To confirm in the game: whether a broken or looted object that streams out and in comes back
+  whole; whether fragment damage alone sets the broken bit on glass cases.
+
 ## Blips, fades and passing through
 
 Traced for the blip names and colours, the screen fades and passing through other players

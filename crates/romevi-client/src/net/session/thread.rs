@@ -124,8 +124,9 @@ impl Session {
         let telemetry = crate::net::telemetry::start(link.clone(), counter.clone());
         // Voice, as the player set it in the launcher and while the server hands it on.
         let voice = crate::voice::start(link.clone(), counter.clone());
-        // A server's profile prompts, shown here as the launcher shows them.
+        // Profile prompts as the launcher shows them; the sites the player lets pages reach.
         let prompts = crate::pages::profile_prompt::start(link.clone(), counter.clone());
+        let sites = crate::pages::site_consent::start(link.clone(), counter.clone());
         let mut pages =
             crate::pages::files::Pages::new(settings::home().as_deref(), &address.to_string());
         crate::platform::log::register_logger();
@@ -135,6 +136,7 @@ impl Session {
         self.stop.store(true, Ordering::Relaxed);
         telemetry.finish();
         prompts.finish();
+        sites.finish();
         crate::voice::left();
         voice.finish();
         let lease = seat.lease.take();

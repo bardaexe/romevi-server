@@ -195,6 +195,209 @@ fn resources_lock_engines_set_dirt_and_plates() {
     assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
 }
 
+/// Doors open and shut one by one through the server; a wreck's refuse; the game that drives it
+/// is told to take up that door alone, and a player shutting it by hand is taken.
+#[test]
+fn doors_open_and_shut_one_by_one_and_the_driver_s_game_has_the_last_word() {
+    let fixture = Fixture::new();
+    let server = crate::Server::bind(crate::ServerOptions {
+        listen: "127.0.0.1:0".parse().unwrap(),
+        capacity: 4,
+        key: String::new(),
+    })
+    .unwrap();
+    fixture.resource(
+        "doors",
+        "script 'server.lua'",
+        r#"
+        local function fails(fn, ...) assert(not pcall(fn, ...)) end
+        local car = Vehicle.Create('airbus', Vector3(10.0, 20.0, 1.0))
+        assert(not car:IsDoorOpen(2) and #car:GetOpenDoors() == 0)
+        assert(car:SetDoorOpen(2, true))
+        assert(car:IsDoorOpen(2) and not car:IsDoorOpen(0))
+        assert(car:SetDoorOpen(5, true) and car:SetDoorOpen(0, true))
+        local open = car:GetOpenDoors()
+        assert(#open == 3 and open[1] == 0 and open[2] == 2 and open[3] == 5)
+        assert(car:SetDoorOpen(0, false) and not car:IsDoorOpen(0))
+        for _, door in ipairs({ 6, -1 }) do
+            fails(car.SetDoorOpen, car, door, true)
+            fails(car.IsDoorOpen, car, door)
+        end
+        fails(car.SetDoorOpen, car, 1.5, true)
+        fails(car.SetDoorOpen, car, 1, 'yes')
+        fails(car.SetDoorOpen, car, 1)
+        local wreck = Vehicle.Create('airbus', Vector3(30.0, 20.0, 1.0))
+        assert(wreck:Destroy())
+        local ok, why = wreck:SetDoorOpen(1, true)
+        assert(ok == false and why == 'destroyed')
+        wreck:Delete()
+        ok, why = wreck:SetDoorOpen(1, true)
+        assert(ok == false and why == 'gone')
+        assert(not wreck:IsDoorOpen(1) and #wreck:GetOpenDoors() == 0)
+        Resource.Export('Car', function() return car end)
+        "#,
+    );
+    let host = Host::with_world(
+        fixture.0.clone(),
+        fixture.0.join("framework.sqlite"),
+        vec!["doors".into()],
+        Some(std::sync::Arc::downgrade(&server.shared)),
+    )
+    .unwrap();
+    assert!(host.failed.is_empty(), "{:?}", host.failed);
+    assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
+    use romevi_session::entity::{PackedBody, Report, Take, take};
+    let car = server.shared.vehicles()[0];
+    let doors = |shared: &crate::app::Hub| shared.with_entity(car, |entity| entity.body.doors);
+    assert_eq!(doors(&server.shared), Some(1 << 2 | 1 << 5));
+    let mut lobby = server.shared.lobby.lock().unwrap();
+    let driver = romevi_session::PlayerId::new(1);
+    let now = std::time::Instant::now();
+    lobby
+        .entities
+        .sit(
+            driver,
+            car,
+            romevi_session::DRIVER,
+            Some([10.0, 20.0, 1.0]),
+            false,
+            now,
+        )
+        .unwrap();
+    let report = |entities: &crate::world::entities::Registry, open: u8| {
+        let entity = entities.get(car).unwrap();
+        let mut body = entity.body.unpack().unwrap();
+        body.doors = open;
+        Report {
+            id: car,
+            generation: entity.generation,
+            body: PackedBody::pack(&body).unwrap(),
+        }
+    };
+    let reported = report(&lobby.entities, 1 << 5);
+    assert!(lobby.entities.report(driver, 1, &reported));
+    drop(lobby);
+    // The player shut door 2 by hand: the server has it shut.
+    assert_eq!(doors(&server.shared), Some(1 << 5));
+    // A resource opens door 1: the driver's game takes that door up, and nothing else.
+    assert!(
+        server
+            .shared
+            .change_entity(car, Take::doors(1 << 1), |body| body.doors |= 1 << 1)
+            .is_ok()
+    );
+    let told = server
+        .shared
+        .with_entity(car, |entity| entity.take)
+        .unwrap();
+    assert_eq!(told, Take::doors(1 << 1));
+    assert!(!told.has(take::POSITION) && !told.has(take::VELOCITY));
+}
+
+/// Every method that changes a car tells the game that drives it to take up that change alone:
+/// only `SetPosition` moves the car, and only `SetVelocity` changes how fast it goes.
+#[test]
+fn every_change_to_a_moving_car_is_taken_up_alone() {
+    use romevi_session::entity::{EntityId, PackedBody, Report, Take, take};
+    /// How fast the car drives, in metres a second, and how far it gets between two reports.
+    const SPEED: f32 = 30.0;
+    const STEP: f32 = 3.0;
+    /// How far a packed coordinate may be from the one packed, in metres.
+    const PACKED_WITHIN: f32 = 0.05;
+    let changes = [
+        ("SetBodyHealth(300)", Take::parts(take::BODY_HEALTH)),
+        ("SetEngineHealth(400)", Take::parts(take::ENGINE_HEALTH)),
+        ("SetEngineOn(false)", Take::parts(take::ENGINE)),
+        ("SetHeading(90)", Take::parts(take::HEADING)),
+        (
+            "SetRotation(Vector3(0.0, 10.0, 90.0))",
+            Take::parts(take::HEADING | take::TILT),
+        ),
+        ("SetDoorOpen(5, true)", Take::doors(1 << 5)),
+        (
+            "SetVelocity(Vector3(5.0, 0.0, 0.0))",
+            Take::parts(take::VELOCITY),
+        ),
+        (
+            "SetPosition(Vector3(50.0, 20.0, 1.0))",
+            Take::parts(take::POSITION),
+        ),
+        (
+            "Destroy()",
+            Take::parts(take::ENGINE | take::ENGINE_HEALTH | take::BODY_HEALTH),
+        ),
+    ];
+    let fixture = Fixture::new();
+    let server = crate::Server::bind(crate::ServerOptions {
+        listen: "127.0.0.1:0".parse().unwrap(),
+        capacity: 4,
+        key: String::new(),
+    })
+    .unwrap();
+    let run = |name: &str, script: &str| {
+        fixture.resource(name, "script 'server.lua'", script);
+        let host = Host::with_world(
+            fixture.0.clone(),
+            fixture.0.join(format!("{name}.sqlite")),
+            vec![name.into()],
+            Some(std::sync::Arc::downgrade(&server.shared)),
+        )
+        .unwrap();
+        assert!(host.failed.is_empty(), "{name}: {:?}", host.failed);
+        assert!(
+            host.runtime.errors.is_empty(),
+            "{name}: {:?}",
+            host.runtime.errors
+        );
+        host
+    };
+    let _garage = run(
+        "garage",
+        "Vehicle.Create('airbus', Vector3(10.0, 20.0, 1.0))",
+    );
+    let car: EntityId = server.shared.vehicles()[0];
+    let driver = romevi_session::PlayerId::new(1);
+    server
+        .shared
+        .lobby
+        .lock()
+        .unwrap()
+        .entities
+        .sit(
+            driver,
+            car,
+            romevi_session::DRIVER,
+            Some([10.0, 20.0, 1.0]),
+            false,
+            std::time::Instant::now(),
+        )
+        .unwrap();
+    // The driving game's report: a step further than the server has it, at speed.
+    let drive_on = |sequence: u32| {
+        let mut lobby = server.shared.lobby.lock().unwrap();
+        let entity = lobby.entities.get(car).unwrap();
+        let mut body = entity.body.unpack().unwrap();
+        body.position[0] += STEP;
+        body.velocity = [SPEED, 0.0, 0.0];
+        let report = Report {
+            id: car,
+            generation: entity.generation,
+            body: PackedBody::pack(&body).unwrap(),
+        };
+        assert!(lobby.entities.report(driver, sequence, &report));
+        let after = lobby.entities.get(car).unwrap().body.unpack().unwrap();
+        assert!((after.position[0] - body.position[0]).abs() < PACKED_WITHIN);
+    };
+    let mut hosts = Vec::new();
+    for (index, (call, expected)) in changes.into_iter().enumerate() {
+        drive_on(u32::try_from(index).unwrap() + 1);
+        let script = format!("assert(Vehicle.All()[1]:{call})");
+        hosts.push(run(&format!("change{index}"), &script));
+        let told = server.shared.with_entity(car, |entity| entity.take);
+        assert_eq!(told, Some(expected), "{call}");
+    }
+}
+
 /// Parts by name with or without the shop prefix are the same part, and a model's upgrades come
 /// from the shipped table.
 #[test]

@@ -3,7 +3,7 @@
 
 //! The weapon attachments as the server keeps them: who is told, after a spawn, with the weapon
 //! taken, a player leaving, a list refused, and the orders' size; and the Lua methods.
-use super::attachments::ATTACHMENTS_PER_ORDER;
+use super::attachments_of;
 use super::tests::{Fixture, player, run, seen, turn};
 use super::{Book, left, spawned};
 use romevi_session::order::{Order, WeaponAttachments};
@@ -82,15 +82,16 @@ fn a_spawn_tells_everyone_again_and_a_leaving_player_takes_theirs_off() {
         book.set_weapon(1, Some(RIFLE), vec![11]).unwrap();
         taken(&mut book);
     }
-    // Player 3 enters the world: everyone hears nothing new of 3, and 3 hears player 1's.
+    // Player 3 enters the world: nobody hears anything yet; 3 hears player 1's once player 1
+    // comes into its view.
     spawned(&players, 3);
-    let orders = taken(&mut players.lock().unwrap());
-    assert_eq!(orders, [(3, vec![(1, RIFLE, vec![11])])]);
-    // Player 1 spawns again: every game in the world hears theirs again.
+    assert!(taken(&mut players.lock().unwrap()).is_empty());
+    // Player 1 spawns again: every game in the world hears theirs again (the host cuts it to
+    // the games that show them).
     spawned(&players, 1);
     let orders = taken(&mut players.lock().unwrap());
     let games: Vec<u64> = orders.iter().map(|(game, _)| *game).collect();
-    assert_eq!(games, [1, 2, 3, 1]);
+    assert_eq!(games, [1, 2, 3]);
     left(&players, 1);
     let orders = taken(&mut players.lock().unwrap());
     assert!(orders.contains(&(2, vec![(1, RIFLE, vec![])])));
@@ -98,25 +99,22 @@ fn a_spawn_tells_everyone_again_and_a_leaving_player_takes_theirs_off() {
 }
 
 #[test]
-fn many_players_go_in_orders_that_fit_a_packet() {
-    let mut book = Book::default();
-    let full: Vec<u32> = (1..=MAX_WEAPON_ATTACHMENTS as u32)
-        .map(|attachment| attachment | 0x8000_0000)
-        .collect();
-    for player in 0..(ATTACHMENTS_PER_ORDER as u64 * 2 + 1) {
-        book.set_weapon(player + 1, Some(u32::MAX), full.clone())
-            .unwrap();
-    }
-    book.show_attachments(u64::MAX);
-    let orders = taken(&mut book);
-    assert_eq!(orders.len(), 3);
-    for (_, players) in orders {
-        let order = Order::WeaponAttachments(WeaponAttachments { players });
-        let bytes = romevi_session::packet::ToClient::Order(order)
-            .encode()
-            .unwrap();
-        assert!(bytes.len() <= romevi_session::packet::MAX_PACKET);
-    }
+fn a_game_that_comes_to_show_a_player_is_told_their_list_as_it_is() {
+    let players = Arc::new(Mutex::new(Book::default()));
+    players
+        .lock()
+        .unwrap()
+        .set_weapon(1, Some(RIFLE), vec![11, 12])
+        .unwrap();
+    let list = |order| match order {
+        Order::WeaponAttachments(WeaponAttachments { players }) => players,
+        other => panic!("not attachments: {other:?}"),
+    };
+    assert_eq!(
+        list(attachments_of(&players, 1)),
+        [(1, RIFLE, vec![11, 12])]
+    );
+    assert_eq!(list(attachments_of(&players, 2)), [(2, 0, vec![])], "none");
 }
 
 #[test]

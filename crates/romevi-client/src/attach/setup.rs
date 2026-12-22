@@ -63,6 +63,8 @@ pub(super) fn attach(host: &HostV1) -> Result<(), String> {
     }
     // The server's `unlock_...` settings: nothing is open until a server says so.
     install_unlocks(image);
+    // Weapons fall as the game has it until a server's `weapon_drops` says otherwise.
+    install_weapon_drops(image);
     // The join's loading screen held until the player is in place, unless the switch is off.
     install_join_hold(image);
     // The key prompts show the player's own keys, unless the switch is off.
@@ -95,6 +97,16 @@ fn install_unlocks(image: &Image) {
     }
     if romevi_game::probe::unlocks() {
         romevi_game::unlocks::asked::keep();
+    }
+}
+
+/// The question before a person's weapons fall, answered for `weapon_drops`.
+fn install_weapon_drops(image: &Image) {
+    match romevi_game::hooks::weapon_drops::install(image) {
+        Ok(()) => tracing::info!("weapon drops: hooked"),
+        Err(why) => tracing::warn!(
+            "weapon drops: {why}; with weapon_drops off people may still leave weapons behind"
+        ),
     }
 }
 

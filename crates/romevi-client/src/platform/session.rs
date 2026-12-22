@@ -399,6 +399,7 @@ pub(crate) mod tests {
             body: Body::at([x, 0.0, 0.0], 0.0),
             simulator: None,
             generation: 1,
+            take: romevi_session::entity::Take::ALL,
             seats: Vec::new(),
             street: false,
             detail: Detail::None,

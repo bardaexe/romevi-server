@@ -38,7 +38,6 @@ pub(crate) fn orders() -> Vec<Order> {
         schema: features::SCHEMA,
         revision: 3,
         map_revealed: true,
-        map_idle_entry: false,
         places: BTreeMap::from([("banks".to_owned(), true), ("gun_shops".to_owned(), false)]),
         activities: true,
         world_events: false,
@@ -46,8 +45,6 @@ pub(crate) fn orders() -> Vec<Order> {
             ("phone".to_owned(), false),
             ("weapon_wheel".to_owned(), true),
         ]),
-        body_poses: true,
-        body_pose_clips: false,
         voice: true,
     };
     assert_eq!(features.clone().checked().unwrap(), features);
@@ -106,6 +103,13 @@ pub(crate) fn orders() -> Vec<Order> {
             entries: vec![order::TextureReplacement {
                 original: 0xC78E_6FB4_22B9_9E99,
                 texture: "ad_summer".into(),
+            }],
+        }),
+        Order::MapObjects(order::MapObjects {
+            objects: vec![romevi_session::map_object::MapObject {
+                model: 0xF00D_0000_0000_BEEF,
+                position: [12.5, -40.25, 30.0],
+                state: romevi_session::map_object::map_object_state::BROKEN,
             }],
         }),
         Order::Teleport(order::Teleport {

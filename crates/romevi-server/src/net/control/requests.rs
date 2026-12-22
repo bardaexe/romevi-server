@@ -144,8 +144,8 @@ impl Hub {
         if first == Some("RESOURCES") {
             return match self.resources.get() {
                 Some(service) => service.frame(asking.id, asking.connection, frame),
-                None if frame == "RESOURCES" => Ok("RESOURCES 0".to_owned()),
-                None => Err(Error::Resource),
+                None => romevi_session::resource::parse_request(frame)
+                    .map(|start| romevi_session::resource::answer(&[], start)),
             };
         }
         let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
@@ -248,7 +248,8 @@ impl Hub {
                     shooter,
                 };
                 let (moment, window) = (self.moment(), self.rewind_window());
-                self.world(|world| world.shot(member, claim, moment, window))
+                let sight = self.sight_settings();
+                self.world(|world| world.shot(member, claim, moment, (window, &sight)))
                     .map(|decisions| self.dispatch(decisions))
             }
             packet @ (ToServer::Propose { .. }
@@ -276,6 +277,10 @@ impl Hub {
             ToServer::MoneyMoved { cash, bank } => {
                 self.game_money(member, cash, bank);
                 Ok(())
+            }
+            ToServer::MapObject(report) => {
+                let moment = self.moment();
+                self.decide(|world| world.map_object_reported(member, report, moment))
             }
             _ => return None,
         })

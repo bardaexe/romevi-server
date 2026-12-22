@@ -56,7 +56,7 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     // The game's own population, read from its pools.
     let population = crate::game::census::tick(&game, view.in_world, reading.as_ref());
     shared_entities(&game, &view, reading.as_ref(), population.as_ref());
-    // The other players near this one as stand-ins, their bodies as their games drew them, names.
+    // The other players near this one as stand-ins, their bodies as their games drew them.
     let shown = settings::guests() && view.in_world;
     crate::world::others::tick(
         &game,
@@ -71,7 +71,6 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     );
     voice(&view, reading.as_ref());
     crate::world::body_poses::tick(&game, session, &view, reading.as_ref());
-    crate::world::plates::tick(&game, shown, reading.as_ref(), &view.others);
     crate::world::indoors::tick(&game, view.in_world, reading.as_ref());
     // Resources' interactions, menus and notices, then their apps in the game's own phone.
     resources_ui(&game, me.is_some(), view.in_world, reading.as_ref());

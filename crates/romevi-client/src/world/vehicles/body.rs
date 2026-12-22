@@ -4,15 +4,16 @@
 //! A vehicle's state as the game has it, and a copy put where the views have it, taken up or
 //! wrecked.
 
-use romevi_session::entity::{Body as State, EntityId, status};
+use romevi_session::entity::{Body as State, EntityId, Take, status, take};
 use romevi_session::inputs::Inputs;
 use serde_json::{Value, json};
 
 use crate::game::local::ROTATION_ORDER;
 use crate::game::native;
-use crate::game::{Game, motion};
+use crate::game::{Game, motion, take_up};
 use crate::platform::telemetry::{self, Entity, Record};
 
+use super::shown::doors_to_write;
 use super::{controls, lights};
 
 /// A vehicle's state as the game has it. `known` is what the server has: a wreck stays one, and
@@ -64,8 +65,10 @@ pub(crate) fn state(game: &Game, vehicle: &Value, known: u16) -> Option<State> {
     if engine <= ENGINE_DESTROYED {
         flags |= status::DESTROYED;
     }
-    let (shown, doors, inputs) = driven(game, vehicle);
+    let (shown, inputs) = driven(game, vehicle);
     flags |= shown;
+    // Its doors, driven or not: a player opens one of a parked car, and a resource does.
+    let doors = lights::doors(game, vehicle);
     if known & status::PARKED != 0 && parked(game, vehicle, flags, velocity) {
         flags |= status::PARKED;
     }
@@ -82,18 +85,18 @@ pub(crate) fn state(game: &Game, vehicle: &Value, known: u16) -> Option<State> {
     state.valid().then_some(state)
 }
 
-/// What a car shows (its [`status::SHOWN`] flags and open doors) and its driver's controls, read
-/// while someone drives it: a parked car shows nothing.
-fn driven(game: &Game, vehicle: &Value) -> (u16, u8, Inputs) {
+/// What a car shows (its [`status::SHOWN`] flags) and its driver's controls, read while someone
+/// drives it: a parked car shows nothing.
+fn driven(game: &Game, vehicle: &Value) -> (u16, Inputs) {
     match game.entity(
         native!("GET_PED_IN_VEHICLE_SEAT"),
         &[vehicle.clone(), json!(romevi_session::DRIVER)],
     ) {
-        Some(driver) => {
-            let (shown, doors) = lights::read(game, vehicle, &driver);
-            (shown, doors, controls::read(game, vehicle))
-        }
-        None => (0, 0, Inputs::default()),
+        Some(driver) => (
+            lights::read(game, vehicle, &driver),
+            controls::read(game, vehicle),
+        ),
+        None => (0, Inputs::default()),
     }
 }
 
@@ -125,22 +128,32 @@ pub(super) fn place(game: &Game, vehicle: &Value, state: &State) {
     );
 }
 
-/// Take the server's state up: where it is, and its health.
-pub(super) fn take_up(game: &Game, vehicle: &Value, state: &State) {
-    place(game, vehicle, state);
-    game.run(
-        native!("SET_VEHICLE_ENGINE_HEALTH"),
-        &[vehicle.clone(), json!(state.engine)],
-    );
-    game.run(
-        native!("SET_VEHICLE_BODY_HEALTH"),
-        &[vehicle.clone(), json!(state.body)],
-    );
-    let on = state.flags & status::ENGINE != 0;
-    game.run(
-        native!("SET_VEHICLE_ENGINE_ON"),
-        &[vehicle.clone(), json!(on), json!(true), json!(!on)],
-    );
+/// Take up the parts of the server's state `take` names, and only those: the rest of the car
+/// goes on as this game drives it. The doors it opened or shut, which are still swinging.
+pub(super) fn take_up(game: &Game, vehicle: &Value, state: &State, take: Take) -> u8 {
+    take_up::place(game, vehicle, state, take);
+    if take.has(take::ENGINE_HEALTH) {
+        game.run(
+            native!("SET_VEHICLE_ENGINE_HEALTH"),
+            &[vehicle.clone(), json!(state.engine)],
+        );
+    }
+    if take.has(take::BODY_HEALTH) {
+        game.run(
+            native!("SET_VEHICLE_BODY_HEALTH"),
+            &[vehicle.clone(), json!(state.body)],
+        );
+    }
+    if take.has(take::ENGINE) {
+        let on = state.flags & status::ENGINE != 0;
+        game.run(
+            native!("SET_VEHICLE_ENGINE_ON"),
+            &[vehicle.clone(), json!(on), json!(true), json!(!on)],
+        );
+    }
+    let doors = doors_to_write(lights::doors(game, vehicle), state.doors, take.doors);
+    lights::open_doors(game, vehicle, state.doors, doors);
+    doors
 }
 
 /// A vehicle the server made (a resource's, for a player) is a player's own car to the game, never

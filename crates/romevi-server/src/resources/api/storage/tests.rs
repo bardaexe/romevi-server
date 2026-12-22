@@ -208,7 +208,7 @@ fn database_queries_return_at_once_and_errors_raise() {
             assert(not ok, 'expected a failure: ' .. pattern)
             assert(tostring(why):find(pattern), tostring(why))
         end
-        fails('Database.Query: Wrong number of parameters', Database.Query, 'SELECT name FROM ledger_rows WHERE money > ?', {})
+        fails('Database.Query: Wrong number of parameters', Database.Query, 'SELECT name FROM ledger_rows WHERE money > ?')
         fails('Database.Query: no such table', Database.Query, 'SELECT * FROM missing')
         fails('Database.Execute:', Database.Execute, 'NOT SQL AT ALL')
         fails('Database.Query: argument 1 %(sql%) must be a string', Database.Query, nil)

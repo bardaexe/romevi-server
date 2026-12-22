@@ -62,6 +62,11 @@ pub(crate) const PARTS: &[Part] = &[
         holds: world::peds::holds,
     },
     Part {
+        name: "map objects",
+        leave: world::map_objects::leave,
+        holds: world::map_objects::holds,
+    },
+    Part {
         name: "objects",
         leave: world::objects::leave,
         holds: world::objects::holds,
@@ -191,6 +196,18 @@ pub(crate) const PARTS: &[Part] = &[
         leave: |_| {},
         holds: || crate::platform::session::current().is_some(),
     },
+    // The old session unloads its pages and ends the consent's thread before it says it ended;
+    // this part makes sure of both, before the next server's pages can ask.
+    Part {
+        name: "pages",
+        leave: |_| {},
+        holds: || !crate::pages::host::pages().is_empty(),
+    },
+    Part {
+        name: "site consent",
+        leave: |_| crate::pages::site_consent::clear(),
+        holds: crate::pages::site_consent::holds,
+    },
     Part {
         name: "resources",
         leave: |_| {},
@@ -216,6 +233,7 @@ pub(crate) fn give_back(game: &Game) {
     world::map_parts::tick(game);
     world::scenery::tick(game, None);
     world::look::give_back(game);
+    world::systems::give_back(game);
 }
 
 /// Whether [`give_back`] has more to do.
@@ -224,6 +242,7 @@ pub(crate) fn giving_back() -> bool {
         || world::map_parts::holds()
         || world::scenery::holds()
         || world::look::giving_back()
+        || world::systems::giving_back()
 }
 
 /// The parts that still hold something of a server, by name.

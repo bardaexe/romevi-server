@@ -6,7 +6,7 @@
 use std::collections::BTreeMap;
 
 use romevi_session::PlayerId;
-use romevi_session::entity::{EntityId, Kind, Report, ped, ped_flag, status};
+use romevi_session::entity::{EntityId, Kind, Report, Take, ped, ped_flag, status};
 
 use super::limits::{Lane, Limits};
 use super::*;
@@ -83,6 +83,8 @@ impl Registry {
             return false;
         }
         entity.reported = Some(sequence);
+        // Its game took this generation up: what it reports from now on has every change in it.
+        entity.take = Take::NONE;
         let kept = entity.body;
         let mut body = report.body;
         match entity.kind {

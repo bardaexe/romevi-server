@@ -3,7 +3,6 @@
 
 use super::*;
 use crate::console::REGISTRY;
-use romevi_session::resource;
 
 /// A folder of its own under the system's temporary folder, removed when dropped.
 struct Scratch(PathBuf);
@@ -115,15 +114,15 @@ fn resources_start_in_the_order_first_named() {
         assert!(fails(directive).contains(&format!("{directive} takes one resource name")));
         assert!(run(&mut settings, &format!("{directive} a b")).is_err());
     }
+    // No count is too many: 300 names start, each once, in order.
+    const MANY: usize = 300;
     let mut settings = Settings::default();
-    for n in 0..resource::MAX_RESOURCES {
+    for n in 0..MANY {
         run(&mut settings, &format!("ensure r{n}")).unwrap();
     }
-    // A name already there is still fine; a new one is not.
     run(&mut settings, "ensure r0").unwrap();
-    let error = format!("{:#}", run(&mut settings, "ensure one-more").unwrap_err());
-    assert!(error.contains("resource limit exceeded"), "{error}");
-    assert_eq!(settings.starts.len(), resource::MAX_RESOURCES);
+    assert_eq!(settings.starts.len(), MANY);
+    assert_eq!(settings.starts[MANY - 1], format!("r{}", MANY - 1));
 }
 
 #[test]
@@ -205,6 +204,32 @@ fn set_lines_store_variables_and_check_the_servers_own_settings() {
     run(&mut key, &format!("set license_key {longest}")).unwrap();
     assert!(fails(&format!("set license_key {longest}a")).contains("license_key must be"));
 
+    // The relays' secret is kept like the license key: never a variable, never repeated.
+    let mut relayed = Settings::default();
+    let secret = "romevi_rs_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8";
+    run(&mut relayed, &format!("set sv_relay_secret \"{secret}\"")).unwrap();
+    run(&mut relayed, "set sv_relay \"203.0.113.5:46070\"").unwrap();
+    assert_eq!(
+        relayed
+            .relay_secret
+            .as_ref()
+            .map(|kept| kept.text().to_string()),
+        Some(secret.to_owned())
+    );
+    assert!(
+        relayed
+            .convars
+            .iter()
+            .all(|(name, _)| name != "sv_relay_secret")
+    );
+    assert!(relayed.convars.iter().any(|(name, _)| name == "sv_relay"));
+    assert!(!format!("{relayed:?}").contains(secret));
+    let weak = fails("set sv_relay_secret hunter2hunter2");
+    assert!(weak.contains("sv_relay_secret must be the secret") && !weak.contains("hunter2"));
+    run(&mut relayed, r#"set sv_relay_secret """#).unwrap();
+    assert!(relayed.relay_secret.is_none());
+    assert!(fails("set sv_relay_direct maybe").contains("sv_relay_direct must be on or off"));
+
     // The built-in character screen went: its switch loads with a note and sets nothing.
     let mut character = Settings::default();
     for line in ["set character_creator off", "set character_creator on"] {
@@ -216,6 +241,22 @@ fn set_lines_store_variables_and_check_the_servers_own_settings() {
             .iter()
             .any(|(name, _)| name == "character_creator")
     );
+
+    // The built-in names over heads went, and the switches whose behaviour is fixed now: each
+    // loads with a note and sets nothing.
+    let mut fixed = Settings::default();
+    for line in [
+        "set name_plates on",
+        "name_plates off",
+        "set map_idle_entry on",
+        "set body_poses off",
+        "set body_pose_clips off",
+        "set character_wheel on",
+        "character_wheel on",
+    ] {
+        run(&mut fixed, line).unwrap();
+    }
+    assert!(fixed.convars.is_empty());
 
     let mut ignored = Settings::default();
     for line in [
@@ -506,8 +547,16 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
         ("population_traffic", "1.5"),
         ("telemetry", "off"),
         ("hit_rewind_ms", "250"),
+        ("visibility", "off"),
+        ("visibility_lookahead_ms", "500"),
+        ("visibility_margin", "2.5"),
+        ("visibility_hold_ms", "3000"),
+        ("visibility_near", "15"),
+        ("visibility_rays", "1200"),
+        ("hit_cover", "refuse"),
         ("vehicle_abandon_seconds", "0"),
         ("ped_dead_remove_seconds", "90"),
+        ("map_object_reset_seconds", "600"),
         ("routing_bucket_idle_seconds", "600"),
         ("weather_change_seconds", "30"),
         ("resources_set_weather_time", "on"),
@@ -520,7 +569,6 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
         ("street_player_vehicles", "24"),
         ("street_player_parked", "48"),
         ("map_revealed", "off"),
-        ("map_idle_entry", "on"),
         ("gun_shops", "off"),
         ("clothing_shops", "on"),
         ("barbers", "off"),
@@ -543,12 +591,9 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
         ("real_estate", "on"),
         ("activities", "off"),
         ("world_events", "on"),
-        ("body_poses", "off"),
-        ("body_pose_clips", "on"),
         ("phone", "off"),
         ("phone_camera", "off"),
         ("weapon_wheel", "off"),
-        ("character_wheel", "on"),
         ("emote_wheel", "off"),
         ("stunt_jumps", "off"),
         ("collectibles", "off"),
@@ -559,9 +604,10 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
         ("money_hud", "off"),
         ("health_hud", "off"),
         ("stamina", "off"),
-        ("name_plates", "off"),
         ("rentals", "off"),
         ("trunk_loot", "off"),
+        ("body_loot", "off"),
+        ("weapon_drops", "off"),
         ("personal_vehicles", "off"),
         ("vehicle_call_prompt", "off"),
         ("trunk_prompt", "off"),
@@ -601,6 +647,7 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
         ("money_start_cash", "500"),
         ("money_start_bank", "2147483647"),
         ("money_from_game", "off"),
+        ("money_enabled", "off"),
         ("interaction_limit", "4096"),
         ("interaction_resource_limit", "100"),
         ("phone_contacts", "off"),
@@ -645,8 +692,13 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
         ("population_traffic", "lots"),
         ("telemetry", "maybe"),
         ("hit_rewind_ms", "1001"),
+        ("visibility", "maybe"),
+        ("visibility_lookahead_ms", "2001"),
+        ("visibility_margin", "11"),
+        ("visibility_rays", "49"),
         ("vehicle_abandon_seconds", "-1"),
         ("ped_dead_remove_seconds", "1.5"),
+        ("map_object_reset_seconds", "604801"),
         ("routing_bucket_idle_seconds", "604801"),
         ("resources_set_weather_time", "maybe"),
         ("resource_entity_limit", "5000"),

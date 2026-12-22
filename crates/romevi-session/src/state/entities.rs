@@ -19,6 +19,8 @@ const ROTATION_BYTES: usize = 6;
 const VELOCITY_BYTES: usize = 6 + 4;
 /// The bytes of a status: engine, body and flags, two each, and the doors, one.
 const STATUS_BYTES: usize = 7;
+/// The bytes of what a simulating game takes up (protocol 31): its parts and its doors, one each.
+const TAKE_BYTES: usize = 2;
 use crate::entity::{EntityId, PackedBody, PackedEntity};
 use crate::inputs::PackedInputs;
 
@@ -80,6 +82,8 @@ pub fn entity_changed(entity: &PackedEntity, base: Option<&PackedEntity>) -> u8 
                 || entity.body.doors != base.body.doors,
         ),
         (
+            // What the simulator takes up counts only with a new generation: that it was taken
+            // up since is not worth telling.
             entity_part::CONTROL,
             entity.simulator != base.simulator || entity.generation != base.generation,
         ),
@@ -137,6 +141,8 @@ pub(super) fn write_entity(
     if mask & entity_part::CONTROL != 0 {
         out.varint(entity.simulator);
         out.varint(u64::from(entity.generation));
+        out.u8(entity.take.parts);
+        out.u8(entity.take.doors);
     }
     if mask & entity_part::DETAIL != 0 {
         write_detail(out, entity);
@@ -442,7 +448,7 @@ pub fn entity_entry_size(
         (entity_part::STATUS, STATUS_BYTES),
         (
             entity_part::CONTROL,
-            varint_len(entity.simulator) + varint_len(u64::from(entity.generation)),
+            varint_len(entity.simulator) + varint_len(u64::from(entity.generation)) + TAKE_BYTES,
         ),
     ];
     let mut size = head
@@ -494,6 +500,7 @@ pub(super) fn read_entity(
             },
             simulator: 0,
             generation: 0,
+            take: crate::entity::Take::NONE,
             seats: Vec::new(),
             detail: crate::entity::Detail::None,
         },
@@ -522,6 +529,10 @@ pub(super) fn read_entity(
     if mask & entity_part::CONTROL != 0 {
         entity.simulator = input.varint()?;
         entity.generation = u32::try_from(input.varint()?).map_err(|_| Error::BadFrame)?;
+        entity.take = crate::entity::Take {
+            parts: input.u8()?,
+            doors: input.u8()?,
+        };
     }
     if mask & entity_part::DETAIL != 0 {
         read_detail(input, &mut entity)?;

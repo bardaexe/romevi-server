@@ -10,7 +10,7 @@ use std::{
 };
 
 use crate::Server;
-use crate::portal::{Lease, Portal, PortalError, Report};
+use crate::portal::{Lease, Portal, PortalError, Reached, Report};
 
 /// How often the lease's worker wakes to see whether a heartbeat is due or the server is gone.
 const LEASE_WAKE_EVERY: Duration = Duration::from_millis(250);
@@ -18,6 +18,8 @@ const LEASE_WAKE_EVERY: Duration = Duration::from_millis(250);
 const HEARTBEAT_RETRY: Duration = Duration::from_secs(10);
 /// The exit code when another server runs on this license key.
 const EXIT_KEY_IN_USE: i32 = 3;
+/// The exit code when the portal does not keep a relayed server's address out of its records.
+const EXIT_RELAYS_UNSUPPORTED: i32 = 4;
 /// How often the profiles' worker takes a step.
 const PROFILES_STEP_EVERY: Duration = Duration::from_millis(200);
 
@@ -36,27 +38,25 @@ impl Server {
             let mut lease = lease;
             let mut renewed = Instant::now();
             let mut next = Instant::now() + lease.heartbeat;
+            let mut relay_changes = 0;
             loop {
                 thread::sleep(LEASE_WAKE_EVERY);
                 let Some(shared) = weak.upgrade() else { break };
-                if Instant::now() < next {
+                // A new relay in front is told at once, so the list follows it.
+                let changes = shared.owner_relays.changes();
+                if Instant::now() < next && changes == relay_changes {
                     continue;
                 }
+                relay_changes = changes;
                 let (players, capacity) = match shared.public_info() {
                     Ok(info) => (info.players, info.capacity),
                     Err(_) => (0, report.max_players),
                 };
                 let accounts = shared.playing_accounts();
-                let reached = shared.reach.reached();
+                let reached = shared.reached();
                 drop(shared);
-                let result = match portal.heartbeat(players, capacity, &accounts, &reached) {
-                    Err(PortalError::LeaseLost) => {
-                        warn!("portal", "the license lease was lost; reopening it");
-                        portal.start(&report, players)
-                    }
-                    other => other,
-                };
-                match result {
+                let beat = Beat { players, capacity, accounts: &accounts, reached: &reached };
+                match heartbeat(&portal, &report, beat) {
                     Ok(fresh) => {
                         if let Some(shared) = weak.upgrade() {
                             shared.set_portal_id(fresh.server_id.clone());
@@ -70,10 +70,8 @@ impl Server {
                         renewed = Instant::now();
                         next = renewed + lease.heartbeat;
                     }
-                    Err(PortalError::InUse) => {
-                        error!("portal", "another server is running on this license key; stopping");
-                        crate::log::restore_terminal();
-                        std::process::exit(EXIT_KEY_IN_USE);
+                    Err(error @ (PortalError::InUse | PortalError::RelaysUnsupported)) => {
+                        stop_for(&portal, &error)
                     }
                     Err(error) => {
                         warn!("portal", "heartbeat failed: {error}");
@@ -87,6 +85,44 @@ impl Server {
         })?;
         Ok(())
     }
+}
+
+/// What one heartbeat reports.
+struct Beat<'a> {
+    players: usize,
+    capacity: usize,
+    accounts: &'a [String],
+    reached: &'a Reached,
+}
+
+/// One heartbeat; a lost lease is reopened (and must still honour the relays).
+fn heartbeat(portal: &Portal, report: &Report, beat: Beat<'_>) -> Result<Lease, PortalError> {
+    match portal.heartbeat(beat.players, beat.capacity, beat.accounts, beat.reached) {
+        Err(PortalError::LeaseLost) => {
+            warn!("portal", "the license lease was lost; reopening it");
+            portal
+                .start(report, beat.players)
+                .and_then(|fresh| crate::portal::honours_relays(report, &fresh).map(|()| fresh))
+        }
+        other => other,
+    }
+}
+
+/// Stops the server for a portal answer it cannot run on: the key in use elsewhere, or a
+/// portal that would list the home address of a relayed server.
+fn stop_for(portal: &Portal, error: &PortalError) -> ! {
+    if matches!(error, PortalError::InUse) {
+        error!(
+            "portal",
+            "another server is running on this license key; stopping"
+        );
+        crate::log::restore_terminal();
+        std::process::exit(EXIT_KEY_IN_USE);
+    }
+    error!("portal", "{error}; stopping");
+    portal.release();
+    crate::log::restore_terminal();
+    std::process::exit(EXIT_RELAYS_UNSUPPORTED);
 }
 
 impl Server {

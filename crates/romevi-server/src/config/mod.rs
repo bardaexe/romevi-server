@@ -15,6 +15,7 @@ use std::{
     net::SocketAddr,
     path::{Path, PathBuf},
 };
+pub mod occluder;
 mod reader;
 pub mod registry;
 pub mod retired;
@@ -70,6 +71,9 @@ pub struct Settings {
     pub blocked_names: Vec<String>,
     /// `set license_key`: the portal's key for this server. Never logged.
     pub license_key: Option<String>,
+    /// `set sv_relay_secret`: the secret shared with the owner's relays. Never logged, never a
+    /// variable.
+    pub relay_secret: Option<romevi_relay::Secret>,
     /// `set development_mode on`: a development server on this PC, without a license, that
     /// lets in players without an account (the `bot` command's headless players).
     pub development: bool,
@@ -77,6 +81,9 @@ pub struct Settings {
     pub permissions: romevi_script::ace::Permissions,
     /// Every other `set`: variables for resources and the shared world's settings.
     pub convars: Vec<(String, String)>,
+    /// `occluder`: boxes that block sight, by name, in file order (`occluder_remove` takes one
+    /// out again).
+    pub occluders: Vec<occluder::OccluderLine>,
 }
 
 impl Settings {

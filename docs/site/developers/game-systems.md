@@ -112,7 +112,6 @@ end)
 | `phone` | The phone key is disabled: no phone. One already in hand stays until it is put away. |
 | `phone_camera` | The phone's camera key is disabled. |
 | `weapon_wheel` | The key that opens the weapon wheel is disabled. |
-| `character_wheel` | The story's character switch wheel is disabled (off by default). |
 | `emote_wheel` | The key that opens the emote wheel is disabled. |
 | `stunt_jumps` | Stunt jumps do not trigger; their icons leave the map. |
 | `collectibles` | The collectibles' icons leave the map. |
@@ -120,12 +119,13 @@ end)
 | `police_incidents` | The game is told to start none of its own police incidents, investigations or police that appear on their own. |
 | `police` | No wanted level (off by default). On: this player's game runs its own police, which no other player sees. |
 | `robberies` | The game's own robberies. Not yet active. |
-| `money_hud` | The cash and the bank leave the HUD. |
+| `money_hud` | The cash and the bank leave the HUD. Always off while the server keeps no money (`set money_enabled off`), whatever was set: `player:IsGameSystemEnabled('money_hud')` reads false then. |
 | `health_hud` | The health bar leaves the HUD. Health itself works as before. |
 | `stamina` | Stamina never runs out; its bar leaves the HUD. On again: the game's own stamina. |
-| `name_plates` | No other player's name is drawn over their head. On: the four nearest within 50 m that the player can see. |
 | `rentals` | The game's scooter rentals stay held: their icons leave the map. |
 | `trunk_loot` | The items the game stocks in cars' trunks are taken away, car by car. A car emptied stays empty when it is turned on again. |
+| `body_loot` | This player's game offers no search of people who are dead or knocked out, players or not. Bodies already lying there close within a moment. Not checked in the game yet. |
+| `weapon_drops` | In this player's game nobody leaves a weapon behind when they die or are knocked out, in hand or holstered, and none is shot out of a hand. Weapons already on the ground stay. What you give, place or drop yourself is not touched. Not checked in the game yet. |
 | `personal_vehicles` | The game's own personal-vehicle system is held, as the cash machines are when `atms` is off. What that takes away in free roam is not checked in the game yet. |
 | `wasted_screen` | No Wasted text and no red screen while the player is dead, for your own downed and respawn screens. While they are dead the game's whole HUD is not drawn (the minimap, the wheels, the pause menu); everything is back the moment they live again. The death sound and the camera stay. Not checked in the game yet. |
 | `combat_roll` | No combat roll (off by default). On: Jump while aiming rolls the player along the way they move, their aim kept. |
@@ -185,8 +185,15 @@ writes `systems: trunk_prompt off` and the like to its log (`framework.log`).
 machines, property, and the shops once every shop type is off: the game has one map category for
 all its shops). The places themselves open in a later update.
 
-The map's switches (`map_revealed`, `map_idle_entry`), `activities` and `world_events` are the
-owner's alone: they are not names a resource can set for one player.
+The map's switch (`map_revealed`), `activities` and `world_events` are the owner's alone: they
+are not names a resource can set for one player.
+
+Some parts of the game are the same on every server and are no game system at all, so no
+resource can turn them on or off: the story's character switch wheel is always disabled, the
+game's "Explore Leonida" map entry is always removed, other players' bodies always show as their
+own games drew them, with the clips each body plays, and the game draws no names over players'
+heads. `player:SetGameSystem('character_wheel', true)` raises the same error as any other name
+that is no game system.
 
 A name that is neither a game system nor a kind of place is a mistake in the script: the call
 raises an error that names the closest one (`'phnoe' is no game system or place type (did you

@@ -53,7 +53,7 @@ pub(crate) fn orders(received: &[Order]) {
     read(&mut looks(), received);
 }
 
-/// A seat taken back: the looks are sent again.
+/// A seat taken back: the looks are sent again as the views show their players.
 pub(crate) fn clear() {
     looks().clear();
 }

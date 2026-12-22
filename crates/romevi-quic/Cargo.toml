@@ -9,8 +9,9 @@ publish.workspace = true
 
 [features]
 default = ["server"]
-# Makes a server certificate from a 32-byte seed (rcgen). The game's DLL turns it off.
-server = ["dep:rcgen"]
+# Makes a server certificate from a 32-byte seed (rcgen), and seals a relay's tunnel frames
+# (ChaCha20-Poly1305). The game's DLL turns it off.
+server = ["dep:rcgen", "dep:chacha20poly1305", "dep:zeroize"]
 
 [dependencies]
 # Sans-IO QUIC: the state machine only; this crate owns the socket and the thread.
@@ -23,6 +24,8 @@ webpki = { package = "rustls-webpki", version = "0.103", default-features = fals
 bytes = "1"
 sha2.workspace = true
 rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs"], optional = true }
+chacha20poly1305 = { version = "0.10", optional = true }
+zeroize = { version = "1", optional = true }
 
 [lints]
 workspace = true

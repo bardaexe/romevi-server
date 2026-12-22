@@ -473,12 +473,14 @@ Grouped by the reference file that describes them today. **Where** is where it e
 | `IsVehicleDestroyed` | S | `vehicle:IsDestroyed()` |  |
 | `NetworkGetEntityOwner` | S | `entity:GetSimulator()` | A `Player` or nil, not -1. |
 | `SetEntityHeading` | S | `entity:SetHeading(heading)` |  |
+| `SetEntityRotation` | S | `entity:SetRotation(rotation)` | Degrees: pitch, roll, heading; `entity:GetRotation()` reads it. |
 | `SetEntityOrphanMode` | S | `entity:SetLifetime(mode)` | `'resource'`, `'creator'` or `'forever'`, not 0, 1 and 2. |
 | `SetEntityVelocity` | S | `entity:SetVelocity(velocity)` |  |
 | `SetPedIntoVehicle` | S | `player:PutInVehicle(vehicle, seat?)`, `ped:PutInVehicle(vehicle, seat?)` |  |
 | `SetStreetModelAllowed` | S | `Streets.SetModelAllowed(model, allowed)` |  |
 | `SetVehicleBodyHealth` | S | `vehicle:SetBodyHealth(health)` |  |
 | `SetVehicleDoorsLocked` | S | `vehicle:SetLocked(locked)` | A boolean, not 1 and 2. |
+| `SetVehicleDoorOpen`, `SetVehicleDoorShut` | S | `vehicle:SetDoorOpen(door, open)` | One door, open or shut; `vehicle:IsDoorOpen(door)`, `vehicle:GetOpenDoors()` read them. |
 | `SetVehicleEngineHealth` | S | `vehicle:SetEngineHealth(health)` |  |
 | `SetVehicleEngineOn` | S | `vehicle:SetEngineOn(on)` |  |
 | `TaskLeaveVehicle` | S | `player:LeaveVehicle()`, `ped:LeaveVehicle()` |  |
@@ -851,6 +853,16 @@ server's through the game's own transactions (a deposit, as far as its tiers hav
 removal from its stacks, a few at a time), and reports its own changes (`money.moved`, read as transfer, gain or spend); a refused one is
 put back by telling the game the balances again.
 
+`set money_enabled off` (live, default on) turns the server's money off for resources that keep
+their own: the changing methods answer `false, 'unsupported'`, `GetCash`/`GetBank` give 0 and
+`Player.GetMoney` nil, `Player.OnMoneyChanged` and `Player.OnMoneyChanging` are never heard
+(the game's own changes are refused unasked), no account is first seen and no start amounts
+are given, and the console's `money` answers "Money is off on this server (set money_enabled
+on)." The stored balances stay untouched in `world.sqlite`. The features order lays
+`money_hud = false` over what every player is sent, whatever the owner or `player:SetGameSystem`
+set; the order differs, so it is sent again at once. Resources read it with
+`Server.GetSetting('money_enabled', true)`; no new method.
+
 #### 3.1.3 Data
 
 Named values per player that every resource shares, on the server only. **New.**
@@ -922,7 +934,9 @@ here works on all four. Players are not entities. Server scripts only.
 | `entity:GetPosition()` | `Vector3?` | Where it is. |
 | `entity:SetPosition(position)` | `boolean, reason?` | Puts it there in every game. |
 | `entity:GetHeading()` | `number?` | Its heading. |
-| `entity:SetHeading(heading)` | `boolean, reason?` | Turns it. |
+| `entity:SetHeading(heading)` | `boolean, reason?` | Turns it; pitch and roll stay. |
+| `entity:GetRotation()` | `Vector3?` | Pitch (`x`), roll (`y`) and heading (`z`), degrees from -180 to 180 (the game's order 2). **New (protocol 31).** |
+| `entity:SetRotation(rotation)` | `boolean, reason?` | Turns it whole in every game; each part brought into -180 to 180. A ped shows its heading only. **New (protocol 31).** |
 | `entity:GetVelocity()` | `Vector3?` | Its velocity. |
 | `entity:SetVelocity(velocity)` | `boolean, reason?` | Sets it. |
 | `entity:GetSpeed()` | `number?` | Its speed. |
@@ -932,6 +946,7 @@ here works on all four. Players are not entities. Server scripts only.
 | `entity:GetSimulator()` | `Player?` | The player whose game simulates it now. |
 | `entity:IsFromStreets()` | `boolean` | Whether it came from the game's own traffic and pedestrians. |
 | `entity:SetLifetime(mode)` | `boolean` | When it leaves by itself. `'resource'` (the default): when abandoned and when its resource stops. `'creator'`: also when the player who brought it in leaves. `'forever'`: only when a resource deletes it. |
+| `entity:SetAlwaysShown(shown)`, `entity:IsAlwaysShown()` | `nil`, `boolean` | Sent to every game in range whatever stands between (3.42). **New.** |
 
 | Hook | Handler | When |
 | --- | --- | --- |
@@ -992,6 +1007,9 @@ it.
 | `vehicle:Destroy()` | `boolean` | Wrecks it; it stays in the world as a wreck. |
 | `vehicle:IsDestroyed()` | `boolean` | Whether it is a wreck. |
 | `vehicle:GetOccupant(seat)` | `Player\|Ped\|nil` | Who sits in a seat. |
+| `vehicle:IsDoorOpen(door)` | `boolean` | Whether the server has door `door` (0 to 5) open. **New (protocol 31).** |
+| `vehicle:GetOpenDoors()` | `integer[]` | The open doors, rising. **New (protocol 31).** |
+| `vehicle:SetDoorOpen(door, open)` | `boolean, reason?` | Opens or shuts one door in every game; `destroyed` for a wreck. The driving game takes up that door alone. **New (protocol 31).** |
 | `vehicle:SetParts({ preset, parts })` | `boolean, reason?` | A version of its model and the game's own parts, fitted in every game when it stands still and empty; a part a new list leaves out comes off. A name's `vehiclemod_` / `vehiclepreset_` prefix is dropped. **New.** |
 | `vehicle:GetParts()` | `{ preset, parts }?` | The parts a resource gave it. |
 | `vehicle:ClearParts()` | `boolean` | Forgets the parts; every game takes off the parts it fitted (the version stays). |
@@ -1191,16 +1209,20 @@ How groups of peds feel about each other. Players are in the group `PLAYER`.
 
 ### 3.10 `Fight`
 
-The rules of fights: the server decides what every hit does.
+The rules of fights: the server decides what every hit does. Where occluder boxes stand (3.42)
+a hit is also checked for cover (`hit_cover`), and an explosion does not hurt a player a box
+shields.
 
 | Function | Returns | Meaning |
 | --- | --- | --- |
 | `Fight.SetWeaponDamage(weapon, damage?)` | `boolean` | A weapon's damage per hit, 0 to 1000 points of a 100-point bar; nil goes back to the server's table. |
 | `Fight.SetFriendlyFire(enabled)` | `boolean` | Whether players of the same team (`player:SetTeam`) can hurt each other. |
+| `Fight.SetWeaponLoudness(weapon, metres?)` | `boolean` | How far a weapon's shots are heard, 0 to 1000 m; nil goes back to 250 m. A shooter is shown through cover within it (3.40). |
+| `Fight.GetWeaponLoudness(weapon)` | `number` | How far a weapon's shots are heard, in metres. |
 
 ### 3.11 `World`
 
-Explosions, projectiles and fire.
+Explosions, projectiles and fire; the map's broken and looted objects.
 
 | Function | Returns | Meaning |
 | --- | --- | --- |
@@ -1212,12 +1234,16 @@ Explosions, projectiles and fire.
 | `World.SetFireAllowed(allowed)` | `boolean` | Whether players' games may start fires. |
 | `World.AddNoBlastZone(name, position, radius)` | `boolean` | A sphere where no explosion or fire is taken. |
 | `World.RemoveNoBlastZone(name)` | `boolean` | Removes it. |
+| `World.GetMapObjects(position, radius, options?)` | `MapObject[]` | The map's objects the server holds as broken or looted within `radius` (up to 500 m), nearest first. `MapObject = { model, position, broken, looted }`; `options = { bucket }`. |
+| `World.SetMapObject(model, position, state, options?)` | `boolean` | Gives one object of the map `state = { broken, looted }` in every game near it; both false puts it back. |
+| `World.ResetMapObjects(position?, radius?, options?)` | `integer` | Puts back the held objects within a radius, or all of the bucket; how many. |
 
 | Hook | Handler | When |
 | --- | --- | --- |
 | `World.OnExplosion(fn)` | `fn(explosion)` | The server took an explosion. `explosion = { type, position, scale, owner, weapon, projectile, vehicle, reporter }`: `owner` the player blamed, `reporter` the player whose game reported it (nil when a resource made it), `projectile` true for a launch's detonation. |
 | `World.OnProjectile(fn)` | `fn(player, projectile)` | A player launched a rocket or threw a grenade. `projectile = { id, weapon, position, velocity }`. |
 | `World.OnFire(fn)` | `fn(fire)` | The server took a fire. `fire = { position, owner, player, vehicle, weapon, reporter }`: `player` the player set alight, nil for a fire on the ground. |
+| `World.OnMapObjectChanged(fn)` | `fn(object, player)` | An object of the map turned broken or looted, or was put back (both false). `object = { model, position, broken, looted, bucket }`; `player` the one whose game reported it, nil for a resource's call, a reset or the timer. |
 
 ### 3.12 `Streets`
 
@@ -1373,6 +1399,13 @@ rows. An SQL error raises.
 | `Database.Insert(sql, params?)` | `integer` | Runs an insert; the new row's id. |
 | `Database.Execute(sql, params?)` | `integer` | Runs any other statement; how many rows it changed. |
 | `Database.Transaction(statements)` | `boolean` | Runs up to 64 statements together, all or none. Each is `{ sql = '...', params = { ... } }`. |
+| `Database.HasTable(name)` | `boolean` | Whether the database has that table (a view is not one). |
+| `Database.Columns(table)` | `DatabaseColumn[]?` | The table's columns in order (`name`, `type`, `notNull`, `primaryKey`), or nil when there is none. |
+
+A resource reads its schema through `HasTable` and `Columns`, not through SQL: pragmas stay
+refused as a whole, so there is no list of "harmless" pragmas to keep, and the answer is in the
+API's own shape. A `?` past the last value of `params` is `NULL`: Lua keeps no nil at the end of a
+list. A statement with `?`s and no `params`, or with a stated count (`n`) that differs, raises.
 
 ### 3.20 `Json`
 
@@ -1866,6 +1899,25 @@ sends the whole map to every game (`textureReplacements`), a joining one too.
 - A resource's entries go when it stops. The map is the server's: nothing is per player.
 - A game binds names through an alias table of its own, so a replacement shows on what the game
   loads after it; something already on screen may keep its texture until it is loaded again.
+
+### 3.42 `Occluder` and sight
+
+What a player can see, on the server only. **New.** A game is not sent what its player cannot
+see: a player or an entity an occluder box hides from them is left out of their view (the
+server's `world/sight`). Boxes are the owner's (`occluder` in server.cfg) and the resources'.
+
+- `Occluder.CreateBox(center, size, { heading, bucket })` (sides above 0 and at most 2,000 m;
+  `bucket` nil: every bucket), `Occluder.Get(id)`, `Occluder.All()`: the resource's own, at most
+  4,096, gone when it stops. `occluder.Id`, `occluder:Exists()`, `occluder:GetShape()`,
+  `occluder:Delete()`.
+- Marks, each the resource's own until it lets go, stops, or the player leaves (4,096 in all):
+  `entity:SetAlwaysShown(shown)` and `player:SetAlwaysShown(shown)` (to everyone in range),
+  `player:SetShownTo(viewer, true|false|nil)` (always, never, by sight; the last resource to set
+  a pair decides), `player:SetSeesAll(enabled)`; and their getters `IsAlwaysShown`,
+  `GetShownTo(viewer)`, `GetSeesAll()`.
+- `player:CanSee(target)`: whether the server shows that player or entity to this player's game
+  now, for a resource that sends places itself.
+- With `hit_cover` (`log` by default, `refuse`, `off`) a hit is checked against the boxes (3.10).
 
 ## 4. Natives
 
@@ -2494,8 +2546,9 @@ Stream 3c (`Bucket`, `Storage`, `Database`) took these:
 - `Bucket.OnClosed` is fired by the resource worker when the server's bucket-closed event reaches
   the resources, after the old event's handlers.
 - `Database` returns at once, as 3.19 and 1.9 say: there is no promise form.
-- `Database` takes a `params` list with holes as `NULL` (the highest index counts) and booleans as
-  1 and 0; a key that is not a positive integer raises. `Database.Scalar` of a statement with no
+- `Database` takes a `params` list with holes as `NULL` (the highest index counts, or `n` as
+  `table.pack` sets it) and booleans as 1 and 0; without an `n`, every `?` past the last value is
+  `NULL`; a key that is not a positive integer (or `n`) raises. `Database.Scalar` of a statement with no
   columns is nil; `Database.Query` of one is an empty list. A transaction's statements share one
   100 ms.
 - `Storage` keeps its values in the same table as the old key-value calls, so a value saved

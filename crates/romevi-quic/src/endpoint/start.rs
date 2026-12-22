@@ -4,7 +4,7 @@
 //! Making an endpoint and its I/O thread, and the thread's loop.
 
 use std::{
-    collections::{BTreeSet, HashMap, VecDeque},
+    collections::{BTreeSet, HashMap, HashSet, VecDeque},
     io,
     net::SocketAddr,
     sync::{
@@ -148,7 +148,6 @@ fn fresh_state(
         link,
         registry,
         server,
-        config,
         entries: HashMap::new(),
         timers: BTreeSet::new(),
         dirty: Vec::new(),
@@ -169,6 +168,11 @@ fn fresh_state(
         received: Vec::with_capacity(RECEIVE_BATCH),
         beside: VecDeque::new(),
         notify_beside: false,
+        direct_peers: HashSet::new(),
+        strangers_dropped: 0,
+        #[cfg(feature = "server")]
+        tunnels: super::tunnel::Tunnels::new(config.limits.max_connections),
+        config,
     }
 }
 
@@ -198,6 +202,8 @@ pub(super) fn run(shared: Arc<Shared>, mut poll: Poll) {
         }
         state.receive(now);
         state.expire(now);
+        #[cfg(feature = "server")]
+        state.sweep_tunnels(now);
         if stop {
             let handles: Vec<usize> = state.entries.keys().copied().collect();
             for handle in handles {

@@ -33,6 +33,14 @@ endpoint_add_udp "127.0.0.1:46060"
 # even when no port is forwarded (most home routers). Two public ones when this is left out.
 # set sv_stun "stun.cloudflare.com:3478 stun.l.google.com:19302"
 
+# Relays you host on a machine with a public address (romevi-relay): the server connects out to
+# them, so no port is forwarded and players see the relay's address, not yours. The secret is
+# the one `romevi-relay init` printed. Behind relays, only this PC and the home network connect
+# to the server directly unless sv_relay_direct is on.
+# set sv_relay "203.0.113.5:46070"
+# set sv_relay_secret "romevi_rs_..."
+# set sv_relay_direct off
+
 # --- Players ----------------------------------------------------------------------------
 
 # Player slots, 1 to 2048. Every server may use them all: the portal has no paid plans.
@@ -51,6 +59,32 @@ set voice_radius 30
 # How far back a shot is judged against where its target was, in milliseconds (0 to 1000),
 # so a player on a slow connection is not punished.
 set hit_rewind_ms 200
+
+# --- Visibility and cover ---------------------------------------------------------------
+
+# What a player cannot see is not sent to their game. Boxes block sight: put one inside each
+# wall you want to count (centre, full sides in metres, heading in degrees). Without boxes,
+# everything in range is sent.
+# occluder warehouse -1010.0 -2690.0 25.0 40.0 30.0 15.0
+# Takes a box away again, for a box of a file this one runs with exec.
+# occluder_remove warehouse
+set visibility on
+# How far ahead (ms) and how far round (m) the server looks before it hides someone, how long a
+# player stays shown after they were seen (ms), and the distance within which all is shown (m).
+set visibility_lookahead_ms 750
+set visibility_margin 3
+set visibility_hold_ms 1500
+set visibility_near 10
+# The most sight checks one view may cost (50 to 5000); past it, the rest are shown.
+set visibility_rays 600
+# A hit through a box: off (not checked), log (taken and logged) or refuse. An explosion never
+# hurts a player a box shields, unless this is off.
+set hit_cover log
+# The baked map of the world's own hills, walls and roofs: your own bake beside this file, else
+# the one ROME VI publishes (off: only your own). The memory its answers may take, in MB.
+set occlusion_map occlusion.rvo
+set occlusion_published on
+set visibility_cache_mb 64
 
 # --- World ------------------------------------------------------------------------------
 
@@ -78,6 +112,9 @@ set street_player_parked 64
 # within 300 m) stays, in seconds. 0 keeps them for ever.
 set ped_dead_remove_seconds 60
 set vehicle_abandon_seconds 600
+# How long an object of the map a player broke or looted (a display case, a till) stays so, in
+# seconds, before the server puts it back whole for everyone. 0: until a resource puts it back.
+set map_object_reset_seconds 1800
 
 # Routing buckets (worlds side by side that resources make): how long one no player is in
 # stays open, in seconds, before it closes with its vehicles, peds and objects. 0: only
@@ -89,10 +126,8 @@ set weather_change_seconds 0
 
 # --- Map and places ---------------------------------------------------------------------
 
-# The whole map uncovered (no fog), and whether the game's own "Explore Leonida" entry stays
-# on the map.
+# The whole map uncovered (no fog). The game's own "Explore Leonida" entry is always removed.
 set map_revealed on
-set map_idle_entry off
 
 # Each kind of place, on or off. Not yet active: places open in a later update.
 set gun_shops on
@@ -120,20 +155,20 @@ set world_events off
 # The game's scooter rentals, the goods in cars' trunks and its personal vehicles.
 set rentals on
 set trunk_loot on
+# Off: nobody can search a person who is dead or knocked out.
+set body_loot on
+# Off: nobody leaves a weapon behind when they die or are knocked out.
+set weapon_drops on
 set personal_vehicles on
-
-# Other players' bodies as their own games drew them (on), and the clips each body plays (off).
-set body_poses on
-set body_pose_clips off
 
 # --- Game systems -----------------------------------------------------------------------
 
 # Parts of the game every player has, on or off. A resource can change one for one player
-# (player:SetGameSystem). robberies is not yet active.
+# (player:SetGameSystem). robberies is not yet active. The story's character wheel is always
+# disabled, and other players' bodies always show as their own games drew them.
 set phone on
 set phone_camera on
 set weapon_wheel on
-set character_wheel off
 set emote_wheel on
 set stunt_jumps on
 set collectibles on
@@ -171,9 +206,7 @@ set money_hud on
 set health_hud on
 # Off: stamina never runs out and its bar leaves the HUD.
 set stamina on
-# Other players' names over their heads: the four nearest within 50 m.
-set name_plates on
-# On: Jump while aiming rolls (a dodge roll the game does not have). Needs body_poses on.
+# On: Jump while aiming rolls (a dodge roll the game does not have).
 set combat_roll off
 # What the game locks behind story progress is open to every player. Off: the game's own locks
 # count again, and on a server nothing opens them but a resource (player:SetGameSystem). An
@@ -220,6 +253,9 @@ set money_start_bank 0
 
 # Whether money the game itself hands out (loot, a pawn shop's pay, a robbery) counts.
 set money_from_game on
+
+# Off: the server keeps no money (for resources that keep their own); the balances stay.
+set money_enabled on
 
 # --- Resources --------------------------------------------------------------------------
 

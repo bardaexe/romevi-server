@@ -62,6 +62,9 @@ pub enum PortalError {
     },
     /// No answer: network, TLS or a portal outage. Worth retrying.
     Unavailable(String),
+    /// The server is behind relays and the portal's lease does not say `relayed`: an older
+    /// portal, which would list the server's own address.
+    RelaysUnsupported,
 }
 
 impl std::fmt::Display for PortalError {
@@ -73,6 +76,7 @@ impl std::fmt::Display for PortalError {
                 write!(f, "the portal refused: {message} ({code})")
             }
             Self::Unavailable(why) => write!(f, "the portal is unreachable: {why}"),
+            Self::RelaysUnsupported => f.write_str("the portal does not support relays yet"),
         }
     }
 }
@@ -92,6 +96,9 @@ pub struct Report {
     /// presents. The portal lists it, probes with it pinned, and gives it to the launchers that
     /// join.
     pub key: String,
+    /// Behind the owner's relays (`sv_relay`): the portal stores no address from the request and
+    /// lists the relay a heartbeat names.
+    pub relayed: bool,
 }
 
 /// What each heartbeat says about reaching the server.
@@ -101,6 +108,42 @@ pub struct Reached {
     /// keeps that port for every address (players can punch through it); `None` otherwise. The
     /// portal lists a server with one even when its probe cannot get in.
     pub outside_port: Option<u16>,
+    /// Behind relays: where players connect to the relay the portal should list; `None` while
+    /// no relay is linked (the server is not listed then).
+    pub relay: Option<std::net::SocketAddr>,
+}
+
+/// What opening the lease says: the server, and whether it is behind relays.
+pub(super) fn session_body(instance: &str, report: &Report, players: usize) -> Value {
+    json!({
+        "instance_id": instance,
+        "port": report.port,
+        "hostname": report.hostname,
+        "game_mode": report.game_mode,
+        "version": report.version,
+        "players": players,
+        "max_players": report.max_players,
+        "key": report.key,
+        "relayed": report.relayed,
+    })
+}
+
+/// What a heartbeat says: the players (now, and the slots), who plays, and how the server is
+/// reached (the port outside, or the relay to list).
+pub(super) fn heartbeat_body(
+    instance: &str,
+    (players, max_players): (usize, usize),
+    accounts: &[String],
+    reached: &Reached,
+) -> Value {
+    json!({
+        "instance_id": instance,
+        "players": players,
+        "max_players": max_players,
+        "accounts": accounts,
+        "outside_port": reached.outside_port,
+        "relay": reached.relay.map(|relay| relay.to_string()),
+    })
 }
 
 #[derive(Debug, Clone)]
@@ -159,16 +202,7 @@ impl Portal {
 
     /// Opens this server's lease. `InUse` while another server runs on the key.
     pub fn start(&self, report: &Report, players: usize) -> Result<Lease, PortalError> {
-        let body = json!({
-            "instance_id": self.instance,
-            "port": report.port,
-            "hostname": report.hostname,
-            "game_mode": report.game_mode,
-            "version": report.version,
-            "players": players,
-            "max_players": report.max_players,
-            "key": report.key,
-        });
+        let body = session_body(&self.instance, report, players);
         lease(&self.post("/api/v1/game/session", &body)?)
     }
 
@@ -182,13 +216,7 @@ impl Portal {
         accounts: &[String],
         reached: &Reached,
     ) -> Result<Lease, PortalError> {
-        let body = json!({
-            "instance_id": self.instance,
-            "players": players,
-            "max_players": max_players,
-            "accounts": accounts,
-            "outside_port": reached.outside_port,
-        });
+        let body = heartbeat_body(&self.instance, (players, max_players), accounts, reached);
         lease(&self.post("/api/v1/game/heartbeat", &body)?)
     }
 
@@ -261,7 +289,16 @@ impl Portal {
     }
 
     fn package(&self, version_id: &str) -> anyhow::Result<Vec<u8>> {
-        let url = format!("{}/api/v1/game/assets/{version_id}/package", self.base);
+        self.download(
+            &format!("/api/v1/game/assets/{version_id}/package"),
+            MAX_PACKAGE,
+        )
+    }
+
+    /// The file at the portal's `path`, at most `limit` bytes; a redirect to storage is
+    /// followed without the license.
+    pub(super) fn download(&self, path: &str, limit: u64) -> anyhow::Result<Vec<u8>> {
+        let url = format!("{}{path}", self.base);
         let mut response = self
             .agent
             .get(&url)
@@ -292,7 +329,7 @@ impl Portal {
             return Ok(response
                 .body_mut()
                 .with_config()
-                .limit(MAX_PACKAGE)
+                .limit(limit)
                 .read_to_vec()?);
         }
         if status != status::OK {
@@ -307,7 +344,7 @@ impl Portal {
         Ok(response
             .body_mut()
             .with_config()
-            .limit(MAX_PACKAGE)
+            .limit(limit)
             .read_to_vec()?)
     }
 

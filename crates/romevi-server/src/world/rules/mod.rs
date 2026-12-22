@@ -13,6 +13,7 @@ mod fights;
 mod happenings;
 pub(crate) mod harm;
 mod lost;
+mod map_objects;
 mod objects;
 mod ped_looks;
 pub(crate) mod peds;
@@ -20,6 +21,7 @@ mod riders;
 #[cfg(test)]
 mod riders_tests;
 mod seats;
+pub(crate) mod sight;
 mod sits;
 mod spectators;
 #[cfg(test)]

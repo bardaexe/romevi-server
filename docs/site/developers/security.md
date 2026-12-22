@@ -38,7 +38,7 @@ player's answer is to leave, and leaving is always possible.
 | Read or write the player's files, start programs, open connections from Lua | The sandbox has no `io`, `os`, `debug`, `package`, `load` and the rest |
 | Freeze the game or eat its memory from Lua | 16 MiB a resource, 100,000 instructions between two waits, 2 ms a frame for all Lua together |
 | Let one resource read another's state | One Lua state per resource; a page is a site of its own |
-| Reach files, devices, the clipboard or the network through a page | The page program is locked down, and reaches only the sites [`ui_sites`](ref:manifest/ui_sites) lists |
+| Reach files, devices, the clipboard or the network through a page | The page program is locked down, and reaches only the sites [`ui_sites`](ref:manifest/ui_sites) lists that the player allowed |
 | Keep anything after the player leaves | Pages, queued natives and in-game functions end with the session |
 | See the player's telemetry | It goes straight from the game to ROME VI, never through the server |
 
@@ -108,6 +108,32 @@ Anything their game sends:
 - a car their game proposes, and the pedestrians and traffic of their streets.
 
 Treat each as a request, never as a fact.
+
+## What a game is told of other players
+
+A cheat can read everything a game was sent, so the server sends a game only what its player's
+view needs:
+
+- **Views**: the players and shared entities near the player, in their routing bucket, that the
+  player can see. Nothing about anyone farther away, and nothing about anyone an occluder box
+  hides from them ([Visibility](visibility.md)); on doubt the server shows.
+- **Body poses** (how other characters' limbs move): only of the players the view lists at that
+  moment. A player the view leaves out is not passed on, however near.
+- **Looks**: players' looks and weapon attachments, and vehicles' looks, only of what the view
+  shows, as it comes into view.
+- **Voice**: with each frame of a voice the listener hears, where its speaker stands, so the
+  voice is placed right without the speaker being sent.
+- **What is heard**: someone who just fired (within 250 m, or the weapon's range), a moving car
+  with its engine on (70 m), a horn or a siren (150 m) is shown through walls: the ears tell as
+  much.
+- **The player list**: names and ids of everyone on the server, never a place. Looking at a
+  running server from outside (`romevi-server inspect`) reads the same list and needs the
+  server's join key.
+
+What your resources send is theirs to limit: an event or a page message with another player's
+position reaches that game whatever its view holds. Send positions only to players who should
+know them: [`player:CanSee(target)`](ref:method/Player:CanSee) says whether the server shows
+that target to that player.
 
 ## Rules for resources
 
@@ -238,8 +264,10 @@ report is an error. Send ids and values, and find the object on the server with
 
 A page is a site of its own, drawn over the game. It reaches only its resource's files and the
 sites its manifest names in [`ui_sites`](ref:manifest/ui_sites): none by default. List only the
-`https://` hosts the page needs. Its only way to the server is `Nui.call`, answered by your
-`Nui.OnCallback`. See [Pages](pages.md).
+`https://` hosts the page needs. Each player is asked, once for your server, whether your pages
+may reach those sites, and only their own click answers: a site they did not allow stays out of
+reach. Its only way to the server is `Nui.call`, answered by your `Nui.OnCallback`. See
+[Pages](pages.md).
 
 ## HTTP from the server only
 

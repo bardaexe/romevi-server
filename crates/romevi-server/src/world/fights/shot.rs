@@ -37,6 +37,11 @@ pub(crate) enum Refusal {
     Invincible = 10,
     /// Farther than the shooter's defined weapon reaches (`Weapon.Define`'s `range`).
     Range = 11,
+    /// The target was not in the shooter's game's view, now or lately: an honest game cannot
+    /// hit a stand-in it does not have (`crate::world::sight`).
+    Unseen = 12,
+    /// No ray reaches the target from round the shot's origin: cover stands between.
+    Cover = 13,
 }
 
 /// One side of a hit, as the referee sees it: a player, or a shared ped (by its entity id).

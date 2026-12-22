@@ -21,7 +21,8 @@ here run on every pull request (`.github/workflows/checks.yml`) and locally with
 | Crate | One job | May use (workspace crates) |
 |---|---|---|
 | `romevi-abi` | The runtime's contract with the client DLL | none |
-| `romevi-quic` | QUIC transport | none |
+| `romevi-quic` | QUIC transport, and (with its `server` feature) the sealed tunnel of an owner's relay | none |
+| `romevi-relay` | The relay an owner hosts (`romevi-relay` program): the players' port, the link to its game server, the flow table; the link's server side and the secret, which the server uses | `romevi-quic` |
 | `romevi-session` | The protocol as plain types and codecs. No sockets, no threads, no statics | none |
 | `romevi-natives` | The natives table (`data/natives.tsv`), name search, argument checks, call layout; which kind of item each of the game's unlock ids is (`data/unlock-kinds.bin`, `unlocks`) | `romevi-session` (the wire form of an entity or player argument, `native_args`) |
 | `romevi-link` | The protocol over QUIC: the game's connection, push stream, files stream, inspect, the in-memory pipe, the headless player (`headless/`: route, path, pilot, bot) | `romevi-session`, `romevi-quic` |
@@ -34,7 +35,7 @@ here run on every pull request (`.github/workflows/checks.yml`) and locally with
 | `romevi-script-loader` | Loads the Lua DLL | `romevi-session` |
 | `romevi-script-plugin` | The Lua DLL | `romevi-script`, `romevi-session`, `romevi-natives` |
 | `romevi-client` | The in-game framework | abi, game, prompts, natives, session, link, nui, script-loader, voice |
-| `romevi-server` | The dedicated server | natives, session, link, quic, script, voice |
+| `romevi-server` | The dedicated server | natives, session, link, quic, relay, script, voice |
 | `romevi-api` | The reference | server, script, session, natives |
 
 The release workflows of this repo and of the runtime repo build by crate name and output path:
@@ -66,17 +67,26 @@ src/
     happening.rs      what happened to an entity, and how it is told
     roster.rs         players and the world side of a seat
     rules/            the World methods, one file a feature: seats, fights, blasts/,
-                      vehicles/, peds, objects, streets, buckets, happenings
+                      vehicles/, peds, objects, streets, buckets, happenings, sight
     sync.rs           a game's sync taken: motion, reports, what the view is made of
     motion.rs  routing.rs  features.rs  service.rs
     entities/  views/  fights/  blasts/  vehicles/  peds/  objects/  streets/  buckets/
     gameui/  money/  looks/ (who each player is drawn as, and the spawn hold)
     marks/            resources' blips and markers: who sees which, who is inside a marker
                       (pure; the host's `resources/marks.rs` and `host/marks.rs` carry it out)
+    sight/            what a player can see: occluder boxes and the baked occlusion map
+                      (`map.rs`, a ray through it `march.rs`, the shared cache of rays round
+                      a pair `cells.rs`) in their scene, resources' marks (always shown,
+                      shown to, sees all), each viewer's pairs and their verdicts, the cover
+                      checks' rays, what is heard (`loud.rs`); views leave out what it hides
+                      (`views/seeing.rs`), `views/grid.rs` finds the players near a viewer,
+                      `views/scope.rs` cuts the looks to what each game shows, and
+                      `rules/sight.rs` is its rules (boxes, marks, hit and blast cover)
   identity/           who may join and act: auth, tickets, tokens, launcher, moderation,
                       permissions, arrivals.rs (players connecting while resources hold
                       them: pure, the cap and the clock given)
-  portal/             the license lease, the server list, profile calls
+  portal/             the license lease, the server list, profile calls, the published
+                      occlusion map (`occlusion.rs`; `app/occlusion.rs` loads a map at start)
   update/             newer server builds: the portal's newest, checked, staged in
                       `updates/` beside the program and put in place at the next start
   resources/          the script host: service.rs (the thread), host/, catalog, entry,
@@ -84,7 +94,9 @@ src/
                       (what it publishes for the console)
   net/                connections and streams: accept, connection, control/ (join.rs,
                       held.rs: a join waiting for the resources, its HELD lines), push,
-                      files, datagrams, voice, discovery, load
+                      files, datagrams, voice, discovery, load, reach and owner_relay
+                      (their settings; `owner_relay` is the owner's relays, apart from
+                      voice's relay)
   console/            editor, completion, painting, commands/
   app/                the composition root: server.rs, hub.rs (what every thread shares),
                       dispatch.rs (carries decisions out), lobby.rs (a seat's connection side),
@@ -93,6 +105,8 @@ src/
                       calls of the rules), settings.rs (the convars the rules are given),
                       buckets.rs (bucket 0's sky), money/ (the balances' database),
                       arrivals.rs (the arrivals' desk: what each waiting join is told),
+                      reach.rs (the home network, UPnP, STUN and punches), owner_relay/ (each
+                      relay's link thread and what the hub keeps of it),
                       update.rs (the updater's worker), tests/ (the server's tests of the rules over loopback)
   reference.rs        typed tables for romevi-api
 ```
@@ -130,8 +144,9 @@ reference read it.
 | `console` | `log`, `config`, `app` |
 | `reference`, `bin` | everything |
 
-Inside `world`: `decisions`, `routing` and `motion` use none of the others; `fights` uses
-`decisions`; `entities` uses `routing` and `fights`; `happening` and `views` use `entities`; the
+Inside `world`: `decisions`, `routing`, `motion` and `sight` use none of the others; `fights`
+uses `decisions`; `entities` uses `routing` and `fights`; `happening` and `views` use `entities`
+(`views` and `roster` also use `sight`); the
 features (`vehicles`, `peds`, `objects`, `streets`, `blasts`, `gameui`, `money`, `buckets`) use
 those and never each other (`roster` uses `fights` too, for a player's standing); `sync`,
 `mod.rs` and `rules/` (the `World` methods, one file per feature) use all of them. No file under `world/` names
@@ -154,7 +169,6 @@ src/
   attach/       the four `extern "C"` entry points, setup, tick
   platform/     settings.rs (every environment read), storage, log, fatal, launcher, session
                 (what the frame and the session thread share), telemetry (the records),
-                plates (the name plates the frame works out and the present draws),
                 target (the server the game is for, replaced by a switch), recycle,
                 recorder/ (the flight recorder: ring.rs pure, file.rs the CSV)
   frame/        schedule.rs (the per-frame order, in one place), free_roam, probe, telemetry,
@@ -167,11 +181,13 @@ src/
   world/        the shared world in this game: mod.rs (orders, requests, clear, moved),
                 registry.rs (server id to game handle, for every kind), spawn/, look/, others/,
                 vehicles/ (with looks.rs: resources' vehicle looks), peds/, objects/, streets/,
-                places/, indoors, marks/ (blips and markers), plates (name plates), money/
+                places/, indoors, marks/ (blips and markers), money/
                 (the server's money in the game's own, and the game's own changes reported),
                 interiors, map_parts, scenery/ (the game's own world as resources change it),
                 roll/ (GPL: the combat roll),
-                condition/ (the local player's invincible and frozen state)
+                condition/ (the local player's invincible and frozen state),
+                occlusion_bake/ (a developer switch: the occlusion map baked from the game's
+                rays, `bake.rs` and `store.rs` plain code, `probe.rs` the game's rays)
   combat/       fight, hits, blasts/
   net/          session/ (the thread), reconnect, telemetry/ (batches written and sent)
   pages/        host/, compose/, files, notice, profile_prompt, voice_badge (the voice's sign)
@@ -365,6 +381,18 @@ the wardrobe, for example) by adding to `romevi_session::Look` and these steps, 
   only with the developer switch `ROMEVI_POPULATION_AT_SOURCE` (`platform/settings.rs`); the pure
   `refuses(rule, ...)` decides. The client's `world/streets/source.rs` builds the `Rule` from the
   streets' state each tick and logs the hooks' counts beside the streets' deletions.
+- **Broken and looted map objects (protocol 32).** `romevi_session::map_object` (`MapObject`:
+  model, position, state bits `BROKEN`/`LOOTED`; the packet `map.object`, the order
+  `mapObjects`). The server holds them per bucket in `world/objects/map.rs` (`MapObjects`: held
+  objects, who was told what, each player's report allowance); `world/rules/map_objects.rs`
+  takes a report, a resource's set or reset, and the upkeep from `take_sync` (expiry by
+  `map_object_reset_seconds`, games told as they come within 150 m). `romevi_game::map_objects`
+  reads the object pool (entry 4) without calling the game (`pools::each_live`): each live
+  object's place, archetype and the broken and looted bits. The game (`world/map_objects/`:
+  `orders.rs`, `watch.rs` pure behind the `Scene` trait, `game.rs`) looks every half second
+  within 25 m at the end of the objects' frame step, reports gained bits, and gives what the
+  server holds with `_DAMAGE_OBJECT_FRAGMENT_BY_INDEX`, `BREAK_ENTITY_GLASS`,
+  `_SET_ENTITY_FULLY_LOOTED` (state 0: `FIX_OBJECT_FRAGMENT` and un-looting).
 
 ## Sits (protocol 27)
 

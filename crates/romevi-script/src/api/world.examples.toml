@@ -117,3 +117,48 @@ World.OnFire(function(fire)
     print('Fire at', fire.position.x, fire.position.y)
 end)
 '''
+
+[["ref:function/World.GetMapObjects"]]
+title = "List what is broken or looted around the player"
+lua = '''
+Command.Register('broken', function(player)
+    if not player then return end
+    for _, object in ipairs(World.GetMapObjects(player:GetPosition(), 50)) do
+        print(object.model, object.position, object.broken, object.looted)
+    end
+end)
+'''
+
+[["ref:function/World.SetMapObject"]]
+title = "Put one object back whole"
+lua = '''
+Command.Register('mend', function(player)
+    if not player then return end
+    local nearest = World.GetMapObjects(player:GetPosition(), 10)[1]
+    if nearest then
+        World.SetMapObject(nearest.model, nearest.position, { broken = false, looted = false })
+    end
+end)
+'''
+
+[["ref:function/World.ResetMapObjects"]]
+title = "Put back everything broken within 30 m of the player"
+lua = '''
+Command.Register('reopen', function(player)
+    if not player then return end
+    local count = World.ResetMapObjects(player:GetPosition(), 30)
+    print(count .. ' objects put back')
+end)
+'''
+
+[["ref:hook/World.OnMapObjectChanged"]]
+title = "Pay a player who loots an object, and reopen the place after ten minutes"
+lua = '''
+World.OnMapObjectChanged(function(object, player)
+    if not object.looted or not player then return end
+    player:AddCash(250)
+    Timer.After(10 * 60 * 1000, function()
+        World.ResetMapObjects(object.position, 20, { bucket = object.bucket })
+    end)
+end)
+'''

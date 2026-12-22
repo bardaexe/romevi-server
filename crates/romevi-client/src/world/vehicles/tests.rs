@@ -86,6 +86,7 @@ fn a_bucket_change_leaves_the_player_s_cars_in_the_old_bucket() {
         simulating: Some(true),
         generation: 1,
         wrecked: false,
+        held: Default::default(),
         following: Following::default(),
     };
     let then = Instant::now();
@@ -117,6 +118,7 @@ fn shared(n: u32, kind: Kind) -> Shared {
         body: Body::at([n as f32, 0.0, 0.0], 0.0),
         simulator: None,
         generation: 1,
+        take: romevi_session::entity::Take::ALL,
         seats: Vec::new(),
         street: false,
         detail: Detail::None,

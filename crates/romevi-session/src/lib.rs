@@ -161,8 +161,8 @@ pub mod state;
 /// Also 20: players' body poses ([`body_pose`]) on a datagram lane of
 /// their own (`BODY_POSE`): a game sends the bones its player's animation moved and the clips it
 /// played, and the server passes each player's newest on to the games near them, the nearest
-/// most often; the order `features` says whether a server shares them (`bodyPoses`) and their
-/// clips (`bodyPoseClips`).
+/// most often. (Until protocol 30 the order `features` said whether a server shared them and
+/// their clips; since, every server shares both.)
 /// Also 20: a shared vehicle's body carries what its driver's game shows and does: its
 /// headlights, high beams, brake lights, indicators and horn ([`entity::status`]), its open doors
 /// ([`entity::door`], with the status) and its driver's steering, throttle, brake and handbrake
@@ -241,8 +241,25 @@ pub mod state;
 /// Protocol 29: the asset index lists streamed textures (`.dds`, kind `texture`), and the order
 /// `textureReplacements` ([`order::TextureReplacements`]) gives a game the whole map of the
 /// game's textures that show a streamed one instead.
-/// Only a game and a server that are both 29 talk.
-pub const VERSION: &str = "29";
+/// Protocol 30: the game systems `name_plates` and `character_wheel` are gone from the order
+/// `features`, and so are its `mapIdleEntry`, `bodyPoses` and `bodyPoseClips`: the game no longer
+/// draws names over players' heads, its "Explore Leonida" map entry is always removed, players'
+/// body poses and their clips are always shared and the character wheel is always disabled.
+/// Protocol 30: a server runs any number of resources. A game asks for the running ones a page
+/// at a time (`RESOURCES <start>`); each answer (`RESOURCES <total> <start> <list hash>
+/// <name>:<version>...`) holds up to [`resource::PER_ANSWER`] of them and fits one frame
+/// ([`resource::answer`], [`resource::Gathered`]).
+/// Protocol 30: a near voice frame carries where its speaker is ([`datagram::voice`]), and the
+/// game places the voice there instead of on the speaker's stand-in. The players' looks, their
+/// weapon attachments and sits, the carries and the vehicles' looks are sent to a game only for
+/// what it shows, when it comes into its view.
+/// Protocol 31: a shared entity's entry carries what its simulating game takes up at a new
+/// generation ([`entity::Take`]): the whole body when it is handed over, otherwise only the parts
+/// a resource changed, so a resource's change no longer sets a moving vehicle back.
+/// Protocol 32: the map's broken and looted objects ([`map_object`]: the packet `map.object`,
+/// the order `mapObjects`).
+/// Only a game and a server that are both 32 talk.
+pub const VERSION: &str = "32";
 pub mod datagram;
 pub mod dirt;
 pub mod discovery;
@@ -250,11 +267,13 @@ pub mod features;
 pub mod files;
 pub use files::Files;
 pub mod look;
+pub mod map_object;
 pub mod native_args;
 pub use look::Look;
 pub mod vehicle_look;
 pub use vehicle_look::VehicleLook;
 pub mod nui;
+pub mod occlusion;
 pub mod order;
 pub mod weapon_attachments;
 pub use order::Order;

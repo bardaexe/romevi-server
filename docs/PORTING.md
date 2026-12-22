@@ -222,6 +222,8 @@ has every argument and result.
 | `DoesEntityExist(entity)` | `entity:Exists()` | By id: `Entity.Get(id) ~= nil`. |
 | `GetEntityCoords`, `SetEntityCoords` | `entity:GetPosition()`, `entity:SetPosition(position)` | |
 | `GetEntityHeading`, `SetEntityHeading` | `entity:GetHeading()`, `entity:SetHeading(heading)` | Degrees. |
+| `GetEntityRotation`, `SetEntityRotation` | `entity:GetRotation()`, `entity:SetRotation(rotation)` | Degrees: `x` pitch, `y` roll, `z` heading, each -180 to 180. The server keeps it and every game shows it; a ped shows its heading only. |
+| `SetVehicleDoorOpen`, `SetVehicleDoorShut`, `GetVehicleDoorAngleRatio` (open or not) | `vehicle:SetDoorOpen(door, open)`, `vehicle:IsDoorOpen(door)`, `vehicle:GetOpenDoors()` | Doors 0 to 5 (front left 0, rear left 1, front right 2, rear right 3, hood 4, boot 5, as read on one car). No angle, no loose or instant flag; `false, 'destroyed'` on a wreck. |
 | `GetEntityVelocity`, `SetEntityVelocity`, `GetEntitySpeed` | `entity:GetVelocity()`, `entity:SetVelocity(velocity)`, `entity:GetSpeed()` | Metres per second. |
 | `GetEntityModel(entity)` | `entity.Model` | The 64-bit model key. Compare with `Hash.Model(name)`. |
 | `GetEntityType(entity)` | `entity.Kind` | `'vehicle'`, `'ped'`, `'object'` or `'pickup'`. |

@@ -94,9 +94,8 @@ impl Host {
             ToServer::AssetsState(report) => self.assets_state(source, report),
             ToServer::PhotoPart(part) => self.photo_part(source, &part),
             ToServer::PhotoFailed(failed) => self.photo_failed(source, &failed),
-            // The server takes these before the resources see them: shots, sits, vehicles (with
-            // their radio, plate and dirt), peds, pickups, streets, lost entities, explosions,
-            // fire, burning, hooks and money.
+            // The server takes these before the resources see them: fights and fire, vehicles,
+            // peds, pickups, streets, lost entities, sits, hooks, money and map objects.
             ToServer::Shot { .. }
             | ToServer::Propose { .. }
             | ToServer::Street { .. }
@@ -116,7 +115,8 @@ impl Host {
             | ToServer::Fire(_)
             | ToServer::Burning { .. }
             | ToServer::Hooks { .. }
-            | ToServer::MoneyMoved { .. } => {}
+            | ToServer::MoneyMoved { .. }
+            | ToServer::MapObject(_) => {}
         }
         Ok(())
     }

@@ -147,7 +147,13 @@ impl Relay {
             .filter(|listener| listener.id != speaker && !self.talk.muted(listener.id, speaker))
             .filter_map(|listener| {
                 if near(listener, from, range) {
-                    Some((listener.id, Heard::Near { range }))
+                    Some((
+                        listener.id,
+                        Heard::Near {
+                            range,
+                            at: from.position,
+                        },
+                    ))
                 } else if listener.world == from.world && on_channel.contains(&listener.id) {
                     Some((listener.id, Heard::Channel))
                 } else {

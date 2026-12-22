@@ -217,6 +217,8 @@
     if (current && event.key === 'Escape') answer(false, true);
   });
   window.addEventListener('message', function (event) {
+    // Only the frame holder speaks to this page: another page's message is not the game's.
+    if (event.source !== window.parent) return;
     var data = event.data;
     if (!data || data.__nui) return;
     if (data.type === 'show') show(data.prompt);
