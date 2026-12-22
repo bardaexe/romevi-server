@@ -178,8 +178,8 @@ fn appearances_are_read_as_they_can_be_used() {
         APPEARANCE,
         json!({"looks": [
             [base, 0xABCD, null],
-            [base + 1, 0, 4.5],
-            // Dirt past 15 is none; an id that is not one is left out.
+            [base + 1, 0, 0.45],
+            // Dirt past 1 is none; an id that is not one is left out.
             [base + 2, 0, 99.0],
             [7, 1, null]
         ]}),
@@ -195,14 +195,16 @@ fn appearances_are_read_as_they_can_be_used() {
                 id(0),
                 Appearance {
                     outfit: 0xABCD,
-                    dirt: None
+                    dirt: None,
+                    plate: None,
                 }
             ),
             (
                 id(1),
                 Appearance {
                     outfit: 0,
-                    dirt: Some(4.5)
+                    dirt: Some(0.45),
+                    plate: None,
                 }
             ),
             (id(2), Appearance::default()),

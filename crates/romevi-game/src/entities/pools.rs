@@ -318,12 +318,16 @@ pub fn census(memory: &impl Memory, slot: u64, kind: u8) -> Result<Census, Untru
 }
 
 /// The table of components by entity type, and the fields this reads.
-mod component {
+pub mod component {
     pub const TYPE_BLOCK: u64 = 0x238;
     pub const COLUMNS: u64 = 0x14;
     pub const INDICES: u64 = 0x20;
     pub const STORES: u64 = 0x30;
     pub const SEAT_COLUMN: u64 = 0x77;
+    /// The byte naming the column of a vehicle's look component (its plate text,
+    /// `crate::entities::number_plate`): read by the game's lookup `+0x4E681D0` at `+0x4E681F4`
+    /// (`44 0F B6 42 78`, `movzx r8d, byte [rdx+0x78]`).
+    pub const LOOK_COLUMN: u64 = 0x78;
     /// A column's store: its base, then its stride at `STORE_STRIDE`.
     pub const STORE_BYTES: u64 = 16;
     pub const STORE_STRIDE: u64 = 8;
@@ -339,12 +343,20 @@ mod component {
 /// (`+0x4EB3780`) finds it in the table at `table` ([`sites::COMPONENTS`]); `None` when the
 /// entity's type has no seats or the entity has none.
 pub fn seat_component(memory: &impl Memory, table: u64, handle: u32) -> Option<u64> {
+    self::component(memory, table, handle, component::SEAT_COLUMN)
+}
+
+/// The component of the entity whose handle is `handle` in the column named by the byte at
+/// `column` of its type's block ([`component::SEAT_COLUMN`], [`component::LOOK_COLUMN`]), as the
+/// game's lookups find it in the table at `table` ([`sites::COMPONENTS`]); `None` when the
+/// entity's type has no such column or the entity has no such component.
+pub fn component(memory: &impl Memory, table: u64, handle: u32, column: u64) -> Option<u64> {
     let block = table + u64::from((handle >> KIND_SHIFT) & KIND_MASK) * component::TYPE_BLOCK;
     let columns = memory.u32(block + component::COLUMNS)?;
     if columns == 0 {
         return None;
     }
-    let column = memory.u8(block + component::SEAT_COLUMN)?;
+    let column = memory.u8(block + column)?;
     if column == component::NO_COLUMN {
         return None;
     }

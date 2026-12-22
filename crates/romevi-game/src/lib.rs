@@ -31,7 +31,9 @@ pub mod roll;
 pub mod saves;
 pub mod script;
 pub mod stream;
+pub mod texture_store;
 pub mod ui;
+pub mod unlocks;
 pub mod vehicle_input;
 pub mod wasted_screen;
 

@@ -460,10 +460,12 @@ fn an_appearance_is_kept_as_its_kind_has_it_and_told_in_its_bucket() {
     let mut registry = Registry::default();
     let one = PlayerId::new(1);
     registry.maintain(Instant::now(), &[at(1, 10.0, 10.0)], lifetimes());
-    // Each kind keeps only its own part; dirt past 15 or not a number is not dirt.
+    // Each kind keeps only its own part; dirt past 1 or not a number is not dirt,
+    // and a plate the rule refuses is no plate.
     let both = Appearance {
         outfit: 0xABCD,
-        dirt: Some(3.5),
+        dirt: Some(0.35),
+        plate: Some("AB 123".into()),
     };
     let answers = settle(
         &mut registry,
@@ -471,7 +473,7 @@ fn an_appearance_is_kept_as_its_kind_has_it_and_told_in_its_bucket() {
         Some([10.0, 10.0, 0.0]),
         &[
             Ambient {
-                appearance: both,
+                appearance: both.clone(),
                 ..ped(1, 20.0, 20.0)
             },
             Ambient {
@@ -482,13 +484,15 @@ fn an_appearance_is_kept_as_its_kind_has_it_and_told_in_its_bucket() {
                 appearance: Appearance {
                     outfit: 0,
                     dirt: Some(f32::NAN),
+                    plate: Some("lower".into()),
                 },
                 ..car(3, 40.0, 20.0)
             },
             Ambient {
                 appearance: Appearance {
                     outfit: 0,
-                    dirt: Some(16.0),
+                    dirt: Some(1.5),
+                    plate: None,
                 },
                 ..ped(4, 50.0, 20.0)
             },
@@ -505,21 +509,29 @@ fn an_appearance_is_kept_as_its_kind_has_it_and_told_in_its_bucket() {
         .collect();
     assert_eq!(taken.len(), 4, "{answers:?}");
     let (walker, car, muddy, plain) = (taken[&1], taken[&2], taken[&3], taken[&4]);
-    let appearance = |id| registry.get(id).unwrap().appearance;
+    let appearance = |id| registry.get(id).unwrap().appearance.clone();
     assert_eq!(
         appearance(walker),
         Appearance {
             outfit: 0xABCD,
-            dirt: None
+            dirt: None,
+            plate: None,
         }
     );
     assert_eq!(
         appearance(car),
         Appearance {
             outfit: 0,
-            dirt: Some(3.5)
+            dirt: Some(0.35),
+            plate: Some("AB 123".into()),
         }
     );
+    // The car's detail has its dirt (in steps) and plate; a car whose dirt was no number and
+    // whose plate was no plate has neither.
+    let detail = |id| registry.get(id).unwrap().detail.vehicle_detail();
+    let plate = romevi_session::plate::Plate::new("AB 123").ok();
+    assert_eq!((detail(car).dirt, detail(car).plate), (Some(70), plate));
+    assert_eq!((detail(muddy).dirt, detail(muddy).plate), (None, None));
     assert!(appearance(muddy).is_empty());
     assert!(appearance(plain).is_empty());
     // Told only of the streets' own in the asker's bucket; an unknown id, or something not the
@@ -540,7 +552,7 @@ fn an_appearance_is_kept_as_its_kind_has_it_and_told_in_its_bucket() {
         told,
         [
             (walker.get(), 0xABCD, None),
-            (car.get(), 0, Some(3.5)),
+            (car.get(), 0, Some(0.35)),
             (muddy.get(), 0, None),
         ]
     );

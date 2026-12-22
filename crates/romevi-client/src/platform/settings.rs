@@ -242,6 +242,58 @@ pub fn vehicle_placement() -> bool {
     *ON.get_or_init(|| switch(VEHICLE_PLACEMENT))
 }
 
+/// The developer switch of the population refused where the game makes it
+/// (`romevi_game::hooks::population`): unset or `0`, nothing is patched.
+pub const POPULATION_AT_SOURCE: &str = "ROMEVI_POPULATION_AT_SOURCE";
+
+/// What the population at the source does, by the switch's value.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PopulationMode {
+    /// `observe`: the calls are replaced and only count.
+    Observe,
+    /// `empty`: also refuse in an empty routing bucket or at a density of 0.
+    Empty,
+    /// `cells`: also refuse in cells of the streets that are not this game's.
+    Cells,
+}
+
+impl PopulationMode {
+    /// The switch's value that names it.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Observe => "observe",
+            Self::Empty => "empty",
+            Self::Cells => "cells",
+        }
+    }
+
+    /// The mode a value of the switch names; none for unset, `0`, or a value it does not know
+    /// (`Err` with that value).
+    pub fn parse(value: Option<&str>) -> Result<Option<Self>, String> {
+        match value.map(str::trim) {
+            None | Some("") | Some("0") => Ok(None),
+            Some("observe") => Ok(Some(Self::Observe)),
+            Some("empty") => Ok(Some(Self::Empty)),
+            Some("cells") => Ok(Some(Self::Cells)),
+            Some(other) => Err(other.to_owned()),
+        }
+    }
+}
+
+/// The population at the source's mode (`ROMEVI_POPULATION_AT_SOURCE`), none when off. A value
+/// it does not know is off, and logged once. Read once.
+pub fn population_at_source() -> Option<PopulationMode> {
+    static MODE: OnceLock<Option<PopulationMode>> = OnceLock::new();
+    *MODE.get_or_init(|| {
+        PopulationMode::parse(text(POPULATION_AT_SOURCE).as_deref()).unwrap_or_else(|value| {
+            tracing::warn!(
+                "population at source: {POPULATION_AT_SOURCE}={value} is not observe, empty or cells; off"
+            );
+            None
+        })
+    })
+}
+
 /// Whether voice is on as the game was started (`ROMEVI_PROXIMITY_VOICE`, on unless the launcher
 /// says `0`); the launcher's live settings decide from then on (`crate::voice`).
 pub fn proximity_voice() -> bool {
@@ -308,5 +360,24 @@ mod tests {
             Err(Error::Unsupported(_))
         ));
         assert!(parse_voice(r#"{"ROMEVI_TTS_ROOT":1}"#).is_err());
+    }
+
+    #[test]
+    fn the_population_switch_names_its_mode_or_is_off() {
+        assert_eq!(PopulationMode::parse(None), Ok(None));
+        assert_eq!(PopulationMode::parse(Some("0")), Ok(None));
+        assert_eq!(PopulationMode::parse(Some("")), Ok(None));
+        for mode in [
+            PopulationMode::Observe,
+            PopulationMode::Empty,
+            PopulationMode::Cells,
+        ] {
+            assert_eq!(PopulationMode::parse(Some(mode.name())), Ok(Some(mode)));
+        }
+        assert_eq!(
+            PopulationMode::parse(Some(" cells ")),
+            Ok(Some(PopulationMode::Cells))
+        );
+        assert_eq!(PopulationMode::parse(Some("1")), Err("1".to_owned()));
     }
 }

@@ -97,6 +97,7 @@ fn advance(
     }
     super::radio::radios(game, vehicles, me, entities, reading, Instant::now());
     super::emergency::keep(game, vehicles, entities);
+    super::state_game::states(game, vehicles, me, entities, Instant::now());
 }
 
 /// The vehicles among the shared `entities`, read in place: the others are the peds' and the
@@ -276,16 +277,7 @@ fn simulate_or_follow(
             }
             copy.generation = shared.generation;
         }
-        if let Some(state) = state(game, vehicle, shared.body.flags)
-            && let Ok(body) = PackedBody::pack(&state)
-        {
-            lights::note_sent(&mut copy.following.shown, shared.id, &state, Instant::now());
-            reports.push(Report {
-                id: shared.id,
-                generation: shared.generation,
-                body,
-            });
-        }
+        report(game, copy, vehicle, shared, reports);
     } else {
         copy.generation = shared.generation;
         let now = Instant::now();
@@ -298,8 +290,29 @@ fn simulate_or_follow(
             }
         } else {
             let shown = (&mut copy.following.shown, &mut copy.following.track);
-            lights::show(game, vehicle, shown, shared.id, &shared.body, now);
+            let locked = shared.detail.vehicle_detail().engine_locked;
+            lights::show(game, vehicle, shown, (shared.id, locked), &shared.body, now);
         }
+    }
+}
+
+/// The state of the copy this game simulates, read for the server.
+fn report(
+    game: &Game,
+    copy: &mut Copy,
+    vehicle: &Value,
+    shared: &entity::Shared,
+    reports: &mut Vec<Report>,
+) {
+    if let Some(state) = state(game, vehicle, shared.body.flags)
+        && let Ok(body) = PackedBody::pack(&state)
+    {
+        lights::note_sent(&mut copy.following.shown, shared.id, &state, Instant::now());
+        reports.push(Report {
+            id: shared.id,
+            generation: shared.generation,
+            body,
+        });
     }
 }
 

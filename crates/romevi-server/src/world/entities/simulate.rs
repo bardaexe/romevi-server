@@ -86,7 +86,13 @@ impl Registry {
         let kept = entity.body;
         let mut body = report.body;
         match entity.kind {
-            Kind::Vehicle => body.flags |= kept.flags & status::DESTROYED,
+            Kind::Vehicle => {
+                body.flags |= kept.flags & status::DESTROYED;
+                // A locked engine is off in what the server holds, whatever one game shows.
+                if entity.detail.vehicle_detail().engine_locked {
+                    body.flags &= !status::ENGINE;
+                }
+            }
             Kind::Ped => {
                 let invincible = entity
                     .ped()

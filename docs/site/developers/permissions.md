@@ -9,7 +9,8 @@ section: Scripting
 # Permissions
 
 Who may do what on a server is written by its owner, in the server's **ACE lists**. A script asks
-them; it never changes them.
+them, and changes them only with the owner's leave (see
+[Changing permissions while the server runs](#changing-permissions-while-the-server-runs)).
 
 ## The words
 
@@ -96,9 +97,49 @@ A player's identifiers, the account first, are
 ## Who writes the lists
 
 The owner, with [`add_ace`](ref:command/add_ace) and [`add_principal`](ref:command/add_principal)
-in `server.cfg` or `permissions.cfg`, and on the console. A script asks and does not change them:
-if your resource needs an object of its own, say so in its description, with the line to add.
-[`test_ace`](ref:command/test_ace) on the console shows whether a principal is allowed an
-object, and why.
+in `server.cfg` or `permissions.cfg`, and on the console. If your resource needs an object of its
+own, say so in its description, with the line to add. [`test_ace`](ref:command/test_ace) on the
+console shows whether a principal is allowed an object, and why.
 
 See [the owners' Permissions](../owners/permissions.md).
+
+## Changing permissions while the server runs
+
+A resource that gives and takes permissions (an admin menu that makes someone a moderator, a
+shop that sells a VIP rank) runs the four permission commands, [`add_ace`](ref:command/add_ace),
+[`remove_ace`](ref:command/remove_ace), [`add_principal`](ref:command/add_principal) and
+[`remove_principal`](ref:command/remove_principal), with
+[`Command.Run`](ref:function/Command.Run). They run as the principal `resource.<name>`, so the
+owner allows the resource each command it uses once, in `permissions.cfg`:
+
+```cfg
+add_ace resource.staff command.add_principal allow
+add_ace resource.staff command.remove_principal allow
+```
+
+```lua
+Command.Register('makemod', function(player, args)
+    local target = args[1]
+    Command.Run(('add_principal player.%d group.mod'):format(target.Id))
+    return target.Name .. ' is a moderator until they leave'
+end, { restricted = true, params = { { name = 'player', type = 'player' } } })
+```
+
+- The line runs after the current tick; `Command.Run` says only that it will run. A script that
+  must know asks [`player:IsAllowed`](ref:method/Player:IsAllowed) or
+  [`Permission.IsAllowed`](ref:function/Permission.IsAllowed) on a later tick.
+- Without the owner's lines the command is refused, and the console logs a warning that names
+  the resource and the line to add.
+- **What lasts.** A change made this way lasts until the server restarts, and nothing is written
+  to `permissions.cfg`. `player.<id>` is that player while they are on: what is given to it goes
+  when they leave. `identifier.account:<id>` is the same player on every visit. A rank that must
+  outlast a restart is kept by the resource (in [Storage](storage.md) or a database) and added
+  again when it starts and when the player joins.
+
+```lua
+Player.OnJoining(function(player)
+    if Storage.Get('mod:' .. player.Account) then
+        Command.Run(('add_principal identifier.%s group.mod'):format(player.Account))
+    end
+end)
+```

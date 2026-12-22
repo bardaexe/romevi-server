@@ -66,9 +66,22 @@ pub(crate) fn to_server() -> Vec<ToServer> {
             entity: 1_048_577,
             station: romevi_session::radio::OFF,
         },
+        ToServer::Dirt {
+            entity: 1_048_577,
+            dirt: 0.25,
+        },
+        ToServer::Plate {
+            entity: 1_048_577,
+            plate: "ROME VI".into(),
+        },
         ToServer::TaskEnded {
             entity: 1_048_578,
             number: 3,
+        },
+        ToServer::RideSeat {
+            entity: 1_048_578,
+            vehicle: 1_048_577,
+            seat: 1,
         },
         ToServer::Take { entity: 1_048_579 },
         ToServer::Lost { entity: 1_048_582 },
@@ -87,7 +100,8 @@ pub(crate) fn to_server() -> Vec<ToServer> {
                     seat: None,
                     appearance: Appearance {
                         outfit: 0,
-                        dirt: Some(4.5),
+                        dirt: Some(0.5),
+                        plate: Some("12ABC345".into()),
                     },
                 },
                 Ambient {
@@ -104,6 +118,7 @@ pub(crate) fn to_server() -> Vec<ToServer> {
                     appearance: Appearance {
                         outfit: 3,
                         dirt: None,
+                        plate: None,
                     },
                 },
             ],

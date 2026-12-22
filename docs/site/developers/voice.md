@@ -16,7 +16,9 @@ decide how far each voice carries, and who hears whom from anywhere, with the
 
 - **Near.** A voice carries as far as the speaker's range, to players in the same
   [routing bucket](routing-buckets.md). The listener's game fades it out towards the edge of that
-  range and places it left or right by where the speaker stands.
+  range and places it left or right by where the speaker stands. The server sends where the
+  speaker is with their voice, so one behind a wall, whom the listener's game is not sent
+  ([Visibility](visibility.md)), is still heard from the right place.
 - **Ranges.** Name as many ranges as you like, each a distance in metres, and give a player one.
   A player with no range carries the server's own `voice_radius`.
 - **Channels.** Members of a channel hear each other anywhere in the world, whatever their bucket,

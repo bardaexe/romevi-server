@@ -114,19 +114,20 @@ pub(super) fn note_sent(shown: &mut Shown, id: EntityId, body: &Body, now: Insta
     }
 }
 
-/// Show on the copy `vehicle` what its driver's game shows (`wanted`): what changed, everything
-/// again now and then, the horn while it is held.
+/// Show on the copy `vehicle` of shared vehicle `id` what its driver's game shows (`wanted`):
+/// what changed, everything again now and then, the horn while it is held. A copy whose engine
+/// is `locked` never shows it running.
 pub(super) fn show(
     game: &Game,
     vehicle: &Value,
     (shown, track): (&mut Shown, &mut Track),
-    id: EntityId,
+    (id, locked): (EntityId, bool),
     wanted: &Body,
     now: Instant,
 ) {
     let mut flags = wanted.flags;
     let speed = wanted.velocity.iter().map(|v| v * v).sum::<f32>().sqrt();
-    if speed > RUNNING_ABOVE {
+    if speed > RUNNING_ABOVE && !locked {
         flags |= status::ENGINE;
     }
     let changes = shown.update(flags, wanted.doors, now);

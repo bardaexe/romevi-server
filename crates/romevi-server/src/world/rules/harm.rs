@@ -8,6 +8,7 @@
 use std::time::Instant;
 
 use romevi_session::PlayerId;
+use romevi_session::entity::player_flag::INVINCIBLE;
 use romevi_session::order::{Damage, Order};
 use serde_json::{Value, json};
 
@@ -19,12 +20,11 @@ use crate::world::roster::Sight;
 impl<L: Sight> World<L> {
     /// What the resources are asked about `harm`: the victim's id, and the hit as
     /// `Player.OnDamaged` hands it over, with the health and armour it would leave. None for a
-    /// victim gone or dead, whom it would not hurt.
+    /// victim gone, dead or invincible, whom it would not hurt.
     pub(crate) fn harm_asked(&self, harm: &Harm) -> Option<(u64, Value)> {
-        let seat = self
-            .seats
-            .get(&harm.victim)
-            .filter(|seat| seat.left.is_none() && !seat.standing.dead())?;
+        let seat = self.seats.get(&harm.victim).filter(|seat| {
+            seat.left.is_none() && !seat.standing.dead() && seat.condition & INVINCIBLE == 0
+        })?;
         let (_, max) = seat.standing.health();
         let amount = amount(harm, max);
         Some((
@@ -34,13 +34,14 @@ impl<L: Sight> World<L> {
     }
 
     /// Deal `harm`, which the resources allowed: the victim's health lowered, the games that see
-    /// them ordered to show it, and the death if it killed. Nothing for a victim gone or dead.
+    /// them ordered to show it, and the death if it killed. Nothing for a victim gone, dead or
+    /// invincible (made so after the harm was taken).
     pub(crate) fn harm(&mut self, harm: &Harm, now: Instant) -> Decisions {
         let mut decisions = Decisions::default();
         let Some(seat) = self
             .seats
             .get_mut(&harm.victim)
-            .filter(|seat| !seat.standing.dead())
+            .filter(|seat| !seat.standing.dead() && seat.condition & INVINCIBLE == 0)
         else {
             return decisions;
         };

@@ -98,6 +98,9 @@ pub(super) struct Streets {
     pub(super) dealt: BTreeSet<(EntityId, i32)>,
     pub(super) dressing: Dressing,
     pub(super) reset: bool,
+    /// Whether this game build has the plate's layout (`romevi_game::entities::number_plate`);
+    /// asked the first time a car is proposed.
+    pub(super) plates: Option<bool>,
 }
 
 /// The copies of the streets' own made to look as the entity their game proposed.

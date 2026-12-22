@@ -79,9 +79,8 @@ pub(super) fn describe(features: &Features) -> String {
         .filter(|name| !features.system(name))
         .collect();
     format!(
-        "the server's features: map_revealed {}, map_idle_entry {}, activities {}, world_events {}; places on: {}; places off: {}; systems off: {}",
+        "the server's features: map_revealed {}, activities {}, world_events {}; places on: {}; places off: {}; systems off: {}",
         on_off(features.map_revealed),
-        on_off(features.map_idle_entry),
         on_off(features.activities),
         on_off(features.world_events),
         list(true),
@@ -94,24 +93,17 @@ pub(super) fn describe(features: &Features) -> String {
     )
 }
 
-/// The idle entry's state the server wants.
-pub(super) fn wanted_entry(features: &Features) -> Patch {
-    if features.map_idle_entry {
-        Patch::Game
-    } else {
-        Patch::Removed
-    }
-}
+/// The idle entry's state on every server: never built.
+pub(super) const WANTED_ENTRY: Patch = Patch::Removed;
 
 /// One line for a check of the idle entry, when it differs from the last.
 pub(super) fn entry_line(applied: Applied) -> String {
     match applied {
         Applied::Already(Patch::Removed) | Applied::Changed(Patch::Removed) => {
-            "map: the game's \"Explore Leonida\" entry is removed (map_idle_entry off)".to_owned()
+            "map: the game's \"Explore Leonida\" entry is removed".to_owned()
         }
         Applied::Already(_) | Applied::Changed(_) => {
-            "map: the game's \"Explore Leonida\" entry is the game's own (map_idle_entry on)"
-                .to_owned()
+            "map: the game's \"Explore Leonida\" entry is the game's own".to_owned()
         }
         Applied::Missing(missing) => {
             format!("map: the idle entry waits: {missing}")
@@ -148,7 +140,7 @@ pub(crate) fn tick(game: &Game, free_roam: bool) {
         return;
     };
     let now = Instant::now();
-    check_entry(game, &mut done, &features, now);
+    check_entry(game, &mut done, now);
     if !free_roam {
         return;
     }
@@ -158,16 +150,16 @@ pub(crate) fn tick(game: &Game, free_roam: bool) {
     super::own::tick(game, &features);
 }
 
-/// The idle entry's byte, every [`CHECK_EVERY`]: changed or put back as the server wants it,
-/// and logged when what it found changes.
-fn check_entry(game: &Game, done: &mut Done, features: &Features, now: Instant) {
+/// The idle entry's byte, every [`CHECK_EVERY`]: changed to [`WANTED_ENTRY`], and logged when
+/// what it found changes.
+fn check_entry(game: &Game, done: &mut Done, now: Instant) {
     if done
         .checked_at
         .is_none_or(|at| now.saturating_duration_since(at) >= CHECK_EVERY)
     {
         done.checked_at = Some(now);
         // SAFETY: from the features' tick, on the game's main thread, where its scripts run.
-        let applied = unsafe { romevi_game::map::apply(game.image(), wanted_entry(features)) };
+        let applied = unsafe { romevi_game::map::apply(game.image(), WANTED_ENTRY) };
         let seen = match applied {
             // Changed or already so: the same news.
             Applied::Changed(patch) => Applied::Already(patch),

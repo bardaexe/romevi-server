@@ -66,6 +66,34 @@ pub const SETTINGS: &[Retired] = &[
             "was removed (the server no longer carries a character screen: a resource makes players' skins); remove the line",
         ),
     ),
+    retired(
+        "name_plates",
+        Fate::Note(
+            "was removed (the game no longer draws names over heads: a resource draws its own); remove the line",
+        ),
+    ),
+    retired(
+        "map_idle_entry",
+        Fate::Note(
+            "was removed (the game's \"Explore Leonida\" map entry is always removed); remove the line",
+        ),
+    ),
+    retired(
+        "body_poses",
+        Fate::Note(
+            "was removed (other players' bodies are always shown as their own games drew them); remove the line",
+        ),
+    ),
+    retired(
+        "body_pose_clips",
+        Fate::Note(
+            "was removed (the clips each body plays are always shared with its pose); remove the line",
+        ),
+    ),
+    retired(
+        "character_wheel",
+        Fate::Note("was removed (the story's character wheel is always disabled); remove the line"),
+    ),
     retired("sv_description", PORTAL),
     retired("sv_tags", PORTAL),
     retired("sv_region", PORTAL),

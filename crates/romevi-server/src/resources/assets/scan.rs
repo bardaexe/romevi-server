@@ -10,7 +10,7 @@ use super::problems::ScanProblem;
 use super::settings::Rules;
 use romevi_script::manifest::Manifest;
 use romevi_session::assets::AssetFile;
-use romevi_session::assets::header::{HEADER_LEN, check_resource, check_text};
+use romevi_session::assets::header::{HEADER_LEN, check_resource, check_text, check_texture};
 use romevi_session::assets::kind::{Extension, Kind, Layout};
 use romevi_session::assets::limits::MAX_ASSET_DEPTH;
 use romevi_session::assets::name::{STREAM_FOLDER, check_data_path, check_stream_path};
@@ -149,8 +149,8 @@ enum Content {
     Problem(ScanProblem),
 }
 
-/// The header check of a file of `extension`: a game resource's 16 bytes and length, or a text
-/// file read whole (they are small) and parsed as XML.
+/// The header check of a file of `extension`: a game resource's 16 bytes and length, a text
+/// file read whole (they are small) and parsed as XML, or a texture read whole and checked.
 fn check_content(disk: &Path, path: &str, extension: &Extension, size: u64) -> Result<(), Content> {
     let mut file = fs::File::open(disk).map_err(Content::Io)?;
     match extension.layout {
@@ -175,6 +175,13 @@ fn check_content(disk: &Path, path: &str, extension: &Extension, size: u64) -> R
                     why: why.to_string(),
                 })
             })
+        }
+        Layout::Dds => {
+            let mut bytes = Vec::with_capacity(usize::try_from(size).unwrap_or_default());
+            file.read_to_end(&mut bytes).map_err(Content::Io)?;
+            check_texture(&bytes)
+                .map(|_| ())
+                .map_err(|why| Content::Problem(ScanProblem::header(path, why)))
         }
     }
 }

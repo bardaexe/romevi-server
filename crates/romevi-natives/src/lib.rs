@@ -68,10 +68,11 @@ mod structs;
 mod table;
 #[cfg(test)]
 mod table_tests;
+pub mod unlocks;
 
 pub use call::{CALL_CELLS, Call, Failure, RESULT_CELLS, marshal};
 pub use fill::{GUID, HANDLE, STRUCT};
-pub use hash::{joaat, model_key};
+pub use hash::{joaat, model_key, texture_key};
 pub use kinds::{Kind, Native, Parameter, Pointee};
 pub use layout::{
     CLASS_BYTES, CLASS_HASH_AT, CLASS_SIZE_AT, Class, HEADER_BYTES, Layout, OUT_BYTES,

@@ -16,10 +16,12 @@
     - title: Configuration
       pages:
         - owners/server-cfg.md
+        - owners/unlocks.md
         - owners/resources.md
         - owners/permissions.md
         - owners/characters.md
         - owners/world-events.md
+        - owners/visibility.md
     - title: Running a server
       pages:
         - owners/console.md
@@ -77,6 +79,7 @@
         - developers/routing-buckets.md
         - developers/blips-and-markers.md
         - developers/voice.md
+        - developers/visibility.md
     - title: Moving over
       pages:
         - developers/porting.md

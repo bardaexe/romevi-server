@@ -50,6 +50,8 @@ pub(super) fn attach(host: &HostV1) -> Result<(), String> {
     // The game's own crash guards and the shared clock's hooks, hooks or not.
     guard(image);
     watch_script_starts(image);
+    // The server's `unlock_...` settings: nothing is open until a server says so.
+    install_unlocks(image);
     // The join's loading screen held until the player is in place, unless the switch is off.
     install_join_hold(image);
     // The key prompts show the player's own keys, unless the switch is off.
@@ -94,6 +96,23 @@ fn repair_closest_vehicle(image: &Image) {
     }
 }
 
+/// The answers to the game's own questions about unlocks, which open nothing until a server's
+/// `unlock_...` settings do.
+fn install_unlocks(image: &Image) {
+    match romevi_game::unlocks::site::install(image, romevi_natives::unlocks::kind_bit) {
+        Ok(()) => tracing::info!("unlocks: installed"),
+        Err(why @ romevi_game::unlocks::site::Refused::NotThisBuild) => {
+            tracing::warn!("unlocks: {why}; the unlock settings do nothing")
+        }
+        Err(why) => {
+            tracing::warn!("unlocks: {why}; the unlock settings work in part or not at all")
+        }
+    }
+    if romevi_game::probe::unlocks() {
+        romevi_game::unlocks::asked::keep();
+    }
+}
+
 /// The game's own phone for server resources and the phone model the server keeps, unless the
 /// switch is off.
 fn install_phone(image: &'static Image) {
@@ -111,6 +130,7 @@ fn install_phone(image: &'static Image) {
 
 /// The game hooks only when the switch says so (without them the game runs unpatched), and the
 /// body pose hooks unless their switch says no: they pass through until a server shares poses.
+/// The population is refused at the source only when its developer switch names a mode.
 fn install_hooks(image: &Image) {
     if settings::switch(settings::GAME_HOOKS) {
         crate::combat::hits::install(image);
@@ -118,6 +138,30 @@ fn install_hooks(image: &Image) {
     if settings::switch(settings::BODY_POSE_HOOKS) {
         install_body_poses(image);
     }
+    if let Some(mode) = settings::population_at_source() {
+        install_population_at_source(image, mode);
+    }
+}
+
+/// The experiment of the population refused where the game makes it, with the developer switch
+/// set: what was patched told (the streets give the rule, `crate::world::streets`).
+fn install_population_at_source(image: &Image, mode: settings::PopulationMode) {
+    let report = romevi_game::hooks::population::install(image);
+    tracing::info!(
+        "population at source ({}): peds {}, vehicles {}; refused sites {:x?}",
+        mode.name(),
+        if report.peds {
+            "patched"
+        } else {
+            "not patched"
+        },
+        if report.vehicles {
+            "patched"
+        } else {
+            "not patched"
+        },
+        report.refused,
+    );
 }
 
 /// The game's loading screen held for the join, and the UI hidden until it comes down; both
@@ -252,12 +296,13 @@ fn configure_probe(image: &Image) {
     let probe = romevi_game::probe::configure(settings::text(romevi_game::probe::ENV).as_deref());
     if probe.on() {
         tracing::warn!(
-            "world probe on ({}): starts logged {}, saves counted {}, street events not tried yet {}, continued start {}, scripts allowed in free roam: {}",
+            "world probe on ({}): starts logged {}, saves counted {}, street events not tried yet {}, continued start {}, unlocks counted {}, scripts allowed in free roam: {}",
             romevi_game::probe::ENV,
             probe.starts,
             probe.saves,
             probe.events,
             probe.forced_save,
+            probe.unlocks,
             if probe.allowed.is_empty() {
                 "none".to_owned()
             } else {

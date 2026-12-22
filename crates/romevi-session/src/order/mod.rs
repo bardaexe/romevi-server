@@ -13,22 +13,28 @@
 //! What the server tells the resources' hooks is no order: those stay the server's own events.
 
 mod bodies;
+#[cfg(test)]
+mod event_tests;
 pub mod marks;
 mod names;
 #[cfg(test)]
 mod ranks_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod texture_tests;
 
 pub use crate::radio::Station;
 pub use bodies::{
     ATTRIBUTES, Animation, Appearances, Armour, AttributeRanks, Become, BlastRefused, Carries,
-    Cause, Claim, Damage, EventAnswer, EventEnd, EventEntities, Explosion, Fire, FlightRecord,
-    GiveWeapon, InteriorSet, LookPreview, Looks, MAX_ATTRIBUTE_RANK, MAX_HELD_EVENTS, MapPart,
-    Money, PassThrough, PhoneModels, Pickup, Projectile, Proposal, Refused, Relationships,
-    SceneryHide, Seat, SeatOrder, Sits, Spawn, SpawnHeld, SpawnTaken, Spawned, Spectate,
-    StreetAnswer, Streets, Teleport, VehicleLooks, WeaponAttachments, WorldEvents,
+    Cause, Claim, Condition, Damage, EventAnswer, EventEnd, EventEntities, Explosion, Fire,
+    FlightRecord, GiveWeapon, InteriorSet, LookPreview, Looks, MAX_ATTRIBUTE_RANK, MAX_HELD_EVENTS,
+    MapPart, Money, PassThrough, PedLooks, PhoneModels, Pickup, Projectile, Proposal, Refused,
+    Relationships, SceneryHide, Seat, SeatOrder, Sits, Spawn, SpawnHeld, SpawnTaken, Spawned,
+    Spectate, StreetAnswer, Streets, Teleport, TextureReplacement, TextureReplacements,
+    VehicleLooks, WeaponAttachments, WorldEvents,
 };
+pub use bodies::{MAX_TEXTURE_NAME, MAX_TEXTURE_REPLACEMENTS};
 pub use marks::{BlipDrop, BlipMove, BlipPut, MarkerDrop, MarkerPut, MarksClear};
 pub use names::*;
 
@@ -152,13 +158,22 @@ pub enum Order {
     SceneryHide(SceneryHide),
     /// Take a photo of the game's frame and send it back (protocol 27, [`crate::photo`]).
     Photo(crate::photo::Ask),
+    /// What shared peds are drawn as (protocol 28): all of them when the push stream opens, one
+    /// when it changes or goes.
+    PedLooks(PedLooks),
+    /// Whether this player is invincible and frozen, as resources set it (protocol 28): when it
+    /// changes, and when the push stream opens while either is on.
+    Condition(Condition),
+    /// Which of the game's textures show a streamed one instead (protocol 29): the whole map,
+    /// when the push stream opens and when it changes.
+    TextureReplacements(TextureReplacements),
     /// Whether this game may host one of the game's own street events now, and which places are
-    /// taken (protocol 28): when it changes.
+    /// taken (protocol 31): when it changes.
     WorldEvents(WorldEvents),
-    /// The answer to an event this game started (protocol 28).
+    /// The answer to an event this game started (protocol 31).
     EventAnswer(EventAnswer),
-    /// The server ends an event this game hosts (protocol 28).
+    /// The server ends an event this game hosts (protocol 31).
     EventEnd(EventEnd),
-    /// Which of an event's entities the server took (protocol 29).
+    /// Which of an event's entities the server took (protocol 32).
     EventEntities(EventEntities),
 }
