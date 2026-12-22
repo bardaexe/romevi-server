@@ -43,7 +43,7 @@ fields = [
 
 [[struct]]
 native = "_CONSTRAIN_ENTITY_TO_ENTITY"
-parameter = "any1"
+parameter = "constraint"
 fields = [
     { offset = 0x08, kind = "entity" },
     { offset = 0x18, kind = "vector3" },
@@ -584,7 +584,7 @@ fields = [
 # value looked up by 0x00 (+0x24B7390).
 [[struct]]
 native = "CAN_START_ITEM_INTERACTION"
-parameter = "ref1"
+parameter = "args"
 fields = [
     { offset = 0x00, kind = "int", note = "looked up when 0x04 is 0" },
     { offset = 0x04, kind = "int", note = "0: the game fills it from 0x00" },
@@ -639,4 +639,535 @@ fields = [
     { offset = 0xD0, kind = "byte", note = "1: attach to the entity at 0x80" },
     { offset = 0xD1, kind = "byte" },
     { offset = 0xD2, kind = "byte" },
+]
+
+[[struct]]
+native = "_TASK_CHECK_ITEM_INTERACTION_STATE"
+parameter = "conditions"
+fields = [
+    { offset = 0x00, kind = "float", name = "minTime", note = "least time in the state; 0 or less: any" },
+    { offset = 0x04, kind = "float", name = "maxTime", note = "most time in the state; 0 or less: any" },
+    { offset = 0x08, kind = "float", name = "minProgress", note = "0 or less: any" },
+    { offset = 0x0C, kind = "float", name = "maxProgress", note = "0 or less: any" },
+    { offset = 0x10, kind = "int", name = "flags", note = "2, 4, 0x10 and 0x20 are each one more test" },
+]
+
+[[struct]]
+native = "_TASK_WANDER_WITH_SPEED"
+parameter = "speedSettings"
+fields = [
+    { offset = 0x08, kind = "float", name = "speed", note = "a move blend ratio for kind 1, held to 0..1 for kind 2" },
+    { offset = 0x0C, kind = "int", name = "kind", note = "1 or more; 0 leaves the settings out" },
+    { offset = 0x10, kind = "int", note = "handed on beside the speed" },
+]
+
+[[struct]]
+native = "_UPDATE_PED_TASK_TRAVEL_SPEED"
+parameter = "speedSettings"
+fields = [
+    { offset = 0x08, kind = "float", name = "speed", note = "a move blend ratio for kind 1, held to 0..1 for kind 2" },
+    { offset = 0x0C, kind = "int", name = "kind", note = "1 or more; 0 leaves the settings out" },
+    { offset = 0x10, kind = "int", note = "handed on beside the speed" },
+]
+
+[[struct]]
+native = "_TASK_LEAD_PED_WITH_SPEED"
+parameter = "speedSettings"
+fields = [
+    { offset = 0x08, kind = "float", name = "speed", note = "a move blend ratio for kind 1, held to 0..1 for kind 2" },
+    { offset = 0x0C, kind = "int", name = "kind", note = "1 or more; 0 leaves the settings out" },
+    { offset = 0x10, kind = "int", note = "handed on beside the speed" },
+]
+
+[[struct]]
+native = "_POPULATION_PLACE_PERSCHAR_AT_COORDS_FACING"
+parameter = "args"
+fields = [
+    { offset = 0x00, kind = "vector3", name = "coords" },
+    { offset = 0x10, kind = "vector3", name = "facingCoords", note = "0, 0, 0: not used" },
+]
+
+[[struct]]
+native = "_START_PLAYER_HANDOFF_SWITCH"
+parameter = "args"
+fields = [
+    { offset = 0x00, kind = "entity", name = "firstPed" },
+    { offset = 0x10, kind = "entity", name = "secondPed" },
+    { offset = 0x20, kind = "int", name = "flags" },
+    { offset = 0x24, kind = "int" },
+]
+
+[[struct]]
+native = "_START_SHORT_SWITCH"
+parameter = "args"
+fields = [
+    { offset = 0x00, kind = "entity", name = "firstPed" },
+    { offset = 0x10, kind = "entity", name = "secondPed" },
+    { offset = 0x20, kind = "int", name = "flags" },
+]
+
+[[struct]]
+native = "_START_PLAYER_SWITCH_LONG"
+parameter = "args"
+fields = [
+    { offset = 0x00, kind = "vector3", name = "firstCoords" },
+    { offset = 0x10, kind = "vector3", name = "secondCoords" },
+    { offset = 0x30, kind = "int" },
+    { offset = 0x34, kind = "byte" },
+    { offset = 0x35, kind = "byte" },
+    { offset = 0x38, kind = "int", name = "flags" },
+    { offset = 0x3C, kind = "int", note = "3: nothing starts" },
+]
+
+[[struct]]
+native = "_TASK_ENTER_NEAREST_VEHICLE"
+parameter = "pedAndVehicle"
+fields = [
+    { offset = 0x00, kind = "entity", name = "ped" },
+    { offset = 0x10, kind = "entity", name = "vehicle", note = "none: a vehicle near the ped" },
+]
+
+[[struct]]
+native = "_FIND_CLOSEST_POINT_ON_ROAD"
+parameter = "args"
+fields = [
+    { offset = 0x00, kind = "vector3", name = "coords" },
+    { offset = 0x10, kind = "int" },
+    { offset = 0x14, kind = "int", note = "flags" },
+    { offset = 0x18, kind = "int", note = "flags" },
+    { offset = 0x1C, kind = "int" },
+    { offset = 0x20, kind = "int", note = "written: the road's id" },
+    { offset = 0x30, kind = "vector3", note = "written: the closest point" },
+    { offset = 0x40, kind = "vector3", note = "written" },
+    { offset = 0x50, kind = "int", note = "written" },
+]
+
+[[struct]]
+native = "_FIND_CLOSEST_VEHICLE_NODE"
+parameter = "args"
+fields = [
+    { offset = 0x00, kind = "vector3", name = "coords" },
+    { offset = 0x10, kind = "int" },
+    { offset = 0x18, kind = "int64", note = "51 bits, one a kind of node" },
+    { offset = 0x20, kind = "int64", note = "51 bits, one a kind of node" },
+    { offset = 0x28, kind = "int", note = "flags, 11 bits" },
+    { offset = 0x2C, kind = "int", note = "flags, 11 bits" },
+    { offset = 0x30, kind = "int" },
+    { offset = 0x34, kind = "int" },
+    { offset = 0x38, kind = "int", note = "flags, 14 bits" },
+    { offset = 0x3C, kind = "byte" },
+    { offset = 0x40, kind = "pointer", note = "8 bytes nobody has followed: they stay empty" },
+    { offset = 0x48, kind = "byte" },
+    { offset = 0x4C, kind = "int" },
+]
+
+[[struct]]
+native = "GET_NTH_CLOSEST_VEHICLE_NODE_FAVOUR_DIRECTION"
+parameter = "nodeFilter"
+fields = [
+    { offset = 0x00, kind = "vector3", name = "coords" },
+    { offset = 0x10, kind = "int" },
+    { offset = 0x18, kind = "int64", note = "51 bits, one a kind of node" },
+    { offset = 0x20, kind = "int64", note = "51 bits, one a kind of node" },
+    { offset = 0x28, kind = "int", note = "flags, 11 bits" },
+    { offset = 0x2C, kind = "int", note = "flags, 11 bits" },
+    { offset = 0x30, kind = "int" },
+    { offset = 0x34, kind = "int" },
+    { offset = 0x38, kind = "int", note = "flags, 14 bits" },
+    { offset = 0x3C, kind = "byte" },
+    { offset = 0x40, kind = "pointer", note = "8 bytes nobody has followed: they stay empty" },
+    { offset = 0x48, kind = "byte" },
+    { offset = 0x4C, kind = "int" },
+]
+
+[[struct]]
+native = "TASK_CONFRONT"
+parameter = "args"
+fields = [
+    { offset = 0x00, kind = "entity", name = "target", note = "needed: without it no task is given" },
+    { offset = 0x10, kind = "int64", name = "flags" },
+    { offset = 0x18, kind = "pointer", note = "a script array of hashes the game null-tests" },
+    { offset = 0x20, kind = "float", note = "above 0: used for three distances of the task" },
+]
+
+[[struct]]
+native = "_SET_SPORTS_PED_DATA"
+parameter = "data"
+fields = [
+    { offset = 0x08, kind = "byte" },
+    { offset = 0x0C, kind = "int" },
+    { offset = 0x10, kind = "entity" },
+    { offset = 0x28, kind = "vector3" },
+    { offset = 0x38, kind = "int" },
+    { offset = 0x3C, kind = "entity" },
+    { offset = 0x4C, kind = "int" },
+    { offset = 0x50, kind = "int" },
+    { offset = 0x54, kind = "int" },
+    { offset = 0x58, kind = "vector3" },
+]
+
+[[struct]]
+native = "REQUEST_VOLUME_LOCK_WITH_ARGS"
+parameter = "args"
+fields = [
+    { offset = 0x00, kind = "vector3", name = "coords", note = "used when no entity is given" },
+    { offset = 0x10, kind = "entity", name = "entity", note = "its place is used instead of coords" },
+    { offset = 0x20, kind = "int" },
+    { offset = 0x24, kind = "byte", note = "flags, a 16-bit word: set it as two bytes" },
+    { offset = 0x28, kind = "pointer", note = "a script array of hashes the game null-tests" },
+    { offset = 0x30, kind = "int" },
+    { offset = 0x40, kind = "pointer", note = "a second script array the game null-tests" },
+    { offset = 0x48, kind = "int" },
+]
+
+[[struct]]
+native = "_DOES_VOLUME_WITH_ARGS_EXIST"
+parameter = "args"
+fields = [
+    { offset = 0x00, kind = "vector3", name = "coords", note = "used when no entity is given" },
+    { offset = 0x10, kind = "entity", name = "entity", note = "its place is used instead of coords" },
+    { offset = 0x20, kind = "int" },
+    { offset = 0x24, kind = "byte", note = "flags, a 16-bit word: set it as two bytes" },
+    { offset = 0x28, kind = "pointer", note = "a script array of hashes the game null-tests" },
+    { offset = 0x40, kind = "pointer", note = "a second script array the game null-tests" },
+]
+
+[[struct]]
+native = "_GET_ALL_MATCHING_VOLUMES"
+parameter = "args"
+fields = [
+    { offset = 0x00, kind = "vector3", name = "coords", note = "used when no entity is given" },
+    { offset = 0x10, kind = "entity", name = "entity", note = "its place is used instead of coords" },
+    { offset = 0x20, kind = "int" },
+    { offset = 0x24, kind = "byte", note = "flags, a 16-bit word: set it as two bytes" },
+    { offset = 0x28, kind = "pointer", note = "a script array of hashes the game null-tests" },
+    { offset = 0x40, kind = "pointer", note = "a second script array the game null-tests" },
+]
+
+[[struct]]
+native = "_TRY_ACQUIRE_VOLUME_LOCK"
+parameter = "args"
+fields = [
+    { offset = 0x00, kind = "vector3", name = "coords", note = "used when no entity is given" },
+    { offset = 0x10, kind = "entity", name = "entity", note = "its place is used instead of coords" },
+    { offset = 0x20, kind = "int" },
+    { offset = 0x24, kind = "byte", note = "flags, a 16-bit word: set it as two bytes" },
+    { offset = 0x28, kind = "pointer", note = "a script array of hashes the game null-tests" },
+    { offset = 0x40, kind = "pointer", note = "a second script array the game null-tests" },
+]
+
+[[struct]]
+native = "_SET_SCRIPT_ENTITY_INTERACTION_TARGET"
+parameter = "target"
+fields = [
+    { offset = 0x00, kind = "entity", name = "entity" },
+    { offset = 0x10, kind = "int", note = "not 0: a part of the entity the offset counts from" },
+    { offset = 0x14, kind = "float", note = "0: left as it is" },
+    { offset = 0x20, kind = "vector3", name = "offset", note = "from the entity" },
+    { offset = 0x30, kind = "vector3", name = "coords", note = "used when no entity is given" },
+]
+
+[[struct]]
+native = "_TASK_INVESTIGATION_ADVANCED"
+parameter = "args"
+fields = [
+    { offset = 0x00, kind = "entity", name = "target", note = "what is investigated" },
+    { offset = 0x10, kind = "vector3", name = "coords", note = "used when no target is given" },
+    { offset = 0x20, kind = "entity" },
+    { offset = 0x30, kind = "entity" },
+    { offset = 0x40, kind = "int", name = "flags" },
+    { offset = 0x44, kind = "int" },
+    { offset = 0x48, kind = "int" },
+    { offset = 0x4C, kind = "int", note = "0: left at the game's own" },
+]
+
+[[struct]]
+native = "_TASK_DROP_ENTITY"
+parameter = "args"
+fields = [
+    { offset = 0x00, kind = "int", name = "flags" },
+    { offset = 0x04, kind = "entity", name = "entity", note = "what is dropped" },
+    { offset = 0x14, kind = "int", note = "used when no entity is given" },
+    { offset = 0x18, kind = "entity", note = "an item's GUID, used when neither of the two is given" },
+    { offset = 0x28, kind = "pointer", note = "a script array of entity handles the game null-tests" },
+    { offset = 0x30, kind = "pointer", note = "a script array of numbers the game null-tests" },
+    { offset = 0x38, kind = "pointer", note = "a script array of item GUIDs the game null-tests" },
+    { offset = 0x40, kind = "vector3", note = "used with flag 1" },
+    { offset = 0x50, kind = "float", note = "used above 0" },
+    { offset = 0x54, kind = "entity", note = "used with flag 0x10: where to drop, an entity" },
+    { offset = 0x70, kind = "vector3", note = "used with flag 0x10: an offset from that entity, or a place without one" },
+]
+
+[[struct]]
+native = "_TASK_ENTITY_INTERACTION"
+parameter = "args"
+fields = [
+    { offset = 0x00, kind = "int", name = "flags" },
+    { offset = 0x04, kind = "int" },
+    { offset = 0x08, kind = "int", note = "not 0: 0x0C is not used" },
+    { offset = 0x0C, kind = "int" },
+    { offset = 0x10, kind = "entity", name = "target", note = "needed when targetKind is 2 to 5" },
+    { offset = 0x20, kind = "vector3", name = "targetCoords", note = "a place with targetKind 1, an offset from the target with 3 to 5" },
+    { offset = 0x30, kind = "int", note = "goes with targetKind 4 and 5" },
+    { offset = 0x34, kind = "int", name = "targetKind", note = "0 no target, 1 a place, 2 an entity, 3 to 5 a place on an entity" },
+    { offset = 0x40, kind = "int", note = "used with flag 0x80" },
+    { offset = 0x44, kind = "entity" },
+    { offset = 0x54, kind = "float", name = "moveBlendRatio", note = "used above 0" },
+    { offset = 0x58, kind = "int", note = "used when it is not 0" },
+]
+
+[[struct]]
+native = "_TASK_VEHICLE_DOOR_INTERACT"
+parameter = "args"
+fields = [
+    { offset = 0x00, kind = "int", name = "flags" },
+    { offset = 0x04, kind = "int" },
+    { offset = 0x08, kind = "int", note = "not 0: 0x0C is not used" },
+    { offset = 0x0C, kind = "int" },
+    { offset = 0x10, kind = "entity", name = "target", note = "needed when targetKind is 2 to 5" },
+    { offset = 0x20, kind = "vector3", name = "targetCoords", note = "a place with targetKind 1, an offset from the target with 3 to 5" },
+    { offset = 0x30, kind = "int", note = "goes with targetKind 4 and 5" },
+    { offset = 0x34, kind = "int", name = "targetKind", note = "0 no target, 1 a place, 2 an entity, 3 to 5 a place on an entity" },
+    { offset = 0x40, kind = "int", note = "used with flag 0x80" },
+    { offset = 0x44, kind = "entity" },
+    { offset = 0x54, kind = "float", name = "moveBlendRatio", note = "used above 0" },
+    { offset = 0x58, kind = "int", note = "used when it is not 0" },
+]
+
+[[struct]]
+native = "_TASK_VEHICLE_ENTRY_INTERACT"
+parameter = "args"
+fields = [
+    { offset = 0x00, kind = "int", name = "flags" },
+    { offset = 0x04, kind = "int" },
+    { offset = 0x08, kind = "int", note = "not 0: 0x0C is not used" },
+    { offset = 0x0C, kind = "int" },
+    { offset = 0x10, kind = "entity", name = "target", note = "needed when targetKind is 2 to 5" },
+    { offset = 0x20, kind = "vector3", name = "targetCoords", note = "a place with targetKind 1, an offset from the target with 3 to 5" },
+    { offset = 0x30, kind = "int", note = "goes with targetKind 4 and 5" },
+    { offset = 0x34, kind = "int", name = "targetKind", note = "0 no target, 1 a place, 2 an entity, 3 to 5 a place on an entity" },
+    { offset = 0x40, kind = "int", note = "used with flag 0x80" },
+    { offset = 0x44, kind = "entity" },
+    { offset = 0x54, kind = "float", name = "moveBlendRatio", note = "used above 0" },
+    { offset = 0x58, kind = "int", note = "used when it is not 0" },
+]
+
+[[struct]]
+native = "_TASK_VEHICLE_STORAGE_INTERACTION"
+parameter = "args"
+fields = [
+    { offset = 0x00, kind = "int", name = "flags" },
+    { offset = 0x04, kind = "int" },
+    { offset = 0x08, kind = "int", note = "not 0: 0x0C is not used" },
+    { offset = 0x0C, kind = "int" },
+    { offset = 0x10, kind = "entity", name = "target", note = "needed when targetKind is 2 to 5" },
+    { offset = 0x20, kind = "vector3", name = "targetCoords", note = "a place with targetKind 1, an offset from the target with 3 to 5" },
+    { offset = 0x30, kind = "int", note = "goes with targetKind 4 and 5" },
+    { offset = 0x34, kind = "int", name = "targetKind", note = "0 no target, 1 a place, 2 an entity, 3 to 5 a place on an entity" },
+    { offset = 0x40, kind = "int", note = "used with flag 0x80" },
+    { offset = 0x44, kind = "entity" },
+    { offset = 0x54, kind = "float", name = "moveBlendRatio", note = "used above 0" },
+    { offset = 0x58, kind = "int", note = "used when it is not 0" },
+]
+
+[[struct]]
+native = "_TASK_VEHICLE_TRANSFER_INVENTORY_ITEM"
+parameter = "args"
+fields = [
+    { offset = 0x00, kind = "int", name = "flags" },
+    { offset = 0x04, kind = "int" },
+    { offset = 0x08, kind = "int", note = "not 0: 0x0C is not used" },
+    { offset = 0x0C, kind = "int" },
+    { offset = 0x10, kind = "entity", name = "target", note = "needed when targetKind is 2 to 5" },
+    { offset = 0x20, kind = "vector3", name = "targetCoords", note = "a place with targetKind 1, an offset from the target with 3 to 5" },
+    { offset = 0x30, kind = "int", note = "goes with targetKind 4 and 5" },
+    { offset = 0x34, kind = "int", name = "targetKind", note = "0 no target, 1 a place, 2 an entity, 3 to 5 a place on an entity" },
+    { offset = 0x40, kind = "int", note = "used with flag 0x80" },
+    { offset = 0x44, kind = "entity" },
+    { offset = 0x54, kind = "float", name = "moveBlendRatio", note = "used above 0" },
+    { offset = 0x58, kind = "int", note = "used when it is not 0" },
+]
+
+[[struct]]
+native = "_TASK_HANDOVER"
+parameter = "args"
+fields = [
+    { offset = 0x00, kind = "int", name = "flags" },
+    { offset = 0x04, kind = "int", note = "the game puts 2 here whatever is given" },
+    { offset = 0x08, kind = "int", note = "not 0: 0x0C is not used" },
+    { offset = 0x0C, kind = "int" },
+    { offset = 0x10, kind = "entity", name = "target", note = "needed when targetKind is 2 to 5" },
+    { offset = 0x20, kind = "vector3", name = "targetCoords", note = "a place with targetKind 1, an offset from the target with 3 to 5" },
+    { offset = 0x30, kind = "int", note = "goes with targetKind 4 and 5" },
+    { offset = 0x34, kind = "int", name = "targetKind", note = "0 no target, 1 a place, 2 an entity, 3 to 5 a place on an entity" },
+    { offset = 0x40, kind = "int", note = "used with flag 0x80" },
+    { offset = 0x44, kind = "entity" },
+    { offset = 0x54, kind = "float", name = "moveBlendRatio", note = "used above 0" },
+    { offset = 0x58, kind = "int", note = "used when it is not 0" },
+]
+
+[[struct]]
+native = "_ROPE_RELEASE_ATTACHMENT_BY_KEY"
+parameter = "key"
+fields = [
+    { offset = 0x00, kind = "byte", note = "1: the key is set" },
+    { offset = 0x04, kind = "int", note = "the key" },
+    { offset = 0x08, kind = "byte", note = "1 or 2: which kind of key" },
+]
+
+[[struct]]
+native = "_ROPE_BREAK"
+parameter = "position"
+fields = [
+    { offset = 0x00, kind = "int", note = "the value with kind 1 or 2" },
+    { offset = 0x04, kind = "byte", note = "1: the place is set" },
+    { offset = 0x08, kind = "int", note = "an attachment's key, used with kind 3" },
+    { offset = 0x0C, kind = "byte", note = "1 or 2: which kind of key" },
+    { offset = 0x10, kind = "byte", note = "the kind of place, 1 to 3" },
+    { offset = 0x14, kind = "byte", note = "a 16-bit word: set it as two bytes" },
+]
+
+[[struct]]
+native = "_ROPE_SET_LENGTH"
+parameter = "length"
+fields = [
+    { offset = 0x00, kind = "int", note = "the value with kind 1 or 2" },
+    { offset = 0x04, kind = "byte", note = "1: the place is set" },
+    { offset = 0x08, kind = "int", note = "an attachment's key, used with kind 3" },
+    { offset = 0x0C, kind = "byte", note = "1 or 2: which kind of key" },
+    { offset = 0x10, kind = "byte", note = "the kind of place, 1 to 3" },
+    { offset = 0x14, kind = "byte", note = "a 16-bit word: set it as two bytes" },
+    { offset = 0x18, kind = "int", note = "used with way 4" },
+    { offset = 0x1C, kind = "int", note = "used with ways 2 to 4" },
+    { offset = 0x20, kind = "byte", name = "way", note = "1 to 4: how the length is given; another number gives none" },
+]
+
+[[struct]]
+native = "TASK_ENTER_TRANSPORT"
+parameter = "args"
+fields = [
+    { offset = 0x00, kind = "pointer", note = "a script text the game null-tests" },
+    { offset = 0x08, kind = "pointer", note = "a script text the game null-tests" },
+    { offset = 0x10, kind = "pointer", note = "a script text the game null-tests" },
+    { offset = 0x18, kind = "entity", name = "ped", note = "gets the task" },
+    { offset = 0x28, kind = "entity", name = "transport", note = "needed: without it no task is given" },
+    { offset = 0x40, kind = "entity", note = "an entity a place is counted from" },
+    { offset = 0x50, kind = "int", note = "not 0: a part of that entity" },
+    { offset = 0x54, kind = "float", note = "0: left as it is" },
+    { offset = 0x60, kind = "vector3", note = "an offset from that entity" },
+    { offset = 0x70, kind = "vector3", note = "the place, used without that entity" },
+    { offset = 0x80, kind = "int" },
+    { offset = 0x84, kind = "int", name = "flags" },
+    { offset = 0x90, kind = "int" },
+    { offset = 0x94, kind = "int", note = "milliseconds; -1 or above 0, else no task is given" },
+]
+
+[[struct]]
+native = "TASK_EXIT_TRANSPORT"
+parameter = "args"
+fields = [
+    { offset = 0x00, kind = "pointer", note = "a script text the game null-tests" },
+    { offset = 0x08, kind = "pointer", note = "a script text the game null-tests" },
+    { offset = 0x10, kind = "pointer", note = "a script text the game null-tests" },
+    { offset = 0x18, kind = "entity", name = "ped", note = "gets the task" },
+    { offset = 0x28, kind = "entity", name = "transport" },
+    { offset = 0x40, kind = "entity", note = "an entity a place is counted from" },
+    { offset = 0x50, kind = "int", note = "not 0: a part of that entity" },
+    { offset = 0x54, kind = "float", note = "0: left as it is" },
+    { offset = 0x60, kind = "vector3", note = "an offset from that entity" },
+    { offset = 0x70, kind = "vector3", note = "the place, used without that entity" },
+    { offset = 0x80, kind = "int" },
+    { offset = 0x84, kind = "int", name = "flags" },
+    { offset = 0x90, kind = "float" },
+    { offset = 0x94, kind = "int" },
+    { offset = 0xA0, kind = "vector3" },
+]
+
+[[struct]]
+native = "TASK_ENTER_ANIM_SCENE"
+parameter = "animScene"
+fields = [
+    { offset = 0x08, kind = "entity", name = "animScene", note = "the scene, 16 bytes" },
+    { offset = 0x18, kind = "int" },
+    { offset = 0x1C, kind = "int" },
+    { offset = 0x20, kind = "int64", name = "flags" },
+    { offset = 0x28, kind = "int" },
+    { offset = 0x2C, kind = "int" },
+    { offset = 0x30, kind = "int" },
+    { offset = 0x34, kind = "int" },
+    { offset = 0x38, kind = "int", note = "used when it is not 0" },
+]
+
+[[struct]]
+native = "_INVERSE_KINEMATICS_POINT_AT"
+parameter = "args"
+fields = [
+    { offset = 0x00, kind = "byte" },
+    { offset = 0x10, kind = "vector3", name = "coords", note = "a place, or an offset from the entity" },
+    { offset = 0x20, kind = "entity", name = "entity" },
+    { offset = 0x30, kind = "int", note = "-1 is taken as 0" },
+    { offset = 0x34, kind = "int64", note = "two 32-bit numbers read together" },
+    { offset = 0x3C, kind = "byte" },
+    { offset = 0x40, kind = "byte" },
+    { offset = 0x44, kind = "int64", note = "two 32-bit numbers read together" },
+]
+
+[[struct]]
+native = "_QUERY_PED_ITEM_INTERACTION"
+parameter = "outData"
+fields = [
+    { offset = 0x00, kind = "entity" },
+    { offset = 0x10, kind = "int64" },
+    { offset = 0x18, kind = "int64" },
+    { offset = 0x20, kind = "entity", note = "with kind 2 to 4" },
+    { offset = 0x30, kind = "vector3", note = "with kind 1, 3 and 4" },
+    { offset = 0x40, kind = "int", note = "with kind 4" },
+    { offset = 0x44, kind = "int", name = "kind", note = "1 a place, 2 to 4 an entity" },
+]
+
+[[struct]]
+native = "_GET_ITEM_INTERACTION_TARGET_DATA"
+parameter = "outData"
+fields = [
+    { offset = 0x00, kind = "entity", name = "target" },
+    { offset = 0x10, kind = "int" },
+    { offset = 0x14, kind = "int" },
+    { offset = 0x20, kind = "vector3" },
+    { offset = 0x30, kind = "vector3" },
+]
+
+[[struct]]
+native = "_GET_SPORTS_PED_DATA"
+parameter = "outData"
+fields = [
+    { offset = 0x08, kind = "byte" },
+    { offset = 0x0C, kind = "int" },
+    { offset = 0x10, kind = "entity" },
+    { offset = 0x28, kind = "vector3" },
+    { offset = 0x38, kind = "int" },
+    { offset = 0x3C, kind = "entity" },
+    { offset = 0x4C, kind = "int" },
+    { offset = 0x50, kind = "int" },
+    { offset = 0x54, kind = "int" },
+    { offset = 0x58, kind = "vector3" },
+]
+
+[[struct]]
+native = "_ROPE_ADD_ATTACHMENT"
+parameter = "outKey"
+fields = [
+    { offset = 0x00, kind = "byte", note = "1 when the attachment was made" },
+    { offset = 0x04, kind = "int", note = "the key" },
+    { offset = 0x08, kind = "byte", note = "which kind of key" },
+]
+
+[[struct]]
+native = "_GET_PROPERTY_INFO"
+parameter = "outInfo"
+fields = [
+    { offset = 0x00, kind = "pointer", note = "a script object the game makes" },
+    { offset = 0x08, kind = "pointer", note = "a script object the game makes" },
+    { offset = 0x10, kind = "int" },
+    { offset = 0x14, kind = "int" },
+    { offset = 0x18, kind = "int" },
 ]

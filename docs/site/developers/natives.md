@@ -105,7 +105,7 @@ By the type the reference gives each parameter:
 | `Entity`, `Ped`, `Vehicle`, `Object`, `Pickup` | A handle of that game, or an API object: a `Player`, `Ped`, `Vehicle`, `Object` or `Pickup`. | A handle of that game. |
 | `Cam`, `Blip`, `Volume`, `Prompt`, `Interior`, `ScrHandle` and the game's other handles | What an earlier native returned. | The handle. |
 | `Any` | A number, a boolean or a handle. | A number. |
-| A pointer (`int*`, `Vector3*`, `Any*`...) | `Native.Out(kind)`, a [`Native.Struct`](#structs), or a handle where the native takes a GUID's address (`InventoryGuid*`). Never a string. | What the native wrote, after its own result; a struct comes back filled. |
+| A pointer (`int*`, `Vector3*`, `Any*`...) | `Native.Out(kind)`, a [`Native.Struct`](#structs), or a handle where the native reads one through the pointer (`InventoryGuid*`, `Entity*`). Never a string. | What the native wrote, after its own result; a struct comes back filled. |
 | `void` | | Nothing. |
 
 Text is handed to the game in the form the game's own scripts use, so
@@ -133,6 +133,20 @@ Command.Register('fillclip', function(player)
     if has then
         player.Native.Weapon.SET_AMMO_IN_CLIP(player, weapon, 12)
     end
+end)
+```
+
+**Handles a native takes and clears.** `DELETE_ENTITY`, `REMOVE_BLIP` and others read a handle
+through a pointer and then clear it. For an `Entity*`, give the handle itself. For an `int*` whose
+reference says how many bytes you may fill, give the number in a [`Native.Struct`](#structs);
+`Native.Out` gives such a native a zero.
+
+```lua
+Command.Register('mark', function(player)
+    if not player then return end
+    local blip = player.Native.Await.Map.BLIP_ADD_FOR_COORDS(0x1857A152, player:GetPosition())
+    Wait(5000)
+    player.Native.Hud.REMOVE_BLIP(Native.Struct(4):Set(0, 'int', blip))
 end)
 ```
 
