@@ -260,6 +260,7 @@ pub(crate) fn run_until_stopped(
     if shutdown.license.is_some() {
         info!("portal", "licensed · listed on the portal while running");
     }
+    info!("server", "{}", romevi_server::guard::NOTICE);
     info!("server", "ready · type help for commands, quit to stop");
     match server.run().context("running the dedicated server") {
         Ok(()) => shutdown.close("the server stopped", 0),

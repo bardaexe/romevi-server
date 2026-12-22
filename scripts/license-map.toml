@@ -87,13 +87,15 @@ match = [
     "tools/vscode/data/api/lua/natives.lua",
 ]
 
-# What resource authors copy from, and the interface between the runtime and the framework.
+# What resource authors copy from, and the interfaces between the runtime and the framework and
+# between the public programs and the anti-cheat.
 [[paths]]
 license = "MIT"
 match = [
     "examples/**",
     "tools/vscode/**",
     "crates/romevi-abi/**",
+    "crates/romevi-guard-api/**",
     "crates/**/*.api.toml",
     "crates/**/*.examples.toml",
     "crates/romevi-script/src/api/*.lua",

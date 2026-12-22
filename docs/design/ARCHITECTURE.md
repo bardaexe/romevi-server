@@ -21,6 +21,7 @@ here run on every pull request (`.github/workflows/checks.yml`) and locally with
 | Crate | One job | May use (workspace crates) |
 |---|---|---|
 | `romevi-abi` | The runtime's contract with the client DLL | none |
+| `romevi-guard-api` | The interface to the separate anti-cheat: its records, pipe messages and C functions, and the stub in its place | none |
 | `romevi-quic` | QUIC transport | none |
 | `romevi-session` | The protocol as plain types and codecs. No sockets, no threads, no statics | none |
 | `romevi-natives` | The natives table (`data/natives.tsv`), name search, argument checks, call layout | `romevi-session` (the wire form of an entity or player argument, `native_args`) |
@@ -33,7 +34,7 @@ here run on every pull request (`.github/workflows/checks.yml`) and locally with
 | `romevi-script-loader` | Loads the Lua DLL | `romevi-session` |
 | `romevi-script-plugin` | The Lua DLL | `romevi-script`, `romevi-session`, `romevi-natives` |
 | `romevi-client` | The in-game framework | abi, game, prompts, natives, session, link, nui, script-loader, voice |
-| `romevi-server` | The dedicated server | natives, session, link, quic, script, voice |
+| `romevi-server` | The dedicated server | natives, session, link, quic, script, voice, guard-api |
 | `romevi-api` | The reference | server, script, session, natives |
 
 The release workflows of this repo and of the runtime repo build by crate name and output path:
@@ -75,6 +76,7 @@ src/
   identity/           who may join and act: auth, tickets, tokens, launcher, moderation,
                       permissions, arrivals.rs (players connecting while resources hold
                       them: pure, the cap and the clock given)
+  guard/              what the server says while it runs without the anti-cheat
   portal/             the license lease, the server list, profile calls
   update/             newer server builds: the portal's newest, checked, staged in
                       `updates/` beside the program and put in place at the next start

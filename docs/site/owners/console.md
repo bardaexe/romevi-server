@@ -39,7 +39,7 @@ A line is the time, the topic, then the message. Errors start with `error:`, war
 | Command | What it does |
 | --- | --- |
 | `help [command]` | Every command, or one command's arguments and options |
-| `status` | Name, UDP address, how it is reached, server key, open connections, players, resources, voice, uptime, what synchronisation costs, the bytes sent and received by kind (see below), and the routing buckets open besides 0 |
+| `status` | Name, UDP address, how it is reached, server key, open connections, players, resources, voice, whether anti-cheat detection runs, uptime, what synchronisation costs, the bytes sent and received by kind (see below), and the routing buckets open besides 0 |
 | `players` | Who is on: their ids, names, admins, reconnecting players, routing buckets other than 0 and portal account ids |
 | `kick <player> [reason]`, `ban <player> [length] [reason]`, `unban <account>` | [Moderation](moderation.md) |
 | `admins`, `admin add\|remove <account>` | List admins, or add and remove one until the server restarts |
