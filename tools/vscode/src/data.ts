@@ -9,6 +9,8 @@ import * as vscode from 'vscode';
 import { Reference, parseApi } from './api';
 
 export const LUA_FILES = ['server.lua', 'ingame.lua', 'natives.lua'];
+/** What Pluto adds to Lua's library; definitions made before Pluto have no such file. */
+const PLUTO_FILE = 'pluto.lua';
 
 const REGENERATED = 'romevi.definitions.regenerated';
 
@@ -51,6 +53,8 @@ export class Definitions {
   luaSources(): Record<string, string> {
     const sources: Record<string, string> = {};
     for (const name of LUA_FILES) sources[name] = fs.readFileSync(path.join(this.folder, 'lua', name), 'utf8');
+    const pluto = path.join(this.folder, 'lua', PLUTO_FILE);
+    if (fs.existsSync(pluto)) sources[PLUTO_FILE] = fs.readFileSync(pluto, 'utf8');
     return sources;
   }
 
