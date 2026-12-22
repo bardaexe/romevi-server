@@ -75,6 +75,7 @@ local function texts(where, what, list, low, high, most)
     if type(list) ~= 'table' or api.ClassOf(list) then
         api.Fail('%s: %s must be a list of strings', where, what)
     end
+    api.WholeList(where, what, list)
     if #list < low or #list > high then
         api.Fail('%s: %s must hold %d to %d strings, not %d', where, what, low, high, #list)
     end

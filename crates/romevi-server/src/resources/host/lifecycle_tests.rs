@@ -106,7 +106,7 @@ fn a_resource_that_does_not_start_says_what_is_wrong_and_where() {
     );
     assert_eq!(
         why("bad_syntax"),
-        "server.lua line 1: this is not valid Lua: <name> expected near '('"
+        "server.lua line 1: this is not valid Pluto: expected an identifier"
     );
     assert_eq!(
         why("missing_file"),
@@ -117,7 +117,7 @@ fn a_resource_that_does_not_start_says_what_is_wrong_and_where() {
     );
     assert!(
         why("web_page").starts_with(
-            "manifest.lua:2: in `files`, `html/index.html` is not a .lua, .json or .txt file"
+            "manifest.lua:2: in `files`, `html/index.html` is not a .pluto, .lua, .json or .txt file"
         ),
         "{}",
         why("web_page")
@@ -134,7 +134,7 @@ fn a_resource_that_does_not_start_says_what_is_wrong_and_where() {
         why("loop_a")
     );
     assert!(
-        why("no_manifest").ends_with("has no manifest.lua; every resource needs one, listing its scripts (scripts { 'server.lua' })"),
+        why("no_manifest").ends_with("has no manifest.pluto (or manifest.lua); every resource needs one, listing its scripts (scripts { 'server.pluto' })"),
         "{}",
         why("no_manifest")
     );

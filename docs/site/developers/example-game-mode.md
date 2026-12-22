@@ -23,8 +23,8 @@ points are placeholders near one place of the map.
 
 ```text
 deathmatch/
-  manifest.lua
-  server.lua
+  manifest.pluto
+  server.pluto
 ```
 
 ## The manifest
@@ -33,7 +33,7 @@ deathmatch/
 description 'A small deathmatch'
 version '1.0.0'
 
-scripts { 'server.lua' }
+scripts { 'server.pluto' }
 ```
 
 ## The server script
@@ -178,7 +178,7 @@ ensure deathmatch
 ```
 
 Start the server, or type `ensure deathmatch` on its console, and join. After a change to
-`server.lua`, [`ensure`](ref:command/ensure) the resource again: it restarts, and the players
+`server.pluto`, [`ensure`](ref:command/ensure) the resource again: it restarts, and the players
 already on are spawned again by the loop at the top level.
 
 ## Ideas to take it further

@@ -1,0 +1,4 @@
+# Pluto's files, byte for byte as upstream has them (their hashes are checked by the tests).
+Pluto.tmLanguage -text
+LICENSE -text
+language-config.json -text

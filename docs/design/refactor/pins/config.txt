@@ -524,10 +524,6 @@ Settings {
             "0",
         ),
         (
-            "money_from_game",
-            "on",
-        ),
-        (
             "money_enabled",
             "on",
         ),
@@ -598,10 +594,6 @@ Settings {
         (
             "files_max_count",
             "1000",
-        ),
-        (
-            "telemetry",
-            "on",
         ),
         (
             "sv_autoupdate",

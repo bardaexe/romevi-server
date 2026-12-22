@@ -70,7 +70,8 @@ fn an_in_game_function_runs_through_the_abi_and_answers_for_the_server() {
         line: 4,
         names: vec!["Where".into()],
     };
-    let define = serde_json::json!({"op": "define", "resource": "hud", "function": function});
+    let define = serde_json::json!({"op": "define", "resource": "hud", "function": function,
+        "compatible": false});
     assert_eq!(submit(handle, &define.to_string()).0, 0);
     let run = serde_json::json!({"op": "run", "resource": "hud", "task": 7,
         "function": function.hash, "args": [0.5]});
@@ -114,7 +115,8 @@ fn a_function_of_the_scripting_api_gets_handles_and_vectors_and_gives_back_vecto
         line: 2,
         names: Vec::new(),
     };
-    let define = serde_json::json!({"op": "define", "resource": "hud", "function": function});
+    let define = serde_json::json!({"op": "define", "resource": "hud", "function": function,
+        "compatible": false});
     assert_eq!(submit(handle, &define.to_string()).0, 0);
     // A run of `fn:Run`: the player arrives as the game's handle for their ped.
     let task = 9;
@@ -161,7 +163,8 @@ fn a_function_defined_on_one_thread_runs_and_waits_on_others() {
             .join()
             .unwrap()
     };
-    let define = serde_json::json!({"op": "define", "resource": "hud", "function": function});
+    let define = serde_json::json!({"op": "define", "resource": "hud", "function": function,
+        "compatible": false});
     assert_eq!(on_another_thread(define.to_string()).0, 0);
     let run = serde_json::json!({"op": "run", "resource": "hud", "task": 11,
         "function": function.hash, "args": [0.25]});

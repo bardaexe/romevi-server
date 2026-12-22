@@ -37,6 +37,10 @@ The package also holds a few notes for offline reading. These pages say everythi
 [server.cfg](server-cfg.md), [Resources](resources.md), [Permissions](permissions.md) and
 [The console](console.md).
 
+On Windows, the server needs Microsoft's **Visual C++ Redistributable** (x64): it uses `MSVCP140.dll`,
+`VCRUNTIME140.dll` and `VCRUNTIME140_1.dll`. A PC that runs the game has it; on a fresh Windows
+Server, install it from Microsoft first. Linux needs nothing more.
+
 On Linux, make the program executable:
 
 ```sh
@@ -70,7 +74,7 @@ endpoint_add_udp "127.0.0.1:46060"
 sv_maxclients 8
 ```
 
-The rest (voice, population, shared streets, resource limits, telemetry, logging) works as it
+The rest (voice, population, shared streets, resource limits, logging) works as it
 is. [server.cfg explained](server-cfg.md) goes through every line.
 
 ## 3. Get a license key

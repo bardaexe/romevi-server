@@ -24,6 +24,7 @@ pub(crate) enum Request {
     Define {
         resource: String,
         function: Function,
+        compatible: bool,
     },
     Forget {
         resource: String,
@@ -60,7 +61,11 @@ impl Instance {
     pub(crate) fn apply(&mut self, request: Request) {
         let runner = &mut self.runner;
         match request {
-            Request::Define { resource, function } => runner.define(&resource, &function),
+            Request::Define {
+                resource,
+                function,
+                compatible,
+            } => runner.define(&resource, &function, compatible),
             Request::Forget { resource } => runner.forget(&resource),
             Request::Run {
                 resource,

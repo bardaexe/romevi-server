@@ -4,7 +4,7 @@
 //! Rule 4 of the reference (docs/design/SCRIPT-API.md, 8.5): the examples. Each example is a
 //! server script, as the brief of section 10 says, and is checked here:
 //!
-//! - it is Lua 5.4 that parses;
+//! - it is Pluto that compiles, in the default mode and in compatible mode, without a warning;
 //! - every name it uses exists on the side where it is used: on the server, or inside an
 //!   in-game function (`InGameFunction(function(...) ... end)`, where only the names of 5.2
 //!   are), and every native is called by its name in its domain, with as many arguments as it
@@ -17,7 +17,7 @@
 //! - it sits in its entry's examples file: beside the `*.api.toml` that describes the entry, or
 //!   for a native in the file of its domain;
 //! - it starts as a resource of its own in the server's resource host, its manifest
-//!   `script 'server.lua'`, runs its first tick and stops, without an error;
+//!   `script 'server.pluto'`, runs its first tick and stops, without an error;
 //! - with [`COVERAGE`] on, every class, function, method and hook has an example, and no native's
 //!   example is still `todo`.
 

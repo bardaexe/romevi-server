@@ -46,7 +46,7 @@ A resource's scripts never leave the server, so a player cannot read or change t
 
 | What | How it is on ROME VI |
 | --- | --- |
-| Resources | Folders of Lua 5.4 scripts, each with a `manifest.lua`; see [Resources](resources.md) |
+| Resources | Folders of scripts written in Pluto (a superset of Lua), each with a `manifest.pluto`; see [Resources](resources.md) |
 | Where scripts run | On the server only |
 | What players' games get | A resource's page (HTML, CSS, JavaScript, images), and the short in-game functions the server runs in their game |
 | Entities | The server owns every shared vehicle, ped and object |
@@ -89,11 +89,10 @@ to set for it.
 
 ## Telemetry
 
-Each player's game records what the player does (positions, actions, shots, your server's
-orders) and sends it straight to the ROME VI portal, where it is kept for 90 days for future
-anti-cheat work. It never passes through your server, and you cannot read it. You can turn it
-off for your server with [`set telemetry off`](server-cfg.md#telemetry), and each player can
-turn it off for themselves in their launcher; it needs both.
+While someone plays on your server, their game records what their player does and sends it straight
+to ROME VI. **You cannot turn this off, and neither can your players.**
+[What is recorded](server-cfg.md#telemetry) lists it. It never passes through your server, and you
+cannot read it, change it or add to it.
 
 ## What is not finished
 

@@ -49,11 +49,23 @@ fn logs(runtime: &mut Runtime) -> Vec<String> {
         .collect()
 }
 
-/// A resource is standard Lua 5.4: other dialects' additions are syntax errors.
+/// A resource is Pluto: Lua's syntax and Pluto's additions to it.
 #[test]
-fn a_resource_is_standard_lua() {
-    let plain = bundle("plain", "local a = 1 a += 1");
-    assert!(Runtime::new().start(&plain).is_err());
+fn a_resource_is_pluto() {
+    let mut runtime = Runtime::new();
+    let script = r#"
+        local a = 1
+        a += 1
+        local twice = |x| -> x * 2
+        local class Car
+            wheels = 4
+        end
+        switch a do
+            case 2: print($"{twice(a)} {(new Car()).wheels}")
+        end
+    "#;
+    runtime.start(&bundle("plain", script)).unwrap();
+    assert_eq!(logs(&mut runtime), ["4 4"]);
 }
 
 /// A script, a required one and the manifest saved by a Windows editor with a byte order mark.
@@ -119,7 +131,7 @@ fn the_sandbox_has_no_way_out_and_no_bytecode() {
         .start(&bundle(
             "sandboxed",
             r#"
-            assert(_VERSION == 'Lua 5.4')
+            assert(_VERSION == 'Lua 5.5' and _PVERSION == 'Pluto 0.14.0')
             assert(io == nil and debug == nil and package == nil and load == nil and dofile == nil)
             assert(not pcall(require, 'secret'))
             assert(string.dump == nil)

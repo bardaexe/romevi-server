@@ -9,6 +9,7 @@ pub mod accounts;
 pub(crate) mod attribute_ranks;
 pub(crate) mod bans;
 pub(crate) mod files;
+pub(crate) mod known_models;
 pub mod names;
 pub(crate) mod player_data;
 pub(crate) mod scripts;

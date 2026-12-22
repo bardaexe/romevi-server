@@ -57,6 +57,7 @@ function api.Skin(where, index, look)
     if type(pieces) ~= 'table' or api.ClassOf(pieces) then
         api.Fail('%s: argument %d (skin) needs pieces, a list of hashes', where, index)
     end
+    api.WholeList(where, 'pieces', pieces)
     local list = {}
     for i, piece in ipairs(pieces) do
         list[i] = pieceOf(piece)

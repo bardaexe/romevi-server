@@ -9,6 +9,7 @@ use romevi_session::packet::ToServer;
 use romevi_session::{Error, PlayerId};
 use serde_json::json;
 
+use super::causes::Sighted;
 use super::{Boom, Timing};
 use crate::world::World;
 use crate::world::blasts::orders::{PROJECTILE, event, refuse};
@@ -55,6 +56,17 @@ impl<L: Sight> World<L> {
                     Some(vehicle) => Some(self.vehicle_claim(member.id, vehicle)?),
                     None => None,
                 };
+                Ok((flight, vehicle))
+            })
+            .and_then(|(flight, vehicle)| {
+                let blast = Sighted {
+                    what: "an explosion",
+                    at: claim.at,
+                    detonation: flight.is_some(),
+                    vehicle: claim.vehicle,
+                    target: None,
+                };
+                self.blast_grounds(&mut decisions, member.id, &blast, timing)?;
                 Ok((flight, vehicle))
             });
         match judged {
@@ -168,6 +180,16 @@ impl<L: Sight> World<L> {
                 }
                 (Burning::Vehicle, None) => Err(Refusal::Vehicle),
                 _ => Ok(()),
+            })
+            .and_then(|()| {
+                let blast = Sighted {
+                    what: "a fire",
+                    at: claim.at,
+                    detonation: false,
+                    vehicle: claim.vehicle.filter(|_| claim.on == Burning::Vehicle),
+                    target,
+                };
+                self.blast_grounds(&mut decisions, member.id, &blast, timing)
             });
         match judged {
             Err(refusal) => refuse(&mut decisions, member.id, Claim::Fire, refusal, 0),

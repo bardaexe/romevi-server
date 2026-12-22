@@ -100,8 +100,8 @@ classes (`Player`, `Vehicle`, `Bucket`...), groups (`World`, `Nui`, `Command`...
 - **Telemetry.** Each player's game records what they do (positions, actions, shots, the
   server's orders) and sends it straight to the ROME VI portal, where it is kept 90 days
   for future anti-cheat work; it never passes through your server and you cannot read it.
-  `set telemetry off` turns it off on your server, and each player can turn it off for
-  themselves in their launcher; it needs both.
+  Neither you nor your players can turn it off; players accept it in the launcher before
+  their first join. A server in development mode sends none.
 - **Pages.** A resource's HTML page is drawn over each player's game, and its server
   script talks to it: `Nui.Send(player, data)`, `Nui.SetFocus(player, focus, cursor)`,
   `Nui.OnCallback(name, fn)`. See [Pages over the game](#pages-over-the-game).
@@ -723,15 +723,15 @@ A category that does not exist is an error naming it. Two categories of one name
 (`[a]/[misc]` and `[b]/[misc]`) count as one. New folders are found by `refresh` and the
 console's resource commands without a restart; Tab completes categories too.
 
-Each resource folder has a `manifest.lua` naming its scripts, files and dependencies. It has
-eight keys, no more:
+Each resource folder has a `manifest.pluto` naming its scripts, files and dependencies. It has
+fourteen keys, no more:
 
 ```lua
 description 'Jobs for players'
 author 'Ana'
 version '1.0.0'
 
-scripts { 'config.lua', 'server/main.lua', 'server/db.lua' }
+scripts { 'config.pluto', 'server/main.pluto', 'server/db.pluto' }
 files { 'data/items.json' }
 dependency 'base'
 ui_page 'ui/index.html'
@@ -740,12 +740,21 @@ ui_sites { 'https://cdn.example.com' }
 
 | Key | Takes |
 |---|---|
-| `scripts` (`script`) | The resource's Lua scripts, run on the server in this order when it starts; `require` finds them |
-| `files` (`file`) | Data the scripts read with `Resource.LoadFile`: `.lua`, `.json` and `.txt` only. With `ui_page`, the page's files of any kind |
+| `scripts` (`script`) | The resource's scripts (`.pluto` or `.lua`), run on the server in this order when it starts; `require` finds them |
+| `files` (`file`) | Data the scripts read with `Resource.LoadFile`: `.pluto`, `.lua`, `.json` and `.txt` only. With `ui_page`, the page's files of any kind |
 | `dependencies` (`dependency`) | Resources that must start first, exactly once |
 | `ui_page` | An HTML page drawn over each player's game (see [Pages over the game](#pages-over-the-game)) |
 | `ui_sites` (`ui_site`) | The sites on the web the page may reach; none by default |
+| `dui_pages` (`dui_page`) | HTML pages an in-game function may draw into the world |
+| `replace` | Files of `stream/` that stand in for the game's own assets of the same name |
+| `data_files` (`data_file`) | Data files and the game file each stands in for |
+| `maps` (`map`) | Map placements: `.pluto` or `.lua` files, placed when the resource starts |
+| `compatible_mode` | `'on'` or `'off'` (the default): whether Pluto's own keywords (`class`, `new`, `switch`...) are plain names in the resource's scripts |
 | `description`, `author`, `version` | Text for people; the console's `resources` shows the description |
+
+The manifest may also be called `manifest.lua`, and scripts may end in `.lua`: they are read the
+same way. A folder with both manifests does not start, nor does a resource whose `scripts` list
+two files that differ only in the extension.
 
 A resource runs on the server and nowhere else. Its scripts decide what happens and tell
 each player's game what to do: natives with [`player.Native`](#game-natives), pages with
@@ -757,13 +766,13 @@ Every other key is an error that stops the resource, naming the key and its line
 closest key when there is one:
 
 ```text
-resource  error: hud did not start: manifest.lua:1: unknown key 'scirpt' (did you mean 'script'?)
+resource  error: hud did not start: manifest.pluto:1: unknown key 'scirpt' (did you mean 'script'?)
 ```
 
 Dependencies start first, exactly once. Paths in `scripts` are written out in full: no
 wildcards (only a page's `files` may be patterns, see [Pages over the game](#pages-over-the-game))
-and no other resource's files (`@base/init.lua`; depend on the resource and use its exports with
-`Resource.Import`). A folder without a `manifest.lua` is not a resource.
+and no other resource's files (`@base/init.pluto`; depend on the resource and use its exports with
+`Resource.Import`). A folder without a manifest is not a resource.
 
 Resources never stop the server. A resource that cannot load (missing folder or
 file, broken manifest, a dependency that failed, a page past its limits) or
@@ -773,9 +782,9 @@ start normally, and players are never sent a resource that is not running.
 file and on which line, for example:
 
 ```text
-resource  error: chat did not start: manifest.lua:9: in `files`, `html/index.html` is not a .lua, .json or .txt file; scripts and their data are only those. A page's files (HTML, CSS, JavaScript, images, fonts) go in `files` of a resource with `ui_page`
-resource  error: jobs did not start: server.lua line 42: attempt to index a nil value (local 'job')
-resource  error: shops did not start: it depends on `money`, which did not load: `scripts` names money.lua, which does not exist in resources/[core]/money
+resource  error: chat did not start: manifest.pluto:9: in `files`, `html/index.html` is not a .pluto, .lua, .json or .txt file; scripts and their data are only those. A page's files (HTML, CSS, JavaScript, images, fonts) go in `files` of a resource with `ui_page`
+resource  error: jobs did not start: server.pluto line 42: attempt to index a nil value (local 'job')
+resource  error: shops did not start: it depends on `money`, which did not load: `scripts` names money.pluto, which does not exist in resources/[core]/money
 ```
 
 `resources` on the console lists each resource with the same reason.
@@ -840,7 +849,7 @@ Players count, the 24-hour peak and which server each player is on (for their
 friends) come from the license heartbeat; nothing else needs setting.
 
 Resources store data in `db/framework.sqlite` (SQLite), through `Storage` (a resource's own
-small values) and `Database` (SQL). Scripts are standard Lua 5.4.
+small values) and `Database` (SQL). Scripts are Pluto 0.14, a superset of Lua 5.5.
 
 ## Settings
 
@@ -863,10 +872,17 @@ no other files. The console takes the same commands while the server runs, where
 | `set verbosity level` | How much the log shows | `verbosity` |
 | `set population_crowd n`, `set population_traffic n` | The streets' pedestrians and traffic, 0 to 1.5 (1) | `set` |
 | `set vehicle_fuel_use n` | How much fuel vehicles use, 0 (none) to 10 (1, the game's own) | `set` |
-| `set telemetry on\|off` | Players' telemetry to the portal (on) | `set` |
 | `set hit_rewind_ms n` | How far back a shot is judged, 0 to 1000 ms (200) | `set` |
+| `set shot_check`, `set blast_claim_check`, `set player_health_check` `off\|log\|refuse` | What the server does with a hit, a blast or a health that does not pass its checks: nothing, a line in the log, or a refusal (log) | `set` |
+| `set weapons_from_game on\|log\|off` | Whether hits count with weapons `player:GiveWeapon` did not give (on) | `set` |
+| `set player_max_health n`, `set health_regen_from_game n` | The most a player's maximum health may be (200); how fast health comes back by itself, a second (5) | `set` |
+| `set unknown_model_check off\|log\|refuse`, `set known_model_players n` | A model games bring in that the server does not know (log); how many accounts make one known, 0 to 16 (3) | `set` |
+| `set packet_budget_check off\|log\|refuse` | A game that sends far more than games do (log) | `set` |
+| `set blast_claim_reach n`, `set blast_claims_per_minute n` | Parts of the check of explosions and fires games report (150, 120) | `set` |
 | `set vehicle_abandon_seconds n` | An abandoned vehicle stays, 0 (for ever) to 604800 s (600) | `set` |
 | `set ped_dead_remove_seconds n` | A dead ped or street wreck stays, 0 (for ever) to 604800 s (60) | `set` |
+| `set entity_report_check`, `set silent_travel_check` `off\|log\|refuse` | Reports of shared entities, and of players after a silence, that do not pass the server's checks (log) | `set` |
+| `set vehicle_repair_from_game on\|log\|off` | Whether a game may raise the health of a vehicle it simulates (log) | `set` |
 | `set resource_entity_limit n`, `set resource_ped_limit n` | Entities and peds one resource may have, 0 to 4096 (1024, 128) | `set` |
 | `set street_cell_peds n`, `set street_cell_vehicles n` | Shared streets: a cell's pedestrians and cars, 0 to 64 (12, 8); both 0 turns sharing off | `set` |
 | `set street_player_peds n`, `set street_player_vehicles n` | Shared streets: what one game simulates of them, 0 to 256 (48, 32) | `set` |
@@ -876,7 +892,7 @@ no other files. The console takes the same commands while the server runs, where
 | `set gun_shops`, `clothing_shops`, `barbers`, `tattoo_shops`, `pawn_shops`, `jewelry_stores`, `convenience_stores`, `liquor_stores`, `restaurants`, `bars`, `mod_shops`, `pay_and_spray`, `car_washes`, `gas_stations`, `clubs`, `banks`, `atms`, `safehouses`, `garages` `on\|off` | Each kind of place in every game (on); not yet active | `set` |
 | `set real_estate`, `activities`, `world_events` `on\|off` | Property for sale, the game's activities, its street events (off); not yet active | `set` |
 | `set money_start_cash n`, `set money_start_bank n` | Cash and bank of a portal account the server sees for the first time, 0 to 2147483647 dollars (0, 0) | `set` |
-| `set money_from_game on\|off` | Whether money the game itself hands out counts (on) | `set` |
+| `set money_from_game on\|log\|spend\|off` | Whether money the game itself hands out counts: yes, yes and logged when no resource agreed, only when one agreed, never (log) | `set` |
 | `set interaction_limit n`, `set interaction_resource_limit n` | Interactions (`Interaction`) the server and one resource may have, 0 to 65536 (2048, 256) | `set` |
 | `set pause_page_limit n`, `set pause_page_resource_limit n` | Pages of the pause menu (`PausePage`) the server and one resource may have, 0 to 4096 (64, 16) | `set` |
 | `set name "value"` | Any other name is a variable for resources (`Server.GetSetting`) | `set` |
@@ -1054,7 +1070,7 @@ A resource can show an HTML page over each player's game: a HUD, a menu, a shop.
 other end is the resource's server script: the server tells every player's game what to show.
 
 ```lua
-script 'server.lua'
+script 'server.pluto'
 ui_page 'ui/index.html'
 files {
     'ui/index.html',
@@ -1338,7 +1354,7 @@ player's own ped needs no argument: `Native.Player.PLAYER_PED_ID()`.
   `os`, `io`, `debug`, `package`, `require`, `load`, `loadfile`, `dofile` or `string.dump`;
   16 MiB of memory a resource in a game (running out stops the run, even inside `pcall`);
   100,000 instructions between two waits; 2 ms a frame for all of them together; string
-  patterns count their steps against the same 100,000, so any pattern works and none can hang
+  patterns and searches count their steps against the same 100,000, so any works and none can hang
   the game. A function past one fails, and the game goes on. Natives are the named ones of the
   [reference](https://docs.romevi.net/natives) only. [The framework's security page](https://docs.romevi.net/developers/security)
   has the whole list. A resource defines at most 256 functions (1 MiB of text together,

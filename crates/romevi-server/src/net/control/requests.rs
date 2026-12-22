@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The requests of a control stream whose seat it holds.
+use crate::world::budgets::for_resources;
 use crate::world::fights::Claim;
 use crate::world::vehicles::Pending;
 use crate::{
@@ -221,7 +222,12 @@ impl Hub {
         member: &Requester,
         packet: &[u8],
     ) -> Option<Result<(), Error>> {
-        Some(match ToServer::decode(packet).ok()? {
+        let packet = ToServer::decode(packet).ok()?;
+        // The resources' own are counted where they are taken.
+        if !for_resources(&packet) && !self.within_budget(member.id, &packet) {
+            return Some(Ok(()));
+        }
+        Some(match packet {
             claim @ (ToServer::Explosion(_)
             | ToServer::Projectile(_)
             | ToServer::Fire(_)
@@ -231,27 +237,7 @@ impl Hub {
                 let judged = self.world(|world| world.blast_claim(member, &claim, timing))?;
                 return Some(judged.map(|decisions| self.dispatch(decisions)));
             }
-            ToServer::Shot {
-                seen,
-                weapon,
-                origin,
-                direction,
-                hit,
-                shooter,
-            } => {
-                let claim = Claim {
-                    seen,
-                    weapon,
-                    origin,
-                    direction,
-                    hit,
-                    shooter,
-                };
-                let (moment, window) = (self.moment(), self.rewind_window());
-                let sight = self.sight_settings();
-                self.world(|world| world.shot(member, claim, moment, (window, &sight)))
-                    .map(|decisions| self.dispatch(decisions))
-            }
+            packet @ ToServer::Shot { .. } => self.shot_packet(member, packet),
             packet @ (ToServer::Propose { .. }
             | ToServer::Seat { .. }
             | ToServer::Radio { .. }
@@ -259,9 +245,8 @@ impl Hub {
             | ToServer::Condition { .. }
             | ToServer::Dirt { .. }) => self.vehicle_packet(member, packet),
             ToServer::Leave { entity } => self.decide(|world| world.left_vehicle(member, entity)),
-            ToServer::Sit { sit } => {
-                let now = self.moment().now;
-                self.decide(|world| world.sat(member, sit, now))
+            packet @ (ToServer::Sit { .. } | ToServer::Aim { .. }) => {
+                self.player_packet(member, packet)
             }
             packet @ (ToServer::TaskEnded { .. } | ToServer::RideSeat { .. }) => {
                 self.ped_packet(member, packet)
@@ -269,7 +254,8 @@ impl Hub {
             ToServer::Take { entity } => self.take_pickup(member, entity),
             ToServer::Lost { entity } => {
                 let now = self.moment().now;
-                self.decide(|world| world.lost_entity(member, entity, now))
+                let check = self.sync_rules().entities.place;
+                self.decide(|world| world.lost_entity(member, entity, now, check))
             }
             ToServer::Street { entities } => self.propose_street(member, &entities),
             ToServer::Appearance { entities } => {
@@ -285,6 +271,47 @@ impl Hub {
             }
             _ => return None,
         })
+    }
+
+    /// A game's word on its own player: where they sit, what they aim at.
+    fn player_packet(&self, member: &Requester, packet: ToServer) -> Result<(), Error> {
+        match packet {
+            ToServer::Sit { sit } => {
+                let now = self.moment().now;
+                self.decide(|world| world.sat(member, sit, now))
+            }
+            ToServer::Aim { target } => {
+                let requires_spawn = self.requires_spawn();
+                self.decide(|world| world.aim_claim(member, target, requires_spawn))
+            }
+            _ => Ok(()),
+        }
+    }
+
+    /// A game's shot: judged, and what it did carried out.
+    fn shot_packet(&self, member: &Requester, packet: ToServer) -> Result<(), Error> {
+        let ToServer::Shot {
+            seen,
+            weapon,
+            origin,
+            direction,
+            hit,
+            shooter,
+        } = packet
+        else {
+            return Ok(());
+        };
+        let claim = Claim {
+            seen,
+            weapon,
+            origin,
+            direction,
+            hit,
+            shooter,
+        };
+        let (moment, window) = (self.moment(), self.rewind_window());
+        let (sight, rules) = (self.sight_settings(), self.shot_rules());
+        self.decide(|world| world.shot(member, claim, moment, (window, &sight, rules)))
     }
 
     /// A game's word on a shared ped it simulates: a task ended, a seat for a ped that rides.

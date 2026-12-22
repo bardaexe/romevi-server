@@ -7,7 +7,7 @@
 use super::*;
 use crate::runtime::Resource;
 use crate::to_lua;
-use mlua::{Function, LuaSerdeExt, MultiValue, Thread, ThreadStatus, Value};
+use mlua::{Function, MultiValue, Thread, ThreadStatus, Value};
 use romevi_session::packet::{self, Page, ToServer};
 use std::{
     collections::{BTreeMap, VecDeque},
@@ -283,7 +283,7 @@ impl Space {
         let outward: Function = crate::classes::primitives(lua)?.get("outward")?;
         values
             .into_iter()
-            .map(|value| lua.from_value(outward.call::<Value>(value)?))
+            .map(|value| crate::from_lua(lua, outward.call::<Value>(value)?))
             .collect()
     }
 

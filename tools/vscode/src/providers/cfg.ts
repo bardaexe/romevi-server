@@ -34,7 +34,7 @@ export class CfgFeatures implements vscode.Disposable {
     d.push(vscode.workspace.onDidChangeTextDocument((e) => this.debounce.run(e.document.uri.toString(), () => this.check(e.document))));
     d.push(vscode.workspace.onDidCloseTextDocument((doc) => this.diagnostics.delete(doc.uri)));
     d.push(definitions.onDidChange(() => this.checkAll()));
-    const watcher = vscode.workspace.createFileSystemWatcher('**/{manifest.lua,*.cfg}', false, true, false);
+    const watcher = vscode.workspace.createFileSystemWatcher('**/{manifest.pluto,manifest.lua,*.cfg}', false, true, false);
     d.push(watcher, watcher.onDidCreate(() => this.debounce.run('all', () => this.checkAll())), watcher.onDidDelete(() => this.debounce.run('all', () => this.checkAll())));
     for (const doc of vscode.workspace.textDocuments) this.adopt(doc);
   }

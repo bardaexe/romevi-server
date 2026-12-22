@@ -277,7 +277,7 @@ fn install_send_and_delete(
             if locked(&registry)?.owned(&owner, id).is_none() {
                 return Err(mlua::Error::runtime("dui:Send: this DUI was deleted"));
             }
-            let data: serde_json::Value = lua.from_value(data)?;
+            let data: serde_json::Value = crate::from_lua(lua, data)?;
             let size = serde_json::to_vec(&data).map_or(usize::MAX, |bytes| bytes.len());
             if size > packet::MAX_PACKET {
                 return Err(mlua::Error::runtime(format!(

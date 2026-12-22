@@ -16,6 +16,9 @@
 //!   could not make it) says so (`entity.lost`): the entity, with what is simulated with it,
 //!   goes to another game near it, never back to one that lost it within [`LOST_BLOCK`](lost::LOST_BLOCK); one of
 //!   the streets' own that no other game can take leaves the world.
+//! - **Withheld.** A game that is never shown an entity (a resource hid it) does not simulate it,
+//!   nor what is simulated with it: another game near does, or nobody and it stays where it is. A
+//!   vehicle a player drives stays with that player's game.
 //! - **Peds** are simulated by a nearby game: their simulator keeps them while within
 //!   [`PED_KEEP`], then the nearest player within [`SIMULATE_RADIUS`] takes them. A ped in a
 //!   vehicle is simulated with it: by the vehicle's player driver, or, when a ped drives, the
@@ -30,6 +33,10 @@
 //!   a new generation ([`Take`](romevi_session::entity::Take), protocol 31) is the whole body at
 //!   a hand-over, and otherwise only the parts resources changed since its last report: a car
 //!   whose door, heading or engine a resource changes drives on where it is.
+//! - **Bounds of a report** ([`bounds`]): it moves its entity no farther than anything travels in
+//!   the time since the last one, stays near its game's player, and raises no vehicle's health;
+//!   the owner says whether one outside them is only logged (`entity_report_check`,
+//!   `vehicle_repair_from_game`).
 //! - **Wrecks.** A vehicle's health and wreck are its simulating game's word, from its reports
 //!   and its explosion claims (phase 3); a wreck stays one (only a resource's change undoes it).
 //! - **Seats** are the server's decisions ([`Registry::sit`], [`Registry::leave`]). A seat is
@@ -91,16 +98,19 @@ pub(crate) const LIMIT_SETTINGS: &[Setting] = &[
     ),
 ];
 
+pub(crate) mod bounds;
 pub(crate) mod cells;
 mod entity;
 mod grid;
+pub(crate) mod known_models;
 pub(crate) mod limits;
-mod lost;
+pub(crate) mod lost;
 mod registry;
 mod seats;
 mod simulate;
 mod upkeep;
 
+pub(crate) use bounds::ReportRules;
 pub(crate) use entity::*;
 pub(crate) use grid::*;
 pub(crate) use limits::Lifetimes;
@@ -146,6 +156,8 @@ pub(crate) const SPREAD_MARGIN: usize = 4;
 /// The most of the streets' own handed over in one round only to spread them.
 pub(crate) const SPREAD_PER_ROUND: usize = 16;
 
+#[cfg(test)]
+mod bounds_tests;
 #[cfg(test)]
 mod lock_tests;
 #[cfg(test)]

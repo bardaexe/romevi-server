@@ -42,6 +42,7 @@ fn packets_round_trip_in_both_directions() {
                 line: 3,
                 names: vec!["Draw".into()],
             },
+            compatible: true,
         },
         ToClient::Forget {
             resource: "hud".into(),
@@ -298,6 +299,8 @@ fn packets_round_trip_in_both_directions() {
             }),
             shooter: Some(1 << 20),
         },
+        ToServer::Aim { target: Some(3) },
+        ToServer::Aim { target: None },
         ToServer::Burning { burning: true },
         ToServer::Hooks { on: false },
         ToServer::NuiReleased {

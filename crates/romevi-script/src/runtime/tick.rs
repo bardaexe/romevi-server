@@ -27,6 +27,15 @@ impl Runtime {
             self.nui_refuse(resource, (player, id), STATUS_LIMITED, "too many calls");
             return;
         }
+        let what = super::rate::callback(name);
+        let fits = self.resources.get(resource).is_none_or(|running| {
+            let state = running.state.lock();
+            state.map_or(true, |state| state.rates.fits(&what, body))
+        });
+        if !fits {
+            self.nui_refuse(resource, (player, id), STATUS_TOO_LARGE, "too much data");
+            return;
+        }
         if self.nui_hook(resource, name, (player, id), body) {
             return;
         }

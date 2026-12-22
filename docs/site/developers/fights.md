@@ -21,11 +21,10 @@ amount.**
   names the moment it drew that target at: about 100 ms back, up to 250 ms for a target whose
   own connection is poor (see [Players](players.md)), so a server whose players often have poor
   lines may raise `hit_rewind_ms` to 300.
-- It checks that the hit point was near the target then, that the shot's ray passed near it and
-  left near the shooter, that a blow landed within reach (fists and melee: 3.5 m), and that no
-  game shoots more than 30 times a second.
-- Walls count only where there are boxes ([Cover](#cover)). These are sanity checks, not
-  anti-cheat.
+- The server then checks what the game reported of the shot. The owner says with
+  [`shot_check`](ref:setting/shot_check) what a hit that does not pass gets; a refused hit hurts
+  nobody.
+- Walls count only where there are boxes ([Cover](#cover)).
 - A hit on a player a resource made invincible
   ([`player:SetInvincible`](ref:method/Player:SetInvincible)) or on an invincible shared ped is
   refused; explosions and fires leave an invincible player alone too.
@@ -106,6 +105,9 @@ yet.
 | Function | What it does |
 | --- | --- |
 | [`Fight.SetWeaponDamage(weapon, damage?)`](ref:function/Fight.SetWeaponDamage) | A weapon's damage per hit, 0 to 1000 points of a 100-point bar. nil goes back to the table above. |
+| [`Fight.SetWeaponAllowed(weapon, allowed)`](ref:function/Fight.SetWeaponAllowed) | Whether hits with a weapon count; `'all'` for every weapon (each one's own setting is forgotten). |
+| [`Fight.SetWeaponFireRate(weapon, perSecond?)`](ref:function/Fight.SetWeaponFireRate) | The most shots a second that count, up to 30. nil takes your limit away. |
+| [`Fight.SetWeaponRange(weapon, metres?)`](ref:function/Fight.SetWeaponRange) | How far hits count, up to 1500 m. nil takes your limit away. |
 | [`Fight.SetFriendlyFire(enabled)`](ref:function/Fight.SetFriendlyFire) | Whether players of the same team hurt each other. On until a resource turns it off. |
 
 A player's team is set on the player: [`player:SetTeam(team)`](ref:method/Player:SetTeam), a name,
@@ -286,6 +288,79 @@ end)
 
 The bone is read in the shooter's game, where the hit happens; like the rest of the fight it is
 **not tried in the game yet**.
+
+## Shots and aiming
+
+The server hears every shot and blow a player's game reports, and what they aim at:
+
+| Entry | Returns | What it is |
+| --- | --- | --- |
+| [`Player.OnShot(fn)`](ref:hook/Player.OnShot) | `Handler` | `fn(player, shot)`: they fired or struck. Heard for every shot the server takes, before the referee judges it and whatever it decides. Does not ask. |
+| [`player:IsAiming()`](ref:method/Player:IsAiming) | `boolean` | Their last movement sample said they aim. |
+| [`player:GetAimPosition()`](ref:method/Player:GetAimPosition) | `Vector3?` | The point in the world they aim or shoot at; nil while they do neither. |
+| [`player:GetAimTarget()`](ref:method/Player:GetAimTarget) | `Player\|Ped\|Vehicle\|Object?` | The shared thing they aim at; nil for nothing, the map, or something only their game has (a street ped). |
+| [`Player.OnAimingAt(fn)`](ref:hook/Player.OnAimingAt) | `Handler` | `fn(player, target, previous)`: what they aim at changed; `target` is nil when they aim at nothing shared or stopped. |
+
+`shot` is a [`PlayerShot`](ref:shape/PlayerShot): `weapon` (its hash), `origin` and `direction`
+(`Vector3`s), `hit` (whether their game says it hit someone), `target` (the `Player` or `Ped` it
+says it hit, or nil), `position` (where, or nil), and `bone` and `part` as in a hit. All of it is
+the game's word, as an explosion a game reports is. The damage is still
+[`Player.OnDamaged`](ref:hook/Player.OnDamaged)'s and [`Ped.OnDamaged`](ref:hook/Ped.OnDamaged)'s:
+`OnShot` hears a shot the referee then refuses too. It is not heard for the shots of peds a
+player's game simulates, from a spectator, or from a player out of the world.
+
+What a player aims at comes from their game, which says what it points at. It is something near
+them in their routing bucket, and it is let go when they stop aiming, die, despawn, or the target
+goes.
+
+```lua
+Player.OnAimingAt(function(player, target, previous)
+    if Player.Is(target) and target:GetTeam() == player:GetTeam() then
+        print(player.Name .. ' is aiming at a teammate')
+    end
+end)
+
+Player.OnShot(function(player, shot)
+    if shot.part == 'head' then print(player.Name .. ' went for the head') end
+end)
+```
+
+### In one game: the natives
+
+Inside one player's game, an [in-game function](in-game-functions.md) can read shots and aim
+itself, every frame, with the game's natives. The framework itself reads these two each frame:
+
+| Native | What it answers |
+| --- | --- |
+| `PED.IS_PED_SHOOTING(ped)` | True in the frames a shot leaves the ped's weapon. |
+| `PLAYER.IS_PLAYER_FREE_AIMING(player)` | The local player aims. |
+
+The game has more natives on shots and aim (what the player aims at, lock-on, when the ped last
+shot, bullets in an area); which of them answer in this game is still being checked, so they are
+not listed here yet. A loop that calls a native every frame in every game also spends the reports
+a second all of a resource's functions share: for what the server should know, use the hooks
+above.
+
+A crosshair that lights up while the player aims, with the resource's page in their game drawing
+it from the message:
+
+```lua
+local crosshair = InGameFunction(function()
+    local aiming = false
+    while true do
+        local now = Native.Player.IS_PLAYER_FREE_AIMING(Native.Player.PLAYER_ID())
+        if now ~= aiming then
+            aiming = now
+            Nui.Send({ crosshair = aiming })
+        end
+        Thread.Wait(0)
+    end
+end)
+
+Player.OnSpawned(function(player)
+    crosshair:Run(player)
+end)
+```
 
 ## Respawning after a death
 

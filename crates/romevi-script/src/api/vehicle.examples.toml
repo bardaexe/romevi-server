@@ -521,3 +521,11 @@ Entity.OnCreated(function(entity)
     end
 end)
 '''
+
+[["ref:function/Vehicle.SetProposalAllowed"]]
+title = "Keep players from bringing in a plane"
+lua = '''
+Resource.OnStarted(function(name)
+    Vehicle.SetProposalAllowed('airbus', false)
+end)
+'''

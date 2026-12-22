@@ -10,12 +10,12 @@ import * as vscode from 'vscode';
 import { parseCfg, wordAt } from './cfg/parse';
 import { Definitions } from './data';
 import { referenceUrl } from './docs';
-import { isDirectory } from './folders';
+import { isDirectory, isFile, isManifestName } from './folders';
 import { LuaSetup } from './luals/setup';
 import { parseManifest } from './manifest/parse';
 import { docsUrl } from './natives/model';
 import { checkResourceName } from './rules';
-import { scaffold } from './scaffold';
+import { SERVER_SCRIPT, scaffold } from './scaffold';
 import { tokenAt, tokenize } from './lua/tokens';
 import { docUrls } from './vscodeUtil';
 import { CFG_LANGUAGE } from './providers/cfg';
@@ -68,7 +68,7 @@ async function newResource(clicked?: vscode.Uri): Promise<void> {
   if (!name) return;
   const kind = await vscode.window.showQuickPick(
     [
-      { label: 'Server script', description: 'manifest.lua and server.lua', page: false },
+      { label: 'Server script', description: 'manifest.pluto and server.pluto', page: false },
       { label: 'Server script and a page', description: 'with ui_page: an HTML page over the game', page: true },
     ],
     { title: 'What the resource has' },
@@ -80,9 +80,41 @@ async function newResource(clicked?: vscode.Uri): Promise<void> {
     fs.mkdirSync(path.dirname(full), { recursive: true });
     fs.writeFileSync(full, text, { flag: 'wx' });
   }
-  const doc = await vscode.workspace.openTextDocument(path.join(dir, 'server.lua'));
+  const doc = await vscode.workspace.openTextDocument(path.join(dir, SERVER_SCRIPT));
   await vscode.window.showTextDocument(doc);
   void vscode.window.showInformationMessage(`ROME VI: ${name} is ready. Add \`ensure ${name}\` to server.cfg to start it.`);
+  await offerGitAttributes(dir);
+}
+
+/** The line that makes GitHub show `.pluto` files with Lua's colours and count them as Lua. */
+export const LINGUIST_LINE = '*.pluto linguist-language=Lua';
+
+/** The root of the git repository `dir` is in, if any. */
+function gitRoot(dir: string): string | undefined {
+  let at = dir;
+  for (;;) {
+    if (fs.existsSync(path.join(at, '.git'))) return at;
+    const parent = path.dirname(at);
+    if (parent === at) return undefined;
+    at = parent;
+  }
+}
+
+/** Offers to add LINGUIST_LINE to the .gitattributes of the repository the resource is in. */
+async function offerGitAttributes(dir: string): Promise<void> {
+  const root = gitRoot(dir);
+  if (!root) return;
+  const file = path.join(root, '.gitattributes');
+  const text = isFile(file) ? fs.readFileSync(file, 'utf8') : '';
+  if (text.split(/\r?\n/).some((line) => line.trim().startsWith('*.pluto '))) return;
+  const add = 'Add it';
+  const answer = await vscode.window.showInformationMessage(
+    `GitHub shows .pluto files as plain text. Add \`${LINGUIST_LINE}\` to ${path.relative(path.dirname(root), file)} so it shows them with Lua's colours?`,
+    add,
+    'No',
+  );
+  if (answer !== add) return;
+  fs.writeFileSync(file, text + (text && !text.endsWith('\n') ? '\n' : '') + LINGUIST_LINE + '\n');
 }
 
 /** The reference entry under the cursor, as an id (`ref:native/X`, `ref:function/Y`, ...). */
@@ -100,11 +132,12 @@ function symbolAt(definitions: Definitions, editor: vscode.TextEditor): string |
     return undefined;
   }
   if (doc.languageId !== 'lua') return undefined;
-  const tokens = tokenize(doc.getText());
+  const manifest = isManifestName(path.basename(doc.uri.fsPath));
+  const tokens = tokenize(doc.getText(), { compatible: manifest });
   const token = tokenAt(tokens, offset);
   if (!token) return undefined;
   const value = token.value;
-  if (path.basename(doc.uri.fsPath) === 'manifest.lua') {
+  if (manifest) {
     const call = parseManifest(doc.getText()).calls.find((c) => offset >= c.keyStart && offset <= c.keyEnd);
     if (call) return ref.manifestKeys.get(call.key)?.id;
   }

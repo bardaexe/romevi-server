@@ -46,6 +46,9 @@ pub(crate) fn to_server() -> Vec<ToServer> {
             }),
             shooter: Some(1_048_600),
         },
+        ToServer::Aim {
+            target: Some(1_048_600),
+        },
         ToServer::Propose {
             reference: 77,
             model: 0x1234_5678,

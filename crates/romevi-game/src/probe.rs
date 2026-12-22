@@ -13,6 +13,8 @@
 //!   `_QUEUE_SAVEGAME_OPERATION`, the third way a script asks for a save;
 //! - `events`: the game's own street events of a reviewed list may run in free roam, one at a
 //!   time ([`crate::event_probe`]). Implies `starts`;
+//! - `gas-stations`: the game's shop service may run in free roam for gas stations, and for no
+//!   other place ([`crate::gas_probe`]). Implies `starts`;
 //! - `nostarthook`: the hook on the script starts is left out, as on a build it does not know;
 //! - `forced-save`: the game starts as a continued game, without a save and without a load (the
 //!   crash guard `forced-save-continue`), until the in-game tests show it joins as before;
@@ -54,6 +56,8 @@ pub struct Probe {
     pub saves: bool,
     /// The game's street events may run (`crate::event_probe`).
     pub events: bool,
+    /// The game's gas stations may run (`crate::gas_probe`).
+    pub gas_stations: bool,
     /// The start hook is left out.
     pub no_start_hook: bool,
     /// The game starts as a continued one (`crate::guards`, `forced-save-continue`).
@@ -83,6 +87,10 @@ impl Probe {
                 "saves" => probe.saves = true,
                 "events" => {
                     probe.events = true;
+                    probe.starts = true;
+                }
+                "gas-stations" => {
+                    probe.gas_stations = true;
                     probe.starts = true;
                 }
                 "nostarthook" => probe.no_start_hook = true,
@@ -176,12 +184,18 @@ fn starts_lock() -> MutexGuard<'static, Starts> {
     STARTS.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+/// Whether the probe lets the game's gas stations run.
+pub fn gas_stations() -> bool {
+    current().is_some_and(|p| p.gas_stations)
+}
+
 /// From the start hook, on whichever thread starts the script: keep it for the log.
 pub fn started(start: Start) {
     if !current().is_some_and(|p| p.starts) {
         return;
     }
     crate::event_probe::started(&start);
+    crate::gas_probe::started(start.hash, start.thread);
     let mut starts = starts_lock();
     if starts.queue.len() < MAX_STARTS {
         starts.queue.push(start);
@@ -281,6 +295,9 @@ mod tests {
         let continued = Probe::parse("starts,saves,forced-save");
         assert!(continued.forced_save && continued.on() && continued.ignored.is_empty());
         assert!(!Probe::parse("saves").forced_save);
+        assert!(!all.gas_stations, "gas stations only when named");
+        let gas = Probe::parse("gas-stations");
+        assert!(gas.gas_stations && gas.starts && gas.allowed.is_empty());
         let some = Probe::parse("saves, 9866af61 0x0E8E47D1;nonsense,12345");
         assert!(some.saves && some.starts);
         assert_eq!(some.allowed, [0x9866_AF61, 0x0E8E_47D1]);

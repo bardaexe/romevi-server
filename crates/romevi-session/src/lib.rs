@@ -272,8 +272,13 @@ pub mod state;
 /// Protocol 36: a vehicle's detail says whether it is fireproof ([`entity::VehicleDetail`]).
 /// Protocol 36: the order `seatOrder` that takes a player out can have them jump out at once
 /// ([`order::SeatOrder`]'s `jump`).
-/// Only a game and a server that are both 36 talk.
-pub const VERSION: &str = "36";
+/// Protocol 37: a game tells the server what shared thing its player aims at (`fight.aim`,
+/// [`packet::ToServer::Aim`]), on a change.
+/// Protocol 38: in-game functions are Pluto 0.14.0 (they were Lua 5.4), `fn.define` says whether
+/// the resource is in Pluto's compatible mode (`compatible`), and a script's path may end in
+/// `.pluto`.
+/// Only a game and a server that are both 38 talk.
+pub const VERSION: &str = "38";
 pub mod condition;
 pub mod datagram;
 pub mod dirt;

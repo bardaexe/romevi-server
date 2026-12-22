@@ -15,7 +15,7 @@ const POPULATION: Takes = Takes::Number(0.0, MAX_POPULATION as f64, "");
 /// The setting of how much fuel vehicles use: how many times the game's own amount.
 const VEHICLE_FUEL_USE: &str = "vehicle_fuel_use";
 
-/// The settings of every game's world: its population, its vehicles' fuel and telemetry, and the weather at start
+/// The settings of every game's world: its population, its vehicles' fuel, and the weather at start
 /// (which the reader keeps itself, as server.cfg reads it once).
 pub(crate) const SETTINGS: &[Setting] = &[
     Setting::live(
@@ -34,12 +34,6 @@ pub(crate) const SETTINGS: &[Setting] = &[
         VEHICLE_FUEL_USE,
         Takes::Number(0.0, MAX_FUEL_USE as f64, ""),
         Value::Number(GAME_FUEL_USE as f64),
-        module_path!(),
-    ),
-    Setting::live(
-        "telemetry",
-        Takes::Switch,
-        Value::Switch(true),
         module_path!(),
     ),
     Setting {
@@ -142,7 +136,8 @@ impl Service {
             revision: wall,
             crowd,
             traffic,
-            telemetry: settings.telemetry,
+            // Always recorded: no server turns it off.
+            telemetry: true,
             bucket: place.bucket,
             frozen: place.sky.frozen,
             blend: place.sky.blend,
@@ -154,14 +149,13 @@ impl Service {
 
 /// What the server's owner sets for every game, from the convars: `population_crowd` and
 /// `population_traffic` (0 to 1.5, 1 the game's own density; they replace the player's own
-/// density setting on this server), `vehicle_fuel_use` (0 to 10, 1 the game's own use, 0 none)
-/// and `telemetry` (on unless `0`, `false` or `off`).
+/// density setting on this server) and `vehicle_fuel_use` (0 to 10, 1 the game's own use, 0
+/// none).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Settings {
     pub crowd: f32,
     pub traffic: f32,
     pub fuel_use: f32,
-    pub telemetry: bool,
 }
 
 impl Settings {
@@ -178,10 +172,6 @@ impl Settings {
             crowd: population("population_crowd"),
             traffic: population("population_traffic"),
             fuel_use: number(VEHICLE_FUEL_USE, GAME_FUEL_USE, MAX_FUEL_USE),
-            telemetry: convars
-                .get("telemetry")
-                .and_then(|value| crate::config::switch(value))
-                .unwrap_or(true),
         }
     }
 }
@@ -202,7 +192,6 @@ mod tests {
                 crowd: 1.0,
                 traffic: 1.0,
                 fuel_use: 1.0,
-                telemetry: true
             }
         );
         let set = Settings::from_convars(&convars(&[
@@ -211,15 +200,14 @@ mod tests {
             ("vehicle_fuel_use", "0"),
             ("telemetry", "off"),
         ]));
-        assert_eq!((set.crowd, set.traffic, set.telemetry), (0.25, 1.5, false));
+        assert_eq!((set.crowd, set.traffic), (0.25, 1.5));
         assert_eq!(set.fuel_use, 0.0);
         let odd = Settings::from_convars(&convars(&[
             ("population_crowd", "lots"),
             ("population_traffic", "-1"),
             ("vehicle_fuel_use", "99"),
-            ("telemetry", "1"),
         ]));
-        assert_eq!((odd.crowd, odd.traffic, odd.telemetry), (1.0, 0.0, true));
+        assert_eq!((odd.crowd, odd.traffic), (1.0, 0.0));
         assert_eq!(odd.fuel_use, MAX_FUEL_USE);
         let service = Service::new("0".repeat(32), 0, NOON, 0).unwrap();
         let romevi_session::Order::World(state) = service.order(set, 0) else {
@@ -227,7 +215,8 @@ mod tests {
         };
         assert_eq!(state.population(), (0.25, 1.5));
         assert_eq!(state.fuel_use, 0.0);
-        assert!(!state.telemetry);
+        // The old switch, still `off` among the variables, changes nothing.
+        assert!(state.telemetry);
     }
 
     #[test]

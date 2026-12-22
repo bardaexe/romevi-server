@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "36",
+  "protocol": "38",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -11,7 +11,7 @@
     "function": "A function of a class or a group, called with a dot: ref:function/Player.Get, ref:function/Thread.Wait",
     "global": "One of Lua's own names whose behaviour ROME VI defines: ref:global/print",
     "hook": "A hook of a class: ref:hook/Server.OnTick",
-    "manifest": "A manifest.lua key: ref:manifest/ui_page",
+    "manifest": "A key of a resource's manifest: ref:manifest/ui_page",
     "method": "A method of a class's objects, called with a colon: ref:method/Promise:Await",
     "native": "A game native: ref:native/SET_ENTITY_HEALTH",
     "page": "A member of a page's `Nui` object: ref:page/call",
@@ -25,16 +25,16 @@
     "aces": 38,
     "classes": 66,
     "commands": 41,
-    "convars": 143,
+    "convars": 156,
     "globals": 2,
-    "manifest": 13,
-    "members": 794,
+    "manifest": 14,
+    "members": 808,
     "natives": 6829,
     "page": 4,
     "principals": 7,
     "reasons": 27,
-    "settings": 184,
-    "shapes": 81
+    "settings": 198,
+    "shapes": 82
   },
   "classes": [
     {
@@ -5087,6 +5087,75 @@
             }
           ],
           "defined_in": "crates/romevi-script/src/api/occluder.api.toml"
+        },
+        {
+          "id": "ref:method/Entity:SetHidden",
+          "name": "SetHidden",
+          "sides": [
+            "server"
+          ],
+          "summary": "Hides it from everyone: the server sends it to no game, or this resource lets go.",
+          "description": "Whatever the distance and whatever stands between, no game receives it, so no cheat can show it.\nStill shown to a player who sees all (`player:SetSeesAll(true)`); being kept always shown does not\nshow it. No game that is not shown it simulates it: with nobody else near, it stays where it is. A\nplayer who drives or sits in it still has it. Each resource's call holds on its own, until it lets\ngo (`false`) or stops. Raises once the server holds 4,096 marks.",
+          "params": [
+            {
+              "name": "hidden",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": "True: sent to no game. False: this resource lets go."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "string?",
+              "name": "reason",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Hide the vehicle a player is in from everyone else",
+              "lua": "Command.Register('hidecar', function(player)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if not vehicle then return 'You are not in a vehicle' end\n    vehicle:SetHidden(not vehicle:IsHidden())\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/occluder.api.toml"
+        },
+        {
+          "id": "ref:method/Entity:IsHidden",
+          "name": "IsHidden",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether some resource hides it from everyone.",
+          "description": "False when it is gone.",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Check whether a vehicle is hidden",
+              "lua": "local van = Vehicle.Create('airbus', Vector3(-990.0, -2700.0, 20.0))\nvan:SetHidden(true)\nprint(van:IsHidden())\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/occluder.api.toml"
         }
       ],
       "hooks": [
@@ -5436,6 +5505,135 @@
             {
               "title": "Set the pistol's damage per hit",
               "lua": "Resource.OnStarted(function(name)\n    Fight.SetWeaponDamage('WEAPONSPEC_PISTOL_SERVICE_DEFAULT', 25)\n    print('Pistol damage set')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/fight.api.toml"
+        },
+        {
+          "id": "ref:function/Fight.SetWeaponAllowed",
+          "name": "SetWeaponAllowed",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether hits with a weapon count.",
+          "description": "A hit with one that is not allowed hurts nobody. `'all'` sets it for every weapon, and forgets what was set for each; allow single ones after it. Explosions and launches have their own rules (`World.SetExplosionAllowed`, `World.SetProjectileAllowed`).",
+          "params": [
+            {
+              "name": "weapon",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "A weapon's `WEAPONSPEC_` name, its 32-bit hash, or `'all'`."
+            },
+            {
+              "name": "allowed",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:function/World.SetProjectileAllowed",
+            "ref:setting/weapons_from_game"
+          ],
+          "examples": [
+            {
+              "title": "Let only the pistol hurt players",
+              "lua": "Resource.OnStarted(function(name)\n    Fight.SetWeaponAllowed('all', false)\n    Fight.SetWeaponAllowed('WEAPONSPEC_PISTOL_SERVICE_DEFAULT', true)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/fight.api.toml"
+        },
+        {
+          "id": "ref:function/Fight.SetWeaponFireRate",
+          "name": "SetWeaponFireRate",
+          "sides": [
+            "server"
+          ],
+          "summary": "How fast a weapon may fire.",
+          "description": "Hits beyond it hurt nobody. Shots that a bad connection delivers together still count. Set it to the fastest the weapon fires in the game, not below.",
+          "params": [
+            {
+              "name": "weapon",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "A weapon's `WEAPONSPEC_` name or its 32-bit hash."
+            },
+            {
+              "name": "perSecond",
+              "type": "number",
+              "optional": true,
+              "variadic": false,
+              "doc": "Shots a second, more than 0 and at most 30; nil takes your limit away."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Count at most six pistol hits a second",
+              "lua": "Resource.OnStarted(function(name)\n    Fight.SetWeaponFireRate('WEAPONSPEC_PISTOL_SERVICE_DEFAULT', 6)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/fight.api.toml"
+        },
+        {
+          "id": "ref:function/Fight.SetWeaponRange",
+          "name": "SetWeaponRange",
+          "sides": [
+            "server"
+          ],
+          "summary": "How far hits with a weapon count.",
+          "description": "",
+          "params": [
+            {
+              "name": "weapon",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "A weapon's `WEAPONSPEC_` name or its 32-bit hash."
+            },
+            {
+              "name": "metres",
+              "type": "number",
+              "optional": true,
+              "variadic": false,
+              "doc": "More than 0 and at most 1500; nil takes your limit away."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Make the pistol useless beyond 80 metres",
+              "lua": "Resource.OnStarted(function(name)\n    Fight.SetWeaponRange('WEAPONSPEC_PISTOL_SERVICE_DEFAULT', 80)\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/fight.api.toml"
@@ -9794,6 +9992,46 @@
             {
               "title": "Let each player's shop page buy at most 3 times a second",
               "lua": "Nui.SetCallbackLimit('buy', 3, 1000)\n\nNui.OnCallback('buy', function(player, data)\n    print(player.Name, 'buys', data.item)\n    return { ok = true }\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/nui.api.toml"
+        },
+        {
+          "id": "ref:function/Nui.SetCallbackSize",
+          "name": "SetCallbackSize",
+          "sides": [
+            "server"
+          ],
+          "summary": "How much data one call of a page's callback may carry.",
+          "description": "More is dropped before any `Nui.OnCallback` handler hears it, and the page's promise rejects\n(\"too much data\"). Leave `bytes` out to lift the limit: a call then carries what a packet does,\n256 KiB.",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "The callback's name, as `Nui.OnCallback` takes it."
+            },
+            {
+              "name": "bytes",
+              "type": "integer",
+              "optional": true,
+              "variadic": false,
+              "doc": "The most bytes of its data as JSON, 1 to 262,144; nil lifts the limit."
+            }
+          ],
+          "returns": [],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:function/Nui.SetCallbackLimit",
+            "ref:hook/Nui.OnCallback"
+          ],
+          "examples": [
+            {
+              "title": "Take at most 200 bytes from one call of a callback",
+              "lua": "Nui.SetCallbackSize('buy', 200)\n\nNui.OnCallback('buy', function(player, data)\n    print(player.Name, 'buys', data.item)\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/nui.api.toml"
@@ -18896,6 +19134,87 @@
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
         },
         {
+          "id": "ref:method/Player:IsAiming",
+          "name": "IsAiming",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether their last movement sample said they aim.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False before their first sample, and once they left."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Tell a player whether they are aiming",
+              "lua": "Command.Register('aiming', function(player)\n    if not player then return end\n    print(player.Name .. (player:IsAiming() and ' is aiming' or ' is not aiming'))\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:GetAimPosition",
+          "name": "GetAimPosition",
+          "sides": [
+            "server"
+          ],
+          "summary": "The point in the world they aim or shoot at.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Vector3?",
+              "doc": "Nil while they do neither."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print where a player aims",
+              "lua": "Command.Register('aimpoint', function(player)\n    if not player then return end\n    local point = player:GetAimPosition()\n    if point then print(player.Name .. ' aims at ' .. tostring(point)) end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:GetAimTarget",
+          "name": "GetAimTarget",
+          "sides": [
+            "server"
+          ],
+          "summary": "The shared player, ped, vehicle or object they aim at.",
+          "description": "Their game says what it is: something near them, in their routing bucket. A street ped or a car only their game has is not shared, so it reads as nil.",
+          "params": [],
+          "returns": [
+            {
+              "type": "Player|Ped|Vehicle|Object?",
+              "doc": "Nil for nothing, the map, or something only their game has."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say who a player is pointing a gun at",
+              "lua": "Command.Register('target', function(player)\n    if not player then return end\n    local target = player:GetAimTarget()\n    if Player.Is(target) then print(player.Name .. ' aims at ' .. target.Name) end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
           "id": "ref:method/Player:SetGameSystem",
           "name": "SetGameSystem",
           "sides": [
@@ -20347,13 +20666,82 @@
           "defined_in": "crates/romevi-script/src/api/occluder.api.toml"
         },
         {
+          "id": "ref:method/Player:SetHidden",
+          "name": "SetHidden",
+          "sides": [
+            "server"
+          ],
+          "summary": "Hides the player from everyone: the server sends them to no other game, or this resource lets go.",
+          "description": "Whatever the distance and whatever stands between, no other game receives them, so no cheat can\nshow them. Their own game does not change: they still see their body. Still shown to a player they\nare shown to by name (`player:SetShownTo(viewer, true)`) and to one who sees all\n(`viewer:SetSeesAll(true)`); being kept always shown does not show them. The vehicle they drive is\nnot hidden with them. Each resource's call holds on its own, until it lets go (`false`), stops, or\nthe player leaves. Raises once the server holds 4,096 marks.",
+          "params": [
+            {
+              "name": "hidden",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": "True: sent to no other game. False: this resource lets go."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "string?",
+              "name": "reason",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Hide yourself from everyone, or come back",
+              "lua": "Command.Register('hide', function(player)\n    if not player then return end\n    player:SetHidden(not player:IsHidden())\n    return player:IsHidden() and 'Nobody sees you' or 'Everyone sees you again'\nend, { restricted = true })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/occluder.api.toml"
+        },
+        {
+          "id": "ref:method/Player:IsHidden",
+          "name": "IsHidden",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether some resource hides the player from everyone.",
+          "description": "False once they left.",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Count the players who are hidden",
+              "lua": "Command.Register('hiddencount', function()\n    local count = 0\n    for _, player in ipairs(Player.All()) do\n        if player:IsHidden() then count = count + 1 end\n    end\n    print(count, 'hidden')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/occluder.api.toml"
+        },
+        {
           "id": "ref:method/Player:CanSee",
           "name": "CanSee",
           "sides": [
             "server"
           ],
           "summary": "Whether the server shows a player or an entity to this player's game now.",
-          "description": "For a resource that sends places itself (blips, its own events): send them only for what the\nplayer can see, and nothing of what they cannot reaches their game. False out of range, in\nanother bucket, or behind cover.",
+          "description": "For a resource that sends places itself (blips, its own events): send them only for what the\nplayer can see, and nothing of what they cannot reaches their game. False out of range, in\nanother bucket, behind cover, or hidden.",
           "params": [
             {
               "name": "target",
@@ -20944,6 +21332,85 @@
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
         },
         {
+          "id": "ref:hook/Player.OnShot",
+          "name": "OnShot",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "shot",
+              "type": "PlayerShot",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": false,
+          "summary": "A player fired a weapon or struck a blow.",
+          "description": "Heard for every shot the server takes from their game (within what any weapon can fire), before\nthe referee judges it and whatever it decides: the damage is `Player.OnDamaged`'s and\n`Ped.OnDamaged`'s. It is their game's word, as `World.OnExplosion` is a game's: the ray is where\ntheir game says the shot left and went. Does not ask. Not heard from a spectator, from a player\nout of the world, nor for the shots of peds their game simulates.",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Count every shot a player fires",
+              "lua": "local shots = {}\n\nPlayer.OnShot(function(player, shot)\n    shots[player.Id] = (shots[player.Id] or 0) + 1\n    if shot.target and Player.Is(shot.target) then\n        print(player.Name .. ' hit ' .. shot.target.Name)\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:hook/Player.OnAimingAt",
+          "name": "OnAimingAt",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "target",
+              "type": "Player|Ped|Vehicle|Object?",
+              "optional": false,
+              "variadic": false,
+              "doc": "What they aim at now."
+            },
+            {
+              "name": "previous",
+              "type": "Player|Ped|Vehicle|Object?",
+              "optional": false,
+              "variadic": false,
+              "doc": "What they aimed at before."
+            }
+          ],
+          "asks": false,
+          "summary": "What a player aims at changed.",
+          "description": "`target` is nil when they aim at nothing shared or stopped aiming (also when they die or the target goes).",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say when someone aims at another player",
+              "lua": "Player.OnAimingAt(function(player, target, previous)\n    if Player.Is(target) then\n        print(target.Name .. ' is in the sights of ' .. player.Name)\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
           "id": "ref:hook/Player.OnDataChanged",
           "name": "OnDataChanged",
           "sides": [
@@ -21042,7 +21509,7 @@
           ],
           "asks": true,
           "summary": "A player's game changed its money by itself; return `false` to refuse.",
-          "description": "Asked only for what the game did on its own: a transfer at an ATM, money it handed out, money it\ntook. A resource's own changes and the console's are not asked. A transfer asks once for each\nbalance; refusing either refuses both. Refused, the server's balances stay as they were and the\nplayer's game is given them back.\nNever asked while the server keeps no money (`set money_enabled off`): the game's changes are\nrefused then.",
+          "description": "Asked only for what the game did on its own: a transfer at an ATM, money it handed out, money it\ntook. A resource's own changes and the console's are not asked. A transfer asks once for each\nbalance; refusing either refuses both. Refused, the server's balances stay as they were and the\nplayer's game is given them back. Return `true` for money the game handed out (`'gain'`) that\nshould count: with `money_from_game spend` only that does.\nNever asked while the server keeps no money (`set money_enabled off`): the game's changes are\nrefused then.",
           "since": null,
           "see": [],
           "examples": [
@@ -25296,6 +25763,52 @@
             {
               "title": "Print the id of every vehicle",
               "lua": "Command.Register('cars', function()\n    for _, vehicle in ipairs(Vehicle.All()) do\n        print(vehicle.Id)\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:function/Vehicle.SetProposalAllowed",
+          "name": "SetProposalAllowed",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether players' games may bring in vehicles of a model.",
+          "description": "A game proposes the car its player takes from the traffic (`Vehicle.OnProposed`). A model that is\nnot allowed is refused before any handler is asked. One that is allowed passes\n`unknown_model_check`, also on the streets. What a resource set goes when it stops.",
+          "params": [
+            {
+              "name": "model",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "A model's name (`'airbus'`) or its 64-bit key (`vehicle.Model`)."
+            },
+            {
+              "name": "allowed",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:hook/Vehicle.OnProposed",
+            "ref:setting/unknown_model_check",
+            "ref:function/Streets.SetModelAllowed"
+          ],
+          "examples": [
+            {
+              "title": "Keep players from bringing in a plane",
+              "lua": "Resource.OnStarted(function(name)\n    Vehicle.SetProposalAllowed('airbus', false)\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
@@ -32100,6 +32613,65 @@
       "defined_in": "crates/romevi-script/src/api/player.api.toml"
     },
     {
+      "id": "ref:shape/PlayerShot",
+      "name": "PlayerShot",
+      "summary": "What `Player.OnShot` hands over about one shot or blow, as their game saw it.",
+      "description": "",
+      "fields": [
+        {
+          "name": "weapon",
+          "type": "integer",
+          "optional": false,
+          "doc": "The weapon's 32-bit hash."
+        },
+        {
+          "name": "origin",
+          "type": "Vector3",
+          "optional": false,
+          "doc": "Where their game says the shot left."
+        },
+        {
+          "name": "direction",
+          "type": "Vector3",
+          "optional": false,
+          "doc": "Which way their game says it went."
+        },
+        {
+          "name": "hit",
+          "type": "boolean",
+          "optional": false,
+          "doc": "Whether their game says it hit someone; the server judges that next."
+        },
+        {
+          "name": "target",
+          "type": "Player|Ped",
+          "optional": true,
+          "doc": "The player or shared ped their game says it hit; nil for a miss."
+        },
+        {
+          "name": "position",
+          "type": "Vector3",
+          "optional": true,
+          "doc": "Where it hit; nil for a miss."
+        },
+        {
+          "name": "bone",
+          "type": "integer",
+          "optional": false,
+          "doc": "The game's tag of the bone hit; 0 for a miss or when unknown."
+        },
+        {
+          "name": "part",
+          "type": "'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot'",
+          "optional": true,
+          "doc": "The body part of that bone; nil when unknown."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/player.api.toml"
+    },
+    {
       "id": "ref:shape/PreloadOptions",
       "name": "PreloadOptions",
       "summary": "What `player:Preload` loads.",
@@ -34727,6 +35299,73 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/blast_claim_check",
+      "name": "blast_claim_check",
+      "summary": "What the server does with an explosion or a fire a game reports that does not pass its checks: `off` (not checked), `log` (taken, and the server's log says so; the default) or `refuse` (not taken).",
+      "description": "Leave it at `log` first, and set `refuse` once ordinary play on your server gives no lines. A refused one is seen only in the game that reported it, and hurts nobody.",
+      "type": "text",
+      "takes": "`off`, `log` or `refuse`",
+      "range": null,
+      "default": "log",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set blast_claim_check \"refuse\"",
+      "see": [
+        "ref:setting/blast_claim_reach",
+        "ref:setting/blast_claims_per_minute",
+        "ref:hook/World.OnExplosion"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/blast_claim_reach",
+      "name": "blast_claim_reach",
+      "summary": "Part of the check of explosions and fires games report, in metres.",
+      "description": "`blast_claim_check` says what the check does.",
+      "type": "whole",
+      "takes": "a whole number from 0 to 1500 metres",
+      "range": {
+        "min": 0.0,
+        "max": 1500.0,
+        "unit": "metres"
+      },
+      "default": "150",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set blast_claim_reach \"150\"",
+      "see": [
+        "ref:setting/blast_claim_check"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/blast_claims_per_minute",
+      "name": "blast_claims_per_minute",
+      "summary": "How many explosions and fires one game may report in a minute; 0 for no limit.",
+      "description": "`blast_claim_check` says what one more gets.",
+      "type": "whole",
+      "takes": "a whole number from 0 to 1200 explosions and fires",
+      "range": {
+        "min": 0.0,
+        "max": 1200.0,
+        "unit": "explosions and fires"
+      },
+      "default": "120",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set blast_claims_per_minute \"120\"",
+      "see": [
+        "ref:setting/blast_claim_check"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/body_loot",
       "name": "body_loot",
       "summary": "Searching people who are dead or knocked out, players and the game's own people alike. Off: nobody can, and the game offers no search of them.",
@@ -35007,6 +35646,26 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/entity_report_check",
+      "name": "entity_report_check",
+      "summary": "What the server does with a game's report of a vehicle, a ped or an object that does not pass its checks: `off` (not checked), `log` (taken, and the server's log says so; the default) or `refuse` (not taken).",
+      "description": "Each shared entity is simulated by one player's game, which reports it. What a resource does with an entity always counts. With `refuse` a report is only not passed on: the player's own game is not changed.",
+      "type": "text",
+      "takes": "`off`, `log` or `refuse`",
+      "range": null,
+      "default": "log",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set entity_report_check \"refuse\"",
+      "see": [
+        "ref:setting/vehicle_repair_from_game",
+        "ref:hook/Entity.OnSimulatorChanged"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/files_max_count",
       "name": "files_max_count",
       "summary": "The most files one resource may keep with `Files`.",
@@ -35237,6 +35896,29 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/health_regen_from_game",
+      "name": "health_regen_from_game",
+      "summary": "How fast a player's health may come back by itself, in the game's units a second.",
+      "description": "0: only your resources heal.",
+      "type": "number",
+      "takes": "a number from 0 to 100 a second",
+      "range": {
+        "min": 0.0,
+        "max": 100.0,
+        "unit": "a second"
+      },
+      "default": "5",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set health_regen_from_game \"5\"",
+      "see": [
+        "ref:setting/player_health_check"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/hit_cover",
       "name": "hit_cover",
       "summary": "What a hit through an occluder box gets: `off` (not checked), `log` (taken, logged and counted) or `refuse`.",
@@ -35356,6 +36038,29 @@
       "status": "active",
       "example": "set jewelry_stores \"off\"",
       "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/known_model_players",
+      "name": "known_model_players",
+      "summary": "How many portal accounts make a model known to the server; 0: every model is.",
+      "description": "",
+      "type": "whole",
+      "takes": "a whole number from 0 to 16 players",
+      "range": {
+        "min": 0.0,
+        "max": 16.0,
+        "unit": "players"
+      },
+      "default": "3",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set known_model_players \"3\"",
+      "see": [
+        "ref:setting/unknown_model_check"
+      ],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
@@ -35597,17 +36302,17 @@
     {
       "id": "ref:setting/money_from_game",
       "name": "money_from_game",
-      "summary": "Whether money the game itself hands out (loot, a pawn shop's pay, a robbery) counts on your server.",
-      "description": "Off: such money is refused and the player keeps the balance your server has. Money the game takes (a fee, a bet) and moves between cash and bank still counts. The player's game is given your server's balance back.",
-      "type": "switch",
-      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "summary": "Whether money the game itself hands out (loot, a pawn shop's pay, a robbery) counts on your server: `on`, `log`, `spend` or `off`.",
+      "description": "`on`: it counts unless a handler of `Player.OnMoneyChanging` refuses it. `log`: the same, and the\nlog says when no handler agreed to it. `spend`: it counts only when a handler agrees, by\nreturning `true`. `off`: it never does, and no handler is asked. Money the game takes (a fee, a\nbet) and moves between cash and bank counts in every case. Refused, the player keeps the balance\nyour server has, and their game is given it back.",
+      "type": "text",
+      "takes": "`on`, `log`, `spend` or `off`",
       "range": null,
-      "default": "on",
+      "default": "log",
       "live": true,
       "console": "set",
       "convar": true,
       "status": "active",
-      "example": "set money_from_game \"off\"",
+      "example": "set money_from_game \"spend\"",
       "see": [
         "ref:hook/Player.OnMoneyChanging"
       ],
@@ -35749,6 +36454,23 @@
       "convar": true,
       "status": "active",
       "example": "set order_food_prompt \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/packet_budget_check",
+      "name": "packet_budget_check",
+      "summary": "What the server does when a game sends far more than games do: `off` (not checked), `log` (taken, and the server's log says so; the default) or `refuse` (not taken).",
+      "description": "With `refuse` what is too much is dropped; the connection stays.",
+      "type": "text",
+      "takes": "`off`, `log` or `refuse`",
+      "range": null,
+      "default": "log",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set packet_budget_check \"refuse\"",
       "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
@@ -36239,6 +36961,49 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/player_health_check",
+      "name": "player_health_check",
+      "summary": "What the server does with a player's health above its limits: `off` (not checked), `log` (taken, and the server's log says so; the default) or `refuse` (not taken).",
+      "description": "`player_max_health` is the limit you set. With `refuse` a report is only not passed on: the player's own game is not changed.",
+      "type": "text",
+      "takes": "`off`, `log` or `refuse`",
+      "range": null,
+      "default": "log",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set player_health_check \"refuse\"",
+      "see": [
+        "ref:setting/player_max_health",
+        "ref:setting/health_regen_from_game"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/player_max_health",
+      "name": "player_max_health",
+      "summary": "The most a player's maximum health may be, in the game's own units.",
+      "description": "Raise it when your resources raise players' health.",
+      "type": "whole",
+      "takes": "a whole number from 1 to 65535",
+      "range": {
+        "min": 1.0,
+        "max": 65535.0,
+        "unit": null
+      },
+      "default": "200",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set player_max_health \"200\"",
+      "see": [
+        "ref:setting/player_health_check"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/police",
       "name": "police",
       "summary": "The game's wanted level and police chases. Off (the default): no player is ever wanted. On: each player's game runs its own police, which is not shared with the other players.",
@@ -36715,6 +37480,43 @@
       "convar": true,
       "status": "active",
       "example": "set security_system_prompt \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/shot_check",
+      "name": "shot_check",
+      "summary": "What the server does with a hit that does not pass its checks: `off` (not checked), `log` (taken, and the server's log says so; the default) or `refuse` (not taken).",
+      "description": "Leave it at `log` first, and set `refuse` once ordinary play on your server gives no lines.",
+      "type": "text",
+      "takes": "`off`, `log` or `refuse`",
+      "range": null,
+      "default": "log",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set shot_check \"refuse\"",
+      "see": [
+        "ref:setting/hit_rewind_ms",
+        "ref:setting/weapons_from_game"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/silent_travel_check",
+      "name": "silent_travel_check",
+      "summary": "What the server does with a player's movement that does not pass its checks after their game was silent: `off` (not checked), `log` (taken, and the server's log says so; the default) or `refuse` (not taken).",
+      "description": "What a resource does with a player always counts. With `refuse` a report is only not passed on: the player's own game is not changed.",
+      "type": "text",
+      "takes": "`off`, `log` or `refuse`",
+      "range": null,
+      "default": "log",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set silent_travel_check \"refuse\"",
       "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
@@ -37226,17 +38028,17 @@
     {
       "id": "ref:setting/telemetry",
       "name": "telemetry",
-      "summary": "Whether players' games record what they do and send it to the ROME VI portal (kept 90 days for anti-cheat work; your server never sees it). Each player can also turn it off in their launcher: it needs both.",
+      "summary": "Skipped with a note: players' games always record what they do on a server and send it to ROME VI, and a server cannot turn it off.",
       "description": "",
-      "type": "switch",
-      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "type": "text",
+      "takes": "text",
       "range": null,
-      "default": "on",
-      "live": true,
-      "console": "set",
-      "convar": true,
-      "status": "active",
-      "example": "set telemetry \"off\"",
+      "default": null,
+      "live": false,
+      "console": null,
+      "convar": false,
+      "status": "ignored",
+      "example": "set telemetry \"on\"",
       "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
@@ -37289,6 +38091,26 @@
       "status": "active",
       "example": "set trunk_prompt \"off\"",
       "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/unknown_model_check",
+      "name": "unknown_model_check",
+      "summary": "What the server does with a vehicle or a pedestrian of a model it does not know that a game brings into the shared world: `off` (not checked), `log` (taken, and the server's log says so; the default) or `refuse` (not taken).",
+      "description": "The server gets to know the models of the game's own streets as people play, and remembers them. What your resources create is never checked, and `Vehicle.SetProposalAllowed` lets a model in.",
+      "type": "text",
+      "takes": "`off`, `log` or `refuse`",
+      "range": null,
+      "default": "log",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set unknown_model_check \"refuse\"",
+      "see": [
+        "ref:setting/known_model_players",
+        "ref:function/Vehicle.SetProposalAllowed"
+      ],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
@@ -37355,7 +38177,7 @@
       "id": "ref:setting/unlock_radio",
       "name": "unlock_radio",
       "summary": "The radio station and the songs and shows the game's story adds later, open to every player from the start. Off: the radio plays what a new game has.",
-      "description": "A new game has 22 stations on its radio wheel and keeps one more, and part of what most stations play, for later in the story. Each game opens them itself in the server's world and locks exactly those again when the setting is off or the player leaves; nothing reaches a save. A show may talk about things that happen in the story. The server's own station (`radio_station_url`) is not affected. Not checked in the game yet.",
+      "description": "A new game has 22 stations on its radio wheel and keeps one more, and part of what most stations play, for later in the story. Each game opens them itself in the server's world and locks exactly those again when the setting is off or the player leaves. A game whose save requests are not refused opens nothing. A show may talk about things that happen in the story. The server's own station (`radio_station_url`) is not affected. Not checked in the game yet.",
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
       "range": null,
@@ -37592,6 +38414,27 @@
       "example": "set vehicle_fuel_use \"0\"",
       "see": [
         "ref:setting/gas_stations"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/vehicle_repair_from_game",
+      "name": "vehicle_repair_from_game",
+      "summary": "Whether a player's game may repair a shared vehicle by itself: `on`, `log` (it may, and the server's log says so; the default) or `off`.",
+      "description": "`off`: only your resources repair (`vehicle:SetEngineHealth`, `vehicle:SetBodyHealth`). The player's own car stays as their game has it, and the others see the server's value.",
+      "type": "text",
+      "takes": "`on`, `log` or `off`",
+      "range": null,
+      "default": "log",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set vehicle_repair_from_game \"off\"",
+      "see": [
+        "ref:method/Vehicle:SetEngineHealth",
+        "ref:method/Vehicle:SetBodyHealth",
+        "ref:setting/entity_report_check"
       ],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
@@ -37839,6 +38682,26 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/weapons_from_game",
+      "name": "weapons_from_game",
+      "summary": "Whether hits count with a weapon your resources did not give the player: `on` (the default), `log` (they do, and the server's log says so) or `off`.",
+      "description": "`off` is for servers whose resources hand out every weapon with `player:GiveWeapon`. Weapons given with a native are not known to the server.",
+      "type": "text",
+      "takes": "`on`, `log` or `off`",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set weapons_from_game \"off\"",
+      "see": [
+        "ref:method/Player:GiveWeapon",
+        "ref:function/Fight.SetWeaponAllowed"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/weather_change_seconds",
       "name": "weather_change_seconds",
       "summary": "How long a routing bucket's weather takes to change when a resource sets it without saying how long, 0 to 600 seconds; the main world's too when resources set it. The players' games show both weathers meanwhile, the new one more and more. 0: at once.",
@@ -38036,6 +38899,30 @@
       "setting": "ref:setting/bars"
     },
     {
+      "id": "ref:convar/blast_claim_check",
+      "name": "blast_claim_check",
+      "summary": "What the server does with an explosion or a fire a game reports that does not pass its checks: `off` (not checked), `log` (taken, and the server's log says so; the default) or `refuse` (not taken).",
+      "type": "text",
+      "default": "log",
+      "setting": "ref:setting/blast_claim_check"
+    },
+    {
+      "id": "ref:convar/blast_claim_reach",
+      "name": "blast_claim_reach",
+      "summary": "Part of the check of explosions and fires games report, in metres.",
+      "type": "whole",
+      "default": "150",
+      "setting": "ref:setting/blast_claim_reach"
+    },
+    {
+      "id": "ref:convar/blast_claims_per_minute",
+      "name": "blast_claims_per_minute",
+      "summary": "How many explosions and fires one game may report in a minute; 0 for no limit.",
+      "type": "whole",
+      "default": "120",
+      "setting": "ref:setting/blast_claims_per_minute"
+    },
+    {
       "id": "ref:convar/body_loot",
       "name": "body_loot",
       "summary": "Searching people who are dead or knocked out, players and the game's own people alike. Off: nobody can, and the game offers no search of them.",
@@ -38114,6 +39001,14 @@
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/emote_wheel"
+    },
+    {
+      "id": "ref:convar/entity_report_check",
+      "name": "entity_report_check",
+      "summary": "What the server does with a game's report of a vehicle, a ped or an object that does not pass its checks: `off` (not checked), `log` (taken, and the server's log says so; the default) or `refuse` (not taken).",
+      "type": "text",
+      "default": "log",
+      "setting": "ref:setting/entity_report_check"
     },
     {
       "id": "ref:convar/files_max_count",
@@ -38196,6 +39091,14 @@
       "setting": "ref:setting/health_hud"
     },
     {
+      "id": "ref:convar/health_regen_from_game",
+      "name": "health_regen_from_game",
+      "summary": "How fast a player's health may come back by itself, in the game's units a second.",
+      "type": "number",
+      "default": "5",
+      "setting": "ref:setting/health_regen_from_game"
+    },
+    {
       "id": "ref:convar/hit_cover",
       "name": "hit_cover",
       "summary": "What a hit through an occluder box gets: `off` (not checked), `log` (taken, logged and counted) or `refuse`.",
@@ -38242,6 +39145,14 @@
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/jewelry_stores"
+    },
+    {
+      "id": "ref:convar/known_model_players",
+      "name": "known_model_players",
+      "summary": "How many portal accounts make a model known to the server; 0: every model is.",
+      "type": "whole",
+      "default": "3",
+      "setting": "ref:setting/known_model_players"
     },
     {
       "id": "ref:convar/lift_prompt",
@@ -38318,9 +39229,9 @@
     {
       "id": "ref:convar/money_from_game",
       "name": "money_from_game",
-      "summary": "Whether money the game itself hands out (loot, a pawn shop's pay, a robbery) counts on your server.",
-      "type": "switch",
-      "default": "on",
+      "summary": "Whether money the game itself hands out (loot, a pawn shop's pay, a robbery) counts on your server: `on`, `log`, `spend` or `off`.",
+      "type": "text",
+      "default": "log",
       "setting": "ref:setting/money_from_game"
     },
     {
@@ -38354,6 +39265,14 @@
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/order_food_prompt"
+    },
+    {
+      "id": "ref:convar/packet_budget_check",
+      "name": "packet_budget_check",
+      "summary": "What the server does when a game sends far more than games do: `off` (not checked), `log` (taken, and the server's log says so; the default) or `refuse` (not taken).",
+      "type": "text",
+      "default": "log",
+      "setting": "ref:setting/packet_budget_check"
     },
     {
       "id": "ref:convar/pause_page_limit",
@@ -38564,6 +39483,22 @@
       "setting": "ref:setting/pickup_prompt"
     },
     {
+      "id": "ref:convar/player_health_check",
+      "name": "player_health_check",
+      "summary": "What the server does with a player's health above its limits: `off` (not checked), `log` (taken, and the server's log says so; the default) or `refuse` (not taken).",
+      "type": "text",
+      "default": "log",
+      "setting": "ref:setting/player_health_check"
+    },
+    {
+      "id": "ref:convar/player_max_health",
+      "name": "player_max_health",
+      "summary": "The most a player's maximum health may be, in the game's own units.",
+      "type": "whole",
+      "default": "200",
+      "setting": "ref:setting/player_max_health"
+    },
+    {
       "id": "ref:convar/police",
       "name": "police",
       "summary": "The game's wanted level and police chases. Off (the default): no player is ever wanted. On: each player's game runs its own police, which is not shared with the other players.",
@@ -38732,6 +39667,22 @@
       "setting": "ref:setting/security_system_prompt"
     },
     {
+      "id": "ref:convar/shot_check",
+      "name": "shot_check",
+      "summary": "What the server does with a hit that does not pass its checks: `off` (not checked), `log` (taken, and the server's log says so; the default) or `refuse` (not taken).",
+      "type": "text",
+      "default": "log",
+      "setting": "ref:setting/shot_check"
+    },
+    {
+      "id": "ref:convar/silent_travel_check",
+      "name": "silent_travel_check",
+      "summary": "What the server does with a player's movement that does not pass its checks after their game was silent: `off` (not checked), `log` (taken, and the server's log says so; the default) or `refuse` (not taken).",
+      "type": "text",
+      "default": "log",
+      "setting": "ref:setting/silent_travel_check"
+    },
+    {
       "id": "ref:convar/stamina",
       "name": "stamina",
       "summary": "The game's own stamina in every player's game. Off: stamina never runs out and its bar leaves the HUD.",
@@ -38836,14 +39787,6 @@
       "setting": "ref:setting/tattoo_shops"
     },
     {
-      "id": "ref:convar/telemetry",
-      "name": "telemetry",
-      "summary": "Whether players' games record what they do and send it to the ROME VI portal (kept 90 days for anti-cheat work; your server never sees it). Each player can also turn it off in their launcher: it needs both.",
-      "type": "switch",
-      "default": "on",
-      "setting": "ref:setting/telemetry"
-    },
-    {
       "id": "ref:convar/tip_prompt",
       "name": "tip_prompt",
       "summary": "The game's own prompt for tipping, in every player's game. Off: the game's action behind it is switched off.",
@@ -38866,6 +39809,14 @@
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/trunk_prompt"
+    },
+    {
+      "id": "ref:convar/unknown_model_check",
+      "name": "unknown_model_check",
+      "summary": "What the server does with a vehicle or a pedestrian of a model it does not know that a game brings into the shared world: `off` (not checked), `log` (taken, and the server's log says so; the default) or `refuse` (not taken).",
+      "type": "text",
+      "default": "log",
+      "setting": "ref:setting/unknown_model_check"
     },
     {
       "id": "ref:convar/unlock_clothing",
@@ -38988,6 +39939,14 @@
       "setting": "ref:setting/vehicle_fuel_use"
     },
     {
+      "id": "ref:convar/vehicle_repair_from_game",
+      "name": "vehicle_repair_from_game",
+      "summary": "Whether a player's game may repair a shared vehicle by itself: `on`, `log` (it may, and the server's log says so; the default) or `off`.",
+      "type": "text",
+      "default": "log",
+      "setting": "ref:setting/vehicle_repair_from_game"
+    },
+    {
       "id": "ref:convar/visibility",
       "name": "visibility",
       "summary": "Whether occluder boxes hide players and entities from the games that cannot see them: what a player cannot see is not sent to their game.",
@@ -39060,6 +40019,14 @@
       "setting": "ref:setting/weapon_wheel"
     },
     {
+      "id": "ref:convar/weapons_from_game",
+      "name": "weapons_from_game",
+      "summary": "Whether hits count with a weapon your resources did not give the player: `on` (the default), `log` (they do, and the server's log says so) or `off`.",
+      "type": "text",
+      "default": "on",
+      "setting": "ref:setting/weapons_from_game"
+    },
+    {
       "id": "ref:convar/weather_change_seconds",
       "name": "weather_change_seconds",
       "summary": "How long a routing bucket's weather takes to change when a resource sets it without saying how long, 0 to 600 seconds; the main world's too when resources set it. The players' games show both weathers meanwhile, the new one more and more. 0: at once.",
@@ -39087,6 +40054,20 @@
       "takes": "string",
       "example": "author 'Ana'",
       "see": [],
+      "defined_in": "crates/romevi-script/src/manifest.api.toml"
+    },
+    {
+      "id": "ref:manifest/compatible_mode",
+      "name": "compatible_mode",
+      "aliases": [],
+      "status": "read",
+      "summary": "`'on'` makes Pluto's keywords `switch`, `continue`, `enum`, `new`, `class`, `parent` and `export` plain names in every script of the resource; `'off'` is the default.",
+      "description": "For a resource written as plain Lua that uses one of those words as a name. Everything else of\nPluto still works, and the keywords stay reachable as `pluto_switch`, `pluto_class` and so on. The\nresource's in-game functions are read in the same mode. The manifest itself is always read as if\nit were on.",
+      "takes": "string",
+      "example": "compatible_mode 'on'",
+      "see": [
+        "ref:manifest/scripts"
+      ],
       "defined_in": "crates/romevi-script/src/manifest.api.toml"
     },
     {
@@ -39157,7 +40138,7 @@
         "file"
       ],
       "status": "read",
-      "summary": "Data the scripts read with `Resource.LoadFile`: .lua, .json and .txt only; with `ui_page` or `dui_pages`, the pages' files of any kind.",
+      "summary": "Data the scripts read with `Resource.LoadFile`: .pluto, .lua, .json and .txt only; with `ui_page` or `dui_pages`, the pages' files of any kind.",
       "description": "With `ui_page` or `dui_pages`, entries may be patterns (`*` inside one folder name, `**` across folders), and\nthe page's files are sent to players: 16 MiB a file, 64 MiB and 2048 files a page. The scripts\nand the manifest are never sent, whatever a pattern matches.",
       "takes": "list",
       "example": "files { 'data/items.json' }",
@@ -39189,10 +40170,10 @@
         "map"
       ],
       "status": "read",
-      "summary": "Map files: Lua files that return placements the server creates as static objects when the resource starts.",
+      "summary": "Map files: scripts (`.pluto` or `.lua`) that return placements the server creates as static objects when the resource starts.",
       "description": "A map file returns a list of placements, each `{ model = 'name', position = { x, y, z },\nheading = 90.0, frozen = true }`, and nothing else runs in it. The maps load before the resource's\nscripts run; each placement becomes an object of the resource (frozen unless it says\n`frozen = false`), counts toward its entity limit, is streamed to players by distance and goes\nwhen the resource stops. Models may be stock or streamed by a resource. `Map` loads and unloads\nthem by name.",
       "takes": "list",
-      "example": "maps { 'maps/garage.lua' }",
+      "example": "maps { 'maps/garage.pluto' }",
       "see": [
         "ref:class/Map"
       ],
@@ -39221,9 +40202,9 @@
       ],
       "status": "read",
       "summary": "The resource's scripts, run on the server in this order when it starts.",
-      "description": "Paths are written out in full from the resource's folder: no wildcards and no other resource's\nfiles (depend on that resource and use what it exports instead). `require` finds these.",
+      "description": "Scripts end in `.pluto` or `.lua`; both are read the same way. Paths are written out in full from the resource's folder: no wildcards and no other resource's\nfiles (depend on that resource and use what it exports instead). `require` finds these.",
       "takes": "list",
-      "example": "scripts { 'config.lua', 'server.lua' }",
+      "example": "scripts { 'config.pluto', 'server.pluto' }",
       "see": [
         "ref:global/require"
       ],
@@ -189861,7 +190842,7 @@
         "examples": [
           {
             "title": "Print the class of the player's vehicle",
-            "lua": "-- A number of the game's own list: 0 compact, 1 sedan, 2 SUV, 3 coupe, 4 muscle,\n-- 5 sports classic, 6 sports, 7 super, 8 motorcycle, 9 off-road, 10 industrial, 11 utility,\n-- 12 van, 13 cycle, 14 boat, 15 helicopter, 16 plane, 17 service, 18 emergency, 19 military,\n-- 20 commercial, 21 rail, 22 buggy, 23 cart, 24 chuckwagon, 25 stagecoach, 26 weaponized,\n-- 27 armored, 28 industrial vehicle. 0 also when there is no vehicle.\nCommand.Register('vehicleclass', function(player)\n    if not player then return end\n    local vehicle = player.Native.Await.Ped.GET_VEHICLE_PED_IS_USING(player, false)\n    local class = player.Native.Await.Vehicle.GET_VEHICLE_CLASS(vehicle)\n    print('vehicle class', class)\nend)\n"
+            "lua": "-- A number of the game's own list: 0 compact, 1 sedan, 2 SUV, 3 coupe, 4 muscle,\n-- 5 sports classic, 6 sports, 7 super, 8 motorcycle, 9 off-road, 10 industrial, 11 utility,\n-- 12 van, 13 cycle, 14 boat, 15 helicopter, 16 plane, 17 service, 18 emergency, 19 military,\n-- 20 commercial, 21 rail, 22 buggy, 23 cart, 24 chuckwagon, 25 stagecoach, 26 weaponized,\n-- 27 armored, 28 industrial vehicle. 0 also when there is no vehicle.\nCommand.Register('vehicleclass', function(player)\n    if not player then return end\n    local vehicle = player.Native.Await.Ped.GET_VEHICLE_PED_IS_USING(player, false)\n    local kind = player.Native.Await.Vehicle.GET_VEHICLE_CLASS(vehicle)\n    print('vehicle class', kind)\nend)\n"
           }
         ]
       },

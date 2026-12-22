@@ -19,7 +19,7 @@ const LUA_GLOBALS = [
   'assert', 'collectgarbage', 'error', 'getmetatable', 'ipairs', 'load', 'next', 'pairs', 'pcall',
   'rawequal', 'rawget', 'rawlen', 'rawset', 'require', 'select', 'setmetatable', 'tonumber',
   'tostring', 'type', 'xpcall', '_VERSION', 'coroutine', 'math', 'string', 'table', 'utf8', 'os',
-  'debug', 'print',
+  'print',
 ];
 
 export interface LibraryOptions {
@@ -166,6 +166,8 @@ export function buildLibrary(sources: Record<string, string>, options: LibraryOp
     { name: 'romevi-env-lua.lua', text: luaEnv },
     { name: 'romevi-natives.lua', text: nativesFile },
     { name: 'romevi-env-ingame.lua', text: ingameFile },
+    // What Pluto adds to Lua's own library, when the definitions have it.
+    ...(sources['pluto.lua'] === undefined ? [] : [{ name: 'romevi-pluto.lua', text: get('pluto.lua') }]),
   ];
 }
 

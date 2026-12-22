@@ -337,6 +337,12 @@ summary = "Skipped with a note: the story's character switch wheel is always dis
 example = "off"
 
 [[setting]]
+name = "telemetry"
+status = "ignored"
+summary = "Skipped with a note: players' games always record what they do on a server and send it to ROME VI, and a server cannot turn it off."
+example = "on"
+
+[[setting]]
 name = "sv_description"
 status = "ignored"
 summary = "Skipped with a note: the server's page is set in the portal."
@@ -465,14 +471,84 @@ example = "0"
 see = ["ref:setting/gas_stations"]
 
 [[setting]]
-name = "telemetry"
-summary = "Whether players' games record what they do and send it to the ROME VI portal (kept 90 days for anti-cheat work; your server never sees it). Each player can also turn it off in their launcher: it needs both."
-example = "off"
-
-[[setting]]
 name = "hit_rewind_ms"
 summary = "How far back a shot is judged against where its target was, in milliseconds, so a shooter on a slow connection is not punished within that."
 example = "200"
+
+[[setting]]
+name = "shot_check"
+summary = "What the server does with a hit that does not pass its checks: `off` (not checked), `log` (taken, and the server's log says so; the default) or `refuse` (not taken)."
+description = "Leave it at `log` first, and set `refuse` once ordinary play on your server gives no lines."
+example = "refuse"
+see = ["ref:setting/hit_rewind_ms", "ref:setting/weapons_from_game"]
+
+[[setting]]
+name = "weapons_from_game"
+summary = "Whether hits count with a weapon your resources did not give the player: `on` (the default), `log` (they do, and the server's log says so) or `off`."
+description = "`off` is for servers whose resources hand out every weapon with `player:GiveWeapon`. Weapons given with a native are not known to the server."
+example = "off"
+see = ["ref:method/Player:GiveWeapon", "ref:function/Fight.SetWeaponAllowed"]
+
+[[setting]]
+name = "player_health_check"
+summary = "What the server does with a player's health above its limits: `off` (not checked), `log` (taken, and the server's log says so; the default) or `refuse` (not taken)."
+description = "`player_max_health` is the limit you set. With `refuse` a report is only not passed on: the player's own game is not changed."
+example = "refuse"
+see = ["ref:setting/player_max_health", "ref:setting/health_regen_from_game"]
+
+[[setting]]
+name = "player_max_health"
+summary = "The most a player's maximum health may be, in the game's own units."
+description = "Raise it when your resources raise players' health."
+example = "200"
+see = ["ref:setting/player_health_check"]
+
+[[setting]]
+name = "health_regen_from_game"
+summary = "How fast a player's health may come back by itself, in the game's units a second."
+description = "0: only your resources heal."
+example = "5"
+see = ["ref:setting/player_health_check"]
+
+[[setting]]
+name = "unknown_model_check"
+summary = "What the server does with a vehicle or a pedestrian of a model it does not know that a game brings into the shared world: `off` (not checked), `log` (taken, and the server's log says so; the default) or `refuse` (not taken)."
+description = "The server gets to know the models of the game's own streets as people play, and remembers them. What your resources create is never checked, and `Vehicle.SetProposalAllowed` lets a model in."
+example = "refuse"
+see = ["ref:setting/known_model_players", "ref:function/Vehicle.SetProposalAllowed"]
+
+[[setting]]
+name = "known_model_players"
+summary = "How many portal accounts make a model known to the server; 0: every model is."
+example = "3"
+see = ["ref:setting/unknown_model_check"]
+
+[[setting]]
+name = "packet_budget_check"
+summary = "What the server does when a game sends far more than games do: `off` (not checked), `log` (taken, and the server's log says so; the default) or `refuse` (not taken)."
+description = "With `refuse` what is too much is dropped; the connection stays."
+example = "refuse"
+
+[[setting]]
+name = "blast_claim_check"
+summary = "What the server does with an explosion or a fire a game reports that does not pass its checks: `off` (not checked), `log` (taken, and the server's log says so; the default) or `refuse` (not taken)."
+description = "Leave it at `log` first, and set `refuse` once ordinary play on your server gives no lines. A refused one is seen only in the game that reported it, and hurts nobody."
+example = "refuse"
+see = ["ref:setting/blast_claim_reach", "ref:setting/blast_claims_per_minute", "ref:hook/World.OnExplosion"]
+
+[[setting]]
+name = "blast_claim_reach"
+summary = "Part of the check of explosions and fires games report, in metres."
+description = "`blast_claim_check` says what the check does."
+example = "150"
+see = ["ref:setting/blast_claim_check"]
+
+[[setting]]
+name = "blast_claims_per_minute"
+summary = "How many explosions and fires one game may report in a minute; 0 for no limit."
+description = "`blast_claim_check` says what one more gets."
+example = "120"
+see = ["ref:setting/blast_claim_check"]
 
 [[setting]]
 name = "visibility"
@@ -578,6 +654,26 @@ name = "map_object_reset_seconds"
 summary = "How long an object of the map that a player broke or looted (a display case, a till) stays so before the server puts it back whole in every game; 0: until a resource puts it back."
 example = "1800"
 see = ["ref:function/World.ResetMapObjects", "ref:hook/World.OnMapObjectChanged"]
+
+[[setting]]
+name = "entity_report_check"
+summary = "What the server does with a game's report of a vehicle, a ped or an object that does not pass its checks: `off` (not checked), `log` (taken, and the server's log says so; the default) or `refuse` (not taken)."
+description = "Each shared entity is simulated by one player's game, which reports it. What a resource does with an entity always counts. With `refuse` a report is only not passed on: the player's own game is not changed."
+example = "refuse"
+see = ["ref:setting/vehicle_repair_from_game", "ref:hook/Entity.OnSimulatorChanged"]
+
+[[setting]]
+name = "vehicle_repair_from_game"
+summary = "Whether a player's game may repair a shared vehicle by itself: `on`, `log` (it may, and the server's log says so; the default) or `off`."
+description = "`off`: only your resources repair (`vehicle:SetEngineHealth`, `vehicle:SetBodyHealth`). The player's own car stays as their game has it, and the others see the server's value."
+example = "off"
+see = ["ref:method/Vehicle:SetEngineHealth", "ref:method/Vehicle:SetBodyHealth", "ref:setting/entity_report_check"]
+
+[[setting]]
+name = "silent_travel_check"
+summary = "What the server does with a player's movement that does not pass its checks after their game was silent: `off` (not checked), `log` (taken, and the server's log says so; the default) or `refuse` (not taken)."
+description = "What a resource does with a player always counts. With `refuse` a report is only not passed on: the player's own game is not changed."
+example = "refuse"
 
 [[setting]]
 name = "routing_bucket_idle_seconds"
@@ -1246,9 +1342,15 @@ see = ["ref:setting/money_start_cash", "ref:method/Player:GetBank"]
 
 [[setting]]
 name = "money_from_game"
-summary = "Whether money the game itself hands out (loot, a pawn shop's pay, a robbery) counts on your server."
-description = "Off: such money is refused and the player keeps the balance your server has. Money the game takes (a fee, a bet) and moves between cash and bank still counts. The player's game is given your server's balance back."
-example = "off"
+summary = "Whether money the game itself hands out (loot, a pawn shop's pay, a robbery) counts on your server: `on`, `log`, `spend` or `off`."
+description = """
+`on`: it counts unless a handler of `Player.OnMoneyChanging` refuses it. `log`: the same, and the
+log says when no handler agreed to it. `spend`: it counts only when a handler agrees, by
+returning `true`. `off`: it never does, and no handler is asked. Money the game takes (a fee, a
+bet) and moves between cash and bank counts in every case. Refused, the player keeps the balance
+your server has, and their game is given it back.
+"""
+example = "spend"
 see = ["ref:hook/Player.OnMoneyChanging"]
 
 [[setting]]

@@ -104,6 +104,7 @@ fn to_server_name(packet: &ToServer) -> &'static str {
         ToServer::Failed { .. } => "failed",
         ToServer::Report { .. } => "report",
         ToServer::Shot { .. } => "shot",
+        ToServer::Aim { .. } => "aim",
         ToServer::Propose { .. } => "propose",
         ToServer::Seat { .. } => "seat",
         ToServer::Leave { .. } => "leave",
@@ -193,6 +194,7 @@ fn to_client() -> Vec<ToClient> {
         ToClient::Define {
             resource: "hud".into(),
             function: function(),
+            compatible: true,
         },
         ToClient::Forget {
             resource: "hud".into(),

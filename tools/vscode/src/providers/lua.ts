@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: MIT
 
-// Lua scripts: the extension's own checks, and the globals of in-game function bodies
+// Scripts (.pluto and .lua, both language `lua`): the extension's own checks, and the globals of in-game function bodies
 // (completion; hover too when LuaLS is not set up). LuaLS does the rest.
 import * as vscode from 'vscode';
 import { ApiFunction, Reference, Side } from '../api';
@@ -55,7 +55,7 @@ export class LuaFeatures implements vscode.Disposable {
     const key = document.uri.toString();
     const cached = this.cache.get(key);
     if (cached && cached.version === document.version) return cached.analysis;
-    const analysis = new LuaAnalysis(document.getText(), this.resources.kindOf(document.uri));
+    const analysis = new LuaAnalysis(document.getText(), this.resources.kindOf(document.uri), this.resources.compatibleOf(document.uri));
     this.cache.set(key, { version: document.version, analysis });
     return analysis;
   }
@@ -66,7 +66,7 @@ export class LuaFeatures implements vscode.Disposable {
   }
 
   check(document: vscode.TextDocument): void {
-    // Only scripts of a resource (a folder with manifest.lua): other Lua is not ROME VI's.
+    // Only scripts of a resource (a folder with a manifest): other Lua is not ROME VI's.
     const outside = document.uri.scheme === 'file' && !resourceFolderOf(document.uri.fsPath);
     if (outside || document.languageId !== 'lua' || !vscode.workspace.getConfiguration('romevi').get<boolean>('lua.diagnostics', true)) {
       this.diagnostics.delete(document.uri);

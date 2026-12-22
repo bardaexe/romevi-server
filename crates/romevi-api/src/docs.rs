@@ -73,8 +73,8 @@ pub struct Return {
     pub doc: String,
 }
 
-/// One example of an entry: what the server script is (`lua`, pasted into the `server.lua` of a
-/// resource whose manifest is `script 'server.lua'`), and for a page example the page's
+/// One example of an entry: what the server script is (`lua`, pasted into the `server.pluto`
+/// of a resource whose manifest is `script 'server.pluto'`), and for a page example the page's
 /// JavaScript. An example still to be written is `todo = true` with its title only: it is not
 /// shown, and counts as missing.
 #[derive(Clone, Debug, Deserialize, serde::Serialize, PartialEq)]

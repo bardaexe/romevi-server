@@ -1,3 +1,4 @@
+src/combat/aim.rs::aimed_at: PLAYER_ID/0 GET_ENTITY_PLAYER_IS_FREE_AIMING_AT/2
 src/combat/blasts/leave.rs::put_out: STOP_FIRE_IN_RANGE
 src/combat/blasts/tick.rs::burning: IS_ENTITY_ON_FIRE/1
 src/combat/blasts/tick.rs::explosion_args: ADD_OWNED_EXPLOSION ADD_EXPLOSION
