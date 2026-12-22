@@ -144,10 +144,10 @@ impl Sandbox {
         for name in REMOVED {
             globals.set(name, mlua::Nil)?;
         }
-        globals
-            .get::<mlua::Table>("string")?
-            .set("dump", mlua::Nil)?;
+        let string: mlua::Table = globals.get("string")?;
+        string.set("dump", mlua::Nil)?;
 
+        super::loops::install(&lua, &budget)?;
         let counter = Arc::clone(&budget);
         let spent = lua.create_function(move |_, ()| Ok(counter.load(Ordering::Relaxed) < STEP))?;
         let coroutine: mlua::Table = globals.get("coroutine")?;
