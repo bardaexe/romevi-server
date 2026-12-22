@@ -45,7 +45,9 @@ fn the_server_keeps_a_bounded_number_of_entity_sets() {
     for set in 0..MAX_INTERIOR_SETS as u32 {
         assert!(book.set_interior("many", [0.0; 3], set, true));
     }
-    assert!(!book.set_interior("many", [0.0; 3], u32::MAX, true));
+    assert!(!book.set_interior("other", [0.0; 3], u32::MAX, true));
+    // The console names who keeps them.
+    assert_eq!(book.most_interiors(), Some(("many", MAX_INTERIOR_SETS)));
     // One it keeps already can still change.
     assert!(book.set_interior("many", [0.0; 3], 0, false));
 }
