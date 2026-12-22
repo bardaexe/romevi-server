@@ -338,9 +338,9 @@ such as `requestFlag5` says where the value is kept and nothing more: what reads
 |  | `checkObjects` | `p7` | entity type 4 of the search's types |
 |  | `searchFlag` | `p8` | the search's second set of flags is 2 or 0 (`+0x637630`) |
 |  | `ignoreDeadPeds` | `p10` | TRUE leaves out peds that are dead or dying (`+0x3EA01D0`) |
-| `GET_COORDS_OF_PROJECTILE_TYPE_WITHIN_DISTANCE` | `onlySlow` | `p4` | TRUE only finds a projectile below a low speed (`+0x3EB0380`) |
+| `GET_COORDS_OF_PROJECTILE_TYPE_WITHIN_DISTANCE` | `onlySlow` | `p4` | TRUE only finds a projectile slower than half a metre a second (`+0x3EB0380`) |
 | `GET_PROJECTILE_OF_PROJECTILE_TYPE_WITHIN_DISTANCE` | `outProjectile:Entity*` | `outProjectile` | gets the projectile's entity handle |
-|  | `onlySlow` | `p5` | TRUE only finds a projectile below a low speed (`+0x3EB0380`) |
+|  | `onlySlow` | `p5` | TRUE only finds a projectile slower than half a metre a second (`+0x3EB0380`) |
 | `HAS_BULLET_IMPACTED_IN_BOX` | `hitOption1` | `b1` | a switch of the search (`+0x2865C10`); with both on the answer is FALSE at once |
 |  | `hitOption2` | `b2` | the switch beside it |
 |  | `outHitValue1` | `ref3` | the first half of the hit's 8-byte key, -1 without a hit (`+0x4C08520`) |
@@ -358,8 +358,10 @@ such as `requestFlag5` says where the value is kept and nothing more: what reads
 
 | Native | Parameter | Was | Evidence |
 |---|---|---|---|
-| `SET_WEATHER_TYPE` | `weatherFlag` | `b5` | goes with a change at once: bit 0 is kept at `+0xAB461AC` (`+0x2371E60`) |
-|  | `weatherOption` | `p5` | the last switch of the worker (`+0x3E950F0`) |
+| `SET_WEATHER_TYPE` | `changeNow` | `p1` | TRUE changes the weather at once (`+0x3E950F0`); read only without a transition |
+|  | `persist` | `p2` | TRUE also keeps the type as the one the game stays at (`+0xAB461CC`), which CLEAR_WEATHER_TYPE_PERSIST takes back |
+|  | `weatherFlag` | `b5` | goes with a change at once: bit 0 is kept at `+0xAB461AC` (`+0x2371E60`) |
+|  | `resetValues` | `p5` | TRUE sets two of the weather's values back to 0 (`+0xAB46220`, `+0xAB4622C`) |
 | `SET_RANDOM_WEATHER_TYPE` | `onlyAllowed` | `p0` | TRUE steps on until a type passes the game's check (`+0x181CBA0`) |
 | `_GET_FORCED_WEATHER` | `overrideWeather` | `p1` | the hash of the type at `+0xAB461B0`, 0 without one (`+0x3EAF180`) |
 | `REMOVE_POP_MULTIPLIER_SPHERE` | `sendToOthers` | `b1` | in a networked game TRUE also sends the removal (`+0x3E99D10`) |
@@ -406,7 +408,7 @@ such as `requestFlag5` says where the value is kept and nothing more: what reads
 | `_FREE_PINNED_MAP_ENTITY_GROUP` | `group:Hash` | `i0` | looked up by hash in the pinned groups (`+0x3C327F0`); 0 does nothing |
 | `_GET_CURRENT_MISSION_AREA_INFO` | `entry:Hash` | `i1` | looked up by hash in the area's sorted entries; 0 for none (`+0x4518B00`) |
 |  | `outData` | | the area's place and settings in 0x28 bytes, then two script arrays the game makes |
-| `_GET_AREA_DATA_HASH` | `outValue` | `outValue` | 8 bytes: the value kept under the key (`+0x186BB20`) |
+| `_GET_AREA_DATA_HASH` | `outValue:Hash*` | `outValue` | the value kept under the key (`+0x186BB20`) |
 | `_GET_RANDOM_POINT_NEAR_COORDS` | `outCoords` | | the point at `+0x8` of a struct, its heading at `+0x18` (`+0x3C1BBF0`) |
 
 ## Goals, content and activities
@@ -421,6 +423,7 @@ such as `requestFlag5` says where the value is kept and nothing more: what reads
 |  | `tagFlag` | `b2` | kept with the tag |
 | `_ANNOUNCE_ACTIVITY_START` | `activityKind` | `b0` | TRUE announces with the hash 0xBFA75777, FALSE with 0xE96B33EB (`+0x44F8200`) |
 |  | `activity:Hash` | `i1` | the activity's hash |
+|  | `variation` | `i2` | 0x8D41E8EA is treated on its own (`+0x44F8200`); 0 in the scripts |
 | `_ANNOUNCE_ACTIVITY_END` | `activityKind` | `b0` | as _ANNOUNCE_ACTIVITY_START's (`+0x44F8210`) |
 |  | `activity:Hash` | `i1` | the activity's hash |
 |  | `variation:Hash` | `i2` | the second hash, where _ANNOUNCE_ACTIVITY_START takes a Hash too |
@@ -492,11 +495,11 @@ such as `requestFlag5` says where the value is kept and nothing more: what reads
 
 | Native | Parameter | Was | Evidence |
 |---|---|---|---|
-| `_FILL_OUTFIT_COLLECTION_ASYNC` | `excludedCollections` | `any1` | a script array of collection numbers; the collection itself and -1 are left out (`+0x3EB50E0`) |
+| `_FILL_OUTFIT_COLLECTION_ASYNC` | `otherCollections` | `any1` | a script array of collection numbers; the collection itself and -1 are passed over (`+0x3EB50E0`) |
 |  | `entries1` | `any2` | a script array of 12-byte entries |
 |  | `entries2` | `any3` | a script array of 12-byte entries |
 |  | `fillOption` | `b4` | handed to the fill (`+0x27A50F0`) |
-| `_FILL_OUTFIT_COLLECTION_WITH_FILTER_ASYNC` | `excludedCollections` | `any1` | a script array of collection numbers; the collection itself and -1 are left out (`+0x3EB4230`) |
+| `_FILL_OUTFIT_COLLECTION_WITH_FILTER_ASYNC` | `otherCollections` | `any1` | a script array of collection numbers; the collection itself and -1 are passed over (`+0x3EB4230`) |
 |  | `entries` | `any2` | a script array of 12-byte entries |
 |  | `fillOption` | `b3` | handed to the fill (`+0x2773C10`) |
 | `_FORCE_APPLY_OUTFIT_AND_OVERRIDES_FROM_COLLECTION_TO_PED` | `override1` | `any3` | compared with the outfit's entries unless bit 0 of flags is set (`+0x2772770`) |
@@ -519,7 +522,8 @@ such as `requestFlag5` says where the value is kept and nothing more: what reads
 | `_GET_ASSOCIATED_SOCIAL_MEDIA_POSTS` | `media:Hash` | `i0` | the same kind of hash (`+0x3CE1AF0`) |
 | `_GET_ASSOCIATED_SOCIAL_MEDIA_TAGS` | `media:Hash` | `i0` | the same kind of hash (`+0x3CE1AB0`) |
 | `_GET_DEEPLINK_CONTEXT` | `outSecondValue` | `ref1` | the number beside the context (`+0x3CE2CF0`) |
-| `_GET_DEEPLINK_ARG_GUID` | `outGuid:InventoryGuid*` | `outGuid` | 16 bytes, the argument's id (`+0x3CE2E30`) |
+| `_GET_DEEPLINK_ARG_GUID` | `argument:Hash` | `arg` | the argument's name, looked up by hash (`+0x1DFA490`) |
+|  | `outGuid:InventoryGuid*` | `outGuid` | 16 bytes, the argument's id (`+0x3CE2E30`) |
 | `_GET_NEWS_ITEM_INFO` | `outData` | | a struct the game fills (`+0x3CE1E10`) |
 | `_GET_NEWS_SOURCE_INFO` | `outData` | | a struct the game fills (`+0x3CE1DE0`) |
 | `_GET_PROPERTY_LABEL_HASH` | `property` | `ref0` | the address of a property's record |
@@ -561,7 +565,7 @@ such as `requestFlag5` says where the value is kept and nothing more: what reads
 | `_GET_WORLD_EVENTS_OF_AREA_DEFINITION` | `areaDefinition:Hash` | `i0` | looked up by hash among the area definitions (`+0x6ECC60`) |
 |  | `outData` | | a struct the game fills (`+0x3C1E540`) |
 | `_GET_TOTAL_OF_TERRITORY_STAT` | `stat` | `i1` | 6 to 10 and more pick a number of the compound's record (`+0x3C2DC40`) |
-| `_IS_SCRIPT_STATE_BIT_OF_COMPOUND_SET` | `bit` | `i1` | the bit's number in the compound's record (`+0x2AFA720`), whose next known field is at `+0x28` |
+| `_IS_SCRIPT_STATE_BIT_OF_COMPOUND_SET` | `bit` | `i1` | the bit's number in the compound's word of state bits (`+0x2AFA720`), held to 0 to 31 |
 | `_REPORT_COMPOUND_SNAPSHOT_RELEASED` | `snapshot` | `i1` | must be the snapshot kept in the compound's record at `+0x28`, which is then cleared with its flags (`+0x3C29620`) |
 | `_SET_CHARACTER_LEVEL_OF_COMPOUND` | `recordByte` | `i1` | 0 is the byte at `+0x5C` of the compound's record, 1 the one at `+0x5D` (`+0x3C281C0`); GET_CARRIABLE_FROM_ENTITY reads them |
 |  | `level` | `i2` | kept only when it is higher than the level before |
@@ -652,7 +656,7 @@ such as `requestFlag5` says where the value is kept and nothing more: what reads
 |  | `mediaList` | `any5` | a script array, 0 for none |
 |  | `outData` | `any6` | the found media, as _TRY_GET_MATCHING_DISPLAY_MEDIA's |
 |  | `filterOption` | `b7` | the search's last switch |
-| `_TRY_GET_COOLDOWN_EXPIRY_TIME` | `outExpiryTime` | `outExpiryTime` | the time the cooldown ends (`+0x4A993C0`) |
+| `_TRY_GET_COOLDOWN_EXPIRY_TIME` | `outExpiryTime:int*` | `outExpiryTime` | the time the cooldown ends (`+0x4A993C0`) |
 | `_TRY_GET_RESTRICTION_EXPIRY_TIME` | `id:Hash` | `i0` | the restriction's key: this times 0x10000, 0x200 and the type (`+0x2B2F610`) |
 |  | `type` | `i1` | the low byte of that key |
 | `_TRY_GET_GUID_PRIORITY` | `outPriority:int*` | `outPriority` | the priority (`+0x57B88E0`) |
@@ -685,7 +689,7 @@ such as `requestFlag5` says where the value is kept and nothing more: what reads
 | `_REMOVE_CONFLICTING_OUTFIT_COLLECTION_ITEMS` | `items` | `any1` | a script array (`+0x3E99FC0`) |
 | `_REMOVE_OUTFIT_COLLECTION_TAGGED_ITEMS` | `alsoUntagged` | `b1` | TRUE goes through one more list of the collection (`+0x3E99E10`) |
 | `_RESOLVE_OUTFIT_COLLECTION_FROM_PED` | `resolveFlags` | `i1` | handed to the search (`+0x27C65E0`) |
-|  | `excludedCollections` | `outData` | read, not written: a script array of numbers other than 0 (`+0x3E97020`) |
+|  | `numbers` | `outData` | read, not written: a script array of numbers other than 0 (`+0x3E97020`) |
 | `_SET_SAVED_PERSCHAR_OUTFIT_SOURCE` | `perschar:Hash` | `i0` | looked up in the sorted table of characters (`+0x3E958F0`) |
 |  | `outfit:Hash` | `i1` | looked up among the character's saved outfits |
 |  | `source:Hash` | `i2` | kept with the outfit at `+0xC` |
@@ -711,7 +715,7 @@ such as `requestFlag5` says where the value is kept and nothing more: what reads
 |  | `capsuleRotation` | `vec1` | the capsule's angles, in the order rotationOrder says |
 |  | `halfLength` | `f2` | times the capsule's own up from the middle to an end |
 |  | `radius` | `f3` | the capsule's radius |
-|  | `lineOption` | `b9` | the switch _LINE_INTERSECTS_TRIANGLE's withinSegment stands at |
+|  | `withinSegment` | `b9` | TRUE wants the hit between lineStart and lineEnd, a part from 0 to 1 of the way (`+0x3E9A8D0`) |
 | `_LINE_INTERSECTS_TRIANGLE` | `lineOption` | `b7` | the switch before withinSegment |
 |  | `withinSegment` | `b8` | TRUE wants the hit between lineStart and lineEnd, not beyond (`+0x3E9A780`) |
 
@@ -748,3 +752,6 @@ such as `requestFlag5` says where the value is kept and nothing more: what reads
 |  | `outMatch` | `any1` | the entry that fits best, 0 without one |
 |  | `matchValue2` | `any2` | the search's second value |
 |  | `matchData` | `any3` | the search's third value, an address |
+| `_GET_DEEPLINK_ARG_BOOL` | `argument:Hash` | `arg` | the argument's name, looked up by hash in the link's arguments (`+0x1DFA490`) |
+| `_GET_DEEPLINK_ARG_HASH` | `argument:Hash` | `arg` | the argument's name, looked up by hash (`+0x1DFA490`) |
+| `_GET_DEEPLINK_ARG_INT` | `argument:Hash` | `arg` | the argument's name, looked up by hash (`+0x1DFA490`) |

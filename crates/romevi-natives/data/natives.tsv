@@ -2044,7 +2044,7 @@ D97CF029E6C203FA	3E913F0	MISC	SET_RAIN	traced	void	intensity:float
 58B086DFD377A745	3E82920	MISC	SET_STUNT_JUMPS_CAN_TRIGGER	inferred-medium	void	toggle:BOOL			
 860915E7CDEAC891	3E82970	MISC	SET_THIS_SCRIPT_CAN_BE_PAUSED	traced	void	toggle:BOOL			
 AF7AB7A9697D509F	3E91720	MISC	SET_TIME_SCALE	traced	void	timeScale:float			
-01F6A4A5A6E8B0E5	3E920D0	MISC	SET_WEATHER_TYPE	verified-high	void	weatherType:Hash,p1:BOOL,p2:BOOL,transition:BOOL,transitionTime:float,weatherFlag:BOOL,weatherOption:BOOL			
+01F6A4A5A6E8B0E5	3E920D0	MISC	SET_WEATHER_TYPE	verified-high	void	weatherType:Hash,changeNow:BOOL,persist:BOOL,transition:BOOL,transitionTime:float,weatherFlag:BOOL,resetValues:BOOL			
 A0A82DD5D52BBF6E	3E92150	MISC	SET_WIND_DIRECTION	inferred-medium	void	direction:float			
 23FB56602FF3D27D	3E921A0	MISC	SET_WIND_SPEED	traced	void	speed:float			
 389F90D37989AB34	3E844A0	MISC	SHOOT_SINGLE_BULLET_BETWEEN_COORDS	xbox-abi-reviewed	void	startCoords:Vector3,endCoords:Vector3,damage:int,bulletFlag1:BOOL,weaponSpecKey:Hash32,ownerPed:Ped,isInvisible:BOOL,speed:float,bulletFlag12:BOOL			
@@ -2070,7 +2070,7 @@ EB259A73699446F5	3C18770	MISC	_ADD_MAP_STATE_REQUEST	traced	void	location:Hash,r
 1790CCB4DF2EC0CF	3C05280	MISC	_ADJUST_COMPOUND_SNAPSHOT_FLAGS	traced	void	compound:Hash,snapshot:int,flags:int			
 616CFD8D8EC964A1	44BCAD0	MISC	_ADJUST_COORD_TO_GROUND	traced	BOOL	coords:Vector3*			
 A87140F904F2F433	44BCB30	MISC	_ANNOUNCE_ACTIVITY_END	traced	void	activityKind:BOOL,activity:Hash,variation:Hash			
-652BC3636B839F7A	44BCB90	MISC	_ANNOUNCE_ACTIVITY_START	traced	void	activityKind:BOOL,activity:Hash,i2:Hash			
+652BC3636B839F7A	44BCB90	MISC	_ANNOUNCE_ACTIVITY_START	traced	void	activityKind:BOOL,activity:Hash,variation:Hash			
 D83ECC83805F6A82	3C18850	MISC	_APPLY_PRESET_TO_SCRIPT_AREA	traced	BOOL	scriptArea:int,preset:Hash			
 4A67294CC5D220DF	3C18930	MISC	_ATTACH_SCRIPT_AREA_TO_ENTITY	traced	BOOL	scriptArea:int,entity:Entity,offset:Vector3,attachFlag64:BOOL,attachFlag65:BOOL,boneIndex:int			
 12E3B40F13CFCC30	3C188B0	MISC	_ATTACH_SCRIPT_AREA_TO_ENTITY_AT_CURRENT_POSITION	traced	BOOL	scriptArea:int,entity:Entity,attachFlag64:BOOL,attachFlag65:BOOL,boneIndex:int			
@@ -2156,8 +2156,8 @@ F14DCB878CEA7BD8	3CD0310	MISC	_DOOR_SYSTEM_IS_LOCATION_OF_TYPE	traced	BOOL	locat
 2AD2076436266599	3E84090	MISC	_FADE_OUT_WEATHER_EFFECT	traced	void	duration:float			
 5C9CF2457D368D8B	3C08780	MISC	_FETCH_COMPOUND_SLOT_DATA	traced	BOOL	compound:Hash,slot:int,outData:Any*			
 7CB2C44217AD78A0	3E840E0	MISC	_FETCH_OUTFIT_COLLECTION_KITS_ASYNC	traced	Any	collection:int,wait:Hash64,waitSlot:int		deny	
-28C06A9D385C0DAE	3E84140	MISC	_FILL_OUTFIT_COLLECTION_ASYNC	traced	Any	collection:int,excludedCollections:Any*,entries1:Any*,entries2:Any*,fillOption:BOOL,wait:Hash64,waitSlot:int		deny	
-A490361132B4E30A	3E841C0	MISC	_FILL_OUTFIT_COLLECTION_WITH_FILTER_ASYNC	traced	Any	collection:int,excludedCollections:Any*,entries:Any*,fillOption:BOOL,wait:Any,waitSlot:int		deny	
+28C06A9D385C0DAE	3E84140	MISC	_FILL_OUTFIT_COLLECTION_ASYNC	traced	Any	collection:int,otherCollections:Any*,entries1:Any*,entries2:Any*,fillOption:BOOL,wait:Hash64,waitSlot:int		deny	
+A490361132B4E30A	3E841C0	MISC	_FILL_OUTFIT_COLLECTION_WITH_FILTER_ASYNC	traced	Any	collection:int,otherCollections:Any*,entries:Any*,fillOption:BOOL,wait:Any,waitSlot:int		deny	
 DF64CD687F057374	3C18E50	MISC	_FIND_ALL_SCRIPT_AREAS_WITH_SPAWN_POINTS	traced	Hash	outAreas:Any*			
 C362C39E29C959CE	3C18EB0	MISC	_FIND_BEST_RESPAWN_POINT_ASYNC	vise:proposed	Any	respawnValue1:int,respawnValue2:float,respawnValue3:int,coords:Vector3,unused5:int,cancelToken:Any,taskTypeToken:int			
 F57F32D06A5B1F7F	3CD0560	MISC	_FIND_BLIP_LOCATION	traced	int	blip:int			
@@ -2190,7 +2190,7 @@ E6F5EF355D60987E	3E84C20	MISC	_GET_ARBITRARY_STRING_HASH	vise:proposed	Any	strin
 53367505DC197C72	3C191B0	MISC	_GET_AREA_BOUNDING_RADIUS	traced	float	area:int			
 08A5D54B45F63C56	3C19210	MISC	_GET_AREA_DATA_BOOL	traced	BOOL	area:int,key:int,outValue:BOOL*			
 DFE36C8616E5495D	3C19270	MISC	_GET_AREA_DATA_CUSTOM_STRUCT	traced	BOOL	area:int,key:int,outValue:Any*		deny	
-81EB895A8F9063D0	3C192D0	MISC	_GET_AREA_DATA_HASH	traced	BOOL	area:int,key:int,outValue:Any*			
+81EB895A8F9063D0	3C192D0	MISC	_GET_AREA_DATA_HASH	traced	BOOL	area:int,key:int,outValue:Hash*			
 E147135ADF6A01CF	3C19330	MISC	_GET_AREA_DATA_INT	traced	BOOL	area:int,key:int,outValue:int*			
 E519187503FADA24	3C19390	MISC	_GET_AREA_DATA_STRUCT_FROM_ARRAY	traced	BOOL	area:int,key:int,index:int,outValue:Any*		deny	
 74D8C81302912328	3C193F0	MISC	_GET_AREA_DATA_VECTOR	traced	BOOL	area:int,key:int,outValue:Vector3*			
@@ -2223,10 +2223,10 @@ A427E8865CE9C046	44FEF00	MISC	_GET_CURRENT_MISSION_AREA_INFO	traced	BOOL	area:in
 8633229BB9084E2F	3E85080	MISC	_GET_CURRENT_TEMPERATURE_IS_NORMAL	traced	BOOL				
 95870E1A0ED5FA36	3E850D0	MISC	_GET_CURRENT_TEMPERATURE_IS_WARM	traced	BOOL				
 A830EBBC8EF3BBB2	3E85120	MISC	_GET_CURRENT_WEATHER_SEASON_DAY	traced	int				
-9887ABBBBA8F8913	3CD1340	MISC	_GET_DEEPLINK_ARG_BOOL	traced	BOOL	arg:int,outValue:BOOL*			
-E56563B97106A934	3CD13A0	MISC	_GET_DEEPLINK_ARG_GUID	vise:proposed	BOOL	arg:int,outGuid:InventoryGuid*			
-FF0AA891B3A969D9	3CD1400	MISC	_GET_DEEPLINK_ARG_HASH	traced	BOOL	arg:int,outValue:int*			
-382121B2748F00E4	3CD1460	MISC	_GET_DEEPLINK_ARG_INT	vise:proposed	BOOL	arg:int,outValue:int*			
+9887ABBBBA8F8913	3CD1340	MISC	_GET_DEEPLINK_ARG_BOOL	traced	BOOL	argument:Hash,outValue:BOOL*			
+E56563B97106A934	3CD13A0	MISC	_GET_DEEPLINK_ARG_GUID	vise:proposed	BOOL	argument:Hash,outGuid:InventoryGuid*			
+FF0AA891B3A969D9	3CD1400	MISC	_GET_DEEPLINK_ARG_HASH	traced	BOOL	argument:Hash,outValue:int*			
+382121B2748F00E4	3CD1460	MISC	_GET_DEEPLINK_ARG_INT	vise:proposed	BOOL	argument:Hash,outValue:int*			
 DDB2E05D1FB0A9F4	3CD14C0	MISC	_GET_DEEPLINK_CONTEXT	traced	BOOL	outContext:int*,outSecondValue:int*			
 9FB536C1F4096ED3	3E85170	MISC	_GET_DEFAULT_OUTFIT_COLLECTION_FOR_PERSCHAR	traced	int	perschar:Hash,outfit:Hash,outCondition:Hash*			
 D4FA814DA5711897	3E851E0	MISC	_GET_DEFAULT_SELECTED_LOCATION_HASH	traced	int				
@@ -2451,7 +2451,7 @@ FC1AC7DA6AC6BC36	44C0BB0	MISC	_IS_USER_SETTING_DISABLED	traced	BOOL
 9E97248D209BAC99	3E8C8E0	MISC	_IS_WEATHER_TYPE_OVERRIDDEN	traced	BOOL				
 EC53DB2D723600CC	3C0F4D0	MISC	_LAUNCH_GAME_MODE	traced	BOOL	gameMode:Hash			
 EC2A81094EF254A1	3E8E2E0	MISC	_LINE_INTERSECTS_BOX	traced	BOOL	boxCentre:Vector3,boxRotation:Vector3,boxSize:Vector3,lineStart:Vector3,lineEnd:Vector3,outHitPosition:Vector3*,outHitNormal:Vector3*,outDistance:float*,lineOption:BOOL,rotationOrder:int			
-1CCE7A09C5E0E660	3E8E3B0	MISC	_LINE_INTERSECTS_CAPSULE	traced	BOOL	capsuleCentre:Vector3,capsuleRotation:Vector3,halfLength:float,radius:float,lineStart:Vector3,lineEnd:Vector3,outHitPosition:Vector3*,outHitNormal:Vector3*,outDistance:float*,lineOption:BOOL,rotationOrder:int			
+1CCE7A09C5E0E660	3E8E3B0	MISC	_LINE_INTERSECTS_CAPSULE	traced	BOOL	capsuleCentre:Vector3,capsuleRotation:Vector3,halfLength:float,radius:float,lineStart:Vector3,lineEnd:Vector3,outHitPosition:Vector3*,outHitNormal:Vector3*,outDistance:float*,withinSegment:BOOL,rotationOrder:int			
 2021112D62335EEF	3E8E470	MISC	_LINE_INTERSECTS_TRIANGLE	traced	BOOL	vertexA:Vector3,vertexB:Vector3,vertexC:Vector3,lineStart:Vector3,lineEnd:Vector3,outHitPosition:Vector3*,outDistance:float*,lineOption:BOOL,withinSegment:BOOL			
 955C8F255C4B8419	3E8E580	MISC	_LOG2	traced	float	value:float			
 B69F133EADFB8D13	4C14430	MISC	_LOG_CAMERA_ACTION	traced	void	data:Any*			
@@ -2526,7 +2526,7 @@ E5F19E66941F1B31	3E8F230	MISC	_REMOVE_OUTFIT_COLLECTION_TAGGED_ITEMS	traced	void
 C558FB942845F764	4461180	MISC	_REQUEST_SCRIPT_SAVE	traced	BOOL		_REQUEST_SAVE		
 8CC2E8FC66770666	3C11CE0	MISC	_RESET_COMPOUND_SYSTEM	traced	void				
 06E9466BDBC31217	3E8FC40	MISC	_RESET_WEATHER_OVERRIDES	traced	void				
-18BF4B8DCC2DA693	3E8FC80	MISC	_RESOLVE_OUTFIT_COLLECTION_FROM_PED	traced	int	ped:Ped,resolveFlags:int,excludedCollections:Any*		deny	
+18BF4B8DCC2DA693	3E8FC80	MISC	_RESOLVE_OUTFIT_COLLECTION_FROM_PED	traced	int	ped:Ped,resolveFlags:int,numbers:Any*		deny	
 9A32FF9998EAE7BC	4461440	MISC	_ROBBERY_SET_LOCATION_STATE	traced	void	location:Hash,state:int,robberyValue1:int,robberyValue2:int,robberySetting10:int,robberySetting11:BOOL			
 0888FECCDB7E6084	3C1A450	MISC	_SET_ALL_SCRIPT_AREAS_DISABLED	traced	void	disabled:BOOL			
 68679A54F36E038F	4462030	MISC	_SET_ALL_SELL_SHOP_HASHES	traced	void	shop1:Hash,shop2:Hash,shop3:Hash			
@@ -2656,7 +2656,7 @@ B58652BD3DB0AEAE	4D02A40	MISC	_TRANSFORM_WITH_SCALE_MULTIPLY	traced	Vector3/6	ro
 3F78690E9BF05522	3E929C0	MISC	_TRY_ADD_LOCATION_STATUS	traced	BOOL	statusData:Any*,location:Hash			
 AF373E716D510F6C	3CD97B0	MISC	_TRY_APPLY_LOCATION_GROUP	traced	BOOL	i0:int,entity:Entity			
 264BF4E193553E32	4A96700	MISC	_TRY_CHECK_VOLUME_LOCKS_FOR_GUID	traced	BOOL	entity:Entity,lockType:int,listLocks:BOOL,outLocks:Any*			
-F26BBB12D65832CF	4A96770	MISC	_TRY_GET_COOLDOWN_EXPIRY_TIME	traced	BOOL	cooldown:int,outExpiryTime:Any*			
+F26BBB12D65832CF	4A96770	MISC	_TRY_GET_COOLDOWN_EXPIRY_TIME	traced	BOOL	cooldown:int,outExpiryTime:int*			
 E7A071149A73631C	3E92A20	MISC	_TRY_GET_DISPLAY_MEDIA_INFO	vise:proposed	BOOL	media:Hash,outInfo:Any*			
 A438C806B972B667	3E92A80	MISC	_TRY_GET_DISPLAY_MEDIA_TAGS	traced	BOOL	media:Hash,outTags:Any*			
 2F6D5909FD4B7B21	4A967D0	MISC	_TRY_GET_GUID_PRIORITY	traced	BOOL	entity:Entity,outPriority:int*			

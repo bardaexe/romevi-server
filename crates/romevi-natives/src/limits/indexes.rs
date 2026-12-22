@@ -142,6 +142,13 @@ const FIRST_SEAT: f64 = -2.0;
 const LAST_SEAT: f64 = 14.0;
 const SEAT: &str = "the game has seats -2 to 14";
 
+/// The looks an entity's drawn part names after its first: `_SET_MATERIAL_VECTOR_FOR_ENTITY`
+/// reads the byte at `+0x19` plus the index of a set of six (`+0x18` is the first, the sets
+/// follow each other, `+0x3C24930`) and follows the pointer it finds with it.
+const LOOKS_AFTER_FIRST: f64 = 5.0;
+const LOOK: &str = "an entity names five looks beside its first, and the game follows the one \
+                    given without checking it";
+
 /// Every index limit.
 pub const INDEX_LIMITS: &[Limit] = &[
     index("IS_SPECIAL_ABILITY_ACTIVE", 1, ABILITY_SLOTS, ABILITY),
@@ -350,4 +357,10 @@ pub const INDEX_LIMITS: &[Limit] = &[
         maximum: Some(LAST_SEAT),
         why: SEAT,
     },
+    index(
+        "_SET_MATERIAL_VECTOR_FOR_ENTITY",
+        1,
+        LOOKS_AFTER_FIRST,
+        LOOK,
+    ),
 ];

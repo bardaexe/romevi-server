@@ -155,7 +155,7 @@ BC7CEFEA7DA35C12				coords:Vector3,range:float,checkBuildings:BOOL,checkVehicles
 EE2CB9F59BC22092				entity:Entity,hitOption1:BOOL,hitOption2:BOOL,outHitValue1:int*,outHitValue2:int*,outHitValue3:int*,outHitValue4:int*	
 5B021AE768FCC610				entity:Entity,countWay:BOOL,skipSecondList:BOOL	
 3BD7DA745495FB31				lineStart:Vector3,lineEnd:Vector3,planePoint:Vector3,planeNormal:Vector3,outResult:float*	
-01F6A4A5A6E8B0E5				weatherType:Hash,p1:BOOL,p2:BOOL,transition:BOOL,transitionTime:float,weatherFlag:BOOL,weatherOption:BOOL	
+01F6A4A5A6E8B0E5				weatherType:Hash,changeNow:BOOL,persist:BOOL,transition:BOOL,transitionTime:float,weatherFlag:BOOL,resetValues:BOOL	
 1354C38D91A58041				onlyAllowed:BOOL,unused1:BOOL	
 0A2C87B322A9F541				weather:Hash*,overrideWeather:Hash*	
 1ACBD22F4F52F0C1				sphere:int,sendToOthers:BOOL	
@@ -177,11 +177,11 @@ C362C39E29C959CE				respawnValue1:int,respawnValue2:float,respawnValue3:int,coor
 D66CDDD3B29DCF00				event:Hash,eventValue1:int,hours:float,coords:Vector3,eventValue8:int,eventValue9:int,eventValue10:int,eventValue0:int,listEntry1:int,listEntry2:int	
 2FF1B85A20BAE9E1				group:Hash	
 A427E8865CE9C046				area:int,entry:Hash,outData:Any*	
-81EB895A8F9063D0				area:int,key:int,outValue:Any*	
+81EB895A8F9063D0				area:int,key:int,outValue:Hash*	
 FCFD91BD6D03E398				coords:Vector3,outCoords:Any*	
 B08642659114809D				goalContext:Hash,childContext:Hash,priority:int	
 5DCA159AAD62EEAB				content:Hash,tag:Hash,tagFlag:BOOL	
-652BC3636B839F7A				activityKind:BOOL,activity:Hash,i2:Hash	
+652BC3636B839F7A				activityKind:BOOL,activity:Hash,variation:Hash	
 A87140F904F2F433				activityKind:BOOL,activity:Hash,variation:Hash	
 2BA2D5BE6349EA8C				modeState:int,active:BOOL	
 161F03958F48C2E0				cooldown:int,outcome:int,outcomeValue1:int,outcomeValue2:int,outcomeValue3:int	
@@ -216,8 +216,8 @@ CEEF9DE3BABB7872				coords:Vector3,radius:float,type:int,useFlag:BOOL,flag:BOOL,
 0D3B02C0A1B2C9A8				lock:Hash,outData:Any*	
 89DBDF4C7826D5EE				estate:int,otherOwner:BOOL	
 AB0C12C0A0139DE5				detector:int,outEntities:Any*	
-28C06A9D385C0DAE				collection:int,excludedCollections:Any*,entries1:Any*,entries2:Any*,fillOption:BOOL,wait:Hash64,waitSlot:int	
-A490361132B4E30A				collection:int,excludedCollections:Any*,entries:Any*,fillOption:BOOL,wait:Any,waitSlot:int	
+28C06A9D385C0DAE				collection:int,otherCollections:Any*,entries1:Any*,entries2:Any*,fillOption:BOOL,wait:Hash64,waitSlot:int	
+A490361132B4E30A				collection:int,otherCollections:Any*,entries:Any*,fillOption:BOOL,wait:Any,waitSlot:int	
 E8D8030504D180D3				collection:int,outfit:Hash64,ped:Ped,override1:Hash64,override2:Hash64,flags:int	
 2A61DAEA1893CA35				character:Hash,category:Hash,outValues:Any*	
 279EBA5C6B88DD2F				outfit:int,outElements:Any*,flags:int	
@@ -227,7 +227,7 @@ B7C49838D170D6A7				media:Hash
 205E220513E8BBD1				media:Hash	
 6CE28DBD0B767812				media:Hash	
 DDB2E05D1FB0A9F4				outContext:int*,outSecondValue:int*	
-E56563B97106A934				arg:int,outGuid:InventoryGuid*	
+E56563B97106A934				argument:Hash,outGuid:InventoryGuid*	
 DE4A3C656620D1D1				newsItem:int,outData:Any*	
 A68511918A064CEA				newsSource:int,outData:Any*	
 CFAA3941C99C273E				property:Any*	
@@ -292,7 +292,7 @@ E7A071149A73631C				media:Hash,outInfo:Any*
 A438C806B972B667				media:Hash,outTags:Any*	
 8FA3EB75D0CF4B5B				tags1:Any,tags2:Any,outData:Any*	
 8B0CFD21E25B51C4				tags1:Any*,tags2:Any*,unused2:int,filterValue1:int,filterValue2:int,mediaList:Any*,outData:Any*,filterOption:BOOL	
-F26BBB12D65832CF				cooldown:int,outExpiryTime:Any*	
+F26BBB12D65832CF				cooldown:int,outExpiryTime:int*	
 50C39669FE3B360B				id:Hash,type:int,outExpiryTime:int*	
 2F6D5909FD4B7B21				entity:Entity,outPriority:int*	
 21B255C247FD2A6A				entity:Entity,outHandle:int*	
@@ -308,7 +308,7 @@ E88811CD02DE54CE				key:Hash,outData:Any*
 C75AFFF3EE78692B				item:Hash	
 24B7F84B4D189D25				collection:int,items:Any*	
 E5F19E66941F1B31				collection:int,alsoUntagged:BOOL	
-18BF4B8DCC2DA693				ped:Ped,resolveFlags:int,excludedCollections:Any*	
+18BF4B8DCC2DA693				ped:Ped,resolveFlags:int,numbers:Any*	
 5DEA1F1A979DE4FB				perschar:Hash,outfit:Hash,source:Hash	
 F33E27C8D1F03DC0				perschar:Hash,outfit:Hash,type:Hash	
 1DB7C07A600EA75A				hours:float,outWeatherType:int*,outNextWeatherType:int*,outBlend:float*,outTemperature:float*,outNextTemperature:float*,localUnits:BOOL	
@@ -316,7 +316,7 @@ F33E27C8D1F03DC0				perschar:Hash,outfit:Hash,type:Hash
 18CF65CAE4C1D544				table:int,heading:float,sideOffset:float,floats3:Hash64,ped:Ped	
 0C684A9E1350568E				table:int,placeWay:BOOL	
 EC2A81094EF254A1				boxCentre:Vector3,boxRotation:Vector3,boxSize:Vector3,lineStart:Vector3,lineEnd:Vector3,outHitPosition:Vector3*,outHitNormal:Vector3*,outDistance:float*,lineOption:BOOL,rotationOrder:int	
-1CCE7A09C5E0E660				capsuleCentre:Vector3,capsuleRotation:Vector3,halfLength:float,radius:float,lineStart:Vector3,lineEnd:Vector3,outHitPosition:Vector3*,outHitNormal:Vector3*,outDistance:float*,lineOption:BOOL,rotationOrder:int	
+1CCE7A09C5E0E660				capsuleCentre:Vector3,capsuleRotation:Vector3,halfLength:float,radius:float,lineStart:Vector3,lineEnd:Vector3,outHitPosition:Vector3*,outHitNormal:Vector3*,outDistance:float*,withinSegment:BOOL,rotationOrder:int	
 2021112D62335EEF				vertexA:Vector3,vertexB:Vector3,vertexC:Vector3,lineStart:Vector3,lineEnd:Vector3,outHitPosition:Vector3*,outDistance:float*,lineOption:BOOL,withinSegment:BOOL	
 4B199C58F61C802A				eventType:Hash,unused1:BOOL	
 629D2BBBEED19861				event:int,keepOpen:BOOL	
@@ -337,3 +337,6 @@ B632FA114CF4ED4F				data:Any*
 B3F48E673F454605				data:Any*	
 B82E05472CF0134E				data:Any*	
 AC4B7EBCA298778F				matchValue1:Any,outMatch:int*,matchValue2:Any,matchData:Any*	
+9887ABBBBA8F8913				argument:Hash,outValue:BOOL*	
+FF0AA891B3A969D9				argument:Hash,outValue:int*	
+382121B2748F00E4				argument:Hash,outValue:int*	
