@@ -33,7 +33,6 @@ pub(super) struct Context {
     pub delays: Vec<(PlayerId, f64)>,
     /// When a hit was last shown on each stand-in.
     pub hits: BTreeMap<PlayerId, Instant>,
-    pub clips: bool,
     pub now: Instant,
     /// This game's milliseconds.
     pub local: f64,
@@ -145,7 +144,7 @@ fn target_of(
             .get(&player)
             .map(|at| context.now.saturating_duration_since(*at)),
     );
-    if context.clips && weight > 0.0 {
+    if weight > 0.0 {
         drive_clip(
             game,
             showing,

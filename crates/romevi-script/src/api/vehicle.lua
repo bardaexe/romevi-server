@@ -10,6 +10,8 @@ local type, pairs, ipairs = type, pairs, ipairs
 -- game's name 'OFF'), the server's station, and the largest 32-bit hash.
 local RADIO_UNKNOWN, RADIO_OFF, RADIO_SERVER = 0, 125735237, 4294967295
 local LAST_HASH = 4294967295
+-- A number plate (romevi_session::plate): 1 to 8 printable ASCII characters (space to '~').
+local MAX_PLATE = 8
 
 local Vehicle = api.Class('Vehicle', { var = 'vehicle', extends = 'Entity' })
 api.EntityClass(Vehicle)
@@ -66,6 +68,42 @@ Vehicle:Method('SetEngineOn', function(self, on)
     local found = api.State(self)
     if not found then return false, 'gone' end
     return api.Answer('vehicle:SetEngineOn', E('vehicle:SetEngineOn').setEngineOn(found.id, on))
+end)
+
+reader('IsEngineLocked', 'engineLocked', false)
+
+Vehicle:Method('SetEngineLocked', function(self, locked)
+    local where = 'vehicle:SetEngineLocked'
+    api.Arg(where, 1, locked, 'boolean', 'locked')
+    local found = api.State(self)
+    if not found then return false, 'gone' end
+    return api.Answer(where, E(where).setEngineLocked(found.id, locked))
+end)
+
+-- A vehicle's dirt (romevi_session::entity::DIRT_STEPS): the game's level, 0.0 clean to 1.0.
+reader('GetDirt', 'dirt', nil)
+
+Vehicle:Method('SetDirt', function(self, level)
+    local where = 'vehicle:SetDirt'
+    level = api.Number(where, 1, level, 0, 1, 'level')
+    local found = api.State(self)
+    if not found then return false, 'gone' end
+    return api.Answer(where, E(where).setDirt(found.id, level))
+end)
+
+-- A vehicle's number plate: a resource's, or the one the game made, read back.
+reader('GetPlate', 'plate', nil)
+
+Vehicle:Method('SetPlate', function(self, text)
+    local where = 'vehicle:SetPlate'
+    text = api.Arg(where, 1, text, 'string', 'text'):upper()
+    if #text < 1 or #text > MAX_PLATE or text:find('[^ -~]') then
+        api.Fail("%s: argument 1 (text) must be 1 to %d letters, digits, spaces or other printable ASCII characters, not '%s'",
+            where, MAX_PLATE, text)
+    end
+    local found = api.State(self)
+    if not found then return false, 'gone' end
+    return api.Answer(where, E(where).setPlate(found.id, text))
 end)
 
 reader('IsLocked', 'locked', false)
@@ -130,6 +168,42 @@ Vehicle:Method('Destroy', function(self)
 end)
 
 reader('IsDestroyed', 'destroyed', false)
+
+-- Doors ------------------------------------------------------------------------------------
+
+-- The game's door numbers (romevi_session::entity::door): 0 to 5.
+local LAST_DOOR = 5
+
+local function doorArg(where, door)
+    door = api.Arg(where, 1, door, 'integer', 'door')
+    if door < 0 or door > LAST_DOOR then
+        api.Fail('%s: argument 1 (door) must be from 0 to %d, not %d', where, LAST_DOOR, door)
+    end
+    return door
+end
+
+Vehicle:Method('IsDoorOpen', function(self, door)
+    local where = 'vehicle:IsDoorOpen'
+    door = doorArg(where, door)
+    local found = api.State(self)
+    if not found then return false end
+    return E(where).doorOpen(found.id, door)
+end)
+
+Vehicle:Method('GetOpenDoors', function(self)
+    local found = api.State(self)
+    if not found then return {} end
+    return E('vehicle:GetOpenDoors').openDoors(found.id)
+end)
+
+Vehicle:Method('SetDoorOpen', function(self, door, open)
+    local where = 'vehicle:SetDoorOpen'
+    door = doorArg(where, door)
+    api.Arg(where, 2, open, 'boolean', 'open')
+    local found = api.State(self)
+    if not found then return false, 'gone' end
+    return api.Answer(where, E(where).setDoorOpen(found.id, door, open))
+end)
 
 -- Parts ------------------------------------------------------------------------------------
 
@@ -246,4 +320,10 @@ Vehicle:Hook('OnDestroyed', { from = function(ref)
     local vehicle = vehicleOf(ref)
     if vehicle == nil then return end
     return vehicle
+end })
+
+Vehicle:Hook('OnPlateChanged', { from = function(ref, plate, previous)
+    local vehicle = vehicleOf(ref)
+    if vehicle == nil or type(plate) ~= 'string' then return end
+    return vehicle, plate, previous
 end })

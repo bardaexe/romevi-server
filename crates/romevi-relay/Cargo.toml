@@ -1,0 +1,33 @@
+[package]
+name = "romevi-relay"
+description = "A relay a server's owner hosts: it forwards players' UDP datagrams to a game server that connects out to it, sealed, so the server needs no open port and its address stays hidden"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "LicenseRef-ROMEVI-1.0"
+publish.workspace = true
+
+[[bin]]
+name = "romevi-relay"
+path = "src/bin/romevi-relay/main.rs"
+
+[dependencies]
+# The link to the game server (QUIC, the relay's key derived from the secret) and the tunnel's
+# frames beside it.
+romevi-quic = { workspace = true, features = ["server"] }
+# The secret's derivations: HKDF-SHA256 for the keys, HMAC-SHA256 for the server's proof.
+hkdf = "0.12"
+hmac.workspace = true
+sha2.workspace = true
+# The secret's text form, and keeping it out of memory once dropped.
+base64.workspace = true
+hex.workspace = true
+zeroize = "1"
+getrandom.workspace = true
+# The command line, and a clean stop on Ctrl+C or SIGTERM.
+clap.workspace = true
+ctrlc = { version = "3", features = ["termination"] }
+anyhow.workspace = true
+
+[lints]
+workspace = true

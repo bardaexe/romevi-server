@@ -255,6 +255,12 @@ pub(super) fn pure(lua: &Lua, primitives: &Table) -> mlua::Result<()> {
         lua.create_function(|_, name: mlua::String| {
             Ok(romevi_natives::model_key(&name.to_str()?) as i64)
         })?,
+    )?;
+    primitives.set(
+        "textureKey",
+        lua.create_function(|_, name: mlua::String| {
+            Ok(romevi_natives::texture_key(&name.to_str()?) as i64)
+        })?,
     )
 }
 

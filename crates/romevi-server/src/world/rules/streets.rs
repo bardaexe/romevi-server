@@ -105,7 +105,7 @@ impl<L> World<L> {
             .proposals
             .iter()
             .filter(|p| !refused.contains(&p.reference))
-            .copied()
+            .cloned()
             .collect();
         let mut answers = Vec::new();
         if !kept.is_empty() {

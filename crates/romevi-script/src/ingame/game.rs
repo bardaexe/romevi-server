@@ -39,8 +39,6 @@ use space::*;
 
 /// The most runs one resource has going in a game.
 pub const MAX_RUNS: usize = 64;
-/// The most resources with in-game functions a game runs.
-const MAX_RESOURCES: usize = 64;
 /// Messages (`task:Send`) a run has not taken yet; the oldest go first.
 const MAX_INBOX: usize = 64;
 /// Page callbacks one resource takes in the game.
@@ -168,9 +166,6 @@ impl Runner {
     fn space(&mut self, resource: &str) -> Result<&mut Space, String> {
         if !self.spaces.contains_key(resource) {
             romevi_session::resource::check_name(resource).map_err(|e| e.to_string())?;
-            if self.spaces.len() >= MAX_RESOURCES {
-                return Err("too many resources run in-game functions in this game".into());
-            }
             let space = self
                 .make(resource)
                 .map_err(|error| format!("{resource}: {}", describe(&error)))?;
@@ -469,5 +464,7 @@ impl Runner {
     }
 }
 
+#[cfg(test)]
+mod spaces_tests;
 #[cfg(test)]
 mod tests;
