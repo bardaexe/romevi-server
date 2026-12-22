@@ -8,6 +8,7 @@ import * as vscode from 'vscode';
 import { registerCommands } from './commands';
 import { Definitions } from './data';
 import { LuaSetup } from './luals/setup';
+import { PlutoCheck } from './providers/pluto';
 import { setPlutoIndentation } from './pluto/language';
 import { CfgFeatures } from './providers/cfg';
 import { LuaFeatures } from './providers/lua';
@@ -31,6 +32,7 @@ export function activate(context: vscode.ExtensionContext): RomeviApi {
     new ManifestFeatures(definitions),
     new CfgFeatures(definitions),
     new LuaFeatures(definitions, resources, luals),
+    new PlutoCheck(context, resources),
     definitions.onDidChange(() => luals.writeFiles()),
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (e.affectsConfiguration('romevi.docs.nativeUrl')) luals.writeFiles();
