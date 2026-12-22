@@ -161,7 +161,9 @@ fn a_server_script_runs_in_game_functions_and_hears_what_the_games_answer() {
     let defined: Vec<_> = joined
         .iter()
         .filter_map(|packet| match packet {
-            ToClient::Define { resource, function } => Some((resource, function)),
+            ToClient::Define {
+                resource, function, ..
+            } => Some((resource, function)),
             _ => None,
         })
         .collect();

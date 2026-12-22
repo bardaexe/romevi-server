@@ -262,29 +262,6 @@ pub(crate) fn keep_only(table: &Table, names: &[&str]) -> mlua::Result<()> {
     Ok(())
 }
 
-/// The globals and every library's members of `globals`, one `name` or `library.name` a line,
-/// sorted: what the pin compares.
-pub(crate) fn listing(globals: &Table) -> mlua::Result<Vec<String>> {
-    let mut lines = Vec::new();
-    for pair in globals.pairs::<Value, Value>() {
-        let (key, value) = pair?;
-        let Value::String(name) = key else { continue };
-        let name = name.to_str()?.to_owned();
-        if let Value::Table(members) = value
-            && name != "_G"
-        {
-            for member in members.pairs::<Value, Value>() {
-                if let (Value::String(member), _) = member? {
-                    lines.push(format!("{name}.{}", member.to_str()?));
-                }
-            }
-        }
-        lines.push(name);
-    }
-    lines.sort();
-    Ok(lines)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

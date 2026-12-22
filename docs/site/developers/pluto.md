@@ -294,6 +294,134 @@ What Pluto adds to Lua's libraries and ROME VI keeps. Every one is there on the 
 player's game there is no `os`.
 
 <!-- pluto-additions:start -->
+
+### Globals
+
+| Name | What it does |
+|---|---|
+| `range(start, end?, step?)` | Returns a table of integers from start to end in steps of step; with one argument, from 1 to that argument. |
+| `compareversions(a, b)` | Compares two version strings and returns a negative, zero or positive integer; pre-releases sort below finals. |
+| `utonumber(e, base?)` | The same as tonumber: a server and a game always read numbers with a point. |
+| `utostring(v)` | The same as tostring: a server and a game always write numbers with a point. |
+
+### `string`
+
+| Name | What it does |
+|---|---|
+| `string.casefold(s1, s2)` | Returns true if s1 and s2 are equal when capitalization is ignored. |
+| `string.contains(s, substring)` | Returns true if s contains substring, taken as plain text. |
+| `string.endswith(s, suffix)` | Returns true if s ends with suffix. |
+| `string.formatint(integer, sep?, group?)` | Inserts the one-character sep into the integer every group digits (defaults: a comma and 3) and returns the text. |
+| `string.fromhex(s)` | Converts a hex string, spaces allowed, to the binary string it describes. |
+| `string.isalnum(s)` | Returns true if every character of s is alphanumeric. |
+| `string.isalpha(s)` | Returns true if every character of s is alphabetic. |
+| `string.isascii(s)` | Returns true if every character of s is an ASCII character. |
+| `string.islower(s)` | Returns true if every character of s is a lowercase letter. |
+| `string.isupper(s)` | Returns true if every character of s is an uppercase letter. |
+| `string.iswhitespace(s)` | Returns true if every character of s is whitespace. |
+| `string.levenshtein(s1, s2)` | Returns the Levenshtein edit distance between s1 and s2. |
+| `string.lstrip(s, chars?)` | Returns s without the characters in chars at its start; chars defaults to whitespace and NUL. |
+| `string.partition(s, sep, fromright?)` | Splits s once at the first (or last, if fromright) sep and returns both parts, or nil twice if sep is absent. |
+| `string.replace(s, original, substitute, max_replace?)` | Returns s with plain-text original replaced by substitute, at most max_replace times (0 means no limit). |
+| `string.rfind(s, pattern, init?, plain?)` | Like string.find, but searches from right to left; returns the start and end indices, or nil. |
+| `string.rstrip(s, chars?)` | Returns s without the characters in chars at its end; chars defaults to whitespace and NUL. |
+| `string.span(s, start, length?)` | Returns the substring of s that begins at start and is at most length characters long. |
+| `string.split(s, separator, limit?)` | Splits s at every occurrence of the plain separator, into at most limit parts. |
+| `string.startswith(s, prefix)` | Returns true if s starts with prefix. |
+| `string.strip(s, chars?)` | Returns s without the characters in chars at both ends; chars defaults to whitespace and NUL. |
+| `string.tohex(s, spaces?, upper?)` | Returns the bytes of s as hex text, separated by spaces if spaces and in capitals if upper. |
+| `string.truncate(s, length, ellipsis?)` | Cuts s to at most length characters; if ellipsis and s was cut, its last three characters become dots. |
+| `string.uformat(fmt, ...)` | The same as string.format: a server and a game always write numbers with a point. |
+| `string.lower(s, index?)` | Returns s in lowercase; with index, only the character at that position (negative counts from the end) is lowered. |
+| `string.upper(s, index?)` | Returns s in uppercase; with index, only the character at that position (negative counts from the end) is raised. |
+
+### `table`
+
+| Name | What it does |
+|---|---|
+| `table.back(t)` | Returns the last element of the array part of t, t[#t]. |
+| `table.checkall(t, callback)` | Returns true if callback returns a true value for every value of t. |
+| `table.chunk(t, size)` | Returns a new table with the values of t in tables of size values each, the last one perhaps smaller; size must be above zero. |
+| `table.clear(t)` | Removes every element from t. |
+| `table.clone(t, depth?)` | Returns a copy of t, also copying nested tables down to depth levels (default 100, at least 1). |
+| `table.contains(t, value)` | Returns the key of an element of t equal to value, or nil if there is none. |
+| `table.countvalues(t)` | Returns a new table that maps each value found in t to the number of times it occurs. |
+| `table.create(array_size, hash_size?)` | Returns a new empty table with space preallocated for array_size array and hash_size other elements. |
+| `table.dedup(t)` | Sets to nil every key of t whose value already occurred earlier, in place, and returns t. |
+| `table.deduped(t)` | Returns a new array with the duplicate values of t removed; t is not changed. |
+| `table.deduplicate(t)` | Same as table.dedup. |
+| `table.deduplicated(t)` | Same as table.deduped. |
+| `table.filter(t, callback, withkey?)` | Sets to nil every key of t for which callback is false or nil, in place, and returns t. |
+| `table.filtered(t, callback, withkey?)` | Returns a new table of the entries of t for which callback is true; t is not changed. |
+| `table.find(t, callback)` | Returns a value of t for which callback returns true, or nil if there is none. |
+| `table.findindex(t, callback)` | Returns the key of the first value of t for which callback returns true, or nil. Same as table.findkey. |
+| `table.findkey(t, callback)` | Returns the key of the first value of t for which callback returns true, or nil. |
+| `table.foreach(t, callback, withkey?)` | Calls callback for each element of t and stops, returning that result, at the first non-nil result. |
+| `table.getn(t)` | Returns the length of the array part of t. |
+| `table.invert(t)` | Returns a new table in which every value of t is a key and its key is the value. |
+| `table.isarray(t)` | Returns true if t has only the integer keys 1 to n with no holes. |
+| `table.keys(t)` | Returns a new array of all keys of t. |
+| `table.map(t, callback, withkey?)` | Replaces every value of t with the result of callback, in place, and returns t. |
+| `table.mapped(t, callback, withkey?)` | Returns a new table with every value of t replaced by the result of callback; t is not changed. |
+| `table.max(t)` | Returns the largest value in t. |
+| `table.min(t)` | Returns the smallest value in t. |
+| `table.modget(t, index)` | Returns the element of t at index, wrapping around past the end of the array part; t must not be empty. |
+| `table.modset(t, index, value)` | Sets the element of t at index to value, wrapping around past the end of the array part; t must not be empty. |
+| `table.reduce(t, callback, initial?)` | Folds the values of t with callback, starting from initial (default 0), and returns the result. |
+| `table.reorder(t)` | Moves the array part of t into a continuous array without holes, in place, and returns t. |
+| `table.reordered(t)` | Returns a new table with the array part of t as a continuous array without holes; t is not changed. |
+| `table.reverse(t)` | Reverses the array part of t in place and returns t. |
+| `table.reversed(t)` | Returns a new table with the array part of t reversed; t is not changed. |
+| `table.size(t, hashonly?)` | Returns how many places the table t has room for, not how many elements it holds; with hashonly, only the hash part's. |
+| `table.slice(t, start, end?)` | Returns a new table with the elements of t from start to end (default the length); negatives count from the end, and gaps are closed. |
+| `table.sorted(t, comp?)` | Returns a new table with the array part of t sorted; t is not changed. |
+| `table.values(t)` | Returns a new array of all values of t. |
+
+### `math`
+
+| Name | What it does |
+|---|---|
+| `math.atan2(y, x?)` | Same as math.atan; returns the arc tangent of y / x in radians. |
+| `math.cbrt(x)` | Returns the cube root of x. |
+| `math.clz(n)` | Returns the number of leading zero bits of n. |
+| `math.ctz(n)` | Returns the number of trailing zero bits of n. |
+| `math.frexp(x)` | Returns m and e such that x = m * 2^e, with the absolute value of m in [0.5, 1) unless x is 0, inf or NaN. |
+| `math.hypot(x, y)` | Returns the square root of x squared plus y squared. |
+| `math.inf` | Positive infinity; the same value as math.huge. |
+| `math.isnan(x)` | Returns true if x is a number and is NaN. |
+| `math.ldexp(m, e)` | Returns m * 2^e. |
+| `math.popcnt(n)` | Returns the number of set bits of n. |
+| `math.rand(m?, n?)` | Same as math.random. |
+| `math.round(x)` | Returns x rounded to the nearest integral value, halves away from zero; integer if it fits. |
+| `math.sdiv(a, b)` | Returns the signed integer division of a by b, truncated toward zero; b must not be 0. |
+| `math.smod(a, b)` | Returns the signed integer remainder of a divided by b, with the sign of a; b must not be 0. |
+| `math.trunc(x)` | Returns x with its fractional part removed, toward zero; integer if it fits. |
+| `math.udiv(a, b)` | Returns the unsigned integer division of a by b; b must not be 0. |
+| `math.umod(a, b)` | Returns the unsigned integer remainder of a divided by b; b must not be 0. |
+
+### `utf8`
+
+| Name | What it does |
+|---|---|
+| `utf8.from16(s)` | Converts the UTF-16 binary string s to a UTF-8 string. |
+| `utf8.to16(s)` | Converts the UTF-8 string s to a UTF-16 binary string. |
+
+### `coroutine`
+
+| Name | What it does |
+|---|---|
+| `coroutine.xresume(co, ...)` | Resumes co like coroutine.resume, but rethrows its errors and returns only its values, with no leading boolean. |
+
+### `os`
+
+| Name | What it does |
+|---|---|
+| `os.millis()` | Returns milliseconds on a monotonic clock whose epoch depends on the system. |
+| `os.seconds()` | Returns whole seconds on a monotonic clock whose epoch depends on the system. |
+| `os.unixseconds()` | Returns the seconds since the UNIX epoch. |
+| `os.micros()` | Returns microseconds on a monotonic clock whose epoch depends on the system. |
+| `os.nanos()` | Returns nanoseconds on a monotonic clock whose epoch depends on the system. |
+
 <!-- pluto-additions:end -->
 
 ## Keywords and compatible mode

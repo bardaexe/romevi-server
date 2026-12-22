@@ -158,7 +158,7 @@ fn a_far_start_and_an_endless_table_stop_on_the_limits() {
         "local t = {} t.a = t t.b = t table.clone(t)",
     ] {
         let sandbox = Sandbox::new().unwrap();
-        let error = bounded(code.as_ref(), || {
+        let error = bounded(code, || {
             sandbox.exec(code.as_bytes(), "@hud/server.pluto")
         })
         .unwrap_err()
@@ -231,7 +231,7 @@ fn ordinary_loops_fit_in_one_run() {
         assert(#table.concat(t, ',') == 8892)
         assert(#('x'):rep(1 << 20) == 1 << 20)
         assert(#range(10000) == 10000 and #{ table.unpack(range(200)) } == 200)";
-    bounded(code.as_ref(), || {
+    bounded(code, || {
         sandbox.exec(code.as_bytes(), "@hud/server.pluto")
     })
     .unwrap();
