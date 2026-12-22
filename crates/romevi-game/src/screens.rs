@@ -123,9 +123,7 @@ pub fn movie_name(image: &Image, item: u64) -> Option<String> {
     let mut bytes = [0u8; MAX_NAME];
     let mut length = 0;
     while length < MAX_NAME {
-        let Some([byte]) = image.read::<1>(name + length as u64) else {
-            return None;
-        };
+        let [byte] = image.read::<1>(name + length as u64)?;
         if byte == 0 {
             break;
         }
@@ -156,8 +154,10 @@ fn read_list(image: &Image) -> Option<(u32, Vec<u64>)> {
         return None;
     }
     let items = bytes
-        .chunks_exact(POINTER as usize)
-        .map(|item| u64::from_le_bytes(item.try_into().unwrap_or_default()))
+        .as_chunks::<{ POINTER as usize }>()
+        .0
+        .iter()
+        .map(|item| u64::from_le_bytes(*item))
         .collect();
     Some((capacity, items))
 }
