@@ -28,7 +28,8 @@ pub(crate) const BYTES: [u8; 14] = [
 ];
 /// The save count the second test reads (`+0x1B6B700`: displacement `0x0828C0C9` from the end of
 /// its seven bytes).
-pub(crate) const SAVE_COUNT: usize = 0x9DF_77D0;
+#[cfg(test)]
+const SAVE_COUNT: usize = 0x9DF_77D0;
 /// What the tests guard: `mov cl,1; mov byte [rsi+0x1B1],1; call +0x2AFD480`.
 pub(crate) const SET_AT: usize = 0x1B6_B709;
 pub(crate) const SET_BYTES: [u8; 14] = [

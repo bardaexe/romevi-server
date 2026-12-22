@@ -1175,7 +1175,6 @@ src/guards/forced_save.rs: 0x08
 src/guards/forced_save.rs: 0x00
 src/guards/forced_save.rs: 0x7E
 src/guards/forced_save.rs: 0x0E
-src/guards/forced_save.rs: 0x9DF77D0
 src/guards/forced_save.rs: 0x1B6B709
 src/guards/forced_save.rs: 0xB1
 src/guards/forced_save.rs: 0x01
@@ -1206,7 +1205,6 @@ src/guards/forced_save.rs: 0x75
 src/guards/forced_save.rs: 0xC6
 src/guards/forced_save.rs: 0x86
 src/guards/forced_save.rs: const AT: usize = 0x1B6_B6FB
-src/guards/forced_save.rs: const SAVE_COUNT: usize = 0x9DF_77D0
 src/guards/forced_save.rs: const SET_AT: usize = 0x1B6_B709
 src/guards/forced_save.rs: const RESUME: usize = 0x1B6_B717
 src/guards/forced_save.rs: const CONTINUED: u8 = 1
