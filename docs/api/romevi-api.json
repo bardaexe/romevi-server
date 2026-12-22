@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "28",
+  "protocol": "29",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -23,17 +23,17 @@
   },
   "counts": {
     "aces": 34,
-    "classes": 61,
+    "classes": 62,
     "commands": 37,
-    "convars": 116,
+    "convars": 127,
     "globals": 2,
     "manifest": 12,
-    "members": 676,
+    "members": 688,
     "natives": 6829,
     "page": 4,
     "principals": 7,
-    "reasons": 21,
-    "settings": 146,
+    "reasons": 22,
+    "settings": 157,
     "shapes": 61
   },
   "classes": [
@@ -5578,6 +5578,42 @@
             {
               "title": "Print the key of a vehicle model",
               "lua": "Command.Register('modelkey', function()\n    print(Hash.Model('airbus'))\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/hash.api.toml"
+        },
+        {
+          "id": "ref:function/Hash.Texture",
+          "name": "Texture",
+          "sides": [
+            "server",
+            "ingame"
+          ],
+          "summary": "A texture's 64-bit key: what a model's material names a texture by, and what `Textures.Replace` takes.",
+          "description": "The same number as `Hash.Model` gives for the name, with `\\` read as `/`.",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "integer",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print the key of a texture name",
+              "lua": "Command.Register('texturekey', function()\n    print(('0x%016X'):format(Hash.Texture('ad_summer')))\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/hash.api.toml"
@@ -16166,7 +16202,7 @@
             "server"
           ],
           "summary": "Turns one game system or place type on or off in this player's game only.",
-          "description": "`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,\n`character_wheel`, `emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,\n`police`, `robberies`, `money_hud`, `health_hud`, `stamina`, `name_plates`, `rentals`, `trunk_loot`,\n`personal_vehicles`, `combat_roll`, the prompts such as `trunk_prompt`) or a place type\n(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.cfg and over their\nbucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this resource's rule back.\nTheir game is told at once.\n\nA name that is neither is a mistake in the script: the call raises an error that names the\nclosest one. A system the game cannot turn on yet (`robberies`, the place types whose places\nare not open yet) takes the value and changes nothing in the game until it can.\n\nThe rule is this resource's: when another resource sets the same name for this player, the later\ncall wins, and when one takes its rule back or stops, the other's counts again. It keeps while\ntheir game reconnects and goes when they leave or the resource stops.",
+          "description": "`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,\n`character_wheel`, `emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,\n`police`, `robberies`, `money_hud`, `health_hud`, `stamina`, `name_plates`, `rentals`, `trunk_loot`,\n`personal_vehicles`, `combat_roll`, the unlocks such as `unlock_vehicle_liveries`, the prompts such\nas `trunk_prompt`) or a place type\n(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.cfg and over their\nbucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this resource's rule back.\nTheir game is told at once.\n\nA name that is neither is a mistake in the script: the call raises an error that names the\nclosest one. A system the game cannot turn on yet (`robberies`, the place types whose places\nare not open yet) takes the value and changes nothing in the game until it can.\n\nThe rule is this resource's: when another resource sets the same name for this player, the later\ncall wins, and when one takes its rule back or stops, the other's counts again. It keeps while\ntheir game reconnects and goes when they leave or the resource stops.",
           "params": [
             {
               "name": "name",
@@ -20434,6 +20470,173 @@
       "defined_in": "crates/romevi-script/src/api/ingamefunction.api.toml"
     },
     {
+      "id": "ref:class/Textures",
+      "name": "Textures",
+      "kind": "group",
+      "sides": [
+        "server"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "Which of the game's textures show a texture a resource streams instead.",
+      "description": "A resource streams a texture by keeping a `.dds` file in its `stream/` folder: `stream/ad_summer.dds`\nis the texture `ad_summer`. `Textures.Replace` makes every player's game show it where another\ntexture was named: one of the game's own, by name or by its 64-bit key (`Hash.Texture`), or\nanother streamed one. The server keeps the map and sends it to every game, a game that joins\nlater too.\n\nA replacement belongs to the resource that set it and goes when that resource stops. When two\nresources replace the same texture, the last one wins while it runs, and the one before it shows\nagain after. A file the manifest's `replace` lists (`replace { 'road_sign_a.dds' }`) replaces the\ngame's texture of its own name in the same way, below any script's replacement of that name.\nReplacing the game's own textures needs `assets_replace on` (the default) in server.cfg.\n\nA game shows a replacement on what it loads after it: something already on screen may keep its\ntexture until it is loaded again. The custom assets guide on the docs site says which `.dds`\nfiles are taken.",
+      "call": null,
+      "operators": [],
+      "properties": [],
+      "functions": [
+        {
+          "id": "ref:function/Textures.Replace",
+          "name": "Replace",
+          "sides": [
+            "server"
+          ],
+          "summary": "Show a streamed texture wherever another texture is named, in every player's game.",
+          "description": "False, with a line in the server console, when no running resource streams `texture`, when the\nserver forbids replacing the game's own assets (`assets_replace off`), or when it keeps 4096\nreplacements already. Replacing again by the same resource takes the place of its earlier one.",
+          "params": [
+            {
+              "name": "original",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The texture to replace: its name, or its 64-bit key (`Hash.Texture`)."
+            },
+            {
+              "name": "texture",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "The name of a texture a running resource streams (its `.dds` file's name without the extension)."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Replace a texture known only by its key",
+              "lua": "Command.Register('summerads', function()\n    local ok = Textures.Replace(0x8475FFE1A34541A3, 'ad_summer')\n    print(ok and 'replaced' or 'not replaced')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/textures.api.toml"
+        },
+        {
+          "id": "ref:function/Textures.Restore",
+          "name": "Restore",
+          "sides": [
+            "server"
+          ],
+          "summary": "Take this resource's replacement of a texture back.",
+          "description": "False when this resource had not replaced it. Another resource's replacement of it shows, if there is one.",
+          "params": [
+            {
+              "name": "original",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The texture's name or key."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Put the game's own texture back",
+              "lua": "Command.Register('noads', function()\n    print(Textures.Restore('billboard_generic_04'))\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/textures.api.toml"
+        },
+        {
+          "id": "ref:function/Textures.GetReplacement",
+          "name": "GetReplacement",
+          "sides": [
+            "server"
+          ],
+          "summary": "The streamed texture standing in for a texture now, if any.",
+          "description": "",
+          "params": [
+            {
+              "name": "original",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The texture's name or key."
+            }
+          ],
+          "returns": [
+            {
+              "type": "string?",
+              "doc": "The streamed texture's name, or nil."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say what stands in for a texture",
+              "lua": "Command.Register('whatad', function()\n    print(Textures.GetReplacement('billboard_generic_04') or 'the game\\'s own')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/textures.api.toml"
+        },
+        {
+          "id": "ref:function/Textures.GetReplacements",
+          "name": "GetReplacements",
+          "sides": [
+            "server"
+          ],
+          "summary": "Every replacement in force, with the resource that set it.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "table",
+              "doc": "`{ { original = key, texture = name, resource = name }, ... }`, ordered by key."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "List every replacement",
+              "lua": "Command.Register('ads', function()\n    for _, entry in ipairs(Textures.GetReplacements()) do\n        print(('0x%016X -> %s (%s)'):format(entry.original, entry.texture, entry.resource))\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/textures.api.toml"
+        }
+      ],
+      "methods": [],
+      "hooks": [],
+      "since": null,
+      "see": [],
+      "examples": [
+        {
+          "title": "Show a streamed advert on a billboard texture",
+          "lua": "-- stream/ad_summer.dds is in this resource's folder.\nif Textures.Replace('billboard_generic_04', 'ad_summer') then\n    print('every game shows the summer advert')\nend\n"
+        }
+      ],
+      "defined_in": "crates/romevi-script/src/api/textures.api.toml"
+    },
+    {
       "id": "ref:class/Thread",
       "name": "Thread",
       "kind": "group",
@@ -22332,10 +22535,79 @@
             "server"
           ],
           "summary": "Starts or stops the engine.",
-          "description": "",
+          "description": "A locked engine (`SetEngineLocked`) is not started: `true` answers `false, 'engine-locked'`.",
           "params": [
             {
               "name": "on",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "engine-locked"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Create a vehicle with its engine running",
+              "lua": "Command.Register('runningcar', function(player)\n    if not player then return end\n    local vehicle = Vehicle.Create('airbus', player:GetPosition())\n    vehicle:SetEngineOn(true)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:IsEngineLocked",
+          "name": "IsEngineLocked",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether its engine is locked.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say whether the car you sit in can be started",
+              "lua": "Command.Register('canstart', function(player)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if not vehicle then return end\n    print('Engine locked:', vehicle:IsEngineLocked())\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:SetEngineLocked",
+          "name": "SetEngineLocked",
+          "sides": [
+            "server"
+          ],
+          "summary": "Locks or unlocks its engine for everyone.",
+          "description": "Locked, the engine is turned off and stays off in every player's game, whoever sits at the wheel,\nuntil it is unlocked; `SetEngineOn(true)` is refused meanwhile. Unlocked, the engine stays off until\nthe driver starts it. Locking the doors (`SetLocked`) is separate, and the engine's health is not\ntouched.",
+          "params": [
+            {
+              "name": "locked",
               "type": "boolean",
               "optional": false,
               "variadic": false,
@@ -22360,8 +22632,144 @@
           "see": [],
           "examples": [
             {
-              "title": "Create a vehicle with its engine running",
-              "lua": "Command.Register('runningcar', function(player)\n    if not player then return end\n    local vehicle = Vehicle.Create('airbus', player:GetPosition())\n    vehicle:SetEngineOn(true)\nend)\n"
+              "title": "Lock the engine of the car you sit in until you unlock it",
+              "lua": "Command.Register('immobilise', function(player)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if not vehicle then return end\n    local locked = not vehicle:IsEngineLocked()\n    vehicle:SetEngineLocked(locked)\n    print(locked and 'Engine locked' or 'Engine free')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:GetPlate",
+          "name": "GetPlate",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its number plate as the server holds it.",
+          "description": "A resource's `SetPlate`, or the text the game made for the car, read back from the game that\nsimulates it. Nil until one is known: a car a resource made has none until a game simulates it\n(`Vehicle.OnPlateChanged` says when it arrives) or a resource sets it.",
+          "params": [],
+          "returns": [
+            {
+              "type": "string?",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say the plate of the car you sit in",
+              "lua": "Command.Register('plate', function(player)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if not vehicle then return end\n    return vehicle:GetPlate() or 'Not known yet'\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:SetPlate",
+          "name": "SetPlate",
+          "sides": [
+            "server"
+          ],
+          "summary": "Sets its number plate in every player's game.",
+          "description": "1 to 8 characters: letters (made upper-case), digits, spaces and other printable ASCII\ncharacters (eight spaces is a blank plate). Every game shows it, within about a second, and puts\nit back if the game changes it. Once a car has a plate only a resource changes it. Raises for a\ntext that is not a plate.",
+          "params": [
+            {
+              "name": "text",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "1 to 8 printable ASCII characters."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Put your own text on the plate of the car you sit in",
+              "lua": "Command.Register('myplate', function(player, args)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if not vehicle then return end\n    local ok = pcall(vehicle.SetPlate, vehicle, args[1] or '')\n    if not ok then return 'Use 1 to 8 letters, digits or spaces' end\n    return 'Your plate: ' .. vehicle:GetPlate()\nend, { params = { { name = 'text', type = 'text' } } })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:GetDirt",
+          "name": "GetDirt",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its dirt as the server holds it: 0.0 (clean) to 1.0.",
+          "description": "A resource's `SetDirt`, or the last reading of the game that simulates the car (it gets dirty as it\nis driven), in steps of 0.005. Nil until one is known: a car a resource made has none until a game\nsimulates it or a resource sets it.",
+          "params": [],
+          "returns": [
+            {
+              "type": "number?",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say how dirty the car you sit in is",
+              "lua": "Command.Register('howdirty', function(player)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if not vehicle then return end\n    local dirt = vehicle:GetDirt()\n    if dirt == nil then\n        print('Not known yet')\n    else\n        print(('Dirt: %d%%'):format(math.floor(dirt * 100 + 0.5)))\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:SetDirt",
+          "name": "SetDirt",
+          "sides": [
+            "server"
+          ],
+          "summary": "Sets its dirt in every player's game.",
+          "description": "From 0.0 (clean) to 1.0 (the dirtiest the game shows); 0 also washes the mud splatter off. Every\ngame shows it, and the car gets dirty again as it is driven. Raises for a level outside 0 to 1.",
+          "params": [
+            {
+              "name": "level",
+              "type": "number",
+              "optional": false,
+              "variadic": false,
+              "doc": "0.0 (clean) to 1.0."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Wash the car you sit in",
+              "lua": "Command.Register('wash', function(player)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if not vehicle then return end\n    vehicle:SetDirt(0)\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
@@ -23008,6 +23416,49 @@
             {
               "title": "Delete every vehicle that is wrecked",
               "lua": "Vehicle.OnDestroyed(function(vehicle)\n    print('Vehicle', vehicle.Id, 'was wrecked')\n    vehicle:Delete()\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:hook/Vehicle.OnPlateChanged",
+          "name": "OnPlateChanged",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "vehicle",
+              "type": "Vehicle",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "plate",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "previous",
+              "type": "string?",
+              "optional": false,
+              "variadic": false,
+              "doc": "Nil the first time."
+            }
+          ],
+          "asks": false,
+          "summary": "A vehicle's number plate became known or changed.",
+          "description": "When a resource set it (`SetPlate`), or when the game that simulates a car without one read the\nplate the game made: a car's plate arrives after `Vehicle.Create` returns, so a resource that\nneeds it at once sets its own. A car of the streets is shared with the plate its game made, and\nthis does not fire for it.",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Log every plate change",
+              "lua": "Vehicle.OnPlateChanged(function(vehicle, plate, previous)\n    print(('Vehicle %d: plate %s (was %s)'):format(vehicle.Id, plate, previous or 'none'))\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
@@ -27524,6 +27975,12 @@
       "defined_in": "crates/romevi-script/src/api/class.api.toml"
     },
     {
+      "id": "ref:reason/engine-locked",
+      "name": "engine-locked",
+      "summary": "The vehicle's engine is locked (`vehicle:SetEngineLocked`): it cannot be started.",
+      "defined_in": "crates/romevi-script/src/api/class.api.toml"
+    },
+    {
       "id": "ref:reason/full",
       "name": "full",
       "summary": "The server has no room: no free seat (`sv_maxclients`), or as many players held while they connect as `sv_connecting_max` allows.",
@@ -29251,8 +29708,8 @@
     {
       "id": "ref:setting/assets_replace",
       "name": "assets_replace",
-      "summary": "Whether a resource may replace the game's own assets (its manifest's `replace` list).",
-      "description": "Off: a resource that lists `replace` does not start. Its own new assets still stream.",
+      "summary": "Whether a resource may replace the game's own assets (its manifest's `replace` list, and `Textures.Replace`).",
+      "description": "Off: a resource that lists `replace` does not start, and `Textures.Replace` returns false. Its own new assets still stream.",
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
       "range": null,
@@ -29264,7 +29721,8 @@
       "example": "set assets_replace \"on\"",
       "see": [
         "ref:manifest/replace",
-        "ref:setting/assets"
+        "ref:setting/assets",
+        "ref:class/Textures"
       ],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
@@ -31563,6 +32021,226 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/unlock_clothing",
+      "name": "unlock_clothing",
+      "summary": "Every garment, shoe, hat, pair of glasses, piece of jewellery, accessory and costume, open to every player from the start instead of locked behind the story's progress. Off: the game's own locks count again.",
+      "description": "On a server the story never runs, so with this off what a new game keeps locked stays locked, unless a resource opens it for a player or a bucket. It changes what the game's own lists offer (its shops, its wheel, its wardrobe); it opens no shop and gives nobody anything. What comes with a paid edition of the game is not opened.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set unlock_clothing \"off\"",
+      "see": [
+        "ref:method/Player:SetGameSystem",
+        "ref:method/Bucket:SetGameSystem"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/unlock_hair",
+      "name": "unlock_hair",
+      "summary": "Hair, facial hair and eyebrows, and their colours, open to every player from the start instead of locked behind the story's progress. Off: the game's own locks count again.",
+      "description": "On a server the story never runs, so with this off what a new game keeps locked stays locked, unless a resource opens it for a player or a bucket. It changes what the game's own lists offer (its shops, its wheel, its wardrobe); it opens no shop and gives nobody anything. What comes with a paid edition of the game is not opened.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set unlock_hair \"off\"",
+      "see": [
+        "ref:method/Player:SetGameSystem",
+        "ref:method/Bucket:SetGameSystem"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/unlock_makeup",
+      "name": "unlock_makeup",
+      "summary": "Make-up, open to every player from the start instead of locked behind the story's progress. Off: the game's own locks count again.",
+      "description": "On a server the story never runs, so with this off what a new game keeps locked stays locked, unless a resource opens it for a player or a bucket. It changes what the game's own lists offer (its shops, its wheel, its wardrobe); it opens no shop and gives nobody anything. What comes with a paid edition of the game is not opened.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set unlock_makeup \"off\"",
+      "see": [
+        "ref:method/Player:SetGameSystem",
+        "ref:method/Bucket:SetGameSystem"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/unlock_tattoos",
+      "name": "unlock_tattoos",
+      "summary": "Every tattoo, open to every player from the start instead of locked behind the story's progress. Off: the game's own locks count again.",
+      "description": "On a server the story never runs, so with this off what a new game keeps locked stays locked, unless a resource opens it for a player or a bucket. It changes what the game's own lists offer (its shops, its wheel, its wardrobe); it opens no shop and gives nobody anything. What comes with a paid edition of the game is not opened.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set unlock_tattoos \"off\"",
+      "see": [
+        "ref:method/Player:SetGameSystem",
+        "ref:method/Bucket:SetGameSystem"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/unlock_vehicle_liveries",
+      "name": "unlock_vehicle_liveries",
+      "summary": "Every livery, in both of the layers a vehicle can wear, open to every player from the start instead of locked behind the story's progress. Off: the game's own locks count again.",
+      "description": "On a server the story never runs, so with this off what a new game keeps locked stays locked, unless a resource opens it for a player or a bucket. It changes what the game's own lists offer (its shops, its wheel, its wardrobe); it opens no shop and gives nobody anything. What comes with a paid edition of the game is not opened.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set unlock_vehicle_liveries \"off\"",
+      "see": [
+        "ref:method/Player:SetGameSystem",
+        "ref:method/Bucket:SetGameSystem"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/unlock_vehicle_paints",
+      "name": "unlock_vehicle_paints",
+      "summary": "Every respray, wheel colour and interior colour, open to every player from the start instead of locked behind the story's progress. Off: the game's own locks count again.",
+      "description": "On a server the story never runs, so with this off what a new game keeps locked stays locked, unless a resource opens it for a player or a bucket. It changes what the game's own lists offer (its shops, its wheel, its wardrobe); it opens no shop and gives nobody anything. What comes with a paid edition of the game is not opened.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set unlock_vehicle_paints \"off\"",
+      "see": [
+        "ref:method/Player:SetGameSystem",
+        "ref:method/Bucket:SetGameSystem"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/unlock_vehicle_parts",
+      "name": "unlock_vehicle_parts",
+      "summary": "Every vehicle part that is not a livery, a wheel or a paint: body kits, bumpers, exhausts, spoilers, engine and other upgrades, lights, interiors, open to every player from the start instead of locked behind the story's progress. Off: the game's own locks count again.",
+      "description": "On a server the story never runs, so with this off what a new game keeps locked stays locked, unless a resource opens it for a player or a bucket. It changes what the game's own lists offer (its shops, its wheel, its wardrobe); it opens no shop and gives nobody anything. What comes with a paid edition of the game is not opened.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set unlock_vehicle_parts \"off\"",
+      "see": [
+        "ref:method/Player:SetGameSystem",
+        "ref:method/Bucket:SetGameSystem"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/unlock_vehicle_wheels",
+      "name": "unlock_vehicle_wheels",
+      "summary": "Every rim, wheel and tyre, open to every player from the start instead of locked behind the story's progress. Off: the game's own locks count again.",
+      "description": "On a server the story never runs, so with this off what a new game keeps locked stays locked, unless a resource opens it for a player or a bucket. It changes what the game's own lists offer (its shops, its wheel, its wardrobe); it opens no shop and gives nobody anything. What comes with a paid edition of the game is not opened.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set unlock_vehicle_wheels \"off\"",
+      "see": [
+        "ref:method/Player:SetGameSystem",
+        "ref:method/Bucket:SetGameSystem"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/unlock_weapon_attachments",
+      "name": "unlock_weapon_attachments",
+      "summary": "Optics, muzzles, stocks, barrels, magazines, grips and the other parts fitted to a weapon, open to every player from the start instead of locked behind the story's progress. Off: the game's own locks count again.",
+      "description": "On a server the story never runs, so with this off what a new game keeps locked stays locked, unless a resource opens it for a player or a bucket. It changes what the game's own lists offer (its shops, its wheel, its wardrobe); it opens no shop and gives nobody anything. What comes with a paid edition of the game is not opened.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set unlock_weapon_attachments \"off\"",
+      "see": [
+        "ref:method/Player:SetGameSystem",
+        "ref:method/Bucket:SetGameSystem"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/unlock_weapon_skins",
+      "name": "unlock_weapon_skins",
+      "summary": "A weapon's looks: decorations, patterns, tints and finishes, open to every player from the start instead of locked behind the story's progress. Off: the game's own locks count again.",
+      "description": "On a server the story never runs, so with this off what a new game keeps locked stays locked, unless a resource opens it for a player or a bucket. It changes what the game's own lists offer (its shops, its wheel, its wardrobe); it opens no shop and gives nobody anything. What comes with a paid edition of the game is not opened.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set unlock_weapon_skins \"off\"",
+      "see": [
+        "ref:method/Player:SetGameSystem",
+        "ref:method/Bucket:SetGameSystem"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/unlock_weapons",
+      "name": "unlock_weapons",
+      "summary": "Every weapon, weapon kit and weapon variant, open to every player from the start instead of locked behind the story's progress. Off: the game's own locks count again.",
+      "description": "On a server the story never runs, so with this off what a new game keeps locked stays locked, unless a resource opens it for a player or a bucket. It changes what the game's own lists offer (its shops, its wheel, its wardrobe); it opens no shop and gives nobody anything. What comes with a paid edition of the game is not opened.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set unlock_weapons \"off\"",
+      "see": [
+        "ref:method/Player:SetGameSystem",
+        "ref:method/Bucket:SetGameSystem"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/vehicle_abandon_seconds",
       "name": "vehicle_abandon_seconds",
       "summary": "How long a vehicle nobody sits in, with no player within 300 m, stays before it leaves the world; 0 for ever.",
@@ -31830,7 +32508,7 @@
     {
       "id": "ref:convar/assets_replace",
       "name": "assets_replace",
-      "summary": "Whether a resource may replace the game's own assets (its manifest's `replace` list).",
+      "summary": "Whether a resource may replace the game's own assets (its manifest's `replace` list, and `Textures.Replace`).",
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/assets_replace"
@@ -32644,6 +33322,94 @@
       "setting": "ref:setting/trunk_prompt"
     },
     {
+      "id": "ref:convar/unlock_clothing",
+      "name": "unlock_clothing",
+      "summary": "Every garment, shoe, hat, pair of glasses, piece of jewellery, accessory and costume, open to every player from the start instead of locked behind the story's progress. Off: the game's own locks count again.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/unlock_clothing"
+    },
+    {
+      "id": "ref:convar/unlock_hair",
+      "name": "unlock_hair",
+      "summary": "Hair, facial hair and eyebrows, and their colours, open to every player from the start instead of locked behind the story's progress. Off: the game's own locks count again.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/unlock_hair"
+    },
+    {
+      "id": "ref:convar/unlock_makeup",
+      "name": "unlock_makeup",
+      "summary": "Make-up, open to every player from the start instead of locked behind the story's progress. Off: the game's own locks count again.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/unlock_makeup"
+    },
+    {
+      "id": "ref:convar/unlock_tattoos",
+      "name": "unlock_tattoos",
+      "summary": "Every tattoo, open to every player from the start instead of locked behind the story's progress. Off: the game's own locks count again.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/unlock_tattoos"
+    },
+    {
+      "id": "ref:convar/unlock_vehicle_liveries",
+      "name": "unlock_vehicle_liveries",
+      "summary": "Every livery, in both of the layers a vehicle can wear, open to every player from the start instead of locked behind the story's progress. Off: the game's own locks count again.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/unlock_vehicle_liveries"
+    },
+    {
+      "id": "ref:convar/unlock_vehicle_paints",
+      "name": "unlock_vehicle_paints",
+      "summary": "Every respray, wheel colour and interior colour, open to every player from the start instead of locked behind the story's progress. Off: the game's own locks count again.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/unlock_vehicle_paints"
+    },
+    {
+      "id": "ref:convar/unlock_vehicle_parts",
+      "name": "unlock_vehicle_parts",
+      "summary": "Every vehicle part that is not a livery, a wheel or a paint: body kits, bumpers, exhausts, spoilers, engine and other upgrades, lights, interiors, open to every player from the start instead of locked behind the story's progress. Off: the game's own locks count again.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/unlock_vehicle_parts"
+    },
+    {
+      "id": "ref:convar/unlock_vehicle_wheels",
+      "name": "unlock_vehicle_wheels",
+      "summary": "Every rim, wheel and tyre, open to every player from the start instead of locked behind the story's progress. Off: the game's own locks count again.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/unlock_vehicle_wheels"
+    },
+    {
+      "id": "ref:convar/unlock_weapon_attachments",
+      "name": "unlock_weapon_attachments",
+      "summary": "Optics, muzzles, stocks, barrels, magazines, grips and the other parts fitted to a weapon, open to every player from the start instead of locked behind the story's progress. Off: the game's own locks count again.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/unlock_weapon_attachments"
+    },
+    {
+      "id": "ref:convar/unlock_weapon_skins",
+      "name": "unlock_weapon_skins",
+      "summary": "A weapon's looks: decorations, patterns, tints and finishes, open to every player from the start instead of locked behind the story's progress. Off: the game's own locks count again.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/unlock_weapon_skins"
+    },
+    {
+      "id": "ref:convar/unlock_weapons",
+      "name": "unlock_weapons",
+      "summary": "Every weapon, weapon kit and weapon variant, open to every player from the start instead of locked behind the story's progress. Off: the game's own locks count again.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/unlock_weapons"
+    },
+    {
       "id": "ref:convar/vehicle_abandon_seconds",
       "name": "vehicle_abandon_seconds",
       "summary": "How long a vehicle nobody sits in, with no player within 300 m, stays before it leaves the world; 0 for ever.",
@@ -32804,11 +33570,12 @@
       "aliases": [],
       "status": "read",
       "summary": "Files of the resource's `stream/` folder allowed to stand in for a stock asset of the same name.",
-      "description": "Every file in `stream/` is streamed to players by itself; `replace` only says which of them may\ntake the place of one of the game's own (a texture dictionary, a prop). A file whose name the game\nalready knows and that is not listed here is refused in the player's game, so a new prop can never\nreplace part of the game by accident. Entries are file names (`garage_sign.ztd`), not paths. A\nserver's owner can forbid replacements altogether (`assets_replace off`).",
+      "description": "Every file in `stream/` is streamed to players by itself; `replace` only says which of them may\ntake the place of one of the game's own (a texture dictionary, a prop, a texture). A file whose\nname the game already knows and that is not listed here is refused in the player's game, so a new\nprop can never replace part of the game by accident. Entries are file names (`garage_sign.ztd`,\n`road_sign_a.dds`), not paths. A listed `.dds` replaces the game's texture of its own name in every\nplayer's game; a script's `Textures.Replace` of the same name comes before it. A server's owner can\nforbid replacements altogether (`assets_replace off`).",
       "takes": "list",
-      "example": "replace { 'garage_sign.ztd' }",
+      "example": "replace { 'garage_sign.ztd', 'road_sign_a.dds' }",
       "see": [
-        "ref:class/Assets"
+        "ref:class/Assets",
+        "ref:class/Textures"
       ],
       "defined_in": "crates/romevi-script/src/manifest.api.toml"
     },

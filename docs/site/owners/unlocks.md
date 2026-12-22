@@ -54,7 +54,10 @@ players should earn them, a resource has to open them, for one player or for a
 
 ```lua
 -- server.cfg has: set unlock_vehicle_liveries off
-player:SetGameSystem('unlock_vehicle_liveries', true)
+Command.Register('liveries', function(admin, args)
+    local player = Player.Get(args[1])
+    if player then player:SetGameSystem('unlock_vehicle_liveries', true) end
+end, { params = { { name = 'id', type = 'integer' } }, restricted = true })
 ```
 
 The developer guide's [Game systems](../developers/game-systems.md#liveries-a-player-has-to-earn)
