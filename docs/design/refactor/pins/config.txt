@@ -33,6 +33,7 @@ Settings {
         parents: {},
         owner: None,
     },
+    event_zones: [],
     convars: [
         (
             "hit_rewind_ms",
@@ -217,6 +218,42 @@ Settings {
         (
             "world_events",
             "off",
+        ),
+        (
+            "world_events_crimes",
+            "on",
+        ),
+        (
+            "world_events_encounters",
+            "on",
+        ),
+        (
+            "world_events_police",
+            "on",
+        ),
+        (
+            "world_events_ambient",
+            "on",
+        ),
+        (
+            "world_event_limit",
+            "8",
+        ),
+        (
+            "world_event_spacing",
+            "200",
+        ),
+        (
+            "world_event_cooldown",
+            "180",
+        ),
+        (
+            "world_event_entities",
+            "24",
+        ),
+        (
+            "world_event_reward_limit",
+            "10000",
         ),
         (
             "rentals",
