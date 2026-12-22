@@ -12,15 +12,22 @@
 //! value the game's scripts already treat as "no thread". Starts by delegate (`+0x3DDF3E8`) start
 //! a thread of the caller's own program and are left alone.
 //!
+//! A program let through may start at most three times a second (`start_limit.rs`): a script
+//! that restarts another in a loop fills its own call stack and ends the game. Every refusal is
+//! counted per program, and one asked for over and over is told once as a restart loop.
+//!
 //! Installed whether or not the game hooks are on, during attach. If the runtime refuses (the
 //! bytes at the site differ: another build), free roam still keeps the story out by asking each
 //! new script to leave (`story::tick`), only later.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard};
+use std::time::Instant;
 
 use crate::image::Image;
 use crate::story;
+
+use super::start_limit::{Refusals, StartLimit, Told};
 
 /// The call to the worker inside `START_NEW_SCRIPT_WITH_NAME_HASH`, and the worker.
 pub const SITE: u64 = 0x3DD_F4AB;
@@ -36,18 +43,51 @@ static WORKER_AT: AtomicU64 = AtomicU64::new(0);
 static REFUSED: AtomicU64 = AtomicU64::new(0);
 
 /// The hashes refused so far (each once), and how many of them [`refused`] has handed out.
-struct Refusals {
+struct Refused {
     hashes: Vec<u32>,
     reported: usize,
 }
 
-static REFUSALS: Mutex<Refusals> = Mutex::new(Refusals {
+static REFUSALS: Mutex<Refused> = Mutex::new(Refused {
     hashes: Vec::new(),
     reported: 0,
 });
 
-fn refusals() -> MutexGuard<'static, Refusals> {
+fn refusals() -> MutexGuard<'static, Refused> {
     REFUSALS.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// How often each program may start, and each program's refusals: fixed tables, so the hook
+/// allocates nothing.
+struct Limits {
+    starts: StartLimit,
+    refusals: Refusals,
+}
+
+static LIMITS: Mutex<Limits> = Mutex::new(Limits {
+    starts: StartLimit::new(),
+    refusals: Refusals::new(),
+});
+
+fn limits() -> MutexGuard<'static, Limits> {
+    LIMITS.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Whether `name`, which the policy allows, may start now.
+fn within_limit(name: u32) -> bool {
+    limits().starts.allow(name, Instant::now())
+}
+
+/// A refused start of `name`, counted for the restart loops.
+fn note_refusal(name: u32) {
+    limits().refusals.note(name, Instant::now());
+}
+
+/// What the limits have to tell since the last call, for the log.
+pub fn told() -> Vec<Told> {
+    let mut limits = limits();
+    let Limits { starts, refusals } = &mut *limits;
+    starts.told().chain(refusals.told()).collect()
 }
 
 /// Note a refused start: counted, and its hash kept once.
@@ -83,7 +123,14 @@ extern "C" fn start_by_name(hash: u64, args: u64, stack: u64, r9: u64) -> u64 {
         let _ = std::panic::catch_unwind(|| crate::probe::started(name, allowed));
     }
     if !allowed {
-        let _ = std::panic::catch_unwind(|| note(name));
+        let _ = std::panic::catch_unwind(|| {
+            note(name);
+            note_refusal(name);
+        });
+        return 0;
+    }
+    if !std::panic::catch_unwind(|| within_limit(name)).unwrap_or(true) {
+        let _ = std::panic::catch_unwind(|| note_refusal(name));
         return 0;
     }
     let worker = WORKER_AT.load(Ordering::Acquire);
