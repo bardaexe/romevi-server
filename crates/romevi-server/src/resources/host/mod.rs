@@ -20,6 +20,7 @@ mod guard;
 mod lifecycle;
 mod looks;
 mod marks;
+mod models;
 mod outbound;
 mod packets;
 mod pages;
@@ -94,6 +95,8 @@ pub(super) struct Host {
     /// The blips and markers (`resources::marks`).
     pub(super) marks: super::marks::Shared,
     marks_maintained: Option<Instant>,
+    /// What the server knows of models (`resources::models`).
+    pub(super) models: super::models::Shared,
     /// The game's own phone for the resources.
     pub(super) phones: super::api::phone::Phones,
     /// Per player: the connection that holds their seat, as last seen.

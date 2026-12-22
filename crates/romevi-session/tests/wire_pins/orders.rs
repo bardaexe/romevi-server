@@ -106,6 +106,9 @@ pub(crate) fn orders() -> Vec<Order> {
             hidden: true,
         }),
         Order::Photo(romevi_session::photo::Ask { id: 7, width: 640 }),
+        Order::Model(romevi_session::model::Ask {
+            model: 0x0123_4567_89AB_CDEF,
+        }),
         Order::TextureReplacements(order::TextureReplacements {
             entries: vec![order::TextureReplacement {
                 original: 0xC78E_6FB4_22B9_9E99,

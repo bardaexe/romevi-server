@@ -125,6 +125,7 @@ fn to_server_name(packet: &ToServer) -> &'static str {
         ToServer::Burning { .. } => "burning",
         ToServer::Hooks { .. } => "hooks",
         ToServer::Ended { .. } => "ended",
+        ToServer::Model(_) => "model_facts",
         ToServer::UiUsed { .. } => "ui_used",
         ToServer::UiMenuSelected { .. } => "ui_menu_selected",
         ToServer::UiMenuHighlighted { .. } => "ui_menu_highlighted",

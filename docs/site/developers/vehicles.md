@@ -236,6 +236,12 @@ Command.Register('openboot', function(player)
 end)
 ```
 
+## Where its parts are
+
+`car:GetBonePosition('boot')`, `'bonnet'`, `'engine'`, `'fuel_cap'`, `'door_dside_f'` (the driver's door),
+`'wheel_lf'` or `'seat_pside_f'` say where that part of a car is: see
+[Bones and sizes](peds-and-objects.md#bones-and-sizes).
+
 ## Towing
 
 [`vehicle:AttachTo(truck, { offset = ... })`](ref:method/Vehicle:AttachTo) hangs a vehicle on another

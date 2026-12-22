@@ -106,6 +106,7 @@ fn kind(order: &Order) -> Kind {
         | Order::Sits(_)
         | Order::PhoneModels(_)
         | Order::Photo(_)
+        | Order::Model(_)
         | Order::PedLooks(_)
         | Order::TextureReplacements(_)
         | Order::VoiceEffects(_) => Kind::Nothing,

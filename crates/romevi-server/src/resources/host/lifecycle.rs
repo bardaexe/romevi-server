@@ -13,6 +13,16 @@ use crate::resources::{
 use romevi_script::{Runtime, ScriptPlayer, manifest};
 use std::{collections::BTreeMap, path::PathBuf, sync::Arc};
 
+/// A new script runtime, with the settings and the permissions of the server when there is one.
+fn runtime_of(world: Option<&std::sync::Weak<crate::app::Hub>>) -> Runtime {
+    let mut runtime = Runtime::new();
+    if let Some(shared) = world.and_then(std::sync::Weak::upgrade) {
+        runtime.use_convars(Arc::clone(&shared.convars));
+        runtime.use_permissions(Arc::clone(&shared.permissions));
+    }
+    runtime
+}
+
 impl Host {
     #[cfg(test)]
     pub fn with_starts(
@@ -44,11 +54,7 @@ impl Host {
         world: Option<std::sync::Weak<crate::app::Hub>>,
     ) -> anyhow::Result<Self> {
         warn_duplicates(&root);
-        let mut runtime = Runtime::new();
-        if let Some(shared) = world.as_ref().and_then(std::sync::Weak::upgrade) {
-            runtime.use_convars(Arc::clone(&shared.convars));
-            runtime.use_permissions(Arc::clone(&shared.permissions));
-        }
+        let mut runtime = runtime_of(world.as_ref());
         storage::install(&mut runtime, storage::open(&database)?, world.clone());
         let data = database.parent().unwrap_or(std::path::Path::new("."));
         files::install(&mut runtime, data.join(files::FOLDER));
@@ -62,6 +68,7 @@ impl Host {
         crate::resources::gameui::install(&mut runtime, Arc::clone(&ui), world.clone());
         let marks = crate::resources::marks::Shared::default();
         crate::resources::marks::install(&mut runtime, Arc::clone(&marks), world.clone());
+        let models = crate::resources::models::installed(&mut runtime);
         let phones = crate::resources::api::phone::Phones::default();
         crate::resources::api::phone::install(&mut runtime, Arc::clone(&phones), world.clone());
         let mut host = Self {
@@ -94,6 +101,7 @@ impl Host {
             ui_maintained: None,
             marks,
             marks_maintained: None,
+            models,
             phones,
             connections: BTreeMap::new(),
             photos: BTreeMap::new(),

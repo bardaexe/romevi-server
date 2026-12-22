@@ -967,6 +967,8 @@ here works on all four. Players are not entities. Server scripts only.
 | `object:SetCollision(on)`, `object:HasCollision()` | `boolean, reason?`, `boolean` | Whether anything collides with it. **New.** |
 | `vehicle:SetFrozen(on)`, `vehicle:IsFrozen()`, `vehicle:SetInvincible(on)`, `vehicle:IsInvincible()` | `boolean, reason?`, `boolean` | Held in place, or taking no damage, in every game and in what the server takes from them. **New.** |
 | `entity:SetShownTo(viewer, true\|false\|nil)`, `entity:GetShownTo(viewer)` | nothing, `boolean?` | As `player:SetShownTo`: always, never or by sight, for one player. **New.** |
+| `entity:GetSize()`, `entity:GetBones()`, `entity:GetBonePosition(bone, offset?)` | `Vector3, Vector3`, `string[]`, `Vector3, Vector3`; nil while the model is not known | The model's box and bones (group `Model`), the bone's place turned with the entity. **New.** |
+| `entity:AskBone(bone)`, `player:AskBone(bone)` | `Promise` of `{ position, rotation }` | Where a bone is now, from the simulating game. **New.** |
 | `entity:SetAlwaysShown(shown)`, `entity:IsAlwaysShown()` | `nil`, `boolean` | Sent to every game in range whatever stands between (3.42). **New.** |
 
 | Hook | Handler | When |

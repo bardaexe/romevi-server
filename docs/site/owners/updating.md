@@ -146,8 +146,8 @@ Without boxes nothing changes. `set hit_cover off` turns the hit and explosion c
 
 ## What changed in this build
 
-This build speaks **protocol 39**. Players need a game build of protocol 39 to join; the launcher
-brings it. Four things work differently without a change of yours:
+This build speaks **protocol 40**. Players need a game build of protocol 40 to join; the launcher
+brings it. Resources can now find the parts of cars and people by name. Four things work differently without a change of yours:
 
 - **Dead players come back by themselves** after 8 seconds. A game mode with its own deaths sets
   `set death_system off` (see [`death_system`](ref:setting/death_system)).
@@ -392,9 +392,9 @@ when it goes from Dev to Release.
 ## Which games can join which servers
 
 A game and a server talk only when both speak the same **protocol**: the version of the
-conversation between them. This server build speaks protocol 39, so it needs a game build of
-protocol 39 as well: protocol 38 games cannot join it, nor can this build's games join a protocol
-38 server. A game of another protocol, older or newer, is refused when it joins, and the player
+conversation between them. This server build speaks protocol 40, so it needs a game build of
+protocol 40 as well: protocol 39 games cannot join it, nor can this build's games join a protocol
+39 server. A game of another protocol, older or newer, is refused when it joins, and the player
 is told the protocol does not match.
 
 In practice:

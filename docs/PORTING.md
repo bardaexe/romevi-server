@@ -239,6 +239,9 @@ has every argument and result.
 | A target on a prop model (`addModel`, `AddTargetModel`) | `Interaction.CreateOnModel(model, options)` | Each game finds the objects; `Interaction.OnUsed` gives the place used. One for each model. |
 | `FreezeEntityPosition(vehicle, on)` | `vehicle:SetFrozen(on)` | Peds, objects and players have their own `SetFrozen`. |
 | `SetEntityInvincible(vehicle, on)` | `vehicle:SetInvincible(on)` | Once, on the server. |
+| `GetEntityBoneIndexByName` with `GetWorldPositionOfEntityBone` | `entity:GetBonePosition(bone)`, `entity:AskBone(bone)` | On the server, by name. The names are GTA VI's own: print `entity:GetBones()`. |
+| `GetPedBoneCoords` | `player:AskBone(bone)` | A promise. |
+| `GetModelDimensions` | `Model.GetSize(model)`, `entity:GetSize()` | Nil until a game was asked once. |
 | `GetEntityHeading`, `SetEntityHeading` | `entity:GetHeading()`, `entity:SetHeading(heading)` | Degrees. |
 | `GetEntityRotation`, `SetEntityRotation` | `entity:GetRotation()`, `entity:SetRotation(rotation)` | Degrees: `x` pitch, `y` roll, `z` heading, each -180 to 180. The server keeps it and every game shows it; a ped shows its heading only. |
 | `SetVehicleDoorOpen`, `SetVehicleDoorShut`, `GetVehicleDoorAngleRatio` (open or not) | `vehicle:SetDoorOpen(door, open)`, `vehicle:IsDoorOpen(door)`, `vehicle:GetOpenDoors()` | Doors 0 to 5 (front left 0, rear left 1, front right 2, rear right 3, hood 4, boot 5, as read on one car). No angle, no loose or instant flag; `false, 'destroyed'` on a wreck. |

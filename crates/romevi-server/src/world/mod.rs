@@ -25,6 +25,7 @@ pub(crate) mod fights;
 pub(crate) mod gameui;
 pub(crate) mod looks;
 pub(crate) mod marks;
+pub(crate) mod models;
 pub(crate) mod money;
 pub(crate) mod motion;
 pub(crate) mod objects;

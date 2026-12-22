@@ -307,6 +307,14 @@ fn packets_round_trip_in_both_directions() {
         ToServer::NuiReleased {
             resource: "hud".into(),
         },
+        ToServer::Model(crate::model::Facts {
+            model: 0x0123_4567_89AB_CDEF,
+            size: Some([[-1.0, -2.5, -0.5], [1.0, 2.5, 1.0]]),
+            bones: vec![
+                crate::model::Bone("chassis".into(), -1, [0.0; 3], [0.0; 3]),
+                crate::model::Bone("boot".into(), 0, [0.0, -2.0, 0.5], [0.0, 0.0, 90.0]),
+            ],
+        }),
         ToServer::UiUsed { id: 4, at: None },
         ToServer::UiUsed {
             id: 4,

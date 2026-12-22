@@ -1,8 +1,8 @@
 [["ref:method/Object:AttachTo"]]
 title = "Put a barrier in the player's hand"
 lua = '''
--- The hand's bone: try others in the game.
-local HAND = 'SKEL_R_Hand'
+-- Where the game's own props sit in a right hand.
+local HAND = 'PH_R_Hand'
 
 Command.Register('hold', function(player)
     local at = player and player:GetPosition()

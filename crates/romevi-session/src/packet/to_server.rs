@@ -310,6 +310,9 @@ pub enum ToServer {
     /// The game could not take a photo the server asked for.
     #[serde(rename = "photo.failed")]
     PhotoFailed(crate::photo::Failed),
+    /// What a model the server asked for is ([`crate::model`]).
+    #[serde(rename = "model.facts")]
+    Model(crate::model::Facts),
     /// An object of the map near this game's player turned broken or looted
     /// ([`crate::map_object`]): its model, the place it was first seen at, and the state it has
     /// now (never 0). The server keeps it and tells the games near it.

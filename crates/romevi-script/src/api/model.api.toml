@@ -1,0 +1,118 @@
+[[class]]
+name = "Model"
+kind = "group"
+sides = ["server"]
+summary = "What a model is: how large, and which bones it has where."
+description = """
+A bone is a named point of a model: a car's `boot`, `bonnet`, `engine` or `door_dside_f`, a person's
+`SKEL_Head` or `PH_R_Hand` (where a thing in the right hand goes).
+
+The server has no game files. The first time a script asks about a model, the server asks one
+player's game for it and keeps the answer until it stops; a second game is asked to confirm it. Until
+then these functions answer nil: `Model.Learn` waits for it. With no player in the world nothing is
+learned.
+"""
+see = ["ref:method/Entity:GetBonePosition", "ref:method/Entity:AskBone", "ref:shape/ModelBone"]
+
+[[class.function]]
+name = "IsKnown"
+summary = "Whether the server knows the model already; it asks a game from now on when it does not."
+params = [{ name = "model", type = "string|integer", doc = "The model's name or its 64-bit key." }]
+returns = [{ type = "boolean", doc = "Also false for a model no game has." }]
+
+[[class.function]]
+name = "Learn"
+summary = "Waits until the server knows the model."
+params = [{ name = "model", type = "string|integer", doc = "The model's name or its 64-bit key." }]
+returns = [{ type = "Promise", doc = "Resolves with true once it is known; with false when no game has it, or none answered within 30 seconds." }]
+
+[[class.function]]
+name = "GetSize"
+summary = "The box around the model: its lowest and its highest corner."
+description = "In metres from the model's origin: `x` to its right, `y` to its front, `z` up."
+params = [{ name = "model", type = "string|integer", doc = "The model's name or its 64-bit key." }]
+returns = [
+  { name = "lowest", type = "Vector3?", doc = "The left, rear, lowest corner; nil while it is not known." },
+  { name = "highest", type = "Vector3?", doc = "The right, front, highest corner." },
+]
+
+[[class.function]]
+name = "GetBones"
+summary = "The names of the model's bones."
+params = [{ name = "model", type = "string|integer", doc = "The model's name or its 64-bit key." }]
+returns = [{ type = "string[]?", doc = "Nil while it is not known; empty for a model without any." }]
+
+[[class.function]]
+name = "GetBone"
+summary = "One bone of the model, where it rests."
+params = [
+  { name = "model", type = "string|integer", doc = "The model's name or its 64-bit key." },
+  { name = "bone", type = "string", doc = "The bone's name, in any case." },
+]
+returns = [{ type = "ModelBone?", doc = "Nil while the model is not known, and when it has no such bone." }]
+
+[[shape]]
+name = "ModelBone"
+summary = "A bone of a model, with no door open and no animation played."
+fields = [
+  { name = "name", type = "string", doc = "Its name as the model has it." },
+  { name = "index", type = "integer", doc = "Its number, from 0, as the game's natives take it for an entity of this model." },
+  { name = "parent", type = "string", optional = true, doc = "The bone it hangs from; nil for the root." },
+  { name = "offset", type = "Vector3", doc = "From the model's origin: right, front, up, in metres." },
+  { name = "rotation", type = "Vector3", doc = "How it is turned against the model, in degrees." },
+]
+
+[[extend]]
+class = "Entity"
+
+[[extend.method]]
+name = "GetSize"
+summary = "The box around its model: the lowest and the highest corner."
+description = "In metres from the entity's position, in its own frame (`Model.GetSize`)."
+returns = [
+  { name = "lowest", type = "Vector3?", doc = "Nil when it is gone, and while the server does not know its model." },
+  { name = "highest", type = "Vector3?" },
+]
+
+[[extend.method]]
+name = "GetBones"
+summary = "The names of its model's bones."
+returns = [{ type = "string[]?", doc = "Nil when it is gone, and while the server does not know its model." }]
+
+[[extend.method]]
+name = "GetBonePosition"
+summary = "Where one of its bones is in the world, and how it is turned, by the place the server has it at."
+description = """
+Answered at once, without a game: the entity's place and rotation with the bone where the model rests.
+So an open door's handle is where the shut door's is, and a person's hand is not where an animation
+holds it: ask the game with `entity:AskBone` for that.
+"""
+params = [
+  { name = "bone", type = "string", doc = "The bone's name, in any case." },
+  { name = "offset", type = "Vector3", optional = true, doc = "Metres from the bone, in its frame." },
+]
+returns = [
+  { name = "position", type = "Vector3?", doc = "Nil when it is gone, has no such bone, or the server does not know its model yet." },
+  { name = "rotation", type = "Vector3?", doc = "Degrees, as `entity:GetRotation` gives them." },
+]
+
+[[extend.method]]
+name = "AskBone"
+summary = "Asks the game that simulates it where one of its bones is now."
+description = """
+With its doors as they are and the animation it plays. It takes a few messages to that player's game
+and back, and the answer is that game's word: for showing something, not for deciding who gets what.
+"""
+params = [{ name = "bone", type = "string", doc = "The bone's name, in any case." }]
+returns = [{ type = "Promise", doc = "Resolves with `{ position, rotation }`, two `Vector3`; rejects with why not: nobody simulates it, no such bone, the player left." }]
+see = ["ref:method/Entity:GetSimulator"]
+
+[[extend]]
+class = "Player"
+
+[[extend.method]]
+name = "AskBone"
+summary = "Asks the player's game where one of their bones is now."
+description = "Their hand or head as they stand, run or play an animation, in their own game's word."
+params = [{ name = "bone", type = "string", doc = "The bone's name, in any case: `SKEL_Head`, `SKEL_R_Hand`, `PH_R_Hand`." }]
+returns = [{ type = "Promise", doc = "Resolves with `{ position, rotation }`, two `Vector3`; rejects with why not." }]
