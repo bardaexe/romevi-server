@@ -133,6 +133,7 @@ impl Registry {
                 dirt_decided: None,
                 lost: Vec::new(),
                 track: Default::default(),
+                fastened: false,
             },
         );
         Ok(id)
@@ -302,6 +303,39 @@ impl Registry {
                 }
             }
             self.grid.entry(now).or_default().insert(id);
+        }
+    }
+
+    /// Entity `id` is fastened to something (nobody simulates it from now on) or let go (the next
+    /// round of [`Registry::maintain`] gives it a game).
+    pub(crate) fn set_fastened(&mut self, id: EntityId, fastened: bool) -> Vec<Happening> {
+        let Some(entity) = self.entities.get_mut(&id) else {
+            return Vec::new();
+        };
+        entity.fastened = fastened;
+        if fastened {
+            self.hand(id, None).into_iter().collect()
+        } else {
+            Vec::new()
+        }
+    }
+
+    /// Fastened entity `id` is at `position` with what carries it: no game is made to take it up.
+    pub(crate) fn carry_to(&mut self, id: EntityId, position: [f32; 3]) {
+        let carried = self
+            .entities
+            .get(&id)
+            .and_then(|entity| entity.body.unpack().ok())
+            .and_then(|body| {
+                PackedBody::pack(&Body {
+                    position,
+                    velocity: [0.0; 3],
+                    ..body
+                })
+                .ok()
+            });
+        if let Some(body) = carried {
+            self.set_body(id, body);
         }
     }
 

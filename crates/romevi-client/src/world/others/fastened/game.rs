@@ -92,7 +92,8 @@ impl Scene for GameScene<'_, '_> {
 
     fn attach(&mut self, subject: u128, (target, target_id): (u128, u64), how: &Fastening) {
         let bone = self.bone_index(target, target_id, how.bone);
-        // p9 and useSoftPinning off, isPed on (the subject is a person): see [`VERTEX_INDEX`].
+        // p9 and useSoftPinning off, isPed on for a person: see [`VERTEX_INDEX`].
+        let person = EntityId::new(how.subject).is_none();
         self.game.run(
             native!("ATTACH_ENTITY_TO_ENTITY"),
             &[
@@ -104,7 +105,7 @@ impl Scene for GameScene<'_, '_> {
                 json!(false),
                 json!(false),
                 json!(how.collision),
-                json!(true),
+                json!(person),
                 json!(VERTEX_INDEX),
             ],
         );

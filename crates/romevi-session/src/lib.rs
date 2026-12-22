@@ -283,6 +283,13 @@ pub mod state;
 /// Protocol 39: the anti-cheat's opaque words between a player's PC and the server (`guard.note`,
 /// `guard.ask`, [`guard`]), and what a resource's in-game functions did to the player
 /// (`script.effect`).
+/// Protocol 39: a vehicle's detail says whether it is held in place and whether it is invincible
+/// ([`entity::VehicleDetail`]).
+/// Protocol 39: interactions on every object of a model ([`gameui::Target::Model`]), with the place
+/// of a use on one ([`packet::ToServer::UiUsed`]), and an interaction's offset in its entity's
+/// frame.
+/// Protocol 39: an object's flag that nothing collides with it
+/// ([`entity::object_flag::NO_COLLISION`]), and a [`order::Fastening`]'s subject may be an entity.
 /// Only a game and a server that are both 39 talk.
 pub const VERSION: &str = "39";
 pub mod condition;

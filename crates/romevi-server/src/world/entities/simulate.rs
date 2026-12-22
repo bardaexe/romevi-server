@@ -121,8 +121,19 @@ impl Registry {
             Kind::Vehicle => {
                 body.flags |= kept.flags & status::DESTROYED;
                 // A locked engine is off in what the server holds, whatever one game shows.
-                if entity.detail.vehicle_detail().engine_locked {
+                let decided = entity.detail.vehicle_detail();
+                if decided.engine_locked {
                     body.flags &= !status::ENGINE;
+                }
+                // A vehicle held in place is where the server has it, and an invincible one as
+                // whole as it was, whatever one game says.
+                if decided.frozen {
+                    (body.position, body.rotation) = (kept.position, kept.rotation);
+                    body.velocity = [0; 3];
+                }
+                if decided.invincible {
+                    (body.engine, body.body) = (kept.engine, kept.body);
+                    body.flags &= !status::DESTROYED | kept.flags;
                 }
                 reported.repair = entity.judge_repair(&mut body, receipt.rules.repair);
             }
@@ -256,7 +267,9 @@ impl<'a> Choice<'a> {
             .values()
             .filter(|e| e.kind == Kind::Vehicle)
         {
-            if let Some(driver) = entity.player_driver() {
+            if !entity.simulated() {
+                self.decide(entity, None);
+            } else if let Some(driver) = entity.player_driver() {
                 self.decide(entity, Some(driver));
             } else if let Some(ped) = entity
                 .driver()

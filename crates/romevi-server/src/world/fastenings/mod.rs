@@ -1,7 +1,8 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Players fastened to a player or a shared entity (`player:AttachTo`): the table by subject,
+//! Players, objects and vehicles fastened to a player or a shared entity (`player:AttachTo`,
+//! `object:AttachTo`, `vehicle:AttachTo`): the table by subject,
 //! what may be fastened (no cycle, at most [`MAX_DEPTH`] deep), the orders that tell the games
 //! (`Order::Fastened`) and why a fastening ended ([`Ended`]). Pure: the world's rules
 //! (`crate::world::rules`) check the places and buckets and call it.
@@ -23,6 +24,11 @@ pub(crate) const MAX_REACH: f32 = 50.0;
 pub(crate) const CARRIED_GRACE: Duration = Duration::from_secs(2);
 /// The event resources hear when a fastening ends (`Player.OnDetached`).
 pub(crate) const PLAYER_DETACHED: &str = "romevi:playerDetached";
+/// The event resources hear when an entity's fastening ends (`Entity.OnDetached`): `{entity,
+/// target, reason}`.
+pub(crate) const ENTITY_DETACHED: &str = "romevi:entityDetached";
+/// How often the fastened entities are looked at: their targets' places and ends.
+pub(crate) const FOLLOW_EVERY: Duration = Duration::from_millis(100);
 
 /// How a player is fastened: at `bone` of the target (the game's bone tag or name hash; 0 for
 /// its origin), `offset` metres and `rotation` degrees in that bone's space, colliding with

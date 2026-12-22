@@ -17,6 +17,7 @@
 
 mod interactions;
 mod menu;
+mod models;
 pub(crate) mod pause;
 mod runner;
 
@@ -67,6 +68,7 @@ struct State {
     /// What the server was told this game can show.
     support_told: Option<Support>,
     interactions: Interactions,
+    models: models::Models,
     menus: Menus,
     /// The notices posted: their kind's type and id, to take them down.
     notices: Vec<(&'static str, u32, u32)>,
@@ -147,7 +149,18 @@ pub(crate) fn tick(
     let image = game.image();
     let mut guard = STATE.lock().unwrap_or_else(|e| e.into_inner());
     let state = guard.get_or_insert_with(State::default);
-    let mut backend = Live { game };
+    let player = reading.filter(|_| in_world).map(|r| r.position);
+    let mut models = std::mem::take(&mut state.models);
+    if state.interactions.on_models() {
+        models.look(image, player, Instant::now());
+    } else {
+        models.forget();
+    }
+    let mut backend = Live {
+        game,
+        models: &models,
+        player,
+    };
     let mut screen = List::new(game);
     if std::mem::take(&mut state.reset) {
         state.interactions.clear(&mut backend);
@@ -214,7 +227,7 @@ pub(crate) fn tick(
     state.menus.step(&mut screen, now, &mut out);
     state.pause.tick(game, MENU_ACCEPT, now, &mut out);
     let near = Near {
-        position: reading.filter(|_| in_world).map(|r| r.position),
+        position: player,
         in_vehicle: reading.is_some_and(|r| r.vehicle.is_some()),
     };
     let used = state
@@ -222,9 +235,13 @@ pub(crate) fn tick(
         .step(&mut backend, near, now, position_prompts());
     // While a menu is open its accept is not a use.
     if state.menus.owner().is_none() {
-        out.extend(used.into_iter().map(|id| ToServer::UiUsed { id }));
+        out.extend(used.into_iter().map(|used| ToServer::UiUsed {
+            id: used.id,
+            at: used.at,
+        }));
     }
     state.outbox.extend(out);
+    state.models = models;
 }
 
 /// Post a notice the server sent.
@@ -302,31 +319,44 @@ fn objective(game: &Game, text: Option<&str>) -> bool {
 /// The interactions' game: natives and the title's text functions.
 struct Live<'g, 'a> {
     game: &'g Game<'a>,
+    models: &'g models::Models,
+    player: Option<[f32; 3]>,
 }
 
 impl Backend for Live<'_, '_> {
     fn locate(&mut self, target: &Target) -> Option<Located> {
-        let entity = match *target {
+        let (entity, offset) = match *target {
             Target::Position(position) => {
                 return Some(Located {
                     position,
                     entity: None,
                 });
             }
-            Target::Entity { id, .. } => {
-                registry::shared_local(romevi_session::entity::EntityId::new(u64::from(id))?)?
+            Target::Model { model, offset } => {
+                return Some(Located {
+                    position: self.models.nearest(model, offset, self.player?)?,
+                    entity: None,
+                });
             }
-            Target::Player { id, .. } => {
+            Target::Entity { id, offset } => {
+                let id = romevi_session::entity::EntityId::new(u64::from(id))?;
+                (registry::shared_local(id)?, offset)
+            }
+            Target::Player { id, offset } => {
                 // SAFETY: on the game's thread, in the features' tick.
-                unsafe { registry::player_ped(self.game.image(), id) }?
+                let ped = unsafe { registry::player_ped(self.game.image(), id) }?;
+                (ped, offset)
             }
         };
         if !self.game.valid(entity) {
             return None;
         }
         let position = self.game.vector(
-            "GET_ENTITY_COORDS",
-            &[crate::game::entity(entity), json!(true)],
+            "GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS",
+            &[
+                crate::game::entity(entity),
+                crate::game::motion::vector(offset),
+            ],
         )?;
         Some(Located {
             position,
@@ -354,7 +384,7 @@ impl Backend for Live<'_, '_> {
             return Some(Handle::Prompt(handle as i32));
         }
         let (position, entity, offset) = match (&item.target, at.entity) {
-            (Target::Position(position), _) => (*position, Value::Null, [0.0; 3]),
+            (Target::Position(_) | Target::Model { .. }, _) => (at.position, Value::Null, [0.0; 3]),
             (Target::Entity { offset, .. } | Target::Player { offset, .. }, Some(entity)) => {
                 ([0.0; 3], crate::game::entity(entity), *offset)
             }
@@ -367,7 +397,9 @@ impl Backend for Live<'_, '_> {
                 crate::game::motion::vector(position),
                 entity,
                 crate::game::motion::vector(offset),
-                json!(false),
+                // The offset is in the entity's frame; false, the game takes it for a place in
+                // the world (docs/design/GAME-UI.md, section 4).
+                json!(true),
                 json!(false),
                 json!(0),
                 json!(false),

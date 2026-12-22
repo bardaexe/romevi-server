@@ -158,6 +158,17 @@ for _, name in ipairs({ 'Entity', 'Player' }) do
     Class:Method('IsHidden', function(self)
         return marks(noun .. ':IsHidden', 'hidden')(self.Id) == true
     end)
+    Class:Method('SetShownTo', function(self, viewer, shown)
+        local where = noun .. ':SetShownTo'
+        local id = viewerId(where, 1, viewer)
+        api.Arg(where, 2, shown, 'boolean?', 'shown')
+        if id == self.Id then api.Fail('%s: a player always sees themselves', where) end
+        if not marks(where, 'setShownTo')(self.Id, id, shown) then full(where) end
+    end)
+    Class:Method('GetShownTo', function(self, viewer)
+        local where = noun .. ':GetShownTo'
+        return marks(where, 'shownTo')(self.Id, viewerId(where, 1, viewer))
+    end)
 end
 
 local Player = api.Extend('Player')
@@ -165,19 +176,6 @@ local Player = api.Extend('Player')
 Player:Method('CanSee', function(self, target)
     local id = subjectId('player:CanSee', 1, target, 'target')
     return marks('player:CanSee', 'canSee')(self.Id, id) == true
-end)
-
-Player:Method('SetShownTo', function(self, viewer, shown)
-    local where = 'player:SetShownTo'
-    local id = viewerId(where, 1, viewer)
-    api.Arg(where, 2, shown, 'boolean?', 'shown')
-    if id == self.Id then api.Fail('%s: a player always sees themselves', where) end
-    if not marks(where, 'setShownTo')(self.Id, id, shown) then full(where) end
-end)
-
-Player:Method('GetShownTo', function(self, viewer)
-    local where = 'player:GetShownTo'
-    return marks(where, 'shownTo')(self.Id, viewerId(where, 1, viewer))
 end)
 
 Player:Method('SetSeesAll', function(self, enabled)

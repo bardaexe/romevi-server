@@ -90,6 +90,9 @@ end
 - [`entity:SetAlwaysShown(true)`](ref:method/Entity:SetAlwaysShown) and
   [`player:SetAlwaysShown(true)`](ref:method/Player:SetAlwaysShown): sent to every game in range
   whatever stands between.
+- [`entity:SetShownTo(viewer, true|false|nil)`](ref:method/Entity:SetShownTo): the same for a vehicle,
+  a ped or an object. With `entity:SetHidden(true)` and `SetShownTo(player, true)`, only that player
+  sees it.
 - [`player:SetShownTo(viewer, true|false|nil)`](ref:method/Player:SetShownTo): always shown to
   that viewer, never sent to their game, or back to sight.
 - [`player:SetSeesAll(true)`](ref:method/Player:SetSeesAll): this player's game is sent

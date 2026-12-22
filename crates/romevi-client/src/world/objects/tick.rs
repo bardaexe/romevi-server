@@ -233,6 +233,9 @@ fn simulate_or_follow(
     detail: &ObjectDetail,
     reports: &mut Vec<Report>,
 ) {
+    if crate::world::registry::entity_fastened(shared.id) {
+        return;
+    }
     let object = handle(guid);
     let simulating = me.is_some() && shared.simulator == me;
     if copy.simulating != Some(simulating) {

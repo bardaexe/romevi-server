@@ -192,9 +192,12 @@ pub(super) fn apply(
                     native!("SET_ENTITY_VISIBLE"),
                     &[object.clone(), json!(shown)],
                 );
+            }
+            if changed(object_flag::HIDDEN | object_flag::NO_COLLISION) {
+                let solid = detail.flags & (object_flag::HIDDEN | object_flag::NO_COLLISION) == 0;
                 game.run(
                     native!("SET_ENTITY_COLLISION"),
-                    &[object, json!(shown), json!(shown), json!(true)],
+                    &[object, json!(solid), json!(solid), json!(true)],
                 );
             }
         }

@@ -33,6 +33,7 @@ const ENTITY: u32 = 1 << 20;
 fn standing(at: [f32; 3]) -> PlayerView {
     PlayerView {
         position: Some(at),
+        heading: 0.0,
         alive: true,
         spawned: true,
         bucket: 0,
@@ -48,6 +49,7 @@ fn world() -> World {
         ENTITY,
         EntityView {
             position: [3.0, 0.0, 0.0],
+            rotation: [0.0; 3],
             bucket: 0,
         },
     );
@@ -171,31 +173,38 @@ fn a_use_counts_once_and_only_when_the_server_agrees() {
     let mut cafe = spec(at(1.0));
     cafe.bucket = Some(0);
     let id = registry.create("cafe", cafe, LIMITS).unwrap();
-    assert!(registry.used(&world, now, 1, id));
-    assert_eq!(registry.take_fired(), vec![Fired::Used { id, player: 1 }]);
+    assert!(registry.used(&world, now, 1, (id, None)));
+    assert_eq!(
+        registry.take_fired(),
+        vec![Fired::Used {
+            id,
+            player: 1,
+            at: [1.0, 0.0, 0.0]
+        }]
+    );
     // Too soon after the last.
-    assert!(!registry.used(&world, now + Duration::from_millis(100), 1, id));
-    assert!(registry.used(&world, now + Duration::from_millis(300), 1, id));
+    assert!(!registry.used(&world, now + Duration::from_millis(100), 1, (id, None)));
+    assert!(registry.used(&world, now + Duration::from_millis(300), 1, (id, None)));
     registry.take_fired();
     // Too far (radius 1.5 and the slack of 2 m), unknown, dead, not spawned, disabled.
-    assert!(!registry.used(&world, now + Duration::from_secs(1), 2, id));
-    assert!(!registry.used(&world, now + Duration::from_secs(1), 1, 999));
+    assert!(!registry.used(&world, now + Duration::from_secs(1), 2, (id, None)));
+    assert!(!registry.used(&world, now + Duration::from_secs(1), 1, (999, None)));
     let later = now + Duration::from_secs(5);
     world.players.get_mut(&1).unwrap().alive = false;
-    assert!(!registry.used(&world, later, 1, id));
+    assert!(!registry.used(&world, later, 1, (id, None)));
     world.players.get_mut(&1).unwrap().alive = true;
     world.players.get_mut(&1).unwrap().spawned = false;
-    assert!(!registry.used(&world, later, 1, id));
+    assert!(!registry.used(&world, later, 1, (id, None)));
     world.players.get_mut(&1).unwrap().spawned = true;
     registry.enable_for("cafe", id, 1, Some(false));
-    assert!(!registry.used(&world, later, 1, id));
+    assert!(!registry.used(&world, later, 1, (id, None)));
     registry.enable_for("cafe", id, 1, None);
     world.players.get_mut(&1).unwrap().bucket = 2;
-    assert!(!registry.used(&world, later, 1, id));
+    assert!(!registry.used(&world, later, 1, (id, None)));
     world.players.get_mut(&1).unwrap().bucket = 0;
     assert!(registry.take_fired().is_empty());
     assert_eq!(registry.take_refused(), 7);
-    assert!(registry.used(&world, later, 1, id));
+    assert!(registry.used(&world, later, 1, (id, None)));
 }
 
 #[test]
@@ -204,9 +213,9 @@ fn a_hold_sets_the_shortest_time_between_uses() {
     let mut held = spec(at(1.0));
     held.hold = 1500;
     let id = registry.create("cafe", held, LIMITS).unwrap();
-    assert!(registry.used(&world, now, 1, id));
-    assert!(!registry.used(&world, now + Duration::from_millis(1000), 1, id));
-    assert!(registry.used(&world, now + Duration::from_millis(1500), 1, id));
+    assert!(registry.used(&world, now, 1, (id, None)));
+    assert!(!registry.used(&world, now + Duration::from_millis(1000), 1, (id, None)));
+    assert!(registry.used(&world, now + Duration::from_millis(1500), 1, (id, None)));
 }
 
 #[test]
@@ -223,10 +232,10 @@ fn an_interaction_on_an_entity_follows_it_and_goes_with_it() {
         )
         .unwrap();
     assert_eq!(registry.position_of(&world, id), Some([1.0, 0.0, 0.0]));
-    assert!(registry.used(&world, now, 1, id));
+    assert!(registry.used(&world, now, 1, (id, None)));
     // In another bucket than the player: not theirs to use.
     world.entities.get_mut(&ENTITY).unwrap().bucket = 4;
-    assert!(!registry.used(&world, now + Duration::from_secs(1), 1, id));
+    assert!(!registry.used(&world, now + Duration::from_secs(1), 1, (id, None)));
     world.entities.remove(&ENTITY);
     registry.maintain(&world, now);
     assert!(!registry.exists(id, None));
@@ -625,4 +634,82 @@ fn a_game_that_cannot_show_interactions_is_sent_none() {
     );
     registry.maintain(&world, now);
     assert!(streamed(&mut registry).is_empty());
+}
+
+#[test]
+fn an_offset_turns_with_what_it_is_on() {
+    let mut world = world();
+    let offset = [0.0, 2.0, 1.0];
+    let near = |a: [f32; 3], b: [f32; 3]| super::view::distance(a, b) < 0.001;
+    // An entity facing west (90 degrees), 3 m east of the world's centre: its front is west.
+    world.entities.get_mut(&ENTITY).unwrap().rotation = [0.0, 0.0, 90.0];
+    let on_entity = Target::Entity { id: ENTITY, offset };
+    let mut registry = Registry::default();
+    let id = registry.create("cafe", spec(on_entity), LIMITS).unwrap();
+    let at = registry.position_of(&world, id).unwrap();
+    assert!(near(at, [1.0, 0.0, 1.0]), "{at:?}");
+    // Nose up, its front is the sky and its roof points back.
+    let up = super::view::turned(offset, [90.0, 0.0, 0.0]);
+    assert!(near(up, [0.0, -1.0, 2.0]), "{up:?}");
+    // On its right side, its roof points right.
+    let side = super::view::turned([0.0, 0.0, 1.0], [0.0, 90.0, 0.0]);
+    assert!(near(side, [1.0, 0.0, 0.0]), "{side:?}");
+    world.players.get_mut(&1).unwrap().heading = 180.0;
+    let on_player = Target::Player { id: 1, offset };
+    let id = registry.create("cafe", spec(on_player), LIMITS).unwrap();
+    let at = registry.position_of(&world, id).unwrap();
+    assert!(near(at, [0.0, -2.0, 1.0]), "{at:?}");
+}
+
+#[test]
+fn an_interaction_on_a_model_goes_to_every_game_and_counts_where_the_player_is() {
+    let (world, mut registry, now) = (world(), Registry::default(), Instant::now());
+    let model = Target::Model {
+        model: 7,
+        offset: [0.0; 3],
+    };
+    let id = registry.create("bank", spec(model), LIMITS).unwrap();
+    registry.maintain(&world, now);
+    let sent = streamed(&mut registry);
+    assert_eq!(sent.get(&1), Some(&(vec![id], vec![])));
+    assert_eq!(sent.get(&2), Some(&(vec![id], vec![])));
+    let place = [101.0, 0.0, 0.0];
+    let not_a_place = [f32::NAN, 0.0, 0.0];
+    assert!(!registry.used(&world, now, 1, (id, Some(place))));
+    assert!(!registry.used(&world, now, 2, (id, None)));
+    assert!(!registry.used(&world, now, 2, (id, Some(not_a_place))));
+    assert!(registry.used(&world, now, 2, (id, Some(place))));
+    let used = Fired::Used {
+        id,
+        player: 2,
+        at: place,
+    };
+    assert_eq!(registry.take_fired(), vec![used]);
+}
+
+#[test]
+fn a_player_s_own_words_reach_their_game_alone() {
+    let (mut world, mut registry, now) = (world(), Registry::default(), Instant::now());
+    world.players.insert(3, standing([0.0, 1.0, 0.0]));
+    let id = registry.create("cafe", spec(at(1.0)), LIMITS).unwrap();
+    registry.maintain(&world, now);
+    registry.take_out();
+    let labels = |registry: &mut Registry| {
+        registry.maintain(&world, now);
+        let mut labels = Vec::new();
+        for (player, packet) in registry.take_out() {
+            if let ToClient::UiInteractions { set, .. } = packet {
+                labels.extend(set.into_iter().map(|item| (player, item.label)));
+            }
+        }
+        labels
+    };
+    assert!(registry.label_for("cafe", id, 3, Some("Sold out")));
+    assert!(!registry.label_for("bank", id, 3, Some("Rob")));
+    assert_eq!(labels(&mut registry), [(3, "Sold out".to_owned())]);
+    // The same again changes nothing; none gives the interaction's own back.
+    assert!(registry.label_for("cafe", id, 3, Some("Sold out")));
+    assert!(labels(&mut registry).is_empty());
+    assert!(registry.label_for("cafe", id, 3, None));
+    assert_eq!(labels(&mut registry), [(3, "Buy a coffee".to_owned())]);
 }

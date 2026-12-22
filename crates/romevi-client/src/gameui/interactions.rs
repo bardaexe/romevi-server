@@ -21,7 +21,10 @@ pub(crate) const HYSTERESIS: f32 = 0.75;
 /// How often a made interaction is checked.
 pub(crate) const CHECK_EVERY: Duration = Duration::from_secs(1);
 
-/// Where an interaction's target is in this game.
+/// How far an object of a model moves before its prompt is made again where it is now.
+pub(crate) const MOVED: f32 = 0.1;
+
+/// Where an interaction's target is in this game: where its prompt goes, the offset counted.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Located {
     pub position: [f32; 3],
@@ -40,7 +43,8 @@ pub(crate) enum Handle {
 
 /// The game, as interactions need it.
 pub(crate) trait Backend {
-    /// Where a target is now; none when this game does not have it.
+    /// Where a target is now; none when this game does not have it. Of a model's objects, the
+    /// one whose prompt is nearest the player.
     fn locate(&mut self, target: &Target) -> Option<Located>;
     /// Make an interaction in the game: with the interaction manager, or as a button prompt.
     fn make(&mut self, item: &Interaction, at: &Located, prompt: bool) -> Option<Handle>;
@@ -58,8 +62,17 @@ pub(crate) struct Near {
     pub in_vehicle: bool,
 }
 
+/// A use to report: the interaction, and for one on a model which object it was.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Used {
+    pub id: u32,
+    pub at: Option<[f32; 3]>,
+}
+
 struct Made {
     handle: Handle,
+    /// For one on a model, where the object's prompt was made.
+    at: Option<[f32; 3]>,
     /// What it was made from: a change makes it again.
     item: Interaction,
     down_since: Option<Instant>,
@@ -136,7 +149,14 @@ impl Interactions {
         self.made.len()
     }
 
-    /// One frame: make and take away, read the buttons. The ids used, to report. `prompts`:
+    /// Whether an interaction on a model is among them: the game's objects are looked at then.
+    pub(crate) fn on_models(&self) -> bool {
+        self.wanted
+            .values()
+            .any(|item| matches!(item.target, Target::Model { .. }))
+    }
+
+    /// One frame: make and take away, read the buttons. The uses, to report. `prompts`:
     /// every interaction at a place is a button prompt (the developer switch).
     pub(crate) fn step(
         &mut self,
@@ -144,7 +164,7 @@ impl Interactions {
         near: Near,
         now: Instant,
         prompts: bool,
-    ) -> Vec<u32> {
+    ) -> Vec<Used> {
         self.take_away_gone(game);
         let mut used = Vec::new();
         for (id, item) in &self.wanted {
@@ -153,6 +173,12 @@ impl Interactions {
             // Changed by the server, or lost by the game: taken away, made again below.
             let stale = self.made.get_mut(id).is_some_and(|made| {
                 if made.item != *item {
+                    return true;
+                }
+                // Another object of the model is nearer now, or this one moved.
+                if let (Some(then), Some(now)) = (made.at, located)
+                    && distance(then, now.position) > MOVED
+                {
                     return true;
                 }
                 if now.saturating_duration_since(made.checked) >= CHECK_EVERY {
@@ -182,6 +208,7 @@ impl Interactions {
                     *id,
                     Made {
                         handle,
+                        at: matches!(item.target, Target::Model { .. }).then_some(at.position),
                         item: item.clone(),
                         down_since: None,
                         reported: false,
@@ -193,7 +220,10 @@ impl Interactions {
                 continue;
             };
             if held_long_enough(game, made, item, now) {
-                used.push(*id);
+                used.push(Used {
+                    id: *id,
+                    at: made.at,
+                });
             }
         }
         used
@@ -235,12 +265,18 @@ mod tests {
         prompts: BTreeSet<i32>,
         down: BTreeSet<i32>,
         made: usize,
+        /// Where the nearest object of the one model is.
+        till: Option<[f32; 3]>,
     }
 
     impl Backend for Fake {
         fn locate(&mut self, target: &Target) -> Option<Located> {
             match *target {
                 Target::Position(position) => Some(Located {
+                    position,
+                    entity: None,
+                }),
+                Target::Model { .. } => self.till.map(|position| Located {
                     position,
                     entity: None,
                 }),
@@ -282,6 +318,10 @@ mod tests {
             facing: true,
             on_foot: true,
         }
+    }
+
+    fn pressed(id: u32) -> Used {
+        Used { id, at: None }
     }
 
     fn at(x: f32) -> Near {
@@ -328,12 +368,12 @@ mod tests {
         assert!(ui.step(&mut fake, at(0.0), now, false).is_empty());
         let handle = *fake.live.iter().next().unwrap();
         fake.down.insert(handle);
-        assert_eq!(ui.step(&mut fake, at(0.0), now, false), [1]);
+        assert_eq!(ui.step(&mut fake, at(0.0), now, false), [pressed(1)]);
         assert!(ui.step(&mut fake, at(0.0), now, false).is_empty());
         fake.down.clear();
         ui.step(&mut fake, at(0.0), now, false);
         fake.down.insert(handle);
-        assert_eq!(ui.step(&mut fake, at(0.0), now, false), [1]);
+        assert_eq!(ui.step(&mut fake, at(0.0), now, false), [pressed(1)]);
     }
 
     #[test]
@@ -352,7 +392,7 @@ mod tests {
         assert!(ui.step(&mut fake, at(0.0), ms(1200), false).is_empty());
         fake.down.insert(handle);
         assert!(ui.step(&mut fake, at(0.0), ms(1300), false).is_empty());
-        assert_eq!(ui.step(&mut fake, at(0.0), ms(2800), false), [1]);
+        assert_eq!(ui.step(&mut fake, at(0.0), ms(2800), false), [pressed(1)]);
     }
 
     #[test]
@@ -385,5 +425,40 @@ mod tests {
         ui.receive(vec![item(3, 0.0, 0)], &[]);
         ui.step(&mut fake, at(0.0), now, true);
         assert_eq!(fake.prompts.len(), 2);
+    }
+
+    #[test]
+    fn one_on_a_model_follows_the_nearest_object_and_says_which_was_used() {
+        let (mut fake, mut ui, now) = (Fake::default(), Interactions::default(), Instant::now());
+        let mut till = item(1, 0.0, 0);
+        till.target = Target::Model {
+            model: 7,
+            offset: [0.0; 3],
+        };
+        assert!(!ui.on_models());
+        ui.receive(vec![till], &[]);
+        assert!(ui.on_models());
+        // None near: nothing is made.
+        ui.step(&mut fake, at(0.0), now, false);
+        assert_eq!(fake.made, 0);
+        fake.till = Some([1.0, 0.0, 0.0]);
+        ui.step(&mut fake, at(0.0), now, false);
+        ui.step(&mut fake, at(0.0), now, false);
+        assert_eq!(fake.made, 1);
+        // Another object is the nearest: made again there, and its place is reported.
+        let other = [1.0, 0.5, 0.0];
+        fake.till = Some(other);
+        ui.step(&mut fake, at(0.0), now, false);
+        assert_eq!((fake.made, fake.live.len()), (2, 1));
+        fake.down.extend(fake.live.clone());
+        let used = Used {
+            id: 1,
+            at: Some(other),
+        };
+        assert_eq!(ui.step(&mut fake, at(0.0), now, false), [used]);
+        // Gone from the map here.
+        fake.till = None;
+        ui.step(&mut fake, at(0.0), now, false);
+        assert!(fake.live.is_empty());
     }
 }

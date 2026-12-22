@@ -541,7 +541,7 @@ returns = [
 [[class.method]]
 name = "GetAttached"
 summary = "The players fastened to this player."
-description = "To find who is fastened to a ped, a vehicle or an object, filter `Player.All()` by `player:GetAttachedTo()`."
+description = "The objects and vehicles are in `player:GetAttachedEntities()`. To find who is fastened to a ped, a vehicle or an object, filter `Player.All()` by `player:GetAttachedTo()`."
 returns = [{ type = "Player[]" }]
 
 [[class.method]]
@@ -868,12 +868,12 @@ args = [
 
 [[shape]]
 name = "AttachOptions"
-summary = "Where and how `player:AttachTo` fastens a player."
+summary = "Where and how `AttachTo` fastens a player, an object or a vehicle."
 fields = [
   { name = "bone", type = "string|integer", optional = true, doc = "A bone of the target: its name as the game has it (`SKEL_Spine3`) or its 32-bit tag. Nil for the target's origin." },
   { name = "offset", type = "Vector3", optional = true, doc = "Metres from the bone (or the origin), in its space; zero if left out." },
   { name = "rotation", type = "Vector3", optional = true, doc = "Degrees, in the bone's space; zero if left out." },
-  { name = "collision", type = "boolean", optional = true, doc = "Whether the fastened player collides with the world; false if left out." },
+  { name = "collision", type = "boolean", optional = true, doc = "Whether what is fastened collides with the world; false if left out." },
 ]
 
 [[shape]]

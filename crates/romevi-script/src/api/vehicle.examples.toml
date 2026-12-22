@@ -529,3 +529,41 @@ Resource.OnStarted(function(name)
     Vehicle.SetProposalAllowed('airbus', false)
 end)
 '''
+
+[["ref:method/Vehicle:SetFrozen"]]
+title = "Hold the car you sit in where it is, or let it go"
+lua = '''
+Command.Register('hold', function(player)
+    local vehicle = player and player:GetVehicle()
+    if vehicle then vehicle:SetFrozen(not vehicle:IsFrozen()) end
+end)
+'''
+
+[["ref:method/Vehicle:IsFrozen"]]
+title = "Count the vehicles held in place"
+lua = '''
+local held = 0
+for _, vehicle in ipairs(Vehicle.All()) do
+    if vehicle:IsFrozen() then held = held + 1 end
+end
+print(held .. ' held in place')
+'''
+
+[["ref:method/Vehicle:SetInvincible"]]
+title = "Make the car you sit in invincible, or not"
+lua = '''
+Command.Register('tough', function(player)
+    local vehicle = player and player:GetVehicle()
+    if vehicle then vehicle:SetInvincible(not vehicle:IsInvincible()) end
+end)
+'''
+
+[["ref:method/Vehicle:IsInvincible"]]
+title = "Say whether the car you sit in can be damaged"
+lua = '''
+Command.Register('istough', function(player)
+    local vehicle = player and player:GetVehicle()
+    if not vehicle then return end
+    return vehicle:IsInvincible() and 'Nothing damages it' or 'It can be damaged'
+end)
+'''

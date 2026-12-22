@@ -28,6 +28,9 @@ use super::wake::Waking;
 /// How far from the camera a boat copy stays unanchored, in metres: always.
 const UNANCHORED_WITHIN: f32 = 9999.0;
 
+/// How far a copy held in place may be from where the server has it, in metres.
+const HELD_OFF: f32 = 0.1;
+
 /// What the flight recorder says a copy was told: put in place, pushed by velocity, flown.
 const TOLD_PUT: &str = "put";
 const TOLD_PUSHED: &str = "push";
@@ -42,6 +45,9 @@ enum Plan {
 
 /// Move the copy `vehicle` of `shared` after the views' body this frame.
 pub(super) fn follow(game: &Game, vehicle: &Value, copy: &mut Copy, shared: &Shared, now: Instant) {
+    if fastened_or_held(game, vehicle, copy, shared) {
+        return;
+    }
     let wanted = &shared.body;
     let seen = read(game, vehicle);
     let craft = craft(game, copy);
@@ -105,6 +111,25 @@ pub(super) fn follow(game: &Game, vehicle: &Value, copy: &mut Copy, shared: &Sha
     if let Some(summary) = summary {
         log_summary(shared, &summary, wanted);
     }
+}
+
+/// Whether the copy does not follow the views by speed. Fastened here, what it is attached to
+/// moves it. Held in place (`vehicle:SetFrozen`), no speed moves it: it is put where the server
+/// has it when it is off by more than [`HELD_OFF`] or the server placed it anew.
+fn fastened_or_held(game: &Game, vehicle: &Value, copy: &Copy, shared: &Shared) -> bool {
+    if crate::world::registry::entity_fastened(shared.id) {
+        return true;
+    }
+    if !shared.detail.vehicle_detail().frozen {
+        return false;
+    }
+    let (wanted, placed) = (&shared.body, copy.generation != shared.generation);
+    let off = read(game, vehicle)
+        .is_none_or(|seen| motion::distance(seen.position, wanted.position) > HELD_OFF);
+    if off || placed {
+        snap(game, vehicle, wanted);
+    }
+    true
 }
 
 /// What the flight recorder notes of `plan`: what the copy is told, in a word, and whether it is

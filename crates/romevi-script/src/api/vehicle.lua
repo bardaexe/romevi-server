@@ -91,15 +91,21 @@ Vehicle:Method('SetEngineLocked', function(self, locked)
     return api.Answer(where, E(where).setEngineLocked(found.id, locked))
 end)
 
-reader('IsFireproof', 'fireproof', false)
-
-Vehicle:Method('SetFireproof', function(self, on)
-    local where = 'vehicle:SetFireproof'
-    api.Arg(where, 1, on, 'boolean', 'on')
-    local found = api.State(self)
-    if not found then return false, 'gone' end
-    return api.Answer(where, E(where).setFireproof(found.id, on))
-end)
+-- What a resource turns on or off: its reader, its setter and the server's primitives for them.
+for _, flag in ipairs({
+    { 'IsFireproof', 'fireproof', 'SetFireproof', 'setFireproof' },
+    { 'IsFrozen', 'vehicleFrozen', 'SetFrozen', 'setVehicleFrozen' },
+    { 'IsInvincible', 'vehicleInvincible', 'SetInvincible', 'setVehicleInvincible' },
+}) do
+    local where, set = 'vehicle:' .. flag[3], flag[4]
+    reader(flag[1], flag[2], false)
+    Vehicle:Method(flag[3], function(self, on)
+        api.Arg(where, 1, on, 'boolean', 'on')
+        local found = api.State(self)
+        if not found then return false, 'gone' end
+        return api.Answer(where, E(where)[set](found.id, on))
+    end)
+end
 
 -- A vehicle's dirt (romevi_session::entity::DIRT_STEPS): the game's level, 0.0 clean to 1.0.
 reader('GetDirt', 'dirt', nil)

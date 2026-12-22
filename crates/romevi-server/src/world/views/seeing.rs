@@ -23,6 +23,8 @@ pub(crate) struct Seen<'a> {
     pub(crate) others: &'a mut Vec<(PlayerId, Option<Transform>)>,
     pub(crate) candidates: &'a mut Vec<Candidate>,
     pub(crate) rides: &'a [(PlayerId, EntityId)],
+    /// Each fastened entity and what it hangs from.
+    pub(crate) hung: &'a [(EntityId, Subject)],
     /// What a spectator follows: always shown to them.
     pub(crate) followed: Option<Subject>,
     /// Who fired lately, heard how far (metres).
@@ -40,11 +42,36 @@ pub(crate) fn body(pose: Transform) -> Body {
     }
 }
 
+/// A fastened entity is listed exactly when what it hangs from is (`viewer`'s own body always is):
+/// a prop in the hand of a player behind a wall would tell where they are. One a resource hid
+/// stays out, and one the viewer sits in stays in.
+fn with_what_carries(seen: &mut Seen, viewer: PlayerId) {
+    if seen.hung.is_empty() {
+        return;
+    }
+    let hung: BTreeMap<EntityId, Subject> = seen.hung.iter().copied().collect();
+    let listed: BTreeSet<EntityId> = seen.candidates.iter().map(|listed| listed.id).collect();
+    let others = &seen.others;
+    seen.candidates.retain(|candidate| {
+        candidate.mine
+            || hung.get(&candidate.id).is_none_or(|root| match root {
+                Subject::Player(id) => *id == viewer || others.iter().any(|(other, _)| other == id),
+                Subject::Entity(id) => listed.contains(id),
+            })
+    });
+}
+
 impl Viewer {
     /// Leave out of `seen` what `eye` cannot see at `now`, judged with `lens`. With nothing to
     /// hide (no eye, `visibility off` or an empty scene, and no never-shown mark) it is left as
     /// it is and the pairs are forgotten.
-    pub(crate) fn see(&mut self, eye: Option<Eye>, seen: Seen, (lens, now): (Lens, Instant)) {
+    pub(crate) fn see(&mut self, eye: Option<Eye>, mut seen: Seen, (lens, now): (Lens, Instant)) {
+        self.judge(eye, &mut seen, (lens, now));
+        with_what_carries(&mut seen, lens.viewer);
+    }
+
+    /// [`Viewer::see`] by sight alone.
+    fn judge(&mut self, eye: Option<Eye>, seen: &mut Seen, (lens, now): (Lens, Instant)) {
         let Some(eye) = eye.filter(|_| !lens.hides_nothing()) else {
             self.pairs.clear();
             return;

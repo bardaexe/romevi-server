@@ -436,6 +436,13 @@ Entity:Hook('OnSimulatorChanged', { from = function(ref, simulator, previous)
     return entity, api.Player(simulator), api.Player(previous)
 end })
 
+Entity:Hook('OnDetached', { from = function(ref, target, reason)
+    local entity = api.EntityRef(ref)
+    if entity == nil then return end
+    if type(target) == 'table' then return entity, api.EntityRef(target), reason end
+    return entity, target ~= nil and api.Player(target) or nil, reason
+end })
+
 -- One key of an entity's shared data: `change = { key, value, old, resource }`.
 Entity:Hook('OnDataChanged', { from = function(ref, change)
     local entity = api.EntityRef(ref)

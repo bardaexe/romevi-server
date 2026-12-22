@@ -955,6 +955,20 @@ local function attachOptions(where, options)
     return bone(where, options.bone), offset, rotation, collision == true
 end
 
+-- The same checks for what else is fastened (attach.lua).
+api.AttachTarget, api.AttachOptions = attachTarget, attachOptions
+
+-- What a fastening's parts are for a script: the target and how; nil for none.
+function api.Attachment(target, at, ox, oy, oz, rx, ry, rz, collision)
+    if target == nil then return nil end
+    return api.Occupant(target), {
+        bone = at ~= 0 and at or nil,
+        offset = api.Vector(3, ox, oy, oz),
+        rotation = api.Vector(3, rx, ry, rz),
+        collision = collision == true,
+    }
+end
+
 Player:Method('AttachTo', function(self, target, options)
     local where = 'player:AttachTo'
     local to = attachTarget(where, target)
@@ -976,22 +990,18 @@ end)
 Player:Method('GetAttachedTo', function(self)
     local id, found = now(self)
     if not found or not P.playerAttachedTo then return nil end
-    local target, at, ox, oy, oz, rx, ry, rz, collision = P.playerAttachedTo(id)
-    if target == nil then return nil end
-    return api.Occupant(target), {
-        bone = at ~= 0 and at or nil,
-        offset = api.Vector(3, ox, oy, oz),
-        rotation = api.Vector(3, rx, ry, rz),
-        collision = collision == true,
-    }
+    return api.Attachment(P.playerAttachedTo(id))
 end)
+
+-- Ids from here up are entities'.
+local FIRST_ENTITY = 1048576
 
 Player:Method('GetAttached', function(self)
     local id, found = now(self)
     local list = {}
     if not found or not P.playersAttachedTo then return list end
     for _, attached in ipairs(P.playersAttachedTo(id)) do
-        local player = api.Player(attached)
+        local player = attached < FIRST_ENTITY and api.Player(attached)
         if player then list[#list + 1] = player end
     end
     return list

@@ -50,7 +50,7 @@ src/game/take_up.rs::place: SET_ENTITY_COORDS_NO_OFFSET/7 SET_ENTITY_ROTATION/5 
 src/gameui/mod.rs::take_notices_down: _CLEAR_MESSAGE_REQUEST/2
 src/gameui/mod.rs::text_of: _CREATE_LOCALIZED_TEXT/3
 src/gameui/mod.rs::objective: _UILOG_CLEAR_CACHED_OBJECTIVE/0 UILOG_SET_CACHED_OBJECTIVE _UILOG_PRINT_CACHED_OBJECTIVE/1
-src/gameui/mod.rs::locate: GET_ENTITY_COORDS/2
+src/gameui/mod.rs::locate: GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS/3
 src/gameui/mod.rs::make: _UI_PROMPT_REGISTER_BEGIN/0 _UI_PROMPT_SET_TYPE/2 _UI_PROMPT_SET_TYPE/2 _UI_PROMPT_SET_CONTROL_ACTION/2 _UI_PROMPT_SET_STANDARD_MODE/2 _UI_PROMPT_REGISTER_END _UI_PROMPT_DELETE/1 _REGISTER_STANDALONE_INTERACTION/9 _SET_PLAYER_ACTION_PROMPT_HOLD_TIMING/3 _SET_PLAYER_ACTION_PROMPT_INTERACT_DISTANCE/2 _GRANT_INTERACTION _UNREGISTER_STANDALONE_INTERACTION/1
 src/gameui/mod.rs::remove: _UNREGISTER_STANDALONE_INTERACTION/1 _UI_PROMPT_DELETE/1
 src/gameui/mod.rs::alive: IS_PLAYER_CONTROL_ON/1 _UI_PROMPT_IS_VALID/1
@@ -312,6 +312,8 @@ src/world/vehicles/seat.rs::seat: GET_VEHICLE_PED_IS_ENTERING/2 GET_SEAT_PED_IS_
 src/world/vehicles/state_game.rs::engine: _SET_VEHICLE_CAN_START_ENGINE/2 SET_VEHICLE_ENGINE_ON/4
 src/world/vehicles/state_game.rs::engine_running: GET_IS_VEHICLE_ENGINE_RUNNING/1
 src/world/vehicles/state_game.rs::fireproof: SET_DISABLE_VEHICLE_ENGINE_FIRES/2 SET_DISABLE_VEHICLE_PETROL_TANK_DAMAGE/2
+src/world/vehicles/state_game.rs::freeze: FREEZE_ENTITY_POSITION/2
+src/world/vehicles/state_game.rs::invincible: SET_ENTITY_INVINCIBLE/2 SET_VEHICLE_TYRES_CAN_BURST/2
 src/world/vehicles/state_game.rs::dirt: GET_VEHICLE_DIRT_LEVEL/1
 src/world/vehicles/state_game.rs::set_dirt: SET_VEHICLE_DIRT_LEVEL/2
 src/world/vehicles/state_game.rs::wash: WASH_DECALS_FROM_VEHICLE/2

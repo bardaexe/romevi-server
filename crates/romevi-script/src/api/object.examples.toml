@@ -83,3 +83,23 @@ Entity.OnCreated(function(entity)
     end
 end)
 '''
+
+[["ref:method/Object:HasCollision"]]
+title = "Check whether an object is solid"
+lua = '''
+local sign = Object.Create('prop_am_barrier_rope_01c', Vector3(-990.0, -2700.0, 20.0))
+sign:SetCollision(false)
+print(sign:HasCollision())
+'''
+
+[["ref:method/Object:SetCollision"]]
+title = "Show a preview nobody bumps into"
+lua = '''
+Command.Register('preview', function(player)
+    local at = player and player:GetPosition()
+    if not at then return end
+    local preview = Object.Create('prop_am_barrier_rope_01c', at + Vector3(0.0, 2.0, 0.0))
+    preview:SetFrozen(true)
+    preview:SetCollision(false)
+end)
+'''

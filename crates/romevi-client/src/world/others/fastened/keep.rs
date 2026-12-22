@@ -7,7 +7,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::{Duration, Instant};
 
-use romevi_session::entity::ENTITY_BASE;
 use romevi_session::order::{Fastened, Fastening};
 
 /// How often the fastenings are checked: a copy made again, or one that came into range, is
@@ -15,7 +14,7 @@ use romevi_session::order::{Fastened, Fastening};
 pub(super) const CHECK_EVERY: Duration = Duration::from_millis(250);
 
 /// The game, as the fastenings need it. Ids are the server's (a player's, or a shared entity's
-/// from [`ENTITY_BASE`] up); entities are their two cells' number.
+/// from `ENTITY_BASE` up); entities are their two cells' number.
 pub(super) trait Scene {
     /// This game's entity for `id`: the local ped for the local player, a stand-in for another,
     /// a copy for a shared entity; none when this game has none.
@@ -70,8 +69,8 @@ impl Kept {
     }
 
     /// At `now`: every [`CHECK_EVERY`] and when told, each fastening attached once both are here
-    /// and let go once it is not wanted or the target is gone here. The other players whose
-    /// stand-ins are attached here, when it checked.
+    /// and let go once it is not wanted or the target is gone here. The other players and the
+    /// entities attached here, when it checked.
     pub(super) fn frame(&mut self, scene: &mut impl Scene, now: Instant) -> Option<Vec<u64>> {
         let due = self.changed
             || self
@@ -94,13 +93,7 @@ impl Kept {
             scene.attach(ped, (target, how.target), how);
             self.applied.insert(*subject, applied);
         }
-        Some(
-            self.applied
-                .keys()
-                .copied()
-                .filter(|subject| *subject < u64::from(ENTITY_BASE))
-                .collect(),
-        )
+        Some(self.applied.keys().copied().collect())
     }
 
     /// Let go what is attached here but no longer wanted, or whose subject or target changed or

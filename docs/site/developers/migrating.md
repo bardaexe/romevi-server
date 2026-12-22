@@ -1,14 +1,14 @@
 ---
-title: Moving to protocol 38
-description: What changed for resource authors when scripts became Pluto (protocol 38), and what changed in protocols 19 to 37 for authors and for tools that read the reference.
+title: Moving to protocol 39
+description: What changed for resource authors in protocol 39 and when scripts became Pluto (protocol 38), and what changed in protocols 19 to 37 for authors and for tools that read the reference.
 audience: developers
 order: 26
 section: Moving over
 ---
 
-# Moving to protocol 38
+# Moving to protocol 39
 
-This build of ROME VI speaks protocol 38. Scripts and in-game functions run on **Pluto 0.14**, a
+This build of ROME VI speaks protocol 39. Since protocol 38, scripts and in-game functions run on **Pluto 0.14**, a
 superset of Lua 5.5; before, they ran on Lua 5.4.
 
 ## What protocol 39 changes
@@ -23,6 +23,38 @@ build](characters.md#height-and-build)). Skins without a height are as before.
 | The shape [`Skin`](ref:shape/Skin) | New field `height`: 162 to 192 centimetres in steps of 5 | A clothing menu that builds a new skin from the player's copies `height` too, or they go back to the model's own |
 | The shape [`SkinResult`](ref:shape/SkinResult) | New field `reason`: `'unsupported'` when their game could not give the height | Nothing, unless you want to tell them |
 | Three natives | They set a height, not dirt: `_SET_MISSION_ENTITY_DIRT_PRESET` is now [`_SET_PED_HEIGHT_IN_CENTIMETRES`](ref:native/_SET_PED_HEIGHT_IN_CENTIMETRES), `_SET_MISSION_ENTITY_DIRT_LEVEL` is [`_SET_PED_HEIGHT_IN_FEET_AND_INCHES`](ref:native/_SET_PED_HEIGHT_IN_FEET_AND_INCHES), `_SET_DIRT_PRESET_ON_OUTFIT_COLLECTION` is [`_SET_HEIGHT_OF_OUTFIT_COLLECTION`](ref:native/_SET_HEIGHT_OF_OUTFIT_COLLECTION) | Use the new names; for a height everyone sees, use the skin |
+
+### Vehicles held in place and invincible
+
+Vehicles held in place and invincible vehicles. Nothing you have stops working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`vehicle:SetFrozen`](ref:method/Vehicle:SetFrozen), [`vehicle:IsFrozen`](ref:method/Vehicle:IsFrozen) | New: a vehicle no game moves | Use it where you ran `FREEZE_ENTITY_POSITION` in every game |
+| [`vehicle:SetInvincible`](ref:method/Vehicle:SetInvincible), [`vehicle:IsInvincible`](ref:method/Vehicle:IsInvincible) | New: a vehicle nothing damages | Use it where you ran `SET_ENTITY_INVINCIBLE` in every game |
+| [`entity:SetShownTo`](ref:method/Entity:SetShownTo), [`entity:GetShownTo`](ref:method/Entity:GetShownTo) | New: a vehicle, ped or object always or never sent to one player | Nothing |
+
+### Prompts on models
+
+Prompts on every object of a model, words for one player, and an offset that turns with what it is on.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| `offset` of [`Interaction.Create`](ref:function/Interaction.Create) | It is in metres to the right, the front and up of the vehicle, ped, object or player, and turns with it. It was along the world's axes, and the game put such a prompt in the wrong place | Check the offsets you set; one that is only up stays as it is |
+| [`Interaction.CreateOnModel`](ref:function/Interaction.CreateOnModel) | New: a prompt on every object of a model ([On every object of a model](interactions-and-menus.md#on-every-object-of-a-model)) | Use it instead of one interaction for each place |
+| [`interaction:SetLabelFor`](ref:method/Interaction:SetLabelFor) | New: other words for one player | Nothing |
+| [`Interaction.OnUsed`](ref:hook/Interaction.OnUsed) | A third argument: where it was used | Nothing |
+
+### Objects and vehicles fastened to something
+
+Objects and vehicles fastened to something, and objects without collision. Nothing you have stops
+working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`object:AttachTo`](ref:method/Object:AttachTo), [`vehicle:AttachTo`](ref:method/Vehicle:AttachTo), their `Detach` and `GetAttachedTo`, [`Entity.OnDetached`](ref:hook/Entity.OnDetached) | New: a prop in a hand, a car on a truck, the same in every game | Use them where you ran `ATTACH_ENTITY_TO_ENTITY` in every game ([A prop in a hand, a car on a truck](peds-and-objects.md#a-prop-in-a-hand-a-car-on-a-truck)) |
+| [`player:GetAttachedEntities`](ref:method/Player:GetAttachedEntities), [`entity:GetAttachedEntities`](ref:method/Entity:GetAttachedEntities) | New: what is fastened to them. `player:GetAttached` still lists players only | Nothing |
+| [`object:SetCollision`](ref:method/Object:SetCollision), [`object:HasCollision`](ref:method/Object:HasCollision) | New | Use it for previews |
 
 ## Moving to protocol 38: Pluto
 

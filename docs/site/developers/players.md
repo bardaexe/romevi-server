@@ -676,6 +676,9 @@ Command.Register('sitbench', function(player)
 end)
 ```
 
+Objects and vehicles are fastened the same way: a prop in a hand, a car on a truck. See
+[Peds, objects, doors and pickups](peds-and-objects.md#a-prop-in-a-hand-a-car-on-a-truck).
+
 This is built on the server and in the game client, and **not tried in the game yet**: which bone
 names a vehicle or an object has, and whether a fastened person can walk off on their own, are
 still to be checked in the game.

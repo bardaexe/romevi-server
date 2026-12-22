@@ -200,7 +200,9 @@ pub mod object_flag {
     pub const LOCKED: u8 = 1 << 1;
     /// A pickup that was taken and has not come back.
     pub const HIDDEN: u8 = 1 << 2;
-    pub const KNOWN: u8 = (1 << 3) - 1;
+    /// Nothing collides with it (protocol 40).
+    pub const NO_COLLISION: u8 = 1 << 3;
+    pub const KNOWN: u8 = (1 << 4) - 1;
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -228,7 +230,7 @@ impl ObjectDetail {
 /// What the server decided of a vehicle besides its seats: the station its radio plays
 /// ([`crate::radio`], protocol 20), whether it is an emergency vehicle (protocol 27), and its
 /// engine lock, dirt and plate (protocol 29), its broken parts (protocol 34), and whether it is
-/// fireproof (protocol 36). A vehicle with nothing decided (every field at its default) has
+/// fireproof (protocol 36), held in place or invincible (protocol 40). A vehicle with nothing decided (every field at its default) has
 /// [`Detail::None`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct VehicleDetail {
@@ -242,6 +244,10 @@ pub struct VehicleDetail {
     /// It neither catches fire nor blows up of itself: every game keeps its copy's engine from
     /// burning and its petrol tank from bursting (protocol 36). It still takes damage.
     pub fireproof: bool,
+    /// Held where it is (protocol 40): no game's physics or driver moves it.
+    pub frozen: bool,
+    /// Nothing damages it (protocol 40): no game's collisions, shots or blasts.
+    pub invincible: bool,
     /// Dirt in steps of 1/[`DIRT_STEPS`] (0 clean, [`DIRT_STEPS`] the most); none: not known yet.
     pub dirt: Option<u8>,
     /// The plate's text; none: not known yet.
@@ -259,6 +265,8 @@ impl Default for VehicleDetail {
             emergency: false,
             engine_locked: false,
             fireproof: false,
+            frozen: false,
+            invincible: false,
             dirt: None,
             plate: None,
             condition: crate::condition::VehicleCondition::default(),

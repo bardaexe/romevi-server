@@ -44,25 +44,9 @@ impl<L> World<L> {
         if !self.in_world(subject, requires_spawn) {
             return Err("not-spawned");
         }
-        if self.fastenings.invalid(subject.get(), target) {
-            return Err("invalid");
-        }
-        let found = self.target(target, requires_spawn).ok_or("gone")?;
-        if !found.present {
-            return Err("not-spawned");
-        }
-        if found.dead {
-            return Err("dead");
-        }
-        if found.bucket != self.entities.routing.bucket_of(subject) {
-            return Err("bucket");
-        }
+        let bucket = self.entities.routing.bucket_of(subject);
         let here = self.pose(subject).map(|pose| pose.position());
-        if let (Some(here), Some(there)) = (here, found.at)
-            && crate::world::entities::distance(here, there) > MAX_REACH
-        {
-            return Err("too-far");
-        }
+        self.may_fasten((subject.get(), bucket, here), target, requires_spawn)?;
         let mut decisions = Decisions::default();
         // One thing moves a body: a carry that holds the subject, or the target on them, ends.
         if let Some((_, carried)) = self.carry_of(subject)
@@ -77,6 +61,46 @@ impl<L> World<L> {
         let order = self.fastenings.fasten(subject.get(), target, how);
         decisions.everyone.push(order);
         Ok(decisions)
+    }
+
+    /// Whether `subject` (a player's id or an entity's, in `bucket`, at `here`) may be fastened to
+    /// `target`, or why not.
+    pub(super) fn may_fasten(
+        &self,
+        (subject, bucket, here): (u64, u32, Option<[f32; 3]>),
+        target: u64,
+        requires_spawn: bool,
+    ) -> Result<(), &'static str> {
+        if self.fastenings.invalid(subject, target) {
+            return Err("invalid");
+        }
+        let found = self.target(target, requires_spawn).ok_or("gone")?;
+        if !found.present {
+            return Err("not-spawned");
+        }
+        if found.dead {
+            return Err("dead");
+        }
+        if found.bucket != bucket {
+            return Err("bucket");
+        }
+        if let (Some(here), Some(there)) = (here, found.at)
+            && crate::world::entities::distance(here, there) > MAX_REACH
+        {
+            return Err("too-far");
+        }
+        Ok(())
+    }
+
+    /// Why what is in `bucket` can no longer be fastened to `target`, if it cannot: the target
+    /// is gone, died or is in another routing bucket.
+    pub(super) fn ending(&self, target: u64, bucket: u32) -> Option<Ended> {
+        match self.target(target, false) {
+            None => Some(Ended::TargetGone),
+            Some(found) if found.dead => Some(Ended::TargetDied),
+            Some(found) if found.bucket != bucket => Some(Ended::Bucket),
+            Some(_) => None,
+        }
     }
 
     /// Let player `subject` go at `now` for `ended`: every game is told and `Player.OnDetached`
@@ -136,15 +160,8 @@ impl<L> World<L> {
         let Some((target, _)) = self.fastenings.of(subject.get()) else {
             return decisions;
         };
-        let ended = match self.target(target, false) {
-            None => Some(Ended::TargetGone),
-            Some(found) if found.dead => Some(Ended::TargetDied),
-            Some(found) if found.bucket != self.entities.routing.bucket_of(subject) => {
-                Some(Ended::Bucket)
-            }
-            Some(_) => None,
-        };
-        if let Some(ended) = ended
+        let bucket = self.entities.routing.bucket_of(subject);
+        if let Some(ended) = self.ending(target, bucket)
             && let Some(ending) = self.detach_player(subject, ended, now)
         {
             decisions.extend(ending);
@@ -157,7 +174,12 @@ impl<L> World<L> {
         self.fastenings.of(subject.get())
     }
 
-    /// The players fastened to `target` (a player's id or an entity's).
+    /// What an entity is fastened to, and how.
+    pub(crate) fn entity_fastened_to(&self, subject: EntityId) -> Option<(u64, How)> {
+        self.fastenings.of(subject.get().into())
+    }
+
+    /// The players and entities fastened to `target` (a player's id or an entity's), by id.
     pub(crate) fn fastened_from(&self, target: u64) -> Vec<u64> {
         self.fastenings.attached_to(target)
     }

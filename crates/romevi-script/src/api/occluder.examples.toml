@@ -217,3 +217,26 @@ Command.Register('seeing', function(player)
     return player:GetSeesAll() and 'You see everything in range' or 'Walls hide what they hide'
 end)
 '''
+
+[["ref:method/Entity:SetShownTo"]]
+title = "Put a marker prop there for one player only"
+lua = '''
+Command.Register('mark', function(player)
+    local at = player and player:GetPosition()
+    if not at then return end
+    local prop = Object.Create('prop_am_barrier_rope_01c', at)
+    prop:SetHidden(true)
+    prop:SetShownTo(player, true)
+end)
+'''
+
+[["ref:method/Entity:GetShownTo"]]
+title = "Say whether the nearest props are kept from you"
+lua = '''
+Command.Register('kept', function(player)
+    if not player then return end
+    for _, prop in ipairs(Object.All()) do
+        print(prop.Id, prop:GetShownTo(player))
+    end
+end)
+'''

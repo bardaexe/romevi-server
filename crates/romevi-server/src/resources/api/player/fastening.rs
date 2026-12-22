@@ -3,9 +3,11 @@
 
 //! `attachPlayer`, `detachPlayer`, `playerAttachedTo` and `playersAttachedTo`, for
 //! `player:AttachTo`, `Detach`, `GetAttachedTo` and `GetAttached`: the world keeps who is fastened
-//! to what (`crate::world::fastenings`) and tells every game (`Order::Fastened`).
+//! to what (`crate::world::fastenings`) and tells every game (`Order::Fastened`). The same for
+//! objects and vehicles: `attachEntity`, `detachEntity`, `entityAttachedTo` and `attachedTo`.
 use romevi_script::mlua;
 use romevi_session::PlayerId;
+use romevi_session::entity::EntityId;
 use std::sync::Weak;
 
 use crate::world::fastenings::{Ended, How};
@@ -22,6 +24,11 @@ fn player(id: i64) -> Option<PlayerId> {
 /// rotation and whether they collide.
 type HowArgs = (u32, f32, f32, f32, f32, f32, f32, bool);
 
+/// The entity a script's number names.
+fn shared_entity(id: i64) -> Option<EntityId> {
+    u64::try_from(id).ok().and_then(EntityId::new)
+}
+
 /// How the script's numbers fasten: a number that is not finite is a mistake in the script.
 fn how((bone, ox, oy, oz, rx, ry, rz, collision): HowArgs) -> mlua::Result<How> {
     let (offset, rotation) = ([ox, oy, oz], [rx, ry, rz]);
@@ -31,7 +38,7 @@ fn how((bone, ox, oy, oz, rx, ry, rz, collision): HowArgs) -> mlua::Result<How> 
         .any(|value| !value.is_finite())
     {
         return Err(mlua::Error::runtime(
-            "player:AttachTo: options.offset and options.rotation must be finite numbers",
+            "AttachTo: options.offset and options.rotation must be finite numbers",
         ));
     }
     Ok(How {
@@ -91,10 +98,71 @@ pub(super) fn primitives(
                 .is_ok())
         })?,
     )?;
+    entities(lua, primitives, world)?;
     readers(lua, primitives, world)
 }
 
-/// `playerAttachedTo` and `playersAttachedTo`.
+/// `attachEntity`: true, or false and why not.
+fn attach_entity(
+    hub: &Weak<crate::app::Hub>,
+    (id, target, bone, ox, oy, oz, rx, ry, rz, collision): AttachArgs,
+) -> mlua::Result<(bool, Option<&'static str>)> {
+    let how = how((bone, ox, oy, oz, rx, ry, rz, collision))?;
+    let (Some(id), Ok(target), Some(shared)) =
+        (shared_entity(id), u64::try_from(target), hub.upgrade())
+    else {
+        return Ok((false, Some("gone")));
+    };
+    let requires_spawn = shared.requires_spawn();
+    Ok(
+        match shared.decide(|world| world.attach_entity(id, target, how, requires_spawn)) {
+            Ok(()) => (true, None),
+            Err(why) => (false, Some(why)),
+        },
+    )
+}
+
+/// `attachEntity` and `detachEntity`.
+fn entities(
+    lua: &mlua::Lua,
+    primitives: &mlua::Table,
+    world: &Weak<crate::app::Hub>,
+) -> mlua::Result<()> {
+    let hub = world.clone();
+    primitives.set(
+        "attachEntity",
+        lua.create_function(move |_, args: AttachArgs| attach_entity(&hub, args))?,
+    )?;
+    let hub = world.clone();
+    primitives.set(
+        "detachEntity",
+        lua.create_function(move |_, id: i64| {
+            let Some((id, shared)) = shared_entity(id).zip(hub.upgrade()) else {
+                return Ok(false);
+            };
+            let now = std::time::Instant::now();
+            Ok(shared
+                .decide(|world| world.detach_entity(id, Ended::Detached, now).ok_or(()))
+                .is_ok())
+        })?,
+    )
+}
+
+/// What something is fastened to, as the Lua side takes it: the target, then how; nothing for
+/// none.
+fn fastened(lua: &mlua::Lua, to: Option<(u64, How)>) -> mlua::Result<mlua::MultiValue> {
+    let Some((target, how)) = to else {
+        return Ok(mlua::MultiValue::new());
+    };
+    let ([ox, oy, oz], [rx, ry, rz]) = (how.offset, how.rotation);
+    mlua::IntoLuaMulti::into_lua_multi(
+        (target, how.bone, ox, oy, oz, rx, ry, rz, how.collision),
+        lua,
+    )
+}
+
+/// `playerAttachedTo`, `entityAttachedTo` and `playersAttachedTo` (entities among them), also as
+/// `attachedTo`.
 fn readers(
     lua: &mlua::Lua,
     primitives: &mlua::Table,
@@ -104,28 +172,29 @@ fn readers(
     primitives.set(
         "playerAttachedTo",
         lua.create_function(move |lua, id: i64| {
-            let fastened = player(id)
+            let to = player(id)
                 .zip(hub.upgrade())
                 .and_then(|(id, shared)| shared.world(|world| world.fastened_to(id)));
-            let Some((target, how)) = fastened else {
-                return Ok(mlua::MultiValue::new());
-            };
-            let ([ox, oy, oz], [rx, ry, rz]) = (how.offset, how.rotation);
-            mlua::IntoLuaMulti::into_lua_multi(
-                (target, how.bone, ox, oy, oz, rx, ry, rz, how.collision),
-                lua,
-            )
+            fastened(lua, to)
         })?,
     )?;
     let hub = world.clone();
     primitives.set(
-        "playersAttachedTo",
-        lua.create_function(move |_, target: i64| {
-            let Some((target, shared)) = u64::try_from(target).ok().zip(hub.upgrade()) else {
-                return Ok(Vec::new());
-            };
-            Ok(shared.world(|world| world.fastened_from(target)))
+        "entityAttachedTo",
+        lua.create_function(move |lua, id: i64| {
+            let to = shared_entity(id)
+                .zip(hub.upgrade())
+                .and_then(|(id, shared)| shared.world(|world| world.entity_fastened_to(id)));
+            fastened(lua, to)
         })?,
     )?;
-    Ok(())
+    let hub = world.clone();
+    let attached = lua.create_function(move |_, target: i64| {
+        let Some((target, shared)) = u64::try_from(target).ok().zip(hub.upgrade()) else {
+            return Ok(Vec::new());
+        };
+        Ok(shared.world(|world| world.fastened_from(target)))
+    })?;
+    primitives.set("playersAttachedTo", attached.clone())?;
+    primitives.set("attachedTo", attached)
 }

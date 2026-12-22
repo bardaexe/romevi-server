@@ -24,6 +24,7 @@ impl View for Here {
     fn player(&self, id: u64) -> Option<PlayerView> {
         (id <= 2).then_some(PlayerView {
             position: None,
+            heading: 0.0,
             alive: true,
             spawned: true,
             bucket: 0,

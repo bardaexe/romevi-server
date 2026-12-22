@@ -80,6 +80,9 @@ impl<L: Sight> World<L> {
         position: [f32; 3],
         now: Instant,
     ) -> Result<Decisions, Refusal> {
+        let let_go = self
+            .detach_entity(id, crate::world::fastenings::Ended::Moved, now)
+            .unwrap_or_default();
         self.entities
             .change(id, Take::parts(take::POSITION), |body: &mut Body| {
                 body.position = position;
@@ -92,7 +95,7 @@ impl<L: Sight> World<L> {
         if walking {
             return self.give_task(id, Task::Stand, now);
         }
-        Ok(Decisions::default())
+        Ok(let_go)
     }
 }
 

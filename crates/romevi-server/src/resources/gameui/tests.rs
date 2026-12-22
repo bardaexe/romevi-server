@@ -7,7 +7,7 @@
 
 use crate::resources::host::Host;
 use crate::resources::tests::{Fixture, player, seen_named};
-use romevi_session::gameui::Closed;
+use romevi_session::gameui::{Closed, Target};
 use romevi_session::packet::{ToClient, ToServer};
 use serde_json::json;
 use std::time::{Duration, Instant};
@@ -61,7 +61,7 @@ fn an_interaction_reaches_the_game_and_a_use_reaches_the_hook_once() {
     let mut host = shop(
         &fixture,
         "local counter = Interaction.Create(Vector3(1.0, 0.0, 10.0), { label = 'Buy a coffee', hold = 600 }) \
-         Interaction.OnUsed(function(interaction, player) seen('used', interaction == counter, player.Id) end) \
+         Interaction.OnUsed(function(interaction, player, at) seen('used', interaction == counter, player.Id, at.x) end) \
          seen('made', counter.Id, #Interaction.All(), Interaction.Get(counter.Id) == counter)",
     );
     let made = seen_named(&mut host);
@@ -79,14 +79,21 @@ fn an_interaction_reaches_the_game_and_a_use_reaches_the_hook_once() {
     assert_eq!(set[0].label, "Buy a coffee");
     assert_eq!(set[0].hold, 600);
     assert!(remove.is_empty());
-    report(&mut host, 1, ToServer::UiUsed { id });
+    report(&mut host, 1, ToServer::UiUsed { id, at: None });
     // Again at once: within the hold, it does not count.
-    report(&mut host, 1, ToServer::UiUsed { id });
+    report(&mut host, 1, ToServer::UiUsed { id, at: None });
     // An id it does not have.
-    report(&mut host, 1, ToServer::UiUsed { id: id + 99 });
+    report(
+        &mut host,
+        1,
+        ToServer::UiUsed {
+            id: id + 99,
+            at: None,
+        },
+    );
     assert_eq!(
         seen_named(&mut host),
-        [("used".to_owned(), vec![json!(true), json!(1)])]
+        [("used".to_owned(), vec![json!(true), json!(1), json!(1.0)])]
     );
     host.stop_all();
 }
@@ -105,7 +112,7 @@ fn an_interaction_is_not_used_from_too_far_and_goes_with_its_resource() {
         panic!("no interactions were sent");
     };
     let id = set[0].id;
-    report(&mut host, 1, ToServer::UiUsed { id });
+    report(&mut host, 1, ToServer::UiUsed { id, at: None });
     assert!(seen_named(&mut host).is_empty());
     host.console("stop shop").unwrap();
     host.ui_maintain(Instant::now() + Duration::from_secs(1));
@@ -114,6 +121,46 @@ fn an_interaction_is_not_used_from_too_far_and_goes_with_its_resource() {
         packets
             .iter()
             .any(|p| matches!(p, ToClient::UiInteractions { remove, .. } if remove == &vec![id])),
+        "{packets:?}"
+    );
+}
+
+#[test]
+fn a_prompt_on_a_model_has_its_place_from_the_game_and_words_of_a_player_s_own() {
+    let fixture = Fixture::new();
+    let mut host = shop(
+        &fixture,
+        "local till = Interaction.CreateOnModel(-5, { label = 'Rob', offset = Vector3(0.0, 0.5, 1.0) }) \
+         seen('made', till:GetTarget(), till:GetPosition()) \
+         Interaction.OnUsed(function(interaction, player, at) \
+             seen('used', at.x, interaction:SetLabelFor(player, 'Empty')) end)",
+    );
+    assert_eq!(seen_named(&mut host)[0].1[0], json!(-5));
+    let now = Instant::now();
+    host.ui_maintain(now);
+    let packets = sent(&mut host, 1);
+    let Some(ToClient::UiInteractions { set, .. }) = packets.first() else {
+        panic!("no interactions were sent: {packets:?}");
+    };
+    let (id, offset) = (set[0].id, [0.0, 0.5, 1.0]);
+    let model = (-5i64) as u64;
+    assert_eq!(set[0].target, Target::Model { model, offset });
+    // Without a place, and from one the player is not at: not counted.
+    report(&mut host, 1, ToServer::UiUsed { id, at: None });
+    let at = |x| ToServer::UiUsed {
+        id,
+        at: Some([x, 0.0, 10.0]),
+    };
+    report(&mut host, 1, at(50.0));
+    report(&mut host, 1, at(1.0));
+    assert_eq!(
+        seen_named(&mut host),
+        [("used".to_owned(), vec![json!(1.0), json!(true)])]
+    );
+    host.ui_maintain(now + Duration::from_secs(1));
+    let packets = sent(&mut host, 1);
+    assert!(
+        matches!(packets.first(), Some(ToClient::UiInteractions { set, .. }) if set[0].label == "Empty"),
         "{packets:?}"
     );
 }

@@ -125,7 +125,7 @@ impl Registry {
             entity.orphan = Orphan::WhenAbandoned;
             entity.orphan_chosen = false;
         }
-        if seat == DRIVER {
+        if seat == DRIVER && entity.simulated() {
             happenings.extend(entity.hand_to(Some(player)));
         }
         self.index(&happenings);
