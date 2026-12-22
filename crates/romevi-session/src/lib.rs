@@ -201,8 +201,8 @@ pub mod state;
 /// `speed`, absent when it is 30), and bucket 0's sky may be a resource's.
 /// Protocol 27: a player's armour is the server's, as their health is: the order `damage`
 /// carries the armour left after the hit ([`order::Damage`]'s `armour`), and the game sets it.
-/// Protocol 27: a vehicle's detail carries a byte of flags after its radio
-/// ([`entity::vehicle_flag`]: an emergency vehicle that traffic gives way to).
+/// Protocol 27: a vehicle's detail says after its radio whether it is an emergency vehicle that
+/// traffic gives way to ([`entity::VehicleDetail`]'s `emergency`).
 /// Protocol 27: the order `attributeRanks` ([`order::AttributeRanks`]) gives a game the
 /// character attribute ranks the server keeps for its player.
 /// Protocol 27: the order `carries` ([`order::Carries`]) tells every game who carries whom, as
@@ -233,9 +233,15 @@ pub mod state;
 /// gave shared peds (`ped:SetSkin`), so each game dresses its copy of the ped in it.
 /// Protocol 28: the order `condition` ([`order::Condition`]) tells a game whether a resource
 /// made its player invincible or frozen ([`entity::player_flag`]).
-/// Only a game and a server that are both 28 talk.
-pub const VERSION: &str = "28";
+/// Protocol 29: a vehicle's plate, dirt and engine lock in its detail; `vehicle.dirt`,
+/// `vehicle.plate`. After the radio's station a shared vehicle's detail carries a byte of bits
+/// (emergency vehicle, as in 27; engine locked, dirt known, plate known), then the dirt (0 to [`entity::DIRT_STEPS`]) and the
+/// plate ([`plate::Plate`]: its length, 1 to 8, and its bytes) when known; a street proposal's
+/// appearance carries the car's plate (`plate`).
+/// Only a game and a server that are both 29 talk.
+pub const VERSION: &str = "29";
 pub mod datagram;
+pub mod dirt;
 pub mod discovery;
 pub mod features;
 pub mod files;
@@ -252,6 +258,7 @@ pub use order::Order;
 pub mod packet;
 pub mod phone;
 pub mod photo;
+pub mod plate;
 pub mod push;
 pub mod radio;
 pub mod sit;

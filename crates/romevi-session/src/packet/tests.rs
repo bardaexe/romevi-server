@@ -176,6 +176,14 @@ fn packets_round_trip_in_both_directions() {
             entity: 1 << 20,
             station: crate::radio::OFF,
         },
+        ToServer::Dirt {
+            entity: 1 << 20,
+            dirt: 0.25,
+        },
+        ToServer::Plate {
+            entity: 1 << 20,
+            plate: "ROME VI".into(),
+        },
         ToServer::TaskEnded {
             entity: 1 << 20,
             number: 3,
@@ -202,7 +210,8 @@ fn packets_round_trip_in_both_directions() {
                     seat: None,
                     appearance: Appearance {
                         outfit: 0,
-                        dirt: Some(4.5),
+                        dirt: Some(0.5),
+                        plate: Some("12ABC345".into()),
                     },
                 },
                 Ambient {
@@ -219,6 +228,7 @@ fn packets_round_trip_in_both_directions() {
                     appearance: Appearance {
                         outfit: 0x1234,
                         dirt: None,
+                        plate: None,
                     },
                 },
             ],

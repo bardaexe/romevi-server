@@ -1,21 +1,38 @@
 ---
-title: Moving to protocol 28
-description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25, 26, 27 and 28, and what stays the same.
+title: Moving to protocol 29
+description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25, 26, 27, 28 and 29, and what stays the same.
 audience: developers
 order: 26
 section: Moving over
 ---
 
-# Moving to protocol 28
+# Moving to protocol 29
 
-This build of ROME VI speaks protocol 28. **Your manifests do not change, and your Lua changes
+This build of ROME VI speaks protocol 29. **Your manifests do not change, and your Lua changes
 only if it uses safe zones, a player's look or a vehicle's look** (see
 [Safe zones are gone](#safe-zones-are-gone), [Looks are now skins](#looks-are-now-skins) and
 [A vehicle's look is now its parts](#a-vehicles-look-is-now-its-parts)).
 
-## What protocol 28 adds
+## What protocol 29 adds
 
-Every game speaks protocol 28 now: players need a game build of protocol 28.
+Every game speaks protocol 29 now: players need a game build of protocol 29.
+
+### Plates, dirt and engine locks
+
+A vehicle's number plate, its dirt and an engine lock, the same in every player's game and set
+by resources (see [Vehicles](vehicles.md#plates)). Nothing renamed; nothing you have stops
+working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`vehicle:GetPlate()`](ref:method/Vehicle:GetPlate), [`vehicle:SetPlate(text)`](ref:method/Vehicle:SetPlate) | New: the plate the server holds, and a resource's own for every game | Use them instead of setting the plate in one player's game with a native |
+| [`Vehicle.OnPlateChanged`](ref:hook/Vehicle.OnPlateChanged) | New: a car's plate became known or changed | Wait for it when you need a new car's plate |
+| [`vehicle:GetDirt()`](ref:method/Vehicle:GetDirt), [`vehicle:SetDirt(level)`](ref:method/Vehicle:SetDirt) | New: the dirt every game shows, 0 to 1; 0 also washes the car | Use them instead of the dirt natives in one player's game |
+| [`vehicle:IsEngineLocked()`](ref:method/Vehicle:IsEngineLocked), [`vehicle:SetEngineLocked(locked)`](ref:method/Vehicle:SetEngineLocked) | New: an engine that stays off for everyone until unlocked | Use it for keys and fuel instead of stopping the engine every frame |
+| [`vehicle:SetEngineOn(true)`](ref:method/Vehicle:SetEngineOn) | Answers `false, 'engine-locked'` on a locked engine | Handle the new reason where you start engines |
+| Players' games | A car's dirt and plate are the server's in every game, also a street car's | Nothing |
+
+## What protocol 28 adds
 
 ### A ped's turn and ride
 

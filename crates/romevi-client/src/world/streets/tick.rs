@@ -102,6 +102,7 @@ fn reset(streets: &mut Streets) {
         } else {
             orders
         },
+        plates: streets.plates,
         ..Streets::default()
     };
 }

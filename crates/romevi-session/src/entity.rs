@@ -226,29 +226,42 @@ impl ObjectDetail {
 }
 
 /// What the server decided of a vehicle besides its seats: the station its radio plays
-/// ([`crate::radio`], protocol 20) and its [`vehicle_flag`]s (protocol 27). A vehicle with nothing
-/// decided has [`Detail::None`], which views carry as a radio of [`crate::radio::UNKNOWN`] and no
-/// flags.
+/// ([`crate::radio`], protocol 20), whether it is an emergency vehicle (protocol 27), and its
+/// engine lock, dirt and plate (protocol 28). A vehicle with nothing decided (every field at its
+/// default) has [`Detail::None`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct VehicleDetail {
-    /// [`crate::radio`]: the station's hash, `OFF`, `SERVER`, or `UNKNOWN` when only flags were
-    /// decided.
+    /// [`crate::radio`]: the station's hash, `OFF`, `SERVER`, or `UNKNOWN` (nothing to follow).
     pub radio: u32,
-    /// [`vehicle_flag`] bits.
-    pub flags: u8,
-}
-
-/// What the server decided of a vehicle, as bits of [`VehicleDetail::flags`].
-pub mod vehicle_flag {
     /// An emergency vehicle: every game's traffic gives way to it as to a car with its siren
     /// on, whether or not its siren sounds.
-    pub const EMERGENCY: u8 = 1 << 0;
-    /// Every flag this protocol knows; others are dropped when a detail is read.
-    pub const KNOWN: u8 = (1 << 1) - 1;
+    pub emergency: bool,
+    /// The engine stays off until a resource unlocks it.
+    pub engine_locked: bool,
+    /// Dirt in steps of 1/[`DIRT_STEPS`] (0 clean, [`DIRT_STEPS`] the most); none: not known yet.
+    pub dirt: Option<u8>,
+    /// The plate's text; none: not known yet.
+    pub plate: Option<crate::plate::Plate>,
 }
 
+impl Default for VehicleDetail {
+    /// Nothing decided: the radio unknown, an ordinary car, its engine free, no dirt or plate known.
+    fn default() -> Self {
+        Self {
+            radio: crate::radio::UNKNOWN,
+            emergency: false,
+            engine_locked: false,
+            dirt: None,
+            plate: None,
+        }
+    }
+}
+
+pub use crate::dirt::{DIRT_STEPS, dirt_level, dirt_steps};
+
 /// What views carry of an entity beside its body: a vehicle's seats are
-/// ([`PackedEntity::seats`]); its radio, when one was decided, is [`Detail::Vehicle`].
+/// ([`PackedEntity::seats`]); its radio, emergency mark, engine lock, dirt and plate, when any was decided, are
+/// [`Detail::Vehicle`].
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum Detail {
     #[default]
@@ -271,34 +284,24 @@ impl Detail {
 
     /// A vehicle's radio as views carry it: [`crate::radio::UNKNOWN`] when nothing was decided.
     pub fn radio(&self) -> u32 {
+        self.vehicle_detail().radio
+    }
+
+    /// What the server decided of a vehicle: the defaults for [`Detail::None`] (and for a ped's
+    /// or an object's detail).
+    pub fn vehicle_detail(&self) -> VehicleDetail {
         match self {
-            Self::Vehicle(vehicle) => vehicle.radio,
-            _ => crate::radio::UNKNOWN,
+            Self::Vehicle(vehicle) => *vehicle,
+            _ => VehicleDetail::default(),
         }
     }
 
-    /// A vehicle's [`vehicle_flag`]s: none when nothing was decided.
-    pub fn vehicle_flags(&self) -> u8 {
-        match self {
-            Self::Vehicle(vehicle) => vehicle.flags,
-            _ => 0,
-        }
-    }
-
-    /// The detail of a vehicle whose radio is `radio`, with no flags.
-    pub fn with_radio(radio: u32) -> Self {
-        Self::vehicle(radio, 0)
-    }
-
-    /// The detail of a vehicle whose radio is `radio` and whose [`vehicle_flag`]s are `flags`
-    /// (those this protocol does not know dropped): none for [`crate::radio::UNKNOWN`] and no
-    /// flags.
-    pub fn vehicle(radio: u32, flags: u8) -> Self {
-        let flags = flags & vehicle_flag::KNOWN;
-        if radio == crate::radio::UNKNOWN && flags == 0 {
+    /// The detail of a vehicle with `vehicle` decided: none when every field is at its default.
+    pub fn vehicle(vehicle: VehicleDetail) -> Self {
+        if vehicle == VehicleDetail::default() {
             Self::None
         } else {
-            Self::Vehicle(VehicleDetail { radio, flags })
+            Self::Vehicle(vehicle)
         }
     }
 

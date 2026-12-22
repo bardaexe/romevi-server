@@ -71,6 +71,7 @@ pub(super) fn word(refusal: Refusal) -> &'static str {
         Refusal::State | Refusal::Driverless => "state",
         Refusal::NotYours => "not-yours",
         Refusal::Bucket => "bucket",
+        Refusal::EngineLocked => "engine-locked",
     }
 }
 

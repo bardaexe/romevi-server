@@ -8,6 +8,9 @@ mod emergency;
 mod proposals;
 mod radio;
 mod resources;
+mod state;
+#[cfg(test)]
+mod state_tests;
 
 use std::time::Instant;
 

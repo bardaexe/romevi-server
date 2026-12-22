@@ -25,13 +25,15 @@ use romevi_session::{
     discovery::{self, Info},
     entity::{
         self, Body, Detail, EntityId, Kind, ObjectDetail, PackedBody, PackedEntity, PedDetail,
-        Report, Role, Task,
+        Report, Role, Task, VehicleDetail,
     },
     gameui,
     nui::UiIndex,
     order,
     packet::{self, Ambient, Appearance, Function, Hit, Page, ToClient, ToServer},
-    parse_snapshot, resource,
+    parse_snapshot,
+    plate::Plate,
+    resource,
     state::{self, Packed, Seen, Sync, View},
 };
 use serde_json::json;
@@ -99,6 +101,8 @@ fn to_server_name(packet: &ToServer) -> &'static str {
         ToServer::Seat { .. } => "seat",
         ToServer::Leave { .. } => "leave",
         ToServer::Radio { .. } => "radio",
+        ToServer::Dirt { .. } => "dirt",
+        ToServer::Plate { .. } => "plate",
         ToServer::TaskEnded { .. } => "task_ended",
         ToServer::RideSeat { .. } => "ride_seat",
         ToServer::Take { .. } => "take",
@@ -436,8 +440,15 @@ fn street_car() -> PackedEntity {
         simulator: 7,
         generation: 4,
         seats: vec![],
-        // Its radio: a station's hash (protocol 20); an emergency vehicle (protocol 27).
-        detail: Detail::vehicle(0x1234_5678, entity::vehicle_flag::EMERGENCY),
+        // Its radio: a station's hash (protocol 20); an emergency vehicle (protocol 27); its engine
+        // locked, its dirt and its plate (protocol 28).
+        detail: Detail::vehicle(VehicleDetail {
+            radio: 0x1234_5678,
+            emergency: true,
+            engine_locked: true,
+            dirt: Some(120),
+            plate: Some(Plate::new("12ABC345").unwrap()),
+        }),
     }
 }
 

@@ -314,7 +314,6 @@ fn vehicles_only_the_driver_s_game_tunes_the_radio_and_only_to_a_station_of_the_
 
 #[test]
 fn vehicles_an_emergency_vehicle_is_in_its_detail_and_keeps_its_radio() {
-    use romevi_session::entity::vehicle_flag;
     use romevi_session::radio;
     let now = Instant::now();
     let mut world = world(&[(1, [0.0; 3])], now);
@@ -330,11 +329,14 @@ fn vehicles_an_emergency_vehicle_is_in_its_detail_and_keeps_its_radio() {
             .unwrap()
     };
     let car = make(&mut world, Kind::Vehicle);
-    let flags = |world: &World<()>| world.entities.get(car).unwrap().detail.vehicle_flags();
+    let marked = |world: &World<()>| {
+        let detail = &world.entities.get(car).unwrap().detail;
+        detail.vehicle_detail().emergency
+    };
     assert_eq!(world.emergency_of(car), Some(false));
     world.set_emergency(car, true).unwrap();
     assert_eq!(world.emergency_of(car), Some(true));
-    assert_eq!(flags(&world), vehicle_flag::EMERGENCY);
+    assert!(marked(&world));
     // Its radio tuned and left to the games again: still an emergency vehicle.
     world.set_radio(car, radio::OFF).unwrap();
     world.set_radio(car, radio::UNKNOWN).unwrap();

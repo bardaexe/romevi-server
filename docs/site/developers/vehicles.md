@@ -1,6 +1,6 @@
 ---
 title: Vehicles
-description: Shared vehicles with the Vehicle class and the Entity methods - creating and finding them, seats, locks, health, who simulates them, refusing cars and seats, and when they leave the world.
+description: Shared vehicles with the Vehicle class and the Entity methods - creating and finding them, seats, locks, health, plates, dirt, the engine lock, who simulates them, refusing cars and seats, and when they leave the world.
 audience: developers
 order: 20
 section: The shared world
@@ -146,7 +146,7 @@ each game did is written to its `framework.log` (see
 | --- | --- | --- |
 | [`vehicle:GetEngineHealth()`](ref:method/Vehicle:GetEngineHealth), [`vehicle:SetEngineHealth(health)`](ref:method/Vehicle:SetEngineHealth) | `number?`; `boolean, reason?` | The engine's health, -4000 to 1000. |
 | [`vehicle:GetBodyHealth()`](ref:method/Vehicle:GetBodyHealth), [`vehicle:SetBodyHealth(health)`](ref:method/Vehicle:SetBodyHealth) | `number?`; `boolean, reason?` | The body's health, 0 to 1000. |
-| [`vehicle:IsEngineOn()`](ref:method/Vehicle:IsEngineOn), [`vehicle:SetEngineOn(on)`](ref:method/Vehicle:SetEngineOn) | `boolean`; `boolean, reason?` | Whether the engine runs; starts or stops it. |
+| [`vehicle:IsEngineOn()`](ref:method/Vehicle:IsEngineOn), [`vehicle:SetEngineOn(on)`](ref:method/Vehicle:SetEngineOn) | `boolean`; `boolean, reason?` | Whether the engine runs; starts or stops it. A locked engine is not started: `false, 'engine-locked'` (see [Locking the engine](#locking-the-engine)). |
 | [`vehicle:Destroy()`](ref:method/Vehicle:Destroy) | `boolean, reason?` | Wrecks it; it stays in the world as a wreck. |
 | [`vehicle:IsDestroyed()`](ref:method/Vehicle:IsDestroyed) | `boolean` | Whether it is a wreck. |
 
@@ -255,6 +255,93 @@ Vehicle.OnEntered(function(vehicle, player, seat)
     end
 end)
 ```
+
+## Plates
+
+Every shared vehicle has one number plate, the same in every player's game. The game makes a
+random one for a new car; the game that simulates the car reads it back and the server keeps it.
+A resource can set its own, and once a car has a plate only a resource changes it. Every game
+puts the server's plate on its copy within about a second, and puts it back if the game changes
+it.
+
+| Call | Returns | Meaning |
+| --- | --- | --- |
+| [`vehicle:GetPlate()`](ref:method/Vehicle:GetPlate) | `string?` | The plate the server holds, or nil until one is known. |
+| [`vehicle:SetPlate(text)`](ref:method/Vehicle:SetPlate) | `boolean, reason?` | Puts `text` on the plate in every game: 1 to 8 letters (made upper-case), digits, spaces and other printable ASCII characters. Eight spaces is a blank plate. A text that is not a plate raises. |
+| [`Vehicle.OnPlateChanged(fn)`](ref:hook/Vehicle.OnPlateChanged) | | `fn(vehicle, plate, previous)`: the plate became known or changed; `previous` is nil the first time. |
+
+A car a resource made has no plate until a game simulates it, so `GetPlate` is nil right after
+[`Vehicle.Create`](ref:function/Vehicle.Create): wait for `Vehicle.OnPlateChanged`, or set your
+own. A car of the streets is shared with the plate its game made, and `OnPlateChanged` does not
+fire for it. No native reads or writes a plate's text: each game reads and writes it in the game's
+memory, and only on the game build the framework knows; another build leaves plates to each game
+and says so in its `framework.log`.
+
+```lua
+-- Every car a resource makes gets the server's own plates, numbered.
+local made = 0
+Entity.OnCreated(function(entity, creator)
+    if not Vehicle.Is(entity) or type(creator) ~= 'string' then return end
+    made = made + 1
+    entity:SetPlate(('RV%06d'):format(made % 1000000))
+end)
+```
+
+## Dirt and washing
+
+How dirty a car is is the same in every player's game, from `0.0` (clean) to `1.0` (the dirtiest
+the game shows), in steps of 0.005. The car gets dirty as it is driven: the game that simulates
+it reads its dirt every two seconds and says it when it changed by 0.04 or more, or went clean.
+A resource sets it for everyone; `0` also washes the mud splatter off. Driven on, it gets dirty
+again.
+
+| Call | Returns | Meaning |
+| --- | --- | --- |
+| [`vehicle:GetDirt()`](ref:method/Vehicle:GetDirt) | `number?` | The dirt the server holds, or nil until a game read it or a resource set it. |
+| [`vehicle:SetDirt(level)`](ref:method/Vehicle:SetDirt) | `boolean, reason?` | Sets it in every game, 0 to 1; another level raises. |
+
+A reading the simulating game sends within three seconds of a resource's `SetDirt` is not taken,
+so a car washed while it is driven stays washed. A car of the streets is shared with the dirt
+its game read.
+
+```lua
+Command.Register('carwash', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if vehicle and (vehicle:GetDirt() or 0) > 0 then
+        vehicle:SetDirt(0)
+        return 'Clean again'
+    end
+end)
+```
+
+## Locking the engine
+
+A resource can lock a car's engine: it is turned off, and it stays off for everyone, in every
+game, whoever sits at the wheel, until the resource unlocks it. The door locks
+([`SetLocked`](ref:method/Vehicle:SetLocked)) are separate.
+
+| Call | Returns | Meaning |
+| --- | --- | --- |
+| [`vehicle:IsEngineLocked()`](ref:method/Vehicle:IsEngineLocked) | `boolean` | Whether it is locked. |
+| [`vehicle:SetEngineLocked(locked)`](ref:method/Vehicle:SetEngineLocked) | `boolean, reason?` | Locks or unlocks it. Locking stops a running engine. |
+
+While it is locked, [`vehicle:SetEngineOn(true)`](ref:method/Vehicle:SetEngineOn) answers
+`false, 'engine-locked'`, and a game that has the engine running anyway is held to it being off:
+every game stops it again, and the server keeps it off in what it tells the others. Unlocked, the
+engine stays off until the driver starts it.
+
+```lua
+-- A key system: only the owner's engine starts. Your garage fills `owners`.
+local owners = {} -- a vehicle's id: its owner's account
+
+Vehicle.OnEntered(function(vehicle, player, seat)
+    if seat ~= -1 then return end
+    vehicle:SetEngineLocked(owners[vehicle.Id] ~= player.Account)
+end)
+```
+
+Plates, dirt and the engine lock are built and unit-tested, and not yet tried in the game.
 
 ## Refusing a seat or a car
 

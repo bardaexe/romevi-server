@@ -58,6 +58,32 @@ impl Hub {
         lobby.entities.set_locked(id, locked)
     }
 
+    /// `vehicle:SetEngineOn`: start or stop vehicle `id`'s engine; refused while it is locked.
+    pub(crate) fn set_engine_on(&self, id: EntityId, on: bool) -> Result<(), Refusal> {
+        self.world(|world| world.set_engine_on(id, on))
+    }
+
+    /// `vehicle:SetEngineLocked`: lock or unlock vehicle `id`'s engine; the views carry it.
+    pub(crate) fn lock_vehicle_engine(&self, id: EntityId, locked: bool) -> Result<(), Refusal> {
+        self.world(|world| world.lock_engine(id, locked))
+    }
+
+    /// `vehicle:SetPlate`: vehicle `id`'s plate for every game; the views carry it, and the
+    /// resources hear of the change.
+    pub(crate) fn set_vehicle_plate(
+        &self,
+        id: EntityId,
+        plate: romevi_session::plate::Plate,
+    ) -> Result<(), Refusal> {
+        self.decide(|world| world.set_plate(id, plate))
+    }
+
+    /// `vehicle:SetDirt`: vehicle `id`'s dirt for every game; the views carry it.
+    pub(crate) fn set_vehicle_dirt(&self, id: EntityId, level: f32) -> Result<(), Refusal> {
+        let now = Instant::now();
+        self.world(|world| world.set_dirt(id, level, now))
+    }
+
     /// `vehicle:SetRadioStation`: tune vehicle `id`'s radio; the views carry it.
     pub(crate) fn set_radio(&self, id: EntityId, station: u32) -> Result<(), Refusal> {
         self.world(|world| world.set_radio(id, station))

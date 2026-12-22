@@ -209,7 +209,7 @@ src/world/spectate.rs::render: RENDER_SCRIPT_CAMS
 src/world/streets/answers.rs::drive: TASK_VEHICLE_DRIVE_WANDER/6
 src/world/streets/answers.rs::dealt: HAS_ENTITY_BEEN_DAMAGED_BY_ENTITY/4
 src/world/streets/appearance.rs::appearance: _GET_EQUIPPED_OUTFIT_FOR_PED GET_VEHICLE_DIRT_LEVEL
-src/world/streets/appearance.rs::put_on: _SET_PRESET_OUTFIT_FOR_PED/2 SET_VEHICLE_DIRT_LEVEL/2
+src/world/streets/appearance.rs::put_on: _SET_PRESET_OUTFIT_FOR_PED/2
 src/world/streets/deletions.rs::check_deletions: SET_ENTITY_AS_MISSION_ENTITY/3
 src/world/streets/holding.rs::is_a_car: GET_ENTITY_MODEL IS_THIS_MODEL_A_CAR/1
 src/world/streets/holding.rs::attached_to: GET_ENTITY_ATTACHED_TO
@@ -266,6 +266,11 @@ src/world/vehicles/looks_game.rs::set_siren: SET_VEHICLE_SIREN/2
 src/world/vehicles/radio.rs::playing: _GET_ENTITY_RADIO_IS_ON/2 _GET_ENTITY_RADIO_STATION
 src/world/vehicles/radio.rs::tune: _TURN_ENTITY_RADIO_OFF/2 _TURN_ENTITY_RADIO_ON/2 _CHANGE_ENTITY_RADIO_STATION/5
 src/world/vehicles/seat.rs::seat: GET_VEHICLE_PED_IS_ENTERING/2 GET_SEAT_PED_IS_TRYING_TO_ENTER
+src/world/vehicles/state_game.rs::engine: _SET_VEHICLE_CAN_START_ENGINE/2 SET_VEHICLE_ENGINE_ON/4
+src/world/vehicles/state_game.rs::engine_running: GET_IS_VEHICLE_ENGINE_RUNNING/1
+src/world/vehicles/state_game.rs::dirt: GET_VEHICLE_DIRT_LEVEL/1
+src/world/vehicles/state_game.rs::set_dirt: SET_VEHICLE_DIRT_LEVEL/2
+src/world/vehicles/state_game.rs::wash: WASH_DECALS_FROM_VEHICLE/2
 src/world/vehicles/tick.rs::simulate_or_follow: SET_ENTITY_AS_MISSION_ENTITY/3 SET_ENTITY_INVINCIBLE/2
 src/world/vehicles/tick.rs::seat_riders: SET_PED_INTO_VEHICLE/3
 src/world/vehicles/tick.rs::seat_answered: TASK_LEAVE_VEHICLE/7 CLEAR_PED_TASKS/3
