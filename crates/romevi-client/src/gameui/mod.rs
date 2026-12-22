@@ -17,6 +17,7 @@
 
 mod interactions;
 mod menu;
+pub(crate) mod pause;
 mod runner;
 
 use std::sync::{Mutex, OnceLock};
