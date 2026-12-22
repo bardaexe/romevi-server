@@ -66,7 +66,7 @@ pub(super) fn release() {
 /// Dead, dying or knocked out.
 fn is_down(game: &Game, ped: &Value) -> bool {
     game.bool(native!("IS_PED_DEAD_OR_DYING"), &[ped.clone(), json!(true)])
-        || game.bool(native!("IS_PED_INCAPACITATED"), &[ped.clone()])
+        || game.bool(native!("IS_PED_INCAPACITATED"), std::slice::from_ref(ped))
 }
 
 /// Once a census of the game's peds: the marks as `body_loot` (`on`) wants them.
@@ -89,7 +89,11 @@ pub(super) fn census(game: &Game, on: bool, peds: &Census) {
             continue;
         };
         let down = is_down(game, &ped);
-        let looted = down && game.bool(native!("_IS_ENTITY_FULLY_LOOTED"), &[ped.clone()]);
+        let looted = down
+            && game.bool(
+                native!("_IS_ENTITY_FULLY_LOOTED"),
+                std::slice::from_ref(&ped),
+            );
         let put = match mark(!on, down, looted, ours) {
             Mark::Leave => continue,
             Mark::Put => true,

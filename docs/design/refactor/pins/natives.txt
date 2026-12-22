@@ -216,8 +216,8 @@ src/world/streets/look.rs::propose: GET_ENTITY_MODEL
 src/world/streets/look.rs::sweep: IS_PED_IN_ANY_VEHICLE/5
 src/world/streets/look.rs::proposed_state: GET_ENTITY_COORDS/2 GET_ENTITY_ROTATION/2 GET_ENTITY_SPEED_VECTOR/2 GET_ENTITY_HEALTH
 src/world/streets/tick.rs::framework_known: GET_PLAYERS_LAST_VEHICLE/0
-src/world/systems/bodies.rs::is_down: IS_PED_DEAD_OR_DYING/2 IS_PED_INCAPACITATED/1
-src/world/systems/bodies.rs::census: _IS_ENTITY_FULLY_LOOTED/1 _SET_ENTITY_FULLY_LOOTED/2
+src/world/systems/bodies.rs::is_down: IS_PED_DEAD_OR_DYING/2 IS_PED_INCAPACITATED
+src/world/systems/bodies.rs::census: _IS_ENTITY_FULLY_LOOTED _SET_ENTITY_FULLY_LOOTED/2
 src/world/systems/body.rs::stamina: _SET_STAMINA_DEPLETION_MULTIPLIER/2 _GET_STAMINA_DEPLETION_MULTIPLIER _SET_STAMINA_DEPLETION_MULTIPLIER/2 _GET_PED_MAX_STAMINA _GET_PED_STAMINA _RESTORE_PED_STAMINA/2
 src/world/systems/body.rs::focus_off: IS_SPECIAL_ABILITY_ENABLED/2 _SPECIAL_ABILITY_SET_DISABLED/3
 src/world/systems/controls.rs::calls: DISABLE_CONTROL_ACTION
