@@ -99,6 +99,10 @@ pub(super) fn standing(shared: &Hub) -> Vec<String> {
         ),
         format!("  flags       {}", shared.guard.flags().everyone().len()),
     ];
+    if let Some(accounts) = shared.accounts.get() {
+        let here = accounts.door.lines(&shared.playing_accounts());
+        lines.extend(here.into_iter().map(|line| format!("  {line}")));
+    }
     let holds = shared.guard.holds();
     for (resource, count) in holds.counts() {
         let by = resource.unwrap_or("the console");

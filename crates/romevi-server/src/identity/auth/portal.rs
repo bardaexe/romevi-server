@@ -60,6 +60,8 @@ pub struct Account {
     /// The server (its portal id) this is a session of ROME VI's own tests on, when the ticket
     /// says so.
     pub(crate) test_on: Option<String>,
+    /// What it says of the player's PC.
+    pub(crate) proof: super::door::Proof,
 }
 
 pub struct PortalKeys {
@@ -304,6 +306,7 @@ fn account_of(claims: &Value) -> Result<(Account, &str), &'static str> {
         test_on: (claims["project_test"] == Value::Bool(true))
             .then(|| claims["server"].as_str().map(str::to_owned))
             .flatten(),
+        proof: super::door::Proof::of(claims),
     };
     Ok((account, jti))
 }
@@ -351,7 +354,7 @@ fn fetch_keys(url: &str) -> anyhow::Result<Vec<(String, [u8; PUBLIC_KEY_LEN])>> 
     Ok(keys)
 }
 
-fn hex(bytes: &[u8]) -> String {
+pub(super) fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
@@ -419,6 +422,7 @@ mod tests {
             account,
             Account {
                 test_on: None,
+                proof: Default::default(),
                 id: ACCOUNT.into(),
                 name: "Autumn Leaf".into(),
                 proved: Some(super::super::names::Proved {

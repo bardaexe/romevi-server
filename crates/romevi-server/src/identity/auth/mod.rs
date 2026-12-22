@@ -28,11 +28,13 @@ use x25519_dalek::{PublicKey, StaticSecret};
 use crate::identity::ticket::Key;
 use crate::store::accounts::Store;
 
+pub(crate) mod door;
 pub mod names;
 pub mod portal;
 pub(crate) mod tests_here;
 pub use names::Names;
 pub use portal::PortalKeys;
+use portal::hex;
 
 /// What the sign-in key is derived for.
 const INFO: &[u8] = b"romevi-auth-1";
@@ -58,6 +60,8 @@ pub struct Auth {
     server_key: OnceLock<String>,
     /// The names the accounts that signed in proved.
     pub(crate) names: Names,
+    /// What this server asks of their PCs.
+    pub(crate) door: door::Door,
 }
 
 /// Why a sign-in was refused: the word after `ERROR`.
@@ -74,6 +78,7 @@ impl Auth {
             portal,
             server_key: OnceLock::new(),
             names: Names::default(),
+            door: Default::default(),
         })
     }
 
@@ -166,9 +171,10 @@ impl Auth {
         if banned.map_err(|_| "server")? {
             return Err("banned");
         }
+        let ends = self.door.admit(&account, now, TICKET_LIFE)?;
         self.names.signed_in(&account);
         let key = Key::stored_in(&self.store).map_err(|_| "server")?;
-        let ticket = key.issue(profile.id, now.saturating_add(TICKET_LIFE.as_secs()));
+        let ticket = key.issue(profile.id, ends);
         let reply = format!("{ticket}\t{}\t-", profile.name);
 
         let mut nonce = [0u8; NONCE_LEN];
@@ -185,10 +191,6 @@ fn now() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |since| since.as_secs())
-}
-
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 /// Hex of at most `max` digits (either case) to bytes.
@@ -277,6 +279,7 @@ mod tests {
             portal: testing::keys(),
             server_key: OnceLock::new(),
             names: Names::default(),
+            door: Default::default(),
         };
         let sealed = auth
             .cipher(theirs, INFO)
