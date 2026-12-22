@@ -5,7 +5,10 @@ name: Server release
 # channel: only servers whose license key belongs to a developer follow it. The owner publishes
 # on Release by running the workflow by hand with the channel `release` (the same commit keeps
 # its Dev number).
-# (scripts/next-build.py). Each platform publishes on its own: a build can have only the
+# (scripts/next-build.py). Run by hand on the branch `release-candidate`, it publishes that branch
+# instead, so a release can be made from a commit that was tested while main moves on. A push to
+# that branch starts nothing. GitHub runs the workflow as the chosen branch has it, so the branch
+# needs this file too. Each platform publishes on its own: a build can have only the
 # system that succeeded, or the one chosen when the workflow is run by hand. Patch notes come from the commit
 # messages.
 # The same build also goes out as a container image (deploy/server.Dockerfile) to
@@ -72,8 +75,9 @@ permissions:
   contents: read
 
 concurrency:
-  # One release at a time on main, so two runs never take the same version.
-  group: server-release-${{ github.ref }}
+  # One release at a time, whichever branch it is made from, so two runs never take the same
+  # version.
+  group: ${{ github.event_name == 'pull_request' && format('server-pr-{0}', github.ref) || 'server-release' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -101,12 +105,13 @@ jobs:
         env:
           PORTAL_RELEASE_TOKEN: ${{ secrets.PORTAL_RELEASE_TOKEN }}
         run: |
-          # Pushes publish on Dev; a run by hand on the channel it names. Pull requests and
-          # other branches publish nothing.
-          channel=
-          if [ "${{ github.event_name }}" != pull_request ] && [ "${{ github.ref }}" = refs/heads/main ]; then
-            channel="${{ inputs.channel || 'dev' }}"
-          fi
+          # Pushes to main publish on Dev; a run by hand on main or release-candidate on the
+          # channel it names. Pull requests and other branches publish nothing.
+          case "${{ github.event_name }}:${{ github.ref }}" in
+            push:refs/heads/main | workflow_dispatch:refs/heads/main | workflow_dispatch:refs/heads/release-candidate)
+              channel="${{ inputs.channel || 'dev' }}" ;;
+            *) channel= ;;
+          esac
           python3 scripts/next-build.py server "$channel" "$GITHUB_SHA" windows linux > picked
           grep -v '^previous=' picked >> "$GITHUB_OUTPUT"
           value() { sed -n "s/^$1=//p" picked; }
@@ -256,7 +261,7 @@ jobs:
             org.opencontainers.image.source=https://github.com/bardaexe/romevi-server
             org.opencontainers.image.licenses=LicenseRef-ROMEVI-1.0
             org.opencontainers.image.version=${{ needs.version.outputs.version }}
-      - name: Build, and push on main
+      - name: Build, and push when the run publishes
         uses: docker/build-push-action@v7
         with:
           context: .

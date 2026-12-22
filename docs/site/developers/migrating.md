@@ -1,6 +1,6 @@
 ---
 title: Moving to protocol 39
-description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36 and 39, and what stays the same.
+description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37 and 39, and what stays the same.
 audience: developers
 order: 26
 section: Moving over
@@ -24,6 +24,16 @@ only if it uses safe zones, a player's look, a vehicle's look or the `name_plate
 | [`player:RemoveWeapon`](ref:method/Player:RemoveWeapon) | The weapon leaves the player's hands and their weapon wheel (before, the server only forgot it) | Nothing; drop a workaround that disabled or replaced the weapon |
 | [`player:RemoveWeapon(weapon)`](ref:method/Player:RemoveWeapon) | New: name a weapon to take that one, whoever gave it | Use it for a weapon a player picked up, or the old one after a second `GiveWeapon` |
 | [`ped:RemoveWeapon`](ref:method/Ped:RemoveWeapon) | The same for a shared person | Nothing |
+
+## What protocol 37 adds
+
+Shots and aiming for server scripts. Nothing you have stops working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`Player.OnShot`](ref:hook/Player.OnShot) | New: every shot a player's game reports, before it is judged | A resource that polled `IS_PED_SHOOTING` in every game and reported each shot listens here instead ([Shots and aiming](fights.md#shots-and-aiming)) |
+| [`player:IsAiming`](ref:method/Player:IsAiming), [`player:GetAimPosition`](ref:method/Player:GetAimPosition), [`player:GetAimTarget`](ref:method/Player:GetAimTarget), [`Player.OnAimingAt`](ref:hook/Player.OnAimingAt) | New: what a player aims at, as the shared player, ped, vehicle or object | Nothing |
+| Protocol | 36 | 37. Players need a game build of protocol 37 |
 
 ## What protocol 36 changes
 

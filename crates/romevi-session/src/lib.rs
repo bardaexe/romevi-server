@@ -272,6 +272,8 @@ pub mod state;
 /// Protocol 36: a vehicle's detail says whether it is fireproof ([`entity::VehicleDetail`]).
 /// Protocol 36: the order `seatOrder` that takes a player out can have them jump out at once
 /// ([`order::SeatOrder`]'s `jump`).
+/// Protocol 37: a game tells the server what shared thing its player aims at (`fight.aim`,
+/// [`packet::ToServer::Aim`]), on a change.
 /// Protocol 39: the order `takeWeapon` ([`order::TakeWeapon`]) takes a weapon out of the player's
 /// inventory.
 /// Only a game and a server that are both 39 talk.

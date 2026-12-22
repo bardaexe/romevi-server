@@ -634,6 +634,35 @@ Command.Register('carrying', function(player)
 end)
 '''
 
+[["ref:method/Player:IsAiming"]]
+title = "Tell a player whether they are aiming"
+lua = '''
+Command.Register('aiming', function(player)
+    if not player then return end
+    print(player.Name .. (player:IsAiming() and ' is aiming' or ' is not aiming'))
+end)
+'''
+
+[["ref:method/Player:GetAimPosition"]]
+title = "Print where a player aims"
+lua = '''
+Command.Register('aimpoint', function(player)
+    if not player then return end
+    local point = player:GetAimPosition()
+    if point then print(player.Name .. ' aims at ' .. tostring(point)) end
+end)
+'''
+
+[["ref:method/Player:GetAimTarget"]]
+title = "Say who a player is pointing a gun at"
+lua = '''
+Command.Register('target', function(player)
+    if not player then return end
+    local target = player:GetAimTarget()
+    if Player.Is(target) then print(player.Name .. ' aims at ' .. target.Name) end
+end)
+'''
+
 [["ref:method/Player:SetGameSystem"]]
 title = "No phone and no weapon wheel until the player spawns"
 lua = '''
@@ -710,6 +739,29 @@ title = "Log why a carry ended"
 lua = '''
 Player.OnCarryEnded(function(carrier, carried, reason)
     print(carrier.Name, 'no longer carries', carried.Name, '(' .. reason .. ')')
+end)
+'''
+
+[["ref:hook/Player.OnShot"]]
+title = "Count every shot a player fires"
+lua = '''
+local shots = {}
+
+Player.OnShot(function(player, shot)
+    shots[player.Id] = (shots[player.Id] or 0) + 1
+    if shot.target and Player.Is(shot.target) then
+        print(player.Name .. ' hit ' .. shot.target.Name)
+    end
+end)
+'''
+
+[["ref:hook/Player.OnAimingAt"]]
+title = "Say when someone aims at another player"
+lua = '''
+Player.OnAimingAt(function(player, target, previous)
+    if Player.Is(target) then
+        print(target.Name .. ' is in the sights of ' .. player.Name)
+    end
 end)
 '''
 

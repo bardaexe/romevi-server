@@ -101,6 +101,15 @@ test('ui_sites: https host names only, no addresses or local names, at most 32',
   assert.match(check("ui_sites { 'https://cdn.example.com' }")[0]!.message, /does nothing without `ui_page`/);
 });
 
+test('pages drawn into the world take page files as `ui_page` does, and must exist', () => {
+  const files = ['ui/sign.html', 'ui/sign.css'];
+  assert.deepEqual(check("dui_page 'ui/sign.html'\nfiles { 'ui/sign.html', 'ui/sign.css' }", files), []);
+  assert.deepEqual(check("dui_pages { 'ui/sign.html' }\nfiles { 'ui/*' }\nui_site 'https://cdn.example.com'", files), []);
+  assert.match(check("dui_page 'ui/gone.html'", files)[0]!.message, /does not exist in the resource's folder/);
+  assert.match(check("dui_page 'https://example.com/sign.html'", files)[0]!.message, /cannot be drawn into the world/);
+  assert.match(check("dui_pages { 'ui/../sign.html' }", files)[0]!.message, /in `dui_pages`/);
+});
+
 test('page files: patterns need a page and must match; the page must exist', () => {
   const files = ['ui/index.html', 'ui/app.js', 'ui/img/a.png'];
   assert.deepEqual(check("ui_page 'ui/index.html'\nfiles { 'ui/**/*' }", files), []);
@@ -110,13 +119,36 @@ test('page files: patterns need a page and must match; the page must exist', () 
   assert.match(check("ui_page 'https://example.com'")[0]!.message, /a page on the web cannot be a resource's page/);
 });
 
+test('gfx_movies: .gfx and .swf files that exist, at most 8', () => {
+  assert.deepEqual(check("gfx_movies { 'hud/speed.gfx', 'hud/old.swf' }", ['hud/speed.gfx', 'hud/old.swf']), []);
+  assert.match(check("gfx_movie 'hud/speed.png'")[0]!.message, /^in `gfx_movie`, `hud\/speed.png` is not a movie: its name ends in .gfx or .swf/);
+  assert.match(check("gfx_movie 'hud/speed.gfx'", [])[0]!.message, /^`gfx_movies` names hud\/speed.gfx, which does not exist/);
+  const many = Array.from({ length: 9 }, (_, i) => `'m${i}.gfx'`).join(', ');
+  assert.deepEqual(check(`gfx_movies { ${many} }`).map((f) => f.message), ['a resource lists at most 8 game movies']);
+});
+
+test("a page's own files do not count toward the 63 scripts and data files", () => {
+  const list = (n: number, name: (i: number) => string) => Array.from({ length: n }, (_, i) => `'${name(i)}'`).join(', ');
+  assert.deepEqual(check(`ui_page 'ui/index.html'\nfiles { ${list(40, (i) => `ui/a${i}.png`)} }\nfiles { ${list(40, (i) => `ui/b${i}.png`)} }`), []);
+  assert.match(check(`files { ${list(40, (i) => `a${i}.json`)} }\nfiles { ${list(40, (i) => `b${i}.json`)} }`)[0]!.message, /at most 63/);
+});
+
+test("the reference's own example of every key has no problem", () => {
+  for (const key of reference().api.manifest) {
+    // `files` and `ui_sites` may be a page's: each example is tried beside one.
+    const page = key.name === 'ui_page' ? '' : "\nui_page 'ui/index.html'";
+    assert.deepEqual(check(`${key.example}${page}`), [], key.name);
+  }
+});
+
 test('paths and names follow the server rules', () => {
   assert.match(check("script '@other/x.lua'")[0]!.message, /names another resource's file/);
   assert.match(check("script '../x.lua'")[0]!.message, /uses `.` or `..`/);
   assert.match(check("script 'x.js'")[0]!.message, /is not a .lua, .json or .txt file/);
   assert.match(check("dependency 'Base'")[0]!.message, /has capital letters/);
   assert.match(check("script 'manifest.lua'")[0]!.message, /lists manifest.lua/);
-  assert.match(check("script 'a.lua'\nfile 'a.lua'", ['a.lua'])[0]!.message, /is a script and also listed in `files`/);
+  // The server takes a script listed in `files` too, and never sends it: no error.
+  assert.deepEqual(check("script 'a.lua'\nfile 'a.lua'", ['a.lua']).map((f) => f.severity), ['hint']);
 });
 
 test('a resource folder on disk is listed as the server lists it', () => {

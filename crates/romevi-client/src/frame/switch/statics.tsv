@@ -2,6 +2,7 @@
 # what a switch to another server does with it: `server` names the part of the switch that
 # puts it back (`inventory::PARTS`), `run` lives for the game run, `thread` for one OS thread.
 # The switch's tests check this list against the pin.
+server	combat	romevi-client: static AIM: Mutex<Option<Aim>> = Mutex::new(None)
 server	animations	romevi-client: static ANIMATIONS: Mutex<Option<Animations>> = Mutex::new(None)
 server	resources	romevi-client: static ANSWERED: Mutex<VecDeque<ToServer>> = Mutex::new(VecDeque::new())
 server	resources	romevi-client: static APP: AtomicUsize = AtomicUsize::new(0)
@@ -109,6 +110,7 @@ server	combat	romevi-client: static ORDERS: Mutex<VecDeque<Order>> = Mutex::new(
 server	spawn	romevi-client: static ORDERS: Mutex<VecDeque<Order>> = Mutex::new(VecDeque::new())
 run	the drawing device and the page host	romevi-client: static ORIGINAL_VIEW: AtomicUsize = AtomicUsize::new(0)
 run	the drawing device and the page host	romevi-client: static OURS: AtomicUsize = AtomicUsize::new(0)
+server	combat	romevi-client: static OUTBOX: Mutex<Vec<ToServer>> = Mutex::new(Vec::new())
 run	the switch itself	romevi-client: static OUTBOX: Mutex<VecDeque<(u64, &'static str, Option<String>)>> = Mutex::new(VecDeque::new())
 server	body poses	romevi-client: static OUTGOING: Mutex<Option<Vec<u8>>> = Mutex::new(None)
 server	look	romevi-client: static OWN: Mutex<Own> = Mutex::new(Own { stage: Stage::Idle, made: None, story: None, last_change: None, kept: None, settling: None, body_changes: 0, })
