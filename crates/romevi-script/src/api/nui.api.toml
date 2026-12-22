@@ -76,6 +76,21 @@ params = [
 ]
 see = ["ref:hook/Nui.OnCallback"]
 
+[[class.function]]
+name = "SetCallbackSize"
+side = "server"
+summary = "How much data one call of a page's callback may carry."
+description = """
+More is dropped before any `Nui.OnCallback` handler hears it, and the page's promise rejects
+("too much data"). Leave `bytes` out to lift the limit: a call then carries what a packet does,
+256 KiB.
+"""
+params = [
+  { name = "name", type = "string", doc = "The callback's name, as `Nui.OnCallback` takes it." },
+  { name = "bytes", type = "integer", optional = true, doc = "The most bytes of its data as JSON, 1 to 262,144; nil lifts the limit." },
+]
+see = ["ref:function/Nui.SetCallbackLimit", "ref:hook/Nui.OnCallback"]
+
 [[class.hook]]
 name = "OnFocusLost"
 side = "server"

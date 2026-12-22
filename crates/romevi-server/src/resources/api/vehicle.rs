@@ -320,6 +320,7 @@ fn look(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
 }
 
 mod condition;
+pub(in crate::resources) mod proposals;
 mod state;
 #[cfg(test)]
 mod tests;

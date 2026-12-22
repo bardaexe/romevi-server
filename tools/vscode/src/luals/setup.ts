@@ -1,15 +1,17 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: MIT
 
-// Lua IntelliSense through LuaLS (the sumneko.lua extension): the library and plugin are
-// written to the extension's global storage, whose path does not change between versions (so
-// LuaLS asks to trust the plugin once), and the workspace's settings point LuaLS at them.
+// IntelliSense for scripts through LuaLS (the sumneko.lua extension): the library and plugin
+// are written to the extension's global storage, whose path does not change between versions
+// (so LuaLS asks to trust the plugin once), and the workspace's settings point LuaLS at them
+// and tell it what of Pluto it can read (settings.ts).
 import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { Definitions } from '../data';
 import { buildLibrary } from './env';
+import { BUILTIN, FILE_ASSOCIATIONS, RUNTIME_PATH, RUNTIME_VERSION_BEFORE, nonstandardSymbols, runtimeVersion, settingEnum } from './settings';
 
 export const LUALS_ID = 'sumneko.lua';
 /** Bumped when the library's shape changes, so an old one is rewritten. */
@@ -58,6 +60,18 @@ export class LuaSetup {
     return vscode.extensions.getExtension(LUALS_ID) !== undefined;
   }
 
+  /** The installed LuaLS's package.json, to read what it knows. */
+  private get lualsPackage(): unknown {
+    return vscode.extensions.getExtension(LUALS_ID)?.packageJSON;
+  }
+
+  /** Whether the workspace lacks a setting this version writes (set up by an older one). */
+  isOutdated(): boolean {
+    const associations = vscode.workspace.getConfiguration('files').get<Record<string, string>>('associations') ?? {};
+    const runtimePath = vscode.workspace.getConfiguration('Lua').get<string[]>('runtime.path') ?? [];
+    return associations['*.pluto'] !== 'lua' || !runtimePath.includes(RUNTIME_PATH[0]!);
+  }
+
   /** Whether this workspace's LuaLS settings use the library and plugin. */
   isConfigured(scope?: vscode.ConfigurationScope): boolean {
     const lua = vscode.workspace.getConfiguration('Lua', scope);
@@ -84,7 +98,27 @@ export class LuaSetup {
     const current = lua.inspect<string | string[]>('runtime.plugin')?.workspaceValue;
     const others = (Array.isArray(current) ? current : current ? [current] : []).filter((p) => !isOurs(p, this.root));
     await lua.update('runtime.plugin', others.length ? [...others, this.pluginPath] : this.pluginPath, target);
-    if (!lua.inspect<string>('runtime.version')?.workspaceValue) await lua.update('runtime.version', 'Lua 5.4', target);
+    await this.configurePluto(lua, target);
+  }
+
+  /** What of Pluto LuaLS can read: its version, its symbols, `require` of .pluto, no io/debug/package. */
+  private async configurePluto(lua: vscode.WorkspaceConfiguration, target: vscode.ConfigurationTarget): Promise<void> {
+    const known = this.lualsPackage;
+    // A version this extension wrote before (5.4) is raised; one the workspace chose is kept.
+    const version = lua.inspect<string>('runtime.version')?.workspaceValue;
+    if (!version || version === RUNTIME_VERSION_BEFORE) {
+      await lua.update('runtime.version', runtimeVersion(settingEnum(known, 'Lua.runtime.version')), target);
+    }
+    const symbols = lua.inspect<string[]>('runtime.nonstandardSymbol')?.workspaceValue ?? [];
+    const pluto = nonstandardSymbols(settingEnum(known, 'Lua.runtime.nonstandardSymbol', true));
+    await lua.update('runtime.nonstandardSymbol', [...new Set([...symbols, ...pluto])], target);
+    const paths = lua.inspect<string[]>('runtime.path')?.workspaceValue ?? [];
+    await lua.update('runtime.path', [...RUNTIME_PATH, ...paths.filter((p) => !RUNTIME_PATH.includes(p))], target);
+    const builtin = lua.inspect<Record<string, string>>('runtime.builtin')?.workspaceValue ?? {};
+    await lua.update('runtime.builtin', { ...builtin, ...BUILTIN }, target);
+    const files = vscode.workspace.getConfiguration('files');
+    const associations = files.inspect<Record<string, string>>('associations')?.workspaceValue ?? {};
+    await files.update('associations', { ...associations, ...FILE_ASSOCIATIONS }, target);
   }
 
   /** Takes the library and plugin out of the workspace's settings. */
@@ -125,7 +159,11 @@ export class LuaSetup {
         return;
       }
     }
-    if (this.isConfigured()) return;
+    if (this.isConfigured()) {
+      // Set up by an older version: the settings for Pluto are added without asking again.
+      if (this.isOutdated()) await this.configure();
+      return;
+    }
     if (mode === 'always') {
       await this.configure();
       return;
@@ -133,7 +171,7 @@ export class LuaSetup {
     if (this.context.workspaceState.get<boolean>('romevi.luals.notHere') && !force) return;
     const yes = 'Set up';
     const answer = await vscode.window.showInformationMessage(
-      'Set up Lua IntelliSense for ROME VI in this workspace? Server scripts get the server\'s globals, in-game function bodies get the game\'s. It writes Lua.workspace.library and Lua.runtime.plugin to the workspace settings; LuaLS asks once to trust the plugin.',
+      'Set up IntelliSense for ROME VI scripts (Pluto, in .pluto and .lua files) in this workspace? Server scripts get the server\'s globals, in-game function bodies get the game\'s. It writes the Lua.* settings (library, plugin, runtime) and opens .pluto files as Lua in the workspace settings; LuaLS asks once to trust the plugin.',
       yes,
       'Not in this workspace',
     );

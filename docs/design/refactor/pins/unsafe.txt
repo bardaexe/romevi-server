@@ -1,6 +1,6 @@
 romevi-abi: blocks 0, unsafe fn 10, unsafe impl 0
 romevi-api: blocks 0, unsafe fn 0, unsafe impl 0
-romevi-client: blocks 263, unsafe fn 75, unsafe impl 7
+romevi-client: blocks 266, unsafe fn 75, unsafe impl 7
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: D3D12 resources are free-threaded; the shot is only touched under its lock.
@@ -116,6 +116,8 @@ romevi-client: SAFETY: on the game's main thread, from the frame tick, as `GameW
 romevi-client: SAFETY: on the game's main thread, from the frame tick, as `Game` is.
 romevi-client: SAFETY: on the game's main thread, from the frame tick, as `Game` is.
 romevi-client: SAFETY: on the game's main thread, from the frame tick.
+romevi-client: SAFETY: on the game's main thread, from the frame tick.
+romevi-client: SAFETY: on the game's main thread; the census just found this vehicle.
 romevi-client: SAFETY: on the game's thread, in the features' tick.
 romevi-client: SAFETY: on the game's thread, in the features' tick.
 romevi-client: SAFETY: on the game's thread, in the features' tick.
@@ -214,6 +216,7 @@ romevi-client: SAFETY: the caller's promise.
 romevi-client: SAFETY: the caller's promise.
 romevi-client: SAFETY: the caller's promise: the movie is held by this thread.
 romevi-client: SAFETY: the caller's promise: the movie is new, ours, and on this thread.
+romevi-client: SAFETY: the caller's promise; `game` lives for this call only.
 romevi-client: SAFETY: the caller's promise; `guid` is this game's player's ped.
 romevi-client: SAFETY: the caller's promise; the bytes are kept as long as the run.
 romevi-client: SAFETY: the caller's promise; the font is made and deleted here.
@@ -266,7 +269,7 @@ romevi-client: SAFETY: valid pointers for the call.
 romevi-client: SAFETY: with no buffer the call gives the size.
 romevi-client: SAFETY: with no list the call only counts.
 romevi-client: SAFETY: with no list the call only counts.
-romevi-game: blocks 667, unsafe fn 402, unsafe impl 0
+romevi-game: blocks 669, unsafe fn 404, unsafe impl 0
 romevi-game: SAFETY: 32 bytes of committed memory the game may write (checked above), a part's words in the kit store; written on the script thread, under the native lock.
 romevi-game: SAFETY: TARGET is the scheduler's post-step in the supported build; it takes one u32.
 romevi-game: SAFETY: `F` is a function pointer (the caller's promise), the size of a usize.
@@ -708,6 +711,7 @@ romevi-game: SAFETY: the fault is the point.
 romevi-game: SAFETY: the finder above gives null or a byte of `FLAGS`.
 romevi-game: SAFETY: the first bytes of the caller's range.
 romevi-game: SAFETY: the four functions were checked against their bytes and are called with what `_BLIP_SET_TEXT`'s worker gives them: the lookup's null is a blip that is not there; the text is the framework's, zeroed and filled by the title, and freed by it after the blip copied it; the words outlive the calls.
+romevi-game: SAFETY: the function just checked; it takes a handle and only reads.
 romevi-game: SAFETY: the function the game was calling, with the caller's own arguments.
 romevi-game: SAFETY: the function was checked against its bytes; it ignores an id that is not a live interaction, and copies the words (which outlive the call).
 romevi-game: SAFETY: the functions of the checked slots, on the objects of their classes (checked just above); the parameters live on this frame; the state's reference is let go after, as the game does.
@@ -716,6 +720,7 @@ romevi-game: SAFETY: the game hands the row whose table names this function.
 romevi-game: SAFETY: the game's aligned pointer slot, read above; no title thread runs yet.
 romevi-game: SAFETY: the game's check, stored before the call was replaced, with the caller's params.
 romevi-game: SAFETY: the game's creator, stored before the calls were replaced, with the caller's own arguments.
+romevi-game: SAFETY: the game's function this call went to (its call's bytes and target were checked when it was replaced), with the one argument the menu gave, on the menu's own thread.
 romevi-game: SAFETY: the game's function, on its thread, for a section of the tab being filled.
 romevi-game: SAFETY: the game's id -> thread lookup; it takes any id and returns null when unknown.
 romevi-game: SAFETY: the game's lookup, under its lock, asked as its own callers ask.
@@ -778,7 +783,7 @@ romevi-game: SAFETY: the runtime checks the call at the site goes to the peek; t
 romevi-game: SAFETY: the runtime checks the call at the site goes to the target; each replacement takes its target's arguments and gives its result, or "no" (nothing for the knock, whose caller reads no result).
 romevi-game: SAFETY: the runtime checks the call at the site goes to the target; the replacement takes the target's arguments and gives its result.
 romevi-game: SAFETY: the runtime checks the call at the site goes to the target; the replacement takes the target's arguments, and neither gives a result.
-romevi-game: SAFETY: the runtime checks the call at the site goes to the worker; the replacement takes nothing the worker took and gives the answer it gives while a load is pending.
+romevi-game: SAFETY: the runtime checks the call at the site goes to the worker; each replacement takes what the worker took and gives an answer the worker gives itself.
 romevi-game: SAFETY: the runtime checks the call at the site goes to the worker; the replacement takes the worker's arguments and gives its result, or 0 (no thread) for a refused start.
 romevi-game: SAFETY: the runtime checks the entry's bytes before patching; the hooks read only the game's own pose data and write only the slots of skeletons the framework named.
 romevi-game: SAFETY: the runtime checks the prologue bytes before patching; `damage` only reads the registers it is given and writes the two fields documented in `sites::field`.
@@ -1026,6 +1031,12 @@ romevi-nui: SAFETY: this thread's own pseudo-handle.
 romevi-nui: SAFETY: this thread's own pseudo-handle.
 romevi-nui: SAFETY: this thread's own pseudo-handle.
 romevi-nui: SAFETY: valid strings; no capabilities in the profile (they are given at start).
+romevi-pluto: blocks 5, unsafe fn 2, unsafe impl 0
+romevi-pluto: SAFETY: reads an atomic counter; no argument, no state.
+romevi-pluto: SAFETY: stores the address of a function that lives as long as the program.
+romevi-pluto: SAFETY: the callback gets the state's main `lua_State`, alive for the call, and only sets a flag of its global state; it neither raises nor touches the stack.
+romevi-pluto: SAFETY: the callback runs protected, on the state's stack with exactly the two arguments it names; it only reads and sets fields of the state's globals.
+romevi-pluto: SAFETY: the caller's promise above; the strings are on the stack of the running state, so they stay for the call, and neither pointer is null (Pluto's strings end in a zero).
 romevi-prompts: blocks 0, unsafe fn 0, unsafe impl 0
 romevi-quic: blocks 2, unsafe fn 0, unsafe impl 0
 romevi-quic: SAFETY: as above.
@@ -1048,8 +1059,6 @@ romevi-script-loader: SAFETY: the module is ABI-checked and loaded while `self` 
 romevi-script-loader: SAFETY: the module is still loaded (it is unloaded after this, with the fields), and the handle is not used again.
 romevi-script-loader: SAFETY: the module speaks this ABI; the bridge is the host's own callback, or none.
 romevi-script-loader: SAFETY: the trusted-module boundary. The owner selects a trusted local module (never one a server sent), and its ABI version is checked next, before anything else of it is used.
-romevi-script-loops: blocks 17, unsafe fn 17, unsafe impl 0
-romevi-script-loops: SAFETY: the closure runs protected, on a stack that holds exactly the two arguments; it sets fields of the global library tables and leaves nothing it must free.
 romevi-script-plugin: blocks 13, unsafe fn 8, unsafe impl 0
 romevi-script-plugin: SAFETY: `buffer` has `length - 1` writable bytes of its own.
 romevi-script-plugin: SAFETY: `reply` has `length` writable bytes of its own.

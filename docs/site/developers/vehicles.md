@@ -173,6 +173,10 @@ A value out of range is a mistake and raises. A vehicle's health, and whether it
 its simulating game's word: that game's physics damages it. The server computes no damage to
 vehicles itself.
 
+The owner's setting [`vehicle_repair_from_game`](ref:setting/vehicle_repair_from_game) says whether
+that game may also raise the health. With `off` it only falls in a game's reports, so a repair is
+your resource's: set the health with the methods above.
+
 ```lua
 Command.Register('fix', function(player)
     if not player then return end

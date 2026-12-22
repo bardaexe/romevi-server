@@ -5,11 +5,11 @@
 //! never through the game server (`romevi-portal` `docs/telemetry.md` is the contract: the batch
 //! format, the endpoint and the answers).
 //!
-//! On by default, and only with both sides' agreement: a server's owner turns it off for their
-//! server (`telemetry`, which the server tells the game in the order `world`), and the player
-//! turns it off for themselves in the launcher (Settings › Privacy, which the launcher passes as
-//! `ROMEVI_TELEMETRY=0` and answers live on its pipe, `{"op":"telemetry-consent"}`). Either off:
-//! nothing is recorded, no token is asked for and nothing is sent.
+//! Part of playing on servers: the player reads what is recorded and accepts it in the launcher
+//! before their first join. The launcher says no until then and in its Developer mode (it passes
+//! `ROMEVI_TELEMETRY=0` and answers live on its pipe, `{"op":"telemetry-consent"}`), and a server
+//! of an older version may still say no in the order `world`. Either says no: nothing is
+//! recorded, no token is asked for and nothing is sent.
 //!
 //! The frame records ([`frame`], and the fight's records through [`record`]); a background thread
 //! ([`start`]) makes a batch about every minute (sooner at [`BATCH_RECORDS`]), compresses it and

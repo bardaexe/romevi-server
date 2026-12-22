@@ -266,7 +266,10 @@ impl Isolation {
             still
         });
         for thread in live.iter().copied() {
-            if thread.kind == Kind::Animation || kept(thread.hash) {
+            if thread.kind == Kind::Animation
+                || kept(thread.hash)
+                || crate::gas_probe::keeps(thread.id)
+            {
                 plan.keep.push(thread.id);
                 continue;
             }

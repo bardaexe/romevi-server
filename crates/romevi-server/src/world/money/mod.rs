@@ -35,7 +35,7 @@ mod settings;
 
 pub(crate) use balances::{Balances, Cause, Change, Changed, Purse, Refusal};
 pub(crate) use from_game::game_changes;
-pub(crate) use settings::{SETTINGS, Settings};
+pub(crate) use settings::{FROM_GAME, FromGame, SETTINGS, Settings};
 
 /// The most either balance holds: the game's own counter (a signed 32-bit number).
 pub(crate) const MAX: i64 = i32::MAX as i64;
@@ -65,6 +65,28 @@ pub(crate) struct Proposal {
     pub account: String,
     pub change: Change,
     pub cause: Cause,
+}
+
+/// What the resources said of a [`Proposal`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Answer {
+    /// One refused it.
+    pub refused: bool,
+    /// One agreed to it: its handler returned `true`.
+    pub agreed: bool,
+}
+
+impl Answer {
+    /// Nobody was asked, or nobody minded.
+    pub(crate) const SILENT: Self = Self {
+        refused: false,
+        agreed: false,
+    };
+    /// Refused.
+    pub(crate) const REFUSED: Self = Self {
+        refused: true,
+        agreed: false,
+    };
 }
 
 /// `$1,234,567`.

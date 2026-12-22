@@ -37,7 +37,7 @@ pub(super) fn no_specials(pattern: &[u8]) -> bool {
     !pattern.iter().any(|c| SPECIALS.contains(c))
 }
 
-/// `pattern` as plain text in `src` from `from`, in time linear in the two lengths.
+/// `pattern` as plain text in `src` from `from`.
 pub(super) fn find_plain(
     meter: &mut Meter,
     src: &[u8],
@@ -140,6 +140,69 @@ pub(crate) fn install(lua: &Lua, budget: &Arc<AtomicUsize>) -> mlua::Result<()> 
     install_find(lua, &string, budget)?;
     install_gmatch(lua, &string, budget)?;
     install_gsub(lua, &string, budget)
+}
+
+/// Pluto's `string.rfind(s, pattern [, init [, plain]])` on the metered matcher, in every
+/// sandbox: the last match that starts before `init` (the end by default), its start and its end.
+/// Pluto's searches forward again from each place, which takes time growing with the square of
+/// the text inside one call; the last match is the first one found trying each place from the
+/// end, and every step counts. As with Pluto's, a pattern with captures finds nothing.
+pub(crate) fn install_rfind(lua: &Lua, budget: &Arc<AtomicUsize>) -> mlua::Result<()> {
+    let string: mlua::Table = lua.globals().get("string")?;
+    let budget = Arc::clone(budget);
+    let find = move |_: &Lua,
+                     (subject, pattern, init, plain): (
+        mlua::String,
+        mlua::String,
+        Option<i64>,
+        Option<bool>,
+    )| {
+        let subject = subject.as_bytes();
+        let pattern = pattern.as_bytes();
+        let init = init.map_or(subject.len(), |init| start_at(init, subject.len()) - 1);
+        if init > subject.len() {
+            return Ok((None, None));
+        }
+        let mut meter = Meter::new(Arc::clone(&budget));
+        let plain = plain.unwrap_or(false) || no_specials(&pattern);
+        let found = last_match(&mut meter, &subject, (&pattern, plain), init).map_err(failed)?;
+        Ok(match found {
+            Some((start, end)) => (Some(start + 1), Some(end)),
+            None => (None, None),
+        })
+    };
+    string.set("rfind", lua.create_function(find)?)
+}
+
+/// Where the last match of `pattern` that starts before `init` is, from and past its end.
+fn last_match(
+    meter: &mut Meter,
+    subject: &[u8],
+    (pattern, plain): (&[u8], bool),
+    init: usize,
+) -> Step<Option<(usize, usize)>> {
+    let Some(highest) = init.checked_sub(1) else {
+        return Ok(None);
+    };
+    if plain {
+        if pattern.is_empty() {
+            return Ok(Some((highest, highest)));
+        }
+        let until = subject.len().min(highest + pattern.len());
+        let start = search_last(meter, &subject[..until], pattern)?;
+        return Ok(start.map(|start| (start, start + pattern.len())));
+    }
+    let pattern = pattern.strip_prefix(b"^").unwrap_or(pattern);
+    let mut state = State::new(subject, pattern, meter);
+    for start in (0..init).rev() {
+        state.reset();
+        if let Some(end) = state.do_match(start, 0)?
+            && state.captures(None)?.is_empty()
+        {
+            return Ok(Some((start, end)));
+        }
+    }
+    Ok(None)
 }
 
 /// `string.find` and `string.match`.

@@ -8,6 +8,7 @@ mod engine_watch;
 mod event_probe;
 mod free_roam;
 pub(crate) mod game_settings;
+mod gas_probe;
 mod join_hold;
 mod player_group;
 mod probe;

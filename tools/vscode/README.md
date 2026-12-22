@@ -1,13 +1,41 @@
 # ROME VI for VS Code
 
 Write ROME VI resources with the editor knowing the platform: which globals each script has,
-what `manifest.lua` and `server.cfg` accept, and every game native. Everything comes from the
+what the manifest and `server.cfg` accept, and every game native. Scripts are
+[Pluto](https://pluto-lang.org/) 0.14, in `.pluto` and `.lua` files alike. Everything comes from the
 server's own generated reference (`docs/api/romevi-api.json` and its LuaLS definition files),
 so the editor says what the server would say.
 
 ## Features
 
-### Lua IntelliSense for each kind of script
+### Pluto, highlighted and checked
+
+```lua
+class Garage
+    function __construct(name)
+        self.name = name
+        self.cars = {}
+    end
+
+    function describe()
+        return $"{self.name} holds {#self.cars} cars"
+    end
+end
+
+local garage = new Garage("Docks")
+print(garage:describe())
+```
+
+- `.pluto` and `.lua` files are both highlighted as Pluto, with Pluto's own grammar. That holds
+  for every `.lua` file while the extension is enabled; in a plain Lua file the visible
+  difference is a variable named `class` or `new` in a keyword's colour.
+- Syntax errors and warnings come from Pluto's own parser, as you type, marked
+  `ROME VI (Pluto 0.14.0)`. It knows the resource's `compatible_mode`, compiles a script and
+  never runs it, and works in trusted workspaces only. It reads every script of a resource and
+  every `.pluto` file; a `.lua` file outside a resource is left alone.
+- Pluto's own VS Code extension is not needed beside this one.
+
+### IntelliSense for each kind of script
 
 Completion, signatures and hover docs (with examples) come from the
 [Lua extension](https://marketplace.visualstudio.com/items?itemName=sumneko.lua) (LuaLS), which
@@ -16,25 +44,28 @@ the extension offers to install. Each kind of script gets its own globals:
 | Where | Globals |
 | --- | --- |
 | A resource's scripts (`scripts` in its manifest) | the server's: the API's classes and groups (`Player`, `Vehicle`, `Bucket`, `Http`...), `print`, `require` and Lua's own |
-| The body of `InGameFunction(function(...) ... end)` | the game's: `Native`, `Thread.Wait`, `Timer.Now`, `Key`, `Nui`, `Server.Report`, `Server.OnMessage`, `Json`, `Hash`, the vectors, `Resource.Name` |
+| The body of `InGameFunction(function(...) ... end)` or `InGameFunction(\|...\| -> ...)` | the game's: `Native`, `Thread.Wait`, `Timer.Now`, `Key`, `Nui`, `Server.Report`, `Server.OnMessage`, `Json`, `Hash`, the vectors, `Resource.Name` |
 
 Natives are classes by domain: completion after `Native.Ped.` (in a game) or
 `player.Native.Ped.` and `player.Native.Await.Ped.` (on the server) lists that domain's natives,
 each with its signature and how its name is known (traced, corroborated, guessed...).
 
-Which file is which comes from the resource's `manifest.lua`. On top of LuaLS the extension
+Which file is which comes from the resource's manifest. On top of LuaLS the extension
 reports what it cannot: a server name used where the game runs the code, and a bare native name
 (`GET_ENTITY_HEALTH(...)`), with the form to write instead: `Native.Entity.GET_ENTITY_HEALTH(...)`
 in an in-game function, `player.Native.Entity.GET_ENTITY_HEALTH(...)` on the server.
 
-### manifest.lua
+### The manifest
+
+`manifest.pluto`, or `manifest.lua`:
 
 - Completion of every key, with its docs; inside a list, completion of the resource's files.
 - Hover on each key.
 - The server's checks as you type: unknown keys (with the key you probably meant, and for a key
   that is no more what to write instead, as the server says it), files that do not exist (and
   names that differ only in case), `ui_sites` rules (https only, no addresses or local names,
-  at most 32), paths and patterns the server refuses.
+  at most 32), paths and patterns the server refuses, `compatible_mode` values other than `'on'`
+  and `'off'`, a script listed both as `.pluto` and `.lua`, and a folder with both manifests.
 
 ### server.cfg
 
@@ -56,14 +87,16 @@ in an in-game function, `player.Native.Entity.GET_ENTITY_HEALTH(...)` on the ser
 
 `romevi-manifest` (a manifest), `romevi-server` (a server script), `romevi-hook` (a hook's
 handler), `romevi-command` (a command), `romevi-ingame` (an in-game function with its task),
-`romevi-native` (a native run in a player's game from the server), `romevi-page` (a page:
+`romevi-native` (a native run in a player's game from the server), `romevi-class`,
+`romevi-switch`, `romevi-enum` and `romevi-lambda` (Pluto's forms), `romevi-page` (a page:
 `ui_page` in the manifest, or the HTML with the page's `Nui`), and `romevi-server-cfg`,
 `romevi-admin` and `romevi-ace` for server.cfg.
 
 ### Commands
 
-- **ROME VI: New Resource**: a resource folder with its manifest and server script, and a page
-  if you want one (also in the Explorer's context menu).
+- **ROME VI: New Resource**: a resource folder with `manifest.pluto` and `server.pluto`, and a
+  page if you want one (also in the Explorer's context menu). In a git repository it offers to
+  add the line that makes GitHub colour `.pluto` files.
 - **ROME VI: Open Docs for Symbol**: the docs of the class, member, hook, native, command,
   setting or manifest key under the cursor, or a search of all of them.
 - **ROME VI: Regenerate Definitions**: runs `cargo run -p romevi-api` in a romevi-server
@@ -78,7 +111,13 @@ global storage, a LuaLS library in which only the server's globals are globals; 
 globals are fields of an environment table (`_INGAME`). A small LuaLS plugin then starts each
 in-game function body with `local _ENV = _INGAME;`, for LuaLS's analysis only (files are never
 changed). The workspace settings `Lua.workspace.library` and `Lua.runtime.plugin` point at
-them; the extension asks before writing them.
+them; the extension asks before writing them. It also writes what LuaLS needs for Pluto:
+`files.associations` (`*.pluto` is language `lua`), `Lua.runtime.version`, `Lua.runtime.path`,
+`Lua.runtime.nonstandardSymbol` and `Lua.runtime.builtin` (no `io`, `debug` and `package`).
+
+LuaLS reads Lua, not Pluto. The plugin hands it Pluto's expressions as Lua of the same shape,
+and Pluto's statements (`class`, `switch`, `enum`...) as plain blocks, and keeps LuaLS's syntax
+errors out of files that use them. So types inside a class body are approximate.
 
 What this means in practice:
 
@@ -114,3 +153,10 @@ npm run package     # romevi-<version>.vsix
 
 `LUALS=<path to lua-language-server> npm test` also runs LuaLS itself on the shipped examples
 with the library and plugin.
+
+## Credits
+
+| Project | License | What is used |
+| --- | --- | --- |
+| [Pluto Syntax Highlighting](https://github.com/PlutoLang/Syntax-Highlighting) by PlutoLang.org, Ryan Starrett and Sainan | MIT | The Pluto grammar and the indentation rules (`syntaxes/pluto/`, with its license) |
+| [libpluto](https://github.com/PlutoLang/libpluto-js) 0.14.0 by PlutoLang.org | MIT | Pluto's parser as WebAssembly, for the syntax check (`dist/`, with its license) |

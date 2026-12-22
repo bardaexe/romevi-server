@@ -31,6 +31,31 @@ Resource.OnStarted(function(name)
 end)
 '''
 
+[["ref:function/Fight.SetWeaponAllowed"]]
+title = "Let only the pistol hurt players"
+lua = '''
+Resource.OnStarted(function(name)
+    Fight.SetWeaponAllowed('all', false)
+    Fight.SetWeaponAllowed('WEAPONSPEC_PISTOL_SERVICE_DEFAULT', true)
+end)
+'''
+
+[["ref:function/Fight.SetWeaponFireRate"]]
+title = "Count at most six pistol hits a second"
+lua = '''
+Resource.OnStarted(function(name)
+    Fight.SetWeaponFireRate('WEAPONSPEC_PISTOL_SERVICE_DEFAULT', 6)
+end)
+'''
+
+[["ref:function/Fight.SetWeaponRange"]]
+title = "Make the pistol useless beyond 80 metres"
+lua = '''
+Resource.OnStarted(function(name)
+    Fight.SetWeaponRange('WEAPONSPEC_PISTOL_SERVICE_DEFAULT', 80)
+end)
+'''
+
 [["ref:function/Fight.SetFriendlyFire"]]
 title = "Forbid players of the same team to hurt each other"
 lua = '''

@@ -1,8 +1,8 @@
 {
   "name": "romevi",
   "displayName": "ROME VI",
-  "description": "ROME VI resource development: Lua IntelliSense per script kind (through LuaLS), manifest.lua and server.cfg checks, natives, snippets.",
-  "version": "0.1.0",
+  "description": "ROME VI resource development: Pluto scripts (.pluto and .lua) with IntelliSense per script kind (through LuaLS), Pluto's own syntax check, manifest and server.cfg checks, natives, snippets.",
+  "version": "0.2.0",
   "publisher": "romevi",
   "license": "MIT AND CC-BY-4.0",
   "icon": "images/icon.png",
@@ -23,17 +23,31 @@
     "romevi",
     "rome vi",
     "gta vi",
+    "pluto",
     "lua",
     "server.cfg"
   ],
   "main": "./dist/extension.js",
   "activationEvents": [
+    "workspaceContains:**/manifest.pluto",
     "workspaceContains:**/manifest.lua",
     "workspaceContains:**/server.cfg",
     "onLanguage:lua"
   ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "In an untrusted workspace the scripts are not checked with Pluto's parser; highlighting, the manifest checks and LuaLS still work."
+    }
+  },
   "contributes": {
     "languages": [
+      {
+        "id": "lua",
+        "extensions": [
+          ".pluto"
+        ]
+      },
       {
         "id": "romevi-cfg",
         "aliases": [
@@ -50,6 +64,11 @@
       }
     ],
     "grammars": [
+      {
+        "language": "lua",
+        "scopeName": "source.pluto",
+        "path": "./dist/syntaxes/Pluto.tmLanguage"
+      },
       {
         "language": "romevi-cfg",
         "scopeName": "source.romevi-cfg",
@@ -179,6 +198,9 @@
     "@vscode/test-electron": "3.1.0",
     "@vscode/vsce": "4.1.1",
     "esbuild": "0.28.2",
-    "typescript": "7.0.2"
+    "libpluto": "0.14.0",
+    "typescript": "7.0.2",
+    "vscode-oniguruma": "2.0.1",
+    "vscode-textmate": "9.4.1"
   }
 }

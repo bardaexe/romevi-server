@@ -94,6 +94,12 @@ pub const SETTINGS: &[Retired] = &[
         "character_wheel",
         Fate::Note("was removed (the story's character wheel is always disabled); remove the line"),
     ),
+    retired(
+        "telemetry",
+        Fate::Note(
+            "was removed (players' games always record what they do on a server and send it to ROME VI; a server cannot turn it off); remove the line",
+        ),
+    ),
     retired("sv_description", PORTAL),
     retired("sv_tags", PORTAL),
     retired("sv_region", PORTAL),

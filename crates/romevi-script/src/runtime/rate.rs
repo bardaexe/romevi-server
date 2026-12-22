@@ -58,6 +58,8 @@ pub(crate) fn run(id: u64) -> String {
 pub(crate) struct Rates {
     limits: BTreeMap<String, Limit>,
     seen: BTreeMap<(String, u64), VecDeque<Duration>>,
+    /// The most bytes one of each carries, where a resource said.
+    sizes: BTreeMap<String, usize>,
 }
 
 impl Rates {
@@ -72,6 +74,25 @@ impl Rates {
                 self.seen.retain(|(limited, _), _| limited != what);
             }
         }
+    }
+
+    /// One `what` carries at most `bytes` from now on; none lifts it.
+    pub(crate) fn set_size(&mut self, what: &str, bytes: Option<usize>) {
+        match bytes {
+            Some(bytes) => {
+                self.sizes.insert(what.to_owned(), bytes);
+            }
+            None => {
+                self.sizes.remove(what);
+            }
+        }
+    }
+
+    /// Whether `body` is within what a `what` carries.
+    pub(crate) fn fits(&self, what: &str, body: &serde_json::Value) -> bool {
+        self.sizes
+            .get(what)
+            .is_none_or(|most| serde_json::to_vec(body).is_ok_and(|bytes| bytes.len() <= *most))
     }
 
     /// Whether one more `what` from `player` at `now` is within its limit; counted when it is.
@@ -111,6 +132,20 @@ mod tests {
 
     fn millis(value: u64) -> Duration {
         Duration::from_millis(value)
+    }
+
+    #[test]
+    fn what_carries_too_much_does_not_fit() {
+        let mut rates = Rates::default();
+        let body = serde_json::json!("12345678");
+        assert!(rates.fits("callback buy", &body), "no size, no limit");
+        rates.set_size("callback buy", Some(10));
+        assert!(rates.fits("callback buy", &body), "with its quotes");
+        rates.set_size("callback buy", Some(9));
+        assert!(!rates.fits("callback buy", &body));
+        assert!(rates.fits("callback sell", &body));
+        rates.set_size("callback buy", None);
+        assert!(rates.fits("callback buy", &body));
     }
 
     #[test]

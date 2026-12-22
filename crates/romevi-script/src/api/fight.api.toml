@@ -17,6 +17,36 @@ params = [
 returns = [{ type = "boolean" }]
 
 [[class.function]]
+name = "SetWeaponAllowed"
+summary = "Whether hits with a weapon count."
+description = "A hit with one that is not allowed hurts nobody. `'all'` sets it for every weapon, and forgets what was set for each; allow single ones after it. Explosions and launches have their own rules (`World.SetExplosionAllowed`, `World.SetProjectileAllowed`)."
+params = [
+  { name = "weapon", type = "string|integer", doc = "A weapon's `WEAPONSPEC_` name, its 32-bit hash, or `'all'`." },
+  { name = "allowed", type = "boolean" },
+]
+returns = [{ type = "boolean" }]
+see = ["ref:function/World.SetProjectileAllowed", "ref:setting/weapons_from_game"]
+
+[[class.function]]
+name = "SetWeaponFireRate"
+summary = "How fast a weapon may fire."
+description = "Hits beyond it hurt nobody. Shots that a bad connection delivers together still count. Set it to the fastest the weapon fires in the game, not below."
+params = [
+  { name = "weapon", type = "string|integer", doc = "A weapon's `WEAPONSPEC_` name or its 32-bit hash." },
+  { name = "perSecond", type = "number", optional = true, doc = "Shots a second, more than 0 and at most 30; nil takes your limit away." },
+]
+returns = [{ type = "boolean" }]
+
+[[class.function]]
+name = "SetWeaponRange"
+summary = "How far hits with a weapon count."
+params = [
+  { name = "weapon", type = "string|integer", doc = "A weapon's `WEAPONSPEC_` name or its 32-bit hash." },
+  { name = "metres", type = "number", optional = true, doc = "More than 0 and at most 1500; nil takes your limit away." },
+]
+returns = [{ type = "boolean" }]
+
+[[class.function]]
 name = "SetFriendlyFire"
 summary = "Whether players of the same team (`player:SetTeam`) can hurt each other."
 description = "On until a resource turns it off."

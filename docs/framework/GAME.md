@@ -99,11 +99,36 @@ the load-on-start byte `+0x78B27F0`. It builds the start address with `+0x2AFD3E
   `forced-save`** (`ROMEVI_WORLD_PROBE`) until the in-game tests show the join completes as
   before: what the story script does without `&NEWGAME` and with no save data cannot be read
   statically. Without the word the log says the guard is skipped for that reason.
-- **No saves written** (`romevi-game/src/saves.rs`, always): `_REQUEST_AUTO_SAVE`'s call to its
+- **The story save refused** (`romevi-game/src/saves.rs`, always): `_REQUEST_AUTO_SAVE`'s call to its
   worker (`+0x4460FCE`, `E8 8D 0C 02 00` to `+0x4481C60`) and `_REQUEST_SCRIPT_SAVE`'s
   (`+0x446119E`, `E8 4D 06 02 00` to `+0x44817F0`) are replaced by one that answers 0, what the
-  workers answer while a load is pending (the byte `+0x9DF77C0`). The game asks for no save and
-  writes none. The log says `saves: _REQUEST_AUTO_SAVE answers "not now"`.
+  workers answer while a load is pending (the byte `+0x9DF77C0`). The pause menu's save row
+  starts one with no native: its page calls `+0x28BBCF0` (0 saves, anything else loads) at
+  `+0x2351A26` (`E8 C5 A2 56 00`); that call answers 0 for a save and passes a load on. The log
+  says `saves: _REQUEST_AUTO_SAVE answers "not now"`, one line for each.
+
+  **What was read** (static; not tried in the game). Everything the game stores goes through
+  one queue of jobs: `+0x58E20F0` is the only function that puts one in the ring at
+  `+0x78CCCA0`, called from 23 places. A job has its kind at `+0xC` and its work in its vtable.
+
+  | Job | Kind | Started by | What it does |
+  |---|---|---|---|
+  | `+0x289FA50` | 0x10 | `_REQUEST_AUTO_SAVE` | stores the auto save |
+  | `+0x28B80B0` | 0x0C | `_REQUEST_SCRIPT_SAVE` | stores the story save |
+  | `+0x2899EB0` | 0x0B | the pause menu, `+0x28BBCF0(0)` | stores the story save |
+  | `+0x289F070` | 0x16 | `_QUEUE_SAVEGAME_OPERATION(0 or 1)` | copies the story's data to one of two snapshots in memory, marks it at `+0x78B2678`; none of its steps reaches the storage |
+  | `+0x289EA00` | 0x19 | `_PLM_QUEUE_SAVEGAME_OPERATION_WITH_PARAM` | puts a snapshot back into the game |
+  | `+0x59EB0C0` | 0x18 | `_PLM_QUEUE_SAVEGAME_DELETE` | drops a snapshot |
+
+  Only the first three and `+0x289F070` run the steps that gather the story's data
+  (`+0x289A320`, `+0x289A3F0`), and each of the first three has one starter. So the game's code
+  starts no story save without a native or the pause menu; on the way out (`+0x28B7C10`) it only
+  finishes one under way. The queued operations are the missions' checkpoints (69 calls in 13 of
+  the game's scripts) and are left alone.
+
+  Not story saves, and left alone: the player's settings and profile (`+0x27D7F00`,
+  `+0x27D7F30`, started by the settings' own update `+0x1D24C80`). They make the containers
+  `SettingsProfileSettings` and `Player` in a run's save folder, so that folder is not empty.
 - The story's ending below stays: it makes free roam whatever the story script does, and it is
   the fallback while the continued start is off.
 

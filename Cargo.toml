@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/romevi-session", "crates/romevi-natives", "crates/romevi-link", "crates/romevi-api", "crates/romevi-server", "crates/romevi-script", "crates/romevi-script-loops", "crates/romevi-script-plugin", "crates/romevi-script-loader", "crates/romevi-voice", "crates/romevi-abi", "crates/romevi-game", "crates/romevi-client", "crates/romevi-nui", "crates/romevi-quic", "crates/romevi-prompts", "crates/romevi-relay", "crates/romevi-guard-api"]
+members = ["crates/romevi-session", "crates/romevi-natives", "crates/romevi-link", "crates/romevi-api", "crates/romevi-server", "crates/romevi-script", "crates/romevi-script-plugin", "crates/romevi-script-loader", "crates/romevi-voice", "crates/romevi-abi", "crates/romevi-game", "crates/romevi-client", "crates/romevi-nui", "crates/romevi-quic", "crates/romevi-prompts", "crates/romevi-relay", "crates/romevi-guard-api", "crates/romevi-pluto"]
 
 # Shared by every member. Cargo.lock records this version for each of them.
 [workspace.package]
@@ -24,6 +24,11 @@ romevi-prompts = { path = "crates/romevi-prompts" }
 romevi-nui = { path = "crates/romevi-nui" }
 romevi-script-loader = { path = "crates/romevi-script-loader" }
 romevi-voice = { path = "crates/romevi-voice" }
+romevi-pluto = { path = "crates/romevi-pluto" }
+# The script runtime's binding to Pluto (built in romevi-pluto); pinned exactly, since the
+# binding and the vendored headers must agree. Tables map to serde values, and states move
+# between threads.
+mlua = { version = "=0.11.6", features = ["send", "serialize", "lua55"] }
 # The relay an owner hosts; the server uses it for its side of the link.
 romevi-relay = { path = "crates/romevi-relay" }
 serde = { version = "1", features = ["derive"] }

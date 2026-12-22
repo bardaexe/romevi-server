@@ -36,6 +36,7 @@ pub(super) fn free_roam(game: &Game, verified: Verified, owner: u32, session: &S
     let roaming = end_story(game.image(), verified, owner, session);
     keep_player_group(game, roaming, Instant::now());
     super::event_probe::watch(game, Instant::now());
+    super::gas_probe::watch(game, Instant::now());
     roaming
 }
 

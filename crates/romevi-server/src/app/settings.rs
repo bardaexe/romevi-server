@@ -2,14 +2,22 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! What the world's rules are given of the owner's settings (the convars), read for each call.
+use std::collections::BTreeMap;
 use std::time::Duration;
 
 use crate::app::Hub;
+use crate::world::blasts::{ClaimRules, causes};
 use crate::world::buckets::{
     DEFAULT_IDLE, MAX_WEATHER_CHANGE_SECONDS, MainSky, RESOURCES_SET_WEATHER_TIME,
 };
-use crate::world::entities::{self, limits::Limits};
-use crate::world::fights;
+use crate::world::checks::Check;
+use crate::world::entities::known_models::{self, ModelRules};
+use crate::world::entities::{self, ReportRules, bounds, limits::Limits};
+use crate::world::fights::bounds::{
+    FROM_GAME, HEALTH_CHECK, MAX_HEALTH, REGEN, SHOT_CHECK, from_game_check,
+};
+use crate::world::fights::{self, HealthRules, ShotRules};
+use crate::world::motion::SILENT_TRAVEL;
 use crate::world::rules::blasts::Timing;
 use crate::world::rules::peds::ResourceLimits;
 use crate::world::sight;
@@ -17,6 +25,26 @@ use crate::world::streets::{
     DEFAULT_CELL_PARKED, DEFAULT_CELL_PEDS, DEFAULT_CELL_VEHICLES, DEFAULT_PLAYER_PARKED,
     DEFAULT_PLAYER_PEDS, DEFAULT_PLAYER_VEHICLES,
 };
+use crate::world::sync::SyncRules;
+
+/// The owner's rules of the health games report: `player_health_check`, `player_max_health` and
+/// `health_regen_from_game`.
+fn health_rules(convars: &BTreeMap<String, String>) -> HealthRules {
+    let default = HealthRules::default();
+    let word = |name: &str| convars.get(name).map(|value| value.trim());
+    HealthRules {
+        check: word(HEALTH_CHECK)
+            .and_then(Check::parse)
+            .unwrap_or(default.check),
+        most: word(MAX_HEALTH)
+            .and_then(|value| value.parse().ok())
+            .unwrap_or(default.most),
+        regen: word(REGEN)
+            .and_then(|value| value.parse().ok())
+            .filter(|regen: &f32| regen.is_finite() && *regen >= 0.0)
+            .unwrap_or(default.regen),
+    }
+}
 
 impl Hub {
     /// The hit-rewind window: `hit_rewind_ms` (0 to 1000), 200 when not set.
@@ -28,6 +56,21 @@ impl Hub {
             .map_or(fights::DEFAULT_REWIND_MS, |ms| {
                 ms.min(fights::MAX_REWIND_MS)
             })
+    }
+
+    /// The owner's rules of shots: `shot_check` and `weapons_from_game`.
+    pub(crate) fn shot_rules(&self) -> ShotRules {
+        let mut rules = ShotRules::default();
+        if let Ok(convars) = self.convars.read() {
+            let word = |name: &str| convars.get(name).map(String::as_str);
+            if let Some(check) = word(SHOT_CHECK).and_then(Check::parse) {
+                rules.check = check;
+            }
+            if let Some(check) = word(FROM_GAME).and_then(from_game_check) {
+                rules.from_game = check;
+            }
+        }
+        rules
     }
 
     /// The settings of sight and of the cover checks (`crate::world::sight`): each as the owner
@@ -84,7 +127,26 @@ impl Hub {
         Timing {
             moment: self.moment(),
             window: self.rewind_window(),
+            claims: self.blast_rules(),
             sight: self.sight_settings(),
+        }
+    }
+
+    /// The owner's rules of the blasts games report: `blast_claim_check`, `blast_claim_reach`
+    /// and `blast_claims_per_minute`, each its default when not set.
+    fn blast_rules(&self) -> ClaimRules {
+        let default = ClaimRules::default();
+        let Ok(convars) = self.convars.read() else {
+            return default;
+        };
+        let whole = |name: &str| convars.get(name)?.trim().parse::<u32>().ok();
+        ClaimRules {
+            check: convars
+                .get(causes::CHECK)
+                .and_then(|word| Check::parse(word))
+                .unwrap_or_default(),
+            reach: whole("blast_claim_reach").map_or(default.reach, |metres| metres as f32),
+            per_minute: whole("blast_claims_per_minute").unwrap_or(default.per_minute),
         }
     }
 
@@ -101,6 +163,47 @@ impl Hub {
             Some(seconds) => Some(Duration::from_secs(seconds)),
             None => Some(default),
         }
+    }
+
+    /// The owner's rules of what a game's sync may say: `entity_report_check`,
+    /// `vehicle_repair_from_game` and `silent_travel_check`, each its default when not set.
+    pub(crate) fn sync_rules(&self) -> SyncRules {
+        let Ok(convars) = self.convars.read() else {
+            return SyncRules::default();
+        };
+        let check = |name: &str| {
+            convars
+                .get(name)
+                .and_then(|word| Check::parse(word))
+                .unwrap_or_default()
+        };
+        SyncRules {
+            entities: ReportRules {
+                place: check(bounds::REPORT_CHECK),
+                repair: convars
+                    .get(bounds::REPAIR)
+                    .and_then(|word| bounds::repair_check(word))
+                    .unwrap_or_default(),
+            },
+            silence: check(SILENT_TRAVEL),
+            health: health_rules(&convars),
+        }
+    }
+
+    /// The owner's rules of the models games bring in: `unknown_model_check` and
+    /// `known_model_players`.
+    pub(crate) fn model_rules(&self) -> ModelRules {
+        let mut rules = ModelRules::default();
+        if let Ok(convars) = self.convars.read() {
+            let word = |name: &str| convars.get(name).map(|value| value.trim());
+            if let Some(check) = word(known_models::MODEL_CHECK).and_then(Check::parse) {
+                rules.check = check;
+            }
+            if let Some(players) = word(known_models::PLAYERS).and_then(|n| n.parse().ok()) {
+                rules.players = players;
+            }
+        }
+        rules
     }
 
     /// How long an abandoned vehicle stays (`vehicle_abandon_seconds`, 600 when not set), a

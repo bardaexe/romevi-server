@@ -9,7 +9,7 @@ import { LuaAnalysis, checkLua } from '../../src/lua/analysis';
 import { callAt, inGameBodies } from '../../src/lua/structure';
 import { tokenAt, tokenize } from '../../src/lua/tokens';
 import { manifestLists, parseManifest, scriptKind } from '../../src/manifest/parse';
-import { covered, exampleResources, reference } from './helpers';
+import { covered, exampleResources, manifestPath, reference, scriptPath } from './helpers';
 
 test('tokenizes strings, long strings, comments and numbers', () => {
   const text = "local a = 'x\\'y' .. [==[long]==] --[[ c ]] -- d\nb = 0x1F + 1.5e3";
@@ -36,7 +36,7 @@ test('finds in-game function bodies and the call around a position', () => {
 
 test('the shipped examples\' scripts have no problems', () => {
   for (const dir of exampleResources()) {
-    const lists = manifestLists(parseManifest(fs.readFileSync(path.join(dir, 'manifest.lua'), 'utf8')));
+    const lists = manifestLists(parseManifest(fs.readFileSync(manifestPath(dir), 'utf8')));
     for (const script of lists.scripts) {
       const text = fs.readFileSync(path.join(dir, script), 'utf8');
       const analysis = new LuaAnalysis(text, scriptKind(lists, script, false));
@@ -48,7 +48,7 @@ test('the shipped examples\' scripts have no problems', () => {
 
 test('hud-demo\'s in-game function is seen as running in the game', () => {
   const dir = exampleResources().find((d) => path.basename(d) === 'hud-demo')!;
-  const text = fs.readFileSync(path.join(dir, 'server.lua'), 'utf8');
+  const text = fs.readFileSync(scriptPath(dir, 'server'), 'utf8');
   const analysis = new LuaAnalysis(text, 'server');
   assert.equal(analysis.bodies.length, 1);
   assert.equal(analysis.sideAt(text.indexOf('PLAYER_PED_ID()')), 'ingame');

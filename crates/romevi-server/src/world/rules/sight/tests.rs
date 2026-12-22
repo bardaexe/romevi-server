@@ -202,6 +202,7 @@ fn hurt(world: &mut World<()>, at: [f32; 3], settings: Settings, now: Instant) -
         moment: moment(now),
         window: 200,
         sight: settings,
+        claims: Default::default(),
     };
     let blast = Blast::Explode {
         at,

@@ -43,7 +43,7 @@ pub(super) fn attach(host: &HostV1) -> Result<(), String> {
     // A native that faults may hold the game's native lock: the game ends, naming it.
     romevi_game::natives::on_fault(crate::game::natives::native_fault);
     repair_closest_vehicle(image);
-    // No save is ever written, hooks or not.
+    // The game's two save requests are refused, hooks or not.
     refuse_saves(image);
     // The development probe (never on for players): settled before the start hook and the crash
     // guards are in place (one guard is the probe's).
@@ -307,12 +307,13 @@ fn set_environment(home: Option<&Path>) {
     }
 }
 
-/// The game's save requests answer "not now" (`romevi_game::saves`), so no save is written.
+/// What starts a story save answers "not now" (`romevi_game::saves`): the two natives and the
+/// pause menu write none.
 fn refuse_saves(image: &Image) {
     for (native, replaced) in romevi_game::saves::install(image) {
         match replaced {
             romevi_game::saves::Replaced::In => {
-                tracing::info!("saves: {native} answers \"not now\": no save is written")
+                tracing::info!("saves: {native} answers \"not now\": it writes no story save")
             }
             other => tracing::warn!(
                 "saves: {native} is not held on this build ({other:?}): the game may write saves"
@@ -326,11 +327,12 @@ fn configure_probe(image: &Image) {
     let probe = romevi_game::probe::configure(settings::text(romevi_game::probe::ENV).as_deref());
     if probe.on() {
         tracing::warn!(
-            "world probe on ({}): starts logged {}, saves counted {}, street events run {}, continued start {}, unlocks counted {}, scripts allowed in free roam: {}",
+            "world probe on ({}): starts logged {}, saves counted {}, street events run {}, gas stations run {}, continued start {}, unlocks counted {}, scripts allowed in free roam: {}",
             romevi_game::probe::ENV,
             probe.starts,
             probe.saves,
             probe.events,
+            probe.gas_stations,
             probe.forced_save,
             probe.unlocks,
             if probe.allowed.is_empty() {

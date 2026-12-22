@@ -23,6 +23,7 @@ mod text;
 mod tokenize;
 mod values;
 pub(crate) use reader::{MAX_DEPTH, MAX_FILE};
+pub(crate) use registry::choice;
 pub use registry::{
     Command, MAX_SECONDS, Param, Registry, Runs, Setting, Table, Takes, Value, When,
 };

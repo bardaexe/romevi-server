@@ -6,7 +6,7 @@
 //! (`api/natives.lua`). The arguments are checked against the table here, where the script can
 //! see the mistake.
 use crate::runtime::{Outbound, Resource, Runtime};
-use mlua::{Function, LuaSerdeExt, MultiValue, Value};
+use mlua::{Function, MultiValue, Value};
 use std::{
     sync::{
         Arc,
@@ -89,7 +89,7 @@ pub(crate) fn wire(
         .ok_or_else(|| "not a native of this game build".to_owned())?;
     let given = args
         .into_iter()
-        .map(|value| lua.from_value(value))
+        .map(|value| crate::from_lua(lua, value))
         .collect::<mlua::Result<Vec<serde_json::Value>>>()
         .map_err(|error| format!("{}: {}", native.name, crate::failure::message(&error)))?;
     Ok((native, romevi_natives::prepare_exact(native, &given)?))

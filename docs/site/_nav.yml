@@ -42,6 +42,7 @@
       pages:
         - developers/manifest.md
         - developers/server-scripts.md
+        - developers/pluto.md
         - developers/threads-and-timers.md
         - developers/events.md
         - developers/commands.md

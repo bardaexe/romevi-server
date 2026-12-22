@@ -71,7 +71,13 @@ fn condition_never_sets_a_moving_player_back() {
         };
         let later = now + Duration::from_millis(100) * sequence;
         let synced = world
-            .take_sync(one, &sync, moment(later), Lifetimes::default)
+            .take_sync(
+                one,
+                &sync,
+                moment(later),
+                Default::default(),
+                Lifetimes::default,
+            )
             .unwrap();
         // Nothing for their game: no place, no body, no correction.
         assert!(synced.decisions.orders.is_empty() && synced.decisions.everyone.is_empty());
@@ -114,7 +120,12 @@ fn fights_an_invincible_player_refuses_a_hit_and_takes_no_blast_but_a_resource_s
         shooter: None,
     };
     let decisions = world
-        .shot(&member(1), claim, moment(now), (200, &Default::default()))
+        .shot(
+            &member(1),
+            claim,
+            moment(now),
+            (200, &Default::default(), Default::default()),
+        )
         .unwrap();
     assert!(decisions.harms.is_empty());
     let refused = decisions.orders.iter().find_map(|(to, order)| match order {
@@ -130,6 +141,7 @@ fn fights_an_invincible_player_refuses_a_hit_and_takes_no_blast_but_a_resource_s
         moment: moment(now),
         window: 200,
         sight: Default::default(),
+        claims: Default::default(),
     };
     let blast = Blast::Explode {
         at: [0.5, 0.0, 0.0],

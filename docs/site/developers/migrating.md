@@ -1,19 +1,169 @@
 ---
-title: Moving to protocol 36
-description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35 and 36, and what stays the same.
+title: Moving to protocol 38
+description: What changed for resource authors when scripts became Pluto (protocol 38), and what changed in protocols 19 to 37 for authors and for tools that read the reference.
 audience: developers
 order: 26
 section: Moving over
 ---
 
-# Moving to protocol 36
+# Moving to protocol 38
 
-This build of ROME VI speaks protocol 36. **Your manifests do not change, and your Lua changes
-only if it uses safe zones, a player's look, a vehicle's look or the `name_plates` or
+This build of ROME VI speaks protocol 38. Scripts and in-game functions run on **Pluto 0.14**, a
+superset of Lua 5.5; before, they ran on Lua 5.4.
+
+## What protocol 39 changes
+
+### How tall a person stands
+
+A skin may say how tall the person stands (see [Height and
+build](characters.md#height-and-build)). Skins without a height are as before.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| The shape [`Skin`](ref:shape/Skin) | New field `height`: 162 to 192 centimetres in steps of 5 | A clothing menu that builds a new skin from the player's copies `height` too, or they go back to the model's own |
+| The shape [`SkinResult`](ref:shape/SkinResult) | New field `reason`: `'unsupported'` when their game could not give the height | Nothing, unless you want to tell them |
+| Three natives | They set a height, not dirt: `_SET_MISSION_ENTITY_DIRT_PRESET` is now [`_SET_PED_HEIGHT_IN_CENTIMETRES`](ref:native/_SET_PED_HEIGHT_IN_CENTIMETRES), `_SET_MISSION_ENTITY_DIRT_LEVEL` is [`_SET_PED_HEIGHT_IN_FEET_AND_INCHES`](ref:native/_SET_PED_HEIGHT_IN_FEET_AND_INCHES), `_SET_DIRT_PRESET_ON_OUTFIT_COLLECTION` is [`_SET_HEIGHT_OF_OUTFIT_COLLECTION`](ref:native/_SET_HEIGHT_OF_OUTFIT_COLLECTION) | Use the new names; for a height everyone sees, use the skin |
+
+## Moving to protocol 38: Pluto
+
+**Most resources need no change.** Start yours and read the console: a line that starts with
+`warning:` names the script, the line and what to look at. No class, method, hook or setting of the
+API is renamed by this move. Players need a game build of protocol 38.
+
+What you may use now is in [The language: Pluto](pluto.md).
+
+### File names
+
+New resources use `manifest.pluto` and scripts that end in `.pluto`. **Renaming a resource you have is
+optional:** `manifest.lua` and `.lua` scripts are read exactly the same and stay supported, and one
+resource may have both kinds of script. If you do rename:
+
+1. Rename the manifest and the scripts, and change the names in `scripts` and `maps`.
+2. Do not leave the old file beside the new one. A folder with both manifests does not start, nor
+   does a resource that lists `lib/util.pluto` and `lib/util.lua`; the console says which.
+3. `require('lib.util')` needs no change: it finds `lib/util.pluto`, then `lib/util.lua`. A
+   `require` that names the extension does.
+
+The in-game functions of a renamed script are sent to players once more. On GitHub, add
+`*.pluto linguist-language=Lua` to the repository's `.gitattributes` to keep the colours.
+
+### What changed from Lua 5.4 to 5.5
+
+| What | Before | Now |
+| --- | --- | --- |
+| A number with a fraction, as text | `tostring(0.1 + 0.2)` is `0.3` | `0.30000000000000004`: every digit needed to read it back. The same for `print`, `..` and keys made from numbers. `0.1` and `3.0` print as before. Write `string.format('%.2f', x)` |
+| The length of a list with a nil inside | `#{ 1, nil, 3 }` is 3 | 1: it stops at the first gap, and so does `table.unpack(t)`. Use `table.pack(...)` and its `n`, `select('#', ...)` and `table.unpack(t, 1, n)` |
+| A list with a gap given to the API | What followed the gap could be lost | An error: `a list has no gaps` |
+| A `for` loop's own variable | `for i = 1, 3 do i = i + 1 end` ran | Does not compile. Use a second variable: `local following = i + 1` |
+| `error(nil)` under `pcall` | Gives nil | Gives the text `<no error object>` |
+| Chains of `__call` metamethods | No such limit | At most 15 deep |
+| `utf8.offset` | One value | Two: where the character starts and ends |
+| `_VERSION` | `Lua 5.4` | `Lua 5.5`; `_PVERSION` is `Pluto 0.14.0` |
+| `global x` | A mistake | Declares a global. `global` as a name still works |
+
+A list that may have gaps, before and after:
+
+```lua before
+local function report(...)
+    local values = { ... }
+    for i = 1, #values do print(values[i]) end
+end
+```
+
+```lua
+local function report(...)
+    local values = table.pack(...)
+    for i = 1, values.n do print(values[i]) end
+end
+
+report('red', nil, 'blue')
+```
+
+A number in a text, before and after:
+
+```lua before
+print('Distance: ' .. distance)
+```
+
+```lua
+local distance = Vector3(0.0, 0.0, 0.0):Distance(Vector3(1.0, 2.0, 3.0))
+print(string.format('Distance: %.1f', distance))
+```
+
+### What Pluto changes
+
+| What | Before | Now |
+| --- | --- | --- |
+| `switch`, `continue`, `enum`, `new`, `class`, `parent`, `export` as names | Plain names | Keywords. See [below](#my-resource-uses-one-of-the-seven-words-as-a-name) |
+| `case`, `default`, `as`, `begin`, `extends`, `instanceof` as names | Plain names | Still plain names; they mean something only inside the syntax they belong to |
+| `!=`, `a += 1`, `a ?? b`, `a?.b`, `c ? a : b`, `$"..."`, short functions with `->` | Mistakes | Pluto's syntax. Nothing that was valid changes its meaning |
+| `'a' .. true` | An error | `atrue` |
+| `text[1]`, `text[-1]` on a string | nil | A character |
+| `string.split`, `table.contains`, `math.round` and others | Not there | There ([Library additions](pluto.md#library-additions)). If your resource puts its own function under such a name, yours is used |
+| `os` | `time`, `clock`, `date`, `difftime` | Also `seconds`, `millis`, `micros`, `nanos` and `unixseconds` |
+| `warn('...')` | Did nothing you could see | Prints a `warning:` line on the console |
+
+### My resource uses one of the seven words as a name
+
+A script that declares the name itself runs, with a warning. One that reads such a global from
+another file does not compile:
+
+```text
+server.lua line 2: this is not valid Pluto: function arguments expected near '<eof>'. 'new' is a keyword of Pluto: rename it, or put compatible_mode 'on' in the manifest to write this resource as plain Lua
+```
+
+As a field (`t.new`, `{ class = 1 }`, `shop:new()`) or a `goto` label, a word needs nothing. For the
+rest there are three ways out:
+
+1. **Say so in the manifest.** The seven words are then plain names in every script and in-game
+   function of the resource:
+
+   ```lua
+   compatible_mode 'on'
+   script 'server.lua'
+   ```
+
+2. **Rename the variable.** Best for a resource you go on working on.
+3. **Turn them off in one file**, with `pluto_use * = false` as its first statement. In-game functions
+   do not follow it: they follow the manifest only.
+
+### I matched on error text
+
+Most messages are as they were. These differ:
+
+| When | Before | Now |
+| --- | --- | --- |
+| A script does not compile | `this is not valid Lua: ...` | `this is not valid Pluto: ...` |
+| `'x' + 1` | Lua 5.4's text | `attempt to add a 'string' with a 'number'` |
+| Assigning to a loop's variable | Ran | `attempt to assign to const variable 'i'` |
+| Out of instructions | `(100,000 Lua instructions)` | `(100,000 instructions)` |
+| Out of memory | `keep less in Lua tables` | `keep less in tables` |
+| A missing manifest | `has no manifest.lua` | `has no manifest.pluto (or manifest.lua)` |
+
+## Moving from protocol 18 to 37
+
+The rest of this page is for resources written before protocol 37. **Manifests do not change, and
+scripts change only if they use safe zones, a player's look, a vehicle's look or the `name_plates` or
 `character_wheel` game systems** (see [Safe zones are gone](#safe-zones-are-gone),
 [Looks are now skins](#looks-are-now-skins),
 [A vehicle's look is now its parts](#a-vehicles-look-is-now-its-parts) and
 [Names over heads are gone](#names-over-heads-are-gone)).
+
+### Telemetry has no setting
+
+| Where | What is new | What you do |
+| --- | --- | --- |
+| `set telemetry` | Gone: a server can no longer turn telemetry off. A line that still has it is skipped with a note, and the server starts as before ([Telemetry](../owners/server-cfg.md#telemetry)) | Remove the line |
+
+## What protocol 37 adds
+
+Shots and aiming for server scripts. Nothing you have stops working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`Player.OnShot`](ref:hook/Player.OnShot) | New: every shot a player's game reports, before it is judged | A resource that polled `IS_PED_SHOOTING` in every game and reported each shot listens here instead ([Shots and aiming](fights.md#shots-and-aiming)) |
+| [`player:IsAiming`](ref:method/Player:IsAiming), [`player:GetAimPosition`](ref:method/Player:GetAimPosition), [`player:GetAimTarget`](ref:method/Player:GetAimTarget), [`Player.OnAimingAt`](ref:hook/Player.OnAimingAt) | New: what a player aims at, as the shared player, ped, vehicle or object | Nothing |
+| Protocol | 36 | 37. Players need a game build of protocol 37 |
 
 ## What protocol 36 changes
 
@@ -37,17 +187,6 @@ Nothing you have stops working.
 | --- | --- | --- |
 | [`vehicle:SetFireproof`](ref:method/Vehicle:SetFireproof), [`vehicle:IsFireproof`](ref:method/Vehicle:IsFireproof) | New: a vehicle that breaks but neither burns nor blows up of itself | Nothing |
 | [`player:LeaveVehicle`](ref:method/Player:LeaveVehicle) | Takes `{ jump = true }`: they jump out at once and the vehicle goes on | Nothing: without it the vehicle still stops first |
-
-### How tall a person stands
-
-A skin may say how tall the person stands (see [Height and
-build](characters.md#height-and-build)). Skins without a height are as before.
-
-| Where | What changed | What you do |
-| --- | --- | --- |
-| The shape [`Skin`](ref:shape/Skin) | New field `height`: 162 to 192 centimetres in steps of 5 | A clothing menu that builds a new skin from the player's copies `height` too, or they go back to the model's own |
-| The shape [`SkinResult`](ref:shape/SkinResult) | New field `reason`: `'unsupported'` when their game could not give the height | Nothing, unless you want to tell them |
-| Three natives | They set a height, not dirt: `_SET_MISSION_ENTITY_DIRT_PRESET` is now [`_SET_PED_HEIGHT_IN_CENTIMETRES`](ref:native/_SET_PED_HEIGHT_IN_CENTIMETRES), `_SET_MISSION_ENTITY_DIRT_LEVEL` is [`_SET_PED_HEIGHT_IN_FEET_AND_INCHES`](ref:native/_SET_PED_HEIGHT_IN_FEET_AND_INCHES), `_SET_DIRT_PRESET_ON_OUTFIT_COLLECTION` is [`_SET_HEIGHT_OF_OUTFIT_COLLECTION`](ref:native/_SET_HEIGHT_OF_OUTFIT_COLLECTION) | Use the new names; for a height everyone sees, use the skin |
 
 ## What protocol 35 changes
 
@@ -291,6 +430,18 @@ you have stops working, but an armoured player or ped now loses less health to t
 | [`Player.OnDamaged`](ref:hook/Player.OnDamaged) | [`PlayerHit`](ref:shape/PlayerHit) has `armourDamage` and `armour`; `damage` is the health taken, what the armour did not take | Read `armour` and `armourDamage` where you show or log damage ([Damage and deaths](fights.md#damage-and-deaths)) |
 | [`ped:GetArmour`](ref:method/Ped:GetArmour) | Hits lower it, and a death takes it (before, hits left it alone) | Nothing |
 | [`Ped.OnDamaged`](ref:hook/Ped.OnDamaged) | [`PedHit`](ref:shape/PedHit) has `armourDamage` and `armour`; `damage` is the health taken | Read them where you show or log a ped's damage |
+
+### Money the game hands out
+
+[`money_from_game`](ref:setting/money_from_game) takes `log` and `spend` besides `on` and `off`, and
+is `log` when `server.cfg` does not set it. `log` changes no balance: money the game hands out
+counts as before, and the server's log says when no resource agreed to it. With `spend` such money
+counts only when a handler of [`Player.OnMoneyChanging`](ref:hook/Player.OnMoneyChanging) returns
+`true`.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`Player.OnMoneyChanging`](ref:hook/Player.OnMoneyChanging) | Returning `true` now means your resource agrees; before, it meant nothing | Return `true` for the game's own money your resource wants to count ([Money](money.md)) |
 
 ### Emergency vehicles
 
@@ -705,7 +856,7 @@ calls:
 | `vehicle:ClearLook()` | [`vehicle:ClearParts()`](ref:method/Vehicle:ClearParts) |
 | Shape `VehicleLook` | [`VehicleParts`](ref:shape/VehicleParts) |
 
-## Your Lua and manifests do not change otherwise
+## Your scripts and manifests do not change otherwise
 
 Apart from safe zones, [damage asked first](#damage-is-asked-first) and the
 [methods that only ran a native](#methods-that-only-ran-a-native-are-gone), classes, groups,

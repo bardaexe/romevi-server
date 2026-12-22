@@ -7,14 +7,18 @@ import { Reference, Side } from '../api';
 import { Finding } from '../findings';
 import { ScriptKind } from '../manifest/parse';
 import { Range, inGameBodies } from './structure';
-import { Token, tokenAt, tokenize } from './tokens';
+import { Token, keywordOf, tokenAt, tokenize } from './tokens';
 
 export class LuaAnalysis {
   readonly tokens: Token[];
   readonly bodies: Range[];
 
-  constructor(readonly text: string, readonly kind: ScriptKind) {
-    this.tokens = tokenize(text);
+  /**
+   * `compatible`: the resource's `compatible_mode 'on'`, in which Pluto's keywords are plain
+   * names. A manifest is always read so.
+   */
+  constructor(readonly text: string, readonly kind: ScriptKind, compatible = false) {
+    this.tokens = tokenize(text, { compatible: compatible || kind === 'manifest' });
     this.bodies = kind === 'manifest' ? [] : inGameBodies(this.tokens, text.length);
   }
 
@@ -28,12 +32,22 @@ export class LuaAnalysis {
   }
 }
 
-/** Names declared in the file (locals, parameters, loop variables, local functions). */
+/** Names declared in the file (locals, parameters, loop variables, local functions, classes). */
 function declaredNames(tokens: Token[]): Set<string> {
   const names = new Set<string>();
   for (let i = 0; i < tokens.length; i++) {
     const t = tokens[i]!;
+    // A lambda's parameters: `|a, b| -> ...`.
+    if (t.kind === 'symbol' && t.value === '|' && lambdaParams(tokens, i, names)) continue;
     if (t.kind !== 'keyword') continue;
+    const word = keywordOf(t.value);
+    if (word === 'class' || word === 'enum') {
+      // `class Name`, `enum Name`, `enum class Name`.
+      let j = i + 1;
+      if (keywordOf(tokens[j]?.value ?? '') === 'class') j++;
+      if (tokens[j]?.kind === 'name') names.add(tokens[j]!.value);
+      continue;
+    }
     if (t.value === 'local' || t.value === 'for') {
       let j = i + 1;
       if (tokens[j]?.value === 'function') j++;
@@ -61,6 +75,20 @@ function declaredNames(tokens: Token[]): Set<string> {
     }
   }
   return names;
+}
+
+/** Adds the parameters of the lambda whose `|` is at `at`; false when it is not one. */
+function lambdaParams(tokens: Token[], at: number, names: Set<string>): boolean {
+  const found: string[] = [];
+  let j = at + 1;
+  for (; j < tokens.length && tokens[j]!.value !== '|'; j++) {
+    const u = tokens[j]!;
+    if (u.kind === 'name') found.push(u.value);
+    else if (!(u.kind === 'symbol' && [',', ':', '?', '='].includes(u.value)) && u.kind !== 'number' && u.kind !== 'string') return false;
+  }
+  if (tokens[j + 1]?.value !== '->') return false;
+  for (const name of found) names.add(name);
+  return true;
 }
 
 /** What a global name is on a side: one it has, a server-only one, a native, or unknown. */

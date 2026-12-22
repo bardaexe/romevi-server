@@ -43676,8 +43676,8 @@ function Native_Vehicle.GET_VEHICLE_CAUSE_OF_DESTRUCTION(vehicle) end
 ---Command.Register('vehicleclass', function(player)
 ---    if not player then return end
 ---    local vehicle = player.Native.Await.Ped.GET_VEHICLE_PED_IS_USING(player, false)
----    local class = player.Native.Await.Vehicle.GET_VEHICLE_CLASS(vehicle)
----    print('vehicle class', class)
+---    local kind = player.Native.Await.Vehicle.GET_VEHICLE_CLASS(vehicle)
+---    print('vehicle class', kind)
 ---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle

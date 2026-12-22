@@ -176,6 +176,21 @@ local function describe(value)
     return WORDS[type(value)] or type(value)
 end
 
+-- Refuse a list with a nil inside: its length stops at the first one, so what follows it would be
+-- left out without a word. `what` names the list.
+function api.WholeList(where, what, list)
+    local last = 0
+    for key in pairs(list) do
+        if mathtype(key) == 'integer' and key > last then last = key end
+    end
+    for index = 1, last do
+        if list[index] == nil then
+            fail('%s: %s has no value at %d, but one at %d: a list has no gaps', where, what, index, last)
+        end
+    end
+    return list
+end
+
 function api.Arg(where, index, value, expected, name)
     local optional = expected:sub(-1) == '?'
     if optional then

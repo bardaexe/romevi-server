@@ -40,6 +40,14 @@ Vehicle:Function('GetUpgrades', function(model)
     return P.vehicleUpgrades(api.Model('Vehicle.GetUpgrades', 1, model))
 end)
 
+Vehicle:Function('SetProposalAllowed', function(model, allowed)
+    local where = 'Vehicle.SetProposalAllowed'
+    model = api.Model(where, 1, model)
+    api.Arg(where, 2, allowed, 'boolean', 'allowed')
+    if P.proposalModel then P.proposalModel(model, allowed) end
+    return true
+end)
+
 local function reader(name, primitive, default)
     Vehicle:Method(name, function(self)
         local found = api.State(self)
@@ -133,6 +141,7 @@ local function partMask(where, list, name, count)
     if type(list) ~= 'table' then
         api.Fail('%s: %s must be a list of part numbers, not a %s', where, name, type(list))
     end
+    api.WholeList(where, name, list)
     local mask = 0
     for _, n in ipairs(list) do
         if mathtype(n) ~= 'integer' or n < 0 or n >= count then

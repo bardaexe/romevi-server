@@ -9,8 +9,6 @@ use crate::config::{Setting, Takes, Value};
 
 /// What a new account starts with when the owner sets nothing.
 const DEFAULT_START: i64 = 0;
-/// Whether the game's own money counts when the owner sets nothing.
-const DEFAULT_FROM_GAME: bool = true;
 /// Whether the server keeps money when the owner sets nothing.
 const DEFAULT_ENABLED: bool = true;
 
@@ -29,9 +27,9 @@ pub(crate) const SETTINGS: &[Setting] = &[
         module_path!(),
     ),
     Setting::live(
-        "money_from_game",
-        Takes::Switch,
-        Value::Switch(DEFAULT_FROM_GAME),
+        FROM_GAME,
+        Takes::Choice(FROM_GAME_WORDS),
+        Value::Word("log"),
         module_path!(),
     ),
     Setting::live(
@@ -41,6 +39,37 @@ pub(crate) const SETTINGS: &[Setting] = &[
         module_path!(),
     ),
 ];
+
+/// The setting that says whether money the game itself hands out counts.
+pub(crate) const FROM_GAME: &str = "money_from_game";
+/// Its words.
+const FROM_GAME_WORDS: &[&str] = &["on", "log", "spend", "off"];
+
+/// Whether money the game itself hands out counts (`money_from_game`). What it takes, and moves
+/// between cash and bank, always does.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum FromGame {
+    /// It counts unless a resource refuses it.
+    On,
+    /// The same, and the log says when no resource agreed to it: what `Spend` would refuse.
+    #[default]
+    Log,
+    /// It counts when a resource agrees to it.
+    Spend,
+    /// It never does, and no resource is asked.
+    Off,
+}
+
+impl FromGame {
+    fn parse(word: &str) -> Option<Self> {
+        Some(match crate::config::choice(FROM_GAME_WORDS, word)? {
+            "on" => Self::On,
+            "log" => Self::Log,
+            "spend" => Self::Spend,
+            _ => Self::Off,
+        })
+    }
+}
 
 /// Whether the server keeps money (`set money_enabled`): off, every balance is left as it is
 /// in the database, no change is made or heard, and the game's money HUD is off.
@@ -58,7 +87,7 @@ pub(crate) struct Settings {
     /// What an account the server sees for the first time starts with.
     pub start: Balances,
     /// Whether money the game itself hands out counts.
-    pub from_game: bool,
+    pub from_game: FromGame,
     /// Whether the server keeps money at all ([`enabled`]).
     pub enabled: bool,
 }
@@ -78,9 +107,9 @@ impl Settings {
                 bank: start("money_start_bank"),
             },
             from_game: convars
-                .get("money_from_game")
-                .and_then(|value| crate::config::switch(value))
-                .unwrap_or(DEFAULT_FROM_GAME),
+                .get(FROM_GAME)
+                .and_then(|value| FromGame::parse(value))
+                .unwrap_or_default(),
             enabled: enabled(convars),
         }
     }

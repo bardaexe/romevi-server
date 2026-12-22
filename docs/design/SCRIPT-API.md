@@ -62,8 +62,9 @@ Three more classes have objects but no global name, because a script never makes
 `Task` and `TaskGroup` (what running an in-game function returns) and `Handler` (what registering
 a hook returns).
 
-Lua's own names stay as Lua has them: `print`, `require`, `pairs`, `string`, `table`, `math` and
-the rest of what the sandbox allows today. Those are the only lower-case globals.
+Resources are written in Pluto, a superset of Lua 5.5 (SCRIPT-RUNTIME.md). Lua's own names stay as
+Lua has them: `print`, `require`, `pairs`, `string`, `table`, `math` and the rest of what the
+sandbox allows today. Those are the only lower-case globals.
 
 That is 44 global names for the whole API. A name that is not on this list and not Lua's own does
 not exist: using it is an ordinary Lua error (`attempt to call a nil value (global 'GetPlayers')`).
@@ -774,7 +775,7 @@ A player connected to the server. Server scripts only.
 | `player:SetAttributeRank(attribute, rank)` | `boolean, reason?` | Sets one of their character's attribute ranks (the game's number for the stat, 0 to 40; a rank 0 to 100). Kept by this server for their portal account (never shared with other servers) and put on their character at once, at each join, spawn and skin, until the game reads it back (up to 10 seconds). Which number is which stat is not yet checked in the game. Out of range raises. `gone`. **New (protocol 27).** |
 | `player:GetAttributeRank(attribute)` | `integer?` | The rank this server keeps for it; nil for the game's own. **New.** |
 | `player:ClearAttributeRank(attribute)` | `boolean, reason?` | Forgets the kept rank; their game gives the attribute back its own rank. `gone`. **New.** |
-| `player:SetSkin(skin)` | `Promise` | Makes them a person of a model and its wardrobe's pieces (`variants`: a piece's colour key, protocol 23; `height`: one of the game's grown-up heights in centimetres, protocol 36), in their game and for everyone; kept by this server for their portal account once made (never on the portal, never shared with other servers), and made again at their next join before the spawn. Resolves with `{made, missing, reason}` (`reason` `'unsupported'`: made without its height); `gone`, `timeout`. **New (protocol 20).** |
+| `player:SetSkin(skin)` | `Promise` | Makes them a person of a model and its wardrobe's pieces (`variants`: a piece's colour key, protocol 23; `height`: one of the game's grown-up heights in centimetres, protocol 39), in their game and for everyone; kept by this server for their portal account once made (never on the portal, never shared with other servers), and made again at their next join before the spawn. Resolves with `{made, missing, reason}` (`reason` `'unsupported'`: made without its height); `gone`, `timeout`. **New (protocol 20).** |
 | `player:GetSkin()` | `Skin?` | The skin they have, or nil for the story character. **New.** |
 | `player:ClearSkin()` | `Promise` | Back to the story character; the kept skin is removed. **New.** |
 | `player:PreviewSkin(skin?, position?, heading?)` | `Promise` | A still person only they see (a preview before a skin is chosen); nil removes it; it goes when the resource stops. **New.** |
@@ -817,6 +818,11 @@ A player connected to the server. Server scripts only.
 | `player:GetAttachedTo()` | `Player\|Entity?, AttachOptions?` | What they are fastened to and how. **New.** |
 | `player:GetAttached()` | `Player[]` | The players fastened to this player. **New.** |
 | `Player.OnDetached(fn)` | `Handler` | `fn(player, target, reason)`: `detached`, `target-gone` (target nil), `target-died`, `bucket`, `spawned`, `moved`. Their own death keeps it; their leaving is `Player.OnLeft` alone. While fastened their game takes no seat (`attached`); `PutInVehicle` lets go first. Chains up to 8 deep. **New.** |
+| `player:IsAiming()` | `boolean` | Their last sample said they aim. **New (protocol 37).** |
+| `player:GetAimPosition()` | `Vector3?` | The world point they aim or shoot at; nil while they do neither. **New.** |
+| `player:GetAimTarget()` | `Player\|Ped\|Vehicle\|Object?` | The shared thing they aim at (their game's word, taken within 300 m and in their bucket); nil for nothing or the game's own. **New.** |
+| `Player.OnShot(fn)` | `Handler` | `fn(player, shot)`: every shot the server takes from their game, before the referee judges it. `shot = { weapon, origin, direction, hit, target, position, bone, part }`. Does not ask; not for peds' shots, a spectator or a player out of the world. **New.** |
+| `Player.OnAimingAt(fn)` | `Handler` | `fn(player, target, previous)`: what they aim at changed; `target` nil when nothing shared or they stopped. **New.** |
 
 A `Player` is also accepted wherever an entity of their game is wanted: as a native's ped or
 entity argument, as a ped's target, as an argument of an in-game function. There is no separate
@@ -855,12 +861,8 @@ range. Taking more than there is gives `not-enough` and takes nothing. A deposit
 is one transaction; the limit counts on the receiving side. An account seen for the first time
 starts with the owner's `money_start_cash` and `money_start_bank`, once. The console's `money`
 (ACE `command.money`) shows and changes a connected player's balances, heard as cause
-`'console'`. `set money_from_game off` refuses the game's own gains before any handler is
-asked. Each game is told its player's balances (the order `money`) when its push stream opens and
-on every change, writes the cash into the game's wallet and sets the game's bank to the
-server's through the game's own transactions (a deposit, as far as its tiers have room, or a
-removal from its stacks, a few at a time), and reports its own changes (`money.moved`, read as transfer, gain or spend); a refused one is
-put back by telling the game the balances again.
+`'console'`. `money_from_game` says what the game's own gains need: `on` and `log` nothing, `spend` a handler
+that returns `true`, and `off` refuses them before any handler is asked.
 
 `set money_enabled off` (live, default on) turns the server's money off for resources that keep
 their own: the changing methods answer `false, 'unsupported'`, `GetCash`/`GetBank` give 0 and
@@ -1227,6 +1229,9 @@ shields.
 | Function | Returns | Meaning |
 | --- | --- | --- |
 | `Fight.SetWeaponDamage(weapon, damage?)` | `boolean` | A weapon's damage per hit, 0 to 1000 points of a 100-point bar; nil goes back to the server's table. |
+| `Fight.SetWeaponAllowed(weapon, allowed)` | `boolean` | Whether hits with a weapon count; `'all'` for every weapon. **New.** |
+| `Fight.SetWeaponFireRate(weapon, perSecond?)` | `boolean` | The most shots a second that count, up to 30; nil takes the limit away. **New.** |
+| `Fight.SetWeaponRange(weapon, metres?)` | `boolean` | How far hits count, up to 1500 m; nil takes the limit away. **New.** |
 | `Fight.SetFriendlyFire(enabled)` | `boolean` | Whether players of the same team (`player:SetTeam`) can hurt each other. |
 | `Fight.SetWeaponLoudness(weapon, metres?)` | `boolean` | How far a weapon's shots are heard, 0 to 1000 m; nil goes back to 250 m. A shooter is shown through cover within it (3.40). |
 | `Fight.GetWeaponLoudness(weapon)` | `number` | How far a weapon's shots are heard, in metres. |
@@ -1526,7 +1531,8 @@ A resource's page in a player's game (`ui_page` in the manifest).
 
 `Nui.SetCallbackLimit(name, count?, milliseconds?)` limits each player's page to `count` calls of
 `name` in any `milliseconds` (1 to 10,000 in 1 to 3,600,000); a call past it gets status 429 before
-any handler hears it. No `count` lifts the limit. **New.**
+any handler hears it. No `count` lifts the limit. **New.** `Nui.SetCallbackSize(name, bytes?)` limits
+the data one call carries, as JSON; more gets status 413. **New.**
 
 In an in-game function the same group has no player argument: `Nui.Send(data)`,
 `Nui.SetFocus(focus, cursor?)`, and `Nui.OnCallback(name, fn)` with `fn(data)`, which takes the
@@ -2244,14 +2250,16 @@ The first two are per player. For everyone, call them in `Player.OnJoining` or l
 
 ## 6. The manifest
 
-A resource is a folder with a `manifest.lua`. Only that name is a manifest.
+A resource is a folder with a `manifest.pluto`, or a `manifest.lua`: `manifest.pluto` is looked for
+first. A folder with both does not start (`has both manifest.pluto and manifest.lua: delete one`).
+Whatever its name, the manifest is read in Pluto's compatible mode.
 
 ```lua
 description 'A HUD that shows your health'
 author 'Ana'
 version '1.0.0'
 
-scripts { 'server.lua' }
+scripts { 'server.pluto' }
 
 ui_page 'ui/index.html'
 files {
@@ -2262,27 +2270,38 @@ files {
 
 | Key | Takes | Meaning |
 | --- | --- | --- |
-| `scripts` (`script`) | A list of paths, `*` allowed | The resource's Lua scripts, run on the server in this order when it starts. `require` finds these. |
+| `scripts` (`script`) | A list of paths, `*` allowed | The resource's scripts (`.pluto` or `.lua`), run on the server in this order when it starts. `require` finds these. |
 | `files` (`file`) | A list of paths, `*` allowed | Other files of the resource: its page's files, and what `Resource.LoadFile` reads. Page files are what players' games download. |
 | `dependencies` (`dependency`) | A list of resource names | Resources that must be running first. |
 | `ui_page` | A path | The resource's page, shown in every player's game. |
 | `ui_sites` (`ui_site`) | A list of `https://` hosts | The sites on the web the page may reach; none by default. |
+| `compatible_mode` | `'on'` or `'off'` | Pluto's compatible mode: with `'on'`, `switch`, `continue`, `enum`, `new`, `class`, `parent` and `export` are plain names in every script and in-game function of the resource. `'off'` when absent. |
 | `description` | Text | What it is, for people; the console's `resources` shows it. |
 | `author` | Text | Who made it. |
 | `version` | Text | Its version. |
+
+**File names.** A file's name never changes how it is read; only `compatible_mode` does.
+
+- Scripts and maps end in `.pluto` or `.lua`, and one resource may mix them.
+- `require(name)` takes a name that ends in `.pluto` or `.lua` as written. Any other has its dots
+  turned into `/` and is looked for as `<name>.pluto`, then `<name>.lua`, among `scripts`.
+- `scripts` that list two files differing only in the extension are refused, because `require`
+  could mean either; `maps` the same.
+- What we write (guides, examples, templates) uses `manifest.pluto` and `.pluto`. The runtime's own
+  files (`src/api/*.lua`) and the LuaLS stubs keep `.lua`.
 
 Changes:
 
 - `server_scripts` becomes `scripts`. There is one kind of script, so the key does not say which.
 - `shared_scripts` is gone: there is nothing to share scripts with. List them first in `scripts`.
 - `client_scripts` and `legacy_client_scripts` are gone with client scripts.
-- The singular spellings stay (`script 'server.lua'`), because that is how a one-line manifest
+- The singular spellings stay (`script 'server.pluto'`), because that is how a one-line manifest
   reads.
 - **Every other key is an error.** Today 33 keys of other platforms are read and ignored, some with
   a warning. Now a key that is not in the table above stops the resource from starting, and the
-  error names the key and its line (`manifest.lua:2: unknown key 'game'`). For our own renamed key
+  error names the key and its line (`manifest.pluto:2: unknown key 'game'`). For our own renamed key
   the error says so: `'server_scripts' is now 'scripts'`.
-- A folder with another platform's manifest and no `manifest.lua` is simply not a resource. The
+- A folder with another platform's manifest and none of ours is simply not a resource. The
   server no longer looks for other names and no longer suggests converting.
 
 ---
@@ -2353,9 +2372,9 @@ As they stand after the refactor (`docs/design/ARCHITECTURE.md` has the crates e
 | `romevi-nui` | Renders resources' pages for the game. Loses the compatibility layer, gains the page's `Nui` object. |
 | `romevi-prompts` | The key prompts' icons (GPL). |
 | `romevi-quic` | The QUIC transport under the server and `romevi-link`. |
-| `romevi-script` | The sandboxed Lua runtime of the server's resources, the classes and groups of the API, and the in-game function runner's language side. |
-| `romevi-script-loader` | Loads the Lua runtime DLL into the client, for in-game functions only. |
-| `romevi-script-plugin` | The Lua runtime DLL (`romevi-lua.dll`) that runs in-game functions in a player's game. |
+| `romevi-script` | The sandboxed script runtime (Pluto) of the server's resources, the classes and groups of the API, and the in-game function runner's language side. |
+| `romevi-script-loader` | Loads the script runtime DLL into the client, for in-game functions only. |
+| `romevi-script-plugin` | The script runtime DLL (`romevi-lua.dll`) that runs in-game functions in a player's game. |
 | `romevi-server` | The dedicated server and every rule it decides; the world side of the classes (`Player`, `Vehicle`, `Bucket`...). |
 | `romevi-session` | The protocol as plain types and codecs, protocol 20: the packets, the typed orders from the server to a game (`romevi_session::Order`), the state views, the pages' index. No sockets, threads or statics. |
 | `romevi-voice` | Voice in the game: the microphone, Opus, and the mixer; its frames travel on the session's `VOICE` datagram lane (protocol 20). |
@@ -2886,9 +2905,10 @@ Phase 6 took these:
 - In a game, an in-game function's name is found by scanning the globals with `P.fnHashOf`.
 - `Runtime::new()` and `Runtime::start(bundle)` take no side and no game: every runtime is the
   server's.
-- Manifests are strict (section 6): an error reads `manifest.lua:<line>: <message>`, a key that is
-  no more says what to write instead, and a folder without `manifest.lua` is refused with "has no
-  manifest.lua; every resource needs one, listing its scripts (scripts { 'server.lua' })". Only
+- Manifests are strict (section 6): an error reads `manifest.pluto:<line>: <message>`, a key that is
+  no more says what to write instead, and a folder without a manifest is refused with "has no
+  manifest.pluto (or manifest.lua); every resource needs one, listing its scripts (scripts {
+  'server.pluto' })". Only
   `files` is read as data. Wildcards in `scripts` are not supported (left for later).
 - A command param may be `'integer'` (`ParamKind::Integer`) beside `'number'`.
 - A bare `coroutine.yield` at a script's top level is an error, not a wait.
@@ -2945,7 +2965,7 @@ Phase 7's tooling (before the examples were written) took these:
   example's length. The length is 3 to 12 non-blank lines, and 16 for an example that defines an
   in-game function: the brief's own model of one (10.2) has 13.
 - Each example starts in the server's resource host, as a resource of its own whose manifest is
-  `script 'server.lua'`: it starts, runs one tick and stops (`romevi-server`'s
+  `script 'server.pluto'`: it starts, runs one tick and stops (`romevi-server`'s
   `reference::start_scripts`), several hosts at once. Hooks and commands are registered, not fired.
 - Coverage (every class, function, method and hook has an example, and no native's is todo) is
   `COVERAGE` in `example_check/report.rs`, on since the examples were written. `-- --missing` lists what is
@@ -3021,9 +3041,9 @@ API, so its pages and the MCP always answer from the same file.
    names a class, a shape or a basic type; every `reasons` word is a `[[reason]]`; every `see` id
    exists; every hook says whether it asks.
 4. **Examples.** Every class, function, method and hook has at least one example. Each example is
-   Lua 5.4 that parses; every API name and native name in it exists in the reference on the side
-   where it is used; a native is called with the right number of arguments; and each server
-   example starts as a resource in the test host without an error.
+   Pluto that also compiles in compatible mode; every API name and native name in it exists in the
+   reference on the side where it is used; a native is called with the right number of arguments;
+   and each server example starts as a resource in the test host without an error.
 5. **Words.** No tracked file names another platform, except the porting material the owner kept: `docs/site/developers/porting.md`, `docs/PORTING.md`, `tools/skills/port-fivem-resource/` and the portal's porting prompt. Code blocks in `docs/site` and in the skills
    pass the same name check as examples, so an old name cannot come back in prose. Neither
    `docs/site` nor any description in the reference (what the docs site and the MCP show) names a
@@ -3055,7 +3075,7 @@ reference.
 | Page | Action | What it says |
 | --- | --- | --- |
 | `index.md` | Rewritten | What a resource is, what runs where (server scripts, in-game functions, pages), where to start. |
-| `first-resource.md` | Rewritten | A folder, a `manifest.lua`, a `server.lua` that spawns the player; start it and see it work. |
+| `first-resource.md` | Rewritten | A folder, a `manifest.pluto`, a `server.pluto` that spawns the player; start it and see it work. |
 | `api-overview.md` | **New** | How the API is organised: classes, groups and natives; dot and colon; properties and methods; what is returned when something is wrong; what waits. Section 1 for coders. |
 | `manifest.md` | Rewritten | The eight keys, with one manifest that uses them all. |
 | `example-game-mode.md` | Rewritten | One small complete game mode, read top to bottom. |
@@ -3099,7 +3119,7 @@ settings, the commands and the permissions.
 | --- | --- | --- |
 | `index.md` | Edited | Wording. |
 | `install.md` | Edited | Wording; the package no longer contains a converter. |
-| `resources.md` | Rewritten | What a resource folder is, `manifest.lua`, starting and stopping, what players download (pages only). No client scripts, no converting. |
+| `resources.md` | Rewritten | What a resource folder is, `manifest.pluto`, starting and stopping, what players download (pages only). No client scripts, no converting. |
 | `server-cfg.md` | Edited | Wording of settings' descriptions (generated parts follow the reference). |
 | `permissions.md` | Edited | Wording; the system is unchanged. |
 | `console.md` | Edited | Wording; the script-related commands' help. |
@@ -3136,8 +3156,8 @@ this section, the reference entry of the thing, and section 3.
 
 1. **One example per reference id**, in the `*.examples.toml` beside the entry, keyed by its id.
    Every function, method and hook gets one; a class gets one that shows its most common use.
-2. **It stands alone.** Pasted into the `server.lua` of a resource whose manifest is
-   `script 'server.lua'`, it works. No variable that is not defined in it, no `...`, no "your code
+2. **It stands alone.** Pasted into the `server.pluto` of a resource whose manifest is
+   `script 'server.pluto'`, it works. No variable that is not defined in it, no `...`, no "your code
    here", no helper from another example.
 3. **It is very basic.** One idea. 3 to 12 lines. One entry point. No configuration tables, no
    framework, no extra features, no error handling unless the entry is about failing.

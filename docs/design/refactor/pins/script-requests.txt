@@ -1,4 +1,4 @@
-request.define	{"op":"define","resource":"hud","function":{"hash":"fd9a43bee19bbcc53157d9fcaa9ac9360bdb8e340c9f52e512abb983385cdf94","source":"function(x) return x end","file":"hud/server.lua","line":3,"names":["Echo"]}}
+request.define	{"op":"define","resource":"hud","function":{"hash":"fd9a43bee19bbcc53157d9fcaa9ac9360bdb8e340c9f52e512abb983385cdf94","source":"function(x) return x end","file":"hud/server.lua","line":3,"names":["Echo"]},"compatible":true}
 request.forget	{"op":"forget","resource":"hud"}
 request.run	{"op":"run","resource":"hud","task":11,"function":"fd9a43bee19bbcc53157d9fcaa9ac9360bdb8e340c9f52e512abb983385cdf94","args":[1,"two"]}
 request.send	{"op":"send","resource":"hud","task":11,"data":{"step":2}}

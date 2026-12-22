@@ -57,6 +57,7 @@ local function list(where, what, value, most)
     if type(value) ~= 'table' or api.ClassOf(value) then
         api.Fail('%s: %s must be a list of tables', where, what)
     end
+    api.WholeList(where, what, value)
     if #value > most then api.Fail('%s: %s holds at most %d, not %d', where, what, most, #value) end
     return value
 end

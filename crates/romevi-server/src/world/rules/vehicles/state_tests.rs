@@ -383,6 +383,7 @@ fn car_fire(
         },
         window: 0,
         sight: crate::world::sight::Settings::default(),
+        claims: Default::default(),
     };
     world
         .blast_claim(&member(DRIVER_ID), &claim, timing)

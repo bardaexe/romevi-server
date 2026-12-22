@@ -150,6 +150,8 @@ Each hook's page tells what its handler gets and when it runs.
 | [`Player.OnDied`](ref:hook/Player.OnDied) | `fn(player, death)` | [Fights](fights.md) |
 | [`Player.OnCarried`](ref:hook/Player.OnCarried) | `fn(carrier, carried)` | [Players](players.md#carrying-another-player) |
 | [`Player.OnCarryEnded`](ref:hook/Player.OnCarryEnded) | `fn(carrier, carried, reason)` | [Players](players.md#carrying-another-player) |
+| [`Player.OnShot`](ref:hook/Player.OnShot) | `fn(player, shot)` | [Fights](fights.md) |
+| [`Player.OnAimingAt`](ref:hook/Player.OnAimingAt) | `fn(player, target, previous)` | [Fights](fights.md) |
 | [`Player.OnMoneyChanged`](ref:hook/Player.OnMoneyChanged) | `fn(player, change)` | [Money](money.md) |
 | [`Player.OnMoneyChanging`](ref:hook/Player.OnMoneyChanging) (asks) | `fn(player, change)` | [Money](money.md) |
 | [`Entity.OnCreated`](ref:hook/Entity.OnCreated) | `fn(entity, creator)` | [Vehicles](vehicles.md) |
