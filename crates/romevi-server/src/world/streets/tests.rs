@@ -556,6 +556,7 @@ fn car_body() -> Body {
         body: 1000.0,
         flags: 0,
         doors: 0,
+        damage: 0,
         inputs: Default::default(),
     }
 }

@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "27",
+  "protocol": "28",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -28,13 +28,13 @@
     "convars": 115,
     "globals": 2,
     "manifest": 12,
-    "members": 659,
+    "members": 661,
     "natives": 6829,
     "page": 4,
     "principals": 7,
-    "reasons": 21,
+    "reasons": 22,
     "settings": 145,
-    "shapes": 61
+    "shapes": 62
   },
   "classes": [
     {
@@ -21947,6 +21947,67 @@
           "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
         },
         {
+          "id": "ref:method/Vehicle:GetDamage",
+          "name": "GetDamage",
+          "sides": [
+            "server"
+          ],
+          "summary": "What is broken on it, as its driver's game shows it: windows, doors broken off and burst tyres.",
+          "description": "The game that drives the vehicle reads its damage and every game shows the same. Dents cannot be\nread: they follow the body's health (`vehicle:GetBodyHealth`), and go when the vehicle is\nrepaired. Each list holds the game's own indexes of the broken parts: windows 0 to 7, doors 0 to 5\n(front left 0, rear left 1, front right 2, rear right 3, the hood 4 and the boot 5) and tyres 0\nto 5. A part a model does not have is never listed.",
+          "params": [],
+          "returns": [
+            {
+              "type": "VehicleDamage?",
+              "doc": "Nil when the vehicle is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Tell a player what is broken on the car they are in",
+              "lua": "Command.Register('damage', function(player)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if not vehicle then return end\n    local damage = vehicle:GetDamage()\n    if damage then\n        print(#damage.windows .. ' windows, ' .. #damage.doors .. ' doors, '\n            .. #damage.tyres .. ' tyres broken')\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:Repair",
+          "name": "Repair",
+          "sides": [
+            "server"
+          ],
+          "summary": "Repairs it in every game: engine and body whole, no dents, every window, door and tyre mended.",
+          "description": "The game that drives it repairs it at once, and every other game shows the repair. A wreck stays\na wreck: `vehicle:Repair` refuses it with `wrecked`.",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "wrecked"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Repair the car a player is in",
+              "lua": "Command.Register('fix', function(player)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if not vehicle then return end\n    local ok, why = vehicle:Repair()\n    if not ok then print('Not repaired: ' .. why) end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
           "id": "ref:method/Vehicle:IsEngineOn",
           "name": "IsEngineOn",
           "sides": [
@@ -26499,6 +26560,35 @@
       "defined_in": "crates/romevi-script/src/api/streets.api.toml"
     },
     {
+      "id": "ref:shape/VehicleDamage",
+      "name": "VehicleDamage",
+      "summary": "What `vehicle:GetDamage` gives: the game's indexes of what is broken, each list in order.",
+      "description": "",
+      "fields": [
+        {
+          "name": "windows",
+          "type": "integer[]",
+          "optional": false,
+          "doc": "The broken windows, 0 to 7."
+        },
+        {
+          "name": "doors",
+          "type": "integer[]",
+          "optional": false,
+          "doc": "The doors broken off, 0 to 5."
+        },
+        {
+          "name": "tyres",
+          "type": "integer[]",
+          "optional": false,
+          "doc": "The burst tyres, 0 to 5."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+    },
+    {
       "id": "ref:shape/VehicleInduction",
       "name": "VehicleInduction",
       "summary": "A model's induction upgrades in `VehicleUpgrades`: two families.",
@@ -27015,6 +27105,12 @@
       "id": "ref:reason/unsupported",
       "name": "unsupported",
       "summary": "The player's game cannot show this part of the game's own interface, or the server has no voice (`set voice_radius` was never set).",
+      "defined_in": "crates/romevi-script/src/api/class.api.toml"
+    },
+    {
+      "id": "ref:reason/wrecked",
+      "name": "wrecked",
+      "summary": "The vehicle is a wreck.",
       "defined_in": "crates/romevi-script/src/api/class.api.toml"
     }
   ],

@@ -314,6 +314,7 @@ impl Hub {
                         body,
                         flags,
                         doors: 0,
+                        damage: 0,
                         inputs: Default::default(),
                     },
                     seat,

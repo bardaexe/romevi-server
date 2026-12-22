@@ -108,6 +108,33 @@ Command.Register('damagebody', function(player)
 end)
 '''
 
+[["ref:method/Vehicle:GetDamage"]]
+title = "Tell a player what is broken on the car they are in"
+lua = '''
+Command.Register('damage', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    local damage = vehicle:GetDamage()
+    if damage then
+        print(#damage.windows .. ' windows, ' .. #damage.doors .. ' doors, '
+            .. #damage.tyres .. ' tyres broken')
+    end
+end)
+'''
+
+[["ref:method/Vehicle:Repair"]]
+title = "Repair the car a player is in"
+lua = '''
+Command.Register('fix', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    local ok, why = vehicle:Repair()
+    if not ok then print('Not repaired: ' .. why) end
+end)
+'''
+
 [["ref:method/Vehicle:IsEngineOn"]]
 title = "Print whether a new vehicle's engine runs"
 lua = '''

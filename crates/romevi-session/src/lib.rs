@@ -226,8 +226,11 @@ pub mod state;
 /// ([`Held`], again every [`HELD_EVERY`]) before `JOINED`, and refuses with
 /// `ERROR refused <text>`; a kick carries its reason (`ERROR kicked <text>`, and the connection's
 /// close reason `kicked <text>`). Texts travel escaped ([`text`]).
-/// Only a game and a server that are both 27 talk.
-pub const VERSION: &str = "27";
+/// Protocol 28: a shared vehicle's body carries its visible damage, its broken windows, doors
+/// broken off and burst tyres ([`vehicle_damage`], four bytes after the doors in its status), so
+/// every game shows the same damage and a repair; dents follow the body's health.
+/// Only a game and a server that are both 28 talk.
+pub const VERSION: &str = "28";
 pub mod datagram;
 pub mod discovery;
 pub mod features;
@@ -236,6 +239,7 @@ pub use files::Files;
 pub mod look;
 pub mod native_args;
 pub use look::Look;
+pub mod vehicle_damage;
 pub mod vehicle_look;
 pub use vehicle_look::VehicleLook;
 pub mod nui;

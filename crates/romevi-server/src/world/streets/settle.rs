@@ -136,6 +136,7 @@ fn proposed(proposal: &Ambient) -> Result<(Kind, Body), Refusal> {
         body: proposal.body,
         flags: proposal.flags,
         doors: 0,
+        damage: 0,
         inputs: Default::default(),
     };
     if proposal.model == 0 || !body.valid() {

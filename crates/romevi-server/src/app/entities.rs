@@ -186,6 +186,11 @@ impl Hub {
         self.decide(|world| world.wreck_vehicle(id))
     }
 
+    /// `vehicle:Repair`: vehicle `id` whole again, in every game.
+    pub(crate) fn repair_vehicle(&self, id: EntityId) -> Result<(), Refusal> {
+        self.world(|world| world.repair_vehicle(id))
+    }
+
     /// Change what the server decided of ped `id`.
     pub(crate) fn set_ped(
         &self,

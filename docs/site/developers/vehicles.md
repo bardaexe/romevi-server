@@ -130,6 +130,10 @@ every other game near it shows a copy, which follows what that game reports:
   or shut. A parked car with nobody at the wheel shows nothing of this.
 - **The driver's controls** (steering, throttle, brake and handbrake) are copied to cars, quads and
   motorbikes, so their wheels turn and spin as the driver's do, standing still too.
+- **Its damage** follows the driver's car too: broken windows, doors broken off and burst tyres.
+  Dents cannot be read from the game, so a copy has the dents of its own; when the driver's car is
+  repaired (its parts and its body whole again), every copy is repaired with it. A car made again
+  in a game, after it left that game's view or after a rejoin, gets the damage back.
 
 None of this is a resource's to set or read: the server passes it on as the driver's game reports
 it and decides nothing by it. A resource that moves a vehicle
@@ -149,18 +153,21 @@ each game did is written to its `framework.log` (see
 | [`vehicle:IsEngineOn()`](ref:method/Vehicle:IsEngineOn), [`vehicle:SetEngineOn(on)`](ref:method/Vehicle:SetEngineOn) | `boolean`; `boolean, reason?` | Whether the engine runs; starts or stops it. |
 | [`vehicle:Destroy()`](ref:method/Vehicle:Destroy) | `boolean, reason?` | Wrecks it; it stays in the world as a wreck. |
 | [`vehicle:IsDestroyed()`](ref:method/Vehicle:IsDestroyed) | `boolean` | Whether it is a wreck. |
+| [`vehicle:GetDamage()`](ref:method/Vehicle:GetDamage) | `VehicleDamage?` | What is broken: lists of the broken windows, the doors broken off and the burst tyres. |
+| [`vehicle:Repair()`](ref:method/Vehicle:Repair) | `boolean, reason?` | Repairs it in every game: engine and body whole, no dents, every part mended. A wreck is refused (`wrecked`). |
 
-A value out of range is a mistake and raises. A vehicle's health, and whether it is a wreck, are
-its simulating game's word: that game's physics damages it. The server computes no damage to
-vehicles itself.
+A value out of range is a mistake and raises. A vehicle's health, its damage, and whether it is a
+wreck, are its simulating game's word: that game's physics damages it. The server computes no
+damage to vehicles itself. `GetDamage` lists the game's own indexes: windows 0 to 7, doors 0 to 5
+(front left 0, rear left 1, front right 2, rear right 3, the hood 4 and the boot 5) and tyres 0
+to 5.
 
 ```lua
 Command.Register('fix', function(player)
     if not player then return end
     local vehicle = player:GetVehicle()
     if vehicle then
-        vehicle:SetEngineHealth(1000)
-        vehicle:SetBodyHealth(1000)
+        vehicle:Repair()
     end
 end)
 ```

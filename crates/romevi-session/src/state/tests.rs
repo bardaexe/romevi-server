@@ -238,6 +238,29 @@ fn an_entity_at_rest_costs_nothing_and_a_change_only_its_part() {
 }
 
 #[test]
+fn a_vehicle_s_damage_travels_in_its_status_alone() {
+    use crate::vehicle_damage::{door, tyre, window};
+    let id = EntityId::new(u64::from(crate::entity::ENTITY_BASE) + 1).unwrap();
+    let mut damaged = car(1.0);
+    damaged.body.damage = window(0) | door(3) | tyre(4);
+    assert_eq!(
+        entity_changed(&damaged, Some(&car(1.0))),
+        entity_part::STATUS
+    );
+    let mut out = Writer::default();
+    write_entity(&mut out, id, Some(&damaged), Some(&car(1.0)));
+    // Its id, the mask, and the status: engine, body, flags, doors and damage.
+    assert_eq!(out.0.len(), 3 + 1 + 2 + 2 + 2 + 1 + 4);
+    let (_, back) = read_entity(&mut Reader::new(&out.0), Some(&car(1.0))).unwrap();
+    assert_eq!(back, Some(damaged.clone()));
+    // Repaired: the status again, back to none.
+    let mut out = Writer::default();
+    write_entity(&mut out, id, Some(&car(1.0)), Some(&damaged));
+    let (_, back) = read_entity(&mut Reader::new(&out.0), Some(&damaged)).unwrap();
+    assert_eq!(back, Some(car(1.0)));
+}
+
+#[test]
 fn an_entry_s_counted_size_is_what_is_written() {
     use crate::entity::Task;
     let written = |id: EntityId, entity: Option<&PackedEntity>, base: Option<&PackedEntity>| {

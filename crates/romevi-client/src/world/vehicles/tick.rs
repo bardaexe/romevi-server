@@ -20,6 +20,7 @@ use crate::world::registry;
 
 use super::body::{record, state, take_up, wreck};
 use super::copies::{Copy, Following, VEHICLES, Vehicles, guid, publish};
+use super::damage;
 use super::follow::follow;
 use super::lights;
 use super::orders::KEPT;
@@ -250,6 +251,9 @@ fn simulate_or_follow(
         lights::silence(game, vehicle, &mut copy.following.shown);
         // Its controls are this game's own now, or written again from the next body.
         copy.following.controls = Default::default();
+        if simulating {
+            damage::start(&mut copy.following.damage, shared.body.damage);
+        }
         if copy.simulating.is_some() {
             record(
                 decision::SIMULATION,
@@ -280,11 +284,19 @@ fn simulated(
     // car this game brought in is where it is.
     if copy.generation != shared.generation {
         if copy.generation != 0 || !copy.adopted {
+            // The server's damage first: its repair would undo the health written after.
+            let (wanted, body) = (shared.body.damage, shared.body.body);
+            damage::follow(game, vehicle, &mut copy.following.damage, wanted, body);
             take_up(game, vehicle, &shared.body);
         }
         copy.generation = shared.generation;
     }
-    if let Some(state) = state(game, vehicle, shared.body.flags)
+    let read = state(game, vehicle, shared.body.flags).map(|mut state| {
+        let kept = &mut copy.following.damage;
+        state.damage = damage::report(game, vehicle, kept, state.body, Instant::now());
+        state
+    });
+    if let Some(state) = read
         && let Ok(body) = PackedBody::pack(&state)
     {
         lights::note_sent(&mut copy.following.shown, shared.id, &state, Instant::now());
@@ -311,6 +323,8 @@ fn followed(game: &Game, copy: &mut Copy, vehicle: &Value, shared: &entity::Shar
     } else {
         let shown = (&mut copy.following.shown, &mut copy.following.track);
         lights::show(game, vehicle, shown, shared.id, &shared.body, now);
+        let (wanted, body) = (shared.body.damage, shared.body.body);
+        damage::follow(game, vehicle, &mut copy.following.damage, wanted, body);
     }
 }
 

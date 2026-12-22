@@ -509,6 +509,9 @@ pub struct Body {
     pub flags: u16,
     /// A vehicle's open doors ([`door`]); 0 for peds and objects.
     pub doors: u8,
+    /// A vehicle's broken windows, doors broken off and burst tyres
+    /// ([`crate::vehicle_damage`]); 0 for peds and objects.
+    pub damage: u32,
     /// A vehicle's driver's controls ([`crate::inputs`]); all 0 for peds, objects and vehicles
     /// no one drives.
     pub inputs: Inputs,
@@ -525,6 +528,7 @@ impl Body {
             body: FULL_HEALTH,
             flags: 0,
             doors: 0,
+            damage: 0,
             inputs: Inputs::default(),
         }
     }
@@ -558,6 +562,7 @@ pub struct PackedBody {
     pub body: u16,
     pub flags: u16,
     pub doors: u8,
+    pub damage: u32,
     pub inputs: PackedInputs,
 }
 
@@ -588,6 +593,7 @@ impl PackedBody {
             body: body.body.round().clamp(0.0, FULL_HEALTH) as u16,
             flags: body.flags & status::KNOWN,
             doors: body.doors & door::KNOWN,
+            damage: body.damage & crate::vehicle_damage::KNOWN,
             inputs: PackedInputs::pack(&body.inputs),
         })
     }
@@ -602,6 +608,7 @@ impl PackedBody {
             body: f32::from(self.body),
             flags: self.flags & status::KNOWN,
             doors: self.doors & door::KNOWN,
+            damage: self.damage & crate::vehicle_damage::KNOWN,
             inputs: self.inputs.unpack(),
         };
         if body.valid() {
@@ -759,6 +766,7 @@ mod tests {
             body: 512.2,
             flags: status::ENGINE | status::LIGHTS | status::PARKED | status::HAZARD | 0x8000,
             doors: 0b10_0101 | 0x80,
+            damage: crate::vehicle_damage::window(3) | crate::vehicle_damage::tyre(5) | 1 << 31,
             inputs: Inputs {
                 steering: 0.5,
                 throttle: -1.0,
@@ -778,6 +786,11 @@ mod tests {
         );
         // The front left and right doors and the boot; a door this protocol does not know goes.
         assert_eq!(back.doors, 0b10_0101);
+        // A broken window and a burst tyre; a bit this protocol does not know goes.
+        assert_eq!(
+            back.damage,
+            crate::vehicle_damage::window(3) | crate::vehicle_damage::tyre(5)
+        );
         assert_eq!(back.inputs.throttle, -1.0);
         assert!(back.inputs.handbrake && (back.inputs.steering - 0.5).abs() < 0.01);
         assert_eq!(PackedBody::pack(&back).unwrap(), packed);

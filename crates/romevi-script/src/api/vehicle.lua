@@ -59,6 +59,14 @@ reader('GetEngineHealth', 'engineHealth', nil)
 healthSetter('SetEngineHealth', 'setEngineHealth', -4000, 1000)
 reader('GetBodyHealth', 'bodyHealth', nil)
 healthSetter('SetBodyHealth', 'setBodyHealth', 0, 1000)
+reader('GetDamage', 'damage', nil)
+
+Vehicle:Method('Repair', function(self)
+    local found = api.State(self)
+    if not found then return false, 'gone' end
+    return api.Answer('vehicle:Repair', E('vehicle:Repair').repair(found.id))
+end)
+
 reader('IsEngineOn', 'engineOn', false)
 
 Vehicle:Method('SetEngineOn', function(self, on)

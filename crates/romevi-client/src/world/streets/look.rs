@@ -449,6 +449,7 @@ fn proposed_state(game: &Game, kind: Kind, entity: &Value) -> Option<Body> {
             body: 0.0,
             flags: 0,
             doors: 0,
+            damage: 0,
             inputs: Default::default(),
         }),
     }

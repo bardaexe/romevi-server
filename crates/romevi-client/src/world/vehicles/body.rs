@@ -77,6 +77,8 @@ pub(crate) fn state(game: &Game, vehicle: &Value, known: u16) -> Option<State> {
         body,
         flags,
         doors,
+        // Read on its own clock by the copy's damage (`super::damage::report`).
+        damage: 0,
         inputs,
     };
     state.valid().then_some(state)

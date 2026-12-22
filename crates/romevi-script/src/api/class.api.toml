@@ -26,6 +26,10 @@ name = "too-far"
 summary = "It is too far away."
 
 [[reason]]
+name = "wrecked"
+summary = "The vehicle is a wreck."
+
+[[reason]]
 name = "in-vehicle"
 summary = "The player sits in a vehicle."
 

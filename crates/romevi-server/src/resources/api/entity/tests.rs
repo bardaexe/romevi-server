@@ -169,6 +169,10 @@ fn vehicles_are_created_read_changed_and_deleted_as_objects() {
         assert(car:SetBodyHealth(500) and car:GetBodyHealth() == 500)
         fails('must be from 0 to 1000', car.SetBodyHealth, car, 2000)
         fails('must be from -4000 to 1000', car.SetEngineHealth, car, -5000)
+        local damage = car:GetDamage()
+        assert(#damage.windows == 0 and #damage.doors == 0 and #damage.tyres == 0)
+        assert(car:Repair() and car:GetEngineHealth() == 1000 and car:GetBodyHealth() == 1000)
+        assert(car:SetEngineHealth(250) and car:SetBodyHealth(500))
         assert(not car:IsEngineOn() and car:SetEngineOn(true) and car:IsEngineOn())
         assert(car:SetEngineOn(false) and not car:IsEngineOn())
         assert(not car:IsLocked() and car:SetLocked(true) and car:IsLocked())
@@ -191,12 +195,15 @@ fn vehicles_are_created_read_changed_and_deleted_as_objects() {
         assert(#Entity.All() == 2 and Entity.All()[2] == other)
         assert(not other:IsDestroyed() and other:Destroy() and other:IsDestroyed())
         assert(other:GetEngineHealth() == -4000)
+        local ok, why = other:Repair()
+        assert(ok == false and why == 'wrecked' and other:IsDestroyed())
         assert(other:Delete() and not other:Exists() and other:Delete() == false)
 
         -- Gone: properties still read, the rest says so without an error.
         assert(other.Kind == 'vehicle' and other.Model == Hash.Model('airbus'))
         assert(other:GetPosition() == nil and other:GetHeading() == nil and other:GetSpeed() == nil)
         assert(other:GetEngineHealth() == nil and not other:IsLocked() and not other:IsEngineOn())
+        assert(other:GetDamage() == nil)
         assert(other:GetBucket() == nil and other:GetCreator() == nil and other:GetOccupant(-1) == nil)
         for _, call in ipairs({
             function() return other:SetLocked(true) end,
@@ -209,6 +216,7 @@ fn vehicles_are_created_read_changed_and_deleted_as_objects() {
             function() return other:SetBodyHealth(1) end,
             function() return other:SetEngineOn(true) end,
             function() return other:Destroy() end,
+            function() return other:Repair() end,
         }) do
             local ok, why = call()
             assert(ok == false and why == 'gone')

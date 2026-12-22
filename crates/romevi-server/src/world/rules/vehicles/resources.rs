@@ -1,11 +1,11 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! What resources do with entities: delete them, seat players, and hurt or wreck vehicles by
-//! the server's word.
+//! What resources do with entities: delete them, seat players, and hurt, wreck or repair
+//! vehicles by the server's word.
 use std::time::Instant;
 
-use romevi_session::entity::{EntityId, Kind, status};
+use romevi_session::entity::{EntityId, FULL_HEALTH, Kind, status};
 use romevi_session::{PlayerId, VehicleLook};
 use serde_json::json;
 
@@ -178,6 +178,20 @@ impl<L> World<L> {
                 .extend(event(DESTROYED, json!({"vehicle": id.get()})).map(|event| (0, event)));
         }
         Ok(decisions)
+    }
+
+    /// `vehicle:Repair`: vehicle `id`'s engine and body whole again and no part broken; its
+    /// simulating game takes the repair up and every game shows it. A wreck stays a wreck.
+    pub(crate) fn repair_vehicle(&mut self, id: EntityId) -> Result<(), Refusal> {
+        self.vehicle(id)?;
+        if self.entities.destroyed(id) {
+            return Err(Refusal::Wrecked);
+        }
+        self.entities.change(id, |state| {
+            state.engine = FULL_HEALTH;
+            state.body = FULL_HEALTH;
+            state.damage = 0;
+        })
     }
 
     /// `vehicle:SetParts`: vehicle `id` looks like `look` (checked); every game is told.

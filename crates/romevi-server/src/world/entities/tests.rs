@@ -515,6 +515,54 @@ fn a_vehicle_s_lights_horn_doors_and_controls_are_relayed_as_its_driver_s_game_s
 }
 
 #[test]
+fn a_vehicle_s_damage_is_kept_as_its_simulating_game_reports_it_and_a_ped_has_none() {
+    use romevi_session::vehicle_damage::{door, tyre, window};
+    let now = Instant::now();
+    let mut registry = Registry::default();
+    let id = car(&mut registry, 0.0);
+    let a = PlayerId::new(1);
+    registry.sit(a, id, DRIVER, None, true, now).unwrap();
+    let generation = registry.get(id).unwrap().generation;
+    let damaged = |damage: u32, body: f32| Report {
+        id,
+        generation,
+        body: PackedBody::pack(&Body {
+            damage,
+            body,
+            ..Body::at([1.0, 0.0, 0.0], 0.0)
+        })
+        .unwrap(),
+    };
+    let broken = window(1) | door(4) | tyre(0);
+    assert!(registry.report(a, 1, &damaged(broken, 640.0)));
+    assert_eq!(registry.get(id).unwrap().body.damage, broken);
+    // Repaired in its game: whole again.
+    assert!(registry.report(a, 2, &damaged(0, 1000.0)));
+    assert_eq!(registry.get(id).unwrap().body.damage, 0);
+    // A ped's report carries no damage of a vehicle's.
+    let ped = registry
+        .create(
+            Kind::Ped,
+            0x1234,
+            &Body::at([0.0; 3], 0.0),
+            Origin::Resource("guards".into()),
+        )
+        .unwrap();
+    registry.hand(ped, Some(a));
+    let sent = Report {
+        id: ped,
+        generation: registry.get(ped).unwrap().generation,
+        body: PackedBody::pack(&Body {
+            damage: broken,
+            ..Body::at([0.0; 3], 0.0)
+        })
+        .unwrap(),
+    };
+    assert!(registry.report(a, 3, &sent));
+    assert_eq!(registry.get(ped).unwrap().body.damage, 0);
+}
+
+#[test]
 fn a_ped_s_armour_its_game_reports_is_taken_only_lower_and_a_death_takes_it() {
     let mut registry = Registry::default();
     let body = Body {

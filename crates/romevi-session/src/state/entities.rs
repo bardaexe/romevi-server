@@ -17,8 +17,9 @@ const ROTATION_BYTES: usize = 6;
 /// The bytes of a velocity: three `i16`s, then a driver's controls, four bytes
 /// ([`crate::inputs::PackedInputs`]).
 const VELOCITY_BYTES: usize = 6 + 4;
-/// The bytes of a status: engine, body and flags, two each, and the doors, one.
-const STATUS_BYTES: usize = 7;
+/// The bytes of a status: engine, body and flags, two each, the doors, one, and the damage,
+/// four.
+const STATUS_BYTES: usize = 11;
 use crate::entity::{EntityId, PackedBody, PackedEntity};
 use crate::inputs::PackedInputs;
 
@@ -31,6 +32,7 @@ pub(super) fn write_body(out: &mut Writer, body: &PackedBody) {
     out.u16(body.body);
     out.u16(body.flags);
     out.u8(body.doors);
+    out.u32(body.damage);
 }
 
 pub(super) fn read_body(input: &mut Reader<'_>) -> Result<PackedBody, Error> {
@@ -43,6 +45,7 @@ pub(super) fn read_body(input: &mut Reader<'_>) -> Result<PackedBody, Error> {
         body: input.u16()?,
         flags: input.u16()?,
         doors: input.u8()?,
+        damage: input.u32()?,
     };
     // Every body must stand for a real state.
     body.unpack()?;
@@ -77,7 +80,8 @@ pub fn entity_changed(entity: &PackedEntity, base: Option<&PackedEntity>) -> u8 
             entity.body.engine != base.body.engine
                 || entity.body.body != base.body.body
                 || entity.body.flags != base.body.flags
-                || entity.body.doors != base.body.doors,
+                || entity.body.doors != base.body.doors
+                || entity.body.damage != base.body.damage,
         ),
         (
             entity_part::CONTROL,
@@ -133,6 +137,7 @@ pub(super) fn write_entity(
         out.u16(entity.body.body);
         out.u16(entity.body.flags);
         out.u8(entity.body.doors);
+        out.u32(entity.body.damage);
     }
     if mask & entity_part::CONTROL != 0 {
         out.varint(entity.simulator);
@@ -401,6 +406,7 @@ pub(super) fn read_entity(
                 body: 0,
                 flags: 0,
                 doors: 0,
+                damage: 0,
                 inputs: PackedInputs::default(),
             },
             simulator: 0,
@@ -429,6 +435,7 @@ pub(super) fn read_entity(
         entity.body.body = input.u16()?;
         entity.body.flags = input.u16()?;
         entity.body.doors = input.u8()?;
+        entity.body.damage = input.u32()?;
     }
     if mask & entity_part::CONTROL != 0 {
         entity.simulator = input.varint()?;

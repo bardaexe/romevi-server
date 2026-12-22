@@ -95,7 +95,7 @@ end
 
 local REASONS = {
     gone = true, dead = true, ['not-spawned'] = true, taken = true, locked = true,
-    ['too-far'] = true, bucket = true, ['not-yours'] = true, refused = true,
+    ['too-far'] = true, bucket = true, ['not-yours'] = true, refused = true, wrecked = true,
 }
 local MISTAKES = {
     state = 'not a valid value: a number that is not finite, a place off the map or a name that is not one',

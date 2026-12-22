@@ -231,6 +231,9 @@ src/world/vehicles/body.rs::parked: GET_PED_IN_VEHICLE_SEAT/2
 src/world/vehicles/body.rs::place: SET_ENTITY_VELOCITY/2
 src/world/vehicles/body.rs::take_up: SET_VEHICLE_ENGINE_HEALTH/2 SET_VEHICLE_BODY_HEALTH/2 SET_VEHICLE_ENGINE_ON/4
 src/world/vehicles/body.rs::wreck: SET_ENTITY_INVINCIBLE/2 EXPLODE_VEHICLE/3
+src/world/vehicles/damage.rs::follow: SET_VEHICLE_FIXED
+src/world/vehicles/damage.rs::read_parts: IS_VEHICLE_WINDOW_INTACT/2 IS_VEHICLE_DOOR_DAMAGED/2 IS_VEHICLE_TYRE_BURST/3
+src/world/vehicles/damage.rs::breaks: SMASH_VEHICLE_WINDOW/2 SET_VEHICLE_DOOR_BROKEN/3 SET_VEHICLE_TYRE_BURST/5
 src/world/vehicles/emergency.rs::write: SET_VEHICLE_ACT_AS_IF_HAS_SIREN_ON/2
 src/world/vehicles/flight.rs::observe: GET_ENTITY_COORDS/2
 src/world/vehicles/follow.rs::air: SET_ENTITY_ANGULAR_VELOCITY/2

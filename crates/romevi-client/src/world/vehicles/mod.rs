@@ -42,6 +42,7 @@ mod body;
 mod controls;
 mod copies;
 mod craft;
+mod damage;
 mod emergency;
 mod flight;
 mod follow;

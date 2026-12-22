@@ -110,9 +110,10 @@ impl Registry {
             }
         }
         if entity.kind != Kind::Vehicle {
-            // Doors and a driver's controls are a vehicle's: a ped's or an object's report has
-            // none to relay.
+            // Doors, damage and a driver's controls are a vehicle's: a ped's or an object's
+            // report has none to relay.
             body.doors = 0;
+            body.damage = 0;
             body.inputs = Default::default();
         }
         self.set_body(report.id, body);

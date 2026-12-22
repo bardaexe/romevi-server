@@ -54,6 +54,8 @@ pub(super) struct Following {
     pub(super) kept: Kept,
     /// How its driver's controls were last written to it.
     pub(super) controls: Written,
+    /// Its broken windows, doors and tyres, as read or brought about.
+    pub(super) damage: super::damage::Kept,
 }
 
 #[derive(Default)]

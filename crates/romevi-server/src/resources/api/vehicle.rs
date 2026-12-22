@@ -1,14 +1,14 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The server's half of `Vehicle` (`romevi-script/src/api/vehicle.lua`): engines, locks, wrecks,
-//! occupants, radios, emergency vehicles.
+//! The server's half of `Vehicle` (`romevi-script/src/api/vehicle.lua`): engines, damage and
+//! repairs, locks, wrecks, occupants, radios, emergency vehicles.
 
 use crate::app::Hub;
 use crate::world::entities::Entity;
 use romevi_script::mlua::{self, Lua, Table, Value};
-use romevi_session::VehicleLook;
 use romevi_session::entity::{Body, Kind, vehicle_flag};
+use romevi_session::{VehicleLook, vehicle_damage};
 use std::sync::Weak;
 
 use super::entity::{GONE, answer, id_of, read, server, set};
@@ -16,6 +16,7 @@ use super::entity::{GONE, answer, id_of, read, server, set};
 /// A vehicle's own state.
 pub(super) fn vehicles(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
     health(lua, table, world)?;
+    damage(lua, table, world)?;
     engine_and_locks(lua, table, world)?;
     wreck_and_occupant(lua, table, world)?;
     look(lua, table, world)?;
@@ -120,6 +121,39 @@ fn health(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
             })?,
         )?;
     }
+    Ok(())
+}
+
+/// A vehicle's visible damage, `damage(id)`: its broken windows, doors broken off and burst
+/// tyres as lists of the game's indexes (nil when gone); and `repair(id)`.
+fn damage(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
+    let hub = world.clone();
+    set(
+        lua,
+        table,
+        "damage",
+        lua.create_function(move |lua, id: i64| {
+            let Some(damage) = read(&hub, id, &[Kind::Vehicle], |entity| entity.body.damage) else {
+                return Ok(Value::Nil);
+            };
+            let (windows, doors, tyres) = vehicle_damage::parts(damage);
+            let parts = lua.create_table()?;
+            parts.set("windows", windows)?;
+            parts.set("doors", doors)?;
+            parts.set("tyres", tyres)?;
+            Ok(Value::Table(parts))
+        })?,
+    )?;
+    let hub = world.clone();
+    set(
+        lua,
+        table,
+        "repair",
+        lua.create_function(move |_, id: i64| {
+            let Some(id) = id_of(id) else { return Ok(GONE) };
+            Ok(answer(server(&hub)?.repair_vehicle(id)))
+        })?,
+    )?;
     Ok(())
 }
 

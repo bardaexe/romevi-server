@@ -80,6 +80,28 @@ returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["gone"]
 
 [[class.method]]
+name = "GetDamage"
+summary = "What is broken on it, as its driver's game shows it: windows, doors broken off and burst tyres."
+description = """
+The game that drives the vehicle reads its damage and every game shows the same. Dents cannot be
+read: they follow the body's health (`vehicle:GetBodyHealth`), and go when the vehicle is
+repaired. Each list holds the game's own indexes of the broken parts: windows 0 to 7, doors 0 to 5
+(front left 0, rear left 1, front right 2, rear right 3, the hood 4 and the boot 5) and tyres 0
+to 5. A part a model does not have is never listed.
+"""
+returns = [{ type = "VehicleDamage?", doc = "Nil when the vehicle is gone." }]
+
+[[class.method]]
+name = "Repair"
+summary = "Repairs it in every game: engine and body whole, no dents, every window, door and tyre mended."
+description = """
+The game that drives it repairs it at once, and every other game shows the repair. A wreck stays
+a wreck: `vehicle:Repair` refuses it with `wrecked`.
+"""
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "wrecked"]
+
+[[class.method]]
 name = "IsEngineOn"
 summary = "Whether the engine runs."
 returns = [{ type = "boolean" }]
@@ -256,6 +278,15 @@ name = "OnDestroyed"
 summary = "A vehicle was wrecked."
 asks = false
 args = [{ name = "vehicle", type = "Vehicle" }]
+
+[[shape]]
+name = "VehicleDamage"
+summary = "What `vehicle:GetDamage` gives: the game's indexes of what is broken, each list in order."
+fields = [
+  { name = "windows", type = "integer[]", doc = "The broken windows, 0 to 7." },
+  { name = "doors", type = "integer[]", doc = "The doors broken off, 0 to 5." },
+  { name = "tyres", type = "integer[]", doc = "The burst tyres, 0 to 5." },
+]
 
 [[shape]]
 name = "VehicleProposal"
