@@ -857,6 +857,15 @@ src/every_style/store.rs: const PART_BYTES: u64 = 184
 src/every_style/store.rs: const PART_WORDS: u64 = 8
 src/every_style/store.rs: const WORDS_BYTES: usize = 32
 src/every_style/store.rs: const MOST_PARTS: u32 = 16
+src/fuel.rs: 0x4B570
+src/fuel.rs: 0x4B510
+src/fuel.rs: 0x211536A
+src/fuel.rs: 0x4A900
+src/fuel.rs: 0x4A840
+src/fuel.rs: const TAKE: u64 = 0x4_B570
+src/fuel.rs: const LEAK: u64 = 0x4_A900
+src/fuel.rs: const LEAK_SITE: u64 = 0x4_A840
+src/fuel.rs: const GAME_USE: f32 = 1.0
 src/gfx/builtin.rs: 0x60
 src/gfx/builtin.rs: 0x68
 src/gfx/builtin.rs: 0x18
@@ -4906,6 +4915,29 @@ src/prompts.rs: const VALUE_KIND_MASK: u32 = 0x1F
 src/prompts.rs: const VALUE_OBJECT: u32 = 0xC
 src/prompts.rs: const VALUE_OBJECT_OFFSET_WORDS: usize = 4
 src/prompts.rs: const SUMMARY_EVERY: Duration = Duration::from_secs(30)
+src/reduced_damage.rs: 0xDBC220
+src/reduced_damage.rs: 0xDBC1DE
+src/reduced_damage.rs: 0x18F0607
+src/reduced_damage.rs: 0x1A4074E
+src/reduced_damage.rs: 0x4EB3750
+src/reduced_damage.rs: 0x4E238F0
+src/reduced_damage.rs: 0x48
+src/reduced_damage.rs: 0x83
+src/reduced_damage.rs: 0xEC
+src/reduced_damage.rs: 0x28
+src/reduced_damage.rs: 0xE8
+src/reduced_damage.rs: 0x81
+src/reduced_damage.rs: 0xE1
+src/reduced_damage.rs: 0xFF
+src/reduced_damage.rs: 0xFF
+src/reduced_damage.rs: 0x01
+src/reduced_damage.rs: 0x00
+src/reduced_damage.rs: 0x9C
+src/reduced_damage.rs: const REDUCED: u64 = 0xDB_C220
+src/reduced_damage.rs: const DRIVER: u64 = 0x4EB_3750
+src/reduced_damage.rs: const IS_PLAYER: u64 = 0x4E2_38F0
+src/reduced_damage.rs: const ENTITY_HANDLE: u64 = 0x9C
+src/reduced_damage.rs: const OTHER_BYTES: i32 = -1
 src/roll/glide.rs: const FASTEST: f32 = 6.5
 src/roll/glide.rs: const PEAK: f32 = 5.2
 src/roll/glide.rs: const LEAVE_SLOWEST: f32 = 0.8
@@ -5071,6 +5103,29 @@ src/script/story.rs: const PLAYER_ACTIVE: usize = 78
 src/script/story.rs: const PLAYER_HELD: usize = 79
 src/script/story.rs: const SCREEN_TAKEN: usize = 90
 src/script/story.rs: const PLAYER_POSITION: usize = 91
+src/shot_cameras.rs: 0xC76710
+src/shot_cameras.rs: 0xC7590A
+src/shot_cameras.rs: 0xC76FF0
+src/shot_cameras.rs: 0xC75920
+src/shot_cameras.rs: 0xC77580
+src/shot_cameras.rs: 0xC75936
+src/shot_cameras.rs: 0x41944E0
+src/shot_cameras.rs: 0x4196FAA
+src/shot_cameras.rs: 0x40
+src/shot_cameras.rs: 0x3C
+src/shot_cameras.rs: const KILL_STEP: u64 = 0xC7_6710
+src/shot_cameras.rs: const KILL_STEP_SITE: u64 = 0xC7_590A
+src/shot_cameras.rs: const LAST_KILL_STEP: u64 = 0xC7_6FF0
+src/shot_cameras.rs: const LAST_KILL_STEP_SITE: u64 = 0xC7_5920
+src/shot_cameras.rs: const CRASH_STEP: u64 = 0xC7_7580
+src/shot_cameras.rs: const CRASH_STEP_SITE: u64 = 0xC7_5936
+src/shot_cameras.rs: const CONTEXT_VALID: u64 = 0x419_44E0
+src/shot_cameras.rs: const KILL_CONTEXT_SITE: u64 = 0x419_6FAA
+src/shot_cameras.rs: const SHOT_BYTES: u64 = 0x40
+src/shot_cameras.rs: const SHOT_FLAGS: u64 = 0x3C
+src/shot_cameras.rs: const SHOT_PLAYS: u8 = 0b100
+src/shot_cameras.rs: const KILL_SHOT: u64 = 0
+src/shot_cameras.rs: const CRASH_SHOT: u64 = 1
 src/stream/code.rs: 0x07BC7FC0
 src/stream/code.rs: 0x0631CDD0
 src/stream/code.rs: 0x0764B240
@@ -5640,6 +5695,17 @@ src/ui/pause/tree.rs: const WIDEST: u32 = 256
 src/ui/pause/tree.rs: const MOST_WIDGETS: usize = 1024
 src/ui/pause/tree.rs: const TABLES: std::ops::Range<u64> = 0x5F4_1000..0x67E_2000
 src/ui/prompt.rs: const MOST_WORDS: usize = 60
+src/ui/settings_rows.rs: 0x23A1050
+src/ui/settings_rows.rs: 0x239DFFF
+src/ui/settings_rows.rs: 0x336B85D4
+src/ui/settings_rows.rs: 0xB5374DF3
+src/ui/settings_rows.rs: 0xACB7D548
+src/ui/settings_rows.rs: 0x08
+src/ui/settings_rows.rs: 0x18
+src/ui/settings_rows.rs: const MAKE_ROW: u64 = 0x23A_1050
+src/ui/settings_rows.rs: const MAKE_ROW_SITE: u64 = 0x239_DFFF
+src/ui/settings_rows.rs: const FIELD_DESCRIPTION: u64 = 0x08
+src/ui/settings_rows.rs: const DESCRIPTION_NAME: u64 = 0x18
 src/unlocks/asked.rs: const MOST: usize = 64
 src/unlocks/mod.rs: 0x02
 src/unlocks/mod.rs: 0x04

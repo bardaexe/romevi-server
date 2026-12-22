@@ -1,23 +1,45 @@
 ---
-title: Moving to protocol 34
-description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33 and 34, and what stays the same.
+title: Moving to protocol 35
+description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34 and 35, and what stays the same.
 audience: developers
 order: 26
 section: Moving over
 ---
 
-# Moving to protocol 34
+# Moving to protocol 35
 
-This build of ROME VI speaks protocol 34. **Your manifests do not change, and your Lua changes
+This build of ROME VI speaks protocol 35. **Your manifests do not change, and your Lua changes
 only if it uses safe zones, a player's look, a vehicle's look or the `name_plates` or
 `character_wheel` game systems** (see [Safe zones are gone](#safe-zones-are-gone),
 [Looks are now skins](#looks-are-now-skins),
 [A vehicle's look is now its parts](#a-vehicles-look-is-now-its-parts) and
 [Names over heads are gone](#names-over-heads-are-gone)).
 
-## What protocol 34 changes
+## What protocol 35 changes
 
-Every game speaks protocol 34 now: players need a game build of protocol 34.
+Every game speaks protocol 35 now: players need a game build of protocol 35. Nothing renamed;
+nothing you have stops working.
+
+### Entries and pages in the pause menu
+
+Resources can add entries to the game's own pause (Esc) menu, each with pages of buttons,
+switches, sliders and choices ([The pause menu](pause-menu.md)).
+
+| Where | What is new | What you do |
+| --- | --- | --- |
+| [`PauseEntry`](ref:class/PauseEntry), [`PausePage`](ref:class/PausePage) | New: entries, and the pages they open | Use them for settings a player changes now and then, instead of a page of your own |
+| [`PauseMenu`](ref:group/PauseMenu) | New: hides or renames the few entries of the game's own a player can do without | Nothing |
+
+### Fuel, vehicle damage and game movies
+
+| Where | What is new | What you do |
+| --- | --- | --- |
+| [`vehicle_fuel_use`](ref:setting/vehicle_fuel_use) | How fast vehicles use fuel, 1 as in the game, 0 none | Tell owners to set 0 when your resource has a fuel system of its own ([Fuel](vehicles.md#fuel)) |
+| [`reduced_vehicle_damage`](ref:setting/reduced_vehicle_damage) | The server decides it now, off by default; the player's own choice in the game's Settings has no effect on a server | Nothing |
+| The kill shot and crash cameras | Never play on a server | Nothing |
+| [`gfx_movies`](ref:manifest/gfx_movies) | New manifest key: game movies, checked for now and not shown yet | Nothing |
+
+## What protocol 34 changes
 
 ### Broken doors, tyres and windows
 

@@ -146,11 +146,16 @@ Without boxes nothing changes. `set hit_cover off` turns the hit and explosion c
 
 ## What changed in this build
 
-This build speaks **protocol 34**. A door torn off a car, a burst tyre and a missing window are
-now the same in every player's game, and resources can set and repair them. Players need a game
-build of protocol 34 to join; the launcher brings it.
+This build speaks **protocol 35**. Resources can add entries and pages to the game's own pause
+menu. You set how fast vehicles use fuel (`vehicle_fuel_use`), and whether the vehicle a player
+drives takes less damage (`reduced_vehicle_damage`, off by default): players' own choice for it in
+the game's Settings has no effect on your server, and the kill shot and crash cameras never play
+there. Players need a game build of protocol 35 to join; the launcher brings it.
 
-Protocol 33, the build before, lets resources choose how voices sound (a radio, a phone, a
+Protocol 34, the build before, makes a door torn off a car, a burst tyre and a missing window the
+same in every player's game, and resources can set and repair them.
+
+Protocol 33, an earlier build, lets resources choose how voices sound (a radio, a phone, a
 voice through a wall); until one does, every voice sounds as before. After several failed starts in
 a row, the launcher can start the game without anything of the framework drawn over it, so a
 player can get back in and say what they see.
@@ -352,9 +357,9 @@ when it goes from Dev to Release.
 ## Which games can join which servers
 
 A game and a server talk only when both speak the same **protocol**: the version of the
-conversation between them. This server build speaks protocol 34, so it needs a game build of
-protocol 34 as well: protocol 33 games cannot join it, nor can this build's games join a protocol
-33 server. A game of another protocol, older or newer, is refused when it joins, and the player
+conversation between them. This server build speaks protocol 35, so it needs a game build of
+protocol 35 as well: protocol 34 games cannot join it, nor can this build's games join a protocol
+34 server. A game of another protocol, older or newer, is refused when it joins, and the player
 is told the protocol does not match.
 
 In practice:
