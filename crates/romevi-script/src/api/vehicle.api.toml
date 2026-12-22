@@ -150,6 +150,36 @@ returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["gone"]
 
 [[class.method]]
+name = "GetCondition"
+summary = "Its broken parts as the server holds them: doors off, tyres burst, windows gone."
+description = """
+Each list has the game's part numbers in rising order, and is empty when none is broken. A part
+that breaks as the car is driven is added within about a second. Empty lists for a vehicle that is
+gone. Dents and scratches are not among them."""
+returns = [{ type = "VehicleCondition" }]
+
+[[class.method]]
+name = "SetCondition"
+summary = "Sets which of its parts are broken, in every player's game."
+description = """
+Exactly the listed parts are broken; a list left out is empty. When a part that was broken is not
+listed, the whole car is repaired first, as `Repair` does (the game cannot put one door or window
+back), and then the listed parts break again. A driven car keeps its place and speed. A part the
+model does not have changes nothing in the games. Raises for a number that is not a part."""
+params = [{ name = "condition", type = "VehicleCondition" }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "destroyed"]
+
+[[class.method]]
+name = "Repair"
+summary = "Repairs it in every player's game."
+description = """
+No part broken, no dents, engine and body health full. A driven car keeps its place and speed. A
+wreck stays a wreck."""
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "destroyed"]
+
+[[class.method]]
 name = "IsLocked"
 summary = "Whether it is locked."
 returns = [{ type = "boolean" }]
@@ -310,6 +340,28 @@ args = [
   { name = "vehicle", type = "Vehicle" },
   { name = "plate", type = "string" },
   { name = "previous", type = "string?", doc = "Nil the first time." },
+]
+
+[[class.hook]]
+name = "OnConditionChanged"
+summary = "A vehicle's broken parts changed."
+description = """
+When a part broke in the game that simulates it, or when a resource changed them (`SetCondition`,
+`Repair`)."""
+asks = false
+args = [
+  { name = "vehicle", type = "Vehicle" },
+  { name = "condition", type = "VehicleCondition" },
+  { name = "previous", type = "VehicleCondition" },
+]
+
+[[shape]]
+name = "VehicleCondition"
+summary = "A vehicle's broken parts, by the game's numbers. Read, all three lists are there."
+fields = [
+  { name = "doorsOff", type = "integer[]", optional = true, doc = "The doors that are off: 0 to 5." },
+  { name = "tyresBurst", type = "integer[]", optional = true, doc = "The wheels whose tyre is burst: 0 to 5." },
+  { name = "windowsGone", type = "integer[]", optional = true, doc = "The windows that are gone: 0 to 11." },
 ]
 
 [[shape]]

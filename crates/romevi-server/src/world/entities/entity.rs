@@ -80,6 +80,8 @@ pub(crate) enum Refusal {
     Driverless = 14,
     /// Its engine is locked (`vehicle:SetEngineLocked`): it cannot be started.
     EngineLocked = 15,
+    /// It is a wreck, and stays one.
+    Destroyed = 16,
 }
 
 /// Why an entity left the world.

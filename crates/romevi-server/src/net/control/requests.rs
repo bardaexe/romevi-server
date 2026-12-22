@@ -255,16 +255,10 @@ impl Hub {
                 self.vehicle_packet(member, packet)
             }
             ToServer::Leave { entity } => self.decide(|world| world.left_vehicle(member, entity)),
-            ToServer::Radio { entity, station } => {
-                self.decide(|world| world.tuned_radio(member, (entity, station)))
-            }
-            ToServer::Plate { entity, plate } => {
-                self.decide(|world| world.read_plate(member, (entity, &plate)))
-            }
-            ToServer::Dirt { entity, dirt } => {
-                let now = self.moment().now;
-                self.decide(|world| world.read_dirt(member, (entity, dirt), now))
-            }
+            reading @ (ToServer::Radio { .. }
+            | ToServer::Plate { .. }
+            | ToServer::Condition { .. }
+            | ToServer::Dirt { .. }) => self.vehicle_reading(member, reading),
             ToServer::TaskEnded { entity, number } => {
                 self.decide(|world| world.task_ended(member, entity, number))
             }
@@ -279,6 +273,44 @@ impl Hub {
             }
             _ => return None,
         })
+    }
+
+    /// What a game says of a vehicle it drives or simulates: its radio, plate, broken parts or
+    /// dirt.
+    fn vehicle_reading(
+        &self,
+        member: &Requester,
+        reading: romevi_session::packet::ToServer,
+    ) -> Result<(), Error> {
+        use romevi_session::packet::ToServer;
+        match reading {
+            ToServer::Radio { entity, station } => {
+                self.decide(|world| world.tuned_radio(member, (entity, station)))
+            }
+            ToServer::Plate { entity, plate } => {
+                self.decide(|world| world.read_plate(member, (entity, &plate)))
+            }
+            ToServer::Condition {
+                entity,
+                doors,
+                tyres,
+                windows,
+                repairs,
+            } => {
+                let reading = romevi_session::condition::VehicleCondition {
+                    doors_off: doors,
+                    tyres_burst: tyres,
+                    windows_gone: windows,
+                    repairs,
+                };
+                self.decide(|world| world.read_condition(member, (entity, reading)))
+            }
+            ToServer::Dirt { entity, dirt } => {
+                let now = self.moment().now;
+                self.decide(|world| world.read_dirt(member, (entity, dirt), now))
+            }
+            _ => Ok(()),
+        }
     }
 
     /// A game's vehicle proposal or seat request: put to the resources, then settled.

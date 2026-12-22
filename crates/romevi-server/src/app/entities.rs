@@ -71,6 +71,21 @@ impl Hub {
         self.decide(|world| world.set_plate(id, plate))
     }
 
+    /// `vehicle:SetCondition`: exactly these parts of vehicle `id` are broken in every game; the
+    /// views carry it, and the resources hear of the change.
+    pub(crate) fn set_vehicle_condition(
+        &self,
+        id: EntityId,
+        broken: romevi_session::condition::VehicleCondition,
+    ) -> Result<(), Refusal> {
+        self.decide(|world| world.set_condition(id, broken))
+    }
+
+    /// `vehicle:Repair`: vehicle `id` is whole again in every game.
+    pub(crate) fn repair_vehicle(&self, id: EntityId) -> Result<(), Refusal> {
+        self.decide(|world| world.repair_vehicle(id))
+    }
+
     /// `vehicle:SetDirt`: vehicle `id`'s dirt for every game; the views carry it.
     pub(crate) fn set_vehicle_dirt(&self, id: EntityId, level: f32) -> Result<(), Refusal> {
         let now = Instant::now();

@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The server's half of `Vehicle` (`romevi-script/src/api/vehicle.lua`): engines, locks, wrecks,
-//! occupants, radios; the engine lock, dirt and plate in `state`.
+//! occupants, radios; the engine lock, dirt and plate in `state`, the broken parts
+//! in `condition`.
 
 use crate::app::Hub;
 use crate::world::entities::Entity;
@@ -21,6 +22,7 @@ pub(super) fn vehicles(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Res
     look(lua, table, world)?;
     radio(lua, table, world)?;
     state::state(lua, table, world)?;
+    condition::condition(lua, table, world)?;
     Ok(())
 }
 
@@ -217,6 +219,7 @@ fn look(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
     )
 }
 
+mod condition;
 mod state;
 #[cfg(test)]
 mod tests;

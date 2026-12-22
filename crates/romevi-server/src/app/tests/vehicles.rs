@@ -282,6 +282,29 @@ fn two_games_share_a_car_its_seats_and_its_simulation() {
     for game in [&mut a, &mut b] {
         assert!(seen_until(game, car, |detail| detail.plate == plate("ROME VI")));
     }
+    // A tyre bursts in B's game, which simulates the car: A's view has it. A resource's repair
+    // reaches both, with no new generation for B's game to take up.
+    b.connection
+        .push(&ToServer::Condition {
+            entity: car.get(),
+            doors: 0,
+            tyres: 0b10,
+            windows: 0,
+            repairs: 0,
+        })
+        .unwrap();
+    assert!(seen_until(&mut a, car, |detail| {
+        detail.condition.tyres_burst == 0b10
+    }));
+    let generation = |game: &mut Game| entity(&game.sync(&[]), car).unwrap().generation;
+    let before = generation(&mut b);
+    shared.repair_vehicle(car).unwrap();
+    for game in [&mut a, &mut b] {
+        assert!(seen_until(game, car, |detail| {
+            detail.condition.whole() && detail.condition.repairs == 1
+        }));
+        assert_eq!(generation(game), before);
+    }
 
     // Proposals that are not one: no model, or not for the wheel.
     propose(&mut a, 8, 0, 0.0);
