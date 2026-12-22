@@ -61,6 +61,9 @@ impl Hub {
         if let Ok(mut streams) = self.streams.lock() {
             streams.insert(id, (connection, send.clone()));
         }
+        // A new stream's game has no looks yet: it is told them as its views show what they
+        // are of.
+        self.scope_forget(id);
         if let Some(service) = self.resources.get() {
             service.listen(id, connection, send)?;
         }
@@ -71,14 +74,16 @@ impl Hub {
                 .is_some_and(|(open, _)| *open == connection)
         {
             streams.remove(&id);
+            self.scope_forget(id);
         }
         result
     }
 
-    /// The push stream of the seat `(id, connection)`: `LISTENING`, the relationship groups,
-    /// the vehicles' looks, who carries whom and the player's money, then the world's order
-    /// whenever it is due and everything that comes on `pushed`, until the seat is no longer this
-    /// connection's or the channel closes.
+    /// The push stream of the seat `(id, connection)`: `LISTENING`, the relationship groups, the
+    /// texture replacements, the peds' looks, the player's money and their condition, then the
+    /// world's order whenever it is due and everything that comes on `pushed`, until the seat is
+    /// no longer this connection's or the channel closes. What belongs to a player or a vehicle
+    /// the game may not see (looks, sits, carries) comes with its view instead.
     pub(crate) fn serve_pushes<S: Duplex>(
         &self,
         wire: &mut Wire<S>,
@@ -92,18 +97,19 @@ impl Hub {
         if let Some(groups) = self.world(|world| world.relations.order()) {
             write_orders(wire, [groups])?;
         }
+        if let Some(textures) = self.world(|world| world.textures.for_join()) {
+            write_orders(wire, [textures])?;
+        }
         // One write each: every order fits a packet, all of them may not.
-        for looks in self.world(|world| world.vehicle_looks.everyone()) {
+        for looks in self.world(|world| world.ped_looks.everyone()) {
             write_orders(wire, [looks])?;
-        }
-        if let Some(carries) = self.world(|world| world.carries.opening()) {
-            write_orders(wire, [carries])?;
-        }
-        for sits in self.world(|world| world.sits.everyone()) {
-            write_orders(wire, [sits])?;
         }
         if let Some(money) = self.money_order(id) {
             write_orders(wire, [money])?;
+        }
+        // Whether resources made the player invincible or frozen: kept with the seat.
+        if let Some(condition) = self.world(|world| world.condition_order(id)) {
+            write_orders(wire, [condition])?;
         }
         let mut world = WorldSent::default();
         // A game that just connected has no rule: only a player who has some is told.

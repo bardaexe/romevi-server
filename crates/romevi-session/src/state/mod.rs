@@ -34,6 +34,8 @@ mod packed;
 mod sync;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod vehicle_detail_tests;
 mod view;
 
 pub use delta::Baselines;
@@ -66,7 +68,8 @@ pub mod entity_part {
     pub const VELOCITY: u8 = 1 << 3;
     /// Engine and body health, the status flags and the doors.
     pub const STATUS: u8 = 1 << 4;
-    /// The simulating player and the generation.
+    /// The simulating player, the generation and what the simulating game takes up at it
+    /// ([`crate::entity::Take`], protocol 31).
     pub const CONTROL: u8 = 1 << 5;
     /// What the server decided beside the body: a vehicle's seats, a ped's or an object's
     /// detail ([`crate::entity::Detail`]).

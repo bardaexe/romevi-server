@@ -34,6 +34,10 @@
 //!   the player tunes is said (`vehicle.radio`). See `radio`.
 //! - **Emergency vehicles.** Traffic here gives way to the copy of a vehicle a resource made an
 //!   emergency vehicle, through the game's own flag, kept on each new copy. See `emergency`.
+//! - **State.** Each copy gets what the server keeps of its vehicle (protocol 29): a locked
+//!   engine is held off in every game, and the dirt and the number plate are the same in every
+//!   game; the game that simulates the car says how dirty it got and the plate the game made.
+//!   See `state` and `state_plate`.
 //! - **Natives.** A resource's native call naming a shared vehicle reaches this game's copy
 //!   (`crate::world::registry::vehicle`), so `_SET_ENTITY_GHOSTED` and the like work on it.
 
@@ -53,9 +57,13 @@ mod push;
 mod radio;
 mod seat;
 mod shown;
+mod state;
+mod state_game;
+mod state_plate;
 mod tick;
 mod track;
 mod turn;
+mod wake;
 
 #[cfg(test)]
 mod emergency_tests;
@@ -68,7 +76,11 @@ mod push_tests;
 #[cfg(test)]
 mod shown_tests;
 #[cfg(test)]
+mod state_tests;
+#[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod wake_tests;
 
 pub(crate) use body::{parked, state};
 pub(crate) use copies::{adopt, telemetry_entity};

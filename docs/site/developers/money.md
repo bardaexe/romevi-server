@@ -236,10 +236,74 @@ that asks, the answer is what the handler returns before it first waits.
 The owner can also turn the game's handouts off for the whole server with
 `set money_from_game off`: then every `'gain'` is refused before any handler is asked, while
 transfers and spends still count.
+With `set money_enabled off` nothing is asked: every change the game makes is refused (see
+[Running your own money](#running-your-own-money)).
 
 **Until anti-cheat exists, what a player's game reports is the game's word.** A modified game can
 report money it never had. `Player.OnMoneyChanging` and `money_from_game off` are the tools
 against that for now.
+
+## Running your own money
+
+A server whose resources keep money their own way (per character, in several currencies, shown
+in their own page) turns the server's money off in `server.cfg`:
+
+```cfg
+set money_enabled off
+set banks off
+set atms off
+```
+
+While it is off:
+
+- Every method that changes money (`SetCash`, `AddCash`, `RemoveCash`, `SetBank`, `AddBank`,
+  `RemoveBank`, `Deposit`, `Withdraw`, [`Player.SetMoney`](ref:function/Player.SetMoney))
+  answers `false, 'unsupported'`. [`player:GetCash()`](ref:method/Player:GetCash) and
+  `player:GetBank()` give 0, and [`Player.GetMoney`](ref:function/Player.GetMoney) nil.
+- `Player.OnMoneyChanged` and `Player.OnMoneyChanging` are never heard.
+- A player who joins for the first time gets no start amounts. The balances the server already
+  keeps stay in its database untouched, and are back when the owner turns it on again.
+- The game's cash and bank leave every player's HUD: the game system `money_hud` is off whatever
+  the owner or [`player:SetGameSystem`](ref:method/Player:SetGameSystem) set. The places the
+  owner leaves on (banks, cash machines, shops) still run the game's own money, which is why the
+  example turns `banks` and `atms` off with it.
+- The console's `money` answers "Money is off on this server (set money_enabled on)."
+
+A resource reads the switch with
+[`Server.GetSetting('money_enabled', true)`](ref:function/Server.GetSetting) and keeps its own
+money with [`Storage`](ref:class/Storage), [`Database`](ref:class/Database) or
+[`player:SetData`](ref:method/Player:SetData). This one keeps a wallet for each of a player's
+characters:
+
+```lua
+local function wallet(player, character)
+    return 'wallet:' .. player.Account .. ':' .. character
+end
+
+local chosen = {}
+
+Command.Register('character', function(player, args)
+    if not player or not player.Account then return end
+    local character = math.tointeger(tonumber(args[1]))
+    if not character or character < 1 or character > 3 then
+        print('Choose a character from 1 to 3')
+        return
+    end
+    chosen[player.Id] = character
+    print(player.Name .. ' has ' .. (Storage.Get(wallet(player, character)) or 0) .. ' coins')
+end)
+
+Command.Register('earn', function(player)
+    local character = player and chosen[player.Id]
+    if not character then return end
+    local key = wallet(player, character)
+    Storage.Set(key, (Storage.Get(key) or 0) + 10)
+end)
+
+if Server.GetSetting('money_enabled', true) then
+    print('The server keeps money too: turn it off with set money_enabled off')
+end
+```
 
 ## On the console
 
@@ -255,7 +319,8 @@ romevi › money 3 cash add 500
 `money <player> cash|bank set|add|remove <amount>` changes one balance, with the same limits as
 the methods. A change on the console is heard as cause `'console'`. A player may run it too
 when an ACE allows them `command.money`, and a resource with
-[`Command.Run`](ref:function/Command.Run) when it is allowed `command.money`.
+[`Command.Run`](ref:function/Command.Run) when it is allowed `command.money`. With `set money_enabled off`
+it changes nothing and says so.
 
 ## What the server keeps
 

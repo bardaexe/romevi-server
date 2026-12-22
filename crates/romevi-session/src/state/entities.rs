@@ -19,6 +19,8 @@ const ROTATION_BYTES: usize = 6;
 const VELOCITY_BYTES: usize = 6 + 4;
 /// The bytes of a status: engine, body and flags, two each, and the doors, one.
 const STATUS_BYTES: usize = 7;
+/// The bytes of what a simulating game takes up (protocol 31): its parts and its doors, one each.
+const TAKE_BYTES: usize = 2;
 use crate::entity::{EntityId, PackedBody, PackedEntity};
 use crate::inputs::PackedInputs;
 
@@ -80,6 +82,8 @@ pub fn entity_changed(entity: &PackedEntity, base: Option<&PackedEntity>) -> u8 
                 || entity.body.doors != base.body.doors,
         ),
         (
+            // What the simulator takes up counts only with a new generation: that it was taken
+            // up since is not worth telling.
             entity_part::CONTROL,
             entity.simulator != base.simulator || entity.generation != base.generation,
         ),
@@ -137,13 +141,15 @@ pub(super) fn write_entity(
     if mask & entity_part::CONTROL != 0 {
         out.varint(entity.simulator);
         out.varint(u64::from(entity.generation));
+        out.u8(entity.take.parts);
+        out.u8(entity.take.doors);
     }
     if mask & entity_part::DETAIL != 0 {
         write_detail(out, entity);
     }
 }
 
-/// A vehicle's seats, radio and flags, or a ped's or an object's detail.
+/// A vehicle's seats and what the server decided of it, or a ped's or an object's detail.
 fn write_detail(out: &mut Writer, entity: &PackedEntity) {
     use crate::entity::Detail;
     match &entity.detail {
@@ -153,8 +159,7 @@ fn write_detail(out: &mut Writer, entity: &PackedEntity) {
                 out.u8(*seat as u8);
                 out.varint(*player);
             }
-            out.u32(entity.detail.radio());
-            out.u8(entity.detail.vehicle_flags());
+            write_vehicle(out, &entity.detail.vehicle_detail());
         }
         Detail::Ped(ped) => {
             out.u32(ped.weapon);
@@ -173,6 +178,89 @@ fn write_detail(out: &mut Writer, entity: &PackedEntity) {
             }
         }
     }
+}
+
+/// What the server decided of a vehicle, after its seats: the radio's station, a byte of
+/// [`vehicle_part`] bits, then the dirt and the plate when known (protocol 29).
+fn write_vehicle(out: &mut Writer, vehicle: &crate::entity::VehicleDetail) {
+    out.u32(vehicle.radio);
+    let mut parts = 0;
+    if vehicle.emergency {
+        parts |= vehicle_part::EMERGENCY;
+    }
+    if vehicle.engine_locked {
+        parts |= vehicle_part::ENGINE_LOCKED;
+    }
+    if vehicle.dirt.is_some() {
+        parts |= vehicle_part::DIRT;
+    }
+    if vehicle.plate.is_some() {
+        parts |= vehicle_part::PLATE;
+    }
+    out.u8(parts);
+    if let Some(dirt) = vehicle.dirt {
+        out.u8(dirt.min(crate::entity::DIRT_STEPS));
+    }
+    if let Some(plate) = vehicle.plate {
+        out.u8(plate.len() as u8);
+        out.0.extend_from_slice(plate.as_str().as_bytes());
+    }
+}
+
+/// [`write_vehicle`]'s inverse; a bit, a dirt or a plate that is not one is a bad frame.
+fn read_vehicle(input: &mut Reader<'_>) -> Result<crate::entity::VehicleDetail, Error> {
+    let radio = input.u32()?;
+    let parts = input.u8()?;
+    if parts & !vehicle_part::KNOWN != 0 {
+        return Err(Error::BadFrame);
+    }
+    let dirt = if parts & vehicle_part::DIRT != 0 {
+        let dirt = input.u8()?;
+        if dirt > crate::entity::DIRT_STEPS {
+            return Err(Error::BadFrame);
+        }
+        Some(dirt)
+    } else {
+        None
+    };
+    let plate = if parts & vehicle_part::PLATE != 0 {
+        let length = usize::from(input.u8()?);
+        if !(1..=crate::plate::MAX_PLATE).contains(&length) {
+            return Err(Error::BadFrame);
+        }
+        let mut bytes = [0u8; crate::plate::MAX_PLATE];
+        for byte in &mut bytes[..length] {
+            *byte = input.u8()?;
+        }
+        let plate = crate::plate::Plate::from_bytes(bytes)?;
+        // A NUL inside the length would make a shorter text than was said.
+        if plate.len() != length {
+            return Err(Error::BadFrame);
+        }
+        Some(plate)
+    } else {
+        None
+    };
+    Ok(crate::entity::VehicleDetail {
+        radio,
+        emergency: parts & vehicle_part::EMERGENCY != 0,
+        engine_locked: parts & vehicle_part::ENGINE_LOCKED != 0,
+        dirt,
+        plate,
+    })
+}
+
+/// The bits of a vehicle's detail byte (protocol 29): what follows the radio's station.
+mod vehicle_part {
+    /// It is an emergency vehicle (protocol 27).
+    pub const EMERGENCY: u8 = 1 << 0;
+    /// The engine is locked.
+    pub const ENGINE_LOCKED: u8 = 1 << 1;
+    /// A dirt byte follows.
+    pub const DIRT: u8 = 1 << 2;
+    /// A plate follows: its length (1 to 8), then its bytes.
+    pub const PLATE: u8 = 1 << 3;
+    pub const KNOWN: u8 = EMERGENCY | ENGINE_LOCKED | DIRT | PLATE;
 }
 
 /// A ped's task's own fields, after its code.
@@ -221,17 +309,18 @@ fn write_task(out: &mut Writer, task: &crate::entity::Task) {
             out.u16(*blend_out_ms);
         }
         Task::Combat { target } => out.varint(*target),
+        Task::Turn { heading } => out.u32(*heading),
+        Task::Ride { player } => out.varint(*player),
     }
 }
 
 /// Read a detail for an entity of kind `kind` into `entity`.
-fn read_detail(input: &mut Reader<'_>, entity: &mut PackedEntity) -> Result<(), Error> {
+pub(super) fn read_detail(input: &mut Reader<'_>, entity: &mut PackedEntity) -> Result<(), Error> {
     use crate::entity::{Detail, Kind, ObjectDetail, PedDetail, Role};
     match Kind::from_code(entity.kind & !crate::entity::STREET).ok_or(Error::BadFrame)? {
         Kind::Vehicle => {
             entity.seats = read_seats(input)?;
-            let radio = input.u32()?;
-            entity.detail = Detail::vehicle(radio, input.u8()?);
+            entity.detail = Detail::vehicle(read_vehicle(input)?);
         }
         Kind::Ped => {
             let weapon = input.u32()?;
@@ -325,6 +414,12 @@ fn read_task(input: &mut Reader<'_>) -> Result<crate::entity::Task, Error> {
         7 => Task::Combat {
             target: input.varint()?,
         },
+        8 => Task::Turn {
+            heading: input.u32()?,
+        },
+        9 => Task::Ride {
+            player: input.varint()?,
+        },
         _ => return Err(Error::BadFrame),
     })
 }
@@ -353,7 +448,7 @@ pub fn entity_entry_size(
         (entity_part::STATUS, STATUS_BYTES),
         (
             entity_part::CONTROL,
-            varint_len(entity.simulator) + varint_len(u64::from(entity.generation)),
+            varint_len(entity.simulator) + varint_len(u64::from(entity.generation)) + TAKE_BYTES,
         ),
     ];
     let mut size = head
@@ -405,6 +500,7 @@ pub(super) fn read_entity(
             },
             simulator: 0,
             generation: 0,
+            take: crate::entity::Take::NONE,
             seats: Vec::new(),
             detail: crate::entity::Detail::None,
         },
@@ -433,6 +529,10 @@ pub(super) fn read_entity(
     if mask & entity_part::CONTROL != 0 {
         entity.simulator = input.varint()?;
         entity.generation = u32::try_from(input.varint()?).map_err(|_| Error::BadFrame)?;
+        entity.take = crate::entity::Take {
+            parts: input.u8()?,
+            doors: input.u8()?,
+        };
     }
     if mask & entity_part::DETAIL != 0 {
         read_detail(input, &mut entity)?;

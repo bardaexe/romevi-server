@@ -5,7 +5,7 @@
 //! the server's word.
 use std::time::Instant;
 
-use romevi_session::entity::{EntityId, Kind, status};
+use romevi_session::entity::{EntityId, Kind, Take, status, take};
 use romevi_session::{PlayerId, VehicleLook};
 use serde_json::json;
 
@@ -148,7 +148,8 @@ impl<L> World<L> {
             return Err(Refusal::State);
         }
         let mut wrecked = false;
-        self.entities.change(id, |state| {
+        let health = Take::parts(take::ENGINE_HEALTH | take::BODY_HEALTH);
+        self.entities.change(id, health, |state| {
             state.engine = (state.engine - engine).max(WRECKED_ENGINE);
             state.body = (state.body - body).max(0.0);
             wrecked = state.engine <= WRECKED_ENGINE && state.flags & status::DESTROYED == 0;
@@ -164,7 +165,8 @@ impl<L> World<L> {
     /// Wreck a vehicle: destroyed, no health left. Resources hear `romevi:vehicleDestroyed`.
     pub(crate) fn wreck_vehicle(&mut self, id: EntityId) -> Result<Decisions, Refusal> {
         let mut was = false;
-        self.entities.change(id, |state| {
+        let wreck = Take::parts(take::ENGINE | take::ENGINE_HEALTH | take::BODY_HEALTH);
+        self.entities.change(id, wreck, |state| {
             was = state.flags & status::DESTROYED != 0;
             state.flags |= status::DESTROYED;
             state.flags &= !status::ENGINE;

@@ -8,7 +8,7 @@ use std::time::Instant;
 
 use romevi_session::PlayerId;
 use romevi_session::entity::{
-    Body, Detail, ENTITY_BASE, EntityId, Kind, ObjectDetail, PackedBody, PedDetail, Role, ped,
+    Body, Detail, ENTITY_BASE, EntityId, Kind, ObjectDetail, PackedBody, PedDetail, Role, Take, ped,
 };
 
 use super::*;
@@ -106,6 +106,7 @@ impl Registry {
                 bucket,
                 simulator: None,
                 generation: 1,
+                take: Take::ALL,
                 body,
                 seats: BTreeMap::new(),
                 locked: false,
@@ -125,6 +126,7 @@ impl Registry {
                 dead_since: None,
                 cell,
                 appearance: Default::default(),
+                dirt_decided: None,
                 lost: Vec::new(),
             },
         );
@@ -298,11 +300,14 @@ impl Registry {
         }
     }
 
-    /// A resource changes an entity's state: the server's word over its simulator's, which
-    /// a new generation makes its game take up.
+    /// A resource changes an entity's state: the server's word over its simulator's. A new
+    /// generation makes its game take up `take`, the parts `edit` changes, and only those (with
+    /// what earlier changes it has not reported since): the rest of its simulation goes on, so a
+    /// car changed at speed is not set back. The other games follow the body as always.
     pub(crate) fn change(
         &mut self,
         id: EntityId,
+        take: Take,
         edit: impl FnOnce(&mut Body),
     ) -> Result<(), Refusal> {
         let entity = self.entities.get(&id).ok_or(Refusal::Unknown)?;
@@ -312,6 +317,7 @@ impl Registry {
         self.set_body(id, packed);
         if let Some(entity) = self.entities.get_mut(&id) {
             entity.generation = entity.generation.wrapping_add(1).max(1);
+            entity.take = entity.take.with(take);
             entity.reported = None;
         }
         Ok(())

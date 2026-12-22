@@ -128,6 +128,81 @@ Command.Register('runningcar', function(player)
 end)
 '''
 
+[["ref:method/Vehicle:IsEngineLocked"]]
+title = "Say whether the car you sit in can be started"
+lua = '''
+Command.Register('canstart', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    print('Engine locked:', vehicle:IsEngineLocked())
+end)
+'''
+
+[["ref:method/Vehicle:SetEngineLocked"]]
+title = "Lock the engine of the car you sit in until you unlock it"
+lua = '''
+Command.Register('immobilise', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    local locked = not vehicle:IsEngineLocked()
+    vehicle:SetEngineLocked(locked)
+    print(locked and 'Engine locked' or 'Engine free')
+end)
+'''
+
+[["ref:method/Vehicle:GetPlate"]]
+title = "Say the plate of the car you sit in"
+lua = '''
+Command.Register('plate', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    return vehicle:GetPlate() or 'Not known yet'
+end)
+'''
+
+[["ref:method/Vehicle:SetPlate"]]
+title = "Put your own text on the plate of the car you sit in"
+lua = '''
+Command.Register('myplate', function(player, args)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    local ok = pcall(vehicle.SetPlate, vehicle, args[1] or '')
+    if not ok then return 'Use 1 to 8 letters, digits or spaces' end
+    return 'Your plate: ' .. vehicle:GetPlate()
+end, { params = { { name = 'text', type = 'text' } } })
+'''
+
+[["ref:method/Vehicle:GetDirt"]]
+title = "Say how dirty the car you sit in is"
+lua = '''
+Command.Register('howdirty', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    local dirt = vehicle:GetDirt()
+    if dirt == nil then
+        print('Not known yet')
+    else
+        print(('Dirt: %d%%'):format(math.floor(dirt * 100 + 0.5)))
+    end
+end)
+'''
+
+[["ref:method/Vehicle:SetDirt"]]
+title = "Wash the car you sit in"
+lua = '''
+Command.Register('wash', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    vehicle:SetDirt(0)
+end)
+'''
+
 [["ref:method/Vehicle:IsLocked"]]
 title = "Print whether a new vehicle is locked"
 lua = '''
@@ -211,6 +286,46 @@ Command.Register('wrecked', function(player)
     local vehicle = Vehicle.Create('airbus', player:GetPosition())
     vehicle:Destroy()
     print('Destroyed:', vehicle:IsDestroyed())
+end)
+'''
+
+[["ref:method/Vehicle:IsDoorOpen"]]
+title = "Tell the player whether the boot of their car is open"
+lua = '''
+local BOOT = 5
+
+Command.Register('boot', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return 'You are not in a vehicle' end
+    return vehicle:IsDoorOpen(BOOT) and 'The boot is open' or 'The boot is shut'
+end)
+'''
+
+[["ref:method/Vehicle:GetOpenDoors"]]
+title = "List the open doors of the player's car"
+lua = '''
+Command.Register('doors', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return 'You are not in a vehicle' end
+    local open = vehicle:GetOpenDoors()
+    if #open == 0 then return 'Every door is shut' end
+    return 'Open doors: ' .. table.concat(open, ', ')
+end)
+'''
+
+[["ref:method/Vehicle:SetDoorOpen"]]
+title = "Open the boot of the car the player is in"
+lua = '''
+local BOOT = 5
+
+Command.Register('openboot', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return 'You are not in a vehicle' end
+    local ok, why = vehicle:SetDoorOpen(BOOT, true)
+    if not ok then return 'Could not open it: ' .. why end
 end)
 '''
 
@@ -300,6 +415,14 @@ title = "Print when a ped leaves a seat"
 lua = '''
 Vehicle.OnPedLeft(function(vehicle, ped, seat)
     print('Ped', ped.Id, 'left seat', seat)
+end)
+'''
+
+[["ref:hook/Vehicle.OnPlateChanged"]]
+title = "Log every plate change"
+lua = '''
+Vehicle.OnPlateChanged(function(vehicle, plate, previous)
+    print(('Vehicle %d: plate %s (was %s)'):format(vehicle.Id, plate, previous or 'none'))
 end)
 '''
 

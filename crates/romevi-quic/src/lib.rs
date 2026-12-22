@@ -18,8 +18,12 @@
 //! - Datagrams beside QUIC on the same socket: STUN's question of which address a router gives
 //!   the socket outside ([`Endpoint::outside`]), and knocks that open a router's way back
 //!   ([`Endpoint::knock`], [`stun`]).
+//! - With the `server` feature, the tunnel of a relay its owner hosts ([`tunnel`]): the server
+//!   takes players' packets out of sealed frames and sends theirs back the same way
+//!   ([`Endpoint::tunnel_open`]); the relay's side forwards them ([`Endpoint::tunnel_serve`]).
+//!   [`Limits::direct`] keeps everyone else out.
 //! - [`MemoryNetwork`] replaces the socket in tests with one that drops, reorders, duplicates and
-//!   delays.
+//!   delays; a [`MemorySocket`] on it sends and receives plain datagrams.
 
 pub mod config;
 mod connection;
@@ -27,15 +31,19 @@ mod endpoint;
 mod identity;
 pub mod keylog;
 mod link;
+mod memory_socket;
 mod stream;
 pub mod stun;
 mod trust;
+#[cfg(feature = "server")]
+pub mod tunnel;
 
 pub use bytes::Bytes;
-pub use config::{ALPN, Config, Limits};
+pub use config::{ALPN, Config, Direct, Limits};
 pub use connection::{Close, Connection, Reason};
 pub use endpoint::Endpoint;
 pub use identity::{Identity, IdentityError};
 pub use link::{Conditions, MemoryLink, MemoryNetwork, Traffic};
+pub use memory_socket::MemorySocket;
 pub use stream::Stream;
 pub use trust::{BadFingerprint, Fingerprint, Trust};

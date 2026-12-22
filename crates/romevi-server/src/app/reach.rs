@@ -14,6 +14,9 @@
 //!   probe cannot get in. A router that shows each address another port is not told.
 //! - The server waits on the portal for players joining it from the server list who cannot get
 //!   in directly, and knocks on each one's address ([`KNOCKS`] times), so its router lets them in.
+//! - Behind the owner's relays (`sv_relay`) with `sv_relay_direct off`, players from the internet
+//!   come through a relay only: the outside address and the punches are not needed and do not
+//!   start, and the heartbeat names the relay instead.
 use std::{
     net::SocketAddr,
     sync::{Arc, Mutex, OnceLock, RwLock, Weak},
@@ -92,6 +95,7 @@ impl Reachability {
             outside_port: outside
                 .filter(|outside| outside.steady)
                 .map(|outside| outside.address.port()),
+            relay: None,
         }
     }
 }
@@ -170,6 +174,13 @@ impl Server {
         }
         let stun = settings.stun.clone();
         let _ = hub.reach.settings.set(settings);
+        if hub.owner_relays.on() && !hub.owner_relays.direct() {
+            info!(
+                "reach",
+                "behind a relay: players from the internet connect through it; no outside address or punches needed"
+            );
+            return Ok(());
+        }
         keep_outside(Arc::downgrade(hub), stun)?;
         knock_for_punches(Arc::downgrade(hub), portal)?;
         Ok(())
@@ -313,6 +324,18 @@ pub(crate) fn knock(hub: &Hub, addresses: &[SocketAddr]) {
 }
 
 impl Hub {
+    /// What each heartbeat tells the portal: behind relays, the relay players connect to (and no
+    /// port outside, which the portal would ignore); else the port outside when it is punchable.
+    pub(crate) fn reached(&self) -> Reached {
+        match self.owner_relays.on() {
+            true => Reached {
+                outside_port: None,
+                relay: self.owner_relays.primary(),
+            },
+            false => self.reach.reached(),
+        }
+    }
+
     /// One line about reaching the server, for `status` and `reach`.
     pub(crate) fn reach_line(&self) -> String {
         let lan = match self.reach.lan_port.get() {
@@ -336,7 +359,10 @@ impl Hub {
                     false => format!("outside {} (the port changes)", outside.address),
                 },
             );
-        format!("{lan} · {router} · {outside}")
+        match self.relays_line() {
+            Some(relays) => format!("{lan} · {router} · {relays}"),
+            None => format!("{lan} · {router} · {outside}"),
+        }
     }
 }
 

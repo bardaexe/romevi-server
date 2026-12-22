@@ -69,6 +69,20 @@ pub struct Limits {
     pub exempt_loopback: bool,
     /// Address validation by Retry for loopback sources too (other sources always get it).
     pub retry_loopback: bool,
+    /// Who may reach the server directly, not through a relay's tunnel.
+    pub direct: Direct,
+}
+
+/// Who may reach a server directly (not through a relay).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Direct {
+    /// Anyone.
+    #[default]
+    All,
+    /// Only this machine and the home network (loopback, private, link-local, shared and
+    /// unique-local addresses) and the link addresses the server registered
+    /// ([`crate::Endpoint::direct_peer`]). Anything else is dropped before QUIC, unanswered.
+    Local,
 }
 
 impl Default for Limits {
@@ -80,6 +94,7 @@ impl Default for Limits {
             handshake_window: Duration::from_secs(10),
             exempt_loopback: true,
             retry_loopback: false,
+            direct: Direct::All,
         }
     }
 }

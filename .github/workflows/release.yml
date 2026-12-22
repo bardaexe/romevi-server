@@ -23,7 +23,9 @@ on:
       - crates/romevi-natives/**
       - crates/romevi-link/**
       - crates/romevi-quic/**
+      - crates/romevi-relay/**
       - crates/romevi-script/**
+      - crates/romevi-script-loops/**
       - crates/romevi-script-loader/**
       - crates/romevi-voice/**
       - Cargo.toml
@@ -31,6 +33,7 @@ on:
       - rust-toolchain.toml
       - server.cfg.example
       - permissions.cfg.example
+      - relay.cfg.example
       - docs/HOSTING.md
       - docs/PORTING.md
       - tools/skills/**
@@ -146,7 +149,7 @@ jobs:
       - name: Build
         env:
           ROMEVI_SERVER_BUILD: ${{ needs.version.outputs.version }}
-        run: cargo build --release -p romevi-server --bin romevi-server
+        run: cargo build --release -p romevi-server --bin romevi-server -p romevi-relay --bin romevi-relay
       # The package's THIRD-PARTY-LICENSES (scripts/Package-Server.ps1).
       - uses: taiki-e/install-action@v2
         with:
@@ -188,7 +191,7 @@ jobs:
       - name: Build
         env:
           ROMEVI_SERVER_BUILD: ${{ needs.version.outputs.version }}
-        run: cargo build --release --target x86_64-unknown-linux-musl -p romevi-server --bin romevi-server
+        run: cargo build --release --target x86_64-unknown-linux-musl -p romevi-server --bin romevi-server -p romevi-relay --bin romevi-relay
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-about

@@ -51,7 +51,7 @@ try {
         throw 'cargo-zigbuild was not found: cargo install --locked cargo-zigbuild'
     }
 
-    & cargo zigbuild --release --locked --target x86_64-unknown-linux-musl -p romevi-server --bin romevi-server
+    & cargo zigbuild --release --locked --target x86_64-unknown-linux-musl -p romevi-server --bin romevi-server -p romevi-relay --bin romevi-relay
     if ($LASTEXITCODE -ne 0) {
         throw 'Linux server cross-build failed.'
     }

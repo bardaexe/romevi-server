@@ -38,7 +38,7 @@ player's answer is to leave, and leaving is always possible.
 | Read or write the player's files, start programs, open connections from Lua | The sandbox has no `io`, `os`, `debug`, `package`, `load` and the rest |
 | Freeze the game or eat its memory from Lua | 16 MiB a resource, 100,000 instructions between two waits, 2 ms a frame for all Lua together |
 | Let one resource read another's state | One Lua state per resource; a page is a site of its own |
-| Reach files, devices, the clipboard or the network through a page | The page program is locked down, and reaches only the sites [`ui_sites`](ref:manifest/ui_sites) lists |
+| Reach files, devices, the clipboard or the network through a page | The page program is locked down, and reaches only the sites [`ui_sites`](ref:manifest/ui_sites) lists that the player allowed |
 | Keep anything after the player leaves | Pages, queued natives and in-game functions end with the session |
 | See the player's telemetry | It goes straight from the game to ROME VI, never through the server |
 
@@ -71,6 +71,16 @@ On Linux and the Steam Deck (Wine or Proton), the operating system's locks aroun
 program are not there, and more memory below 4 GiB is in use. The engine's own rules and the
 checks on arguments still hold.
 
+### Streamed textures
+
+A `.dds` texture a resource streams is data, never code. The server checks it when the resource
+starts and each player's game checks it again before using it: that it is a flat texture in one
+of the formats and shapes the game uses, and that the file holds exactly the levels its header
+says. The game then lays it out itself and writes it into a texture store on the player's disk,
+which it loads with its own loader; the server never sends a store. The checks make sure a file
+is the texture it claims to be. They cannot judge the picture: what a texture shows is the
+server's responsibility, as everything else it streams.
+
 ## Why the server decides
 
 The server keeps the shared world, and its word is final. What it decides, a player cannot
@@ -99,6 +109,32 @@ Anything their game sends:
 
 Treat each as a request, never as a fact.
 
+## What a game is told of other players
+
+A cheat can read everything a game was sent, so the server sends a game only what its player's
+view needs:
+
+- **Views**: the players and shared entities near the player, in their routing bucket, that the
+  player can see. Nothing about anyone farther away, and nothing about anyone an occluder box
+  hides from them ([Visibility](visibility.md)); on doubt the server shows.
+- **Body poses** (how other characters' limbs move): only of the players the view lists at that
+  moment. A player the view leaves out is not passed on, however near.
+- **Looks**: players' looks and weapon attachments, and vehicles' looks, only of what the view
+  shows, as it comes into view.
+- **Voice**: with each frame of a voice the listener hears, where its speaker stands, so the
+  voice is placed right without the speaker being sent.
+- **What is heard**: someone who just fired (within 250 m, or the weapon's range), a moving car
+  with its engine on (70 m), a horn or a siren (150 m) is shown through walls: the ears tell as
+  much.
+- **The player list**: names and ids of everyone on the server, never a place. Looking at a
+  running server from outside (`romevi-server inspect`) reads the same list and needs the
+  server's join key.
+
+What your resources send is theirs to limit: an event or a page message with another player's
+position reaches that game whatever its view holds. Send positions only to players who should
+know them: [`player:CanSee(target)`](ref:method/Player:CanSee) says whether the server shows
+that target to that player.
+
 ## Rules for resources
 
 **Check every callback and report.** Take the page's word for what the player asked, and the
@@ -117,6 +153,22 @@ Nui.OnCallback('buy', function(player, data)
     end
     money[account] = money[account] - price
     return { ok = true }
+end)
+```
+
+**Check who calls an export that changes something.** Every resource on the server can call
+every export and emit every event name. An export that gives money or rights, or an event that
+does, checks [`Resource.GetCaller()`](ref:function/Resource.GetCaller) against the resources
+meant to use it:
+
+```lua
+local trusted = { jobs = true, shops = true }
+
+Resource.Export('GiveItem', function(player, item)
+    if not trusted[Resource.GetCaller()] then
+        error('GiveItem is not open to this resource', 2)
+    end
+    print(player.Name .. ' got ' .. item)
 end)
 ```
 
@@ -212,8 +264,10 @@ report is an error. Send ids and values, and find the object on the server with
 
 A page is a site of its own, drawn over the game. It reaches only its resource's files and the
 sites its manifest names in [`ui_sites`](ref:manifest/ui_sites): none by default. List only the
-`https://` hosts the page needs. Its only way to the server is `Nui.call`, answered by your
-`Nui.OnCallback`. See [Pages](pages.md).
+`https://` hosts the page needs. Each player is asked, once for your server, whether your pages
+may reach those sites, and only their own click answers: a site they did not allow stays out of
+reach. Its only way to the server is `Nui.call`, answered by your `Nui.OnCallback`. See
+[Pages](pages.md).
 
 ## HTTP from the server only
 

@@ -31,6 +31,7 @@ fn car(id: EntityId, position: [f32; 3]) -> Update {
             body: Body::at(position, 90.0),
             simulator: None,
             generation: 1,
+            take: romevi_session::entity::Take::ALL,
             seats: Vec::new(),
             detail: Detail::None,
             street: false,

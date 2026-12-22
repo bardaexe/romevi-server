@@ -4,7 +4,7 @@ What the game executable does when something is hurt, explodes, is launched or b
 framework hooks it, and what is proven so far. Two more hooks live beside them: free roam's
 refusal of later script starts (`hooks/starts.rs`, section 6) and the join's held loading screen
 (`hooks/loading.rs`, section 8), and the answers to the game's questions about unlocks
-(`unlocks/`, section 9). Code:
+(`unlocks/`, section 10). Code:
 `crates/romevi-game/src/hooks/` (addresses in `sites.rs`, decoding in `decode.rs`, the policy in
 `policy.rs`) and `crates/romevi-client/src/combat/hits.rs` (the fight's use of them).
 
@@ -340,7 +340,56 @@ that the half second after the ask ends the opening mission before any of its cu
 (up to half a second of its sound may play under the screen); and that no story script takes the
 screen down by another way than the two calls.
 
-## 9. Unlocks
+## 9. The population's creators (an experiment)
+
+The game's own population can be refused where the game makes it, instead of being made and
+then deleted by the shared streets (`crates/romevi-game/src/hooks/population.rs`,
+`crates/romevi-client/src/world/streets/source.rs`). Off unless the developer switch
+`ROMEVI_POPULATION_AT_SOURCE` names a mode; nothing is patched otherwise.
+
+| What | Where (offset from the image base) | Evidence |
+|---|---|---|
+| Ped creator `fn(params, queued: bool) -> ped` | `+0xDC3F60`, first bytes `56 57 53 48 83 EC 40 8B 79 0C 48 89 CE 89 D3` | Its first step is `+0x5F30E0([params+0xC])` (the model is loaded); false returns null. Then `+0xDC3FB0` makes the ped |
+| Its callers | **`+0xC63992`** (`E8 C9 05 16 00`, in `+0xC638F0`, `dl = 1`: the queue) and **`+0x23639AC`** (`E8 AF 05 A6 FE`, in `+0x23639A0`, `edx = 0`: at once) | The only two direct calls; no address of it is taken. Both callers already handle null |
+| Vehicle creator `fn(params) -> vehicle` | `+0x2363CB0`, first bytes `56 48 83 EC 20 48 89 CE E8 D3 FF FF FF 84 C0 74 4C` | Its first step, at **`+0x2363CB8`** (`E8 D3 FF FF FF`), is `call +0x2363C90(params)` ("may be made": model checks in `+0x2363BA0`, then room in the pool `+0x2363C40`); false returns null. One direct caller (`+0xC2FA66`), no address taken |
+| A vehicle's population type | `params+0x638` (u32) | `+0xF3DEB6`: `mov eax, [params+0x638]; and eax, 0xF`, merged into the entity's population word at `+0xE8`; `+0xF3F080` compares it with 7 |
+| A vehicle's place | `params+0x650` to `+0x68F`, a 4x4 matrix; the position row at `+0x680` | `+0xF3EF83` to `+0xF3EFF1`: the four rows stored to the entity's `+0x40` to `+0x70` |
+| A ped's place | the matrix at `params+0x10`, position row `params+0x40` | `+0xB4A36F` to `+0xB4A3D9`: the same code, on the params the creator passes as its sixth argument |
+| A ped's population type | `params+0x04` (u32) | **Not proven statically** (the store was not found): every ped let through is read back and its own type and place compared |
+
+Both creators have a "cannot be made now" path that returns null and that their callers take
+every day (a model not loaded, a full pool). The filter answers "not now" there: the game's own
+path, nothing created, nothing to delete. The three calls are replaced with the runtime's
+`replace` (it refuses a site whose bytes are not that call; a kind with a refused site stays
+unfiltered); the replacements read the params with guarded reads, decide under a short lock,
+never call the game while holding it, and pass the call on after a panic.
+
+The filter: the framework's `Rule` (`refuse`, a kind off, this game's cells). Refused are only
+the population types 2 to 3 for vehicles and 2 to 5 for peds (`REFUSED_VEHICLE_TYPES`,
+`REFUSED_PED_TYPES`): the parked-car generators' 4 and 5 are reported to leave their far-away
+stand-in on screen when refused, so they stay with the streets' sweep. Script types (7 and
+others outside 2 to 5) are never refused. Peds are refused only after 50 were read back with no
+population type that differed from the params' (`peds_proven`).
+
+| Mode | What is refused |
+|---|---|
+| unset or `0` | nothing is patched |
+| `observe` | nothing: the calls are replaced and count; the peds made are read back |
+| `empty` | also the population of a kind in an empty routing bucket, or at a density of 0 |
+| `cells` | also the population in cells of the streets another game populates |
+
+Not in the world, or with no server's world, the rule counts only. The streets' density
+natives, sweep, `cover`, deletions and ghosts run as without it in every mode. Every minute
+`framework.log` has `population at source (MODE): peds made by type {...} refused {...};
+vehicles made {...} refused {...}; ped type mismatches N, place mismatches N (of N read back);
+streets deleted D (again A, stuck S), cleared after a copy C, after waiting W`.
+
+What the game must confirm: that the ped field is the population type (the mismatch counts at
+0 in `observe`); that no join hangs and no stand-in car without texture stays in `empty`; that
+the streets look as full from a second game in `cells`, with the "cleared after a copy / after
+waiting" counts near 0.
+
+## 10. Unlocks
 
 What the game locks behind story progress (weapons, parts, clothes, styles and also features and
 story steps) is one table: the object at the pointer `+0xA922F90`.

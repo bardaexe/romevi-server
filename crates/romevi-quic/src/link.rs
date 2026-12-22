@@ -265,28 +265,32 @@ pub struct Traffic {
 #[derive(Clone)]
 pub struct MemoryNetwork {
     inner: Arc<Mutex<Network>>,
+    /// Woken on every delivery, for [`crate::MemorySocket`]s waiting to receive.
+    pub(crate) arrived: Arc<std::sync::Condvar>,
 }
 
-struct Network {
+pub(crate) struct Network {
     conditions: Conditions,
     random: u64,
     next_port: u16,
-    nodes: HashMap<SocketAddr, Node>,
+    pub(crate) nodes: HashMap<SocketAddr, Node>,
     traffic: Traffic,
+    /// Datagrams handed to the network, by sender.
+    sent_by: HashMap<SocketAddr, u64>,
     order: u64,
 }
 
 #[derive(Default)]
-struct Node {
+pub(crate) struct Node {
     waker: Option<Arc<Waker>>,
-    queue: BinaryHeap<Delivery>,
+    pub(crate) queue: BinaryHeap<Delivery>,
 }
 
-struct Delivery {
-    due: Instant,
+pub(crate) struct Delivery {
+    pub(crate) due: Instant,
     order: u64,
-    source: SocketAddr,
-    data: Vec<u8>,
+    pub(crate) source: SocketAddr,
+    pub(crate) data: Vec<u8>,
 }
 
 impl PartialEq for Delivery {
@@ -320,8 +324,10 @@ impl MemoryNetwork {
                 next_port: FIRST_MEMORY_PORT,
                 nodes: HashMap::new(),
                 traffic: Traffic::default(),
+                sent_by: HashMap::new(),
                 order: 0,
             })),
+            arrived: Arc::new(std::sync::Condvar::new()),
         }
     }
 
@@ -335,6 +341,11 @@ impl MemoryNetwork {
         self.lock().traffic
     }
 
+    /// Datagrams `address` handed to the network so far.
+    pub fn sent_from(&self, address: SocketAddr) -> u64 {
+        self.lock().sent_by.get(&address).copied().unwrap_or(0)
+    }
+
     /// A link at a fresh address on 10.0.0.0/8 (`port` 0) or at the given one.
     pub fn link(&self, address: SocketAddr) -> MemoryLink {
         let address = self.lock().claim(address);
@@ -344,7 +355,7 @@ impl MemoryNetwork {
         }
     }
 
-    fn lock(&self) -> std::sync::MutexGuard<'_, Network> {
+    pub(crate) fn lock(&self) -> std::sync::MutexGuard<'_, Network> {
         self.inner
             .lock()
             .unwrap_or_else(|poison| poison.into_inner())
@@ -352,7 +363,7 @@ impl MemoryNetwork {
 }
 
 impl Network {
-    fn claim(&mut self, mut address: SocketAddr) -> SocketAddr {
+    pub(crate) fn claim(&mut self, mut address: SocketAddr) -> SocketAddr {
         if address.port() == 0 {
             loop {
                 self.next_port = self.next_port.wrapping_add(1).max(LOWEST_MEMORY_PORT);
@@ -376,8 +387,9 @@ impl Network {
         (z >> (u64::BITS - F64_SIGNIFICAND_BITS)) as f64 / (1u64 << F64_SIGNIFICAND_BITS) as f64
     }
 
-    fn deliver(&mut self, source: SocketAddr, destination: SocketAddr, data: &[u8]) {
+    pub(crate) fn deliver(&mut self, source: SocketAddr, destination: SocketAddr, data: &[u8]) {
         self.traffic.sent += 1;
+        *self.sent_by.entry(source).or_default() += 1;
         let conditions = self.conditions;
         if data.len() > conditions.mtu
             || !self.nodes.contains_key(&destination)
@@ -450,6 +462,8 @@ impl Link for MemoryLink {
         for datagram in packet.contents.chunks(size) {
             network.deliver(self.address, packet.destination, datagram);
         }
+        drop(network);
+        self.network.arrived.notify_all();
         Ok(())
     }
 

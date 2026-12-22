@@ -87,7 +87,65 @@ returns = [{ type = "boolean" }]
 [[class.method]]
 name = "SetEngineOn"
 summary = "Starts or stops the engine."
+description = "A locked engine (`SetEngineLocked`) is not started: `true` answers `false, 'engine-locked'`."
 params = [{ name = "on", type = "boolean" }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "engine-locked"]
+
+[[class.method]]
+name = "IsEngineLocked"
+summary = "Whether its engine is locked."
+returns = [{ type = "boolean" }]
+
+[[class.method]]
+name = "SetEngineLocked"
+summary = "Locks or unlocks its engine for everyone."
+description = """
+Locked, the engine is turned off and stays off in every player's game, whoever sits at the wheel,
+until it is unlocked; `SetEngineOn(true)` is refused meanwhile. Unlocked, the engine stays off until
+the driver starts it. Locking the doors (`SetLocked`) is separate, and the engine's health is not
+touched."""
+params = [{ name = "locked", type = "boolean" }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "GetPlate"
+summary = "Its number plate as the server holds it."
+description = """
+A resource's `SetPlate`, or the text the game made for the car, read back from the game that
+simulates it. Nil until one is known: a car a resource made has none until a game simulates it
+(`Vehicle.OnPlateChanged` says when it arrives) or a resource sets it."""
+returns = [{ type = "string?" }]
+
+[[class.method]]
+name = "SetPlate"
+summary = "Sets its number plate in every player's game."
+description = """
+1 to 8 characters: letters (made upper-case), digits, spaces and other printable ASCII
+characters (eight spaces is a blank plate). Every game shows it, within about a second, and puts
+it back if the game changes it. Once a car has a plate only a resource changes it. Raises for a
+text that is not a plate."""
+params = [{ name = "text", type = "string", doc = "1 to 8 printable ASCII characters." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "GetDirt"
+summary = "Its dirt as the server holds it: 0.0 (clean) to 1.0."
+description = """
+A resource's `SetDirt`, or the last reading of the game that simulates the car (it gets dirty as it
+is driven), in steps of 0.005. Nil until one is known: a car a resource made has none until a game
+simulates it or a resource sets it."""
+returns = [{ type = "number?" }]
+
+[[class.method]]
+name = "SetDirt"
+summary = "Sets its dirt in every player's game."
+description = """
+From 0.0 (clean) to 1.0 (the dirtiest the game shows); 0 also washes the mud splatter off. Every
+game shows it, and the car gets dirty again as it is driven. Raises for a level outside 0 to 1."""
+params = [{ name = "level", type = "number", doc = "0.0 (clean) to 1.0." }]
 returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["gone"]
 
@@ -99,7 +157,7 @@ returns = [{ type = "boolean" }]
 [[class.method]]
 name = "SetLocked"
 summary = "Locks or unlocks it."
-description = "A locked vehicle's seats are refused to anyone outside it."
+description = "A locked vehicle's seats are refused to anyone outside it, and its wheel to anyone but whoever was at it before the lock: a passenger cannot move over to it."
 params = [{ name = "locked", type = "boolean" }]
 returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["gone"]
@@ -153,6 +211,33 @@ reasons = ["gone"]
 name = "IsDestroyed"
 summary = "Whether it is a wreck."
 returns = [{ type = "boolean" }]
+
+[[class.method]]
+name = "IsDoorOpen"
+summary = "Whether the server has one of its doors open."
+description = """
+A player who opens or shuts a door by hand changes it too: the game that drives the car tells the
+server. A door the model lacks, or one torn off, reads as the server last had it."""
+params = [{ name = "door", type = "integer", doc = "The game's door number, 0 to 5: front left 0, rear left 1, front right 2, rear right 3, the hood 4, the boot 5 (as read on one car)." }]
+returns = [{ type = "boolean", doc = "False when the vehicle is gone." }]
+
+[[class.method]]
+name = "GetOpenDoors"
+summary = "Its open doors, by number."
+returns = [{ type = "integer[]", doc = "The open doors' numbers (0 to 5), rising; empty when none is open or the vehicle is gone." }]
+
+[[class.method]]
+name = "SetDoorOpen"
+summary = "Opens or shuts one of its doors in every game."
+description = """
+The game that drives the car opens or shuts only that door and drives on: a car at speed is not
+set back. A door the model lacks, or one torn off, takes the value and shows nothing."""
+params = [
+    { name = "door", type = "integer", doc = "The game's door number, 0 to 5 (see `IsDoorOpen`)." },
+    { name = "open", type = "boolean", doc = "True opens it, false shuts it." },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "destroyed"]
 
 [[class.method]]
 name = "SetParts"
@@ -256,6 +341,21 @@ name = "OnDestroyed"
 summary = "A vehicle was wrecked."
 asks = false
 args = [{ name = "vehicle", type = "Vehicle" }]
+
+[[class.hook]]
+name = "OnPlateChanged"
+summary = "A vehicle's number plate became known or changed."
+description = """
+When a resource set it (`SetPlate`), or when the game that simulates a car without one read the
+plate the game made: a car's plate arrives after `Vehicle.Create` returns, so a resource that
+needs it at once sets its own. A car of the streets is shared with the plate its game made, and
+this does not fire for it."""
+asks = false
+args = [
+  { name = "vehicle", type = "Vehicle" },
+  { name = "plate", type = "string" },
+  { name = "previous", type = "string?", doc = "Nil the first time." },
+]
 
 [[shape]]
 name = "VehicleProposal"

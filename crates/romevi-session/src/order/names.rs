@@ -107,14 +107,22 @@ pub const PHONE_MODELS: &str = "phoneModels";
 /// [`Order::MapPart`]'s name.
 pub const MAP_PART: &str = "mapPart";
 
+/// [`Order::PedLooks`]'s name.
+pub const PED_LOOKS: &str = "pedLooks";
 /// [`Order::SceneryHide`]'s name.
 pub const SCENERY_HIDE: &str = "sceneryHide";
 
 /// [`Order::Photo`]'s name.
 pub const PHOTO: &str = "photo";
 
+/// [`Order::Condition`]'s name.
+pub const CONDITION: &str = "condition";
+
+/// [`Order::TextureReplacements`]'s name.
+pub const TEXTURE_REPLACEMENTS: &str = "textureReplacements";
+
 /// Every order's name, in the order of [`Order`]'s variants.
-pub const NAMES: [&str; 49] = [
+pub const NAMES: [&str; 53] = [
     WORLD,
     FEATURES,
     SPAWN,
@@ -164,6 +172,9 @@ pub const NAMES: [&str; 49] = [
     MAP_PART,
     SCENERY_HIDE,
     PHOTO,
+    PED_LOOKS,
+    CONDITION,
+    TEXTURE_REPLACEMENTS,
     UNLOCKS,
 ];
 
@@ -220,6 +231,9 @@ impl Order {
             Self::MapPart(_) => MAP_PART,
             Self::SceneryHide(_) => SCENERY_HIDE,
             Self::Photo(_) => PHOTO,
+            Self::PedLooks(_) => PED_LOOKS,
+            Self::Condition(_) => CONDITION,
+            Self::TextureReplacements(_) => TEXTURE_REPLACEMENTS,
             Self::Unlocks(_) => UNLOCKS,
         }
     }

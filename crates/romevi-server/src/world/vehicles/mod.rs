@@ -24,7 +24,8 @@
 //! `romevi:entityCreated` `{entity, kind, model, creator}`, `romevi:entityRemoved`
 //! `{entity, reason}`, `romevi:enteredVehicle` `{vehicle, seat, from}`, `romevi:leftVehicle`
 //! `{vehicle, seat}`, `romevi:entitySimulatorChanged` `{entity, simulator, previous,
-//! generation}` and `romevi:vehicleDestroyed` `{vehicle}`.
+//! generation}`, `romevi:vehicleDestroyed` `{vehicle}` and `romevi:vehiclePlateChanged`
+//! `{vehicle, plate, previous}` (`previous` null the first time).
 //!
 //! Here: what a game asks that the resources are asked about first ([`Pending`]) and the events
 //! named above (`events`); the `World` methods are `world::rules::vehicles`, and what the registry did
@@ -44,3 +45,4 @@ pub(crate) const CREATED: &str = "romevi:entityCreated";
 pub(crate) const REMOVED: &str = "romevi:entityRemoved";
 pub(crate) const SIMULATOR: &str = "romevi:entitySimulatorChanged";
 pub(crate) const DESTROYED: &str = "romevi:vehicleDestroyed";
+pub(crate) const PLATE_CHANGED: &str = "romevi:vehiclePlateChanged";

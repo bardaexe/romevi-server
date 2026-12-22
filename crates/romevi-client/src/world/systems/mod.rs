@@ -4,14 +4,15 @@
 //! The game systems the server's owner (or a resource, for this player) switched on or off
 //! ([`romevi_session::features::Features::systems`]), carried out once free roam has begun:
 //!
-//! - **Keys** ([`controls`]): `phone`, `phone_camera`, `weapon_wheel`, `character_wheel` and
-//!   `emote_wheel` off disable the game's action that opens each, every frame.
+//! - **Keys** ([`controls`]): `phone`, `phone_camera`, `weapon_wheel` and `emote_wheel` off
+//!   disable the game's action that opens each, every frame; the story's character wheel is
+//!   disabled so on every server.
 //! - **Law and stunts** ([`law`]): `police_incidents` and `stunt_jumps` off tell the game so once
 //!   a second; turned on again, the game is told the opposite once.
 //! - **The character** ([`body`]): `stamina` off keeps stamina from running out (on again, the
 //!   game's drain is given back); focus, the special ability, is always disabled on a server.
-//! - **The HUD** ([`hud`]): `money_hud` off takes the cash and the bank off the HUD, `stamina` off
-//!   the stamina bar; the focus bar is always hidden.
+//! - **The HUD** ([`hud`]): `money_hud` off takes the cash and the bank off the HUD, `health_hud`
+//!   off the health bar, `stamina` off the stamina bar; the focus bar is always hidden.
 //! - **Trunks** ([`trunks`]): `trunk_loot` off empties the stock items of every car's trunk in
 //!   the game, a census of its vehicles at a time ([`census`]).
 //! - **The game's prompts** ([`prompts`]): `vehicle_call_prompt`, `trunk_prompt` and the others

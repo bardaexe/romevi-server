@@ -6,7 +6,9 @@
 //! health and relationship groups.
 use std::time::Instant;
 
-use romevi_session::entity::{Body, Detail, EntityId, Kind, PedDetail, Task, ped, ped_flag};
+use romevi_session::entity::{
+    Body, Detail, EntityId, Kind, PedDetail, Take, Task, ped, ped_flag, take,
+};
 use romevi_session::order::{Damage, Order};
 use romevi_session::{Error, PlayerId, resource::Event};
 use serde_json::json;
@@ -179,13 +181,15 @@ impl<L> World<L> {
     }
 
     /// Resource `name` stopped: the models it kept out of the streets may come back, the rules
-    /// it set for fights, explosions, projectiles, fire and game systems go, the carries it
-    /// started end, and what it made (vehicles, peds, objects) leaves the world, but what it keeps
-    /// by its orphan mode (2, `SetEntityOrphanMode`). Its spectators are let go.
+    /// it set for fights, explosions, projectiles, fire and game systems go, its texture
+    /// replacements go, the carries it started end, and what it made (vehicles, peds, objects)
+    /// leaves the world, but what it keeps by its orphan mode (2, `SetEntityOrphanMode`). Its
+    /// spectators are let go.
     pub(crate) fn resource_stopped(&mut self, name: &str) -> Decisions {
         self.set_street_model_allowed(name, None, true);
         self.fight_rules.stopped(name);
         self.blasts.rules.stopped(name);
+        self.sight_stopped(name);
         let mut happenings = Vec::new();
         for id in self.entities.of_resource(name) {
             if self.entities.get(id).is_some_and(|entity| !entity.kept()) {
@@ -193,6 +197,7 @@ impl<L> World<L> {
             }
         }
         let mut decisions = self.spectators_stopped(name);
+        decisions.extend(self.textures.resource_stopped(name));
         told(happenings, &mut decisions);
         self.system_rules_stopped(name, &mut decisions);
         decisions.unlocks.extend(self.item_rules.stopped(name));
@@ -284,8 +289,10 @@ impl<L> World<L> {
             {
                 return Err(Refusal::State);
             }
-            // Whom it fights or follows is in its routing bucket.
-            Task::Combat { target } | Task::Follow { target, .. }
+            // Whom it fights, follows or rides with is in its routing bucket.
+            Task::Combat { target }
+            | Task::Follow { target, .. }
+            | Task::Ride { player: target }
                 if self.entities.bucket_of(PlayerId::new(*target))
                     != self.entities.get(id).map_or(0, |e| e.bucket) =>
             {
@@ -327,10 +334,15 @@ impl<L> World<L> {
         let (_, max) = entity.health();
         let was = entity.dead();
         let health = health.clamp(0.0, max);
-        self.entities.change(id, |body| {
+        // A death takes the armour, as a player's.
+        let changed = if health <= 0.0 {
+            Take::parts(take::ENGINE_HEALTH | take::BODY_HEALTH)
+        } else {
+            Take::parts(take::ENGINE_HEALTH)
+        };
+        self.entities.change(id, changed, |body| {
             body.engine = health;
             if health <= 0.0 {
-                // A death takes the armour, as a player's.
                 body.body = 0.0;
                 body.flags |= ped::DEAD;
             } else {
@@ -354,7 +366,9 @@ impl<L> World<L> {
             return Err(Refusal::Unknown);
         }
         self.entities
-            .change(id, |body| body.body = armour.clamp(0.0, ped::MAX_HEALTH))
+            .change(id, Take::parts(take::BODY_HEALTH), |body| {
+                body.body = armour.clamp(0.0, ped::MAX_HEALTH);
+            })
     }
 
     /// `ped.task` from `member`'s game: the task numbered `number` of ped `entity` ended there.

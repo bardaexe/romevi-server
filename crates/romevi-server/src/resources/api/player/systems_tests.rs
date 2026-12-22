@@ -31,7 +31,9 @@ const SCRIPT: &str = r#"
         local _, unknown = pcall(player.SetGameSystem, player, 'phnoe', false)
         local _, wrong = pcall(player.SetGameSystem, player, 'phone', 'off')
         local _, asked = pcall(player.IsGameSystemEnabled, player, 'weapon_whel')
-        seen('mistakes', tostring(typed), tostring(unknown), tostring(wrong), tostring(asked))
+        local _, wheel = pcall(player.SetGameSystem, player, 'character_wheel', true)
+        seen('mistakes', tostring(typed), tostring(unknown), tostring(wrong), tostring(asked),
+            tostring(wheel))
     end)
     Command.Register('keep', function() kept = Player.Get(2) end)
     Command.Register('left', function()
@@ -82,12 +84,13 @@ fn a_resource_sets_one_player_s_game_systems() {
             vec![json!("set"), json!(true), json!(null)],
             vec![json!("is"), json!(false)],
             vec![json!("is"), json!(true)],
-            // The map's switches are no names a resource sets for one player.
+            // The map's switches are no names a resource sets for one player, and the character
+            // wheel is no game system at all.
             vec![
                 json!("all"),
                 json!(false),
                 json!(false),
-                json!(false),
+                json!(null),
                 json!(null)
             ],
             vec![json!("set"), json!(true), json!(null)],
@@ -150,6 +153,12 @@ fn mistakes_in_the_arguments_raise_and_a_player_who_left_is_gone() {
         text(4).contains("did you mean 'weapon_wheel'"),
         "{}",
         text(4)
+    );
+    // The character wheel is always off: no resource turns it on.
+    assert!(
+        text(5).contains("'character_wheel' is no game system"),
+        "{}",
+        text(5)
     );
     // Player 2 leaves: their object answers as one who is gone.
     run(&mut host, "keep");

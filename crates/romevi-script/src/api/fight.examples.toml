@@ -39,3 +39,21 @@ Player.OnSpawned(function(player)
     player:SetTeam('blue')
 end)
 '''
+
+[["ref:function/Fight.SetWeaponLoudness"]]
+title = "Make a quiet pistol heard only nearby"
+lua = '''
+Resource.OnStarted(function(name)
+    Fight.SetWeaponLoudness('WEAPONSPEC_PISTOL_SERVICE_DEFAULT', 60)
+    print('The pistol is heard 60 m away')
+end)
+'''
+
+[["ref:function/Fight.GetWeaponLoudness"]]
+title = "Print how far the pistol is heard"
+lua = '''
+Command.Register('loudness', function(player)
+    local metres = Fight.GetWeaponLoudness('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')
+    print(('The pistol is heard %d m away'):format(metres))
+end)
+'''

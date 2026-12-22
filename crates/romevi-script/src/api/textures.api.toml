@@ -1,0 +1,55 @@
+[[class]]
+name = "Textures"
+kind = "group"
+sides = ["server"]
+summary = "Which of the game's textures show a texture a resource streams instead."
+description = """
+A resource streams a texture by keeping a `.dds` file in its `stream/` folder: `stream/ad_summer.dds`
+is the texture `ad_summer`. `Textures.Replace` makes every player's game show it where another
+texture was named: one of the game's own, by name or by its 64-bit key (`Hash.Texture`), or
+another streamed one. The server keeps the map and sends it to every game, a game that joins
+later too.
+
+A replacement belongs to the resource that set it and goes when that resource stops. When two
+resources replace the same texture, the last one wins while it runs, and the one before it shows
+again after. A file the manifest's `replace` lists (`replace { 'road_sign_a.dds' }`) replaces the
+game's texture of its own name in the same way, below any script's replacement of that name.
+Replacing the game's own textures needs `assets_replace on` (the default) in server.cfg.
+
+A game shows a replacement on what it loads after it: something already on screen may keep its
+texture until it is loaded again. The custom assets guide on the docs site says which `.dds`
+files are taken.
+"""
+
+[[class.function]]
+name = "Replace"
+summary = "Show a streamed texture wherever another texture is named, in every player's game."
+description = """
+False, with a line in the server console, when no running resource streams `texture`, when the
+server forbids replacing the game's own assets (`assets_replace off`), or when it keeps 4096
+replacements already. Replacing again by the same resource takes the place of its earlier one.
+"""
+params = [
+  { name = "original", type = "string|integer", doc = "The texture to replace: its name, or its 64-bit key (`Hash.Texture`)." },
+  { name = "texture", type = "string", doc = "The name of a texture a running resource streams (its `.dds` file's name without the extension)." },
+]
+returns = [{ type = "boolean" }]
+
+[[class.function]]
+name = "Restore"
+summary = "Take this resource's replacement of a texture back."
+description = "False when this resource had not replaced it. Another resource's replacement of it shows, if there is one."
+params = [{ name = "original", type = "string|integer", doc = "The texture's name or key." }]
+returns = [{ type = "boolean" }]
+
+[[class.function]]
+name = "GetReplacement"
+summary = "The streamed texture standing in for a texture now, if any."
+params = [{ name = "original", type = "string|integer", doc = "The texture's name or key." }]
+returns = [{ type = "string?", doc = "The streamed texture's name, or nil." }]
+
+[[class.function]]
+name = "GetReplacements"
+summary = "Every replacement in force, with the resource that set it."
+params = []
+returns = [{ type = "table", doc = "`{ { original = key, texture = name, resource = name }, ... }`, ordered by key." }]
