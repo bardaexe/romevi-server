@@ -404,6 +404,13 @@
 ---@field part? 'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot' The body part of that bone; nil when unknown.
 ---@field cause? 'explosion'|'fire' Nil for a hit; otherwise what hurt them.
 
+---What `Player.OnShot` hands over about one shot.
+---@class PlayerShot
+---@field weapon integer The weapon's 32-bit hash, as their game names it.
+---@field origin Vector3 Where their game says the shot left.
+---@field direction Vector3 Which way their game says it went.
+---@field hit boolean Whether their game says it hit someone; the server judges that next.
+
 ---What `player:Preload` loads.
 ---@class PreloadOptions
 ---@field models? (string|integer)[] Models, by name or 64-bit key.
@@ -8976,6 +8983,30 @@ function Player.OnDamaged(fn) end
 ---@param fn fun(player: Player, death: PlayerDeath) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Player.OnDied(fn) end
+
+---A player's game says its player fired.
+---
+---Heard for every shot or blow the server takes from their game, hit or miss, before a hit is
+---judged: a hit that the server takes follows as `Player.OnDamaged` (or `Ped.OnDamaged`). It is their
+---game's word, as `World.OnExplosion` is a game's: the ray is where their game says the shot left
+---and went. A game sends no faster than its weapon fires, and the server drops what comes faster.
+---Not heard from a spectator, nor from a player out of the world (not spawned where resources
+---spawn players). A shared ped's shots are not heard here.
+---
+---**Count every shot a player fires**
+---```lua
+---local shots = {}
+---
+---Player.OnShot(function(player, shot)
+---    shots[player.Id] = (shots[player.Id] or 0) + 1
+---    if shot.hit then
+---        print(player.Name, 'hit something with shot', shots[player.Id])
+---    end
+---end)
+---```
+---@param fn fun(player: Player, shot: PlayerShot) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Player.OnShot(fn) end
 
 ---A player picked another up (`player:Carry`).
 ---

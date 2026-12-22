@@ -57,6 +57,9 @@ impl<L: Sight> World<L> {
             .loudness(claim.weapon)
             .unwrap_or(loud::SHOT_RANGE);
         self.sight.shots.fired(fired, range, moment.now);
+        if shooter.is_none() && self.fighting(member.id, moment.requires_spawn) {
+            fights::orders::shot_fired(&mut decisions, member.id, &claim);
+        }
         let Some(hit) = claim.hit else {
             return Ok(decisions);
         };

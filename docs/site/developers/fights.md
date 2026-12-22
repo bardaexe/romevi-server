@@ -287,6 +287,33 @@ end)
 The bone is read in the shooter's game, where the hit happens; like the rest of the fight it is
 **not tried in the game yet**.
 
+## Every shot: `Player.OnShot`
+
+[`Player.OnShot`](ref:hook/Player.OnShot) hears each shot or blow a player's game sends, hit or
+miss, before a hit is judged. It hands over the player and a
+[`PlayerShot`](ref:shape/PlayerShot): the `weapon`, the `origin` and `direction` of the ray, and
+`hit`, whether their game says it hit someone. A hit the server takes then follows as
+`Player.OnDamaged` or `Ped.OnDamaged`; one it refuses follows as nothing.
+
+```lua
+local fired = {}
+
+Player.OnShot(function(player, shot)
+    fired[player.Id] = (fired[player.Id] or 0) + 1
+end)
+
+Player.OnDied(function(player, death)
+    if Player.Is(death.killer) then
+        print(death.killer.Name, 'fired', fired[death.killer.Id] or 0, 'shots so far')
+    end
+end)
+```
+
+The ray is the player's game's word, as an explosion a game reports is. A game sends no faster
+than its weapon fires, and the server drops shots that come faster, so the hook is heard at most
+that often. A spectator's game, and a game whose player is out of the world, is not heard. Shots
+of shared peds are not heard here.
+
 ## Respawning after a death
 
 A dead player stays dead until a resource spawns them. A handler runs as its own thread, so it

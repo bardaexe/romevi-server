@@ -651,6 +651,19 @@ Player.OnCarryEnded(function(carrier, carried, reason)
 end)
 '''
 
+[["ref:hook/Player.OnShot"]]
+title = "Count every shot a player fires"
+lua = '''
+local shots = {}
+
+Player.OnShot(function(player, shot)
+    shots[player.Id] = (shots[player.Id] or 0) + 1
+    if shot.hit then
+        print(player.Name, 'hit something with shot', shots[player.Id])
+    end
+end)
+'''
+
 [["ref:hook/Player.OnDied"]]
 title = "Respawn a player a few seconds after they die"
 lua = '''

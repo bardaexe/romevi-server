@@ -91,6 +91,52 @@ fn players_are_hurt_and_killed() {
 }
 
 #[test]
+fn resources_hear_a_player_s_shots() {
+    let fixture = Fixture::new(
+        r#"
+        Player.OnShot(function(player, shot)
+            seen('shot', player.Id, shot.weapon, shot.origin.x, shot.direction.y, shot.hit)
+        end)
+        "#,
+    );
+    let mut host = fixture.host(None);
+    host.players(vec![player(1), player(2)]);
+    turn(&mut host);
+    let shot = |hit: bool| {
+        Event::new(
+            crate::world::fights::orders::PLAYER_SHOT,
+            vec![json!({"weapon": 7, "x": 1.5, "y": 2.0, "z": 3.0,
+                "dx": 0.0, "dy": 1.0, "dz": 0.0, "hit": hit})],
+        )
+        .unwrap()
+    };
+    host.lifecycle(&shot(false), 2);
+    host.lifecycle(&shot(true), 1);
+    turn(&mut host);
+    assert_eq!(
+        seen(&mut host),
+        [
+            vec![
+                json!("shot"),
+                json!(2),
+                json!(7),
+                json!(1.5),
+                json!(1.0),
+                json!(false)
+            ],
+            vec![
+                json!("shot"),
+                json!(1),
+                json!(7),
+                json!(1.5),
+                json!(1.0),
+                json!(true)
+            ],
+        ]
+    );
+}
+
+#[test]
 fn fight_rules_and_teams_reach_the_referee() {
     let fixture = Fixture::new(
         r#"

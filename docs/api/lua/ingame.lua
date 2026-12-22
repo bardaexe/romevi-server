@@ -404,6 +404,13 @@
 ---@field part? 'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot' The body part of that bone; nil when unknown.
 ---@field cause? 'explosion'|'fire' Nil for a hit; otherwise what hurt them.
 
+---What `Player.OnShot` hands over about one shot.
+---@class PlayerShot
+---@field weapon integer The weapon's 32-bit hash, as their game names it.
+---@field origin Vector3 Where their game says the shot left.
+---@field direction Vector3 Which way their game says it went.
+---@field hit boolean Whether their game says it hit someone; the server judges that next.
+
 ---What `player:Preload` loads.
 ---@class PreloadOptions
 ---@field models? (string|integer)[] Models, by name or 64-bit key.

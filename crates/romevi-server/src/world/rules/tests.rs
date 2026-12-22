@@ -187,7 +187,7 @@ fn fights_a_player_s_armour_is_the_server_s_and_takes_a_blow_first() {
 }
 
 #[test]
-fn fights_a_shot_is_the_seat_holder_s_and_without_a_hit_decides_nothing() {
+fn fights_a_shot_is_the_seat_holder_s_and_without_a_hit_is_only_heard() {
     let now = Instant::now();
     let mut world = world(&[(1, [0.0; 3])], now);
     let claim = || crate::world::fights::Claim {
@@ -209,7 +209,40 @@ fn fights_a_shot_is_the_seat_holder_s_and_without_a_hit_decides_nothing() {
     let decisions = world
         .shot(&member(1), claim(), moment(now), (200, &Default::default()))
         .unwrap();
-    assert!(decisions.orders.is_empty() && decisions.resources.is_empty());
+    assert!(decisions.orders.is_empty());
+    assert_eq!(names(&decisions.resources), ["romevi:playerShot"]);
+    let heard = &decisions.resources[0];
+    assert_eq!(heard.0, 1);
+    assert_eq!(heard.1.args[0]["dx"], 1.0);
+    // A ray that is no numbers is not heard; nor is a spectator's shot.
+    let mut bad = claim();
+    bad.origin[0] = f32::NAN;
+    let later = now + Duration::from_secs(1);
+    let decisions = world
+        .shot(&member(1), bad, moment(later), (200, &Default::default()))
+        .unwrap();
+    assert!(decisions.resources.is_empty());
+    world
+        .spectate(
+            PlayerId::new(1),
+            "arena",
+            crate::world::spectators::Feed::Point {
+                at: [0.0; 3],
+                look: None,
+            },
+            false,
+        )
+        .unwrap();
+    let later = later + Duration::from_secs(1);
+    let decisions = world
+        .shot(
+            &member(1),
+            claim(),
+            moment(later),
+            (200, &Default::default()),
+        )
+        .unwrap();
+    assert!(decisions.resources.is_empty());
 }
 
 #[test]

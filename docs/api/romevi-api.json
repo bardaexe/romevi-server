@@ -28,13 +28,13 @@
     "convars": 133,
     "globals": 2,
     "manifest": 12,
-    "members": 735,
+    "members": 736,
     "natives": 6829,
     "page": 4,
     "principals": 7,
     "reasons": 23,
     "settings": 174,
-    "shapes": 69
+    "shapes": 70
   },
   "classes": [
     {
@@ -18674,6 +18674,42 @@
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
         },
         {
+          "id": "ref:hook/Player.OnShot",
+          "name": "OnShot",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "shot",
+              "type": "PlayerShot",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": false,
+          "summary": "A player's game says its player fired.",
+          "description": "Heard for every shot or blow the server takes from their game, hit or miss, before a hit is\njudged: a hit that the server takes follows as `Player.OnDamaged` (or `Ped.OnDamaged`). It is their\ngame's word, as `World.OnExplosion` is a game's: the ray is where their game says the shot left\nand went. A game sends no faster than its weapon fires, and the server drops what comes faster.\nNot heard from a spectator, nor from a player out of the world (not spawned where resources\nspawn players). A shared ped's shots are not heard here.",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Count every shot a player fires",
+              "lua": "local shots = {}\n\nPlayer.OnShot(function(player, shot)\n    shots[player.Id] = (shots[player.Id] or 0) + 1\n    if shot.hit then\n        print(player.Name, 'hit something with shot', shots[player.Id])\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
           "id": "ref:hook/Player.OnCarried",
           "name": "OnCarried",
           "sides": [
@@ -29402,6 +29438,41 @@
           "type": "'explosion'|'fire'",
           "optional": true,
           "doc": "Nil for a hit; otherwise what hurt them."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/player.api.toml"
+    },
+    {
+      "id": "ref:shape/PlayerShot",
+      "name": "PlayerShot",
+      "summary": "What `Player.OnShot` hands over about one shot.",
+      "description": "",
+      "fields": [
+        {
+          "name": "weapon",
+          "type": "integer",
+          "optional": false,
+          "doc": "The weapon's 32-bit hash, as their game names it."
+        },
+        {
+          "name": "origin",
+          "type": "Vector3",
+          "optional": false,
+          "doc": "Where their game says the shot left."
+        },
+        {
+          "name": "direction",
+          "type": "Vector3",
+          "optional": false,
+          "doc": "Which way their game says it went."
+        },
+        {
+          "name": "hit",
+          "type": "boolean",
+          "optional": false,
+          "doc": "Whether their game says it hit someone; the server judges that next."
         }
       ],
       "since": null,

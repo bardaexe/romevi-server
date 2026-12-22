@@ -1093,6 +1093,17 @@ Player:Hook('OnDied', { from = function(id, death)
     }
 end })
 
+Player:Hook('OnShot', { from = function(id, shot)
+    local player = api.Player(id)
+    if not player or type(shot) ~= 'table' then return end
+    return player, {
+        weapon = shot.weapon or 0,
+        origin = api.Vector(3, shot.x, shot.y, shot.z),
+        direction = api.Vector(3, shot.dx, shot.dy, shot.dz),
+        hit = shot.hit == true,
+    }
+end })
+
 Player:Hook('OnCarried', { from = function(carrier, carried)
     local one, other = api.Player(carrier), api.Player(carried)
     if one and other then return one, other end

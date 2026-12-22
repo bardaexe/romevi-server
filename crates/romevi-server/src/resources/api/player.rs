@@ -21,11 +21,11 @@
 //! - **The primitives** the class files build on, added to each server resource's `P`
 //!   ([`install`]).
 //! - **The hooks** ([`fire`], [`street`]): what the server tells resources as the old events is
-//!   also fired as the new hooks, `Player.OnDied`, `World.OnExplosion` and the rest;
+//!   also fired as the new hooks, `Player.OnDied`, `Player.OnShot`, `World.OnExplosion` and the rest;
 //!   `Player.OnDamaged` is asked before the damage is dealt ([`damage_asked`]).
 use crate::world::blasts::orders::{EXPLOSION, FIRE, PROJECTILE};
 use crate::world::carries::{CARRY_ENDED, CARRY_STARTED};
-use crate::world::fights::orders::PLAYER_DIED;
+use crate::world::fights::orders::{PLAYER_DIED, PLAYER_SHOT};
 use crate::world::objects::map::MAP_OBJECT_CHANGED;
 use romevi_script::{Runtime, ScriptPlayer, mlua};
 use romevi_session::order::{GiveWeapon, Order};
@@ -592,6 +592,9 @@ pub(in crate::resources) fn fire(
         PLAYER_DIED => {
             book(players).stop_animation(source);
             hook(runtime, "Player.OnDied", &[json!(source), first]);
+        }
+        PLAYER_SHOT => {
+            hook(runtime, "Player.OnShot", &[json!(source), first]);
         }
         CARRY_STARTED | CARRY_ENDED => carry::fire(runtime, event),
         EXPLOSION => {

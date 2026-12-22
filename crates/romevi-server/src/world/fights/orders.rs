@@ -1,8 +1,8 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! What the fight referee orders games and tells resources (`romevi:playerDied`; damage is put
-//! to them before it is dealt, `crate::world::rules::harm`). What resources hear carries the bone hit and the body part the server names from it ([`part`]): the game sends the
+//! What the fight referee orders games and tells resources (`romevi:playerDied`,
+//! `romevi:playerShot`; damage is put to them before it is dealt, `crate::world::rules::harm`). What resources hear carries the bone hit and the body part the server names from it ([`part`]): the game sends the
 //! bone's tag alone, and a part is never taken from it.
 //!
 //! Orders to games (`romevi_session::order`):
@@ -38,6 +38,8 @@ use romevi_session::resource::Event;
 use serde_json::json;
 
 pub(crate) const PLAYER_DIED: &str = "romevi:playerDied";
+/// A player's game says its player fired: heard by resources as `Player.OnShot`.
+pub(crate) const PLAYER_SHOT: &str = "romevi:playerShot";
 
 /// The body part bone `tag` belongs to, as resources hear it: its name, or null for 0 and any tag
 /// that is not one of the ped skeleton's ([`bones::BONES`]).
@@ -77,6 +79,28 @@ pub(crate) fn died(
         })],
     ) {
         decisions.resources.push((player.get(), event));
+    }
+}
+
+/// Player `shooter`'s game says its player fired `claim` (within the rate, before the hit is
+/// judged): the resources' event, with the weapon, the ray and whether the game says it hit.
+/// Nothing for a ray that is not finite numbers.
+pub(crate) fn shot_fired(decisions: &mut Decisions, shooter: PlayerId, claim: &super::Claim) {
+    let finite = |v: [f32; 3]| v.iter().all(|c| c.is_finite());
+    if !finite(claim.origin) || !finite(claim.direction) {
+        return;
+    }
+    let (origin, direction) = (claim.origin, claim.direction);
+    if let Ok(event) = Event::new(
+        PLAYER_SHOT,
+        vec![json!({
+            "weapon": claim.weapon,
+            "x": origin[0], "y": origin[1], "z": origin[2],
+            "dx": direction[0], "dy": direction[1], "dz": direction[2],
+            "hit": claim.hit.is_some(),
+        })],
+    ) {
+        decisions.resources.push((shooter.get(), event));
     }
 }
 

@@ -774,6 +774,23 @@ args = [
 ]
 
 [[class.hook]]
+name = "OnShot"
+summary = "A player's game says its player fired."
+description = """
+Heard for every shot or blow the server takes from their game, hit or miss, before a hit is
+judged: a hit that the server takes follows as `Player.OnDamaged` (or `Ped.OnDamaged`). It is their
+game's word, as `World.OnExplosion` is a game's: the ray is where their game says the shot left
+and went. A game sends no faster than its weapon fires, and the server drops what comes faster.
+Not heard from a spectator, nor from a player out of the world (not spawned where resources
+spawn players). A shared ped's shots are not heard here.
+"""
+asks = false
+args = [
+  { name = "player", type = "Player" },
+  { name = "shot", type = "PlayerShot" },
+]
+
+[[class.hook]]
 name = "OnCarried"
 summary = "A player picked another up (`player:Carry`)."
 asks = false
@@ -806,6 +823,16 @@ fields = [
   { name = "bone", type = "integer", doc = "The game's tag of the bone hit (the hash of the bone's name: `SKEL_Head` is `0x34C53E77`); 0 when unknown, and for explosions and fire." },
   { name = "part", type = "'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot'", optional = true, doc = "The body part of that bone; nil when unknown." },
   { name = "cause", type = "'explosion'|'fire'", optional = true, doc = "Nil for a hit; otherwise what hurt them." },
+]
+
+[[shape]]
+name = "PlayerShot"
+summary = "What `Player.OnShot` hands over about one shot."
+fields = [
+  { name = "weapon", type = "integer", doc = "The weapon's 32-bit hash, as their game names it." },
+  { name = "origin", type = "Vector3", doc = "Where their game says the shot left." },
+  { name = "direction", type = "Vector3", doc = "Which way their game says it went." },
+  { name = "hit", type = "boolean", doc = "Whether their game says it hit someone; the server judges that next." },
 ]
 
 [[shape]]
