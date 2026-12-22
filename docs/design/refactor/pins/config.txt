@@ -380,6 +380,26 @@ Settings {
             "on",
         ),
         (
+            "game_hud",
+            "on",
+        ),
+        (
+            "minimap",
+            "on",
+        ),
+        (
+            "death_filter",
+            "off",
+        ),
+        (
+            "minimap_auto_hide",
+            "off",
+        ),
+        (
+            "story_door_locks",
+            "off",
+        ),
+        (
             "combat_roll",
             "off",
         ),
