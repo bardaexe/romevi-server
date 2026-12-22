@@ -42,29 +42,20 @@ const LEFT_OUT: &[&str] = &[
     "lbufferlib.cpp",
 ];
 
-/// Soup's files that are never compiled: its OS and network layer, whose strings are seeded
-/// from `__TIME__` (they do not compile under a reproducible build, and a build seeded by the
-/// clock is not reproducible), and the system's DNS resolver. The shim defines the four
-/// functions of theirs the kept files name.
-const SOUP_LEFT_OUT: &[&str] = &[
-    "os.cpp",
-    "base.cpp",
-    "Scheduler.cpp",
-    "DetachedScheduler.cpp",
-    "Task.cpp",
-    "Socket.cpp",
-    "SocketTlsHandshaker.cpp",
-    "HttpRequest.cpp",
-    "HttpRequestTask.cpp",
-    "MimeMessage.cpp",
-    "netConnectTask.cpp",
-    "dnsResolver.cpp",
-    "dnsHttpResolver.cpp",
-    "dnsSmartResolver.cpp",
-    "Bigint.cpp",
-    "ecc.cpp",
-    "rsa.cpp",
-    "dnsOsResolver.cpp",
+/// Soup's files the kept files of Pluto need, and nothing else of it: text, paths, version numbers,
+/// and the random seed of temporary paths. The others are never compiled: its cryptography needs
+/// processor features a server may lack, and its OS and network layer does not belong here. The
+/// shim defines the few functions of those the kept files name.
+const SOUP_KEPT: &[&str] = &[
+    "CpuInfo.cpp",
+    "HardwareRng.cpp",
+    "dnsType.cpp",
+    "filesystem.cpp",
+    "rand.cpp",
+    "spaceship.cpp",
+    "string.cpp",
+    "unicode.cpp",
+    "version_compare.cpp",
 ];
 
 /// Defined for every Pluto file, each with its reason.
@@ -111,7 +102,7 @@ fn main() {
     let base = compiler(&target);
 
     let mut soup = base.clone();
-    soup.files(sources(&manifest.join(SOUP), SOUP_LEFT_OUT));
+    soup.files(SOUP_KEPT.iter().map(|file| manifest.join(SOUP).join(file)));
     soup.out_dir(&out).compile("soup");
 
     let mut pluto = base.clone();

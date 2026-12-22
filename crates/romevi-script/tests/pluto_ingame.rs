@@ -15,9 +15,12 @@ const PLAYER: u64 = 1;
 const FRAME: Duration = Duration::from_millis(16);
 const SHARE: Duration = Duration::from_millis(50);
 
+/// What a resource defined, each function with its language mode, and what it logged.
+type Started = (Vec<(Function, bool)>, Vec<String>);
+
 /// A resource whose manifest starts with `mode`, started for one player: what it defined, each
 /// with its mode, and what it logged; or why it did not start.
-fn defined(mode: &str, script: &str) -> Result<(Vec<(Function, bool)>, Vec<String>), String> {
+fn defined(mode: &str, script: &str) -> Result<Started, String> {
     let mut runtime = Runtime::new();
     runtime.player_joined(PLAYER);
     let file = |path: &str, text: String| (path.to_owned(), text.into_bytes());
@@ -161,15 +164,11 @@ fn a_resource_that_comes_back_in_the_other_mode_gets_a_new_state() {
 #[test]
 fn a_function_the_game_would_read_otherwise_is_refused_with_the_reason() {
     let script = "local new = |x| -> x\nUses = InGameFunction(function(x) return new(x) end)";
-    let error = defined("", script)
-        .err()
-        .expect("a captured local is refused");
+    let error = defined("", script).expect_err("a captured local is refused");
     assert!(error.contains("`new`"), "{error}");
     let script = "pluto_use new = false\nfunction new(x) return x end\n\
                   Uses = InGameFunction(function(x) return new(x) end)";
-    let error = defined("", script)
-        .err()
-        .expect("the text alone is no Pluto");
+    let error = defined("", script).expect_err("the text alone is no Pluto");
     assert!(error.contains("compiled on its own"), "{error}");
     assert!(error.contains("compatible_mode"), "{error}");
 }

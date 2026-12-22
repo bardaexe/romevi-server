@@ -106,7 +106,7 @@ fn a_resource_that_does_not_start_says_what_is_wrong_and_where() {
     );
     assert_eq!(
         why("bad_syntax"),
-        "server.lua line 1: this is not valid Lua: <name> expected near '('"
+        "server.lua line 1: this is not valid Pluto: expected an identifier"
     );
     assert_eq!(
         why("missing_file"),
