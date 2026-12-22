@@ -109,6 +109,8 @@ pub(super) fn show(game: &Game, showing: &mut Showing, came: Vec<Arrived>, conte
         }
     }
     showing.shown = targets.len();
+    // The local player's own body, while a combat roll turns it over.
+    targets.extend(crate::world::roll::target());
     romevi_game::pose::target::set(targets);
     clips::tidy(context.now);
 }

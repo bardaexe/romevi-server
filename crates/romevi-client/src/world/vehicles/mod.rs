@@ -22,7 +22,8 @@
 //!   game's own and is not proposed again.
 //! - **Seats.** Getting into a shared vehicle, or moving within it, is asked
 //!   (`vehicle.seat`); the server answers with the order `seat`. Refused, the local player is
-//!   stopped or taken out. Out of a vehicle the server still seats them in, the game says so
+//!   stopped or taken out. The game's enter at a seat another player holds (the driver's, at a
+//!   car another player drives) asks for a free passenger seat instead (`board`). Out of a vehicle the server still seats them in, the game says so
 //!   (`vehicle.leave`). A resource's order `seatOrder` puts the player in a seat, or out.
 //! - **Lost.** A copy gone from the game (the game removed it) is made again; when this game
 //!   simulates it, or could not make it, the server is told once a generation (`entity.lost`) and
@@ -31,6 +32,8 @@
 //!   car stands still and empty (`looks`).
 //! - **Radios.** Each copy plays the station the server decided for it; at the wheel, the station
 //!   the player tunes is said (`vehicle.radio`). See `radio`.
+//! - **Emergency vehicles.** Traffic here gives way to the copy of a vehicle a resource made an
+//!   emergency vehicle, through the game's own flag, kept on each new copy. See `emergency`.
 //! - **State.** Each copy gets what the server keeps of its vehicle (protocol 28): a locked
 //!   engine is held off in every game, and the dirt and the number plate are the same in every
 //!   game; the game that simulates the car says how dirty it got and the plate the game made.
@@ -38,10 +41,12 @@
 //! - **Natives.** A resource's native call naming a shared vehicle reaches this game's copy
 //!   (`crate::world::registry::vehicle`), so `_SET_ENTITY_GHOSTED` and the like work on it.
 
+mod board;
 mod body;
 mod controls;
 mod copies;
 mod craft;
+mod emergency;
 mod flight;
 mod follow;
 mod lights;
@@ -59,6 +64,8 @@ mod tick;
 mod track;
 mod turn;
 
+#[cfg(test)]
+mod emergency_tests;
 #[cfg(test)]
 mod flight_tests;
 #[cfg(test)]

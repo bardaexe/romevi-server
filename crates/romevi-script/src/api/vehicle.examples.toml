@@ -246,6 +246,28 @@ Command.Register('serverradio', function(player)
 end)
 '''
 
+[["ref:method/Vehicle:IsEmergency"]]
+title = "Say whether the car you sit in is an emergency vehicle"
+lua = '''
+Command.Register('isemergency', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    player:Notify('Emergency: ' .. tostring(vehicle:IsEmergency()))
+end)
+'''
+
+[["ref:method/Vehicle:SetEmergency"]]
+title = "Make traffic give way to the car you sit in, or stop"
+lua = '''
+Command.Register('emergency', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    vehicle:SetEmergency(not vehicle:IsEmergency())
+end)
+'''
+
 [["ref:method/Vehicle:Destroy"]]
 title = "Wreck a new vehicle"
 lua = '''

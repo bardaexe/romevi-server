@@ -216,6 +216,15 @@ impl Entity {
         (health, max)
     }
 
+    /// A ped's armour as the server keeps it; 0 when dead.
+    pub(crate) fn armour(&self) -> f32 {
+        if self.dead() {
+            0.0
+        } else {
+            f32::from(self.body.body)
+        }
+    }
+
     /// Whether a resource keeps it (orphan mode 2, set by a resource): it stays when its
     /// resource stops, and a dead ped stays dead in the world.
     pub(crate) fn kept(&self) -> bool {

@@ -192,7 +192,7 @@ fn an_entity_at_rest_costs_nothing_and_a_change_only_its_part() {
     bad.varint(5);
     bad.u8(entity_part::REMOVED);
     assert!(read_entity(&mut Reader::new(&bad.0), None).is_err());
-    // A radio tuned: its detail alone (seats and the station), read back as it was.
+    // A radio tuned: its detail alone (seats, the station and the flags), read back as it was.
     let tuned = PackedEntity {
         detail: crate::entity::Detail::vehicle(crate::entity::VehicleDetail {
             radio: crate::radio::SERVER,
@@ -206,6 +206,23 @@ fn an_entity_at_rest_costs_nothing_and_a_change_only_its_part() {
     assert_eq!(out.0.len(), 3 + 1 + 1 + 2 * 2 + 4 + 1);
     let (_, back) = read_entity(&mut Reader::new(&out.0), Some(&car(1.0))).unwrap();
     assert_eq!(back, Some(tuned.clone()));
+    // An emergency vehicle with nothing tuned: its flag alone, read back as it was.
+    let emergency = PackedEntity {
+        detail: crate::entity::Detail::vehicle(crate::entity::VehicleDetail {
+            emergency: true,
+            ..Default::default()
+        }),
+        ..car(1.0)
+    };
+    assert_ne!(emergency.detail, crate::entity::Detail::None);
+    let mut out = Writer::default();
+    write_entity(&mut out, id, Some(&emergency), Some(&car(1.0)));
+    let (_, back) = read_entity(&mut Reader::new(&out.0), Some(&car(1.0))).unwrap();
+    assert_eq!(back, Some(emergency.clone()));
+    // A flag this protocol does not know is not a detail.
+    let last = out.0.len() - 1;
+    out.0[last] = 0x80;
+    assert!(read_entity(&mut Reader::new(&out.0), Some(&car(1.0))).is_err());
     // Back to nothing known: no detail at all, as before.
     let mut out = Writer::default();
     write_entity(&mut out, id, Some(&car(1.0)), Some(&tuned));
@@ -794,11 +811,14 @@ fn a_vehicle_s_detail_round_trips_in_every_combination() {
         Some(Plate::new("        ").unwrap()),
     ];
     for radio in [crate::radio::UNKNOWN, crate::radio::OFF] {
-        for engine_locked in [false, true] {
+        for (emergency, engine_locked) in
+            [(false, false), (true, false), (false, true), (true, true)]
+        {
             for dirt in [None, Some(0), Some(DIRT_STEPS)] {
                 for plate in plates {
                     let vehicle = VehicleDetail {
                         radio,
+                        emergency,
                         engine_locked,
                         dirt,
                         plate,
@@ -846,21 +866,23 @@ fn a_vehicle_s_detail_that_is_not_one_is_refused() {
             .map(|()| entity.detail.vehicle_detail())
     };
     assert!(read(&[0]).is_ok());
-    assert!(read(&[2, 200]).is_ok());
+    assert!(read(&[1]).unwrap().emergency);
+    assert!(read(&[2]).unwrap().engine_locked);
+    assert!(read(&[4, 200]).is_ok());
     assert_eq!(
-        read(&[4, 2, b'A', b'B']).unwrap().plate.unwrap().as_str(),
+        read(&[8, 2, b'A', b'B']).unwrap().plate.unwrap().as_str(),
         "AB"
     );
     for bad in [
-        &[8][..],
-        &[2, 201],
-        &[2],
-        &[4, 0],
-        &[4, 9, b'A', b'A', b'A', b'A', b'A', b'A', b'A', b'A', b'A'],
-        &[4, 2, b'a', b'B'],
-        &[4, 2, b'A', 0],
-        &[4, 2, b'A', 0x7F],
-        &[4, 3, b'A', b'B'],
+        &[16][..],
+        &[4, 201],
+        &[4],
+        &[8, 0],
+        &[8, 9, b'A', b'A', b'A', b'A', b'A', b'A', b'A', b'A', b'A'],
+        &[8, 2, b'a', b'B'],
+        &[8, 2, b'A', 0],
+        &[8, 2, b'A', 0x7F],
+        &[8, 3, b'A', b'B'],
     ] {
         assert!(read(bad).is_err(), "{bad:?}");
     }

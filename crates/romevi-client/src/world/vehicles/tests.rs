@@ -196,3 +196,37 @@ fn a_copy_plays_the_server_s_station_and_the_driver_s_tuning_is_said_once() {
     let mut silent = Tuning::default();
     assert_eq!(silent.step(UNKNOWN, Some(SERVER), at(0)), Step::Keep);
 }
+
+/// Player `n`'s id, or a ped's (an entity id, from `ENTITY_BASE`) as seats hold it.
+fn holder(n: u64) -> romevi_session::PlayerId {
+    romevi_session::PlayerId::new(n)
+}
+
+/// The game's enter is turned to a passenger seat only at a seat another player holds: not at
+/// a free seat, not at the player's own, not at a ped's.
+#[test]
+fn only_a_seat_another_player_holds_is_turned_to_a_passenger_seat() {
+    use super::board::held_by_other_player;
+    use romevi_session::DRIVER;
+    let me = holder(1);
+    let ped = holder(u64::from(ENTITY_BASE) + 7);
+    let seats = [(DRIVER, holder(2)), (0, ped), (1, me)];
+    assert!(held_by_other_player(&seats, DRIVER, me));
+    assert!(!held_by_other_player(&seats, 0, me), "a ped's seat");
+    assert!(!held_by_other_player(&seats, 1, me), "the player's own");
+    assert!(!held_by_other_player(&seats, 2, me), "a free seat");
+}
+
+/// The passenger seat asked for instead is the first nobody holds, never the driver's, and
+/// none in a full car.
+#[test]
+fn the_passenger_seat_asked_for_is_the_first_free_one() {
+    use super::board::free_passenger_seat;
+    use romevi_session::DRIVER;
+    let seats = [(DRIVER, holder(2)), (0, holder(3))];
+    assert_eq!(free_passenger_seat(&seats, 3), Some(1));
+    assert_eq!(free_passenger_seat(&[(DRIVER, holder(2))], 1), Some(0));
+    assert_eq!(free_passenger_seat(&seats, 1), None, "full");
+    assert_eq!(free_passenger_seat(&seats, 0), None, "no passenger seats");
+    assert_eq!(free_passenger_seat(&[], -1), None);
+}

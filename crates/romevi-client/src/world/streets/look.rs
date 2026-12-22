@@ -21,6 +21,7 @@ use super::appearance::appearance;
 use super::cover::{Clearing, Lane, hold};
 use super::deletions::delete;
 use super::ghosts::{GHOST_NEAR, moving};
+use super::leaving::{Leaving, leave};
 use super::state::{Proposed, Streets, cell_of, distance, guid, handle_value};
 use super::tick::{Census, near_making};
 
@@ -62,6 +63,7 @@ impl Look<'_> {
             && !self.streets.deleting.contains_key(&found.handle)
             && !self.streets.stuck.contains(&found.handle)
             && !self.streets.clearing.contains_key(&found.handle)
+            && !self.streets.leaving.contains_key(&found.handle)
             && !self
                 .streets
                 .proposed
@@ -158,7 +160,7 @@ impl Look<'_> {
     }
 
     /// Propose what is in this game's cells and near; what is in another's waits for a copy
-    /// to stand for it (`super::cover`), and cars that drive themselves go.
+    /// to stand for it (`super::cover`). Cars that drive themselves are only told in the log.
     pub(super) fn discover(&mut self) -> Vec<Ambient> {
         let mut proposals = Vec::new();
         self.discover_vehicles(&mut proposals);
@@ -166,12 +168,9 @@ impl Look<'_> {
         let ghosts = self.streets.ghosts.ghosts(self.now);
         if !ghosts.is_empty() {
             tracing::info!(
-                "streets: {} car(s) of the game's traffic moved with nobody in them near the player; deleted",
+                "streets: {} car(s) of the game's traffic moved with nobody in them near the player; left to the game's population",
                 ghosts.len()
             );
-        }
-        for (handle, guid) in ghosts {
-            delete(self.game, self.streets, handle, guid, self.now);
         }
         proposals
     }
@@ -380,8 +379,8 @@ impl Look<'_> {
     }
 
     /// A routing bucket without population: what the game's own population made goes, and
-    /// only that. A car goes with its people, and not at all when someone in it is not the
-    /// population's.
+    /// only that. A car is queued to go with its people (`super::leaving`), and does not go at
+    /// all when someone in it is not the population's.
     pub(super) fn sweep(&mut self) {
         for car in self.nearest(self.census.vehicles) {
             let Some(value) = self.value(&car, pools::VEHICLE) else {
@@ -392,16 +391,11 @@ impl Look<'_> {
                 self.keep(car.handle);
                 continue;
             };
-            for occupant in &occupants {
-                delete(
-                    self.game,
-                    self.streets,
-                    occupant.found.handle,
-                    occupant.guid,
-                    self.now,
-                );
-            }
-            delete(self.game, self.streets, car.handle, value, self.now);
+            let leaving = Leaving {
+                riders: occupants.iter().map(|o| (o.found.handle, o.guid)).collect(),
+                ..Leaving::new(value, Kind::Vehicle, self.now)
+            };
+            leave(self.streets, car.handle, leaving);
         }
         for ped in self.nearest(self.census.peds) {
             if self.streets.deleting.contains_key(&ped.handle) {

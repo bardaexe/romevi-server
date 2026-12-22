@@ -52,8 +52,8 @@ server hands them to the hooks, and they stay.
 | Push stream | `romevi-link/src/push.rs` (`Listener`; the frames in `romevi-session/src/push.rs`), server `serve_listen` in `romevi-server/src/net/push.rs` | A stream of its own: the server sends packets (`DATA`), the typed orders among them, the moment it has them |
 | Orders | `romevi-session/src/order/`; in the game `romevi-client/src/world/spawn/`, `natives/` | The orders `spawn` (answered with a one-time token in `ToServer::Spawned`), `teleport`, and natives the server runs in a game, with answers |
 | Motion checks | `romevi-server/src/world/motion.rs` | A move faster than `MAX_SPEED` or outside the height range is not stored. `INTEREST_RADIUS` (96 m): farther players are listed without motion |
-| Health and wanted level | `romevi-server/src/world/fights/standing.rs` (`Standing`) | Kept by the server from each game's own report |
-| Clock and weather | `romevi-server/src/world/service.rs` (`Service::order`) | The server's clock and weather, sent as the order `world` when a stream opens and every minute |
+| Health, armour and wanted level | `romevi-server/src/world/fights/standing.rs` (`Standing`) | Health and wanted level kept by the server from each game's own report; armour the server's alone (protocol 27); a shared ped's in its entity body (`world/rules/peds.rs`), split the same way |
+| Clock and weather | `romevi-server/src/world/service.rs` (`Service::order_in`), `world/routing.rs` | The player's bucket's clock (time, speed, stopped or running) and weather, sent as the order `world` when a stream opens, every minute and when it changes; bucket 0's are the server's unless the owner's `resources_set_weather_time` lets resources set them |
 
 Findings that matter for this page:
 
@@ -109,7 +109,7 @@ movement.
 | NPCs and objects a resource creates | The nearest player's game (an object with no physics: nobody) | Registry entry and id; assigns the simulator; relays state; holds health |
 | Streets (ambient pedestrians and traffic) | Shared: one game simulates each, like any entity (phase 5) | Sets the population; registry for what is shared |
 | Police | Off (the owner's `police` switch on: each game's own, not shared) | Nothing; wanted level is the resources' business |
-| Clock and weather | Nobody | Holds both; every game applies them |
+| Clock and weather | Nobody | Holds both per routing bucket (bucket 0's the server's own, or a resource's when the owner allows it); every game applies its bucket's |
 | Legacy client scripts' entities | The game that made them | Nothing: only that player sees them, they are never shared |
 
 ### 3.1 Players
@@ -148,7 +148,8 @@ this build).
 3. The server takes the damage from its **weapon table** (a default for every weapon), then
    applies the resources' rules: **weapon damage and friendly fire** can be set by resources
    (safe zones were part of phase 1 and were later removed). The game never names an amount.
-4. The server lowers the health it holds and orders the victim's game to apply it. At zero it
+4. The server lowers the armour and health it holds (the armour takes the hit first, until it
+   is empty: protocol 27) and orders the victim's game to apply both. At zero health it
    declares the death, orders it, and tells resources who killed whom with what.
 5. Coming back is `SpawnPlayer` only, which already needs the game's one-time token.
 
@@ -244,7 +245,13 @@ server removes it for all. Map props (lamp posts, fences) are not shared.
 ### 3.9 Clock and weather
 
 The game applies the order `world`, which already arrives, and holds its clock and weather to the
-server's. Resources get calls to set the time, its speed and the weather.
+server's: its clock paused and set every frame from the order's time, age and speed, its weather
+set every second (every 100 ms during a change). Resources set a bucket's time, its clock's
+speed (protocol 26), whether it stands still and its weather (`Bucket`). The main world's
+(bucket 0's) are the server's clock (30 times real time, kept in the world file) and
+`world_weather`, unless the owner turns `resources_set_weather_time` on: then resources set them
+as any bucket's, starting from the server's; off again, bucket 0 is the server's at once. A sky a
+resource set is not saved (3.10).
 
 ### 3.10 Saving across restarts
 
@@ -252,6 +259,10 @@ Whether vehicles and objects survive a restart is **the resources' business** by
 resource saves what it cares about and creates it again. A server-side save exists only as an
 **experimental feature, off by default**, which the owner will come back to; it is not
 designed here.
+
+The same holds for what resources keep on an entity (`entity:SetData`, SCRIPT-API 3.2.1): it
+ends with the entity and is never saved by the server; a resource that wants it after a restart
+saves it under its own key (`Storage`) and sets it again on the entity it creates.
 
 ## 4. The game's own network layer
 
@@ -284,7 +295,7 @@ it is, this page fixes what does not depend on it and leaves open what does:
   velocity, health, seats). Each game maps server ids to its own handles and tells the server
   nothing about handles. Resources address entities by server id; that script interface is a
   design of its own.
-- **Health and alive-or-dead** for players and entities.
+- **Health and alive-or-dead** for players and entities, and the armour of players and peds.
 - **A short history of positions** and a numbered update, for hit rewind only.
 - **The weapon table**, the clock, the weather, the population values.
 

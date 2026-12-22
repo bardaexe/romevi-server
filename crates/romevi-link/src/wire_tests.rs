@@ -107,3 +107,45 @@ fn a_silent_stream_times_out_within_a_frame() {
         "{waited:?}"
     );
 }
+
+/// A join a resource holds: every `HELD` line reaches the caller in order, then the seat; a
+/// refusal after a hold ends the join with its text.
+#[test]
+fn held_lines_come_before_the_seat_or_the_refusal() {
+    let token = "0123456789abcdef0123456789ABCDEF";
+    let (ours, theirs) = memory::pipe();
+    let side = std::thread::spawn(move || {
+        let mut wire = Wire::over(theirs).unwrap();
+        assert!(wire.read().unwrap().starts_with("JOIN "));
+        wire.write("HELD - Checking your account...").unwrap();
+        wire.write("HELD 500 Position 2 of 4").unwrap();
+        wire.write(&format!("JOINED 9 {token}")).unwrap();
+    });
+    let mut wire = Wire::over(ours).unwrap();
+    let mut heard = Vec::new();
+    let joined = crate::connection::answered(&mut wire, "JOIN x", &mut |held| {
+        heard.push((held.message.clone(), held.progress));
+    })
+    .unwrap();
+    side.join().unwrap();
+    assert_eq!(joined, (romevi_session::PlayerId::new(9), token.to_owned()));
+    assert_eq!(
+        heard,
+        [
+            ("Checking your account...".to_owned(), None),
+            ("Position 2 of 4".to_owned(), Some(0.5)),
+        ]
+    );
+
+    let (ours, theirs) = memory::pipe();
+    let side = std::thread::spawn(move || {
+        let mut wire = Wire::over(theirs).unwrap();
+        wire.read().unwrap();
+        wire.write("HELD 0 Waiting").unwrap();
+        wire.write("ERROR refused Not on the whitelist").unwrap();
+    });
+    let mut wire = Wire::over(ours).unwrap();
+    let refused = crate::connection::answered(&mut wire, "JOIN x", &mut |_| {});
+    side.join().unwrap();
+    assert!(matches!(refused, Err(Error::Refused(text)) if text == "Not on the whitelist"));
+}

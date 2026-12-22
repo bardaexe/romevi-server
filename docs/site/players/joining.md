@@ -39,6 +39,13 @@ Click a server's name to open its page: its description, **Players**, **24-hour 
    the loading screen goes; after it, the screen turns black for a moment and you stand at your
    spawn. The pause menu and the map work as usual.
 
+**A server may hold you while you connect**: it checks your account, or you wait in its queue.
+Its words then show in a dark panel over the loading screen (`Position 4 of 12`, `Checking your
+account…`, or `Connecting to the server…` when it says nothing), with a percent below when it
+gives one. You take no slot while you wait, and you may wait as long as the server's queue
+lasts. Close the game to leave the queue. If your connection drops while you play and the
+server holds you again on the way back, the 60 seconds the game has to get back on wait too.
+
 **Keep the launcher open.** It holds your connection to ROME VI. Closing it leaves the server.
 
 ## Servers behind a router
@@ -82,7 +89,8 @@ Quit the game. You can join another server from the list.
 ## When joining fails
 
 The game closes and the launcher says why: you never end up playing alone in a game that is
-not on the server.
+not on the server. Some reasons are known before the game starts (a server on another version
+of ROME VI, the portal out of reach): the launcher says so at once, and the game is not started.
 
 | Message | What to do |
 | --- | --- |
@@ -91,10 +99,18 @@ not on the server.
 | This server's identity does not match what the ROME VI portal lists. You were not connected. Try again in a minute; if it stays, tell the server's owner. | The game checks every server it joins against the ROME VI portal, and this one did not match, so nothing was sent to it. If the server just moved, it matches again within a minute |
 | Update the ROME VI launcher to join this server. | Your launcher is too old to join this server. Update it (**Settings › General › Updates**, **Update and restart**), then join again |
 | the server is full | Try again later, or another server |
+| This server runs a newer version of ROME VI than your game client (…). Update the game client on the Builds page, then join again. | Your game client is older than the server. Update it on the **Builds** page, then join again |
+| This server runs an older version of ROME VI than your game client (…). It can be joined once its owner updates it; a client on another channel may match it. | The server has not been updated yet. Wait for its owner, or join it with a game client of another channel (such as Release) that matches it |
 | incompatible session protocol | Your build and the server's are different versions. Use the build the server asks for, usually Release, and update it |
+| Your game client and this server run different versions of ROME VI. Update the game client on the Builds page; if it is already the newest, the server's owner has to update the server. | The game was started and the server refused its version. Update the game client; if it is already the newest, the server is behind and only its owner can update it. Servers only take a game client of the same version: there is no way around it |
+| The ROME VI portal cannot be reached, so no server can be joined right now. Check your connection and try again in a few minutes. | Every join goes through the ROME VI portal. Check your internet connection; if it works, the portal is down for a while: try again later |
+| The ROME VI portal cannot be reached, so the game could not join again. | Your connection to the server was lost, and getting back on needed the portal, which could not be reached. Join again once the portal is back |
 | Keep launcher open to play online. | Open the launcher again and join from it |
 | the sign-in ticket is not valid or has expired | Join again from the launcher. If it keeps happening, sign out and in again in Settings › Account |
 | You were removed from this server by an administrator. | You were kicked. You may join again unless banned |
+| You were removed from this server: … | You were kicked, for the reason shown. You may join again unless banned |
+| This server did not let you in. | The server refused you (a whitelist, a ban of its own, a queue closed). Its own words show instead when it gives some. Ask its staff |
+| The server is busy. Try again. | The server had too much to do to decide on you. Join again |
 | This account is banned from this server. | Only that server's staff can lift it |
 | Your game did not leave the story for free roam. Restart it from the launcher. | The game took too long to reach free roam. Close it and join again |
 | script resource is unavailable | The server is restarting something. Try again in a moment |

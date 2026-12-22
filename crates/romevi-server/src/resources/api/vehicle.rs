@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The server's half of `Vehicle` (`romevi-script/src/api/vehicle.lua`): engines, locks, wrecks,
-//! occupants, radios; the engine lock, dirt and plate in `state`.
+//! occupants, radios, emergency vehicles; the engine lock, dirt and plate in `state`.
 
 use crate::app::Hub;
 use crate::world::entities::Entity;
@@ -20,6 +20,7 @@ pub(super) fn vehicles(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Res
     wreck_and_occupant(lua, table, world)?;
     look(lua, table, world)?;
     radio(lua, table, world)?;
+    emergency(lua, table, world)?;
     state::state(lua, table, world)?;
     Ok(())
 }
@@ -45,6 +46,33 @@ fn radio(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
         lua.create_function(move |_, (id, station): (i64, u32)| {
             let Some(id) = id_of(id) else { return Ok(GONE) };
             Ok(answer(server(&hub)?.set_radio(id, station)))
+        })?,
+    )?;
+    Ok(())
+}
+
+/// An emergency vehicle, that traffic gives way to: `emergency(id)` and `setEmergency(id, on)`.
+fn emergency(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
+    let hub = world.clone();
+    set(
+        lua,
+        table,
+        "emergency",
+        lua.create_function(move |_, id: i64| {
+            Ok(read(&hub, id, &[Kind::Vehicle], |entity| {
+                entity.detail.vehicle_detail().emergency
+            })
+            .unwrap_or(false))
+        })?,
+    )?;
+    let hub = world.clone();
+    set(
+        lua,
+        table,
+        "setEmergency",
+        lua.create_function(move |_, (id, on): (i64, bool)| {
+            let Some(id) = id_of(id) else { return Ok(GONE) };
+            Ok(answer(server(&hub)?.set_emergency(id, on)))
         })?,
     )?;
     Ok(())

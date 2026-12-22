@@ -26,8 +26,14 @@ pub(super) const ACTIVITY_LOCATION: u32 = 0x9559_B6BD;
 
 pub(super) const PHOTO_OPS: u32 = 0xACEB_78B8;
 
+/// The game's scooter rentals.
+pub(super) const RENTALS: u32 = 0x2C71_251F;
+/// The game's own personal vehicles (the hash of "playervehicles"). What holding it takes away
+/// in free roam (calling one, its place on the map) needs checking in the game.
+pub(super) const PLAYER_VEHICLES: u32 = 0xC7C9_27AF;
+
 /// The categories whose names are known, for the log.
-pub(super) const NAMED: [(u32, &str); 9] = [
+pub(super) const NAMED: [(u32, &str); 11] = [
     (ATMS, "atms"),
     (SHOPS, "shops"),
     (COLLECTIBLES, "collectibles"),
@@ -37,6 +43,8 @@ pub(super) const NAMED: [(u32, &str); 9] = [
     (ACTIVITY_LOCATIONS, "activitylocations"),
     (ACTIVITY_LOCATION, "activitylocation"),
     (PHOTO_OPS, "photoops"),
+    (RENTALS, "rentals"),
+    (PLAYER_VEHICLES, "playervehicles"),
 ];
 
 /// The place switches that are shops: the game's one shop category is released when any is on.
@@ -93,7 +101,7 @@ pub(super) struct Governed {
 }
 
 /// Every governed category. The others the story holds have no switch and are released.
-pub(super) const GOVERNED: [Governed; 9] = [
+pub(super) const GOVERNED: [Governed; 11] = [
     Governed {
         category: ATMS,
         switches: &[Switch::Place("atms")],
@@ -138,6 +146,16 @@ pub(super) const GOVERNED: [Governed; 9] = [
         category: PHOTO_OPS,
         switches: &[Switch::System("photo_ops")],
         off: "photo_ops off",
+    },
+    Governed {
+        category: RENTALS,
+        switches: &[Switch::System("rentals")],
+        off: "rentals off",
+    },
+    Governed {
+        category: PLAYER_VEHICLES,
+        switches: &[Switch::System("personal_vehicles")],
+        off: "personal_vehicles off",
     },
 ];
 

@@ -105,15 +105,16 @@ static PREVIEWS: Mutex<Previews> = Mutex::new(Previews {
     last_making: None,
 });
 
-fn remove(game: &Game, person: Option<Person>) {
-    if let Some(ped) = person.and_then(|person| person.body.live()) {
-        every_style::forget(ped);
-        game.delete(ped);
+/// Take a preview person away; one still being created is deleted once it comes
+/// (`leftovers`).
+fn remove(game: &Game, person: Option<Person>, now: Instant) {
+    if let Some(person) = person {
+        super::leftovers::abandon(game, person.body, now);
     }
 }
 
 /// Everything under way given up and answered as not made, and the people removed.
-fn remove_all(game: &Game, previews: &mut Previews) {
+fn remove_all(game: &Game, previews: &mut Previews, now: Instant) {
     let Previews {
         current,
         changing,
@@ -125,8 +126,8 @@ fn remove_all(game: &Game, previews: &mut Previews) {
     for order in [changing, making_order, waiting].into_iter().flatten() {
         answer(order.look.token, false, Vec::new());
     }
-    remove(game, current);
-    remove(game, making);
+    remove(game, current, now);
+    remove(game, making, now);
 }
 
 /// Once a frame, on the main thread.
@@ -138,7 +139,7 @@ pub(super) fn tick(game: &Game, in_world: bool, now: Instant) {
         if previews.current.is_some() || previews.making.is_some() {
             tracing::info!("look: the preview person goes (the player left the world)");
         }
-        remove_all(game, &mut previews);
+        remove_all(game, &mut previews, now);
         return;
     }
     if let Some(shown) = take_preview()
@@ -151,7 +152,7 @@ pub(super) fn tick(game: &Game, in_world: bool, now: Instant) {
         answer(replaced.look.token, false, Vec::new());
     }
     start(game, &mut previews, now);
-    make(game, &mut previews);
+    make(game, &mut previews, now);
     change(game, &mut previews);
 }
 
@@ -170,7 +171,7 @@ fn start(game: &Game, previews: &mut Previews, now: Instant) {
         Plan::Wait => previews.waiting = Some(shown),
         Plan::Remove => {
             let token = shown.look.token;
-            remove_all(game, previews);
+            remove_all(game, previews, now);
             tracing::info!("look: preview person removed (order {token})");
             answer(token, true, Vec::new());
         }
@@ -269,7 +270,7 @@ fn begin_making(previews: &mut Previews, shown: Shown, now: Instant) {
 
 /// One frame of the person being made: made, set still and hidden, dressed; then it replaces the
 /// one shown.
-fn make(game: &Game, previews: &mut Previews) {
+fn make(game: &Game, previews: &mut Previews, now: Instant) {
     let Some(person) = previews.making.as_mut() else {
         return;
     };
@@ -287,7 +288,7 @@ fn make(game: &Game, previews: &mut Previews) {
     if super::own::making_failed(&person.body, person.shown.look.model) {
         tracing::warn!("look: the preview person could not be made (order {token})");
         let failed = previews.making.take();
-        remove(game, failed);
+        remove(game, failed, now);
         answer(token, false, Vec::new());
         return;
     }
@@ -308,12 +309,12 @@ fn make(game: &Game, previews: &mut Previews) {
     };
     let made = previews.making.take();
     if !dressed.done {
-        remove(game, made);
+        remove(game, made, now);
         answer(token, false, dressed.told());
         return;
     }
     game.run(native!("SET_ENTITY_VISIBLE"), &[entity(ped), json!(true)]);
-    remove(game, previews.current.take());
+    remove(game, previews.current.take(), now);
     tracing::info!("look: preview person shown (order {token})");
     previews.current = made;
     answer(token, true, dressed.told());

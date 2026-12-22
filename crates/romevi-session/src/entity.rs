@@ -345,12 +345,16 @@ impl ObjectDetail {
 }
 
 /// What the server decided of a vehicle besides its seats: the station its radio plays
-/// ([`crate::radio`], protocol 20), and its engine lock, dirt and plate (protocol 28). A vehicle
-/// with nothing decided (every field at its default) has [`Detail::None`].
+/// ([`crate::radio`], protocol 20), whether it is an emergency vehicle (protocol 27), and its
+/// engine lock, dirt and plate (protocol 28). A vehicle with nothing decided (every field at its
+/// default) has [`Detail::None`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct VehicleDetail {
     /// [`crate::radio`]: the station's hash, `OFF`, `SERVER`, or `UNKNOWN` (nothing to follow).
     pub radio: u32,
+    /// An emergency vehicle: every game's traffic gives way to it as to a car with its siren
+    /// on, whether or not its siren sounds.
+    pub emergency: bool,
     /// The engine stays off until a resource unlocks it.
     pub engine_locked: bool,
     /// Dirt in steps of 1/[`DIRT_STEPS`] (0 clean, [`DIRT_STEPS`] the most); none: not known yet.
@@ -360,10 +364,11 @@ pub struct VehicleDetail {
 }
 
 impl Default for VehicleDetail {
-    /// Nothing decided: the radio unknown, the engine free, no dirt or plate known.
+    /// Nothing decided: the radio unknown, an ordinary car, its engine free, no dirt or plate known.
     fn default() -> Self {
         Self {
             radio: crate::radio::UNKNOWN,
+            emergency: false,
             engine_locked: false,
             dirt: None,
             plate: None,
@@ -374,7 +379,7 @@ impl Default for VehicleDetail {
 pub use crate::dirt::{DIRT_STEPS, dirt_level, dirt_steps};
 
 /// What views carry of an entity beside its body: a vehicle's seats are
-/// ([`PackedEntity::seats`]); its radio, engine lock, dirt and plate, when any was decided, are
+/// ([`PackedEntity::seats`]); its radio, emergency mark, engine lock, dirt and plate, when any was decided, are
 /// [`Detail::Vehicle`].
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum Detail {

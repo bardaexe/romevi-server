@@ -82,6 +82,12 @@ impl Hub {
         self.world(|world| world.set_radio(id, station))
     }
 
+    /// `vehicle:SetEmergency`: make vehicle `id` an emergency vehicle or an ordinary one; the
+    /// views carry it.
+    pub(crate) fn set_emergency(&self, id: EntityId, on: bool) -> Result<(), Refusal> {
+        self.world(|world| world.set_emergency(id, on))
+    }
+
     pub(crate) fn set_orphan(&self, id: EntityId, orphan: Orphan) -> Result<(), Refusal> {
         let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
         lobby.entities.set_orphan(id, orphan)

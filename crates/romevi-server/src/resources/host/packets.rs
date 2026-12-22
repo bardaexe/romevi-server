@@ -75,20 +75,17 @@ impl Host {
                 native,
             } => self.ended(source, &reason, resource.as_deref(), native.as_deref()),
             // The game's own UI: what the player used, chose, answered; the registry decides
-            // whether it counts (`crate::world::gameui`).
+            // whether it counts (`crate::world::gameui`). And the phone: what the registry checks
+            // before resources hear it (`crate::world::phone`).
             packet @ (ToServer::UiUsed { .. }
             | ToServer::UiMenuSelected { .. }
             | ToServer::UiMenuHighlighted { .. }
             | ToServer::UiMenuClosed { .. }
             | ToServer::UiDialogAnswer { .. }
-            | ToServer::UiSupport(_)) => self.take_ui(source, packet),
-            // The phone: what the registry checks before resources hear it
-            // (`crate::world::phone`).
-            packet @ (ToServer::PhoneSupport(_)
+            | ToServer::UiSupport(_)
+            | ToServer::PhoneSupport(_)
             | ToServer::PhoneState { .. }
-            | ToServer::PhoneEvent(_)) => {
-                self.phone_report(source, &packet);
-            }
+            | ToServer::PhoneEvent(_)) => self.take_ui(source, packet),
             ToServer::Spawned(spawned) => self.spawned(source, &spawned)?,
             ToServer::LookMade {
                 token,
@@ -96,9 +93,11 @@ impl Host {
                 missing,
             } => self.look_made(source, token, made, missing),
             ToServer::AssetsState(report) => self.assets_state(source, report),
-            // The server takes shots, vehicles', peds', pickups' and the streets' packets, the
-            // entities games lost, explosions, projectiles, fire and the games' word on burning
-            // and hooks before the resources see them.
+            ToServer::PhotoPart(part) => self.photo_part(source, &part),
+            ToServer::PhotoFailed(failed) => self.photo_failed(source, &failed),
+            // The server takes these before the resources see them: shots, sits, vehicles (with
+            // their radio, plate and dirt), peds, pickups, streets, lost entities, explosions,
+            // fire, burning, hooks and money.
             ToServer::Shot { .. }
             | ToServer::Propose { .. }
             | ToServer::Street { .. }
@@ -108,6 +107,7 @@ impl Host {
             | ToServer::Radio { .. }
             | ToServer::Dirt { .. }
             | ToServer::Plate { .. }
+            | ToServer::Sit { .. }
             | ToServer::TaskEnded { .. }
             | ToServer::Take { .. }
             | ToServer::Lost { .. }
@@ -115,12 +115,13 @@ impl Host {
             | ToServer::Projectile(_)
             | ToServer::Fire(_)
             | ToServer::Burning { .. }
-            | ToServer::Hooks { .. } => {}
+            | ToServer::Hooks { .. }
+            | ToServer::MoneyMoved { .. } => {}
         }
         Ok(())
     }
 
-    /// One report of the game's own UI from `source`'s game.
+    /// One report of the game's own UI, or of the phone, from `source`'s game.
     fn take_ui(&mut self, source: u64, packet: ToServer) {
         match packet {
             ToServer::UiUsed { id } => self.ui_report(|registry, live, now| {
@@ -139,7 +140,9 @@ impl Host {
                 registry.answered(source, id, choice);
             }),
             ToServer::UiSupport(support) => self.ui_support(source, support),
-            _ => {}
+            packet => {
+                self.phone_report(source, &packet);
+            }
         }
     }
 

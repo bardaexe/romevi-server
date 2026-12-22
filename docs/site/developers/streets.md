@@ -33,8 +33,8 @@ entries count as the game's own, and how the deletions look.
 - Cars come with everyone in their seats: the driver and every passenger. Parked and empty cars
   are shared too, with limits of their own, so a car park does not crowd the traffic out.
 - A car that moves with nobody at its wheel is never shared: it is the game's traffic before it
-  got its driver. One that still drives itself within 80 m of a player after 6 seconds is removed
-  from that player's game.
+  got its driver. The game's own population takes such a car away; it is never removed by force,
+  as that could crash the game while someone is about to get in.
 - When the game simulating a pedestrian or car loses it (the game removed it, or could not make
   it), another game near it takes it over, never straight back to a game that lost it in the last
   30 seconds. One that no other game near can take leaves the world.

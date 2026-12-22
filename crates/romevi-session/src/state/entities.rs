@@ -179,6 +179,9 @@ fn write_detail(out: &mut Writer, entity: &PackedEntity) {
 fn write_vehicle(out: &mut Writer, vehicle: &crate::entity::VehicleDetail) {
     out.u32(vehicle.radio);
     let mut parts = 0;
+    if vehicle.emergency {
+        parts |= vehicle_part::EMERGENCY;
+    }
     if vehicle.engine_locked {
         parts |= vehicle_part::ENGINE_LOCKED;
     }
@@ -234,6 +237,7 @@ fn read_vehicle(input: &mut Reader<'_>) -> Result<crate::entity::VehicleDetail, 
     };
     Ok(crate::entity::VehicleDetail {
         radio,
+        emergency: parts & vehicle_part::EMERGENCY != 0,
         engine_locked: parts & vehicle_part::ENGINE_LOCKED != 0,
         dirt,
         plate,
@@ -242,13 +246,15 @@ fn read_vehicle(input: &mut Reader<'_>) -> Result<crate::entity::VehicleDetail, 
 
 /// The bits of a vehicle's detail byte (protocol 28): what follows the radio's station.
 mod vehicle_part {
+    /// It is an emergency vehicle (protocol 27).
+    pub const EMERGENCY: u8 = 1 << 0;
     /// The engine is locked.
-    pub const ENGINE_LOCKED: u8 = 1 << 0;
+    pub const ENGINE_LOCKED: u8 = 1 << 1;
     /// A dirt byte follows.
-    pub const DIRT: u8 = 1 << 1;
+    pub const DIRT: u8 = 1 << 2;
     /// A plate follows: its length (1 to 8), then its bytes.
-    pub const PLATE: u8 = 1 << 2;
-    pub const KNOWN: u8 = ENGINE_LOCKED | DIRT | PLATE;
+    pub const PLATE: u8 = 1 << 3;
+    pub const KNOWN: u8 = EMERGENCY | ENGINE_LOCKED | DIRT | PLATE;
 }
 
 /// A ped's task's own fields, after its code.
