@@ -78,9 +78,9 @@ pub(crate) enum Refusal {
     /// A car of the streets that moves with nobody at the wheel: the game's traffic before it
     /// got a driver, never shared.
     Driverless = 14,
-    // 15 and 16 are kept for a locked engine and a wreck.
+    // 15 to 17 are kept for a locked engine, a wreck and an attached player.
     /// A model the server does not know (`known_models`).
-    Model = 17,
+    Model = 18,
 }
 
 /// Why an entity left the world.
