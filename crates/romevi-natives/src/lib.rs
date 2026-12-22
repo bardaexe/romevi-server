@@ -51,6 +51,7 @@ mod index_limit_tests;
 mod kinds;
 mod layout;
 mod limits;
+mod own_ped;
 pub mod pools;
 #[cfg(test)]
 mod pools_tests;
@@ -78,6 +79,7 @@ pub use layout::{
 pub use limits::{
     ARRAY_LIMITS, INDEX_LIMITS, LIMITS, Limit, NORMAL_SPEED, SIGNED_LIMITS, all_limits,
 };
+pub use own_ped::{OWN_PED_ONLY, check_own_ped};
 pub use pools::{NotAHandle, Pool, PoolHandle, admit};
 pub use prepare::{MAX_TEXT, model, prepare, prepare_exact};
 pub use structs::{FIELDS, Field, GUID_BYTES, get as struct_get};

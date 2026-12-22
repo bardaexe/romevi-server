@@ -197,8 +197,37 @@ pub mod state;
 /// Protocol 25: a native's pointer argument may be a struct (`{"struct": …}`) or a GUID
 /// (`{"guid": …}`), a handle may come as `{"handle": …}`, and a struct comes back as
 /// `{"struct": "<hex>"}` (`romevi_natives`); `Native.Out` takes `guid`.
-/// Only a game and a server that are both 25 talk.
-pub const VERSION: &str = "25";
+/// Protocol 26: the order `world` carries the clock's speed ([`shared_world::Environment`]'s
+/// `speed`, absent when it is 30), and bucket 0's sky may be a resource's.
+/// Protocol 27: a player's armour is the server's, as their health is: the order `damage`
+/// carries the armour left after the hit ([`order::Damage`]'s `armour`), and the game sets it.
+/// Protocol 27: a vehicle's detail carries a byte of flags after its radio
+/// ([`entity::vehicle_flag`]: an emergency vehicle that traffic gives way to).
+/// Protocol 27: the order `attributeRanks` ([`order::AttributeRanks`]) gives a game the
+/// character attribute ranks the server keeps for its player.
+/// Protocol 27: the order `carries` ([`order::Carries`]) tells every game who carries whom, as
+/// the server keeps it.
+/// Protocol 27: the order `spectate` ([`order::Spectate`]) makes a game's player a spectator of a
+/// place, a player or a shared entity, moves the feed, or lets them go.
+/// Protocol 27: a player's sit ([`sit`]): the game says when its player settles on a seat or
+/// another of the game's scenario points and when they leave it (`player.sit`), and the server
+/// tells every game each player's sit (the order `sits`), so their stand-ins sit there too.
+/// Protocol 27: the order `money` ([`order::Money`]) tells a game its player's cash and bank as
+/// the server keeps them, and the game reports its own money's changes (`money.moved`).
+/// Protocol 27: the order `phoneModels` ([`order::PhoneModels`]) tells every game which phone
+/// each player takes out, kept by the server.
+/// Protocol 27: the orders `mapPart` ([`order::MapPart`]) and `sceneryHide`
+/// ([`order::SceneryHide`]) tell every game the map parts of the game's own world and the
+/// scenery objects resources show or hide, and when one is given back to the game's own.
+/// Protocol 27: photos of a player's game (`crate::photo`): the order `photo`, and the game's
+/// `photo.part` and `photo.failed`.
+/// Protocol 27: a server may hold a joining player before their seat while its resources decide
+/// (a ban list, a whitelist, a queue): it answers `JOIN` with `HELD <progress> <message>` lines
+/// ([`Held`], again every [`HELD_EVERY`]) before `JOINED`, and refuses with
+/// `ERROR refused <text>`; a kick carries its reason (`ERROR kicked <text>`, and the connection's
+/// close reason `kicked <text>`). Texts travel escaped ([`text`]).
+/// Only a game and a server that are both 27 talk.
+pub const VERSION: &str = "27";
 pub mod datagram;
 pub mod discovery;
 pub mod features;
@@ -215,8 +244,10 @@ pub mod weapon_attachments;
 pub use order::Order;
 pub mod packet;
 pub mod phone;
+pub mod photo;
 pub mod push;
 pub mod radio;
+pub mod sit;
 pub use push::Pushed;
 mod wire;
 pub use wire::{Duplex, Wire};
@@ -230,7 +261,11 @@ mod ids;
 mod limits;
 mod validate;
 
-pub use control::{Deltas, Snapshot, Update, parse_joined, parse_snapshot};
+pub use control::{
+    Answer, Deltas, HELD_EVERY, Held, MAX_HELD_MESSAGE, Snapshot, Update, held_line, parse_answer,
+    parse_joined, parse_snapshot,
+};
+pub mod text;
 pub use error::Error;
 pub use ids::{Player, PlayerId};
 pub use limits::{

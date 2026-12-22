@@ -26,6 +26,15 @@ If the MCP is not connected, ask the user to add it
 (`claude mcp add --transport http romevi https://api.romevi.net/mcp`) or read the same pages at
 `https://docs.romevi.net`.
 
+## Try it on a development server
+
+When the `romevi-server` MCP server is connected (the guide "Driving a dev server from an AI
+assistant"), it runs the user's development server: after a change, call `resource` with
+`restart` and the resource's name, then read the answer and `server_log` (`problems`, or `filter`
+with the resource's name) for errors before saying it works. `server_command` types any console
+line, `players` and `resources` list what is there. It sees only the server: what runs in a
+player's game still needs testing in the game.
+
 <!-- rules:begin -->
 ## The rules
 
@@ -93,13 +102,14 @@ If the MCP is not connected, ask the user to add it
 ## Every class and group
 
 <!-- classes:begin -->
-- `Bucket` (class): a routing bucket, a separate copy of the world. `Bucket.Get(number)`, `Bucket.All()`; `bucket.Id`; `IsOpen`, `GetPlayers`, `SetPopulationEnabled`, `SetEntityLockdown`, `GetWeather`, `SetWeather`, `GetTime`, `SetTime`, `SetTimeFrozen`, `Close`; hook `Bucket.OnClosed`.
+- `Bucket` (class): a routing bucket, a separate copy of the world. `Bucket.Get(number)`, `Bucket.All()`; `bucket.Id`; `IsOpen`, `GetPlayers`, `SetPopulationEnabled`, `SetEntityLockdown`, `GetWeather`, `SetWeather`, `GetTime`, `SetTime`, `IsTimeFrozen`, `SetTimeFrozen`, `GetTimeSpeed`, `SetTimeSpeed`, `Close`; hook `Bucket.OnClosed`. Bucket 0's weather and time only with the owner's `set resources_set_weather_time on`.
 - `Command` (group): commands the console and players run. `Command.Register(name, handler, options?)` with `handler(player, args, raw, options)`, `Command.Run(line)`; hook `Command.OnReply`.
 - `Database` (group): SQL on the server's SQLite database, returning at once. `Query`, `Scalar`, `Insert`, `Execute`, `Transaction`.
 - `Discord` (group): what a player's Discord profile shows while they play here. `SetPresence(player, presence)`, `SetDefaultPresence(presence)`, `ClearPresence(player)`, `ClearDefaultPresence()`.
 - `Door` (class): a door of the map the server keeps locked or unlocked for everyone. `Door.Add(name, model, position)`, `Door.Get(name)`, `Door.All()`; `door.Name`; `IsLocked`, `SetLocked`, `Remove`.
 - `Entity` (class): what vehicles, peds, objects and pickups have in common. `Entity.Get(id)`, `Entity.All()`; `.Id`, `.Kind`, `.Model`; `Exists`, `Delete`, `GetPosition`, `SetPosition`, `GetHeading`, `SetHeading`, `GetVelocity`, `SetVelocity`, `GetSpeed`, `GetBucket`, `SetBucket`, `GetCreator`, `GetSimulator`, `IsFromStreets`, `SetLifetime`; hooks `Entity.OnCreated`, `Entity.OnRemoved`, `Entity.OnSimulatorChanged`.
 - `Event` (group): a resource's own events, between resources on the server. `Event.On(name, fn)`, `Event.Emit(name, ...)`, `Event.Cancel()` (in a handler before it waits: refuses a hook that asks, such as `Player.OnDamaged`, or stops an event from reaching later handlers).
+- `Files` (group): a resource's own files on the server (`db/files/<resource>/`), for maps and documents. `Files.Write(name, text)`, `Files.Read(name)`, `Files.Exists(name)`, `Files.Delete(name)`, `Files.List(folder?)`; names like `races/a.json` (1 to 4 parts of `A-Z a-z 0-9 . _ -`), limits `files_max_file_mb`, `files_max_resource_mb`, `files_max_count`.
 - `Fight` (group): the rules of fights. `SetWeaponDamage`, `SetFriendlyFire`.
 - `Handler` (class, no global): what registering a hook, an event handler or a page callback returns. `handler:Remove()`.
 - `Hash` (group, also in a game): the game's numbers for names. `Hash.Of(name)`, `Hash.Model(name)`.

@@ -20,6 +20,9 @@ local Bucket = api.Class('Bucket', { var = 'bucket' })
 local LAST = 4294967295
 -- The longest a change of weather takes, in seconds (the server's limit).
 local MAX_WEATHER_CHANGE = 600
+-- The fastest a bucket's clock runs, times real time: a game day in a real minute (the server's
+-- limit).
+local MAX_TIME_SPEED = 1440
 
 local function server(where)
     if not P.bucketList then api.Fail('%s: routing buckets need the server', where) end
@@ -43,11 +46,18 @@ end
 
 local function id(self) return api.Data(self).id end
 
--- Bucket 0 follows the server's clock and weather and never closes: asking it to is a mistake.
+-- Bucket 0 never closes: asking it to is a mistake.
 local function notZero(self, where)
     if id(self) == 0 then
-        api.Fail("%s: not on bucket 0, the default world: it follows the server's time and weather and never closes", where)
+        api.Fail('%s: not on bucket 0, the default world: it never closes', where)
     end
+end
+
+-- A setter of a bucket's sky asked the server: the server refuses bucket 0's while its weather
+-- and time are the server's (`resources_set_weather_time` off), which is a mistake that raises.
+local function asked(where, ok, why)
+    if not ok then api.Fail('%s: %s', where, why) end
+    return true
 end
 
 Bucket:Function('Get', function(number)
@@ -124,10 +134,8 @@ Bucket:Method('SetWeather', function(self, weather, seconds)
         end
         if key < 0 then key = key + 4294967296 end
     end
-    notZero(self, where)
     server(where)
-    P.bucketSetWeather(id(self), key, seconds)
-    return true
+    return asked(where, P.bucketSetWeather(id(self), key, seconds))
 end)
 
 Bucket:Method('GetTime', function(self)
@@ -141,19 +149,70 @@ Bucket:Method('SetTime', function(self, hour, minute)
     minute = api.Arg(where, 2, minute, 'integer', 'minute')
     if hour < 0 or hour > 23 then api.Fail('%s: argument 1 (hour) is 0 to 23, not %d', where, hour) end
     if minute < 0 or minute > 59 then api.Fail('%s: argument 2 (minute) is 0 to 59, not %d', where, minute) end
-    notZero(self, where)
     server(where)
-    P.bucketSetTime(id(self), hour, minute)
-    return true
+    return asked(where, P.bucketSetTime(id(self), hour, minute))
+end)
+
+Bucket:Method('IsTimeFrozen', function(self)
+    server('bucket:IsTimeFrozen')
+    return P.bucketFrozen(id(self))
 end)
 
 Bucket:Method('SetTimeFrozen', function(self, frozen)
     local where = 'bucket:SetTimeFrozen'
     api.Arg(where, 1, frozen, 'boolean', 'frozen')
-    notZero(self, where)
     server(where)
-    P.bucketFreeze(id(self), frozen)
+    return asked(where, P.bucketFreeze(id(self), frozen))
+end)
+
+Bucket:Method('GetTimeSpeed', function(self)
+    server('bucket:GetTimeSpeed')
+    return P.bucketSpeed(id(self))
+end)
+
+Bucket:Method('SetTimeSpeed', function(self, speed)
+    local where = 'bucket:SetTimeSpeed'
+    api.Arg(where, 1, speed, 'number', 'speed')
+    if speed == 0 then
+        api.Fail('%s: argument 1 (speed) is above 0, not 0: use bucket:SetTimeFrozen to stop a clock', where)
+    end
+    if not (speed > 0 and speed <= MAX_TIME_SPEED) then
+        api.Fail('%s: argument 1 (speed) is above 0 and at most %d, not %g', where, MAX_TIME_SPEED, speed)
+    end
+    server(where)
+    return asked(where, P.bucketSetSpeed(id(self), speed))
+end)
+
+-- Game systems: the server gives P.bucketSetGameSystem(number, name, on), P.bucketGameSystem(number,
+-- name) and P.bucketGameSystems(number). A name that is no place type and no game system is a
+-- mistake in the script.
+local function unknownSystem(where, name, closest)
+    api.Fail("%s: argument 1 (name) '%s' is no game system or place type (did you mean '%s'?)",
+        where, name, closest)
+end
+
+Bucket:Method('SetGameSystem', function(self, name, enabled)
+    local where = 'bucket:SetGameSystem'
+    api.Arg(where, 1, name, 'string', 'name')
+    api.Arg(where, 2, enabled, 'boolean?', 'enabled')
+    server(where)
+    local ok, closest = P.bucketSetGameSystem(id(self), name, enabled)
+    if not ok then unknownSystem(where, name, closest) end
     return true
+end)
+
+Bucket:Method('IsGameSystemEnabled', function(self, name)
+    local where = 'bucket:IsGameSystemEnabled'
+    api.Arg(where, 1, name, 'string', 'name')
+    server(where)
+    local on, closest = P.bucketGameSystem(id(self), name)
+    if closest then unknownSystem(where, name, closest) end
+    return on == true
+end)
+
+Bucket:Method('GetGameSystems', function(self)
+    server('bucket:GetGameSystems')
+    return P.bucketGameSystems(id(self))
 end)
 
 Bucket:Method('Close', function(self)

@@ -1,0 +1,35 @@
+[[extend]]
+class = "Player"
+
+[[extend.method]]
+name = "TakePhoto"
+summary = "A photo of the player's game, as a PNG; only while the player shares screenshots with this server."
+description = """
+`screenshots` is a permission of the player's ROME VI profile, decided like the profile's other
+fields: every call asks the player's decision first, as `player:GetProfile('screenshots')` does.
+A player who has not decided yet is asked in their launcher and in their game (two minutes to
+answer); a player who refuses, or has no ROME VI account, gets no photo taken.
+
+Once it is shared, the player's game takes the frame as the game drew it, before any page or menu
+of the server's or of ROME VI's is drawn on it, scaled down to at most `width` pixels wide. The
+promise resolves with a `Photo`. It rejects with why: `the player does not share screenshots with
+this server`, the portal could not be reached, the game could not read its frame (an HDR
+picture), or the game did not send the photo within 30 seconds.
+
+The photo is personal data: what is on the player's screen. Keep it only as long as your server
+needs it.
+"""
+params = [
+  { name = "width", type = "integer?", doc = "The widest the photo is, 64 to 1280 pixels; 640 when left out. A wider frame is scaled down to fit." },
+]
+returns = [{ type = "Promise", doc = "Resolves with a `Photo`." }]
+see = ["ref:method/Player:GetProfile", "ref:shape/Photo"]
+
+[[shape]]
+name = "Photo"
+summary = "What `player:TakePhoto` gets: the photo's size and its PNG file."
+fields = [
+  { name = "width", type = "integer", doc = "Its width in pixels." },
+  { name = "height", type = "integer", doc = "Its height in pixels." },
+  { name = "png", type = "string", doc = "The PNG file's bytes, at most 4 MiB." },
+]

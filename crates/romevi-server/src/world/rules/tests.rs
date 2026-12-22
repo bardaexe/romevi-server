@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 use std::time::{Duration, Instant};
 
 use romevi_script::Blast;
-use romevi_session::entity::{Body, EntityId, Kind};
+use romevi_session::entity::{Body, Detail, EntityId, Kind};
 use romevi_session::packet::Ambient;
 use romevi_session::resource::Event;
 use romevi_session::state::Sync;
@@ -113,6 +113,76 @@ fn fights_a_resource_s_health_of_zero_kills_and_is_ordered_and_told() {
             .set_player_health(PlayerId::new(2), 50.0, now)
             .is_err()
     );
+}
+
+#[test]
+fn fights_a_player_s_armour_is_the_server_s_and_takes_a_blow_first() {
+    use crate::world::decisions::Harm;
+    use romevi_session::Order;
+    use romevi_session::order::{Armour, Damage};
+    let now = Instant::now();
+    let mut world = world(&[(1, [0.0; 3]), (2, [1.0, 0.0, 0.0])], now);
+    let (victim, attacker) = (PlayerId::new(1), PlayerId::new(2));
+    // Set by a resource: kept, and ordered to their game alone, in whole units.
+    let decisions = world.set_player_armour(victim, 49.6).unwrap();
+    assert_eq!(world.player_armour(victim), Some(49.6));
+    assert_eq!(
+        decisions.orders,
+        [(victim, Order::Armour(Armour { amount: 50 }))]
+    );
+    assert!(world.set_player_armour(PlayerId::new(3), 10.0).is_err());
+    assert_eq!(world.player_armour(PlayerId::new(3)), None);
+    // A hit of 20 points of a 200 bar is 40: the armour takes 40 of its 49.6.
+    let harm = Harm {
+        victim,
+        attacker: Some(attacker.get()),
+        killer: Some(attacker),
+        weapon: 7,
+        points: 20.0,
+        bone: 0,
+        cause: None,
+        other: attacker,
+    };
+    let (_, asked) = world.harm_asked(&harm).unwrap();
+    assert_eq!(
+        (&asked["damage"], &asked["health"], &asked["armourDamage"]),
+        (
+            &serde_json::json!(0.0),
+            &serde_json::json!(200.0),
+            &serde_json::json!(40.0)
+        )
+    );
+    let decisions = world.harm(&harm, now);
+    let damage = |decisions: &Decisions| match &decisions.orders[0].1 {
+        Order::Damage(damage) => damage.clone(),
+        other => panic!("{other:?}"),
+    };
+    let Damage {
+        damage: taken,
+        health,
+        armour,
+        dead,
+        ..
+    } = damage(&decisions);
+    assert_eq!((taken, health, dead), (40.0, 200.0, false));
+    assert!((armour.unwrap() - 9.6).abs() < 1e-4, "{armour:?}");
+    // The next takes the rest of the armour, then health.
+    let decisions = world.harm(&harm, now);
+    let dealt = damage(&decisions);
+    assert_eq!(dealt.armour, Some(0.0));
+    assert!((dealt.health - 169.6).abs() < 1e-3, "{}", dealt.health);
+    // A spawn gives their game the armour again only while they have some.
+    assert_eq!(world.spawn_armour(victim), None);
+    world.set_player_armour(victim, 30.0).unwrap();
+    assert_eq!(
+        world.spawn_armour(victim),
+        Some(Order::Armour(Armour { amount: 30 }))
+    );
+    // A resource's health of 0 kills, and the order says the armour went with the life.
+    let decisions = world.set_player_health(victim, 0.0, now).unwrap();
+    assert_eq!(damage(&decisions).armour, Some(0.0));
+    assert_eq!(world.player_armour(victim), Some(0.0));
+    assert!(world.set_player_armour(victim, 10.0).is_err(), "the dead");
 }
 
 #[test]
@@ -243,6 +313,47 @@ fn vehicles_only_the_driver_s_game_tunes_the_radio_and_only_to_a_station_of_the_
 }
 
 #[test]
+fn vehicles_an_emergency_vehicle_is_in_its_detail_and_keeps_its_radio() {
+    use romevi_session::entity::vehicle_flag;
+    use romevi_session::radio;
+    let now = Instant::now();
+    let mut world = world(&[(1, [0.0; 3])], now);
+    let make = |world: &mut World<()>, kind| {
+        world
+            .entities
+            .create(
+                kind,
+                MODEL,
+                &Body::at([0.0; 3], 0.0),
+                Origin::Resource("test".into()),
+            )
+            .unwrap()
+    };
+    let car = make(&mut world, Kind::Vehicle);
+    let flags = |world: &World<()>| world.entities.get(car).unwrap().detail.vehicle_flags();
+    assert_eq!(world.emergency_of(car), Some(false));
+    world.set_emergency(car, true).unwrap();
+    assert_eq!(world.emergency_of(car), Some(true));
+    assert_eq!(flags(&world), vehicle_flag::EMERGENCY);
+    // Its radio tuned and left to the games again: still an emergency vehicle.
+    world.set_radio(car, radio::OFF).unwrap();
+    world.set_radio(car, radio::UNKNOWN).unwrap();
+    assert_eq!(world.emergency_of(car), Some(true));
+    // An ordinary car again, its radio kept; with nothing decided, no detail at all.
+    world.set_radio(car, radio::OFF).unwrap();
+    world.set_emergency(car, false).unwrap();
+    assert_eq!(world.radio_of(car), Some(radio::OFF));
+    world.set_radio(car, radio::UNKNOWN).unwrap();
+    assert_eq!(world.entities.get(car).unwrap().detail, Detail::None);
+    // Only a vehicle that is there.
+    let ped = make(&mut world, Kind::Ped);
+    assert_eq!(world.emergency_of(ped), None);
+    assert_eq!(world.set_emergency(ped, true), Err(Refusal::Unknown));
+    world.entities.remove(car);
+    assert_eq!(world.set_emergency(car, true), Err(Refusal::Unknown));
+}
+
+#[test]
 fn peds_made_within_the_resource_s_limits_and_groups_go_to_every_game() {
     let now = Instant::now();
     let mut world = world(&[], now);
@@ -263,6 +374,78 @@ fn peds_made_within_the_resource_s_limits_and_groups_go_to_every_game() {
     // The same group again changes nothing.
     let (_, decisions) = world.add_group("ballas").unwrap();
     assert!(decisions.everyone.is_empty());
+}
+
+#[test]
+fn peds_a_ped_s_armour_takes_a_blow_first_and_is_ordered_and_told() {
+    use crate::world::peds::Blow;
+    use romevi_session::Order;
+    let now = Instant::now();
+    let mut world = world(&[(1, [0.0; 3])], now);
+    let (ped, _) = world
+        .create_ped("gang", MODEL, ([0.0; 3], 0.0), LIMITS)
+        .unwrap();
+    world.set_ped_armour(ped, 50.0).unwrap();
+    // 20 points of its 200 bar is 40: all of it on the armour.
+    let blow = Blow {
+        attacker: 1,
+        claimant: PlayerId::new(1),
+        weapon: 7,
+        points: 20.0,
+        bone: 0,
+    };
+    let hurt = |world: &mut World<()>, points: f32| {
+        let mut decisions = Decisions::default();
+        world.hurt_ped(ped, Blow { points, ..blow }, now, &mut decisions);
+        let Order::Damage(damage) = decisions.orders[0].1.clone() else {
+            panic!("{:?}", decisions.orders);
+        };
+        (damage, decisions.resources)
+    };
+    let (damage, told) = hurt(&mut world, 20.0);
+    assert_eq!(
+        (damage.damage, damage.health, damage.armour, damage.dead),
+        (40.0, 200.0, Some(10.0), false)
+    );
+    let hit = &told[0].1.args[0];
+    assert_eq!(told[0].1.name, "romevi:pedDamaged");
+    assert_eq!(
+        (
+            &hit["damage"],
+            &hit["armourDamage"],
+            &hit["armour"],
+            &hit["health"]
+        ),
+        (
+            &serde_json::json!(0.0),
+            &serde_json::json!(40.0),
+            &serde_json::json!(10.0),
+            &serde_json::json!(200.0)
+        )
+    );
+    // The server keeps what is left.
+    assert_eq!(world.entities.get(ped).unwrap().armour(), 10.0);
+    // The armour empties, and the rest comes off the health.
+    let (damage, _) = hurt(&mut world, 20.0);
+    assert_eq!(
+        (damage.health, damage.armour, damage.dead),
+        (170.0, Some(0.0), false)
+    );
+    assert_eq!(world.entities.get(ped).unwrap().health().0, 170.0);
+    // A killing blow takes the armour, whatever was left.
+    world.set_ped_armour(ped, 80.0).unwrap();
+    let (damage, told) = hurt(&mut world, 200.0);
+    assert_eq!(
+        (damage.health, damage.armour, damage.dead),
+        (0.0, Some(0.0), true)
+    );
+    assert_eq!(told[1].1.name, "romevi:pedDied");
+    assert_eq!(world.entities.get(ped).unwrap().armour(), 0.0);
+    // A resource's health of 0 takes it too.
+    world.set_ped_health(ped, 100.0).unwrap();
+    world.set_ped_armour(ped, 30.0).unwrap();
+    world.set_ped_health(ped, 0.0).unwrap();
+    assert_eq!(world.entities.get(ped).unwrap().armour(), 0.0);
 }
 
 #[test]
@@ -348,6 +531,52 @@ fn buckets_an_idle_bucket_closes_after_its_time() {
     assert!(early.resources.is_empty());
     let late = world.close_idle_buckets(idle, (Sky::NOON, now + Duration::from_secs(61)));
     assert_eq!(names(&late.resources), ["routingBucketClosed"]);
+}
+
+#[test]
+fn buckets_the_main_world_s_sky_is_the_server_s_unless_resources_may_set_it() {
+    use crate::world::buckets::{MAIN_IS_SERVERS, MainSky};
+    let now = Instant::now();
+    let mut world = world(&[(1, [0.0; 3]), (2, [0.0; 3]), (3, [0.0; 3])], now);
+    let sky = (Sky::NOON, now);
+    world.set_player_bucket(PlayerId::new(3), 5, sky).unwrap();
+    type Setter =
+        fn(&mut World<()>, u32, MainSky, (Sky, Instant)) -> Result<Decisions, &'static str>;
+    let setters: [Setter; 4] = [
+        |w, b, main, sky| w.set_bucket_time(b, 600, main, sky),
+        |w, b, main, sky| w.freeze_bucket_time(b, true, main, sky),
+        |w, b, main, sky| w.set_bucket_speed(b, 2.0, main, sky),
+        |w, b, main, sky| w.set_bucket_weather(b, (4, Duration::ZERO), main, sky),
+    ];
+    for set in setters {
+        // The server's: refused, and nothing changes.
+        let before = world.entities.routing.revision(0);
+        assert_eq!(
+            set(&mut world, 0, MainSky::Servers, sky).err(),
+            Some(MAIN_IS_SERVERS)
+        );
+        assert_eq!(world.entities.routing.revision(0), before);
+        assert_eq!(world.entities.routing.sky(0, Sky::NOON, now), Sky::NOON);
+        // Another bucket's is a resource's either way.
+        let other = set(&mut world, 5, MainSky::Servers, sky).unwrap();
+        assert_eq!(other.worlds, [PlayerId::new(3)]);
+        // Resources': bucket 0's players are sent it, not bucket 5's.
+        let main = set(&mut world, 0, MainSky::Resources, sky).unwrap();
+        assert_eq!(main.worlds, [PlayerId::new(1), PlayerId::new(2)]);
+        // Given back to the server: its players are sent the server's once.
+        let back = world.release_main_sky();
+        assert_eq!(back.worlds, [PlayerId::new(1), PlayerId::new(2)]);
+        assert!(world.release_main_sky().worlds.is_empty());
+        assert_eq!(world.entities.routing.sky(0, Sky::NOON, now), Sky::NOON);
+    }
+    // A speed no clock runs at is refused on any bucket.
+    for speed in [0.0, -1.0, 1441.0, f32::NAN] {
+        assert!(
+            world
+                .set_bucket_speed(5, speed, MainSky::Resources, sky)
+                .is_err()
+        );
+    }
 }
 
 #[test]
@@ -471,4 +700,94 @@ fn happenings_a_removal_is_told_to_the_resources() {
     assert_eq!(names(&decisions.resources), ["romevi:entityRemoved"]);
     assert_eq!(decisions.resources[0].1.args[0]["entity"], number);
     assert!(decisions.orders.is_empty());
+}
+
+/// The pairs a decision told every game, from its last `carries` order.
+fn carries_told(decisions: &Decisions) -> Option<Vec<(u64, u64)>> {
+    decisions
+        .everyone
+        .iter()
+        .rev()
+        .find_map(|order| match order {
+            romevi_session::Order::Carries(told) => Some(told.pairs.clone()),
+            _ => None,
+        })
+}
+
+#[test]
+fn carries_a_carry_is_checked_kept_told_and_dropped() {
+    use crate::world::carries::{CARRY_ENDED, CARRY_STARTED, Refused};
+    let now = Instant::now();
+    let (one, two, three) = (PlayerId::new(1), PlayerId::new(2), PlayerId::new(3));
+    let mut world = world(
+        &[(1, [0.0; 3]), (2, [1.0, 1.0, 0.0]), (3, [40.0, 0.0, 0.0])],
+        now,
+    );
+    assert_eq!(
+        world.carry(one, three, "rescue", false).err(),
+        Some(Refused::Far)
+    );
+    assert_eq!(
+        world.carry(one, PlayerId::new(9), "rescue", false).err(),
+        Some(Refused::Gone)
+    );
+    let carried = world.carry(one, two, "rescue", false).unwrap();
+    assert_eq!(carries_told(&carried), Some(vec![(1, 2)]));
+    assert_eq!(names(&carried.resources), [CARRY_STARTED]);
+    assert_eq!(world.carry_of(two), Some((1, 2)));
+    assert_eq!(world.carry_of(one), Some((1, 2)));
+    // Busy on both sides; a game that opens its stream is told.
+    assert_eq!(
+        world.carry(two, one, "rescue", false).err(),
+        Some(Refused::Busy)
+    );
+    assert_eq!(world.carries.opening(), Some(world.carries.order()));
+    // Nothing broke: a sync's check ends nothing.
+    assert!(carries_told(&world.check_carries(false)).is_none());
+    let dropped = world.drop_carry(two).unwrap();
+    assert_eq!(carries_told(&dropped), Some(Vec::new()));
+    assert_eq!(names(&dropped.resources), [CARRY_ENDED]);
+    assert_eq!(dropped.resources[0].1.args[2], "dropped");
+    assert_eq!(dropped.resources[0].1.args[0]["name"], "player 1");
+    assert!(world.drop_carry(two).is_none());
+    assert_eq!(world.carry_of(one), None);
+}
+
+#[test]
+fn carries_end_on_death_leaving_bucket_and_stopped_resource() {
+    let now = Instant::now();
+    let (one, two) = (PlayerId::new(1), PlayerId::new(2));
+    let reason = |decisions: &Decisions| decisions.resources[0].1.args[2].clone();
+    let mut world = world(&[(1, [0.0; 3]), (2, [1.0, 0.0, 0.0])], now);
+    world.carry(one, two, "rescue", false).unwrap();
+    world.set_player_health(two, 0.0, now).unwrap();
+    let ended = world.check_carries(false);
+    assert_eq!(carries_told(&ended), Some(Vec::new()));
+    assert_eq!(reason(&ended), "died");
+    let mut world = world_of_two(now);
+    world.carry(one, two, "rescue", false).unwrap();
+    world.seats.get_mut(&one).unwrap().left = Some(now);
+    assert_eq!(reason(&world.check_carries(false)), "left");
+    let mut world = world_of_two(now);
+    world.carry(one, two, "rescue", false).unwrap();
+    let moved = world.set_player_bucket(one, 5, (Sky::NOON, now)).unwrap();
+    assert_eq!(reason(&moved), "bucket");
+    assert!(world.carries.is_empty());
+    let mut world = world_of_two(now);
+    world.carry(one, two, "rescue", false).unwrap();
+    assert!(world.resource_stopped("other").resources.is_empty());
+    assert_eq!(reason(&world.resource_stopped("rescue")), "stopped");
+    // Spawning required: a player not spawned is refused, and one taken out ends the carry.
+    let mut world = world_of_two(now);
+    assert_eq!(
+        world.carry(one, two, "rescue", true).err(),
+        Some(crate::world::carries::Refused::NotSpawned)
+    );
+    world.carry(one, two, "rescue", false).unwrap();
+    world.despawned(one);
+    assert_eq!(reason(&world.check_carries(false)), "left");
+}
+
+fn world_of_two(now: Instant) -> World<()> {
+    world(&[(1, [0.0; 3]), (2, [1.0, 0.0, 0.0])], now)
 }

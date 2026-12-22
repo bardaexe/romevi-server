@@ -207,6 +207,27 @@ pub enum ToServer {
     /// when it changes, at most once a second while downloading.
     #[serde(rename = "assets.state")]
     AssetsState(crate::assets::state::Report),
+    /// The player settled on a seat or another of the game's scenario points (`sit`), or left
+    /// it (none): sent when it changes ([`crate::sit`]). The server checks it against the
+    /// player's state and tells every game (the order `sits`).
+    #[serde(rename = "player.sit")]
+    Sit {
+        #[serde(default)]
+        sit: Option<crate::sit::Sit>,
+    },
+    /// The game's own money changed by itself (protocol 27): by how many dollars its cash and its
+    /// bank went up (positive) or down (negative), both in one report when they moved together
+    /// (an ATM). Only once the server told the game its balances (the order `money`), and never
+    /// for what the game wrote of those. The server judges it (`Player.OnMoneyChanging`,
+    /// `money_from_game`) and answers with the order `money`, made or refused.
+    #[serde(rename = "money.moved")]
+    MoneyMoved { cash: i64, bank: i64 },
+    /// A part of a photo the server asked for (`photo`, [`crate::photo`]), in order.
+    #[serde(rename = "photo.part")]
+    PhotoPart(crate::photo::Part),
+    /// The game could not take a photo the server asked for.
+    #[serde(rename = "photo.failed")]
+    PhotoFailed(crate::photo::Failed),
 }
 
 /// The most ambient entities one `street.propose` carries.

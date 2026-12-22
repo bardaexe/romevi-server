@@ -138,3 +138,45 @@ fn a_wrong_dui_is_refused_with_the_reason() {
         .count();
     assert_eq!(made, deleted);
 }
+
+#[test]
+fn a_dui_goes_on_the_phone_s_screen_only_at_its_size() {
+    let mut world = World::new(
+        r#"
+        local Screen = InGameFunction(function()
+            local screen = Dui.Create('ui/phone.html', { width = 512, height = 1024 })
+            screen:SetOnPhone(true)
+            local wide = Dui.Create('ui/phone.html', { width = 512, height = 256 })
+            local ok, why = pcall(function() wide:SetOnPhone(true) end)
+            screen:SetOnPhone(false)
+            Thread.Wait(0)
+            return ok, tostring(why)
+        end)
+        Thread.Create(function() Results = { Screen:Run(1):Await() } end)
+        "#,
+    );
+    world.frames(4);
+    let results: Vec<mlua::Value> = world
+        .global::<mlua::Table>("Results")
+        .sequence_values()
+        .collect::<mlua::Result<_>>()
+        .unwrap();
+    let shown: Vec<String> = results.iter().map(|value| format!("{value:?}")).collect();
+    assert_eq!(results.len(), 2, "{shown:?} {:?}", world.logs);
+    assert!(
+        shown[0].contains("false") && shown[1].contains("512 by 1024"),
+        "{shown:?}"
+    );
+    let phone: Vec<&Page> = world
+        .pages
+        .iter()
+        .filter(|page| matches!(page, Page::DuiPhone { .. }))
+        .collect();
+    assert_eq!(
+        phone,
+        [
+            &Page::DuiPhone { id: 1, on: true },
+            &Page::DuiPhone { id: 1, on: false },
+        ]
+    );
+}

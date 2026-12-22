@@ -384,6 +384,12 @@ errors you may see:
   everyone. `1.0` and above are given to the game as usual. The game's own slow motion (its menus,
   the focus ability, slow motion at death) stays off too while a player is on a server, and the
   pause menu and the map do not pause the world.
+- **Some natives take only the player's own person.**
+  [`GET_VEHICLE_PED_IS_ENTERING`](ref:native/GET_VEHICLE_PED_IS_ENTERING) and
+  [`IS_PED_GETTING_INTO_A_VEHICLE`](ref:native/IS_PED_GETTING_INTO_A_VEHICLE) fault inside the game
+  when asked about anyone else (another player or a person of the street), and the game would
+  stand still soon after. A call with someone else is refused, with an error naming the native and
+  your resource. Ask them about `PLAYER_PED_ID()` only.
 
 ## Trust
 

@@ -268,10 +268,13 @@ fn a_kick_a_ban_the_story_and_the_launcher_close_the_game_with_their_code() {
             },
         })
         .unwrap();
-    assert!(matches!(
-        closed_within(&kicked, Duration::from_secs(1)),
-        Error::Kicked
-    ));
+    // With the reason the console gave, shown to the player.
+    let error = closed_within(&kicked, Duration::from_secs(1));
+    assert!(
+        matches!(&error, Error::Kicked(Some(text)) if text == "rude"),
+        "{error}"
+    );
+    assert_eq!(error.to_string(), "You were removed from this server: rude");
     // Each removal's code reads as its own error.
     for (close, name) in [
         (Close::Banned, "banned"),

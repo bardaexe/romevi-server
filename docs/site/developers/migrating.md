@@ -1,17 +1,156 @@
 ---
-title: Moving to protocol 25
-description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24 and 25, and what stays the same.
+title: Moving to protocol 27
+description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25, 26 and 27, and what stays the same.
 audience: developers
 order: 26
 section: Moving over
 ---
 
-# Moving to protocol 25
+# Moving to protocol 27
 
-This build of ROME VI speaks protocol 25. **Your manifests do not change, and your Lua changes
+This build of ROME VI speaks protocol 27. **Your manifests do not change, and your Lua changes
 only if it uses safe zones, a player's look or a vehicle's look** (see
 [Safe zones are gone](#safe-zones-are-gone), [Looks are now skins](#looks-are-now-skins) and
 [A vehicle's look is now its parts](#a-vehicles-look-is-now-its-parts)).
+
+## What protocol 27 adds
+
+Protocol 27 brings more of what every game shows under the server: armour, attribute ranks,
+carries, spectators, seats, phones, emergency vehicles, the game's own money and its map parts
+and scenery objects, photos of a player's game, and players held while they join. Almost all of
+it is new; the changes to what you have are armour, which now takes part of each hit, and a
+kick, which now shows the player its reason. Nothing renamed.
+
+### Armour
+
+A player's armour is the server's, as their health is, and so is a shared ped's. Every hit,
+explosion and fire the server deals takes the armour first, until it is empty, and the rest comes
+off the health; the games are set to the server's armour after each hit. Nothing renamed; nothing
+you have stops working, but an armoured player or ped now loses less health to the same hit.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`player:GetArmour`](ref:method/Player:GetArmour) | The armour the server keeps: hits lower it (before, what a resource set, until a death) | Nothing |
+| [`Player.OnDamaged`](ref:hook/Player.OnDamaged) | [`PlayerHit`](ref:shape/PlayerHit) has `armourDamage` and `armour`; `damage` is the health taken, what the armour did not take | Read `armour` and `armourDamage` where you show or log damage ([Damage and deaths](fights.md#damage-and-deaths)) |
+| [`ped:GetArmour`](ref:method/Ped:GetArmour) | Hits lower it, and a death takes it (before, hits left it alone) | Nothing |
+| [`Ped.OnDamaged`](ref:hook/Ped.OnDamaged) | [`PedHit`](ref:shape/PedHit) has `armourDamage` and `armour`; `damage` is the health taken | Read them where you show or log a ped's damage |
+
+### Emergency vehicles
+
+Emergency vehicles. A resource can mark a shared vehicle as one the game's traffic gives way to,
+in every player's game. Nothing renamed; nothing you have stops working.
+
+| Where | What is new | What you do |
+| --- | --- | --- |
+| [`vehicle:SetEmergency`](ref:method/Vehicle:SetEmergency), [`vehicle:IsEmergency`](ref:method/Vehicle:IsEmergency) | New: traffic pulls over or stops for the vehicle as for a car with its siren on, kept by the server | Nothing, unless you want it ([Emergency vehicles](vehicles.md#emergency-vehicles)) |
+
+### Attribute ranks
+
+Attribute ranks. A resource can set the ranks of a player's character attributes, and each server
+keeps its own for each portal account ([Attribute ranks](players.md#attribute-ranks)). Nothing
+renamed; nothing you have stops working.
+
+| Where | What is new | What you do |
+| --- | --- | --- |
+| [`player:SetAttributeRank`](ref:method/Player:SetAttributeRank), [`GetAttributeRank`](ref:method/Player:GetAttributeRank), [`ClearAttributeRank`](ref:method/Player:ClearAttributeRank) | New: a rank from 0 to 100 for one of the character's attributes, by the game's number for it (0 to 40), kept by this server and put on the character at every join, spawn and skin | Use them instead of calling `SET_ATTRIBUTE_BASE_RANK` in the player's game, which no server keeps |
+
+### Carrying another player
+
+Carrying another player. A resource makes one player pick another up with the game's own carry,
+and every game shows it. Nothing renamed; nothing you have stops working.
+
+| Where | What is new | What you do |
+| --- | --- | --- |
+| [`player:Carry`](ref:method/Player:Carry), [`player:Drop`](ref:method/Player:Drop), [`player:GetCarrier`](ref:method/Player:GetCarrier), [`player:GetCarried`](ref:method/Player:GetCarried) | The server checks and keeps who carries whom and tells every game | Nothing, unless you want carries ([Carrying another player](players.md#carrying-another-player)) |
+| [`Player.OnCarried`](ref:hook/Player.OnCarried), [`Player.OnCarryEnded`](ref:hook/Player.OnCarryEnded) | New hooks: a carry started, a carry ended and why | Nothing |
+| [`'in-vehicle'`](ref:reason/in-vehicle) | A new reason: the player sits in a vehicle | Nothing |
+
+### Spectating
+
+Spectators kept by the server. Nothing you have stops working.
+
+| Where | What is new | What you do |
+| --- | --- | --- |
+| [`player:Spectate`](ref:method/Player:Spectate), [`StopSpectating`](ref:method/Player:StopSpectating), [`IsSpectating`](ref:method/Player:IsSpectating) | A player's game watches a place, another player or an entity from a camera the server places, while their body stays parked; what they are sent follows the camera, and nothing near their body is put on their game | Use them instead of a camera of your own in the player's game ([Spectating](players.md#spectating)) |
+
+### Seated players
+
+Players who sit are seen sitting. A player's game tells the server when they settle on a seat of
+the game's (a bench, a chair) and when they get up, and every other game sits that player's
+stand-in on the same seat ([What every game sees of the others](players.md#what-every-game-sees-of-the-others)).
+Nothing in the script API changed; nothing you have stops working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| Players' games | A sitting player's stand-in sits on their seat instead of floating over it | Nothing |
+
+### Photos and profile names
+
+Photos of a player's game, and the names every server gets. Nothing renamed; nothing you have
+stops working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`player:TakePhoto`](ref:method/Player:TakePhoto) | New: a photo of the player's game as a PNG, only while they share `screenshots` with your server | Use it where your server needs to see a player's screen ([Photos of the player's game](player-profiles.md#photos-of-the-players-game)) |
+| [`player:GetProfile`](ref:method/Player:GetProfile) | The field `screenshots`: the permission `player:TakePhoto` needs | Ask it when you want to know the player's decision without taking a photo |
+| [`player:GetProfile`](ref:method/Player:GetProfile) | `avatar`, `username` and `nickname` are always shared: a player can no longer refuse them | Nothing; code that handled their refusal still works, it is no longer needed |
+
+### Letting players in
+
+Letting players in. Resources can hold a connecting player before they have a seat (a check, a
+queue) with their own words over the loading screen, and refuse them with their own text
+([Letting players in](joining.md)). A kick now shows its reason. Nothing you have stops
+working: without a handler of `Player.OnConnecting`, players join as before.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`Player.OnConnecting`](ref:hook/Player.OnConnecting), [`Player.OnConnectingEnded`](ref:hook/Player.OnConnectingEnded) | New hooks: the first asks before a player has a seat, the second tells how a wait you held or refused ended | Use them for your own bans, whitelists and queues |
+| [`Arrival`](ref:class/Arrival), [`Player.GetArrivals`](ref:function/Player.GetArrivals) | New: the player while they connect, with `Hold`, `SetMessage`, `Allow` and `Refuse` | Nothing, unless you hold or refuse players |
+| [`'full'`](ref:reason/full) | A new reason word, from `arrival:Hold` and `arrival:Allow` | Nothing |
+| [`player:Kick`](ref:method/Player:Kick) | The player is shown the reason: `You were removed from this server: <reason>` (before, a general sentence) | Check that your kick reasons read well to the player |
+| `set sv_connecting_max` | New setting: the most players held at once, 128 when not set | Nothing, unless your queue holds more |
+
+### The game's own money
+
+A player's game shows the server's cash and bank as its own money: its HUD, its cash machines
+and its shops read what the server keeps. What the game changes by itself (a cash machine,
+money it hands out or takes) is reported to the server, which takes it or gives the game its
+balance back. Nothing renamed; nothing you have stops working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`player:SetCash`](ref:method/Player:SetCash), [`player:SetBank`](ref:method/Player:SetBank) | The player's game shows the new balance as its own money | Nothing |
+| [`Player.OnMoneyChanging`](ref:hook/Player.OnMoneyChanging) | Now asked whenever the player's game changes their money by itself; return `false` to refuse it | Refuse what your server's economy does not allow |
+
+### Phone models
+
+| Where | What is new | What you do |
+| --- | --- | --- |
+| [`phone:SetModel`](ref:method/PlayerPhone:SetModel), [`phone:GetModel`](ref:method/PlayerPhone:GetModel), [`Phone.GetModels`](ref:function/Phone.GetModels) | The phone a player takes out, kept by the server and seen by every player | Nothing, unless you want one ([Which phone the player holds](phone.md#which-phone-the-player-holds)) |
+
+### Map parts and scenery objects
+
+| Where | What is new | What you do |
+| --- | --- | --- |
+| [`Map.SetPartShown`](ref:function/Map.SetPartShown), [`Map.ResetPart`](ref:function/Map.ResetPart), [`Map.GetPartShown`](ref:function/Map.GetPartShown) | Shows or hides one of the game's map parts for every player, given back when the resource stops | Nothing |
+| [`Map.HideObject`](ref:function/Map.HideObject), [`Map.ShowObject`](ref:function/Map.ShowObject), [`Map.IsObjectHidden`](ref:function/Map.IsObjectHidden) | Hides one of the game's own scenery objects for every player, given back when the resource stops | Nothing |
+
+## What protocol 26 adds
+
+The main world's weather and time, when the server's owner allows it. With
+[`set resources_set_weather_time on`](ref:setting/resources_set_weather_time) in `server.cfg`,
+`Bucket.Get(0)` takes [`SetWeather`](ref:method/Bucket:SetWeather),
+[`SetTime`](ref:method/Bucket:SetTime), [`SetTimeFrozen`](ref:method/Bucket:SetTimeFrozen) and
+the new [`SetTimeSpeed`](ref:method/Bucket:SetTimeSpeed) as every other bucket does. Every bucket
+also tells how fast its clock runs and whether it stands still. Nothing renamed.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`bucket:SetTimeSpeed`](ref:method/Bucket:SetTimeSpeed), [`bucket:GetTimeSpeed`](ref:method/Bucket:GetTimeSpeed) | New: how many times faster than real time a bucket's clock runs, above 0 and at most 1440 (30 until set) | Use it where you made a minute last longer or shorter ([The main world's weather and time](routing-buckets.md#the-main-worlds-weather-and-time)) |
+| [`bucket:IsTimeFrozen`](ref:method/Bucket:IsTimeFrozen) | New: whether a bucket's clock stands still | Nothing |
+| `SetWeather`, `SetTime`, `SetTimeFrozen` on bucket 0 | They still raise without the setting, with another message, which names `resources_set_weather_time`; with it on they work | Ask `Server.GetSetting('resources_set_weather_time', false)` first if your resource runs on any server |
+| A bucket that opens | Starts with bucket 0's time, weather, clock speed and stopped or running clock (before: its time and weather, running) | Nothing, unless you counted on a new bucket's clock running |
+| Protocol | 25 | 26. Players need a game build of protocol 26 |
 
 ## What protocol 25 adds
 
@@ -147,6 +286,16 @@ that tools read.
 both. [`server.cfg`](../owners/server-cfg.md) files load as before, and lines that are gone keep
 their notes.
 
+## Entity data is new
+
+Vehicles, peds, objects and pickups can carry named values that every resource shares, as players
+do: [`entity:SetData`](ref:method/Entity:SetData), [`GetData`](ref:method/Entity:GetData),
+[`GetAllData`](ref:method/Entity:GetAllData), [`ClearData`](ref:method/Entity:ClearData) and the
+hook [`Entity.OnDataChanged`](ref:hook/Entity.OnDataChanged) (see [Entity data](entity-data.md)).
+It stays on the server, so it needs no new protocol, and nothing you have changes. A resource
+that kept such values in a table of its own by entity id can move them onto the entity, where
+other resources read them too and they go when the entity does.
+
 ## The built-in character screen is gone
 
 The server no longer carries a character screen of its own (the resource `character`, started
@@ -191,6 +340,18 @@ instead:
 The method checked that the position was three numbers on the map before it sent anything; the
 native takes what it is given, so check a position that comes from a player before you pass it.
 [The player's waypoint](blips-and-markers.md#the-players-waypoint) has a whole example.
+
+## Game systems belong to the resource that set them
+
+[`player:SetGameSystem`](ref:method/Player:SetGameSystem) now sets a rule of your resource's,
+and [`bucket:SetGameSystem`](ref:method/Bucket:SetGameSystem) sets one for a whole routing
+bucket ([Game systems per player and bucket](game-systems.md)).
+
+| Before | Now | What you do |
+| --- | --- | --- |
+| The last call won, whichever resource made it | Still the later call wins, but each resource's rule is kept: when the winner takes it back or stops, the other's counts again | Nothing |
+| `nil` gave the name back to the owner's setting | `nil` takes your resource's rule back; another resource's rule, or the bucket's, may still hold | Nothing, unless you used `nil` to undo another resource's setting: that resource takes its own back now |
+| A resource that stopped left what it set | Every rule a resource set goes when it stops | Drop code that gave settings back on stop; it does no harm |
 
 ## Looks are now skins
 
