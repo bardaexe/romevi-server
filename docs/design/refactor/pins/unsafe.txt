@@ -1,11 +1,12 @@
 romevi-abi: blocks 0, unsafe fn 10, unsafe impl 0
 romevi-api: blocks 0, unsafe fn 0, unsafe impl 0
-romevi-client: blocks 266, unsafe fn 75, unsafe impl 7
+romevi-client: blocks 267, unsafe fn 75, unsafe impl 7
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: D3D12 resources are free-threaded; the shot is only touched under its lock.
 romevi-client: SAFETY: XInputGetState's documented signature.
 romevi-client: SAFETY: `CALLING` is set only by `execute`, around the call this fault ends, whose frame (the native and the arguments) is still on the stack below this one.
+romevi-client: SAFETY: `Game` is only made inside the script scope on the main thread, the functions were checked just above, and `ped` is a ped of this game.
 romevi-client: SAFETY: `Game` is only made inside the script scope on the main thread.
 romevi-client: SAFETY: `Game` is only made inside the script scope on the main thread.
 romevi-client: SAFETY: `Game` is only made inside the script scope, in the framework's tick.
@@ -269,12 +270,13 @@ romevi-client: SAFETY: valid pointers for the call.
 romevi-client: SAFETY: with no buffer the call gives the size.
 romevi-client: SAFETY: with no list the call only counts.
 romevi-client: SAFETY: with no list the call only counts.
-romevi-game: blocks 669, unsafe fn 404, unsafe impl 0
+romevi-game: blocks 673, unsafe fn 412, unsafe impl 0
 romevi-game: SAFETY: 32 bytes of committed memory the game may write (checked above), a part's words in the kit store; written on the script thread, under the native lock.
 romevi-game: SAFETY: TARGET is the scheduler's post-step in the supported build; it takes one u32.
 romevi-game: SAFETY: `F` is a function pointer (the caller's promise), the size of a usize.
 romevi-game: SAFETY: `argument` is a `Body` on `guarded`'s stack, alive through the call.
 romevi-game: SAFETY: `argument` is a `Body` on `guarded`'s stack, alive through the call.
+romevi-game: SAFETY: `argument` is a `Call` on `take`'s stack, its functions the title's own, whose entry bytes were checked, called as the title's natives call them, under its lock; `ped` is a live ped's object, looked up in the same frame.
 romevi-game: SAFETY: `argument` is a `Call` on its caller's stack, its functions the title's own, whose entry bytes were checked; they are called as the title's natives call them, under its lock.
 romevi-game: SAFETY: `argument` is a `Call` on its caller's stack, its functions the title's own, whose entry bytes were checked; they are called as the title's natives call them, under its lock.
 romevi-game: SAFETY: `argument` is a `Locked` on `under_lock`'s stack, its functions the game's.
@@ -619,6 +621,7 @@ romevi-game: SAFETY: the caller's promise.
 romevi-game: SAFETY: the caller's promise.
 romevi-game: SAFETY: the caller's promise.
 romevi-game: SAFETY: the caller's promise.
+romevi-game: SAFETY: the caller's promise.
 romevi-game: SAFETY: the caller's promise: an instance holds its network and its record.
 romevi-game: SAFETY: the caller's promise; TERMINATE_THREAD takes a thread id.
 romevi-game: SAFETY: the caller's promise; `F` is a function pointer of the same size as `usize`.
@@ -628,6 +631,7 @@ romevi-game: SAFETY: the caller's promise; `call` lives on this frame through th
 romevi-game: SAFETY: the caller's promise; `call` lives on this frame through the call.
 romevi-game: SAFETY: the caller's promise; `call` lives on this frame through the call.
 romevi-game: SAFETY: the caller's promise; `call` lives on this frame through the call.
+romevi-game: SAFETY: the caller's promise; `call` lives on this frame through the call. A fault ends the call through the guard, and then the game: it faulted holding the native lock.
 romevi-game: SAFETY: the caller's promise; `call` lives on this frame through the call. A fault ends the call through the guard, and then the game: it faulted holding the native lock.
 romevi-game: SAFETY: the caller's promise; `call` lives on this frame through the call. A fault ends the call through the guard, and then the game: it faulted holding the native lock.
 romevi-game: SAFETY: the caller's promise; `call` lives on this frame through the guarded call.
@@ -665,6 +669,7 @@ romevi-game: SAFETY: the caller's promise; the functions were checked just now.
 romevi-game: SAFETY: the caller's promise; the functions were checked just now.
 romevi-game: SAFETY: the caller's promise; the functions were checked just now.
 romevi-game: SAFETY: the caller's promise; the game's own native that opens a screen holds this lock.
+romevi-game: SAFETY: the caller's promise; the item is used in the same hold of the lock.
 romevi-game: SAFETY: the caller's promise; the list is written with the lock held.
 romevi-game: SAFETY: the caller's promise; the list is written with the lock held.
 romevi-game: SAFETY: the caller's promise; the lock is the one the lookup's callers take.

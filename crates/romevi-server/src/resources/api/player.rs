@@ -90,6 +90,8 @@ mod fastening;
 #[cfg(test)]
 mod fastening_tests;
 #[cfg(test)]
+mod given_tests;
+#[cfg(test)]
 mod health_tests;
 pub(in crate::resources) mod look;
 pub(in crate::resources) use attachments::attachments_of;

@@ -55,6 +55,7 @@ fn kind(order: &Order) -> Kind {
         Order::Spawn(_)
         | Order::Teleport(_)
         | Order::GiveWeapon(_)
+        | Order::TakeWeapon(_)
         | Order::WeaponAttachments(_)
         | Order::Armour(_)
         | Order::Money(_)
@@ -137,7 +138,7 @@ fn does(player: u64, order: &Order) -> Option<Fact> {
             Some([spawn.x, spawn.y, spawn.z].map(|axis| axis as f32)),
         ),
         Order::Teleport(teleport) => (effect::MOVES, Some(teleport.position)),
-        Order::GiveWeapon(_) => (effect::WEAPON | effect::AMMO, None),
+        Order::GiveWeapon(_) | Order::TakeWeapon(_) => (effect::WEAPON | effect::AMMO, None),
         Order::WeaponAttachments(_) => (effect::WEAPON, None),
         Order::Armour(_) => (effect::ARMOUR, None),
         Order::Money(_) => (effect::MONEY, None),
