@@ -269,7 +269,10 @@ fn simulate_or_follow(
     } else {
         copy.generation = shared.generation;
         let now = Instant::now();
-        follow(game, vehicle, copy, shared, now);
+        // Fastened here, what it is attached to moves it.
+        if !crate::world::registry::entity_fastened(shared.id) {
+            follow(game, vehicle, copy, shared, now);
+        }
         show_or_wreck(game, copy, vehicle, shared, now);
     }
 }

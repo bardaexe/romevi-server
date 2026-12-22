@@ -49,3 +49,19 @@ summary = "Holds it in place, or lets physics have it."
 params = [{ name = "on", type = "boolean" }]
 returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["gone"]
+
+[[class.method]]
+name = "HasCollision"
+summary = "Whether things collide with it."
+returns = [{ type = "boolean", doc = "True until a resource takes it away; false once it is gone." }]
+
+[[class.method]]
+name = "SetCollision"
+summary = "Lets everything pass through it in every game, or makes it solid again."
+description = """
+For a preview or a decoration. An object without collision that is not frozen falls through the
+ground: freeze it (`SetFrozen`) or fasten it (`AttachTo`).
+"""
+params = [{ name = "on", type = "boolean", doc = "False: nothing collides with it." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]

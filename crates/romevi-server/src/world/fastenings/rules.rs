@@ -9,9 +9,11 @@ use std::time::Instant;
 use romevi_session::Order;
 use romevi_session::order::{Fastened, Fastening};
 
-use super::{CARRIED_GRACE, How, MAX_DEPTH};
+use romevi_session::entity::EntityId;
 
-/// Who is fastened to what, by subject (a player's id): their target (a player's id or an
+use super::{CARRIED_GRACE, FOLLOW_EVERY, How, MAX_DEPTH};
+
+/// Who is fastened to what, by subject (a player's id or an entity's): their target (a player's id or an
 /// entity's) and how.
 #[derive(Debug, Default)]
 pub(crate) struct Fastenings {
@@ -21,6 +23,8 @@ pub(crate) struct Fastenings {
     /// Whether a subject was let go with no decision to carry the news (their player left): told
     /// to the games at the next [`Fastenings::take_unsaid`].
     unsaid: bool,
+    /// When the fastened entities were last looked at ([`Fastenings::entities_due`]).
+    followed: Option<Instant>,
 }
 
 impl Fastenings {
@@ -40,6 +44,41 @@ impl Fastenings {
             .iter()
             .filter(|(_, (to, _))| *to == target)
             .map(|(subject, _)| *subject)
+            .collect()
+    }
+
+    /// The fastened entities and their targets, when they are due to be looked at at `now`
+    /// (every [`FOLLOW_EVERY`]); none otherwise.
+    pub(crate) fn entities_due(&mut self, now: Instant) -> Vec<(EntityId, u64)> {
+        let due = !self.by_subject.is_empty()
+            && self
+                .followed
+                .is_none_or(|last| now.saturating_duration_since(last) >= FOLLOW_EVERY);
+        if !due {
+            return Vec::new();
+        }
+        self.followed = Some(now);
+        self.by_subject
+            .iter()
+            .filter_map(|(subject, (target, _))| Some((EntityId::new(*subject)?, *target)))
+            .collect()
+    }
+
+    /// Each fastened entity and what it hangs from in the end, up the chain: a view shows the
+    /// one exactly when it shows the other.
+    pub(crate) fn roots(&self) -> Vec<(EntityId, u64)> {
+        self.by_subject
+            .iter()
+            .filter_map(|(subject, (target, _))| {
+                let mut root = *target;
+                for _ in 0..MAX_DEPTH {
+                    let Some((next, _)) = self.by_subject.get(&root) else {
+                        break;
+                    };
+                    root = *next;
+                }
+                Some((EntityId::new(*subject)?, root))
+            })
             .collect()
     }
 

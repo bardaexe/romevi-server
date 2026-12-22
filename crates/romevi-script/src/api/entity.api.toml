@@ -249,6 +249,21 @@ args = [
 ]
 
 [[class.hook]]
+name = "OnDetached"
+summary = "An object or a vehicle fastened with `AttachTo` was let go."
+description = """
+`reason` is `'detached'` (a resource), `'target-gone'` (deleted, or the player left), `'target-died'`,
+`'bucket'` (they are no longer in one routing bucket) or `'moved'` (`entity:SetPosition`). It stands
+where the target had it; delete it here when it was only a prop in a hand.
+"""
+asks = false
+args = [
+  { name = "entity", type = "Vehicle|Object" },
+  { name = "target", type = "Player|Ped|Vehicle|Object?", doc = "What it was fastened to; nil when that is gone." },
+  { name = "reason", type = "'detached'|'target-gone'|'target-died'|'bucket'|'moved'" },
+]
+
+[[class.hook]]
 name = "OnDataChanged"
 summary = "A key of an entity's shared data changed."
 description = """

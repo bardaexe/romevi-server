@@ -9,6 +9,9 @@ mod buckets;
 mod carries;
 #[cfg(test)]
 mod condition_tests;
+mod fastened_entities;
+#[cfg(test)]
+mod fastened_entities_tests;
 mod fastenings;
 mod fights;
 mod happenings;

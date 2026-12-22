@@ -1,0 +1,87 @@
+[[extend]]
+class = "Object"
+
+[[extend.method]]
+name = "AttachTo"
+summary = "Fastens it to a player, a ped, a vehicle or an object, as every game shows it."
+description = """
+Replaces what it was fastened to. It moves with the target until a resource calls `object:Detach` or
+`object:SetPosition`, the target is deleted, leaves or dies, or either goes to another routing bucket
+(`Entity.OnDetached` says which). `invalid` for a pickup and a door.
+
+While fastened no game simulates it: each fastens its own copy to its own copy of the target, and a
+player who comes later sees it so too. It is shown exactly where its target is shown, so a hidden
+player's stays hidden. Any number may be fastened to one target, and chains go up to 8 deep.
+"""
+params = [
+  { name = "target", type = "Player|Ped|Vehicle|Object|integer", doc = "What it is fastened to, or its id." },
+  { name = "options", type = "AttachOptions?", doc = "Where and how; the target's origin, colliding with nothing, if left out." },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "not-spawned", "dead", "bucket", "too-far", "invalid"]
+see = ["ref:hook/Entity.OnDetached", "ref:method/Player:AttachTo"]
+
+[[extend.method]]
+name = "Detach"
+summary = "Lets it go where the target has it."
+returns = [{ type = "boolean", doc = "False when it was fastened to nothing." }]
+
+[[extend.method]]
+name = "GetAttachedTo"
+summary = "What it is fastened to, and how."
+returns = [
+  { type = "Player|Ped|Vehicle|Object?", doc = "Nil when it is fastened to nothing." },
+  { type = "AttachOptions?", doc = "How: the bone as its tag (a name you gave comes back as its hash)." },
+]
+
+[[extend]]
+class = "Vehicle"
+
+[[extend.method]]
+name = "AttachTo"
+summary = "Fastens it to a player, a ped, a vehicle or an object, as every game shows it."
+description = """
+Replaces what it was fastened to. It moves with the target until a resource calls `vehicle:Detach` or
+`vehicle:SetPosition`, the target is deleted, leaves or dies, or either goes to another routing bucket
+(`Entity.OnDetached` says which). People in it stay in it; its driver drives nothing meanwhile.
+
+While fastened no game simulates it: each fastens its own copy to its own copy of the target, and a
+player who comes later sees it so too. It is shown exactly where its target is shown, so a hidden
+player's stays hidden. Any number may be fastened to one target, and chains go up to 8 deep.
+"""
+params = [
+  { name = "target", type = "Player|Ped|Vehicle|Object|integer", doc = "What it is fastened to, or its id." },
+  { name = "options", type = "AttachOptions?", doc = "Where and how; the target's origin, colliding with nothing, if left out." },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "not-spawned", "dead", "bucket", "too-far", "invalid"]
+see = ["ref:hook/Entity.OnDetached", "ref:method/Player:AttachTo"]
+
+[[extend.method]]
+name = "Detach"
+summary = "Lets it go where the target has it."
+returns = [{ type = "boolean", doc = "False when it was fastened to nothing." }]
+
+[[extend.method]]
+name = "GetAttachedTo"
+summary = "What it is fastened to, and how."
+returns = [
+  { type = "Player|Ped|Vehicle|Object?", doc = "Nil when it is fastened to nothing." },
+  { type = "AttachOptions?", doc = "How: the bone as its tag (a name you gave comes back as its hash)." },
+]
+
+[[extend]]
+class = "Entity"
+
+[[extend.method]]
+name = "GetAttachedEntities"
+summary = "The objects and vehicles fastened to it."
+returns = [{ type = "Entity[]" }]
+
+[[extend]]
+class = "Player"
+
+[[extend.method]]
+name = "GetAttachedEntities"
+summary = "The objects and vehicles fastened to them."
+returns = [{ type = "Entity[]" }]

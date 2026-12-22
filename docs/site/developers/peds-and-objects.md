@@ -288,6 +288,61 @@ them back, but every game shows its heading only.
 The map's own objects (a display case, a till) are not `Object`s: what players break or loot of
 them is shared on its own, see [Broken and looted map objects](map-objects.md).
 
+### Without collision
+
+[`object:SetCollision(false)`](ref:method/Object:SetCollision) lets everything pass through an object
+in every game: a preview, a decoration. Freeze it too, or it falls through the ground.
+[`object:HasCollision()`](ref:method/Object:HasCollision) reads it.
+
+### A prop in a hand, a car on a truck
+
+[`object:AttachTo(target, options?)`](ref:method/Object:AttachTo) and
+[`vehicle:AttachTo(target, options?)`](ref:method/Vehicle:AttachTo) fasten an object or a vehicle to a
+player, a ped, a vehicle or an object, with the options of
+[`player:AttachTo`](players.md#attaching-a-player): `bone`, `offset`, `rotation`, `collision`.
+
+| Method | Returns |
+| --- | --- |
+| [`object:AttachTo(target, options?)`](ref:method/Object:AttachTo), [`vehicle:AttachTo(...)`](ref:method/Vehicle:AttachTo) | `true`, or `false` and a reason: those of `player:AttachTo`, and `invalid` for a pickup and a door. |
+| [`object:Detach()`](ref:method/Object:Detach), [`vehicle:Detach()`](ref:method/Vehicle:Detach) | Lets it go where the target has it; false when it was fastened to nothing. |
+| [`object:GetAttachedTo()`](ref:method/Object:GetAttachedTo), [`vehicle:GetAttachedTo()`](ref:method/Vehicle:GetAttachedTo) | What it is fastened to and how, or nil. |
+| [`player:GetAttachedEntities()`](ref:method/Player:GetAttachedEntities), [`entity:GetAttachedEntities()`](ref:method/Entity:GetAttachedEntities) | The objects and vehicles fastened to it. |
+| [`Entity.OnDetached(fn)`](ref:hook/Entity.OnDetached) | `fn(entity, target, reason)` when one is let go. |
+
+```lua
+-- The hand's bone and where in it the prop sits: try them in the game.
+local HAND, IN_HAND = 'SKEL_R_Hand', Vector3(0.1, 0.0, 0.0)
+
+local function hold(player, model)
+    local prop = Object.Create(model, player:GetPosition())
+    local ok, why = prop:AttachTo(player, { bone = HAND, offset = IN_HAND })
+    if not ok then
+        prop:Delete()
+        return nil, why
+    end
+    return prop
+end
+
+-- What a player held goes with them; anything else let go stays where it fell.
+Entity.OnDetached(function(entity, target, reason)
+    if entity.Kind == 'object' and reason == 'target-gone' then entity:Delete() end
+end)
+```
+
+- **Every game fastens its own copy** to its own copy of the target, a game that joins later too. No
+  game simulates it meanwhile and none of its motion is sent, so many props cost little.
+- **It is shown exactly where its target is shown**: a prop in the hand of a player behind a wall, or of
+  a hidden one, is not sent either.
+- **Let go**, it stands where the target had it (the offset from the target's own place, not from the
+  bone) and the nearest game takes it over: a prop falls, a car rolls. A frozen object stays in the air.
+- **It is let go** by `Detach`, by `entity:SetPosition` (`'moved'`), when the target is deleted or
+  leaves (`'target-gone'`), dies (`'target-died'`), or when the two are no longer in one routing bucket
+  (`'bucket'`).
+- **People in a fastened vehicle stay in it**, and whoever sits at its wheel drives nothing.
+- A towed car hangs stiffly at the offset: it does not swing or roll on its wheels.
+- **Not tried in the game yet**: which names the bones of a hand, a vehicle or an object have, and how a
+  towed car looks on a slope.
+
 ## Pickups
 
 A [`Pickup`](ref:class/Pickup) is an object a player takes by walking into it. What it gives is

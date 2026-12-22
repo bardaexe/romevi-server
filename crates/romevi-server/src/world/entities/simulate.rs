@@ -226,7 +226,9 @@ impl<'a> Choice<'a> {
             .values()
             .filter(|e| e.kind == Kind::Vehicle)
         {
-            if let Some(driver) = entity.player_driver() {
+            if !entity.simulated() {
+                self.decide(entity, None);
+            } else if let Some(driver) = entity.player_driver() {
                 self.decide(entity, Some(driver));
             } else if let Some(ped) = entity
                 .driver()

@@ -232,6 +232,12 @@ Command.Register('openboot', function(player)
 end)
 ```
 
+## Towing
+
+[`vehicle:AttachTo(truck, { offset = ... })`](ref:method/Vehicle:AttachTo) hangs a vehicle on another
+one, the same in every game, until [`vehicle:Detach()`](ref:method/Vehicle:Detach): see
+[A prop in a hand, a car on a truck](peds-and-objects.md#a-prop-in-a-hand-a-car-on-a-truck).
+
 ## Fuel
 
 The game has fuel of its own: an engine that runs, electric or not, slowly empties its vehicle's

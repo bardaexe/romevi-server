@@ -200,7 +200,9 @@ pub mod object_flag {
     pub const LOCKED: u8 = 1 << 1;
     /// A pickup that was taken and has not come back.
     pub const HIDDEN: u8 = 1 << 2;
-    pub const KNOWN: u8 = (1 << 3) - 1;
+    /// Nothing collides with it (protocol 40).
+    pub const NO_COLLISION: u8 = 1 << 3;
+    pub const KNOWN: u8 = (1 << 4) - 1;
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

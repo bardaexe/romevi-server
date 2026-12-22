@@ -956,6 +956,8 @@ here works on all four. Players are not entities. Server scripts only.
 | `entity:IsFromStreets()` | `boolean` | Whether it came from the game's own traffic and pedestrians. |
 | `entity:SetLifetime(mode)` | `boolean` | When it leaves by itself. `'resource'` (the default): when abandoned and when its resource stops. `'creator'`: also when the player who brought it in leaves. `'forever'`: only when a resource deletes it. |
 | `entity:SetHidden(hidden)`, `entity:IsHidden()` | `boolean, reason?`, `boolean` | Sent to no game, but to who sees all (3.42). **New.** |
+| `object:AttachTo(target, options?)`, `vehicle:AttachTo(...)`, `:Detach()`, `:GetAttachedTo()`, `entity:GetAttachedEntities()`, `Entity.OnDetached` | as `player:AttachTo` | Fastens an object or a vehicle to a player or an entity; nobody simulates it meanwhile and views show it exactly with its target. **New.** |
+| `object:SetCollision(on)`, `object:HasCollision()` | `boolean, reason?`, `boolean` | Whether anything collides with it. **New.** |
 | `entity:SetAlwaysShown(shown)`, `entity:IsAlwaysShown()` | `nil`, `boolean` | Sent to every game in range whatever stands between (3.42). **New.** |
 
 | Hook | Handler | When |

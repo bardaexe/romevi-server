@@ -1,0 +1,91 @@
+[["ref:method/Object:AttachTo"]]
+title = "Put a barrier in the player's hand"
+lua = '''
+-- The hand's bone and where in it the prop sits: try them in the game.
+local HAND, IN_HAND = 'SKEL_R_Hand', Vector3(0.1, 0.0, 0.0)
+
+Command.Register('hold', function(player)
+    if not player then return end
+    local at = player:GetPosition()
+    if not at then return end
+    local prop = Object.Create('prop_am_barrier_rope_01c', at)
+    local ok, why = prop:AttachTo(player, { bone = HAND, offset = IN_HAND })
+    if not ok then
+        prop:Delete()
+        print('Not held:', why)
+    end
+end)
+'''
+
+[["ref:method/Object:Detach"]]
+title = "Drop everything a player holds"
+lua = '''
+Command.Register('drop', function(player)
+    if not player then return end
+    for _, held in ipairs(player:GetAttachedEntities()) do held:Detach() end
+end)
+'''
+
+[["ref:method/Object:GetAttachedTo"]]
+title = "Say what a barrier is fastened to"
+lua = '''
+local barrier = Object.Create('prop_am_barrier_rope_01c', Vector3(-990.0, -2700.0, 20.0))
+print(barrier:GetAttachedTo())
+'''
+
+[["ref:method/Vehicle:AttachTo"]]
+title = "Hang the nearest car behind the truck a player drives"
+lua = '''
+-- Behind the truck and a little up, and how near the car must be, in metres.
+local BEHIND, REACH = Vector3(0.0, -7.0, 0.8), 15.0
+
+Command.Register('tow', function(player)
+    local truck = player and player:GetVehicle()
+    if not truck then return 'Drive a truck first' end
+    for _, car in ipairs(Vehicle.All()) do
+        if car ~= truck and car:GetPosition():Distance(truck:GetPosition()) < REACH then
+            local ok, why = car:AttachTo(truck, { offset = BEHIND })
+            return ok and 'On the hook' or 'Not towed: ' .. why
+        end
+    end
+    return 'No car near'
+end)
+'''
+
+[["ref:method/Vehicle:Detach"]]
+title = "Let every towed car go"
+lua = '''
+Command.Register('untow', function(player)
+    local truck = player and player:GetVehicle()
+    if not truck then return end
+    for _, towed in ipairs(truck:GetAttachedEntities()) do towed:Detach() end
+end)
+'''
+
+[["ref:method/Vehicle:GetAttachedTo"]]
+title = "Tell a player whether their car is being towed"
+lua = '''
+Command.Register('towed', function(player)
+    local car = player and player:GetVehicle()
+    if not car then return end
+    return car:GetAttachedTo() and 'You are being towed' or 'Nobody tows you'
+end)
+'''
+
+[["ref:method/Entity:GetAttachedEntities"]]
+title = "Count what hangs on a truck"
+lua = '''
+Command.Register('load', function(player)
+    local truck = player and player:GetVehicle()
+    if truck then return #truck:GetAttachedEntities() .. ' things on it' end
+end)
+'''
+
+[["ref:method/Player:GetAttachedEntities"]]
+title = "Delete the props a player holds"
+lua = '''
+Command.Register('empty', function(player)
+    if not player then return end
+    for _, held in ipairs(player:GetAttachedEntities()) do held:Delete() end
+end)
+'''

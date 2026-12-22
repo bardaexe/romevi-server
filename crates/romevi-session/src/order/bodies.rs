@@ -537,8 +537,8 @@ pub struct MapObjects {
     pub objects: Vec<crate::map_object::MapObject>,
 }
 
-/// One player fastened to a target (protocol 36): `subject` (a player's id; the shape lets an
-/// entity be one later) is attached to `target` (a player's id, or a shared entity's above
+/// One player, object or vehicle fastened to a target (protocol 36; entities 40): `subject` (a
+/// player's id, or a shared entity's above `ENTITY_BASE`) is attached to `target` (a player's id, or a shared entity's above
 /// `ENTITY_BASE`) at `bone` (the game's bone tag or name hash; 0 for the target's origin),
 /// `offset` metres and `rotation` degrees in that bone's space, colliding with nothing unless
 /// `collision`.

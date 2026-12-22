@@ -331,3 +331,13 @@ Entity.OnDataChanged(function(entity, change)
     print(entity, change.key, Json.Encode(change.old), '->', Json.Encode(change.value), 'by', change.resource)
 end)
 '''
+
+[["ref:hook/Entity.OnDetached"]]
+title = "Delete a prop when the player who held it leaves or dies"
+lua = '''
+Entity.OnDetached(function(entity, target, reason)
+    if entity.Kind == 'object' and (reason == 'target-gone' or reason == 'target-died') then
+        entity:Delete()
+    end
+end)
+'''

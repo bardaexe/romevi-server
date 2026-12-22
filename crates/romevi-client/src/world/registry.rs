@@ -48,7 +48,7 @@ struct Registry {
     kept: Vec<u128>,
     /// The streets say the player's routing bucket has no population: the game spawns none.
     streets_empty: bool,
-    /// The other players whose stand-ins resources fastened to something here: the attachment
+    /// The other players whose stand-ins, and the entities whose copies, resources fastened here: the attachment
     /// moves them, not their samples.
     fastened: Vec<u64>,
 }
@@ -189,9 +189,18 @@ pub(crate) fn write_streets_empty(empty: bool) {
     write(|registry| registry.streets_empty = empty);
 }
 
-/// The fastenings' entries: the players whose stand-ins are attached here (`world/others/fastened`).
-pub(crate) fn write_fastened(players: Vec<u64>) {
-    write(|registry| registry.fastened = players);
+/// The fastenings' entries: the players whose stand-ins, and the entities whose copies, are
+/// attached here (`world/others/fastened`).
+pub(crate) fn write_fastened(subjects: Vec<u64>) {
+    write(|registry| registry.fastened = subjects);
+}
+
+/// Whether shared entity `id`'s copy is attached to something here: what it is attached to moves
+/// it, neither this game's physics nor the views.
+pub(crate) fn entity_fastened(id: EntityId) -> bool {
+    read(false, |registry| {
+        registry.fastened.contains(&u64::from(id.get()))
+    })
 }
 
 /// Whether `player`'s stand-in is attached to something here: it is not moved after its samples.

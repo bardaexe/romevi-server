@@ -1,23 +1,34 @@
 ---
-title: Moving to protocol 36
-description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35 and 36, and what stays the same.
+title: Moving to protocol 40
+description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36 and 40, and what stays the same.
 audience: developers
 order: 26
 section: Moving over
 ---
 
-# Moving to protocol 36
+# Moving to protocol 40
 
-This build of ROME VI speaks protocol 36. **Your manifests do not change, and your Lua changes
+This build of ROME VI speaks protocol 40. **Your manifests do not change, and your Lua changes
 only if it uses safe zones, a player's look, a vehicle's look or the `name_plates` or
 `character_wheel` game systems** (see [Safe zones are gone](#safe-zones-are-gone),
 [Looks are now skins](#looks-are-now-skins),
 [A vehicle's look is now its parts](#a-vehicles-look-is-now-its-parts) and
 [Names over heads are gone](#names-over-heads-are-gone)).
 
+## What protocol 40 changes
+
+Objects and vehicles fastened to something, and objects without collision. Nothing you have stops
+working. Players need a game build of protocol 40.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`object:AttachTo`](ref:method/Object:AttachTo), [`vehicle:AttachTo`](ref:method/Vehicle:AttachTo), their `Detach` and `GetAttachedTo`, [`Entity.OnDetached`](ref:hook/Entity.OnDetached) | New: a prop in a hand, a car on a truck, the same in every game | Use them where you ran `ATTACH_ENTITY_TO_ENTITY` in every game ([A prop in a hand, a car on a truck](peds-and-objects.md#a-prop-in-a-hand-a-car-on-a-truck)) |
+| [`player:GetAttachedEntities`](ref:method/Player:GetAttachedEntities), [`entity:GetAttachedEntities`](ref:method/Entity:GetAttachedEntities) | New: what is fastened to them. `player:GetAttached` still lists players only | Nothing |
+| [`object:SetCollision`](ref:method/Object:SetCollision), [`object:HasCollision`](ref:method/Object:HasCollision) | New | Use it for previews |
+
 ## What protocol 36 changes
 
-Every game speaks protocol 36 now: players need a game build of protocol 36.
+Attaching a player. Players needed a game build of protocol 36.
 
 ### Attaching a player
 

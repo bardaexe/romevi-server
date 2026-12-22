@@ -34,3 +34,15 @@ Object:Method('SetFrozen', function(self, on)
     if not found then return false, 'gone' end
     return api.Answer('object:SetFrozen', E('object:SetFrozen').setObjectFrozen(found.id, on))
 end)
+
+Object:Method('HasCollision', function(self)
+    local found = api.State(self)
+    return found ~= nil and E('object:HasCollision').objectCollision(found.id)
+end)
+
+Object:Method('SetCollision', function(self, on)
+    api.Arg('object:SetCollision', 1, on, 'boolean', 'on')
+    local found = api.State(self)
+    if not found then return false, 'gone' end
+    return api.Answer('object:SetCollision', E('object:SetCollision').setObjectCollision(found.id, on))
+end)

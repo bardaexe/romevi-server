@@ -84,6 +84,11 @@ enum Notice {
         condition: Json,
         previous: Json,
     },
+    Detached {
+        entity: Option<u64>,
+        target: Option<u64>,
+        reason: Json,
+    },
     PedDamaged {
         ped: Option<u64>,
         attacker: Option<u64>,
@@ -166,6 +171,11 @@ impl Notice {
                 entity: body.id("entity"),
                 simulator: body.field("simulator"),
                 previous: body.field("previous"),
+            },
+            crate::world::fastenings::ENTITY_DETACHED => Self::Detached {
+                entity: body.id("entity"),
+                target: body.id("target"),
+                reason: body.field("reason"),
             },
             _ => return None,
         })
@@ -258,6 +268,7 @@ impl Notice {
             Self::EntityCreated { .. } => "Entity.OnCreated",
             Self::EntityRemoved { .. } => "Entity.OnRemoved",
             Self::SimulatorChanged { .. } => "Entity.OnSimulatorChanged",
+            Self::Detached { .. } => "Entity.OnDetached",
             Self::VehicleProposed { .. } => "Vehicle.OnProposed",
             Self::EnteringVehicle { .. } => "Vehicle.OnEntering",
             Self::EnteredVehicle { .. } => "Vehicle.OnEntered",
@@ -332,6 +343,15 @@ impl EntityHooks {
                 simulator,
                 previous,
             } => vec![self.reference(shared, entity)?, simulator, previous],
+            Notice::Detached {
+                entity,
+                target,
+                reason,
+            } => vec![
+                self.reference(shared, entity)?,
+                self.someone(shared, target),
+                reason,
+            ],
             Notice::VehicleProposed {
                 model,
                 position,

@@ -182,6 +182,8 @@ pub(crate) struct Entity {
     pub dirt_decided: Option<Instant>,
     /// The games that lost it lately, and when (`Registry::lost`).
     pub(super) lost: Vec<(PlayerId, Instant)>,
+    /// Fastened to a player or an entity (`crate::world::fastenings`): nobody simulates it.
+    pub(super) fastened: bool,
 }
 
 impl Entity {
@@ -238,9 +240,12 @@ impl Entity {
         self.orphan == Orphan::Keep && self.orphan_chosen
     }
 
-    /// Whether some game simulates an entity like this one: not a frozen prop, a door or a
-    /// pickup.
+    /// Whether some game simulates an entity like this one: not a frozen prop, a door, a
+    /// pickup or what is fastened to something.
     pub(crate) fn simulated(&self) -> bool {
+        if self.fastened {
+            return false;
+        }
         match self.object() {
             Some(object) => object.role == Role::Prop && object.flags & object_flag::FROZEN == 0,
             None => true,
