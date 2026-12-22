@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Voice effects (protocol 49): how a voice sounds on its way to a listener, as resources define
+//! Voice effects (protocol 33): how a voice sounds on its way to a listener, as resources define
 //! it: thinner, duller, pressed, with static or an echo.
 //!
 //! An effect is a set of numbers for one fixed chain of stages that the listener's game runs;

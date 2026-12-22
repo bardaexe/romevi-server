@@ -722,7 +722,7 @@ fn samples() -> Vec<(Order, Event)> {
                 ]})],
             ),
         ),
-        // New in protocol 49: no event carried it before; the sample's event is its fields.
+        // New in protocol 33: no event carried it before; the sample's event is its fields.
         (
             Order::VoiceEffects(VoiceEffects {
                 effects: vec![crate::voice_effect::VoiceEffect::neutral(3)],

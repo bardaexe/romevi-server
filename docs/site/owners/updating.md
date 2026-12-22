@@ -146,15 +146,20 @@ Without boxes nothing changes. `set hit_cover off` turns the hit and explosion c
 
 ## What changed in this build
 
-This build speaks **protocol 32**. It shares the map's broken and looted objects: a display
+This build speaks **protocol 33**. Resources can choose how voices sound (a radio, a phone, a
+voice through a wall); until one does, every voice sounds as before. After several failed starts in
+a row, the launcher can start the game without anything of the framework drawn over it, so a
+player can get back in and say what they see. Players need a game build of protocol 33 to join; the
+launcher brings it.
+
+Protocol 32, the build before, shares the map's broken and looted objects: a display
 case a player smashes or a till they empty is broken and empty in every game near it, and a
 player who comes later finds it so. The server holds them for
 [`map_object_reset_seconds`](server-cfg.md#vehicles-and-entities) (30 minutes unless you set
 it), then they are whole again. You can also turn off that people who are down are searched
-(`body_loot`) and that they leave weapons behind (`weapon_drops`). Players need a game build of
-protocol 32 to join; the launcher brings it.
+(`body_loot`) and that they leave weapons behind (`weapon_drops`).
 
-Protocol 31, the build before, asks players about the web. A server's pages, and its radio
+Protocol 31, an earlier build, asks players about the web. A server's pages, and its radio
 station, reach a site on the web only once the player ticked it for your server: a page that loads a library or a font from the
 web misses it until then, so your resources should ship such files themselves (see
 [Moving to protocol 31](../developers/migrating.md#sites-on-the-web-need-the-players-yes)). When a
@@ -344,9 +349,9 @@ when it goes from Dev to Release.
 ## Which games can join which servers
 
 A game and a server talk only when both speak the same **protocol**: the version of the
-conversation between them. This server build speaks protocol 32, so it needs a game build of
-protocol 32 as well: protocol 31 games cannot join it, nor can this build's games join a protocol
-31 server. A game of another protocol, older or newer, is refused when it joins, and the player
+conversation between them. This server build speaks protocol 33, so it needs a game build of
+protocol 33 as well: protocol 32 games cannot join it, nor can this build's games join a protocol
+32 server. A game of another protocol, older or newer, is refused when it joins, and the player
 is told the protocol does not match.
 
 In practice:

@@ -1823,7 +1823,7 @@ datagram lane (protocol 20); the server's relay hands each frame on at once.
   talking))`: the start at the first frame the relay takes, the stop from the resources' turn
   once the hang passed. A speaker the relay refuses is not talking; one muted for everyone is.
   The indicator is the resource's (a page); the framework's own badge stays.
-- Effects (protocol 49), optional and off until a resource defines and assigns one:
+- Effects (protocol 33), optional and off until a resource defines and assigns one:
   `Voice.SetEffect(name, options)` (the whole definition; up to 64), `Voice.RemoveEffect(name)`,
   `Voice.GetEffect(name)`, `Voice.GetEffects()`. An effect is a set of numbers for one fixed chain
   of stages: `highpass`, `drive`, `noise`, `squelch`, `lowpass`, `reverb` and `room`, `volume`, and

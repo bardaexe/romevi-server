@@ -1,23 +1,35 @@
 ---
-title: Moving to protocol 32
-description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31 and 32, and what stays the same.
+title: Moving to protocol 33
+description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32 and 33, and what stays the same.
 audience: developers
 order: 26
 section: Moving over
 ---
 
-# Moving to protocol 32
+# Moving to protocol 33
 
-This build of ROME VI speaks protocol 32. **Your manifests do not change, and your Lua changes
+This build of ROME VI speaks protocol 33. **Your manifests do not change, and your Lua changes
 only if it uses safe zones, a player's look, a vehicle's look or the `name_plates` or
 `character_wheel` game systems** (see [Safe zones are gone](#safe-zones-are-gone),
 [Looks are now skins](#looks-are-now-skins),
 [A vehicle's look is now its parts](#a-vehicles-look-is-now-its-parts) and
 [Names over heads are gone](#names-over-heads-are-gone)).
 
-## What protocol 32 changes
+## What protocol 33 changes
 
-Every game speaks protocol 32 now: players need a game build of protocol 32.
+Every game speaks protocol 33 now: players need a game build of protocol 33.
+
+### Voice effects
+
+How a voice sounds, as resources choose it: a radio's thin sound, a muffled voice, a hall's echo.
+Every voice sounds as before until a resource says otherwise, and who hears whom does not change.
+
+| Where | What is new | What you do |
+| --- | --- | --- |
+| [`Voice.SetEffect`](ref:function/Voice.SetEffect), [`Voice.RemoveEffect`](ref:function/Voice.RemoveEffect), [`Voice.GetEffects`](ref:function/Voice.GetEffects) | New: named effects, up to 64 on a server | Define what your radio or phone sounds like |
+| [`Voice.SetChannelEffect`](ref:function/Voice.SetChannelEffect), [`Voice.SetPlayerEffect`](ref:function/Voice.SetPlayerEffect), [`Voice.SetListenerEffect`](ref:function/Voice.SetListenerEffect), [`Voice.SetPairEffect`](ref:function/Voice.SetPairEffect) | New: give an effect to a channel, a speaker, a listener or a pair ([Voice](voice.md)) | Nothing, unless you want one |
+
+## What protocol 32 changes
 
 ### Broken and looted map objects
 

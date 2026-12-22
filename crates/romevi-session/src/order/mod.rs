@@ -168,7 +168,7 @@ pub enum Order {
     /// Give each of these objects of the map the state named (protocol 32): sent to the games
     /// near one when it changes, and to a game that comes near held ones. State 0 puts one back.
     MapObjects(MapObjects),
-    /// Every voice effect resources defined (protocol 49, [`crate::voice_effect`]): when the push
+    /// Every voice effect resources defined (protocol 33, [`crate::voice_effect`]): when the push
     /// stream opens, and when one is defined, changed or removed.
     VoiceEffects(VoiceEffects),
 }
