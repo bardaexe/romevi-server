@@ -99,14 +99,16 @@ the start. Some shows may talk about things that happen in the story.
 
 The radio is the one unlock that changes something in the player's game: it is opened when the
 player is in your world and locked again, exactly as far as it was opened, when the setting is
-off or the player leaves. On a ROME VI server the game writes no save, so nothing of it stays. If a
-player's game does not refuse its saves, the radio is left as it is, and `framework.log` says so.
+off or the player leaves. A game on a ROME VI server refuses its own requests to save, so that
+this does not stay with the player. If a player's game cannot refuse them, the radio is left as it
+is, and `framework.log` says so. **Not checked in the game yet:** that the save folder stays empty.
 
 ## Changing a setting while the server runs
 
 `set unlock_clothing off` on the console reaches every game within a moment; nobody has to join
 again. A list a player has open may have to be closed and opened once. When a player leaves, their
-game has its own locks again, and nothing gets into a save.
+game has its own locks again. Apart from the radio, nothing in the game is changed for an
+unlock, so there is nothing a save could keep.
 
 A player's `framework.log` names the kinds that are open (`unlocks: open: ...`). If it says that
 the game build is not known, the settings do nothing in that game until ROME VI is updated for it.

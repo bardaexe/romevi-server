@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! What the radio of a new game keeps for later: the one locked station and the locked track
-//! lists of the stations a player can tune to. Read from the game's own audio data in the memory
-//! of a running game (build 1.0.2.1, free roam on an empty save): each list whose lock bit was
-//! set, once, with the first station that has it. Hashes only; the names are not known.
+//! lists of the stations a player can tune to. Read from a memory image (a dump) of the game,
+//! build 1.0.2.1, taken in free roam on a server: every list whose lock bit was set in the
+//! audio data, once, with the first station that has it. Hashes only; the names are not known.
 
 /// The station a new game does not have on its radio wheel.
 pub(super) const LOCKED_STATION: u32 = 0x914C_61B6;

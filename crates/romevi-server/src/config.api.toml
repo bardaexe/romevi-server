@@ -1207,7 +1207,7 @@ see = ["ref:method/Player:SetGameSystem", "ref:method/Bucket:SetGameSystem"]
 [[setting]]
 name = "unlock_radio"
 summary = "The radio station and the songs and shows the game's story adds later, open to every player from the start. Off: the radio plays what a new game has."
-description = "A new game has 22 stations on its radio wheel and keeps one more, and part of what most stations play, for later in the story. Each game opens them itself in the server's world and locks exactly those again when the setting is off or the player leaves; nothing reaches a save. A show may talk about things that happen in the story. The server's own station (`radio_station_url`) is not affected. Not checked in the game yet."
+description = "A new game has 22 stations on its radio wheel and keeps one more, and part of what most stations play, for later in the story. Each game opens them itself in the server's world and locks exactly those again when the setting is off or the player leaves. A game whose save requests are not refused opens nothing. A show may talk about things that happen in the story. The server's own station (`radio_station_url`) is not affected. Not checked in the game yet."
 example = "off"
 see = ["ref:setting/radio_station_url", "ref:method/Player:SetGameSystem", "ref:method/Bucket:SetGameSystem"]
 
