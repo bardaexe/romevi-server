@@ -75,6 +75,28 @@ set hit_rewind_ms 200
 # Whether hits count with weapons your resources did not give: on, log or off.
 # set weapons_from_game on
 
+# --- Anti-cheat -------------------------------------------------------------------------
+
+# record: only keep what the anti-cheat and your resources say; live: raise flags. The same for
+# one category while the mode is live. See https://docs.romevi.net/owners/anti-cheat
+# set anticheat_mode record
+# set anticheat_movement live
+# set anticheat_combat live
+# set anticheat_entity live
+# set anticheat_economy live
+# set anticheat_protocol live
+# set anticheat_integrity live
+# set anticheat_environment live
+# set anticheat_resource live
+# What happens at a suspect flag (none or kick) and at a confirmed one (ban, kick or none), and
+# how many days that ban lasts (0: for ever).
+# set anticheat_on_suspect none
+# set anticheat_on_confirmed ban
+# set anticheat_ban_days 0
+# Resources (names) whose reports may make a player suspect, or confirmed.
+# set anticheat_trust_strong ""
+# set anticheat_trust_proof ""
+
 # --- Visibility and cover ---------------------------------------------------------------
 
 # What a player cannot see is not sent to their game. Boxes block sight: put one inside each

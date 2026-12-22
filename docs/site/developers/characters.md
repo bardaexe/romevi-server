@@ -229,7 +229,7 @@ Command.Register('height', function(player, args)
     local skin = player:GetSkin()
     if not skin then return player:Notify('Choose a skin first') end
     skin.height = math.tointeger(tonumber(args[1])) -- none: the model's own height
-    local ok, why = pcall(player.SetSkin, player, skin)
+    local ok, why = pcall(function() return player:SetSkin(skin) end)
     if not ok then player:Notify('162 to 192, in steps of 5') end
 end, { help = 'How tall you stand, in centimetres' })
 ```

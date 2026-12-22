@@ -85,12 +85,12 @@
 ---@field floor number? A polygon's floor; `-math.huge` when it has none.
 ---@field ceiling number? A polygon's ceiling; `math.huge` when it has none.
 
----Where and how `player:AttachTo` fastens a player.
+---Where and how `AttachTo` fastens a player, an object or a vehicle.
 ---@class AttachOptions
 ---@field bone? string|integer A bone of the target: its name as the game has it (`SKEL_Spine3`) or its 32-bit tag. Nil for the target's origin.
 ---@field offset? Vector3 Metres from the bone (or the origin), in its space; zero if left out.
 ---@field rotation? Vector3 Degrees, in the bone's space; zero if left out.
----@field collision? boolean Whether the fastened player collides with the world; false if left out.
+---@field collision? boolean Whether what is fastened collides with the world; false if left out.
 
 ---What `Blip.Create` takes about a blip.
 ---@class BlipOptions
@@ -213,7 +213,7 @@
 ---@field enabled? boolean True if left out.
 ---@field visibleTo? Player|Player[] Only these players see it. Everyone if left out.
 ---@field bucket? Bucket|integer Only players in this routing bucket see it. Every bucket if left out.
----@field offset? Vector3|table From an entity or a player: where on them it is, in metres along the world's axes.
+---@field offset? Vector3|table On an entity, a player or a model's object: where on it, in metres to its right, its front and up. It turns with it.
 ---@field facing? boolean False shows it without the player turned to it. True if left out: the game's own rule.
 ---@field onFoot? boolean Hidden from players in a vehicle. True if left out.
 
