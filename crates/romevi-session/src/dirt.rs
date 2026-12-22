@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! A vehicle's dirt as the views carry it (protocol 28, [`crate::entity::VehicleDetail::dirt`]):
+//! A vehicle's dirt as the views carry it (protocol 29, [`crate::entity::VehicleDetail::dirt`]):
 //! in steps of 1/[`DIRT_STEPS`] of the game's level, which runs from 0.0 (clean) to 1.0.
 
 /// The steps a vehicle's dirt is carried in: 0 clean, this the dirtiest the game has (its level

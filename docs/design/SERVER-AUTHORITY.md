@@ -178,7 +178,7 @@ them**: each game works out its own car against the copy of the other. At high p
 screens can disagree about a crash. There is no host option for this; a resource that wants
 no contact (a race, a safe zone) turns collision off itself with the game's natives.
 
-**A vehicle's plate, dirt and engine lock are the server's** (protocol 28), in its detail as
+**A vehicle's plate, dirt and engine lock are the server's** (protocol 29), in its detail as
 the radio is: every game puts them on its copy. The plate and the dirt start as the game's own:
 the simulating game reads them back (the plate only while none is known, the dirt as it changes),
 and a resource's word replaces them; a dirt reading within three seconds of a resource's is not

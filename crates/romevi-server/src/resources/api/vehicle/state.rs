@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! What the server keeps of a vehicle for every game to show (protocol 28): its plate, its engine
+//! What the server keeps of a vehicle for every game to show (protocol 29): its plate, its engine
 //! lock and its dirt.
 
 use crate::app::Hub;

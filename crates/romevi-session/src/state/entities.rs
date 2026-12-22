@@ -175,7 +175,7 @@ fn write_detail(out: &mut Writer, entity: &PackedEntity) {
 }
 
 /// What the server decided of a vehicle, after its seats: the radio's station, a byte of
-/// [`vehicle_part`] bits, then the dirt and the plate when known (protocol 28).
+/// [`vehicle_part`] bits, then the dirt and the plate when known (protocol 29).
 fn write_vehicle(out: &mut Writer, vehicle: &crate::entity::VehicleDetail) {
     out.u32(vehicle.radio);
     let mut parts = 0;
@@ -244,7 +244,7 @@ fn read_vehicle(input: &mut Reader<'_>) -> Result<crate::entity::VehicleDetail, 
     })
 }
 
-/// The bits of a vehicle's detail byte (protocol 28): what follows the radio's station.
+/// The bits of a vehicle's detail byte (protocol 29): what follows the radio's station.
 mod vehicle_part {
     /// It is an emergency vehicle (protocol 27).
     pub const EMERGENCY: u8 = 1 << 0;

@@ -97,12 +97,12 @@ pub enum ToServer {
     #[serde(rename = "vehicle.radio")]
     Radio { entity: u32, station: u32 },
     /// Shared vehicle `entity`, which this game simulates, has dirt `dirt` (0.0 clean to
-    /// [`MAX_DIRT`], `GET_VEHICLE_DIRT_LEVEL`): sent when it moved on by a step (protocol 28).
+    /// [`MAX_DIRT`], `GET_VEHICLE_DIRT_LEVEL`): sent when it moved on by a step (protocol 29).
     /// The server keeps it in the vehicle's detail, and the other games put it on their copies.
     #[serde(rename = "vehicle.dirt")]
     Dirt { entity: u32, dirt: f32 },
     /// Shared vehicle `entity`, which this game simulates and whose plate the server does not
-    /// know, shows plate `plate` in this game (`crate::plate`, protocol 28). The server keeps the
+    /// know, shows plate `plate` in this game (`crate::plate`, protocol 29). The server keeps the
     /// first it is told, and every game puts it on its copy.
     #[serde(rename = "vehicle.plate")]
     Plate { entity: u32, plate: String },
@@ -264,7 +264,7 @@ pub struct Appearance {
     /// `SET_VEHICLE_DIRT_LEVEL`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dirt: Option<f32>,
-    /// A car's plate text, as the game shows it (`crate::plate`, protocol 28).
+    /// A car's plate text, as the game shows it (`crate::plate`, protocol 29).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plate: Option<String>,
 }

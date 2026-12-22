@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! A vehicle's number plate text (protocol 28): what the server holds of it in the vehicle's
+//! A vehicle's number plate text (protocol 29): what the server holds of it in the vehicle's
 //! detail ([`crate::entity::VehicleDetail::plate`]), set by a resource or read back from the
 //! game that simulates the car (`ToServer::Plate`), and put on every game's copy.
 //!

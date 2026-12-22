@@ -117,7 +117,7 @@ fn resources_create_read_change_seat_and_delete_vehicles() {
     assert!(server.shared.vehicles().is_empty());
 }
 
-/// A vehicle's engine lock, dirt and plate (protocol 28) from scripts: what each method answers
+/// A vehicle's engine lock, dirt and plate (protocol 29) from scripts: what each method answers
 /// and raises.
 #[test]
 fn resources_lock_engines_set_dirt_and_plates() {

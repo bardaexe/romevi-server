@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! A vehicle's state in its detail (protocol 28), the world's rules alone: the engine lock, the
+//! A vehicle's state in its detail (protocol 29), the world's rules alone: the engine lock, the
 //! dirt and the plate.
 use std::time::{Duration, Instant};
 

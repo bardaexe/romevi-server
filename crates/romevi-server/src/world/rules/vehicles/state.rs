@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! A vehicle's state the server keeps in its detail (protocol 28): its plate, its engine lock and
+//! A vehicle's state the server keeps in its detail (protocol 29): its plate, its engine lock and
 //! its dirt.
 //! The views carry it to every game that shows the car, and each game puts it on its copy;
 //! nothing is ordered.

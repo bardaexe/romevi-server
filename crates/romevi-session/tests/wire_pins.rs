@@ -441,7 +441,7 @@ fn street_car() -> PackedEntity {
         generation: 4,
         seats: vec![],
         // Its radio: a station's hash (protocol 20); an emergency vehicle (protocol 27); its engine
-        // locked, its dirt and its plate (protocol 28).
+        // locked, its dirt and its plate (protocol 29).
         detail: Detail::vehicle(VehicleDetail {
             radio: 0x1234_5678,
             emergency: true,

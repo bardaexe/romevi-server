@@ -258,7 +258,7 @@ the wardrobe, for example) by adding to `romevi_session::Look` and these steps, 
 
 ## Vehicle looks, blips and markers (protocol 20), weapon attachments (protocol 21)
 
-- **Vehicle state (protocol 28).** A vehicle's plate (`romevi_session::plate::Plate`), dirt (in
+- **Vehicle state (protocol 29).** A vehicle's plate (`romevi_session::plate::Plate`), dirt (in
   `DIRT_STEPS`) and engine lock are fields of `VehicleDetail`, beside its radio, so they go with
   the entity in the views and need no "forget" step. The server's rules are
   `world/rules/vehicles/state.rs` (`set_plate`, `read_plate`, `set_dirt`, `read_dirt`,
