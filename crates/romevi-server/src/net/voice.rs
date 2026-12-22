@@ -70,11 +70,15 @@ fn talking_events(changes: impl Iterator<Item = (u64, bool)>) -> Vec<(u64, Event
 }
 
 impl Server {
-    /// Turns voice on at start-up: voices carry `radius` metres (1 to 100).
+    /// Turns voice on at start-up: voices carry `radius` metres (1 to 100). Refused once the
+    /// resources run: their first lines would have found it off.
     pub fn set_voice(&self, radius: f32) -> anyhow::Result<()> {
         const TAKEN: &str = "voice is already configured";
         if self.shared.voice.get().is_some() {
             anyhow::bail!(TAKEN);
+        }
+        if self.shared.resources.get().is_some() {
+            anyhow::bail!("voice is turned on before the resources start");
         }
         self.shared.switch_voice_on(radius, TAKEN)
     }

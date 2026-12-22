@@ -53,6 +53,33 @@ fn run(host: &mut Host, line: &str) -> Vec<Vec<Value>> {
     seen(host)
 }
 
+/// What the reference's example of `Voice.IsEnabled` does: a script asks in its first line.
+#[test]
+fn a_script_s_first_line_finds_voice_on() {
+    let fixture = Fixture::new();
+    fixture.resource(
+        "radio",
+        "script 'server.lua'",
+        &format!("{SEEN} seen(Voice.IsEnabled(), Voice.GetDefaultRange())"),
+    );
+    let server = crate::Server::bind(crate::ServerOptions {
+        listen: "127.0.0.1:0".parse().unwrap(),
+        capacity: 4,
+        key: String::new(),
+    })
+    .unwrap();
+    server.set_voice(30.0).unwrap();
+    let mut host = Host::with_world(
+        fixture.0.clone(),
+        fixture.0.join("framework.sqlite"),
+        vec!["radio".into()],
+        Some(std::sync::Arc::downgrade(&server.shared)),
+    )
+    .unwrap();
+    host.outgoing();
+    assert_eq!(seen(&mut host), [vec![json!(true), json!(30.0)]]);
+}
+
 #[test]
 fn scripts_set_ranges_and_channels_on_the_servers_voice() {
     let fixture = Fixture::new();

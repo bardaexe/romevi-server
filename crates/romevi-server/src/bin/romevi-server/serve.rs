@@ -68,13 +68,6 @@ pub(crate) fn serve(options: ServeOptions) -> Result<()> {
 
     let server = bind(listen, capacity, &identity, &relays)?;
     let licensed = Some((&lease, &license));
-    configure(&server, &mut settings, &hostname, licensed, assets)?;
-
-    info!(
-        "server",
-        "{hostname} on UDP {} · {capacity} slots",
-        server.local_addr()?
-    );
     debug!(
         "player",
         "profiles in {} · sign-in key {} · accounts from {}",
@@ -82,7 +75,15 @@ pub(crate) fn serve(options: ServeOptions) -> Result<()> {
         profiles.public_key(),
         profiles.portal()
     );
+    // Before the resources: a script may ban or unban from its first line.
     server.set_accounts(profiles);
+    configure(&server, &mut settings, &hostname, licensed, assets)?;
+
+    info!(
+        "server",
+        "{hostname} on UDP {} · {capacity} slots",
+        server.local_addr()?
+    );
     server.start_relays(&relays)?;
     server.keep_lease(Arc::clone(&license), report, lease)?;
     server.start_reach(reach, router.clone(), Arc::clone(&license))?;
@@ -215,8 +216,8 @@ fn lease_within_portal_slots(
 }
 
 /// Gives the bound server what server.cfg and the lease say: its name, world, slots,
-/// permissions, owner (a warning when the portal names none), variables and resources, and
-/// voice, and the occlusion map (the published one through the license's portal). A development
+/// permissions, owner (a warning when the portal names none), variables, the occlusion map (the
+/// published one through the license's portal), voice and, last, its resources. A development
 /// server has no lease: its slots are server.cfg's, and it has no owner but permissions.cfg's
 /// admins.
 pub(crate) fn configure(
@@ -240,21 +241,22 @@ pub(crate) fn configure(
     let portal = licensed.map(|(_, portal)| Arc::clone(portal));
     server.load_occlusion_map(&settings.config_directory, portal);
     server.set_config_directory(settings.config_directory.clone());
+    if let Some(radius) = settings.voice_radius {
+        server.set_voice(radius)?;
+    }
     if settings.starts.is_empty() {
         warn!(
             "resource",
             "server.cfg starts no resources; add `ensure <name>` lines to run some"
         );
     }
+    // Last: the scripts run now, and read all of the above from their first line.
     server.set_resources_with_assets(
         settings.resources.clone(),
         settings.script_database.clone(),
         std::mem::take(&mut settings.starts),
         assets,
     )?;
-    if let Some(radius) = settings.voice_radius {
-        server.set_voice(radius)?;
-    }
     if lease.is_some_and(|lease| lease.owner.is_none()) {
         warn!(
             "admin",
@@ -388,4 +390,51 @@ fn find_config() -> Option<PathBuf> {
         .into_iter()
         .flatten()
         .find(|path| path.is_file())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What server.cfg sets is there when a script's first line runs, voice too: the server
+    /// refuses to turn voice on once its resources run.
+    #[test]
+    fn voice_is_on_before_the_resources_start() {
+        let mut random = [0u8; 8];
+        getrandom::fill(&mut random).unwrap();
+        let folder = env::temp_dir().join(format!("romevi-serve-{}", u64::from_le_bytes(random)));
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(
+            folder.join("server.cfg"),
+            "set development_mode on\nset voice_radius 30\n",
+        )
+        .unwrap();
+        let mut settings = Settings::load(
+            &folder.join("server.cfg"),
+            &romevi_server::console::REGISTRY,
+        )
+        .unwrap();
+        std::fs::create_dir_all(&settings.resources).unwrap();
+        if let Some(data) = settings.world_database.parent() {
+            std::fs::create_dir_all(data).unwrap();
+        }
+        let server = Server::bind(ServerOptions {
+            listen: "127.0.0.1:0".parse().unwrap(),
+            capacity: 4,
+            key: String::new(),
+        })
+        .unwrap();
+        configure(
+            &server,
+            &mut settings,
+            "Test",
+            None,
+            romevi_server::Assets::default(),
+        )
+        .unwrap();
+        assert!(server.set_voice(30.0).is_err(), "voice is on already");
+        drop(server);
+        // The database may still be open in the resources' thread: the folder is left then.
+        let _ = std::fs::remove_dir_all(&folder);
+    }
 }
