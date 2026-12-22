@@ -90,7 +90,11 @@ impl Session {
             lease: None,
         };
         let joined = seat.ask().map_err(|error| match error {
-            launcher::Error::Refused(reason) if !reason.is_empty() => reason,
+            launcher::Error::Refused(reason) | launcher::Error::Portal(reason)
+                if !reason.is_empty() =>
+            {
+                reason
+            }
             _ => launcher::REQUIRED.to_string(),
         })?;
         if let Some(path) = romevi_link::quic::keylog::path() {
@@ -99,7 +103,7 @@ impl Session {
         let entered = seat.enter(joined, &mut |held| self.held(held));
         crate::pages::notice::hide_hold();
         let mut connection = entered.map_err(|error| match error {
-            Entry::Trust(message) => message,
+            Entry::Final(message) => message,
             Entry::Session(romevi_session::Error::Io(error)) => unreachable(address, &error),
             Entry::Session(
                 error @ (romevi_session::Error::Identity
@@ -234,8 +238,9 @@ impl Session {
                         *connection = joined;
                         Ok(())
                     }
-                    // No key to trust the server by: trying again would not help.
-                    Err(Entry::Trust(message)) => return Err(message),
+                    // No key to trust the server by, or the portal cannot be reached: trying
+                    // again would not help.
+                    Err(Entry::Final(message)) => return Err(message),
                     Err(Entry::Session(error)) => Err(error),
                 },
             };
