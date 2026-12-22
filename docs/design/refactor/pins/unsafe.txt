@@ -1,6 +1,6 @@
 romevi-abi: blocks 0, unsafe fn 10, unsafe impl 0
 romevi-api: blocks 0, unsafe fn 0, unsafe impl 0
-romevi-client: blocks 267, unsafe fn 75, unsafe impl 7
+romevi-client: blocks 268, unsafe fn 75, unsafe impl 7
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: D3D12 resources are free-threaded; the shot is only touched under its lock.
@@ -252,6 +252,7 @@ romevi-client: SAFETY: the shared picture is plain memory behind atomics (its se
 romevi-client: SAFETY: the shared picture is plain memory behind atomics; everything else is behind locks.
 romevi-client: SAFETY: the source and names live through the call; out pointers are ours.
 romevi-client: SAFETY: the state step runs from the features' tick, inside the framework's script scope on the game's main thread.
+romevi-client: SAFETY: the state step runs from the features' tick, inside the framework's script scope on the game's main thread; the code was checked just above, and the power was written a line ago.
 romevi-client: SAFETY: the switch runs first in the frame, inside the framework's script scope on the game's main thread (`frame/schedule.rs`).
 romevi-client: SAFETY: the switch's world stage runs on the game's main thread, inside the framework's script scope (`frame/schedule.rs`).
 romevi-client: SAFETY: the switch's world stage runs on the game's main thread, inside the framework's script scope (`frame/schedule.rs`).
@@ -270,7 +271,7 @@ romevi-client: SAFETY: valid pointers for the call.
 romevi-client: SAFETY: with no buffer the call gives the size.
 romevi-client: SAFETY: with no list the call only counts.
 romevi-client: SAFETY: with no list the call only counts.
-romevi-game: blocks 673, unsafe fn 412, unsafe impl 0
+romevi-game: blocks 675, unsafe fn 413, unsafe impl 0
 romevi-game: SAFETY: 32 bytes of committed memory the game may write (checked above), a part's words in the kit store; written on the script thread, under the native lock.
 romevi-game: SAFETY: TARGET is the scheduler's post-step in the supported build; it takes one u32.
 romevi-game: SAFETY: `F` is a function pointer (the caller's promise), the size of a usize.
@@ -287,6 +288,7 @@ romevi-game: SAFETY: `argument` is a `ValueOf` on `entity_value`'s stack, its fu
 romevi-game: SAFETY: `argument` is a `Write` on the caller's stack; the address is the caller's promise, and a fault ends the call through the guard.
 romevi-game: SAFETY: `argument` is an `EngineCall` on the caller's stack, and its function an address in the game's code the caller chose; a fault ends the call through the guard.
 romevi-game: SAFETY: `argument` is the `Taken` of `check`, on its frame; the functions are the game's lock functions, each `fn(lock)`. A fault ends the call through the guard.
+romevi-game: SAFETY: `at` is a float of the live vehicle's own component, read just now; the game writes it on this thread too.
 romevi-game: SAFETY: `at` is the counters' memory ([`COUNTERS`] u64, 8-aligned), never freed; the stubs write it only with locked increments.
 romevi-game: SAFETY: `divides` gets a live u32.
 romevi-game: SAFETY: `info` is as large as the call is told; any address may be asked about.
@@ -553,6 +555,7 @@ romevi-game: SAFETY: the caller's pose data, `bone` below the shared count.
 romevi-game: SAFETY: the caller's promise for `handler` and `argument`; `frame` lives on this stack frame for the whole call, and is unmarked before it goes.
 romevi-game: SAFETY: the caller's promise for the thread and scope; the cells are the native's, none of them an address.
 romevi-game: SAFETY: the caller's promise, passed on.
+romevi-game: SAFETY: the caller's promise.
 romevi-game: SAFETY: the caller's promise.
 romevi-game: SAFETY: the caller's promise.
 romevi-game: SAFETY: the caller's promise.

@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "39",
+  "protocol": "40",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -28,13 +28,13 @@
     "convars": 173,
     "globals": 2,
     "manifest": 14,
-    "members": 848,
+    "members": 850,
     "natives": 6829,
     "page": 4,
     "principals": 7,
     "reasons": 27,
     "settings": 215,
-    "shapes": 86
+    "shapes": 87
   },
   "classes": [
     {
@@ -27669,6 +27669,74 @@
           "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
         },
         {
+          "id": "ref:method/Vehicle:GetHandling",
+          "name": "GetHandling",
+          "sides": [
+            "server"
+          ],
+          "summary": "How a resource changed the way it drives.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "VehicleHandling?",
+              "doc": "All 0 when it drives as its model does; nil when it is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say how much stronger the car you sit in is",
+              "lua": "Command.Register('tuned', function(player)\n    local car = player and player:GetVehicle()\n    if not car then return end\n    return ('%d %% more power'):format(car:GetHandling().power)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:SetHandling",
+          "name": "SetHandling",
+          "sides": [
+            "server"
+          ],
+          "summary": "Changes how it drives, for whoever drives it: its power, its top speed and its grip.",
+          "description": "In percent of what its model does. The parts left out are the model's own again, so `SetHandling()`\ntakes every change away. The server keeps it as long as the vehicle is in the world, and every game\nputs it on its copy: the next driver has it from the first metre.\n\nThe server's own checks of how fast something moves (`entity_report_check` and the motion check) take\na raised top speed into account.",
+          "params": [
+            {
+              "name": "handling",
+              "type": "VehicleHandling",
+              "optional": true,
+              "variadic": false,
+              "doc": "What is changed; nothing: as its model."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Tune the car you sit in",
+              "lua": "Command.Register('tune', function(player)\n    local car = player and player:GetVehicle()\n    if not car then return 'Get into a car first' end\n    car:SetHandling({ power = 40, topSpeed = 15 })\n    return 'Tuned'\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
           "id": "ref:method/Vehicle:GetPlate",
           "name": "GetPlate",
           "sides": [
@@ -34552,6 +34620,35 @@
           "type": "integer[]",
           "optional": true,
           "doc": "The windows that are gone: 0 to 11."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+    },
+    {
+      "id": "ref:shape/VehicleHandling",
+      "name": "VehicleHandling",
+      "summary": "How a vehicle drives, in whole percent of what its model does.",
+      "description": "",
+      "fields": [
+        {
+          "name": "power",
+          "type": "number",
+          "optional": true,
+          "doc": "How much stronger its engine pulls: 0 to 200. 0 if left out."
+        },
+        {
+          "name": "topSpeed",
+          "type": "number",
+          "optional": true,
+          "doc": "How much faster or slower it can go: -90 to 100. 0 if left out. A faster one also pulls a little stronger."
+        },
+        {
+          "name": "grip",
+          "type": "number",
+          "optional": true,
+          "doc": "Below 0 its tyres hold as if wet and worn, at -100 the worst; above 0 they lose less of their grip in the rain, at 100 none. 0 if left out."
         }
       ],
       "since": null,
