@@ -184,32 +184,66 @@ there.
 
 ## Speed
 
-The tables measured on the finished build are added here when they are measured, with the machine
-and the date: `crates/romevi-script/tests/speed.rs` prints them (`speed_report`, an ignored test
-that asserts nothing).
+`crates/romevi-script/tests/speed.rs` prints these tables (`speed_report`, an ignored test that
+asserts nothing). Measured on 2026-12-23 on Windows (Intel Core i7-9700K, MSVC, release): the last
+main with Lua 5.4 (`46cff728`) against the same main with Pluto (`708e7658`), so the API is the
+same. Each number is the fastest of five rounds, the two runtimes in turn, and each case runs five
+times in a round. Rounds of one build differ by 10 to 20 %, some cases by more: read a ratio near 1
+as no difference. The cases run without the sandbox's memory limit.
 
-Until then, **the prototype's** numbers (2026-12-21, Windows, MSVC, release, best of five, with
-other builds running on the PC: read the ratio, not the milliseconds). They are not the finished
-build's:
+A server resource:
 
 | Case | Lua 5.4 ms | Pluto ms | Pluto / Lua |
 | --- | --- | --- | --- |
-| `fib(30)` calls | 150 | 119 | 0.79 |
-| integer loop, 20 M | 567 | 430 | 0.76 |
-| float math, 5 M | 398 | 350 | 0.88 |
-| array appends, 400 k | 21 | 13 | 0.62 |
-| hash writes, 2 M | 352 | 272 | 0.77 |
-| field reads, 10 M | 353 | 267 | 0.76 |
-| method calls, 5 M | 377 | 353 | 0.94 |
-| closures, 3 M | 602 | 573 | 0.95 |
-| string building, 100 k | 77 | 77 | 1.00 |
-| `string.format`, 500 k | 337 | 305 | 0.91 |
-| `gsub`, 200 k | 108 | 104 | 0.96 |
-| `pcall`, 3 M | 265 | 307 | 1.16 |
-| a call into Rust, 2 M | 76 | 77 | 1.01 |
-| coroutine switches, 1 M | 1470 | 1310 | 0.89 |
-| `pairs`, 200 keys x 20 k | 208 | 207 | 1.00 |
-| `table.sort`, 200 k | 90 | 79 | 0.88 |
+| `fib(30)` calls | 121 | 112 | 0.93 |
+| integer loop, 20 M | 456 | 416 | 0.91 |
+| float math, 5 M | 326 | 320 | 0.98 |
+| array appends, 400 k | 15.1 | 11.6 | 0.77 |
+| hash writes, 2 M | 265 | 268 | 1.01 |
+| field reads, 10 M | 272 | 261 | 0.96 |
+| method calls, 5 M | 328 | 322 | 0.98 |
+| closures, 3 M | 522 | 555 | 1.06 |
+| string building, 100 k | 42.3 | 33.9 | 0.80 |
+| `string.format`, 500 k | 311 | 293 | 0.94 |
+| `gsub`, 200 k | 103 | 95.9 | 0.93 |
+| `pcall`, 3 M | 649 | 579 | 0.89 |
+| a call into Rust, 2 M | 72.8 | 70.7 | 0.97 |
+| coroutine switches, 1 M | 1448 | 1399 | 0.97 |
+| `pairs`, 200 keys x 20 k | 185 | 219 | 1.18 |
+| `table.sort`, 200 k | 83.9 | 80.2 | 0.96 |
+
+In a player's game, where every string pattern is metered too:
+
+| Case | Lua 5.4 ms | Pluto ms | Pluto / Lua |
+| --- | --- | --- | --- |
+| `fib(30)` calls | 121 | 120 | 0.99 |
+| integer loop, 20 M | 446 | 444 | 1.00 |
+| float math, 5 M | 333 | 342 | 1.03 |
+| array appends, 400 k | 16.4 | 12.0 | 0.73 |
+| hash writes, 2 M | 270 | 294 | 1.09 |
+| field reads, 10 M | 282 | 269 | 0.95 |
+| method calls, 5 M | 337 | 324 | 0.96 |
+| closures, 3 M | 531 | 536 | 1.01 |
+| string building, 100 k | 41.3 | 33.7 | 0.82 |
+| `string.format`, 500 k | 297 | 310 | 1.04 |
+| `gsub`, 200 k | 279 | 279 | 1.00 |
+| `pcall`, 3 M | 951 | 866 | 0.91 |
+| a call into Rust, 2 M | 73.0 | 73.2 | 1.00 |
+| coroutine switches, 1 M | 1462 | 1500 | 1.03 |
+| `pairs`, 200 keys x 20 k | 206 | 207 | 1.00 |
+| `table.sort`, 200 k | 91.8 | 79.4 | 0.86 |
+
+Through the API, from the start of a resource until it is done:
+
+| Case | Lua 5.4 ms | Pluto ms | Pluto / Lua |
+| --- | --- | --- | --- |
+| a resource starts | 15.1 | 39.3 | 2.60 |
+| `Hash.Of`, 100 k | 83.6 | 104 | 1.25 |
+| `Thread.Wait(0)`, 10 k | 76.3 | 93.6 | 1.23 |
+
+**Starting a resource takes about 24 ms longer.** Each resource gets a state of its own, and the
+whole API is loaded into it. The two cases below that row hold the same start: without it they are
+no slower than on Lua 5.4.
 
 ## Updating Pluto
 
