@@ -1,0 +1,139 @@
+[[reason]]
+name = "hidden"
+summary = "The player does not see it now."
+
+[[class]]
+name = "PauseEntry"
+kind = "class"
+sides = ["server"]
+summary = "An entry of a resource in the game's own pause (Esc) menu, which opens its pages."
+description = """
+An entry has one to six pages (`PausePage`), a tab each. Where a player sees it depends on their
+game, and `entry:GetPlacement` says it: `'settings'`, its pages after the game's own tabs in
+Settings, or `'list'`, a row of its own in the menu's first list. Until a game can add a row to
+that list, every entry is shown in Settings.
+
+A player sees at most four entries, the oldest first. The game's own entries and tabs come before
+them and stay. An entry belongs to the resource that made it and goes when the resource stops.
+"""
+see = ["ref:class/PausePage", "ref:method/PauseEntry:GetPlacement"]
+
+[[class.function]]
+name = "Is"
+summary = "Whether a value is a `PauseEntry`."
+params = [{ name = "value", type = "any", doc = "Anything." }]
+returns = [{ type = "boolean" }]
+
+[[class.function]]
+name = "Create"
+summary = "A new entry, shown from now on."
+description = """
+`'limit'` when four entries are shown to everyone already and this one would be too. `'invalid'`
+for a label that starts with `ROME VI`, or has nothing to show. Raises when an option is not what
+it should be.
+"""
+params = [{ name = "options", type = "PauseEntryOptions" }]
+returns = [{ type = "PauseEntry|false" }, { type = "reason?" }]
+reasons = ["limit", "invalid"]
+
+[[class.function]]
+name = "Get"
+summary = "This resource's entry with this id."
+params = [{ name = "id", type = "integer" }]
+returns = [{ type = "PauseEntry?" }]
+
+[[class.function]]
+name = "All"
+summary = "Every entry of this resource, by id."
+returns = [{ type = "PauseEntry[]" }]
+
+[[class.property]]
+name = "Id"
+type = "integer"
+summary = "The server's id for it."
+
+[[class.method]]
+name = "GetLabel"
+summary = "Its words."
+returns = [{ type = "string" }]
+
+[[class.method]]
+name = "SetLabel"
+summary = "Changes its words."
+params = [{ name = "label", type = "string", doc = "1 to 40 bytes. Not one that starts with `ROME VI`." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "invalid"]
+
+[[class.method]]
+name = "GetPages"
+summary = "Its pages, in the order of their tabs."
+returns = [{ type = "PausePage[]" }]
+
+[[class.method]]
+name = "SetPages"
+summary = "Gives it other pages."
+params = [{ name = "pages", type = "PausePage[]", doc = "1 to 6 of this resource's pages." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "IsEnabled"
+summary = "Whether it is shown (to players without an override of their own)."
+returns = [{ type = "boolean" }]
+
+[[class.method]]
+name = "SetEnabled"
+summary = "Shows it, or hides it from everyone without an override of their own."
+params = [{ name = "enabled", type = "boolean" }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "SetEnabledFor"
+summary = "Shows it to one player, or hides it from them, whatever `SetEnabled` says."
+params = [
+  { name = "player", type = "Player" },
+  { name = "enabled", type = "boolean", optional = true, doc = "Nil takes the player's override off." },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "GetVisibleTo"
+summary = "The players it is shown to, when it is shown only to some."
+returns = [{ type = "Player[]?", doc = "Nil when everyone may see it." }]
+
+[[class.method]]
+name = "SetVisibleTo"
+summary = "Shows it only to these players, or to everyone again."
+params = [{ name = "players", type = "Player|Player[]", optional = true, doc = "Nil: everyone." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "GetPlacement"
+summary = "Where a player sees it."
+description = """
+`'hidden'` when they do not see it: it is not enabled or not visible for them, its pages were
+deleted, or four older entries are shown. `'unsupported'` when their game cannot show pages, or has
+not said yet that it can (it does as it joins).
+"""
+params = [{ name = "player", type = "Player" }]
+returns = [{ type = "'list'|'settings'|nil", doc = "`'list'` a row of the menu's first list, `'settings'` tabs in Settings." }, { type = "reason?" }]
+reasons = ["gone", "hidden", "unsupported"]
+
+[[class.method]]
+name = "Delete"
+summary = "Takes it away; its pages stay, shown to nobody until an entry has them."
+returns = [{ type = "boolean", doc = "False when it was deleted already." }]
+
+[[shape]]
+name = "PauseEntryOptions"
+summary = "What `PauseEntry.Create` takes."
+fields = [
+  { name = "label", type = "string", doc = "1 to 40 bytes. Not one that starts with `ROME VI`." },
+  { name = "pages", type = "PausePage[]", doc = "1 to 6 of this resource's pages: a tab each, in this order." },
+  { name = "enabled", type = "boolean", optional = true, doc = "Shown at all. True if left out." },
+  { name = "visibleTo", type = "Player|Player[]", optional = true, doc = "Only these players see it. Everyone if left out." },
+  { name = "inSettings", type = "boolean", optional = true, doc = "True: always shown as tabs in Settings, never as a row of the menu's first list." },
+]

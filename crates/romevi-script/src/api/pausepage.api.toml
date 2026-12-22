@@ -1,0 +1,347 @@
+[[reason]]
+name = "not-shown"
+summary = "No entry that player sees has the page."
+
+[[class]]
+name = "PausePage"
+kind = "class"
+sides = ["server"]
+summary = "A page of sections and rows in the game's own pause (Esc) menu."
+description = """
+A page is made of the game's own rows: buttons, lines of text, switches, gauges, choices and
+buttons that open another page. It is shown when a `PauseEntry` has it, as a tab of the game's
+Settings screen, to the players who see that entry.
+
+The server keeps the page. A player's game is sent only what that player may see, never a row's
+id or `data`, and reports only "row N was pressed" or "row N is now V". The server checks each
+report against the page it sent that player before a hook runs. A switch's, a gauge's and a
+choice's value is kept for each player while they are connected.
+
+A page belongs to the resource that made it and goes when the resource stops. A server has at
+most 64 pages and a resource 16, unless the owner set `pause_page_limit` and
+`pause_page_resource_limit`. There is no row to type text into: a page cannot ask for a password.
+"""
+see = ["ref:class/PauseEntry", "ref:shape/PauseRow", "ref:hook/PausePage.OnSelected"]
+
+[[class.function]]
+name = "Is"
+summary = "Whether a value is a `PausePage`."
+params = [{ name = "value", type = "any", doc = "Anything." }]
+returns = [{ type = "boolean" }]
+
+[[class.function]]
+name = "Create"
+summary = "A new page; it is shown to nobody until an entry has it."
+description = "Raises when an option, a section or a row is not what it should be."
+params = [{ name = "options", type = "PausePageOptions" }]
+returns = [{ type = "PausePage|false" }, { type = "reason?" }]
+reasons = ["limit"]
+
+[[class.function]]
+name = "Get"
+summary = "This resource's page with this id."
+params = [{ name = "id", type = "integer" }]
+returns = [{ type = "PausePage?" }]
+
+[[class.function]]
+name = "All"
+summary = "Every page of this resource, by id."
+returns = [{ type = "PausePage[]" }]
+
+[[class.function]]
+name = "GetOpen"
+summary = "The page of this resource a player has on screen."
+params = [{ name = "player", type = "Player" }]
+returns = [{ type = "PausePage?", doc = "Nil when they have none on screen, or another resource's." }]
+
+[[class.property]]
+name = "Id"
+type = "integer"
+summary = "The server's id for it."
+
+[[class.method]]
+name = "GetTitle"
+summary = "Its title: the tab's name."
+returns = [{ type = "string" }]
+
+[[class.method]]
+name = "SetTitle"
+summary = "Changes its title."
+params = [{ name = "title", type = "string", doc = "1 to 40 bytes." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "GetDescription"
+summary = "The help line of its tab."
+returns = [{ type = "string" }]
+
+[[class.method]]
+name = "SetDescription"
+summary = "Changes the help line of its tab."
+params = [{ name = "description", type = "string", doc = "At most 200 bytes." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "GetSections"
+summary = "Copies of its sections and their rows, in order."
+returns = [{ type = "PauseSection[]" }]
+
+[[class.method]]
+name = "SetSections"
+summary = "Replaces every section and row; the players who see the page follow."
+description = "Values and changes of rows it still has (by id) stay. Raises when a section or a row is not what it should be."
+params = [{ name = "sections", type = "PauseSection[]", doc = "1 to 8, with at most 64 rows together." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "GetRow"
+summary = "A copy of one row, as it was made or last set for everyone."
+params = [{ name = "id", type = "string" }]
+returns = [{ type = "PauseRow?" }]
+
+[[class.method]]
+name = "SetRow"
+summary = "Changes one row for everyone."
+description = """
+A new `value` also replaces what each player had set. Raises when the page has no row with this
+id, or a change does not fit the row's kind.
+"""
+params = [
+  { name = "id", type = "string" },
+  { name = "changes", type = "PauseRowChanges" },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "SetRowFor"
+summary = "Changes one row for one player only."
+description = """
+The changes replace the ones made for that player before, and win over the row's own. They go when
+the player leaves. For a value, call `page:SetValue`. Raises when the page has no row with this id.
+"""
+params = [
+  { name = "player", type = "Player" },
+  { name = "id", type = "string" },
+  { name = "changes", type = "PauseRowOwnChanges", optional = true, doc = "Nil: the player sees the row as everyone does again." },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "AddRow"
+summary = "Adds a row to a section."
+description = "Raises when the page has 64 rows, or one with the same id, or no such section."
+params = [
+  { name = "section", type = "string|integer", doc = "The section's id, or its number from 1." },
+  { name = "row", type = "PauseRow" },
+  { name = "position", type = "integer", optional = true, doc = "Its place in the section, 1 the first. The last if left out." },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "RemoveRow"
+summary = "Takes a row away."
+description = "Raises when the page has no row with this id."
+params = [{ name = "id", type = "string" }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "MoveRow"
+summary = "Moves a row to another place, in its section or another."
+description = "Raises when the page has no such row, section or place."
+params = [
+  { name = "id", type = "string" },
+  { name = "position", type = "integer", doc = "1 the first." },
+  { name = "section", type = "string|integer", optional = true, doc = "The section's id, or its number from 1. Its own if left out." },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "GetValue"
+summary = "What a player has a switch, a gauge or a choice set to."
+params = [
+  { name = "id", type = "string" },
+  { name = "player", type = "Player" },
+]
+returns = [{ type = "boolean|integer|nil", doc = "A `toggle`'s boolean, a `slider`'s 0 to 10, a `choice`'s number from 1. Nil for a row without a value, or a page that was deleted." }]
+
+[[class.method]]
+name = "SetValue"
+summary = "Sets a switch, a gauge or a choice, for one player or for everyone."
+description = """
+For everyone, it is also what players start with, and what each had set is forgotten. No hook runs.
+Raises when the page has no such row, or the row cannot have the value.
+"""
+params = [
+  { name = "id", type = "string" },
+  { name = "value", type = "boolean|integer" },
+  { name = "player", type = "Player", optional = true, doc = "Everyone if left out." },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "Open"
+summary = "Opens the pause menu on this page for one player."
+description = """
+`'not-shown'` when no entry that player sees has the page. `'limit'` within three seconds of the
+last time a script opened one for them, and for ten seconds after they backed out of one a script
+opened, so a script cannot hold a player in the menu. `'unsupported'` when their game cannot open
+its menu from a script. `PausePage.OnOpened` runs once it is on screen; when another screen of
+the game was in the way, `PausePage.OnClosed` runs with `'busy'`.
+"""
+params = [{ name = "player", type = "Player" }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "not-spawned", "not-shown", "limit", "unsupported"]
+
+[[class.method]]
+name = "Close"
+summary = "Closes the page for one player, or for everyone who has it open."
+params = [{ name = "player", type = "Player", optional = true }]
+returns = [{ type = "boolean", doc = "False when it was not open for them." }]
+
+[[class.method]]
+name = "IsOpenFor"
+summary = "Whether a player has it open."
+description = "A page stays open under one that was opened from one of its rows."
+params = [{ name = "player", type = "Player" }]
+returns = [{ type = "boolean" }]
+
+[[class.method]]
+name = "GetPlayers"
+summary = "The players who have it open."
+returns = [{ type = "Player[]" }]
+
+[[class.method]]
+name = "Delete"
+summary = "Takes the page away from every game and every entry, and forgets it."
+returns = [{ type = "boolean", doc = "False when it was deleted already." }]
+
+[[class.hook]]
+name = "OnSelected"
+summary = "A player pressed an `action` row of one of this resource's pages."
+description = """
+`selection.row` is the server's own row as that player was shown it, `data` included. The page
+stays open. Rows of the other kinds do not run this hook: a switch, a gauge and a choice run
+`PausePage.OnChanged`, and a `page` row opens its page.
+"""
+asks = false
+args = [
+  { name = "page", type = "PausePage" },
+  { name = "player", type = "Player" },
+  { name = "selection", type = "PauseSelection" },
+]
+
+[[class.hook]]
+name = "OnChanged"
+summary = "A player set a switch, a gauge or a choice of one of this resource's pages."
+description = "The new value is kept for that player already. Runs only when it is another value."
+asks = false
+args = [
+  { name = "page", type = "PausePage" },
+  { name = "player", type = "Player" },
+  { name = "change", type = "PauseChange" },
+]
+
+[[class.hook]]
+name = "OnOpened"
+summary = "One of this resource's pages came on a player's screen."
+asks = false
+args = [
+  { name = "page", type = "PausePage" },
+  { name = "player", type = "Player" },
+]
+
+[[class.hook]]
+name = "OnClosed"
+summary = "One of this resource's pages left a player's screen, and why."
+asks = false
+args = [
+  { name = "page", type = "PausePage" },
+  { name = "player", type = "Player" },
+  { name = "reason", type = "'back'|'script'|'deleted'|'left'|'busy'", doc = "`'back'` they went back, to another tab or out of the menu; `'script'` `page:Close`, or no entry of theirs has it any more; `'deleted'` `page:Delete`; `'left'` they left the server; `'busy'` another screen of the game took over." },
+]
+
+[[shape]]
+name = "PausePageOptions"
+summary = "What `PausePage.Create` takes."
+fields = [
+  { name = "title", type = "string", doc = "1 to 40 bytes: the tab's name." },
+  { name = "description", type = "string", optional = true, doc = "At most 200 bytes: the tab's help line." },
+  { name = "sections", type = "PauseSection[]", doc = "1 to 8, with at most 64 rows together." },
+  { name = "backLabel", type = "string", optional = true, doc = "1 to 40 bytes: the last row, when the page was opened from a row of another. `'Back'` if left out." },
+]
+
+[[shape]]
+name = "PauseSection"
+summary = "A heading of a `PausePage` and the rows under it."
+fields = [
+  { name = "id", type = "string", optional = true, doc = "1 to 32 bytes, for `page:AddRow` and `page:MoveRow`." },
+  { name = "title", type = "string", optional = true, doc = "At most 40 bytes. None if left out." },
+  { name = "rows", type = "PauseRow[]" },
+]
+
+[[shape]]
+name = "PauseRow"
+summary = "One row of a `PausePage`."
+fields = [
+  { name = "id", type = "string", doc = "1 to 32 bytes, unique in the page." },
+  { name = "kind", type = "'action'|'text'|'toggle'|'slider'|'choice'|'page'", doc = "`'action'` a button; `'text'` a line that cannot be pressed; `'toggle'` a switch; `'slider'` a gauge from 0 to 10; `'choice'` one of several texts, the next one with each press; `'page'` a button that opens another page in the same tab." },
+  { name = "label", type = "string", doc = "1 to 60 bytes of plain text. `~`, `<`, `>`, `{` and `}` are shown as spaces." },
+  { name = "description", type = "string", optional = true, doc = "At most 200 bytes: the help line while the row is highlighted." },
+  { name = "disabled", type = "boolean", optional = true, doc = "Shown greyed; it cannot be pressed or changed." },
+  { name = "hidden", type = "boolean", optional = true, doc = "Not shown." },
+  { name = "value", type = "boolean|integer", optional = true, doc = "What players start with: a boolean for a `toggle` (false if left out), 0 to 10 for a `slider` (0), a choice's number from 1 for a `choice` (1)." },
+  { name = "choices", type = "string[]", optional = true, doc = "For a `choice`, and needed there: 2 to 16 texts of 1 to 40 bytes." },
+  { name = "page", type = "PausePage", optional = true, doc = "For a `page` row, and needed there: the page it opens." },
+  { name = "data", type = "any", optional = true, doc = "Anything the resource wants back in the hooks. Never sent to a game." },
+]
+
+[[shape]]
+name = "PauseRowChanges"
+summary = "What `page:SetRow` changes of a row."
+fields = [
+  { name = "label", type = "string", optional = true },
+  { name = "description", type = "string", optional = true },
+  { name = "disabled", type = "boolean", optional = true },
+  { name = "hidden", type = "boolean", optional = true },
+  { name = "value", type = "boolean|integer", optional = true },
+  { name = "choices", type = "string[]", optional = true },
+  { name = "page", type = "PausePage", optional = true },
+]
+
+[[shape]]
+name = "PauseRowOwnChanges"
+summary = "What `page:SetRowFor` changes of a row for one player."
+fields = [
+  { name = "label", type = "string", optional = true },
+  { name = "description", type = "string", optional = true },
+  { name = "disabled", type = "boolean", optional = true },
+  { name = "hidden", type = "boolean", optional = true },
+  { name = "choices", type = "string[]", optional = true },
+  { name = "page", type = "PausePage", optional = true },
+]
+
+[[shape]]
+name = "PauseSelection"
+summary = "What `PausePage.OnSelected` gets."
+fields = [
+  { name = "row", type = "PauseRow", doc = "The server's row, as this player was shown it, with its `data`." },
+  { name = "index", type = "integer", doc = "Its place among the rows this player sees, every section's in one count, 1 the first." },
+]
+
+[[shape]]
+name = "PauseChange"
+summary = "What `PausePage.OnChanged` gets."
+fields = [
+  { name = "row", type = "PauseRow", doc = "The server's row, as this player was shown it, with the new value and its `data`." },
+  { name = "value", type = "boolean|integer", doc = "The new value." },
+  { name = "previous", type = "boolean|integer", doc = "The one before." },
+]

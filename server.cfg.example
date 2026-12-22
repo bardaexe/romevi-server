@@ -217,6 +217,11 @@ set resource_ped_limit 128
 set interaction_limit 2048
 set interaction_resource_limit 256
 
+# How many pages resources may put in the game's pause menu, on the whole server and one
+# resource (0 to 4096 each).
+set pause_page_limit 64
+set pause_page_resource_limit 16
+
 # Streamed assets: a resource's stream/ folder (models, textures, maps, animations) and its
 # data_files. Players' games download them before they play and keep them by hash. off: a
 # resource that streams any does not start. assets_replace off: a resource may add its own

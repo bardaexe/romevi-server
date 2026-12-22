@@ -180,6 +180,27 @@ pub enum ToServer {
     /// session.
     #[serde(rename = "ui.support")]
     UiSupport(crate::gameui::Support),
+    /// The player pressed row `row` (from 0, of the rows sent, every section's in one count) of
+    /// this version of a page of the pause menu.
+    #[serde(rename = "ui.pause.selected")]
+    UiPauseSelected { page: u32, serial: u32, row: u32 },
+    /// The player set a toggle (0 or 1) or a slider (0 to [`crate::gameui::pause::MAX_SLIDER`]).
+    #[serde(rename = "ui.pause.changed")]
+    UiPauseChanged {
+        page: u32,
+        serial: u32,
+        row: u32,
+        value: u8,
+    },
+    /// This page of the pause menu is on screen.
+    #[serde(rename = "ui.pause.opened")]
+    UiPauseOpened { page: u32, serial: u32 },
+    /// It no longer is, and why.
+    #[serde(rename = "ui.pause.closed")]
+    UiPauseClosed {
+        page: u32,
+        reason: crate::gameui::Closed,
+    },
     /// The game put the player where the spawn of this token said ([`crate::order::Spawn`]).
     #[serde(rename = "spawned")]
     Spawned(crate::order::Spawned),

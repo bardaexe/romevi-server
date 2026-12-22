@@ -591,6 +591,8 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
         ("money_from_game", "off"),
         ("interaction_limit", "4096"),
         ("interaction_resource_limit", "100"),
+        ("pause_page_limit", "128"),
+        ("pause_page_resource_limit", "32"),
         ("phone_contacts", "off"),
         ("phone_app_messages", "off"),
         ("phone_app_vehicles", "on"),
@@ -652,6 +654,8 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
         ("money_from_game", "sometimes"),
         ("interaction_limit", "65537"),
         ("interaction_resource_limit", "-1"),
+        ("pause_page_limit", "4097"),
+        ("pause_page_resource_limit", "-1"),
     ] {
         std::fs::write(root.join("server.cfg"), format!("set {key} \"{value}\"\n")).unwrap();
         let error = format!(

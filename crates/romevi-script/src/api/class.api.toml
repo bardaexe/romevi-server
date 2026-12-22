@@ -47,7 +47,7 @@ summary = "The player's game cannot show this part of the game's own interface, 
 
 [[reason]]
 name = "invalid"
-summary = "The amount is not one (negative, or not a whole number), or a voice range of that name does not exist."
+summary = "The amount is not one (negative, or not a whole number), or a voice range of that name does not exist, or an entry's label is not one it may have."
 
 [[reason]]
 name = "limit"

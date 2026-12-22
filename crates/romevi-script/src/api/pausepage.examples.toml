@@ -1,0 +1,469 @@
+# Examples of the entries pausepage.api.toml describes, keyed by id: `ref:class/<Class>`,
+# `ref:function/<Class>.<Name>`, `ref:method/<Class>:<Name>`, `ref:property/<Class>.<Name>`,
+# `ref:hook/<Class>.<Name>` (`@ingame` after an in-game entry's id). Each is one table of a
+# `title` and the `lua` of a server script (and for a page example the page's JavaScript,
+# `page`), written as the examples brief says (section 10 of the scripting API's spec):
+#
+#     [["ref:function/Thread.Wait"]]
+#     title = "Print a line every second"
+#     lua = '''
+#     ...the server script...
+#     '''
+#
+# `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+
+[["ref:class/PausePage"]]
+title = "Add a page with a button to the pause menu and answer its press"
+lua = '''
+local page = PausePage.Create({
+    title = 'Garage',
+    sections = { { title = 'My car', rows = {
+        { id = 'bring', kind = 'action', label = 'Bring my car' },
+    } } },
+})
+PauseEntry.Create({ label = 'Garage', pages = { page } })
+
+PausePage.OnSelected(function(shown, player, selection)
+    if shown == page and selection.row.id == 'bring' then player:Notify('On its way.') end
+end)
+'''
+
+[["ref:function/PausePage.Create"]]
+title = "Make a page with a switch, a gauge and a choice"
+lua = '''
+local page = PausePage.Create({
+    title = 'Garage',
+    sections = { { title = 'My car', rows = {
+        { id = 'lock', kind = 'toggle', label = 'Lock when I leave', value = true },
+        { id = 'horn', kind = 'slider', label = 'Horn volume', value = 5 },
+        { id = 'colour', kind = 'choice', label = 'Colour', choices = { 'Red', 'Blue' } },
+    } } },
+})
+PauseEntry.Create({ label = 'Garage', pages = { page } })
+'''
+
+[["ref:function/PausePage.Is"]]
+title = "Check whether a value is a page"
+lua = '''
+local page = PausePage.Create({
+    title = 'Garage',
+    sections = { { title = 'My car', rows = {
+        { id = 'bring', kind = 'action', label = 'Bring my car' },
+    } } },
+})
+print(PausePage.Is(page), PausePage.Is({}))
+'''
+
+[["ref:function/PausePage.Get"]]
+title = "Find a page by its id"
+lua = '''
+local page = PausePage.Create({
+    title = 'Garage',
+    sections = { { title = 'My car', rows = {
+        { id = 'bring', kind = 'action', label = 'Bring my car' },
+    } } },
+})
+print(PausePage.Get(page.Id) == page)
+'''
+
+[["ref:function/PausePage.All"]]
+title = "Print every page of this resource"
+lua = '''
+local page = PausePage.Create({
+    title = 'Garage',
+    sections = { { title = 'My car', rows = {
+        { id = 'bring', kind = 'action', label = 'Bring my car' },
+    } } },
+})
+
+Command.Register('pages', function()
+    for _, found in ipairs(PausePage.All()) do
+        print(found.Id, found:GetTitle())
+    end
+end)
+'''
+
+[["ref:function/PausePage.GetOpen"]]
+title = "Print which page of this resource a player has on screen"
+lua = '''
+local page = PausePage.Create({
+    title = 'Garage',
+    sections = { { title = 'My car', rows = {
+        { id = 'bring', kind = 'action', label = 'Bring my car' },
+    } } },
+})
+PauseEntry.Create({ label = 'Garage', pages = { page } })
+
+Command.Register('whatpage', function()
+    for _, player in ipairs(Player.All()) do
+        local open = PausePage.GetOpen(player)
+        print(player.Name, open and open:GetTitle() or 'none')
+    end
+end)
+'''
+
+[["ref:property/PausePage.Id"]]
+title = "Print a page's id"
+lua = '''
+local page = PausePage.Create({
+    title = 'Garage',
+    sections = { { title = 'My car', rows = {
+        { id = 'bring', kind = 'action', label = 'Bring my car' },
+    } } },
+})
+print('Made page', page.Id)
+'''
+
+[["ref:method/PausePage:GetTitle"]]
+title = "Print a page's title"
+lua = '''
+local page = PausePage.Create({
+    title = 'Garage',
+    sections = { { title = 'My car', rows = {
+        { id = 'bring', kind = 'action', label = 'Bring my car' },
+    } } },
+})
+print(page:GetTitle())
+'''
+
+[["ref:method/PausePage:SetTitle"]]
+title = "Rename a page with a command"
+lua = '''
+local page = PausePage.Create({
+    title = 'Garage',
+    sections = { { title = 'My car', rows = {
+        { id = 'bring', kind = 'action', label = 'Bring my car' },
+    } } },
+})
+PauseEntry.Create({ label = 'Garage', pages = { page } })
+
+Command.Register('renamepage', function()
+    page:SetTitle('My garage')
+end)
+'''
+
+[["ref:method/PausePage:GetDescription"]]
+title = "Print a page's help line"
+lua = '''
+local page = PausePage.Create({
+    title = 'Garage',
+    description = 'Your cars',
+    sections = { { rows = { { id = 'none', kind = 'text', label = 'No cars yet' } } } },
+})
+print(page:GetDescription())
+'''
+
+[["ref:method/PausePage:SetDescription"]]
+title = "Change a page's help line"
+lua = '''
+local page = PausePage.Create({
+    title = 'Garage',
+    sections = { { title = 'My car', rows = {
+        { id = 'bring', kind = 'action', label = 'Bring my car' },
+    } } },
+})
+PauseEntry.Create({ label = 'Garage', pages = { page } })
+page:SetDescription('Everything about your car')
+'''
+
+[["ref:method/PausePage:GetSections"]]
+title = "Print every row of a page"
+lua = '''
+local page = PausePage.Create({
+    title = 'Garage',
+    sections = { { title = 'My car', rows = {
+        { id = 'bring', kind = 'action', label = 'Bring my car' },
+        { id = 'lock', kind = 'toggle', label = 'Lock when I leave', value = true },
+    } } },
+})
+
+for _, section in ipairs(page:GetSections()) do
+    for _, row in ipairs(section.rows) do print(section.title, row.id, row.label) end
+end
+'''
+
+[["ref:method/PausePage:SetSections"]]
+title = "Replace everything on a page with a command"
+lua = '''
+local page = PausePage.Create({
+    title = 'Garage',
+    sections = { { title = 'My car', rows = {
+        { id = 'bring', kind = 'action', label = 'Bring my car' },
+    } } },
+})
+PauseEntry.Create({ label = 'Garage', pages = { page } })
+
+Command.Register('closegarage', function()
+    page:SetSections({ { rows = { { id = 'closed', kind = 'text', label = 'Closed today' } } } })
+end)
+'''
+
+[["ref:method/PausePage:GetRow"]]
+title = "Print the label of one row"
+lua = '''
+local page = PausePage.Create({
+    title = 'Garage',
+    sections = { { title = 'My car', rows = {
+        { id = 'bring', kind = 'action', label = 'Bring my car' },
+    } } },
+})
+print(page:GetRow('bring').label)
+'''
+
+[["ref:method/PausePage:SetRow"]]
+title = "Grey a button for everyone with a command"
+lua = '''
+local page = PausePage.Create({
+    title = 'Garage',
+    sections = { { title = 'My car', rows = {
+        { id = 'bring', kind = 'action', label = 'Bring my car' },
+    } } },
+})
+PauseEntry.Create({ label = 'Garage', pages = { page } })
+
+Command.Register('nodeliveries', function()
+    page:SetRow('bring', { disabled = true, description = 'No deliveries now.' })
+end)
+'''
+
+[["ref:method/PausePage:SetRowFor"]]
+title = "Show every player their own name in a row"
+lua = '''
+local page = PausePage.Create({
+    title = 'Garage',
+    sections = { { title = 'My car', rows = {
+        { id = 'owner', kind = 'text', label = 'Owner' },
+    } } },
+})
+PauseEntry.Create({ label = 'Garage', pages = { page } })
+
+Player.OnSpawned(function(player)
+    page:SetRowFor(player, 'owner', { label = 'Owner: ' .. player.Name })
+end)
+'''
+
+[["ref:method/PausePage:AddRow"]]
+title = "Add a row at the top of the first section"
+lua = '''
+local page = PausePage.Create({
+    title = 'Garage',
+    sections = { { title = 'My car', rows = {
+        { id = 'bring', kind = 'action', label = 'Bring my car' },
+    } } },
+})
+PauseEntry.Create({ label = 'Garage', pages = { page } })
+page:AddRow(1, { id = 'owned', kind = 'text', label = 'Cars owned: 1' }, 1)
+'''
+
+[["ref:method/PausePage:RemoveRow"]]
+title = "Take a row away"
+lua = '''
+local page = PausePage.Create({
+    title = 'Garage',
+    sections = { { title = 'My car', rows = {
+        { id = 'bring', kind = 'action', label = 'Bring my car' },
+        { id = 'lock', kind = 'toggle', label = 'Lock when I leave', value = true },
+    } } },
+})
+PauseEntry.Create({ label = 'Garage', pages = { page } })
+page:RemoveRow('lock')
+'''
+
+[["ref:method/PausePage:MoveRow"]]
+title = "Move a row to the top of its section"
+lua = '''
+local page = PausePage.Create({
+    title = 'Garage',
+    sections = { { title = 'My car', rows = {
+        { id = 'bring', kind = 'action', label = 'Bring my car' },
+        { id = 'lock', kind = 'toggle', label = 'Lock when I leave', value = true },
+    } } },
+})
+PauseEntry.Create({ label = 'Garage', pages = { page } })
+page:MoveRow('lock', 1)
+'''
+
+[["ref:method/PausePage:GetValue"]]
+title = "Tell a player what they set a switch to"
+lua = '''
+local page = PausePage.Create({
+    title = 'Garage',
+    sections = { { title = 'My car', rows = {
+        { id = 'lock', kind = 'toggle', label = 'Lock when I leave', value = true },
+    } } },
+})
+PauseEntry.Create({ label = 'Garage', pages = { page } })
+
+Command.Register('islocked', function(player)
+    if not player then return end
+    player:Notify(page:GetValue('lock', player) and 'It locks.' or 'It stays open.')
+end)
+'''
+
+[["ref:method/PausePage:SetValue"]]
+title = "Set a gauge for one player with a command"
+lua = '''
+local page = PausePage.Create({
+    title = 'Garage',
+    sections = { { title = 'My car', rows = {
+        { id = 'horn', kind = 'slider', label = 'Horn volume', value = 5 },
+    } } },
+})
+PauseEntry.Create({ label = 'Garage', pages = { page } })
+
+Command.Register('quiet', function(player)
+    if not player then return end
+    page:SetValue('horn', 0, player)
+end)
+'''
+
+[["ref:method/PausePage:Open"]]
+title = "Open the pause menu on a page with a command"
+lua = '''
+local page = PausePage.Create({
+    title = 'Garage',
+    sections = { { title = 'My car', rows = {
+        { id = 'bring', kind = 'action', label = 'Bring my car' },
+    } } },
+})
+PauseEntry.Create({ label = 'Garage', pages = { page } })
+
+Command.Register('garage', function(player)
+    if not player then return end
+    local opened, why = page:Open(player)
+    if not opened then print('Not opened:', why) end
+end)
+'''
+
+[["ref:method/PausePage:Close"]]
+title = "Close a page once its button was pressed"
+lua = '''
+local page = PausePage.Create({
+    title = 'Garage',
+    sections = { { title = 'My car', rows = {
+        { id = 'bring', kind = 'action', label = 'Bring my car' },
+    } } },
+})
+PauseEntry.Create({ label = 'Garage', pages = { page } })
+
+PausePage.OnSelected(function(shown, player)
+    shown:Close(player)
+end)
+'''
+
+[["ref:method/PausePage:IsOpenFor"]]
+title = "Print whether each player has a page open"
+lua = '''
+local page = PausePage.Create({
+    title = 'Garage',
+    sections = { { title = 'My car', rows = {
+        { id = 'bring', kind = 'action', label = 'Bring my car' },
+    } } },
+})
+PauseEntry.Create({ label = 'Garage', pages = { page } })
+
+Command.Register('whohas', function()
+    for _, player in ipairs(Player.All()) do
+        print(player.Name, page:IsOpenFor(player))
+    end
+end)
+'''
+
+[["ref:method/PausePage:GetPlayers"]]
+title = "Print how many players have a page open"
+lua = '''
+local page = PausePage.Create({
+    title = 'Garage',
+    sections = { { title = 'My car', rows = {
+        { id = 'bring', kind = 'action', label = 'Bring my car' },
+    } } },
+})
+PauseEntry.Create({ label = 'Garage', pages = { page } })
+
+Command.Register('howmany', function()
+    print(#page:GetPlayers())
+end)
+'''
+
+[["ref:method/PausePage:Delete"]]
+title = "Delete a page with a command"
+lua = '''
+local page = PausePage.Create({
+    title = 'Garage',
+    sections = { { title = 'My car', rows = {
+        { id = 'bring', kind = 'action', label = 'Bring my car' },
+    } } },
+})
+PauseEntry.Create({ label = 'Garage', pages = { page } })
+
+Command.Register('nogarage', function()
+    print(page:Delete())
+end)
+'''
+
+[["ref:hook/PausePage.OnSelected"]]
+title = "Answer a button by its data"
+lua = '''
+local page = PausePage.Create({
+    title = 'Garage',
+    sections = { { title = 'My car', rows = {
+        { id = 'bring', kind = 'action', label = 'Bring my car', data = { price = 50 } },
+    } } },
+})
+PauseEntry.Create({ label = 'Garage', pages = { page } })
+
+PausePage.OnSelected(function(shown, player, selection)
+    player:Notify(selection.row.label .. ': $' .. selection.row.data.price)
+end)
+'''
+
+[["ref:hook/PausePage.OnChanged"]]
+title = "Remember a switch between visits"
+lua = '''
+local page = PausePage.Create({
+    title = 'Garage',
+    sections = { { title = 'My car', rows = {
+        { id = 'lock', kind = 'toggle', label = 'Lock when I leave', value = true },
+    } } },
+})
+PauseEntry.Create({ label = 'Garage', pages = { page } })
+
+PausePage.OnChanged(function(shown, player, change)
+    if change.row.id == 'lock' then
+        player:SetData('garage.lock', change.value, { persist = true })
+    end
+end)
+'''
+
+[["ref:hook/PausePage.OnOpened"]]
+title = "Print who opens a page"
+lua = '''
+local page = PausePage.Create({
+    title = 'Garage',
+    sections = { { title = 'My car', rows = {
+        { id = 'bring', kind = 'action', label = 'Bring my car' },
+    } } },
+})
+PauseEntry.Create({ label = 'Garage', pages = { page } })
+
+PausePage.OnOpened(function(shown, player)
+    print(player.Name, 'opened', shown:GetTitle())
+end)
+'''
+
+[["ref:hook/PausePage.OnClosed"]]
+title = "Print why a page was closed"
+lua = '''
+local page = PausePage.Create({
+    title = 'Garage',
+    sections = { { title = 'My car', rows = {
+        { id = 'bring', kind = 'action', label = 'Bring my car' },
+    } } },
+})
+PauseEntry.Create({ label = 'Garage', pages = { page } })
+
+PausePage.OnClosed(function(shown, player, reason)
+    print(player.Name, 'closed', shown:GetTitle(), reason)
+end)
+'''

@@ -879,6 +879,7 @@ no other files. The console takes the same commands while the server runs, where
 | `set money_start_cash n`, `set money_start_bank n` | Cash and bank of a portal account the server sees for the first time, 0 to 2147483647 dollars (0, 0) | `set` |
 | `set money_from_game on\|off` | Whether money the game itself hands out counts (on) | `set` |
 | `set interaction_limit n`, `set interaction_resource_limit n` | Interactions (`Interaction`) the server and one resource may have, 0 to 65536 (2048, 256) | `set` |
+| `set pause_page_limit n`, `set pause_page_resource_limit n` | Pages of the pause menu (`PausePage`) the server and one resource may have, 0 to 4096 (64, 16) | `set` |
 | `set name "value"` | Any other name is a variable for resources (`Server.GetSetting`) | `set` |
 
 A value out of its range stops the server at start with the line and what the setting takes
@@ -1379,11 +1380,20 @@ before a resource's hook runs.
 | --- | --- | --- |
 | `set interaction_limit n` | 2048 | Interactions the server holds at once, every resource's together |
 | `set interaction_resource_limit n` | 256 | Interactions one resource may have at once |
+| `set pause_page_limit n` | 64 | Pages of the pause menu the server holds at once, every resource's together |
+| `set pause_page_resource_limit n` | 16 | Pages of the pause menu one resource may have at once |
 
 A player's game that cannot show one of them (a build of the title other than the one ROME VI
 supports) says so when it joins; the server sends it none, and the calls answer
 `false, 'unsupported'`. `examples/resources/[examples]/coffee-shop` is a complete small resource:
 a counter, a menu, and buying with the player's cash.
+
+Resources can also add entries and pages to the game's pause (Esc) menu (`PauseEntry`,
+`PausePage`): the server keeps the pages and each player's settings in them, and checks every
+press against the page it sent that player. `PauseMenu` hides or renames the few entries of the
+game's own that a player can do without (now the store). Settings, the map and everything that
+resumes, saves, loads or quits stay as the game has them.
+`examples/resources/[examples]/pause-garage` is a small one.
 
 ## Discord Rich Presence
 

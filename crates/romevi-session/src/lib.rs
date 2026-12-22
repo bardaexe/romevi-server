@@ -226,8 +226,10 @@ pub mod state;
 /// ([`Held`], again every [`HELD_EVERY`]) before `JOINED`, and refuses with
 /// `ERROR refused <text>`; a kick carries its reason (`ERROR kicked <text>`, and the connection's
 /// close reason `kicked <text>`). Texts travel escaped ([`text`]).
-/// Only a game and a server that are both 27 talk.
-pub const VERSION: &str = "27";
+/// Protocol 48: entries and pages of resources in the game's own pause menu
+/// ([`gameui::pause`]): the packets `ui.pause.*`, and what a game can do of it in `ui.support`.
+/// Only a game and a server that are both 48 talk.
+pub const VERSION: &str = "48";
 pub mod datagram;
 pub mod discovery;
 pub mod features;
