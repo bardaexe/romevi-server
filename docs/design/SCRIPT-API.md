@@ -818,6 +818,11 @@ A player connected to the server. Server scripts only.
 | `player:GetAttachedTo()` | `Player\|Entity?, AttachOptions?` | What they are fastened to and how. **New.** |
 | `player:GetAttached()` | `Player[]` | The players fastened to this player. **New.** |
 | `Player.OnDetached(fn)` | `Handler` | `fn(player, target, reason)`: `detached`, `target-gone` (target nil), `target-died`, `bucket`, `spawned`, `moved`. Their own death keeps it; their leaving is `Player.OnLeft` alone. While fastened their game takes no seat (`attached`); `PutInVehicle` lets go first. Chains up to 8 deep. **New.** |
+| `player:IsAiming()` | `boolean` | Their last sample said they aim. **New (protocol 37).** |
+| `player:GetAimPosition()` | `Vector3?` | The world point they aim or shoot at; nil while they do neither. **New.** |
+| `player:GetAimTarget()` | `Player\|Ped\|Vehicle\|Object?` | The shared thing they aim at (their game's word, taken within 300 m and in their bucket); nil for nothing or the game's own. **New.** |
+| `Player.OnShot(fn)` | `Handler` | `fn(player, shot)`: every shot the server takes from their game, before the referee judges it. `shot = { weapon, origin, direction, hit, target, position, bone, part }`. Does not ask; not for peds' shots, a spectator or a player out of the world. **New.** |
+| `Player.OnAimingAt(fn)` | `Handler` | `fn(player, target, previous)`: what they aim at changed; `target` nil when nothing shared or they stopped. **New.** |
 
 A `Player` is also accepted wherever an entity of their game is wanted: as a native's ped or
 entity argument, as a ped's target, as an argument of an in-game function. There is no separate
@@ -956,6 +961,7 @@ here works on all four. Players are not entities. Server scripts only.
 | `entity:GetSimulator()` | `Player?` | The player whose game simulates it now. |
 | `entity:IsFromStreets()` | `boolean` | Whether it came from the game's own traffic and pedestrians. |
 | `entity:SetLifetime(mode)` | `boolean` | When it leaves by itself. `'resource'` (the default): when abandoned and when its resource stops. `'creator'`: also when the player who brought it in leaves. `'forever'`: only when a resource deletes it. |
+| `entity:SetHidden(hidden)`, `entity:IsHidden()` | `boolean, reason?`, `boolean` | Sent to no game, but to who sees all (3.42). **New.** |
 | `entity:SetAlwaysShown(shown)`, `entity:IsAlwaysShown()` | `nil`, `boolean` | Sent to every game in range whatever stands between (3.42). **New.** |
 
 | Hook | Handler | When |
@@ -1944,6 +1950,10 @@ server's `world/sight`). Boxes are the owner's (`occluder` in server.cfg) and th
   `player:SetShownTo(viewer, true|false|nil)` (always, never, by sight; the last resource to set
   a pair decides), `player:SetSeesAll(enabled)`; and their getters `IsAlwaysShown`,
   `GetShownTo(viewer)`, `GetSeesAll()`.
+- `entity:SetHidden(hidden)` and `player:SetHidden(hidden)` (`boolean, reason?`: `gone`), with
+  `IsHidden()`: sent to no game, a mark like the others. Shown all the same to a viewer named with
+  `SetShownTo(viewer, true)` and to one who sees all; hidden beats always shown. A game that is
+  never shown an entity does not simulate it.
 - `player:CanSee(target)`: whether the server shows that player or entity to this player's game
   now, for a resource that sends places itself.
 - With `hit_cover` (`log` by default, `refuse`, `off`) a hit is checked against the boxes (3.10).

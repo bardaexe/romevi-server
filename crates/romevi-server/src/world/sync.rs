@@ -125,6 +125,7 @@ impl<L> World<L> {
         );
         self.keep_feed(id);
         let mut decisions = self.settle_fastening(id, moment.now);
+        decisions.extend(self.settle_aim(id));
         told(happenings, &mut decisions);
         if let Some(lifetimes) = read {
             decisions.extend(self.maintain_map_objects(lifetimes.map_objects, moment));

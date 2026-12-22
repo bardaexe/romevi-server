@@ -67,12 +67,13 @@ src/
     decisions.rs      what a rule returns: orders to games, notices for hooks, removals
     happening.rs      what happened to an entity, and how it is told
     roster.rs         players and the world side of a seat
-    rules/            the World methods, one file a feature: seats, fights, blasts/,
+    rules/            the World methods, one file a feature: seats, fights, aim, blasts/,
                       vehicles/, peds, objects, streets, buckets, happenings, sight,
                       fastenings
     sync.rs           a game's sync taken: motion, reports, what the view is made of
     motion.rs  routing.rs  features.rs  service.rs
-    entities/  views/  fights/  blasts/  vehicles/  peds/  objects/  streets/  buckets/
+    entities/  views/  fights/ (aim.rs: what resources hear of shots and aim)  blasts/
+    vehicles/  peds/  objects/  streets/  buckets/
     gameui/  money/  looks/ (who each player is drawn as, and the spawn hold)
     marks/            resources' blips and markers: who sees which, who is inside a marker
                       (pure; the host's `resources/marks.rs` and `host/marks.rs` carry it out)
@@ -193,7 +194,7 @@ src/
                 condition/ (the local player's invincible and frozen state),
                 occlusion_bake/ (a developer switch: the occlusion map baked from the game's
                 rays, `bake.rs` and `store.rs` plain code, `probe.rs` the game's rays)
-  combat/       fight, hits, blasts/
+  combat/       fight, hits, aim (what the local player aims at, for the server), blasts/
   net/          session/ (the thread), reconnect, telemetry/ (batches written and sent)
   pages/        host/, compose/, files, notice, profile_prompt, voice_badge (the voice's sign)
   voice/        proximity voice in this game: run (the settings thread and the engine's life),

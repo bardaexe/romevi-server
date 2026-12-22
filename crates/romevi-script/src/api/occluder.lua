@@ -148,6 +148,16 @@ for _, name in ipairs({ 'Entity', 'Player' }) do
     Class:Method('IsAlwaysShown', function(self)
         return marks(noun .. ':IsAlwaysShown', 'alwaysShown')(self.Id) == true
     end)
+    Class:Method('SetHidden', function(self, hidden)
+        local where = noun .. ':SetHidden'
+        api.Arg(where, 1, hidden, 'boolean', 'hidden')
+        local ok, why = marks(where, 'setHidden')(self.Id, hidden)
+        if why == 'limit' then full(where) end
+        return api.Answer(where, ok, why)
+    end)
+    Class:Method('IsHidden', function(self)
+        return marks(noun .. ':IsHidden', 'hidden')(self.Id) == true
+    end)
 end
 
 local Player = api.Extend('Player')

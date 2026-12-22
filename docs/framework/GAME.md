@@ -99,11 +99,12 @@ the load-on-start byte `+0x78B27F0`. It builds the start address with `+0x2AFD3E
   `forced-save`** (`ROMEVI_WORLD_PROBE`) until the in-game tests show the join completes as
   before: what the story script does without `&NEWGAME` and with no save data cannot be read
   statically. Without the word the log says the guard is skipped for that reason.
-- **No saves written** (`romevi-game/src/saves.rs`, always): `_REQUEST_AUTO_SAVE`'s call to its
+- **The two save requests refused** (`romevi-game/src/saves.rs`, always): `_REQUEST_AUTO_SAVE`'s call to its
   worker (`+0x4460FCE`, `E8 8D 0C 02 00` to `+0x4481C60`) and `_REQUEST_SCRIPT_SAVE`'s
   (`+0x446119E`, `E8 4D 06 02 00` to `+0x44817F0`) are replaced by one that answers 0, what the
-  workers answer while a load is pending (the byte `+0x9DF77C0`). The game asks for no save and
-  writes none. The log says `saves: _REQUEST_AUTO_SAVE answers "not now"`.
+  workers answer while a load is pending (the byte `+0x9DF77C0`). Neither request
+  writes a save. `_QUEUE_SAVEGAME_OPERATION` and its `_PLM_` variant are not held: what they write
+  has not been read yet. The log says `saves: _REQUEST_AUTO_SAVE answers "not now"`.
 - The story's ending below stays: it makes free roam whatever the story script does, and it is
   the fallback while the continued start is off.
 

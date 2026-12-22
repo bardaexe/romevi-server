@@ -299,6 +299,8 @@ fn packets_round_trip_in_both_directions() {
             }),
             shooter: Some(1 << 20),
         },
+        ToServer::Aim { target: Some(3) },
+        ToServer::Aim { target: None },
         ToServer::Burning { burning: true },
         ToServer::Hooks { on: false },
         ToServer::NuiReleased {

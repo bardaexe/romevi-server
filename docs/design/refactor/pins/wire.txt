@@ -83,6 +83,7 @@ packet.to_server.done	{"t":"fn.done","task":11,"results":[42]}
 packet.to_server.failed	{"t":"fn.failed","task":12,"error":"hud/server.lua:12: boom"}
 packet.to_server.report	{"t":"fn.report","task":11,"data":{"step":2}}
 packet.to_server.shot	{"t":"fight.shot","seen":1200,"weapon":453432689,"origin":[1.0,2.0,3.0],"direction":[0.0,1.0,0.0],"hit":{"target":4,"point":[1.0,12.0,3.5],"bone":31086},"shooter":1048600}
+packet.to_server.aim	{"t":"fight.aim","target":1048600}
 packet.to_server.propose	{"t":"vehicle.propose","reference":77,"model":305419896,"position":[100.0,-200.0,30.0],"rotation":[0.0,0.0,90.0],"velocity":[5.0,0.0,0.0],"engine":900.0,"body":750.0,"flags":3,"seat":-1}
 packet.to_server.seat	{"t":"vehicle.seat","entity":1048577,"seat":0}
 packet.to_server.leave	{"t":"vehicle.leave","entity":1048577}
@@ -150,7 +151,7 @@ datagram.voice	0200090000000001010203
 datagram.voice_near	02010900000000010300000000000000000000f041000020410000a0c10000a0406400010203
 datagram.voice_channel	0201090000000001030000000000000001000000000000000000000000000000006400010203
 datagram.voice_effect	0201090000000001030000000000000001000000000000000000000000000000006403010203
-protocol.version	47
+protocol.version	38
 limit.frame	8192
 limit.roster	98382
 limit.resources	per answer 62
@@ -199,6 +200,6 @@ control.held.bar	HELD 250 Position 3 of 12 in the queue
 control.held.bar.read	Held(Held { message: "Position 3 of 12 in the queue", progress: Some(0.25) })
 control.held.plain	HELD - 
 control.held.plain.read	Held(Held { message: "", progress: None })
-discovery.info	eyJuYW1lIjoiTXkgUk9NRSBWSSBzZXJ2ZXIiLCJwcm90b2NvbCI6IjQ3IiwibW9kZSI6ImZyZWUtcm9hbSIsInBsYXllcnMiOjMsImNhcGFjaXR5Ijo4LCJwYXNzd29yZCI6ZmFsc2UsInNpZ25faW4iOnRydWUsImxhdW5jaGVyIjp0cnVlLCJwdWJsaWNfa2V5IjoiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYiIsImlkIjoiMGY4ZTFhMmItM2M0ZC00ZTVmLThhOWItMGMxZDJlM2Y0YTViIn0
+discovery.info	eyJuYW1lIjoiTXkgUk9NRSBWSSBzZXJ2ZXIiLCJwcm90b2NvbCI6IjM4IiwibW9kZSI6ImZyZWUtcm9hbSIsInBsYXllcnMiOjMsImNhcGFjaXR5Ijo4LCJwYXNzd29yZCI6ZmFsc2UsInNpZ25faW4iOnRydWUsImxhdW5jaGVyIjp0cnVlLCJwdWJsaWNfa2V5IjoiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYiIsImlkIjoiMGY4ZTFhMmItM2M0ZC00ZTVmLThhOWItMGMxZDJlM2Y0YTViIn0
 ui.index	{"page":"index.html","files":[{"path":"app.js","size":14,"hash":"816edff2ac6d11a48333e2e39f7cb4107cc0239902bdb4dd725c3107d53523ac"},{"path":"index.html","size":13,"hash":"251331e108bcec8fc4573bea4c01c467a8ac0dfe9381f6219061d6d18d87ab95"}]}
 ui.index.hash	2739e4327f86a0806767368740d70ce757f171ba7388e2d06cc104728a64c6a0

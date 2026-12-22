@@ -131,6 +131,7 @@ impl Host {
             ToServer::PhotoFailed(failed) => self.photo_failed(source, &failed),
             // The server takes these itself, before the resources see them (`Hub::own_packet`).
             ToServer::Shot { .. }
+            | ToServer::Aim { .. }
             | ToServer::Propose { .. }
             | ToServer::Street { .. }
             | ToServer::Appearance { .. }

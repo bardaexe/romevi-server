@@ -1,21 +1,21 @@
 ---
-title: Moving to protocol 47
-description: What changed for resource authors when scripts became Pluto (protocol 47), and what changed in protocols 19 to 36 for authors and for tools that read the reference.
+title: Moving to protocol 38
+description: What changed for resource authors when scripts became Pluto (protocol 38), and what changed in protocols 19 to 37 for authors and for tools that read the reference.
 audience: developers
 order: 26
 section: Moving over
 ---
 
-# Moving to protocol 47
+# Moving to protocol 38
 
-This build of ROME VI speaks protocol 47. Scripts and in-game functions run on **Pluto 0.14**, a
+This build of ROME VI speaks protocol 38. Scripts and in-game functions run on **Pluto 0.14**, a
 superset of Lua 5.5; before, they ran on Lua 5.4.
 
-## Moving to protocol 47: Pluto
+## Moving to protocol 38: Pluto
 
 **Most resources need no change.** Start yours and read the console: a line that starts with
 `warning:` names the script, the line and what to look at. No class, method, hook or setting of the
-API is renamed by this move. Players need a game build of protocol 47.
+API is renamed by this move. Players need a game build of protocol 38.
 
 What you may use now is in [The language: Pluto](pluto.md).
 
@@ -127,14 +127,24 @@ Most messages are as they were. These differ:
 | Out of memory | `keep less in Lua tables` | `keep less in tables` |
 | A missing manifest | `has no manifest.lua` | `has no manifest.pluto (or manifest.lua)` |
 
-## Moving from protocol 18 to 36
+## Moving from protocol 18 to 37
 
-The rest of this page is for resources written before protocol 36. **Manifests do not change, and
+The rest of this page is for resources written before protocol 37. **Manifests do not change, and
 scripts change only if they use safe zones, a player's look, a vehicle's look or the `name_plates` or
 `character_wheel` game systems** (see [Safe zones are gone](#safe-zones-are-gone),
 [Looks are now skins](#looks-are-now-skins),
 [A vehicle's look is now its parts](#a-vehicles-look-is-now-its-parts) and
 [Names over heads are gone](#names-over-heads-are-gone)).
+
+## What protocol 37 adds
+
+Shots and aiming for server scripts. Nothing you have stops working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`Player.OnShot`](ref:hook/Player.OnShot) | New: every shot a player's game reports, before it is judged | A resource that polled `IS_PED_SHOOTING` in every game and reported each shot listens here instead ([Shots and aiming](fights.md#shots-and-aiming)) |
+| [`player:IsAiming`](ref:method/Player:IsAiming), [`player:GetAimPosition`](ref:method/Player:GetAimPosition), [`player:GetAimTarget`](ref:method/Player:GetAimTarget), [`Player.OnAimingAt`](ref:hook/Player.OnAimingAt) | New: what a player aims at, as the shared player, ped, vehicle or object | Nothing |
+| Protocol | 36 | 37. Players need a game build of protocol 37 |
 
 ## What protocol 36 changes
 

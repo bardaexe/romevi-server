@@ -1,3 +1,4 @@
+romevi-client: static AIM: Mutex<Option<Aim>> = Mutex::new(None)
 romevi-client: static ANIMATIONS: Mutex<Option<Animations>> = Mutex::new(None)
 romevi-client: static ANSWERED: Mutex<VecDeque<ToServer>> = Mutex::new(VecDeque::new())
 romevi-client: static APP: AtomicUsize = AtomicUsize::new(0)
@@ -105,6 +106,7 @@ romevi-client: static ORDERS: Mutex<VecDeque<Order>> = Mutex::new(VecDeque::new(
 romevi-client: static ORDERS: Mutex<VecDeque<Order>> = Mutex::new(VecDeque::new())
 romevi-client: static ORIGINAL_VIEW: AtomicUsize = AtomicUsize::new(0)
 romevi-client: static OURS: AtomicUsize = AtomicUsize::new(0)
+romevi-client: static OUTBOX: Mutex<Vec<ToServer>> = Mutex::new(Vec::new())
 romevi-client: static OUTBOX: Mutex<VecDeque<(u64, &'static str, Option<String>)>> = Mutex::new(VecDeque::new())
 romevi-client: static OUTGOING: Mutex<Option<Vec<u8>>> = Mutex::new(None)
 romevi-client: static OWN: Mutex<Own> = Mutex::new(Own { stage: Stage::Idle, made: None, story: None, last_change: None, kept: None, settling: None, body_changes: 0, })

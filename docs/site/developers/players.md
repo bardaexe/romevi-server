@@ -896,6 +896,10 @@ Only the players of the same [routing bucket](routing-buckets.md) are sent: a pl
 another bucket vanishes from the others' games, wherever they stand, and sees that bucket's
 players instead.
 
+A resource can keep a player out of every other game with
+[`player:SetHidden(true)`](ref:method/Player:SetHidden), for an admin who watches unseen: see
+[Hiding a player or an entity from everyone](visibility.md#hiding-a-player-or-an-entity-from-everyone).
+
 ## What a character looks like
 
 A player is the game's story character until a resource makes them a person of their own with

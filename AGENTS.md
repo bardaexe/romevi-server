@@ -115,7 +115,7 @@ python scripts/pins.py --check
 
 - A change to the script API, a setting, a command or a guide is documented in the same work:
   the guide in `docs/site/`, the reference regenerated with `cargo run -p romevi-api` (then
-  `npm run sync` in `tools/vscode`). A rename that resource authors or server owners notice goes
+  `npm run sync` and `npm test` in `tools/vscode`). A rename that resource authors or server owners notice goes
   in the migration page, `docs/site/developers/migrating.md`.
 - The docs site stands on its own: a page never sends readers to a repository file (`docs/...`,
   a README, a source file). Write the explanation into the page.

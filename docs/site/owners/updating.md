@@ -146,7 +146,7 @@ Without boxes nothing changes. `set hit_cover off` turns the hit and explosion c
 
 ## What changed in this build
 
-This build speaks **protocol 47**. Resources are now written in Pluto, a superset of Lua 5.5
+This build speaks **protocol 38**. Resources are now written in Pluto, a superset of Lua 5.5
 (before: Lua 5.4). `server.cfg`, `permissions.cfg` and the database do not change, and nearly every
 resource runs as it is. After the update:
 
@@ -154,12 +154,15 @@ resource runs as it is. After the update:
   doubtful there; the resource runs all the same.
 - A resource that stops starting after this update, with `this is not valid Pluto`, most likely uses
   one of Pluto's new keywords as a name. Add `compatible_mode 'on'` to its manifest and start it
-  again. Its author finds every change in [Moving to protocol 47](../developers/migrating.md).
+  again. Its author finds every change in [Moving to protocol 38](../developers/migrating.md).
 - Numbers with a fraction may show more digits in a resource's texts (`0.30000000000000004` for
   `0.1 + 0.2`). Its author gives them a format.
 - On Windows the server needs the Visual C++ runtime ([Install](install.md)).
 
-Players need a game build of protocol 47 to join; the launcher brings it.
+Players need a game build of protocol 38 to join; the launcher brings it.
+
+Protocol 37, the build before, lets resources hear every shot a player fires and see what a
+player aims at.
 
 Protocol 36, an earlier build, lets resources attach a player to another player, a person, a
 vehicle or an object, the same in every player's game.
@@ -375,9 +378,9 @@ when it goes from Dev to Release.
 ## Which games can join which servers
 
 A game and a server talk only when both speak the same **protocol**: the version of the
-conversation between them. This server build speaks protocol 47, so it needs a game build of
-protocol 47 as well: protocol 46 games cannot join it, nor can this build's games join a protocol
-46 server. A game of another protocol, older or newer, is refused when it joins, and the player
+conversation between them. This server build speaks protocol 38, so it needs a game build of
+protocol 38 as well: protocol 37 games cannot join it, nor can this build's games join a protocol
+37 server. A game of another protocol, older or newer, is refused when it joins, and the player
 is told the protocol does not match.
 
 In practice:

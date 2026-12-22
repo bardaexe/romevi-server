@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "47",
+  "protocol": "38",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -28,13 +28,13 @@
     "convars": 142,
     "globals": 2,
     "manifest": 14,
-    "members": 794,
+    "members": 803,
     "natives": 6829,
     "page": 4,
     "principals": 7,
     "reasons": 27,
     "settings": 183,
-    "shapes": 81
+    "shapes": 82
   },
   "classes": [
     {
@@ -5084,6 +5084,75 @@
             {
               "title": "Check whether a vehicle is kept shown",
               "lua": "local van = Vehicle.Create('airbus', Vector3(-990.0, -2700.0, 20.0))\nvan:SetAlwaysShown(true)\nprint(van:IsAlwaysShown())\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/occluder.api.toml"
+        },
+        {
+          "id": "ref:method/Entity:SetHidden",
+          "name": "SetHidden",
+          "sides": [
+            "server"
+          ],
+          "summary": "Hides it from everyone: the server sends it to no game, or this resource lets go.",
+          "description": "Whatever the distance and whatever stands between, no game receives it, so no cheat can show it.\nStill shown to a player who sees all (`player:SetSeesAll(true)`); being kept always shown does not\nshow it. No game that is not shown it simulates it: with nobody else near, it stays where it is. A\nplayer who drives or sits in it still has it. Each resource's call holds on its own, until it lets\ngo (`false`) or stops. Raises once the server holds 4,096 marks.",
+          "params": [
+            {
+              "name": "hidden",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": "True: sent to no game. False: this resource lets go."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "string?",
+              "name": "reason",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Hide the vehicle a player is in from everyone else",
+              "lua": "Command.Register('hidecar', function(player)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if not vehicle then return 'You are not in a vehicle' end\n    vehicle:SetHidden(not vehicle:IsHidden())\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/occluder.api.toml"
+        },
+        {
+          "id": "ref:method/Entity:IsHidden",
+          "name": "IsHidden",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether some resource hides it from everyone.",
+          "description": "False when it is gone.",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Check whether a vehicle is hidden",
+              "lua": "local van = Vehicle.Create('airbus', Vector3(-990.0, -2700.0, 20.0))\nvan:SetHidden(true)\nprint(van:IsHidden())\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/occluder.api.toml"
@@ -18896,6 +18965,87 @@
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
         },
         {
+          "id": "ref:method/Player:IsAiming",
+          "name": "IsAiming",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether their last movement sample said they aim.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False before their first sample, and once they left."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Tell a player whether they are aiming",
+              "lua": "Command.Register('aiming', function(player)\n    if not player then return end\n    print(player.Name .. (player:IsAiming() and ' is aiming' or ' is not aiming'))\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:GetAimPosition",
+          "name": "GetAimPosition",
+          "sides": [
+            "server"
+          ],
+          "summary": "The point in the world they aim or shoot at.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Vector3?",
+              "doc": "Nil while they do neither."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print where a player aims",
+              "lua": "Command.Register('aimpoint', function(player)\n    if not player then return end\n    local point = player:GetAimPosition()\n    if point then print(player.Name .. ' aims at ' .. tostring(point)) end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:GetAimTarget",
+          "name": "GetAimTarget",
+          "sides": [
+            "server"
+          ],
+          "summary": "The shared player, ped, vehicle or object they aim at.",
+          "description": "Their game says what it is: something near them, in their routing bucket. A street ped or a car only their game has is not shared, so it reads as nil.",
+          "params": [],
+          "returns": [
+            {
+              "type": "Player|Ped|Vehicle|Object?",
+              "doc": "Nil for nothing, the map, or something only their game has."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say who a player is pointing a gun at",
+              "lua": "Command.Register('target', function(player)\n    if not player then return end\n    local target = player:GetAimTarget()\n    if Player.Is(target) then print(player.Name .. ' aims at ' .. target.Name) end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
           "id": "ref:method/Player:SetGameSystem",
           "name": "SetGameSystem",
           "sides": [
@@ -20347,13 +20497,82 @@
           "defined_in": "crates/romevi-script/src/api/occluder.api.toml"
         },
         {
+          "id": "ref:method/Player:SetHidden",
+          "name": "SetHidden",
+          "sides": [
+            "server"
+          ],
+          "summary": "Hides the player from everyone: the server sends them to no other game, or this resource lets go.",
+          "description": "Whatever the distance and whatever stands between, no other game receives them, so no cheat can\nshow them. Their own game does not change: they still see their body. Still shown to a player they\nare shown to by name (`player:SetShownTo(viewer, true)`) and to one who sees all\n(`viewer:SetSeesAll(true)`); being kept always shown does not show them. The vehicle they drive is\nnot hidden with them. Each resource's call holds on its own, until it lets go (`false`), stops, or\nthe player leaves. Raises once the server holds 4,096 marks.",
+          "params": [
+            {
+              "name": "hidden",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": "True: sent to no other game. False: this resource lets go."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "string?",
+              "name": "reason",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Hide yourself from everyone, or come back",
+              "lua": "Command.Register('hide', function(player)\n    if not player then return end\n    player:SetHidden(not player:IsHidden())\n    return player:IsHidden() and 'Nobody sees you' or 'Everyone sees you again'\nend, { restricted = true })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/occluder.api.toml"
+        },
+        {
+          "id": "ref:method/Player:IsHidden",
+          "name": "IsHidden",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether some resource hides the player from everyone.",
+          "description": "False once they left.",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Count the players who are hidden",
+              "lua": "Command.Register('hiddencount', function()\n    local count = 0\n    for _, player in ipairs(Player.All()) do\n        if player:IsHidden() then count = count + 1 end\n    end\n    print(count, 'hidden')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/occluder.api.toml"
+        },
+        {
           "id": "ref:method/Player:CanSee",
           "name": "CanSee",
           "sides": [
             "server"
           ],
           "summary": "Whether the server shows a player or an entity to this player's game now.",
-          "description": "For a resource that sends places itself (blips, its own events): send them only for what the\nplayer can see, and nothing of what they cannot reaches their game. False out of range, in\nanother bucket, or behind cover.",
+          "description": "For a resource that sends places itself (blips, its own events): send them only for what the\nplayer can see, and nothing of what they cannot reaches their game. False out of range, in\nanother bucket, behind cover, or hidden.",
           "params": [
             {
               "name": "target",
@@ -20939,6 +21158,85 @@
             {
               "title": "Say why an escorted player was let go",
               "lua": "Player.OnDetached(function(player, target, reason)\n    if reason == 'target-died' then\n        print(player.Name .. ' is free: their escort is down')\n    elseif reason == 'target-gone' then\n        print(player.Name .. ' is free: their escort is gone')\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:hook/Player.OnShot",
+          "name": "OnShot",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "shot",
+              "type": "PlayerShot",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": false,
+          "summary": "A player fired a weapon or struck a blow.",
+          "description": "Heard for every shot the server takes from their game (within what any weapon can fire), before\nthe referee judges it and whatever it decides: the damage is `Player.OnDamaged`'s and\n`Ped.OnDamaged`'s. It is their game's word, as `World.OnExplosion` is a game's: the ray is where\ntheir game says the shot left and went. Does not ask. Not heard from a spectator, from a player\nout of the world, nor for the shots of peds their game simulates.",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Count every shot a player fires",
+              "lua": "local shots = {}\n\nPlayer.OnShot(function(player, shot)\n    shots[player.Id] = (shots[player.Id] or 0) + 1\n    if shot.target and Player.Is(shot.target) then\n        print(player.Name .. ' hit ' .. shot.target.Name)\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:hook/Player.OnAimingAt",
+          "name": "OnAimingAt",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "target",
+              "type": "Player|Ped|Vehicle|Object?",
+              "optional": false,
+              "variadic": false,
+              "doc": "What they aim at now."
+            },
+            {
+              "name": "previous",
+              "type": "Player|Ped|Vehicle|Object?",
+              "optional": false,
+              "variadic": false,
+              "doc": "What they aimed at before."
+            }
+          ],
+          "asks": false,
+          "summary": "What a player aims at changed.",
+          "description": "`target` is nil when they aim at nothing shared or stopped aiming (also when they die or the target goes).",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say when someone aims at another player",
+              "lua": "Player.OnAimingAt(function(player, target, previous)\n    if Player.Is(target) then\n        print(target.Name .. ' is in the sights of ' .. player.Name)\n    end\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
@@ -32093,6 +32391,65 @@
           "type": "boolean",
           "optional": true,
           "doc": "Jump out at once, the vehicle moving or not. False when left out: the vehicle stops first."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/player.api.toml"
+    },
+    {
+      "id": "ref:shape/PlayerShot",
+      "name": "PlayerShot",
+      "summary": "What `Player.OnShot` hands over about one shot or blow, as their game saw it.",
+      "description": "",
+      "fields": [
+        {
+          "name": "weapon",
+          "type": "integer",
+          "optional": false,
+          "doc": "The weapon's 32-bit hash."
+        },
+        {
+          "name": "origin",
+          "type": "Vector3",
+          "optional": false,
+          "doc": "Where their game says the shot left."
+        },
+        {
+          "name": "direction",
+          "type": "Vector3",
+          "optional": false,
+          "doc": "Which way their game says it went."
+        },
+        {
+          "name": "hit",
+          "type": "boolean",
+          "optional": false,
+          "doc": "Whether their game says it hit someone; the server judges that next."
+        },
+        {
+          "name": "target",
+          "type": "Player|Ped",
+          "optional": true,
+          "doc": "The player or shared ped their game says it hit; nil for a miss."
+        },
+        {
+          "name": "position",
+          "type": "Vector3",
+          "optional": true,
+          "doc": "Where it hit; nil for a miss."
+        },
+        {
+          "name": "bone",
+          "type": "integer",
+          "optional": false,
+          "doc": "The game's tag of the bone hit; 0 for a miss or when unknown."
+        },
+        {
+          "name": "part",
+          "type": "'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot'",
+          "optional": true,
+          "doc": "The body part of that bone; nil when unknown."
         }
       ],
       "since": null,
