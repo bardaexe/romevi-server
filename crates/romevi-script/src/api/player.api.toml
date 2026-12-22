@@ -1069,7 +1069,7 @@ Heard for each balance that changed: a deposit is two changes, cash and bank. He
 the change, never in the middle of the call that made it. `change.cause` says why: `script` (a
 resource), `console` (the console's `money`), and from players' games `transfer` (an ATM or the
 bank app), `gain` (money the game handed out) or `spend` (money the game took, a purchase
-included). `purchase` is kept for a later update; the games do not report it yet.
+in a shop included), or `purchase` (a fill-up at a gas station).
 Never heard while the server keeps no money (`set money_enabled off`).
 """
 asks = false
