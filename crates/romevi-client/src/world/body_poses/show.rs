@@ -33,7 +33,6 @@ pub(super) struct Context {
     pub delays: Vec<(PlayerId, f64)>,
     /// When a hit was last shown on each stand-in.
     pub hits: BTreeMap<PlayerId, Instant>,
-    pub clips: bool,
     pub now: Instant,
     /// This game's milliseconds.
     pub local: f64,
@@ -109,6 +108,8 @@ pub(super) fn show(game: &Game, showing: &mut Showing, came: Vec<Arrived>, conte
         }
     }
     showing.shown = targets.len();
+    // The local player's own body, while a combat roll turns it over.
+    targets.extend(crate::world::roll::target());
     romevi_game::pose::target::set(targets);
     clips::tidy(context.now);
 }
@@ -143,7 +144,7 @@ fn target_of(
             .get(&player)
             .map(|at| context.now.saturating_duration_since(*at)),
     );
-    if context.clips && weight > 0.0 {
+    if weight > 0.0 {
         drive_clip(
             game,
             showing,

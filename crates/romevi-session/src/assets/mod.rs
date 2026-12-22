@@ -12,6 +12,7 @@
 //! build registers ([`kind::EXTENSIONS`]). It tells the server how far it is ([`state::Report`],
 //! the packet `assets.state`).
 
+pub mod dds;
 pub mod header;
 mod index;
 pub mod kind;

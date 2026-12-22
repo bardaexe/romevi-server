@@ -31,7 +31,7 @@ pub(super) fn send(
     game: &Game,
     sending: &mut Sending,
     reading: &Reading,
-    (others, with_clips): (&[(PlayerId, Transform)], bool),
+    others: &[(PlayerId, Transform)],
     now: Instant,
 ) -> Option<Vec<u8>> {
     if !super::watched(reading.position, others)
@@ -65,15 +65,11 @@ pub(super) fn send(
     )]));
     let motion = sending.motions.entry(sample.print).or_default();
     motion.observe(&sample);
-    let clips = if with_clips {
-        clips::capture(image, entity)
-            .iter()
-            .filter_map(clip_of)
-            .take(MAX_CLIPS)
-            .collect()
-    } else {
-        Vec::new()
-    };
+    let clips: Vec<Clip> = clips::capture(image, entity)
+        .iter()
+        .filter_map(clip_of)
+        .take(MAX_CLIPS)
+        .collect();
     let most_turns = body_pose::turns_that_fit(rig.bones, MAX_PLACES, clips.len());
     let chosen = motion.choose(&rig_bones, most_turns);
     let bytes = pose(rig, &chosen, clips).encode().ok()?;

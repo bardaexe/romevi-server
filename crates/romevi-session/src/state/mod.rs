@@ -34,6 +34,8 @@ mod packed;
 mod sync;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod vehicle_detail_tests;
 mod view;
 
 pub use delta::Baselines;

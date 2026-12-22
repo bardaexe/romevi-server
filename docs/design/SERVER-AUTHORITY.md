@@ -52,8 +52,8 @@ server hands them to the hooks, and they stay.
 | Push stream | `romevi-link/src/push.rs` (`Listener`; the frames in `romevi-session/src/push.rs`), server `serve_listen` in `romevi-server/src/net/push.rs` | A stream of its own: the server sends packets (`DATA`), the typed orders among them, the moment it has them |
 | Orders | `romevi-session/src/order/`; in the game `romevi-client/src/world/spawn/`, `natives/` | The orders `spawn` (answered with a one-time token in `ToServer::Spawned`), `teleport`, and natives the server runs in a game, with answers |
 | Motion checks | `romevi-server/src/world/motion.rs` | A move faster than `MAX_SPEED` or outside the height range is not stored. `INTEREST_RADIUS` (96 m): farther players are listed without motion |
-| Health and wanted level | `romevi-server/src/world/fights/standing.rs` (`Standing`) | Kept by the server from each game's own report |
-| Clock and weather | `romevi-server/src/world/service.rs` (`Service::order`) | The server's clock and weather, sent as the order `world` when a stream opens and every minute |
+| Health, armour and wanted level | `romevi-server/src/world/fights/standing.rs` (`Standing`) | Health and wanted level kept by the server from each game's own report; armour the server's alone (protocol 27); a shared ped's in its entity body (`world/rules/peds.rs`), split the same way |
+| Clock and weather | `romevi-server/src/world/service.rs` (`Service::order_in`), `world/routing.rs` | The player's bucket's clock (time, speed, stopped or running) and weather, sent as the order `world` when a stream opens, every minute and when it changes; bucket 0's are the server's unless the owner's `resources_set_weather_time` lets resources set them |
 
 Findings that matter for this page:
 
@@ -83,8 +83,11 @@ Findings that matter for this page:
 | Applies the hit-rewind rule and the weapon table | Sends telemetry to the portal (section 8) |
 | Holds the clock, the weather and the population settings | Applies them every frame |
 
-What the server never does: physics, collisions, pathfinding, line-of-sight. It has no map and
-needs none.
+What the server never does: physics, collisions, pathfinding. Line of sight it judges only
+against what it is given (`world/sight/`): the owner's and the resources' occluder boxes, and
+a baked occlusion map (the owner's own, or the one ROME VI publishes on the portal, checked
+against its SHA-256 and the game build the portal names). It never reads game files and never
+believes a game about walls.
 
 One fixed rule: **a player's own game always simulates that player's character and the
 vehicle they drive.** Waiting for a server before the character moves would make the controls
@@ -109,7 +112,7 @@ movement.
 | NPCs and objects a resource creates | The nearest player's game (an object with no physics: nobody) | Registry entry and id; assigns the simulator; relays state; holds health |
 | Streets (ambient pedestrians and traffic) | Shared: one game simulates each, like any entity (phase 5) | Sets the population; registry for what is shared |
 | Police | Off (the owner's `police` switch on: each game's own, not shared) | Nothing; wanted level is the resources' business |
-| Clock and weather | Nobody | Holds both; every game applies them |
+| Clock and weather | Nobody | Holds both per routing bucket (bucket 0's the server's own, or a resource's when the owner allows it); every game applies its bucket's |
 | Legacy client scripts' entities | The game that made them | Nothing: only that player sees them, they are never shared |
 
 ### 3.1 Players
@@ -136,6 +139,14 @@ itself (its bullets are for show), and damage and death must be applicable by or
 (`SET_ENTITY_INVINCIBLE`, `APPLY_DAMAGE_TO_PED`, `SET_ENTITY_HEALTH` look sufficient; untried on
 this build).
 
+**Invincible and frozen** (protocol 28): a resource's `player:SetInvincible` and `SetFrozen` are
+one value in the player's seat (`Seat::condition`), ordered to their game alone (`condition`) on
+change and when its push stream opens. The referee refuses every hit on an invincible player
+(`Refusal::Invincible`), blasts and fires skip them, and their game's lower health is not taken.
+The game (`world/condition/`) applies `SET_ENTITY_INVINCIBLE` and `SET_PLAYER_INVINCIBLE`, and
+`FREEZE_ENTITY_POSITION` on the ped and the vehicle it drives, every 250 ms and on a new ped.
+Frozen motion is not policed by the server (that is anti-cheat, section 9).
+
 ### 3.2 Fighting: hits, damage, death
 
 1. The shooter's game reports each shot (its ray: origin and direction, the weapon) and, when
@@ -148,7 +159,8 @@ this build).
 3. The server takes the damage from its **weapon table** (a default for every weapon), then
    applies the resources' rules: **weapon damage and friendly fire** can be set by resources
    (safe zones were part of phase 1 and were later removed). The game never names an amount.
-4. The server lowers the health it holds and orders the victim's game to apply it. At zero it
+4. The server lowers the armour and health it holds (the armour takes the hit first, until it
+   is empty: protocol 27) and orders the victim's game to apply both. At zero health it
    declares the death, orders it, and tells resources who killed whom with what.
 5. Coming back is `SpawnPlayer` only, which already needs the game's one-time token.
 
@@ -177,12 +189,21 @@ them**: each game works out its own car against the copy of the other. At high p
 screens can disagree about a crash. There is no host option for this; a resource that wants
 no contact (a race, a safe zone) turns collision off itself with the game's natives.
 
+**A vehicle's plate, dirt and engine lock are the server's** (protocol 29), in its detail as
+the radio is: every game puts them on its copy. The plate and the dirt start as the game's own:
+the simulating game reads them back (the plate only while none is known, the dirt as it changes),
+and a resource's word replaces them; a dirt reading within three seconds of a resource's is not
+taken. A locked engine is kept off in what the server holds, whatever a game reports, and every
+game stops it again on its copy.
+
 ### 3.4 Explosions, projectiles, fire
 
 A game reports that its player's grenade, rocket or destroyed vehicle exploded. The server
 issues the explosion to every game in range, to be shown without harming players there, and
-**computes the damage itself from distance**. That cannot be cheated and it ignores walls: a
-player behind cover near a blast is still hurt. Projectiles are flown by the thrower's game;
+**computes the damage itself from distance**. That cannot be cheated. Walls count where the
+server knows them: a player an occluder box or the occlusion map shields from the centre is
+not hurt (decision 12,
+changed 2026-12-21); on doubt the blast hits. Projectiles are flown by the thrower's game;
 the others get the launch and fly their own copy, and the server's detonation point wins.
 Fire is lit by the server's order and spreads in each game by itself.
 
@@ -245,7 +266,13 @@ server removes it for all. Map props (lamp posts, fences) are not shared.
 ### 3.9 Clock and weather
 
 The game applies the order `world`, which already arrives, and holds its clock and weather to the
-server's. Resources get calls to set the time, its speed and the weather.
+server's: its clock paused and set every frame from the order's time, age and speed, its weather
+set every second (every 100 ms during a change). Resources set a bucket's time, its clock's
+speed (protocol 26), whether it stands still and its weather (`Bucket`). The main world's
+(bucket 0's) are the server's clock (30 times real time, kept in the world file) and
+`world_weather`, unless the owner turns `resources_set_weather_time` on: then resources set them
+as any bucket's, starting from the server's; off again, bucket 0 is the server's at once. A sky a
+resource set is not saved (3.10).
 
 ### 3.10 Saving across restarts
 
@@ -253,6 +280,10 @@ Whether vehicles and objects survive a restart is **the resources' business** by
 resource saves what it cares about and creates it again. A server-side save exists only as an
 **experimental feature, off by default**, which the owner will come back to; it is not
 designed here.
+
+The same holds for what resources keep on an entity (`entity:SetData`, SCRIPT-API 3.2.1): it
+ends with the entity and is never saved by the server; a resource that wants it after a restart
+saves it under its own key (`Storage`) and sets it again on the entity it creates.
 
 ## 4. The game's own network layer
 
@@ -285,7 +316,7 @@ it is, this page fixes what does not depend on it and leaves open what does:
   velocity, health, seats). Each game maps server ids to its own handles and tells the server
   nothing about handles. Resources address entities by server id; that script interface is a
   design of its own.
-- **Health and alive-or-dead** for players and entities.
+- **Health and alive-or-dead** for players and entities, and the armour of players and peds.
 - **A short history of positions** and a numbered update, for hit rewind only.
 - **The weapon table**, the clock, the weather, the population values.
 
@@ -630,8 +661,16 @@ delays the game or the session.
 Not developed now. Everything whose only purpose is catching cheaters waits here, so the
 phases above stay small:
 
-- **Walls**: a raycast check of whether a wall stood between shooter and target (the table
-  has `START_SHAPE_TEST_LOS_PROBE`), run in players' games since no game runs on a server.
+- **Walls**: built (`world/sight/`). The server keeps out of each game what its player cannot
+  see behind the occluder boxes and the baked occlusion map, and checks a hit against them
+  (`hit_cover`: `log` by default, `refuse` once the game's thin walls are checked). What is
+  heard is shown through them within fixed ranges (`world/sight/loud.rs`: shots 250 m or the
+  weapon's, moving engines 70 m, horns and sirens 150 m); a near voice carries its speaker's
+  place; the players' and vehicles' looks follow the view (`world/views/scope.rs`). The map
+  costs about 8 KB a 128 m tile of land plus 1.5 KB a 2 m layer of buildings (estimated: 60
+  to 150 MB for the whole world) and `visibility_cache_mb` for the shared cache. A full
+  2048-player server is estimated at one to two cores, spread over the sync handlers; not
+  measured yet: `app/tests/occlusion.rs` has the timing run of a ray, for a release build.
 - **Plausibility checks** beyond today's `world/motion.rs`: speed by mode and vehicle class, rate
   of fire, ammunition, a shooter's aim against their shot, an entity's speed and jumps.
 - **Witness checks**: asking other players' games to confirm what one game reported.
@@ -653,14 +692,14 @@ Answered by the owner on 2026-12-13.
 | 2 | Streets | Always shared. Population set by the server owner with convars (`population_crowd`, `population_traffic`, 0 to 1.5), applied by the framework in every game each frame, replacing the player's own runtime setting |
 | 3 | Police | Off and not shared. Wanted level is the resources' business |
 | 4 | Hit rewind | 200 ms by default; a server convar changes it |
-| 5 | Walls | A raycast check, as part of anti-cheat, later |
+| 5 | Walls | Built against occluder boxes and a baked occlusion map (`world/sight/`). Views leave out what a player cannot see; hits are checked (`hit_cover`) |
 | 6 | Damage rules | A default weapon table; resources can set weapon damage, friendly fire and safe zones |
 | 7 | Bringing things into the shared world | The player's game proposes, the server decides, resources can refuse |
 | 8 | Cheaters | Reported to the portal, global ban; part of anti-cheat, later |
 | 9 | Server machine | Small, with no game on it. No referee machines |
 | 10 | Channels | UDP for what needs speed (movement, aim, vehicle state); TCP for what must arrive (hits, damage, deaths, spawns, orders) |
 | 11 | Saving across restarts | The resources' business. A server-side save only as an experimental, off-by-default feature, to come back to |
-| 12 | Explosion damage | Computed by the server from distance; ignores walls |
+| 12 | Explosion damage | Computed by the server from distance; a player an occluder box shields is not hurt (changed 2026-12-21) |
 | 13 | Vehicle collisions | Each driver's game simulates its own car. A resource can turn collision off with natives; no host option |
 | 14 | The game's own network layer | The build is frozen, so studying it is a one-time cost. Its use for entity sync depends on `docs/design/GAME-NETWORK.md` |
 | 15 | Legacy client scripts | May create entities only their own player sees, never shared |

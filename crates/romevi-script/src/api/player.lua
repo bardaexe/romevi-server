@@ -10,7 +10,8 @@
 --
 -- For the other files: api.Player(id) is the Player with this id while they are connected, or
 -- nil; api.PlayerId(value) the id of a Player or of an id, or nil; api.Actor(id) a player's or an
--- entity's id into its object; api.WeaponHash(where, index, value) a weapon argument (a name or
+-- entity's id into its object; api.Hitter(id) the same, a player who left a short while ago
+-- included (who hit or killed); api.WeaponHash(where, index, value) a weapon argument (a name or
 -- a hash) into its hash. An object's private state is
 -- `{ id, name, account }`. api.Entity(id), when the entity classes set it, turns an entity's id
 -- into its object (a ped that hurt a player, a vehicle that exploded).
@@ -62,6 +63,18 @@ function api.Actor(id)
     if type(id) ~= 'number' or id == 0 then return nil end
     if id >= ENTITY_BASE then return api.Entity(id) end
     return api.Player(id)
+end
+
+-- Who hit or killed, as the server hands their id: api.Actor's object, or, for a player who left
+-- a short while ago and whom the server still names, that player's object (properties kept,
+-- methods find nothing; the same object a resource kept). Nil for nobody.
+function api.Hitter(id)
+    local found = api.Actor(id)
+    if found ~= nil or P.playerLeft == nil or type(id) ~= 'number' then return found end
+    id = math.tointeger(id)
+    if not id or id <= 0 or id >= ENTITY_BASE then return nil end
+    local name, account = P.playerLeft(id)
+    if name ~= nil then return object(id, name, account) end
 end
 
 -- `self`'s id, and what the server lists of them now (nil once they left).
@@ -116,6 +129,15 @@ Player:Function('All', function()
 end)
 
 Player:Function('Count', function() return #P.playerIds() end)
+
+-- Everyone connecting now (`Player.OnConnecting`), the oldest first (P.arrivals, which the
+-- server adds: a list of `{ id, name, account, identifiers }`).
+Player:Function('GetArrivals', function()
+    local list = {}
+    if not P.arrivals then return list end
+    for i, state in ipairs(P.arrivals()) do list[i] = api.Arrival(state) end
+    return list
+end)
 
 -- Properties -------------------------------------------------------------------------------------
 
@@ -357,15 +379,16 @@ Player:Method('IsDead', function(self)
 end)
 
 local function kit(id)
-    if not P.playerKit then return nil, 0 end
+    if not P.playerKit then return nil end
     return P.playerKit(id)
 end
 
+-- The armour is the server's, as the health is: the world keeps it, damage lowers it.
 Player:Method('GetArmour', function(self)
     local id, found = now(self)
-    if not found then return 0 end
-    local _, armour = kit(id)
-    return armour
+    if not found or not P.playerArmour then return 0 end
+    local armour = P.playerArmour(id) or 0
+    return math.tointeger(armour) or armour
 end)
 
 Player:Method('SetArmour', function(self, armour)
@@ -374,10 +397,9 @@ Player:Method('SetArmour', function(self, armour)
         api.Fail('player:SetArmour: argument 1 (armour) must be 0 to 100, not %s', tostring(armour))
     end
     local id, found = now(self)
-    if not found then return false, 'gone' end
+    if not found or not P.setPlayerArmour then return false, 'gone' end
     if found.dead then return false, 'dead' end
-    P.setPlayerArmour(id, math.floor(armour + 0.5))
-    return true
+    return P.setPlayerArmour(id, math.floor(armour + 0.5) + 0.0)
 end)
 
 -- A list of weapon attachments (names or 32-bit hashes) as hashes; the server checks the count,
@@ -453,7 +475,9 @@ end)
 -- Money ------------------------------------------------------------------------------------------
 -- The server's own, per portal account: P.money(account) an account's cash and bank (nil when
 -- the server never saw it), P.playerMoney(account) a player's (the start amounts the first time),
--- P.changeMoney(account, change, purse, amount, second, player) true, or false and a reason.
+-- P.changeMoney(account, change, purse, amount, second, player) true, or false and a reason;
+-- P.moneyEnabled() false while the server keeps no money (`set money_enabled off`): every
+-- change answers 'unsupported', the balances read as none.
 -- Without them (the runtime's own tests) there is no money, and asking for it raises.
 
 local MAX_MONEY = 2147483647
@@ -462,6 +486,11 @@ local function bank(where)
     if not (P.money and P.playerMoney and P.changeMoney) then
         api.Fail('%s: this server keeps no money', where)
     end
+end
+
+-- Whether the server keeps money now (`set money_enabled`).
+local function kept()
+    return P.moneyEnabled == nil or P.moneyEnabled()
 end
 
 -- A reason that is the database failing raises; any other is the answer.
@@ -502,6 +531,7 @@ end
 local function change(where, self, kind, purse, value)
     bank(where)
     local amount = whole(where, 1, value)
+    if not kept() then return false, 'unsupported' end
     local _, found = now(self)
     if not found then return false, 'gone' end
     if not found.account then return false, 'no-account' end
@@ -553,6 +583,7 @@ Player:Function('SetMoney', function(of, cash, money)
     local key = account(where, 1, of)
     local first, second = whole(where, 2, cash, 'cash'), whole(where, 3, money, 'bank')
     bank(where)
+    if not kept() then return false, 'unsupported' end
     if first == nil or second == nil then return false, 'invalid' end
     return answer(where, P.changeMoney(key, 'both', nil, first, second, false))
 end)
@@ -563,45 +594,16 @@ end)
 -- the JSON and whether it is persisted; P.allPlayerData(id) keys to JSON, nil once they left.
 -- Values cross as JSON, as Storage keeps them. Without the server there is no shared data.
 
-local MAX_DATA_KEY, MAX_DATA_VALUE = 64, 65536
-local Json = api.Public('Json')
-
 local function shelf(where)
     if not (P.setPlayerData and P.playerData and P.allPlayerData and P.clearPlayerData) then
         api.Fail('%s: shared player data needs the server', where)
     end
 end
 
-local function dataKey(where, value)
-    api.Arg(where, 1, value, 'string', 'key')
-    if #value < 1 or #value > MAX_DATA_KEY then
-        api.Fail('%s: argument 1 (key) must be 1 to %d bytes, not %d', where, MAX_DATA_KEY, #value)
-    end
-    return value
-end
-
--- `value` as JSON, at most MAX_DATA_VALUE bytes; nil stays nil.
-local function dataValue(where, value)
-    if value == nil then return nil end
-    local ok, text = pcall(Json.Encode, value)
-    if not ok then
-        api.Fail('%s: argument 2 (value) %s', where, (tostring(text):gsub('^.-Json%.Encode: ', '')))
-    end
-    if #text > MAX_DATA_VALUE then
-        api.Fail('%s: argument 2 (value) is %d bytes as JSON; at most %d', where, #text, MAX_DATA_VALUE)
-    end
-    return text
-end
-
-local function decoded(text)
-    if text == nil then return nil end
-    return Json.Decode(text)
-end
-
 Player:Method('SetData', function(self, key, value, options)
     local where = 'player:SetData'
-    key = dataKey(where, key)
-    local text = dataValue(where, value)
+    key = api.DataKey(where, key)
+    local text = api.DataValue(where, value)
     api.Arg(where, 3, options, 'table?', 'options')
     local persist = false
     for name, given in pairs(options or {}) do
@@ -615,23 +617,23 @@ Player:Method('SetData', function(self, key, value, options)
 end)
 
 Player:Method('GetData', function(self, key)
-    key = dataKey('player:GetData', key)
+    key = api.DataKey('player:GetData', key)
     shelf('player:GetData')
-    return decoded((P.playerData(api.Data(self).id, key)))
+    return api.DataDecoded((P.playerData(api.Data(self).id, key)))
 end)
 
 Player:Method('GetAllData', function(self)
     shelf('player:GetAllData')
     local all = {}
     for key, text in pairs(P.allPlayerData(api.Data(self).id) or {}) do
-        all[key] = decoded(text)
+        all[key] = api.DataDecoded(text)
     end
     return all
 end)
 
 Player:Method('ClearData', function(self, key)
     local where = 'player:ClearData'
-    if key ~= nil then key = dataKey(where, key) end
+    if key ~= nil then key = api.DataKey(where, key) end
     shelf(where)
     local id, found = now(self)
     if not found then return false, 'gone' end
@@ -640,10 +642,61 @@ Player:Method('ClearData', function(self, key)
 end)
 
 Player:Method('IsDataPersisted', function(self, key)
-    key = dataKey('player:IsDataPersisted', key)
+    key = api.DataKey('player:IsDataPersisted', key)
     shelf('player:IsDataPersisted')
     local _, persisted = P.playerData(api.Data(self).id, key)
     return persisted == true
+end)
+
+-- Attribute ranks -------------------------------------------------------------------------------
+-- The server's own, kept per portal account on this server: P.playerAttributeRank(id, attribute)
+-- the kept rank or nil; P.setPlayerAttributeRank(id, attribute, rank) (rank nil: the game's own
+-- again) true, or false and a reason. Without the server there are no kept ranks.
+
+-- The game's attributes are numbered 0 to ATTRIBUTES - 1, ranks 0 to MAX_RANK (romevi_session's
+-- order::ATTRIBUTES and MAX_ATTRIBUTE_RANK).
+local ATTRIBUTES, MAX_RANK = 41, 100
+
+local function ranks(where)
+    if not (P.playerAttributeRank and P.setPlayerAttributeRank) then
+        api.Fail('%s: attribute ranks need the server', where)
+    end
+end
+
+-- A whole number from 0 to `most`, as an integer; raises naming the argument otherwise.
+local function upTo(where, index, value, name, most)
+    value = api.Arg(where, index, value, 'number', name)
+    if value ~= value or value < 0 or value > most or value ~= math.floor(value) then
+        api.Fail('%s: argument %d (%s) must be a whole number from 0 to %d, not %s', where, index,
+            name, most, tostring(value))
+    end
+    return math.tointeger(value)
+end
+
+Player:Method('GetAttributeRank', function(self, attribute)
+    local where = 'player:GetAttributeRank'
+    attribute = upTo(where, 1, attribute, 'attribute', ATTRIBUTES - 1)
+    ranks(where)
+    return P.playerAttributeRank(api.Data(self).id, attribute)
+end)
+
+Player:Method('SetAttributeRank', function(self, attribute, rank)
+    local where = 'player:SetAttributeRank'
+    attribute = upTo(where, 1, attribute, 'attribute', ATTRIBUTES - 1)
+    rank = upTo(where, 2, rank, 'rank', MAX_RANK)
+    ranks(where)
+    local id, found = now(self)
+    if not found then return false, 'gone' end
+    return answer(where, P.setPlayerAttributeRank(id, attribute, rank))
+end)
+
+Player:Method('ClearAttributeRank', function(self, attribute)
+    local where = 'player:ClearAttributeRank'
+    attribute = upTo(where, 1, attribute, 'attribute', ATTRIBUTES - 1)
+    ranks(where)
+    local id, found = now(self)
+    if not found then return false, 'gone' end
+    return answer(where, P.setPlayerAttributeRank(id, attribute, nil))
 end)
 
 -- Fights -----------------------------------------------------------------------------------------
@@ -707,6 +760,100 @@ Player:Method('HasCollisionWithPlayers', function(self)
     return P.collidesWithPlayers(api.Data(self).id)
 end)
 
+-- Carrying -------------------------------------------------------------------------------------
+
+Player:Method('Carry', function(self, other)
+    local where = 'player:Carry'
+    local otherId = api.PlayerId(other)
+    if not otherId or otherId <= 0 then
+        api.Fail('%s: argument 1 (player) must be a Player or a player\'s id', where)
+    end
+    local id, found = now(self)
+    if otherId == id then api.Fail('%s: a player cannot carry themselves', where) end
+    if not found or not info(otherId) or not P.carryPlayer then return false, 'gone' end
+    local ok, why = P.carryPlayer(id, otherId)
+    if ok then return true end
+    return false, why
+end)
+
+Player:Method('Drop', function(self)
+    local id, found = now(self)
+    if not found or not P.dropCarry then return false end
+    return P.dropCarry(id)
+end)
+
+-- The carry the player is in: their id, the carrier's and the carried player's.
+local function carryOf(self)
+    local id, found = now(self)
+    if not found or not P.playerCarry then return id end
+    return id, P.playerCarry(id)
+end
+
+Player:Method('GetCarrier', function(self)
+    local id, carrier = carryOf(self)
+    if carrier == nil or carrier == id then return nil end
+    return api.Player(carrier)
+end)
+
+Player:Method('GetCarried', function(self)
+    local id, carrier, carried = carryOf(self)
+    if carrier ~= id or carried == nil then return nil end
+    return api.Player(carried)
+end)
+
+-- Spectating: the server gives P.spectate(id, feed), P.stopSpectating(id) and
+-- P.playerSpectating(id) (`resources/api/player/spectate.rs`). A feed is a place (with what it
+-- looks at), another Player or a shared entity.
+local function spectating(where)
+    if not (P.spectate and P.stopSpectating and P.playerSpectating) then
+        api.Fail('%s: this server has no spectating', where)
+    end
+end
+
+local function feedOf(where, id, target, look)
+    if api.Is(target, 'Player') then
+        if look ~= nil then api.Fail('%s: argument 2 (look) is only for a position', where) end
+        local other = api.Data(target).id
+        if other == id then api.Fail('%s: a player cannot spectate themselves', where) end
+        return { player = other }
+    end
+    if api.Is(target, 'Entity') then
+        if look ~= nil then api.Fail('%s: argument 2 (look) is only for a position', where) end
+        return { entity = target.Id }
+    end
+    if not (api.Is(target, 'Vector3') or api.Is(target, 'Vector4')) then
+        api.Fail('%s: argument 1 (target) must be a Player, an entity or a position', where)
+    end
+    local at = place(where, 1, target)
+    local feed = { point = { at.x, at.y, at.z } }
+    if look ~= nil then
+        local towards = place(where, 2, look)
+        feed.look = { towards.x, towards.y, towards.z }
+    end
+    return feed
+end
+
+Player:Method('Spectate', function(self, target, look)
+    local where = 'player:Spectate'
+    spectating(where)
+    local id, found = now(self)
+    local feed = feedOf(where, id, target, look)
+    if not found then return false, 'gone' end
+    return P.spectate(id, feed)
+end)
+
+Player:Method('StopSpectating', function(self)
+    spectating('player:StopSpectating')
+    local id, found = now(self)
+    if not found then return false, 'gone' end
+    return P.stopSpectating(id)
+end)
+
+Player:Method('IsSpectating', function(self)
+    local id, found = now(self)
+    return found ~= nil and P.playerSpectating ~= nil and P.playerSpectating(id) == true
+end)
+
 Player:Method('SetOnFire', function(self, owner)
     local blamed
     if owner ~= nil then
@@ -721,6 +868,33 @@ Player:Method('SetOnFire', function(self, owner)
     if found.dead then return false, 'dead' end
     return out('player:SetOnFire', P.blastOrder({ blast = 'ignite', at = { 0, 0, 0 }, owner = blamed, player = id }))
 end)
+
+-- Invincible and frozen: one value per player that the server keeps with the seat and their game
+-- applies (P.setPlayerCondition(id, word, on), P.playerCondition(id, word); words 'invincible'
+-- and 'frozen'). Without the server's primitives a player reads as neither and is gone.
+local function setCondition(where, self, word, on)
+    api.Arg(where, 1, on, 'boolean', 'on')
+    local id, found = now(self)
+    if not found or not P.setPlayerCondition then return false, 'gone' end
+    return P.setPlayerCondition(id, word, on)
+end
+
+local function condition(self, word)
+    local id, found = now(self)
+    return found ~= nil and P.playerCondition ~= nil and P.playerCondition(id, word) == true
+end
+
+Player:Method('SetInvincible', function(self, on)
+    return setCondition('player:SetInvincible', self, 'invincible', on)
+end)
+
+Player:Method('IsInvincible', function(self) return condition(self, 'invincible') end)
+
+Player:Method('SetFrozen', function(self, on)
+    return setCondition('player:SetFrozen', self, 'frozen', on)
+end)
+
+Player:Method('IsFrozen', function(self) return condition(self, 'frozen') end)
 
 -- Aiming: what the server keeps of their last sample (P.playerAim(id) -> aiming, x, y, z) and
 -- the shared thing their game said they aim at (P.playerAimTarget(id) -> id).
@@ -831,66 +1005,10 @@ local function looks(where)
     if not P.setPlayerLook then api.Fail('%s: this server keeps no skins', where) end
 end
 
--- A piece of a skin as its 32-bit hash, or nil.
-local function pieceOf(piece)
-    if type(piece) == 'string' and piece ~= '' then return P.hashOf(piece) end
-    if mathtype(piece) == 'integer' then return piece & 0xFFFFFFFF end
-    return nil
-end
-
--- A skin's colours: a piece then its key, again and again, each of a piece of `list`.
-local function coloursOf(where, index, variants, list)
-    if variants == nil then return {} end
-    if type(variants) ~= 'table' or api.ClassOf(variants) then
-        api.Fail('%s: argument %d (skin) needs variants, a table from a piece to a colour key', where, index)
-    end
-    local listed = {}
-    for _, piece in ipairs(list) do listed[piece] = true end
-    local colours = {}
-    for piece, key in pairs(variants) do
-        local hash = pieceOf(piece)
-        if hash == nil then
-            api.Fail('%s: a piece of the skin\'s variants must be a name or a 32-bit hash', where)
-        end
-        if not listed[hash] then
-            api.Fail('%s: variants has a colour for %s, which is not one of the skin\'s pieces', where, tostring(piece))
-        end
-        if mathtype(key) ~= 'integer' or key == 0 then
-            api.Fail('%s: the colour of %s must be a 32-bit key, not 0', where, tostring(piece))
-        end
-        colours[#colours + 1] = hash
-        colours[#colours + 1] = key & 0xFFFFFFFF
-    end
-    return colours
-end
-
--- A skin argument: its model's key, its pieces' hashes and its colours.
-local function lookOf(where, index, look)
-    api.Arg(where, index, look, 'table', 'skin')
-    for key in pairs(look) do
-        if key ~= 'model' and key ~= 'pieces' and key ~= 'variants' then
-            api.Unknown('A skin', key, { 'model', 'pieces', 'variants' })
-        end
-    end
-    local model = api.Model(where, index, look.model)
-    local pieces = look.pieces or {}
-    if type(pieces) ~= 'table' or api.ClassOf(pieces) then
-        api.Fail('%s: argument %d (skin) needs pieces, a list of hashes', where, index)
-    end
-    local list = {}
-    for i, piece in ipairs(pieces) do
-        list[i] = pieceOf(piece)
-        if list[i] == nil then
-            api.Fail('%s: piece %d of the skin must be a name or a 32-bit hash', where, i)
-        end
-    end
-    return model, list, coloursOf(where, index, look.variants, list)
-end
-
 Player:Method('SetSkin', function(self, look)
     local where = 'player:SetSkin'
     looks(where)
-    local model, pieces, colours = lookOf(where, 1, look)
+    local model, pieces, colours = api.Skin(where, 1, look)
     local id, found = now(self)
     if not found then return gone() end
     local token, why = P.setPlayerLook(id, model, pieces, colours)
@@ -903,12 +1021,7 @@ Player:Method('GetSkin', function(self)
     if not found or not P.playerLook then return nil end
     local model, pieces, colours = P.playerLook(id)
     if model == nil then return nil end
-    local skin = { model = model, pieces = pieces }
-    if colours and #colours > 0 then
-        skin.variants = {}
-        for i = 1, #colours, 2 do skin.variants[colours[i]] = colours[i + 1] end
-    end
-    return skin
+    return api.SkinOf(model, pieces, colours)
 end)
 
 Player:Method('ClearSkin', function(self)
@@ -923,7 +1036,7 @@ Player:Method('PreviewSkin', function(self, look, position, heading)
     local where = 'player:PreviewSkin'
     looks(where)
     local model, pieces, colours = 0, {}, {}
-    if look ~= nil then model, pieces, colours = lookOf(where, 1, look) end
+    if look ~= nil then model, pieces, colours = api.Skin(where, 1, look) end
     local h = 0.0
     if api.Is(position, 'Vector4') then h = position.w end
     if heading ~= nil then h = api.Arg(where, 3, heading, 'number', 'heading') end
@@ -978,10 +1091,12 @@ Player:Hook('OnDamaged', { asks = true, from = function(id, hit)
     local player = api.Player(id)
     if not player or type(hit) ~= 'table' then return end
     return player, {
-        attacker = api.Actor(hit.attacker),
+        attacker = api.Hitter(hit.attacker),
         weapon = hit.weapon,
         damage = hit.damage,
         health = hit.health,
+        armourDamage = hit.armourDamage or 0,
+        armour = hit.armour or 0,
         bone = hit.bone or 0,
         part = hit.part,
         cause = hit.cause,
@@ -1019,11 +1134,27 @@ Player:Hook('OnDied', { from = function(id, death)
     local player = api.Player(id)
     if not player or type(death) ~= 'table' then return end
     return player, {
-        killer = api.Actor(death.killer),
+        killer = api.Hitter(death.killer),
         weapon = death.weapon or 0,
         bone = death.bone or 0,
         part = death.part,
     }
+end })
+
+Player:Hook('OnCarried', { from = function(carrier, carried)
+    local one, other = api.Player(carrier), api.Player(carried)
+    if one and other then return one, other end
+end })
+
+-- One side of a carry that ended, `{ id, name, account }`: their object, also once they left.
+local function side(party)
+    if type(party) ~= 'table' or mathtype(party.id) ~= 'integer' then return nil end
+    return object(party.id, party.name, party.account)
+end
+
+Player:Hook('OnCarryEnded', { from = function(carrier, carried, reason)
+    local one, other = side(carrier), side(carried)
+    if one and other then return one, other, reason end
 end })
 
 -- A balance of the player's account: `change = { account, old, new, cause }`, `account` 'cash'
@@ -1046,6 +1177,18 @@ Player:Hook('OnDataChanged', { from = function(id, change)
         key = change.key, value = change.value, old = change.old,
         persisted = change.persisted == true, resource = change.resource,
     }
+end })
+
+-- A player connecting, before their seat: `arrival = { id, name, account, identifiers }`.
+Player:Hook('OnConnecting', { asks = true, from = function(arrival)
+    if type(arrival) ~= 'table' then return end
+    return api.Arrival(arrival)
+end })
+
+-- How their wait ended: `outcome` 'joined' (with the player they became), 'refused' or 'left'.
+Player:Hook('OnConnectingEnded', { from = function(arrival, outcome)
+    if type(arrival) ~= 'table' then return end
+    return api.Arrival(arrival), outcome
 end })
 
 Player:ToString(function(self)

@@ -5,7 +5,7 @@
 -- server answers from its own disk within the query's 100 ms. The server registers the
 -- primitive (crates/romevi-server/src/resources/storage.rs): P.sql(operation, sql, params) gives
 -- true and the result, or false and why; P.sqlTransaction(statements) the same for a list of
--- { sql, params }.
+-- { sql, params }; P.sqlColumns(name) true and a table's columns (nil when there is none).
 local api, P = ...
 local type, ipairs, pairs, tostring, mathtype = type, ipairs, pairs, tostring, math.type
 
@@ -22,17 +22,27 @@ local function sql(where, index, text)
     return text
 end
 
--- The values of the placeholders: a list of nil, booleans, numbers and strings.
+-- The values of the placeholders: a list of nil, booleans, numbers and strings. Lua keeps no nil
+-- at the end of a list ({ 'a', nil } holds one value), so a list is open: the server gives every
+-- ? past its last value NULL. A list from table.pack says its count in n, and has exactly those.
 local function params(where, index, list)
     api.Arg(where, index, list, 'table?', 'params')
     local values = {}
     if list == nil then return values end
     local n = 0
     for k in pairs(list) do
-        if mathtype(k) ~= 'integer' or k < 1 then
+        if k ~= 'n' and (mathtype(k) ~= 'integer' or k < 1) then
             api.Fail('%s: argument %d (params) is a list of values, one for each ?, but has the key %s', where, index, tostring(k))
         end
-        if k > n then n = k end
+        if k ~= 'n' and k > n then n = k end
+    end
+    local count = list.n
+    if count ~= nil then
+        if mathtype(count) ~= 'integer' or count < n then
+            api.Fail('%s: argument %d (params): n counts the values (as table.pack gives it), at least %d, not %s',
+                where, index, n, tostring(count))
+        end
+        n = count
     end
     for i = 1, n do
         local value = list[i]
@@ -43,7 +53,7 @@ local function params(where, index, list)
         end
         values[i] = value
     end
-    values.n = n
+    values.n, values.open = n, count == nil
     return values
 end
 
@@ -60,6 +70,21 @@ Database:Function('Query', function(text, list) return run('query', 'Database.Qu
 Database:Function('Scalar', function(text, list) return run('scalar', 'Database.Scalar', text, list) end)
 Database:Function('Insert', function(text, list) return run('insert', 'Database.Insert', text, list) end)
 Database:Function('Execute', function(text, list) return run('execute', 'Database.Execute', text, list) end)
+
+-- A table's columns, or nil when there is no such table: P.sqlColumns(name).
+local function columns(where, name, argument)
+    api.Arg(where, 1, name, 'string', argument)
+    if #name == 0 or #name > SQL then
+        api.Fail('%s: argument 1 (%s) is a table\'s name, 1 to %d bytes', where, argument, SQL)
+    end
+    server(where)
+    local ok, result = P.sqlColumns(name)
+    if not ok then api.Fail('%s: %s', where, result) end
+    return result
+end
+
+Database:Function('HasTable', function(name) return columns('Database.HasTable', name, 'name') ~= nil end)
+Database:Function('Columns', function(name) return columns('Database.Columns', name, 'table') end)
 
 Database:Function('Transaction', function(statements)
     local where = 'Database.Transaction'

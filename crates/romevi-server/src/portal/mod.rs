@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The ROME VI portal: the license lease that lets this server run and puts it in the server
-//! list, and the assets assigned to it.
+//! list, the assets assigned to it, and the occlusion map ROME VI publishes.
 //!
 //! A license key runs one server at a time. On start the server opens a lease with a random
 //! instance id, renews it every `heartbeat_seconds` with its player count, and releases it on
@@ -12,12 +12,14 @@
 mod assets;
 mod client;
 pub(crate) mod lease;
+mod occlusion;
 pub(crate) mod profiles;
 mod reach;
 
 pub use assets::load_assets;
 pub use client::{AssignedAsset, Portal, PortalError, Reached, Report};
 pub use lease::{Lease, open_lease};
+pub use occlusion::PublishedMap;
 pub use reach::PUNCH_WAIT;
 
 #[cfg(test)]

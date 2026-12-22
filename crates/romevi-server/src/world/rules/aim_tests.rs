@@ -64,7 +64,12 @@ fn every_shot_of_the_player_s_own_is_heard_before_it_is_judged() {
     let now = Instant::now();
     let mut world = world(&[(1, [0.0; 3]), (2, [5.0, 0.0, 0.0])], now);
     let missed = world
-        .shot(&member(1), claim(None, None), moment(now), 200)
+        .shot(
+            &member(1),
+            claim(None, None),
+            moment(now),
+            (200, &Default::default()),
+        )
         .unwrap();
     assert_eq!(names(&missed.resources), ["romevi:playerShot"]);
     let shot = &missed.resources[0].1.args[0];
@@ -76,7 +81,12 @@ fn every_shot_of_the_player_s_own_is_heard_before_it_is_judged() {
         bone: 0,
     };
     let struck = world
-        .shot(&member(1), claim(Some(hit), None), moment(now), 200)
+        .shot(
+            &member(1),
+            claim(Some(hit), None),
+            moment(now),
+            (200, &Default::default()),
+        )
         .unwrap();
     let heard = &struck.resources[0];
     assert_eq!(heard.1.name, "romevi:playerShot");
@@ -90,7 +100,12 @@ fn every_shot_of_the_player_s_own_is_heard_before_it_is_judged() {
     let (ped, _) = world
         .create_ped("gang", MODEL, ([1.0, 0.0, 0.0], 0.0), LIMITS)
         .unwrap();
-    let by_ped = world.shot(&member(1), claim(None, Some(ped.get())), moment(now), 200);
+    let by_ped = world.shot(
+        &member(1),
+        claim(None, Some(ped.get())),
+        moment(now),
+        (200, &Default::default()),
+    );
     assert!(
         !by_ped
             .unwrap()
@@ -102,7 +117,12 @@ fn every_shot_of_the_player_s_own_is_heard_before_it_is_judged() {
     let mut refused = false;
     for _ in 0..crate::world::fights::MAX_SHOTS_PER_SECOND * 2 {
         refused |= matches!(
-            world.shot(&member(1), claim(None, None), moment(now), 200),
+            world.shot(
+                &member(1),
+                claim(None, None),
+                moment(now),
+                (200, &Default::default())
+            ),
             Err(Error::Rate)
         );
     }

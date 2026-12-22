@@ -33,7 +33,7 @@ impl Purse {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[allow(
     dead_code,
-    reason = "purchases, transfers and spends come from the players' games later"
+    reason = "the players' games do not tell a purchase from another spend yet"
 )]
 pub(crate) enum Cause {
     /// A resource changed it.
@@ -121,6 +121,8 @@ pub(crate) enum Refusal {
     Refused,
     /// The database failed (said in the log).
     Storage,
+    /// The server keeps no money (`set money_enabled off`).
+    Unsupported,
 }
 
 impl Refusal {
@@ -133,6 +135,7 @@ impl Refusal {
             Self::Unknown => "gone",
             Self::Refused => "refused",
             Self::Storage => "storage",
+            Self::Unsupported => "unsupported",
         }
     }
 }

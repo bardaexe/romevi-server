@@ -5,13 +5,16 @@
 //! table with the commands (`console::REGISTRY`), which the reader of server.cfg is given.
 use crate::config::Setting;
 
-/// The settings of the server: the world's, voice's, reach's, streamed assets', the license key,
-/// updates and the log's level.
+/// The settings of the server: the world's, voice's, connecting players', reach's, streamed
+/// assets', resources' files, the license key, updates and the log's level.
 pub(crate) const SETTINGS: &[&[Setting]] = &[
     &crate::world::SETTINGS,
     crate::net::voice::SETTINGS,
+    crate::identity::arrivals::SETTINGS,
     crate::net::reach::SETTINGS,
+    crate::app::occlusion::SETTINGS,
     crate::resources::assets::SETTINGS,
+    crate::store::files::SETTINGS,
     crate::portal::lease::SETTINGS,
     crate::update::SETTINGS,
     crate::config::registry::SETTINGS,

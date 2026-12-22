@@ -115,6 +115,46 @@ end)
 An event is delivered at the next server tick, and its values cross as an export's do. See
 [Hooks and events](events.md#a-resources-own-events).
 
+## Who is calling
+
+[`Resource.GetCaller()`](ref:function/Resource.GetCaller) names the resource the running code
+runs for:
+
+| Where | `Resource.GetCaller()` |
+| --- | --- |
+| In an export | The resource that called it. Its own name when it called its own export through `Resource.Import`. |
+| In a handler of a resource's own event (`Event.On`) | The resource that emitted it, this one included. |
+| In a function another resource passed, which it now calls back | The resource that calls it. |
+| Anywhere else: a hook of the server, a command, a timer, the top level | `nil` |
+
+It holds for the whole thread, also after a wait. A thread you make from there
+([`Thread.Create`](ref:function/Thread.Create), a timer) has none: read it first and keep it.
+
+An export that only one resource may call checks it before it does anything:
+
+```lua
+local balances = {}
+
+Resource.Export('AddMoney', function(account, amount)
+    local caller = Resource.GetCaller()
+    if caller ~= 'jobs' then
+        error(('AddMoney is for the jobs resource only, not %s'):format(tostring(caller)), 2)
+    end
+    balances[account] = (balances[account] or 0) + amount
+    return balances[account]
+end)
+```
+
+An event handler can do the same, and ignore an event any other resource emitted under its
+name:
+
+```lua
+Event.On('bank:paid', function(player, amount)
+    if Resource.GetCaller() ~= 'bank' then return end
+    print(player.Name .. ' was paid ' .. amount)
+end)
+```
+
 ## Resources starting and stopping
 
 ```lua

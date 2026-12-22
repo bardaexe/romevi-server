@@ -23,9 +23,10 @@ Decided by the owner, and not open here:
    the one reference, or checked against it.
 7. Every example is very basic and stands alone.
 8. HTTP, promises, routing buckets and player profiles are in the new style, and documented.
-9. No method only runs a native in one player's game (2026-12-19): a script calls that native
-   itself through `player.Native`. A method is there because the server stores, decides, syncs
-   or re-applies something.
+9. No method only runs one native in one player's game (2026-12-19, widened 2026-12-21): a
+   script calls that native itself through `player.Native`. A method is there because the server
+   stores, decides, syncs or re-applies something, or because it does work a single native
+   doesn't (several natives, checks, a give-back when the resource stops).
 
 ```lua
 Player.OnSpawned(function(player)
@@ -54,7 +55,7 @@ A resource's script sees three kinds of names, and nothing else that ROME VI add
 | Kind | What it is | Called as | Names |
 | --- | --- | --- | --- |
 | Class | Something with objects: a player, a vehicle, a promise. | `Class.Function(...)` to find or make one, `object:Method(...)` on one. | `Player`, `Entity`, `Vehicle`, `Ped`, `Object`, `Pickup`, `Bucket`, `Door`, `RelationshipGroup`, `Interaction`, `Menu`, `Area`, `InGameFunction`, `Promise`, `Timer`, `Vector2`, `Vector3`, `Vector4` |
-| Group | Functions with no object. | `Group.Function(...)` | `Server`, `Resource`, `Event`, `Command`, `Permission`, `Storage`, `Database`, `Json`, `Hash`, `Thread`, `Http`, `Nui`, `Discord`, `Fight`, `World`, `Streets`, `Key`, `Dialog`, `Voice`, `Wardrobe` |
+| Group | Functions with no object. | `Group.Function(...)` | `Server`, `Resource`, `Event`, `Command`, `Permission`, `Storage`, `Files`, `Database`, `Json`, `Hash`, `Thread`, `Http`, `Nui`, `Discord`, `Fight`, `World`, `Streets`, `Key`, `Dialog`, `Voice`, `Wardrobe`, `Textures` |
 | Natives | The game's own functions, by domain. | `Native.Ped.NAME(...)`, `player.Native.Ped.NAME(...)` | `Native` |
 
 Three more classes have objects but no global name, because a script never makes one itself:
@@ -164,8 +165,9 @@ end)
 - Handlers run in the order they were registered, the resources in the order they started. Each
   runs until it ends or first waits, then the next one starts. An error in one is logged with the
   resource, the hook and the traceback, and the others still run.
-- **Hooks that ask.** Six hooks are questions: `Vehicle.OnProposed`, `Vehicle.OnEntering`,
-  `Pickup.OnPickingUp`, `Streets.OnProposed`, `Player.OnMoneyChanging` and `Player.OnDamaged`. A
+- **Hooks that ask.** Seven hooks are questions: `Vehicle.OnProposed`, `Vehicle.OnEntering`,
+  `Pickup.OnPickingUp`, `Streets.OnProposed`, `Player.OnMoneyChanging`, `Player.OnDamaged` and
+  `Player.OnConnecting` (3.1.4). A
   handler that returns `false`, or calls `Event.Cancel()`, refuses; any other result allows. One refusal is enough, and every handler still runs. The answer is what the
   handler returns before it first waits: a handler that waits first has allowed (the debug log
   says so).
@@ -184,8 +186,8 @@ Three cases, told apart the same way everywhere:
 | **The world says no**: the thing is there, the request is valid, the state forbids it. | `false, reason`. | `player:SetHealth(100)` on a dead player: `false, 'dead'` |
 
 `reason` is one word from a fixed list in the reference: `gone`, `dead`, `not-spawned`, `taken`,
-`locked`, `too-far`, `bucket`, `not-yours`, `refused`, and for money `invalid`, `limit`,
-`not-enough` and `no-account`. Money takes `invalid` for a negative or fractional amount
+`locked`, `too-far`, `bucket`, `not-yours`, `refused`, `full` (no free seat, or the most held
+arrivals: 3.1.4), and for money `invalid`, `limit`, `not-enough` and `no-account`. Money takes `invalid` for a negative or fractional amount
 instead of raising: an amount is data a player typed as often as a mistake in the script. Each method's reference entry lists the ones
 it can give.
 
@@ -303,6 +305,7 @@ Grouped by the reference file that describes them today. **Where** is where it e
 | `Promise:reject` | S | `promise:Reject(reason)` |  |
 | `Promise:resolve` | S | `promise:Resolve(...)` |  |
 | `RegisterNetEvent` | SL | removed | No script runs in a game that could raise one. A page calls `Nui.OnCallback`; an in-game function calls `Server.Report`. |
+| `SaveResourceFile` | S | `Files.Write(name, text)` | Into the resource's own folder of files in the server's data folder, never its shipped files. |
 | `SetTimeout` | SL | `Timer.After(ms, fn)` | Returns a `Timer`. |
 | `TriggerClientEvent` | SL | removed | Client scripts are gone. Use `Nui.Send`, `task:Send`, `player.Native`. |
 | `TriggerEvent` | SL | `Event.Emit(name, ...)` |  |
@@ -486,7 +489,7 @@ Grouped by the reference file that describes them today. **Where** is where it e
 | Today | Where | New home | Note |
 | --- | --- | --- | --- |
 | `DeleteRoutingBucket` | S | `bucket:Close()` |  |
-| `FreezeRoutingBucketTime` | S | `bucket:SetTimeFrozen(frozen)` |  |
+| `FreezeRoutingBucketTime` | S | `bucket:SetTimeFrozen(frozen)` | On bucket 0 with the owner's `resources_set_weather_time` (protocol 26). |
 | `GetEntityRoutingBucket` | S | `entity:GetBucket()` |  |
 | `GetPlayerRoutingBucket` | S | `player:GetBucket()` | A `Bucket`. |
 | `GetPlayersInRoutingBucket` | S | `bucket:GetPlayers()` |  |
@@ -497,7 +500,7 @@ Grouped by the reference file that describes them today. **Where** is where it e
 | `SetPlayerRoutingBucket` | S | `player:SetBucket(bucket)` |  |
 | `SetRoutingBucketEntityLockdownMode` | S | `bucket:SetEntityLockdown(mode)` |  |
 | `SetRoutingBucketPopulationEnabled` | S | `bucket:SetPopulationEnabled(enabled)` |  |
-| `SetRoutingBucketTime` | S | `bucket:SetTime(hour, minute)` |  |
+| `SetRoutingBucketTime` | S | `bucket:SetTime(hour, minute)` | On bucket 0 with the owner's `resources_set_weather_time` (protocol 26). |
 | `SetRoutingBucketWeather` | S | `bucket:SetWeather(weather, seconds)` | The weather's name or its hash; `seconds` (optional, 0 to 600) changes it over a while. |
 
 **`crates/romevi-script/src/ingame/server.api.toml`** (13)
@@ -611,6 +614,7 @@ is an argument, or a field (`reporter`) where there may be none.
 | `romevi:projectile` | resources | `World.OnProjectile(fn(player, projectile))` | `projectile = { id, weapon, position, velocity }`. |
 | `romevi:streetEntity` | resources | `Streets.OnProposed(fn(player, proposal))` | Asks. `proposal = { model, kind, position }`. |
 | `romevi:vehicleDestroyed` | resources | `Vehicle.OnDestroyed(fn(vehicle))` |  |
+| `romevi:vehiclePlateChanged` | resources | `Vehicle.OnPlateChanged(fn(vehicle, plate, previous))` |  |
 | `romevi:vehicleProposed` | resources | `Vehicle.OnProposed(fn(player, proposal))` | Asks. `proposal = { model, position, heading }`. |
 | `routingBucketClosed` | resources | `Bucket.OnClosed(fn(bucket))` |  |
 | `romevi:teleport` | game | internal: not part of the API | As above. |
@@ -722,6 +726,7 @@ A player connected to the server. Server scripts only.
 | `Player.GetByAccount(account)` | `Player?` | The connected player of this portal account. **New.** |
 | `Player.All()` | `Player[]` | Every player in the server's world, by id. |
 | `Player.Count()` | `integer` | How many there are. **New.** |
+| `Player.GetArrivals()` | `Arrival[]` | Everyone connecting now, while resources decide on them, oldest first (3.1.4). **New (protocol 27).** |
 | `Player.GetMoney(account)` | `{ cash, bank }?` | The balances of a portal account, connected or not; nil when the server never saw it. **New.** |
 | `Player.SetMoney(account, cash, bank)` | `boolean, reason?` | Sets both for a portal account, connected or not. `invalid`, `limit`. **New.** |
 
@@ -740,7 +745,7 @@ A player connected to the server. Server scripts only.
 | `player:GetIdentifiers()` | `string[]` | Their identifiers, the account first. Put `identifier.` in front of one to name the player in an ACE. |
 | `player:IsAdmin()` | `boolean` | Whether they are in `group.admin`. |
 | `player:IsAllowed(object)` | `boolean` | Whether they are allowed an ACE object (`'command.kick'`). |
-| `player:Kick(reason)` | `boolean` | Disconnects them; the text is shown to them. |
+| `player:Kick(reason)` | `boolean` | Disconnects them; the text is shown to them ("You were removed from this server: <reason>", protocol 27). |
 | `player:RunCommand(line)` | `boolean` | Runs a command line as this player, with their permissions. |
 | `player:Spawn(position, heading?)` | `boolean` | Orders their game to put them in the world there. `Player.OnSpawned` follows when the game has. Also brings a dead player back. A `Vector4` gives the heading. |
 | `player:Despawn()` | `boolean` | Takes them out of the world; they stay connected, hidden. |
@@ -760,6 +765,9 @@ A player connected to the server. Server scripts only.
 | `player:SetWeaponAttachments(attachments)` | `boolean, reason?` | Replaces the attachments on the server's weapon; every game puts them on. `unarmed`. **New (protocol 21).** |
 | `player:GetWeaponAttachments()` | `integer[]` | Their hashes, in the order given. **New (protocol 21).** |
 | `player:GetWeapon()` | `integer?` | The hash of the weapon the server gave, or nil. **New.** |
+| `player:SetAttributeRank(attribute, rank)` | `boolean, reason?` | Sets one of their character's attribute ranks (the game's number for the stat, 0 to 40; a rank 0 to 100). Kept by this server for their portal account (never shared with other servers) and put on their character at once, at each join, spawn and skin, until the game reads it back (up to 10 seconds). Which number is which stat is not yet checked in the game. Out of range raises. `gone`. **New (protocol 27).** |
+| `player:GetAttributeRank(attribute)` | `integer?` | The rank this server keeps for it; nil for the game's own. **New.** |
+| `player:ClearAttributeRank(attribute)` | `boolean, reason?` | Forgets the kept rank; their game gives the attribute back its own rank. `gone`. **New.** |
 | `player:SetSkin(skin)` | `Promise` | Makes them a person of a model and its wardrobe's pieces (`variants`: a piece's colour key, protocol 23), in their game and for everyone; kept by this server for their portal account once made (never on the portal, never shared with other servers), and made again at their next join before the spawn. Resolves with `{made, missing}`; `gone`, `timeout`. **New (protocol 20).** |
 | `player:GetSkin()` | `Skin?` | The skin they have, or nil for the story character. **New.** |
 | `player:ClearSkin()` | `Promise` | Back to the story character; the kept skin is removed. **New.** |
@@ -770,14 +778,20 @@ A player connected to the server. Server scripts only.
 | `player:HasCollisionWith(other)` | `boolean` | False while any resource makes them pass, by pair or by `SetCollidesWithPlayers`. **New.** |
 | `player:SetCollidesWithPlayers(collides)` | `boolean` | `false`: they pass through every other player, later joiners too; `true` lets go. Held per resource. **New** (protocol 21). |
 | `player:HasCollisionWithPlayers()` | `boolean` | False while any resource makes them pass through every player. **New.** |
+| `player:Spectate(target, look?)` | `boolean, reason?` | Their game watches a place (looking at `look`), another player or a shared entity from a camera the server places, their body parked; their view follows the feed and no rule picks their game for a place. Held by one resource; goes with it. `gone`, `not-spawned`, `bucket`, `not-yours`, `refused`. **New** (protocol 27). |
+| `player:StopSpectating()` | `boolean, reason?` | Their camera and body back. `gone`, `not-yours`. **New** (protocol 27). |
+| `player:IsSpectating()` | `boolean` | Whether a resource made them a spectator. **New.** |
 | `player:GetTeam()` | `string?` | Their team. **New.** |
+| `player:Carry(other)` | `boolean, reason?` | They pick `other` up with the game's own carry, seen in every game; the server checks (both in the world, alive, on foot, one bucket, within 3 m, neither in a carry) and ends it on a drop, the resource's stop, a death, a leave, a vehicle, a bucket change, a teleport or 10 m apart. `gone`, `not-spawned`, `dead`, `in-vehicle`, `bucket`, `too-far`, `taken`. **New** (protocol 27). |
+| `player:Drop()` | `boolean` | Ends the carry they are in, either side. **New.** |
+| `player:GetCarrier()`, `player:GetCarried()` | `Player?` | Who carries them, whom they carry. **New.** |
 | `player:GetCash()`, `player:GetBank()` | `integer` | Their cash and bank balance, as the server keeps them per portal account (3.1.2). **New.** |
 | `player:SetCash(amount)`, `player:AddCash(amount)`, `player:RemoveCash(amount)` | `boolean, reason?` | Change their cash. `invalid`, `limit`, `not-enough` (remove), `gone`, `no-account`. **New.** |
 | `player:SetBank(amount)`, `player:AddBank(amount)`, `player:RemoveBank(amount)` | `boolean, reason?` | The same for the bank. **New.** |
 | `player:Deposit(amount)`, `player:Withdraw(amount)` | `boolean, reason?` | Cash to bank and back, both balances in one change. `invalid`, `not-enough`, `limit`, `gone`, `no-account`. **New.** |
 | `player:SetOnFire(owner?)` | `boolean, reason?` | Sets them alight; `owner` is the player blamed. |
-| `player:SetGameSystem(name, enabled?)` | `boolean, reason?` | Turns one game system or place type (a `server.cfg` switch's name: `phone`, `weapon_wheel`, `atms`, ...) on or off in this player's game only; nil gives it back to the owner's setting. Kept with the seat, gone when they leave; the last call wins. An unknown name is a Lua error naming the closest one. `gone`. **New.** |
-| `player:IsGameSystemEnabled(name)` | `boolean` | What this player's game is told now: the override, else the owner's setting. **New.** |
+| `player:SetGameSystem(name, enabled?)` | `boolean, reason?` | Turns one game system or place type (a `server.cfg` switch's name: `phone`, `weapon_wheel`, `atms`, ...) on or off in this player's game only, as this resource's rule; nil takes the rule back. A player's rule beats their bucket's (`bucket:SetGameSystem`), a bucket's beats the owner's; between resources the later call wins. Kept with the seat, gone when they leave or the resource stops. An unknown name is a Lua error naming the closest one. `gone`. **New.** |
+| `player:IsGameSystemEnabled(name)` | `boolean` | What this player's game is told now: their rules, else their bucket's, else the owner's setting. **New.** |
 | `player:GetGameSystems()` | `table?` | Every game system and place type with its value for this player; nil once they left. **New.** |
 | `player:GetBucket()` | `Bucket` | The routing bucket they are in. |
 | `player:SetBucket(bucket)` | `boolean` | Moves them to another bucket. |
@@ -788,6 +802,10 @@ A player connected to the server. Server scripts only.
 | `player:GetProfile(fields)` | `Promise` | Asks the portal for fields of their profile (3.1.1). |
 | `player:Preload(what)` | `Task` | Loads models, animation dictionaries and collision in their game (5.5). |
 | `player:DisableControls(controls, pad?)` | `Task` | Disables game controls in their game until the task is cancelled (5.5). |
+| `player:SetInvincible(on)` | `boolean, reason?` | Nothing in the world hurts them: the referee refuses every hit, explosion and fire, their game takes no damage; `SetHealth` still works. One value per player, last call wins, kept with the seat (respawns, skins, buckets, `RESUME`), gone on leave. `gone`. **New (protocol 28).** |
+| `player:IsInvincible()` | `boolean` | False once they left. **New.** |
+| `player:SetFrozen(on)` | `boolean, reason?` | Their game holds them in place, and the vehicle they drive. Kept like `SetInvincible`; the server does not police the motion. `gone`. **New (protocol 28).** |
+| `player:IsFrozen()` | `boolean` | False once they left. **New.** |
 | `player:IsAiming()` | `boolean` | Their last sample said they aim. **New (protocol 32).** |
 | `player:GetAimPosition()` | `Vector3?` | The world point they aim or shoot at; nil while they do neither. **New.** |
 | `player:GetAimTarget()` | `Player\|Ped\|Vehicle\|Object?` | The shared thing they aim at (their game's word, taken within 300 m and in their bucket); nil for nothing or the game's own. **New.** |
@@ -800,11 +818,15 @@ entity argument, as a ped's target, as an argument of an in-game function. There
 
 | Hook | Handler | When |
 | --- | --- | --- |
+| `Player.OnConnecting(fn)` | `fn(arrival)` | **Asks.** Their game asked to join and passed the server's own checks; they have no seat yet (3.1.4). **New (protocol 27).** |
+| `Player.OnConnectingEnded(fn)` | `fn(arrival, outcome)` | A wait a resource held or refused ended: `'joined'` (just before `OnJoining`), `'refused'` or `'left'`. **New (protocol 27).** |
 | `Player.OnJoining(fn)` | `fn(player)` | Their game reached the server's world. They are hidden until a resource spawns them. |
 | `Player.OnLeft(fn)` | `fn(player, reason)` | They are gone. `reason` is `'disconnected'`, `'reconnected'` or `'kicked'`. The object's properties still read. |
 | `Player.OnSpawned(fn)` | `fn(player)` | Their game confirmed a spawn: they are in the world and others see them. |
 | `Player.OnDamaged(fn)` | `fn(player, hit)` | The server lowered their health. `hit = { attacker, weapon, damage, health, bone, part, cause }`: `attacker` a `Player`, a `Ped` or nil; `cause` `'explosion'`, `'fire'` or nil for a hit. |
 | `Player.OnDied(fn)` | `fn(player, death)` | They died. `death = { killer, weapon, bone, part }`: `killer` a `Player`, a `Ped` or nil. |
+| `Player.OnCarried(fn)` | `fn(carrier, carried)` | A carry started (`player:Carry`). **New.** |
+| `Player.OnCarryEnded(fn)` | `fn(carrier, carried, reason)` | A carry ended: `reason` `'dropped'`, `'stopped'`, `'died'`, `'left'`, `'in-vehicle'`, `'bucket'`, `'teleported'` or `'too-far'`. Either may have left; their objects' properties still read. **New.** |
 | `Player.OnMoneyChanged(fn)` | `fn(player, change)` | A balance of theirs changed. `change = { account, old, new, cause }`: `account` `'cash'` or `'bank'`; `cause` `'script'`, `'purchase'`, `'transfer'`, `'gain'`, `'spend'` or `'console'`. Heard after the call that made it, once per balance. **New.** |
 | `Player.OnMoneyChanging(fn)` | `fn(player, change)` | **Asks.** Their game changed its own money (a transfer, a gain, a spend). Return `false` to refuse: the server's balances stay. A resource's own change and the console's are not asked. **New.** |
 <!-- bone: the game's bone tag (a joaat hash of the bone's name), 0 unknown. part: 'head', 'neck', 'torso', 'pelvis', 'leftArm', 'rightArm', 'leftHand', 'rightHand', 'leftLeg', 'rightLeg', 'leftFoot', 'rightFoot', or nil; the server names it from the tag. A death's bone and part are the killing blow's. -->
@@ -828,7 +850,21 @@ is one transaction; the limit counts on the receiving side. An account seen for 
 starts with the owner's `money_start_cash` and `money_start_bank`, once. The console's `money`
 (ACE `command.money`) shows and changes a connected player's balances, heard as cause
 `'console'`. `set money_from_game off` refuses the game's own gains before any handler is
-asked.
+asked. Each game is told its player's balances (the order `money`) when its push stream opens and
+on every change, writes the cash into the game's wallet and sets the game's bank to the
+server's through the game's own transactions (a deposit, as far as its tiers have room, or a
+removal from its stacks, a few at a time), and reports its own changes (`money.moved`, read as transfer, gain or spend); a refused one is
+put back by telling the game the balances again.
+
+`set money_enabled off` (live, default on) turns the server's money off for resources that keep
+their own: the changing methods answer `false, 'unsupported'`, `GetCash`/`GetBank` give 0 and
+`Player.GetMoney` nil, `Player.OnMoneyChanged` and `Player.OnMoneyChanging` are never heard
+(the game's own changes are refused unasked), no account is first seen and no start amounts
+are given, and the console's `money` answers "Money is off on this server (set money_enabled
+on)." The stored balances stay untouched in `world.sqlite`. The features order lays
+`money_hud = false` over what every player is sent, whatever the owner or `player:SetGameSystem`
+set; the order differs, so it is sent again at once. Resources read it with
+`Server.GetSetting('money_enabled', true)`; no new method.
 
 #### 3.1.3 Data
 
@@ -846,6 +882,37 @@ Saved values live in `world.sqlite` (table `player_data`, per account and key) a
 `Player.OnJoining` at the next join. `Player.OnDataChanged(fn(player, change))` runs in every
 resource after each real change: `change` has `key`, `value`, `old`, `persisted` and `resource`.
 Nothing is sent to games: a resource sends what a page should show.
+
+#### 3.1.4 Arrivals
+
+A player while they connect, before their seat: an `Arrival` (no global name, like `Handler`),
+handed to `Player.OnConnecting`. **New (protocol 27).** A held arrival has no player id, takes no
+slot of `sv_maxclients`, is not in `Player.All()` and not in the roster: queues exist because a
+server is full, so a held player must not need a seat.
+
+| Entry | Returns | Meaning |
+| --- | --- | --- |
+| `arrival.Name` | `string` | The name they will have. |
+| `arrival.Account` | `string?` | Their portal account (`account:...`); nil without one. |
+| `arrival:GetIdentifiers()` | `string[]` | As `player:GetIdentifiers()`. |
+| `arrival:IsWaiting()` | `boolean` | True until they are let in, refused or gone. |
+| `arrival:Hold(message?, progress?)` | `boolean, reason?` | This resource holds them. Only inside its `OnConnecting` handler before the first wait (elsewhere a Lua error). `message` 1 to 128 bytes, `progress` 0 to 1 or nil for no bar. `full` past `sv_connecting_max`. |
+| `arrival:SetMessage(message, progress?)` | `boolean, reason?` | Changes what this resource shows. `gone`; a Lua error when this resource does not hold. Sent at most 4 times a second; the latest wins. |
+| `arrival:Allow()` | `boolean, reason?` | This resource lets go; the last hold's `Allow` seats them now. `full`: no free seat, the hold stays; `gone`. |
+| `arrival:Refuse(message?)` | `boolean` | They are not let in; up to 256 bytes, shown by the launcher. Any resource may refuse a waiting arrival. |
+| `arrival:GetPlayer()` | `Player?` | The player they became; nil before and when refused. |
+
+- Returning `false` or `Event.Cancel()` before the first wait refuses with the general text; a
+  handler that neither holds nor refuses before it first waits has allowed. It fires again when
+  a game whose seat was lost joins anew, not on a seat taken back.
+- Holds are per resource; they are let in when no resource holds and none refused. A stopped
+  resource lets go. No time limit; every 60 s the debug log names each held arrival and its
+  holders. What several holders show is the message of the one that set it last.
+- The framework draws the message and bar over the game's loading screen (its own notice panel,
+  no page). `set sv_connecting_max` (0 to 2048, default 128): the most held at once; 0 turns
+  holding off (`Hold` answers `full`, refusals alone decide).
+- `tostring(arrival)` is `Arrival 12 (Ana)`. One object per arrival; across resources it arrives
+  as the other's object for the same arrival; it does not cross to an in-game function.
 
 ### 3.2 `Entity`
 
@@ -880,12 +947,32 @@ here works on all four. Players are not entities. Server scripts only.
 | `entity:GetSimulator()` | `Player?` | The player whose game simulates it now. |
 | `entity:IsFromStreets()` | `boolean` | Whether it came from the game's own traffic and pedestrians. |
 | `entity:SetLifetime(mode)` | `boolean` | When it leaves by itself. `'resource'` (the default): when abandoned and when its resource stops. `'creator'`: also when the player who brought it in leaves. `'forever'`: only when a resource deletes it. |
+| `entity:SetAlwaysShown(shown)`, `entity:IsAlwaysShown()` | `nil`, `boolean` | Sent to every game in range whatever stands between (3.42). **New.** |
 
 | Hook | Handler | When |
 | --- | --- | --- |
 | `Entity.OnCreated(fn)` | `fn(entity, creator)` | An entity came into the world. `creator` is a `Player`, a resource's name, or nil. |
 | `Entity.OnRemoved(fn)` | `fn(entity, reason)` | It left. `reason`: `'deleted'`, `'abandoned'`, `'owner-left'`, `'resource-stopped'`, `'dead'`, `'collected'`, `'unseen'` or `'bucket-closed'`. The object's properties still read. |
 | `Entity.OnSimulatorChanged(fn)` | `fn(entity, simulator, previous)` | Another game simulates it now. Both are a `Player` or nil. |
+
+#### 3.2.1 Data
+
+Named values per entity that every resource shares, on the server only, as the players' (3.1.3)
+without saving. **New.**
+
+| Method | Returns | Meaning |
+| --- | --- | --- |
+| `entity:SetData(key, value)` | `true`, or `false, why` | Sets a key (1 to 64 bytes) to a JSON value (up to 64 KiB); nil removes it. At most 256 keys an entity (`limit`). `gone` when the entity left. |
+| `entity:GetData(key)` | `any` | A copy of the value, or nil. |
+| `entity:GetAllData()` | `table` | Every key and value; empty once it is gone. |
+| `entity:ClearData(key?)` | `true`, or `false, why` | One key, or all. |
+| `Entity.OnDataChanged(fn)` | `fn(entity, change)` | After each real change, in every resource. `change = { key, value, old, resource }`. |
+
+No `persist`: an entity does not outlive a restart and has no account to save for (saving
+entities is the resources' business, SERVER-AUTHORITY 3.10; a resource saves what it needs with
+`Storage`). Data set by a resource stays when that resource stops. The data still reads inside
+`Entity.OnRemoved`, like the entity's properties, and is dropped once the removal was handed to
+every resource; no `Entity.OnDataChanged` is heard for that.
 
 ### 3.3 `Vehicle`
 
@@ -905,11 +992,19 @@ it.
 | `vehicle:GetBodyHealth()` | `number?` | Its body's health. |
 | `vehicle:SetBodyHealth(health)` | `boolean, reason?` | Sets it. |
 | `vehicle:IsEngineOn()` | `boolean` | Whether the engine runs. |
-| `vehicle:SetEngineOn(on)` | `boolean, reason?` | Starts or stops it. |
+| `vehicle:SetEngineOn(on)` | `boolean, reason?` | Starts or stops it. A locked engine is not started (`'engine-locked'`). |
+| `vehicle:IsEngineLocked()` | `boolean` | Whether its engine is locked. **New.** |
+| `vehicle:SetEngineLocked(locked)` | `boolean, reason?` | Locked, the engine is turned off and stays off for everyone, in every game, until unlocked. |
+| `vehicle:GetPlate()` | `string?` | Its number plate: a resource's, or the one the game made, read back from the simulating game; nil until known. **New.** |
+| `vehicle:SetPlate(text)` | `boolean, reason?` | The plate every game shows: 1 to 8 printable ASCII characters, letters made upper-case. Raises on a text that is not one. |
+| `vehicle:GetDirt()` | `number?` | Its dirt, 0.0 to 1.0 in steps of 0.005: a resource's, or the simulating game's last reading; nil until known. **New.** |
+| `vehicle:SetDirt(level)` | `boolean, reason?` | The dirt every game shows; 0 also washes the splatter off. Raises outside 0 to 1. |
 | `vehicle:IsLocked()` | `boolean` | Whether it is locked. |
 | `vehicle:SetLocked(locked)` | `boolean` | Locks or unlocks it: a locked vehicle's seats are refused to anyone outside. |
 | `vehicle:GetRadioStation()` | `integer\|'off'\|'server'\|nil` | The station its radio plays; nil when nothing is known. |
 | `vehicle:SetRadioStation(station)` | `boolean, reason?` | Tunes it for every game near: a station's name or hash, `'off'`, `'server'` (the server's own station), or nil. |
+| `vehicle:IsEmergency()` | `boolean` | Whether traffic gives way to it. |
+| `vehicle:SetEmergency(on)` | `boolean, reason?` | Makes it an emergency vehicle: every game's traffic pulls over for it as for a car with its siren on, kept by the server (in its detail, protocol 27) for late joiners and new copies. **New.** |
 | `vehicle:Destroy()` | `boolean` | Wrecks it; it stays in the world as a wreck. |
 | `vehicle:IsDestroyed()` | `boolean` | Whether it is a wreck. |
 | `vehicle:GetOccupant(seat)` | `Player\|Ped\|nil` | Who sits in a seat. |
@@ -926,6 +1021,7 @@ it.
 | `Vehicle.OnLeft(fn)` | `fn(vehicle, player, seat)` | A player left a seat. |
 | `Vehicle.OnPedLeft(fn)` | `fn(vehicle, ped, seat)` | A ped left a seat. |
 | `Vehicle.OnDestroyed(fn)` | `fn(vehicle)` | It was wrecked. |
+| `Vehicle.OnPlateChanged(fn)` | `fn(vehicle, plate, previous)` | Its plate became known or changed; `previous` is nil the first time. Not for a car of the streets, which arrives with its plate. **New.** |
 
 ### 3.4 `Ped`
 
@@ -954,6 +1050,9 @@ A shared ped the server keeps: its health, armour, weapon and task. An `Entity`.
 | `ped:GiveWeapon(weapon)` | `boolean` | The weapon it holds: one. |
 | `ped:RemoveWeapon()` | `boolean` | Takes it. |
 | `ped:GetWeapon()` | `integer?` | The hash of the weapon it holds, or nil. |
+| `ped:SetSkin(skin)` | `boolean, reason?` | A skin of its own model, worn in every game (kept by the server). **New (protocol 28).** |
+| `ped:GetSkin()` | `Skin?` | The skin a resource gave it. **New (protocol 28).** |
+| `ped:ClearSkin()` | `boolean, reason?` | Takes the skin away. **New (protocol 28).** |
 | `ped:GetGroup()` | `RelationshipGroup?` | Its relationship group. |
 | `ped:SetGroup(group)` | `boolean` | Puts it in a group: a `RelationshipGroup` or a group's name. |
 | `ped:GetVehicle()` | `Vehicle?` | The vehicle it sits in. |
@@ -1022,8 +1121,9 @@ decide, in `Pickup.OnCollected`.
 ### 3.7 `Bucket`
 
 A routing bucket: a separate copy of the world. Players and entities in different buckets do not
-see or touch each other. Bucket 0 is where everyone starts; it follows the server's clock and
-weather and cannot be closed.
+see or touch each other. Bucket 0 is where everyone starts; it cannot be closed, and it follows the
+server's clock and weather unless the owner lets resources set them
+(`set resources_set_weather_time on`, protocol 26).
 
 | Find | Returns | Meaning |
 | --- | --- | --- |
@@ -1041,17 +1141,28 @@ weather and cannot be closed.
 | `bucket:SetPopulationEnabled(enabled)` | `boolean` | Whether its players' streets have the game's own traffic and pedestrians. |
 | `bucket:SetEntityLockdown(mode)` | `boolean` | What players may bring in. `'inactive'` (the default): cars they drive off in and their streets' population. `'relaxed'`: the population, no cars of their own. `'strict'`: only what resources make. |
 | `bucket:GetWeather()` | `integer?` | Its weather's hash. |
-| `bucket:SetWeather(weather, seconds)` | `boolean` | Sets its weather, by name (`'CLEAR'`) or hash, at once or over `seconds` (0 to 600; `weather_change_seconds` when left out). Not bucket 0. |
+| `bucket:SetWeather(weather, seconds)` | `boolean` | Sets its weather, by name (`'CLEAR'`) or hash, at once or over `seconds` (0 to 600; `weather_change_seconds` when left out). On bucket 0 only with `resources_set_weather_time`. |
 | `bucket:GetTime()` | `integer, integer` | Its time of day: the hour and the minute. |
-| `bucket:SetTime(hour, minute)` | `boolean` | Sets it. Not bucket 0. |
-| `bucket:SetTimeFrozen(frozen)` | `boolean` | Stops or starts its clock. Not bucket 0. |
+| `bucket:SetTime(hour, minute)` | `boolean` | Sets it. On bucket 0 only with `resources_set_weather_time`. |
+| `bucket:IsTimeFrozen()` | `boolean` | Whether its clock stands still. **New (protocol 26).** |
+| `bucket:SetTimeFrozen(frozen)` | `boolean` | Stops or starts its clock. On bucket 0 only with `resources_set_weather_time`. |
+| `bucket:GetTimeSpeed()` | `number` | How many times faster than real time its clock runs; 30 until set. **New (protocol 26).** |
+| `bucket:SetTimeSpeed(speed)` | `boolean` | Sets it: above 0, at most 1440; the time goes on from where it is. Speed 0 raises (`SetTimeFrozen` stops a clock). On bucket 0 only with `resources_set_weather_time`. **New (protocol 26).** |
+| `bucket:SetGameSystem(name, enabled?)` | `boolean` | This resource's rule for a game system or place type in every game of the bucket; a player's own rule beats it; nil takes it back. Gone when the bucket closes or the resource stops. An unknown name is a Lua error naming the closest one. **New.** |
+| `bucket:IsGameSystemEnabled(name)` | `boolean` | What a game in it is told when its player has no rule of their own. **New.** |
+| `bucket:GetGameSystems()` | `table` | Every game system and place type with that value. **New.** |
 | `bucket:Close()` | `boolean` | Moves its players to bucket 0, removes its entities and forgets its settings. Not bucket 0. |
 
 | Hook | Handler | When |
 | --- | --- | --- |
 | `Bucket.OnClosed(fn)` | `fn(bucket)` | A bucket was closed. |
 
-Calling a "not bucket 0" method on bucket 0 is a mistake, and raises.
+Closing bucket 0 is a mistake, and raises. So is setting its weather or time (`SetWeather`,
+`SetTime`, `SetTimeFrozen`, `SetTimeSpeed`) while the owner's `resources_set_weather_time` is off:
+the server refuses, and the message names the setting. On, the first change starts bucket 0's own
+sky from the server's; turning it off gives bucket 0 back to the server at once. Nothing a
+resource set is saved. A bucket that opens copies bucket 0's time, weather, speed and stopped or
+running clock.
 
 ### 3.8 `Door`
 
@@ -1096,12 +1207,16 @@ How groups of peds feel about each other. Players are in the group `PLAYER`.
 
 ### 3.10 `Fight`
 
-The rules of fights: the server decides what every hit does.
+The rules of fights: the server decides what every hit does. Where occluder boxes stand (3.42)
+a hit is also checked for cover (`hit_cover`), and an explosion does not hurt a player a box
+shields.
 
 | Function | Returns | Meaning |
 | --- | --- | --- |
 | `Fight.SetWeaponDamage(weapon, damage?)` | `boolean` | A weapon's damage per hit, 0 to 1000 points of a 100-point bar; nil goes back to the server's table. |
 | `Fight.SetFriendlyFire(enabled)` | `boolean` | Whether players of the same team (`player:SetTeam`) can hurt each other. |
+| `Fight.SetWeaponLoudness(weapon, metres?)` | `boolean` | How far a weapon's shots are heard, 0 to 1000 m; nil goes back to 250 m. A shooter is shown through cover within it (3.40). |
+| `Fight.GetWeaponLoudness(weapon)` | `number` | How far a weapon's shots are heard, in metres. |
 
 ### 3.11 `World`
 
@@ -1164,6 +1279,7 @@ This resource, and its dealings with the others.
 | `Resource.Export(name, fn)` | | Offers a function to other resources. At most 128. |
 | `Resource.Import(resource)` | `table` | Another resource's exports, as a table of functions: `Resource.Import('bank').GetBalance(player)`. |
 | `Resource.IsAllowed(object)` | `boolean` | Whether this resource (`resource.<name>`) is allowed an ACE object. |
+| `Resource.GetCaller()` | `string?` | The resource whose call or event the running thread runs for: an export's caller (its own name through its own `Import`), a resource's own event's emitter, the resource calling back a function it was passed; nil in a server hook, a command, a timer, the top level. Per thread, after waits too; a thread made from there has none. **New.** |
 
 | Hook | Handler | When |
 | --- | --- | --- |
@@ -1181,6 +1297,10 @@ Calls between resources:
   resource that has stopped since. Name the resource under `dependencies` in the manifest so it
   starts first.
 - The table is live: an export added later is there.
+- `Resource.GetCaller()` is kept per thread: the export's thread, a resource's own event's handler
+  thread and the thread a called-back function runs on are marked when they are made; the mark is
+  not inherited by threads they create (`Thread.Create`, timers), because the callee started
+  that work on its own.
 
 ### 3.15 `Event`
 
@@ -1189,7 +1309,7 @@ not events: no event name belongs to the server.
 
 | Function | Returns | Meaning |
 | --- | --- | --- |
-| `Event.On(name, fn)` | `Handler` | Hears an event: `fn(...)` gets what was emitted. Runs as a thread. |
+| `Event.On(name, fn)` | `Handler` | Hears an event: `fn(...)` gets what was emitted. Runs as a thread, for the emitting resource (`Resource.GetCaller()`). |
 | `Event.Emit(name, ...)` | | Raises an event for every resource that hears it, this one included. Values cross as for exports. |
 | `Event.Cancel()` | | In a handler, before it first waits: refuses a hook that asks, or stops an event from reaching the handlers after it. |
 
@@ -1273,6 +1393,13 @@ rows. An SQL error raises.
 | `Database.Insert(sql, params?)` | `integer` | Runs an insert; the new row's id. |
 | `Database.Execute(sql, params?)` | `integer` | Runs any other statement; how many rows it changed. |
 | `Database.Transaction(statements)` | `boolean` | Runs up to 64 statements together, all or none. Each is `{ sql = '...', params = { ... } }`. |
+| `Database.HasTable(name)` | `boolean` | Whether the database has that table (a view is not one). |
+| `Database.Columns(table)` | `DatabaseColumn[]?` | The table's columns in order (`name`, `type`, `notNull`, `primaryKey`), or nil when there is none. |
+
+A resource reads its schema through `HasTable` and `Columns`, not through SQL: pragmas stay
+refused as a whole, so there is no list of "harmless" pragmas to keep, and the answer is in the
+API's own shape. A `?` past the last value of `params` is `NULL`: Lua keeps no nil at the end of a
+list. A statement with `?`s and no `params`, or with a stated count (`n`) that differs, raises.
 
 ### 3.20 `Json`
 
@@ -1291,6 +1418,7 @@ Also in an in-game function.
 | --- | --- | --- |
 | `Hash.Of(name)` | `integer` | The game's 32-bit hash of a name: weapons, relationship groups, controls, weather. |
 | `Hash.Model(name)` | `integer` | A model's 64-bit key: vehicles, peds, objects. Not the same number as `Hash.Of`. |
+| `Hash.Texture(name)` | `integer` | A texture's 64-bit key (the model key of the name with `\` read as `/`): what a material names a texture by, and what `Textures.Replace` takes. |
 
 ### 3.22 `Thread`
 
@@ -1678,13 +1806,24 @@ datagram lane (protocol 20); the server's relay hands each frame on at once.
   `Voice.IsMuted`, `Voice.SetVolume(listener, speaker, percent)` (0 to 200, 100 as spoken),
   `Voice.GetVolume`. A mute stops the relay sending that pair; the volume rides in each relayed
   frame (byte 21). Players have no key or menu for it: a resource opens it up.
+- Channel volumes, per listener and channel: `Voice.SetChannelVolume(listener, channel,
+  percent)` (0 to 200; kept until changed or the listener leaves, also out of the channel),
+  `Voice.GetChannelVolume`, `Voice.GetChannelVolumes(listener)`. A channel frame's volume byte
+  is the pair volume times the loudest shared channel's volume over 100, at most 200 (no wire
+  change); a near frame keeps the pair volume.
+- Who is talking: `Voice.IsTalking(player)` (their voice reached the relay in the last
+  300 ms, `TALKING_HANG`), `Voice.GetTalking()`, `Voice.GetHeardChannels(player)` (`talk`
+  channels, and `radio` ones while transmitting), `Voice.OnTalkingChanged(fn(player,
+  talking))`: the start at the first frame the relay takes, the stop from the resources' turn
+  once the hang passed. A speaker the relay refuses is not talking; one muted for everyone is.
+  The indicator is the resource's (a page); the framework's own badge stays.
 - In-game half (`sides = ["server", "ingame"]`): `Voice.SetLocalMuted(speaker, muted)`,
   `Voice.IsLocalMuted(speaker)`, `Voice.SetLocalVolume(speaker, percent)`,
   `Voice.GetLocalVolume(speaker)`, kept in that game until it leaves the server; they reach the
   game's voice through the runtime's bridge (operation 2). Server and local volumes multiply.
 - `Voice.IsEnabled()`; without voice every change answers `false, 'unsupported'`. Ranges and
   channels are the server's (they outlive the resource that set them); a player's choices,
-  mutes and volumes go when they leave.
+  mutes, volumes and channel volumes go when they leave.
 
 ### 3.39 `Wardrobe`
 
@@ -1712,6 +1851,67 @@ script machine, and are refused).
 - The table refuses nothing: `SetSkin` and `PreviewSkin` check shape only; a piece the game does
   not put on is in `missing`, and so is a piece it put on in its normal colour because it has not
   the colour key asked for.
+
+### 3.40 `Files`
+
+A resource's own files on the server, for maps, saved layouts and other documents too large for
+`Storage`: one folder per resource in `db/files/<resource>/`, apart from the resource's shipped
+files (which `Resource.LoadFile` reads). Everything returns at once. A name is relative, `/`
+between folders, 1 to 4 parts of 1 to 64 of `A-Z a-z 0-9 . _ -`, not starting or ending with a
+dot, never a Windows device name. A write goes to a file beside the target first, then takes its
+place. The owner's `files_max_file_mb` (default 4, at most 8: a resource has 16 MiB of memory),
+`files_max_resource_mb` (256) and `files_max_count` (1000) hold; a bad name, a limit or a disk
+error raises.
+
+| Function | Returns | Meaning |
+| --- | --- | --- |
+| `Files.Write(name, text)` | | Saves text (any bytes) as a file, replacing what it held; its folders are made. |
+| `Files.Read(name)` | `string?` | What a file holds; nil when there is none. |
+| `Files.Exists(name)` | `boolean` | Whether a file (not a folder) of this name is kept. |
+| `Files.Delete(name)` | `boolean` | Removes a file and the folders it leaves empty; false when there was none. |
+| `Files.List(folder?)` | `FilesEntry[]` | `{ name, size }` of each file in the folder and those inside it (all when left out), by whole name. |
+
+It is a group of its own, not methods of `Storage` or `Resource`: the server stores and checks
+files, which `Storage`'s keys and `Resource`'s shipped files are not.
+
+### 3.41 `Textures`
+
+Which of the game's textures show a texture a resource streams (`stream/<name>.dds`) instead.
+**New**. Server-only. The server keeps one map for the
+world, `original key -> streamed texture name`, each entry owned by the resource that set it, and
+sends the whole map to every game (`textureReplacements`), a joining one too.
+
+| Function | Returns | What it does |
+| --- | --- | --- |
+| `Textures.Replace(original, texture)` | `boolean` | `original` is a texture's name or its 64-bit key (`Hash.Texture`); `texture` the name of a `.dds` a running resource streams. False, with a console line, when no running resource streams `texture`, `assets_replace off` forbids it, or 4096 entries (or one packet) are reached. Again by the same resource: takes the place of its earlier entry. |
+| `Textures.Restore(original)` | `boolean` | Takes the calling resource's entry back; another resource's entry for the same original shows, if there is one. |
+| `Textures.GetReplacement(original)` | `string?` | The streamed texture in force for it. |
+| `Textures.GetReplacements()` | `table[]` | `{ original, texture, resource }`, ordered by key. |
+
+- Of two resources' entries for one original, the last set wins while it runs. A manifest's
+  `replace { 'x.dds' }` is an entry `key(x) -> x` of the resource, below any script's entry.
+- A resource's entries go when it stops. The map is the server's: nothing is per player.
+- A game binds names through an alias table of its own, so a replacement shows on what the game
+  loads after it; something already on screen may keep its texture until it is loaded again.
+
+### 3.42 `Occluder` and sight
+
+What a player can see, on the server only. **New.** A game is not sent what its player cannot
+see: a player or an entity an occluder box hides from them is left out of their view (the
+server's `world/sight`). Boxes are the owner's (`occluder` in server.cfg) and the resources'.
+
+- `Occluder.CreateBox(center, size, { heading, bucket })` (sides above 0 and at most 2,000 m;
+  `bucket` nil: every bucket), `Occluder.Get(id)`, `Occluder.All()`: the resource's own, at most
+  4,096, gone when it stops. `occluder.Id`, `occluder:Exists()`, `occluder:GetShape()`,
+  `occluder:Delete()`.
+- Marks, each the resource's own until it lets go, stops, or the player leaves (4,096 in all):
+  `entity:SetAlwaysShown(shown)` and `player:SetAlwaysShown(shown)` (to everyone in range),
+  `player:SetShownTo(viewer, true|false|nil)` (always, never, by sight; the last resource to set
+  a pair decides), `player:SetSeesAll(enabled)`; and their getters `IsAlwaysShown`,
+  `GetShownTo(viewer)`, `GetSeesAll()`.
+- `player:CanSee(target)`: whether the server shows that player or entity to this player's game
+  now, for a resource that sends places itself.
+- With `hit_cover` (`log` by default, `refuse`, `off`) a hit is checked against the boxes (3.10).
 
 ## 4. Natives
 
@@ -2322,7 +2522,10 @@ Stream 3c (`Bucket`, `Storage`, `Database`) took these:
   closed: a bucket is its number, so closing forgets nothing of the object.
 - `Bucket.All()` lists bucket 0 too, first, then the others by number.
 - The setters (`SetPopulationEnabled`, `SetEntityLockdown`, `SetWeather`, `SetTime`,
-  `SetTimeFrozen`) return `true`; there is nothing that can be gone. `bucket:Close()` returns
+  `SetTimeFrozen`, and `SetTimeSpeed` since protocol 26) return `true`; there is nothing that can
+  be gone. Since protocol 26 the sky's setters work on bucket 0 when the owner turns
+  `resources_set_weather_time` on, and raise the server's refusal, which names the setting, when
+  it is off. `bucket:Close()` returns
   whether the bucket was open.
 - `bucket:GetWeather()` is nil while the game chooses its own weather (a world with no weather
   set). A weather hash is taken signed or unsigned and given unsigned, as `Hash.Of` gives it.
@@ -2337,8 +2540,9 @@ Stream 3c (`Bucket`, `Storage`, `Database`) took these:
 - `Bucket.OnClosed` is fired by the resource worker when the server's bucket-closed event reaches
   the resources, after the old event's handlers.
 - `Database` returns at once, as 3.19 and 1.9 say: there is no promise form.
-- `Database` takes a `params` list with holes as `NULL` (the highest index counts) and booleans as
-  1 and 0; a key that is not a positive integer raises. `Database.Scalar` of a statement with no
+- `Database` takes a `params` list with holes as `NULL` (the highest index counts, or `n` as
+  `table.pack` sets it) and booleans as 1 and 0; without an `n`, every `?` past the last value is
+  `NULL`; a key that is not a positive integer (or `n`) raises. `Database.Scalar` of a statement with no
   columns is nil; `Database.Query` of one is an empty list. A transaction's statements share one
   100 ms.
 - `Storage` keeps its values in the same table as the old key-value calls, so a value saved

@@ -6,6 +6,7 @@
 use std::collections::BTreeMap;
 
 use romevi_session::{
+    entity,
     features::{self, Features},
     order::{self, Order},
     phone,
@@ -30,13 +31,13 @@ pub(crate) fn orders() -> Vec<Order> {
             elapsed_ms: 12_000,
             duration_ms: 30_000,
         }),
+        speed: 60.0,
     };
     assert_eq!(world.clone().checked().unwrap(), world);
     let features = Features {
         schema: features::SCHEMA,
         revision: 3,
         map_revealed: true,
-        map_idle_entry: false,
         places: BTreeMap::from([("banks".to_owned(), true), ("gun_shops".to_owned(), false)]),
         activities: true,
         world_events: false,
@@ -44,8 +45,6 @@ pub(crate) fn orders() -> Vec<Order> {
             ("phone".to_owned(), false),
             ("weapon_wheel".to_owned(), true),
         ]),
-        body_poses: true,
-        body_pose_clips: false,
         voice: true,
     };
     assert_eq!(features.clone().checked().unwrap(), features);
@@ -63,6 +62,49 @@ pub(crate) fn orders() -> Vec<Order> {
             token: "ab".repeat(16),
         }),
         Order::SpawnHeld(order::SpawnHeld { held: true }),
+        Order::Carries(order::Carries {
+            pairs: vec![(2, 5)],
+        }),
+        Order::Spectate(order::Spectate {
+            on: true,
+            at: [10.0, -20.5, 31.0],
+            look: None,
+            player: 3,
+            entity: 0,
+        }),
+        Order::Sits(order::Sits {
+            players: vec![
+                (
+                    3,
+                    Some(romevi_session::sit::Sit {
+                        scenario: 0x0BAD_CAFE,
+                        at: [1.5, -2.0, 30.25],
+                        heading: 90.0,
+                    }),
+                ),
+                (4, None),
+            ],
+        }),
+        Order::Money(order::Money {
+            cash: 1_500,
+            bank: 20_000,
+        }),
+        Order::MapPart(order::MapPart {
+            part: 0xD2AC_78DD_CC22_801D,
+            shown: Some(false),
+        }),
+        Order::SceneryHide(order::SceneryHide {
+            model: 0x29D3_6E39_2298_8B3D,
+            at: [-990.25, -2700.0, 20.5],
+            hidden: true,
+        }),
+        Order::Photo(romevi_session::photo::Ask { id: 7, width: 640 }),
+        Order::TextureReplacements(order::TextureReplacements {
+            entries: vec![order::TextureReplacement {
+                original: 0xC78E_6FB4_22B9_9E99,
+                texture: "ad_summer".into(),
+            }],
+        }),
         Order::Teleport(order::Teleport {
             position: [4.0, 5.5, 6.0],
         }),
@@ -70,6 +112,9 @@ pub(crate) fn orders() -> Vec<Order> {
             weapon: 0x1B06_D571,
         }),
         Order::Armour(order::Armour { amount: 100 }),
+        Order::AttributeRanks(order::AttributeRanks {
+            ranks: vec![(30, 80), (31, 0)],
+        }),
         Order::Damage(order::Damage {
             target: 2,
             attacker: 1,
@@ -79,6 +124,7 @@ pub(crate) fn orders() -> Vec<Order> {
             dead: false,
             bone: 0x796E,
             cause: Some(order::Cause::Fire),
+            armour: Some(30.0),
         }),
         Order::Refused(order::Refused { target: 2, code: 4 }),
         Order::Explosion(order::Explosion {
@@ -215,6 +261,13 @@ pub(crate) fn orders() -> Vec<Order> {
                 (1_048_577, 0, vec![]),
             ],
         }),
+        Order::PedLooks(order::PedLooks {
+            looks: vec![
+                (1_048_578, 0x705E_61F2, vec![0x0000_0101, 0x0000_0202]),
+                (1_048_579, 0, vec![]),
+            ],
+            variants: vec![(1_048_578, vec![(0x0000_0202, 3)])],
+        }),
         Order::Animation(order::Animation {
             player: 3,
             clip: Some(romevi_session::clip::Clip::script(
@@ -247,6 +300,12 @@ pub(crate) fn orders() -> Vec<Order> {
                 (3, 0x5DD5_E66D, vec![0x0000_0101, 0x0000_0202]),
                 (4, 0x5DD5_E66D, vec![]),
             ],
+        }),
+        Order::PhoneModels(order::PhoneModels {
+            players: vec![(3, romevi_session::phone::MODELS[0]), (4, 0)],
+        }),
+        Order::Condition(order::Condition {
+            flags: entity::player_flag::INVINCIBLE | entity::player_flag::FROZEN,
         }),
     ]
 }

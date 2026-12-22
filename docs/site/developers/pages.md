@@ -272,6 +272,63 @@ A video costs the player CPU time, most of it drawing the page (on an 8-thread P
 takes about 40 % of one core, 1080p 60 to 80 %): keep videos short and small. `loop`, and
 `play()` after `ended`, work for every format.
 
+### Playing a sound from the server
+
+A sound the server decides on (an alarm, a bell, a notice) is a file of the resource that the
+page plays when the server says so. List the file under `files` in the manifest, and send the
+page a message with [`Nui.Send`](ref:function/Nui.Send) (one player) or
+[`Nui.SendAll`](ref:function/Nui.SendAll) (everyone):
+
+```lua
+Command.Register('bell', function()
+    Nui.SendAll({ sound = 'bell.ogg', volume = 1.0 })
+end, { restricted = true })
+```
+
+```js
+Nui.onMessage((data) => {
+  if (data.sound) {
+    const audio = new Audio(data.sound);
+    audio.volume = data.volume;
+    audio.play();
+  }
+});
+```
+
+A sound at a place is the same page with its volume set from how far the player is. The server
+knows every player's position, so it works the volume out and sends it a few times a second:
+
+```lua
+local ALARM_AT = Vector3(-990.0, -2700.0, 20.0)
+-- Heard in full up close, fading to nothing at this many metres.
+local HEARD_WITHIN = 60.0
+-- How often each player's volume is sent, in milliseconds.
+local VOLUME_EVERY_MS = 250
+
+local ringing = false
+
+Command.Register('alarm', function()
+    ringing = not ringing
+    Nui.SendAll({ alarm = ringing })
+end, { restricted = true })
+
+Timer.Every(VOLUME_EVERY_MS, function()
+    if not ringing then return end
+    for _, player in ipairs(Player.All()) do
+        local at = player:GetPosition()
+        if at then
+            local volume = math.max(0, 1 - at:Distance(ALARM_AT) / HEARD_WITHIN)
+            Nui.Send(player, { alarmVolume = volume })
+        end
+    end
+end)
+```
+
+The page starts a looping `<audio>` on `alarm`, stops it when `alarm` is false, and sets its
+`volume` from each `alarmVolume`. The game's own named sounds (its sound sets and banks) are not
+usable from resources yet: which names exist, and whether a resource's call plays them, is not
+known yet.
+
 ## The sandbox
 
 A page runs in a separate program beside the game, never inside it, and that program is locked

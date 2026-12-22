@@ -1,0 +1,17 @@
+# The library functions of a script state whose loops the instruction limit has to count.
+lints.workspace = true
+
+[package]
+name = "romevi-script-loops"
+description = "Counts the long loops of Lua's library functions against ROME VI's instruction limit"
+license = "LicenseRef-ROMEVI-1.0"
+edition = { workspace = true }
+rust-version = { workspace = true }
+version = { workspace = true }
+publish = { workspace = true }
+
+[dependencies]
+# Plain text searches, linear in the worst case.
+memchr = "2.8"
+# Lua's C API, of the Lua that romevi-script builds.
+mlua = { version = "0.11", features = ["send", "vendored", "lua54"] }

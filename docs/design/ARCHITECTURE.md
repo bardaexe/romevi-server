@@ -23,13 +23,14 @@ here run on every pull request (`.github/workflows/checks.yml`) and locally with
 | `romevi-abi` | The runtime's contract with the client DLL | none |
 | `romevi-quic` | QUIC transport | none |
 | `romevi-session` | The protocol as plain types and codecs. No sockets, no threads, no statics | none |
-| `romevi-natives` | The natives table (`data/natives.tsv`), name search, argument checks, call layout | `romevi-session` (the wire form of an entity or player argument, `native_args`) |
+| `romevi-natives` | The natives table (`data/natives.tsv`), name search, argument checks, call layout; which kind of item each of the game's unlock ids is (`data/unlock-kinds.bin`, `unlocks`) | `romevi-session` (the wire form of an entity or player argument, `native_args`) |
 | `romevi-link` | The protocol over QUIC: the game's connection, push stream, files stream, inspect, the in-memory pipe, the headless player (`headless/`: route, path, pilot, bot) | `romevi-session`, `romevi-quic` |
 | `romevi-voice` | Proximity voice | `romevi-session` (the `VOICE` datagram lane) |
 | `romevi-prompts` | Key prompts (GPL) | none |
 | `romevi-game` | Knowledge of the game build | `romevi-abi` |
 | `romevi-nui` | The page host and what the game shares with it | `romevi-session` |
-| `romevi-script` | The Lua runtime and the API's classes | `romevi-session`, `romevi-natives` |
+| `romevi-script-loops` | Counts the long loops of Lua's library functions against the instruction limit (it speaks Lua's C API, so its `unsafe` stays out of `romevi-script`) | none |
+| `romevi-script` | The Lua runtime and the API's classes | `romevi-session`, `romevi-natives`, `romevi-script-loops` |
 | `romevi-script-loader` | Loads the Lua DLL | `romevi-session` |
 | `romevi-script-plugin` | The Lua DLL | `romevi-script`, `romevi-session`, `romevi-natives` |
 | `romevi-client` | The in-game framework | abi, game, prompts, natives, session, link, nui, script-loader, voice |
@@ -65,7 +66,7 @@ src/
     happening.rs      what happened to an entity, and how it is told
     roster.rs         players and the world side of a seat
     rules/            the World methods, one file a feature: seats, fights, aim, blasts/,
-                      vehicles/, peds, objects, streets, buckets, happenings
+                      vehicles/, peds, objects, streets, buckets, happenings, sight
     sync.rs           a game's sync taken: motion, reports, what the view is made of
     motion.rs  routing.rs  features.rs  service.rs
     entities/  views/  fights/ (aim.rs: what resources hear of shots and aim)  blasts/
@@ -73,16 +74,27 @@ src/
     gameui/  money/  looks/ (who each player is drawn as, and the spawn hold)
     marks/            resources' blips and markers: who sees which, who is inside a marker
                       (pure; the host's `resources/marks.rs` and `host/marks.rs` carry it out)
+    sight/            what a player can see: occluder boxes and the baked occlusion map
+                      (`map.rs`, a ray through it `march.rs`, the shared cache of rays round
+                      a pair `cells.rs`) in their scene, resources' marks (always shown,
+                      shown to, sees all), each viewer's pairs and their verdicts, the cover
+                      checks' rays, what is heard (`loud.rs`); views leave out what it hides
+                      (`views/seeing.rs`), `views/grid.rs` finds the players near a viewer,
+                      `views/scope.rs` cuts the looks to what each game shows, and
+                      `rules/sight.rs` is its rules (boxes, marks, hit and blast cover)
   identity/           who may join and act: auth, tickets, tokens, launcher, moderation,
-                      permissions
-  portal/             the license lease, the server list, profile calls
+                      permissions, arrivals.rs (players connecting while resources hold
+                      them: pure, the cap and the clock given)
+  portal/             the license lease, the server list, profile calls, the published
+                      occlusion map (`occlusion.rs`; `app/occlusion.rs` loads a map at start)
   update/             newer server builds: the portal's newest, checked, staged in
                       `updates/` beside the program and put in place at the next start
   resources/          the script host: service.rs (the thread), host/, catalog, entry,
                       api/ (one file per class, named as the class), hooks.rs, listing.rs
                       (what it publishes for the console)
-  net/                connections and streams: accept, connection, control/, push, files,
-                      datagrams, voice, discovery, load
+  net/                connections and streams: accept, connection, control/ (join.rs,
+                      held.rs: a join waiting for the resources, its HELD lines), push,
+                      files, datagrams, voice, discovery, load
   console/            editor, completion, painting, commands/
   app/                the composition root: server.rs, hub.rs (what every thread shares),
                       dispatch.rs (carries decisions out), lobby.rs (a seat's connection side),
@@ -90,6 +102,7 @@ src/
                       through the resources' thread first), entities.rs (the script API's
                       calls of the rules), settings.rs (the convars the rules are given),
                       buckets.rs (bucket 0's sky), money/ (the balances' database),
+                      arrivals.rs (the arrivals' desk: what each waiting join is told),
                       update.rs (the updater's worker), tests/ (the server's tests of the rules over loopback)
   reference.rs        typed tables for romevi-api
 ```
@@ -127,8 +140,9 @@ reference read it.
 | `console` | `log`, `config`, `app` |
 | `reference`, `bin` | everything |
 
-Inside `world`: `decisions`, `routing` and `motion` use none of the others; `fights` uses
-`decisions`; `entities` uses `routing` and `fights`; `happening` and `views` use `entities`; the
+Inside `world`: `decisions`, `routing`, `motion` and `sight` use none of the others; `fights`
+uses `decisions`; `entities` uses `routing` and `fights`; `happening` and `views` use `entities`
+(`views` and `roster` also use `sight`); the
 features (`vehicles`, `peds`, `objects`, `streets`, `blasts`, `gameui`, `money`, `buckets`) use
 those and never each other (`roster` uses `fights` too, for a player's standing); `sync`,
 `mod.rs` and `rules/` (the `World` methods, one file per feature) use all of them. No file under `world/` names
@@ -151,17 +165,23 @@ src/
   attach/       the four `extern "C"` entry points, setup, tick
   platform/     settings.rs (every environment read), storage, log, fatal, launcher, session
                 (what the frame and the session thread share), telemetry (the records),
-                plates (the name plates the frame works out and the present draws)
                 recorder/ (the flight recorder: ring.rs pure, file.rs the CSV)
   frame/        schedule.rs (the per-frame order, in one place), free_roam, probe, telemetry
   game/         calls.rs (the `Game` facade), local, census, making (an entity made step by step),
-                motion (put or walked after a pose), ped_flags (the flags that hold a ped to a walk)
+                motion (put or walked after a pose), ped_flags (the flags that hold a ped to a walk),
+                settling (when a newly bound ped's health may first be written)
   natives/      natives the server runs in this game (their queue and trace; running one is
                 game/natives/)
   world/        the shared world in this game: mod.rs (orders, requests, clear, moved),
                 registry.rs (server id to game handle, for every kind), spawn/, look/, others/,
                 vehicles/ (with looks.rs: resources' vehicle looks), peds/, objects/, streets/,
-                places/, indoors, marks/ (blips and markers), plates (name plates)
+                places/, indoors, marks/ (blips and markers), money/
+                (the server's money in the game's own, and the game's own changes reported),
+                interiors, map_parts, scenery/ (the game's own world as resources change it),
+                roll/ (GPL: the combat roll),
+                condition/ (the local player's invincible and frozen state),
+                occlusion_bake/ (a developer switch: the occlusion map baked from the game's
+                rays, `bake.rs` and `store.rs` plain code, `probe.rs` the game's rays)
   combat/       fight, hits, aim (what the local player aims at, for the server), blasts/
   net/          session/ (the thread), reconnect, telemetry/ (batches written and sent)
   pages/        host/, compose/, files, notice, profile_prompt, voice_badge (the voice's sign)
@@ -184,7 +204,7 @@ src/
 | `ingame` | `platform`, `game`, `world::registry`, `voice` (its in-game calls) (exception: the mailbox answers pages through `pages::host`) |
 | `gameui`, `prompts` | `platform`, `game`, `world::registry` (exception: `gameui/mod.rs`, GPL, asks `prompts::native_ui`) |
 | `pages` | `platform`, `ingame`, `prompts` (exception: `files.rs` routes the server's pushes to the `natives` queue and to `gameui`) |
-| `net` | `platform`, and the `mod.rs` of `world`, `combat`, `pages`, `gameui`, `voice` |
+| `net` | `platform`, and the `mod.rs` of `world`, `combat`, `pages`, `gameui`, `voice`, `assets` |
 | `frame` | everything above |
 | `attach` | everything |
 
@@ -195,7 +215,8 @@ made for its own sake.
 The framework's own calls name their native with `native!("NAME")` (`game/natives/named.rs`):
 each call site keeps the table's entry in a `static` of its own, found on its first call, so a
 call in the frame does not search the table by name. Names that come from scripts are searched on
-every call; so are the plain names of the ported GPL files, which are not edited. A test reads
+every call; so are the plain names of the ported GPL files, which are edited only where a fix needs
+it. A test reads
 every `native!` from the source and checks that each is in the table and gives the entry a search
 by name gives (`game/natives/named_tests.rs`), and the native-call pin reads `native!("NAME")` as
 `"NAME"`.
@@ -249,6 +270,16 @@ the wardrobe, for example) by adding to `romevi_session::Look` and these steps, 
   player stays as they are rather than being moved into a body with nothing on.
 
 ## Vehicle looks, blips and markers (protocol 20), weapon attachments (protocol 21)
+
+- **Vehicle state (protocol 29).** A vehicle's plate (`romevi_session::plate::Plate`), dirt (in
+  `DIRT_STEPS`) and engine lock are fields of `VehicleDetail`, beside its radio, so they go with
+  the entity in the views and need no "forget" step. The server's rules are
+  `world/rules/vehicles/state.rs` (`set_plate`, `read_plate`, `set_dirt`, `read_dirt`,
+  `lock_engine`, `set_engine_on`), the Lua primitives `resources/api/vehicle/state.rs`; a plate
+  change is the event `romevi:vehiclePlateChanged`. The game's step is
+  `world/vehicles/state.rs` and `state_plate.rs` (the decisions, over a `Workshop` the tests
+  fake) and `state_game.rs` (the natives, and the plate in memory through
+  `romevi_game::entities::number_plate`), run after the radios.
 
 - **Vehicle looks.** `romevi_session::VehicleLook` (a preset hash and up to 256 part hashes,
   `check` the one rule). The server keeps them in `World::vehicle_looks`
@@ -308,6 +339,24 @@ the wardrobe, for example) by adding to `romevi_session::Look` and these steps, 
   `Marker.OnEntered`/`OnLeft`. The game (`world/marks/`) keeps blips (`blips.rs`, at most 16
   made a frame) and the 16 nearest markers within 75 m (`markers.rs`, made with
   `_CREATE_MARKER` from an object built in `game.rs`).
+- **Population refused at the source (an experiment).** `romevi_game::hooks::population`
+  replaces the two calls of the game's ped creator and the vehicle creator's "may be made" call,
+  only with the developer switch `ROMEVI_POPULATION_AT_SOURCE` (`platform/settings.rs`); the pure
+  `refuses(rule, ...)` decides. The client's `world/streets/source.rs` builds the `Rule` from the
+  streets' state each tick and logs the hooks' counts beside the streets' deletions.
+
+## Sits (protocol 27)
+
+- `romevi_session::sit` (`Sit`: the scenario's type or 0, the seat's place, a heading of
+  `0..360`; `check` the shape, `holds_at` within 2 m). The game (`world/sitting/`, `watch.rs`
+  pure) tells `player.sit` when its player settles in a scenario and when the sit ends. The
+  server (`world/sits.rs` pure, `world/rules/sits.rs`) takes it from a player on foot and alive
+  within 2 m of their state, at most four new seats in ten seconds, ends it itself after a sync
+  whose state leaves the seat or when the player is gone, and tells every game `sits` (all of
+  them when a push stream opens). The game (`world/others/sit.rs`) starts the sit on the
+  stand-in at the game's nearest scenario point (a type from the network reaches a task only
+  when the game finds a point of it there), reads it back, and stops it gently; while it plays
+  the stand-in is neither walked nor put.
 
 ## Sizes
 

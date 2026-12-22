@@ -15,6 +15,7 @@ use std::{
     net::SocketAddr,
     path::{Path, PathBuf},
 };
+pub mod occluder;
 mod reader;
 pub mod registry;
 pub mod retired;
@@ -77,6 +78,9 @@ pub struct Settings {
     pub permissions: romevi_script::ace::Permissions,
     /// Every other `set`: variables for resources and the shared world's settings.
     pub convars: Vec<(String, String)>,
+    /// `occluder`: boxes that block sight, by name, in file order (`occluder_remove` takes one
+    /// out again).
+    pub occluders: Vec<occluder::OccluderLine>,
 }
 
 impl Settings {

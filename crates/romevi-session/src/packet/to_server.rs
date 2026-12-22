@@ -104,10 +104,25 @@ pub enum ToServer {
     /// the other games near tune their copies.
     #[serde(rename = "vehicle.radio")]
     Radio { entity: u32, station: u32 },
+    /// Shared vehicle `entity`, which this game simulates, has dirt `dirt` (0.0 clean to
+    /// [`MAX_DIRT`], `GET_VEHICLE_DIRT_LEVEL`): sent when it moved on by a step (protocol 29).
+    /// The server keeps it in the vehicle's detail, and the other games put it on their copies.
+    #[serde(rename = "vehicle.dirt")]
+    Dirt { entity: u32, dirt: f32 },
+    /// Shared vehicle `entity`, which this game simulates and whose plate the server does not
+    /// know, shows plate `plate` in this game (`crate::plate`, protocol 29). The server keeps the
+    /// first it is told, and every game puts it on its copy.
+    #[serde(rename = "vehicle.plate")]
+    Plate { entity: u32, plate: String },
     /// The task numbered `number` of shared ped `entity`, which this game simulates, ended
     /// (reached its point, finished its animation, lost its target).
     #[serde(rename = "ped.task")]
     TaskEnded { entity: u32, number: u16 },
+    /// Shared ped `entity`, which this game simulates and which rides with a player
+    /// ([`crate::entity::Task::Ride`]), would take free seat `seat` (0 and up) of shared vehicle
+    /// `vehicle`, the one that player is in: the server seats it or not.
+    #[serde(rename = "ped.ride")]
+    RideSeat { entity: u32, vehicle: u32, seat: i8 },
     /// The game's player takes shared pickup `entity`: the server answers with the order
     /// `pickup`.
     #[serde(rename = "pickup.take")]
@@ -215,6 +230,27 @@ pub enum ToServer {
     /// when it changes, at most once a second while downloading.
     #[serde(rename = "assets.state")]
     AssetsState(crate::assets::state::Report),
+    /// The player settled on a seat or another of the game's scenario points (`sit`), or left
+    /// it (none): sent when it changes ([`crate::sit`]). The server checks it against the
+    /// player's state and tells every game (the order `sits`).
+    #[serde(rename = "player.sit")]
+    Sit {
+        #[serde(default)]
+        sit: Option<crate::sit::Sit>,
+    },
+    /// The game's own money changed by itself (protocol 27): by how many dollars its cash and its
+    /// bank went up (positive) or down (negative), both in one report when they moved together
+    /// (an ATM). Only once the server told the game its balances (the order `money`), and never
+    /// for what the game wrote of those. The server judges it (`Player.OnMoneyChanging`,
+    /// `money_from_game`) and answers with the order `money`, made or refused.
+    #[serde(rename = "money.moved")]
+    MoneyMoved { cash: i64, bank: i64 },
+    /// A part of a photo the server asked for (`photo`, [`crate::photo`]), in order.
+    #[serde(rename = "photo.part")]
+    PhotoPart(crate::photo::Part),
+    /// The game could not take a photo the server asked for.
+    #[serde(rename = "photo.failed")]
+    PhotoFailed(crate::photo::Failed),
 }
 
 /// The most ambient entities one `street.propose` carries.
@@ -225,37 +261,47 @@ pub const MAX_APPEARANCES: usize = 64;
 /// How one of the streets' own looks, as the game that proposed it read it, so that the other
 /// games' copies look the same. Each part is optional: what the game could not read is left to
 /// the copy's game.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Appearance {
     /// A pedestrian's outfit (`_GET_EQUIPPED_OUTFIT_FOR_PED`, put on with
     /// `_SET_PRESET_OUTFIT_FOR_PED`); 0 unknown.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub outfit: u32,
-    /// A car's dirt, 0 (clean) to 15 (`GET_VEHICLE_DIRT_LEVEL`, `SET_VEHICLE_DIRT_LEVEL`).
+    /// A car's dirt, 0 (clean) to [`MAX_DIRT`] (`GET_VEHICLE_DIRT_LEVEL`,
+    /// `SET_VEHICLE_DIRT_LEVEL`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dirt: Option<f32>,
+    /// A car's plate text, as the game shows it (`crate::plate`, protocol 29).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plate: Option<String>,
 }
 
 fn is_zero(value: &u32) -> bool {
     *value == 0
 }
 
-/// The most dirt a car has.
-pub const MAX_DIRT: f32 = 15.0;
+/// The most dirt a car has: `SET_VEHICLE_DIRT_LEVEL` ignores a level above 1.0 (its worker,
+/// `+0x5E8B700`, compares with the constant `1.0` at `+0x5FC6ED8`, at `+0x5E8B733`; game build
+/// 1.0.2.1, `docs/design/NATIVES-TRACED.md`, "Dirt").
+pub const MAX_DIRT: f32 = 1.0;
 
 impl Appearance {
     /// Nothing known.
     pub fn is_empty(&self) -> bool {
-        self.outfit == 0 && self.dirt.is_none()
+        self.outfit == 0 && self.dirt.is_none() && self.plate.is_none()
     }
 
-    /// The appearance with what is not one dropped (dirt that is not a number from 0 to 15).
+    /// The appearance with what is not one dropped (dirt that is not a number from 0 to
+    /// [`MAX_DIRT`], a plate [`crate::plate::Plate::new`] refuses).
     pub fn checked(self) -> Self {
         Self {
             dirt: self
                 .dirt
                 .filter(|dirt| dirt.is_finite() && (0.0..=MAX_DIRT).contains(dirt)),
+            plate: self
+                .plate
+                .filter(|plate| crate::plate::Plate::new(plate).is_ok()),
             ..self
         }
     }
@@ -266,7 +312,7 @@ impl Appearance {
 /// ([`crate::entity::Kind`]'s code: 1 a vehicle, 2 a ped), its model and state. A ped's `engine`
 /// is its health and `body` its armour. A ped in a vehicle of the same proposal names it by its
 /// reference, with its seat.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Ambient {
     pub reference: u32,

@@ -11,6 +11,7 @@
 pub(crate) mod blasts;
 pub(crate) mod body_poses;
 pub(crate) mod buckets;
+pub(crate) mod carries;
 pub(crate) mod collisions;
 pub(crate) mod decisions;
 pub(crate) mod entities;
@@ -30,8 +31,12 @@ pub(crate) mod routing;
 pub(crate) mod rules;
 pub(crate) mod service;
 mod settings;
+pub(crate) mod sight;
+pub(crate) mod sits;
+pub(crate) mod spectators;
 pub(crate) mod streets;
 pub(crate) mod sync;
+pub(crate) mod textures;
 pub(crate) mod vehicles;
 pub(crate) mod views;
 pub(crate) mod voice;
@@ -81,8 +86,25 @@ pub(crate) struct World<L> {
     pub(crate) blasts: blasts::Book,
     /// The relationship groups resources set.
     pub(crate) relations: peds::Relations,
+    /// What blocks sight (the occluder boxes), the resources' marks, and the cover checks'
+    /// counts.
+    pub(crate) sight: sight::Book,
+    /// Where the players are, by cell: what a view is made of.
+    pub(crate) player_grid: views::PlayerGrid,
     /// The looks resources gave shared vehicles.
     pub(crate) vehicle_looks: vehicles::looks::Looks,
+    /// The looks resources gave shared peds.
+    pub(crate) ped_looks: peds::looks::Looks,
+    /// The place types and game systems resources set for routing buckets and players.
+    pub(crate) system_rules: features::rules::Rules,
+    /// Who carries whom, as resources started it (`carries`).
+    pub(crate) carries: carries::Carries,
+    /// The players resources made spectators, and what each one's feed follows.
+    pub(crate) spectators: spectators::Spectators,
+    /// Where players sit, as their games said and the server took.
+    pub(crate) sits: sits::Sits,
+    /// Which of the game's textures show a streamed one instead.
+    pub(crate) textures: textures::Textures,
     /// The models resources keep out of the streets, and which resources keep each out.
     pub(crate) street_models: BTreeMap<u64, BTreeSet<String>>,
     /// The earliest time a seat can be due to be freed (its grace over, or its wait for free
@@ -109,7 +131,15 @@ impl<L> World<L> {
             fight_rules: fights::Rules::default(),
             blasts: blasts::Book::default(),
             relations: peds::Relations::default(),
+            sight: sight::Book::default(),
+            player_grid: views::PlayerGrid::default(),
             vehicle_looks: vehicles::looks::Looks::default(),
+            ped_looks: peds::looks::Looks::default(),
+            system_rules: features::rules::Rules::default(),
+            carries: carries::Carries::default(),
+            spectators: spectators::Spectators::default(),
+            sits: sits::Sits::default(),
+            textures: textures::Textures::default(),
             street_models: BTreeMap::new(),
             next_expiry: None,
             #[cfg(test)]
