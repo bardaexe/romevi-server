@@ -23,6 +23,7 @@ use super::craft::Craft;
 use super::flight::{self, AirStep};
 use super::push::{self, Seen, Snap, Step};
 use super::track::{Mode, Summary};
+use super::wake::Waking;
 
 /// How far from the camera a boat copy stays unanchored, in metres: always.
 const UNANCHORED_WITHIN: f32 = 9999.0;
@@ -71,6 +72,12 @@ pub(super) fn follow(game: &Game, vehicle: &Value, copy: &mut Copy, shared: &Sha
         Plan::Ground(step) => ground(game, vehicle, wanted, step),
         Plan::Air(step) => air(game, vehicle, wanted, step),
     };
+    if mode == Mode::Ground
+        && snapped.is_none()
+        && let Some(seen) = seen
+    {
+        wake(game, vehicle, &mut following.waking, &seen, wanted, now);
+    }
     if mode != Mode::Placed {
         keep_craft(game, vehicle, following, craft, wanted, now);
     }
@@ -126,6 +133,25 @@ fn ground(game: &Game, vehicle: &Value, wanted: &Body, step: Step) -> Option<Sna
             snap(game, vehicle, wanted);
             Some(why)
         }
+    }
+}
+
+/// A copy on wheels asleep while its driver sets off: woken with a speed along its nose. The
+/// game leaves a sleeping car where it is whatever velocity it is given; a forward speed wakes it.
+/// What the native's second flag does is not known: false, as needs checking in the game.
+fn wake(
+    game: &Game,
+    vehicle: &Value,
+    waking: &mut Waking,
+    seen: &Seen,
+    wanted: &Body,
+    now: Instant,
+) {
+    if let Some(along) = waking.step(seen, wanted, now) {
+        game.run(
+            native!("SET_VEHICLE_FORWARD_SPEED"),
+            &[vehicle.clone(), json!(along), json!(false)],
+        );
     }
 }
 

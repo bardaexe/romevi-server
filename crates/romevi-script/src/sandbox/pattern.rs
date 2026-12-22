@@ -11,6 +11,7 @@
 //! [`STEPS_PER_INSTRUCTION`] steps cost one instruction of the budget the thread runs on. A
 //! match that would run longer than the thread may stops the thread the way the instruction
 //! limit does; any other pattern runs, whatever it looks like.
+use memchr::memmem;
 use std::sync::{
     Arc,
     atomic::{AtomicUsize, Ordering},
@@ -48,6 +49,26 @@ impl Meter {
         self.charge(1)
     }
 
+    /// `bytes` of a plain search gone through.
+    pub(crate) fn searched(&mut self, bytes: usize) -> Result<(), String> {
+        self.spend((1 + bytes / BYTES_PER_STEP) / STEPS_PER_INSTRUCTION)
+    }
+
+    /// `instructions` at once, off the budget now.
+    pub(crate) fn spend(&mut self, instructions: usize) -> Result<(), String> {
+        let left = |left: usize| left.checked_sub(instructions);
+        match self
+            .budget
+            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, left)
+        {
+            Ok(_) => Ok(()),
+            Err(_) => {
+                self.budget.store(0, Ordering::Relaxed);
+                Err("resource instruction limit".into())
+            }
+        }
+    }
+
     /// `count` steps more; past the budget the thread is out of instructions.
     fn charge(&mut self, count: usize) -> Result<(), String> {
         self.steps += count;
@@ -69,6 +90,17 @@ impl Meter {
         }
         Ok(())
     }
+}
+
+/// Bytes of a plain search that cost one step: it reads many at a time.
+const BYTES_PER_STEP: usize = 64;
+
+/// Where `needle` first is in `haystack`, in time linear in the two lengths however alike they
+/// are (Two-Way, in `memchr`), the bytes it went through charged to `meter`.
+fn search(meter: &mut Meter, haystack: &[u8], needle: &[u8]) -> Result<Option<usize>, String> {
+    let found = memmem::find(haystack, needle);
+    meter.searched(found.unwrap_or(haystack.len()) + needle.len())?;
+    Ok(found)
 }
 
 /// What a capture holds once the match is done.
