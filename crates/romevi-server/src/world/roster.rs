@@ -86,6 +86,9 @@ pub(crate) struct Seat<L> {
     /// (`romevi_session::entity::player_flag` bits): kept with the seat, through spawns and a
     /// `RESUME`.
     pub(crate) condition: u8,
+    /// The shared thing (a player's id or an entity's) their game last said they aim at, as the
+    /// server took it (`crate::world::fights::aim`).
+    pub(crate) aim: Option<u64>,
     /// When a sync of this seat was last read.
     pub(crate) heard: Option<Instant>,
     /// The profile a sign-in ticket proved.
@@ -111,6 +114,7 @@ impl<L> Seat<L> {
             model: 0,
             standing: Standing::default(),
             condition: 0,
+            aim: None,
             heard: None,
             profile: None,
             account: None,

@@ -60,6 +60,21 @@ set voice_radius 30
 # so a player on a slow connection is not punished.
 set hit_rewind_ms 200
 
+# What the server does with hits, players' health, explosions and fires that do not pass its checks:
+# off (not checked), log (the server's log says so, nothing else changes) or refuse. Set refuse once
+# ordinary play on your server gives no lines.
+# set shot_check log
+# set player_health_check log
+# set blast_claim_check log
+# The numbers of these checks you may set yourself: raise player_max_health when your resources
+# raise players' health.
+# set player_max_health 200
+# set health_regen_from_game 5
+# set blast_claim_reach 150
+# set blast_claims_per_minute 120
+# Whether hits count with weapons your resources did not give: on, log or off.
+# set weapons_from_game on
+
 # --- Visibility and cover ---------------------------------------------------------------
 
 # What a player cannot see is not sent to their game. Boxes block sight: put one inside each
@@ -98,6 +113,10 @@ set visibility_cache_mb 64
 set population_crowd 1
 set population_traffic 1
 
+# How much fuel vehicles use: 1 is the game's own amount, 0 none (tanks stay full), up to 10.
+# The game's gas stations do not fill a tank on a server yet: 0, or a resource that refuels.
+set vehicle_fuel_use 1
+
 # Shared streets: what a 128 m cell holds (scaled by the population settings above), and the
 # most one player's game simulates; parked cars count apart from the cars that drive. Set
 # street_cell_peds and street_cell_vehicles to 0 to stop sharing the streets.
@@ -115,6 +134,17 @@ set vehicle_abandon_seconds 600
 # How long an object of the map a player broke or looted (a display case, a till) stays so, in
 # seconds, before the server puts it back whole for everyone. 0: until a resource puts it back.
 set map_object_reset_seconds 1800
+
+# The same three words for what games report of the shared world: vehicles, peds and objects,
+# players after a silence, models the server does not know (and how many accounts make one known, 0
+# to 16), and how much a game sends.
+# set entity_report_check log
+# set silent_travel_check log
+# set unknown_model_check log
+# set known_model_players 3
+# set packet_budget_check log
+# Whether a game may repair a shared vehicle by itself: on, log or off (only your resources do).
+# set vehicle_repair_from_game log
 
 # Routing buckets (worlds side by side that resources make): how long one no player is in
 # stays open, in seconds, before it closes with its vehicles, peds and objects. 0: only
@@ -206,6 +236,16 @@ set money_hud on
 set health_hud on
 # Off: stamina never runs out and its bar leaves the HUD.
 set stamina on
+# Off: the game's own HUD or its minimap leaves the screen whole.
+set game_hud on
+set minimap on
+# On: the game's grey death look stays on screen while the player is dead.
+set death_filter off
+# On: the minimap hides when the player stands still, as the player's own setting says.
+set minimap_auto_hide off
+# On: the doors the game's story keeps locked stay locked. Off opens them, but never a door a
+# resource locks.
+set story_door_locks off
 # On: Jump while aiming rolls (a dodge roll the game does not have).
 set combat_roll off
 # What the game locks behind story progress is open to every player. Off: the game's own locks
@@ -222,6 +262,9 @@ set unlock_clothing on
 set unlock_hair on
 set unlock_makeup on
 set unlock_tattoos on
+
+# On: the vehicle a player drives takes less damage. The player's own game setting has no effect.
+set reduced_vehicle_damage off
 # The phone's stock apps; off hides one. Contacts' tile opens nothing (or a resource's contacts).
 set phone_contacts on
 set phone_app_messages on
@@ -251,8 +294,9 @@ set phone_app_settings on
 set money_start_cash 0
 set money_start_bank 0
 
-# Whether money the game itself hands out (loot, a pawn shop's pay, a robbery) counts.
-set money_from_game on
+# Whether money the game itself hands out (loot, a pawn shop's pay, a robbery) counts: on, log
+# (it does, and the log says when no resource agreed to it), spend (only when one agrees) or off.
+# set money_from_game log
 
 # Off: the server keeps no money (for resources that keep their own); the balances stay.
 set money_enabled on
@@ -268,6 +312,11 @@ set resource_ped_limit 128
 # holds at once, and one resource may have (0 to 65536 each).
 set interaction_limit 2048
 set interaction_resource_limit 256
+
+# How many pages resources may put in the game's pause menu, on the whole server and one
+# resource (0 to 4096 each).
+set pause_page_limit 64
+set pause_page_resource_limit 16
 
 # Streamed assets: a resource's stream/ folder (models, textures, maps, animations) and its
 # data_files. Players' games download them before they play and keep them by hash. off: a
@@ -294,13 +343,6 @@ set files_max_count 1000
 # Resources start in the order listed. `ensure [category]` starts every resource in a
 # [category] folder.
 # ensure my-resource
-
-# --- Privacy ----------------------------------------------------------------------------
-
-# Players' games record what they do and send it to ROME VI for anti-cheat work, kept for
-# 90 days; your server never sees it. It needs both your yes here and the player's in their
-# launcher. "off" turns it off for your server.
-set telemetry on
 
 # --- Updates ----------------------------------------------------------------------------
 

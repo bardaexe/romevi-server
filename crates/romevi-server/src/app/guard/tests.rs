@@ -288,3 +288,41 @@ fn the_guard_is_shared_with_its_thread_and_stops_with_the_server() {
     drop(server);
     assert!(!guard.feed.is_open());
 }
+
+#[test]
+fn what_a_rule_of_the_server_finds_is_recorded_and_raises_no_flag() {
+    use crate::world::checks::Finding;
+    let (server, id, profile) = playing();
+    let hub = &server.shared;
+    set(hub, "anticheat_mode", "live");
+    hub.guard.feed.open();
+    let mut decisions = Decisions::default();
+    decisions.findings.push(Finding {
+        player: id,
+        rule: crate::world::fights::bounds::SHOT_CHECK,
+        refused: true,
+        detail: "a shot".into(),
+        unsaid: 2,
+    });
+    hub.dispatch(decisions);
+    let told = told(hub);
+    assert!(matches!(
+        told[..],
+        [(
+            _,
+            Fact::Found {
+                refused: true,
+                count: 3,
+                ..
+            }
+        )]
+    ));
+    let kept = hub.flag_store().signals(profile);
+    let signal = Signal::decode(&kept[0].record).unwrap();
+    assert_eq!(
+        (signal.source, signal.category, signal.level, signal.count),
+        (Source::ServerRule, Category::Combat, Level::Note, 3)
+    );
+    assert!(signal.prevented);
+    assert!(hub.flags_of(Who::Account(profile)).is_empty());
+}

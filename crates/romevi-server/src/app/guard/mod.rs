@@ -5,6 +5,7 @@
 //! sees and does in `observe`. What comes back is `signals`; what resources and admins say a
 //! player may do is `exemptions`. Every method is called with the world's lock let go.
 mod exemptions;
+mod findings;
 mod observe;
 mod signals;
 #[cfg(test)]

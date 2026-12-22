@@ -19,19 +19,20 @@ Open **SETTINGS** in the top bar. The sections are on the left.
     pictures of the launcher.
   - **Share play sessions** sends each session's numbers to the community benchmark (see
     [Privacy](privacy.md#the-community-benchmark)).
-  - **Send gameplay telemetry**: while you play on a server, the game records what your player
-    does and sends it to ROME VI to detect cheating (see
-    [Privacy](privacy.md#gameplay-telemetry)). On by default. Off, nothing is recorded or sent
-    on any server, and you can still join every server. It applies at once, even while you
-    play. A server's owner can also turn it off for their server.
+  - **What ROME VI records on servers**: **Read** shows the notice you accepted before your
+    first join: what the game records while you play on a server, what for, how long it is kept
+    and who sees it (see [Privacy](privacy.md#gameplay-telemetry)).
   - **Sites servers' pages may reach**: the sites on the web you allowed or refused for each
     server's pages and radio station, from the game's prompt (see
     [Privacy](privacy.md#sites-on-the-web-a-servers-pages-and-radio-reach)). **Forget** takes an
     answer back: the server's pages and radio lose the site at once, and the game asks again the
     next time.
-  - **Show what I'm playing on Discord**: your Discord profile shows the server you play on, how
-    many play there and for how long. A server may add its own text, pictures and links. On by
-    default.
+  - **Show what I'm playing on Discord**: your Discord profile shows that the launcher is open, or
+    what you play and for how long. On by default.
+  - **Show the server on Discord and let friends join**: on a server from the server list, Discord
+    also shows its name, logo and how many play there, with a **Join** button (see
+    [Joining through Discord](joining.md#joining-through-discord)). A server may add its own text
+    and pictures. On by default. Off, Discord shows only that you play online.
 - **Updates:** **Check now**, **Update and restart**, **Release notes**, and **Warn before
   updating a project**.
 

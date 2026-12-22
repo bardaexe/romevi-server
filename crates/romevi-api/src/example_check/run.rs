@@ -83,9 +83,8 @@ fn check_text(example: &Example, problems: &mut Vec<String>) -> bool {
         problems.push("it has no `lua` (an example still to be written is `todo = true`)".into());
         return false;
     }
-    let lua = romevi_script::mlua::Lua::new();
-    if let Err(error) = lua.load(&example.lua).set_name("=example").into_function() {
-        problems.push(format!("it is not Lua that parses: {error}"));
+    if let Err(why) = compiles(&example.lua, true) {
+        problems.push(why);
         return false;
     }
     for text in [&example.title, &example.lua]
@@ -112,6 +111,42 @@ fn check_text(example: &Example, problems: &mut Vec<String>) -> bool {
         }
     }
     true
+}
+
+/// Whether `code` compiles as a resource's script, without a warning, in Pluto's default mode
+/// and, for code that is to stay in what Lua and Pluto share, in compatible mode too.
+pub fn compiles(code: &str, both_modes: bool) -> Result<(), String> {
+    compiled(code, false)?;
+    if both_modes {
+        compiled(code, true)?;
+    }
+    Ok(())
+}
+
+/// Whether `code` compiles as a script of a resource in compatible mode or not, without a
+/// warning. It is not run.
+pub fn compiled(code: &str, compatible: bool) -> Result<(), String> {
+    let mode = if compatible { "compatible" } else { "default" };
+    let failed = |error: romevi_script::mlua::Error| {
+        format!("it does not compile in Pluto's {mode} mode: {error}")
+    };
+    let sandbox = romevi_script::Sandbox::scratch(compatible).map_err(failed)?;
+    let warnings = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let kept = std::sync::Arc::clone(&warnings);
+    sandbox.on_warning(Box::new(move |line| {
+        if let Ok(mut lines) = kept.lock() {
+            lines.push(line);
+        }
+    }));
+    let chunk = sandbox.lua.load(code).set_name("@example");
+    chunk.into_function().map_err(failed)?;
+    let warned = warnings.lock().map(|lines| lines.join("; "));
+    match warned {
+        Ok(warned) if !warned.is_empty() => {
+            Err(format!("Pluto warns of it in {mode} mode: {warned}"))
+        }
+        _ => Ok(()),
+    }
 }
 
 /// Whether each token is inside an in-game function: `InGameFunction(function ... end)`.
@@ -245,7 +280,7 @@ fn start_all(scripts: &[(String, String)], report: &mut Report) -> anyhow::Resul
     for ((what, _), result) in scripts.iter().zip(results) {
         if let Some(why) = result {
             report.problems.push(format!(
-                "{what}: it does not start as a resource (manifest `script 'server.lua'`) \
+                "{what}: it does not start as a resource (manifest `script 'server.pluto'`) \
                  without an error: {why}"
             ));
         }

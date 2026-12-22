@@ -31,6 +31,7 @@ fn scoped_kind(order: &Order) -> bool {
             | Order::VehicleLooks(_)
             | Order::Sits(_)
             | Order::Carries(_)
+            | Order::Fastened(_)
     )
 }
 
@@ -40,7 +41,7 @@ impl Hub {
     }
 
     /// `viewer`'s view showed `players` and `entities`: the looks of the vehicles that came
-    /// into it, where its new players sit and the carries it shows now are sent to its game.
+    /// into it, where its new players sit, and the carries and fastenings it shows now are sent to its game.
     /// Called with the viewer's lock let go.
     pub(crate) fn scope_view(
         &self,
@@ -63,6 +64,7 @@ impl Hub {
             let sit = |id| world.sits.get(id);
             told.extend(scope.entered_sits(viewer, &entered, (sit, SITS_PER_ORDER)));
             told.extend(scope.carries(viewer, &world.carries.pairs()));
+            told.extend(scope.fastened(viewer, &world.fastenings.all()));
             drop(scope);
             for order in told {
                 self.send_order(viewer, order);

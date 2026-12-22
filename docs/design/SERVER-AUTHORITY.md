@@ -146,6 +146,17 @@ The game (`world/condition/`) applies `SET_ENTITY_INVINCIBLE` and `SET_PLAYER_IN
 `FREEZE_ENTITY_POSITION` on the ped and the vehicle it drives, every 250 ms and on a new ped.
 Frozen motion is not policed by the server (that is anti-cheat, section 9).
 
+**Fastened players** (protocol 36): `player:AttachTo` is a table by subject in the world
+(`world/fastenings/`, checked and ended in `rules/fastenings.rs`), told to each game
+(`fastened`, always the whole list) of the players and targets it shows (`views/scope.rs`), on a
+change and when one comes into its view. It is settled at each of the
+subject's syncs: a target gone, dead (a player or a ped) or in another bucket lets go, and
+`Player.OnDetached` hears why; a resource's spawn, move or seat lets go first. A fastened
+player's motion is not judged for speed (the target carries them), nor for two seconds after;
+their game's seat requests are refused (`attached`). Each game (`world/others/fastened/`) attaches the
+subject's ped or stand-in to the target's copy once both are there, every 250 ms, and a stand-in
+fastened there is not moved after its samples.
+
 ### 3.2 Fighting: hits, damage, death
 
 1. The shooter's game reports each shot (its ray: origin and direction, the weapon) and, when
@@ -166,6 +177,14 @@ Frozen motion is not policed by the server (that is anti-cheat, section 9).
 Damage from a player's own surroundings (a fall, drowning) stays that game's report, as today.
 Melee is the same rule with a short reach. Hits on registry vehicles and NPCs go the same
 way, with the order sent to the entity's simulator.
+
+**Shots and aiming** (protocol 37): every `fight.shot` of a player's own that passes the rate is
+a notice for `Player.OnShot` before it is judged. A game also says what shared thing its player
+aims at (`fight.aim`, on a change, at most 10 a second; the framework's `combat/aim.rs` turns
+the entity `GET_ENTITY_PLAYER_IS_FREE_AIMING_AT` gives into a player's or an entity's id). The
+server (`world/fights/aim.rs`, `rules/aim.rs`) takes it when the target is in the claimant's
+bucket and within 300 m, keeps it in the seat, and lets it go at the claimant's sync when they
+stop aiming, die or despawn, or the target goes; each change is a notice for `Player.OnAimingAt`.
 
 ### 3.3 Vehicles
 
@@ -487,6 +506,12 @@ Without them it cannot withhold its own fire damage, so ordered fires burn its p
 game's own damage and the server orders no burn damage to them; ordered explosions are shown
 there at scale 0, so their damage stays the server's.
 
+Causes: an explosion or a fire a game claims is checked for what set it off (`world/blasts/causes.rs`),
+and `blast_claim_check` says what one that does not pass gets: `off`, `log` (the default, until it is
+tried in the game) or `refuse`. What a rule finds goes to the server's log through
+`Decisions::findings`, a line a player and rule now and then. A game is told that its claim was not
+taken, never by which rule.
+
 Phase 4, also protocol 15 (additive: vehicles' bytes are unchanged). Peds and objects are
 registry entities (`world/entities/`) with a detail the views carry (part bit 6, which vehicles use
 for their seats): a ped's weapon, relationship group, maximum health, flags (invincible, frozen,
@@ -609,6 +634,23 @@ one still empty and moving within 80 m of the player for 6 s is deleted in that 
 `population_traffic`) and `street_player_parked` (64 a game), apart from the traffic's limits,
 both in settling a proposal and in spreading a crowd's simulation.
 
+**Bounds of what a simulating game reports** (`world/entities/bounds.rs`, `world/motion.rs`). A
+report is checked against what the server holds of the entity and of its game's player. A new
+generation (a hand-over, a resource's change) starts the measure over, so what resources do always
+counts, and a health the server's word gave is no rise. `entity_report_check`,
+`vehicle_repair_from_game` and `silent_travel_check` say what one that does not pass gets; an entity
+refused again and again goes through `Registry::lost`. All only log by default until they are tried
+in the game. Nothing here sends a game a correction. A game that sends syncs without a pose is sent
+an empty view and is in nobody's, so it needs no rule of its own.
+
+**What a shot, a health, a model and a packet have to fit** (`world/rules/shots.rs`,
+`fights/bounds.rs`, `entities/known_models.rs`, `world/budgets.rs`). A hit of a player's own is
+checked against what their game shows of them, and never waits for it. Resources limit a weapon
+with `Fight.SetWeaponAllowed`, `SetWeaponFireRate` and `SetWeaponRange`. A model a game brings in is
+known from other players' streets (kept in the world file) or by a resource's word. Each kind of
+packet has a budget. Each check has a setting that takes `off`, `log` or `refuse`, and logs by
+default. A game is told that a hit was not taken, never by which of these rules.
+
 **The world's lock, measured and shortened.** Timing the steps of a sync at 128 players showed
 the view (choosing what it carries and encoding it) took most of the time under the lock, and
 waiting for the lock most of the rest; the simulator rule's search of players near each entity
@@ -640,7 +682,7 @@ Vehicles bring the registry, which phases 3 to 5 reuse.
 
 ## 8. Telemetry
 
-On by default. Its purpose is future anti-cheat development: knowing what real play looks
+Part of playing on servers. Its purpose is future anti-cheat development: knowing what real play looks
 like before writing rules about it.
 
 What is recorded, for each player:
@@ -660,10 +702,11 @@ How it travels:
   player, in compressed batches once a minute. It does **not** pass through the server.
   Servers are untrusted (`docs/framework/SECURITY.md`, rule 2): data a server relayed could
   be forged to get a player banned.
-- **The server owner can only turn it off**, with a convar (proposed `telemetry`, on by
-  default). An owner cannot read it, redirect it or add to it. **The player can turn it off
-  too**, in the launcher's Settings › Privacy (on by default); it needs both, and a player who
-  turned it off still joins every server.
+- **Nobody turns it off** (the owner's decision of 2026-12-22): it is disclosed instead. The
+  player reads what is recorded and accepts it in the launcher before their first join, and the
+  hosting guide tells server owners. An owner cannot read it, redirect it or add to it. Nothing is
+  recorded in the launcher's Developer mode, and nothing is sent for a server in development
+  mode.
 - **The portal stores it in object storage, not Postgres**, keeps it **90 days**, and deletes
   a player's telemetry with their account. **The privacy policy must say all of this** before
   it is switched on.
@@ -723,4 +766,4 @@ Answered by the owner on 2026-12-13.
 | 14 | The game's own network layer | The build is frozen, so studying it is a one-time cost. Its use for entity sync depends on `docs/design/GAME-NETWORK.md` |
 | 15 | Legacy client scripts | May create entities only their own player sees, never shared |
 | | Anti-cheat | Not developed now (section 9) |
-| | Telemetry | On by default; from the game straight to the portal; the owner can only turn it off; object storage, 90 days, deleted with the account (section 8) |
+| | Telemetry | From the game straight to the portal; nobody turns it off, it is disclosed; object storage, 90 days, deleted with the account (section 8) |

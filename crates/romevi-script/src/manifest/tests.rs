@@ -103,7 +103,7 @@ fn refusals_name_the_line_and_what_is_wrong() {
     let error = |source: &str| Manifest::parse(source.as_bytes()).unwrap_err().to_string();
     assert_eq!(
         error("description 'x'\nscript 'server.lua'\nfiles {\n 'html/index.html',\n}"),
-        "manifest.lua:3: in `files`, `html/index.html` is not a .lua, .json or .txt file; \
+        "manifest.lua:3: in `files`, `html/index.html` is not a .pluto, .lua, .json or .txt file; \
              scripts and their data are only those. A page's files (HTML, CSS, JavaScript, \
              images, fonts) go in `files` of a resource with `ui_page`"
     );
@@ -116,7 +116,7 @@ fn refusals_name_the_line_and_what_is_wrong() {
     );
     assert_eq!(
         error("script 'server.lua'\nthis is not lua"),
-        "manifest.lua:2: this is not valid Lua: syntax error near 'is'"
+        "manifest.lua:2: this is not valid Pluto: syntax error near 'is'"
     );
     assert_eq!(
         error("scripts { 'a.lua', 42 }"),
@@ -213,6 +213,30 @@ fn pages_drawn_into_the_world_are_listed_with_or_without_a_page_over_the_screen(
 }
 
 #[test]
+fn game_movies_are_listed_once_each_and_checked() {
+    let manifest = Manifest::parse(
+        b"gfx_movie 'hud/speed.gfx'\ngfx_movies { 'hud/map.swf', 'hud/speed.gfx' }",
+    )
+    .unwrap();
+    assert_eq!(manifest.gfx_movies, ["hud/speed.gfx", "hud/map.swf"]);
+    assert!(manifest.ui_page.is_none());
+    assert!(
+        Manifest::parse(b"script 'a.lua'")
+            .unwrap()
+            .gfx_movies
+            .is_empty()
+    );
+    let error = |text: &str| Manifest::parse(text.as_bytes()).unwrap_err().to_string();
+    assert!(error("gfx_movie 'hud/speed.png'").contains("ends in .gfx or .swf"));
+    assert!(error("gfx_movie '../speed.gfx'").contains("in `gfx_movie`"));
+    assert!(error("gfx_movie(5)").contains("hud/speed.gfx"));
+    let many: Vec<String> = (0..=romevi_session::gfx::limits::MAX_LISTED)
+        .map(|n| format!("'m{n}.gfx'"))
+        .collect();
+    assert!(error(&format!("gfx_movies {{ {} }}", many.join(", "))).contains("at most"));
+}
+
+#[test]
 fn streamed_assets_and_maps_are_read_and_checked() {
     let manifest = Manifest::parse(
         b"script 'server.lua'\nreplace { 'garage_sign.ztd' }\nreplace 'stock_prop.zdr'\n\
@@ -238,7 +262,7 @@ fn streamed_assets_and_maps_are_read_and_checked() {
     let error = |source: &str| Manifest::parse(source.as_bytes()).unwrap_err().to_string();
     assert!(error("replace 'run.lua'").contains("in `replace`"));
     assert!(error("replace 'a.meta'").contains("not a file `stream/` holds"));
-    assert!(error("maps 'maps/a.json'").contains("not a .lua file"));
+    assert!(error("maps 'maps/a.json'").contains("not a .pluto or .lua file"));
     assert!(error("data_file { file = 'data/a.zmt' }").contains("needs `file` and `as`"));
     assert!(error("data_file { file = 'data/a.dll', as = 'x' }").contains("in `data_file`"));
     assert!(error("data_file { file = 'data/a.zmt', as = '../x' }").contains("game name"));

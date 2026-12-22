@@ -207,6 +207,14 @@ facts! {
         /// Code of that resource was running there.
         running: bool,
     }
+    /// One of the server's rules found something of the player's outside its bounds, `count`
+    /// times: `rule` is its setting's name, as a key ([`name_key`]).
+    Found = 15 {
+        rule: u64,
+        /// It was refused; otherwise it was taken.
+        refused: bool,
+        count: u32,
+    }
 }
 
 impl Fact {
@@ -324,6 +332,11 @@ mod tests {
                 effects: effect::VELOCITY,
                 running: true,
             },
+            Fact::Found {
+                rule: 6,
+                refused: true,
+                count: 7,
+            },
         ]
     }
 
@@ -337,7 +350,7 @@ mod tests {
             assert_eq!((read.player, read.at), (12, 34));
             assert_eq!(Fact::of(&read), Ok(Some(fact)));
         }
-        assert!(kinds.into_iter().eq(1..=14), "a sample of each kind");
+        assert!(kinds.into_iter().eq(1..=15), "a sample of each kind");
     }
 
     #[test]

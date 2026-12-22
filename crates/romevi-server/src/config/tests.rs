@@ -253,6 +253,9 @@ fn set_lines_store_variables_and_check_the_servers_own_settings() {
         "set body_pose_clips off",
         "set character_wheel on",
         "character_wheel on",
+        "set telemetry off",
+        "telemetry off",
+        "set telemetry maybe",
     ] {
         run(&mut fixed, line).unwrap();
     }
@@ -373,6 +376,32 @@ fn the_starter_files_load_as_written() {
     );
     // Nothing was created by reading.
     assert!(!root.join("db").exists());
+}
+
+#[test]
+fn files_saved_by_windows_editors_load() {
+    let folder = Scratch::new();
+    let marked = [
+        &[0xEF, 0xBB, 0xBF][..],
+        b"sv_hostname \"Caf\xC3\xA9\"\r\nexec permissions.cfg\r\n",
+    ]
+    .concat();
+    let server_cfg = folder.0.join("server.cfg");
+    fs::write(&server_cfg, marked).unwrap();
+    // Windows PowerShell's `>`: UTF-16 with a byte order mark.
+    let mut utf16 = vec![0xFF, 0xFE];
+    utf16.extend("ensure core\r\n".encode_utf16().flat_map(u16::to_le_bytes));
+    fs::write(folder.0.join("permissions.cfg"), utf16).unwrap();
+    let settings = Settings::load(&server_cfg, &REGISTRY).unwrap();
+    assert_eq!(settings.hostname.as_deref(), Some("Café"));
+    assert_eq!(settings.starts, strings(&["core"]));
+
+    fs::write(folder.0.join("permissions.cfg"), b"# caf\xE9\n").unwrap();
+    let error = format!("{:#}", Settings::load(&server_cfg, &REGISTRY).unwrap_err());
+    assert!(
+        error.contains("permissions.cfg") && error.contains("line 1 is not UTF-8"),
+        "{error}"
+    );
 }
 
 #[test]
@@ -545,8 +574,13 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
     let good = [
         ("population_crowd", "0.5"),
         ("population_traffic", "1.5"),
-        ("telemetry", "off"),
+        ("vehicle_fuel_use", "0.5"),
         ("hit_rewind_ms", "250"),
+        ("shot_check", "refuse"),
+        ("weapons_from_game", "off"),
+        ("player_health_check", "refuse"),
+        ("player_max_health", "250"),
+        ("health_regen_from_game", "2.5"),
         ("visibility", "off"),
         ("visibility_lookahead_ms", "500"),
         ("visibility_margin", "2.5"),
@@ -554,8 +588,14 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
         ("visibility_near", "15"),
         ("visibility_rays", "1200"),
         ("hit_cover", "refuse"),
+        ("blast_claim_check", "refuse"),
+        ("blast_claim_reach", "300"),
+        ("blast_claims_per_minute", "0"),
         ("vehicle_abandon_seconds", "0"),
         ("ped_dead_remove_seconds", "90"),
+        ("entity_report_check", "refuse"),
+        ("vehicle_repair_from_game", "off"),
+        ("silent_travel_check", "off"),
         ("map_object_reset_seconds", "600"),
         ("routing_bucket_idle_seconds", "600"),
         ("weather_change_seconds", "30"),
@@ -568,6 +608,8 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
         ("street_player_peds", "40"),
         ("street_player_vehicles", "24"),
         ("street_player_parked", "48"),
+        ("unknown_model_check", "refuse"),
+        ("known_model_players", "5"),
         ("map_revealed", "off"),
         ("gun_shops", "off"),
         ("clothing_shops", "on"),
@@ -642,6 +684,12 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
         ("unlock_hair", "off"),
         ("unlock_makeup", "off"),
         ("unlock_tattoos", "off"),
+        ("reduced_vehicle_damage", "on"),
+        ("game_hud", "off"),
+        ("minimap", "off"),
+        ("death_filter", "on"),
+        ("minimap_auto_hide", "on"),
+        ("story_door_locks", "on"),
         ("radio_station_url", "https://radio.example.com/live.ogg"),
         ("radio_station_name", "Night Drive"),
         ("money_start_cash", "500"),
@@ -650,6 +698,8 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
         ("money_enabled", "off"),
         ("interaction_limit", "4096"),
         ("interaction_resource_limit", "100"),
+        ("pause_page_limit", "128"),
+        ("pause_page_resource_limit", "32"),
         ("phone_contacts", "off"),
         ("phone_app_messages", "off"),
         ("phone_app_vehicles", "on"),
@@ -664,6 +714,7 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
         ("phone_app_realestate", "off"),
         ("phone_app_video", "on"),
         ("phone_app_settings", "off"),
+        ("packet_budget_check", "refuse"),
     ];
     assert_eq!(
         good.iter().map(|(k, _)| *k).collect::<Vec<_>>(),
@@ -690,15 +741,26 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
     for (key, value) in [
         ("population_crowd", "2"),
         ("population_traffic", "lots"),
-        ("telemetry", "maybe"),
+        ("vehicle_fuel_use", "11"),
         ("hit_rewind_ms", "1001"),
+        ("shot_check", "on"),
+        ("weapons_from_game", "refuse"),
+        ("player_health_check", ""),
+        ("player_max_health", "0"),
+        ("health_regen_from_game", "101"),
         ("visibility", "maybe"),
         ("visibility_lookahead_ms", "2001"),
         ("visibility_margin", "11"),
         ("visibility_rays", "49"),
+        ("blast_claim_check", "on"),
+        ("blast_claim_reach", "1501"),
+        ("blast_claims_per_minute", "1201"),
         ("vehicle_abandon_seconds", "-1"),
         ("ped_dead_remove_seconds", "1.5"),
         ("map_object_reset_seconds", "604801"),
+        ("entity_report_check", "always"),
+        ("vehicle_repair_from_game", "refuse"),
+        ("silent_travel_check", "on"),
         ("routing_bucket_idle_seconds", "604801"),
         ("resources_set_weather_time", "maybe"),
         ("resource_entity_limit", "5000"),
@@ -709,6 +771,8 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
         ("street_player_peds", "257"),
         ("street_player_vehicles", ""),
         ("street_player_parked", "-1"),
+        ("unknown_model_check", "maybe"),
+        ("known_model_players", "17"),
         ("map_revealed", "sometimes"),
         ("atms", ""),
         ("money_start_cash", "2147483648"),
@@ -716,6 +780,9 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
         ("money_from_game", "sometimes"),
         ("interaction_limit", "65537"),
         ("interaction_resource_limit", "-1"),
+        ("pause_page_limit", "4097"),
+        ("pause_page_resource_limit", "-1"),
+        ("packet_budget_check", "on"),
     ] {
         std::fs::write(root.join("server.cfg"), format!("set {key} \"{value}\"\n")).unwrap();
         let error = format!(

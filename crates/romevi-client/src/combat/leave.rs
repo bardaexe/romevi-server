@@ -18,6 +18,7 @@ pub(crate) fn leave(game: &Game) {
     drop(romevi_game::hooks::drain());
     super::blasts::leave(game);
     super::fight::clear();
+    super::aim::clear();
 }
 
 /// Whether the fight keeps a server's stand-ins, or a blast of the server's.

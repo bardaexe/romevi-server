@@ -42,6 +42,7 @@ fn packets_round_trip_in_both_directions() {
                 line: 3,
                 names: vec!["Draw".into()],
             },
+            compatible: true,
         },
         ToClient::Forget {
             resource: "hud".into(),
@@ -119,6 +120,49 @@ fn packets_round_trip_in_both_directions() {
         ToClient::UiObjective {
             text: Some("Find the car".into()),
         },
+        ToClient::UiPauseEntries {
+            entries: vec![crate::gameui::pause::Entry {
+                id: 3,
+                label: "Garage".into(),
+                pages: vec![4, 5],
+                in_settings: true,
+            }],
+            game: vec![crate::gameui::pause::GameEntry {
+                name: "store".into(),
+                hidden: false,
+                label: Some("Shop".into()),
+            }],
+        },
+        ToClient::UiPausePage(crate::gameui::pause::Page {
+            page: 4,
+            serial: 9,
+            title: "Garage".into(),
+            description: "Your cars".into(),
+            back: "Back".into(),
+            sections: vec![crate::gameui::pause::Section {
+                title: "My car".into(),
+                rows: vec![
+                    crate::gameui::pause::Row {
+                        kind: crate::gameui::pause::RowKind::Action,
+                        label: "Bring my car".into(),
+                        description: "Costs $50.".into(),
+                        disabled: true,
+                        ..Default::default()
+                    },
+                    crate::gameui::pause::Row {
+                        kind: crate::gameui::pause::RowKind::Choice,
+                        label: "Colour".into(),
+                        value: 2,
+                        choices: vec!["Red".into(), "Blue".into()],
+                        ..Default::default()
+                    },
+                ],
+            }],
+            tab: Some(5),
+        }),
+        ToClient::UiPauseForget { page: 4 },
+        ToClient::UiPauseOpen { page: 4, serial: 9 },
+        ToClient::UiPauseClose { page: 4 },
     ] {
         assert_eq!(ToClient::decode(&packet.encode().unwrap()).unwrap(), packet);
     }
@@ -255,6 +299,8 @@ fn packets_round_trip_in_both_directions() {
             }),
             shooter: Some(1 << 20),
         },
+        ToServer::Aim { target: Some(3) },
+        ToServer::Aim { target: None },
         ToServer::Burning { burning: true },
         ToServer::Hooks { on: false },
         ToServer::NuiReleased {
@@ -276,6 +322,22 @@ fn packets_round_trip_in_both_directions() {
             choice: None,
         },
         ToServer::UiSupport(crate::gameui::Support::ALL),
+        ToServer::UiPauseSelected {
+            page: 4,
+            serial: 9,
+            row: 0,
+        },
+        ToServer::UiPauseChanged {
+            page: 4,
+            serial: 9,
+            row: 1,
+            value: 10,
+        },
+        ToServer::UiPauseOpened { page: 4, serial: 9 },
+        ToServer::UiPauseClosed {
+            page: 4,
+            reason: crate::gameui::Closed::Back,
+        },
         ToServer::AssetsState(crate::assets::state::Report {
             state: crate::assets::state::State::Downloading,
             bytes: 312,

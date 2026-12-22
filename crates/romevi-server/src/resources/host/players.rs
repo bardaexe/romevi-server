@@ -353,21 +353,21 @@ impl Host {
     }
 
     /// Put a change a player's game made to its own money to the resources
-    /// (`Player.OnMoneyChanging`, once for each balance it changes): whether they allowed it.
+    /// (`Player.OnMoneyChanging`, once for each balance it changes): what they said.
     /// One the server would refuse anyway is not put to them.
     pub(in crate::resources) fn money_asked(
         &mut self,
         proposal: &crate::world::money::Proposal,
-    ) -> bool {
+    ) -> crate::world::money::Answer {
         let Some(shared) = self.world.as_ref().and_then(std::sync::Weak::upgrade) else {
-            return true;
+            return crate::world::money::Answer::SILENT;
         };
         let start = shared.money_settings().start;
         let Ok(old) = shared.money().seen(&proposal.account, start) else {
-            return true;
+            return crate::world::money::Answer::SILENT;
         };
         let Ok(new) = proposal.change.apply(old) else {
-            return true;
+            return crate::world::money::Answer::SILENT;
         };
         player::money_asked(&mut self.runtime, proposal.player, old, new, proposal.cause)
     }

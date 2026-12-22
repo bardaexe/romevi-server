@@ -31,8 +31,8 @@ here run on every pull request (`.github/workflows/checks.yml`) and locally with
 | `romevi-prompts` | Key prompts (GPL) | none |
 | `romevi-game` | Knowledge of the game build | `romevi-abi` |
 | `romevi-nui` | The page host and what the game shares with it | `romevi-session` |
-| `romevi-script-loops` | Counts the long loops of Lua's library functions against the instruction limit (it speaks Lua's C API, so its `unsafe` stays out of `romevi-script`) | none |
-| `romevi-script` | The Lua runtime and the API's classes | `romevi-session`, `romevi-natives`, `romevi-script-loops` |
+| `romevi-pluto` | Pluto, built from source (`pluto/`, vendored unmodified; `patches/` is applied to a copy when building), and the calls mlua has no name for | none |
+| `romevi-script` | The script runtime (Pluto) and the API's classes | `romevi-session`, `romevi-natives`, `romevi-pluto` |
 | `romevi-script-loader` | Loads the Lua DLL | `romevi-session` |
 | `romevi-script-plugin` | The Lua DLL | `romevi-script`, `romevi-session`, `romevi-natives` |
 | `romevi-client` | The in-game framework | abi, game, prompts, natives, session, link, nui, script-loader, voice |
@@ -67,11 +67,13 @@ src/
     decisions.rs      what a rule returns: orders to games, notices for hooks, removals
     happening.rs      what happened to an entity, and how it is told
     roster.rs         players and the world side of a seat
-    rules/            the World methods, one file a feature: seats, fights, blasts/,
-                      vehicles/, peds, objects, streets, buckets, happenings, sight
+    rules/            the World methods, one file a feature: seats, fights, aim, blasts/,
+                      vehicles/, peds, objects, streets, buckets, happenings, sight,
+                      fastenings
     sync.rs           a game's sync taken: motion, reports, what the view is made of
     motion.rs  routing.rs  features.rs  service.rs
-    entities/  views/  fights/  blasts/  vehicles/  peds/  objects/  streets/  buckets/
+    entities/  views/  fights/ (aim.rs: what resources hear of shots and aim)  blasts/
+    vehicles/  peds/  objects/  streets/  buckets/
     gameui/  money/  looks/ (who each player is drawn as, and the spawn hold)
     marks/            resources' blips and markers: who sees which, who is inside a marker
                       (pure; the host's `resources/marks.rs` and `host/marks.rs` carry it out)
@@ -83,6 +85,8 @@ src/
                       (`views/seeing.rs`), `views/grid.rs` finds the players near a viewer,
                       `views/scope.rs` cuts the looks to what each game shows, and
                       `rules/sight.rs` is its rules (boxes, marks, hit and blast cover)
+    fastenings/       players resources fastened to a player or an entity: the table, the
+                      cycle and depth checks, the orders (`rules/fastenings.rs` checks and ends)
   identity/           who may join and act: auth, tickets, tokens, launcher, moderation,
                       permissions, arrivals.rs (players connecting while resources hold
                       them: pure, the cap and the clock given)
@@ -194,7 +198,7 @@ src/
                 condition/ (the local player's invincible and frozen state),
                 occlusion_bake/ (a developer switch: the occlusion map baked from the game's
                 rays, `bake.rs` and `store.rs` plain code, `probe.rs` the game's rays)
-  combat/       fight, hits, blasts/
+  combat/       fight, hits, aim (what the local player aims at, for the server), blasts/
   net/          session/ (the thread), reconnect, telemetry/ (batches written and sent)
   pages/        host/, compose/, files, notice, profile_prompt, voice_badge (the voice's sign)
   voice/        proximity voice in this game: run (the settings thread and the engine's life),
@@ -202,7 +206,8 @@ src/
                 effects (the server's table of voice effects, for the engine),
                 speech/ (GPL: noise suppression, levelling, the open microphone's gate)
   ingame/       mailbox, scripts
-  gameui/       mod.rs (GPL), menu, runner, interactions
+  gameui/       mod.rs (GPL), menu, runner, interactions, pause/ (resources' pages in the game's
+                pause menu, and its probe)
   prompts/      (GPL)
 ```
 
@@ -271,6 +276,27 @@ no part.
 To add a module that holds something of a server: give it a `leave` beside its `clear` (in a new
 `leave.rs` of the module where its file is near the size limit) and a `holds`, add a row to
 `PARTS`, and a row in `statics.tsv` for each new static.
+
+What is decided or still open:
+
+- **The default.** Switching in place becomes the default once the owner has tested it in the
+  game. To be found out first: whether the game's own loading screen can be raised again as the
+  cover, what the game frees when the framework's script thread ends, whether anything grows over
+  ten switches back and forth (pools, memory, the census), whether the game keeps drawing while
+  pages go, whether each undo is seen (map, stamina, weather and clock, police, looks), and
+  whether anything shows between the fade and the drawn cover.
+- **The portal.** Nobody comes on a server while the ROME VI portal cannot be reached: not by a
+  join, not by a switch, and not by taking a seat back after a lost connection
+  (`net/session/portal.rs`).
+- **The story's holds on places** that the framework released for a server stay released until
+  the game restarts: the story no longer runs to hold them again. The next server's own settings
+  still apply.
+- **Streamed files.** A game that was given a server's streamed file or texture switches by
+  restart (`assets::gave_anything`). To switch in place after one, a file has to be withdrawn: a
+  replaced slot that is not loaded gets its earlier handle and resource bits back, an added name
+  is taken out, a slot that cannot be withdrawn fails the census, and a file the next server
+  streams too, with the same hash, stays. Not started: how the game takes a slot back is not
+  known yet.
 
 ## Looks (protocol 20)
 
@@ -445,6 +471,7 @@ The ported GPL files are exempt (`crates/romevi-prompts/**`, `romevi-game/src/ca
 | `scripts/check-licenses.py` | `scripts/license-map.toml` | every file names the license of its path |
 | `scripts/check-layers.py` | `scripts/layers/<crate>.toml` | the crates a crate names, the modules a module references, forbidden words, class stems |
 | `scripts/check-sizes.py` | `scripts/sizes/<crate>.toml` | file and function sizes |
+| `scripts/check-packaging.py` | `$allowed` in `scripts/Package-Server.ps1` | the server package takes every example file |
 | `scripts/pins.py --check` | `docs/design/refactor/pins/` | what in-game code does, read from the source |
 
 Each layers file has a `[known]` list and each sizes file `[[exception]]` entries: what is wrong

@@ -17,16 +17,16 @@ request conflicts with a hard rule, the rule wins: stop and say so in your answe
 | `crates/romevi-session/` | The protocol as plain types and codecs (no sockets, threads or statics; uses no other crate of ours) |
 | `crates/romevi-link/`, `romevi-quic/` | The protocol over QUIC, and the QUIC transport |
 | `crates/romevi-natives/` | The natives table (`data/natives.tsv`), argument checks, call layout |
-| `crates/romevi-script/` | The Lua runtime and the script API's classes (`src/api/<class>.lua`, `.api.toml`, `.examples.toml`) |
+| `crates/romevi-script/` | The script runtime (Pluto) and the script API's classes (`src/api/<class>.lua`, `.api.toml`, `.examples.toml`) |
 | `crates/romevi-client/`, `romevi-game/`, `romevi-abi/`, `romevi-prompts/` | The in-game framework DLL, game knowledge, the runtime contract, key prompts (GPL) |
-| `crates/romevi-script-plugin/`, `romevi-script-loader/` | The in-game Lua DLL and its loader |
+| `crates/romevi-script-plugin/`, `romevi-script-loader/` | The in-game script DLL and its loader |
 | `crates/romevi-nui/` | The page host for resources' pages |
 | `crates/romevi-api/` | Generates the reference (`docs/api/`) from the code |
 | `crates/romevi-voice/` | Proximity voice |
 | `crates/romevi-guard-api/` | The interface to the anti-cheat (a separate program, not in this repository) and its stub (MIT) |
 | `docs/site/` | The guides published on the docs site (synced to romevi-docs) |
 | `docs/design/` | Design notes: ARCHITECTURE, SCRIPT-API, GAME-NETWORK, SERVER-AUTHORITY and others |
-| `scripts/` | Checks (`check-licenses.py`, `check-layers.py`, `check-sizes.py`, `pins.py`, `check-tests.py`, `rustscan.py` under them), license map, release scripts |
+| `scripts/` | Checks (`check-licenses.py`, `check-layers.py`, `check-sizes.py`, `check-packaging.py`, `pins.py`, `check-tests.py`, `rustscan.py` under them), license map, release scripts |
 | `tools/` | The editor extension (`vscode/`) and the AI skills (`skills/`) |
 | `examples/` | Example resources (MIT) |
 
@@ -97,6 +97,7 @@ cargo run -p romevi-api --locked -- --check
 python scripts/check-licenses.py
 python scripts/check-layers.py
 python scripts/check-sizes.py
+python scripts/check-packaging.py
 python scripts/pins.py --check
 ```
 
@@ -114,7 +115,7 @@ python scripts/pins.py --check
 
 - A change to the script API, a setting, a command or a guide is documented in the same work:
   the guide in `docs/site/`, the reference regenerated with `cargo run -p romevi-api` (then
-  `npm run sync` in `tools/vscode`). A rename that resource authors or server owners notice goes
+  `npm run sync` and `npm test` in `tools/vscode`). A rename that resource authors or server owners notice goes
   in the migration page, `docs/site/developers/migrating.md`.
 - The docs site stands on its own: a page never sends readers to a repository file (`docs/...`,
   a README, a source file). Write the explanation into the page.

@@ -50,7 +50,8 @@ impl Hub {
     /// and decides.
     pub(crate) fn settle(&self, pending: Pending, refused: bool) {
         let moment = self.moment();
-        let decisions = self.world(|world| world.settle(pending, refused, moment));
+        let models = self.model_rules();
+        let decisions = self.world(|world| world.settle(pending, refused, moment, models));
         self.dispatch(decisions);
     }
 
@@ -133,7 +134,7 @@ impl Hub {
     /// The resources answered `asked` (`cancelled`: the references a handler cancelled): the
     /// world settles it within the owner's limits.
     pub(crate) fn settle_street(&self, asked: Asked, cancelled: &BTreeSet<u32>) {
-        let (limits, moment) = (self.street_limits(), self.moment());
+        let (limits, moment) = ((self.street_limits(), self.model_rules()), self.moment());
         let decisions = self.world(|world| world.settle_street(asked, cancelled, limits, moment));
         self.dispatch(decisions);
     }

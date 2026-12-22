@@ -48,6 +48,8 @@ pub(crate) struct Hub {
     pub(crate) guard: Arc<crate::guard::Guard>,
     /// The records of the anti-cheat's flags, once set.
     pub(crate) flag_store: std::sync::OnceLock<crate::store::flags::Store>,
+    /// The models of the games' own population, kept with the world.
+    pub(crate) known_models: std::sync::OnceLock<crate::store::known_models::Store>,
     /// The looks kept for accounts, once set.
     pub(crate) looks: std::sync::OnceLock<crate::app::looks::Store>,
     /// Every seat needs a live launcher lease. Never turned off once serving (a development
@@ -402,7 +404,7 @@ impl Hub {
         }
     }
 
-    /// What the owner set for every game (population, telemetry), from the convars.
+    /// What the owner set for every game (population, fuel), from the convars.
     pub(crate) fn world_settings(&self) -> world::Settings {
         self.convars
             .read()

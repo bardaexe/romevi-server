@@ -120,7 +120,7 @@ impl Sender {
                 && PLAYER.swap(on, Ordering::AcqRel) != on
             {
                 tracing::info!(
-                    "telemetry: the player turned it {} in the launcher",
+                    "telemetry: {} now, says the launcher",
                     if on { "on" } else { "off" }
                 );
             }
@@ -202,7 +202,9 @@ pub(crate) fn start(link: Link, counter: Arc<AtomicU64>) -> Stop {
     let player = player_allows(crate::platform::target::telemetry().as_deref());
     PLAYER.store(player, Ordering::Release);
     if !player {
-        tracing::info!("telemetry: off, the player turned it off in the launcher");
+        tracing::info!(
+            "telemetry: off, the launcher says so (Developer mode, or its notice is not accepted)"
+        );
     }
     if let Ok(mut recorder) = RECORDER.lock() {
         *recorder = Recorder {

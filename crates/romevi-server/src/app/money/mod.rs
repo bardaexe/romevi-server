@@ -16,9 +16,13 @@ pub(crate) use command::command;
 pub(crate) use store::Store;
 
 use crate::app::Hub;
+use crate::world::checks::Check;
+use crate::world::decisions::Decisions;
 use crate::world::money::{
-    Balances, Cause, Change, Proposal, Refusal, Settings, account_key, dollars,
+    Answer, Balances, Cause, Change, FROM_GAME, FromGame, Proposal, Refusal, Settings, account_key,
+    dollars,
 };
+use romevi_session::PlayerId;
 
 impl Hub {
     /// The balances. A server given no world file keeps them in memory.
@@ -77,8 +81,9 @@ impl Hub {
     /// every change when the server keeps no money (`money_enabled` off): no resource is asked.
     pub(crate) fn money_proposed(&self, proposal: Proposal) {
         let settings = self.money_settings();
-        if !settings.enabled || (proposal.cause == Cause::Gain && !settings.from_game) {
-            let _ = self.settle_money(proposal, true);
+        let gain_off = proposal.cause == Cause::Gain && settings.from_game == FromGame::Off;
+        if !settings.enabled || gain_off {
+            let _ = self.settle_money(proposal, Answer::REFUSED);
             return;
         }
         match self.resources.get() {
@@ -88,27 +93,33 @@ impl Hub {
                         "money",
                         "the resources' queue is full; a change of money was refused"
                     );
-                    let _ = self.settle_money(proposal, true);
+                    let _ = self.settle_money(proposal, Answer::REFUSED);
                 }
             }
             None => {
-                let _ = self.settle_money(proposal, false);
+                let _ = self.settle_money(proposal, Answer::SILENT);
             }
         }
     }
 
-    /// The resources answered `proposal` (`refused` when one did): make it, or keep the server's
-    /// balances and put them back in the player's game. The old and the new balances, or why
-    /// not.
+    /// The resources gave `answer` to `proposal`: make it, or keep the server's balances and put
+    /// them back in the player's game. Money the game handed out that no resource agreed to
+    /// counts as `money_from_game` says. The old and the new balances, or why not.
     pub(crate) fn settle_money(
         &self,
         proposal: Proposal,
-        refused: bool,
+        answer: Answer,
     ) -> Result<(Balances, Balances), Refusal> {
         let settings = self.money_settings();
+        let unasked = proposal.cause == Cause::Gain && !answer.agreed;
+        let gain_refused = match settings.from_game {
+            FromGame::On | FromGame::Log => false,
+            FromGame::Spend => unasked,
+            FromGame::Off => proposal.cause == Cause::Gain,
+        };
         let made = if !settings.enabled {
             Err(Refusal::Unsupported)
-        } else if refused || (proposal.cause == Cause::Gain && !settings.from_game) {
+        } else if answer.refused || gain_refused {
             Err(Refusal::Refused)
         } else {
             self.change_money(
@@ -118,6 +129,9 @@ impl Hub {
                 proposal.cause,
             )
         };
+        if made.is_ok() && unasked && settings.from_game == FromGame::Log {
+            self.say_gain(&proposal);
+        }
         if let Err(why) = made {
             debug!(
                 "money",
@@ -129,5 +143,25 @@ impl Hub {
             self.show_money(&proposal.account);
         }
         made
+    }
+
+    /// The log says that `proposal`, money the game handed out, counted without a resource
+    /// agreeing to it.
+    fn say_gain(&self, proposal: &Proposal) {
+        let mut decisions = Decisions::default();
+        let (player, now) = (PlayerId::new(proposal.player), self.moment().now);
+        let rule = (FROM_GAME, Check::Log);
+        let detail = || match proposal.change {
+            Change::Add(purse, amount) => {
+                format!(
+                    "their game handed out {} ({})",
+                    dollars(amount),
+                    purse.name()
+                )
+            }
+            _ => "their game handed out money".to_owned(),
+        };
+        self.world(|world| world.found(&mut decisions, player, rule, detail, now));
+        self.dispatch(decisions);
     }
 }

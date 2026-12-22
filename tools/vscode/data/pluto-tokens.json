@@ -1,0 +1,6 @@
+{
+  "pluto": "0.14.0",
+  "keywords": ["class", "continue", "enum", "export", "new", "parent", "switch"],
+  "blockOpeners": ["begin", "class", "do", "enum", "function", "if", "repeat", "switch"],
+  "operators": ["<<=", ">>=", "//=", "..=", "??=", "**=", "<=>", "!=", "**", "??", ":=", "->", "|>", "++", "+=", "-=", "*=", "/=", "%=", "^=", "|=", "&="]
+}

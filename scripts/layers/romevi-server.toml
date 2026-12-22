@@ -17,11 +17,16 @@ store = ["log", "config"]
 # The world's rules. Inside it: the base parts use no other part; features use the base parts and
 # never each other; `world` itself (mod.rs) and `world/sync` use everything in it.
 world = ["log", "config", "world"]
-"world/decisions" = ["log", "config"]
+# What a rule does with a report outside its bounds, and what it found.
+"world/checks" = ["log", "config"]
+"world/allowance" = ["log", "config"]
+# How many packets of each kind a game may send.
+"world/budgets" = ["log", "config", "world/allowance", "world/checks"]
+"world/decisions" = ["log", "config", "world/checks"]
 "world/routing" = ["log", "config"]
-"world/motion" = ["log", "config"]
-"world/fights" = ["log", "config", "world/decisions"]
-"world/entities" = ["log", "config", "world/decisions", "world/routing", "world/fights", "world/motion"]
+"world/motion" = ["log", "config", "world/checks"]
+"world/fights" = ["log", "config", "world/allowance", "world/checks", "world/decisions"]
+"world/entities" = ["log", "config", "world/checks", "world/decisions", "world/routing", "world/fights", "world/motion"]
 "world/happening" = ["log", "config", "world/decisions", "world/entities"]
 # What a player can see: the occluder boxes, the marks, the pairs and their verdicts.
 "world/sight" = ["log", "config"]
@@ -31,7 +36,7 @@ world = ["log", "config", "world"]
 "world/peds" = ["log", "config", "world/decisions", "world/routing", "world/motion", "world/fights", "world/entities", "world/happening", "world/views", "world/roster"]
 "world/objects" = ["log", "config", "world/decisions", "world/routing", "world/motion", "world/fights", "world/entities", "world/happening", "world/views", "world/roster"]
 "world/streets" = ["log", "config", "world/decisions", "world/routing", "world/motion", "world/fights", "world/entities", "world/happening", "world/views", "world/roster"]
-"world/blasts" = ["log", "config", "world/decisions", "world/routing", "world/motion", "world/fights", "world/entities", "world/happening", "world/views", "world/roster"]
+"world/blasts" = ["log", "config", "world/checks", "world/decisions", "world/routing", "world/motion", "world/fights", "world/entities", "world/happening", "world/views", "world/roster"]
 "world/gameui" = ["log", "config", "world/decisions", "world/routing", "world/motion", "world/fights", "world/entities", "world/happening", "world/views", "world/roster"]
 "world/money" = ["log", "config", "world/decisions", "world/routing", "world/motion", "world/fights", "world/entities", "world/happening", "world/views", "world/roster"]
 "world/looks" = ["log", "config"]
@@ -40,6 +45,8 @@ world = ["log", "config", "world"]
 "world/collisions" = ["log", "config"]
 # Who carries whom (`player:Carry`): the checks of a carry, and what every game is told.
 "world/carries" = ["log", "config"]
+# Which players resources fastened to what (`player:AttachTo`), and what every game is told.
+"world/fastenings" = ["log", "config"]
 "world/buckets" = ["log", "config", "world/decisions", "world/routing", "world/motion", "world/fights", "world/entities", "world/happening", "world/views", "world/roster"]
 "world/features" = ["log", "config", "world/decisions"]
 # The phones: what each player's phone shows, and the checks of its reports.

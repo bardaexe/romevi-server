@@ -102,6 +102,40 @@ another bucket or out of range.
 A [spectator](players.md#spectating) is judged from their camera: one who follows a player is
 sent what that player is sent, with that player's marks, and the one followed is always shown.
 
+## Hiding a player or an entity from everyone
+
+A native that makes a body invisible hides nothing from a cheat: the game still receives the
+player. Hiding is the server's: a hidden player or entity is sent to no game.
+
+| Method | Returns | Meaning |
+| --- | --- | --- |
+| [`player:SetHidden(hidden)`](ref:method/Player:SetHidden), [`entity:SetHidden(hidden)`](ref:method/Entity:SetHidden) | `boolean, reason?` | `true`: sent to no game, whatever the distance and whatever stands between. `false`: your resource lets go. `gone` when the player left or the entity is gone. |
+| [`player:IsHidden()`](ref:method/Player:IsHidden), [`entity:IsHidden()`](ref:method/Entity:IsHidden) | `boolean` | Whether any resource hides it. |
+
+```lua
+-- An admin hides, and the other admins still see them.
+Command.Register('vanish', function(admin)
+    if not admin then return end
+    admin:SetHidden(not admin:IsHidden())
+    admin:SetSeesAll(admin:IsHidden())
+    return admin:IsHidden() and 'Hidden: only admins who see all see you' or 'Everyone sees you again'
+end, { restricted = true })
+```
+
+- **Who still sees it**: a viewer who sees all (`SetSeesAll(true)`), and a viewer a player is
+  shown to by name (`player:SetShownTo(viewer, true)`). `SetShownTo(viewer, false)` is still
+  never. `SetAlwaysShown` does not show what is hidden.
+- **Their own game does not change**: a hidden player sees their own body, and has the vehicle
+  they drive or sit in.
+- **It holds** until every resource that hid it lets go or stops, or the player leaves.
+- **A vehicle is not hidden with its driver**: it drives on with nobody seen in it. Hide the
+  vehicle too.
+- **A hidden vehicle, ped or object** is simulated by no game that is not shown it. With nobody
+  else near, it stays where it is until it is shown again.
+- **What stays**: a hidden player's name and id in the player list, their voice (whoever is near
+  hears it, and from where), and what your resources send themselves, such as a blip on them.
+  Ask `player:CanSee(target)` first: it answers false for a hidden target.
+
 ## Don't send what the server hides
 
 The server keeps out of a game only what it sends itself. What your resource sends is its own:
@@ -124,4 +158,4 @@ end)
 ```
 
 [`player:CanSee(target)`](ref:method/Player:CanSee) is whether the server sends that player or
-entity to this player's game now: false out of range, in another bucket or behind a box.
+entity to this player's game now: false out of range, in another bucket, behind a box or hidden.

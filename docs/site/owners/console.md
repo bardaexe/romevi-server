@@ -13,7 +13,7 @@ the time, the topic, and what happened. You type commands at the prompt.
 
 ```text
 12:04:31  resource  chat started
-12:04:31  resource  error: shops did not start: server.lua line 42: attempt to index a nil value (local 'item')
+12:04:31  resource  error: shops did not start: server.pluto line 42: attempt to index a nil value (local 'item')
 12:05:02  script    chat · Kai said hello
 romevi › status
 ```

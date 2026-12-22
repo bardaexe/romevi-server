@@ -6,7 +6,7 @@
 //! (`crate::world::carries`, `World::carry`): the server checks and keeps every carry, tells
 //! every game who carries whom, and ends a carry when it no longer holds.
 use super::{hook, player_id};
-use crate::world::carries::{CARRY_ENDED, CARRY_STARTED};
+use crate::world::carries::{CARRY_ENDED, CARRY_STARTED, Refused};
 use romevi_script::{Runtime, mlua};
 use romevi_session::PlayerId;
 use romevi_session::resource::Event;
@@ -38,7 +38,12 @@ pub(super) fn primitives(
                 return Ok((false, Some("gone")));
             };
             let requires_spawn = shared.requires_spawn();
-            let made = shared.decide(|world| world.carry(carrier, carried, &owner, requires_spawn));
+            let now = std::time::Instant::now();
+            let made = shared.decide(|world| {
+                let mut decisions = world.carry(carrier, carried, &owner, requires_spawn)?;
+                decisions.extend(world.unfasten_for_carry(carrier, carried, now));
+                Ok::<_, Refused>(decisions)
+            });
             Ok(match made {
                 Ok(()) => (true, None),
                 Err(refused) => (false, Some(refused.word())),

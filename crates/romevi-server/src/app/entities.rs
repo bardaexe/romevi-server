@@ -73,6 +73,12 @@ impl Hub {
         self.world(|world| world.lock_engine(id, locked))
     }
 
+    /// `vehicle:SetFireproof`: vehicle `id` catches no fire and does not blow up of itself, or
+    /// does again; the views carry it.
+    pub(crate) fn set_vehicle_fireproof(&self, id: EntityId, on: bool) -> Result<(), Refusal> {
+        self.world(|world| world.set_fireproof(id, on))
+    }
+
     /// `vehicle:SetPlate`: vehicle `id`'s plate for every game; the views carry it, and the
     /// resources hear of the change.
     pub(crate) fn set_vehicle_plate(

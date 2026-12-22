@@ -162,8 +162,8 @@ fn handle(
         }
         Request::Street(asked) => ask_street(server, host, asked),
         Request::Money(proposal) => {
-            let allowed = host.money_asked(&proposal);
-            let _ = server.settle_money(proposal, !allowed);
+            let answer = host.money_asked(&proposal);
+            let _ = server.settle_money(proposal, answer);
         }
         Request::Harms(harms) => {
             let allowed = harms

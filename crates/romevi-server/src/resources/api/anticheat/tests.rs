@@ -3,6 +3,7 @@
 
 //! `AntiCheat` from scripts, against a server with a player on it.
 use std::sync::Arc;
+use std::time::Duration;
 
 use romevi_guard_api::signal::Category;
 use romevi_session::VERSION;
@@ -52,6 +53,16 @@ fn follow(hub: &Hub, host: &mut Host) {
 fn live(hub: &Hub) {
     let mut variables = hub.convars.write().unwrap();
     variables.insert("anticheat_mode".into(), "live".into());
+}
+
+/// The player stands at `coords`, and the runtime goes on a turn.
+fn stands(host: &mut Host, coords: [f32; 3]) {
+    let mut player = crate::resources::tests::player(1);
+    player.coords = Some(coords);
+    host.players(vec![player]);
+    host.runtime
+        .tick(Duration::from_millis(1), Duration::from_secs(1));
+    host.outgoing();
 }
 
 /// Runs the resource's command `line`, and gives what it reported.
@@ -149,7 +160,7 @@ fn clearing_flags_needs_the_owner_s_leave() {
         "Command.Register('flag', function() AntiCheat.Report(1, 'x') end)
         Command.Register('clear', function(_, args)
             local ok, answer = pcall(AntiCheat.Clear, 1, args[1])
-            seen(ok, ok and answer or nil)
+            if ok then seen(ok, answer) else seen(ok) end
         end)",
     );
     live(&server.shared);
@@ -176,7 +187,7 @@ fn exemptions_are_given_listed_ended_and_go_with_their_resource() {
         "Command.Register('exempt', function()
             local one = AntiCheat.Exempt(1, 'flight')
             local two = AntiCheat.Exempt(1, 'speed', { duration = 60000 })
-            seen(Exemption.Is(one), one:IsActive(), #AntiCheat.GetExemptions(1))
+            seen(one ~= nil, one:IsActive(), #AntiCheat.GetExemptions(1))
             seen(one:End(), one:End(), one:IsActive(), AntiCheat.GetExemptions(1)[1] == two)
             seen(AntiCheat.Exempt(99, 'flight'))
             seen((pcall(AntiCheat.Exempt, 1, 'winning')))
@@ -213,17 +224,11 @@ fn an_area_exempts_whoever_is_inside_until_it_is_deleted() {
     let hub = &server.shared;
     run(&mut host, "zone");
     assert!(hub.exemptions_of(1).is_empty(), "nowhere yet");
-    let mut player = crate::resources::tests::player(1);
-    host.players(vec![player.clone()]);
-    host.outgoing();
+    stands(&mut host, [0.0, 0.0, 10.0]);
     assert_eq!(hub.exemptions_of(1).len(), 1);
-    player.coords = Some([500.0, 0.0, 10.0]);
-    host.players(vec![player.clone()]);
-    host.outgoing();
+    stands(&mut host, [500.0, 0.0, 10.0]);
     assert!(hub.exemptions_of(1).is_empty());
-    player.coords = Some([0.0, 0.0, 10.0]);
-    host.players(vec![player]);
-    host.outgoing();
+    stands(&mut host, [0.0, 0.0, 10.0]);
     let said = run(&mut host, "delete");
     assert_eq!(said, [vec![json!(true)], vec![json!(false), json!(false)]]);
     assert!(hub.exemptions_of(1).is_empty());

@@ -36,7 +36,8 @@ ROME VI is under which license is on [Licenses](licenses.md).
 | [gta6-hash-database](https://github.com/NotHGM/gta6-hash-database), by NotHGM, with names from openrage (OpenRage contributors) and GTAVI-Native-Database (RAGEngineer and contributors); ragetools/vi-natives and reditec's SparkIV and OpenRage, by way of VISE | More native names | MIT |
 | [Servo](https://github.com/servo/servo) and mozjs | The in-game pages, unchanged | Mozilla Public License 2.0 |
 | [GStreamer](https://gstreamer.freedesktop.org) | Video and sound in in-game pages, as separate libraries | LGPL 2.1 or later |
-| Lua 5.4, by Lua.org, PUC-Rio | The script engine | MIT |
+| [Pluto](https://pluto-lang.org) 0.14, by PlutoLang.org, Ryan Starrett and Sainan, built on Lua 5.5 by Lua.org, PUC-Rio | The script engine | MIT |
+| [Soup](https://github.com/calamity-inc/Soup), by Calamity, Inc. | Parts of Pluto are built on it | MIT |
 | [SixM](https://github.com/traidy2222/sixm), by traidy2222 | How the game puts clothes on a person and takes them off, and the queue that paces it | GPL 3.0 or later |
 | [GotTwoApples](https://github.com/TideOPL/GotTwoApples), by TideOPL | Parts of that clothes code, by way of SixM | GPL 3.0 or later |
 | [ExtendedShops](https://github.com/iMex6K/ExtendedShops), by iMex6K | Every style on every body: how a street person's styles are brought in for any skin, and fitting a style to the other body | GPL 3.0 |

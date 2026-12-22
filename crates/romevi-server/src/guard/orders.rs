@@ -77,8 +77,9 @@ fn kind(order: &Order) -> Kind {
         | Order::Seat(_)
         | Order::Pickup(_)
         | Order::StreetAnswer(_) => Kind::Answers,
-        // Carries are told to every game: see `carried`.
+        // Carries and attachments are told to every game: see `moved`.
         Order::Carries(_)
+        | Order::Fastened(_)
         | Order::World(_)
         | Order::Features(_)
         | Order::SpawnTaken(_)
@@ -225,11 +226,17 @@ fn answers(order: &Order) -> Vec<Fact> {
     vec![one]
 }
 
-/// Who is carried now, when `order` (to every game) says so.
-pub(crate) fn carried(order: &Order) -> Option<BTreeSet<u64>> {
+/// Who is moved by another now, and how, when `order` (to every game) says so: those carried, or
+/// those attached to something.
+pub(crate) fn moved(order: &Order) -> Option<(Key, BTreeSet<u64>)> {
     match order {
         Order::Carries(carries) => {
-            Some(carries.pairs.iter().map(|(_, carried)| *carried).collect())
+            let carried = carries.pairs.iter().map(|(_, carried)| *carried);
+            Some((Key::Carried, carried.collect()))
+        }
+        Order::Fastened(fastened) => {
+            let attached = fastened.all.iter().map(|fastening| fastening.subject);
+            Some((Key::Attached, attached.collect()))
         }
         _ => None,
     }
@@ -297,7 +304,8 @@ mod tests {
         let order = Order::Carries(Carries {
             pairs: vec![(1, 2), (3, 4)],
         });
-        assert_eq!(carried(&order), Some(BTreeSet::from([2, 4])));
+        let carried = Some((Key::Carried, BTreeSet::from([2, 4])));
+        assert_eq!(moved(&order), carried);
         assert!(meaning(2, &order).is_empty());
     }
 }

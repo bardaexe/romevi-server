@@ -8,6 +8,7 @@ use std::time::Instant;
 
 use romevi_session::PlayerId;
 
+use super::causes::Traces;
 use super::{
     BURN, BURN_GAP, BURN_PER_SECOND, BURN_STEP, FIRE_HEIGHT, FIRE_LIFE, FIRE_REACH, MAX_FIRES,
     Rules,
@@ -70,6 +71,10 @@ pub(crate) struct Book {
     hooked: BTreeSet<PlayerId>,
     /// Claims in the current second: when it started, and how many.
     pub(super) claims: BTreeMap<PlayerId, (Instant, u32)>,
+    /// Explosions and fires claimed in the current minute, the same way.
+    pub(super) minutes: BTreeMap<PlayerId, (Instant, u32)>,
+    /// The latest blasts the server took.
+    pub(super) traces: Traces,
 }
 
 impl Book {
@@ -86,6 +91,7 @@ impl Book {
         self.aflame.retain(|player| present(*player));
         self.hooked.retain(|player| present(*player));
         self.claims.retain(|player, _| present(*player));
+        self.minutes.retain(|player, _| present(*player));
     }
 
     /// `player` went to another routing bucket: their launches and their burn are the old one's.

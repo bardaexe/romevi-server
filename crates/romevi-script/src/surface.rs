@@ -106,7 +106,13 @@ pub fn baseline_server() -> mlua::Result<Vec<Global>> {
 
 /// What a bare sandbox in a player's game has: Lua's own library, narrower.
 pub fn baseline_game() -> mlua::Result<Vec<Global>> {
-    list(&Sandbox::for_game(Arc::new(AtomicUsize::new(crate::sandbox::INSTRUCTIONS)))?.lua)
+    list(
+        &Sandbox::for_game(
+            Arc::new(AtomicUsize::new(crate::sandbox::INSTRUCTIONS)),
+            false,
+        )?
+        .lua,
+    )
 }
 
 /// A game that runs no native: the lists need the natives installed, not run.

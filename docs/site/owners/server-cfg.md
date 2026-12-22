@@ -39,6 +39,10 @@ ensure chat                        # start a resource
   `set sv_upnp on`. Variables for your resources still need `set`.
 - An unknown command stops the server with `unsupported directive; see server.cfg.example`.
 - `unset <name>` on the console puts a setting back to its default.
+- Save the file as UTF-8, with or without a byte order mark; lines may end the Windows way or
+  the Linux way. A file Windows PowerShell wrote with `>` or `>>` (UTF-16) is read too. A file
+  saved in an "ANSI" code page stops the server with the line that is not UTF-8: save it again
+  as UTF-8 in your editor.
 
 Below, "Console: live" means `set` on the console changes it at once. "Console: restart"
 means change it in `server.cfg` and restart the server.
@@ -352,6 +356,11 @@ set atms off
 
 A change on the console reaches every game within a few seconds.
 
+**Gas stations.** With `gas_stations off` there is no refuelling, no prompt and no payment at the
+game's gas stations; the pumps stay where they are, as props. Until this kind of place opens on
+servers, that is so with the switch on too: nothing at a pump fills a tank yet. See
+[Fuel](#fuel) for what that means for your players' cars.
+
 **The map works today.** With `map_revealed on` each game uncovers the whole map once the player
 is in the world: it walks the map in the first seconds and lifts the fog wherever it is still
 there, on the radar and the pause map alike. It does so once per session, and again when you turn
@@ -447,6 +456,12 @@ back or stops.
 | [`set personal_vehicles on\|off`](ref:setting/personal_vehicles) | The game's own personal-vehicle system is held, as the cash machines are with `atms` off. Not checked in the game yet | on | live |
 | [`set wasted_screen on\|off`](ref:setting/wasted_screen) | No Wasted text and no red screen while a player is dead, for a server with its own downed and respawn screens. The rest of the HUD is not drawn either until they live again. Not checked in the game yet | on | live |
 | [`set combat_roll on\|off`](ref:setting/combat_roll) | A dodge roll the game itself does not have. On: Jump while aiming rolls the player the way they move (see below). Off by default | off | live |
+| [`set reduced_vehicle_damage on\|off`](ref:setting/reduced_vehicle_damage) | The game's normal vehicle damage. On: the vehicle a player drives takes less damage and deforms less (see below). Off by default | off | live |
+| [`set game_hud on\|off`](ref:setting/game_hud) | The game's own HUD leaves the screen whole, for a server whose resources draw their own | on | live |
+| [`set minimap on\|off`](ref:setting/minimap) | The game's minimap leaves the screen whole | on | live |
+| [`set death_filter on\|off`](ref:setting/death_filter) | On: the game's grey death look stays while a player is dead. Off: it is stopped, so a respawn shows the world as it is | off | live |
+| [`set minimap_auto_hide on\|off`](ref:setting/minimap_auto_hide) | On: the minimap hides when the player stands still, as the player's own setting says. Off: it stays on | off | live |
+| [`set story_door_locks on\|off`](ref:setting/story_door_locks) | On: the doors the game's story keeps locked stay locked. Off: every game opens them, except the doors a resource locks with the `Door` class | off | live |
 
 The game no longer draws other players' names over their heads: a resource that wants names
 draws its own. An older `set name_plates` line is skipped with a note in the log.
@@ -530,6 +545,22 @@ anew. Turned on again, the game shows them as it always does. The cash and bank 
 map's pages stay. A game that cannot find a part of its HUD where it expects it leaves it alone
 and says so in its log (`systems: hud: bank not reached yet: ...`).
 
+**The game's screens.** `game_hud` and `minimap` off take the game's own HUD or its minimap off
+each player's screen whole, within a second, and again if the game makes them anew. On again
+(or when the player leaves your server), they come back as they were. `minimap_auto_hide` is
+about the game hiding the minimap when the player stands still: off (the default) keeps it on,
+but a player who turned the minimap off in the game's own settings keeps it off.
+
+**Deaths and doors.** `death_filter` off (the default) stops the game's grey death look while a
+player is dead and for 5 seconds after, so a respawn does not start in grey. Which of the game's
+screen effects make up that look is still being confirmed, so a player may see part of it for a
+moment. `story_door_locks` off (the default) opens the doors the game's story keeps locked,
+within a few seconds of a join; a door a resource locks with the `Door` class stays as your
+server says. About one locked door in ten is held shut by the game in another way and may stay
+shut. Turning it on again gives the opened doors their locks back. Each game logs what it
+did (`systems: screens: hud taken off (game_hud off)`, `systems: doors: N of the story's
+doors locked, N asked to open now; N kept locked for the server, of N doors`).
+
 **Police.** With `police off` (the default) no player is ever wanted: your resources decide what a
 crime costs, if anything. `police on` gives each player's game the game's own wanted level and
 chases back. A car your resources make for a player is a player's own car to that police, never
@@ -555,6 +586,24 @@ could not start.
 # A server for shooting: everyone may roll.
 set combat_roll on
 ```
+
+**Vehicle damage.** The game has a gameplay setting of its own that reduces the damage to the
+player's vehicle. On your server you decide it, for everyone: with `reduced_vehicle_damage off`
+(the default) every vehicle takes the game's normal damage, and with it on, every vehicle a player
+drives takes less. A player's own choice has no effect while they are on your server, and its row
+is not in the game's Settings screen there. Nothing of the player's settings is changed: off your
+server their own choice counts again. Not checked in the game yet.
+
+```cfg
+# Cars that last longer, for everyone.
+set reduced_vehicle_damage on
+```
+
+**Never on a server: the kill shot and crash cameras.** The game's camera settings let a player
+choose how often a kill shot or a vehicle crash takes over the camera, in slow motion. On a server
+neither ever plays, whatever the player chose, and the two rows are not in the game's Settings
+screen: they would take a player out of a world that goes on without them. There is no switch for
+this. In the story both are the player's own choice again. Not checked in the game yet.
 
 **Not yet active.** `robberies` is read and sent to every game, and a resource can set it for
 one player, but it changes nothing in the game yet: the game's robberies cannot run on a server
@@ -607,6 +656,30 @@ set the rest of the rules (damage, teams); see the developer guide's
 ```cfg
 set hit_rewind_ms 250
 ```
+
+### What the server checks of fights
+
+The players' games report their shots, blasts and health, and the server checks them. Each check
+takes the same three words:
+
+- `off`: not checked.
+- `log`: nothing changes for your players, and the server's log says what did not pass. This is the
+  default.
+- `refuse`: what does not pass does not count. The player's own game is never changed.
+
+Play with `log` for a while. When ordinary play on your server gives no such lines, set `refuse`.
+How the checks work is not described here, and a player is not told about them.
+
+| Command | What it is for | Default | Console |
+| --- | --- | --- | --- |
+| [`set shot_check off\|log\|refuse`](ref:setting/shot_check) | Hits | log | live |
+| [`set blast_claim_check off\|log\|refuse`](ref:setting/blast_claim_check) | Explosions and fires | log | live |
+| [`set player_health_check off\|log\|refuse`](ref:setting/player_health_check) | Players' health | log | live |
+| [`set blast_claim_reach n`](ref:setting/blast_claim_reach) | Part of the check of explosions and fires, in metres | 150 | live |
+| [`set blast_claims_per_minute n`](ref:setting/blast_claims_per_minute) | Explosions and fires one game may report in a minute; 0 for no limit | 120 | live |
+| [`set player_max_health n`](ref:setting/player_max_health) | The most a player's maximum health may be. Raise it when your resources raise health | 200 | live |
+| [`set health_regen_from_game n`](ref:setting/health_regen_from_game) | How fast health may come back by itself, a second | 5 | live |
+| [`set weapons_from_game on\|log\|off`](ref:setting/weapons_from_game) | Whether hits count with weapons your resources did not give (`player:GiveWeapon`) | on | live |
 
 ## Visibility and cover
 
@@ -667,6 +740,7 @@ set anticheat_mode record
 
 | Command | What it does | Default | Console |
 | --- | --- | --- | --- |
+| [`set vehicle_fuel_use n`](ref:setting/vehicle_fuel_use) | How much fuel vehicles use, 0 to 10. 1 is the game's own amount, 0 none (see [Fuel](#fuel)) | 1 | live |
 | [`set vehicle_abandon_seconds n`](ref:setting/vehicle_abandon_seconds) | How long a vehicle nobody is near stays, 0 (for ever) to 604800 s | 600 | live |
 | [`set map_object_reset_seconds n`](ref:setting/map_object_reset_seconds) | How long a display case or another object of the map that players broke or looted stays so before it is whole again, 0 (until a resource puts it back or the server restarts) to 604800 s | 1800 | live |
 | [`set ped_dead_remove_seconds n`](ref:setting/ped_dead_remove_seconds) | How long a dead ped or a street wreck stays, 0 (for ever) to 604800 s | 60 | live |
@@ -676,11 +750,50 @@ set anticheat_mode record
 | [`set resource_ped_limit n`](ref:setting/resource_ped_limit) | Peds one resource may have at once, 0 to 4096 | 128 | live |
 | [`set interaction_limit n`](ref:setting/interaction_limit) | Interactions (prompts of the game's own that resources put in the world) the server holds at once, 0 to 65536 | 2048 | live |
 | [`set interaction_resource_limit n`](ref:setting/interaction_resource_limit) | Interactions one resource may have at once, 0 to 65536 | 256 | live |
+| [`set pause_page_limit n`](ref:setting/pause_page_limit) | Pages that resources put in the game's pause menu, all together, 0 to 4096 | 64 | live |
+| [`set pause_page_resource_limit n`](ref:setting/pause_page_resource_limit) | Pages of the pause menu one resource may have at once, 0 to 4096 | 16 | live |
 
 ```cfg
 set vehicle_abandon_seconds 900
 set resource_entity_limit 512
 ```
+
+### What the server checks of the shared world
+
+These take the same words as [the checks of fights](#what-the-server-checks-of-fights), and start
+at `log` too.
+
+| Command | What it is for | Default | Console |
+| --- | --- | --- | --- |
+| [`set entity_report_check off\|log\|refuse`](ref:setting/entity_report_check) | Vehicles, peds and objects as the games that simulate them report them | log | live |
+| [`set silent_travel_check off\|log\|refuse`](ref:setting/silent_travel_check) | Players' movement after their game was silent | log | live |
+| [`set vehicle_repair_from_game on\|log\|off`](ref:setting/vehicle_repair_from_game) | Whether a game may repair a shared vehicle by itself; `off`: only your resources do | log | live |
+| [`set unknown_model_check off\|log\|refuse`](ref:setting/unknown_model_check) | Vehicles and pedestrians of a model the server does not know | log | live |
+| [`set known_model_players n`](ref:setting/known_model_players) | How many portal accounts make a model known, 0 (every model is) to 16 | 3 | live |
+| [`set packet_budget_check off\|log\|refuse`](ref:setting/packet_budget_check) | How much a game sends | log | live |
+
+The server gets to know the models of the game's own streets as people play, and remembers them. A
+resource lets a model in, or keeps it out, with
+[`Vehicle.SetProposalAllowed`](ref:function/Vehicle.SetProposalAllowed).
+
+### Fuel
+
+The game has fuel of its own: an engine that runs, electric or not, slowly empties its vehicle's
+tank. `vehicle_fuel_use` says how fast, for every vehicle on your server: `1` is the game's own
+amount, `0.5` half of it, `2` twice, up to `10`. At `0` a tank never drops: engines use nothing,
+and a tank that was shot does not run empty either (it still drips, and can still burn).
+
+The game's gas stations do not fill a tank on a server yet, whatever `gas_stations` says. So
+either let a resource refuel cars (the developer guide shows how, in
+[Vehicles](../developers/vehicles.md#fuel)), or set the use to `0`:
+
+```cfg
+# Nobody runs dry.
+set vehicle_fuel_use 0
+```
+
+A change reaches every game within a few seconds. Off your server the game uses fuel as it always
+does. Not checked in the game yet.
 
 ### The server's radio station
 
@@ -719,23 +832,31 @@ deletes it.
 
 ## Telemetry
 
-| Command | What it does | Default | Console |
-| --- | --- | --- | --- |
-| [`set telemetry on\|off`](ref:setting/telemetry) | Players' gameplay telemetry to the ROME VI portal | on | live |
+There is no setting for telemetry: it is part of every server, and neither you nor your players can
+turn it off. This is what happens while someone plays on your server.
 
-```cfg
-set telemetry off
-```
+**What is recorded**, by each player's own game:
 
-With telemetry on, each player's game records what the player does and sends it straight to
-the portal, never through your server. You cannot read it, redirect it or add to it. With it
-off, nothing is recorded for your server.
+- their position and heading, ten times a second;
+- what they do: shooting, aiming, melee, reloading, changing weapons, jumping, climbing, falling,
+  getting in and out of vehicles, pickups, doors, and explosions and fires they cause;
+- each shot's path, what it hit, the damage given and taken, and deaths;
+- what your server ordered their game to do about these: damage, respawns, positions, seats,
+  weapons.
 
-Each player decides too: a player can turn it off in their launcher (**Settings › Privacy ›
-Send gameplay telemetry**), and then nothing of theirs is recorded on any server. Telemetry
-happens only when your server **and** the player allow it. A player who turned it off joins
-like anyone else; there is no setting to require telemetry. See the player's view in
-[Privacy and telemetry](../players/privacy.md).
+Each record has the time, your server, the game's version and the ROME VI accounts of the players
+it involves. Chat, voice, your resources' code and data, and your console are not recorded.
+
+**Where it goes.** Straight from the player's game to ROME VI, never through your server. You cannot
+read it, redirect it or add to it. It is kept for 90 days, for anti-cheat work.
+
+**What players are told.** The launcher shows them what is recorded before their first join, and they
+accept it to play on servers. See [Privacy and telemetry](../players/privacy.md).
+
+**It never affects play.** When a record cannot be sent, the game goes on as always.
+
+Nothing is sent for a server in [development mode](testing-with-bots.md), or from the game of a
+player in the launcher's Developer mode.
 
 ## Money
 
@@ -743,8 +864,8 @@ like anyone else; there is no setting to require telemetry. See the player's vie
 | --- | --- | --- | --- |
 | [`set money_start_cash n`](ref:setting/money_start_cash) | The cash of a portal account your server sees for the first time, 0 to 2147483647 dollars | 0 | live |
 | [`set money_start_bank n`](ref:setting/money_start_bank) | Its bank balance, 0 to 2147483647 dollars | 0 | live |
-| [`set money_from_game on\|off`](ref:setting/money_from_game) | Whether money the game itself hands out (loot, a pawn shop's pay, a robbery) counts | on | live |
-| [`set money_enabled on\|off`](ref:setting/money_enabled) | Whether your server keeps money at all. Off for resources that keep their own | on | live |
+| [`set money_from_game on\|log\|spend\|off`](ref:setting/money_from_game) | Whether money the game itself hands out (loot, a pawn shop's pay, a robbery) counts | log | live |
+  balance your server has (their game is given it back); money the game takes and moves between
 
 ```cfg
 set money_start_cash 500
@@ -764,9 +885,11 @@ folder when moving the server.
 - The players' games show the server's cash and bank as their own (a game's bank may have room
   for less), and report what they do with
   money by themselves (pickups, shops, robberies, cash machines).
-- With `money_from_game off`, money the game hands out is refused and the player keeps the
-  balance your server has (their game is given it back); money the game takes and moves between
-  cash and bank still counts.
+- `money_from_game` says whether money the game hands out counts. With `on` it does unless a
+  resource refuses it. With `log` it does too, and the server's log says when no resource agreed
+  to it. With `spend` it counts only when a resource agrees. With `off` it never does. Refused, the
+  player keeps the balance your server has and their game is given it back. Money the game takes
+  and moves between cash and bank counts in every case.
 - With `money_enabled off`, your server keeps no money: nothing is given or changed, your
   resources' money methods answer `unsupported`, the console's `money` says money is off, and
   the cash and bank leave every player's HUD (`money_hud` is off whatever you set). The
@@ -858,6 +981,7 @@ drew them); remove the line`, and the server starts as before. Remove the lines.
 | `set body_poses` | Other players' bodies show as their own games drew them |
 | `set body_pose_clips` | The clips each body plays go with its pose |
 | `set character_wheel` | The story's character switch wheel is disabled |
+| `set telemetry` | Players' games record what they do and send it to ROME VI ([Telemetry](#telemetry)) |
 | `set name_plates` | The game draws no names over players' heads; a resource draws its own |
 
 These once did something and now stop the server with

@@ -285,6 +285,12 @@ Command.Register('out', function(player)
     if not player then return end
     player:LeaveVehicle()
 end)
+
+Command.Register('bail', function(player)
+    if not player then return end
+    -- Out at once, the car going on without them.
+    player:LeaveVehicle({ jump = true })
+end)
 '''
 
 [["ref:method/Player:GetHealth"]]
@@ -572,6 +578,82 @@ Command.Register('countdown', function(player)
 end)
 '''
 
+[["ref:method/Player:AttachTo"]]
+title = "Escort a player: they walk half a metre in front of you"
+lua = '''
+Command.Register('escort', function(player, args)
+    local target = Player.Get(args[1])
+    if not player or not target then return end
+    local ok, why = target:AttachTo(player, { offset = Vector3(0.0, 0.5, 0.0) })
+    if not ok then print('Could not escort: ' .. why) end
+end, { params = { { name = 'id', type = 'integer' } }, restricted = true })
+'''
+
+[["ref:method/Player:Detach"]]
+title = "Let go of whoever you are escorting"
+lua = '''
+Command.Register('release', function(player)
+    if not player then return end
+    for _, escorted in ipairs(player:GetAttached()) do
+        escorted:Detach()
+    end
+end)
+'''
+
+[["ref:method/Player:GetAttachedTo"]]
+title = "Tell a player what they are fastened to"
+lua = '''
+Command.Register('fastened', function(player)
+    if not player then return end
+    local target, options = player:GetAttachedTo()
+    if not target then
+        print(player.Name .. ' is free')
+    elseif Player.Is(target) then
+        print(player.Name .. ' is fastened to ' .. target.Name .. ' at bone ' .. tostring(options.bone))
+    else
+        print(player.Name .. ' is fastened to entity ' .. target.Id)
+    end
+end)
+'''
+
+[["ref:method/Player:GetAttached"]]
+title = "Count the players someone carries"
+lua = '''
+Command.Register('carrying', function(player)
+    if not player then return end
+    print(player.Name .. ' carries ' .. #player:GetAttached() .. ' players')
+end)
+'''
+
+[["ref:method/Player:IsAiming"]]
+title = "Tell a player whether they are aiming"
+lua = '''
+Command.Register('aiming', function(player)
+    if not player then return end
+    print(player.Name .. (player:IsAiming() and ' is aiming' or ' is not aiming'))
+end)
+'''
+
+[["ref:method/Player:GetAimPosition"]]
+title = "Print where a player aims"
+lua = '''
+Command.Register('aimpoint', function(player)
+    if not player then return end
+    local point = player:GetAimPosition()
+    if point then print(player.Name .. ' aims at ' .. tostring(point)) end
+end)
+'''
+
+[["ref:method/Player:GetAimTarget"]]
+title = "Say who a player is pointing a gun at"
+lua = '''
+Command.Register('target', function(player)
+    if not player then return end
+    local target = player:GetAimTarget()
+    if Player.Is(target) then print(player.Name .. ' aims at ' .. target.Name) end
+end)
+'''
+
 [["ref:method/Player:SetGameSystem"]]
 title = "No phone and no weapon wheel until the player spawns"
 lua = '''
@@ -651,6 +733,29 @@ Player.OnCarryEnded(function(carrier, carried, reason)
 end)
 '''
 
+[["ref:hook/Player.OnShot"]]
+title = "Count every shot a player fires"
+lua = '''
+local shots = {}
+
+Player.OnShot(function(player, shot)
+    shots[player.Id] = (shots[player.Id] or 0) + 1
+    if shot.target and Player.Is(shot.target) then
+        print(player.Name .. ' hit ' .. shot.target.Name)
+    end
+end)
+'''
+
+[["ref:hook/Player.OnAimingAt"]]
+title = "Say when someone aims at another player"
+lua = '''
+Player.OnAimingAt(function(player, target, previous)
+    if Player.Is(target) then
+        print(target.Name .. ' is in the sights of ' .. player.Name)
+    end
+end)
+'''
+
 [["ref:hook/Player.OnDied"]]
 title = "Respawn a player a few seconds after they die"
 lua = '''
@@ -658,6 +763,18 @@ Player.OnDied(function(player, death)
     Timer.After(5000, function()
         player:Spawn(Vector3(-990.0, -2700.0, 20.0), 90.0)
     end)
+end)
+'''
+
+[["ref:hook/Player.OnDetached"]]
+title = "Say why an escorted player was let go"
+lua = '''
+Player.OnDetached(function(player, target, reason)
+    if reason == 'target-died' then
+        print(player.Name .. ' is free: their escort is down')
+    elseif reason == 'target-gone' then
+        print(player.Name .. ' is free: their escort is gone')
+    end
 end)
 '''
 

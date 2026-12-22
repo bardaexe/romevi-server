@@ -11,14 +11,33 @@ use crate::{
 };
 use mlua::{Function, Lua, MultiValue, Table, Thread, ThreadStatus, Value};
 
-/// Run the handlers of hook `id` in one resource with `args`. Whether one refused (a hook that
-/// asks) or cancelled (`Event.Cancel`), and the errors to log.
+/// What the handlers of a hook that asks said.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Said {
+    /// One refused (returned `false`) or cancelled (`Event.Cancel`).
+    pub refused: bool,
+    /// One agreed: it returned `true`.
+    pub agreed: bool,
+}
+
+impl Said {
+    /// What these handlers and `other`'s said together.
+    fn with(self, other: Self) -> Self {
+        Self {
+            refused: self.refused | other.refused,
+            agreed: self.agreed | other.agreed,
+        }
+    }
+}
+
+/// Run the handlers of hook `id` in one resource with `args`: what they said, and the errors to
+/// log.
 pub(crate) fn fire_hook(
     resource: &Resource,
     owner: &str,
     id: &str,
     args: MultiValue,
-) -> (bool, Vec<String>) {
+) -> (Said, Vec<String>) {
     fire_hook_from(resource, (owner, id), args, None)
 }
 
@@ -29,13 +48,13 @@ fn fire_hook_from(
     (owner, id): (&str, &str),
     args: MultiValue,
     emitter: Option<&str>,
-) -> (bool, Vec<String>) {
+) -> (Said, Vec<String>) {
     let mut errors = Vec::new();
     match fire_in(resource, (owner, id), args, emitter, &mut errors) {
-        Ok(refused) => (refused, errors),
+        Ok(said) => (said, errors),
         Err(error) => {
             errors.push(crate::failure::with_traceback(owner, id, &error));
-            (false, errors)
+            (Said::default(), errors)
         }
     }
 }
@@ -64,11 +83,11 @@ pub(super) fn fire_in(
     args: MultiValue,
     emitter: Option<&str>,
     errors: &mut Vec<String>,
-) -> mlua::Result<bool> {
+) -> mlua::Result<Said> {
     let lua = &resource.vm.lua;
     let hooks: Table = lua.named_registry_value(HOOKS)?;
     let Some(spec) = hooks.get::<Option<Table>>(id)? else {
-        return Ok(false);
+        return Ok(Said::default());
     };
     let flag = |name: &str| {
         spec.get::<Option<bool>>(name)
@@ -87,7 +106,7 @@ pub(super) fn fire_in(
         Some(from) => {
             let converted: MultiValue = from.call(args)?;
             if converted.is_empty() {
-                return Ok(false);
+                return Ok(Said::default());
             }
             converted
         }
@@ -98,19 +117,19 @@ pub(super) fn fire_in(
         .sequence_values::<Table>()
         .collect::<mlua::Result<Vec<_>>>()?;
     let primitives = primitives(lua)?;
-    let mut refused = false;
+    let mut said = Said::default();
     for entry in entries {
         if skipped(&entry, kind)? {
             continue;
         }
         let ran = run_entry(resource, (&primitives, &entry), args.clone(), kind, emitter)?;
-        refused |= answer(resource, (owner, id), &entry, ran, kind, errors)?;
+        said = said.with(answer(resource, (owner, id), &entry, ran, kind, errors)?);
         // A resource's own event that a handler cancelled goes to no handler after it.
-        if refused && kind.event {
+        if said.refused && kind.event {
             break;
         }
     }
-    Ok(refused)
+    Ok(said)
 }
 
 /// Whether `entry` is not run: taken off, or a single hook's handler still waiting.
@@ -131,8 +150,8 @@ struct Ran {
     cancelled: bool,
 }
 
-/// What one handler's run answers: whether it refused (cancelled, or a hook that asks given
-/// `false`), with a handler that waited kept waiting and an error recorded.
+/// What one handler's run answers: refused when it cancelled or a hook that asks was given
+/// `false`, agreed when that was given `true`; with a handler that waited kept waiting and an error recorded.
 fn answer(
     resource: &Resource,
     (owner, id): (&str, &str),
@@ -140,7 +159,7 @@ fn answer(
     ran: Ran,
     kind: Kind,
     errors: &mut Vec<String>,
-) -> mlua::Result<bool> {
+) -> mlua::Result<Said> {
     let Ran {
         thread,
         result,
@@ -158,12 +177,20 @@ fn answer(
             errors,
         )?,
         Ok(values) => {
-            if kind.asks && matches!(values.front(), Some(Value::Boolean(false))) {
-                return Ok(true);
+            if kind.asks
+                && let Some(Value::Boolean(answer)) = values.front()
+            {
+                return Ok(Said {
+                    refused: cancelled || !answer,
+                    agreed: *answer && !cancelled,
+                });
             }
         }
     }
-    Ok(cancelled)
+    Ok(Said {
+        refused: cancelled,
+        agreed: false,
+    })
 }
 
 /// Runs one handler on its own thread; a hook that may not wait runs it as if stopping. While
@@ -257,29 +284,36 @@ impl Runtime {
     /// returned false or called `Event.Cancel`. A resource's own event that a handler cancelled
     /// goes to no handler after it.
     pub fn fire(&mut self, id: &str, args: &[serde_json::Value]) -> bool {
-        self.fire_with(id, |_, lua| {
+        !self.ask(id, args).refused
+    }
+
+    /// [`Runtime::fire`], and what the handlers said: for a hook where silence is no yes.
+    pub fn ask(&mut self, id: &str, args: &[serde_json::Value]) -> Said {
+        self.ask_with(id, None, |_, lua| {
             args.iter()
                 .map(|arg| crate::to_lua(lua, arg))
                 .collect::<mlua::Result<MultiValue>>()
         })
     }
 
+    /// [`Runtime::fire`] with arguments made for each resource.
     pub(crate) fn fire_with(
         &mut self,
         id: &str,
         args: impl FnMut(&str, &Lua) -> mlua::Result<MultiValue>,
     ) -> bool {
-        self.fire_from(id, None, args)
+        !self.ask_with(id, None, args).refused
     }
 
-    /// [`Runtime::fire_with`] for a resource's own event that resource `emitter` emitted.
-    fn fire_from(
+    /// What the handlers of hook `id` said; `emitter` is the resource that emitted it, for a
+    /// resource's own event.
+    fn ask_with(
         &mut self,
         id: &str,
         emitter: Option<&str>,
         mut args: impl FnMut(&str, &Lua) -> mlua::Result<MultiValue>,
-    ) -> bool {
-        let mut refused = false;
+    ) -> Said {
+        let mut all = Said::default();
         let mut errors = Vec::new();
         for name in self.order.clone() {
             let Some(resource) = self.resources.get(&name) else {
@@ -294,11 +328,11 @@ impl Runtime {
             }
             match args(&name, &resource.vm.lua) {
                 Ok(values) => {
-                    let (no, mut failed) = fire_hook_from(resource, (&name, id), values, emitter);
-                    refused |= no;
+                    let (said, mut failed) = fire_hook_from(resource, (&name, id), values, emitter);
+                    all = all.with(said);
                     errors.append(&mut failed);
                     // A cancelled event reaches no resource after this one.
-                    if no && id.starts_with(EVENT_PREFIX) {
+                    if said.refused && id.starts_with(EVENT_PREFIX) {
                         break;
                     }
                 }
@@ -308,7 +342,7 @@ impl Runtime {
         for error in errors {
             self.record(error);
         }
-        !refused
+        all
     }
 
     /// Hand the events emitted since the last tick to the resources that hear them.
@@ -325,7 +359,7 @@ impl Runtime {
         }
         for (origin, origin_lua, event, args) in queued {
             let alive = self.exports.alive(&origin);
-            self.fire_from(&format!("event {event}"), Some(&origin), |target, lua| {
+            self.ask_with(&format!("event {event}"), Some(&origin), |target, lua| {
                 let n: usize = args.get("n")?;
                 let values = (1..=n)
                     .map(|index| args.raw_get::<Value>(index))

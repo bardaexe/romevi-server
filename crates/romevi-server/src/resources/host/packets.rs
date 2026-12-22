@@ -4,8 +4,10 @@
 //! Packets: what a player's game pushes to the resources, and what the resources send a game.
 
 use super::Host;
+use crate::world::budgets::for_resources;
+use crate::world::gameui::pause::{Pause, Reported};
 use romevi_session::{
-    Error,
+    Error, PlayerId,
     packet::{self, ToClient, ToServer},
 };
 use std::collections::VecDeque;
@@ -37,6 +39,25 @@ fn short(text: Option<&str>, length: usize) -> String {
         .collect()
 }
 
+/// One report on the pause menu's pages from `source`'s game.
+fn pause_report(pause: &mut Pause, now: Instant, source: u64, packet: &ToServer) {
+    match *packet {
+        ToServer::UiPauseSelected { page, serial, row } => {
+            pause.selected(now, source, Reported { page, serial, row });
+        }
+        ToServer::UiPauseChanged {
+            page,
+            serial,
+            row,
+            value,
+        } => pause.set_by_player(now, source, Reported { page, serial, row }, value),
+        // Which version is on screen does not matter: the game has one.
+        ToServer::UiPauseOpened { page, serial: _ } => pause.opened(now, source, page),
+        ToServer::UiPauseClosed { page, reason } => pause.game_closed(now, source, page, reason),
+        _ => {}
+    }
+}
+
 impl Host {
     /// Packets from `source`'s game, one a line (`PUSH`).
     pub fn push(&mut self, source: u64, bytes: &[u8]) -> Result<(), Error> {
@@ -44,9 +65,21 @@ impl Host {
             return Err(Error::BadFrame);
         }
         for line in packet::lines(bytes) {
-            self.take(source, ToServer::decode(line)?)?;
+            let packet = ToServer::decode(line)?;
+            if for_resources(&packet) && !self.within_budget(source, &packet) {
+                continue;
+            }
+            self.take(source, packet)?;
         }
         Ok(())
+    }
+
+    /// Whether the server takes one more packet of this kind from `source`'s game.
+    fn within_budget(&self, source: u64, packet: &ToServer) -> bool {
+        self.world
+            .as_ref()
+            .and_then(std::sync::Weak::upgrade)
+            .is_none_or(|server| server.within_budget(PlayerId::new(source), packet))
     }
 
     /// One packet from `source`'s game.
@@ -79,32 +112,79 @@ impl Host {
                 resource,
                 native,
             } => self.ended(source, &reason, resource.as_deref(), native.as_deref()),
-            // The game's own UI: what the player used, chose, answered; the registry decides
-            // whether it counts (`crate::world::gameui`). And the phone: what the registry checks
-            // before resources hear it (`crate::world::phone`).
-            packet @ (ToServer::UiUsed { .. }
-            | ToServer::UiMenuSelected { .. }
-            | ToServer::UiMenuHighlighted { .. }
-            | ToServer::UiMenuClosed { .. }
-            | ToServer::UiDialogAnswer { .. }
-            | ToServer::UiSupport(_)
-            | ToServer::PhoneSupport(_)
-            | ToServer::PhoneState { .. }
-            | ToServer::PhoneEvent(_)) => self.take_ui(source, packet),
             ToServer::Spawned(spawned) => self.spawned(source, &spawned)?,
             ToServer::LookMade {
                 token,
                 made,
                 missing,
             } => self.look_made(source, token, made, missing),
+            packet => self.take_shown(source, packet),
+        }
+        Ok(())
+    }
+
+    /// One packet of what the game shows: its own UI, its phone, its assets and photos.
+    fn take_shown(&mut self, source: u64, packet: ToServer) {
+        match packet {
+            // The game's own UI: what the player used, chose, answered; the registry decides
+            // whether it counts (`crate::world::gameui`).
+            packet @ (ToServer::UiUsed { .. }
+            | ToServer::UiMenuSelected { .. }
+            | ToServer::UiMenuHighlighted { .. }
+            | ToServer::UiMenuClosed { .. }
+            | ToServer::UiDialogAnswer { .. }
+            | ToServer::UiPauseSelected { .. }
+            | ToServer::UiPauseChanged { .. }
+            | ToServer::UiPauseOpened { .. }
+            | ToServer::UiPauseClosed { .. }
+            | ToServer::UiSupport(_)) => self.take_ui(source, packet),
+            // The phone: what the registry checks before resources hear it
+            // (`crate::world::phone`).
+            packet @ (ToServer::PhoneSupport(_)
+            | ToServer::PhoneState { .. }
+            | ToServer::PhoneEvent(_)) => {
+                self.phone_report(source, &packet);
+            }
             ToServer::AssetsState(report) => self.assets_state(source, report),
             ToServer::PhotoPart(part) => self.photo_part(source, &part),
             ToServer::PhotoFailed(failed) => self.photo_failed(source, &failed),
-            // The server takes the rest itself, before the resources see them
-            // (`Hub::own_packet`).
-            _ => {}
+            // The server takes these itself, before the resources see them (`Hub::own_packet`).
+            ToServer::Shot { .. }
+            | ToServer::Aim { .. }
+            | ToServer::Propose { .. }
+            | ToServer::Street { .. }
+            | ToServer::Appearance { .. }
+            | ToServer::Seat { .. }
+            | ToServer::Leave { .. }
+            | ToServer::Radio { .. }
+            | ToServer::Dirt { .. }
+            | ToServer::Condition { .. }
+            | ToServer::Plate { .. }
+            | ToServer::Sit { .. }
+            | ToServer::TaskEnded { .. }
+            | ToServer::RideSeat { .. }
+            | ToServer::Take { .. }
+            | ToServer::Lost { .. }
+            | ToServer::Explosion(_)
+            | ToServer::Projectile(_)
+            | ToServer::Fire(_)
+            | ToServer::Burning { .. }
+            | ToServer::Hooks { .. }
+            | ToServer::MoneyMoved { .. }
+            | ToServer::MapObject(_)
+            | ToServer::GuardNote { .. }
+            | ToServer::ScriptEffect { .. } => {}
+            // And these were taken before (`take`).
+            ToServer::NuiCallback { .. }
+            | ToServer::NuiReleased { .. }
+            | ToServer::NativeResult { .. }
+            | ToServer::Done { .. }
+            | ToServer::Failed { .. }
+            | ToServer::Report { .. }
+            | ToServer::Ended { .. }
+            | ToServer::Spawned(_)
+            | ToServer::LookMade { .. } => {}
         }
-        Ok(())
     }
 
     /// The answer of `source`'s game to a native a script waits for.
@@ -118,7 +198,7 @@ impl Host {
         self.runtime.native_result(source, id, error, results);
     }
 
-    /// One report of the game's own UI, or of the phone, from `source`'s game.
+    /// One report of the game's own UI from `source`'s game.
     fn take_ui(&mut self, source: u64, packet: ToServer) {
         match packet {
             ToServer::UiUsed { id } => self.ui_report(|registry, live, now| {
@@ -137,9 +217,9 @@ impl Host {
                 registry.answered(source, id, choice);
             }),
             ToServer::UiSupport(support) => self.ui_support(source, support),
-            packet => {
-                self.phone_report(source, &packet);
-            }
+            packet => self.ui_report(|registry, _, now| {
+                pause_report(&mut registry.pause, now, source, &packet);
+            }),
         }
     }
 
@@ -223,7 +303,7 @@ impl Host {
 
     /// What of the game's own UI `source`'s game can show.
     fn ui_support(&mut self, source: u64, support: romevi_session::gameui::Support) {
-        if support != romevi_session::gameui::Support::ALL {
+        if !support.complete() {
             info!(
                 "resource",
                 "#{source}'s game cannot show all of the game's own UI (interactions {}, menus {}, notices {}, objective {}): resources are told 'unsupported' for what it cannot",

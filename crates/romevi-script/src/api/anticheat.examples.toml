@@ -85,8 +85,10 @@ end)
 [["ref:function/AntiCheat.SetTripwire"]]
 title = "A callback the page never calls"
 lua = '''
--- No file of this resource's page contains this name.
-AntiCheat.SetTripwire('addMoney')
+-- No file of this resource's page contains these names.
+for _, name in ipairs({ 'addMoney', 'setAdmin' }) do
+    AntiCheat.SetTripwire(name)
+end
 '''
 
 [["ref:function/AntiCheat.Exempt"]]
@@ -104,8 +106,12 @@ end)
 [["ref:function/AntiCheat.ExemptArea"]]
 title = "A zone where everyone may fly"
 lua = '''
-local zone = Area.CreateSphere(Vector3(-990.0, -2700.0, 100.0), 200.0)
-AntiCheat.ExemptArea(zone, 'flight')
+local zone = Area.CreateSphere(Vector3(-990.0, -2700.0, 20.0), 200.0)
+local exemption = AntiCheat.ExemptArea(zone, 'flight')
+
+Command.Register('endflights', function()
+    return exemption:End() and 'Nobody may fly here now.' or 'It had ended already.'
+end)
 '''
 
 [["ref:function/AntiCheat.GetExemptions"]]

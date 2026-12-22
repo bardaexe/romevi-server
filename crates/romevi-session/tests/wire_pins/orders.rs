@@ -33,6 +33,7 @@ pub(crate) fn orders() -> Vec<Order> {
             duration_ms: 30_000,
         }),
         speed: 60.0,
+        fuel_use: 0.5,
     };
     assert_eq!(world.clone().checked().unwrap(), world);
     let features = Features {
@@ -174,9 +175,11 @@ pub(crate) fn orders() -> Vec<Order> {
             granted: false,
             code: 2,
         }),
+        // Out of it, jumping out (protocol 36).
         Order::SeatOrder(order::SeatOrder {
             entity: 1_048_577,
             seat: None,
+            jump: true,
         }),
         Order::Relationships(order::Relationships {
             groups: BTreeMap::from([(1, "GUARDS".to_owned())]),
@@ -327,6 +330,16 @@ pub(crate) fn orders() -> Vec<Order> {
                 room: 70,
                 fade: 50,
                 volume: 130,
+            }],
+        }),
+        Order::Fastened(order::Fastened {
+            all: vec![order::Fastening {
+                subject: 2,
+                target: 3,
+                bone: 0x0000_5C01,
+                offset: [0.0, 0.5, 0.25],
+                rotation: [0.0, 0.0, 180.0],
+                collision: false,
             }],
         }),
     ]

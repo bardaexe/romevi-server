@@ -149,3 +149,13 @@ Nui.OnCallback('buy', function(player, data)
     return { ok = true }
 end)
 '''
+
+[["ref:function/Nui.SetCallbackSize"]]
+title = "Take at most 200 bytes from one call of a callback"
+lua = '''
+Nui.SetCallbackSize('buy', 200)
+
+Nui.OnCallback('buy', function(player, data)
+    print(player.Name, 'buys', data.item)
+end)
+'''

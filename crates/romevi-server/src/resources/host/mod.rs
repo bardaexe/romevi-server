@@ -137,6 +137,9 @@ mod frames_tests;
 mod lifecycle_tests;
 
 #[cfg(test)]
+mod movies_tests;
+
+#[cfg(test)]
 mod outbound_tests;
 
 #[cfg(test)]

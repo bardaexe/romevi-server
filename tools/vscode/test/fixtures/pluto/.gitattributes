@@ -1,0 +1,2 @@
+# Upstream's test file, byte for byte (it has CRLF line ends upstream).
+visual-check.pluto -text

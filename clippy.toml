@@ -1,0 +1,6 @@
+# Script states are made by romevi-script's sandbox, never bare: it keeps the allowlists, the
+# limits and the language mode (docs/design/SCRIPT-RUNTIME.md).
+disallowed-methods = [
+    { path = "mlua::Lua::new", reason = "states are made by romevi-script's Sandbox (Sandbox::scratch for a check)" },
+    { path = "mlua::Lua::unsafe_new", reason = "states are made by romevi-script's Sandbox" },
+]

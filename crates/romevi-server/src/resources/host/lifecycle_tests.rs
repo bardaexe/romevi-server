@@ -106,7 +106,7 @@ fn a_resource_that_does_not_start_says_what_is_wrong_and_where() {
     );
     assert_eq!(
         why("bad_syntax"),
-        "server.lua line 1: this is not valid Lua: <name> expected near '('"
+        "server.lua line 1: this is not valid Pluto: expected an identifier"
     );
     assert_eq!(
         why("missing_file"),
@@ -117,7 +117,7 @@ fn a_resource_that_does_not_start_says_what_is_wrong_and_where() {
     );
     assert!(
         why("web_page").starts_with(
-            "manifest.lua:2: in `files`, `html/index.html` is not a .lua, .json or .txt file"
+            "manifest.lua:2: in `files`, `html/index.html` is not a .pluto, .lua, .json or .txt file"
         ),
         "{}",
         why("web_page")
@@ -134,7 +134,7 @@ fn a_resource_that_does_not_start_says_what_is_wrong_and_where() {
         why("loop_a")
     );
     assert!(
-        why("no_manifest").ends_with("has no manifest.lua; every resource needs one, listing its scripts (scripts { 'server.lua' })"),
+        why("no_manifest").ends_with("has no manifest.pluto (or manifest.lua); every resource needs one, listing its scripts (scripts { 'server.pluto' })"),
         "{}",
         why("no_manifest")
     );
@@ -470,4 +470,21 @@ fn a_cycle_of_dependencies_is_refused_and_named() {
     let needs = why("link-3");
     assert!(needs.contains("it depends on `link-1`"), "{needs}");
     assert!(needs.contains(cycle), "{needs}");
+}
+
+#[test]
+fn a_resource_that_fails_to_start_gives_back_what_its_scripts_took() {
+    let fixture = Fixture::new();
+    fixture.resource(
+        "broken_club",
+        "script 'server.lua'",
+        "Interior.At(Vector3(1, 2, 3)):SetEntitySet(7, true)\nerror('broken on start')",
+    );
+    fixture.resource(
+        "probe",
+        "script 'server.lua'",
+        "assert(not Interior.At(Vector3(1, 2, 3)):IsEntitySetOn(7), 'the set is still held')",
+    );
+    let host = fixture.host(&["broken_club", "probe"]);
+    assert_eq!(host.runtime.names(), ["probe"], "{:?}", host.failed);
 }

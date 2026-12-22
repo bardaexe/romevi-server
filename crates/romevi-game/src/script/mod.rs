@@ -9,6 +9,7 @@ pub mod holds;
 // The folder is named after its main file.
 #[allow(clippy::module_inception)]
 mod script;
+pub mod shop_type;
 pub mod story;
 
 pub use self::script::*;

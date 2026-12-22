@@ -28,9 +28,12 @@ pub fn script_surface() -> anyhow::Result<(Vec<Global>, Vec<ClassRecord>)> {
     let resource = root.join("resources").join(romevi_script::surface::PROBE);
     std::fs::create_dir_all(&resource)?;
     let listed = (|| {
-        std::fs::write(resource.join("manifest.lua"), "script 'main.lua'\n")?;
         std::fs::write(
-            resource.join("main.lua"),
+            resource.join(romevi_script::manifest::FILE),
+            "script 'main.pluto'\n",
+        )?;
+        std::fs::write(
+            resource.join("main.pluto"),
             romevi_script::surface::PROBE_SCRIPT,
         )?;
         let server = crate::Server::bind(crate::ServerOptions {
@@ -49,7 +52,7 @@ pub fn script_surface() -> anyhow::Result<(Vec<Global>, Vec<ClassRecord>)> {
 }
 
 /// Start each script of `scripts` as a resource of its own, whose manifest is
-/// `script 'server.lua'`, as the server starts resources (with a world, its entities, storage
+/// `script 'server.pluto'`, as the server starts resources (with a world, its entities, storage
 /// and database), one after the other: each starts, runs its first tick and stops. For each, none
 /// when that went without an error, or the error. The reference's examples are checked so
 /// (`crates/romevi-api`).
@@ -70,8 +73,11 @@ pub fn start_scripts(scripts: &[String]) -> anyhow::Result<Vec<Option<String>>> 
                 let name = format!("example-{}", part * size + at);
                 let folder = resources.join(&name);
                 std::fs::create_dir_all(&folder)?;
-                std::fs::write(folder.join("manifest.lua"), "script 'server.lua'\n")?;
-                std::fs::write(folder.join("server.lua"), script)?;
+                std::fs::write(
+                    folder.join(romevi_script::manifest::FILE),
+                    "script 'server.pluto'\n",
+                )?;
+                std::fs::write(folder.join("server.pluto"), script)?;
                 names.push(name);
             }
             chunks.push((
@@ -332,7 +338,8 @@ mod tests {
         ] {
             assert!(settings.contains(&name), "{name}");
         }
-        assert!(!settings.contains(&"telemetry"), "a world setting");
+        assert!(settings.contains(&"telemetry"), "a retired one");
+        assert!(!settings.contains(&"population_crowd"), "a world setting");
         assert!(super::restart_settings().contains(&"license_key"));
         assert_eq!(
             super::start_only(),

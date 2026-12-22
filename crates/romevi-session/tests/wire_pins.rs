@@ -86,6 +86,11 @@ fn to_client_name(packet: &ToClient) -> &'static str {
         ToClient::UiNotice { .. } => "ui_notice",
         ToClient::UiNoticeClear { .. } => "ui_notice_clear",
         ToClient::UiObjective { .. } => "ui_objective",
+        ToClient::UiPauseEntries { .. } => "ui_pause_entries",
+        ToClient::UiPausePage(_) => "ui_pause_page",
+        ToClient::UiPauseForget { .. } => "ui_pause_forget",
+        ToClient::UiPauseOpen { .. } => "ui_pause_open",
+        ToClient::UiPauseClose { .. } => "ui_pause_close",
         ToClient::Order(_) => "order",
         ToClient::GuardAsk { .. } => "guard_ask",
     }
@@ -100,6 +105,7 @@ fn to_server_name(packet: &ToServer) -> &'static str {
         ToServer::Failed { .. } => "failed",
         ToServer::Report { .. } => "report",
         ToServer::Shot { .. } => "shot",
+        ToServer::Aim { .. } => "aim",
         ToServer::Propose { .. } => "propose",
         ToServer::Seat { .. } => "seat",
         ToServer::Leave { .. } => "leave",
@@ -125,6 +131,10 @@ fn to_server_name(packet: &ToServer) -> &'static str {
         ToServer::UiMenuClosed { .. } => "ui_menu_closed",
         ToServer::UiDialogAnswer { .. } => "ui_dialog_answer",
         ToServer::UiSupport(_) => "ui_support",
+        ToServer::UiPauseSelected { .. } => "ui_pause_selected",
+        ToServer::UiPauseChanged { .. } => "ui_pause_changed",
+        ToServer::UiPauseOpened { .. } => "ui_pause_opened",
+        ToServer::UiPauseClosed { .. } => "ui_pause_closed",
         ToServer::Spawned(_) => "spawned",
         ToServer::PhoneSupport(_) => "phone_support",
         ToServer::PhoneState { .. } => "phone_state",
@@ -187,6 +197,7 @@ fn to_client() -> Vec<ToClient> {
         ToClient::Define {
             resource: "hud".into(),
             function: function(),
+            compatible: true,
         },
         ToClient::Forget {
             resource: "hud".into(),
@@ -283,6 +294,49 @@ fn to_client() -> Vec<ToClient> {
         ToClient::UiObjective {
             text: Some("Find the car".into()),
         },
+        ToClient::UiPauseEntries {
+            entries: vec![gameui::pause::Entry {
+                id: 3,
+                label: "Garage".into(),
+                pages: vec![4, 5],
+                in_settings: true,
+            }],
+            game: vec![gameui::pause::GameEntry {
+                name: "store".into(),
+                hidden: false,
+                label: Some("Shop".into()),
+            }],
+        },
+        ToClient::UiPausePage(gameui::pause::Page {
+            page: 4,
+            serial: 9,
+            title: "Garage".into(),
+            description: "Your cars".into(),
+            back: "Back".into(),
+            sections: vec![gameui::pause::Section {
+                title: "My car".into(),
+                rows: vec![
+                    gameui::pause::Row {
+                        kind: gameui::pause::RowKind::Action,
+                        label: "Bring my car".into(),
+                        description: "Costs $50.".into(),
+                        disabled: true,
+                        ..Default::default()
+                    },
+                    gameui::pause::Row {
+                        kind: gameui::pause::RowKind::Choice,
+                        label: "Colour".into(),
+                        value: 2,
+                        choices: vec!["Red".into(), "Blue".into()],
+                        ..Default::default()
+                    },
+                ],
+            }],
+            tab: Some(5),
+        }),
+        ToClient::UiPauseForget { page: 4 },
+        ToClient::UiPauseOpen { page: 4, serial: 9 },
+        ToClient::UiPauseClose { page: 4 },
         ToClient::GuardAsk {
             data: "AQID".into(),
         },
@@ -459,11 +513,12 @@ fn street_car() -> PackedEntity {
         take: romevi_session::entity::Take::NONE,
         seats: vec![],
         // Its radio: a station's hash (protocol 20); an emergency vehicle (protocol 27); its engine
-        // locked, its dirt and its plate (protocol 29).
+        // locked, its dirt and its plate (protocol 29); fireproof (protocol 36).
         detail: Detail::vehicle(VehicleDetail {
             radio: 0x1234_5678,
             emergency: true,
             engine_locked: true,
+            fireproof: true,
             dirt: Some(120),
             plate: Some(Plate::new("12ABC345").unwrap()),
             // Its broken parts (protocol 34).

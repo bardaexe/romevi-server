@@ -59,8 +59,8 @@ impl Hub {
         for (player, order) in orders {
             self.observe_order(player.get(), order);
         }
-        for carried in everyone.iter().filter_map(orders::carried) {
-            let news = self.guard.holds().carried(&carried);
+        for (by, moved) in everyone.iter().filter_map(orders::moved) {
+            let news = self.guard.holds().moved(by, &moved);
             self.observe_all(news);
         }
     }

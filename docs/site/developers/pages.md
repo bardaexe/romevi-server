@@ -20,7 +20,7 @@ screen in the world instead, see [Pages in the world](world-pages.md).
 ## The manifest
 
 ```lua
-scripts { 'server.lua' }
+scripts { 'server.pluto' }
 
 ui_page 'ui/index.html'
 files {
@@ -90,6 +90,14 @@ limit.
 ```lua
 -- Each player buys at most 3 times a second, however fast their page clicks.
 Nui.SetCallbackLimit('buy', 3, 1000)
+```
+
+[`Nui.SetCallbackSize(name, bytes)`](ref:function/Nui.SetCallbackSize) limits how much data one call
+carries, as JSON. A call with more never reaches your handler either; the page's promise rejects
+with status 413. A name no resource registered is answered with status 404.
+
+```lua
+Nui.SetCallbackSize('buy', 200)
 ```
 
 **Messages.** A message is sent as JSON, up to 256 KiB: a table, a string, a number or a boolean.

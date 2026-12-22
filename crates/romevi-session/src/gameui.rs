@@ -1,7 +1,8 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The game's own UI for server resources (`Interaction`, `Menu`, `Dialog`, `player:Notify`):
+//! The game's own UI for server resources (`Interaction`, `Menu`, `Dialog`, `player:Notify`, and
+//! the pause menu's entries and pages in [`pause`]):
 //! what the server sends a game to show and what the game reports back (the `ui.*` packets of
 //! [`crate::packet`]), with the limits both sides hold to.
 //!
@@ -9,6 +10,8 @@
 //! (an interaction's id, a menu opening's serial and a row of it, a dialog's id and a choice) and
 //! never a price, an item or an amount: the server checks it against what it sent before a
 //! resource hears it.
+
+pub mod pause;
 
 use serde::{Deserialize, Serialize};
 
@@ -150,16 +153,34 @@ pub struct Support {
     pub menu: bool,
     pub notices: bool,
     pub objective: bool,
+    /// The pause menu ([`pause::Support`]).
+    #[serde(default)]
+    pub pause: pause::Support,
 }
 
 impl Support {
-    /// Everything: what a game that did not say is taken to have.
+    /// What a game that did not say is taken to have: everything but the pause menu, which a game
+    /// has to say it can do.
     pub const ALL: Support = Support {
         interactions: true,
         menu: true,
         notices: true,
         objective: true,
+        pause: pause::Support {
+            pages: false,
+            entries: false,
+            game_entries: false,
+            open: false,
+        },
     };
+
+    /// Whether it has everything a game that did not say is taken to have.
+    pub fn complete(self) -> bool {
+        Support {
+            pause: Self::ALL.pause,
+            ..self
+        } == Self::ALL
+    }
 }
 
 #[cfg(test)]
@@ -189,6 +210,26 @@ mod tests {
         );
         let place: Target = serde_json::from_str(r#"{"position":[1,2,3]}"#).unwrap();
         assert_eq!(place, Target::Position([1.0, 2.0, 3.0]));
+    }
+
+    #[test]
+    fn the_pause_menu_does_not_count_for_a_complete_game() {
+        assert!(Support::ALL.complete());
+        let with_pages = Support {
+            pause: pause::Support {
+                pages: true,
+                ..pause::Support::default()
+            },
+            ..Support::ALL
+        };
+        assert!(with_pages.complete());
+        assert!(
+            !Support {
+                menu: false,
+                ..with_pages
+            }
+            .complete()
+        );
     }
 
     #[test]

@@ -20,9 +20,11 @@ game yet.
 
 ## What the server checks
 
-The player is in the world, the place is near them, a detonation is no farther from its launch than
-the projectile could fly, and a game reports at most 20 a second. A refused report is shown only in
-the game that made it, and hurts nobody.
+The server checks what a game reports before it counts, and the server's owner says what one that
+does not pass gets ([`blast_claim_check`](ref:setting/blast_claim_check)). A refused report is
+shown only in the game that made it, and hurts nobody.
+
+`reporter` in the hooks below is always the player whose game reported it, also when `owner` is nil.
 
 ## Explosion types
 

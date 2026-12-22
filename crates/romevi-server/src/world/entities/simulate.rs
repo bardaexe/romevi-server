@@ -3,11 +3,12 @@
 
 //! Which game simulates each entity, and what their reports may change.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use romevi_session::PlayerId;
 use romevi_session::entity::{EntityId, Kind, Report, Take, ped, ped_flag, status};
 
+use super::bounds::{Receipt, Reported};
 use super::limits::{Lane, Limits};
 use super::*;
 
@@ -58,6 +59,23 @@ impl Registry {
             .unwrap_or_default()
     }
 
+    /// The games each entity is never shown to (the resources' marks): from the next round of
+    /// [`Registry::maintain`] on none of them simulates it. A player who drives a vehicle
+    /// simulates it all the same.
+    pub(crate) fn withhold(&mut self, withheld: BTreeMap<EntityId, BTreeSet<PlayerId>>) {
+        self.withheld = withheld;
+    }
+
+    /// Whether `player`'s game is never shown `id`, or what is simulated with it.
+    fn withheld_from(&self, id: EntityId, player: PlayerId) -> bool {
+        !self.withheld.is_empty()
+            && self.unit_of(id).iter().any(|member| {
+                self.withheld
+                    .get(member)
+                    .is_some_and(|from| from.contains(&player))
+            })
+    }
+
     /// Give `id` to `simulator` now (a new generation), as the registry does on its own.
     pub(crate) fn hand(&mut self, id: EntityId, simulator: Option<PlayerId>) -> Option<Happening> {
         let happening = self.entities.get_mut(&id)?.hand_to(simulator)?;
@@ -70,21 +88,33 @@ impl Registry {
     /// one, and so does a death. Of a ped only the motion is taken as it is: its health and
     /// armour only when lower (not at all when invincible; a death takes the armour), and the
     /// server's flags stay. Of an
-    /// object, its motion.
-    pub(crate) fn report(&mut self, player: PlayerId, sequence: u32, report: &Report) -> bool {
+    /// object, its motion. A place that is none is never taken; one outside the bounds, and a
+    /// vehicle's health that rose, as the owner's rules in `receipt` say (`super::bounds`).
+    pub(crate) fn report_within(
+        &mut self,
+        (player, sequence): (PlayerId, u32),
+        report: &Report,
+        receipt: &Receipt,
+    ) -> Reported {
         let Some(entity) = self.entities.get_mut(&report.id) else {
-            return false;
+            return Reported::default();
         };
         if entity.simulator != Some(player)
             || entity.generation != report.generation
             || entity.reported.is_some_and(|last| !newer(sequence, last))
             || !entity.simulated()
+            || !super::bounds::possible(&report.body)
         {
-            return false;
+            return Reported::default();
         }
         entity.reported = Some(sequence);
         // Its game took this generation up: what it reports from now on has every change in it.
         entity.take = Take::NONE;
+        let mut reported = entity.judge_place(&report.body, receipt);
+        if !reported.taken {
+            return reported;
+        }
+        entity.reported_at(receipt.now);
         let kept = entity.body;
         let mut body = report.body;
         match entity.kind {
@@ -94,6 +124,7 @@ impl Registry {
                 if entity.detail.vehicle_detail().engine_locked {
                     body.flags &= !status::ENGINE;
                 }
+                reported.repair = entity.judge_repair(&mut body, receipt.rules.repair);
             }
             Kind::Ped => {
                 let invincible = entity
@@ -124,7 +155,23 @@ impl Registry {
             body.inputs = Default::default();
         }
         self.set_body(report.id, body);
-        true
+        reported
+    }
+
+    /// [`Registry::report_within`] with no rules of the owner's: whether it was taken.
+    #[cfg(test)]
+    pub(crate) fn report(&mut self, player: PlayerId, sequence: u32, report: &Report) -> bool {
+        let rules = ReportRules {
+            place: crate::world::checks::Check::Off,
+            repair: crate::world::checks::Check::Off,
+        };
+        let receipt = Receipt {
+            now: std::time::Instant::now(),
+            player: None,
+            rules,
+        };
+        self.report_within((player, sequence), report, &receipt)
+            .taken
     }
 
     /// Whether `id` is a wreck or a dead ped.
@@ -287,28 +334,31 @@ impl<'a> Choice<'a> {
     }
 
     /// The players of `entity`'s bucket within `radius` of it, with how far each is: not those
-    /// whose game lost it lately (`Registry::lost`).
+    /// whose game lost it lately (`Registry::lost`) or is never shown it.
     fn near(&self, entity: &Entity, radius: f32) -> Vec<(PlayerId, f32)> {
         let mut near = self.nearby.within(entity.bucket, entity.position(), radius);
-        near.retain(|(id, _)| !entity.lost_by(*id));
+        near.retain(|(id, _)| !entity.lost_by(*id) && !self.registry.withheld_from(entity.id, *id));
         near
+    }
+
+    /// `entity`'s simulator while it may keep it: within `keep`, and shown it.
+    fn keeper(&self, entity: &Entity, keep: f32) -> Option<PlayerId> {
+        entity.simulator.filter(|current| {
+            self.distance_of(*current, entity)
+                .is_some_and(|d| d <= keep)
+                && !self.registry.withheld_from(entity.id, *current)
+        })
     }
 
     /// Any entity but the streets' own: its simulator keeps it while within `keep`; then the
     /// nearest player within SIMULATE_RADIUS takes it.
     fn rule(&self, entity: &Entity, keep: f32) -> Option<PlayerId> {
-        entity
-            .simulator
-            .filter(|current| {
-                self.distance_of(*current, entity)
-                    .is_some_and(|d| d <= keep)
-            })
-            .or_else(|| {
-                self.near(entity, SIMULATE_RADIUS)
-                    .into_iter()
-                    .min_by(|a, b| a.1.total_cmp(&b.1))
-                    .map(|(id, _)| id)
-            })
+        self.keeper(entity, keep).or_else(|| {
+            self.near(entity, SIMULATE_RADIUS)
+                .into_iter()
+                .min_by(|a, b| a.1.total_cmp(&b.1))
+                .map(|(id, _)| id)
+        })
     }
 
     /// The streets' own (with what goes with them, `unit`): kept as any entity, but handed to a
@@ -319,10 +369,7 @@ impl<'a> Choice<'a> {
     fn spread(&mut self, entity: &Entity, keep: f32, unit: &[Lane]) -> Option<PlayerId> {
         let populator = self.registry.streets.populator(entity.bucket, entity.cell);
         let candidates = self.near(entity, SIMULATE_RADIUS);
-        match entity.simulator.filter(|current| {
-            self.distance_of(*current, entity)
-                .is_some_and(|d| d <= keep)
-        }) {
+        match self.keeper(entity, keep) {
             Some(current) => {
                 if self.spread_moves < SPREAD_PER_ROUND
                     && let Some(other) = self.lightest(&candidates, populator, unit, Some(current))

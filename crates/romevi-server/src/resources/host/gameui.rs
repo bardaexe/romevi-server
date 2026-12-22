@@ -71,7 +71,7 @@ impl Host {
         self.ui_maintained = Some(now);
         self.ui_refresh();
         let shared = self.world.as_ref().and_then(std::sync::Weak::upgrade);
-        let refused = {
+        let (refused, dropped) = {
             let mut state = crate::resources::gameui::lock(&self.ui);
             let crate::resources::gameui::UiState { registry, players } = &mut *state;
             let live = crate::resources::gameui::Live {
@@ -79,8 +79,14 @@ impl Host {
                 world: shared,
             };
             registry.maintain(&live, now);
-            registry.take_refused()
+            (registry.take_refused(), registry.pause.take_dropped(now))
         };
+        if dropped > 0 {
+            debug!(
+                "resource",
+                "pause_reports_dropped: {dropped} report(s) of pause menu pages came faster than a player presses and did not count"
+            );
+        }
         if refused > 0 {
             debug!(
                 "resource",

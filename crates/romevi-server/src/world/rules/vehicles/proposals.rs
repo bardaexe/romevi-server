@@ -13,6 +13,7 @@ use romevi_session::{DRIVER, Error};
 use serde_json::json;
 
 use crate::world::decisions::Decisions;
+use crate::world::entities::known_models::ModelRules;
 use crate::world::entities::{self, Happening, Origin, Refusal};
 use crate::world::roster::Requester;
 use crate::world::rules::told;
@@ -87,6 +88,9 @@ impl<L> World<L> {
                 if !self.entities.routing.lockdown(bucket).vehicles() {
                     return Err(Refusal::Resource);
                 }
+                if self.proposal_refused(*model) {
+                    return Err(Refusal::Resource);
+                }
                 if *model == 0 || !body.valid() {
                     return Err(Refusal::State);
                 }
@@ -100,6 +104,10 @@ impl<L> World<L> {
                     return Err(Refusal::Limit);
                 }
                 Ok(())
+            }
+            // A fastened player's game takes no seat: a resource lets them go first.
+            Pending::Seat { player, .. } if self.fastened_to(*player).is_some() => {
+                Err(Refusal::Attached)
             }
             Pending::Seat {
                 player,
@@ -143,13 +151,27 @@ impl<L> World<L> {
     }
 
     /// The resources answered (`refused` if one cancelled): check again, and decide.
-    pub(crate) fn settle(&mut self, pending: Pending, refused: bool, moment: Moment) -> Decisions {
+    /// The model of a vehicle a game brings in is one the server knows, or as the owner's
+    /// `models` say.
+    pub(crate) fn settle(
+        &mut self,
+        pending: Pending,
+        refused: bool,
+        moment: Moment,
+        models: ModelRules,
+    ) -> Decisions {
         let mut decisions = Decisions::default();
         let checked = if refused {
             Err(Refusal::Resource)
         } else {
             self.check(&pending, moment.requires_spawn)
         };
+        let checked = checked.and_then(|()| match pending {
+            Pending::Propose { player, model, .. } => {
+                self.model_known(&mut decisions, (player, model), models, moment.now)
+            }
+            _ => Ok(()),
+        });
         match checked {
             Err(code) => pending.refused(code, &mut decisions),
             Ok(()) => self.settled(&pending, moment.now, &mut decisions),

@@ -184,7 +184,11 @@ fn the_hud_demo_example_runs_in_a_game() {
         host.outgoing();
         for line in romevi_session::packet::lines(&host.pull(1)) {
             match ToClient::decode(line).unwrap() {
-                ToClient::Define { resource, function } => game.define(&resource, &function),
+                ToClient::Define {
+                    resource,
+                    function,
+                    compatible,
+                } => game.define(&resource, &function, compatible),
                 ToClient::Run {
                     resource,
                     task,

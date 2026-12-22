@@ -40,6 +40,8 @@ use crate::hooks::sites;
 /// Entity kinds, as the byte at `+0x30` and a handle's type bits have them.
 pub const VEHICLE: u8 = 2;
 pub const PED: u8 = 3;
+/// An object's entry of the pool table and kind byte.
+pub use super::map_objects::OBJECT;
 
 /// Fields of an entity.
 pub mod field {

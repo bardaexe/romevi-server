@@ -216,6 +216,7 @@ pub(super) fn turn(
     // server's time of what the game shows; once a session, whether the game hooks are on.
     let mut shots: Vec<_> = crate::combat::blasts::hooks_status().into_iter().collect();
     shots.extend(crate::combat::fight::reports(|target| seen.of(target)));
+    shots.extend(crate::combat::aim::reports());
     shots.extend(crate::combat::blasts::claims(seen.of(None)));
     if !shots.is_empty() {
         match connection.push_all(&shots) {

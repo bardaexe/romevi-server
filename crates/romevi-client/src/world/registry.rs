@@ -48,6 +48,9 @@ struct Registry {
     kept: Vec<u128>,
     /// The streets say the player's routing bucket has no population: the game spawns none.
     streets_empty: bool,
+    /// The other players whose stand-ins resources fastened to something here: the attachment
+    /// moves them, not their samples.
+    fastened: Vec<u64>,
 }
 
 static REGISTRY: Mutex<Registry> = Mutex::new(Registry::new());
@@ -62,6 +65,7 @@ impl Registry {
             riders: BTreeMap::new(),
             kept: Vec::new(),
             streets_empty: false,
+            fastened: Vec::new(),
         }
     }
 }
@@ -185,6 +189,16 @@ pub(crate) fn write_streets_empty(empty: bool) {
     write(|registry| registry.streets_empty = empty);
 }
 
+/// The fastenings' entries: the players whose stand-ins are attached here (`world/others/fastened`).
+pub(crate) fn write_fastened(players: Vec<u64>) {
+    write(|registry| registry.fastened = players);
+}
+
+/// Whether `player`'s stand-in is attached to something here: it is not moved after its samples.
+pub(crate) fn fastened(player: PlayerId) -> bool {
+    read(false, |registry| registry.fastened.contains(&player.get()))
+}
+
 /// This game's entity for a shared vehicle, if it has its copy.
 /// Whether the registry lists any entity of a server: a copy, a stand-in or a kept car.
 pub(crate) fn any() -> bool {
@@ -288,6 +302,35 @@ pub(crate) fn stand_ins_making() -> Vec<[f32; 3]> {
 /// none (`crate::world::spawn` holds every density at 0).
 pub(crate) fn streets_empty() -> bool {
     read(false, |registry| registry.streets_empty)
+}
+
+/// The server's id of what this game's entity `guid` stands for: a player's for a stand-in, a
+/// shared entity's for a copy; none for the game's own.
+pub(crate) fn shared_of(guid: u128) -> Option<u64> {
+    read(None, |registry| {
+        let player = registry
+            .stand_ins
+            .iter()
+            .find(|(_, entry)| entry.live == Some(guid))
+            .map(|(player, _)| player.get());
+        let copy = |copies: &BTreeMap<EntityId, Entry>| {
+            copies
+                .iter()
+                .find(|(_, entry)| entry.live == Some(guid))
+                .map(|(id, _)| u64::from(id.get()))
+        };
+        let object = || {
+            registry
+                .objects
+                .iter()
+                .find(|(_, live)| **live == guid)
+                .map(|(id, _)| u64::from(id.get()))
+        };
+        player
+            .or_else(|| copy(&registry.vehicles))
+            .or_else(|| copy(&registry.peds))
+            .or_else(object)
+    })
 }
 
 /// This game's entity for a shared one (a vehicle, ped or object), if it has its copy.
@@ -412,6 +455,7 @@ mod tests {
             riders: BTreeMap::new(),
             kept: vec![0x50, 0x51],
             streets_empty: false,
+            fastened: Vec::new(),
         }
     }
 

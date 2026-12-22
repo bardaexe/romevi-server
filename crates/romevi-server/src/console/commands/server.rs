@@ -503,7 +503,8 @@ fn read(directory: &Path, file: &str) -> Result<String, String> {
     {
         return Err(format!("{file} is over 64 KiB"));
     }
-    std::fs::read_to_string(&path).map_err(|e| format!("{file} could not be read: {e}"))
+    let bytes = std::fs::read(&path).map_err(|e| format!("{file} could not be read: {e}"))?;
+    crate::config::decode_text(&bytes).map_err(|e| format!("{file}: {e}"))
 }
 
 /// Runs each line of `text` (from `file`) as a console command; the server.cfg lines read at

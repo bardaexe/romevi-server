@@ -5,8 +5,13 @@
 !LICENSE
 !images/icon.png
 !dist/extension.js
+!dist/pluto-worker.js
+!dist/libpluto.wasm
+!dist/libpluto-LICENSE.txt
+!dist/syntaxes/**
 !data/api/**
 !luals/plugin.lua
 !syntaxes/**
+syntaxes/pluto/patches/**
 !snippets/**
 !language-configuration/**

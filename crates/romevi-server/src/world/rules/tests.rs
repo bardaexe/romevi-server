@@ -14,7 +14,6 @@ use romevi_session::state::Sync;
 use romevi_session::{Error, Motion, Player, PlayerId, Transform};
 
 use crate::world::decisions::Decisions;
-use crate::world::entities::limits::Limits;
 use crate::world::entities::{Happening, Lifetimes, Origin, Refusal, Removal};
 use crate::world::roster::{GRACE, Requester, Seat};
 use crate::world::routing::Sky;
@@ -187,7 +186,7 @@ fn fights_a_player_s_armour_is_the_server_s_and_takes_a_blow_first() {
 }
 
 #[test]
-fn fights_a_shot_is_the_seat_holder_s_and_without_a_hit_decides_nothing() {
+fn fights_a_shot_is_the_seat_holder_s_and_without_a_hit_is_only_heard() {
     let now = Instant::now();
     let mut world = world(&[(1, [0.0; 3])], now);
     let claim = || crate::world::fights::Claim {
@@ -203,13 +202,24 @@ fn fights_a_shot_is_the_seat_holder_s_and_without_a_hit_decides_nothing() {
         connection: 7,
     };
     assert!(matches!(
-        world.shot(&stranger, claim(), moment(now), (200, &Default::default())),
+        world.shot(
+            &stranger,
+            claim(),
+            moment(now),
+            (200, &Default::default(), Default::default())
+        ),
         Err(Error::Key)
     ));
     let decisions = world
-        .shot(&member(1), claim(), moment(now), (200, &Default::default()))
+        .shot(
+            &member(1),
+            claim(),
+            moment(now),
+            (200, &Default::default(), Default::default()),
+        )
         .unwrap();
-    assert!(decisions.orders.is_empty() && decisions.resources.is_empty());
+    assert!(decisions.orders.is_empty());
+    assert_eq!(names(&decisions.resources), ["romevi:playerShot"]);
 }
 
 #[test]
@@ -219,6 +229,7 @@ fn blasts_a_resource_s_explosion_is_shown_near_it_and_told() {
     let timing = Timing {
         moment: moment(now),
         window: 200,
+        claims: Default::default(),
         sight: Default::default(),
     };
     let blast = Blast::Explode {
@@ -250,7 +261,7 @@ fn vehicles_a_proposal_from_outside_the_world_is_refused_and_one_inside_brings_a
     assert_eq!(orders_to(&refused, 2), ["proposal"]);
     let (asked, decisions) = world.ask(propose(1), moment(now));
     assert!(decisions.orders.is_empty());
-    let decisions = world.settle(asked.unwrap(), false, moment(now));
+    let decisions = world.settle(asked.unwrap(), false, moment(now), Default::default());
     assert_eq!(orders_to(&decisions, 1), ["proposal"]);
     assert!(names(&decisions.resources).contains(&"romevi:entityCreated"));
     assert_eq!(world.entities_of(Kind::Vehicle).len(), 1);
@@ -496,7 +507,7 @@ fn streets_a_model_kept_out_is_refused_as_the_resources_refusal() {
         }],
     };
     assert!(world.street_events(&asked).is_empty());
-    let decisions = world.settle_street(asked, &BTreeSet::new(), Limits::default(), moment(now));
+    let decisions = world.settle_street(asked, &BTreeSet::new(), Default::default(), moment(now));
     assert_eq!(orders_to(&decisions, 1), ["streetAnswer"]);
     let romevi_session::Order::StreetAnswer(answer) = &decisions.orders[0].1 else {
         panic!("the streets' answer");
@@ -677,18 +688,36 @@ fn sync_of_an_old_world_keeps_nothing_and_a_stranger_s_is_refused() {
     };
     let old = sync(world.world_epoch.wrapping_add(1));
     let synced = world
-        .take_sync(PlayerId::new(1), &old, moment(now), Lifetimes::default)
+        .take_sync(
+            PlayerId::new(1),
+            &old,
+            moment(now),
+            Default::default(),
+            Lifetimes::default,
+        )
         .unwrap();
     assert!(synced.death.is_none() && synced.view.candidates.is_empty());
     assert!(synced.decisions.resources.is_empty());
     assert_eq!(world.players[&PlayerId::new(1)].motion.unwrap().sequence, 1);
     let current = sync(world.world_epoch);
     world
-        .take_sync(PlayerId::new(1), &current, moment(now), Lifetimes::default)
+        .take_sync(
+            PlayerId::new(1),
+            &current,
+            moment(now),
+            Default::default(),
+            Lifetimes::default,
+        )
         .unwrap();
     assert_eq!(world.players[&PlayerId::new(1)].motion.unwrap().sequence, 2);
     assert!(matches!(
-        world.take_sync(PlayerId::new(2), &current, moment(now), Lifetimes::default),
+        world.take_sync(
+            PlayerId::new(2),
+            &current,
+            moment(now),
+            Default::default(),
+            Lifetimes::default
+        ),
         Err(Error::Key)
     ));
 }

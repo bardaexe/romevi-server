@@ -1,7 +1,10 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: MIT
 
-// The files of a new resource ("ROME VI: New Resource").
+// The files of a new resource ("ROME VI: New Resource"): manifest.pluto and server.pluto.
+
+export const MANIFEST_FILE = 'manifest.pluto';
+export const SERVER_SCRIPT = 'server.pluto';
 
 export interface ScaffoldOptions {
   name: string;
@@ -12,15 +15,15 @@ export interface ScaffoldOptions {
 export function scaffold(options: ScaffoldOptions): Record<string, string> {
   const { name, page } = options;
   const files: Record<string, string> = {};
-  files['manifest.lua'] = [
+  files[MANIFEST_FILE] = [
     `-- ${name}: what it does, in a line.`,
     `description '${name}'`,
     '',
-    "scripts { 'server.lua' }",
+    `scripts { '${SERVER_SCRIPT}' }`,
     ...(page ? ['', "ui_page 'ui/index.html'", 'files {', "    'ui/index.html',", "    'ui/style.css',", "    'ui/app.js',", '}'] : []),
     '',
   ].join('\n');
-  files['server.lua'] = [
+  files[SERVER_SCRIPT] = [
     `-- ${name}: it runs on the server; players' games do what it tells them.`,
     '',
     `print('${name} is running')`,

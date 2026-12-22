@@ -192,6 +192,7 @@ fn write_vehicle(out: &mut Writer, vehicle: &crate::entity::VehicleDetail) {
     if vehicle.engine_locked {
         parts |= vehicle_part::ENGINE_LOCKED;
     }
+    parts |= vehicle_part::FIREPROOF * u8::from(vehicle.fireproof);
     if vehicle.dirt.is_some() {
         parts |= vehicle_part::DIRT;
     }
@@ -253,6 +254,7 @@ fn read_vehicle(input: &mut Reader<'_>) -> Result<crate::entity::VehicleDetail, 
         radio,
         emergency: parts & vehicle_part::EMERGENCY != 0,
         engine_locked: parts & vehicle_part::ENGINE_LOCKED != 0,
+        fireproof: parts & vehicle_part::FIREPROOF != 0,
         dirt,
         plate,
         condition,
@@ -271,7 +273,9 @@ mod vehicle_part {
     pub const PLATE: u8 = 1 << 3;
     /// The broken parts follow (protocol 34, [`super::super::condition`]).
     pub const CONDITION: u8 = 1 << 4;
-    pub const KNOWN: u8 = EMERGENCY | ENGINE_LOCKED | DIRT | PLATE | CONDITION;
+    /// It is fireproof (protocol 36).
+    pub const FIREPROOF: u8 = 1 << 5;
+    pub const KNOWN: u8 = EMERGENCY | ENGINE_LOCKED | DIRT | PLATE | CONDITION | FIREPROOF;
 }
 
 /// A ped's task's own fields, after its code.

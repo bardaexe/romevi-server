@@ -76,6 +76,62 @@ Natives must run inside a game script. The previous framework started one of its
 6. Leave (`+0x65FD0(&saved)`) and check the current thread id is the one remembered in step 4.
    A mismatch stops every native tick for the rest of the session.
 
+## Starting as a continued game
+
+Each online run gets a fresh, empty save folder from the runtime, so the game's save provider
+reports no save and every join starts the story as a **new game** (the manager's address text
+`americas://Story000/startContent?MODE=Current&NEWGAME#Code`); the story's opening mission is
+then ended as the next section says.
+
+The content manager's start `+0x1B6B6B0` (the manager in `rsi`) reads the launch kind
+(`call +0x5946390`, dword `+0x694A030`) and the save count (dword `+0x9DF77D0`). Only with kind
+1 and a save does it set the manager's "continue" byte `[mgr+0x1B1]` and, through `+0x2AFD480`,
+the load-on-start byte `+0x78B27F0`. It builds the start address with `+0x2AFD3E0(out,
+"Story000", newgame = [mgr+0x1B1] ^ 1, 1)` and starts the content with the same flag
+(`+0x2AFC890` at `+0x1B6B7A7`). The manager's update (`+0x2AFE6FA`) starts a save load when
+`+0x78B27F0`, `[mgr+0x100]` or `[mgr+0x199]` is set, and otherwise goes on without one.
+
+- **The continued start** (crash guard `forced-save-continue`, `romevi-game/src/guards/forced_save.rs`):
+  the 14 bytes at `+0x1B6B6FB` (`cmp eax,1; jne +0x1B6B717; cmp dword [+0x9DF77D0],0; jle
+  +0x1B6B717`) become a jump to `cmp eax,1; jne; mov byte [rsi+0x1B1],1; jmp +0x1B6B717`. The
+  continue byte is set whatever the save count, the load-on-start call is skipped, so the
+  address has no `&NEWGAME` and no load is asked for. **On only with the development probe's word
+  `forced-save`** (`ROMEVI_WORLD_PROBE`) until the in-game tests show the join completes as
+  before: what the story script does without `&NEWGAME` and with no save data cannot be read
+  statically. Without the word the log says the guard is skipped for that reason.
+- **The story save refused** (`romevi-game/src/saves.rs`, always): `_REQUEST_AUTO_SAVE`'s call to its
+  worker (`+0x4460FCE`, `E8 8D 0C 02 00` to `+0x4481C60`) and `_REQUEST_SCRIPT_SAVE`'s
+  (`+0x446119E`, `E8 4D 06 02 00` to `+0x44817F0`) are replaced by one that answers 0, what the
+  workers answer while a load is pending (the byte `+0x9DF77C0`). The pause menu's save row
+  starts one with no native: its page calls `+0x28BBCF0` (0 saves, anything else loads) at
+  `+0x2351A26` (`E8 C5 A2 56 00`); that call answers 0 for a save and passes a load on. The log
+  says `saves: _REQUEST_AUTO_SAVE answers "not now"`, one line for each.
+
+  **What was read** (static; not tried in the game). Everything the game stores goes through
+  one queue of jobs: `+0x58E20F0` is the only function that puts one in the ring at
+  `+0x78CCCA0`, called from 23 places. A job has its kind at `+0xC` and its work in its vtable.
+
+  | Job | Kind | Started by | What it does |
+  |---|---|---|---|
+  | `+0x289FA50` | 0x10 | `_REQUEST_AUTO_SAVE` | stores the auto save |
+  | `+0x28B80B0` | 0x0C | `_REQUEST_SCRIPT_SAVE` | stores the story save |
+  | `+0x2899EB0` | 0x0B | the pause menu, `+0x28BBCF0(0)` | stores the story save |
+  | `+0x289F070` | 0x16 | `_QUEUE_SAVEGAME_OPERATION(0 or 1)` | copies the story's data to one of two snapshots in memory, marks it at `+0x78B2678`; none of its steps reaches the storage |
+  | `+0x289EA00` | 0x19 | `_PLM_QUEUE_SAVEGAME_OPERATION_WITH_PARAM` | puts a snapshot back into the game |
+  | `+0x59EB0C0` | 0x18 | `_PLM_QUEUE_SAVEGAME_DELETE` | drops a snapshot |
+
+  Only the first three and `+0x289F070` run the steps that gather the story's data
+  (`+0x289A320`, `+0x289A3F0`), and each of the first three has one starter. So the game's code
+  starts no story save without a native or the pause menu; on the way out (`+0x28B7C10`) it only
+  finishes one under way. The queued operations are the missions' checkpoints (69 calls in 13 of
+  the game's scripts) and are left alone.
+
+  Not story saves, and left alone: the player's settings and profile (`+0x27D7F00`,
+  `+0x27D7F30`, started by the settings' own update `+0x1D24C80`). They make the containers
+  `SettingsProfileSettings` and `Player` in a run's save folder, so that folder is not empty.
+- The story's ending below stays: it makes free roam whatever the story script does, and it is
+  the fallback while the continued start is off.
+
 ## Free roam: ending the game's story
 
 A fresh online save starts the game's story. The previous framework's `story_isolation.rs`
@@ -125,8 +181,15 @@ game's own way:
 From the first plan on, the game may start no script by name but `story000` (which also covers
 the framework's own start of its copy). Every start by name goes through one call:
 `START_NEW_SCRIPT_WITH_NAME_HASH` (`+0x3DDF420`) calls its worker `+0x3DDF4F0` at `+0x3DDF4AB`
-(`E8 40 00 00 00`; name hash in `ecx`, the boxed arguments in `rdx`, the stack size in `r8d`;
+(`E8 40 00 00 00`; name hash in `ecx`, the boxed arguments in `rdx`, the entry key in `r8d`;
 the new thread's id in `eax`). That call is the worker's only reference in the image.
+The entry key says at which of its entries the program begins; a street event has one entry for
+each of its places on the map. The thread keeps it at `+0x2E8` (its start, `+0x1C18340`, copies
+the start's descriptor there). Before a thread starts, `+0x3DEBBD0` looks the key up in the
+program's entries (their count at program `+0xC8`, the entries at `+0x100`, 12 bytes each: key,
+code offset, argument cells) and starts nothing when there is no such entry, or when the boxed
+arguments do not fill exactly its cells. So a program whose entry takes an argument, as every
+street event's does, cannot be started without one: the native answers 0.
 `romevi-game/src/hooks/starts.rs` replaces it during attach, hooks switch or not: a refused start
 answers 0, which the game's scripts already treat as "no thread", and each refused hash is
 logged once (`free roam: start of script XXXXXXXX refused`). The story does not move on when a
@@ -134,6 +197,17 @@ mission leaves (leaving is not completing), so it tries the same mission again: 
 line for the opening mission `72E73A29`. Starts by delegate (`+0x3DDF3E8`) start a thread of the
 caller's own program and are left alone. If the runtime refuses the replace (the bytes differ),
 one warning says so and a script that starts later is asked to leave like the others.
+
+A program the start hook lets through (the story, Photo Mode `E1B6886F`, one the development
+probe names) may start at most 3 times within 1 s (`romevi-game/src/hooks/start_limit.rs`).
+Past that its starts are refused, answering 0 the same way, until it has not asked for a whole
+second; the first refusal of such a burst logs `free roam: script XXXXXXXX asked to start N times
+in a second; refused until it stops`. A script that restarts another in a loop fills its own call
+stack, and the game then ends itself at `+0x3DE5877` or `+0x3DE5D73` (both `add rcx,0x38; cmp
+rcx,[rbp+0x58]; jb; int3`, frames of `0x38` bytes). Every refused start, by the policy or by the
+limit, is also counted per program: one refused 120 times within 10 s logs once `free roam:
+script XXXXXXXX keeps asking to start (restart loop)`. Both tables follow at most 64 programs,
+the one seen longest ago replaced when full, so the hook allocates nothing.
 
 Only then does the client report `LOADED <epoch> free-roam`. The server lets no one into its world
 without it, and removes a player whose game has not reported it within 5 minutes (`ERROR story`).
@@ -165,6 +239,15 @@ places' step):
   `SET_STUNT_JUMPS_CAN_TRIGGER(false)`. Told on the change and again every second while off,
   the opposite once when turned on; never touched while it was never off. The first two natives
   carry proposed names (the game's scripts call them together); their effect is unchecked.
+- **The player's game settings** (`frame/game_settings.rs`): while the game is in a server's world,
+  the three calls of the game's "reduced damage for this vehicle" (`+0xDBC220`, the only reader of
+  the setting `reducedPlayerVehicleDamage`) are answered by `reduced_vehicle_damage`
+  (`romevi_game::reduced_damage`). The kill shot and crash cameras do not start
+  (`romevi_game::shot_cameras`): the cinematic controller's calls at `+0xC7590A`, `+0xC75920` and
+  `+0xC75936` to its kill shot and crash steps are skipped unless such a shot already plays, and
+  the kill context (`+0x4196FA0`) is told it is not valid. The Settings screen's builder gets no
+  row for the three settings (`romevi_game::ui::settings_rows`, the call at `+0x239DFFF`; settings
+  are known by their field's name hash). No setting is read or written. Unchecked in the game.
 - **Combat roll** (`world/roll/`, GPL, with the pose in `romevi_game::roll`): `combat_roll` on
   (off by default) makes Jump while aiming (`IS_PLAYER_FREE_AIMING`, `IS_CONTROL_JUST_PRESSED`
   of `INPUT_JUMP`) a one-second roll. The body glides along the way it moves (or faces), moved
@@ -225,6 +308,51 @@ places' step):
   element are KeepMyHUD v1.0.1's (cash 5/1/0/14, bank 7/2/1/13, health 62/2/1/10, stamina
   63/3/2/11, focus 60/3/2/9). Every pointer, kind, slot, count and the vtable are checked first, and only the
   game's count or 0 is ever changed. The pause map's cash and bank are not touched.
+- **The game's screens** (`screens.rs`, once a second, with `romevi-game/src/screens.rs`):
+  `game_hud` off takes the movies named `hud` out of the game's UI draw list, `minimap` off those
+  named `minimap`. The list is `{u32 capacity, u32 count, u64 items}` at `+0x74F76A8`; its
+  register (`+0x102D800`, grows it when full), unregister (`+0x102D8E0`) and draw pass
+  (`+0x542F160`) all hold its lock `+0x74F7688` (enter `+0x4B40`, leave `+0x4D9DAB0`, `rcx` the
+  lock). A movie has the vtable `+0x61B4FA0` and its name's `char*` at `+0xB8`. The edit runs
+  under the lock: the movies taken out are kept aside, the gap closed; given back they go to
+  their old places in their old order, as far as the capacity lets (a movie whose object is no
+  longer a movie of that name is dropped: the game freed it). The unregister is never called (it
+  frees the movie). Its bytes, which name the list, the lock and both functions, are checked
+  before anything is read. Each movie name is logged once when first seen (`screens: the game
+  draws "name"`); the dump had 12: `hud` (4), `minimap` (2), `generic_movie` (6). Outside free
+  roam or a session, every movie kept aside is given back.
+- **The death look** (`effects.rs`, every frame, with `romevi-game/src/effects.rs`):
+  `death_filter` off, while the local player is dead (`IS_ENTITY_DEAD` of `PLAYER_PED_ID`) and for
+  5 s after, every running effect of the death look is stopped. The running effects are a list:
+  first node at `+0xAB76268`, end `+0xAB76270`, next at `+0x108`, group u32 at `+0xEC`
+  (`+0x29101F8`), hash the u32 two pointers deep from the node's first field (`+0x28E0047`),
+  walked at most 256 nodes. The stop `+0xB2C820(hash, group)` queues the stop under the effects'
+  own lock. The death look is taken to be every effect of group `0xC` and the hashes `27728287`
+  and `27B86BE7` of group 0: to confirm in the game. At each death the running effects are
+  logged (`systems: death: effects running: hash/group, ...`).
+- **The minimap kept on** (`minimap.rs`, once a second): `minimap_auto_hide` off tells
+  `_SET_SHOW_MINIMAP_OVERRIDE(true)` (handler `+0x44C3CF0` -> `+0x44ED850`, a byte at `+0x488` of
+  the object `+0x178A960` gives) on the change and every second; on again, `false` once. A
+  player whose own minimap setting is 2 (off) is left alone: the setting is the u32 at `+0x330` of
+  the block the vtable slot `+0x48` (`+0x5073A10`, `lea rax,[rcx+0x848]`) of the object at
+  `[+0xAAD3CE0]+8` gives (0 always on, 1 dynamic, 2 off: to confirm in the game). The override is
+  the path that shipped; whether it keeps the minimap on needs checking in the game, and if not,
+  the fallback is writing that setting.
+- **The story's doors** (`doors.rs`, every 2 s, with `romevi-game/src/doors.rs`):
+  `story_door_locks` off reads the door map at `+0x7C22880` (u32 group count, groups at `+8`; a
+  group is 16 control bytes, bit 7 empty, then 16 slots `{u64 hash, u64 record}`, 272 bytes; at
+  most 4096 groups). A record (vtable `+0x633F2B0`) has its hash at `+0x10`, what
+  `_GET_DOOR_FROM_HASH` gives and the door natives take, and its flags at `+0x34`, bit 0 locked.
+  The flags are worked out from thirteen layers of (mask, value) at `+0x40 + 8 * layer`, the
+  highest layer that has a bit deciding it, so writing `+0x34` does not last. Each locked door is
+  asked once with `_SET_DOOR_FLAG_ENABLED(door, 0x10, false)`: its worker `+0x3CDE210` sets bit 0
+  (`+0x30AA6B0` maps `0x10` to it) in layer 4, the scripts'. In the memory of a running game 373
+  of 411 locked doors were locked by lower layers and should open; 38 were locked by layers 5, 6
+  and 8 and should not. Doors the server locks with the `Door` class are left. On again, or
+  outside free roam, the same native locks exactly the doors asked. Needs checking in the game.
+- **The census**: when one of those five systems changes, and at each death, one line lists the
+  movies, the running effects, the minimap setting and the count of locked doors (`screens:
+  movies [...]; effects ...; minimap setting N; locked doors N`).
 
 - **The game's prompts** (`prompts.rs`, once a second): each `*_prompt` system off runs
   `_MODIFY_PLAYER_UI_PROMPT(PLAYER_ID(), action, 0, true)` for each of the game's player-action
@@ -507,6 +635,66 @@ has none. The value is kept only when the game's lookup (`+0x7BA630`) names the 
 To confirm in the game: a resource's `GET_CLOSEST_VEHICLE` near a vehicle without a seat
 component (which models have none is to be found in the game) gives a result instead of ending the game, and `framework.log` says
 `GET_CLOSEST_VEHICLE is repaired` at start.
+
+**Seats and gearboxes a native reads unchecked.** `SET_PED_INTO_VEHICLE` (worker `+0x4C03030`)
+checks the seat number but not the seat component it looks up (`call +0x4EB3780` at
+`+0x4C030B4`, then `mov rcx,[rax+8]`); `TASK_WARP_PED_INTO_VEHICLE` (worker `+0x2145EF0`) the same
+(`+0x2145F82`, `mov rcx,[r14+8]` at `+0x2145F93`). Before either runs, the framework looks the
+vehicle argument up with the game's own lookup (`+0x7BA630`) and reads its seat component from
+the game's tables (`romevi_game::pools::seat_component`): a vehicle without one refuses the call
+(`SET_PED_INTO_VEHICLE: argument 2 (...) from <resource> is refused: this vehicle has no seats`);
+a value that names no vehicle goes to the native, which tests that. `TASK_ENTER_VEHICLE` reaches
+the lookup only through `+0x1A5F680`, which tests what it found, so it is not held. The seat
+number itself is held to -2 to 14 (the seat component keeps sixteen, the driver's first).
+
+`_GET_NUM_AVAILABLE_VEHICLE_GEARS` (worker `+0x4AAEC10`) and
+`_SET_VEHICLE_MAXIMUM_AND_MINIMUM_GEAR` (worker `+0x4A9CD60`) look the vehicle's gearbox up
+(`mov ecx,[rax+0x9c]; call +0x5056860`, which answers 0 for a handle of another kind than
+`0x40000` or a slot without one) and read through the answer unchecked (`mov eax,[rax+0xe4]`;
+`lea rcx,[rax+0x10]; jmp +0x24E58A0`). The crash guards `vehicle-gears-count-no-gearbox` and
+`vehicle-gears-set-no-gearbox` replace each worker whole from its entry (16 and 18 bytes; the
+rest of the worker must be this build's too) by a stub that does the same steps with the null
+test the game leaves out: no gearbox answers 0 gears, or sets nothing.
+
+## The engine's crash guards, and the creation sets
+
+Beside the guards ported in `guards/sites.rs`, `guards/engine.rs` puts in guards for crashes of
+the game's own engine code, each checked against this build's bytes (and the bytes of every way
+out it takes) and skipped when they differ. Each pointer test is the same piece of code
+(`guards/plausible.rs`): not below 64 KiB, 8-aligned, in the lower half of the address space;
+a vtable must lie inside the game's image.
+
+Every known crash, guarded or not, with where it faulted, its cause and how it is checked, is in
+[CRASHES.md](CRASHES.md), written from `romevi-game`'s crash catalogue (`src/crashes/`). When a
+native faults at one of its offsets, the framework's log names the crash.
+
+| Guard | Where | What it does instead of crashing |
+|---|---|---|
+| `listener-list-first`, `-second` | the listener list's two loops (`+0x4E98E10`, `+0x4E98E60`) | passes an entry that is not plausible or whose vtable is outside the image |
+| `dependency-walk-empty-slot` | the dependency walk (`+0x395D5B2`) | reads an empty slot again (64 times, `pause` between: the adder `+0x4ECE180` counts the slot before it stores it), then passes it without the decrement |
+| `instance-reference-missing` | the instance reference's fast path (`+0x33820A`) | answers the null the lookup found, without raising its count |
+| `instance-reference-callers` | the caller at `+0x51F3713` | leaves through its own early exit on a null answer (the other caller, `+0x1B55BA6`, has no room for the jump) |
+| `instance-release-null` | the release (`+0x51F3820`) | returns at once on a null |
+| `stream-reference-dead-handle` | the stream reference's liveness test (`+0x4E7F19C`) | marks a dead handle empty (`0xFFFF`) and leaves through the function's epilogue |
+| `deferred-command-queue-full` | the command queue's entry (`+0x2425D0`) | drops a command the full ring has no room for, counted |
+| `ped-array-first`, `-second` | the ped array's two loops (`+0x6F9AD6`, `+0x6F9C4C`) | passes a ped that is not plausible or whose vtable is outside the image |
+| `pending-creation-set-full` | the creation sets' insert (`+0x20A34A0`) | drops a new id when its set is full, counted |
+
+The two counting guards count in memory of their own that lives as long as the process (the
+environment variable `ROMEVI_GUARD_COUNTERS` holds its address, so a reload of the framework
+finds the same counters); the frame logs the counts once a minute when they grew
+(`crash guards: N game commands dropped ...`).
+
+The creation sets (`entities/pending.rs`): the manager pointer at `+0x99AAD30` holds three sets
+of `{u32 capacity, u32 count, u32 ids[100]}`, objects at `+0x2F60`, peds at `+0x30F8`, vehicles
+at `+0x3290`. The frame reads them once a second and logs `creation: N vehicles wait to be
+created (limit 100)` when a set passes half, and again with its peak when it falls under a
+quarter. The framework starts no further creation of a kind while that kind's set holds 80 or
+more (`game/making.rs`, `PENDING_SET_HEADROOM`); they wait their turn.
+
+To confirm in the game: every guard says `the guard is in` at start; no crash at the sites above
+in play with other players, model changes near traffic and a hundred and more vehicles made at
+once.
 
 ## Every style on every body: the kit store and street people's outfits
 

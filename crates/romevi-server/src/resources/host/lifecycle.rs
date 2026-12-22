@@ -10,7 +10,7 @@ use crate::resources::{
     catalog::{self, Bundle},
     entry,
 };
-use romevi_script::{Runtime, ScriptPlayer};
+use romevi_script::{Runtime, ScriptPlayer, manifest};
 use std::{collections::BTreeMap, path::PathBuf, sync::Arc};
 
 impl Host {
@@ -132,11 +132,11 @@ impl Host {
             };
             match started {
                 Ok(()) => {
-                    info!("resource", "{name} started{}", describe(&bundle));
+                    info!("resource", "{name} started{}", self.summary(&bundle));
                     self.bundles.push(bundle);
                 }
                 Err(reason) => {
-                    player::start_failed(&self.book, &name);
+                    self.stopped(&name);
                     self.failed.push((name, reason));
                 }
             }
@@ -171,11 +171,12 @@ impl Host {
         let index = catalog::Index::scan(&self.root);
         let mut names: std::collections::BTreeSet<String> = self.assets.keys().cloned().collect();
         for (name, folders) in &index.resources {
+            // A folder with both manifests is listed too: starting it says what is wrong.
             if folders.iter().any(|folder| {
-                self.root
-                    .join(folder)
-                    .join(romevi_script::manifest::FILE)
-                    .is_file()
+                let folder = self.root.join(folder);
+                [manifest::FILE, manifest::FILE_BEFORE]
+                    .iter()
+                    .any(|file| folder.join(file).is_file())
             }) {
                 names.insert(name.clone());
             }
@@ -282,12 +283,12 @@ impl Host {
             self.failed.retain(|(n, _)| *n != name);
             match started {
                 Ok(()) => {
-                    info!("resource", "{name} started{}", describe(&bundle));
+                    info!("resource", "{name} started{}", self.summary(&bundle));
                     self.bundles.retain(|b| b.info.name != name);
                     self.bundles.push(bundle);
                 }
                 Err(why) => {
-                    player::start_failed(&self.book, &name);
+                    self.stopped(&name);
                     failures.push(format!("{name} did not start: {why}"));
                     self.failed.push((name, why));
                 }
@@ -359,13 +360,13 @@ impl Host {
         }
         if let Err(error) = self.runtime.start(&bundle.scripts) {
             let reason = romevi_script::describe_failure(name, &error);
-            player::start_failed(&self.book, name);
+            self.stopped(name);
             self.flag(name, &reason);
             anyhow::bail!("{name} did not start: {reason}");
         }
         let players: Vec<ScriptPlayer> = self.players.values().cloned().collect();
         self.runtime.set_players(&players);
-        info!("resource", "{name} started{}", describe(&bundle));
+        info!("resource", "{name} started{}", self.summary(&bundle));
         self.failed.retain(|(failed, _)| failed != name);
         self.bundles.retain(|kept| kept.info.name != name);
         self.bundles.push(bundle);
@@ -375,14 +376,27 @@ impl Host {
         Ok(())
     }
 
+    /// " · 2 scripts · 1 warning": what a started resource runs, and how many `warning:` lines it
+    /// wrote while it started.
+    fn summary(&self, bundle: &Bundle) -> String {
+        let what = describe(bundle);
+        match self.runtime.warnings(&bundle.info.name) {
+            0 => what,
+            1 => format!("{what} · 1 warning"),
+            n => format!("{what} · {n} warnings"),
+        }
+    }
+
     /// Resource `name` did not load or start, for `why`.
     pub(super) fn flag(&mut self, name: &str, why: &str) {
         self.failed.retain(|(failed, _)| failed != name);
         self.failed.push((name.to_owned(), why.to_owned()));
     }
 
-    /// Resource `name` stopped: the peds and objects it made leave the world
-    /// (`World::resource_stopped`), and it lets go of the players it held while they connected.
+    /// Resource `name` stopped, or did not start after its scripts ran: what it took is given
+    /// back as at a stop (its interiors' sets, map parts, phone screens, pages, marks), the
+    /// peds and objects it made leave the world (`World::resource_stopped`), and it lets go of
+    /// the players it held while they connected.
     pub(super) fn stopped(&self, name: &str) {
         crate::resources::api::phone::lock(&self.phones).stopped(name);
         player::stopped(&self.book, name);

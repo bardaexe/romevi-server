@@ -59,6 +59,8 @@ windows = { workspace = true, features = [
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_WindowsAndMessaging",
     "Win32_System_LibraryLoader",
+    # The Scaleform probe's memory report: the process's private bytes (gfx/probe/memory.rs).
+    "Win32_System_ProcessStatus",
     "Win32_System_SystemInformation",
     # The threads that carry the pages' words run above normal (pages/host/process.rs).
     "Win32_System_Threading",

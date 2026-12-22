@@ -40,6 +40,21 @@ summary = "Every shared vehicle, by id."
 returns = [{ type = "Vehicle[]" }]
 
 [[class.function]]
+name = "SetProposalAllowed"
+summary = "Whether players' games may bring in vehicles of a model."
+description = """
+A game proposes the car its player takes from the traffic (`Vehicle.OnProposed`). A model that is
+not allowed is refused before any handler is asked. One that is allowed passes
+`unknown_model_check`, also on the streets. What a resource set goes when it stops.
+"""
+params = [
+  { name = "model", type = "string|integer", doc = "A model's name (`'airbus'`) or its 64-bit key (`vehicle.Model`)." },
+  { name = "allowed", type = "boolean" },
+]
+returns = [{ type = "boolean" }]
+see = ["ref:hook/Vehicle.OnProposed", "ref:setting/unknown_model_check", "ref:function/Streets.SetModelAllowed"]
+
+[[class.function]]
 name = "GetUpgrades"
 summary = "The performance parts a model takes, by slot, lowest level first."
 description = """
@@ -106,6 +121,25 @@ until it is unlocked; `SetEngineOn(true)` is refused meanwhile. Unlocked, the en
 the driver starts it. Locking the doors (`SetLocked`) is separate, and the engine's health is not
 touched."""
 params = [{ name = "locked", type = "boolean" }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "IsFireproof"
+summary = "Whether a resource made it fireproof."
+returns = [{ type = "boolean" }]
+
+[[class.method]]
+name = "SetFireproof"
+summary = "Keeps it from catching fire or blowing up of itself, in every game, or lets it again."
+description = """
+Fireproof, every player's game keeps its copy's engine from catching fire and its petrol tank
+from bursting, and the server takes no fire or explosion of it that a game reports. It still takes
+damage and still breaks: once its engine's health is gone it is a wreck that will not start,
+without an explosion. `Destroy` still wrecks it, and an explosion near it still hurts the people
+around. It stays fireproof until a resource sets it back, for as long as the vehicle is in the
+world."""
+params = [{ name = "on", type = "boolean" }]
 returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["gone"]
 

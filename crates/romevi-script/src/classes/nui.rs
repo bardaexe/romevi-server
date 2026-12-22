@@ -49,7 +49,24 @@ pub(crate) fn primitives(resource: &Resource, primitives: &Table) -> mlua::Resul
     nui_send(resource, primitives)?;
     nui_tripwire(resource, primitives)?;
     nui_focus(resource, primitives)?;
-    nui_limit(resource, primitives)
+    nui_limit(resource, primitives)?;
+    nui_size(resource, primitives)
+}
+
+/// `nuiSize(name, bytes)`: a page's call of `name` carries at most `bytes` of JSON; nil lifts it.
+fn nui_size(resource: &Resource, primitives: &Table) -> mlua::Result<()> {
+    let lua = &resource.vm.lua;
+    let state = Arc::clone(&resource.state);
+    primitives.set(
+        "nuiSize",
+        lua.create_function(move |_, (name, bytes): (String, Option<usize>)| {
+            callback_name(&name)?;
+            super::lock(&state)?
+                .rates
+                .set_size(&crate::runtime::rate::callback(&name), bytes);
+            Ok(())
+        })?,
+    )
 }
 
 /// `nuiLimit(name, count, milliseconds)`: each player's page calls callback `name` at most

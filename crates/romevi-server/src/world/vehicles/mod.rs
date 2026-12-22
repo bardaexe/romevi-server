@@ -36,7 +36,7 @@ mod events;
 pub(crate) mod looks;
 mod pending;
 
-pub(crate) use events::{entered, event, model_value, seat_order};
+pub(crate) use events::{entered, event, leave_order, model_value, seat_order};
 pub(crate) use pending::Pending;
 
 pub(crate) const VEHICLE_PROPOSED: &str = "romevi:vehicleProposed";

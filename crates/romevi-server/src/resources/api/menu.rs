@@ -7,7 +7,7 @@
 use super::interaction::{AtIn, list};
 use crate::resources::gameui::{Primitives, answer, with};
 use crate::world::gameui::Anchor;
-use romevi_script::mlua::{self, LuaSerdeExt, Value};
+use romevi_script::mlua::{self, Value};
 use romevi_session::gameui::Row;
 
 /// `Menu`'s primitives in `P.ui`.
@@ -25,7 +25,7 @@ pub(in crate::resources) fn primitives(primitives: &Primitives) -> mlua::Result<
             let rows: Vec<Row> = list(lua, rows)?;
             let at: Option<Anchor> = match at {
                 Value::Nil => None,
-                at => Some(lua.from_value::<AtIn>(at)?.into()),
+                at => Some(romevi_script::from_lua::<AtIn>(lua, at)?.into()),
             };
             Ok(answer(with(ui, world, |registry, live, _| {
                 registry.open_menu(live, resource, player, menu, &title, rows, highlight, at)

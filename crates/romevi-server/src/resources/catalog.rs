@@ -10,6 +10,7 @@ use romevi_session::nui;
 use romevi_session::resource::{self, NameProblem, ResourceInfo, cache::CachedResource};
 mod files;
 mod index;
+mod movies;
 mod walk;
 
 use files::{Folders, Pages, Source, load_page};
@@ -85,11 +86,16 @@ pub(super) enum LoadError {
     )]
     Escapes(PathBuf),
     #[error(
-        "{} has no manifest.lua; every resource needs one, listing its scripts \
-         (scripts {{ 'server.lua' }})",
+        "{} has no manifest.pluto (or manifest.lua); every resource needs one, listing its \
+         scripts (scripts {{ 'server.pluto' }})",
         .0.display()
     )]
     NoManifest(PathBuf),
+    #[error("{} {both}", .folder.display())]
+    BothManifests {
+        folder: PathBuf,
+        both: manifest::Both,
+    },
     #[error("{0}")]
     Manifest(ManifestError),
     #[error("`{list}` names {path}, which does not exist in {folder}")]
@@ -129,8 +135,8 @@ pub(super) enum LoadError {
     PageSize(usize),
     #[error("its page could not be listed: {0}")]
     PageList(String),
-    #[error("`{0}` lists manifest.lua; leave it out: the server makes the players' copy itself")]
-    ManifestListed(&'static str),
+    #[error("`{list}` lists {file}; leave it out: the server makes the players' copy itself")]
+    ManifestListed { list: &'static str, file: String },
     #[error("it depends on `{name}`, which did not load: {reason}")]
     Dependency { name: String, reason: String },
     #[error(
@@ -140,6 +146,8 @@ pub(super) enum LoadError {
     Cycle(Vec<String>),
     #[error("{0}")]
     Again(String),
+    #[error("{0}")]
+    Movie(String),
     #[error("{0}")]
     Assets(ScanProblem),
 }
@@ -339,16 +347,19 @@ impl Loader<'_, '_> {
 /// A resource's files by path.
 type Files = BTreeMap<String, Vec<u8>>;
 
-/// The files and scripts `manifest` lists, with the manifest's own `text`, and its page.
+/// The files and scripts `manifest` lists, with the manifest's own file and text, and its page.
 fn read_listed(
     source: &Source,
     manifest: &Manifest,
-    text: Vec<u8>,
+    (file, text): (&'static str, Vec<u8>),
 ) -> Result<(Files, Option<Ui>), LoadError> {
     let mut files = BTreeMap::new();
     for path in &manifest.files {
-        if path == manifest::FILE {
-            return Err(LoadError::ManifestListed("files"));
+        if manifest::is_manifest(path) {
+            return Err(LoadError::ManifestListed {
+                list: "files",
+                file: path.clone(),
+            });
         }
         files.insert(path.clone(), source.read("files", path)?);
     }
@@ -368,10 +379,13 @@ fn read_listed(
     } else {
         None
     };
-    files.insert(manifest::FILE.to_owned(), text);
+    files.insert(file.to_owned(), text);
     for path in &manifest.scripts {
-        if path == manifest::FILE {
-            return Err(LoadError::ManifestListed("scripts"));
+        if manifest::is_manifest(path) {
+            return Err(LoadError::ManifestListed {
+                list: "scripts",
+                file: path.clone(),
+            });
         }
         files.insert(path.clone(), source.read("scripts", path)?);
     }
@@ -384,8 +398,13 @@ fn read_listed(
 
 /// A resource's version. Players see a resource through its pages and its streamed assets, so
 /// they name it: a changed page or asset is a changed resource. A resource with only a page
-/// over the screen keeps the version it always had.
-fn version_of(manifest: &Manifest, ui: Option<&Ui>, streamed: &[ScannedFile]) -> String {
+/// over the screen keeps the version it always had. Its game movies name it too.
+fn version_of(
+    manifest: &Manifest,
+    ui: Option<&Ui>,
+    streamed: &[ScannedFile],
+    movies: &[(String, String)],
+) -> String {
     let mut text = String::new();
     if let Some(ui) = ui {
         if let Some(page) = &manifest.ui_page {
@@ -401,6 +420,9 @@ fn version_of(manifest: &Manifest, ui: Option<&Ui>, streamed: &[ScannedFile]) ->
             "asset {} {}\n",
             scanned.file.path, scanned.file.hash
         ));
+    }
+    for (path, hash) in movies {
+        text.push_str(&format!("gfx_movie {path} {hash}\n"));
     }
     resource::hash(text.as_bytes())
 }

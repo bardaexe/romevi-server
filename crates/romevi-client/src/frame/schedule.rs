@@ -32,7 +32,7 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     // What this frame reads of the session, under one lock: every step sees the same session.
     let view = session.frame_view();
     close_when_lost(&view);
-    crate::frame::clock::tick(image, &view);
+    before_the_features(image, &view);
     let reading = crate::game::local::read(&game).map(held_aim);
     let ride = reading.as_ref().and_then(|reading| reading.ride.as_ref());
     crate::prompts::ride(&game, ride);
@@ -74,9 +74,9 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     crate::world::indoors::tick(&game, view.in_world, reading.as_ref());
     // Resources' interactions, menus and notices, then their apps in the game's own phone.
     resources_ui(&game, me.is_some(), view.in_world, reading.as_ref());
-    // The camera the pages in the world are drawn from.
-    crate::pages::dui::tick(&game);
-    // The local player's shots and hits, and the server's fight orders: health, deaths.
+    // The camera the pages in the world are drawn from, then the game's movies.
+    drawn_over(&game, view.in_world);
+    // The local player's aim, shots and hits, and the server's fight orders: health, deaths.
     // SAFETY: as above.
     unsafe { crate::combat::hits::tick(image, reading.as_ref(), me) };
     // The orders' damage, explosions and fires go through the game hooks' policy.
@@ -103,6 +103,24 @@ fn close_when_lost(view: &crate::platform::session::FrameView) {
     }
 }
 
+/// The camera the pages in the world are drawn from, then the game's movies (Scaleform), whose
+/// draws the game's update gathers after the scripts.
+fn drawn_over(game: &Game, in_world: bool) {
+    crate::pages::dui::tick(game);
+    // SAFETY: called from `tick`, inside the owner's scope on the game's main thread, after the
+    // in-game functions ran.
+    unsafe { crate::gfx::tick(in_world) };
+}
+
+/// What the game does not decide alone in a server's world (its clock, and what the player's own
+/// game settings would), and what its engine has queued: its creation sets, its crash guards'
+/// drops.
+fn before_the_features(image: &Image, view: &crate::platform::session::FrameView) {
+    crate::frame::clock::tick(image, view);
+    crate::frame::game_settings::tick(view);
+    super::engine_watch::tick(image);
+}
+
 /// The local player's reading with their aim held up while an aimed combat roll holds it: the
 /// others' copies of them keep their weapon raised through it.
 fn held_aim(mut reading: crate::game::local::Reading) -> crate::game::local::Reading {
@@ -122,6 +140,7 @@ fn resources_ui(
 ) {
     let online = online && !crate::platform::join::hides_ui();
     crate::gameui::tick(game, online, in_world, reading);
+    crate::gameui::pause::probe::tick(game, in_world);
     crate::world::phone::tick(game, online, reading);
 }
 

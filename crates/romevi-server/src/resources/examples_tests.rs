@@ -18,7 +18,10 @@ fn names(root: &Path) -> Vec<String> {
     let mut names: Vec<String> = std::fs::read_dir(root.join("[examples]"))
         .unwrap()
         .flatten()
-        .filter(|entry| entry.path().join("manifest.lua").is_file())
+        .filter(|entry| {
+            let manifest = romevi_script::manifest::find(|name| entry.path().join(name).is_file());
+            manifest.expect("one manifest").is_some()
+        })
         .map(|entry| entry.file_name().to_string_lossy().into_owned())
         .collect();
     names.sort();
@@ -63,11 +66,13 @@ fn every_example_resource_starts_without_an_error() {
             "armory",
             "chat",
             "coffee-shop",
+            "compatible",
             "compound",
             "emotes",
             "garage-props",
             "hud-demo",
             "nui-demo",
+            "pause-garage",
             "phone-demo",
             "textures",
             "valet",

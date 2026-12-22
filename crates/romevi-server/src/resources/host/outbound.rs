@@ -133,9 +133,17 @@ impl Host {
                 target,
                 resource,
                 function,
+                compatible,
             } => {
                 self.told_function(&resource, &function);
-                self.send_to_player(target, ToClient::Define { resource, function });
+                self.send_to_player(
+                    target,
+                    ToClient::Define {
+                        resource,
+                        function,
+                        compatible,
+                    },
+                );
             }
             Outbound::Forget { resource } => self.send(-1, &ToClient::Forget { resource }),
             Outbound::Run {

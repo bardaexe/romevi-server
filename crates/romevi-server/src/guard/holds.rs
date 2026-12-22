@@ -87,6 +87,7 @@ pub(crate) enum Key {
     Frozen,
     Spectating,
     Carried,
+    Attached,
     /// A run of an in-game function, by its number.
     Run(u64),
     /// An exemption, by its number.
@@ -104,6 +105,7 @@ impl Key {
             Self::Carried => (4, 0),
             Self::Run(task) => (5, task),
             Self::Stated(id) => (6, id),
+            Self::Attached => (7, 0),
         };
         (kind << KIND) | (number & ((1 << KIND) - 1))
     }
@@ -159,18 +161,18 @@ impl Holds {
         Some((player, news))
     }
 
-    /// The players carried now are `carried`, and no others.
-    pub(crate) fn carried(&mut self, carried: &BTreeSet<u64>) -> Vec<About> {
+    /// The players moved by another now, as `by` says it, are `moved` and no others.
+    pub(crate) fn moved(&mut self, by: Key, moved: &BTreeSet<u64>) -> Vec<About> {
         let before: Vec<u64> = self
             .open
             .keys()
-            .filter(|(player, key)| *key == Key::Carried && !carried.contains(player))
+            .filter(|(player, key)| *key == by && !moved.contains(player))
             .map(|(player, _)| *player)
             .collect();
         let over = before.into_iter().map(|player| (player, 0));
         let on = effect::MOVES | effect::VELOCITY | effect::COLLISION;
-        over.chain(carried.iter().map(|player| (*player, on)))
-            .filter_map(|(player, effects)| self.set(player, Key::Carried, effects))
+        over.chain(moved.iter().map(|player| (*player, on)))
+            .filter_map(|(player, effects)| self.set(player, by, effects))
             .collect()
     }
 
@@ -294,11 +296,15 @@ mod tests {
     #[test]
     fn who_is_carried_follows_the_whole_list() {
         let mut holds = Holds::default();
-        assert_eq!(holds.carried(&BTreeSet::from([2, 3])).len(), 2);
-        let told = holds.carried(&BTreeSet::from([3, 4]));
+        assert_eq!(holds.moved(Key::Carried, &BTreeSet::from([2, 3])).len(), 2);
+        let told = holds.moved(Key::Carried, &BTreeSet::from([3, 4]));
         assert_eq!(told.len(), 2);
         assert!(is(&told[0], 2, false) && is(&told[1], 4, true));
-        assert!(holds.carried(&BTreeSet::from([3, 4])).is_empty());
+        assert!(
+            holds
+                .moved(Key::Carried, &BTreeSet::from([3, 4]))
+                .is_empty()
+        );
     }
 
     #[test]
@@ -348,6 +354,7 @@ mod tests {
             Key::Frozen,
             Key::Spectating,
             Key::Carried,
+            Key::Attached,
             Key::Run(1),
             Key::Stated(1),
         ];

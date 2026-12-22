@@ -347,11 +347,18 @@ Player:Method('PutInVehicle', function(self, vehicle, number)
     return api.Answer(where, P.putPlayerIn(id, vehicle.Id, number))
 end)
 
-Player:Method('LeaveVehicle', function(self)
-    vehicles('player:LeaveVehicle')
+Player:Method('LeaveVehicle', function(self, options)
+    local where = 'player:LeaveVehicle'
+    api.Arg(where, 1, options, 'table?', 'options')
+    local jump = false
+    for name, given in pairs(options or {}) do
+        if name ~= 'jump' then api.Unknown('A leave option', name, { 'jump' }) end
+        jump = api.Arg(where, 1, given, 'boolean', 'jump')
+    end
+    vehicles(where)
     local id, found = now(self)
     if not found then return false end
-    return P.takePlayerOut(id)
+    return P.takePlayerOut(id, jump)
 end)
 
 -- Health, armour and weapon ----------------------------------------------------------------------
@@ -406,6 +413,7 @@ end)
 -- zeros and repeats, and its answer is raised.
 local function attachmentHashes(where, index, list)
     api.Arg(where, index, list, 'table', 'attachments')
+    api.WholeList(where, 'attachments', list)
     local hashes = {}
     for i, value in ipairs(list) do
         if type(value) == 'string' and value ~= '' then
@@ -417,6 +425,12 @@ local function attachmentHashes(where, index, list)
         end
     end
     return hashes
+end
+
+-- Tell the referee that the server gave the player a weapon, or gives it no longer
+-- (`weapons_from_game`). Without the server (the runtime's own tests) there is none to tell.
+local function given(id, weapon, on)
+    if P.fightRule then P.fightRule({ rule = 'given', player = id, weapon = weapon, on = on }) end
 end
 
 Player:Method('GiveWeapon', function(self, weapon, options)
@@ -435,6 +449,7 @@ Player:Method('GiveWeapon', function(self, weapon, options)
     if found.dead then return false, 'dead' end
     local problem = P.setPlayerWeapon(id, weapon, attachments)
     if problem then api.Fail('player:GiveWeapon: argument 2 (options.attachments): %s', problem) end
+    given(id, weapon, true)
     if api.HoldWeapon then api.HoldWeapon(id, defined) end
     return true
 end)
@@ -442,7 +457,9 @@ end)
 Player:Method('RemoveWeapon', function(self)
     local id, found = now(self)
     if not found then return false end
+    local weapon = kit(id)
     P.setPlayerWeapon(id, nil, {})
+    if weapon then given(id, weapon, false) end
     if api.HoldWeapon then api.HoldWeapon(id, nil) end
     return true
 end)
@@ -896,6 +913,111 @@ end)
 
 Player:Method('IsFrozen', function(self) return condition(self, 'frozen') end)
 
+-- Attaching: the server keeps who is fastened to what and tells every game
+-- (P.attachPlayer(id, target, bone, ox, oy, oz, rx, ry, rz, collision) -> ok, why;
+-- P.detachPlayer(id) -> boolean; P.playerAttachedTo(id) -> target, bone, ox, oy, oz, rx, ry, rz,
+-- collision; P.playersAttachedTo(target) -> ids). A bone's name is sent as its hash (Hash.Of).
+local MAX_BONE = 0xFFFFFFFF
+
+local function attachTarget(where, value)
+    if api.Is(value, 'Player') then return value.Id end
+    if api.Is(value, 'Entity') then return api.Data(value).id end
+    if type(value) == 'table' then
+        api.Fail('%s: argument 1 (target) must be a Player, a Ped, a Vehicle or an Object, or its id', where)
+    end
+    return api.Arg(where, 1, value, 'integer', 'target')
+end
+
+local function bone(where, value)
+    if value == nil then return 0 end
+    if type(value) == 'string' then
+        if value == '' then api.Fail('%s: options.bone must not be empty', where) end
+        return P.hashOf(value)
+    end
+    if mathtype(value) ~= 'integer' or value < 0 or value > MAX_BONE then
+        api.Fail('%s: options.bone must be a bone\'s name or its tag (0 to %d), not %s', where, MAX_BONE,
+            tostring(value))
+    end
+    return value
+end
+
+local function attachOptions(where, options)
+    if options == nil then return 0, api.Vector(3, 0, 0, 0), api.Vector(3, 0, 0, 0), false end
+    api.Arg(where, 2, options, 'table', 'options')
+    local offset = options.offset == nil and api.Vector(3, 0, 0, 0)
+        or api.AsVector(3, where, 2, options.offset, 'options.offset')
+    local rotation = options.rotation == nil and api.Vector(3, 0, 0, 0)
+        or api.AsVector(3, where, 2, options.rotation, 'options.rotation')
+    local collision = options.collision
+    if collision ~= nil and type(collision) ~= 'boolean' then
+        api.Fail('%s: options.collision must be a boolean, not %s', where, type(collision))
+    end
+    return bone(where, options.bone), offset, rotation, collision == true
+end
+
+Player:Method('AttachTo', function(self, target, options)
+    local where = 'player:AttachTo'
+    local to = attachTarget(where, target)
+    local at, offset, rotation, collision = attachOptions(where, options)
+    local id, found = now(self)
+    if not found or not P.attachPlayer then return false, 'gone' end
+    local ok, why = P.attachPlayer(id, to, at, offset.x, offset.y, offset.z, rotation.x, rotation.y,
+        rotation.z, collision)
+    if ok then return true end
+    return false, why
+end)
+
+Player:Method('Detach', function(self)
+    local id, found = now(self)
+    if not found or not P.detachPlayer then return false end
+    return P.detachPlayer(id) == true
+end)
+
+Player:Method('GetAttachedTo', function(self)
+    local id, found = now(self)
+    if not found or not P.playerAttachedTo then return nil end
+    local target, at, ox, oy, oz, rx, ry, rz, collision = P.playerAttachedTo(id)
+    if target == nil then return nil end
+    return api.Occupant(target), {
+        bone = at ~= 0 and at or nil,
+        offset = api.Vector(3, ox, oy, oz),
+        rotation = api.Vector(3, rx, ry, rz),
+        collision = collision == true,
+    }
+end)
+
+Player:Method('GetAttached', function(self)
+    local id, found = now(self)
+    local list = {}
+    if not found or not P.playersAttachedTo then return list end
+    for _, attached in ipairs(P.playersAttachedTo(id)) do
+        local player = api.Player(attached)
+        if player then list[#list + 1] = player end
+    end
+    return list
+end)
+
+-- Aiming: what the server keeps of their last sample (P.playerAim(id) -> aiming, x, y, z) and
+-- the shared thing their game said they aim at (P.playerAimTarget(id) -> id).
+Player:Method('IsAiming', function(self)
+    local id, found = now(self)
+    return found ~= nil and P.playerAim ~= nil and P.playerAim(id) == true
+end)
+
+Player:Method('GetAimPosition', function(self)
+    local id, found = now(self)
+    if not found or not P.playerAim then return nil end
+    local _, x, y, z = P.playerAim(id)
+    if x == nil then return nil end
+    return api.Vector(3, x, y, z)
+end)
+
+Player:Method('GetAimTarget', function(self)
+    local id, found = now(self)
+    if not found or not P.playerAimTarget then return nil end
+    return api.Occupant(P.playerAimTarget(id))
+end)
+
 -- Game systems: the server gives P.setGameSystem(id, name, on), P.gameSystem(id, name) and
 -- P.gameSystems(id). A name that is no place type and no game system is a mistake in the script.
 local function gameSystems(where)
@@ -1080,6 +1202,40 @@ Player:Hook('OnDamaged', { asks = true, from = function(id, hit)
         part = hit.part,
         cause = hit.cause,
     }
+end })
+
+Player:Hook('OnDetached', { from = function(id, target, reason)
+    local player = api.Player(id)
+    if not player then return end
+    return player, target ~= nil and api.Occupant(target) or nil, reason
+end })
+
+-- A shot of theirs as the server took it: `shot = { weapon, origin, direction, target, position,
+-- bone, part }`, before it is judged.
+local function vector(value)
+    if type(value) ~= 'table' then return nil end
+    return api.Vector(3, value[1], value[2], value[3])
+end
+
+Player:Hook('OnShot', { from = function(id, shot)
+    local player = api.Player(id)
+    if not player or type(shot) ~= 'table' then return end
+    return player, {
+        weapon = shot.weapon or 0,
+        origin = vector(shot.origin),
+        direction = vector(shot.direction),
+        hit = shot.hit == true,
+        target = api.Actor(shot.target),
+        position = vector(shot.position),
+        bone = shot.bone or 0,
+        part = shot.part,
+    }
+end })
+
+Player:Hook('OnAimingAt', { from = function(id, target, previous)
+    local player = api.Player(id)
+    if not player then return end
+    return player, api.Occupant(target), api.Occupant(previous)
 end })
 
 Player:Hook('OnDied', { from = function(id, death)

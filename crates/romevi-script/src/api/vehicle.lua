@@ -40,6 +40,14 @@ Vehicle:Function('GetUpgrades', function(model)
     return P.vehicleUpgrades(api.Model('Vehicle.GetUpgrades', 1, model))
 end)
 
+Vehicle:Function('SetProposalAllowed', function(model, allowed)
+    local where = 'Vehicle.SetProposalAllowed'
+    model = api.Model(where, 1, model)
+    api.Arg(where, 2, allowed, 'boolean', 'allowed')
+    if P.proposalModel then P.proposalModel(model, allowed) end
+    return true
+end)
+
 local function reader(name, primitive, default)
     Vehicle:Method(name, function(self)
         local found = api.State(self)
@@ -83,6 +91,16 @@ Vehicle:Method('SetEngineLocked', function(self, locked)
     return api.Answer(where, E(where).setEngineLocked(found.id, locked))
 end)
 
+reader('IsFireproof', 'fireproof', false)
+
+Vehicle:Method('SetFireproof', function(self, on)
+    local where = 'vehicle:SetFireproof'
+    api.Arg(where, 1, on, 'boolean', 'on')
+    local found = api.State(self)
+    if not found then return false, 'gone' end
+    return api.Answer(where, E(where).setFireproof(found.id, on))
+end)
+
 -- A vehicle's dirt (romevi_session::entity::DIRT_STEPS): the game's level, 0.0 clean to 1.0.
 reader('GetDirt', 'dirt', nil)
 
@@ -123,6 +141,7 @@ local function partMask(where, list, name, count)
     if type(list) ~= 'table' then
         api.Fail('%s: %s must be a list of part numbers, not a %s', where, name, type(list))
     end
+    api.WholeList(where, name, list)
     local mask = 0
     for _, n in ipairs(list) do
         if mathtype(n) ~= 'integer' or n < 0 or n >= count then

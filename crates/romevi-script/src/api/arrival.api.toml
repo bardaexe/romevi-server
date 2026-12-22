@@ -31,6 +31,29 @@ summary = "Their identifiers, the account first, as `player:GetIdentifiers()` li
 returns = [{ type = "string[]" }]
 
 [[class.method]]
+name = "IsAdmin"
+summary = "Whether they are in `group.admin`, by their identifiers."
+description = """
+What `player:IsAdmin()` will say once they are in, asked before they have a player id: the
+server's owner, or an account or profile `add_principal` made a member. Rules written for
+`player.<id>` do not count yet.
+"""
+returns = [{ type = "boolean" }]
+see = ["ref:method/Player:IsAdmin"]
+
+[[class.method]]
+name = "IsAllowed"
+summary = "Whether they are allowed an ACE object, by their identifiers."
+description = """
+What `player:IsAllowed(object)` will say once they are in, asked before they have a player id, so
+a resource can let staff past a queue or a closed server. Their identifiers' principals count
+together: a deny on any of them wins. Rules written for `player.<id>` do not count yet.
+"""
+params = [{ name = "object", type = "string", doc = "Such as `'command.kick'`." }]
+returns = [{ type = "boolean" }]
+see = ["ref:method/Player:IsAllowed"]
+
+[[class.method]]
 name = "IsWaiting"
 summary = "Whether they still wait: true until they are let in, refused or gone."
 returns = [{ type = "boolean" }]

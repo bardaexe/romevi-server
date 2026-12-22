@@ -138,19 +138,36 @@ impl Hub {
         {
             return Err("rate");
         }
+        let mut signal = self
+            .signal_about(who, player, Source::Resource)
+            .ok_or("busy")?;
+        // Its own code for each name: the low bits of the name's key.
+        signal.code = RESOURCE_CODES | name_key(&format!("{resource}/{name}")) as u32;
+        signal.level = level;
+        let words = match details {
+            Some(details) => format!("{resource}: {name} {details}"),
+            None => format!("{resource}: {name}"),
+        };
+        info!("guard", "player {player}: {words}");
+        self.take_signal(who, &signal, Some((resource, words)));
+        Ok(())
+    }
+
+    /// A new signal of `source` about `who` in seat `player`, with nothing said in it yet. None
+    /// when the system gives it no id.
+    pub(super) fn signal_about(&self, who: Who, player: u64, source: Source) -> Option<Signal> {
         let mut id = [0; 16];
-        getrandom::fill(&mut id).map_err(|_| "busy")?;
+        getrandom::fill(&mut id).ok()?;
         let connection = self.world(|world| {
             let seat = world.seats.get(&PlayerId::new(player));
             seat.map_or(0, |seat| seat.connection)
         });
-        let signal = Signal {
+        Some(Signal {
             id,
-            source: Source::Resource,
-            // Its own code for each name: the low bits of the name's key.
-            code: RESOURCE_CODES | name_key(&format!("{resource}/{name}")) as u32,
+            source,
+            code: 0,
             category: Category::Resource,
-            level,
+            level: Level::Note,
             account: match who {
                 Who::Account(account) => account,
                 Who::Seat(_) => 0,
@@ -166,19 +183,12 @@ impl Hub {
             detector_version: 0,
             config_version: 0,
             context: Vec::new(),
-        };
-        let words = match details {
-            Some(details) => format!("{resource}: {name} {details}"),
-            None => format!("{resource}: {name}"),
-        };
-        info!("guard", "player {player}: {words}");
-        self.take_signal(who, &signal, Some((resource, words)));
-        Ok(())
+        })
     }
 
     /// Records `signal` about `who`, and raises their flag when the owner lets its category:
     /// `resource` is the one that made it, with its words.
-    fn take_signal(&self, who: Who, signal: &Signal, resource: Option<(&str, String)>) {
+    pub(super) fn take_signal(&self, who: Who, signal: &Signal, resource: Option<(&str, String)>) {
         let (resource, words) = resource.unzip();
         if let (Who::Account(account), Some(record)) = (who, signal.encode()) {
             written(self.flag_store().record(&KeptSignal {

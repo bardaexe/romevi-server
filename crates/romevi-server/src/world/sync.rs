@@ -13,9 +13,12 @@ use romevi_session::entity::{EntityId, Kind, player_flag};
 use romevi_session::state::Sync;
 use romevi_session::{Error, Motion, PlayerId, Transform, action};
 
+use crate::world::checks::Check;
 use crate::world::decisions::Decisions;
-use crate::world::entities::{self, Happening, Lifetimes};
-use crate::world::fights::Death;
+use crate::world::entities::bounds::{REPAIR, REPORT_CHECK, Receipt, Reported};
+use crate::world::entities::{self, Happening, Lifetimes, ReportRules};
+use crate::world::fights::bounds::HEALTH_CHECK;
+use crate::world::fights::{Death, HealthRules, within_health};
 use crate::world::rules::told;
 use crate::world::sight::pairs::Lens;
 use crate::world::sight::points::Eye;
@@ -32,6 +35,17 @@ pub(crate) struct Synced {
     pub(crate) death: Option<Death>,
     /// What the player's view is made of.
     pub(crate) view: ViewParts,
+}
+
+/// The owner's rules of what a game's sync may say.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct SyncRules {
+    /// Of the entities it simulates.
+    pub(crate) entities: ReportRules,
+    /// Of a player on foot who turns up far away after a silence.
+    pub(crate) silence: Check,
+    /// Of the player's health.
+    pub(crate) health: HealthRules,
 }
 
 /// What a player's view is made of, taken under the world's lock and made after it.
@@ -96,13 +110,15 @@ impl ViewParts {
 impl<L> World<L> {
     /// Take `sync` from player `id`'s game: only after the game reported the current world in
     /// free roam (and, on a server that spawns, after its spawn) is its state taken and others
-    /// shown to it; a sample the motion checks refuse is not stored. `lifetimes` (the owner's
+    /// shown to it; a sample the motion checks refuse is not stored, and what the owner's `rules`
+    /// find is said. `lifetimes` (the owner's
     /// settings) is read only when the entities' upkeep is due. The seat must be there.
     pub(crate) fn take_sync(
         &mut self,
         id: PlayerId,
         sync: &Sync,
         moment: Moment,
+        rules: SyncRules,
         lifetimes: impl FnOnce() -> Lifetimes,
     ) -> Result<Synced, Error> {
         let epoch = self.world_epoch;
@@ -110,10 +126,19 @@ impl<L> World<L> {
         seat.heard = Some(moment.now);
         let in_world = seat.loaded == Some(epoch) && (!moment.requires_spawn || seat.spawned);
         let current = sync.epoch == epoch;
-        let (mut happenings, death) = self.take_motion(id, sync, (in_world && current, moment))?;
         let seeing = in_world && current;
+        let mut decisions = Decisions::default();
+        let far =
+            seeing && self.silent_travel(id, sync, (rules.silence, moment.now), &mut decisions);
+        let health = HealthRules {
+            check: self.health_check(id, sync, (rules.health, moment.now), &mut decisions),
+            ..rules.health
+        };
+        let (mut happenings, death) =
+            self.take_motion(id, sync, (seeing && !far, moment), health)?;
         if seeing {
-            happenings.extend(self.take_reports(id, sync, moment));
+            let reports = (sync, rules.entities);
+            happenings.extend(self.take_reports(id, reports, moment, &mut decisions));
         }
         let mut read = None;
         happenings.extend(
@@ -124,7 +149,8 @@ impl<L> World<L> {
             }),
         );
         self.keep_feed(id);
-        let mut decisions = Decisions::default();
+        decisions.extend(self.settle_fastening(id, moment.now));
+        decisions.extend(self.settle_aim(id));
         told(happenings, &mut decisions);
         if let Some(lifetimes) = read {
             decisions.extend(self.maintain_map_objects(lifetimes.map_objects, moment));
@@ -153,6 +179,27 @@ impl<L> World<L> {
         })
     }
 
+    /// The owner's rule of the health in `sync`, which is said in `decisions` when it is above
+    /// its limits.
+    fn health_check(
+        &mut self,
+        id: PlayerId,
+        sync: &Sync,
+        (rules, now): (HealthRules, Instant),
+        decisions: &mut Decisions,
+    ) -> Check {
+        let combat = sync
+            .sample
+            .and_then(|sample| sample.unpack().ok())
+            .filter(|pose| within_health(*pose, rules.most).is_some())
+            .and_then(|pose| pose.combat());
+        if let Some(combat) = combat {
+            let detail = || format!("health {} of {}", combat.health, combat.max_health);
+            self.found(decisions, id, (HEALTH_CHECK, rules.check), detail, now);
+        }
+        rules.check
+    }
+
     /// The player's motion from `sync`, kept when it is newer, `taken` (in the world and of the
     /// current one) and the checks accept it; the seat they left, and a death their game
     /// reported.
@@ -161,16 +208,22 @@ impl<L> World<L> {
         id: PlayerId,
         sync: &Sync,
         (taken, moment): (bool, Moment),
+        health: HealthRules,
     ) -> Result<(Vec<Happening>, Option<Death>), Error> {
         let transform = sync
             .sample
             .map(|sample| sample.unpack())
             .transpose()?
-            .map(motion::sanitize);
+            .map(motion::sanitize)
+            .map(|pose| match health.check {
+                Check::Refuse => within_health(pose, health.most).unwrap_or(pose),
+                Check::Off | Check::Log => pose,
+            });
         let motion = Motion {
             sequence: sync.sequence,
             transform,
         };
+        let carried = self.carried(id, moment.now);
         let World {
             players,
             seats,
@@ -180,6 +233,10 @@ impl<L> World<L> {
         let seat = seats.get_mut(&id).ok_or(Error::Key)?;
         let player = players.get_mut(&id).ok_or(Error::BadFrame)?;
         let newer = player.motion.is_none_or(|old| motion.is_newer_than(old));
+        // A fastened player goes where their target takes them: their speed is not judged.
+        if carried && newer && taken {
+            seat.motion.restart();
+        }
         // The checker remembers what it accepts: it is asked only when all else holds.
         let accepted = newer && taken && seat.motion.accept(transform, moment.now);
         let mut happenings = Vec::new();
@@ -190,9 +247,10 @@ impl<L> World<L> {
             if let Some(pose) = transform {
                 seat.model = pose.model();
                 let invincible = seat.condition & player_flag::INVINCIBLE != 0;
+                let when = (moment.now, moment.clock);
                 death = seat
                     .standing
-                    .observe(pose, (moment.now, moment.clock), invincible);
+                    .observe_healing(pose, when, (invincible, health.regen));
             }
             let in_vehicle = transform
                 .is_some_and(|pose| pose.ride().is_some() || pose.action().has(action::IN_VEHICLE));
@@ -212,12 +270,57 @@ impl<L> World<L> {
         Ok((happenings, death))
     }
 
-    /// The game's reports of the entities it simulates: what died or was destroyed by them.
-    fn take_reports(&mut self, id: PlayerId, sync: &Sync, moment: Moment) -> Vec<Happening> {
+    /// Whether `sync` has the player on foot farther away than they get after a silence, and the
+    /// owner's rule refuses it ([`motion::MotionCheck::beyond_silence`]). One carried is where
+    /// their carrier is.
+    fn silent_travel(
+        &mut self,
+        id: PlayerId,
+        sync: &Sync,
+        (check, now): (Check, Instant),
+        decisions: &mut Decisions,
+    ) -> bool {
+        let pose = sync.sample.and_then(|sample| sample.unpack().ok());
+        let Some(metres) = self
+            .seats
+            .get(&id)
+            .zip(pose)
+            .and_then(|(seat, pose)| seat.motion.beyond_silence(pose, now))
+        else {
+            return false;
+        };
+        let detail = || format!("on foot {metres:.0} m away after a silence");
+        self.carry_of(id).is_none()
+            && self.found(decisions, id, (motion::SILENT_TRAVEL, check), detail, now)
+    }
+
+    /// The game's reports of the entities it simulates, under the owner's rules: what died or was
+    /// destroyed by them, and what goes to another game.
+    fn take_reports(
+        &mut self,
+        id: PlayerId,
+        (sync, rules): (&Sync, ReportRules),
+        moment: Moment,
+        decisions: &mut Decisions,
+    ) -> Vec<Happening> {
         let mut happenings = Vec::new();
+        let receipt = Receipt {
+            now: moment.now,
+            player: self.pose(id).map(|pose| pose.position()),
+            rules,
+        };
         for report in &sync.reports {
             let was = self.entities.destroyed(report.id);
-            if !self.entities.report(id, sync.sequence, report) {
+            let from = (id, sync.sequence);
+            let reported = self.entities.report_within(from, report, &receipt);
+            self.say_report(id, (report.id, &reported), &receipt, decisions);
+            if reported.hand_over {
+                let ambient = self.entities.get(report.id).is_some_and(|e| e.ambient());
+                let handed = self.entities.lost(id, report.id, moment.now);
+                // The streets' own go from game to game all the time: the resources are not told.
+                happenings.extend(handed.unwrap_or_default().into_iter().filter(|_| !ambient));
+            }
+            if !reported.taken {
                 continue;
             }
             self.entities.remember(report.id, moment.clock);
@@ -239,6 +342,26 @@ impl<L> World<L> {
             });
         }
         happenings
+    }
+
+    /// What the owner's rules found in a report of `entity` from `id`'s game, said in `decisions`.
+    fn say_report(
+        &mut self,
+        id: PlayerId,
+        (entity, reported): (EntityId, &Reported),
+        receipt: &Receipt,
+        decisions: &mut Decisions,
+    ) {
+        let rules = receipt.rules;
+        for (rule, check, outside) in [
+            (REPORT_CHECK, rules.place, reported.place),
+            (REPAIR, rules.repair, reported.repair),
+        ] {
+            if let Some(outside) = outside {
+                let detail = || format!("entity {} {outside}", entity.get());
+                self.found(decisions, id, (rule, check), detail, receipt.now);
+            }
+        }
     }
 
     /// File player `id` in the grid where their pose is now (nowhere without one).

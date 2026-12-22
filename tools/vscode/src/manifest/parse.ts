@@ -1,9 +1,11 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: MIT
 
-// manifest.lua as the editor sees it: each key the manifest calls, where, and what it gives.
-// The server runs the manifest as Lua (crates/romevi-script/src/manifest.rs); a manifest is a
-// list of calls (`scripts { 'server.lua' }`, `files { ... }`), which is what is read here.
+// A manifest (manifest.pluto or manifest.lua) as the editor sees it: each key the manifest
+// calls, where, and what it gives. The server runs the manifest as Pluto in compatible mode
+// (crates/romevi-script/src/manifest/); a manifest is a list of calls
+// (`scripts { 'server.pluto' }`, `files { ... }`), which is what is read here.
+import { isManifestName } from '../folders';
 import { Token, tokenize } from '../lua/tokens';
 
 /** One value given to a key: a quoted name, a list of them, or something else. */
@@ -33,7 +35,8 @@ export interface ParsedManifest {
 const NOT_A_STATEMENT = new Set(['.', ':', '=', ',', '(', '{', '[', 'local', 'function', 'return', '..', '+', '-', '*', '/', 'and', 'or', 'not', '==', '~=', '<', '>', '<=', '>=']);
 
 export function parseManifest(text: string): ParsedManifest {
-  const tokens = tokenize(text);
+  // The manifest is read in compatible mode: Pluto's keywords are plain names in it.
+  const tokens = tokenize(text, { compatible: true });
   const calls: ManifestCall[] = [];
   let i = 0;
   while (i < tokens.length) {
@@ -145,8 +148,11 @@ export interface ManifestLists {
   scripts: string[];
   files: string[];
   dependencies: string[];
+  maps: string[];
   ui_page?: string;
   ui_sites: string[];
+  /** `compatible_mode 'on'`: Pluto's keywords are plain names in every script. */
+  compatibleMode: boolean;
 }
 
 const SINGULAR: Record<string, keyof ManifestLists> = {
@@ -158,7 +164,13 @@ const SINGULAR: Record<string, keyof ManifestLists> = {
   dependencies: 'dependencies',
   ui_site: 'ui_sites',
   ui_sites: 'ui_sites',
+  map: 'maps',
+  maps: 'maps',
 };
+
+/** The manifest key that turns Pluto's compatible mode on, and its values. */
+export const COMPATIBLE_MODE = 'compatible_mode';
+export const COMPATIBLE_VALUES = ['on', 'off'];
 
 /** What a parsed manifest lists, without checking it. */
 export function manifestLists(parsed: ParsedManifest): ManifestLists {
@@ -166,7 +178,9 @@ export function manifestLists(parsed: ParsedManifest): ManifestLists {
     scripts: [],
     files: [],
     dependencies: [],
+    maps: [],
     ui_sites: [],
+    compatibleMode: false,
   };
   for (const call of parsed.calls) {
     const list = SINGULAR[call.key];
@@ -176,6 +190,8 @@ export function manifestLists(parsed: ParsedManifest): ManifestLists {
     } else if (call.key === 'ui_page') {
       const first = call.values[0]?.strings[0];
       if (first && lists.ui_page === undefined) lists.ui_page = first.value;
+    } else if (call.key === COMPATIBLE_MODE) {
+      lists.compatibleMode = call.values[0]?.strings[0]?.value === 'on';
     }
   }
   return lists;
@@ -190,7 +206,7 @@ export function scriptKind(lists: ManifestLists, relative: string, caseInsensiti
     return caseInsensitive ? s.toLowerCase() : s;
   };
   const path = norm(relative);
-  if (path === 'manifest.lua') return 'manifest';
+  if (isManifestName(path)) return 'manifest';
   const has = (list: string[]) => list.some((p) => norm(p) === path);
   if (has(lists.scripts)) return 'server';
   return 'other';

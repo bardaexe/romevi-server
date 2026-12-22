@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The anti-cheat's words on the game connection (protocol 52): `guard.note` from a player's PC
+//! The anti-cheat's words on the game connection (protocol 39): `guard.note` from a player's PC
 //! to the server, `guard.ask` the other way. Both are bytes the framework and the server carry
 //! without reading, as base64 in their packets.
 

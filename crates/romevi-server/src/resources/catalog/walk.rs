@@ -5,7 +5,7 @@
 //! on the thread's stack, so a chain of dependencies of any depth loads, each resource after
 //! the ones it depends on. A name met again while its own dependencies load is a cycle.
 
-use super::{Assets, Bundle, LoadError, Loader, Source, read_listed, version_of};
+use super::{Assets, Bundle, LoadError, Loader, Source, movies, read_listed, version_of};
 use romevi_script::manifest::Manifest;
 use romevi_session::resource::{self, ResourceInfo, cache::CachedResource};
 use std::collections::BTreeSet;
@@ -14,6 +14,8 @@ use std::collections::BTreeSet;
 struct Frame<'a> {
     name: String,
     source: Source<'a>,
+    /// Which of the two names the manifest has.
+    file: &'static str,
     /// The manifest's own text, kept for the players' copy.
     text: Vec<u8>,
     manifest: Manifest,
@@ -118,11 +120,12 @@ impl<'a> Loader<'a, '_> {
                 Source::Folder(folder, shown)
             }
         };
-        let text = source.manifest()?;
-        let manifest = Manifest::parse(&text)?;
+        let (file, text) = source.manifest()?;
+        let manifest = Manifest::parse_file(file, &text)?;
         Ok(Frame {
             name: name.to_owned(),
             source,
+            file,
             text,
             manifest,
             asked: 0,
@@ -159,15 +162,17 @@ impl<'a> Loader<'a, '_> {
         let Frame {
             name,
             source,
+            file,
             text,
             manifest,
             ..
         } = frame;
-        let (files, ui) = read_listed(&source, &manifest, text)?;
+        let (files, ui) = read_listed(&source, &manifest, (file, text))?;
         let streamed = self.streamed(&source, &manifest)?;
+        let movies = movies::read(&source, &manifest)?;
         let info = ResourceInfo {
             name: name.clone(),
-            version_hash: version_of(&manifest, ui.as_ref(), &streamed),
+            version_hash: version_of(&manifest, ui.as_ref(), &streamed, &movies),
         };
         let bundle = Bundle {
             scripts: CachedResource {

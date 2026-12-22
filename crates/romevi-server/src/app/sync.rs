@@ -181,7 +181,7 @@ impl Hub {
             .unwrap_or_else(|e| e.into_inner())
             .read(bytes)?;
         let viewer = Arc::clone(&seat.link.viewer);
-        let synced = lobby.take_sync(id, &sync, moment, || self.lifetimes())?;
+        let synced = lobby.take_sync(id, &sync, moment, self.sync_rules(), || self.lifetimes())?;
         Ok(Taken {
             sample: self.sample_of(lobby, id, &sync, moment.now),
             sync,

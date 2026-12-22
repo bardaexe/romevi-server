@@ -43,8 +43,8 @@ in its first lines.
 10. **The checks pass** before review, the same ones CI runs (`.github/workflows/checks.yml`):
     `cargo fmt --all` (whole crates), `cargo clippy --workspace --all-targets --locked -- -D
     warnings`, `cargo test --workspace --locked`, `cargo run -p romevi-api --locked -- --check`,
-    and `python scripts/check-licenses.py`, `check-layers.py`, `check-sizes.py` and
-    `pins.py --check`.
+    and `python scripts/check-licenses.py`, `check-layers.py`, `check-sizes.py`,
+    `check-packaging.py` and `pins.py --check`.
 11. **Code goes where the architecture puts it.** `docs/design/ARCHITECTURE.md` says which crate
     and folder each thing belongs in, which layers a module may use, how large files and
     functions may grow, and how to add a class, a setting, a console command, an order to a game

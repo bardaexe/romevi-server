@@ -152,6 +152,30 @@ Command.Register('immobilise', function(player)
 end)
 '''
 
+[["ref:method/Vehicle:IsFireproof"]]
+title = "Say whether the car you sit in is fireproof"
+lua = '''
+Command.Register('isfireproof', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    print(vehicle:IsFireproof() and 'Fireproof' or 'It can burn')
+end)
+'''
+
+[["ref:method/Vehicle:SetFireproof"]]
+title = "Make the car you sit in fireproof, or not"
+lua = '''
+Command.Register('fireproof', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    local on = not vehicle:IsFireproof()
+    vehicle:SetFireproof(on)
+    print(on and 'Fireproof' or 'It can burn again')
+end)
+'''
+
 [["ref:method/Vehicle:GetPlate"]]
 title = "Say the plate of the car you sit in"
 lua = '''
@@ -495,5 +519,13 @@ Entity.OnCreated(function(entity)
     if Vehicle.Is(entity) then
         print('A vehicle was created:', entity.Model)
     end
+end)
+'''
+
+[["ref:function/Vehicle.SetProposalAllowed"]]
+title = "Keep players from bringing in a plane"
+lua = '''
+Resource.OnStarted(function(name)
+    Vehicle.SetProposalAllowed('airbus', false)
 end)
 '''
