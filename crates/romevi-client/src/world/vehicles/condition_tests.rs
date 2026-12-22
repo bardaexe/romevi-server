@@ -321,3 +321,21 @@ fn a_street_of_cars_is_read_a_few_a_frame_in_turn() {
     let in_turn: Vec<u128> = (1..=u128::from(count)).collect();
     assert_eq!(shop.read, in_turn);
 }
+
+#[test]
+fn another_server_s_car_of_the_same_number_starts_over() {
+    let (mut conditions, mut game) = (Conditions::default(), Fake::default());
+    let now = Instant::now();
+    let car = copy(parts(1, 0, 0, 0));
+    conditions.step(&mut game, &[car], now);
+    assert!(conditions.holds());
+    let broken = game.calls.len();
+    conditions.leave();
+    assert!(!conditions.holds(), "nothing of the server left is kept");
+    // The next server's car has the number and the game entity of the last one's, and is whole
+    // in the game: its parts are broken as at first sight.
+    game.broken.clear();
+    conditions.step(&mut game, &[car], now);
+    assert_eq!(game.calls.len(), broken + 1);
+    assert_eq!(game.of(1).doors_off, 1);
+}

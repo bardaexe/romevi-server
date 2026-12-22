@@ -127,6 +127,18 @@ fn bits(count: u8, mut is: impl FnMut(u8) -> bool) -> u16 {
 }
 
 impl Conditions {
+    /// Another server: what was done with this one's cars is forgotten. What each model lacks is
+    /// the game's, whatever server showed it, and stays.
+    pub(super) fn leave(&mut self) {
+        self.cars.clear();
+        self.read_last = None;
+    }
+
+    /// Whether anything of a server's cars is still kept.
+    pub(super) fn holds(&self) -> bool {
+        !self.cars.is_empty()
+    }
+
     /// Every copy's parts put as the views have them, and the simulated cars read. Copies not
     /// among `cars` are forgotten. What to tell the server, if anything.
     pub(super) fn step(

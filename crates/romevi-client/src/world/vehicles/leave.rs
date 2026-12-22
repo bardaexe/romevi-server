@@ -17,15 +17,16 @@ pub(crate) fn leave(game: &Game) {
         return;
     };
     super::tick::drop_copies(game, &mut vehicles);
+    vehicles.conditions.leave();
     for guid in std::mem::take(&mut vehicles.kept) {
         game.delete(guid);
     }
     publish(&vehicles);
 }
 
-/// Whether a copy or a kept car of a server is still here.
+/// Whether a copy, a kept car or a car's broken parts of a server are still here.
 pub(crate) fn holds() -> bool {
-    VEHICLES
-        .lock()
-        .is_ok_and(|vehicles| !vehicles.copies.is_empty() || !vehicles.kept.is_empty())
+    VEHICLES.lock().is_ok_and(|vehicles| {
+        !vehicles.copies.is_empty() || !vehicles.kept.is_empty() || vehicles.conditions.holds()
+    })
 }

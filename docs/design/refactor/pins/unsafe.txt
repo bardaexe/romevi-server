@@ -1,6 +1,6 @@
 romevi-abi: blocks 0, unsafe fn 10, unsafe impl 0
 romevi-api: blocks 0, unsafe fn 0, unsafe impl 0
-romevi-client: blocks 225, unsafe fn 62, unsafe impl 7
+romevi-client: blocks 230, unsafe fn 63, unsafe impl 7
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: D3D12 resources are free-threaded; the shot is only touched under its lock.
@@ -42,6 +42,7 @@ romevi-client: SAFETY: an open list on `device`; what it reads is kept until it 
 romevi-client: SAFETY: an open list; our texture rests readable by pixel shaders (a new one is a copy destination) and holds the footprint; the buffer is kept until the list ran.
 romevi-client: SAFETY: an open list; the back buffer goes back to the render-target state it came in.
 romevi-client: SAFETY: as above, and `pipeline` is one of ours for the target's format.
+romevi-client: SAFETY: as above, outside the owner's scope.
 romevi-client: SAFETY: as above.
 romevi-client: SAFETY: as above.
 romevi-client: SAFETY: as above.
@@ -185,6 +186,7 @@ romevi-client: SAFETY: the caller's promise.
 romevi-client: SAFETY: the caller's promise.
 romevi-client: SAFETY: the caller's promise.
 romevi-client: SAFETY: the caller's promise.
+romevi-client: SAFETY: the caller's promise.
 romevi-client: SAFETY: the caller's promise; `guid` is this game's player's ped.
 romevi-client: SAFETY: the caller's promise; the font is made and deleted here.
 romevi-client: SAFETY: the caller's resource, borrowed for the call.
@@ -215,6 +217,9 @@ romevi-client: SAFETY: the shared picture is plain memory behind atomics (its se
 romevi-client: SAFETY: the shared picture is plain memory behind atomics; everything else is behind locks.
 romevi-client: SAFETY: the source and names live through the call; out pointers are ours.
 romevi-client: SAFETY: the state step runs from the features' tick, inside the framework's script scope on the game's main thread.
+romevi-client: SAFETY: the switch runs first in the frame, inside the framework's script scope on the game's main thread (`frame/schedule.rs`).
+romevi-client: SAFETY: the switch's world stage runs on the game's main thread, inside the framework's script scope (`frame/schedule.rs`).
+romevi-client: SAFETY: the switch's world stage runs on the game's main thread, inside the framework's script scope (`frame/schedule.rs`).
 romevi-client: SAFETY: the system has written `got` bytes into the buffer.
 romevi-client: SAFETY: the system's XInputGetState, with a state of its layout.
 romevi-client: SAFETY: the system's XInputGetState, with a state of its layout.
@@ -228,7 +233,7 @@ romevi-client: SAFETY: valid pointers for the call.
 romevi-client: SAFETY: with no buffer the call gives the size.
 romevi-client: SAFETY: with no list the call only counts.
 romevi-client: SAFETY: with no list the call only counts.
-romevi-game: blocks 535, unsafe fn 272, unsafe impl 0
+romevi-game: blocks 536, unsafe fn 273, unsafe impl 0
 romevi-game: SAFETY: 32 bytes of committed memory the game may write (checked above), a part's words in the kit store; written on the script thread, under the native lock.
 romevi-game: SAFETY: TARGET is the scheduler's post-step in the supported build; it takes one u32.
 romevi-game: SAFETY: `F` is a function pointer (the caller's promise), the size of a usize.
@@ -550,6 +555,7 @@ romevi-game: SAFETY: the caller's promise; the functions were checked just now.
 romevi-game: SAFETY: the caller's promise; the map's layout above.
 romevi-game: SAFETY: the caller's promise; the native lock is the title's.
 romevi-game: SAFETY: the caller's promise; the native takes one cell, a thread id, and no address.
+romevi-game: SAFETY: the caller's promise; the native takes one cell, the thread's id.
 romevi-game: SAFETY: the caller's promise; the request takes a thread id.
 romevi-game: SAFETY: the caller's promise; the skeleton's layout above.
 romevi-game: SAFETY: the caller's promise; the walk's `Stacks` lives through the walk.
