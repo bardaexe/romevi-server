@@ -13,7 +13,7 @@
 //! must be this build's too or the guard is not put in.
 
 use super::code::JUMP_LEN;
-use super::{reread, teardown, title, update, vehicle, world};
+use super::{owners, parts, reread, teardown, title, update, vehicle, world};
 
 /// One guard, ready to put in.
 pub(crate) struct Site {
@@ -52,8 +52,19 @@ impl Site {
 /// lock waits with it), and a block of zeroed locks of their own.
 pub(crate) struct Helpers {
     pub(crate) sleep: usize,
-    /// [`world::CONTACTS_LOCKS`] zeroed u32, or 0 when there was no memory for them.
+    /// [`LOCK_WORDS`] zeroed u32, or 0 when there was no memory for them: the contact lists'
+    /// [`world::CONTACTS_LOCKS`], then the owner map's.
     pub(crate) locks: usize,
+}
+
+/// How many u32 locks the guards use: the contact lists', then one for the owner map.
+pub(crate) const LOCK_WORDS: usize = world::CONTACTS_LOCKS + 1;
+
+impl Helpers {
+    /// The owner map's lock: the word after the contact lists'.
+    fn owner_lock(&self) -> usize {
+        self.locks + world::CONTACTS_LOCKS * size_of::<u32>()
+    }
 }
 
 /// The first guards: those of FasterMP's `apply`, in its order.
@@ -297,8 +308,143 @@ pub(crate) fn later(base: usize, helpers: &Helpers) -> Vec<Site> {
     }
     sites.extend(later_objects(base));
     sites.extend(later_natives(base));
+    sites.extend(vehicle_parts(base));
+    sites.extend(owned(base, helpers));
     sites.extend(read_again(base));
     sites.extend(task_teardown(base));
+    sites
+}
+
+/// A vehicle part's update reading its entity and its physics body again, and the frame's
+/// ranking of parts past its list's room. Each needs its way out to be this build's too.
+fn vehicle_parts(base: usize) -> Vec<Site> {
+    use parts::*;
+    let after = |at: usize, bytes: &[u8]| base + at + bytes.len();
+    vec![
+        Site::new(
+            "part entity",
+            base + LINK_AT,
+            &LINK_BYTES,
+            link(after(LINK_AT, &LINK_BYTES), base + LINK_OTHER),
+        )
+        .needs(base, LINK_OTHER, &LINK_OTHER_BYTES),
+        Site::new(
+            "part entity kind",
+            base + KIND_AT,
+            &KIND_BYTES,
+            kind(after(KIND_AT, &KIND_BYTES), base + KIND_OTHER),
+        )
+        .needs(base, KIND_OTHER, &KIND_OTHER_BYTES),
+        Site::new(
+            "part entity nearby",
+            base + NEAR_AT,
+            &NEAR_BYTES,
+            near(
+                after(NEAR_AT, &NEAR_BYTES),
+                base + UPDATE_END,
+                base + NEAR_LOOKUP,
+            ),
+        )
+        .needs(base, UPDATE_END, &UPDATE_END_BYTES),
+        Site::new(
+            "part body",
+            base + BODY_AT,
+            &BODY_BYTES,
+            body(after(BODY_AT, &BODY_BYTES), base + UPDATE_END),
+        )
+        .needs(base, UPDATE_END, &UPDATE_END_BYTES),
+        Site::new(
+            "ranked parts",
+            base + RANK_AT,
+            &RANK_BYTES,
+            rank(after(RANK_AT, &RANK_BYTES), base + RANK_NEXT),
+        )
+        .needs(base, RANK_NEXT, &RANK_NEXT_BYTES)
+        .needs(base, RANK_FRAME_AT, &RANK_FRAME_BYTES)
+        .needs(base, RANK_LIST_AT, &RANK_LIST_BYTES),
+        Site::new(
+            "vehicle record",
+            base + RECORD_AT,
+            &RECORD_BYTES,
+            record(after(RECORD_AT, &RECORD_BYTES), base + RECORD_EMPTY),
+        )
+        .needs(base, RECORD_EMPTY, &RECORD_EMPTY_BYTES),
+    ]
+}
+
+/// What an owner holds: its map of the entities touching it (both jobs under one lock, or
+/// neither), a motion task's link, a person's record, an object's handle.
+fn owned(base: usize, helpers: &Helpers) -> Vec<Site> {
+    use owners::*;
+    let after = |at: usize, bytes: &[u8]| base + at + bytes.len();
+    let mut sites = Vec::new();
+    if helpers.locks != 0 && helpers.sleep != 0 {
+        for (name, at, bytes) in [
+            ("owner map", OWNER_JOB_AT, &OWNER_JOB_BYTES),
+            ("owner map reader", OWNER_READ_AT, &OWNER_READ_BYTES),
+        ] {
+            let stub = serial(bytes, after(at, bytes), helpers.owner_lock(), helpers.sleep);
+            sites.push(
+                Site::new(name, base + at, bytes, stub)
+                    .needs(base, OWNER_JOB_MAP_AT, &OWNER_JOB_MAP_BYTES)
+                    .needs(base, OWNER_READ_MAP_AT, &OWNER_READ_MAP_BYTES),
+            );
+        }
+    }
+    let vtables = Range {
+        from: base + TITLE_RDATA.0,
+        to: base + TITLE_RDATA.1,
+    };
+    let code = Range {
+        from: base + TITLE_CODE.0,
+        to: base + TITLE_CODE.1,
+    };
+    for (name, at, bytes, none, none_bytes) in [
+        (
+            "task link",
+            TASK_AT,
+            &TASK_BYTES,
+            TASK_NONE,
+            &TASK_NONE_BYTES,
+        ),
+        (
+            "task link twin",
+            TWIN_AT,
+            &TWIN_BYTES,
+            TWIN_NONE,
+            &TWIN_NONE_BYTES,
+        ),
+    ] {
+        let call_at = after(at, bytes);
+        let stub = task_link(call_at, base + none, &vtables, &code, base + world::STOP_AT);
+        sites.push(
+            Site::new(name, base + at, bytes, stub)
+                .needs(base, none, none_bytes)
+                .needs(base, at + bytes.len(), &TASK_CALL)
+                .needs(base, world::STOP_AT, &world::STOP_BYTES),
+        );
+    }
+    sites.push(
+        Site::new(
+            "record owner",
+            base + RECORD_OWNER_AT,
+            &RECORD_OWNER_BYTES,
+            record_owner(
+                after(RECORD_OWNER_AT, &RECORD_OWNER_BYTES),
+                base + RECORD_OWNER_NONE,
+            ),
+        )
+        .needs(base, RECORD_OWNER_NONE, &RECORD_OWNER_NONE_BYTES),
+    );
+    sites.push(
+        Site::new(
+            "update handle",
+            base + HANDLE_AT,
+            &HANDLE_BYTES,
+            handle(base + HANDLE_END),
+        )
+        .needs(base, HANDLE_END, &HANDLE_END_BYTES),
+    );
     sites
 }
 
@@ -498,8 +644,8 @@ mod tests {
     #[test]
     fn every_guard_has_room_for_its_jump_and_a_name_of_its_own() {
         let sites = all();
-        // 40 of FasterMP's 41: the seat walk is ROME VI's repair's.
-        assert_eq!(sites.len(), 40);
+        // 52 of FasterMP's 53: the seat walk is ROME VI's repair's.
+        assert_eq!(sites.len(), 52);
         let mut names: Vec<&str> = sites.iter().map(|site| site.name).collect();
         names.sort_unstable();
         names.dedup();
@@ -534,6 +680,8 @@ mod tests {
         let helpers = Helpers { sleep: 1, locks: 0 };
         let names: Vec<&str> = later(BASE, &helpers).iter().map(|site| site.name).collect();
         assert!(!names.contains(&"contacts given back"));
-        assert_eq!(names.len(), 19);
+        assert!(!names.contains(&"owner map"));
+        assert!(!names.contains(&"owner map reader"));
+        assert_eq!(names.len(), 29);
     }
 }
