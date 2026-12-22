@@ -28,7 +28,7 @@
     "convars": 133,
     "globals": 2,
     "manifest": 12,
-    "members": 735,
+    "members": 737,
     "natives": 6829,
     "page": 4,
     "principals": 7,
@@ -621,6 +621,72 @@
             {
               "title": "Print every identifier of a connecting player",
               "lua": "Player.OnConnecting(function(arrival)\n    for _, identifier in ipairs(arrival:GetIdentifiers()) do\n        print(arrival.Name, identifier)\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/arrival.api.toml"
+        },
+        {
+          "id": "ref:method/Arrival:IsAdmin",
+          "name": "IsAdmin",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether they are in `group.admin`, by their identifiers.",
+          "description": "What `player:IsAdmin()` will say once they are in, asked before they have a player id: the\nserver's owner, or an account or profile `add_principal` made a member. Rules written for\n`player.<id>` do not count yet.",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:method/Player:IsAdmin"
+          ],
+          "examples": [
+            {
+              "title": "Keep the server closed to everyone but its admins",
+              "lua": "local closed = true\n\nPlayer.OnConnecting(function(arrival)\n    if closed and not arrival:IsAdmin() then\n        return arrival:Refuse('The server is closed for maintenance. Try again later.')\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/arrival.api.toml"
+        },
+        {
+          "id": "ref:method/Arrival:IsAllowed",
+          "name": "IsAllowed",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether they are allowed an ACE object, by their identifiers.",
+          "description": "What `player:IsAllowed(object)` will say once they are in, asked before they have a player id, so\na resource can let staff past a queue or a closed server. Their identifiers' principals count\ntogether: a deny on any of them wins. Rules written for `player.<id>` do not count yet.",
+          "params": [
+            {
+              "name": "object",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "Such as `'command.kick'`."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:method/Player:IsAllowed"
+          ],
+          "examples": [
+            {
+              "title": "Let staff past a full queue",
+              "lua": "Player.OnConnecting(function(arrival)\n    if arrival:IsAllowed('queue.skip') then\n        print(arrival.Name, 'skips the queue')\n        return\n    end\n    if #Player.All() >= 30 then\n        return arrival:Refuse('The server is full. Try again in a few minutes.')\n    end\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/arrival.api.toml"
