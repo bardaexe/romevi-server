@@ -130,7 +130,7 @@ impl<L> World<L> {
     pub(crate) fn faster(&self, id: PlayerId) -> f32 {
         const AS_USUAL: f32 = 1.0;
         self.entities
-            .seat_of(id.get())
+            .seat_of(id)
             .and_then(|(vehicle, _)| self.vehicle_state(vehicle))
             .map_or(AS_USUAL, |vehicle| vehicle.handling.faster())
     }

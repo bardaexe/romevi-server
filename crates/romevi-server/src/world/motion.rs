@@ -224,6 +224,16 @@ mod tests {
     }
 
     #[test]
+    fn one_in_a_faster_vehicle_may_get_farther() {
+        let start = Instant::now();
+        let mut check = MotionCheck::default();
+        assert!(check.accept(east(0.0), start));
+        assert!(!check.accept(east(250.0), secs(start, 1.0)));
+        assert!(check.accept_at(east(250.0), secs(start, 1.0), 2.0));
+        assert!(!check.accept_at(east(600.0), secs(start, 2.0), 2.0));
+    }
+
+    #[test]
     fn heights_off_the_map_are_never_stored() {
         let start = Instant::now();
         let mut check = MotionCheck::default();
