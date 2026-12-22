@@ -49,6 +49,15 @@ impl Workshop for Fake {
         self.calls.push(format!("fireproof {car} {on}"));
     }
 
+    fn freeze(&mut self, car: u128, on: bool) {
+        self.calls.push(format!("freeze {car} {on}"));
+    }
+
+    fn invincible(&mut self, car: u128, on: bool, hurt_here: bool) {
+        self.calls
+            .push(format!("invincible {car} {on} {hurt_here}"));
+    }
+
     fn dirt(&mut self, _car: u128) -> Option<f32> {
         self.dirt
     }
@@ -456,4 +465,38 @@ fn a_new_copy_of_a_fireproof_vehicle_gets_the_switches_and_an_old_one_is_left() 
     // old one, which is gone.
     states.step(&mut game, &[car(8, fireproof(true))], start + CHECK_EVERY);
     assert_eq!(game.calls, ["fireproof 7 true", "fireproof 8 true"]);
+}
+
+#[test]
+fn a_held_and_an_invincible_copy_have_their_switches_until_the_views_let_go() {
+    let start = Instant::now();
+    let mut states = States::default();
+    let mut game = Fake::default();
+    let seen = |frozen, invincible| {
+        let view = VehicleDetail {
+            frozen,
+            invincible,
+            ..VehicleDetail::default()
+        };
+        [car(7, view)]
+    };
+    let hurt_here = seen(false, false)[0].simulating;
+    states.step(&mut game, &seen(true, false), start);
+    assert_eq!(game.calls, ["freeze 7 true"]);
+    states.step(&mut game, &seen(true, true), start + CHECK_EVERY);
+    assert_eq!(game.calls[1..], [format!("invincible 7 true {hurt_here}")]);
+    // Both again after a while, then each taken off once.
+    let later = start + FIREPROOF_AGAIN;
+    states.step(&mut game, &seen(true, true), later);
+    assert_eq!(game.calls.len(), 4);
+    for after in 1..3 {
+        states.step(&mut game, &seen(false, false), later + CHECK_EVERY * after);
+    }
+    assert_eq!(
+        game.calls[4..],
+        [
+            "freeze 7 false".to_owned(),
+            format!("invincible 7 false {hurt_here}")
+        ]
+    );
 }

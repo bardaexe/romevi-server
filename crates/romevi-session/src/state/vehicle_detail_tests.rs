@@ -50,6 +50,9 @@ fn a_vehicle_s_detail_round_trips_in_every_combination() {
                         engine_locked,
                         // Fireproof with the engine lock (protocol 36): every bit is read back.
                         fireproof: engine_locked != emergency,
+                        // Held and invincible (protocol 42), each alone and together.
+                        frozen: engine_locked,
+                        invincible: emergency,
                         dirt,
                         plate,
                         condition,
@@ -81,7 +84,7 @@ fn a_vehicle_s_detail_round_trips_in_every_combination() {
     assert_eq!(crate::entity::dirt_level(u8::MAX), 1.0);
 }
 
-/// A vehicle's detail whose parts are not one is a bad frame: an unknown bit, dirt above the
+/// A vehicle's detail whose parts are not one is a bad frame: dirt above the
 /// most, a plate of no or too many bytes, a plate byte that is not one, broken parts
 /// cut short or that name a part there is not.
 #[test]
@@ -106,9 +109,10 @@ fn a_vehicle_s_detail_that_is_not_one_is_refused() {
         "AB"
     );
     assert!(read(&[32]).unwrap().fireproof);
+    assert!(read(&[64]).unwrap().frozen);
+    assert!(read(&[128]).unwrap().invincible);
     for bad in [
-        &[64][..],
-        &[16, 0, 0, 0, 0],
+        &[16, 0, 0, 0, 0][..],
         &[16, 0x40, 0, 0, 0, 0],
         &[16, 0, 0x40, 0, 0, 0],
         &[16, 0, 0, 0, 0x10, 0],

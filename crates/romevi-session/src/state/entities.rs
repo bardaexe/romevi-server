@@ -185,14 +185,11 @@ fn write_detail(out: &mut Writer, entity: &PackedEntity) {
 /// when it is not whole and never repaired (protocol 34).
 fn write_vehicle(out: &mut Writer, vehicle: &crate::entity::VehicleDetail) {
     out.u32(vehicle.radio);
-    let mut parts = 0;
-    if vehicle.emergency {
-        parts |= vehicle_part::EMERGENCY;
-    }
-    if vehicle.engine_locked {
-        parts |= vehicle_part::ENGINE_LOCKED;
-    }
+    let mut parts = vehicle_part::EMERGENCY * u8::from(vehicle.emergency);
+    parts |= vehicle_part::ENGINE_LOCKED * u8::from(vehicle.engine_locked);
     parts |= vehicle_part::FIREPROOF * u8::from(vehicle.fireproof);
+    parts |= vehicle_part::FROZEN * u8::from(vehicle.frozen);
+    parts |= vehicle_part::INVINCIBLE * u8::from(vehicle.invincible);
     if vehicle.dirt.is_some() {
         parts |= vehicle_part::DIRT;
     }
@@ -215,13 +212,10 @@ fn write_vehicle(out: &mut Writer, vehicle: &crate::entity::VehicleDetail) {
     }
 }
 
-/// [`write_vehicle`]'s inverse; a bit, a dirt, a plate or a condition that is not one is a bad frame.
+/// [`write_vehicle`]'s inverse; a dirt, a plate or a condition that is not one is a bad frame.
 fn read_vehicle(input: &mut Reader<'_>) -> Result<crate::entity::VehicleDetail, Error> {
     let radio = input.u32()?;
     let parts = input.u8()?;
-    if parts & !vehicle_part::KNOWN != 0 {
-        return Err(Error::BadFrame);
-    }
     let dirt = if parts & vehicle_part::DIRT != 0 {
         let dirt = input.u8()?;
         if dirt > crate::entity::DIRT_STEPS {
@@ -255,6 +249,8 @@ fn read_vehicle(input: &mut Reader<'_>) -> Result<crate::entity::VehicleDetail, 
         emergency: parts & vehicle_part::EMERGENCY != 0,
         engine_locked: parts & vehicle_part::ENGINE_LOCKED != 0,
         fireproof: parts & vehicle_part::FIREPROOF != 0,
+        frozen: parts & vehicle_part::FROZEN != 0,
+        invincible: parts & vehicle_part::INVINCIBLE != 0,
         dirt,
         plate,
         condition,
@@ -275,7 +271,10 @@ mod vehicle_part {
     pub const CONDITION: u8 = 1 << 4;
     /// It is fireproof (protocol 36).
     pub const FIREPROOF: u8 = 1 << 5;
-    pub const KNOWN: u8 = EMERGENCY | ENGINE_LOCKED | DIRT | PLATE | CONDITION | FIREPROOF;
+    /// It is held in place (protocol 42).
+    pub const FROZEN: u8 = 1 << 6;
+    /// It is invincible (protocol 42). Every bit is taken: another needs a second byte.
+    pub const INVINCIBLE: u8 = 1 << 7;
 }
 
 /// A ped's task's own fields, after its code.

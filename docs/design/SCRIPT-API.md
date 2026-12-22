@@ -961,6 +961,8 @@ here works on all four. Players are not entities. Server scripts only.
 | `entity:IsFromStreets()` | `boolean` | Whether it came from the game's own traffic and pedestrians. |
 | `entity:SetLifetime(mode)` | `boolean` | When it leaves by itself. `'resource'` (the default): when abandoned and when its resource stops. `'creator'`: also when the player who brought it in leaves. `'forever'`: only when a resource deletes it. |
 | `entity:SetHidden(hidden)`, `entity:IsHidden()` | `boolean, reason?`, `boolean` | Sent to no game, but to who sees all (3.42). **New.** |
+| `vehicle:SetFrozen(on)`, `vehicle:IsFrozen()`, `vehicle:SetInvincible(on)`, `vehicle:IsInvincible()` | `boolean, reason?`, `boolean` | Held in place, or taking no damage, in every game and in what the server takes from them. **New.** |
+| `entity:SetShownTo(viewer, true\|false\|nil)`, `entity:GetShownTo(viewer)` | nothing, `boolean?` | As `player:SetShownTo`: always, never or by sight, for one player. **New.** |
 | `entity:SetAlwaysShown(shown)`, `entity:IsAlwaysShown()` | `nil`, `boolean` | Sent to every game in range whatever stands between (3.42). **New.** |
 
 | Hook | Handler | When |

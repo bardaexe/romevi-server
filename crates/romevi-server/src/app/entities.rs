@@ -75,6 +75,16 @@ impl Hub {
         self.world(|world| world.set_fireproof(id, on))
     }
 
+    /// `vehicle:SetFrozen`: vehicle `id` is held in place in every game, or let go.
+    pub(crate) fn set_vehicle_frozen(&self, id: EntityId, on: bool) -> Result<(), Refusal> {
+        self.world(|world| world.set_vehicle_frozen(id, on))
+    }
+
+    /// `vehicle:SetInvincible`: nothing damages vehicle `id` in any game, or things do again.
+    pub(crate) fn set_vehicle_invincible(&self, id: EntityId, on: bool) -> Result<(), Refusal> {
+        self.world(|world| world.set_vehicle_invincible(id, on))
+    }
+
     /// `vehicle:SetPlate`: vehicle `id`'s plate for every game; the views carry it, and the
     /// resources hear of the change.
     pub(crate) fn set_vehicle_plate(

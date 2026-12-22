@@ -274,8 +274,10 @@ pub mod state;
 /// ([`order::SeatOrder`]'s `jump`).
 /// Protocol 37: a game tells the server what shared thing its player aims at (`fight.aim`,
 /// [`packet::ToServer::Aim`]), on a change.
-/// Only a game and a server that are both 37 talk.
-pub const VERSION: &str = "37";
+/// Protocol 42: a vehicle's detail says whether it is held in place and whether it is invincible
+/// ([`entity::VehicleDetail`]).
+/// Only a game and a server that are both 42 talk.
+pub const VERSION: &str = "42";
 pub mod condition;
 pub mod datagram;
 pub mod dirt;

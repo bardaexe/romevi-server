@@ -222,6 +222,8 @@ has every argument and result.
 | `DoesEntityExist(entity)` | `entity:Exists()` | By id: `Entity.Get(id) ~= nil`. |
 | `GetEntityCoords`, `SetEntityCoords` | `entity:GetPosition()`, `entity:SetPosition(position)` | |
 | `SetEntityVisible(entity, false)`, to hide a player or an entity from others | `player:SetHidden(hidden)`, `entity:SetHidden(hidden)` | On the server: sent to no game, so nothing can show it. Their own game still draws them. |
+| `FreezeEntityPosition(vehicle, on)` | `vehicle:SetFrozen(on)` | Peds, objects and players have their own `SetFrozen`. |
+| `SetEntityInvincible(vehicle, on)` | `vehicle:SetInvincible(on)` | Once, on the server. |
 | `GetEntityHeading`, `SetEntityHeading` | `entity:GetHeading()`, `entity:SetHeading(heading)` | Degrees. |
 | `GetEntityRotation`, `SetEntityRotation` | `entity:GetRotation()`, `entity:SetRotation(rotation)` | Degrees: `x` pitch, `y` roll, `z` heading, each -180 to 180. The server keeps it and every game shows it; a ped shows its heading only. |
 | `SetVehicleDoorOpen`, `SetVehicleDoorShut`, `GetVehicleDoorAngleRatio` (open or not) | `vehicle:SetDoorOpen(door, open)`, `vehicle:IsDoorOpen(door)`, `vehicle:GetOpenDoors()` | Doors 0 to 5 (front left 0, rear left 1, front right 2, rear right 3, hood 4, boot 5, as read on one car). No angle, no loose or instant flag; `false, 'destroyed'` on a wreck. |

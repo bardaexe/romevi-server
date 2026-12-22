@@ -29,6 +29,12 @@
 //! [`FIREPROOF_AGAIN`] while it is, in case the game cleared them (a repair, say). Taken off
 //! only from a copy this game put them on. Damage is not touched.
 //!
+//! **Held in place and invincible** (protocol 42). A held copy is frozen where it is
+//! (`FREEZE_ENTITY_POSITION`); an invincible one takes no damage (`SET_ENTITY_INVINCIBLE`, which a
+//! copy this game does not simulate has in any case) and its tyres do not burst. Put on when the
+//! views say so and again every [`FIREPROOF_AGAIN`], as a repair, a driver held with their car or
+//! the game may have cleared them; taken off only from a copy this game put them on.
+//!
 //! A copy made again (another game entity for the same vehicle) starts over.
 
 use std::collections::BTreeMap;
@@ -42,7 +48,7 @@ use super::state_plate::{NumberPlate, PLATE_EVERY, Reading, plate};
 
 /// How often a locked engine is looked at.
 pub(super) const CHECK_EVERY: Duration = Duration::from_millis(250);
-/// How often a fireproof copy's switches are put on again while it stays fireproof.
+/// How often a copy's switches (fireproof, held, invincible) are put on again while they stay on.
 pub(super) const FIREPROOF_AGAIN: Duration = Duration::from_secs(2);
 /// How often the copies' dirt is looked at: it moves slowly.
 pub(super) const DIRT_EVERY: Duration = Duration::from_secs(2);
@@ -65,6 +71,11 @@ pub(super) trait Workshop {
     fn unlock_engine(&mut self, car: u128);
     /// The copy's engine fires and petrol tank damage held off (`on`), or let be again.
     fn fireproof(&mut self, car: u128, on: bool);
+    /// The copy held where it is, or let go.
+    fn freeze(&mut self, car: u128, on: bool);
+    /// The copy takes no damage, or does; `hurt_here`: this game simulates it, so without the
+    /// switch it can be hurt here.
+    fn invincible(&mut self, car: u128, on: bool, hurt_here: bool);
     /// The copy's dirt level, 0.0 to 1.0 (`GET_VEHICLE_DIRT_LEVEL`); none when the game does not
     /// say.
     fn dirt(&mut self, car: u128) -> Option<f32>;
@@ -100,6 +111,9 @@ struct Kept {
     locked: Option<bool>,
     /// Whether this game put the fireproof switches on the copy.
     fireproof: bool,
+    /// Whether this game froze the copy, and made it invincible as the views say.
+    frozen: bool,
+    invincible: bool,
     dirt: Dirt,
     plate: NumberPlate,
 }
@@ -141,6 +155,13 @@ fn due(last: &mut Option<Instant>, every: Duration, now: Instant) -> bool {
     due
 }
 
+/// A switch this game `kept` on or off and the views want `wanted`: what to put on the copy, if
+/// anything (`again`: also what is on already).
+fn switched(kept: &mut bool, wanted: bool, again: bool) -> Option<bool> {
+    let was = std::mem::replace(kept, wanted);
+    (was != wanted || (wanted && again)).then_some(wanted)
+}
+
 impl States {
     /// The copies' state looked at: the engine lock every [`CHECK_EVERY`], the dirt every
     /// [`DIRT_EVERY`], the plate every [`PLATE_EVERY`]. Copies not among `cars` are forgotten.
@@ -166,7 +187,7 @@ impl States {
             let again = due(&mut self.fireproof_checked, FIREPROOF_AGAIN, now);
             for car in cars {
                 self.engine(workshop, car);
-                self.fireproofing(workshop, car, again);
+                self.switches(workshop, car, again);
             }
         }
         let mut told = Vec::new();
@@ -221,19 +242,21 @@ impl States {
         kept.locked = Some(locked);
     }
 
-    /// The fireproof switches of one copy: put on when it becomes fireproof and, with `again`,
-    /// while it is; taken off when it no longer is, if this game put them on.
-    fn fireproofing(&mut self, workshop: &mut impl Workshop, car: &Car, again: bool) {
+    /// One copy's switches (fireproof, held, invincible): put on when the views say so and, with
+    /// `again`, while they do; taken off when they no longer do, if this game put them on.
+    fn switches(&mut self, workshop: &mut impl Workshop, car: &Car, again: bool) {
         let Some(kept) = self.cars.get_mut(&car.id) else {
             return;
         };
-        match (kept.fireproof, car.view.fireproof) {
-            (false, true) => workshop.fireproof(car.guid, true),
-            (true, true) if again => workshop.fireproof(car.guid, true),
-            (true, false) => workshop.fireproof(car.guid, false),
-            _ => {}
+        if let Some(on) = switched(&mut kept.fireproof, car.view.fireproof, again) {
+            workshop.fireproof(car.guid, on);
         }
-        kept.fireproof = car.view.fireproof;
+        if let Some(on) = switched(&mut kept.frozen, car.view.frozen, again) {
+            workshop.freeze(car.guid, on);
+        }
+        if let Some(on) = switched(&mut kept.invincible, car.view.invincible, again) {
+            workshop.invincible(car.guid, on, car.simulating);
+        }
     }
 }
 

@@ -242,10 +242,12 @@ fn simulate_or_follow(
             native!("SET_ENTITY_AS_MISSION_ENTITY"),
             &[vehicle.clone(), json!(true), json!(true)],
         );
-        // This game's own to drive and damage, or a copy only the server moves.
+        // This game's own to drive and damage, or a copy only the server moves; one a resource
+        // made invincible stays so (`super::state`).
+        let invincible = !simulating || shared.detail.vehicle_detail().invincible;
         game.run(
             native!("SET_ENTITY_INVINCIBLE"),
-            &[vehicle.clone(), json!(!simulating)],
+            &[vehicle.clone(), json!(invincible)],
         );
         lights::silence(game, vehicle, &mut copy.following.shown);
         if !copy.adopted && !shared.street {
@@ -267,9 +269,9 @@ fn simulate_or_follow(
     if simulating {
         simulate(game, copy, vehicle, shared, reports);
     } else {
-        copy.generation = shared.generation;
         let now = Instant::now();
         follow(game, vehicle, copy, shared, now);
+        copy.generation = shared.generation;
         show_or_wreck(game, copy, vehicle, shared, now);
     }
 }

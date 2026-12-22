@@ -47,12 +47,15 @@ pub(super) fn conditions(
         .filter_map(|shared| {
             let copy = vehicles.copies.get(&shared.id)?;
             let guid = copy.body.live()?;
+            let detail = shared.detail.vehicle_detail();
+            let simulating = me.is_some() && shared.simulator == me;
             Some(Car {
                 id: shared.id,
                 guid,
                 model: shared.model,
-                view: shared.detail.vehicle_detail().condition,
-                simulating: me.is_some() && shared.simulator == me,
+                view: detail.condition,
+                simulating,
+                protected: !simulating || detail.invincible,
                 driven: inside == Some(guid),
                 wrecked: copy.wrecked || shared.body.flags & status::DESTROYED != 0,
             })

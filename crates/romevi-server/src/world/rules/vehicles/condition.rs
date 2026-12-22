@@ -115,7 +115,7 @@ impl<L> World<L> {
 
     /// `vehicle.condition`: the game that simulates vehicle `entity` has `reading`'s parts broken,
     /// read under its repair count. Taken only from that game, for parts there are, under the
-    /// held repair count and not of a wreck; the parts are added to the held ones. Anything else
+    /// held repair count and not of a wreck or an invincible vehicle; the parts are added to the held ones. Anything else
     /// is let go without an answer, as the game says it again.
     pub(crate) fn read_condition(
         &mut self,
@@ -128,6 +128,9 @@ impl<L> World<L> {
         let Ok(held) = self.mendable(id) else {
             return Ok(Decisions::default());
         };
+        if self.vehicle_state(id).is_some_and(|state| state.invincible) {
+            return Ok(Decisions::default());
+        }
         if !reading.valid() || reading.repairs != held.repairs || reading.broke(&held).whole() {
             return Ok(Decisions::default());
         }
