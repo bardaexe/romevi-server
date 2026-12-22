@@ -120,6 +120,10 @@ set world_events off
 # The game's scooter rentals, the goods in cars' trunks and its personal vehicles.
 set rentals on
 set trunk_loot on
+# Off: nobody can search a person who is dead or knocked out.
+set body_loot on
+# Off: nobody leaves a weapon behind when they die or are knocked out.
+set weapon_drops on
 set personal_vehicles on
 
 # Other players' bodies as their own games drew them (on), and the clips each body plays (off).

@@ -324,3 +324,23 @@ fn the_wasted_screen_is_hidden_only_while_dead_and_switched_off() {
     );
     assert!(!hides(&on, false));
 }
+
+#[test]
+fn a_body_is_closed_while_it_lies_there_and_opened_again() {
+    use super::bodies::{BODY_LOOT, Mark, WEAPON_DROPS, mark};
+    for system in [BODY_LOOT, WEAPON_DROPS] {
+        assert!(SYSTEMS.contains(&(system, true)), "{system}: on by default");
+    }
+    let (off, on) = (true, false);
+    // Down and not yet searched: closed, also again when the game opened it.
+    assert_eq!(mark(off, true, false, false), Mark::Put);
+    assert_eq!(mark(off, true, false, true), Mark::Put);
+    // Searched already, by anyone: nothing to do, and never given back here.
+    assert_eq!(mark(off, true, true, false), Mark::Leave);
+    assert_eq!(mark(on, true, true, false), Mark::Leave);
+    // Up again, or the system on again: only our own mark goes.
+    assert_eq!(mark(off, false, true, true), Mark::TakeOff);
+    assert_eq!(mark(on, true, true, true), Mark::TakeOff);
+    // Someone who is up is never closed: they can be robbed.
+    assert_eq!(mark(off, false, false, false), Mark::Leave);
+}

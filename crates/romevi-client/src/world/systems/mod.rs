@@ -14,6 +14,8 @@
 //!   the stamina bar; the focus bar is always hidden.
 //! - **Trunks** ([`trunks`]): `trunk_loot` off empties the stock items of every car's trunk in
 //!   the game, a census of its vehicles at a time ([`census`]).
+//! - **Bodies** ([`bodies`]): `body_loot` off closes everyone who is dead or knocked out to a
+//!   search, a census at a time; `weapon_drops` off keeps their weapons from falling.
 //! - **The game's prompts** ([`prompts`]): `vehicle_call_prompt`, `trunk_prompt` and the others
 //!   off switch the game's own player actions they name off, once a second.
 //! - **The Wasted screen** ([`wasted`]): `wasted_screen` off hides its text and its red screen
@@ -24,6 +26,7 @@
 //! wanted level in the world's settings; `robberies` is not yet active. Until the server's
 //! features arrive, nothing here changes the game.
 
+mod bodies;
 mod body;
 mod controls;
 mod hud;
@@ -45,6 +48,7 @@ use crate::game::census::Population;
 pub(crate) fn tick(game: &Game, free_roam: bool) {
     if !free_roam {
         wasted::release();
+        bodies::release();
         return;
     }
     let Some(features) = crate::platform::features::current() else {
@@ -57,21 +61,24 @@ pub(crate) fn tick(game: &Game, free_roam: bool) {
     hud::tick(game, &features, now);
     prompts::tick(game, &features, now);
     wasted::tick(game, &features);
+    bodies::tick(&features);
 }
 
 /// After each census of the game's population (`population`, when one was taken this frame), in
-/// free roam: the trunks' step.
+/// free roam: the trunks' and the bodies' steps.
 pub(crate) fn census(game: &Game, free_roam: bool, population: Option<&Population>) {
-    let Some(Ok(vehicles)) = population.map(|population| &population.vehicles) else {
+    let Some(population) = population.filter(|_| free_roam) else {
         return;
     };
-    if !free_roam {
-        return;
-    }
     let Some(features) = crate::platform::features::current() else {
         return;
     };
-    trunks::tick(game, features.system("trunk_loot"), vehicles);
+    if let Ok(vehicles) = &population.vehicles {
+        trunks::tick(game, features.system("trunk_loot"), vehicles);
+    }
+    if let Ok(peds) = &population.peds {
+        bodies::census(game, features.system(bodies::BODY_LOOT), peds);
+    }
 }
 
 /// The session ended: the next server says again what it wants. What the law step told the game
@@ -80,5 +87,6 @@ pub(crate) fn census(game: &Game, free_roam: bool, population: Option<&Populatio
 pub(crate) fn clear() {
     controls::clear();
     trunks::clear();
+    bodies::release();
     wasted::release();
 }

@@ -61,6 +61,8 @@ pub(super) fn attach(host: &HostV1) -> Result<(), String> {
             "free roam: script starts are not refused on this build (the runtime answered {code}); a script that starts in free roam is asked to leave instead"
         ),
     }
+    // Weapons fall as the game has it until a server's `weapon_drops` says otherwise.
+    install_weapon_drops(image);
     // The join's loading screen held until the player is in place, unless the switch is off.
     install_join_hold(image);
     // The key prompts show the player's own keys, unless the switch is off.
@@ -77,6 +79,16 @@ pub(super) fn attach(host: &HostV1) -> Result<(), String> {
         image.size
     );
     Ok(())
+}
+
+/// The question before a person's weapons fall, answered for `weapon_drops`.
+fn install_weapon_drops(image: &Image) {
+    match romevi_game::hooks::weapon_drops::install(image) {
+        Ok(()) => tracing::info!("weapon drops: hooked"),
+        Err(why) => tracing::warn!(
+            "weapon drops: {why}; with weapon_drops off people may still leave weapons behind"
+        ),
+    }
 }
 
 /// The game's own phone for server resources and the phone model the server keeps, unless the

@@ -191,6 +191,14 @@ Settings {
             "on",
         ),
         (
+            "body_loot",
+            "on",
+        ),
+        (
+            "weapon_drops",
+            "on",
+        ),
+        (
             "personal_vehicles",
             "on",
         ),

@@ -767,6 +767,20 @@ description = "Each game empties every car it has, a few at a time, and keeps do
 example = "off"
 
 [[setting]]
+name = "body_loot"
+summary = "Searching people who are dead or knocked out, players and the game's own people alike. Off: nobody can, and the game offers no search of them."
+description = "Each game marks everyone who goes down as already searched, so no money and no item comes from them. The mark goes when they are up again, and when the setting is on again. Trunks have their own setting (`trunk_loot`), and `loot_prompt` hides the game's loot prompt everywhere, not only on bodies. Not checked in the game yet."
+example = "off"
+see = ["ref:setting/weapon_drops", "ref:setting/trunk_loot", "ref:setting/loot_prompt", "ref:method/Player:SetGameSystem"]
+
+[[setting]]
+name = "weapon_drops"
+summary = "People who die or are knocked out leave their weapons on the ground. Off: nothing falls, neither the weapon in their hand nor a holstered one."
+description = "It holds for players and for every person in the game. A weapon is not shot out of a living person's hand either. A weapon already on the ground when it is turned off stays until the game clears it away. What your resources give, place or drop on purpose is not touched. Not checked in the game yet."
+example = "off"
+see = ["ref:setting/body_loot", "ref:method/Player:SetGameSystem"]
+
+[[setting]]
 name = "personal_vehicles"
 summary = "The game's own personal vehicles in every player's game. Off: the game holds its personal-vehicle system, as it holds the cash machines when `atms` is off."
 description = "What holding it takes away in free roam needs checking in the game. The game's own prompts to call, find and tow one and a trunk's loadout are switches of their own: `vehicle_call_prompt` and `trunk_prompt`."
