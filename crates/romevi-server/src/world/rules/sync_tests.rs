@@ -55,6 +55,8 @@ fn world(now: Instant) -> World<()> {
         seat.heard = Some(now);
         seat.motion.authorize_teleport(at(x), now);
         world.seats.insert(id, seat);
+        // As the game's own sync does: others look players up by where they are.
+        world.player_grid.file(id, Some(at(x).position()));
     }
     world
 }
