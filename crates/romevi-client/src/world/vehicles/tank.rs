@@ -45,8 +45,11 @@ pub(crate) fn holds() -> bool {
     !tanks().is_empty()
 }
 
-/// Once a frame in the server's world: the levels told, set.
-pub(crate) fn tick(game: &Game) {
+/// Once a frame: the levels told, set once this game is in the server's world (`shown`).
+pub(super) fn tick(game: &Game, shown: bool) {
+    if !shown {
+        return;
+    }
     let told = std::mem::take(&mut *tanks());
     for (id, level) in told {
         let Some(vehicle) = EntityId::new(id.into()).and_then(crate::world::registry::vehicle)
