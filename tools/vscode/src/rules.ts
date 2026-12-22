@@ -101,6 +101,17 @@ export function isCategory(name: string): boolean {
   );
 }
 
+/** The most scripts and data files a manifest lists (romevi-script manifest/mod.rs `FILES`). */
+export const MAX_LISTED_FILES = 63;
+/** The most game movies a resource lists (romevi-session gfx/limits.rs `MAX_LISTED`). */
+export const MAX_MOVIES = 8;
+
+/** Why a game movie is refused by its name (gfx/mod.rs `check_name`), or undefined. */
+export function checkMovieName(path: string): string | undefined {
+  if (!/\.(gfx|swf)$/i.test(path)) return `\`${path}\` is not a movie: its name ends in .gfx or .swf`;
+  return checkPagePath(path);
+}
+
 /** The most sites a page may reach. */
 export const MAX_SITES = 32;
 /** The most pages a resource draws into the world (romevi-session nui/limits.rs). */

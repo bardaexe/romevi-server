@@ -6,14 +6,18 @@
 // crates/romevi-server/src/resources/catalog.rs are the rules.
 import { Reference } from '../api';
 import { Finding, FolderListing, lookup } from '../findings';
-import { MAX_DUI_PAGES, MAX_SITES, checkPageFile, checkPagePath, checkResourceName, checkScriptPath, checkSite, globMatch, isGlob, near } from '../rules';
+import { MAX_DUI_PAGES, MAX_LISTED_FILES, MAX_MOVIES, MAX_SITES, checkMovieName, checkPageFile, checkPagePath, checkResourceName, checkScriptPath, checkSite, globMatch, isGlob, near } from '../rules';
 import { ManifestCall, ManifestValue, ParsedManifest } from './parse';
 
 const LISTS: Record<string, string> = {
   scripts: 'script',
   files: 'file',
   dependencies: 'dependency',
+  gfx_movies: 'gfx_movie',
 };
+
+/** A list's entry as the server shows one when it is given something else. */
+const SAMPLES: Record<string, string> = { dependencies: 'other', gfx_movies: 'hud/speed.gfx' };
 
 const SCRIPT_LISTS = new Set(['scripts']);
 
@@ -108,6 +112,13 @@ export function checkManifest(parsed: ParsedManifest, ref: Reference, folder: Fo
     add(sitesAt, 'warning', 'ui-sites', '`ui_sites` does nothing without `ui_page` or `dui_pages`; ignored', true);
   }
 
+  const movies = new Set<string>();
+  for (const movie of entries.gfx_movies ?? []) {
+    const known = movies.size;
+    movies.add(movie.value);
+    if (known === MAX_MOVIES && movies.size > known) add(movie.at, 'error', 'gfx-movies', `a resource lists at most ${MAX_MOVIES} game movies`);
+  }
+
   // `files` entries: patterns and page files only with a page, over the game or drawn into the world.
   for (const file of entries.files ?? []) {
     const pageWhy = checkPageFile(file.value);
@@ -126,21 +137,24 @@ export function checkManifest(parsed: ParsedManifest, ref: Reference, folder: Fo
     for (const item of items) {
       if (item.value === 'manifest.lua' && list !== 'dependencies') {
         add(item.at, 'error', 'manifest-listed', `\`${list}\` lists manifest.lua; leave it out: the server makes the players' copy itself`);
-      } else if (list !== 'scripts' && list !== 'dependencies' && server.has(item.value)) {
-        add(item.at, 'error', 'server-file-shared', `${item.value} is a script and also listed in \`files\`; scripts are never sent to players, so list it in one place only`);
+      } else if (list === 'files' && server.has(item.value)) {
+        // The server takes it, and leaves its scripts out of what players get.
+        add(item.at, 'hint', 'server-file-shared', `${item.value} is a script; scripts are never sent to players, listed in \`files\` or not`);
       }
     }
   }
 
-  const count = ['scripts', 'files'].reduce((n, l) => n + (entries[l]?.length ?? 0), 0);
-  if (count > 63) {
+  // Of `files`, those a script may read: patterns and a page's other files have their own limit.
+  const data = (entries.files ?? []).filter((file) => checkScriptPath(file.value) === undefined);
+  const count = (entries.scripts ?? []).length + data.length;
+  if (count > MAX_LISTED_FILES) {
     const first = parsed.calls[0];
     add(first ? { start: first.keyStart, end: first.keyEnd } : { start: 0, end: 0 }, 'error', 'too-many-files',
-      `it lists ${count} files; a resource has at most 63 (the manifest is the 64th)`);
+      `it lists ${count} files; a resource has at most ${MAX_LISTED_FILES} (the manifest is the 64th)`);
   }
 
   if (folder) {
-    for (const list of ['scripts', 'files']) {
+    for (const list of ['scripts', 'files', 'gfx_movies']) {
       for (const item of entries[list] ?? []) {
         if (item.value === 'manifest.lua') continue;
         if (list === 'files' && isGlob(item.value)) {
@@ -207,7 +221,7 @@ function checkList(
   for (const value of call.values) {
     if (value.kind === 'other' || (value.kind === 'list' && value.others.length)) {
       const what = value.kind === 'other' ? describe(value) : 'a value that is not a quoted name';
-      add(value, 'error', 'list-value', `\`${singular}\` takes a quoted name ('${list === 'dependencies' ? 'other' : 'file.lua'}') or a list ({ 'a', 'b' }), not ${what}`);
+      add(value, 'error', 'list-value', `\`${singular}\` takes a quoted name ('${SAMPLES[list] ?? 'file.lua'}') or a list ({ 'a', 'b' }), not ${what}`);
     }
     if (value.strings.length > 64) {
       add(value, 'error', 'list-size', `\`${list}\` lists ${value.strings.length} entries at once; at most 64`);
@@ -220,6 +234,9 @@ function checkList(
       } else if (SCRIPT_LISTS.has(list)) {
         const why = checkScriptPath(s.value);
         if (why) add(at, 'error', 'path', `in \`${list}\`, ${why}`);
+      } else if (list === 'gfx_movies') {
+        const why = checkMovieName(s.value);
+        if (why) add(at, 'error', 'path', `in \`${call.key}\`, ${why}`);
       }
       into.push({ value: s.value, at });
     }
