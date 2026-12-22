@@ -131,6 +131,7 @@ impl Host {
             ToServer::PhotoFailed(failed) => self.photo_failed(source, &failed),
             // The server takes these itself, before the resources see them (`Hub::own_packet`).
             ToServer::Shot { .. }
+            | ToServer::Aim { .. }
             | ToServer::Propose { .. }
             | ToServer::Street { .. }
             | ToServer::Appearance { .. }
@@ -179,8 +180,8 @@ impl Host {
     /// One report of the game's own UI from `source`'s game.
     fn take_ui(&mut self, source: u64, packet: ToServer) {
         match packet {
-            ToServer::UiUsed { id } => self.ui_report(|registry, live, now| {
-                registry.used(live, now, source, id);
+            ToServer::UiUsed { id, at } => self.ui_report(|registry, live, now| {
+                registry.used(live, now, source, (id, at));
             }),
             ToServer::UiMenuSelected { serial, row } => self.ui_report(|registry, _, _| {
                 registry.selected(source, serial, row);

@@ -313,6 +313,35 @@ pub(crate) fn streets_empty() -> bool {
     read(false, |registry| registry.streets_empty)
 }
 
+/// The server's id of what this game's entity `guid` stands for: a player's for a stand-in, a
+/// shared entity's for a copy; none for the game's own.
+pub(crate) fn shared_of(guid: u128) -> Option<u64> {
+    read(None, |registry| {
+        let player = registry
+            .stand_ins
+            .iter()
+            .find(|(_, entry)| entry.live == Some(guid))
+            .map(|(player, _)| player.get());
+        let copy = |copies: &BTreeMap<EntityId, Entry>| {
+            copies
+                .iter()
+                .find(|(_, entry)| entry.live == Some(guid))
+                .map(|(id, _)| u64::from(id.get()))
+        };
+        let object = || {
+            registry
+                .objects
+                .iter()
+                .find(|(_, live)| **live == guid)
+                .map(|(id, _)| u64::from(id.get()))
+        };
+        player
+            .or_else(|| copy(&registry.vehicles))
+            .or_else(|| copy(&registry.peds))
+            .or_else(object)
+    })
+}
+
 /// This game's entity for a shared one (a vehicle, ped or object), if it has its copy.
 pub(crate) fn shared_local(id: romevi_session::entity::EntityId) -> Option<u128> {
     registry::vehicle(id)

@@ -50,6 +50,7 @@ impl View for Live<'_> {
         let world = self.world.as_ref()?;
         world.with_entity(EntityId::new(u64::from(id))?, |entity| EntityView {
             position: entity.position(),
+            rotation: entity.body.unpack().map_or([0.0; 3], |body| body.rotation),
             bucket: entity.bucket,
         })
     }
@@ -74,6 +75,9 @@ pub(super) fn refresh(
                 player.id,
                 PlayerView {
                     position: player.coords,
+                    heading: world
+                        .and_then(|w| w.player_heading_and_velocity(id))
+                        .map_or(0.0, |(heading, _)| heading),
                     alive: player.dead != Some(true),
                     spawned: spawned(player.id),
                     bucket: world.and_then(|w| w.player_bucket(id)).unwrap_or(0),

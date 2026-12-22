@@ -5,6 +5,9 @@
 //! ([`fight`]) and how a damage order is shown ([`shown`]), and explosions, projectiles and fire
 //! ([`blasts`]).
 
+pub(crate) mod aim;
+#[cfg(test)]
+mod aim_tests;
 pub(crate) mod blasts;
 pub(crate) mod fight;
 pub(crate) mod hits;

@@ -443,6 +443,29 @@ end)
 
 Being fireproof is built and unit-tested, and not yet tried in the game.
 
+### Held in place, and invincible
+
+| Method | Returns | Meaning |
+| --- | --- | --- |
+| [`vehicle:SetFrozen(on)`](ref:method/Vehicle:SetFrozen) | `boolean, reason?` | Holds it where it is in every game, or lets it go. `SetPosition` and `SetRotation` still move it. |
+| [`vehicle:IsFrozen()`](ref:method/Vehicle:IsFrozen) | `boolean` | Whether a resource holds it. |
+| [`vehicle:SetInvincible(on)`](ref:method/Vehicle:SetInvincible) | `boolean, reason?` | Nothing damages it in any game, or things do again. |
+| [`vehicle:IsInvincible()`](ref:method/Vehicle:IsInvincible) | `boolean` | Whether a resource made it invincible. |
+
+```lua
+-- A car on show: it neither moves nor gets a scratch, and nobody gets in.
+local function show(model, position)
+    local car = Vehicle.Create(model, position)
+    car:SetFrozen(true)
+    car:SetInvincible(true)
+    return car
+end
+```
+
+The server holds both: it does not take a new place of a frozen vehicle, nor damage of an invincible
+one, from any game. A resource's own calls (`SetBodyHealth`, `SetCondition`, `Destroy`) still count.
+Not yet tried in the game.
+
 ## Locking the engine
 
 A resource can lock a car's engine: it is turned off, and it stays off for everyone, in every

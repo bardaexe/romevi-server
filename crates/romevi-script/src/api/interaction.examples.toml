@@ -250,3 +250,28 @@ Interaction.OnUsed(function(interaction, player)
     print(player.Name, 'used', interaction:GetLabel())
 end)
 '''
+
+[["ref:function/Interaction.CreateOnModel"]]
+title = "Put a prompt on every barrier of a model"
+lua = '''
+Interaction.CreateOnModel('prop_am_barrier_rope_01c', {
+    label = 'Move the barrier',
+    offset = Vector3(0.0, 0.3, 1.0),
+})
+
+Interaction.OnUsed(function(interaction, player, position)
+    if interaction:GetTarget() == Hash.Model('prop_am_barrier_rope_01c') then
+        print(player.Name, 'used the barrier at', position)
+    end
+end)
+'''
+
+[["ref:method/Interaction:SetLabelFor"]]
+title = "Show each player their own price"
+lua = '''
+local counter = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { label = 'Coffee: $4' })
+
+Command.Register('member', function(player)
+    if player then counter:SetLabelFor(player, 'Coffee: $3') end
+end)
+'''

@@ -31,6 +31,8 @@ pub const MAX_CATEGORIES: usize = 32;
 pub const MAX_CHOICES: usize = 5;
 /// The most interactions one `ui.interactions` sets.
 pub const MAX_SENT_INTERACTIONS: usize = 64;
+/// The most interactions on models a game has, beside those.
+pub const MAX_SENT_MODELS: usize = 64;
 /// The longest hold, in milliseconds (an interaction's `hold` is 0 or [`MIN_HOLD`] to this).
 pub const MAX_HOLD: u32 = 10_000;
 /// The shortest hold.
@@ -59,14 +61,16 @@ pub fn clean(text: &str, most: usize) -> String {
     clean
 }
 
-/// What an interaction is on: a place, a shared entity (a vehicle, ped or object, by its id) or
-/// a player (by the server's id), with an offset from the entity or player.
+/// What an interaction is on: a place, a shared entity (a vehicle, ped or object, by its id), a
+/// player (by the server's id) or every object of a model the game has near its player (protocol
+/// 41), with an offset in the frame of the entity, player or object: right, front, up.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Target {
     Position([f32; 3]),
     Entity { id: u32, offset: [f32; 3] },
     Player { id: u64, offset: [f32; 3] },
+    Model { model: u64, offset: [f32; 3] },
 }
 
 /// An interaction as a game is given it.

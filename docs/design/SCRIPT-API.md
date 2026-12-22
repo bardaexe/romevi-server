@@ -817,6 +817,11 @@ A player connected to the server. Server scripts only.
 | `player:GetAttachedTo()` | `Player\|Entity?, AttachOptions?` | What they are fastened to and how. **New.** |
 | `player:GetAttached()` | `Player[]` | The players fastened to this player. **New.** |
 | `Player.OnDetached(fn)` | `Handler` | `fn(player, target, reason)`: `detached`, `target-gone` (target nil), `target-died`, `bucket`, `spawned`, `moved`. Their own death keeps it; their leaving is `Player.OnLeft` alone. While fastened their game takes no seat (`attached`); `PutInVehicle` lets go first. Chains up to 8 deep. **New.** |
+| `player:IsAiming()` | `boolean` | Their last sample said they aim. **New (protocol 37).** |
+| `player:GetAimPosition()` | `Vector3?` | The world point they aim or shoot at; nil while they do neither. **New.** |
+| `player:GetAimTarget()` | `Player\|Ped\|Vehicle\|Object?` | The shared thing they aim at (their game's word, taken within 300 m and in their bucket); nil for nothing or the game's own. **New.** |
+| `Player.OnShot(fn)` | `Handler` | `fn(player, shot)`: every shot the server takes from their game, before the referee judges it. `shot = { weapon, origin, direction, hit, target, position, bone, part }`. Does not ask; not for peds' shots, a spectator or a player out of the world. **New.** |
+| `Player.OnAimingAt(fn)` | `Handler` | `fn(player, target, previous)`: what they aim at changed; `target` nil when nothing shared or they stopped. **New.** |
 
 A `Player` is also accepted wherever an entity of their game is wanted: as a native's ped or
 entity argument, as a ped's target, as an argument of an in-game function. There is no separate
@@ -958,6 +963,8 @@ here works on all four. Players are not entities. Server scripts only.
 | `entity:SetHidden(hidden)`, `entity:IsHidden()` | `boolean, reason?`, `boolean` | Sent to no game, but to who sees all (3.42). **New.** |
 | `object:AttachTo(target, options?)`, `vehicle:AttachTo(...)`, `:Detach()`, `:GetAttachedTo()`, `entity:GetAttachedEntities()`, `Entity.OnDetached` | as `player:AttachTo` | Fastens an object or a vehicle to a player or an entity; nobody simulates it meanwhile and views show it exactly with its target. **New.** |
 | `object:SetCollision(on)`, `object:HasCollision()` | `boolean, reason?`, `boolean` | Whether anything collides with it. **New.** |
+| `vehicle:SetFrozen(on)`, `vehicle:IsFrozen()`, `vehicle:SetInvincible(on)`, `vehicle:IsInvincible()` | `boolean, reason?`, `boolean` | Held in place, or taking no damage, in every game and in what the server takes from them. **New.** |
+| `entity:SetShownTo(viewer, true\|false\|nil)`, `entity:GetShownTo(viewer)` | nothing, `boolean?` | As `player:SetShownTo`: always, never or by sight, for one player. **New.** |
 | `entity:SetAlwaysShown(shown)`, `entity:IsAlwaysShown()` | `nil`, `boolean` | Sent to every game in range whatever stands between (3.42). **New.** |
 
 | Hook | Handler | When |
@@ -1686,18 +1693,21 @@ end)
 ```
 
 - `Interaction.Create(target, options)`: `target` is a `Vector3`, a shared `Vehicle`, `Ped` or
-  `Object`, or a `Player`. Options (`InteractionOptions`): `label` (1 to 60 bytes), `hold` (0 for
+  `Object`, or a `Player`. `Interaction.CreateOnModel(model, options)`: on every object of a model,
+  found by each game. Options (`InteractionOptions`): `label` (1 to 60 bytes), `hold` (0 for
   a press, else 200 to 10000 ms), `radius` (0.5 to 10 m, 1.5), `offset`, `enabled`, `visibleTo`,
   `bucket`, `facing` (false: a button prompt shown without the player turned to it), `onFoot`.
 - Methods: `Id`, `GetTarget`, `GetPosition`, `SetPosition`, `GetLabel`/`SetLabel`,
   `GetHold`/`SetHold`, `GetRadius`/`SetRadius`, `IsEnabled`/`SetEnabled`,
-  `SetEnabledFor(player, enabled|nil)`, `GetVisibleTo`/`SetVisibleTo`, `GetBucket`/`SetBucket`,
+  `SetEnabledFor(player, enabled|nil)`, `SetLabelFor(player, label|nil)`, `GetVisibleTo`/`SetVisibleTo`, `GetBucket`/`SetBucket`,
   `Delete`; `Interaction.Get(id)`, `Interaction.All()`.
 - **The server decides.** A game is sent only the 64 nearest it may see within 60 m, and reports
-  only "interaction N was used". `Interaction.OnUsed(fn(interaction, player))` runs only when the
+  only "interaction N was used". `Interaction.OnUsed(fn(interaction, player, position))` runs only when the
   interaction is there, enabled and shown to that player, the player is spawned, alive and within
   `radius` + 2 m by the server's own place for them, on foot when it asks, and the hold (at least
   250 ms) has passed since their last use.
+- `offset` is in the frame of what it is on (right, front, up). For one on a model the use names the
+  object by its prompt's place, as the game says; the server checks that the player is there.
 - It goes with its entity or player, and with its resource. Limits are server.cfg commands:
   `interaction_limit` (2048 in all) and `interaction_resource_limit` (256 each).
 - A game that cannot show them (another build of the title) says so once a session and is sent

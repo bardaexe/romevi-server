@@ -111,6 +111,24 @@ impl Workshop for GameWorkshop<'_, '_> {
         );
     }
 
+    fn freeze(&mut self, car: u128, on: bool) {
+        self.game.run(
+            native!("FREEZE_ENTITY_POSITION"),
+            &[self.car(car), json!(on)],
+        );
+    }
+
+    fn invincible(&mut self, car: u128, on: bool, hurt_here: bool) {
+        self.game.run(
+            native!("SET_ENTITY_INVINCIBLE"),
+            &[self.car(car), json!(on || !hurt_here)],
+        );
+        self.game.run(
+            native!("SET_VEHICLE_TYRES_CAN_BURST"),
+            &[self.car(car), json!(!on)],
+        );
+    }
+
     fn dirt(&mut self, car: u128) -> Option<f32> {
         self.game
             .float(native!("GET_VEHICLE_DIRT_LEVEL"), &[self.car(car)])

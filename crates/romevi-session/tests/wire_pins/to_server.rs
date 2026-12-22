@@ -46,6 +46,9 @@ pub(crate) fn to_server() -> Vec<ToServer> {
             }),
             shooter: Some(1_048_600),
         },
+        ToServer::Aim {
+            target: Some(1_048_600),
+        },
         ToServer::Propose {
             reference: 77,
             model: 0x1234_5678,
@@ -164,7 +167,10 @@ pub(crate) fn to_server() -> Vec<ToServer> {
             resource: Some("hud".into()),
             native: Some("GET_ENTITY_COORDS".into()),
         },
-        ToServer::UiUsed { id: 1 },
+        ToServer::UiUsed {
+            id: 1,
+            at: Some([1.0, 2.0, 3.0]),
+        },
         ToServer::UiMenuSelected { serial: 5, row: 0 },
         ToServer::UiMenuHighlighted { serial: 5, row: 1 },
         ToServer::UiMenuClosed {

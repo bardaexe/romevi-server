@@ -124,6 +124,26 @@ summary = "Whether some resource hides it from everyone."
 description = "False when it is gone."
 returns = [{ type = "boolean" }]
 
+[[extend.method]]
+name = "SetShownTo"
+summary = "Shows it to one player whatever stands between, never shows it, or leaves it to sight."
+description = """
+`true`: always sent to that player's game in range, also while it is hidden from everyone
+(`SetHidden`): a prop only they see. `false`: never sent to their game, which does not simulate it
+either. `nil`: this resource lets go. The resource that set it last decides. Holds until the resource
+stops, it is gone or that player leaves. Raises once the server holds 4,096 marks.
+"""
+params = [
+  { name = "viewer", type = "Player|integer", doc = "The player who sees it, or not." },
+  { name = "shown", type = "boolean?", doc = "True: always. False: never. Nil: by sight." },
+]
+
+[[extend.method]]
+name = "GetShownTo"
+summary = "What resources set of showing it to one player."
+params = [{ name = "viewer", type = "Player|integer", doc = "The player who sees it, or not." }]
+returns = [{ type = "boolean?", doc = "True: always. False: never. Nil: by sight." }]
+
 [[extend]]
 class = "Player"
 

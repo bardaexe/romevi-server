@@ -183,6 +183,14 @@ Damage from a player's own surroundings (a fall, drowning) stays that game's rep
 Melee is the same rule with a short reach. Hits on registry vehicles and NPCs go the same
 way, with the order sent to the entity's simulator.
 
+**Shots and aiming** (protocol 37): every `fight.shot` of a player's own that passes the rate is
+a notice for `Player.OnShot` before it is judged. A game also says what shared thing its player
+aims at (`fight.aim`, on a change, at most 10 a second; the framework's `combat/aim.rs` turns
+the entity `GET_ENTITY_PLAYER_IS_FREE_AIMING_AT` gives into a player's or an entity's id). The
+server (`world/fights/aim.rs`, `rules/aim.rs`) takes it when the target is in the claimant's
+bucket and within 300 m, keeps it in the seat, and lets it go at the claimant's sync when they
+stop aiming, die or despawn, or the target goes; each change is a notice for `Player.OnAimingAt`.
+
 ### 3.3 Vehicles
 
 A shared vehicle is a registry entity. Taking the driver's seat makes that game its simulator

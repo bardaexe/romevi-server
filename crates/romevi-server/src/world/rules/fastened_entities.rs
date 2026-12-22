@@ -55,10 +55,16 @@ impl<L> World<L> {
             return Err("invalid");
         }
         let (bucket, here) = (entity.bucket, entity.position());
-        self.may_fasten((subject.get(), bucket, Some(here)), target, requires_spawn)?;
+        self.may_fasten(
+            (u64::from(subject.get()), bucket, Some(here)),
+            target,
+            requires_spawn,
+        )?;
         let mut decisions = Decisions::default();
         told(self.entities.set_fastened(subject, true), &mut decisions);
-        let order = self.fastenings.fasten(subject.get(), target, how);
+        let order = self
+            .fastenings
+            .fasten(u64::from(subject.get()), target, how);
         decisions.everyone.push(order);
         self.follow_target(subject, target);
         Ok(decisions)
@@ -72,11 +78,11 @@ impl<L> World<L> {
         ended: Ended,
         now: Instant,
     ) -> Option<Decisions> {
-        let (_, how) = self.fastenings.of(subject.get())?;
-        let (target, order) = self.fastenings.unfasten(subject.get(), now)?;
+        let (_, how) = self.fastenings.of(u64::from(subject.get()))?;
+        let (target, order) = self.fastenings.unfasten(u64::from(subject.get()), now)?;
         let mut decisions = Decisions::default();
         told(self.entities.set_fastened(subject, false), &mut decisions);
-        let place = self.place_of(target).map(|(at, heading)| {
+        let place = self.stands_at(target).map(|(at, heading)| {
             let offset = turned(how.offset, heading);
             let position = std::array::from_fn(|axis| at[axis] + offset[axis]);
             (position, heading + how.rotation[2])
@@ -93,7 +99,8 @@ impl<L> World<L> {
         decisions.everyone.push(order);
         let gone = ended == Ended::TargetGone;
         let target = if gone { json!(null) } else { json!(target) };
-        let body = json!({"entity": subject.get(), "target": target, "reason": ended.word()});
+        let body =
+            json!({"entity": u64::from(subject.get()), "target": target, "reason": ended.word()});
         if let Ok(event) = Event::new(ENTITY_DETACHED, vec![body]) {
             decisions.resources.push((0, event));
         }
@@ -107,7 +114,7 @@ impl<L> World<L> {
         let mut decisions = Decisions::default();
         for (subject, target) in self.fastenings.entities_due(now) {
             let Some(bucket) = self.entities.get(subject).map(|entity| entity.bucket) else {
-                self.fastenings.left(subject.get());
+                self.fastenings.left(u64::from(subject.get()));
                 continue;
             };
             match self.ending(target, bucket) {
@@ -122,7 +129,7 @@ impl<L> World<L> {
 
     /// The server has `subject` where `target` is, once that moved [`FOLLOW_STEP`] from it.
     fn follow_target(&mut self, subject: EntityId, target: u64) {
-        let Some((at, _)) = self.place_of(target) else {
+        let Some((at, _)) = self.stands_at(target) else {
             return;
         };
         let far = self
@@ -135,7 +142,7 @@ impl<L> World<L> {
     }
 
     /// Where a target is and its heading in degrees.
-    fn place_of(&self, target: u64) -> Option<([f32; 3], f32)> {
+    fn stands_at(&self, target: u64) -> Option<([f32; 3], f32)> {
         if let Some(entity) = EntityId::new(target) {
             let body = self.entities.get(entity)?.body.unpack().ok()?;
             return Some((body.position, body.heading()));

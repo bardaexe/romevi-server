@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "36",
+  "protocol": "37",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -28,13 +28,13 @@
     "convars": 142,
     "globals": 2,
     "manifest": 13,
-    "members": 798,
+    "members": 803,
     "natives": 6829,
     "page": 4,
     "principals": 7,
     "reasons": 27,
     "settings": 183,
-    "shapes": 81
+    "shapes": 82
   },
   "classes": [
     {
@@ -18965,6 +18965,87 @@
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
         },
         {
+          "id": "ref:method/Player:IsAiming",
+          "name": "IsAiming",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether their last movement sample said they aim.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False before their first sample, and once they left."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Tell a player whether they are aiming",
+              "lua": "Command.Register('aiming', function(player)\n    if not player then return end\n    print(player.Name .. (player:IsAiming() and ' is aiming' or ' is not aiming'))\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:GetAimPosition",
+          "name": "GetAimPosition",
+          "sides": [
+            "server"
+          ],
+          "summary": "The point in the world they aim or shoot at.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Vector3?",
+              "doc": "Nil while they do neither."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print where a player aims",
+              "lua": "Command.Register('aimpoint', function(player)\n    if not player then return end\n    local point = player:GetAimPosition()\n    if point then print(player.Name .. ' aims at ' .. tostring(point)) end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:GetAimTarget",
+          "name": "GetAimTarget",
+          "sides": [
+            "server"
+          ],
+          "summary": "The shared player, ped, vehicle or object they aim at.",
+          "description": "Their game says what it is: something near them, in their routing bucket. A street ped or a car only their game has is not shared, so it reads as nil.",
+          "params": [],
+          "returns": [
+            {
+              "type": "Player|Ped|Vehicle|Object?",
+              "doc": "Nil for nothing, the map, or something only their game has."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say who a player is pointing a gun at",
+              "lua": "Command.Register('target', function(player)\n    if not player then return end\n    local target = player:GetAimTarget()\n    if Player.Is(target) then print(player.Name .. ' aims at ' .. target.Name) end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
           "id": "ref:method/Player:SetGameSystem",
           "name": "SetGameSystem",
           "sides": [
@@ -21077,6 +21158,85 @@
             {
               "title": "Say why an escorted player was let go",
               "lua": "Player.OnDetached(function(player, target, reason)\n    if reason == 'target-died' then\n        print(player.Name .. ' is free: their escort is down')\n    elseif reason == 'target-gone' then\n        print(player.Name .. ' is free: their escort is gone')\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:hook/Player.OnShot",
+          "name": "OnShot",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "shot",
+              "type": "PlayerShot",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": false,
+          "summary": "A player fired a weapon or struck a blow.",
+          "description": "Heard for every shot the server takes from their game (within what any weapon can fire), before\nthe referee judges it and whatever it decides: the damage is `Player.OnDamaged`'s and\n`Ped.OnDamaged`'s. It is their game's word, as `World.OnExplosion` is a game's: the ray is where\ntheir game says the shot left and went. Does not ask. Not heard from a spectator, from a player\nout of the world, nor for the shots of peds their game simulates.",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Count every shot a player fires",
+              "lua": "local shots = {}\n\nPlayer.OnShot(function(player, shot)\n    shots[player.Id] = (shots[player.Id] or 0) + 1\n    if shot.target and Player.Is(shot.target) then\n        print(player.Name .. ' hit ' .. shot.target.Name)\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:hook/Player.OnAimingAt",
+          "name": "OnAimingAt",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "target",
+              "type": "Player|Ped|Vehicle|Object?",
+              "optional": false,
+              "variadic": false,
+              "doc": "What they aim at now."
+            },
+            {
+              "name": "previous",
+              "type": "Player|Ped|Vehicle|Object?",
+              "optional": false,
+              "variadic": false,
+              "doc": "What they aimed at before."
+            }
+          ],
+          "asks": false,
+          "summary": "What a player aims at changed.",
+          "description": "`target` is nil when they aim at nothing shared or stopped aiming (also when they die or the target goes).",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say when someone aims at another player",
+              "lua": "Player.OnAimingAt(function(player, target, previous)\n    if Player.Is(target) then\n        print(target.Name .. ' is in the sights of ' .. player.Name)\n    end\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
@@ -32231,6 +32391,65 @@
           "type": "boolean",
           "optional": true,
           "doc": "Jump out at once, the vehicle moving or not. False when left out: the vehicle stops first."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/player.api.toml"
+    },
+    {
+      "id": "ref:shape/PlayerShot",
+      "name": "PlayerShot",
+      "summary": "What `Player.OnShot` hands over about one shot or blow, as their game saw it.",
+      "description": "",
+      "fields": [
+        {
+          "name": "weapon",
+          "type": "integer",
+          "optional": false,
+          "doc": "The weapon's 32-bit hash."
+        },
+        {
+          "name": "origin",
+          "type": "Vector3",
+          "optional": false,
+          "doc": "Where their game says the shot left."
+        },
+        {
+          "name": "direction",
+          "type": "Vector3",
+          "optional": false,
+          "doc": "Which way their game says it went."
+        },
+        {
+          "name": "hit",
+          "type": "boolean",
+          "optional": false,
+          "doc": "Whether their game says it hit someone; the server judges that next."
+        },
+        {
+          "name": "target",
+          "type": "Player|Ped",
+          "optional": true,
+          "doc": "The player or shared ped their game says it hit; nil for a miss."
+        },
+        {
+          "name": "position",
+          "type": "Vector3",
+          "optional": true,
+          "doc": "Where it hit; nil for a miss."
+        },
+        {
+          "name": "bone",
+          "type": "integer",
+          "optional": false,
+          "doc": "The game's tag of the bone hit; 0 for a miss or when unknown."
+        },
+        {
+          "name": "part",
+          "type": "'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot'",
+          "optional": true,
+          "doc": "The body part of that bone; nil when unknown."
         }
       ],
       "since": null,

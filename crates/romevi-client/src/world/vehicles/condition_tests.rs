@@ -102,6 +102,7 @@ fn copy(view: VehicleCondition) -> Car {
         model: MODEL,
         view,
         simulating: false,
+        protected: true,
         driven: false,
         wrecked: false,
     }
@@ -111,6 +112,7 @@ fn copy(view: VehicleCondition) -> Car {
 fn driven(view: VehicleCondition) -> Car {
     Car {
         simulating: true,
+        protected: false,
         driven: true,
         ..copy(view)
     }

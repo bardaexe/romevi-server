@@ -146,6 +146,7 @@ pub(crate) fn clear() {
     others::clear();
     crate::game::every_style::clear();
     crate::combat::fight::clear();
+    crate::combat::aim::clear();
     vehicles::clear();
     vehicles::look::clear();
     marks::clear();

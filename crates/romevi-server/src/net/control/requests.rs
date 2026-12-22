@@ -259,9 +259,8 @@ impl Hub {
             | ToServer::Condition { .. }
             | ToServer::Dirt { .. }) => self.vehicle_packet(member, packet),
             ToServer::Leave { entity } => self.decide(|world| world.left_vehicle(member, entity)),
-            ToServer::Sit { sit } => {
-                let now = self.moment().now;
-                self.decide(|world| world.sat(member, sit, now))
+            packet @ (ToServer::Sit { .. } | ToServer::Aim { .. }) => {
+                self.player_packet(member, packet)
             }
             packet @ (ToServer::TaskEnded { .. } | ToServer::RideSeat { .. }) => {
                 self.ped_packet(member, packet)
@@ -285,6 +284,21 @@ impl Hub {
             }
             _ => return None,
         })
+    }
+
+    /// A game's word on its own player: where they sit, what they aim at.
+    fn player_packet(&self, member: &Requester, packet: ToServer) -> Result<(), Error> {
+        match packet {
+            ToServer::Sit { sit } => {
+                let now = self.moment().now;
+                self.decide(|world| world.sat(member, sit, now))
+            }
+            ToServer::Aim { target } => {
+                let requires_spawn = self.requires_spawn();
+                self.decide(|world| world.aim_claim(member, target, requires_spawn))
+            }
+            _ => Ok(()),
+        }
     }
 
     /// A game's word on a shared ped it simulates: a task ended, a seat for a ped that rides.

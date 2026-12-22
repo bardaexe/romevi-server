@@ -64,6 +64,14 @@ pub enum ToServer {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         shooter: Option<u32>,
     },
+    /// The shared thing this game's player aims at changed (protocol 37): a player's id or a
+    /// shared entity's; none when they aim at nothing shared or stopped aiming. Sent only on a
+    /// change, at most 10 times a second.
+    #[serde(rename = "fight.aim")]
+    Aim {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        target: Option<u64>,
+    },
     /// The game proposes the vehicle its player drives for the shared world (a car taken from
     /// traffic, say): its model and state, and the seat its player has in it (the driver's).
     /// `reference` is the game's own number for it, which the answer (order `proposal`) names.
@@ -180,9 +188,14 @@ pub enum ToServer {
         native: Option<String>,
     },
     /// The player used interaction `id` (pressed it, or held it its time). The server decides
-    /// whether that counts ([`crate::gameui`]).
+    /// whether that counts ([`crate::gameui`]). `at`: which object it was, by where its prompt
+    /// was, for an interaction on a model.
     #[serde(rename = "ui.used")]
-    UiUsed { id: u32 },
+    UiUsed {
+        id: u32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        at: Option<[f32; 3]>,
+    },
     /// The player chose row `row` (from 0, of the rows sent) of the menu of opening `serial`.
     #[serde(rename = "ui.menu.selected")]
     UiMenuSelected { serial: u32, row: u32 },

@@ -176,7 +176,7 @@ impl<L> World<L> {
 
     /// What an entity is fastened to, and how.
     pub(crate) fn entity_fastened_to(&self, subject: EntityId) -> Option<(u64, How)> {
-        self.fastenings.of(subject.get())
+        self.fastenings.of(subject.get().into())
     }
 
     /// The players and entities fastened to `target` (a player's id or an entity's), by id.

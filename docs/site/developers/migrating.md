@@ -1,14 +1,14 @@
 ---
-title: Moving to protocol 40
-description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36 and 40, and what stays the same.
+title: Moving to protocol 42
+description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37 and 42, and what stays the same.
 audience: developers
 order: 26
 section: Moving over
 ---
 
-# Moving to protocol 40
+# Moving to protocol 42
 
-This build of ROME VI speaks protocol 40. **Your manifests do not change, and your Lua changes
+This build of ROME VI speaks protocol 42. **Your manifests do not change, and your Lua changes
 only if it uses safe zones, a player's look, a vehicle's look or the `name_plates` or
 `character_wheel` game systems** (see [Safe zones are gone](#safe-zones-are-gone),
 [Looks are now skins](#looks-are-now-skins),
@@ -25,6 +25,39 @@ working. Players need a game build of protocol 40.
 | [`object:AttachTo`](ref:method/Object:AttachTo), [`vehicle:AttachTo`](ref:method/Vehicle:AttachTo), their `Detach` and `GetAttachedTo`, [`Entity.OnDetached`](ref:hook/Entity.OnDetached) | New: a prop in a hand, a car on a truck, the same in every game | Use them where you ran `ATTACH_ENTITY_TO_ENTITY` in every game ([A prop in a hand, a car on a truck](peds-and-objects.md#a-prop-in-a-hand-a-car-on-a-truck)) |
 | [`player:GetAttachedEntities`](ref:method/Player:GetAttachedEntities), [`entity:GetAttachedEntities`](ref:method/Entity:GetAttachedEntities) | New: what is fastened to them. `player:GetAttached` still lists players only | Nothing |
 | [`object:SetCollision`](ref:method/Object:SetCollision), [`object:HasCollision`](ref:method/Object:HasCollision) | New | Use it for previews |
+
+## What protocol 41 changes
+
+Prompts on every object of a model, words for one player, and an offset that turns with what it is on.
+Players need a game build of protocol 41.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| `offset` of [`Interaction.Create`](ref:function/Interaction.Create) | It is in metres to the right, the front and up of the vehicle, ped, object or player, and turns with it. It was along the world's axes, and the game put such a prompt in the wrong place | Check the offsets you set; one that is only up stays as it is |
+| [`Interaction.CreateOnModel`](ref:function/Interaction.CreateOnModel) | New: a prompt on every object of a model ([On every object of a model](interactions-and-menus.md#on-every-object-of-a-model)) | Use it instead of one interaction for each place |
+| [`interaction:SetLabelFor`](ref:method/Interaction:SetLabelFor) | New: other words for one player | Nothing |
+| [`Interaction.OnUsed`](ref:hook/Interaction.OnUsed) | A third argument: where it was used | Nothing |
+
+## What protocol 42 adds
+
+Vehicles held in place and invincible vehicles. Nothing you have stops working. Players need a game
+build of protocol 42.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`vehicle:SetFrozen`](ref:method/Vehicle:SetFrozen), [`vehicle:IsFrozen`](ref:method/Vehicle:IsFrozen) | New: a vehicle no game moves | Use it where you ran `FREEZE_ENTITY_POSITION` in every game |
+| [`vehicle:SetInvincible`](ref:method/Vehicle:SetInvincible), [`vehicle:IsInvincible`](ref:method/Vehicle:IsInvincible) | New: a vehicle nothing damages | Use it where you ran `SET_ENTITY_INVINCIBLE` in every game |
+| [`entity:SetShownTo`](ref:method/Entity:SetShownTo), [`entity:GetShownTo`](ref:method/Entity:GetShownTo) | New: a vehicle, ped or object always or never sent to one player | Nothing |
+
+## What protocol 37 adds
+
+Shots and aiming for server scripts. Nothing you have stops working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`Player.OnShot`](ref:hook/Player.OnShot) | New: every shot a player's game reports, before it is judged | A resource that polled `IS_PED_SHOOTING` in every game and reported each shot listens here instead ([Shots and aiming](fights.md#shots-and-aiming)) |
+| [`player:IsAiming`](ref:method/Player:IsAiming), [`player:GetAimPosition`](ref:method/Player:GetAimPosition), [`player:GetAimTarget`](ref:method/Player:GetAimTarget), [`Player.OnAimingAt`](ref:hook/Player.OnAimingAt) | New: what a player aims at, as the shared player, ped, vehicle or object | Nothing |
+| Protocol | 36 | 37. Players need a game build of protocol 37 |
 
 ## What protocol 36 changes
 
