@@ -17,6 +17,7 @@
 
 mod inbox;
 mod play;
+mod portal;
 mod seat;
 mod thread;
 
