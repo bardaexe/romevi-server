@@ -66,5 +66,6 @@ pub(super) fn covered(order: &Order) -> usize {
         Order::MapObjects(_) => 52,
         Order::VoiceEffects(_) => 53,
         Order::Fastened(_) => 54,
+        Order::Tank(_) => 55,
     }
 }

@@ -113,6 +113,8 @@ pub const SCENERY_HIDE: &str = "sceneryHide";
 /// [`Order::Photo`]'s name.
 pub const PHOTO: &str = "photo";
 
+/// [`Order::Tank`]'s name.
+pub const TANK: &str = "tank";
 /// [`Order::Condition`]'s name.
 pub const CONDITION: &str = "condition";
 /// [`Order::Fastened`]'s name.
@@ -184,6 +186,7 @@ pub const NAMES: [&str; 55] = [
     MAP_OBJECTS,
     VOICE_EFFECTS,
     FASTENED,
+    TANK,
 ];
 
 impl Order {
@@ -245,6 +248,7 @@ impl Order {
             Self::MapObjects(_) => MAP_OBJECTS,
             Self::VoiceEffects(_) => VOICE_EFFECTS,
             Self::Fastened(_) => FASTENED,
+            Self::Tank(_) => TANK,
         }
     }
 }

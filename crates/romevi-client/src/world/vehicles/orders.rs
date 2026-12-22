@@ -69,6 +69,7 @@ pub(crate) fn read(order: &romevi_session::Order) -> Option<Order> {
 
 /// The session thread's share: the server's answers and orders.
 pub(crate) fn orders(received: &[romevi_session::Order]) {
+    super::tank::orders(received);
     let Ok(mut vehicles) = VEHICLES.lock() else {
         return;
     };
@@ -98,6 +99,7 @@ pub(crate) fn reports() -> Vec<Report> {
 
 /// The session ended: that server's vehicles go with the next frame.
 pub(crate) fn clear() {
+    super::tank::clear();
     if let Ok(mut vehicles) = VEHICLES.lock() {
         vehicles.orders.clear();
         vehicles.outgoing.clear();

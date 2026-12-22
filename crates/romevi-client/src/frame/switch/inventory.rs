@@ -180,6 +180,11 @@ pub(crate) const PARTS: &[Part] = &[
         holds: world::condition::holds,
     },
     Part {
+        name: "tank",
+        leave: |_| world::vehicles::tank::clear(),
+        holds: world::vehicles::tank::holds,
+    },
+    Part {
         name: "player",
         leave: super::player::leave,
         holds: nothing_kept,

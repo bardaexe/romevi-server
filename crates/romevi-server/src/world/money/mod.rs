@@ -30,10 +30,12 @@
 //! the store in the server's database and the console's `money` are the hub's side,
 //! `app/money/`.
 mod balances;
+mod fill_up;
 mod from_game;
 mod settings;
 
 pub(crate) use balances::{Balances, Cause, Change, Changed, Purse, Refusal};
+pub(crate) use fill_up::FillUp;
 pub(crate) use from_game::game_changes;
 pub(crate) use settings::{FROM_GAME, FromGame, SETTINGS, Settings};
 
@@ -58,13 +60,15 @@ pub(crate) fn account_key(account: &str) -> Option<&str> {
 
 /// A change a player's game made to its own money (an ATM, a fee, loot), as the server is
 /// asked to take it: put to the resources (`Player.OnMoneyChanging`), then made or refused.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Proposal {
     pub player: u64,
     /// Their portal account, without `account:`.
     pub account: String,
     pub change: Change,
     pub cause: Cause,
+    /// The fill-up this is the price of: the tank follows what becomes of it.
+    pub fill_up: Option<FillUp>,
 }
 
 /// What the resources said of a [`Proposal`].

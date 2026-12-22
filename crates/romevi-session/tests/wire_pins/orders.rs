@@ -318,6 +318,10 @@ pub(crate) fn orders() -> Vec<Order> {
         Order::Condition(order::Condition {
             flags: entity::player_flag::INVINCIBLE | entity::player_flag::FROZEN,
         }),
+        Order::Tank(order::Tank {
+            entity: 1_048_577,
+            level: 0.25,
+        }),
         Order::VoiceEffects(order::VoiceEffects {
             effects: vec![VoiceEffect {
                 id: 3,

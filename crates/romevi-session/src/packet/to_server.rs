@@ -126,6 +126,19 @@ pub enum ToServer {
         windows: u16,
         repairs: u8,
     },
+    /// Shared vehicle `entity`, which this game simulates, was filled up at one of the game's gas
+    /// stations (protocol 39): its tank held `from` of its room and holds `to` (0.0 to 1.0), and
+    /// the game took `cash` and `bank` dollars for it, told here alone and never as
+    /// `money.moved`. The server takes the price and answers with the order `money`; when it
+    /// refuses, also with the order `tank`.
+    #[serde(rename = "vehicle.filled")]
+    FilledUp {
+        entity: u32,
+        from: f32,
+        to: f32,
+        cash: i64,
+        bank: i64,
+    },
     /// The task numbered `number` of shared ped `entity`, which this game simulates, ended
     /// (reached its point, finished its animation, lost its target).
     #[serde(rename = "ped.task")]

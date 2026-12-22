@@ -493,6 +493,14 @@ Vehicle.OnPlateChanged(function(vehicle, plate, previous)
 end)
 '''
 
+[["ref:hook/Vehicle.OnFilledUp"]]
+title = "Say what a fill-up cost"
+lua = '''
+Vehicle.OnFilledUp(function(vehicle, player, fillUp)
+    player:Notify(('Filled up to %d%% for $%d'):format(math.floor(fillUp.to * 100), fillUp.cost))
+end)
+'''
+
 [["ref:hook/Vehicle.OnConditionChanged"]]
 title = "Log every door that comes off"
 lua = '''

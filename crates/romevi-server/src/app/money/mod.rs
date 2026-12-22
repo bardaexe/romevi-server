@@ -5,6 +5,7 @@
 //! server's database (`store`), the hub's calls, the players' games (`game`: told the balances,
 //! and what they report of their own money), and the console's `money` (`command`).
 mod command;
+mod fill_up;
 mod game;
 #[cfg(test)]
 mod game_tests;
@@ -141,6 +142,9 @@ impl Hub {
                 why.word()
             );
             self.show_money(&proposal.account);
+        }
+        if let Some(fill) = &proposal.fill_up {
+            self.fill_up_settled(proposal.player, fill, made.is_ok());
         }
         made
     }

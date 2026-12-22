@@ -102,6 +102,8 @@ pub(crate) enum Change {
     Deposit(i64),
     /// The bank to cash.
     Withdraw(i64),
+    /// A price taken from both balances, all of it or nothing.
+    Pay(Balances),
     /// Both balances at once (`Player.SetMoney`).
     Both(Balances),
 }
@@ -165,6 +167,16 @@ impl Change {
                 }
                 old.with(from, old.of(from) - n)
                     .with(to, old.of(to).saturating_add(n))
+            }
+            Self::Pay(price) => {
+                let (cash, bank) = (amount(price.cash)?, amount(price.bank)?);
+                if cash > old.cash || bank > old.bank {
+                    return Err(Refusal::NotEnough);
+                }
+                Balances {
+                    cash: old.cash - cash,
+                    bank: old.bank - bank,
+                }
             }
             Self::Both(new) => {
                 amount(new.cash)?;

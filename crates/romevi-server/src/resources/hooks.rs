@@ -79,6 +79,10 @@ enum Notice {
         plate: Json,
         previous: Json,
     },
+    FilledUp {
+        vehicle: Option<u64>,
+        fill_up: Json,
+    },
     ConditionChanged {
         vehicle: Option<u64>,
         condition: Json,
@@ -203,6 +207,14 @@ impl Notice {
                 plate: body.field("plate"),
                 previous: body.field("previous"),
             },
+            vehicles::FILLED_UP => Self::FilledUp {
+                vehicle,
+                fill_up: serde_json::json!({
+                    "from": body.field("from"),
+                    "to": body.field("to"),
+                    "cost": body.field("cost"),
+                }),
+            },
             vehicles::CONDITION_CHANGED => Self::ConditionChanged {
                 vehicle,
                 condition: body.field("condition"),
@@ -266,6 +278,7 @@ impl Notice {
             Self::VehicleDestroyed { .. } => "Vehicle.OnDestroyed",
             Self::PlateChanged { .. } => "Vehicle.OnPlateChanged",
             Self::ConditionChanged { .. } => "Vehicle.OnConditionChanged",
+            Self::FilledUp { .. } => "Vehicle.OnFilledUp",
             Self::PedDamaged { .. } => "Ped.OnDamaged",
             Self::PedDied { .. } => "Ped.OnDied",
             Self::PedTaskEnded { .. } => "Ped.OnTaskEnded",
@@ -346,6 +359,7 @@ impl EntityHooks {
             | Notice::PedLeftVehicle { .. }
             | Notice::VehicleDestroyed { .. }
             | Notice::PlateChanged { .. }
+            | Notice::FilledUp { .. }
             | Notice::ConditionChanged { .. } => self.vehicle(shared, notice, player)?,
             Notice::PedDamaged { .. } | Notice::PedDied { .. } | Notice::PedTaskEnded { .. } => {
                 self.ped(shared, notice)?
@@ -403,6 +417,9 @@ impl EntityHooks {
                 plate,
                 previous,
             } => vec![self.reference(shared, vehicle)?, plate, previous],
+            Notice::FilledUp { vehicle, fill_up } => {
+                vec![self.reference(shared, vehicle)?, player, fill_up]
+            }
             Notice::ConditionChanged {
                 vehicle,
                 condition,
