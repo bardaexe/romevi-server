@@ -50,6 +50,7 @@ every server sent before. So the server shows whenever it is not sure:
 | Explosions, projectiles in flight, fire | Everyone in range | They are loud and bright |
 | Where a speaker is, with each frame of their voice | Everyone who hears them | A voice has a place; no player is sent for it |
 | What a resource marked (`SetAlwaysShown`, `SetShownTo`, `SetSeesAll`) | As marked | Team-mates, objectives, admins |
+| What a resource hid (`SetHidden`) | Only who it is shown to by name, and who sees all | Admins who watch unseen |
 | The skins resources gave the people they made (`ped:SetSkin`) | Everyone | Each game dresses its copy the moment it comes into view; an id and clothes, no positions |
 | The player list: names and ids | Everyone | The player list, scoreboards, voice controls; no positions |
 

@@ -955,6 +955,7 @@ here works on all four. Players are not entities. Server scripts only.
 | `entity:GetSimulator()` | `Player?` | The player whose game simulates it now. |
 | `entity:IsFromStreets()` | `boolean` | Whether it came from the game's own traffic and pedestrians. |
 | `entity:SetLifetime(mode)` | `boolean` | When it leaves by itself. `'resource'` (the default): when abandoned and when its resource stops. `'creator'`: also when the player who brought it in leaves. `'forever'`: only when a resource deletes it. |
+| `entity:SetHidden(hidden)`, `entity:IsHidden()` | `boolean, reason?`, `boolean` | Sent to no game, but to who sees all (3.42). **New.** |
 | `entity:SetAlwaysShown(shown)`, `entity:IsAlwaysShown()` | `nil`, `boolean` | Sent to every game in range whatever stands between (3.42). **New.** |
 
 | Hook | Handler | When |
@@ -1943,6 +1944,10 @@ server's `world/sight`). Boxes are the owner's (`occluder` in server.cfg) and th
   `player:SetShownTo(viewer, true|false|nil)` (always, never, by sight; the last resource to set
   a pair decides), `player:SetSeesAll(enabled)`; and their getters `IsAlwaysShown`,
   `GetShownTo(viewer)`, `GetSeesAll()`.
+- `entity:SetHidden(hidden)` and `player:SetHidden(hidden)` (`boolean, reason?`: `gone`), with
+  `IsHidden()`: sent to no game, a mark like the others. Shown all the same to a viewer named with
+  `SetShownTo(viewer, true)` and to one who sees all; hidden beats always shown. A game that is
+  never shown an entity does not simulate it.
 - `player:CanSee(target)`: whether the server shows that player or entity to this player's game
   now, for a resource that sends places itself.
 - With `hit_cover` (`log` by default, `refuse`, `off`) a hit is checked against the boxes (3.10).

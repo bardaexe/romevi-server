@@ -104,6 +104,26 @@ name = "IsAlwaysShown"
 summary = "Whether some resource keeps it shown whatever stands between."
 returns = [{ type = "boolean" }]
 
+[[extend.method]]
+name = "SetHidden"
+summary = "Hides it from everyone: the server sends it to no game, or this resource lets go."
+description = """
+Whatever the distance and whatever stands between, no game receives it, so no cheat can show it.
+Still shown to a player who sees all (`player:SetSeesAll(true)`); being kept always shown does not
+show it. No game that is not shown it simulates it: with nobody else near, it stays where it is. A
+player who drives or sits in it still has it. Each resource's call holds on its own, until it lets
+go (`false`) or stops. Raises once the server holds 4,096 marks.
+"""
+params = [{ name = "hidden", type = "boolean", doc = "True: sent to no game. False: this resource lets go." }]
+returns = [{ type = "boolean" }, { name = "reason", type = "string?" }]
+reasons = ["gone"]
+
+[[extend.method]]
+name = "IsHidden"
+summary = "Whether some resource hides it from everyone."
+description = "False when it is gone."
+returns = [{ type = "boolean" }]
+
 [[extend]]
 class = "Player"
 
@@ -123,12 +143,33 @@ summary = "Whether some resource keeps the player shown whatever stands between.
 returns = [{ type = "boolean" }]
 
 [[extend.method]]
+name = "SetHidden"
+summary = "Hides the player from everyone: the server sends them to no other game, or this resource lets go."
+description = """
+Whatever the distance and whatever stands between, no other game receives them, so no cheat can
+show them. Their own game does not change: they still see their body. Still shown to a player they
+are shown to by name (`player:SetShownTo(viewer, true)`) and to one who sees all
+(`viewer:SetSeesAll(true)`); being kept always shown does not show them. The vehicle they drive is
+not hidden with them. Each resource's call holds on its own, until it lets go (`false`), stops, or
+the player leaves. Raises once the server holds 4,096 marks.
+"""
+params = [{ name = "hidden", type = "boolean", doc = "True: sent to no other game. False: this resource lets go." }]
+returns = [{ type = "boolean" }, { name = "reason", type = "string?" }]
+reasons = ["gone"]
+
+[[extend.method]]
+name = "IsHidden"
+summary = "Whether some resource hides the player from everyone."
+description = "False once they left."
+returns = [{ type = "boolean" }]
+
+[[extend.method]]
 name = "CanSee"
 summary = "Whether the server shows a player or an entity to this player's game now."
 description = """
 For a resource that sends places itself (blips, its own events): send them only for what the
 player can see, and nothing of what they cannot reaches their game. False out of range, in
-another bucket, or behind cover.
+another bucket, behind cover, or hidden.
 """
 params = [{ name = "target", type = "Player|Entity|integer", doc = "The player or entity, or its id." }]
 returns = [{ type = "boolean" }]
