@@ -136,6 +136,14 @@ The `updates` folder must be writable by the user the server runs as. A server b
 (not downloaded from the portal) has no build number: it names the newest build and installs
 nothing.
 
+## Walls now hide players and stop explosions
+
+Where you or your resources put up boxes that block sight ([`occluder`](ref:command/occluder)),
+a player behind one is no longer sent to the games that cannot see them, a hit through one is
+logged (`hit_cover log`, the default), and **an explosion no longer hurts a player one shields**.
+Without boxes nothing changes. `set hit_cover off` turns the hit and explosion checks off, and
+`set visibility off` sends everything in range again. See [Visibility and cover](visibility.md).
+
 ## What changed in this build
 
 This build speaks **protocol 30**. Five switches are gone, and what they did is now the same on

@@ -88,6 +88,7 @@ impl Host {
             textures_told: Default::default(),
             listeners: BTreeMap::new(),
             in_world: std::collections::BTreeSet::new(),
+            told: Default::default(),
             book,
             entity_data,
             ui,

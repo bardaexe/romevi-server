@@ -114,6 +114,33 @@ args = [{ name = "word", type = "string", doc = "Up to 20 characters, no spaces.
 example = "add_blocked_name admin"
 
 [[directive]]
+name = "occluder"
+summary = "A box that blocks sight: players and entities it hides from a player are not sent to their game."
+description = """
+In every routing bucket. The same name again replaces the box; `occluder_remove` takes it away.
+At most 4096. Put a box inside a wall, a little thinner than it: a box past a corner or over a
+door hides too much. Also on the console.
+"""
+args = [
+  { name = "name", type = "string", doc = "1 to 64 bytes." },
+  { name = "x", type = "number", doc = "Its centre." },
+  { name = "y", type = "number" },
+  { name = "z", type = "number" },
+  { name = "sizeX", type = "number", doc = "Its full sides in metres, each above 0 and at most 2000: across," },
+  { name = "sizeY", type = "number", doc = "along," },
+  { name = "sizeZ", type = "number", doc = "and up." },
+  { name = "heading", type = "number", optional = true, doc = "Degrees about the up axis; 0 when left out." },
+]
+example = "occluder warehouse -1010.0 -2690.0 25.0 40.0 30.0 15.0"
+see = ["ref:setting/visibility", "ref:class/Occluder"]
+
+[[directive]]
+name = "occluder_remove"
+summary = "Takes a box of `occluder` away."
+args = [{ name = "name", type = "string" }]
+example = "occluder_remove warehouse"
+
+[[directive]]
 name = "sv_maxclients"
 summary = "Player slots."
 args = [{ name = "slots", type = "integer", doc = "1 to 2048." }]
@@ -400,6 +427,94 @@ example = "off"
 name = "hit_rewind_ms"
 summary = "How far back a shot is judged against where its target was, in milliseconds, so a shooter on a slow connection is not punished within that."
 example = "200"
+
+[[setting]]
+name = "visibility"
+summary = "Whether occluder boxes hide players and entities from the games that cannot see them: what a player cannot see is not sent to their game."
+description = """
+Off: everything in range is sent, as without boxes. Near players, what a resource marks and
+whatever the server could not check in time are always sent.
+"""
+example = "on"
+see = ["ref:command/occluder", "ref:class/Occluder", "ref:setting/hit_cover"]
+
+[[setting]]
+name = "visibility_lookahead_ms"
+summary = "How far ahead, in milliseconds, the server looks for a player or a vehicle coming round a corner, so it is shown before it can be seen."
+example = "750"
+see = ["ref:setting/visibility"]
+
+[[setting]]
+name = "visibility_margin"
+summary = "How far round a player's eyes and round a target, in metres, the server tries before it hides the target; doubled in a vehicle."
+example = "3"
+see = ["ref:setting/visibility"]
+
+[[setting]]
+name = "visibility_hold_ms"
+summary = "How long a player or an entity stays shown after it was last in sight, in milliseconds."
+example = "1500"
+see = ["ref:setting/visibility"]
+
+[[setting]]
+name = "visibility_near"
+summary = "The distance, in metres, within which everything is always shown."
+example = "10"
+see = ["ref:setting/visibility"]
+
+[[setting]]
+name = "visibility_rays"
+summary = "The most sight checks one view may cost; what was not checked in time is shown."
+example = "600"
+see = ["ref:setting/visibility"]
+
+[[setting]]
+name = "hit_cover"
+summary = "What a hit through an occluder box gets: `off` (not checked), `log` (taken, logged and counted) or `refuse`."
+description = """
+A hit is checked when the target was not in the shooter's game's view lately (refused as unseen,
+code 12) and when no line from round the shot's origin reaches the target past the boxes (code
+13). `log` is the default until the game's thin walls are checked; `refuse` is the goal. An
+explosion does not hurt a player a box shields from it, unless this is `off`.
+"""
+example = "log"
+see = ["ref:setting/visibility", "ref:setting/hit_rewind_ms", "ref:class/Occluder"]
+
+[[setting]]
+name = "occlusion_map"
+summary = "The owner's own baked occlusion map: the game world's walls, hills and roofs, for visibility and cover."
+description = """
+A path, beside server.cfg unless it says otherwise. No file is no error: the server takes the map
+ROME VI publishes (`occlusion_published`), or runs with boxes only. A file that is damaged or of
+another format is refused as a whole, and the log says why. Read at start.
+"""
+takes = "a path"
+default = "`occlusion.rvo`"
+example = "occlusion.rvo"
+see = ["ref:setting/occlusion_published", "ref:setting/visibility"]
+
+[[setting]]
+name = "occlusion_published"
+summary = "Whether a server with a license and no map of its own takes the occlusion map ROME VI publishes on the portal."
+description = """
+The file is checked against the SHA-256 and the game build the portal names, kept in `db/`, and
+downloaded again only when the portal publishes a new one. The server does not wait for it.
+Read at start.
+"""
+takes = "`on` or `off`"
+default = "on"
+example = "on"
+see = ["ref:setting/occlusion_map"]
+
+[[setting]]
+name = "visibility_cache_mb"
+summary = "Room, in megabytes, for the occlusion map's shared cache of sight checks; 0 for none."
+description = """
+The checks round a pair of players are shared through it by every player near the same place.
+It is taken only when a map is loaded. Read at start.
+"""
+example = "64"
+see = ["ref:setting/occlusion_map"]
 
 [[setting]]
 name = "vehicle_abandon_seconds"

@@ -313,6 +313,22 @@ time a player does something. Its author must update it; see
 Raise the log for that topic to see more: `verbosity debug script`, or `verbosity debug
 hook` to see every hook the resources handle.
 
+## A player is missing from another player's game
+
+With boxes that block sight up (`occluder`, or a resource's), the server leaves a player out of
+the games that cannot see them. If someone should be seen and is not, ask the console why:
+
+```text
+romevi › visibility why 3 7
+  player 7 is not shown to player 3: hidden
+```
+
+`hidden` means a box stands between them from everywhere the server tried: check the box with
+`visibility` and your `occluder` lines (a box that sticks out past a corner or covers a door
+hides too much). `never shown` means a resource said so (`SetShownTo`). "Not judged" means they
+are out of range or in another routing bucket. `set visibility off` sends everything in range
+again while you look.
+
 ## A resource cannot run a command
 
 A resource that runs a server command without being allowed it gets a warning under the

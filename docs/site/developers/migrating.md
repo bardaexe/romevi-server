@@ -62,6 +62,17 @@ are never heard. A resource that pays or charges should check the answer, or rea
 `Server.GetSetting('money_enabled', true)` when it starts. See
 [Running your own money](money.md#running-your-own-money).
 
+### What a player cannot see stays out of their game
+
+Players are told less about whom they cannot see. Nothing you have stops working, and no name
+changed.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| Proximity voice | A speaker a wall hides is still heard from where they stand: the voice carries the place | Nothing |
+| Skins, weapon attachments, sits, carries and vehicles' looks | Sent to a player's game when it comes to show the player or vehicle, not to everyone at once | Nothing |
+| [`Fight.SetWeaponLoudness`](ref:function/Fight.SetWeaponLoudness), [`Fight.GetWeaponLoudness`](ref:function/Fight.GetWeaponLoudness) | New: how far a weapon's shot is heard, which is how far its shooter stays shown through walls | Use it for a silenced weapon or a loud one ([Visibility](visibility.md)) |
+
 ## What protocol 29 adds
 
 Every game speaks protocol 29 now: players need a game build of protocol 29.
@@ -259,6 +270,15 @@ also tells how fast its clock runs and whether it stands still. Nothing renamed.
 | `SetWeather`, `SetTime`, `SetTimeFrozen` on bucket 0 | They still raise without the setting, with another message, which names `resources_set_weather_time`; with it on they work | Ask `Server.GetSetting('resources_set_weather_time', false)` first if your resource runs on any server |
 | A bucket that opens | Starts with bucket 0's time, weather, clock speed and stopped or running clock (before: its time and weather, running) | Nothing, unless you counted on a new bucket's clock running |
 | Protocol | 25 | 26. Players need a game build of protocol 26 |
+
+## Explosions respect walls
+
+Not a protocol change, but one your game modes may notice. An explosion no longer hurts a player
+an occluder box shields from its centre: a box of the owner's (`occluder` in server.cfg) or of a
+resource ([`Occluder`](ref:class/Occluder)). Before, every player within the blast's radius was
+hurt, whatever stood between. Without boxes nothing changes, and the owner's
+[`hit_cover off`](ref:setting/hit_cover) brings back the old behaviour. On doubt the explosion
+hits. See [Visibility](visibility.md).
 
 ## What protocol 25 adds
 

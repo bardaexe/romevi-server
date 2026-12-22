@@ -120,16 +120,14 @@ fn a_carry_held_breaks_on_death_vehicle_bucket_leaving_or_drifting_apart() {
 }
 
 #[test]
-fn every_game_is_told_the_whole_list_and_a_new_stream_only_when_there_is_one() {
+fn an_order_holds_the_whole_list() {
     let mut carries = Carries::default();
-    assert_eq!(carries.opening(), None);
     carries.start(carry(1, 2));
     carries.start(carry(5, 3));
     let told = Order::Carries(Told {
         pairs: vec![(1, 2), (5, 3)],
     });
     assert_eq!(carries.order(), told);
-    assert_eq!(carries.opening(), Some(told));
     // Taken by either side.
     assert_eq!(carries.take(5).map(|c| c.carried.id), Some(3));
     assert_eq!(carries.take(2).map(|c| c.carrier.id), Some(1));

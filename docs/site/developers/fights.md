@@ -24,7 +24,8 @@ amount.**
 - It checks that the hit point was near the target then, that the shot's ray passed near it and
   left near the shooter, that a blow landed within reach (fists and melee: 3.5 m), and that no
   game shoots more than 30 times a second.
-- Walls are not checked. These are sanity checks, not anti-cheat.
+- Walls count only where there are boxes ([Cover](#cover)). These are sanity checks, not
+  anti-cheat.
 - A hit on a player a resource made invincible
   ([`player:SetInvincible`](ref:method/Player:SetInvincible)) or on an invincible shared ped is
   refused; explosions and fires leave an invincible player alone too.
@@ -40,6 +41,28 @@ zero health the player is dead until a resource spawns them again, and a death t
 The game's own share of a blow between armour and health may differ from this rule; on a server
 the server's rule is the one that counts, and the player's game is set to the server's armour
 after every hit.
+
+## Cover
+
+Where the server owner or a resource put up boxes that block sight
+([`Occluder`](ref:class/Occluder), see [Visibility](visibility.md)), a hit is also checked
+against them, as the owner's [`hit_cover`](ref:setting/hit_cover) says (`log` by default,
+`refuse` where it is going, `off`):
+
+- **Unseen**: the target was not in the shooter's game's view, now or within the rewind window
+  and a second before. An honest game cannot hit someone it was never sent.
+- **Cover**: no line from round the shot's origin reaches the target past the boxes. Fists and
+  melee are not checked for cover.
+
+With `refuse` such a hit is refused as any other the server does not believe; with `log` it
+counts and the server logs it. An explosion does not hurt a player a box shields from it, with
+`log` or `refuse` alike; on doubt it hits.
+
+A shot is heard: whoever fires is shown, through the boxes, to everyone within 250 m for a moment
+after each shot, so their game can make the sound. Change how far a weapon is heard with
+[`Fight.SetWeaponLoudness`](ref:function/Fight.SetWeaponLoudness) (0 to 1000 m; nil for the
+server's own) and read it with [`Fight.GetWeaponLoudness`](ref:function/Fight.GetWeaponLoudness).
+Like your other fight rules, it goes back to 250 m when your resource stops.
 
 ## What players see of a hit
 

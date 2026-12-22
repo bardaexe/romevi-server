@@ -52,6 +52,8 @@ A line is the time, the topic, then the message. Errors start with `error:`, war
 | `set [name] [value]`, `unset <name>` | List, show or set a setting or a variable; put one back to its default |
 | `verbosity [level] [topic]` | How much the log shows |
 | `exec <file.cfg>` | Run a .cfg file in server.cfg's folder, line by line |
+| [`visibility`](ref:command/visibility), `visibility why <viewer> <target>` | What hides what: the boxes, the pairs shown and hidden, the sight checks, the cover counts; or why one player is shown another ([Visibility and cover](visibility.md)) |
+| [`occluder ...`](ref:command/occluder), [`occluder_remove <name>`](ref:command/occluder_remove) | Put up or take away a box that blocks sight |
 | `reach` | How players reach the server now: the home network's port, UPnP, the address outside and whether players can punch through the router ([Reach](server-cfg.md#reach)) |
 | `clear`, `quit` | Clear the screen; stop the server |
 
@@ -193,4 +195,5 @@ The program has a few commands of its own, run from a terminal in the server's f
 | `romevi-server auth-key` | Prints the server's sign-in public key |
 | `romevi-server profiles` | Lists the player profiles in the account database, while the server is stopped (on a running server, `players` shows each player's account id) |
 | `romevi-server inspect --server <ip:port>` | Lists who is on a running server, without taking a slot. For a server on another PC, add `--server-key <key>` (its `server-key`); it is checked like a game checks it |
+| `romevi-server occlusion-map <file> [--version <n>]` | Checks an occlusion map the way the server checks one at start and says what it covers; with `--version`, prints the description the portal publishes with it. See [Visibility](visibility.md#baking-your-own-map) |
 | `romevi-server bot [options]` | Headless players that join a development server on this PC and stand, walk, replay a path or sit in a vehicle; runs beside the server. See [Testing with bots](testing-with-bots.md) |

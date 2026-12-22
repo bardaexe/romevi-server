@@ -13,6 +13,7 @@ pub(super) mod database;
 pub(super) mod dialog;
 pub(super) mod door;
 pub(super) mod entity;
+mod fight;
 pub(crate) mod files;
 pub(super) mod interaction;
 #[cfg(test)]
@@ -21,6 +22,7 @@ pub(super) mod marker;
 pub(super) mod menu;
 pub(super) mod notice;
 pub(super) mod object;
+mod occluder;
 pub(super) mod ped;
 pub(super) mod phone;
 pub(super) mod pickup;

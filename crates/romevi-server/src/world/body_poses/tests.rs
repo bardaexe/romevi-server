@@ -204,9 +204,12 @@ fn players_heard_from_no_more_are_forgotten() {
 fn distances_are_from_the_viewer_to_each_player_shown() {
     let at = Transform::new([0.0, 0.0, 0.0], 0.0).unwrap();
     let there = Transform::new([3.0, 4.0, 0.0], 0.0).unwrap();
-    let others = [(id(2), Some(there)), (id(3), None)];
-    assert_eq!(distances(Some(at), &others), vec![(id(2), 5.0)]);
-    assert!(distances(None, &others).is_empty());
+    let others = [(id(2), Some(there)), (id(3), None), (id(4), Some(there))];
+    // Player 4 is near but the view does not show them: their pose is not passed on.
+    let shown = [id(2), id(3)].into_iter().collect();
+    assert_eq!(distances(Some(at), &others, &shown), vec![(id(2), 5.0)]);
+    assert!(distances(None, &others, &shown).is_empty());
+    assert!(distances(Some(at), &others, &Default::default()).is_empty());
 }
 
 #[test]

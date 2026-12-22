@@ -187,6 +187,7 @@ impl<L> World<L> {
         self.set_street_model_allowed(name, None, true);
         self.fight_rules.stopped(name);
         self.blasts.rules.stopped(name);
+        self.sight_stopped(name);
         let mut happenings = Vec::new();
         for id in self.entities.of_resource(name) {
             if self.entities.get(id).is_some_and(|entity| !entity.kept()) {

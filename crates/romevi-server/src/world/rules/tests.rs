@@ -53,6 +53,7 @@ pub(super) fn world(players: &[(u64, [f32; 3])], now: Instant) -> World<()> {
         let mut seat = Seat::new((), connection(id), now);
         seat.loaded = Some(world.world_epoch);
         world.seats.insert(id, seat);
+        world.file_player(id);
     }
     world
 }
@@ -202,10 +203,12 @@ fn fights_a_shot_is_the_seat_holder_s_and_without_a_hit_decides_nothing() {
         connection: 7,
     };
     assert!(matches!(
-        world.shot(&stranger, claim(), moment(now), 200),
+        world.shot(&stranger, claim(), moment(now), (200, &Default::default())),
         Err(Error::Key)
     ));
-    let decisions = world.shot(&member(1), claim(), moment(now), 200).unwrap();
+    let decisions = world
+        .shot(&member(1), claim(), moment(now), (200, &Default::default()))
+        .unwrap();
     assert!(decisions.orders.is_empty() && decisions.resources.is_empty());
 }
 
@@ -216,6 +219,7 @@ fn blasts_a_resource_s_explosion_is_shown_near_it_and_told() {
     let timing = Timing {
         moment: moment(now),
         window: 200,
+        sight: Default::default(),
     };
     let blast = Blast::Explode {
         at: [1.0, 0.0, 0.0],
@@ -738,12 +742,11 @@ fn carries_a_carry_is_checked_kept_told_and_dropped() {
     assert_eq!(names(&carried.resources), [CARRY_STARTED]);
     assert_eq!(world.carry_of(two), Some((1, 2)));
     assert_eq!(world.carry_of(one), Some((1, 2)));
-    // Busy on both sides; a game that opens its stream is told.
+    // Busy on both sides.
     assert_eq!(
         world.carry(two, one, "rescue", false).err(),
         Some(Refused::Busy)
     );
-    assert_eq!(world.carries.opening(), Some(world.carries.order()));
     // Nothing broke: a sync's check ends nothing.
     assert!(carries_told(&world.check_carries(false)).is_none());
     let dropped = world.drop_carry(two).unwrap();

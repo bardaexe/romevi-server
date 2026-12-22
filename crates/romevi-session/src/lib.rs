@@ -249,6 +249,10 @@ pub mod state;
 /// at a time (`RESOURCES <start>`); each answer (`RESOURCES <total> <start> <list hash>
 /// <name>:<version>...`) holds up to [`resource::PER_ANSWER`] of them and fits one frame
 /// ([`resource::answer`], [`resource::Gathered`]).
+/// Protocol 30: a near voice frame carries where its speaker is ([`datagram::voice`]), and the
+/// game places the voice there instead of on the speaker's stand-in. The players' looks, their
+/// weapon attachments and sits, the carries and the vehicles' looks are sent to a game only for
+/// what it shows, when it comes into its view.
 /// Only a game and a server that are both 30 talk.
 pub const VERSION: &str = "30";
 pub mod datagram;
@@ -263,6 +267,7 @@ pub use look::Look;
 pub mod vehicle_look;
 pub use vehicle_look::VehicleLook;
 pub mod nui;
+pub mod occlusion;
 pub mod order;
 pub mod weapon_attachments;
 pub use order::Order;

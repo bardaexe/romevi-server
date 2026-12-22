@@ -52,6 +52,32 @@ set voice_radius 30
 # so a player on a slow connection is not punished.
 set hit_rewind_ms 200
 
+# --- Visibility and cover ---------------------------------------------------------------
+
+# What a player cannot see is not sent to their game. Boxes block sight: put one inside each
+# wall you want to count (centre, full sides in metres, heading in degrees). Without boxes,
+# everything in range is sent.
+# occluder warehouse -1010.0 -2690.0 25.0 40.0 30.0 15.0
+# Takes a box away again, for a box of a file this one runs with exec.
+# occluder_remove warehouse
+set visibility on
+# How far ahead (ms) and how far round (m) the server looks before it hides someone, how long a
+# player stays shown after they were seen (ms), and the distance within which all is shown (m).
+set visibility_lookahead_ms 750
+set visibility_margin 3
+set visibility_hold_ms 1500
+set visibility_near 10
+# The most sight checks one view may cost (50 to 5000); past it, the rest are shown.
+set visibility_rays 600
+# A hit through a box: off (not checked), log (taken and logged) or refuse. An explosion never
+# hurts a player a box shields, unless this is off.
+set hit_cover log
+# The baked map of the world's own hills, walls and roofs: your own bake beside this file, else
+# the one ROME VI publishes (off: only your own). The memory its answers may take, in MB.
+set occlusion_map occlusion.rvo
+set occlusion_published on
+set visibility_cache_mb 64
+
 # --- World ------------------------------------------------------------------------------
 
 # The weather when the server starts: a weather type's hash. Leave it out for the game's own.

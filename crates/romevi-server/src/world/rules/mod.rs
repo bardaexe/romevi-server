@@ -20,6 +20,7 @@ mod riders;
 #[cfg(test)]
 mod riders_tests;
 mod seats;
+pub(crate) mod sight;
 mod sits;
 mod spectators;
 #[cfg(test)]

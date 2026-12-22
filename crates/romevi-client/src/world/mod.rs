@@ -8,10 +8,9 @@
 //! [`requests`], [`reports`], [`clear`], [`moved`], [`features`], [`answers`]): each lists the
 //! features it reaches, in the order they always ran.
 
-use romevi_session::Order;
-use romevi_session::entity::Report;
 use romevi_session::order::Spawned;
 use romevi_session::packet::ToServer;
+use romevi_session::{Order, entity::Report};
 
 pub(crate) mod animations;
 pub(crate) mod attachments;
@@ -25,6 +24,7 @@ pub(crate) mod map_parts;
 pub(crate) mod marks;
 pub(crate) mod money;
 pub(crate) mod objects;
+pub(crate) mod occlusion_bake;
 pub(crate) mod others;
 pub(crate) mod peds;
 pub(crate) mod phone;
@@ -51,7 +51,7 @@ pub(crate) use spawn::environment;
 /// the player's sit ([`sitting::tick`]), the server's money in the game's own
 /// ([`money::tick`]), watched while the player is landed in the world and alive, the player's
 /// phone model ([`phone::model::tick`]), then the game's own map parts ([`map_parts::tick`])
-/// and scenery objects ([`scenery::tick`]) resources show or hide.
+/// and scenery ([`scenery::tick`]) resources show or hide, and a bake ([`occlusion_bake::tick`]).
 ///
 /// # Safety
 /// As [`spawn::tick`]: inside the framework's script scope, on the game's main thread.
@@ -80,6 +80,7 @@ pub(crate) unsafe fn tick(
     map_parts::tick(&game);
     scenery::tick(&game, reading.map(|r| r.position));
     condition::tick(&game, reading, in_world);
+    occlusion_bake::tick(&game);
 }
 
 /// The server's orders in `events`, read by each feature that takes some, in this order (the

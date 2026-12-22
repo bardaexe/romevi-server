@@ -1,0 +1,178 @@
+# Examples of the entries occluder.api.toml describes, keyed by id: `ref:class/<Class>`,
+# `ref:function/<Class>.<Name>`, `ref:method/<Class>:<Name>`, `ref:property/<Class>.<Name>`,
+# `ref:hook/<Class>.<Name>` (`@ingame` after an in-game entry's id). Each is one table of a
+# `title` and the `lua` of a server script (and for a page example the page's JavaScript,
+# `page`), written as the examples brief says (section 10 of the scripting API's spec):
+#
+#     [["ref:function/Thread.Wait"]]
+#     title = "Print a line every second"
+#     lua = '''
+#     ...the server script...
+#     '''
+#
+# `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:class/Occluder"]]
+title = "Wall off an arena so nobody outside sees in"
+lua = '''
+local walls = {
+    Occluder.CreateBox(Vector3(-990.0, -2680.0, 25.0), Vector3(40.0, 1.0, 12.0)),
+    Occluder.CreateBox(Vector3(-990.0, -2720.0, 25.0), Vector3(40.0, 1.0, 12.0)),
+}
+print('Arena walls:', #walls)
+'''
+
+[["ref:function/Occluder.Is"]]
+title = "Check whether a value is an occluder"
+lua = '''
+local wall = Occluder.CreateBox(Vector3(-990.0, -2700.0, 20.0), Vector3(10.0, 0.5, 4.0))
+print('A box:', Occluder.Is(wall))
+print('A word:', Occluder.Is('wall'))
+'''
+
+[["ref:function/Occluder.CreateBox"]]
+title = "A turned wall in one bucket only"
+lua = '''
+local wall = Occluder.CreateBox(Vector3(-990.0, -2700.0, 20.0), Vector3(20.0, 0.5, 6.0), {
+    heading = 45.0,
+    bucket = 3,
+})
+print('Wall', wall.Id)
+'''
+
+[["ref:function/Occluder.Get"]]
+title = "Find a box again by its id"
+lua = '''
+local wall = Occluder.CreateBox(Vector3(-990.0, -2700.0, 20.0), Vector3(10.0, 0.5, 4.0))
+local id = wall.Id
+print('Found again:', Occluder.Get(id) == wall)
+'''
+
+[["ref:function/Occluder.All"]]
+title = "Count this resource's boxes"
+lua = '''
+Command.Register('walls', function(player)
+    return 'Boxes: ' .. #Occluder.All()
+end)
+'''
+
+[["ref:property/Occluder.Id"]]
+title = "Print a box's id"
+lua = '''
+local wall = Occluder.CreateBox(Vector3(-990.0, -2700.0, 20.0), Vector3(10.0, 0.5, 4.0))
+local id = wall.Id
+print('Made box', id)
+'''
+
+[["ref:method/Occluder:Exists"]]
+title = "A deleted box is gone"
+lua = '''
+local wall = Occluder.CreateBox(Vector3(-990.0, -2700.0, 20.0), Vector3(10.0, 0.5, 4.0))
+wall:Delete()
+print(wall:Exists())
+'''
+
+[["ref:method/Occluder:GetShape"]]
+title = "Print where a box is"
+lua = '''
+local wall = Occluder.CreateBox(Vector3(-990.0, -2700.0, 20.0), Vector3(10.0, 0.5, 4.0))
+local shape = wall:GetShape()
+print(shape.center, shape.size, shape.heading)
+'''
+
+[["ref:method/Occluder:Delete"]]
+title = "Take the arena walls down after a round"
+lua = '''
+Command.Register('opendoors', function(player)
+    for _, wall in ipairs(Occluder.All()) do
+        wall:Delete()
+    end
+end)
+'''
+
+[["ref:method/Entity:SetAlwaysShown"]]
+title = "Keep the objective's van shown through walls"
+lua = '''
+local van = Vehicle.Create('airbus', Vector3(-990.0, -2700.0, 20.0))
+van:SetAlwaysShown(true)
+print('The van is shown through walls')
+'''
+
+[["ref:method/Entity:IsAlwaysShown"]]
+title = "Check whether a vehicle is kept shown"
+lua = '''
+local van = Vehicle.Create('airbus', Vector3(-990.0, -2700.0, 20.0))
+van:SetAlwaysShown(true)
+print(van:IsAlwaysShown())
+'''
+
+[["ref:method/Player:SetAlwaysShown"]]
+title = "Everyone sees the flag carrier"
+lua = '''
+Command.Register('takeflag', function(player)
+    if not player then return end
+    player:SetAlwaysShown(true)
+end)
+'''
+
+[["ref:method/Player:IsAlwaysShown"]]
+title = "Tell a player whether they are shown to all"
+lua = '''
+Command.Register('shown', function(player)
+    if not player then return end
+    return player:IsAlwaysShown() and 'Everyone sees you' or 'Walls hide you'
+end)
+'''
+
+[["ref:method/Player:CanSee"]]
+title = "Send a place only to a player who can see it"
+lua = '''
+Command.Register('ping', function(player, args)
+    if not player then return end
+    local target = Player.Get(tonumber(args[1]))
+    if target and player:CanSee(target) then
+        print(target.Name, 'is in sight of', player.Name)
+    end
+end, { params = { { name = 'id', type = 'integer' } } })
+'''
+
+[["ref:method/Player:SetShownTo"]]
+title = "Team-mates see each other through walls"
+lua = '''
+Command.Register('team', function(player, args)
+    if not player then return end
+    local mate = Player.Get(tonumber(args[1]))
+    if mate then
+        player:SetShownTo(mate, true)
+        mate:SetShownTo(player, true)
+    end
+end, { params = { { name = 'id', type = 'integer' } } })
+'''
+
+[["ref:method/Player:GetShownTo"]]
+title = "Check whether a player is kept from another's game"
+lua = '''
+Command.Register('hidden', function(player, args)
+    if not player then return end
+    local other = Player.Get(tonumber(args[1]))
+    if other then return tostring(other:GetShownTo(player)) end
+end, { params = { { name = 'id', type = 'integer' } } })
+'''
+
+[["ref:method/Player:SetSeesAll"]]
+title = "An admin sees everyone in range"
+lua = '''
+Command.Register('seeall', function(player)
+    if not player then return end
+    player:SetSeesAll(not player:GetSeesAll())
+end)
+'''
+
+[["ref:method/Player:GetSeesAll"]]
+title = "Tell an admin whether they see everything"
+lua = '''
+Command.Register('seeing', function(player)
+    if not player then return end
+    return player:GetSeesAll() and 'You see everything in range' or 'Walls hide what they hide'
+end)
+'''

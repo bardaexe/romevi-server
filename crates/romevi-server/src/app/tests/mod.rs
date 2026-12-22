@@ -5,9 +5,12 @@
 mod blasts;
 mod body_poses;
 mod bots;
+mod cover;
 mod crowd;
 mod fights;
+mod leaks;
 mod objects;
+mod occlusion;
 mod peds;
 mod sits;
 mod streets;

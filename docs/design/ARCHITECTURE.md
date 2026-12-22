@@ -66,17 +66,26 @@ src/
     happening.rs      what happened to an entity, and how it is told
     roster.rs         players and the world side of a seat
     rules/            the World methods, one file a feature: seats, fights, blasts/,
-                      vehicles/, peds, objects, streets, buckets, happenings
+                      vehicles/, peds, objects, streets, buckets, happenings, sight
     sync.rs           a game's sync taken: motion, reports, what the view is made of
     motion.rs  routing.rs  features.rs  service.rs
     entities/  views/  fights/  blasts/  vehicles/  peds/  objects/  streets/  buckets/
     gameui/  money/  looks/ (who each player is drawn as, and the spawn hold)
     marks/            resources' blips and markers: who sees which, who is inside a marker
                       (pure; the host's `resources/marks.rs` and `host/marks.rs` carry it out)
+    sight/            what a player can see: occluder boxes and the baked occlusion map
+                      (`map.rs`, a ray through it `march.rs`, the shared cache of rays round
+                      a pair `cells.rs`) in their scene, resources' marks (always shown,
+                      shown to, sees all), each viewer's pairs and their verdicts, the cover
+                      checks' rays, what is heard (`loud.rs`); views leave out what it hides
+                      (`views/seeing.rs`), `views/grid.rs` finds the players near a viewer,
+                      `views/scope.rs` cuts the looks to what each game shows, and
+                      `rules/sight.rs` is its rules (boxes, marks, hit and blast cover)
   identity/           who may join and act: auth, tickets, tokens, launcher, moderation,
                       permissions, arrivals.rs (players connecting while resources hold
                       them: pure, the cap and the clock given)
-  portal/             the license lease, the server list, profile calls
+  portal/             the license lease, the server list, profile calls, the published
+                      occlusion map (`occlusion.rs`; `app/occlusion.rs` loads a map at start)
   update/             newer server builds: the portal's newest, checked, staged in
                       `updates/` beside the program and put in place at the next start
   resources/          the script host: service.rs (the thread), host/, catalog, entry,
@@ -130,8 +139,9 @@ reference read it.
 | `console` | `log`, `config`, `app` |
 | `reference`, `bin` | everything |
 
-Inside `world`: `decisions`, `routing` and `motion` use none of the others; `fights` uses
-`decisions`; `entities` uses `routing` and `fights`; `happening` and `views` use `entities`; the
+Inside `world`: `decisions`, `routing`, `motion` and `sight` use none of the others; `fights`
+uses `decisions`; `entities` uses `routing` and `fights`; `happening` and `views` use `entities`
+(`views` and `roster` also use `sight`); the
 features (`vehicles`, `peds`, `objects`, `streets`, `blasts`, `gameui`, `money`, `buckets`) use
 those and never each other (`roster` uses `fights` too, for a player's standing); `sync`,
 `mod.rs` and `rules/` (the `World` methods, one file per feature) use all of them. No file under `world/` names
@@ -168,7 +178,9 @@ src/
                 (the server's money in the game's own, and the game's own changes reported),
                 interiors, map_parts, scenery/ (the game's own world as resources change it),
                 roll/ (GPL: the combat roll),
-                condition/ (the local player's invincible and frozen state)
+                condition/ (the local player's invincible and frozen state),
+                occlusion_bake/ (a developer switch: the occlusion map baked from the game's
+                rays, `bake.rs` and `store.rs` plain code, `probe.rs` the game's rays)
   combat/       fight, hits, blasts/
   net/          session/ (the thread), reconnect, telemetry/ (batches written and sent)
   pages/        host/, compose/, files, notice, profile_prompt, voice_badge (the voice's sign)

@@ -102,6 +102,7 @@ impl Settings {
                 };
                 self.setting(registry, key, value)?;
             }
+            "occluder" | "occluder_remove" => self.occluder(name, rest)?,
             "add_blocked_name" => {
                 let [word] = rest else {
                     bail!("add_blocked_name takes one word");
@@ -194,6 +195,22 @@ impl Settings {
     }
 
     /// `add_blocked_name`: one word, trimmed.
+    /// An `occluder` line (a box by name; the same name replaces it) or an `occluder_remove`.
+    fn occluder(&mut self, name: &str, rest: &[String]) -> anyhow::Result<()> {
+        if name == "occluder_remove" {
+            let [name] = rest else {
+                bail!("occluder_remove takes the box's name");
+            };
+            self.occluders.retain(|known| &known.name != name);
+            return Ok(());
+        }
+        let words: Vec<&str> = rest.iter().map(String::as_str).collect();
+        let line = super::occluder::parse(&words).map_err(anyhow::Error::msg)?;
+        self.occluders.retain(|known| known.name != line.name);
+        self.occluders.push(line);
+        Ok(())
+    }
+
     fn block_name(&mut self, word: &str) -> anyhow::Result<()> {
         let word = word.trim();
         let max = values::MAX_PLAYER_NAME;
