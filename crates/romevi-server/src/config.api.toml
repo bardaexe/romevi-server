@@ -906,6 +906,83 @@ example = "on"
 see = ["ref:setting/body_poses", "ref:method/Player:SetGameSystem"]
 
 [[setting]]
+name = "unlock_weapons"
+summary = "Every weapon, weapon kit and weapon variant, open to every player from the start instead of locked behind the story's progress. Off: the game's own locks count again."
+description = "On a server the story never runs, so with this off what a new game keeps locked stays locked, unless a resource opens it for a player or a bucket. It changes what the game's own lists offer (its shops, its wheel, its wardrobe); it opens no shop and gives nobody anything. What comes with a paid edition of the game is not opened."
+example = "off"
+see = ["ref:method/Player:SetGameSystem", "ref:method/Bucket:SetGameSystem"]
+
+[[setting]]
+name = "unlock_weapon_attachments"
+summary = "Optics, muzzles, stocks, barrels, magazines, grips and the other parts fitted to a weapon, open to every player from the start instead of locked behind the story's progress. Off: the game's own locks count again."
+description = "On a server the story never runs, so with this off what a new game keeps locked stays locked, unless a resource opens it for a player or a bucket. It changes what the game's own lists offer (its shops, its wheel, its wardrobe); it opens no shop and gives nobody anything. What comes with a paid edition of the game is not opened."
+example = "off"
+see = ["ref:method/Player:SetGameSystem", "ref:method/Bucket:SetGameSystem"]
+
+[[setting]]
+name = "unlock_weapon_skins"
+summary = "A weapon's looks: decorations, patterns, tints and finishes, open to every player from the start instead of locked behind the story's progress. Off: the game's own locks count again."
+description = "On a server the story never runs, so with this off what a new game keeps locked stays locked, unless a resource opens it for a player or a bucket. It changes what the game's own lists offer (its shops, its wheel, its wardrobe); it opens no shop and gives nobody anything. What comes with a paid edition of the game is not opened."
+example = "off"
+see = ["ref:method/Player:SetGameSystem", "ref:method/Bucket:SetGameSystem"]
+
+[[setting]]
+name = "unlock_vehicle_parts"
+summary = "Every vehicle part that is not a livery, a wheel or a paint: body kits, bumpers, exhausts, spoilers, engine and other upgrades, lights, interiors, open to every player from the start instead of locked behind the story's progress. Off: the game's own locks count again."
+description = "On a server the story never runs, so with this off what a new game keeps locked stays locked, unless a resource opens it for a player or a bucket. It changes what the game's own lists offer (its shops, its wheel, its wardrobe); it opens no shop and gives nobody anything. What comes with a paid edition of the game is not opened."
+example = "off"
+see = ["ref:method/Player:SetGameSystem", "ref:method/Bucket:SetGameSystem"]
+
+[[setting]]
+name = "unlock_vehicle_liveries"
+summary = "Every livery, in both of the layers a vehicle can wear, open to every player from the start instead of locked behind the story's progress. Off: the game's own locks count again."
+description = "On a server the story never runs, so with this off what a new game keeps locked stays locked, unless a resource opens it for a player or a bucket. It changes what the game's own lists offer (its shops, its wheel, its wardrobe); it opens no shop and gives nobody anything. What comes with a paid edition of the game is not opened."
+example = "off"
+see = ["ref:method/Player:SetGameSystem", "ref:method/Bucket:SetGameSystem"]
+
+[[setting]]
+name = "unlock_vehicle_wheels"
+summary = "Every rim, wheel and tyre, open to every player from the start instead of locked behind the story's progress. Off: the game's own locks count again."
+description = "On a server the story never runs, so with this off what a new game keeps locked stays locked, unless a resource opens it for a player or a bucket. It changes what the game's own lists offer (its shops, its wheel, its wardrobe); it opens no shop and gives nobody anything. What comes with a paid edition of the game is not opened."
+example = "off"
+see = ["ref:method/Player:SetGameSystem", "ref:method/Bucket:SetGameSystem"]
+
+[[setting]]
+name = "unlock_vehicle_paints"
+summary = "Every respray, wheel colour and interior colour, open to every player from the start instead of locked behind the story's progress. Off: the game's own locks count again."
+description = "On a server the story never runs, so with this off what a new game keeps locked stays locked, unless a resource opens it for a player or a bucket. It changes what the game's own lists offer (its shops, its wheel, its wardrobe); it opens no shop and gives nobody anything. What comes with a paid edition of the game is not opened."
+example = "off"
+see = ["ref:method/Player:SetGameSystem", "ref:method/Bucket:SetGameSystem"]
+
+[[setting]]
+name = "unlock_clothing"
+summary = "Every garment, shoe, hat, pair of glasses, piece of jewellery, accessory and costume, open to every player from the start instead of locked behind the story's progress. Off: the game's own locks count again."
+description = "On a server the story never runs, so with this off what a new game keeps locked stays locked, unless a resource opens it for a player or a bucket. It changes what the game's own lists offer (its shops, its wheel, its wardrobe); it opens no shop and gives nobody anything. What comes with a paid edition of the game is not opened."
+example = "off"
+see = ["ref:method/Player:SetGameSystem", "ref:method/Bucket:SetGameSystem"]
+
+[[setting]]
+name = "unlock_hair"
+summary = "Hair, facial hair and eyebrows, and their colours, open to every player from the start instead of locked behind the story's progress. Off: the game's own locks count again."
+description = "On a server the story never runs, so with this off what a new game keeps locked stays locked, unless a resource opens it for a player or a bucket. It changes what the game's own lists offer (its shops, its wheel, its wardrobe); it opens no shop and gives nobody anything. What comes with a paid edition of the game is not opened."
+example = "off"
+see = ["ref:method/Player:SetGameSystem", "ref:method/Bucket:SetGameSystem"]
+
+[[setting]]
+name = "unlock_makeup"
+summary = "Make-up, open to every player from the start instead of locked behind the story's progress. Off: the game's own locks count again."
+description = "On a server the story never runs, so with this off what a new game keeps locked stays locked, unless a resource opens it for a player or a bucket. It changes what the game's own lists offer (its shops, its wheel, its wardrobe); it opens no shop and gives nobody anything. What comes with a paid edition of the game is not opened."
+example = "off"
+see = ["ref:method/Player:SetGameSystem", "ref:method/Bucket:SetGameSystem"]
+
+[[setting]]
+name = "unlock_tattoos"
+summary = "Every tattoo, open to every player from the start instead of locked behind the story's progress. Off: the game's own locks count again."
+description = "On a server the story never runs, so with this off what a new game keeps locked stays locked, unless a resource opens it for a player or a bucket. It changes what the game's own lists offer (its shops, its wheel, its wardrobe); it opens no shop and gives nobody anything. What comes with a paid edition of the game is not opened."
+example = "off"
+see = ["ref:method/Player:SetGameSystem", "ref:method/Bucket:SetGameSystem"]
+
+[[setting]]
 name = "radio_station_url"
 summary = "The server's own radio station: the `https://` address of a stream on the web. Cars a resource tunes to it play it instead of the game's radio, for everyone in them and around them. Unset, or not an `https://` address on a host name: no station on the air."
 description = "Each player's game fetches the stream itself, so it must be reachable from the internet, at most 512 characters. A change reaches every game within a few seconds."

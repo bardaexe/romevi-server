@@ -324,3 +324,60 @@ fn the_wasted_screen_is_hidden_only_while_dead_and_switched_off() {
     );
     assert!(!hides(&on, false));
 }
+
+#[test]
+fn the_unlock_kinds_follow_the_server_and_end_with_its_world() {
+    use super::unlocks::{clear, describe, follow, kinds, received};
+    use romevi_game::unlocks::open;
+    use romevi_natives::unlocks::Kind;
+    let every = Kind::ALL.iter().fold(0, |set, kind| set | kind.bit());
+    // On unless the server says otherwise, each by its own name.
+    assert_eq!(kinds(&features(&[])), every);
+    for kind in Kind::ALL {
+        let off = features(&[(kind.setting(), false)]);
+        assert_eq!(kinds(&off), every & !kind.bit(), "{}", kind.setting());
+    }
+    // Nothing before the server's word, nothing outside its world.
+    clear();
+    assert!(!follow(true));
+    received(Some(&features(&[("unlock_hair", false)])));
+    assert_eq!((follow(false), open()), (false, 0));
+    assert_eq!((follow(true), open()), (true, every & !Kind::Hair.bit()));
+    assert!(!follow(true), "nothing changed");
+    assert!(!describe(open()).contains("unlock_hair"));
+    assert!(describe(open()).starts_with("unlocks: open: unlock_weapons, "));
+    // Out of the world, then the session's end.
+    assert_eq!((follow(false), open()), (true, 0));
+    follow(true);
+    clear();
+    assert_eq!((open(), follow(true)), (0, false));
+    assert!(describe(open()).starts_with("unlocks: none open"));
+}
+
+#[test]
+fn the_probe_counts_what_the_game_and_the_server_unlocked() {
+    use super::unlocks::{Counted, count};
+    use romevi_game::unlocks::table::Entry;
+    use romevi_natives::joaat;
+    use romevi_natives::unlocks::Kind;
+    let entry = |name: &str, flags: u8| Entry {
+        id: joaat(name),
+        flags,
+    };
+    let entries = [
+        entry("weaponspec_shotgun_pumpaction_default", 0x84),
+        entry("weaponspec_pistol_service_default", 0x02),
+        entry("vehiclemod_rim_donk_001", 0x00),
+        entry("unlock_bank_frozen", 0x00),
+    ];
+    let row = |in_table, by_the_game, answered| Counted {
+        in_table,
+        by_the_game,
+        answered,
+    };
+    let rows = count(&entries, Kind::Weapons.bit());
+    assert_eq!(rows[Kind::Weapons as usize], row(2, 1, 2));
+    assert_eq!(rows[Kind::VehicleWheels as usize], row(1, 0, 0));
+    assert_eq!(rows[Kind::ALL.len()], row(1, 0, 0), "of no kind");
+    assert_eq!(rows[Kind::Tattoos as usize], Counted::default());
+}

@@ -347,6 +347,50 @@ Settings {
             "off",
         ),
         (
+            "unlock_weapons",
+            "on",
+        ),
+        (
+            "unlock_weapon_attachments",
+            "on",
+        ),
+        (
+            "unlock_weapon_skins",
+            "on",
+        ),
+        (
+            "unlock_vehicle_parts",
+            "on",
+        ),
+        (
+            "unlock_vehicle_liveries",
+            "on",
+        ),
+        (
+            "unlock_vehicle_wheels",
+            "on",
+        ),
+        (
+            "unlock_vehicle_paints",
+            "on",
+        ),
+        (
+            "unlock_clothing",
+            "on",
+        ),
+        (
+            "unlock_hair",
+            "on",
+        ),
+        (
+            "unlock_makeup",
+            "on",
+        ),
+        (
+            "unlock_tattoos",
+            "on",
+        ),
+        (
             "phone_contacts",
             "on",
         ),

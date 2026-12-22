@@ -61,6 +61,8 @@ pub(super) fn attach(host: &HostV1) -> Result<(), String> {
             "free roam: script starts are not refused on this build (the runtime answered {code}); a script that starts in free roam is asked to leave instead"
         ),
     }
+    // The server's `unlock_...` settings: nothing is open until a server says so.
+    install_unlocks(image);
     // The join's loading screen held until the player is in place, unless the switch is off.
     install_join_hold(image);
     // The key prompts show the player's own keys, unless the switch is off.
@@ -77,6 +79,23 @@ pub(super) fn attach(host: &HostV1) -> Result<(), String> {
         image.size
     );
     Ok(())
+}
+
+/// The answers to the game's own questions about unlocks, which open nothing until a server's
+/// `unlock_...` settings do.
+fn install_unlocks(image: &Image) {
+    match romevi_game::unlocks::site::install(image, romevi_natives::unlocks::kind_bit) {
+        Ok(()) => tracing::info!("unlocks: installed"),
+        Err(why @ romevi_game::unlocks::site::Refused::NotThisBuild) => {
+            tracing::warn!("unlocks: {why}; the unlock settings do nothing")
+        }
+        Err(why) => {
+            tracing::warn!("unlocks: {why}; the unlock settings work in part or not at all")
+        }
+    }
+    if romevi_game::probe::unlocks() {
+        romevi_game::unlocks::asked::keep();
+    }
 }
 
 /// The game's own phone for server resources and the phone model the server keeps, unless the
@@ -223,10 +242,11 @@ fn configure_probe(image: &Image) {
     let probe = romevi_game::probe::configure(settings::text(romevi_game::probe::ENV).as_deref());
     if probe.on() {
         tracing::warn!(
-            "world probe on ({}): starts logged {}, saves counted {}, scripts allowed in free roam: {}",
+            "world probe on ({}): starts logged {}, saves counted {}, unlocks counted {}, scripts allowed in free roam: {}",
             romevi_game::probe::ENV,
             probe.starts,
             probe.saves,
+            probe.unlocks,
             if probe.allowed.is_empty() {
                 "none".to_owned()
             } else {
