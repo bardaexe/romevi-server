@@ -118,6 +118,10 @@ fn samples() -> Vec<(Order, Event)> {
             old(TAKE_WEAPON, vec![json!(PISTOL)]),
         ),
         (
+            Order::Model(crate::model::Ask { model: 7 }),
+            old(MODEL, vec![json!({"model": 7u64})]),
+        ),
+        (
             Order::Armour(Armour { amount: 75 }),
             old(ARMOUR, vec![json!(75i64)]),
         ),
@@ -563,19 +567,16 @@ fn samples() -> Vec<(Order, Event)> {
                 ],
             ),
         ),
-        // New in protocol 24: no event carried it before; the sample's event is its fields.
         (
             Order::SpawnHeld(SpawnHeld { held: true }),
             old(SPAWN_HELD, vec![json!({"held": true})]),
         ),
-        // New in protocol 27: no event carried it before; the sample's event is its fields.
         (
             Order::AttributeRanks(AttributeRanks {
                 ranks: vec![(30, 80), (31, 0)],
             }),
             old(ATTRIBUTE_RANKS, vec![json!({"ranks": [[30, 80], [31, 0]]})]),
         ),
-        // New in protocol 27: no event carried it before; the sample's event is its fields.
         (
             Order::Carries(Carries {
                 pairs: vec![(2, 5), (7, 3)],
@@ -585,7 +586,6 @@ fn samples() -> Vec<(Order, Event)> {
                 vec![json!({"pairs": [[2u64, 5u64], [7u64, 3u64]]})],
             ),
         ),
-        // New in protocol 27: no event carried it before; the sample's event is its fields.
         (
             Order::Spectate(Spectate {
                 on: true,

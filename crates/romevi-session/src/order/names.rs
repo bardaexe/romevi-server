@@ -132,8 +132,11 @@ pub const VOICE_EFFECTS: &str = "voiceEffects";
 /// [`Order::Ammo`]'s name.
 pub const AMMO: &str = "ammo";
 
+/// [`Order::Model`]'s name.
+pub const MODEL: &str = "model";
+
 /// Every order's name, in the order of [`Order`]'s variants.
-pub const NAMES: [&str; 57] = [
+pub const NAMES: [&str; 58] = [
     WORLD,
     FEATURES,
     SPAWN,
@@ -191,6 +194,7 @@ pub const NAMES: [&str; 57] = [
     VOICE_EFFECTS,
     FASTENED,
     AMMO,
+    MODEL,
 ];
 
 impl Order {
@@ -246,6 +250,7 @@ impl Order {
             Self::PhoneModels(_) => PHONE_MODELS,
             Self::MapPart(_) => MAP_PART,
             Self::SceneryHide(_) => SCENERY_HIDE,
+            Self::Model(_) => MODEL,
             Self::Photo(_) => PHOTO,
             Self::PedLooks(_) => PED_LOOKS,
             Self::Condition(_) => CONDITION,

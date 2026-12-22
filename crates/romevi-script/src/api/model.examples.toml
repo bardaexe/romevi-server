@@ -1,0 +1,125 @@
+# Examples of the entries model.api.toml describes, keyed by id. Each is one table of a `title` and
+# the `lua` of a server script.
+#
+# `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:class/Model"]]
+title = "Print where a car's boot is on its model"
+lua = '''
+Thread.Create(function()
+    if not Model.Learn('airbus'):Await() then return end
+    local boot = Model.GetBone('airbus', 'boot')
+    print(boot and boot.offset or 'It has no boot')
+end)
+'''
+
+[["ref:function/Model.IsKnown"]]
+title = "Have a model learned before it is needed"
+lua = '''
+Player.OnSpawned(function()
+    if not Model.IsKnown('airbus') then
+        print('A game is asked for it now')
+    end
+end)
+'''
+
+[["ref:function/Model.Learn"]]
+title = "Wait for a model's size"
+lua = '''
+Thread.Create(function()
+    if Model.Learn('prop_am_barrier_rope_01c'):Await() then
+        local lowest, highest = Model.GetSize('prop_am_barrier_rope_01c')
+        print('It is', highest.z - lowest.z, 'm high')
+    end
+end)
+'''
+
+[["ref:function/Model.GetSize"]]
+title = "Print how long a bus is"
+lua = '''
+Command.Register('buslength', function()
+    local lowest, highest = Model.GetSize('airbus')
+    if not lowest then return 'Not known yet: try again in a moment' end
+    return ('%.1f m'):format(highest.y - lowest.y)
+end)
+'''
+
+[["ref:function/Model.GetBones"]]
+title = "Print the bones of a model"
+lua = '''
+Command.Register('bones', function()
+    local bones = Model.GetBones('airbus')
+    if not bones then return 'Not known yet: try again in a moment' end
+    return table.concat(bones, ' ')
+end)
+'''
+
+[["ref:function/Model.GetBone"]]
+title = "Say what a car's engine hangs from"
+lua = '''
+Command.Register('enginebone', function()
+    local engine = Model.GetBone('airbus', 'engine')
+    if not engine then return 'Not known yet, or it has none' end
+    return ('%s, on %s'):format(engine.name, engine.parent)
+end)
+'''
+
+[["ref:method/Entity:GetSize"]]
+title = "Say how wide the car you sit in is"
+lua = '''
+Command.Register('width', function(player)
+    local vehicle = player and player:GetVehicle()
+    if not vehicle then return end
+    local lowest, highest = vehicle:GetSize()
+    return lowest and ('%.2f m'):format(highest.x - lowest.x) or 'Ask again'
+end)
+'''
+
+[["ref:method/Entity:GetBones"]]
+title = "Say whether the car you sit in has a boot"
+lua = '''
+Command.Register('hasboot', function(player)
+    local vehicle = player and player:GetVehicle()
+    local bones = vehicle and vehicle:GetBones()
+    if not bones then return 'Ask again' end
+    return table.contains(bones, 'boot') and 'It has' or 'It has not'
+end)
+'''
+
+[["ref:method/Entity:GetBonePosition"]]
+title = "Open the boot of a car whose back you stand at"
+lua = '''
+-- The boot's door, and how near to it you must stand, in metres.
+local BOOT, REACH = 5, 1.5
+
+Command.Register('openboot', function(player)
+    if not player then return end
+    for _, car in ipairs(Vehicle.All()) do
+        local at = car:GetBonePosition('boot')
+        if at and at:Distance(player:GetPosition()) < REACH then
+            car:SetDoorOpen(BOOT, true)
+        end
+    end
+end)
+'''
+
+[["ref:method/Entity:AskBone"]]
+title = "Print where the open door of a car is now"
+lua = '''
+Command.Register('doorat', function(player)
+    local vehicle = player and player:GetVehicle()
+    if not vehicle then return end
+    local door = vehicle:AskBone('door_dside_f'):Await()
+    return tostring(door.position)
+end)
+'''
+
+[["ref:method/Player:AskBone"]]
+title = "Print where a player's right hand is"
+lua = '''
+Command.Register('hand', function(player)
+    if not player then return end
+    local hand = player:AskBone('SKEL_R_Hand'):Await()
+    return tostring(hand.position)
+end)
+'''

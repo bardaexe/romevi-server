@@ -1,15 +1,28 @@
 ---
-title: Moving to protocol 39
-description: What changed for resource authors in protocol 39 and when scripts became Pluto (protocol 38), and what changed in protocols 19 to 37 for authors and for tools that read the reference.
+title: Moving to protocol 40
+description: What changed for resource authors in protocols 39 and 40 and when scripts became Pluto (protocol 38), and what changed in protocols 19 to 37 for authors and for tools that read the reference.
 audience: developers
 order: 26
 section: Moving over
 ---
 
-# Moving to protocol 39
+# Moving to protocol 40
 
-This build of ROME VI speaks protocol 39. Since protocol 38, scripts and in-game functions run on **Pluto 0.14**, a
+This build of ROME VI speaks protocol 40. Since protocol 38, scripts and in-game functions run on **Pluto 0.14**, a
 superset of Lua 5.5; before, they ran on Lua 5.4.
+
+## What protocol 40 adds
+
+Players need a game build of protocol 40.
+
+### Bones and sizes
+
+Nothing you have stops working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`Model`](ref:class/Model), [`entity:GetBonePosition`](ref:method/Entity:GetBonePosition), [`entity:GetBones`](ref:method/Entity:GetBones), [`entity:GetSize`](ref:method/Entity:GetSize) | New: a model's size and bones, on the server | Use them for trunks, doors and handles instead of offsets of your own ([Bones and sizes](peds-and-objects.md#bones-and-sizes)) |
+| [`entity:AskBone`](ref:method/Entity:AskBone), [`player:AskBone`](ref:method/Player:AskBone) | New: where a bone is now, from the simulating game | Use them where you ran `GET_WORLD_POSITION_OF_ENTITY_BONE` in a game |
 
 ## What protocol 39 changes
 

@@ -127,6 +127,7 @@ src/world/marks/game.rs::remove: REMOVE_BLIP
 src/world/marks/game.rs::target: GET_ENTITY_COORDS/2
 src/world/marks/game.rs::make: _CREATE_MARKER
 src/world/marks/game.rs::remove: _REMOVE_MARKER/1
+src/world/models.rs::tick: REQUEST_MODEL/2 HAS_MODEL_LOADED SET_MODEL_AS_NO_LONGER_NEEDED
 src/world/objects/copies.rs::state: GET_ENTITY_COORDS/2 GET_ENTITY_ROTATION/2 GET_ENTITY_SPEED_VECTOR/2
 src/world/objects/copies.rs::made: SET_ENTITY_AS_MISSION_ENTITY/3
 src/world/objects/copies.rs::apply: _SET_DOOR_LOCK_STATE/2 FREEZE_ENTITY_POSITION/2 SET_ENTITY_VISIBLE/2 SET_ENTITY_COLLISION/4

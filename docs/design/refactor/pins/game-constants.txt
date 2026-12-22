@@ -600,6 +600,56 @@ src/entities/map_objects.rs: const BROKEN_BIT: u32 = 2
 src/entities/map_objects.rs: const LOOTED_BIT: u8 = 1
 src/entities/map_objects.rs: const BROKEN: u8 = 1
 src/entities/map_objects.rs: const LOOTED: u8 = 2
+src/entities/model.rs: 0x76D5CD4
+src/entities/model.rs: 0x76D5CD0
+src/entities/model.rs: 0x58
+src/entities/model.rs: 0x76D5CC0
+src/entities/model.rs: 0x76D5C98
+src/entities/model.rs: 0x76D5CA0
+src/entities/model.rs: 0xA92E900
+src/entities/model.rs: 0xA92E8D8
+src/entities/model.rs: 0xA92E8E0
+src/entities/model.rs: 0x3FFFFF
+src/entities/model.rs: 0x50
+src/entities/model.rs: 0x30
+src/entities/model.rs: 0x40
+src/entities/model.rs: 0x58
+src/entities/model.rs: 0x84
+src/entities/model.rs: 0x18
+src/entities/model.rs: 0x18
+src/entities/model.rs: 0x28
+src/entities/model.rs: 0x40
+src/entities/model.rs: 0x6C
+src/entities/model.rs: 0xBF810
+src/entities/model.rs: 0x4E929D0
+src/entities/model.rs: 0x3B530
+src/entities/model.rs: 0x3C30C13
+src/entities/model.rs: 0x0C
+src/entities/model.rs: 0x10
+src/entities/model.rs: 0x20
+src/entities/model.rs: 0x30
+src/entities/model.rs: 0x38
+src/entities/model.rs: 0x10
+src/entities/model.rs: const BUCKETS: u64 = 0x76D_5CD4
+src/entities/model.rs: const TABLE: u64 = 0x76D_5CD0
+src/entities/model.rs: const BUCKET_BYTES: u64 = 0x58
+src/entities/model.rs: const ARCHETYPES: Pool = Pool { used: 0x76D_5CC0, entries: 0x76D_5C98, stride: 0x76D_5CA0, }
+src/entities/model.rs: const FRAGMENTS: Pool = Pool { used: 0xA92_E900, entries: 0xA92_E8D8, stride: 0xA92_E8E0, }
+src/entities/model.rs: const ID_BITS: u32 = 0x3F_FFFF
+src/entities/model.rs: const MOST_IN_A_BUCKET: u32 = 4096
+src/entities/model.rs: const KIND_BITS: u8 = 7
+src/entities/model.rs: const FRAGMENT: u8 = 1
+src/entities/model.rs: const BONE_BYTES: usize = 0x50
+src/entities/model.rs: const MAX_NAME: usize = 64
+src/entities/model.rs: const LOW: u64 = 0x30
+src/entities/model.rs: const HIGH: u64 = 0x40
+src/entities/model.rs: const DRAWABLE: u64 = 0x58
+src/entities/model.rs: const KIND: u64 = 0x84
+src/entities/model.rs: const DRAWABLE: u64 = 0x18
+src/entities/model.rs: const DATA: u64 = 0x18
+src/entities/model.rs: const BONES: u64 = 0x28
+src/entities/model.rs: const PARENTS: u64 = 0x40
+src/entities/model.rs: const COUNT: u64 = 0x6C
 src/entities/number_plate.rs: 0x508
 src/entities/number_plate.rs: 0x510
 src/entities/number_plate.rs: 0x4E681D0

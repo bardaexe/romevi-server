@@ -311,7 +311,7 @@ player, a ped, a vehicle or an object, with the options of
 
 ```lua
 -- The hand's bone and where in it the prop sits: try them in the game.
-local HAND, IN_HAND = 'SKEL_R_Hand', Vector3(0.1, 0.0, 0.0)
+local HAND, IN_HAND = 'PH_R_Hand', Vector3(0.0, 0.0, 0.0)
 
 local function hold(player, model)
     local prop = Object.Create(model, player:GetPosition())
@@ -340,8 +340,8 @@ end)
   (`'bucket'`).
 - **People in a fastened vehicle stay in it**, and whoever sits at its wheel drives nothing.
 - A towed car hangs stiffly at the offset: it does not swing or roll on its wheels.
-- **Not tried in the game yet**: which names the bones of a hand, a vehicle or an object have, and how a
-  towed car looks on a slope.
+- The bones of a model by name: [Bones and sizes](#bones-and-sizes).
+- **Not tried in the game yet**: how a towed car looks on a slope.
 
 ## Pickups
 
@@ -436,6 +436,46 @@ of [Vehicles](vehicles.md) work on them: [`Entity.Get`](ref:function/Entity.Get)
 Every resource can also keep named values on a ped, an object or a pickup, such as the shop a ped
 works in or the loot in a crate, with [`entity:SetData`](ref:method/Entity:SetData): see
 [Entity data](entity-data.md).
+
+## Bones and sizes
+
+A model has named points, its **bones**: a car's `boot`, `bonnet`, `engine`, `fuel_cap` or
+`door_dside_f`, a person's `SKEL_Head` or `PH_R_Hand`. With them a script knows where a trunk is, where
+to stand at a door, or where a thing in a hand goes, on every model and without numbers of its own.
+
+| Call | Returns |
+| --- | --- |
+| [`entity:GetBonePosition(bone, offset?)`](ref:method/Entity:GetBonePosition) | Where the bone is in the world and how it is turned, at once, by the place the server has the entity at. |
+| [`entity:GetSize()`](ref:method/Entity:GetSize) | Its box: the lowest and the highest corner, in its own frame. |
+| [`entity:GetBones()`](ref:method/Entity:GetBones) | The names of its bones. |
+| [`Model.GetBone(model, bone)`](ref:function/Model.GetBone), [`Model.GetSize(model)`](ref:function/Model.GetSize), [`Model.GetBones(model)`](ref:function/Model.GetBones) | The same of a model, without an entity. |
+| [`Model.Learn(model)`](ref:function/Model.Learn) | A promise: true once the server knows the model. |
+| [`entity:AskBone(bone)`](ref:method/Entity:AskBone), [`player:AskBone(bone)`](ref:method/Player:AskBone) | A promise of where the bone is **now**, from the game that moves the entity. |
+
+```lua
+local REACH = 1.5   -- metres
+
+-- Whether a player stands at a car's trunk.
+local function atTrunk(player, car)
+    local at = car:GetBonePosition('boot') or car:GetBonePosition('bumper_r')
+    return at ~= nil and at:Distance(player:GetPosition()) < REACH
+end
+```
+
+- **The server learns a model once.** It has no game files, so the first question about a model goes to
+  one player's game, a second game confirms it, and the answer is kept until the server stops. Until
+  then everything but `Model.Learn` answers nil. Ask early (`Model.IsKnown(model)` when your resource
+  starts), or wait with `Model.Learn(model):Await()`.
+- **`GetBonePosition` is where the bone rests:** the place of a shut door, a person who stands still. For
+  a door that is open or a hand in an animation, ask with `AskBone`; its answer is a player's game's
+  word, so don't decide with it who gets something.
+- **Names differ between models.** A bus has no `boot`; print `entity:GetBones()` to see what there is.
+  A name's case does not matter.
+- For a prop in a hand give the name to `AttachTo`: `{ bone = 'PH_R_Hand' }` is the point the game's own
+  props use, `SKEL_R_Hand` the wrist.
+
+The names and the places were read from the game's own data. That a game answers as described is **not
+tried in the game yet**.
 
 ## Limits
 

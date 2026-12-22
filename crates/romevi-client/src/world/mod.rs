@@ -8,7 +8,7 @@
 //! [`requests`], [`reports`], [`clear`], [`moved`], [`features`], [`answers`]): each lists the
 //! features it reaches, in the order they always ran.
 
-use romevi_session::{Order, entity::Report, order::Spawned, packet::ToServer};
+use romevi_session::{Order, order::Spawned};
 
 pub(crate) mod animations;
 pub(crate) mod attachments;
@@ -21,6 +21,7 @@ pub(crate) mod look;
 pub(crate) mod map_objects;
 pub(crate) mod map_parts;
 pub(crate) mod marks;
+pub(crate) mod models;
 pub(crate) mod money;
 pub(crate) mod objects;
 pub(crate) mod occlusion_bake;
@@ -29,6 +30,7 @@ pub(crate) mod peds;
 pub(crate) mod phone;
 pub(crate) mod places;
 pub(crate) mod registry;
+mod requests;
 pub(crate) mod roll;
 pub(crate) mod scenery;
 pub(crate) mod sitting;
@@ -38,20 +40,15 @@ pub(crate) mod streets;
 pub(crate) mod systems;
 pub(crate) mod vehicles;
 
+pub(crate) use requests::{reports, requests};
 // The frame's steps keep their names (`frame/schedule.rs`, pinned).
 pub(crate) use spawn::environment;
 
-/// Once a frame: the server's orders for the local player ([`spawn::tick`]), the player's look
-/// and the preview person ([`look::tick`]), then resources' blips and markers ([`marks::tick`]),
-/// the other players the player passes through (`others::pass_through::tick`), the carries the
-/// server keeps (`others::carry::tick`), the looks resources gave shared vehicles
-/// (`vehicles::look::tick`), the attachments on players' weapons ([`attachments::tick`]), the
-/// player's attribute ranks ([`attributes::tick`]) and condition ([`condition::tick`]), the spectator's camera ([`spectate::tick`]),
-/// the player's sit ([`sitting::tick`]), the server's money ([`money::tick`]) and ammunition
-/// (`crate::combat::ammo::tick`) in the game's own while the player is landed and alive, the player's
-/// phone model ([`phone::model::tick`]), then the game's own map parts ([`map_parts::tick`])
-/// and scenery ([`scenery::tick`]) resources show or hide, the players resources fastened to
-/// something (`others::fastened::tick`), and a bake ([`occlusion_bake::tick`]).
+/// Once a frame, each feature's step in the order below: the server's orders for the local player
+/// first, then what resources gave the players and the shared world, the money, the ammunition
+/// (`crate::combat::ammo::tick`) and the phone model while the player is landed and alive, the
+/// game's own map, and at last who is fastened to what (`others::fastened::tick`). A bake
+/// ([`occlusion_bake::tick`]) is a developer's.
 ///
 /// # Safety
 /// As [`spawn::tick`]: inside the framework's script scope, on the game's main thread.
@@ -82,6 +79,7 @@ pub(crate) unsafe fn tick(
     map_parts::tick(&game);
     scenery::tick(&game, reading.map(|r| r.position));
     condition::tick(&game, reading, in_world);
+    models::tick(&game);
     occlusion_bake::tick(&game);
     others::fastened::tick(&game, view.me, reading, in_world);
 }
@@ -112,28 +110,7 @@ pub(crate) fn orders(received: &[Order]) {
     map_parts::orders(received);
     scenery::orders(received);
     condition::orders(received);
-}
-
-/// What this game asks the server for: seats and vehicles, the peds' tasks that ended here,
-/// pickups, the map's objects broken or looted here, street population, what the player did with
-/// the game's UI for resources (`crate::gameui`), with the phone ([`phone`]), the answers to look orders, the player's sit
-/// ([`sitting`]) and the game's own money's changes ([`money`]).
-pub(crate) fn requests() -> Vec<ToServer> {
-    let mut asked = vehicles::requests();
-    asked.extend(peds::requests());
-    asked.extend(objects::requests());
-    asked.extend(streets::requests());
-    asked.extend(crate::gameui::requests());
-    asked.extend(phone::requests());
-    asked.extend(look::requests());
-    asked.extend(sitting::requests());
-    asked.extend(money::requests());
-    asked
-}
-
-/// The state of the shared vehicles, peds and objects this game simulates, for a sync.
-pub(crate) fn reports() -> Vec<Report> {
-    [vehicles::reports(), peds::reports(), objects::reports()].concat()
+    models::orders(received);
 }
 
 /// A seat taken back starts outside the world again: everything the server ordered before is
@@ -172,6 +149,7 @@ pub(crate) fn clear() {
     map_parts::clear();
     scenery::clear();
     condition::clear();
+    models::clear();
 }
 
 /// The player is in another routing bucket: what the game brought into the old one stays there.

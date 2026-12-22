@@ -6,7 +6,7 @@
 use super::{AttributeRanks, Order};
 
 /// How many variants [`Order`] has.
-pub(super) const VARIANTS: usize = 57;
+pub(super) const VARIANTS: usize = 58;
 
 /// Every variant once: a new one does not compile until it has a sample (`tests.rs`).
 pub(super) fn covered(order: &Order) -> usize {
@@ -68,6 +68,7 @@ pub(super) fn covered(order: &Order) -> usize {
         Order::Fastened(_) => 54,
         Order::TakeWeapon(_) => 55,
         Order::Ammo(_) => 56,
+        Order::Model(_) => 57,
     }
 }
 

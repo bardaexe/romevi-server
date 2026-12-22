@@ -66,6 +66,7 @@ pub(crate) fn reveals(order: &Order) -> Reveal {
         | Order::AttributeRanks(_)
         | Order::Money(_)
         | Order::Photo(_)
+        | Order::Model(_)
         // The game's own map, as a resource set it.
         | Order::MapPart(_)
         | Order::SceneryHide(_)

@@ -295,8 +295,10 @@ pub mod state;
 /// Protocol 39: the server holds the player's ammunition: the order `ammo` ([`order::Ammo`]), the
 /// packets `ammo.type`, `ammo.gained` and `ammo.report`, and the number of the pull (`pull`) on a
 /// shot.
-/// Only a game and a server that are both 39 talk.
-pub const VERSION: &str = "39";
+/// Protocol 40: the order `model` ([`order::Order::Model`]) asks a game for a model's size and bones,
+/// which it answers with `model.facts` ([`packet::ToServer::Model`]).
+/// Only a game and a server that are both 40 talk.
+pub const VERSION: &str = "40";
 pub mod condition;
 pub mod datagram;
 pub mod dirt;
@@ -307,6 +309,7 @@ pub use files::Files;
 pub mod guard;
 pub mod look;
 pub mod map_object;
+pub mod model;
 pub mod native_args;
 pub use look::{LOOK_HEIGHTS, Look};
 pub mod vehicle_look;
@@ -345,6 +348,7 @@ pub use control::{
     parse_joined, parse_snapshot,
 };
 pub mod text;
+pub mod turn;
 pub use error::Error;
 pub use ids::{Player, PlayerId};
 pub use limits::{

@@ -168,6 +168,14 @@ pub(crate) fn to_server() -> Vec<ToServer> {
             resource: Some("hud".into()),
             native: Some("GET_ENTITY_COORDS".into()),
         },
+        ToServer::Model(romevi_session::model::Facts {
+            model: 0x0123_4567_89AB_CDEF,
+            size: Some([[-1.0, -2.5, -0.5], [1.0, 2.5, 1.0]]),
+            bones: vec![
+                romevi_session::model::Bone("chassis".into(), -1, [0.0; 3], [0.0; 3]),
+                romevi_session::model::Bone("boot".into(), 0, [0.0, -2.0, 0.5], [0.0, 0.0, 90.0]),
+            ],
+        }),
         ToServer::UiUsed {
             id: 1,
             at: Some([1.0, 2.0, 3.0]),

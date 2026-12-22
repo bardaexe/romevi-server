@@ -97,6 +97,7 @@ fn finish(server: &Hub, host: &mut host::Host) {
     host.ui_maintain(Instant::now());
     host.look_maintain(Instant::now());
     host.marks_maintain(Instant::now());
+    host.models_maintain(Instant::now());
     server.arrivals_maintain(Instant::now());
     apply(server, host);
     respawn(server, host);

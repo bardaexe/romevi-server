@@ -182,4 +182,6 @@ pub enum Order {
     /// The player's ammunition changes by the server's word (protocol 39): all of it when the push
     /// stream opens, then what resources give and take, and what the game may not keep.
     Ammo(Ammo),
+    /// Say what a model is: its size and its bones (protocol 40, [`crate::model`]).
+    Model(crate::model::Ask),
 }
