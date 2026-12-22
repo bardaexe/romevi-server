@@ -20,7 +20,7 @@ voice
 body_poses::tick
 indoors::tick
 resources_ui
-dui::tick
+drawn_over
 hits::tick
 hooks::ordered
 fight::tick

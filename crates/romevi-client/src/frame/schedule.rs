@@ -74,8 +74,8 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     crate::world::indoors::tick(&game, view.in_world, reading.as_ref());
     // Resources' interactions, menus and notices, then their apps in the game's own phone.
     resources_ui(&game, me.is_some(), view.in_world, reading.as_ref());
-    // The camera the pages in the world are drawn from.
-    crate::pages::dui::tick(&game);
+    // The camera the pages in the world are drawn from, then the game's movies.
+    drawn_over(&game, view.in_world);
     // The local player's shots and hits, and the server's fight orders: health, deaths.
     // SAFETY: as above.
     unsafe { crate::combat::hits::tick(image, reading.as_ref(), me) };
@@ -101,6 +101,15 @@ fn close_when_lost(view: &crate::platform::session::FrameView) {
     if crate::net::reconnect::overdue(Instant::now()) {
         crate::platform::fatal::offline(crate::net::reconnect::LOST);
     }
+}
+
+/// The camera the pages in the world are drawn from, then the game's movies (Scaleform), whose
+/// draws the game's update gathers after the scripts.
+fn drawn_over(game: &Game, in_world: bool) {
+    crate::pages::dui::tick(game);
+    // SAFETY: called from `tick`, inside the owner's scope on the game's main thread, after the
+    // in-game functions ran.
+    unsafe { crate::gfx::tick(in_world) };
 }
 
 /// The local player's reading with their aim held up while an aimed combat roll holds it: the
