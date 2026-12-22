@@ -245,6 +245,10 @@ pub mod state;
 /// `features`, and so are its `mapIdleEntry`, `bodyPoses` and `bodyPoseClips`: the game no longer
 /// draws names over players' heads, its "Explore Leonida" map entry is always removed, players'
 /// body poses and their clips are always shared and the character wheel is always disabled.
+/// Protocol 30: a server runs any number of resources. A game asks for the running ones a page
+/// at a time (`RESOURCES <start>`); each answer (`RESOURCES <total> <start> <list hash>
+/// <name>:<version>...`) holds up to [`resource::PER_ANSWER`] of them and fits one frame
+/// ([`resource::answer`], [`resource::Gathered`]).
 /// Only a game and a server that are both 30 talk.
 pub const VERSION: &str = "30";
 pub mod datagram;

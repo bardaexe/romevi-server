@@ -218,6 +218,21 @@ balance back. Nothing renamed; nothing you have stops working.
 | [`Map.SetPartShown`](ref:function/Map.SetPartShown), [`Map.ResetPart`](ref:function/Map.ResetPart), [`Map.GetPartShown`](ref:function/Map.GetPartShown) | Shows or hides one of the game's map parts for every player, given back when the resource stops | Nothing |
 | [`Map.HideObject`](ref:function/Map.HideObject), [`Map.ShowObject`](ref:function/Map.ShowObject), [`Map.IsObjectHidden`](ref:function/Map.IsObjectHidden) | Hides one of the game's own scenery objects for every player, given back when the resource stops | Nothing |
 
+## What protocol 42 adds
+
+Any number of resources on one server, and two fixes to `Database`. There is no longer a
+limit on how many resources a server runs (it was 64), so a full game mode with its libraries
+fits on one server. Nothing renamed; nothing you have stops working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| Resources on one server | No limit (before: 64, and `ensure` past it said `resource limit exceeded`) | Nothing |
+| A chain of dependencies | Any length (before: at most 64 deep, part of the old limit); a cycle is still refused, its error naming it | Nothing |
+| A nil at the end of `params` | Its `?` gets `NULL` (before: the value was lost, and the statement raised for too few values). So does a value forgotten at the end; with no `params` at all it still raises | Declare columns that must have a value `NOT NULL` |
+| `params` from `table.pack(...)` | Taken: its `n` counts the values, nils at the end included (before: the key `n` raised) | Nothing |
+| [`Database.HasTable`](ref:function/Database.HasTable), [`Database.Columns`](ref:function/Database.Columns) | New: whether a table is there, and its columns ([Tables and columns](storage.md#tables-and-columns)) | Use them where you wanted `PRAGMA table_info` or `sqlite_master`; pragmas stay refused |
+| Protocol | 26 | 42. Players need a game build of protocol 42 |
+
 ## What protocol 26 adds
 
 The main world's weather and time, when the server's owner allows it. With

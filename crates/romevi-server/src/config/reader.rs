@@ -175,9 +175,6 @@ impl Settings {
         if self.starts.iter().any(|started| started == name) {
             return Ok(());
         }
-        if self.starts.len() >= resource::MAX_RESOURCES {
-            bail!("resource limit exceeded");
-        }
         self.starts.push(name.to_owned());
         Ok(())
     }

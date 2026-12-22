@@ -112,8 +112,9 @@ ensure chat
 ensure nui-demo
 ```
 
-`server.cfg` is the only start list: a server with no `ensure` lines starts with no resources. A
-server runs at most 64 resources.
+`server.cfg` is the only start list: a server with no `ensure` lines starts with no resources. There is
+no limit on how many resources a server runs: a full game mode with a few hundred resources
+starts like a small one.
 
 ## The resource commands
 

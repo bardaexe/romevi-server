@@ -144,8 +144,8 @@ impl Hub {
         if first == Some("RESOURCES") {
             return match self.resources.get() {
                 Some(service) => service.frame(asking.id, asking.connection, frame),
-                None if frame == "RESOURCES" => Ok("RESOURCES 0".to_owned()),
-                None => Err(Error::Resource),
+                None => romevi_session::resource::parse_request(frame)
+                    .map(|start| romevi_session::resource::answer(&[], start)),
             };
         }
         let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
