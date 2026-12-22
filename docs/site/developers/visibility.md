@@ -85,6 +85,9 @@ Each mark is your resource's, and goes when it lets go (`false` or `nil`), when 
 when the player leaves. Range and routing buckets still count: a mark never sends a player in
 another bucket or out of range.
 
+A [spectator](players.md#spectating) is judged from their camera: one who follows a player is
+sent what that player is sent, with that player's marks, and the one followed is always shown.
+
 ## Don't send what the server hides
 
 The server keeps out of a game only what it sends itself. What your resource sends is its own:

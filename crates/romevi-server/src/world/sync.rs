@@ -18,7 +18,8 @@ use crate::world::fights::Death;
 use crate::world::rules::told;
 use crate::world::sight::pairs::Lens;
 use crate::world::sight::points::Eye;
-use crate::world::sight::{self, Marks, Scene};
+use crate::world::sight::{self, Marks, Scene, Subject};
+use crate::world::spectators::Feed;
 use crate::world::views::{self, Candidate, LEAVE_RADIUS, Seen, Viewer};
 use crate::world::{Moment, World, motion};
 
@@ -43,9 +44,13 @@ pub(crate) struct ViewParts {
     pub(crate) header: views::Header,
     /// The entities that may be in the view.
     pub(crate) candidates: Vec<Candidate>,
-    /// The viewer, and their eye as sight takes it (none sees nothing).
+    /// Whose sight the view is judged with: the viewer's, or for a spectator who follows a
+    /// player that player's (their eye and the marks that apply to them), so the spectator is
+    /// sent what the player is sent. Their eye as sight takes it (none sees nothing).
     pub(crate) me: PlayerId,
     pub(crate) eye: Option<Eye>,
+    /// What a spectator follows: always shown to them.
+    pub(crate) followed: Option<Subject>,
     /// Which shared entity each of the other players sits in.
     pub(crate) rides: Vec<(PlayerId, EntityId)>,
     /// What blocks sight, and the resources' marks, as they were under the lock.
@@ -75,6 +80,7 @@ impl ViewParts {
             others: &mut self.others,
             candidates: &mut self.candidates,
             rides: &self.rides,
+            followed: self.followed,
         };
         viewer.see(self.eye, seen, (lens, self.now));
         let view = viewer.view_of(self.at, (&self.others, &self.candidates), self.header, ack);
@@ -231,6 +237,7 @@ impl<L> World<L> {
     ) -> ViewParts {
         let at = if seeing { self.viewpoint(id) } else { None };
         let bucket = self.entities.routing.bucket_of(id);
+        let (me, eye_of, followed) = self.sight_of(id, at);
         let near = at.map_or_else(Vec::new, |at| {
             self.player_grid.near(at.position(), LEAVE_RADIUS)
         });
@@ -269,12 +276,34 @@ impl<L> World<L> {
                 epoch: self.world_epoch,
             },
             candidates: views::candidates(id, at, &self.entities),
-            me: id,
-            eye: at.map(|pose| eye(pose, bucket)),
+            me,
+            eye: eye_of.map(|pose| eye(pose, bucket)),
+            followed,
             rides,
             scene: self.sight.scene(),
             marks: self.sight.marks(),
             now: moment.now,
+        }
+    }
+}
+
+impl<L> World<L> {
+    /// Whose sight player `id`'s view (made from `at`) is judged with, the pose their eye is
+    /// at, and what they follow: a spectator who follows a player sees with that player's eye
+    /// and marks; one who follows an entity or watches a place sees from there.
+    fn sight_of(
+        &self,
+        id: PlayerId,
+        at: Option<Transform>,
+    ) -> (PlayerId, Option<Transform>, Option<Subject>) {
+        match self.spectators.get(id).map(|spectator| spectator.feed) {
+            Some(Feed::Player(target)) => (
+                target,
+                at.and(self.pose(target)).or(at),
+                Some(Subject::Player(target)),
+            ),
+            Some(Feed::Entity(entity)) => (id, at, Some(Subject::Entity(entity))),
+            Some(Feed::Point { .. }) | None => (id, at, None),
         }
     }
 }

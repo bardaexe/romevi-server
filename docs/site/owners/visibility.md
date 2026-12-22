@@ -34,6 +34,8 @@ every server sent before. So the server shows whenever it is not sure:
   shown vehicle are always shown.
 - When the server has no time left in a view (`visibility_rays`), what it did not check is
   shown.
+- A spectator is judged from the camera a resource gave them: one who follows a player sees
+  what that player sees, no more.
 
 ## What stays visible
 

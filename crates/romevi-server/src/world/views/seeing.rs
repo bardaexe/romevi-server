@@ -22,6 +22,8 @@ pub(crate) struct Seen<'a> {
     pub(crate) others: &'a mut Vec<(PlayerId, Option<Transform>)>,
     pub(crate) candidates: &'a mut Vec<Candidate>,
     pub(crate) rides: &'a [(PlayerId, EntityId)],
+    /// What a spectator follows: always shown to them.
+    pub(crate) followed: Option<Subject>,
 }
 
 /// A player's pose as sight takes it: their place, and the velocity of what carries them.
@@ -50,10 +52,11 @@ impl Viewer {
             .filter_map(|(id, pose)| {
                 let body = body((*pose)?);
                 let near = crate::world::sight::points::distance(eye.at, body.at);
+                let subject = Subject::Player(*id);
                 (near <= LEAVE_RADIUS).then_some(Target {
-                    subject: Subject::Player(*id),
+                    subject,
                     body,
-                    own: false,
+                    own: seen.followed == Some(subject),
                 })
             })
             .collect();
@@ -64,7 +67,7 @@ impl Viewer {
                 velocity: candidate.velocity,
                 size: size(candidate.kind),
             },
-            own: candidate.mine,
+            own: candidate.mine || seen.followed == Some(Subject::Entity(candidate.id)),
         }));
         let couples: Vec<(Subject, Subject)> = seen
             .rides
