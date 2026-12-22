@@ -584,7 +584,7 @@ fields = [
 # value looked up by 0x00 (+0x24B7390).
 [[struct]]
 native = "CAN_START_ITEM_INTERACTION"
-parameter = "ref1"
+parameter = "args"
 fields = [
     { offset = 0x00, kind = "int", note = "looked up when 0x04 is 0" },
     { offset = 0x04, kind = "int", note = "0: the game fills it from 0x00" },
