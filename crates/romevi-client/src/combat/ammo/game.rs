@@ -79,19 +79,19 @@ impl Quiver for GameQuiver<'_, '_> {
         let Some(ped) = self.ped.clone() else {
             return;
         };
-        if self
-            .game
-            .bool(native!("VI_GET_PED_INFINITE_AMMO_CLIP"), &[ped.clone()])
-        {
+        if self.game.bool(
+            native!("VI_GET_PED_INFINITE_AMMO_CLIP"),
+            std::slice::from_ref(&ped),
+        ) {
             self.game.run(
                 native!("SET_PED_INFINITE_AMMO_CLIP"),
                 &[ped.clone(), json!(false)],
             );
         }
-        if self
-            .game
-            .bool(native!("VI_GET_PED_INFINITE_RESERVE_AMMO"), &[ped.clone()])
-        {
+        if self.game.bool(
+            native!("VI_GET_PED_INFINITE_RESERVE_AMMO"),
+            std::slice::from_ref(&ped),
+        ) {
             self.game.run(
                 native!("VI_SET_PED_INFINITE_RESERVE_AMMO"),
                 &[ped, json!(false)],
