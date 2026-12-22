@@ -16,8 +16,7 @@
 use std::collections::{BTreeMap, VecDeque};
 use std::time::{Duration, Instant};
 
-use romevi_session::Transform;
-use romevi_session::motion::action;
+use romevi_session::{Transform, action};
 
 use crate::config::{Setting, Takes, Value};
 
@@ -234,7 +233,7 @@ impl Fallen {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use romevi_session::motion::Action;
+    use romevi_session::Action;
 
     fn at(x: f32) -> Place {
         Place {
