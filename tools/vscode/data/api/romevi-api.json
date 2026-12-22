@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "34",
+  "protocol": "35",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -28,7 +28,7 @@
     "convars": 133,
     "globals": 2,
     "manifest": 12,
-    "members": 735,
+    "members": 737,
     "natives": 6829,
     "page": 4,
     "principals": 7,
@@ -23415,6 +23415,74 @@
             {
               "title": "Lock the engine of the car you sit in until you unlock it",
               "lua": "Command.Register('immobilise', function(player)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if not vehicle then return end\n    local locked = not vehicle:IsEngineLocked()\n    vehicle:SetEngineLocked(locked)\n    print(locked and 'Engine locked' or 'Engine free')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:IsFireproof",
+          "name": "IsFireproof",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a resource made it fireproof.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say whether the car you sit in is fireproof",
+              "lua": "Command.Register('isfireproof', function(player)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if not vehicle then return end\n    print(vehicle:IsFireproof() and 'Fireproof' or 'It can burn')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:SetFireproof",
+          "name": "SetFireproof",
+          "sides": [
+            "server"
+          ],
+          "summary": "Keeps it from catching fire or blowing up of itself, in every game, or lets it again.",
+          "description": "Fireproof, every player's game keeps its copy's engine from catching fire and its petrol tank\nfrom bursting, and the server takes no fire or explosion of it that a game reports. It still takes\ndamage and still breaks: once its engine's health is gone it is a wreck that will not start,\nwithout an explosion. `Destroy` still wrecks it, and an explosion near it still hurts the people\naround. It stays fireproof until a resource sets it back, for as long as the vehicle is in the\nworld.",
+          "params": [
+            {
+              "name": "on",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Make the car you sit in fireproof, or not",
+              "lua": "Command.Register('fireproof', function(player)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if not vehicle then return end\n    local on = not vehicle:IsFireproof()\n    vehicle:SetFireproof(on)\n    print(on and 'Fireproof' or 'It can burn again')\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"

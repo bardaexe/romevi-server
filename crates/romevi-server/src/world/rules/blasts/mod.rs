@@ -101,12 +101,13 @@ impl<L: Sight> World<L> {
     }
 
     /// The shared vehicle a game says exploded or caught fire, by the registry (phase 2): it
-    /// exists, is a vehicle, and `claimer`'s game simulates it. Its health and wreck are that
-    /// game's word.
+    /// exists, is a vehicle, `claimer`'s game simulates it and a resource did not make it
+    /// fireproof. Its health and wreck are that game's word.
     fn vehicle_claim(&self, claimer: PlayerId, vehicle: u64) -> Result<EntityId, Refusal> {
         EntityId::new(vehicle)
             .and_then(|id| self.entities.get(id))
             .filter(|entity| entity.kind == Kind::Vehicle && entity.simulator == Some(claimer))
+            .filter(|entity| !entity.detail.vehicle_detail().fireproof)
             .map(|entity| entity.id)
             .ok_or(Refusal::Vehicle)
     }

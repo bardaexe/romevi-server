@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! What the server keeps of a vehicle for every game to show (protocol 29): its plate, its engine
-//! lock and its dirt.
+//! lock and its dirt; and whether it is fireproof (protocol 35).
 
 use crate::app::Hub;
 use romevi_script::mlua::{self, Lua, Table};
@@ -12,11 +12,12 @@ use std::sync::Weak;
 
 use super::super::entity::{GONE, answer, id_of, read, server, set};
 
-/// The plate, the engine lock and the dirt.
+/// The plate, the engine lock, the dirt and the fireproofing.
 pub(super) fn state(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
     plate(lua, table, world)?;
     engine_lock(lua, table, world)?;
-    dirt(lua, table, world)
+    dirt(lua, table, world)?;
+    fireproof(lua, table, world)
 }
 
 /// `plate(id)`: the plate the server holds, or nil; `setPlate(id, text)` (`vehicle.lua` checked
@@ -102,4 +103,30 @@ fn engine_lock(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> 
         })?,
     )?;
     Ok(())
+}
+
+/// `fireproof(id)` and `setFireproof(id, on)`.
+fn fireproof(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
+    let hub = world.clone();
+    set(
+        lua,
+        table,
+        "fireproof",
+        lua.create_function(move |_, id: i64| {
+            Ok(read(&hub, id, &[Kind::Vehicle], |entity| {
+                entity.detail.vehicle_detail().fireproof
+            })
+            .unwrap_or(false))
+        })?,
+    )?;
+    let hub = world.clone();
+    set(
+        lua,
+        table,
+        "setFireproof",
+        lua.create_function(move |_, (id, on): (i64, bool)| {
+            let Some(id) = id_of(id) else { return Ok(GONE) };
+            Ok(answer(server(&hub)?.set_vehicle_fireproof(id, on)))
+        })?,
+    )
 }

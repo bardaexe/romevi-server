@@ -99,6 +99,18 @@ impl Workshop for GameWorkshop<'_, '_> {
         self.engine(car, true, false);
     }
 
+    fn fireproof(&mut self, car: u128, on: bool) {
+        let vehicle = self.car(car);
+        self.game.run(
+            native!("SET_DISABLE_VEHICLE_ENGINE_FIRES"),
+            &[vehicle.clone(), json!(on)],
+        );
+        self.game.run(
+            native!("SET_DISABLE_VEHICLE_PETROL_TANK_DAMAGE"),
+            &[vehicle, json!(on)],
+        );
+    }
+
     fn dirt(&mut self, car: u128) -> Option<f32> {
         self.game
             .float(native!("GET_VEHICLE_DIRT_LEVEL"), &[self.car(car)])

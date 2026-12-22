@@ -263,8 +263,9 @@ pub mod state;
 /// effects resources defined.
 /// Protocol 34: a vehicle's broken doors, tyres and windows in its detail
 /// ([`condition::VehicleCondition`], after the plate); `vehicle.condition`.
-/// Only a game and a server that are both 34 talk.
-pub const VERSION: &str = "34";
+/// Protocol 35: a vehicle's detail says whether it is fireproof ([`entity::VehicleDetail`]).
+/// Only a game and a server that are both 35 talk.
+pub const VERSION: &str = "35";
 pub mod condition;
 pub mod datagram;
 pub mod dirt;
