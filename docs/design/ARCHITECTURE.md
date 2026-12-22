@@ -65,13 +65,15 @@ src/
     happening.rs      what happened to an entity, and how it is told
     roster.rs         players and the world side of a seat
     rules/            the World methods, one file a feature: seats, fights, blasts/,
-                      vehicles/, peds, objects, streets, buckets, happenings
+                      vehicles/, peds, objects, streets, buckets, happenings, fastenings
     sync.rs           a game's sync taken: motion, reports, what the view is made of
     motion.rs  routing.rs  features.rs  service.rs
     entities/  views/  fights/  blasts/  vehicles/  peds/  objects/  streets/  buckets/
     gameui/  money/  looks/ (who each player is drawn as, and the spawn hold)
     marks/            resources' blips and markers: who sees which, who is inside a marker
                       (pure; the host's `resources/marks.rs` and `host/marks.rs` carry it out)
+    fastenings/       players resources fastened to a player or an entity: the table, the
+                      cycle and depth checks, the orders (`rules/fastenings.rs` checks and ends)
   identity/           who may join and act: auth, tickets, tokens, launcher, moderation,
                       permissions
   portal/             the license lease, the server list, profile calls
@@ -161,7 +163,8 @@ src/
                 registry.rs (server id to game handle, for every kind), spawn/, look/, others/,
                 vehicles/ (with looks.rs: resources' vehicle looks), peds/, objects/, streets/,
                 places/, indoors, marks/ (blips and markers), plates (name plates),
-                condition/ (the local player's invincible and frozen state)
+                condition/ (the local player's invincible and frozen state), fastened/
+                (players resources fastened to something, attached in this game)
   combat/       fight, hits, blasts/
   net/          session/ (the thread), reconnect, telemetry/ (batches written and sent)
   pages/        host/, compose/, files, notice, profile_prompt, voice_badge (the voice's sign)

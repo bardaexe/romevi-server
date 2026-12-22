@@ -48,6 +48,9 @@ struct Registry {
     kept: Vec<u128>,
     /// The streets say the player's routing bucket has no population: the game spawns none.
     streets_empty: bool,
+    /// The other players whose stand-ins resources fastened to something here: the attachment
+    /// moves them, not their samples.
+    fastened: Vec<u64>,
 }
 
 static REGISTRY: Mutex<Registry> = Mutex::new(Registry::new());
@@ -62,6 +65,7 @@ impl Registry {
             riders: BTreeMap::new(),
             kept: Vec::new(),
             streets_empty: false,
+            fastened: Vec::new(),
         }
     }
 }
@@ -183,6 +187,16 @@ pub(crate) fn write_stand_ins(stand_ins: BTreeMap<PlayerId, Entry>) {
 /// The streets' word on the player's routing bucket: true when it has no population.
 pub(crate) fn write_streets_empty(empty: bool) {
     write(|registry| registry.streets_empty = empty);
+}
+
+/// The fastenings' entries: the players whose stand-ins are attached here (`world/fastened`).
+pub(crate) fn write_fastened(players: Vec<u64>) {
+    write(|registry| registry.fastened = players);
+}
+
+/// Whether `player`'s stand-in is attached to something here: it is not moved after its samples.
+pub(crate) fn fastened(player: PlayerId) -> bool {
+    read(false, |registry| registry.fastened.contains(&player.get()))
 }
 
 /// This game's entity for a shared vehicle, if it has its copy.
@@ -400,6 +414,7 @@ mod tests {
             riders: BTreeMap::new(),
             kept: vec![0x50, 0x51],
             streets_empty: false,
+            fastened: Vec::new(),
         }
     }
 

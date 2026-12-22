@@ -563,11 +563,39 @@ fn samples() -> Vec<(Order, Event)> {
             Order::Condition(Condition { flags: 3 }),
             old(CONDITION, vec![json!({"flags": 3u8})]),
         ),
+        // New in protocol 31: no event carried it before; the sample's event is its fields.
+        (
+            Order::Fastened(Fastened {
+                set: vec![Fastening {
+                    subject: 2,
+                    target: 1_048_576,
+                    bone: 0x0BAD_CAFE,
+                    offset: [0.5, -0.25, 1.0],
+                    rotation: [0.0, 0.0, 90.0],
+                    collision: false,
+                }],
+                clear: vec![5],
+            }),
+            old(
+                FASTENED,
+                vec![json!({
+                    "set": [{
+                        "subject": 2u64,
+                        "target": 1_048_576u64,
+                        "bone": 0x0BAD_CAFEu32,
+                        "offset": [0.5f32, -0.25f32, 1.0f32],
+                        "rotation": [0.0f32, 0.0f32, 90.0f32],
+                        "collision": false,
+                    }],
+                    "clear": [5u64],
+                })],
+            ),
+        ),
     ]
 }
 
 /// How many variants [`Order`] has.
-const VARIANTS: usize = 41;
+const VARIANTS: usize = 42;
 
 /// Every variant once: a new one does not compile until it has a sample above.
 fn covered(order: &Order) -> usize {
@@ -613,6 +641,7 @@ fn covered(order: &Order) -> usize {
         Order::WeaponAttachments(_) => 38,
         Order::SpawnHeld(_) => 39,
         Order::Condition(_) => 40,
+        Order::Fastened(_) => 41,
     }
 }
 

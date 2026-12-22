@@ -43,6 +43,7 @@ world = ["platform", "game", "world", "combat", "gameui"]
 "world/animations" = ["platform", "game", "world/registry"]
 "world/attachments" = ["platform", "game", "world/registry"]
 "world/condition" = ["platform", "game"]
+"world/fastened" = ["platform", "game", "world/registry"]
 "world/phone" = ["platform", "game", "world/registry"]
 # Exception: a fight's damage and deaths are told to the copies they hit: a stand-in's death
 # (`others::kill`) and a shared ped's damage (`peds::damaged`), in the fight's frame step.

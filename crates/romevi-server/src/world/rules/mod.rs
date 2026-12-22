@@ -6,6 +6,7 @@
 //! decided (`crate::world::decisions::Decisions`) for the server to carry out.
 pub(crate) mod blasts;
 mod buckets;
+mod fastenings;
 mod fights;
 mod happenings;
 pub(crate) mod harm;
@@ -18,5 +19,7 @@ mod vehicles;
 
 pub(crate) use happenings::told;
 
+#[cfg(test)]
+mod fastenings_tests;
 #[cfg(test)]
 mod tests;

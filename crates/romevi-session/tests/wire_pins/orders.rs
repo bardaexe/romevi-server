@@ -252,6 +252,17 @@ pub(crate) fn orders() -> Vec<Order> {
         Order::Condition(order::Condition {
             flags: entity::player_flag::INVINCIBLE | entity::player_flag::FROZEN,
         }),
+        Order::Fastened(order::Fastened {
+            set: vec![order::Fastening {
+                subject: 2,
+                target: 3,
+                bone: 0x0000_5C01,
+                offset: [0.0, 0.5, 0.25],
+                rotation: [0.0, 0.0, 180.0],
+                collision: false,
+            }],
+            clear: vec![4],
+        }),
     ]
 }
 

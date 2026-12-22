@@ -222,19 +222,27 @@ fn show(
             round,
             seen.now,
         );
-        // Limp in the game: never moved, seated or put (the game crashes when its ragdoll is
-        // ended that way while it is in use); it gets up by itself.
-        if stand_in.acting.ragdoll_allowed
-            && game.bool(native!("IS_PED_RAGDOLL"), std::slice::from_ref(&ped))
-        {
+        if let Some(told) = held_still(game, stand_in, &ped, id) {
             stand_in.tasked = None;
-            stand_in.told = "lie limp";
+            stand_in.told = told;
             (stand_in.actual, stand_in.snapped) = (None, false);
         } else {
             follow(game, stand_in, &ped, pose, copies, &mut round.starts, held);
         }
     }
     record(id, stand_in, pose, seen.now);
+}
+
+/// Why the stand-in is left where the game has it this frame, if it is: limp in the game (never
+/// moved, seated or put: the game crashes when its ragdoll is ended that way while it is in use;
+/// it gets up by itself), or fastened here (what it is attached to carries it, not its samples).
+fn held_still(game: &Game, stand_in: &StandIn, ped: &Value, id: PlayerId) -> Option<&'static str> {
+    if stand_in.acting.ragdoll_allowed
+        && game.bool(native!("IS_PED_RAGDOLL"), std::slice::from_ref(ped))
+    {
+        return Some("lie limp");
+    }
+    registry::fastened(id).then_some("ride fastened")
 }
 
 /// Whether the stand-in's look changed so that its ped must be made again: then the old ped is

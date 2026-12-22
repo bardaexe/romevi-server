@@ -55,6 +55,9 @@ mod condition_tests;
 pub(in crate::resources) mod data;
 #[cfg(test)]
 mod data_lua_tests;
+mod fastening;
+#[cfg(test)]
+mod fastening_tests;
 #[cfg(test)]
 mod health_tests;
 mod look;
@@ -292,6 +295,7 @@ fn primitives(
     round_trip(lua, &primitives, world.as_ref())?;
     motion::primitives(lua, &primitives, world.as_ref())?;
     condition::primitives(lua, &primitives, world.as_ref())?;
+    fastening::primitives(lua, &primitives, world.as_ref())?;
     money::money(lua, &primitives, world.as_ref())?;
     data::primitives(name, lua, &primitives, players, world.as_ref())?;
     systems::systems(lua, &primitives, world.as_ref())?;
@@ -462,7 +466,12 @@ fn seats(
             };
             let (now, requires_spawn) = (std::time::Instant::now(), shared.requires_spawn());
             Ok(super::entity::answer(shared.decide(|world| {
-                world.put_in_vehicle(id, (vehicle, seat), now, requires_spawn)
+                let seated = world.put_in_vehicle(id, (vehicle, seat), now, requires_spawn)?;
+                // Fastened, they are let go first: their game leaves the target, then sits.
+                let ended = crate::world::fastenings::Ended::Moved;
+                let mut decisions = world.detach_player(id, ended, now).unwrap_or_default();
+                decisions.extend(seated);
+                Ok(decisions)
             })))
         })?,
     )?;
@@ -508,6 +517,9 @@ pub(in crate::resources) fn fire(
             book.stop_animation(source);
             drop(book);
             hook(runtime, "Player.OnDied", &[json!(source), first]);
+        }
+        crate::world::fastenings::PLAYER_DETACHED => {
+            hook(runtime, "Player.OnDetached", &event.args);
         }
         EXPLOSION => {
             hook(runtime, "World.OnExplosion", &[first, json!(source)]);

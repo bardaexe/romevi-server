@@ -78,6 +78,8 @@ pub(crate) enum Refusal {
     /// A car of the streets that moves with nobody at the wheel: the game's traffic before it
     /// got a driver, never shared.
     Driverless = 14,
+    /// The player is fastened to something (`player:AttachTo`): their game takes no seat.
+    Attached = 15,
 }
 
 /// Why an entity left the world.

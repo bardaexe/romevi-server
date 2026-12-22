@@ -21,9 +21,10 @@ mod tests;
 pub use crate::radio::Station;
 pub use bodies::{
     Animation, Appearances, Armour, Become, BlastRefused, Cause, Claim, Condition, Damage,
-    Explosion, Fire, FlightRecord, GiveWeapon, InteriorSet, LookPreview, Looks, PassThrough,
-    Pickup, Projectile, Proposal, Refused, Relationships, Seat, SeatOrder, Spawn, SpawnHeld,
-    SpawnTaken, Spawned, StreetAnswer, Streets, Teleport, VehicleLooks, WeaponAttachments,
+    Explosion, Fastened, Fastening, Fire, FlightRecord, GiveWeapon, InteriorSet, LookPreview,
+    Looks, PassThrough, Pickup, Projectile, Proposal, Refused, Relationships, Seat, SeatOrder,
+    Spawn, SpawnHeld, SpawnTaken, Spawned, StreetAnswer, Streets, Teleport, VehicleLooks,
+    WeaponAttachments,
 };
 pub use marks::{BlipDrop, BlipMove, BlipPut, MarkerDrop, MarkerPut, MarksClear};
 pub use names::*;
@@ -125,4 +126,7 @@ pub enum Order {
     /// Whether this player is invincible and frozen, as resources set it (protocol 30): when it
     /// changes, and when the push stream opens while either is on.
     Condition(Condition),
+    /// Who is fastened to what, as resources attached them (protocol 31): to every game when it
+    /// changes, all of it when the push stream opens.
+    Fastened(Fastened),
 }

@@ -237,6 +237,10 @@ Vehicle.OnEntering(function(vehicle, player, seat)
 end)
 ```
 
+A player a resource fastened to something ([Attaching a player](players.md#attaching-a-player))
+gets no seat from their game: it is refused as `attached` before `Vehicle.OnEntering` is asked.
+`player:PutInVehicle` lets them go first, then seats them.
+
 [`Vehicle.OnProposed(fn)`](ref:hook/Vehicle.OnProposed) asks before a car a player drove off in
 from the streets becomes shared. The handler gets the player and a
 [`VehicleProposal`](ref:shape/VehicleProposal): `{ model, position, heading }`, the model's

@@ -749,6 +749,90 @@ end)
 
 Player:Method('IsFrozen', function(self) return condition(self, 'frozen') end)
 
+-- Attaching: the server keeps who is fastened to what and tells every game
+-- (P.attachPlayer(id, target, bone, ox, oy, oz, rx, ry, rz, collision) -> ok, why;
+-- P.detachPlayer(id) -> boolean; P.playerAttachedTo(id) -> target, bone, ox, oy, oz, rx, ry, rz,
+-- collision; P.playersAttachedTo(target) -> ids). A bone's name is sent as its hash (Hash.Of).
+local MAX_BONE = 0xFFFFFFFF
+
+local function attachTarget(where, value)
+    if api.Is(value, 'Player') then return value.Id end
+    if api.Is(value, 'Entity') then return api.Data(value).id end
+    if type(value) == 'table' then
+        api.Fail('%s: argument 1 (target) must be a Player, a Ped, a Vehicle or an Object, or its id', where)
+    end
+    return api.Arg(where, 1, value, 'integer', 'target')
+end
+
+local function bone(where, value)
+    if value == nil then return 0 end
+    if type(value) == 'string' then
+        if value == '' then api.Fail('%s: options.bone must not be empty', where) end
+        return P.hashOf(value)
+    end
+    if mathtype(value) ~= 'integer' or value < 0 or value > MAX_BONE then
+        api.Fail('%s: options.bone must be a bone\'s name or its tag (0 to %d), not %s', where, MAX_BONE,
+            tostring(value))
+    end
+    return value
+end
+
+local function attachOptions(where, options)
+    if options == nil then return 0, api.Vector(3, 0, 0, 0), api.Vector(3, 0, 0, 0), false end
+    api.Arg(where, 2, options, 'table', 'options')
+    local offset = options.offset == nil and api.Vector(3, 0, 0, 0)
+        or api.AsVector(3, where, 2, options.offset, 'options.offset')
+    local rotation = options.rotation == nil and api.Vector(3, 0, 0, 0)
+        or api.AsVector(3, where, 2, options.rotation, 'options.rotation')
+    local collision = options.collision
+    if collision ~= nil and type(collision) ~= 'boolean' then
+        api.Fail('%s: options.collision must be a boolean, not %s', where, type(collision))
+    end
+    return bone(where, options.bone), offset, rotation, collision == true
+end
+
+Player:Method('AttachTo', function(self, target, options)
+    local where = 'player:AttachTo'
+    local to = attachTarget(where, target)
+    local at, offset, rotation, collision = attachOptions(where, options)
+    local id, found = now(self)
+    if not found or not P.attachPlayer then return false, 'gone' end
+    local ok, why = P.attachPlayer(id, to, at, offset.x, offset.y, offset.z, rotation.x, rotation.y,
+        rotation.z, collision)
+    if ok then return true end
+    return false, why
+end)
+
+Player:Method('Detach', function(self)
+    local id, found = now(self)
+    if not found or not P.detachPlayer then return false end
+    return P.detachPlayer(id) == true
+end)
+
+Player:Method('GetAttachedTo', function(self)
+    local id, found = now(self)
+    if not found or not P.playerAttachedTo then return nil end
+    local target, at, ox, oy, oz, rx, ry, rz, collision = P.playerAttachedTo(id)
+    if target == nil then return nil end
+    return api.Occupant(target), {
+        bone = at ~= 0 and at or nil,
+        offset = api.Vector(3, ox, oy, oz),
+        rotation = api.Vector(3, rx, ry, rz),
+        collision = collision == true,
+    }
+end)
+
+Player:Method('GetAttached', function(self)
+    local id, found = now(self)
+    local list = {}
+    if not found or not P.playersAttachedTo then return list end
+    for _, attached in ipairs(P.playersAttachedTo(id)) do
+        local player = api.Player(attached)
+        if player then list[#list + 1] = player end
+    end
+    return list
+end)
+
 -- Game systems: the server gives P.setGameSystem(id, name, on), P.gameSystem(id, name) and
 -- P.gameSystems(id). A name that is no place type and no game system is a mistake in the script.
 local function gameSystems(where)
@@ -992,6 +1076,12 @@ Player:Hook('OnDamaged', { asks = true, from = function(id, hit)
         part = hit.part,
         cause = hit.cause,
     }
+end })
+
+Player:Hook('OnDetached', { from = function(id, target, reason)
+    local player = api.Player(id)
+    if not player then return end
+    return player, target ~= nil and api.Occupant(target) or nil, reason
 end })
 
 Player:Hook('OnDied', { from = function(id, death)

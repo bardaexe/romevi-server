@@ -99,6 +99,10 @@ impl Hub {
         if let Some(condition) = self.world(|world| world.condition_order(id)) {
             write_orders(wire, [condition])?;
         }
+        // Who resources fastened to what: every game shows it.
+        if let Some(fastened) = self.world(|world| world.fastened_order()) {
+            write_orders(wire, [fastened])?;
+        }
         let mut world = WorldSent::default();
         loop {
             self.push_world(wire, id, &mut world)?;

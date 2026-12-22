@@ -133,6 +133,7 @@ impl<L> World<L> {
     /// Free `id`'s seat: the seat, its routing bucket and its place on the roster.
     pub(crate) fn remove(&mut self, id: PlayerId) {
         self.seats.remove(&id);
+        self.fastenings.left(id.get());
         self.entities.routing.forget(id);
         if self.players.remove(&id).is_some() {
             self.roster_changed();

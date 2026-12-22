@@ -62,7 +62,7 @@ impl<L> World<L> {
             happenings.extend(self.take_reports(id, sync, moment));
         }
         happenings.extend(self.maintain_entities(moment.now, moment.requires_spawn, lifetimes));
-        let mut decisions = Decisions::default();
+        let mut decisions = self.settle_fastening(id, moment.now);
         told(happenings, &mut decisions);
         let entities = &self.entities;
         if let Some(gone) = self
@@ -96,6 +96,7 @@ impl<L> World<L> {
             sequence: sync.sequence,
             transform,
         };
+        let carried = self.carried(id, moment.now);
         let World {
             players,
             seats,
@@ -105,6 +106,10 @@ impl<L> World<L> {
         let seat = seats.get_mut(&id).ok_or(Error::Key)?;
         let player = players.get_mut(&id).ok_or(Error::BadFrame)?;
         let newer = player.motion.is_none_or(|old| motion.is_newer_than(old));
+        // A fastened player goes where their target takes them: their speed is not judged.
+        if carried && newer && taken {
+            seat.motion.restart();
+        }
         // The checker remembers what it accepts: it is asked only when all else holds.
         let accepted = newer && taken && seat.motion.accept(transform, moment.now);
         let mut happenings = Vec::new();

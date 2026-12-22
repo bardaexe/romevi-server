@@ -1,17 +1,28 @@
 ---
-title: Moving to protocol 30
-description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25 and 30, and what stays the same.
+title: Moving to protocol 31
+description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25, 30 and 31, and what stays the same.
 audience: developers
 order: 26
 section: Moving over
 ---
 
-# Moving to protocol 30
+# Moving to protocol 31
 
-This build of ROME VI speaks protocol 30. **Your manifests do not change, and your Lua changes
+This build of ROME VI speaks protocol 31. **Your manifests do not change, and your Lua changes
 only if it uses safe zones, a player's look or a vehicle's look** (see
 [Safe zones are gone](#safe-zones-are-gone), [Looks are now skins](#looks-are-now-skins) and
 [A vehicle's look is now its parts](#a-vehicles-look-is-now-its-parts)).
+
+## What protocol 31 adds
+
+Attaching a player to a player, a ped, a vehicle or an object, held by the server. Nothing you
+have stops working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`player:AttachTo`](ref:method/Player:AttachTo), [`player:Detach`](ref:method/Player:Detach), [`player:GetAttachedTo`](ref:method/Player:GetAttachedTo), [`player:GetAttached`](ref:method/Player:GetAttached), [`Player.OnDetached`](ref:hook/Player.OnDetached) | New: every game shows the fastened player on the target, and the server lets them go when the target dies, leaves or changes bucket | A resource that ran `ATTACH_ENTITY_TO_ENTITY` in every game (an escort, a carry) calls `player:AttachTo` once instead ([Attaching a player](players.md#attaching-a-player)) |
+| Seats | A fastened player's game is refused a seat (`attached`) | Let them go before seating them, or use `player:PutInVehicle`, which does |
+| Protocol | 30 | 31. Players need a game build of protocol 31 |
 
 ## What protocol 30 adds
 

@@ -88,9 +88,11 @@ pub const WEAPON_ATTACHMENTS: &str = "weaponAttachments";
 pub const SPAWN_HELD: &str = "spawnHeld";
 /// [`Order::Condition`]'s name.
 pub const CONDITION: &str = "condition";
+/// [`Order::Fastened`]'s name.
+pub const FASTENED: &str = "fastened";
 
 /// Every order's name, in the order of [`Order`]'s variants.
-pub const NAMES: [&str; 41] = [
+pub const NAMES: [&str; 42] = [
     WORLD,
     FEATURES,
     SPAWN,
@@ -132,6 +134,7 @@ pub const NAMES: [&str; 41] = [
     WEAPON_ATTACHMENTS,
     SPAWN_HELD,
     CONDITION,
+    FASTENED,
 ];
 
 impl Order {
@@ -179,6 +182,7 @@ impl Order {
             Self::WeaponAttachments(_) => WEAPON_ATTACHMENTS,
             Self::SpawnHeld(_) => SPAWN_HELD,
             Self::Condition(_) => CONDITION,
+            Self::Fastened(_) => FASTENED,
         }
     }
 }
