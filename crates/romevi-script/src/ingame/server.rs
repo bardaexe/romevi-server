@@ -10,7 +10,7 @@ use mlua::{Function, MultiValue, Value};
 use romevi_session::packet;
 use std::{
     collections::{BTreeMap, BTreeSet},
-    sync::Arc,
+    sync::{Arc, OnceLock},
 };
 
 mod calls;
@@ -304,46 +304,23 @@ fn begin(
     Ok(())
 }
 
-/// Names a game knows besides natives and the resource's own: the in-game API's and Lua's.
-const IN_GAME: [&str; 37] = [
-    "Native",
-    "Thread",
-    "Timer",
-    "Key",
-    "Nui",
-    "Server",
-    "Json",
-    "Hash",
-    "Vector2",
-    "Vector3",
-    "Vector4",
-    "Resource",
-    "print",
-    "assert",
-    "error",
-    "ipairs",
-    "next",
-    "pairs",
-    "pcall",
-    "rawequal",
-    "rawget",
-    "rawlen",
-    "rawset",
-    "select",
-    "setmetatable",
-    "getmetatable",
-    "tonumber",
-    "tostring",
-    "type",
-    "xpcall",
-    "_G",
-    "_VERSION",
-    "string",
-    "table",
-    "math",
-    "utf8",
-    "coroutine",
-];
+/// Names a game knows besides natives and the resource's own, the in-game API's and Lua's: read
+/// once from a game's own Lua state ([`crate::surface::in_game`]), so a class added there is
+/// known here.
+fn in_game() -> mlua::Result<&'static BTreeSet<String>> {
+    static NAMES: OnceLock<BTreeSet<String>> = OnceLock::new();
+    if let Some(names) = NAMES.get() {
+        return Ok(names);
+    }
+    let mut names: BTreeSet<String> = crate::surface::in_game()?
+        .into_iter()
+        .filter(|global| !global.name.contains('.'))
+        .map(|global| global.name)
+        .collect();
+    // The globals' own table, which the list leaves out.
+    names.insert("_G".to_owned());
+    Ok(NAMES.get_or_init(|| names))
+}
 
 /// The resource finished loading: name the functions by the globals that hold them, give the
 /// games that have joined the definitions, and send what was run meanwhile. Warnings for the
@@ -371,7 +348,7 @@ pub(crate) fn finish(resource: &Resource, name: &str) -> mlua::Result<Vec<String
         names.sort();
         function.names = names;
     }
-    let mut known: BTreeSet<&str> = IN_GAME.into_iter().collect();
+    let mut known: BTreeSet<&str> = in_game()?.iter().map(String::as_str).collect();
     known.extend(
         functions
             .defined

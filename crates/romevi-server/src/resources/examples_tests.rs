@@ -56,7 +56,7 @@ fn player(id: u64) -> ScriptPlayer {
 }
 
 #[test]
-fn every_example_resource_starts_without_an_error() {
+fn every_example_resource_starts_without_an_error_or_a_warning() {
     let root = examples();
     let names = names(&root);
     assert_eq!(
@@ -99,6 +99,11 @@ fn every_example_resource_starts_without_an_error() {
     assert!(host.failed.is_empty(), "{:?}", host.failed);
     assert_eq!(host.running_names(), names);
     assert!(host.runtime.errors.is_empty(), "{:#?}", host.runtime.errors);
+    let warned: Vec<&String> = names
+        .iter()
+        .filter(|name| host.runtime.warnings(name) != 0)
+        .collect();
+    assert!(warned.is_empty(), "these start with a warning: {warned:?}");
 
     // A player joins, the timers run a while, and the player leaves.
     host.players(vec![player(1)]);
