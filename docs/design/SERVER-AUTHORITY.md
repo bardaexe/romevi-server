@@ -146,7 +146,7 @@ The game (`world/condition/`) applies `SET_ENTITY_INVINCIBLE` and `SET_PLAYER_IN
 `FREEZE_ENTITY_POSITION` on the ped and the vehicle it drives, every 250 ms and on a new ped.
 Frozen motion is not policed by the server (that is anti-cheat, section 9).
 
-**Fastened objects and vehicles** (protocol 40): the same table with an entity as the subject.
+**Fastened objects and vehicles** (protocol 39): the same table with an entity as the subject.
 Nobody simulates one (`Entity::simulated`); the server keeps it where its target is, in steps of
 5 m, for the views' range, and a view lists it exactly when it lists what it hangs from.
 

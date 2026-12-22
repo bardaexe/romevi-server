@@ -50,7 +50,7 @@ fn a_vehicle_s_detail_round_trips_in_every_combination() {
                         engine_locked,
                         // Fireproof with the engine lock (protocol 36): every bit is read back.
                         fireproof: engine_locked != emergency,
-                        // Held and invincible (protocol 40), each alone and together.
+                        // Held and invincible (protocol 39), each alone and together.
                         frozen: engine_locked,
                         invincible: emergency,
                         dirt,

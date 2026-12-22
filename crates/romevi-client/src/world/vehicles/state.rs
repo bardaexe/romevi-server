@@ -29,7 +29,7 @@
 //! [`FIREPROOF_AGAIN`] while it is, in case the game cleared them (a repair, say). Taken off
 //! only from a copy this game put them on. Damage is not touched.
 //!
-//! **Held in place and invincible** (protocol 40). A held copy is frozen where it is
+//! **Held in place and invincible** (protocol 39). A held copy is frozen where it is
 //! (`FREEZE_ENTITY_POSITION`); an invincible one takes no damage (`SET_ENTITY_INVINCIBLE`, which a
 //! copy this game does not simulate has in any case) and its tyres do not burst. Put on when the
 //! views say so and again every [`FIREPROOF_AGAIN`], as a repair, a driver held with their car or
