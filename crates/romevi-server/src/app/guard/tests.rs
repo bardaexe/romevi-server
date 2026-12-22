@@ -13,7 +13,6 @@ use romevi_session::packet::ToServer;
 use romevi_session::{Error, Order, VERSION};
 
 use super::*;
-use crate::ServerOptions;
 use crate::guard::flags::Who;
 use crate::guard::holds::What;
 use crate::guard::orders;
@@ -21,6 +20,7 @@ use crate::identity::auth::{Auth, portal::testing};
 use crate::identity::ticket::Key;
 use crate::store::accounts::Store;
 use crate::world::decisions::Decisions;
+use crate::{Server, ServerOptions};
 
 /// The portal account of the player.
 const ACCOUNT: &str = "account-one";

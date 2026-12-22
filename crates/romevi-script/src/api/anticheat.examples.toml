@@ -132,15 +132,6 @@ Command.Register('fly', function(player)
 end)
 '''
 
-[["ref:function/Exemption.Is"]]
-title = "Check whether a value is an exemption"
-lua = '''
-Command.Register('exempt', function(player)
-    local exemption = AntiCheat.Exempt(player, 'speed', { duration = 1000 })
-    print(Exemption.Is(exemption), Exemption.Is('speed'))
-end)
-'''
-
 [["ref:method/Exemption:End"]]
 title = "End an exemption with the race"
 lua = '''

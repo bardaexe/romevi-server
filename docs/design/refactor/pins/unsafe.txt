@@ -706,12 +706,13 @@ romevi-game: SAFETY: what was reserved above.
 romevi-game: SAFETY: words of the stand-ins.
 romevi-game: SAFETY: writable now, aligned (the caller's promise).
 romevi-game: SAFETY: writable now; see the caller's promise.
-romevi-guard-api: blocks 6, unsafe fn 10, unsafe impl 0
+romevi-guard-api: blocks 7, unsafe fn 11, unsafe impl 0
 romevi-guard-api: SAFETY: `start`'s caller vouches for the function, which writes within `capacity`.
 romevi-guard-api: SAFETY: `start`'s caller vouches for the function; the pointer and length are one vector's, alive over the call.
 romevi-guard-api: SAFETY: the buffer holds `capacity` bytes, one at least.
 romevi-guard-api: SAFETY: the caller vouches for the function; the pointer and length are one slice's.
 romevi-guard-api: SAFETY: the functions above read no pointer, keep nothing and are always callable.
+romevi-guard-api: SAFETY: the stub's functions and the one above keep to what `Functions` says.
 romevi-guard-api: SAFETY: the stub's functions and the ones above keep to what `Functions` says.
 romevi-link: blocks 0, unsafe fn 0, unsafe impl 0
 romevi-natives: blocks 49, unsafe fn 6, unsafe impl 1
@@ -905,7 +906,12 @@ romevi-script-plugin: SAFETY: the host guarantees the callback it gave; both buf
 romevi-script-plugin: SAFETY: the runtime passes live, disjoint buffers of these lengths.
 romevi-script-plugin: SAFETY: the text lives for the call.
 romevi-script-plugin: SAFETY: the text lives for the call.
-romevi-server: blocks 0, unsafe fn 0, unsafe impl 0
+romevi-server: blocks 5, unsafe fn 1, unsafe impl 0
+romevi-server: SAFETY: loading runs the file's own start code. It is the file beside the server, put there by whoever installed it, as this program was.
+romevi-server: SAFETY: the caller gives one slice's pointer and length.
+romevi-server: SAFETY: the functions are the library's own, loaded for good, and used only here.
+romevi-server: SAFETY: the names are those of `Functions`' fields, whose types a library that has them gives them; the library checks its version before anything else is called.
+romevi-server: SAFETY: the stub's functions and the one above keep to what `Functions` says.
 romevi-session: blocks 4, unsafe fn 4, unsafe impl 1
 romevi-session: SAFETY: every call goes to `System` with the caller's arguments unchanged.
 romevi-session: SAFETY: the caller's contract is `System`'s.

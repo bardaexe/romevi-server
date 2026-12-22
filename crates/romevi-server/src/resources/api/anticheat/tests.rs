@@ -79,7 +79,7 @@ fn a_report_flags_no_higher_than_the_resource_is_trusted() {
         said,
         [
             vec![json!(true), json!(null)],
-            vec![json!("clean"), json!([])]
+            vec![json!("clean"), json!({})]
         ]
     );
     live(hub);
@@ -254,7 +254,7 @@ fn a_call_no_page_makes_is_a_report() {
         format!(r#"{{"t":"nui.callback","resource":"judge","name":"{name}","id":1,"body":null}}"#)
     };
     host.push(1, call("close").as_bytes()).unwrap();
-    assert_eq!(run(&mut host, "flags"), [[json!([])]]);
+    assert_eq!(run(&mut host, "flags"), [[json!({})]]);
     host.push(1, call("addMoney").as_bytes()).unwrap();
     let flagged = json!({ "resource": "watch" });
     assert_eq!(run(&mut host, "flags"), [[flagged]]);

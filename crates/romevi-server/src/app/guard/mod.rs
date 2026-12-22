@@ -20,7 +20,8 @@ use romevi_guard_api::facts::Stage;
 use romevi_session::PlayerId;
 use romevi_session::packet::ToClient;
 
-use crate::app::{Hub, Server};
+use crate::Server;
+use crate::app::Hub;
 use crate::guard::NOTICE;
 use crate::guard::host::{self, Heard, Program};
 use crate::world::decisions::Outgoing;

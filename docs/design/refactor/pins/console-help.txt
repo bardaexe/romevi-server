@@ -51,6 +51,9 @@ Visibility
   occluder_remove <name>              Take a box of server.cfg or the console away
   visibility [why] [viewer] [target]  What hides what: boxes, pairs shown and hidden, rays, cover; `visibility why <viewer> <target>` says why
 
+Anti-cheat
+  anticheat [flags|clear|exempt] [player] [what] [seconds]  How the anti-cheat stands; `anticheat flags [player]`, `anticheat clear <player> [category]`, `anticheat exempt <player> <what> [seconds]`
+
 Tab completes, → accepts a hint, ↑ goes back through history. help <command> explains one.
 
 # help help
@@ -258,6 +261,14 @@ visibility [why] [viewer] [target]
   viewer        The player who looks
   target        A player's or an entity's id
 
+# help anticheat
+anticheat [flags|clear|exempt] [player] [what] [seconds]
+  How the anti-cheat stands; `anticheat flags [player]`, `anticheat clear <player> [category]`, `anticheat exempt <player> <what> [seconds]`
+  action        What to do; how it stands when left out (flags, clear, exempt)
+  player        A player's id, or account:<number> for one who is not here
+  what          clear: a category; exempt: movement, flight, speed, teleport, health, weapons, combat or all
+  seconds       exempt: how long; until they leave when left out
+
 # commands: name, group, aliases, run by the resource worker
 help | Server | ? | here
 status | Server |  | here
@@ -296,3 +307,4 @@ unset | Settings |  | here
 occluder | Visibility |  | here
 occluder_remove | Visibility |  | here
 visibility | Visibility |  | here
+anticheat | Anti-cheat |  | here

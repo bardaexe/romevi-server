@@ -418,6 +418,7 @@ mod tests {
         assert_eq!(
             account,
             Account {
+                test_on: None,
                 id: ACCOUNT.into(),
                 name: "Autumn Leaf".into(),
                 proved: Some(super::super::names::Proved {

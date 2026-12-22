@@ -131,7 +131,10 @@ const SPAWNED: u32 = effect::MOVES
 /// An order that does something now ([`Kind::Does`]): to `player`, or to someone else (none).
 fn does(player: u64, order: &Order) -> Option<Fact> {
     let (effects, place) = match order {
-        Order::Spawn(spawn) => (SPAWNED, Some([spawn.x, spawn.y, spawn.z])),
+        Order::Spawn(spawn) => (
+            SPAWNED,
+            Some([spawn.x, spawn.y, spawn.z].map(|axis| axis as f32)),
+        ),
         Order::Teleport(teleport) => (effect::MOVES, Some(teleport.position)),
         Order::GiveWeapon(_) => (effect::WEAPON | effect::AMMO, None),
         Order::WeaponAttachments(_) => (effect::WEAPON, None),

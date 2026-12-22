@@ -33,7 +33,7 @@ pub(crate) struct Sample {
 
 /// What a game said of an entity last.
 #[derive(Clone, Copy)]
-struct Body {
+struct Latest {
     at: [f32; 3],
     health: f32,
     when: Instant,
@@ -58,7 +58,7 @@ struct Seat {
     told: Option<Instant>,
     summarised: Option<Instant>,
     summary: Summary,
-    bodies: HashMap<EntityId, Body>,
+    bodies: HashMap<EntityId, Latest>,
     shown: BTreeSet<u64>,
 }
 
@@ -197,7 +197,7 @@ impl Seat {
         let summary = &mut self.summary;
         summary.entities.insert(report.id);
         summary.greatest_speed = summary.greatest_speed.max(length(body.velocity));
-        let latest = Body {
+        let latest = Latest {
             at: body.position,
             health: body.engine,
             when: now,
@@ -257,7 +257,7 @@ fn told(pose: Transform, sample: &Sample, gap: Duration) -> Fact {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use romevi_session::entity::ENTITY_BASE;
+    use romevi_session::entity::{Body, ENTITY_BASE, PackedBody};
 
     /// How often a game sends.
     const TICK: Duration = Duration::from_millis(50);
@@ -324,15 +324,13 @@ mod tests {
         let start = Instant::now();
         let mut samples = Samples::default();
         let report = |x: f32, health: f32| Report {
-            id: EntityId::new(ENTITY_BASE).unwrap(),
+            id: EntityId::new(ENTITY_BASE.into()).unwrap(),
             generation: 1,
-            body: romevi_session::entity::Body {
-                position: [x, 0.0, 0.0],
+            body: PackedBody::pack(&Body {
                 velocity: [3.0, 4.0, 0.0],
                 engine: health,
-                ..Default::default()
-            }
-            .pack()
+                ..Body::at([x, 0.0, 0.0], 0.0)
+            })
             .unwrap(),
         };
         let mut told = Vec::new();

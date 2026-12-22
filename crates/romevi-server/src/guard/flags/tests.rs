@@ -47,7 +47,9 @@ fn signals_add_up_to_states() {
     use Level::{Note, Proof, Strong, Suspicion};
     use Source::{Admin, Client, Launcher, Resource, ServerDetector, ServerRule};
     use State::{Clean, Confirmed, Suspect, Watch};
-    let table: &[(&[(Source, Level)], &[State])] = &[
+    /// What is said, and the state after each.
+    type Row<'a> = (&'a [(Source, Level)], &'a [State]);
+    let table: &[Row] = &[
         (&[(ServerDetector, Note); 4], &[Clean; 4]),
         (&[(ServerDetector, Suspicion)], &[Watch]),
         (&[(ServerDetector, Strong)], &[Suspect]),

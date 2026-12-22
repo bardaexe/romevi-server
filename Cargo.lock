@@ -5747,6 +5747,7 @@ dependencies = [
  "hkdf",
  "hmac",
  "if-addrs",
+ "libloading",
  "nu-ansi-term",
  "redb",
  "reedline",

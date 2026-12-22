@@ -153,12 +153,6 @@ sides = ["server"]
 summary = "What a resource lets a player, or everyone in an area, do (`AntiCheat.Exempt`, `AntiCheat.ExemptArea`)."
 see = ["ref:function/AntiCheat.Exempt"]
 
-[[class.function]]
-name = "Is"
-summary = "Whether a value is an `Exemption`."
-params = [{ name = "value", type = "any", doc = "Anything." }]
-returns = [{ type = "boolean" }]
-
 [[class.method]]
 name = "End"
 summary = "Ends it."

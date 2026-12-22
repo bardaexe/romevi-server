@@ -1420,17 +1420,13 @@ see = ["ref:setting/anticheat_on_confirmed"]
 [[setting]]
 name = "anticheat_trust_strong"
 summary = "The resources whose reports (`AntiCheat.Report`) may make a player `suspect`."
-description = "Their names, with spaces between. A resource named nowhere makes a player `watch` at most."
-takes = "resource names"
-default = "none"
+description = "None by default. Their names, with spaces between. A resource named nowhere makes a player `watch` at most."
 example = "shop bank"
 see = ["ref:function/AntiCheat.Report", "ref:setting/anticheat_trust_proof"]
 
 [[setting]]
 name = "anticheat_trust_proof"
 summary = "The resources whose reports (`AntiCheat.Report`) may make a player `confirmed`."
-description = "Their names, with spaces between. By default the server bans a confirmed player: name only resources whose code you know."
-takes = "resource names"
-default = "none"
+description = "None by default. Their names, with spaces between. By default the server bans a confirmed player: name only resources whose code you know."
 example = "bank"
 see = ["ref:function/AntiCheat.Report", "ref:setting/anticheat_on_confirmed"]
