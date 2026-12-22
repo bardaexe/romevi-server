@@ -63,7 +63,7 @@ pub fn clean(text: &str, most: usize) -> String {
 
 /// What an interaction is on: a place, a shared entity (a vehicle, ped or object, by its id), a
 /// player (by the server's id) or every object of a model the game has near its player (protocol
-/// 41), with an offset in the frame of the entity, player or object: right, front, up.
+/// 40), with an offset in the frame of the entity, player or object: right, front, up.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Target {
