@@ -11989,6 +11989,45 @@ function Vehicle_methods:IsEngineLocked() end
 ---@return reason?
 function Vehicle_methods:SetEngineLocked(locked) end
 
+---Whether a resource made it fireproof.
+---
+---**Say whether the car you sit in is fireproof**
+---```lua
+---Command.Register('isfireproof', function(player)
+---    if not player then return end
+---    local vehicle = player:GetVehicle()
+---    if not vehicle then return end
+---    print(vehicle:IsFireproof() and 'Fireproof' or 'It can burn')
+---end)
+---```
+---@return boolean
+function Vehicle_methods:IsFireproof() end
+
+---Keeps it from catching fire or blowing up of itself, in every game, or lets it again.
+---
+---Fireproof, every player's game keeps its copy's engine from catching fire and its petrol tank
+---from bursting, and the server takes no fire or explosion of it that a game reports. It still takes
+---damage and still breaks: once its engine's health is gone it is a wreck that will not start,
+---without an explosion. `Destroy` still wrecks it, and an explosion near it still hurts the people
+---around. It stays fireproof until a resource sets it back, for as long as the vehicle is in the
+---world.
+---
+---**Make the car you sit in fireproof, or not**
+---```lua
+---Command.Register('fireproof', function(player)
+---    if not player then return end
+---    local vehicle = player:GetVehicle()
+---    if not vehicle then return end
+---    local on = not vehicle:IsFireproof()
+---    vehicle:SetFireproof(on)
+---    print(on and 'Fireproof' or 'It can burn again')
+---end)
+---```
+---@param on boolean
+---@return boolean
+---@return reason?
+function Vehicle_methods:SetFireproof(on) end
+
 ---Its number plate as the server holds it.
 ---
 ---A resource's `SetPlate`, or the text the game made for the car, read back from the game that

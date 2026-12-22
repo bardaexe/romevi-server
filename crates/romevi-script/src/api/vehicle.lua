@@ -83,6 +83,16 @@ Vehicle:Method('SetEngineLocked', function(self, locked)
     return api.Answer(where, E(where).setEngineLocked(found.id, locked))
 end)
 
+reader('IsFireproof', 'fireproof', false)
+
+Vehicle:Method('SetFireproof', function(self, on)
+    local where = 'vehicle:SetFireproof'
+    api.Arg(where, 1, on, 'boolean', 'on')
+    local found = api.State(self)
+    if not found then return false, 'gone' end
+    return api.Answer(where, E(where).setFireproof(found.id, on))
+end)
+
 -- A vehicle's dirt (romevi_session::entity::DIRT_STEPS): the game's level, 0.0 clean to 1.0.
 reader('GetDirt', 'dirt', nil)
 

@@ -269,6 +269,7 @@ pub mod state;
 /// ([`shared_world::Environment::fuel_use`]).
 /// Protocol 36: the order `fastened` ([`order::Fastened`]) tells a game which players resources
 /// attached to which player or shared entity, at which bone and offset, of those it shows.
+/// Protocol 36: a vehicle's detail says whether it is fireproof ([`entity::VehicleDetail`]).
 /// Only a game and a server that are both 36 talk.
 pub const VERSION: &str = "36";
 pub mod condition;

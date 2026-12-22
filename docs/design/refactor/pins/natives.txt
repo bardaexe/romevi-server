@@ -303,6 +303,7 @@ src/world/vehicles/radio.rs::tune: _TURN_ENTITY_RADIO_OFF/2 _TURN_ENTITY_RADIO_O
 src/world/vehicles/seat.rs::seat: GET_VEHICLE_PED_IS_ENTERING/2 GET_SEAT_PED_IS_TRYING_TO_ENTER
 src/world/vehicles/state_game.rs::engine: _SET_VEHICLE_CAN_START_ENGINE/2 SET_VEHICLE_ENGINE_ON/4
 src/world/vehicles/state_game.rs::engine_running: GET_IS_VEHICLE_ENGINE_RUNNING/1
+src/world/vehicles/state_game.rs::fireproof: SET_DISABLE_VEHICLE_ENGINE_FIRES/2 SET_DISABLE_VEHICLE_PETROL_TANK_DAMAGE/2
 src/world/vehicles/state_game.rs::dirt: GET_VEHICLE_DIRT_LEVEL/1
 src/world/vehicles/state_game.rs::set_dirt: SET_VEHICLE_DIRT_LEVEL/2
 src/world/vehicles/state_game.rs::wash: WASH_DECALS_FROM_VEHICLE/2

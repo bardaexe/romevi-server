@@ -411,6 +411,32 @@ Command.Register('carwash', function(player)
 end)
 ```
 
+### Fireproof vehicles
+
+A resource can keep a vehicle from catching fire or blowing up of itself, in every game: an
+armoured van in a heist, a car in a race that should break but not burn.
+
+| Call | Returns | Meaning |
+| --- | --- | --- |
+| [`vehicle:IsFireproof()`](ref:method/Vehicle:IsFireproof) | `boolean` | Whether a resource made it fireproof. |
+| [`vehicle:SetFireproof(on)`](ref:method/Vehicle:SetFireproof) | `boolean, reason?` | Makes it fireproof, or lets it burn again. |
+
+Every player's game keeps its copy's engine from catching fire and its petrol tank from
+bursting, and the server takes no fire or explosion of the vehicle that a game reports. The
+vehicle still takes damage and still breaks: once its engine's health is gone it is a wreck that
+will not start, without an explosion. [`vehicle:Destroy()`](ref:method/Vehicle:Destroy) still
+wrecks it.
+
+```lua
+Vehicle.OnEntered(function(vehicle, player, seat)
+    if seat == -1 and player:GetData('job') == 'guard' then
+        vehicle:SetFireproof(true)
+    end
+end)
+```
+
+Being fireproof is built and unit-tested, and not yet tried in the game.
+
 ## Locking the engine
 
 A resource can lock a car's engine: it is turned off, and it stays off for everyone, in every
