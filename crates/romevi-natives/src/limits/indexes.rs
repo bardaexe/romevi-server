@@ -103,6 +103,13 @@ const WINDOWS: f64 = 12.0;
 const WINDOW: &str = "a vehicle has 12 windows, and the game reads the window's bone from a \
                       table without checking the index";
 
+/// A vehicle's wheels: the wheel is taken as a byte and indexes the eight bone ids at
+/// `+0x66CEA50` with no compare (`+0x4AA6BD9` for the burst test, `+0x4A9BE67` and `+0x4A9BDC0`
+/// for the setters, batch 54).
+const WHEELS: f64 = 8.0;
+const WHEEL: &str = "a vehicle has eight wheels, and the game reads the wheel's bone from a \
+                     table of eight without checking it";
+
 /// Weapon attach points: the game checks the point against the 64-bit mask `0x60F`, a check
 /// that wraps past 63 and then lets the point index a table and follow what it finds.
 const ATTACH_POINT_LAST: f64 = 63.0;
@@ -276,6 +283,9 @@ pub const INDEX_LIMITS: &[Limit] = &[
     index("ROLL_UP_WINDOW", 1, WINDOWS, WINDOW),
     index("SMASH_VEHICLE_WINDOW", 1, WINDOWS, WINDOW),
     index("_EJECT_VEHICLE_WINDOW", 1, WINDOWS, WINDOW),
+    index("IS_VEHICLE_TYRE_BURST", 1, WHEELS, WHEEL),
+    index("SET_VEHICLE_TYRE_BURST", 1, WHEELS, WHEEL),
+    index("SET_VEHICLE_TYRE_FIXED", 1, WHEELS, WHEEL),
     Limit {
         native: "GET_CURRENT_PED_WEAPON",
         parameter: 2,

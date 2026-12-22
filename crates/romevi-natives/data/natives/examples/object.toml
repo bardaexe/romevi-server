@@ -204,3 +204,17 @@ Player.OnSpawned(function(player)
     fn:Run(player, entity)
 end)
 '''
+
+[["ref:native/HAS_OBJECT_BEEN_BROKEN"]]
+title = "Check whether an object has been broken in the player's game"
+lua = '''
+-- With `includeNotSetUp` true, an object whose breaking is not set up yet counts as broken too.
+local fn = InGameFunction(function(entity)
+    print(Native.Object.HAS_OBJECT_BEEN_BROKEN(entity, false))
+end)
+
+Player.OnSpawned(function(player)
+    local entity = Object.Create('prop_am_barrier_rope_01c', Vector3(-990.0, -2700.0, 20.0))
+    fn:Run(player, entity)
+end)
+'''

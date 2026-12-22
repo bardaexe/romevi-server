@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 
 use super::categories::{
     ACTIVITY_LOCATION, ACTIVITY_LOCATIONS, ATMS, BASKETBALL, COLLECTIBLES, Decision, GOVERNED,
-    PHOTO_OPS, REAL_ESTATE, SHOP_TYPES, SHOPS, STUNTS, decide, kept,
+    PHOTO_OPS, PLAYER_VEHICLES, REAL_ESTATE, RENTALS, SHOP_TYPES, SHOPS, STUNTS, decide, kept,
 };
 use super::fog::{
     FOG_EVERY, IS_REVEALED, Progress, REVEAL, Reveal, Step, Walk, fog_due, reveal_step,
@@ -290,7 +290,7 @@ fn the_log_line_names_every_switch() {
     assert!(line.contains("activities off") && line.contains("world_events off"));
     // The defaults turn only these off.
     assert!(
-        line.ends_with("systems off: character_wheel, police, robberies"),
+        line.ends_with("systems off: character_wheel, police, robberies, combat_roll"),
         "{line}"
     );
     let lines = [
@@ -350,6 +350,7 @@ fn every_governed_category_follows_its_switches() {
             ("collectibles", false),
             ("stunt_jumps", false),
             ("photo_ops", false),
+            ("personal_vehicles", false),
         ],
     );
     assert_eq!(
@@ -359,26 +360,37 @@ fn every_governed_category_follows_its_switches() {
     assert_eq!(decide(STUNTS, &all_off), Decision::Keep("stunt_jumps off"));
     assert_eq!(decide(PHOTO_OPS, &all_off), Decision::Keep("photo_ops off"));
     assert_eq!(decide(COLLECTIBLES, &on), Decision::Release);
-    // The six unnamed ones are never held by the framework.
+    // The rentals follow their game system.
+    let rentals_off = systems(true, &[("rentals", false)]);
+    assert_eq!(decide(RENTALS, &rentals_off), Decision::Keep("rentals off"));
+    assert_eq!(decide(RENTALS, &on), Decision::Release);
+    assert!(kept(&rentals_off).contains(&RENTALS) && !kept(&on).contains(&RENTALS));
+    assert_eq!(
+        decide(PLAYER_VEHICLES, &all_off),
+        Decision::Keep("personal_vehicles off")
+    );
+    assert_eq!(decide(PLAYER_VEHICLES, &on), Decision::Release);
+    // The five unnamed ones are never held by the framework.
     for unnamed in [
         0x255E_422A,
         0xC8D9_5C91,
         0x676E_B230,
         0x47D1_9306,
         0xD52D_0355,
-        0x2C71_251F,
     ] {
         assert_eq!(decide(unnamed, &off), Decision::Release, "{unnamed:08X}");
         assert!(!kept(&off).contains(&unnamed));
     }
     // With nothing on, the framework holds every governed category.
-    assert_eq!(kept(&all_off).len(), GOVERNED.len() - 3);
+    assert_eq!(kept(&all_off).len(), GOVERNED.len() - 4);
     let nothing = systems(
         false,
         &[
             ("collectibles", false),
             ("stunt_jumps", false),
             ("photo_ops", false),
+            ("rentals", false),
+            ("personal_vehicles", false),
         ],
     );
     assert_eq!(kept(&nothing).len(), GOVERNED.len());

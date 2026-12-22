@@ -8,19 +8,26 @@
 //!
 //! - **What the server keeps of a player for scripts** ([`Book`]): whether they are spawned
 //!   (their game confirmed a spawn, until they are despawned, spawned again or their game
-//!   reconnects), their team, and the weapon and armour resources gave them. The weapon and the
-//!   armour are ordered to the player's game at once (`Order::GiveWeapon`, `Order::Armour`) and
-//!   again after each spawn it confirms, so a game that reconnected or respawned has them. A
-//!   death takes the armour; the weapon stays until a resource takes it.
+//!   reconnects), their team, and the weapon resources gave them. The weapon is ordered to the
+//!   player's game at once (`Order::GiveWeapon`) and again after each spawn it confirms, so a
+//!   game that reconnected or respawned has it; it stays until a resource takes it. A player who
+//!   left is kept a while by name and account (`departed.rs`), so a hit or a death reported after
+//!   its player left still names them.
+//! - **Health and armour** are the world's, as the fight referee keeps them
+//!   (`crate::world::fights::Standing`): `setPlayerHealth`, `playerArmour` and
+//!   `setPlayerArmour` ask the world ([`set_health`], [`set_armour`]). The world orders the
+//!   armour to the player's game (`Order::Armour`), and again after each spawn it confirms
+//!   (`Host::entered`); damage lowers it and a death takes it.
 //! - **The primitives** the class files build on, added to each server resource's `P`
 //!   ([`install`]).
 //! - **The hooks** ([`fire`], [`street`]): what the server tells resources as the old events is
 //!   also fired as the new hooks, `Player.OnDied`, `World.OnExplosion` and the rest;
 //!   `Player.OnDamaged` is asked before the damage is dealt ([`damage_asked`]).
 use crate::world::blasts::orders::{EXPLOSION, FIRE, PROJECTILE};
+use crate::world::carries::{CARRY_ENDED, CARRY_STARTED};
 use crate::world::fights::orders::PLAYER_DIED;
 use romevi_script::{Runtime, ScriptPlayer, mlua};
-use romevi_session::order::{Armour, GiveWeapon, Order};
+use romevi_session::order::{GiveWeapon, Order};
 use romevi_session::resource::Event;
 use serde_json::{Value, json};
 use std::{
@@ -33,6 +40,17 @@ use std::{
 fn set_health(shared: &crate::app::Hub, player: u64, health: f32) -> (bool, Option<&'static str>) {
     let player = romevi_session::PlayerId::new(player);
     let made = shared.decide(|world| world.set_player_health(player, health, Instant::now()));
+    refused_as(made)
+}
+
+/// `setPlayerArmour` carried out: whether the armour was set, or why not (`gone`, `dead`).
+fn set_armour(shared: &crate::app::Hub, player: u64, armour: f32) -> (bool, Option<&'static str>) {
+    let player = romevi_session::PlayerId::new(player);
+    refused_as(shared.decide(|world| world.set_player_armour(player, armour)))
+}
+
+/// A world's answer to a resource's health or armour, as the script hears it.
+fn refused_as(made: Result<(), &'static str>) -> (bool, Option<&'static str>) {
     match made {
         Ok(()) => (true, None),
         Err("no such player") => (false, Some("gone")),
@@ -43,26 +61,44 @@ fn set_health(shared: &crate::app::Hub, player: u64, health: f32) -> (bool, Opti
 mod animation;
 #[cfg(test)]
 mod animation_tests;
+#[cfg(test)]
+mod arrival_tests;
 mod attachments;
 #[cfg(test)]
 mod attachments_tests;
+pub(in crate::resources) mod attributes;
+mod carry;
+#[cfg(test)]
+mod carry_tests;
 mod collision;
 #[cfg(test)]
 mod collision_tests;
 pub(in crate::resources) mod data;
 #[cfg(test)]
 mod data_lua_tests;
+mod departed;
+#[cfg(test)]
+mod departed_tests;
 #[cfg(test)]
 mod health_tests;
 mod look;
 pub(in crate::resources) use look::{LOOK_MADE, with_looks};
+mod holds;
+#[cfg(test)]
+mod holds_tests;
 mod interiors;
 #[cfg(test)]
 mod interiors_tests;
 #[cfg(test)]
 mod look_tests;
+mod map_parts;
+#[cfg(test)]
+mod map_parts_tests;
 mod money;
 mod motion;
+mod scenery;
+#[cfg(test)]
+mod scenery_tests;
 pub(in crate::resources) use money::{money_asked, money_changed};
 #[cfg(test)]
 mod combat_tests;
@@ -72,6 +108,9 @@ mod money_tests;
 mod seat_tests;
 #[cfg(test)]
 mod server_tests;
+mod spectate;
+#[cfg(test)]
+mod spectate_tests;
 #[cfg(test)]
 mod start_tests;
 mod systems;
@@ -82,16 +121,12 @@ mod tests;
 
 /// The most orders kept for the host to queue: a game that stopped taking them loses the oldest.
 const MAX_KEPT_ORDERS: usize = 1024;
-/// The most armour a resource sets.
-const MAX_ARMOUR: i64 = 100;
-
-/// A player's weapon, its attachments and armour, as resources gave them.
+/// A player's weapon and its attachments, as resources gave them.
 #[derive(Clone, Debug, Default, PartialEq)]
 struct Kit {
     weapon: Option<u32>,
     /// The attachments on the weapon (`attachments.rs`); empty without a weapon.
     attachments: Vec<u32>,
-    armour: i64,
 }
 
 /// What the server keeps of the players for the scripting API.
@@ -105,6 +140,10 @@ pub(in crate::resources) struct Book {
     animations: BTreeMap<u64, animation::Playing>,
     /// The interiors' entity sets resources changed, by place (whole centimetres) and set.
     interiors: BTreeMap<([i32; 3], u32), interiors::Changed>,
+    /// The map parts of the game's own world resources show or hide, and who holds each.
+    map_parts: holds::Holds<u64, bool>,
+    /// The game's own scenery objects resources hide, and who hides each.
+    scenery: holds::Holds<scenery::Scenery, ()>,
     /// Orders to players' games, until the host queues them.
     orders: Vec<(u64, Order)>,
     /// Players a removal (kick, ban) was ordered for: they leave as `'kicked'`.
@@ -117,6 +156,10 @@ pub(in crate::resources) struct Book {
     looks: crate::world::looks::Looks,
     /// Which players resources made pass through each other.
     collisions: crate::world::collisions::Collisions,
+    /// The players who left a short while ago, so a death reported after they left names them.
+    departed: departed::Departed,
+    /// The character attribute ranks resources set (`attributes`).
+    attributes: attributes::Ranks,
 }
 
 pub(in crate::resources) type Players = Arc<Mutex<Book>>;
@@ -134,15 +177,16 @@ impl Book {
         self.orders.push((player, order));
     }
 
-    /// The orders that give player `id`'s game what it should have.
+    /// Resource `name` is gone: the map parts and scenery objects it held go back.
+    fn give_back_world_of(&mut self, name: &str) {
+        self.stop_map_parts_of(name);
+        self.stop_scenery_of(name);
+    }
+
+    /// The order that gives player `id`'s game the weapon it should have.
     fn kit_orders(&mut self, id: u64) {
-        let kit = self.kits.get(&id).cloned().unwrap_or_default();
-        if let Some(weapon) = kit.weapon {
+        if let Some(weapon) = self.kits.get(&id).and_then(|kit| kit.weapon) {
             self.order(id, Order::GiveWeapon(GiveWeapon { weapon }));
-        }
-        if kit.armour > 0 {
-            let amount = kit.armour;
-            self.order(id, Order::Armour(Armour { amount }));
         }
     }
 }
@@ -158,6 +202,7 @@ pub(in crate::resources) fn left(players: &Players, id: u64) -> &'static str {
     book.kits.remove(&id);
     book.orders.retain(|(player, _)| *player != id);
     book.data.left(id);
+    book.attributes.left(id);
     book.collisions.left(id);
     book.tell_collisions();
     let ended = book.ended.remove(&id);
@@ -168,6 +213,11 @@ pub(in crate::resources) fn left(players: &Players, id: u64) -> &'static str {
     } else {
         "disconnected"
     }
+}
+
+/// `player` left at `now`: kept a while, so a death reported after they left still names them.
+pub(in crate::resources) fn departed(players: &Players, player: &ScriptPlayer, now: Instant) {
+    book(players).departed.left(player, now);
 }
 
 /// Whether player `id`'s game confirmed a spawn (and they were not taken out since).
@@ -189,15 +239,18 @@ pub(in crate::resources) fn despawned(players: &Players, id: u64) {
 }
 
 /// Player `id`'s game confirmed a spawn: they are in the world, and their game is given their
-/// weapon and armour again.
+/// weapon and attribute ranks again (their armour is the world's: `Host::entered`).
 pub(in crate::resources) fn spawned(players: &Players, id: u64) {
     let mut book = book(players);
     book.stop_animation(id);
     book.spawned.insert(id);
     book.kit_orders(id);
+    book.attribute_orders(id);
     book.show_attachments(id);
     book.show_animations(id);
     book.show_interiors(id);
+    book.show_map_parts(id);
+    book.show_scenery_hides(id);
     book.show_collisions(id);
 }
 
@@ -239,10 +292,17 @@ pub(in crate::resources) fn stopped(players: &Players, name: &str) {
         book.teams.retain(|_, (_, resource)| resource != name);
         book.stop_animations_of(name);
         book.stop_interiors_of(name);
+        book.give_back_world_of(name);
         book.collisions.stopped(name);
         book.tell_collisions();
     }
     look::stopped(players, name);
+}
+
+/// Resource `name` did not start: the map parts and scenery objects its scripts changed before
+/// it failed are given back, as at a stop.
+pub(in crate::resources) fn start_failed(players: &Players, name: &str) {
+    book(players).give_back_world_of(name);
 }
 
 /// The orders to players' games waiting to be queued.
@@ -250,8 +310,8 @@ pub(in crate::resources) fn orders(players: &Players) -> Vec<(u64, Order)> {
     std::mem::take(&mut book(players).orders)
 }
 
-/// Add the primitives of `Player`, `Server`, `Assets`, `Streets` and `Voice` to every server
-/// resource of `runtime`.
+/// Add the primitives of `Player`, `Arrival`, `Server`, `Assets`, `Streets` and `Voice` to every
+/// server resource of `runtime`.
 pub(in crate::resources) fn install(
     runtime: &mut Runtime,
     players: Players,
@@ -262,7 +322,8 @@ pub(in crate::resources) fn install(
         super::server::primitives(lua, world.as_ref())?;
         super::voice::primitives(lua, world.as_ref())?;
         super::assets::primitives(lua, world.as_ref())?;
-        super::streets::primitives(name, lua, world.as_ref())
+        super::streets::primitives(name, lua, world.as_ref())?;
+        super::arrival::primitives(name, lua, world.as_ref())
     });
 }
 
@@ -280,17 +341,24 @@ fn primitives(
     let primitives = romevi_script::primitives(lua)?;
     team_primitives(name, lua, &primitives, players)?;
     kit_primitives(lua, &primitives, players)?;
+    armour_primitives(lua, &primitives, world)?;
     attachments::primitives(lua, &primitives, players)?;
     animation::primitives(name, lua, &primitives, players)?;
     interiors::primitives(name, lua, &primitives, players)?;
+    map_parts::primitives(name, lua, &primitives, players)?;
+    scenery::primitives(name, lua, &primitives, players)?;
     collision::primitives(name, lua, &primitives, players)?;
+    departed::primitives(lua, &primitives, players)?;
     let world = world.cloned();
     seats(lua, &primitives, world.as_ref())?;
     round_trip(lua, &primitives, world.as_ref())?;
     motion::primitives(lua, &primitives, world.as_ref())?;
+    carry::primitives(name, lua, &primitives, world.as_ref())?;
     money::money(lua, &primitives, world.as_ref())?;
     data::primitives(name, lua, &primitives, players, world.as_ref())?;
-    systems::systems(lua, &primitives, world.as_ref())?;
+    attributes::primitives(lua, &primitives, players, world.as_ref())?;
+    systems::systems(name, lua, &primitives, world.as_ref())?;
+    spectate::primitives(name, lua, &primitives, world.as_ref())?;
     look::looks(name, lua, &primitives, players)?;
     let server = world.clone();
     primitives.set(
@@ -357,8 +425,7 @@ fn team_primitives(
     Ok(())
 }
 
-/// The armour the server gives a player, and what it gave (the weapon's primitives are
-/// `attachments.rs`).
+/// The weapon the server gave a player (the weapon's other primitives are `attachments.rs`).
 fn kit_primitives(
     lua: &mlua::Lua,
     primitives: &mlua::Table,
@@ -368,23 +435,39 @@ fn kit_primitives(
     primitives.set(
         "playerKit",
         lua.create_function(move |_, player: i64| {
-            let kit = book(&book_of)
+            Ok(book(&book_of)
                 .kits
                 .get(&player_id(player))
-                .map(|kit| (kit.weapon, kit.armour))
-                .unwrap_or_default();
-            Ok(kit)
+                .and_then(|kit| kit.weapon))
         })?,
     )?;
-    let book_of = Arc::clone(players);
+    Ok(())
+}
+
+/// A player's armour, as the world keeps it: read (nil for a player the world does not have),
+/// and set.
+fn armour_primitives(
+    lua: &mlua::Lua,
+    primitives: &mlua::Table,
+    world: Option<&Weak<crate::app::Hub>>,
+) -> mlua::Result<()> {
+    let hub = world.cloned();
+    primitives.set(
+        "playerArmour",
+        lua.create_function(move |_, player: i64| {
+            let player = romevi_session::PlayerId::new(player_id(player));
+            let shared = hub.as_ref().and_then(Weak::upgrade);
+            Ok(shared.and_then(|shared| shared.world(|world| world.player_armour(player))))
+        })?,
+    )?;
+    let hub = world.cloned();
     primitives.set(
         "setPlayerArmour",
-        lua.create_function(move |_, (player, armour): (i64, i64)| {
-            let (player, armour) = (player_id(player), armour.clamp(0, MAX_ARMOUR));
-            let mut book = book(&book_of);
-            book.kits.entry(player).or_default().armour = armour;
-            book.order(player, Order::Armour(Armour { amount: armour }));
-            Ok(())
+        lua.create_function(move |_, (player, armour): (i64, f32)| {
+            let Some(shared) = hub.as_ref().and_then(Weak::upgrade) else {
+                return Ok((false, Some("gone")));
+            };
+            Ok(set_armour(&shared, player_id(player), armour))
         })?,
     )?;
     Ok(())
@@ -497,14 +580,10 @@ pub(in crate::resources) fn fire(
             hook(runtime, "Player.OnSpawned", &[json!(source)]);
         }
         PLAYER_DIED => {
-            let mut book = book(players);
-            if let Some(kit) = book.kits.get_mut(&source) {
-                kit.armour = 0;
-            }
-            book.stop_animation(source);
-            drop(book);
+            book(players).stop_animation(source);
             hook(runtime, "Player.OnDied", &[json!(source), first]);
         }
+        CARRY_STARTED | CARRY_ENDED => carry::fire(runtime, event),
         EXPLOSION => {
             hook(runtime, "World.OnExplosion", &[first, json!(source)]);
         }
@@ -538,9 +617,14 @@ pub(in crate::resources) fn leaving(runtime: &mut Runtime, player: &ScriptPlayer
             json!(player.id),
             json!(reason),
             json!(player.name),
-            json!(player.account.as_ref().map(|a| format!("account:{a}"))),
+            json!(account_word(player.account.as_deref())),
         ],
     );
+}
+
+/// A player's account as scripts read it (`player.Account`): `account:<id>`.
+fn account_word(account: Option<&str>) -> Option<String> {
+    account.map(|account| format!("account:{account}"))
 }
 
 /// `Command.OnReply`: a command `player` ran has `text` for them.

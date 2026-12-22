@@ -66,14 +66,7 @@ pub(super) fn attach(host: &HostV1) -> Result<(), String> {
     // The key prompts show the player's own keys, unless the switch is off.
     crate::prompts::install(image);
     // The game's own phone for server resources, unless the switch is off.
-    if settings::switch(settings::GAME_PHONE) {
-        romevi_game::phone::install(image);
-    } else {
-        tracing::info!(
-            "phone: off ({}=0); the phone is the game's alone",
-            settings::GAME_PHONE
-        );
-    }
+    install_phone(image);
     // The game hooks and the body pose hooks, each only when its switch says so.
     install_hooks(image);
     // Started last, after every patch is placed and before the game's first frame.
@@ -86,9 +79,24 @@ pub(super) fn attach(host: &HostV1) -> Result<(), String> {
     Ok(())
 }
 
-/// The game hooks only when the switch says so (without them the game runs unpatched), the
-/// body pose hooks unless their switch says no: they pass through until a server shares poses,
-/// and the population at the source only when its developer switch names a mode.
+/// The game's own phone for server resources and the phone model the server keeps, unless the
+/// switch is off.
+fn install_phone(image: &'static Image) {
+    if !settings::switch(settings::GAME_PHONE) {
+        tracing::info!(
+            "phone: off ({}=0); the phone is the game's alone",
+            settings::GAME_PHONE
+        );
+        return;
+    }
+    romevi_game::phone::install(image);
+    let pinned = romevi_game::phone_model::install(image);
+    tracing::info!("phone: the player's phone model can be kept by the server: {pinned}");
+}
+
+/// The game hooks only when the switch says so (without them the game runs unpatched), and the
+/// body pose hooks unless their switch says no: they pass through until a server shares poses.
+/// The population is refused at the source only when its developer switch names a mode.
 fn install_hooks(image: &Image) {
     if settings::switch(settings::GAME_HOOKS) {
         crate::combat::hits::install(image);
@@ -163,8 +171,9 @@ fn install_body_poses(image: &Image) {
     }
 }
 
-/// The game's own crash guards, then the clock's hooks (off until a session shares the clock):
-/// one line each in the log, whether it went in or why not.
+/// The game's own crash guards, then the clock's hooks (off until a session shares the clock)
+/// and the Wasted screen's (off until a server hides it): one line each in the log, whether it
+/// went in or why not.
 fn guard(image: &Image) {
     let guards = romevi_game::guards::install(image);
     for (name, outcome) in &guards {
@@ -190,6 +199,13 @@ fn guard(image: &Image) {
                 "clock hook {name}: not in ({why}); the game pauses or slows there on a server too"
             ),
         }
+    }
+    match romevi_game::wasted_screen::install(image) {
+        Ok(true) => tracing::info!("wasted screen hook: in"),
+        Ok(false) => tracing::info!("wasted screen hook: in from before a reload, used again"),
+        Err(why) => tracing::warn!(
+            "wasted screen hook: not in ({why}); wasted_screen off hides only the red screen"
+        ),
     }
 }
 

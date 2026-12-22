@@ -40,6 +40,8 @@ pub(crate) struct Hub {
     pub(crate) money: std::sync::OnceLock<crate::app::money::Store>,
     /// The players' persisted data (`player:SetData(.., { persist = true })`), once set.
     pub(crate) player_data: std::sync::OnceLock<crate::store::player_data::Store>,
+    /// The character attribute ranks kept for accounts (`player:SetAttributeRank`), once set.
+    pub(crate) attribute_ranks: std::sync::OnceLock<crate::store::attribute_ranks::Store>,
     /// The looks kept for accounts, once set.
     pub(crate) looks: std::sync::OnceLock<crate::app::looks::Store>,
     /// Every seat needs a live launcher lease. Never turned off once serving (a development
@@ -70,6 +72,9 @@ pub(crate) struct Hub {
     pub(crate) links: Mutex<Links>,
     /// Streams being served now.
     pub(crate) stream_workers: AtomicUsize,
+    /// The players connecting while resources decide (`app::arrivals`). Taken before the
+    /// world's lock when both are, never under it.
+    pub(crate) arrivals: Mutex<crate::app::arrivals::Desk>,
     /// The world and its seats, under the server's one lock ([`Hub::world`]). While it is held
     /// a thread may take a seat's viewer lock, the links', the launchers' or the removals' lock,
     /// and read the convars or the permissions; never the other way round. The push streams'
@@ -251,12 +256,19 @@ impl Hub {
             })
             .unwrap_or_default();
         let prompt = lease.is_some_and(|token| self.launchers.prompts(&token));
+        // The names every server gets, from the player's join ticket.
+        let known = account
+            .as_deref()
+            .and_then(|account| self.accounts.get()?.names.of(account))
+            .map(|proved| proved.values(&fields))
+            .unwrap_or_default();
         self.profiles.ask(profiles::Call {
             player,
             id,
             fields,
             account,
             prompt,
+            known,
         });
     }
 
@@ -284,6 +296,15 @@ impl Hub {
     pub(crate) fn player_data(&self) -> &crate::store::player_data::Store {
         self.player_data.get_or_init(|| {
             crate::store::player_data::Store::memory()
+                .unwrap_or_else(|error| panic!("an in-memory database: {error}"))
+        })
+    }
+
+    /// The character attribute ranks kept for accounts. A server given no world file keeps them
+    /// in memory.
+    pub(crate) fn attribute_ranks(&self) -> &crate::store::attribute_ranks::Store {
+        self.attribute_ranks.get_or_init(|| {
+            crate::store::attribute_ranks::Store::memory()
                 .unwrap_or_else(|error| panic!("an in-memory database: {error}"))
         })
     }
@@ -340,7 +361,8 @@ impl Hub {
                 FREE_ROAM_WITHIN.as_secs() / SECONDS_PER_MINUTE,
                 id.get()
             );
-            self.removals.remove(connection, moderation::Removal::Story);
+            self.removals
+                .remove(connection, moderation::Removal::Story, None);
             self.hang_up(connection, Close::Story);
             lobby.remove(id);
         }

@@ -28,7 +28,9 @@ script natives. `tools/framework-re` holds the scripts used to study the previou
    before the game starts. The DLL checks it knows this game build, fills in the settings the
    launcher left out and installs its frame driver.
 4. Once the player is in the world, the DLL starts its own script thread and asks the launcher to
-   join the server. The launcher signs the player in and opens the server's lease; the DLL joins
+   join the server (`{"op":"join","address":…,"role":…,"protocol":…}`, `protocol` being the
+   build's `romevi_session::VERSION`: a launcher refuses a server on another protocol with words
+   for the player). The launcher signs the player in and opens the server's lease; the DLL joins
    with the ticket and lease it gets back, and with the server's key (`Joined.key`, 64 hex, the
    key the portal lists): it connects only to a server that proves that key. Without a key (an
    older launcher) it joins only a server on this PC, and otherwise says "Update the ROME VI
@@ -105,10 +107,24 @@ host is down.
 3. Back on, the notice goes, the seat starts outside the world again (free roam is reported
    anew) and the pages are listed again. A kick, a ban, a server of another protocol version or
    the launcher closing end the tries at once.
+4. Joining again needs the ROME VI portal (a new sign-in ticket). When the launcher refuses the
+   join because it cannot reach the portal (the refusal's code `portal_unreachable`, or its
+   words for launchers without the code), the tries end at once with "The ROME VI portal cannot
+   be reached, so the game could not join again." Taking the seat back (step 1) asks the portal
+   nothing and goes on while it is down: it is not a join, and the server still holds and checks
+   the seat.
 
 When the 60 seconds are over without getting back on, the game closes as below with "The
 connection to the server was lost." If a try is still under way 10 seconds after the window (a
 join the launcher is slow to answer), the game's frame closes it all the same.
+
+**The build's protocol.** `romevi-client.dll` keeps the bytes
+`ROMEVI-SESSION-PROTOCOL=<VERSION>;` in its data (`romevi_session::mark`, kept by a `#[used]`
+static in `attach/exports.rs`). The launcher reads them from the file before it starts the
+game, compares them with the protocol the server tells in its public answer, and says before
+the start that a server of another protocol cannot be joined. A build without the mark (older
+ones) is of an unknown protocol to the launcher, which then learns it from the join's
+`protocol`. There is no negotiation: a game and a server talk only on equal protocols.
 
 There is no single player and no in-game server browser: the game only ever starts into a server.
 A game that is not on its server (the join failed, or the server or the launcher was lost for
