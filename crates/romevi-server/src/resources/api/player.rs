@@ -307,12 +307,6 @@ pub(in crate::resources) fn stopped(players: &Players, name: &str) {
     look::stopped(players, name);
 }
 
-/// Resource `name` did not start: the map parts and scenery objects its scripts changed before
-/// it failed are given back, as at a stop.
-pub(in crate::resources) fn start_failed(players: &Players, name: &str) {
-    book(players).give_back_world_of(name);
-}
-
 /// The orders to players' games waiting to be queued.
 pub(in crate::resources) fn orders(players: &Players) -> Vec<(u64, Order)> {
     std::mem::take(&mut book(players).orders)

@@ -52,6 +52,11 @@ the file and the line:
 server.lua line 3: attempt to index a nil value (local 'player')
 ```
 
+What its scripts did before the failure is undone as at a stop: the vehicles, peds and objects it
+made leave the world (but those its orphan mode keeps), its rules for fights, explosions and game
+systems go, and the entity sets, map parts, scenery, phone screens, pages and spectators it held
+are given back.
+
 ## Several files and require
 
 [`require`](ref:global/require) runs another of the resource's scripts and gives what it returns.
