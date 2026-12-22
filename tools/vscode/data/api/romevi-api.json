@@ -28,7 +28,7 @@
     "convars": 142,
     "globals": 2,
     "manifest": 13,
-    "members": 794,
+    "members": 798,
     "natives": 6829,
     "page": 4,
     "principals": 7,
@@ -5084,6 +5084,75 @@
             {
               "title": "Check whether a vehicle is kept shown",
               "lua": "local van = Vehicle.Create('airbus', Vector3(-990.0, -2700.0, 20.0))\nvan:SetAlwaysShown(true)\nprint(van:IsAlwaysShown())\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/occluder.api.toml"
+        },
+        {
+          "id": "ref:method/Entity:SetHidden",
+          "name": "SetHidden",
+          "sides": [
+            "server"
+          ],
+          "summary": "Hides it from everyone: the server sends it to no game, or this resource lets go.",
+          "description": "Whatever the distance and whatever stands between, no game receives it, so no cheat can show it.\nStill shown to a player who sees all (`player:SetSeesAll(true)`); being kept always shown does not\nshow it. No game that is not shown it simulates it: with nobody else near, it stays where it is. A\nplayer who drives or sits in it still has it. Each resource's call holds on its own, until it lets\ngo (`false`) or stops. Raises once the server holds 4,096 marks.",
+          "params": [
+            {
+              "name": "hidden",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": "True: sent to no game. False: this resource lets go."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "string?",
+              "name": "reason",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Hide the vehicle a player is in from everyone else",
+              "lua": "Command.Register('hidecar', function(player)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if not vehicle then return 'You are not in a vehicle' end\n    vehicle:SetHidden(not vehicle:IsHidden())\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/occluder.api.toml"
+        },
+        {
+          "id": "ref:method/Entity:IsHidden",
+          "name": "IsHidden",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether some resource hides it from everyone.",
+          "description": "False when it is gone.",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Check whether a vehicle is hidden",
+              "lua": "local van = Vehicle.Create('airbus', Vector3(-990.0, -2700.0, 20.0))\nvan:SetHidden(true)\nprint(van:IsHidden())\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/occluder.api.toml"
@@ -20347,13 +20416,82 @@
           "defined_in": "crates/romevi-script/src/api/occluder.api.toml"
         },
         {
+          "id": "ref:method/Player:SetHidden",
+          "name": "SetHidden",
+          "sides": [
+            "server"
+          ],
+          "summary": "Hides the player from everyone: the server sends them to no other game, or this resource lets go.",
+          "description": "Whatever the distance and whatever stands between, no other game receives them, so no cheat can\nshow them. Their own game does not change: they still see their body. Still shown to a player they\nare shown to by name (`player:SetShownTo(viewer, true)`) and to one who sees all\n(`viewer:SetSeesAll(true)`); being kept always shown does not show them. The vehicle they drive is\nnot hidden with them. Each resource's call holds on its own, until it lets go (`false`), stops, or\nthe player leaves. Raises once the server holds 4,096 marks.",
+          "params": [
+            {
+              "name": "hidden",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": "True: sent to no other game. False: this resource lets go."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "string?",
+              "name": "reason",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Hide yourself from everyone, or come back",
+              "lua": "Command.Register('hide', function(player)\n    if not player then return end\n    player:SetHidden(not player:IsHidden())\n    return player:IsHidden() and 'Nobody sees you' or 'Everyone sees you again'\nend, { restricted = true })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/occluder.api.toml"
+        },
+        {
+          "id": "ref:method/Player:IsHidden",
+          "name": "IsHidden",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether some resource hides the player from everyone.",
+          "description": "False once they left.",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Count the players who are hidden",
+              "lua": "Command.Register('hiddencount', function()\n    local count = 0\n    for _, player in ipairs(Player.All()) do\n        if player:IsHidden() then count = count + 1 end\n    end\n    print(count, 'hidden')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/occluder.api.toml"
+        },
+        {
           "id": "ref:method/Player:CanSee",
           "name": "CanSee",
           "sides": [
             "server"
           ],
           "summary": "Whether the server shows a player or an entity to this player's game now.",
-          "description": "For a resource that sends places itself (blips, its own events): send them only for what the\nplayer can see, and nothing of what they cannot reaches their game. False out of range, in\nanother bucket, or behind cover.",
+          "description": "For a resource that sends places itself (blips, its own events): send them only for what the\nplayer can see, and nothing of what they cannot reaches their game. False out of range, in\nanother bucket, behind cover, or hidden.",
           "params": [
             {
               "name": "target",
