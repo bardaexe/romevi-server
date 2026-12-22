@@ -64,6 +64,12 @@
 //!   (`TASK_VEHICLE_DRIVE_WANDER`) when it gets it.
 //! - **Telemetry.** The cells given, the answers, and the player dealing with the streets' own
 //!   (getting into a street car, hurting a street pedestrian).
+//! - **Refused at the source** (an experiment, off unless the developer switch
+//!   `ROMEVI_POPULATION_AT_SOURCE` names a mode; [`source`]): the hooks on the game's creators
+//!   (`romevi_game::hooks::population`) get a rule from what the streets know. `observe` only
+//!   counts; `empty` also has the game not make its own population in an empty bucket or at a
+//!   density of 0; `cells` also not in cells another game populates. The sweep, `cover`, the
+//!   deletions and the density natives run as without it.
 //! - **Routing buckets.** The player put in another bucket (the order `world` names it) is in
 //!   another world: what the game kept as its own, the drivers it was told about and the street
 //!   entities dealt with are the old bucket's, and are forgotten ([`moved`]). The server sends
@@ -83,6 +89,7 @@ mod holding;
 mod leaving;
 mod look;
 mod orders;
+mod source;
 mod state;
 mod tick;
 
