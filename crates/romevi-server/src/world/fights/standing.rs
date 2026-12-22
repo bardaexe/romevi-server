@@ -175,10 +175,14 @@ impl Standing {
         now: Instant,
     ) -> Dealt {
         let dealt = self.preview(amount);
+        let took = dealt.health < self.health().0 || dealt.armour < self.armour;
         self.health = Some(dealt.health);
         self.armour = dealt.armour;
-        // With no one to blame, a death that follows is nobody's kill.
-        self.attacker = attacker.map(|who| (who, weapon, now));
+        // Only a blow that took health or armour has a part in a death that follows; with no
+        // one to blame, that death is nobody's kill.
+        if took {
+            self.attacker = attacker.map(|who| (who, weapon, now));
+        }
         if dealt.killed {
             self.dead = true;
             self.declared = true;

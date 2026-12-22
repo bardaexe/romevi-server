@@ -823,6 +823,12 @@ description = "The cash and bank on the pause map's own pages are not changed. E
 example = "off"
 
 [[setting]]
+name = "health_hud"
+summary = "The game's own health bar on every player's HUD. Off: it leaves the HUD, for a server whose health is shown by its resources."
+description = "Health itself is not changed: players are still hurt, healed and killed as before. Each game hides the bar itself, so a player who joins sees the switch at once."
+example = "off"
+
+[[setting]]
 name = "stamina"
 summary = "The game's own stamina in every player's game. Off: stamina never runs out and its bar leaves the HUD."
 description = "On gives each player's character the game's own stamina again, as it was before the switch went off."
