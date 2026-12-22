@@ -48,13 +48,19 @@ fn distance(a: [f32; 3], b: [f32; 3]) -> f32 {
 }
 
 /// What `Player.OnShot` hears of a shot: the weapon, the ray, and what their game says it hit.
+/// Nothing for a ray or a place that is not finite numbers.
 pub(crate) fn shot_event(
     weapon: u32,
     (origin, direction): ([f32; 3], [f32; 3]),
     hit: Option<Hit>,
 ) -> Option<Event> {
+    let finite = |place: [f32; 3]| place.iter().all(|value| value.is_finite());
+    if !finite(origin) || !finite(direction) || !hit.is_none_or(|hit| finite(hit.point)) {
+        return None;
+    }
     let shot = json!({
         "weapon": weapon,
+        "hit": hit.is_some(),
         "origin": origin,
         "direction": direction,
         "target": hit.map(|hit| hit.target),

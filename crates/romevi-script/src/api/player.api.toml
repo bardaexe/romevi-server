@@ -830,7 +830,9 @@ summary = "A player fired a weapon or struck a blow."
 description = """
 Heard for every shot the server takes from their game (within what any weapon can fire), before
 the referee judges it and whatever it decides: the damage is `Player.OnDamaged`'s and
-`Ped.OnDamaged`'s. Does not ask. Not heard for the shots of peds their game simulates.
+`Ped.OnDamaged`'s. It is their game's word, as `World.OnExplosion` is a game's: the ray is where
+their game says the shot left and went. Does not ask. Not heard from a spectator, from a player
+out of the world, nor for the shots of peds their game simulates.
 """
 asks = false
 args = [
@@ -854,8 +856,9 @@ name = "PlayerShot"
 summary = "What `Player.OnShot` hands over about one shot or blow, as their game saw it."
 fields = [
   { name = "weapon", type = "integer", doc = "The weapon's 32-bit hash." },
-  { name = "origin", type = "Vector3", doc = "Where the shot left." },
-  { name = "direction", type = "Vector3", doc = "Its direction, of length 1." },
+  { name = "origin", type = "Vector3", doc = "Where their game says the shot left." },
+  { name = "direction", type = "Vector3", doc = "Which way their game says it went." },
+  { name = "hit", type = "boolean", doc = "Whether their game says it hit someone; the server judges that next." },
   { name = "target", type = "Player|Ped", optional = true, doc = "The player or shared ped their game says it hit; nil for a miss." },
   { name = "position", type = "Vector3", optional = true, doc = "Where it hit; nil for a miss." },
   { name = "bone", type = "integer", doc = "The game's tag of the bone hit; 0 for a miss or when unknown." },

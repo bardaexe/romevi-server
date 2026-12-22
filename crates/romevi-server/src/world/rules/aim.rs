@@ -28,7 +28,9 @@ impl<L> World<L> {
             .filter(|seat| seat.held_by(member))
             .ok_or(Error::Key)?;
         let alive = !seat.standing.dead() && self.aiming(member.id);
-        let claim = claim.filter(|_| alive && self.in_world(member.id, requires_spawn));
+        let claim = claim.filter(|_| {
+            alive && !self.spectating(member.id) && self.in_world(member.id, requires_spawn)
+        });
         let taken = aim::taken(
             claim,
             self.place(member.id.get()),
@@ -46,7 +48,7 @@ impl<L> World<L> {
         let dead = self.seats.get(&id).is_some_and(|seat| seat.standing.dead());
         let still = !dead && self.aiming(id);
         let held = aim::taken(
-            Some(kept).filter(|_| still),
+            still.then_some(kept),
             self.place(id.get()),
             self.place(kept),
         );

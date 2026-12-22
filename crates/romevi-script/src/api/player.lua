@@ -1117,6 +1117,7 @@ Player:Hook('OnShot', { from = function(id, shot)
         weapon = shot.weapon or 0,
         origin = vector(shot.origin),
         direction = vector(shot.direction),
+        hit = shot.hit == true,
         target = api.Actor(shot.target),
         position = vector(shot.position),
         bone = shot.bone or 0,

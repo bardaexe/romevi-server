@@ -26,11 +26,14 @@ fn a_player_s_aim_reads_from_their_sample_and_the_hooks_hand_over_objects() {
     let server = server();
     let shared = &server.shared;
     let mut ids = Vec::new();
+    // Kept: a member dropped is a connection ended.
+    let mut members = Vec::new();
     for name in ["p1", "p2"] {
         let (member, _) = shared
             .join(&format!("JOIN {} guest {name} -", romevi_session::VERSION))
             .unwrap();
         ids.push(member.id);
+        members.push(member);
     }
     let (one, two) = (ids[0], ids[1]);
     fixture.resource(

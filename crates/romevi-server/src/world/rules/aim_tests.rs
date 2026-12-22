@@ -75,6 +75,7 @@ fn every_shot_of_the_player_s_own_is_heard_before_it_is_judged() {
     let shot = &missed.resources[0].1.args[0];
     assert!(shot["target"].is_null() && shot["position"].is_null());
     assert_eq!(shot["weapon"], 7);
+    assert_eq!(shot["hit"], false);
     let hit = Hit {
         target: 2,
         point: [5.0, 0.0, 1.0],
@@ -92,6 +93,7 @@ fn every_shot_of_the_player_s_own_is_heard_before_it_is_judged() {
     assert_eq!(heard.1.name, "romevi:playerShot");
     assert_eq!(heard.0, 1);
     assert_eq!(heard.1.args[0]["target"], 2);
+    assert_eq!(heard.1.args[0]["hit"], true);
     assert_eq!(
         heard.1.args[0]["position"],
         serde_json::json!([5.0, 0.0, 1.0])
@@ -199,4 +201,26 @@ fn an_aim_is_let_go_when_they_stop_aiming_die_or_the_target_goes() {
     world.set_player_health(one, 0.0, now).unwrap();
     assert_eq!(aims(&world.settle_aim(one)).len(), 1);
     assert!(aims(&world.aim_claim(&member(1), Some(2), false).unwrap()).is_empty());
+}
+
+#[test]
+fn a_ray_of_no_numbers_and_a_spectator_s_shot_are_not_heard() {
+    let now = Instant::now();
+    let mut world = world(&[(1, [0.0; 3])], now);
+    let sight = (200, &Default::default());
+    let mut bad = claim(None, None);
+    bad.origin[0] = f32::NAN;
+    let decisions = world.shot(&member(1), bad, moment(now), sight).unwrap();
+    assert!(decisions.resources.is_empty());
+    let feed = crate::world::spectators::Feed::Point {
+        at: [0.0; 3],
+        look: None,
+    };
+    world
+        .spectate(PlayerId::new(1), "arena", feed, false)
+        .unwrap();
+    let decisions = world
+        .shot(&member(1), claim(None, None), moment(now), sight)
+        .unwrap();
+    assert!(decisions.resources.is_empty());
 }

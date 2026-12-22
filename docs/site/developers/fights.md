@@ -300,11 +300,13 @@ The server hears every shot and blow a player's game reports, and what they aim 
 | [`Player.OnAimingAt(fn)`](ref:hook/Player.OnAimingAt) | `Handler` | `fn(player, target, previous)`: what they aim at changed; `target` is nil when they aim at nothing shared or stopped. |
 
 `shot` is a [`PlayerShot`](ref:shape/PlayerShot): `weapon` (its hash), `origin` and `direction`
-(`Vector3`s), `target` (the `Player` or `Ped` their game says it hit, or nil), `position` (where,
-or nil), and `bone` and `part` as in a hit. The damage is still
+(`Vector3`s), `hit` (whether their game says it hit someone), `target` (the `Player` or `Ped` it
+says it hit, or nil), `position` (where, or nil), and `bone` and `part` as in a hit. All of it is
+the game's word, as an explosion a game reports is. The damage is still
 [`Player.OnDamaged`](ref:hook/Player.OnDamaged)'s and [`Ped.OnDamaged`](ref:hook/Ped.OnDamaged)'s:
 `OnShot` hears a shot the referee then refuses too. It is not heard for the shots of peds a
-player's game simulates.
+player's game simulates, from a spectator, or from a player out of the world. A game sends no
+faster than its weapon fires, and the server drops shots that come faster.
 
 What a player aims at comes from their game, which says what it points at; the server takes it
 when the target is in their routing bucket and within 300 m, and lets it go when they stop
