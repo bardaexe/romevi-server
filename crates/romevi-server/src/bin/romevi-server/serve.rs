@@ -196,6 +196,7 @@ pub(crate) fn configure(
     server.set_slot_limit(lease.map_or(slots, |lease| lease.max_players));
     // Before any resource can ask who may do what.
     server.set_permissions(std::mem::take(&mut settings.permissions));
+    server.set_event_zones(std::mem::take(&mut settings.event_zones));
     server.set_owner(lease.and_then(|lease| lease.owner.clone()));
     server.set_portal_id(lease.and_then(|lease| lease.server_id.clone()));
     server.set_convars(std::mem::take(&mut settings.convars));

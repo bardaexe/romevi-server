@@ -291,6 +291,24 @@ fn other_directives_check_their_words() {
     )
     .unwrap();
 
+    run(
+        &mut settings,
+        "add_world_event_free_zone spawn 10 -20.5 3 150",
+    )
+    .unwrap();
+    run(&mut settings, "add_world_event_free_zone pier 1 2 3 40").unwrap();
+    run(&mut settings, "add_world_event_free_zone spawn 0 0 0 99").unwrap();
+    let zones: Vec<(&str, f32)> = settings
+        .event_zones
+        .iter()
+        .map(|zone| (zone.name.as_str(), zone.radius))
+        .collect();
+    assert_eq!(zones, [("pier", 40.0), ("spawn", 99.0)], "the later line");
+    run(&mut settings, "remove_world_event_free_zone pier").unwrap();
+    assert_eq!(settings.event_zones.len(), 1);
+    assert!(fails("add_world_event_free_zone spawn 0 0 0").contains("a radius"));
+    assert!(fails("remove_world_event_free_zone").contains("takes one name"));
+
     assert!(fails("add_ace group.admin").contains("add_ace takes a principal"));
     assert!(fails("sv_lan 1").contains("unsupported directive; see server.cfg.example"));
     assert!(fails("exec").contains("exec requires one relative file"));
@@ -519,6 +537,11 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
         ("street_player_peds", "40"),
         ("street_player_vehicles", "24"),
         ("street_player_parked", "48"),
+        ("world_event_limit", "0"),
+        ("world_event_spacing", "1000"),
+        ("world_event_cooldown", "3600"),
+        ("world_event_entities", "64"),
+        ("world_event_reward_limit", "2147483647"),
         ("map_revealed", "off"),
         ("map_idle_entry", "on"),
         ("gun_shops", "off"),
@@ -556,6 +579,10 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
         ("police_incidents", "off"),
         ("police", "on"),
         ("robberies", "on"),
+        ("world_events_crimes", "off"),
+        ("world_events_encounters", "off"),
+        ("world_events_police", "off"),
+        ("world_events_ambient", "off"),
         ("money_hud", "off"),
         ("health_hud", "off"),
         ("stamina", "off"),
@@ -646,6 +673,11 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
         ("street_player_peds", "257"),
         ("street_player_vehicles", ""),
         ("street_player_parked", "-1"),
+        ("world_event_limit", "65"),
+        ("world_event_spacing", "49"),
+        ("world_event_cooldown", "3601"),
+        ("world_event_entities", "0"),
+        ("world_event_reward_limit", "2147483648"),
         ("map_revealed", "sometimes"),
         ("atms", ""),
         ("money_start_cash", "2147483648"),

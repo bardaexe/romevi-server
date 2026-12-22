@@ -19,6 +19,7 @@
         - owners/resources.md
         - owners/permissions.md
         - owners/characters.md
+        - owners/world-events.md
     - title: Running a server
       pages:
         - owners/console.md

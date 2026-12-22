@@ -316,7 +316,7 @@ nothing happens there; a resource can still build its own shop in it.
 | [`set garages on\|off`](ref:setting/garages) | Garages | on | live |
 | [`set real_estate on\|off`](ref:setting/real_estate) | Property for sale | off | live |
 | [`set activities on\|off`](ref:setting/activities) | The game's activities: gym, golf, races, shooting range and the like | off | live |
-| [`set world_events on\|off`](ref:setting/world_events) | The game's random street events | off | live |
+| [`set world_events on\|off`](ref:setting/world_events) | The game's own street events: muggings, accidents, strangers with a problem. Not yet active, see [Street events of the game](world-events.md) | off | live |
 | [`set body_poses on\|off`](ref:setting/body_poses) | Other players' bodies as their own games drew them | on | live |
 | [`set body_pose_clips on\|off`](ref:setting/body_pose_clips) | With them, the clips each body plays | off | live |
 
@@ -419,6 +419,7 @@ back or stops.
 | [`set police_incidents on\|off`](ref:setting/police_incidents) | The game is told to start none of its own police incidents, investigations or police that appear on their own | on | live |
 | [`set police on\|off`](ref:setting/police) | Off: no player is ever wanted. On: each player's game runs its own police (see below) | off | live |
 | [`set robberies on\|off`](ref:setting/robberies) | The game's own robberies (cash machines, stores, armored cars). Not yet active | off | live |
+| [`set world_events_crimes on\|off`](ref:setting/world_events_crimes), [`world_events_encounters`](ref:setting/world_events_encounters), [`world_events_police`](ref:setting/world_events_police), [`world_events_ambient`](ref:setting/world_events_ambient) | That kind of [street event](world-events.md) does not start. Not yet active | on | live |
 | [`set money_hud on\|off`](ref:setting/money_hud) | The cash and the bank leave the HUD, for a server whose resources show money their own way | on | live |
 | [`set health_hud on\|off`](ref:setting/health_hud) | The health bar leaves the HUD, for a server whose resources show health their own way | on | live |
 | [`set stamina on\|off`](ref:setting/stamina) | Stamina never runs out, and its bar leaves the HUD | on | live |
@@ -510,8 +511,9 @@ could not start.
 set combat_roll on
 ```
 
-**Not yet active.** `robberies` is read and sent to every game, and a resource can set it for
-one player, but it changes nothing in the game yet: the game's robberies cannot run on a server
+**Not yet active.** The kinds of street event (`world_events_crimes` and the others) wait for
+`world_events` itself: no event starts on a server yet. `robberies` is read and sent to every game, and a resource can set it for
+one player, but it changes nothing in the game yet either: the game's robberies cannot run on a server
 yet. Your server.cfg can carry it already; it will not need to change when it becomes active.
 
 **Always off on a server.** Some parts of the game never run on a ROME VI server and have no

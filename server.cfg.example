@@ -116,7 +116,21 @@ set safehouses on
 set garages on
 set real_estate off
 set activities off
+# The game's own street events (muggings, accidents, strangers). Not yet active: none starts yet.
+# The kinds, how many run at once in one routing bucket, the metres between two, the seconds
+# until one player's game may run another, what one may hold, and the most cash it pays a player.
 set world_events off
+set world_events_crimes on
+set world_events_encounters on
+set world_events_police on
+set world_events_ambient on
+set world_event_limit 8
+set world_event_spacing 200
+set world_event_cooldown 180
+set world_event_entities 24
+set world_event_reward_limit 10000
+# A place where none starts: a name, x, y, z and a radius in metres.
+# add_world_event_free_zone spawn 250.0 -1200.0 8.0 150
 # The game's scooter rentals, the goods in cars' trunks and its personal vehicles.
 set rentals on
 set trunk_loot on

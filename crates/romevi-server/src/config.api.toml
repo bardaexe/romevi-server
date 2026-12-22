@@ -55,6 +55,26 @@ args = [
 example = "remove_ace group.admin command.quit allow"
 
 [[directive]]
+name = "add_world_event_free_zone"
+summary = "Keeps a sphere of the map free of the game's street events: none starts in it. Not yet active, as `world_events`."
+description = "A zone of the same name is replaced. The radius is 1 to 10,000 metres, and a server keeps up to 256 zones. On the console it counts until the server restarts."
+args = [
+  { name = "name", type = "string", doc = "Your name for the zone: letters, digits, `_`, `-`, `.` and `:`." },
+  { name = "x", type = "number" },
+  { name = "y", type = "number" },
+  { name = "z", type = "number" },
+  { name = "radius", type = "number", doc = "In metres." },
+]
+example = "add_world_event_free_zone spawn 250.0 -1200.0 8.0 150"
+see = ["ref:setting/world_events"]
+
+[[directive]]
+name = "remove_world_event_free_zone"
+summary = "Takes back a zone `add_world_event_free_zone` added."
+args = [{ name = "name", type = "string" }]
+example = "remove_world_event_free_zone spawn"
+
+[[directive]]
 name = "add_principal"
 summary = "Makes a principal inherit from another: a player's account joins a group, a group gets what another has."
 args = [
@@ -448,6 +468,36 @@ summary = "Shared streets: how many parked cars one player's game simulates at m
 example = "64"
 
 [[setting]]
+name = "world_event_limit"
+summary = "How many street events run at once in one routing bucket. 0: none. Not yet active, as `world_events`."
+example = "8"
+see = ["ref:setting/world_events"]
+
+[[setting]]
+name = "world_event_spacing"
+summary = "How many metres lie between two running street events. Not yet active, as `world_events`."
+example = "200"
+see = ["ref:setting/world_events"]
+
+[[setting]]
+name = "world_event_cooldown"
+summary = "How many seconds pass before the same player's game may run another street event. Not yet active, as `world_events`."
+example = "180"
+see = ["ref:setting/world_events"]
+
+[[setting]]
+name = "world_event_entities"
+summary = "How many shared people, vehicles and things one street event may hold. Not yet active, as `world_events`."
+example = "24"
+see = ["ref:setting/world_events"]
+
+[[setting]]
+name = "world_event_reward_limit"
+summary = "How much cash one player may gain from one street event. 0: events pay nothing. Not yet active, as `world_events`."
+example = "10000"
+see = ["ref:setting/world_events"]
+
+[[setting]]
 name = "map_revealed"
 summary = "The whole map uncovered in every player's game: no fog on the radar or the pause map. Turned off, the map is fogged again, places already visited included."
 example = "off"
@@ -564,8 +614,10 @@ example = "on"
 
 [[setting]]
 name = "world_events"
-summary = "The game's random street events in every player's game. Off by default. Not yet active."
+summary = "The game's own street events (muggings, accidents, strangers with a problem) in the shared world. Off by default. Not yet active: no event starts whatever this says."
+description = "Which kinds there are is set with `world_events_crimes`, `world_events_encounters`, `world_events_police` and `world_events_ambient`."
 example = "on"
+see = ["ref:setting/world_events_crimes", "ref:setting/world_event_limit"]
 
 [[setting]]
 name = "body_poses"
@@ -736,6 +788,31 @@ example = "on"
 name = "robberies"
 summary = "The game's own robberies (cash machines, stores, armored cars and the like) in every player's game. Off by default. Not yet active: it takes effect when the game's robberies can run on a server in a later update."
 example = "on"
+
+[[setting]]
+name = "world_events_crimes"
+summary = "Street events that are crimes: muggings, robberies of passers-by, carjackings, gang attacks. Not yet active, as `world_events`."
+description = "A resource can set it for one player or one routing bucket with `SetGameSystem`."
+example = "off"
+see = ["ref:setting/world_events"]
+
+[[setting]]
+name = "world_events_encounters"
+summary = "Street events with strangers, accidents and oddities. Not yet active, as `world_events`."
+example = "off"
+see = ["ref:setting/world_events"]
+
+[[setting]]
+name = "world_events_police"
+summary = "Street events with police in them. They have officers of their own, so they are there with `police off` too. Not yet active, as `world_events`."
+example = "off"
+see = ["ref:setting/world_events"]
+
+[[setting]]
+name = "world_events_ambient"
+summary = "What the people and drivers on the streets do by themselves: run across the road, drive recklessly, commit crimes, be chased by police. Not yet active: the game does this whatever this says."
+example = "off"
+see = ["ref:setting/world_events"]
 
 [[setting]]
 name = "money_hud"

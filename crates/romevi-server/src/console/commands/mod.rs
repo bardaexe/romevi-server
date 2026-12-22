@@ -22,6 +22,7 @@ mod resources;
 mod server;
 mod settings;
 mod traffic;
+mod world_events;
 
 use permissions::{list_aces, list_principals, permission, test_ace};
 use players::{admin, admins, flight_record, players};
@@ -42,6 +43,7 @@ pub static REGISTRY: Registry = Registry {
         resources::TABLE,
         reach::TABLE,
         settings::TABLE,
+        world_events::TABLE,
         START,
     ],
     settings: crate::app::SETTINGS,
@@ -123,6 +125,8 @@ pub(super) fn run(shared: &Arc<Hub>, name: &str, args: &[&str]) -> Flow {
         "reach" => reach::reach(shared),
         "sv_hostname" => hostname(shared, &args.join(" ")),
         "sv_maxclients" => slots(shared, args.first().copied()),
+        "add_world_event_free_zone" => world_events::add_zone(shared, args),
+        "remove_world_event_free_zone" => world_events::remove_zone(shared, args[0]),
         "set" => set(
             shared,
             args.first().copied(),

@@ -15,11 +15,14 @@ use std::{
     net::SocketAddr,
     path::{Path, PathBuf},
 };
+mod event_zone;
 mod reader;
 pub mod registry;
 pub mod retired;
 mod tokenize;
 mod values;
+pub use event_zone::EventZone;
+pub(crate) use event_zone::MAX_EVENT_ZONES;
 pub(crate) use reader::{MAX_DEPTH, MAX_FILE};
 pub use registry::{
     Command, MAX_SECONDS, Param, Registry, Runs, Setting, Table, Takes, Value, When,
@@ -75,6 +78,8 @@ pub struct Settings {
     pub development: bool,
     /// `add_ace`, `remove_ace`, `add_principal`, `remove_principal`, in file order.
     pub permissions: romevi_script::ace::Permissions,
+    /// `add_world_event_free_zone`, `remove_world_event_free_zone`: what is left of them.
+    pub event_zones: Vec<EventZone>,
     /// Every other `set`: variables for resources and the shared world's settings.
     pub convars: Vec<(String, String)>,
 }
