@@ -165,10 +165,7 @@ fn shown(present: &Present) -> Option<Shown> {
             phone: crate::pages::dui::on_phone(),
         }
     };
-    let nothing = shown.picture.is_none()
-        && shown.notice.is_none()
-        && shown.duis.is_empty()
-        && shown.plates.is_empty();
+    let nothing = shown.picture.is_none() && shown.notice.is_none() && shown.duis.is_empty();
     (!nothing || shown.badge.is_some() || shown.phone.is_some()).then_some(shown)
 }
 
