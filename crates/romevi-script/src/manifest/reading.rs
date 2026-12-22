@@ -15,6 +15,8 @@ pub(super) struct Reading {
     pub(super) lists: BTreeMap<&'static str, Vec<String>>,
     /// `description`, `author` and `version`.
     pub(super) texts: BTreeMap<&'static str, String>,
+    /// `compatible_mode`, when the manifest set it.
+    pub(super) compatible: Option<bool>,
     pub(super) notes: Vec<String>,
     /// The first entry that cannot be used: the manifest stops there.
     pub(super) failure: Option<ManifestError>,

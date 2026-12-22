@@ -27,7 +27,7 @@ function gives), [`Handler`](ref:class/Handler) (what registering a hook gives) 
 [`Arrival`](ref:class/Arrival) (a player while they connect, handed to
 [`Player.OnConnecting`](ref:hook/Player.OnConnecting)).
 
-Lua's own names stay as Lua has them: [`print`](ref:global/print),
+The language's own names stay as [Pluto](pluto.md) and Lua have them: [`print`](ref:global/print),
 [`require`](ref:global/require), `pairs`, `ipairs`, `tostring`, `pcall`, `string`, `table`,
 `math` and the rest of what the sandbox keeps ([Server scripts](server-scripts.md) lists it).
 Those are the only lower-case globals. Any other name does not exist, and using it is an

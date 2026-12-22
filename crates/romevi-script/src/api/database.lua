@@ -89,6 +89,7 @@ Database:Function('Columns', function(name) return columns('Database.Columns', n
 Database:Function('Transaction', function(statements)
     local where = 'Database.Transaction'
     api.Arg(where, 1, statements, 'table', 'statements')
+    api.WholeList(where, 'statements', statements)
     if #statements > STATEMENTS then
         api.Fail('%s: at most %d statements, not %d', where, STATEMENTS, #statements)
     end

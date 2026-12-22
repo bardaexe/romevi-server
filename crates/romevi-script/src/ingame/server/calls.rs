@@ -6,7 +6,7 @@
 
 use super::*;
 use crate::runtime::Outbound;
-use mlua::{Function, LuaSerdeExt, MultiValue, Value};
+use mlua::{Function, MultiValue, Value};
 use romevi_session::packet;
 use std::sync::Arc;
 
@@ -179,7 +179,7 @@ pub(super) fn cancel(state: &mut crate::runtime::State, owner: &str, id: u64) {
 
 /// What a script hands a game, as JSON: an empty table is an empty list.
 pub(super) fn one_to_wire(lua: &mlua::Lua, value: Value) -> mlua::Result<serde_json::Value> {
-    lua.from_value(value)
+    crate::from_lua(lua, value)
         .map_err(|error| mlua::Error::runtime(crate::failure::message(&error)))
 }
 

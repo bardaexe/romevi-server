@@ -20,7 +20,7 @@ screen in the world instead, see [Pages in the world](world-pages.md).
 ## The manifest
 
 ```lua
-scripts { 'server.lua' }
+scripts { 'server.pluto' }
 
 ui_page 'ui/index.html'
 files {

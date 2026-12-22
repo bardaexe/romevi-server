@@ -32,12 +32,12 @@ player's answer is to leave, and leaving is always possible.
 
 | It cannot | Because |
 | --- | --- |
-| Run its own machine code in the game | Natives are looked up by name in a table; Lua runs in a sandbox; pages run in a separate program |
+| Run its own machine code in the game | Natives are looked up by name in a table; scripts run in a sandbox; pages run in a separate program |
 | Call a native the reference does not name | Natives without a name, the two known to crash the game and one that takes a script array cannot be called; there is no call by hash |
 | Hand the game a memory address | Numbers are cut to 32 bits, the game keeps the memory a 32-bit number could reach empty, and a native's arguments are checked against its signature (see [Natives](natives.md)) |
-| Read or write the player's files, start programs, open connections from Lua | The sandbox has no `io`, `os`, `debug`, `package`, `load` and the rest |
-| Freeze the game or eat its memory from Lua | 16 MiB a resource, 100,000 instructions between two waits, 2 ms a frame for all Lua together |
-| Let one resource read another's state | One Lua state per resource; a page is a site of its own |
+| Read or write the player's files, start programs, open connections from a script | The sandbox has no `io`, `os`, `debug`, `package`, `load` and the rest, and those libraries are not in the program at all |
+| Freeze the game or eat its memory from a script | 16 MiB a resource, 100,000 instructions between two waits, 2 ms a frame for all in-game functions together |
+| Let one resource read another's state | One state per resource; a page is a site of its own |
 | Reach files, devices, the clipboard or the network through a page | The page program is locked down, and reaches only the sites [`ui_sites`](ref:manifest/ui_sites) lists that the player allowed |
 | Run script through a game movie | A movie runs inside the game's own UI player, in the game itself, so [`gfx_movies`](ref:manifest/gfx_movies) takes only movies without script: the server refuses ActionScript, buttons and placements with actions, binary data, outside files, imports from anything but the game's font library and icon movie, and compressed movies, and the game checks each movie again before it loads |
 | Keep anything after the player leaves | Pages, queued natives and in-game functions end with the session |
@@ -45,18 +45,21 @@ player's answer is to leave, and leaving is always possible.
 
 ### What the sandbox allows
 
-A server script has Lua's `string`, `table`, `math`, `utf8` and `coroutine` libraries, `os.time`,
-`os.clock`, `os.date` and `os.difftime`, and ROME VI's own classes and groups. It has no `io`, no
-`debug`, no `package`, no `load`, `loadfile` or `dofile`, no `collectgarbage` and no
-`string.dump`: no bytecode is ever loaded or made. [`require`](ref:global/require) runs only the
-resource's own scripts. A script reaches files only through
-[`Resource.LoadFile`](ref:function/Resource.LoadFile) (its own files, as its manifest lists
+Scripts are [Pluto](pluto.md), built into ROME VI without the libraries that reach the machine
+(files, network, programs, native code). What is left is kept by a list of names: a function that is
+not on it is not there. A server script has the `string`, `table`, `math`, `utf8` and `coroutine`
+libraries, the clocks of `os`, and ROME VI's own classes and groups. It has no `io`, no `debug`, no
+`package`, no `load`, `loadfile` or `dofile`, no `collectgarbage` and no `string.dump`: no bytecode
+is ever loaded or made. Pluto can run a few functions while it compiles a script (`$math.max(1,
+2)`); only ones that work on numbers and text are there, and `$include` is refused.
+[`require`](ref:global/require) runs only the resource's own scripts. A script reaches files only
+through [`Resource.LoadFile`](ref:function/Resource.LoadFile) (its own files, as its manifest lists
 them), the network only through [`Http`](ref:class/Http), and saved data only through
 [`Storage`](ref:class/Storage) and [`Database`](ref:class/Database).
 
-An in-game function's sandbox in the player's game is narrower: no `os` at all, string patterns
-that count against the instruction limit, and running out of memory stops the run even when the
-script catches the error. It sees only the names of [In-game functions](in-game-functions.md).
+An in-game function's sandbox in the player's game is narrower: no `os` at all, string patterns and
+searches that count against the instruction limit, and running out of memory stops the run even when
+the script catches the error. It sees only the names of [In-game functions](in-game-functions.md).
 
 ### Limits of the protection
 

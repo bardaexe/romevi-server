@@ -11,7 +11,7 @@ mod parts;
 use std::sync::{Arc, Mutex, MutexGuard, Weak};
 
 use romevi_script::Runtime;
-use romevi_script::mlua::{self, Lua, LuaSerdeExt, Table, Value};
+use romevi_script::mlua::{self, Lua, Table, Value};
 use romevi_session::PlayerId;
 
 use crate::app::Hub;
@@ -137,7 +137,7 @@ fn primitives(lua: &Lua, table: &Table, context: &Context) -> mlua::Result<()> {
         table,
         "addApp",
         |lua, (player, spec): (u64, Value), c| {
-            let spec: AppSpec = lua.from_value(spec)?;
+            let spec: AppSpec = romevi_script::from_lua(lua, spec)?;
             let on = c.on(player);
             Ok(match c.registry().add_app(on, player, &c.resource, spec) {
                 Ok(id) => (Some(id), None),
@@ -146,7 +146,7 @@ fn primitives(lua: &Lua, table: &Table, context: &Context) -> mlua::Result<()> {
         },
     )?;
     context.add(lua, table, "setApp", |lua, (id, spec): (u32, Value), c| {
-        let spec: AppSpec = lua.from_value(spec)?;
+        let spec: AppSpec = romevi_script::from_lua(lua, spec)?;
         Ok(done(c.registry().set_app(&c.resource, id, spec)))
     })?;
     context.add(lua, table, "removeApp", |_, id: u32, c| {

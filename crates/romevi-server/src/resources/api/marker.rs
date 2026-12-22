@@ -44,7 +44,7 @@ struct StateOut {
 fn new_marker(lua: &Lua, spec: Table) -> mlua::Result<Result<NewMarker, Problem>> {
     let visible = audience(lua, spec.get::<Value>("visibleTo")?)?;
     spec.set("visibleTo", Value::Nil)?;
-    let spec: SpecIn = lua.from_value(Value::Table(spec))?;
+    let spec: SpecIn = romevi_script::from_lua(lua, Value::Table(spec))?;
     let Some(shape) = Shape::parse(&spec.shape) else {
         return Ok(Err(Problem::State));
     };
@@ -64,19 +64,19 @@ fn new_marker(lua: &Lua, spec: Table) -> mlua::Result<Result<NewMarker, Problem>
 
 fn change(lua: &Lua, key: &str, value: Value) -> mlua::Result<Result<MarkerChange, Problem>> {
     Ok(Ok(match key {
-        "position" => MarkerChange::Position(lua.from_value(value)?),
-        "radius" => MarkerChange::Radius(lua.from_value(value)?),
-        "height" => MarkerChange::Height(lua.from_value(value)?),
-        "rotation" => MarkerChange::Rotation(lua.from_value(value)?),
-        "colour" => match colour(&lua.from_value::<String>(value)?) {
+        "position" => MarkerChange::Position(romevi_script::from_lua(lua, value)?),
+        "radius" => MarkerChange::Radius(romevi_script::from_lua(lua, value)?),
+        "height" => MarkerChange::Height(romevi_script::from_lua(lua, value)?),
+        "rotation" => MarkerChange::Rotation(romevi_script::from_lua(lua, value)?),
+        "colour" => match colour(&romevi_script::from_lua::<String>(lua, value)?) {
             Ok(hash) => MarkerChange::Colour(hash),
             Err(why) => return Ok(Err(why)),
         },
-        "alpha" => MarkerChange::Alpha(lua.from_value(value)?),
+        "alpha" => MarkerChange::Alpha(romevi_script::from_lua(lua, value)?),
         "visibleTo" => MarkerChange::Audience(audience(lua, value)?),
         "bucket" => MarkerChange::Bucket(match value {
             Value::Nil | Value::Boolean(false) => None,
-            value => Some(lua.from_value(value)?),
+            value => Some(romevi_script::from_lua(lua, value)?),
         }),
         other => return Err(mlua::Error::runtime(format!("no marker field {other}"))),
     }))

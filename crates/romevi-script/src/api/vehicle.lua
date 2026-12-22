@@ -133,6 +133,7 @@ local function partMask(where, list, name, count)
     if type(list) ~= 'table' then
         api.Fail('%s: %s must be a list of part numbers, not a %s', where, name, type(list))
     end
+    api.WholeList(where, name, list)
     local mask = 0
     for _, n in ipairs(list) do
         if mathtype(n) ~= 'integer' or n < 0 or n >= count then

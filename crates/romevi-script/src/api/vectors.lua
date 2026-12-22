@@ -25,21 +25,21 @@ end
 api.Vector = make
 
 function api.AsVector(n, where, index, value, name)
-    local class = 'Vector' .. n
-    if api.Is(value, class) then return value end
+    local wanted = 'Vector' .. n
+    if api.Is(value, wanted) then return value end
     if type(value) == 'table' and not api.ClassOf(value) then
         local numbers = {}
         for i = 1, n do
             local field = value[FIELDS[i]]
             if type(field) ~= 'number' then
                 api.Fail('%s: argument %d%s must be a %s, or a table with numbers %s', where, index,
-                    name and (' (' .. name .. ')') or '', class, table.concat(FIELDS, ', ', 1, n))
+                    name and (' (' .. name .. ')') or '', wanted, table.concat(FIELDS, ', ', 1, n))
             end
             numbers[i] = field
         end
         return make(n, table.unpack(numbers, 1, n))
     end
-    return api.Arg(where, index, value, class, name)
+    return api.Arg(where, index, value, wanted, name)
 end
 
 for n = 2, 4 do

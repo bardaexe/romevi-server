@@ -22,8 +22,9 @@ framework commit. A resource's Lua and its manifest do not change for protocol 2
 account, character, economy or world database needs a reset. Shared traffic and switching the
 character's model are not finished yet.
 
-Resources are Lua 5.4 and run on the server. A resource is a folder with a `manifest.lua` that
-lists its scripts (`scripts { 'server.lua' }`); its scripts use the API's classes and groups
+Resources are written in [Pluto](https://pluto-lang.org/) 0.14, a superset of Lua 5.5, and run on
+the server. A resource is a folder with a `manifest.pluto` (or `manifest.lua`) that lists its
+scripts (`scripts { 'server.pluto' }`); its scripts use the API's classes and groups
 (`Player`, `Vehicle`, `Bucket`, `Http`, `Storage`...), hooks on them
 (`Player.OnSpawned(function(player) ... end)`), the game's natives in a player's game
 (`player.Native.Ped.CLEAR_PED_BLOOD_DAMAGE(player)`), in-game functions for what must run every
@@ -41,16 +42,17 @@ ROME VI portal; the reference is generated from the code into `docs/api`.
 - `crates/romevi-client`, `romevi-game`, `romevi-abi`, `romevi-prompts`: the in-game client DLL
   the game runtime loads (`romevi-client.dll`), built from the same crates as the server, and
   its key prompts. See [the framework](docs/framework/README.md).
-- `crates/romevi-script`: the sandboxed Lua runtime of the server's resources and the classes
-  and groups of the scripting API.
-- `crates/romevi-script-plugin`, `romevi-script-loader`: the Lua runtime for a player's game
+- `crates/romevi-script`: the sandboxed script runtime of the server's resources and the
+  classes and groups of the scripting API.
+- `crates/romevi-pluto`: Pluto, the language of those scripts, built from its vendored sources.
+- `crates/romevi-script-plugin`, `romevi-script-loader`: the script runtime for a player's game
   (`romevi-lua.dll`), which runs resources' in-game functions.
 - `crates/romevi-api`: the developer reference (`docs/api`), generated from the code.
 - `crates/romevi-nui`: the program that runs resources' pages beside the game (`romevi-nui.exe`).
 - `crates/romevi-voice`: proximity voice.
 - `crates/romevi-guard-api`: the interface to the anti-cheat, which is a separate program and not
   in this repository. A server built from here runs without it, and says so at start.
-- `resources/`: your Lua 5.4 resources (not tracked by git). Each has a `manifest.lua`; a broken
+- `resources/`: your resources (not tracked by git). Each has a `manifest.pluto`; a broken
   one is reported and left out, never stopping the server.
 - [Hosting](docs/HOSTING.md): configuration, persistence, modes and deployment.
 - [Moderation](docs/moderation.md): the administrator commands, which need an authenticated

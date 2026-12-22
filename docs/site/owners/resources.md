@@ -1,6 +1,6 @@
 ---
 title: Resources
-description: What a resource is, its manifest.lua, category folders, starting and stopping, dependencies, and what players download.
+description: What a resource is, its manifest, category folders, starting and stopping, dependencies, and what players download.
 audience: owners
 order: 4
 section: Configuration
@@ -8,24 +8,24 @@ section: Configuration
 
 # Resources
 
-A **resource** is a folder of Lua scripts, and sometimes a web page, that adds something to
+A **resource** is a folder of scripts, and sometimes a web page, that adds something to
 your server: a chat, spawn points, a job, a game mode. The server itself does almost nothing
 without them. This page shows what a resource is, where it goes, and how to start and stop it.
 
 ## What a resource is
 
 Resources live in the `resources` folder beside `server.cfg`. Each resource is a folder with a
-`manifest.lua` in it:
+`manifest.pluto` in it:
 
 ```text
 resources/
   chat/
-    manifest.lua
-    server.lua
+    manifest.pluto
+    server.pluto
     ui/index.html
   spawn/
-    manifest.lua
-    server.lua
+    manifest.pluto
+    server.pluto
 ```
 
 - A resource is named after its folder: the folder `chat` is the resource `chat`.
@@ -33,9 +33,10 @@ resources/
 - It may have a page: HTML, CSS and JavaScript drawn over each player's game, such as a HUD,
   a menu or a chat box.
 
-## manifest.lua
+## The manifest
 
-Every resource has a `manifest.lua`, and only a file of that name is a manifest. It says what
+Every resource has a `manifest.pluto`. Resources written earlier have a `manifest.lua`, which is
+read the same way; a folder with both does not start until you delete one. The manifest says what
 the resource is made of:
 
 ```lua
@@ -43,17 +44,17 @@ description 'Spawn points for free roam'
 author 'Ana'
 version '1.0.0'
 
-scripts { 'server.lua' }
+scripts { 'server.pluto' }
 dependency 'chat'
 ```
 
 A folder without one is not started, and the console says so:
 
 ```text
-resources/spawn has no manifest.lua; every resource needs one, listing its scripts (scripts { 'server.lua' })
+resources/spawn has no manifest.pluto (or manifest.lua); every resource needs one, listing its scripts (scripts { 'server.pluto' })
 ```
 
-The manifest takes eleven keys, and no others:
+The manifest takes fourteen keys, and no others:
 
 | Key | What it says |
 | --- | --- |
@@ -65,6 +66,8 @@ The manifest takes eleven keys, and no others:
 | [`replace`](ref:manifest/replace) | Files of its `stream/` folder that stand in for the game's own |
 | [`data_files`](ref:manifest/data_files) (`data_file`) | Data files that stand in for the game's own |
 | [`maps`](ref:manifest/maps) (`map`) | Its map placements |
+| [`dui_pages`](ref:manifest/dui_pages) (`dui_page`) | Pages its in-game functions may draw into the world |
+| [`compatible_mode`](ref:manifest/compatible_mode) | Whether its scripts are written as plain Lua, with Pluto's own keywords free as names |
 | [`description`](ref:manifest/description) | What it is; `resources` on the console shows it |
 | [`author`](ref:manifest/author) | Who made it |
 | [`version`](ref:manifest/version) | Its version |
@@ -143,7 +146,7 @@ A few things to know:
 
 ### Example: update a resource while the server runs
 
-You changed `resources/[gameplay]/shops/server.lua`. On the console:
+You changed `resources/[gameplay]/shops/server.pluto`. On the console:
 
 ```text
 romevi › ensure shops
@@ -172,7 +175,7 @@ Players' games download a resource's **page** (the `ui_page` and the files it li
 page: HTML, CSS, JavaScript, images, fonts) and its **streamed assets** (the files of its
 `stream/` folder and its `data_files`: models, textures and the game's other formats).
 
-- A resource's scripts and its `manifest.lua` stay on the server. They are never sent to a
+- A resource's scripts and its manifest stay on the server. They are never sent to a
   player.
 - A resource can also run a short **in-game function** in a player's game. Only that
   function's text is sent, when the server runs it.
@@ -247,9 +250,9 @@ A broken resource never stops the server. It is reported on the console and left
 others start normally. The report says what is wrong, in which file and on which line:
 
 ```text
-resource  error: chat did not start: manifest.lua:9: in `files`, `html/index.html` is not a .lua, .json or .txt file; scripts and their data are only those. A page's files (HTML, CSS, JavaScript, images, fonts) go in `files` of a resource with `ui_page`
-resource  error: jobs did not start: server.lua line 42: attempt to index a nil value (local 'job')
-resource  error: shops did not start: it depends on `money`, which did not load: `scripts` names money.lua, which does not exist in resources/[core]/money
+resource  error: chat did not start: manifest.pluto:9: in `files`, `html/index.html` is not a .pluto, .lua, .json or .txt file; scripts and their data are only those. A page's files (HTML, CSS, JavaScript, images, fonts) go in `files` of a resource with `ui_page`
+resource  error: jobs did not start: server.pluto line 42: attempt to index a nil value (local 'job')
+resource  error: shops did not start: it depends on `money`, which did not load: `scripts` names money.pluto, which does not exist in resources/[core]/money
 ```
 
 `resources` on the console lists each resource with the same reason. Send that line to the
@@ -265,7 +268,7 @@ runs their resources from the `resources` folder, as above.
 On the portal a developer can upload resources as **assets** and assign them to their server
 (Assets, then the asset's page). When the server starts, it downloads each assigned asset, checks it
 against its SHA-256, and keeps it in memory only. An asset is a resource like any other, with
-its own `manifest.lua`. Start one by its asset name:
+its own manifest. Start one by its asset name:
 
 ```cfg
 ensure my-asset

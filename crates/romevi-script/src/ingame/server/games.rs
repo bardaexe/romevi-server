@@ -20,16 +20,7 @@ impl Runtime {
             if !state.functions.joined.insert(player) {
                 continue;
             }
-            let definitions: Vec<Outbound> = state
-                .functions
-                .defined
-                .iter()
-                .map(|function| Outbound::Define {
-                    target: player,
-                    resource: name.clone(),
-                    function: function.clone(),
-                })
-                .collect();
+            let definitions = state.functions.definitions(name, player);
             state.outgoing.extend(definitions);
             let groups: Vec<u64> = state.functions.groups.keys().copied().collect();
             for group in groups {
@@ -185,15 +176,7 @@ impl Runtime {
                 }
                 (None, None) => return None,
             };
-            let mut packets: Vec<Outbound> = functions
-                .defined
-                .iter()
-                .map(|function| Outbound::Define {
-                    target: player,
-                    resource: name.clone(),
-                    function: function.clone(),
-                })
-                .collect();
+            let mut packets = functions.definitions(name, player);
             packets.push(Outbound::Run {
                 player,
                 resource: name.clone(),

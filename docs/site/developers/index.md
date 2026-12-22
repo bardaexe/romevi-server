@@ -8,7 +8,7 @@ section: Getting started
 
 # How a ROME VI resource works
 
-A ROME VI resource is a folder with a `manifest.lua` and Lua scripts. It is **one program, and
+A ROME VI resource is a folder with a `manifest.pluto` and scripts. It is **one program, and
 it runs on the server.** Everything else in these guides follows from that.
 
 ## What runs where
@@ -80,12 +80,13 @@ end)
 
 ## The language
 
-Scripts are standard **Lua 5.4**, in a sandbox: no files but the resource's own, and no network
-but [HTTP requests](http.md). The API is classes and groups (`Player`, `Vehicle`, `Timer`,
-`Http`), and the game's natives by domain. [The API at a glance](api-overview.md) has the rules
-in one page; [Server scripts](server-scripts.md) has the sandbox and its limits.
+Scripts are **Pluto**, a superset of Lua 5.5 ([the language](pluto.md)), in a sandbox: no files but
+the resource's own, and no network but [HTTP requests](http.md). The API is classes and groups
+(`Player`, `Vehicle`, `Timer`, `Http`), and the game's natives by domain. [The API at a
+glance](api-overview.md) has the rules in one page; [Server scripts](server-scripts.md) has the
+sandbox and its limits.
 
-Only Lua runs on the server. A page is ordinary HTML and JavaScript.
+Only Pluto, and so Lua, runs on the server. A page is ordinary HTML and JavaScript.
 
 ## Game names are GTA VI's
 
