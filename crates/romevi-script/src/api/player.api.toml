@@ -377,6 +377,22 @@ returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["gone", "dead", "not-spawned"]
 
 [[class.method]]
+name = "IsAiming"
+summary = "Whether their last movement sample said they aim."
+returns = [{ type = "boolean", doc = "False before their first sample, and once they left." }]
+
+[[class.method]]
+name = "GetAimPosition"
+summary = "The point in the world they aim or shoot at."
+returns = [{ type = "Vector3?", doc = "Nil while they do neither." }]
+
+[[class.method]]
+name = "GetAimTarget"
+summary = "The shared player, ped, vehicle or object they aim at."
+description = "Their game says what it is; the server takes it when it is in their routing bucket and within 300 m. A street ped or a car only their game has is not shared, so it reads as nil."
+returns = [{ type = "Player|Ped|Vehicle|Object?", doc = "Nil for nothing, the map, or something only their game has." }]
+
+[[class.method]]
 name = "SetGameSystem"
 summary = "Turns one game system or place type on or off in this player's game only."
 description = """
@@ -627,6 +643,44 @@ fields = [
   { name = "bone", type = "integer", doc = "The game's tag of the bone hit (the hash of the bone's name: `SKEL_Head` is `0x34C53E77`); 0 when unknown, and for explosions and fire." },
   { name = "part", type = "'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot'", optional = true, doc = "The body part of that bone; nil when unknown." },
   { name = "cause", type = "'explosion'|'fire'", optional = true, doc = "Nil for a hit; otherwise what hurt them." },
+]
+
+[[class.hook]]
+name = "OnShot"
+summary = "A player fired a weapon or struck a blow."
+description = """
+Heard for every shot the server takes from their game (within what any weapon can fire), before
+the referee judges it and whatever it decides: the damage is `Player.OnDamaged`'s and
+`Ped.OnDamaged`'s. Does not ask. Not heard for the shots of peds their game simulates.
+"""
+asks = false
+args = [
+  { name = "player", type = "Player" },
+  { name = "shot", type = "PlayerShot" },
+]
+
+[[class.hook]]
+name = "OnAimingAt"
+summary = "What a player aims at changed."
+description = "`target` is nil when they aim at nothing shared or stopped aiming (also when they die or the target goes)."
+asks = false
+args = [
+  { name = "player", type = "Player" },
+  { name = "target", type = "Player|Ped|Vehicle|Object?", doc = "What they aim at now." },
+  { name = "previous", type = "Player|Ped|Vehicle|Object?", doc = "What they aimed at before." },
+]
+
+[[shape]]
+name = "PlayerShot"
+summary = "What `Player.OnShot` hands over about one shot or blow, as their game saw it."
+fields = [
+  { name = "weapon", type = "integer", doc = "The weapon's 32-bit hash." },
+  { name = "origin", type = "Vector3", doc = "Where the shot left." },
+  { name = "direction", type = "Vector3", doc = "Its direction, of length 1." },
+  { name = "target", type = "Player|Ped", optional = true, doc = "The player or shared ped their game says it hit; nil for a miss." },
+  { name = "position", type = "Vector3", optional = true, doc = "Where it hit; nil for a miss." },
+  { name = "bone", type = "integer", doc = "The game's tag of the bone hit; 0 for a miss or when unknown." },
+  { name = "part", type = "'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot'", optional = true, doc = "The body part of that bone; nil when unknown." },
 ]
 
 [[shape]]

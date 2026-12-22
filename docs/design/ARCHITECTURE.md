@@ -64,11 +64,12 @@ src/
     decisions.rs      what a rule returns: orders to games, notices for hooks, removals
     happening.rs      what happened to an entity, and how it is told
     roster.rs         players and the world side of a seat
-    rules/            the World methods, one file a feature: seats, fights, blasts/,
+    rules/            the World methods, one file a feature: seats, fights, aim, blasts/,
                       vehicles/, peds, objects, streets, buckets, happenings
     sync.rs           a game's sync taken: motion, reports, what the view is made of
     motion.rs  routing.rs  features.rs  service.rs
-    entities/  views/  fights/  blasts/  vehicles/  peds/  objects/  streets/  buckets/
+    entities/  views/  fights/ (aim.rs: what resources hear of shots and aim)  blasts/
+    vehicles/  peds/  objects/  streets/  buckets/
     gameui/  money/  looks/ (who each player is drawn as, and the spawn hold)
     marks/            resources' blips and markers: who sees which, who is inside a marker
                       (pure; the host's `resources/marks.rs` and `host/marks.rs` carry it out)
@@ -161,7 +162,7 @@ src/
                 registry.rs (server id to game handle, for every kind), spawn/, look/, others/,
                 vehicles/ (with looks.rs: resources' vehicle looks), peds/, objects/, streets/,
                 places/, indoors, marks/ (blips and markers), plates (name plates)
-  combat/       fight, hits, blasts/
+  combat/       fight, hits, aim (what the local player aims at, for the server), blasts/
   net/          session/ (the thread), reconnect, telemetry/ (batches written and sent)
   pages/        host/, compose/, files, notice, profile_prompt, voice_badge (the voice's sign)
   voice/        proximity voice in this game: run (the settings thread and the engine's life),

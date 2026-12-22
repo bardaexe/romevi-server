@@ -92,6 +92,7 @@ fn to_server_name(packet: &ToServer) -> &'static str {
         ToServer::Failed { .. } => "failed",
         ToServer::Report { .. } => "report",
         ToServer::Shot { .. } => "shot",
+        ToServer::Aim { .. } => "aim",
         ToServer::Propose { .. } => "propose",
         ToServer::Seat { .. } => "seat",
         ToServer::Leave { .. } => "leave",
@@ -306,6 +307,9 @@ fn to_server() -> Vec<ToServer> {
                 bone: 0x796E,
             }),
             shooter: Some(1_048_600),
+        },
+        ToServer::Aim {
+            target: Some(1_048_600),
         },
         ToServer::Propose {
             reference: 77,

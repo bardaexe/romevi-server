@@ -100,6 +100,7 @@ impl Host {
             // entities games lost, explosions, projectiles, fire and the games' word on burning
             // and hooks before the resources see them.
             ToServer::Shot { .. }
+            | ToServer::Aim { .. }
             | ToServer::Propose { .. }
             | ToServer::Street { .. }
             | ToServer::Appearance { .. }

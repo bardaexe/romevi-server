@@ -27,6 +27,7 @@
 //! Here: where a player was ([`History`]), their health and fight state ([`Standing`]), the
 //! resources' rules ([`Rules`]), how a shot is judged ([`judge`]) and what the referee orders
 //! games and tells resources (`orders`); the weapon table is [`weapons`].
+pub(crate) mod aim;
 mod history;
 pub(crate) mod orders;
 mod rules;

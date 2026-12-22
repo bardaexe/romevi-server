@@ -722,6 +722,27 @@ Player:Method('SetOnFire', function(self, owner)
     return out('player:SetOnFire', P.blastOrder({ blast = 'ignite', at = { 0, 0, 0 }, owner = blamed, player = id }))
 end)
 
+-- Aiming: what the server keeps of their last sample (P.playerAim(id) -> aiming, x, y, z) and
+-- the shared thing their game said they aim at (P.playerAimTarget(id) -> id).
+Player:Method('IsAiming', function(self)
+    local id, found = now(self)
+    return found ~= nil and P.playerAim ~= nil and P.playerAim(id) == true
+end)
+
+Player:Method('GetAimPosition', function(self)
+    local id, found = now(self)
+    if not found or not P.playerAim then return nil end
+    local _, x, y, z = P.playerAim(id)
+    if x == nil then return nil end
+    return api.Vector(3, x, y, z)
+end)
+
+Player:Method('GetAimTarget', function(self)
+    local id, found = now(self)
+    if not found or not P.playerAimTarget then return nil end
+    return api.Occupant(P.playerAimTarget(id))
+end)
+
 -- Game systems: the server gives P.setGameSystem(id, name, on), P.gameSystem(id, name) and
 -- P.gameSystems(id). A name that is no place type and no game system is a mistake in the script.
 local function gameSystems(where)
@@ -965,6 +986,33 @@ Player:Hook('OnDamaged', { asks = true, from = function(id, hit)
         part = hit.part,
         cause = hit.cause,
     }
+end })
+
+-- A shot of theirs as the server took it: `shot = { weapon, origin, direction, target, position,
+-- bone, part }`, before it is judged.
+local function vector(value)
+    if type(value) ~= 'table' then return nil end
+    return api.Vector(3, value[1], value[2], value[3])
+end
+
+Player:Hook('OnShot', { from = function(id, shot)
+    local player = api.Player(id)
+    if not player or type(shot) ~= 'table' then return end
+    return player, {
+        weapon = shot.weapon or 0,
+        origin = vector(shot.origin),
+        direction = vector(shot.direction),
+        target = api.Actor(shot.target),
+        position = vector(shot.position),
+        bone = shot.bone or 0,
+        part = shot.part,
+    }
+end })
+
+Player:Hook('OnAimingAt', { from = function(id, target, previous)
+    local player = api.Player(id)
+    if not player then return end
+    return player, api.Occupant(target), api.Occupant(previous)
 end })
 
 Player:Hook('OnDied', { from = function(id, death)

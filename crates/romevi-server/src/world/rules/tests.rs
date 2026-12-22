@@ -26,16 +26,16 @@ use crate::world::vehicles::Pending;
 use crate::world::{Moment, World};
 
 /// A model no game would make, for the tests' entities.
-const MODEL: u64 = 0x0123_4567_89AB_CDEF;
+pub(super) const MODEL: u64 = 0x0123_4567_89AB_CDEF;
 /// What resources may make, as the owner sets it by default.
-const LIMITS: ResourceLimits = ResourceLimits {
+pub(super) const LIMITS: ResourceLimits = ResourceLimits {
     entities: 100,
     peds: 10,
 };
 
 /// A world of the given players, each at their place, connected on connection `id + 100`,
 /// with the current world loaded.
-fn world(players: &[(u64, [f32; 3])], now: Instant) -> World<()> {
+pub(super) fn world(players: &[(u64, [f32; 3])], now: Instant) -> World<()> {
     let mut world = World::new();
     for (id, at) in players {
         let id = PlayerId::new(*id);
@@ -61,7 +61,7 @@ fn connection(id: PlayerId) -> u64 {
     id.get() + 100
 }
 
-fn member(id: u64) -> Requester {
+pub(super) fn member(id: u64) -> Requester {
     let id = PlayerId::new(id);
     Requester {
         id,
@@ -69,7 +69,7 @@ fn member(id: u64) -> Requester {
     }
 }
 
-fn moment(now: Instant) -> Moment {
+pub(super) fn moment(now: Instant) -> Moment {
     Moment {
         now,
         clock: 10_000,
@@ -77,7 +77,7 @@ fn moment(now: Instant) -> Moment {
     }
 }
 
-fn names(events: &[(u64, Event)]) -> Vec<&str> {
+pub(super) fn names(events: &[(u64, Event)]) -> Vec<&str> {
     events
         .iter()
         .map(|(_, event)| event.name.as_str())
@@ -116,7 +116,7 @@ fn fights_a_resource_s_health_of_zero_kills_and_is_ordered_and_told() {
 }
 
 #[test]
-fn fights_a_shot_is_the_seat_holder_s_and_without_a_hit_decides_nothing() {
+fn fights_a_shot_is_the_seat_holder_s_and_without_a_hit_is_only_heard() {
     let now = Instant::now();
     let mut world = world(&[(1, [0.0; 3])], now);
     let claim = || crate::world::fights::Claim {
@@ -136,7 +136,8 @@ fn fights_a_shot_is_the_seat_holder_s_and_without_a_hit_decides_nothing() {
         Err(Error::Key)
     ));
     let decisions = world.shot(&member(1), claim(), moment(now), 200).unwrap();
-    assert!(decisions.orders.is_empty() && decisions.resources.is_empty());
+    assert!(decisions.orders.is_empty());
+    assert_eq!(names(&decisions.resources), ["romevi:playerShot"]);
 }
 
 #[test]

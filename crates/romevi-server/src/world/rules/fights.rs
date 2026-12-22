@@ -47,6 +47,13 @@ impl<L: Sight> World<L> {
             Some(id) => Some(EntityId::new(u64::from(id)).ok_or(Error::BadFrame)?),
         };
         self.rate_shot(member, shooter, moment.now)?;
+        // Every shot of the player's own is heard by `Player.OnShot`, before it is judged.
+        if shooter.is_none()
+            && let Some(event) =
+                fights::aim::shot_event(claim.weapon, (claim.origin, claim.direction), claim.hit)
+        {
+            decisions.resources.push((member.id.get(), event));
+        }
         let Some(hit) = claim.hit else {
             return Ok(decisions);
         };

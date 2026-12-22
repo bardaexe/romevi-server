@@ -64,6 +64,14 @@ pub enum ToServer {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         shooter: Option<u32>,
     },
+    /// The shared thing this game's player aims at changed (protocol 32): a player's id or a
+    /// shared entity's; none when they aim at nothing shared or stopped aiming. Sent only on a
+    /// change, at most 10 times a second.
+    #[serde(rename = "fight.aim")]
+    Aim {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        target: Option<u64>,
+    },
     /// The game proposes the vehicle its player drives for the shared world (a car taken from
     /// traffic, say): its model and state, and the seat its player has in it (the driver's).
     /// `reference` is the game's own number for it, which the answer (order `proposal`) names.

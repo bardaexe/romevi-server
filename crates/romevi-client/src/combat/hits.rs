@@ -116,12 +116,15 @@ pub(crate) struct Struck {
     pub bone: u32,
 }
 
-/// Once a frame, inside the framework's script scope on the game's main thread. `me` is this
-/// player's server id.
+/// Once a frame, inside the framework's script scope on the game's main thread, after what the
+/// local player aims at (`combat::aim`). `me` is this player's server id.
 ///
 /// # Safety
-/// As `romevi_game::hooks::entity_address`.
+/// As `romevi_game::hooks::entity_address`, and the game's script scope (`Game::new`).
 pub(crate) unsafe fn tick(image: &Image, reading: Option<&Reading>, me: Option<PlayerId>) {
+    // SAFETY: the caller's promise; `game` lives for this call only.
+    let game = unsafe { crate::game::Game::new(image) };
+    super::aim::tick(&game, reading);
     if !hooks::installed() {
         return;
     }

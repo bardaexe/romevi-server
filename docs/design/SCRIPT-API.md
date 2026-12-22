@@ -788,6 +788,11 @@ A player connected to the server. Server scripts only.
 | `player:GetProfile(fields)` | `Promise` | Asks the portal for fields of their profile (3.1.1). |
 | `player:Preload(what)` | `Task` | Loads models, animation dictionaries and collision in their game (5.5). |
 | `player:DisableControls(controls, pad?)` | `Task` | Disables game controls in their game until the task is cancelled (5.5). |
+| `player:IsAiming()` | `boolean` | Their last sample said they aim. **New (protocol 32).** |
+| `player:GetAimPosition()` | `Vector3?` | The world point they aim or shoot at; nil while they do neither. **New.** |
+| `player:GetAimTarget()` | `Player\|Ped\|Vehicle\|Object?` | The shared thing they aim at (their game's word, taken within 300 m and in their bucket); nil for nothing or the game's own. **New.** |
+| `Player.OnShot(fn)` | `Handler` | `fn(player, shot)`: every shot the server takes from their game, before the referee judges it. `shot = { weapon, origin, direction, target, position, bone, part }`. Does not ask; not for peds' shots. **New.** |
+| `Player.OnAimingAt(fn)` | `Handler` | `fn(player, target, previous)`: what they aim at changed; `target` nil when nothing shared or they stopped. **New.** |
 
 A `Player` is also accepted wherever an entity of their game is wanted: as a native's ped or
 entity argument, as a ped's target, as an argument of an in-game function. There is no separate

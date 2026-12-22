@@ -251,6 +251,10 @@ impl Hub {
                 self.world(|world| world.shot(member, claim, moment, window))
                     .map(|decisions| self.dispatch(decisions))
             }
+            ToServer::Aim { target } => {
+                let requires_spawn = self.requires_spawn();
+                self.decide(|world| world.aim_claim(member, target, requires_spawn))
+            }
             packet @ (ToServer::Propose { .. } | ToServer::Seat { .. }) => {
                 self.vehicle_packet(member, packet)
             }

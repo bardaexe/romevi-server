@@ -67,6 +67,9 @@ pub(crate) struct Seat<L> {
     pub(crate) model: u64,
     /// Health as the server keeps it.
     pub(crate) standing: Standing,
+    /// The shared thing (a player's id or an entity's) their game last said they aim at, as the
+    /// server took it (`crate::world::fights::aim`).
+    pub(crate) aim: Option<u64>,
     /// When a sync of this seat was last read.
     pub(crate) heard: Option<Instant>,
     /// The profile a sign-in ticket proved.
@@ -91,6 +94,7 @@ impl<L> Seat<L> {
             idle: IdlePose::default(),
             model: 0,
             standing: Standing::default(),
+            aim: None,
             heard: None,
             profile: None,
             account: None,

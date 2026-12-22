@@ -62,7 +62,7 @@ impl<L> World<L> {
             happenings.extend(self.take_reports(id, sync, moment));
         }
         happenings.extend(self.maintain_entities(moment.now, moment.requires_spawn, lifetimes));
-        let mut decisions = Decisions::default();
+        let mut decisions = self.settle_aim(id);
         told(happenings, &mut decisions);
         let entities = &self.entities;
         if let Some(gone) = self

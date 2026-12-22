@@ -40,6 +40,9 @@ fn set_health(shared: &crate::app::Hub, player: u64, health: f32) -> (bool, Opti
     }
 }
 
+mod aim;
+#[cfg(test)]
+mod aim_tests;
 mod animation;
 #[cfg(test)]
 mod animation_tests;
@@ -288,6 +291,7 @@ fn primitives(
     seats(lua, &primitives, world.as_ref())?;
     round_trip(lua, &primitives, world.as_ref())?;
     motion::primitives(lua, &primitives, world.as_ref())?;
+    aim::primitives(lua, &primitives, world.as_ref())?;
     money::money(lua, &primitives, world.as_ref())?;
     data::primitives(name, lua, &primitives, players, world.as_ref())?;
     systems::systems(lua, &primitives, world.as_ref())?;
@@ -504,6 +508,12 @@ pub(in crate::resources) fn fire(
             book.stop_animation(source);
             drop(book);
             hook(runtime, "Player.OnDied", &[json!(source), first]);
+        }
+        crate::world::fights::aim::PLAYER_SHOT => {
+            hook(runtime, "Player.OnShot", &[json!(source), first]);
+        }
+        crate::world::fights::aim::PLAYER_AIMING_AT => {
+            hook(runtime, "Player.OnAimingAt", &event.args);
         }
         EXPLOSION => {
             hook(runtime, "World.OnExplosion", &[first, json!(source)]);
