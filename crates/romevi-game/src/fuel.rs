@@ -72,6 +72,82 @@ extern "C" fn leak(tank: u64, seconds: f32, driver: u64) {
     }
 }
 
+/// `(vehicle's handle) -> its drivetrain` (0: it has none), and its first bytes.
+pub const DRIVETRAIN: u64 = 0x505_72A0;
+const DRIVETRAIN_BYTES: [u8; 12] = [
+    0x89, 0xC8, 0x25, 0x00, 0x00, 0x3E, 0x00, 0x3D, 0x00, 0x00, 0x04, 0x00,
+];
+/// In a drivetrain: how many tanks it has, and where they are. A tank's bytes, its capacity
+/// and its level.
+const TANK_COUNT: u64 = 0xC4;
+const TANKS: u64 = 0xC8;
+const TANK_BYTES: u64 = 0x14;
+const TANK_LEVEL: u64 = 0x04;
+/// The most tanks a vehicle is believed to have.
+const MOST_TANKS: u32 = 8;
+
+/// What a vehicle's tanks hold together, in the game's own measure.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Tank {
+    pub capacity: f32,
+    pub level: f32,
+}
+
+impl Tank {
+    /// How full it is, 0 to 1.
+    pub fn fraction(&self) -> f32 {
+        if self.capacity > 0.0 {
+            (self.level / self.capacity).clamp(0.0, 1.0)
+        } else {
+            0.0
+        }
+    }
+}
+
+/// The tanks of the drivetrain at `drivetrain`, added up; `number` reads four bytes. None when
+/// it has no tank or they do not read like tanks.
+fn tanks(
+    drivetrain: u64,
+    pointer: Option<u64>,
+    number: impl Fn(u64) -> Option<u32>,
+) -> Option<Tank> {
+    let count = number(drivetrain + TANK_COUNT)?;
+    let first = pointer.filter(|at| crate::image::HEAP.contains(at))?;
+    if !(1..=MOST_TANKS).contains(&count) {
+        return None;
+    }
+    let mut all = Tank::default();
+    for index in 0..u64::from(count) {
+        let tank = first + index * TANK_BYTES;
+        all.capacity += f32::from_bits(number(tank)?);
+        all.level += f32::from_bits(number(tank + TANK_LEVEL)?);
+    }
+    (all.capacity.is_finite() && all.capacity > 0.0 && all.level.is_finite()).then_some(all)
+}
+
+/// What the vehicle with the pool handle `vehicle` has in its tanks; none when it has no tank, or
+/// on a build whose function is another.
+///
+/// # Safety
+/// On the game's main thread, with the handle of a vehicle that exists now.
+pub unsafe fn tank(image: &Image, vehicle: u32) -> Option<Tank> {
+    if image.read(image.at(DRIVETRAIN)) != Some(DRIVETRAIN_BYTES) {
+        return None;
+    }
+    // SAFETY: the function just checked; it takes a handle and only reads.
+    let drivetrain = unsafe {
+        let drivetrain: unsafe extern "C" fn(u32) -> u64 =
+            std::mem::transmute(image.at(DRIVETRAIN) as usize);
+        drivetrain(vehicle)
+    };
+    if drivetrain == 0 {
+        return None;
+    }
+    tanks(drivetrain, image.read_u64(drivetrain + TANKS), |at| {
+        image.read_u32(at)
+    })
+}
+
 /// Replace the three calls. Only while the runtime is attaching the framework; once. The first
 /// answer of the runtime that is not 0 (0: all replaced; it refuses a site that is not a call to
 /// its function).
@@ -123,6 +199,30 @@ mod tests {
             set_use(odd);
             assert_eq!(scale(), GAME_USE, "{odd}");
         }
+    }
+
+    #[test]
+    fn a_vehicle_s_tanks_are_added_up_and_odd_ones_are_none() {
+        const DRIVE: u64 = 0x2_0000_0000;
+        const FIRST: u64 = 0x2_0000_1000;
+        let numbers = |count: u32, capacity: f32| {
+            move |at: u64| match at {
+                at if at == DRIVE + TANK_COUNT => Some(count),
+                at if at < FIRST => None,
+                at if (at - FIRST) % TANK_BYTES == 0 => Some(capacity.to_bits()),
+                _ => Some(12.5f32.to_bits()),
+            }
+        };
+        let two = tanks(DRIVE, Some(FIRST), numbers(2, 25.0)).unwrap();
+        assert_eq!((two.capacity, two.level, two.fraction()), (50.0, 25.0, 0.5));
+        assert_eq!(tanks(DRIVE, Some(FIRST), numbers(0, 25.0)), None);
+        assert_eq!(
+            tanks(DRIVE, Some(FIRST), numbers(MOST_TANKS + 1, 25.0)),
+            None
+        );
+        assert_eq!(tanks(DRIVE, Some(FIRST), numbers(1, f32::NAN)), None);
+        assert_eq!(tanks(DRIVE, None, numbers(1, 25.0)), None);
+        assert_eq!(Tank::default().fraction(), 0.0);
     }
 
     #[test]

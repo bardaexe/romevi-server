@@ -1,6 +1,6 @@
 romevi-abi: blocks 0, unsafe fn 10, unsafe impl 0
 romevi-api: blocks 0, unsafe fn 0, unsafe impl 0
-romevi-client: blocks 263, unsafe fn 75, unsafe impl 7
+romevi-client: blocks 265, unsafe fn 75, unsafe impl 7
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: D3D12 resources are free-threaded; the shot is only touched under its lock.
@@ -116,6 +116,8 @@ romevi-client: SAFETY: on the game's main thread, from the frame tick, as `GameW
 romevi-client: SAFETY: on the game's main thread, from the frame tick, as `Game` is.
 romevi-client: SAFETY: on the game's main thread, from the frame tick, as `Game` is.
 romevi-client: SAFETY: on the game's main thread, from the frame tick.
+romevi-client: SAFETY: on the game's main thread, from the frame tick.
+romevi-client: SAFETY: on the game's main thread; the census just found this vehicle.
 romevi-client: SAFETY: on the game's thread, in the features' tick.
 romevi-client: SAFETY: on the game's thread, in the features' tick.
 romevi-client: SAFETY: on the game's thread, in the features' tick.
@@ -266,7 +268,7 @@ romevi-client: SAFETY: valid pointers for the call.
 romevi-client: SAFETY: with no buffer the call gives the size.
 romevi-client: SAFETY: with no list the call only counts.
 romevi-client: SAFETY: with no list the call only counts.
-romevi-game: blocks 667, unsafe fn 402, unsafe impl 0
+romevi-game: blocks 668, unsafe fn 404, unsafe impl 0
 romevi-game: SAFETY: 32 bytes of committed memory the game may write (checked above), a part's words in the kit store; written on the script thread, under the native lock.
 romevi-game: SAFETY: TARGET is the scheduler's post-step in the supported build; it takes one u32.
 romevi-game: SAFETY: `F` is a function pointer (the caller's promise), the size of a usize.
@@ -708,6 +710,7 @@ romevi-game: SAFETY: the fault is the point.
 romevi-game: SAFETY: the finder above gives null or a byte of `FLAGS`.
 romevi-game: SAFETY: the first bytes of the caller's range.
 romevi-game: SAFETY: the four functions were checked against their bytes and are called with what `_BLIP_SET_TEXT`'s worker gives them: the lookup's null is a blip that is not there; the text is the framework's, zeroed and filled by the title, and freed by it after the blip copied it; the words outlive the calls.
+romevi-game: SAFETY: the function just checked; it takes a handle and only reads.
 romevi-game: SAFETY: the function the game was calling, with the caller's own arguments.
 romevi-game: SAFETY: the function was checked against its bytes; it ignores an id that is not a live interaction, and copies the words (which outlive the call).
 romevi-game: SAFETY: the functions of the checked slots, on the objects of their classes (checked just above); the parameters live on this frame; the state's reference is let go after, as the game does.

@@ -19,6 +19,7 @@ pub mod entities;
 pub mod event_probe;
 pub mod every_style;
 pub mod fuel;
+pub mod gas_probe;
 pub mod gfx;
 pub mod guards;
 pub mod hooks;
@@ -48,4 +49,4 @@ pub mod wasted_screen;
 
 pub use entities::{map_objects, player, pools, script_pools, spawn};
 pub use image::{guard, lock, memory, repair};
-pub use script::{frame, holds, story};
+pub use script::{frame, holds, shop_type, story};
