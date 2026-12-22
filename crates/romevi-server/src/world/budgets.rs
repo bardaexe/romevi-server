@@ -48,7 +48,7 @@ const fn budget(name: &'static str, per_second: f32, burst: f32) -> Option<Budge
 /// only as the answer to something the server asked, once.
 pub(crate) fn of(packet: &ToServer) -> Option<Budget> {
     match packet {
-        // Rates of their own: `fights`, `blasts` and the script host.
+        // Rates of their own: `fights`, `blasts`, the script host and `guard`.
         ToServer::Shot { .. }
         | ToServer::Explosion(_)
         | ToServer::Projectile(_)
@@ -58,6 +58,8 @@ pub(crate) fn of(packet: &ToServer) -> Option<Budget> {
         | ToServer::NuiCallback { .. }
         | ToServer::NuiReleased { .. }
         | ToServer::Report { .. }
+        | ToServer::GuardNote { .. }
+        | ToServer::ScriptEffect { .. }
         | ToServer::Spawned(_) => None,
         // Answers to what the server asked, each taken once.
         ToServer::NativeResult { .. }

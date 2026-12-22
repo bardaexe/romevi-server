@@ -292,6 +292,16 @@ pub enum ToServer {
     /// now (never 0). The server keeps it and tells the games near it.
     #[serde(rename = "map.object")]
     MapObject(crate::map_object::MapObject),
+    /// The anti-cheat's words from the player's PC, which the framework and the server pass on
+    /// unread ([`crate::guard`], protocol 39).
+    #[serde(rename = "guard.note")]
+    GuardNote { data: String },
+    /// An in-game function of `resource` ran natives with these effects in this game (the bits of
+    /// `romevi_natives::effects::Effects`, protocol 39): sent when one starts, and again every
+    /// [`crate::guard::EFFECT_AGAIN`] while it goes on. The server takes it only while a run of
+    /// that resource goes on there.
+    #[serde(rename = "script.effect")]
+    ScriptEffect { resource: String, effects: u16 },
 }
 
 /// The most ambient entities one `street.propose` carries.

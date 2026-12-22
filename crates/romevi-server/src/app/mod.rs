@@ -10,6 +10,7 @@ mod budgets;
 pub(crate) mod catalog;
 mod dispatch;
 mod entities;
+pub(crate) mod guard;
 pub(crate) mod hub;
 pub(crate) mod lobby;
 pub(crate) mod looks;

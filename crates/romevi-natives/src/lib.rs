@@ -44,6 +44,7 @@ mod buffers_tests;
 mod call;
 #[cfg(test)]
 mod call_tests;
+pub mod effects;
 mod fill;
 mod hash;
 #[cfg(test)]

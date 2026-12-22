@@ -8,6 +8,7 @@ use super::{entry, host};
 use crate::app::Hub;
 use crate::world::decisions::Decisions;
 use crate::world::fastenings::Ended;
+use romevi_guard_api::facts::Stage;
 use romevi_script::ScriptPlayer;
 use romevi_session::PlayerId;
 use std::{
@@ -80,6 +81,7 @@ impl Seen {
 pub(super) fn apply(server: &Hub, host: &mut host::Host) {
     use host::WorldAction;
     let (mut moderation, mut confirmed) = (Vec::new(), Vec::new());
+    let mut despawned = Vec::new();
     let (timing, mut decisions) = (server.blast_timing(), Decisions::default());
     let actions = host.outgoing();
     {
@@ -97,7 +99,10 @@ pub(super) fn apply(server: &Hub, host: &mut host::Host) {
                         confirmed.push((player, prepared));
                     }
                 }
-                WorldAction::Despawn(player) => lobby.despawned(PlayerId::new(player)),
+                WorldAction::Despawn(player) => {
+                    lobby.despawned(PlayerId::new(player));
+                    despawned.push(PlayerId::new(player));
+                }
                 WorldAction::Fight(resource, rule) => lobby.fight_rules.change(&resource, rule),
                 WorldAction::Blast(resource, blast) => {
                     decisions.extend(lobby.blast_order(&resource, blast, timing));
@@ -109,6 +114,9 @@ pub(super) fn apply(server: &Hub, host: &mut host::Host) {
         }
     }
     server.dispatch(decisions);
+    for player in despawned {
+        server.observe_seat(player, Stage::Despawned);
+    }
     for command in moderation {
         let source = command.source;
         match server.moderate(command) {
@@ -123,6 +131,7 @@ pub(super) fn apply(server: &Hub, host: &mut host::Host) {
         }
     }
     for (player, prepared) in confirmed {
+        server.observe_seat(PlayerId::new(player), Stage::Spawned);
         host.entered(player, &prepared);
     }
     host.flush();

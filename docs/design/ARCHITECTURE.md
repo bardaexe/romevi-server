@@ -21,7 +21,7 @@ here run on every pull request (`.github/workflows/checks.yml`) and locally with
 | Crate | One job | May use (workspace crates) |
 |---|---|---|
 | `romevi-abi` | The runtime's contract with the client DLL | none |
-| `romevi-guard-api` | The interface to the separate anti-cheat: its records, pipe messages and C functions, and the stub in its place | none |
+| `romevi-guard-api` | The interface to the separate anti-cheat: the facts it is told, its replies, the messages with its process and with a player's PC, its C functions, and the stub in its place | none |
 | `romevi-quic` | QUIC transport, and (with its `server` feature) the sealed tunnel of an owner's relay | none |
 | `romevi-relay` | The relay an owner hosts (`romevi-relay` program): the players' port, the link to its game server, the flow table; the link's server side and the secret, which the server uses | `romevi-quic` |
 | `romevi-session` | The protocol as plain types and codecs. No sockets, no threads, no statics | none |
@@ -90,7 +90,11 @@ src/
   identity/           who may join and act: auth, tickets, tokens, launcher, moderation,
                       permissions, arrivals.rs (players connecting while resources hold
                       them: pure, the cap and the clock given)
-  guard/              what the server says while it runs without the anti-cheat
+  guard/              the anti-cheat's side here: host.rs (its process, started again when it
+                      ends) and library.rs (that process: `guard-host`), feed.rs (what it is
+                      told, a bounded queue), samples.rs, orders.rs, functions.rs, holds.rs
+                      (what goes on for a player, exemptions), flags.rs (the flags' rules, pure),
+                      settings.rs; `app/guard/` ties it to the hub, `store/flags.rs` keeps it
   portal/             the license lease, the server list, profile calls, the published
                       occlusion map (`occlusion.rs`; `app/occlusion.rs` loads a map at start)
   update/             newer server builds: the portal's newest, checked, staged in

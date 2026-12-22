@@ -717,6 +717,25 @@ occluder arena_wall_north -990.0 -2650.0 25.0 100.0 1.0 12.0 0
 set hit_cover log
 ```
 
+## Anti-cheat
+
+| Command | What it does | Default | Console |
+| --- | --- | --- | --- |
+| [`set anticheat_mode record\|live`](ref:setting/anticheat_mode) | Only record what the anti-cheat says, or raise flags | record | live |
+| [`set anticheat_<category> record\|live`](ref:setting/anticheat_movement) | The same for one category while the mode is `live`: `movement`, `combat`, `entity`, `economy`, `protocol`, `integrity`, `environment`, `resource` | live | live |
+| [`set anticheat_on_suspect none\|kick`](ref:setting/anticheat_on_suspect) | What the server does when a flag becomes `suspect` | none | live |
+| [`set anticheat_on_confirmed ban\|kick\|none`](ref:setting/anticheat_on_confirmed) | What it does when a flag is `confirmed` | ban | live |
+| [`set anticheat_ban_days n`](ref:setting/anticheat_ban_days) | How long that ban lasts, 0 (for ever) to 3650 days | 0 | live |
+| [`set anticheat_trust_strong names`](ref:setting/anticheat_trust_strong) | Resources whose reports may make a player `suspect` | none | live |
+| [`set anticheat_trust_proof names`](ref:setting/anticheat_trust_proof) | Resources whose reports may make a player `confirmed` | none | live |
+
+The [Anti-cheat](anti-cheat.md) page says what flags are and what to do with them. No setting turns
+the anti-cheat off.
+
+```cfg
+set anticheat_mode record
+```
+
 ## Vehicles and entities
 
 | Command | What it does | Default | Console |

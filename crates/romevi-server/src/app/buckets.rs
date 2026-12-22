@@ -5,6 +5,7 @@
 //! the `World` methods in `world::rules::buckets` decide): each call is given bucket 0's sky,
 //! which the world database keeps, and the time; a change to a bucket's sky also who has bucket
 //! 0's (`resources_set_weather_time`).
+use romevi_guard_api::facts::effect;
 use std::time::{Duration, Instant};
 
 use romevi_session::PlayerId;
@@ -43,8 +44,13 @@ impl Hub {
     /// `SetPlayerRoutingBucket`: whether such a player is here.
     pub(crate) fn set_player_bucket(&self, player: PlayerId, bucket: u32) -> bool {
         let sky = self.sky_now();
-        self.decide(|world| world.set_player_bucket(player, bucket, sky).ok_or(()))
-            .is_ok()
+        let moved = self
+            .decide(|world| world.set_player_bucket(player, bucket, sky).ok_or(()))
+            .is_ok();
+        if moved {
+            self.observe_effects(player, effect::MOVES | effect::VISIBLE, None);
+        }
+        moved
     }
 
     /// The bucket entity `id` is in.
@@ -55,7 +61,9 @@ impl Hub {
     /// `SetEntityRoutingBucket` for a vehicle, ped or object.
     pub(crate) fn set_entity_bucket(&self, id: EntityId, bucket: u32) -> Result<(), Refusal> {
         let sky = self.sky_now();
-        self.decide(|world| world.set_entity_bucket(id, bucket, sky))
+        self.decide(|world| world.set_entity_bucket(id, bucket, sky))?;
+        self.observe_entity(id, effect::MOVES, None);
+        Ok(())
     }
 
     /// The players in `bucket`, by id.

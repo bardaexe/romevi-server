@@ -57,6 +57,9 @@ pub struct Account {
     pub name: String,
     /// The names every server gets (`names`), when the ticket carries a username.
     pub proved: Option<super::names::Proved>,
+    /// The server (its portal id) this is a session of ROME VI's own tests on, when the ticket
+    /// says so.
+    pub(crate) test_on: Option<String>,
 }
 
 pub struct PortalKeys {
@@ -298,6 +301,9 @@ fn account_of(claims: &Value) -> Result<(Account, &str), &'static str> {
         id: id.to_owned(),
         name: name.to_owned(),
         proved: super::names::proved(claims),
+        test_on: (claims["project_test"] == Value::Bool(true))
+            .then(|| claims["server"].as_str().map(str::to_owned))
+            .flatten(),
     };
     Ok((account, jti))
 }
@@ -412,6 +418,7 @@ mod tests {
         assert_eq!(
             account,
             Account {
+                test_on: None,
                 id: ACCOUNT.into(),
                 name: "Autumn Leaf".into(),
                 proved: Some(super::super::names::Proved {

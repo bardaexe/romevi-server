@@ -68,6 +68,12 @@ pub(crate) enum Command {
     /// recorded path or sit in a vehicle: testing without a second person. The server needs
     /// `set development_mode on`; a bot never uses a license key or an account
     Bot(BotOptions),
+    /// Run the anti-cheat's library: only the server itself starts this
+    #[command(hide = true)]
+    GuardHost {
+        /// The library's file
+        library: PathBuf,
+    },
     /// Check an occlusion map the way the server checks one at start; with `--version`, print
     /// the description the portal publishes with it
     OcclusionMap {

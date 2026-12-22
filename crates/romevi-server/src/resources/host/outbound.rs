@@ -134,14 +134,17 @@ impl Host {
                 resource,
                 function,
                 compatible,
-            } => self.send_to_player(
-                target,
-                ToClient::Define {
-                    resource,
-                    function,
-                    compatible,
-                },
-            ),
+            } => {
+                self.told_function(&resource, &function);
+                self.send_to_player(
+                    target,
+                    ToClient::Define {
+                        resource,
+                        function,
+                        compatible,
+                    },
+                );
+            }
             Outbound::Forget { resource } => self.send(-1, &ToClient::Forget { resource }),
             Outbound::Run {
                 player,
@@ -167,7 +170,10 @@ impl Host {
                 player,
                 resource,
                 task,
-            } => self.send_to_player(player, ToClient::Cancel { resource, task }),
+            } => {
+                self.run_over(player, task);
+                self.send_to_player(player, ToClient::Cancel { resource, task });
+            }
             Outbound::Profile {
                 player, id, fields, ..
             } => self.profile(player, id, fields),
@@ -254,6 +260,7 @@ impl Host {
         args: Vec<serde_json::Value>,
         resource: String,
     ) {
+        self.told_native(target, hash);
         self.send(
             target,
             &ToClient::Native {
@@ -296,6 +303,7 @@ impl Host {
         function: String,
         args: Vec<serde_json::Value>,
     ) {
+        let ran = (resource.clone(), function.clone());
         let run = ToClient::Run {
             resource,
             task,
@@ -303,7 +311,10 @@ impl Host {
             args,
         };
         match i64::try_from(player) {
-            Ok(target) if run.encode().is_ok() => self.send(target, &run),
+            Ok(target) if run.encode().is_ok() => {
+                self.told_run(player, task, (&ran.0, &ran.1));
+                self.send(target, &run);
+            }
             _ => self.runtime.function_failed(
                 player,
                 task,

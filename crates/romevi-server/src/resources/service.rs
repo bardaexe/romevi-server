@@ -47,6 +47,8 @@ pub(super) enum Request {
     Money(crate::world::money::Proposal),
     /// Damage to players the referee took, before it is dealt.
     Harms(Vec<crate::world::decisions::Harm>),
+    /// A flag of the anti-cheat: `AntiCheat.OnFlag`, then what the owner set.
+    Flagged(crate::guard::flagged::Flagged),
     /// A player connecting, by arrival number: `Player.OnConnecting`.
     Arrive(u64),
     /// A console line.
@@ -203,6 +205,11 @@ impl Service {
                 | mpsc::TrySendError::Disconnected(Request::Harms(harms)) => harms,
                 _ => unreachable!("the request sent is handed back"),
             })
+    }
+
+    /// Tell the resources of a flag; it is dealt with after them. False when their queue is full.
+    pub(crate) fn flagged(&self, flagged: crate::guard::flagged::Flagged) -> bool {
+        self.requests.try_send(Request::Flagged(flagged)).is_ok()
     }
 
     /// A packet from the player's game.

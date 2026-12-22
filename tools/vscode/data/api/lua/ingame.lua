@@ -44,6 +44,20 @@
 ---@field blendInDuration? integer How long the clip takes to blend in, 0 to 10000 milliseconds. 125 if left out, what the game's own scripts use most.
 ---@field blendOutDuration? integer How long the clip takes to blend out when it ends, 0 to 10000 milliseconds. 125 if left out.
 
+---What `AntiCheat.Exempt` takes about an exemption.
+---@class AntiCheatExemptOptions
+---@field duration? integer Milliseconds until it ends by itself, at most a week; until you end it when left out.
+
+---A flag as `AntiCheat.OnFlag` hands it over.
+---@class AntiCheatFlag
+---@field category string `'movement'`, `'combat'`, `'entity'`, `'economy'`, `'protocol'`, `'integrity'`, `'environment'` or `'resource'`.
+---@field state string `'watch'`, `'suspect'` or `'confirmed'`.
+
+---What `AntiCheat.Report` takes about a report.
+---@class AntiCheatReportOptions
+---@field level? string `'note'` (recorded only), `'suspicion'` (the default), `'strong'` or `'proof'`.
+---@field details? any Data for the record, up to 1 KiB as JSON.
+
 ---What `Area.CreateBox` takes about a box.
 ---@class AreaBoxOptions
 ---@field heading? number Degrees, -360 to 360, as an entity's heading. 0 when left out.

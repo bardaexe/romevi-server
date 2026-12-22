@@ -30,6 +30,7 @@ use crate::store::accounts::Store;
 
 pub mod names;
 pub mod portal;
+pub(crate) mod tests_here;
 pub use names::Names;
 pub use portal::PortalKeys;
 
@@ -165,9 +166,7 @@ impl Auth {
         if banned.map_err(|_| "server")? {
             return Err("banned");
         }
-        if let Some(proved) = account.proved.clone() {
-            self.names.keep(&account.id, proved);
-        }
+        self.names.signed_in(&account);
         let key = Key::stored_in(&self.store).map_err(|_| "server")?;
         let ticket = key.issue(profile.id, now.saturating_add(TICKET_LIFE.as_secs()));
         let reply = format!("{ticket}\t{}\t-", profile.name);

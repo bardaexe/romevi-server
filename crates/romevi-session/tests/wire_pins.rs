@@ -92,6 +92,7 @@ fn to_client_name(packet: &ToClient) -> &'static str {
         ToClient::UiPauseOpen { .. } => "ui_pause_open",
         ToClient::UiPauseClose { .. } => "ui_pause_close",
         ToClient::Order(_) => "order",
+        ToClient::GuardAsk { .. } => "guard_ask",
     }
 }
 
@@ -145,6 +146,8 @@ fn to_server_name(packet: &ToServer) -> &'static str {
         ToServer::PhotoPart(_) => "photo_part",
         ToServer::PhotoFailed(_) => "photo_failed",
         ToServer::MapObject(_) => "map_object",
+        ToServer::GuardNote { .. } => "guard_note",
+        ToServer::ScriptEffect { .. } => "script_effect",
     }
 }
 
@@ -334,6 +337,9 @@ fn to_client() -> Vec<ToClient> {
         ToClient::UiPauseForget { page: 4 },
         ToClient::UiPauseOpen { page: 4, serial: 9 },
         ToClient::UiPauseClose { page: 4 },
+        ToClient::GuardAsk {
+            data: "AQID".into(),
+        },
     ]
 }
 

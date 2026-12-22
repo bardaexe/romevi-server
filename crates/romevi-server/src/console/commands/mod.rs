@@ -15,6 +15,7 @@ use crate::{
 use romevi_script::CommandSpec;
 use std::sync::{Arc, OnceLock};
 
+mod anticheat;
 mod permissions;
 mod players;
 mod reach;
@@ -44,6 +45,7 @@ pub static REGISTRY: Registry = Registry {
         reach::TABLE,
         settings::TABLE,
         visibility::TABLE,
+        anticheat::TABLE,
         START,
     ],
     settings: crate::app::SETTINGS,
@@ -132,6 +134,7 @@ pub(super) fn run(shared: &Arc<Hub>, name: &str, args: &[&str]) -> Flow {
             &args.get(1..).unwrap_or_default().join(" "),
         ),
         "unset" => unset(shared, args[0]),
+        "anticheat" => anticheat::anticheat(shared, args),
         "occluder" => visibility::occluder(shared, args),
         "occluder_remove" => visibility::occluder_remove(shared, args[0]),
         "visibility" => visibility::visibility(shared, args),

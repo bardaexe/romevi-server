@@ -11,7 +11,7 @@ log = []
 # Test-only: what a game hears in the server's orders, read back as events for the tests.
 heard = []
 config = ["log"]
-# The anti-cheat's interface, and what the server says while it runs without one.
+# The anti-cheat: its process, what it is told, and the flags it leads to.
 guard = ["log", "config"]
 store = ["log", "config"]
 # The world's rules. Inside it: the base parts use no other part; features use the base parts and
@@ -60,10 +60,10 @@ identity = ["log", "config", "store"]
 portal = ["log", "config", "identity"]
 # Newer server builds: found on the portal, checked, staged and put in place.
 update = ["log", "config"]
-resources = ["log", "config", "store", "world", "identity", "heard"]
+resources = ["log", "config", "store", "world", "identity", "heard", "guard"]
 net = ["log", "config", "world", "identity", "resources/service", "heard"]
-"resources/service" = ["log", "config", "store", "world", "identity", "resources"]
-app = ["log", "config", "store", "world", "identity", "portal", "update", "resources", "net", "heard"]
+"resources/service" = ["log", "config", "store", "world", "identity", "resources", "guard"]
+app = ["log", "config", "store", "world", "identity", "portal", "update", "resources", "net", "heard", "guard"]
 console = ["log", "config", "app", "guard"]
 reference = ["log", "config", "store", "world", "identity", "portal", "update", "resources", "net", "app", "console"]
 

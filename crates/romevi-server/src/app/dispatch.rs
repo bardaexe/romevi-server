@@ -64,11 +64,13 @@ impl Hub {
             findings,
             models,
         } = decisions;
+        self.observe_orders(&orders, &everyone);
         if !models.is_empty() {
             self.keep_models(&models);
         }
         for finding in findings {
             info!("player", "{finding}");
+            self.rule_found(&finding);
         }
         // The looks go only to the games that show what they are of.
         let (orders, everyone) = self.scope_orders(orders, everyone);

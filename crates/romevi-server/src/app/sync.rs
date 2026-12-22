@@ -40,6 +40,8 @@ struct Taken {
     synced: Synced,
     /// Fire and burns near the player are looked at in the same turn, when there are any.
     fires: bool,
+    /// The sample as the anti-cheat is told it, when one listens.
+    sample: Option<crate::guard::samples::Sample>,
 }
 
 impl Hub {
@@ -92,6 +94,7 @@ impl Hub {
             viewer,
             synced,
             fires,
+            sample,
         } = taken?;
         self.load.held(since);
         let mut parts = synced.view;
@@ -108,6 +111,7 @@ impl Hub {
         };
         // The looks of what came into the view, after the viewer's lock is let go.
         self.scope_view(id, listed);
+        self.observe_sample(id, sample, &sync.reports, &nearby);
         self.dispatch(synced.decisions);
         if let Some(death) = synced.death {
             let decisions = self.world(|world| world.reported_death(id, death));
@@ -179,6 +183,7 @@ impl Hub {
         let viewer = Arc::clone(&seat.link.viewer);
         let synced = lobby.take_sync(id, &sync, moment, self.sync_rules(), || self.lifetimes())?;
         Ok(Taken {
+            sample: self.sample_of(lobby, id, &sync, moment.now),
             sync,
             viewer,
             synced,

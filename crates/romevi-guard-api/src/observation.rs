@@ -18,7 +18,7 @@ pub const BODY_MAX: usize = RECORD_MAX - HEAD;
 /// Something the server saw or did. It states a fact and judges nothing.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Observation {
-    /// What the body holds.
+    /// What the body holds ([`crate::facts::Fact`]).
     pub kind: u16,
     /// The server's clock, in milliseconds.
     pub at: u64,

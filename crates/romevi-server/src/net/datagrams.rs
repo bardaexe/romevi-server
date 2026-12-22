@@ -112,6 +112,7 @@ pub(crate) fn start(shared: &Arc<Hub>) -> std::io::Result<()> {
                 {
                     continue;
                 }
+                shared.observe_link(id, Instant::now(), || connection.rtt());
                 for part in answer.parts() {
                     if connection.send_datagram(part).is_err() {
                         break;

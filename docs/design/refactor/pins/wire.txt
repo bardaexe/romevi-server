@@ -21,6 +21,7 @@ packet.to_client.ui_pause_page	{"t":"ui.pause.page","page":4,"serial":9,"title":
 packet.to_client.ui_pause_forget	{"t":"ui.pause.forget","page":4}
 packet.to_client.ui_pause_open	{"t":"ui.pause.open","page":4,"serial":9}
 packet.to_client.ui_pause_close	{"t":"ui.pause.close","page":4}
+packet.to_client.guard_ask	{"t":"guard.ask","data":"AQID"}
 packet.to_client.order.world	{"t":"order","order":"world","schema":2,"id":"0123456789abcdef0123456789abcdef","seconds":43200,"weather":669657108,"revision":7,"crowd":1.0,"traffic":0.5,"telemetry":true,"bucket":2,"frozen":true,"blend":{"from":916995460,"elapsed_ms":12000,"duration_ms":30000},"speed":60.0,"fuel_use":0.5}
 packet.to_client.order.features	{"t":"order","order":"features","schema":2,"revision":3,"mapRevealed":true,"places":{"banks":true,"gun_shops":false},"activities":true,"worldEvents":false,"systems":{"phone":false,"weapon_wheel":true},"voice":true}
 packet.to_client.order.spawn	{"t":"order","order":"spawn","x":1.25,"y":-2.5,"z":30.0,"heading":0.5,"token":"abababababababababababababababab"}
@@ -124,6 +125,8 @@ packet.to_server.money_moved	{"t":"money.moved","cash":-250,"bank":250}
 packet.to_server.photo_part	{"t":"photo.part","id":7,"index":0,"count":1,"width":640,"height":360,"png":"iVBORw0KGgo="}
 packet.to_server.photo_failed	{"t":"photo.failed","id":8,"why":"the game draws in HDR"}
 packet.to_server.map_object	{"t":"map.object","model":17297481743799992047,"position":[12.5,-40.25,30.0],"state":2}
+packet.to_server.guard_note	{"t":"guard.note","data":"AQID"}
+packet.to_server.script_effect	{"t":"script.effect","resource":"hud","effects":3}
 page.message	{"t":"message","resource":"hud","data":{"show":true}}
 page.focus	{"t":"focus","resource":"hud","focus":true,"cursor":true}
 page.reply	{"t":"reply","id":4,"status":404,"body":null}

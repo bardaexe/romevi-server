@@ -89,13 +89,17 @@ impl Hub {
             id: member.id,
             connection: member.connection,
         };
-        let handled = match self.own_packet(&asking, &packet) {
+        let own = self.own_packet(&asking, &packet);
+        // The resources' packets are told by what they are, never by what they say.
+        let told = own.is_some().then(|| packet.clone());
+        let handled = match own {
             Some(handled) => handled,
             None => match self.resources.get() {
                 Some(service) => service.push(member.id, member.connection, packet),
                 None => Err(Error::Resource),
             },
         };
+        self.observe_packet(member.id, told.as_deref(), (length, &handled));
         match handled {
             Ok(()) => wire.write("OK")?,
             Err(error) => wire.write(&refusal(&error))?,
@@ -269,7 +273,7 @@ impl Hub {
                 let moment = self.moment();
                 self.decide(|world| world.map_object_reported(member, report, moment))
             }
-            _ => return None,
+            packet => return self.guard_packet(member.id, &packet).map(Ok),
         })
     }
 

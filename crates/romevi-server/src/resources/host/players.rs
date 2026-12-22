@@ -115,6 +115,7 @@ impl Host {
         self.reports.remove(&source);
         // The runs of its in-game functions are void.
         self.runtime.player_left(source);
+        self.runs_void(source);
         player::reconnected(&self.book, source);
         self.looks_gone(source, false);
         crate::resources::gameui::lock(&self.ui)
@@ -179,7 +180,8 @@ impl Host {
                 dropped.name()
             );
         }
-        queue.push_back(order);
+        queue.push_back(order.clone());
+        self.told_order(id, &order);
         true
     }
 

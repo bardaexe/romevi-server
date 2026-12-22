@@ -22,21 +22,455 @@
     "shape": "A plain table with named fields: ref:shape/CommandOptions"
   },
   "counts": {
-    "aces": 38,
-    "classes": 66,
-    "commands": 41,
-    "convars": 155,
+    "aces": 39,
+    "classes": 68,
+    "commands": 42,
+    "convars": 169,
     "globals": 2,
     "manifest": 14,
-    "members": 808,
+    "members": 820,
     "natives": 6829,
     "page": 4,
     "principals": 7,
     "reasons": 27,
-    "settings": 197,
-    "shapes": 82
+    "settings": 211,
+    "shapes": 85
   },
   "classes": [
+    {
+      "id": "ref:class/AntiCheat",
+      "name": "AntiCheat",
+      "kind": "group",
+      "sides": [
+        "server"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "The players' anti-cheat flags, a resource's own reports, and what a resource lets a player do.",
+      "description": "The server holds a flag against a player in each category it was given reason to: `'movement'`,\n`'combat'`, `'entity'`, `'economy'`, `'protocol'`, `'integrity'`, `'environment'` or `'resource'`\n(what the server's own resources reported). A flag's state is `'watch'`, `'suspect'` or\n`'confirmed'`; without one a player is `'clean'`. A resource reads the category and the state,\nnever what led to them, and should not tell a player that they are flagged.\n\nA flag belongs to the player's account on this server and lasts across visits. By default the\nserver only records: no flag is raised until its owner sets `anticheat_mode live`.\n\nWhat the script API does to a player is never held against them: `player:Teleport`,\n`player:SetInvincible`, a native a resource runs in their game or an in-game function with such\nnatives need no exemption. `AntiCheat.Exempt` is for what the server cannot see: a player whom\nyour resource lets do something its rules would find strange.",
+      "call": null,
+      "operators": [],
+      "properties": [],
+      "functions": [
+        {
+          "id": "ref:function/AntiCheat.IsDetecting",
+          "name": "IsDetecting",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether the anti-cheat runs beside this server now.",
+          "description": "Without it the server goes by its own rules alone. Reports, flags from them and exemptions work\neither way.",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say at start whether the anti-cheat runs",
+              "lua": "Command.Register('guarded', function()\n    print(AntiCheat.IsDetecting() and 'the anti-cheat runs' or 'only the server\\'s own rules apply')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/anticheat.api.toml"
+        },
+        {
+          "id": "ref:function/AntiCheat.GetFlags",
+          "name": "GetFlags",
+          "sides": [
+            "server"
+          ],
+          "summary": "A player's flags: each flagged category's state.",
+          "description": "",
+          "params": [
+            {
+              "name": "player",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The player, or their id."
+            }
+          ],
+          "returns": [
+            {
+              "type": "table",
+              "doc": "`{ movement = 'suspect' }`; empty when they have no flag."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "List a player's flags",
+              "lua": "Command.Register('flags', function(player)\n    for category, state in pairs(AntiCheat.GetFlags(player)) do\n        print(player.Name, category, state)\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/anticheat.api.toml"
+        },
+        {
+          "id": "ref:function/AntiCheat.GetFlag",
+          "name": "GetFlag",
+          "sides": [
+            "server"
+          ],
+          "summary": "How a player stands in one category.",
+          "description": "",
+          "params": [
+            {
+              "name": "player",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The player, or their id."
+            },
+            {
+              "name": "category",
+              "type": "'movement'|'combat'|'entity'|'economy'|'protocol'|'integrity'|'environment'|'resource'",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "'clean'|'watch'|'suspect'|'confirmed'",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Keep a suspected player out of a race with prizes",
+              "lua": "Command.Register('joinrace', function(player)\n    local state = AntiCheat.GetFlag(player, 'movement')\n    if state == 'suspect' or state == 'confirmed' then\n        player:Notify('You cannot join this race.')\n        return\n    end\n    player:Notify('You are in.')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/anticheat.api.toml"
+        },
+        {
+          "id": "ref:function/AntiCheat.Clear",
+          "name": "Clear",
+          "sides": [
+            "server"
+          ],
+          "summary": "Clears a player's flags, or the one of a category.",
+          "description": "For an admin's decision made in your resource. The resource needs the ACE `anticheat.clear`:\n`add_ace resource.<name> anticheat.clear allow` in server.cfg; without it this raises. It does\nnot lift a ban.",
+          "params": [
+            {
+              "name": "player",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The player, or their id."
+            },
+            {
+              "name": "category",
+              "type": "string",
+              "optional": true,
+              "variadic": false,
+              "doc": "One category; every one when left out."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when they had no such flag."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Clear a player's movement flag after a look at them",
+              "lua": "-- server.cfg: add_ace resource.<this resource> anticheat.clear allow\nCommand.Register('clearmovement', function(admin, args)\n    local player = Player.Get(tonumber(args[1]) or 0)\n    if player and AntiCheat.Clear(player, 'movement') then\n        admin:Notify(player.Name .. ' has no movement flag any more.')\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/anticheat.api.toml"
+        },
+        {
+          "id": "ref:function/AntiCheat.Report",
+          "name": "Report",
+          "sides": [
+            "server"
+          ],
+          "summary": "Your resource's own word about a player: recorded, and counted towards their `'resource'` flag.",
+          "description": "For what only your resource can know, such as a purchase its shop never offered. The server logs\nthe name and the details, keeps them for 90 days, and never shows them to the player.\n\nHowever sure you say you are, a resource counts for no more than `'suspicion'`, which puts the\nplayer on `'watch'`, until the owner trusts it further (`anticheat_trust_strong`,\n`anticheat_trust_proof`). At most 20 reports a minute about one player.",
+          "params": [
+            {
+              "name": "player",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The player, or their id."
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "What happened, 1 to 48 bytes."
+            },
+            {
+              "name": "options",
+              "type": "AntiCheatReportOptions",
+              "optional": true,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "Whether it was taken."
+            },
+            {
+              "type": "string?",
+              "doc": "Why not: `'gone'` (no such player), `'rate'` (too many) or `'busy'`."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Report a purchase the shop never offered",
+              "lua": "local PRICES = { water = 5, bread = 8 }\n\nNui.OnCallback('buy', function(player, data)\n    local item = type(data) == 'table' and data.item\n    if not PRICES[item] then\n        AntiCheat.Report(player, 'unknown item', { details = { item = tostring(item):sub(1, 64) } })\n        return false\n    end\n    return true\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/anticheat.api.toml"
+        },
+        {
+          "id": "ref:function/AntiCheat.SetTripwire",
+          "name": "SetTripwire",
+          "sides": [
+            "server"
+          ],
+          "summary": "Names a page callback that your page never calls: a call of it is a report about the player.",
+          "description": "Give it a name that looks worth calling and that no file of your page contains. Your page never\ncalls it, so whoever does was not using your page. The call is a report as `AntiCheat.Report`\nmakes, of level `'suspicion'`. It needs no `Nui.OnCallback`; with one, the handler runs too.",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "The callback's name, as `Nui.OnCallback` takes it."
+            }
+          ],
+          "returns": [],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:hook/Nui.OnCallback",
+            "ref:function/AntiCheat.Report"
+          ],
+          "examples": [
+            {
+              "title": "A callback the page never calls",
+              "lua": "-- No file of this resource's page contains these names.\nfor _, name in ipairs({ 'addMoney', 'setAdmin' }) do\n    AntiCheat.SetTripwire(name)\nend\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/anticheat.api.toml"
+        },
+        {
+          "id": "ref:function/AntiCheat.Exempt",
+          "name": "Exempt",
+          "sides": [
+            "server"
+          ],
+          "summary": "Tells the anti-cheat that a player may do something, for a time or until you end it.",
+          "description": "For flying as an admin, a jetpack, a game mode with rules of its own. It says so to the anti-cheat\nand to nothing else: the server's own rules still refuse what they refused before.\n\nWhat it covers: `'movement'` (going anywhere, through anything), `'flight'`, `'speed'`,\n`'teleport'`, `'health'` (healing, armour and taking no harm), `'weapons'` (having any weapon and\nammunition), `'combat'` (fighting by other rules) or `'all'`. Exempt as little as you need, for as\nshort as you need it. The exemption ends with `exemption:End()`, after `duration`, when the player\nleaves and when the resource stops; a resource holds at most 4,096.",
+          "params": [
+            {
+              "name": "player",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The player, or their id."
+            },
+            {
+              "name": "what",
+              "type": "'movement'|'flight'|'speed'|'teleport'|'health'|'weapons'|'combat'|'all'",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "options",
+              "type": "AntiCheatExemptOptions",
+              "optional": true,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "Exemption?",
+              "doc": "Nil when the player is not here."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:function/AntiCheat.ExemptArea"
+          ],
+          "examples": [
+            {
+              "title": "Let a player fly for ten seconds after a jump pad",
+              "lua": "local pad = Area.CreateSphere(Vector3(-990.0, -2700.0, 20.0), 3.0)\n\nArea.OnEntered(function(area, player)\n    if area == pad then\n        AntiCheat.Exempt(player, 'flight', { duration = 10000 })\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/anticheat.api.toml"
+        },
+        {
+          "id": "ref:function/AntiCheat.ExemptArea",
+          "name": "ExemptArea",
+          "sides": [
+            "server"
+          ],
+          "summary": "Exempts every player while they are inside one of your areas.",
+          "description": "Those inside now, and everyone who comes in, until they go out. It ends with `exemption:End()`,\nwhen the area is deleted and when the resource stops.",
+          "params": [
+            {
+              "name": "area",
+              "type": "Area",
+              "optional": false,
+              "variadic": false,
+              "doc": "An area of this resource."
+            },
+            {
+              "name": "what",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "As `AntiCheat.Exempt` takes it."
+            }
+          ],
+          "returns": [
+            {
+              "type": "Exemption",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:function/AntiCheat.Exempt",
+            "ref:class/Area"
+          ],
+          "examples": [
+            {
+              "title": "A zone where everyone may fly",
+              "lua": "local zone = Area.CreateSphere(Vector3(-990.0, -2700.0, 20.0), 200.0)\nlocal exemption = AntiCheat.ExemptArea(zone, 'flight')\n\nCommand.Register('endflights', function()\n    return exemption:End() and 'Nobody may fly here now.' or 'It had ended already.'\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/anticheat.api.toml"
+        },
+        {
+          "id": "ref:function/AntiCheat.GetExemptions",
+          "name": "GetExemptions",
+          "sides": [
+            "server"
+          ],
+          "summary": "A player's exemptions now, any resource's and the console's.",
+          "description": "",
+          "params": [
+            {
+              "name": "player",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The player, or their id."
+            }
+          ],
+          "returns": [
+            {
+              "type": "Exemption[]",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "See how many exemptions a player has",
+              "lua": "Command.Register('exemptions', function(player)\n    print(player.Name, #AntiCheat.GetExemptions(player))\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/anticheat.api.toml"
+        }
+      ],
+      "methods": [],
+      "hooks": [
+        {
+          "id": "ref:hook/AntiCheat.OnFlag",
+          "name": "OnFlag",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "flag",
+              "type": "AntiCheatFlag",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": false,
+          "summary": "A player's flag rose to a higher state.",
+          "description": "Heard only while the server raises flags (`anticheat_mode live`), before the server does what its\nowner set for that state (`anticheat_on_suspect`, `anticheat_on_confirmed`). Not heard for a\nplayer who has left.",
+          "since": null,
+          "see": [
+            "ref:setting/anticheat_on_confirmed"
+          ],
+          "examples": [
+            {
+              "title": "Log every flag that rises",
+              "lua": "AntiCheat.OnFlag(function(player, flag)\n    print(player.Name, flag.category, flag.state)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/anticheat.api.toml"
+        }
+      ],
+      "since": null,
+      "see": [
+        "ref:setting/anticheat_mode",
+        "ref:command/anticheat",
+        "ref:class/Exemption"
+      ],
+      "examples": [
+        {
+          "title": "Tell the admins when a player's flag rises",
+          "lua": "AntiCheat.OnFlag(function(player, flag)\n    for _, admin in ipairs(Player.All()) do\n        if admin:IsAdmin() then\n            admin:Notify(player.Name .. ': ' .. flag.category .. ' is ' .. flag.state)\n        end\n    end\nend)\n"
+        }
+      ],
+      "defined_in": "crates/romevi-script/src/api/anticheat.api.toml"
+    },
     {
       "id": "ref:class/Area",
       "name": "Area",
@@ -5451,6 +5885,90 @@
         }
       ],
       "defined_in": "crates/romevi-script/src/api/event.api.toml"
+    },
+    {
+      "id": "ref:class/Exemption",
+      "name": "Exemption",
+      "kind": "class",
+      "sides": [
+        "server"
+      ],
+      "extends": null,
+      "global": false,
+      "summary": "What a resource lets a player, or everyone in an area, do (`AntiCheat.Exempt`, `AntiCheat.ExemptArea`).",
+      "description": "",
+      "call": null,
+      "operators": [],
+      "properties": [],
+      "functions": [],
+      "methods": [
+        {
+          "id": "ref:method/Exemption:End",
+          "name": "End",
+          "sides": [
+            "server"
+          ],
+          "summary": "Ends it.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it had ended already, or is another resource's."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "End an exemption with the race",
+              "lua": "local racers = {}\n\nCommand.Register('startrace', function(player)\n    racers[player.Id] = AntiCheat.Exempt(player, 'speed')\nend)\n\nCommand.Register('endrace', function()\n    for id, exemption in pairs(racers) do\n        exemption:End()\n        racers[id] = nil\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/anticheat.api.toml"
+        },
+        {
+          "id": "ref:method/Exemption:IsActive",
+          "name": "IsActive",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether it still holds.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say when a player's exemption is over",
+              "lua": "Command.Register('boost', function(player)\n    local exemption = AntiCheat.Exempt(player, 'speed', { duration = 5000 })\n    while exemption and exemption:IsActive() do Thread.Wait(500) end\n    print(player.Name, 'may not speed any more')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/anticheat.api.toml"
+        }
+      ],
+      "hooks": [],
+      "since": null,
+      "see": [
+        "ref:function/AntiCheat.Exempt"
+      ],
+      "examples": [
+        {
+          "title": "Exempt a player during a flight and end it after",
+          "lua": "local flying = {}\n\nCommand.Register('fly', function(player)\n    local exemption = flying[player.Id]\n    if exemption and exemption:IsActive() then\n        exemption:End()\n        flying[player.Id] = nil\n    else\n        flying[player.Id] = AntiCheat.Exempt(player, 'movement')\n    end\nend)\n"
+        }
+      ],
+      "defined_in": "crates/romevi-script/src/api/anticheat.api.toml"
     },
     {
       "id": "ref:class/Fight",
@@ -30384,6 +30902,69 @@
       "defined_in": "crates/romevi-script/src/api/ped.api.toml"
     },
     {
+      "id": "ref:shape/AntiCheatExemptOptions",
+      "name": "AntiCheatExemptOptions",
+      "summary": "What `AntiCheat.Exempt` takes about an exemption.",
+      "description": "",
+      "fields": [
+        {
+          "name": "duration",
+          "type": "integer",
+          "optional": true,
+          "doc": "Milliseconds until it ends by itself, at most a week; until you end it when left out."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/anticheat.api.toml"
+    },
+    {
+      "id": "ref:shape/AntiCheatFlag",
+      "name": "AntiCheatFlag",
+      "summary": "A flag as `AntiCheat.OnFlag` hands it over.",
+      "description": "",
+      "fields": [
+        {
+          "name": "category",
+          "type": "string",
+          "optional": false,
+          "doc": "`'movement'`, `'combat'`, `'entity'`, `'economy'`, `'protocol'`, `'integrity'`, `'environment'` or `'resource'`."
+        },
+        {
+          "name": "state",
+          "type": "string",
+          "optional": false,
+          "doc": "`'watch'`, `'suspect'` or `'confirmed'`."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/anticheat.api.toml"
+    },
+    {
+      "id": "ref:shape/AntiCheatReportOptions",
+      "name": "AntiCheatReportOptions",
+      "summary": "What `AntiCheat.Report` takes about a report.",
+      "description": "",
+      "fields": [
+        {
+          "name": "level",
+          "type": "string",
+          "optional": true,
+          "doc": "`'note'` (recorded only), `'suspicion'` (the default), `'strong'` or `'proof'`."
+        },
+        {
+          "name": "details",
+          "type": "any",
+          "optional": true,
+          "doc": "Data for the record, up to 1 KiB as JSON."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/anticheat.api.toml"
+    },
+    {
       "id": "ref:shape/AreaBoxOptions",
       "name": "AreaBoxOptions",
       "summary": "What `Area.CreateBox` takes about a box.",
@@ -33782,6 +34363,62 @@
       "defined_in": "crates/romevi-server/src/console/commands/players.rs"
     },
     {
+      "id": "ref:command/anticheat",
+      "name": "anticheat",
+      "aliases": [],
+      "contexts": [
+        "console",
+        "resource"
+      ],
+      "group": "Anti-cheat",
+      "summary": "How the anti-cheat stands; `anticheat flags [player]`, `anticheat clear <player> [category]`, `anticheat exempt <player> <what> [seconds]`",
+      "description": "",
+      "usage": "anticheat [flags|clear|exempt] [player] [what] [seconds]",
+      "params": [
+        {
+          "name": "action",
+          "type": "string",
+          "optional": true,
+          "choices": [
+            "flags",
+            "clear",
+            "exempt"
+          ],
+          "doc": "What to do; how it stands when left out"
+        },
+        {
+          "name": "player",
+          "type": "string",
+          "optional": true,
+          "choices": [],
+          "doc": "A player's id, or account:<number> for one who is not here"
+        },
+        {
+          "name": "what",
+          "type": "string",
+          "optional": true,
+          "choices": [],
+          "doc": "clear: a category; exempt: movement, flight, speed, teleport, health, weapons, combat or all"
+        },
+        {
+          "name": "seconds",
+          "type": "integer",
+          "optional": true,
+          "choices": [],
+          "doc": "exempt: how long; until they leave when left out"
+        }
+      ],
+      "options": [],
+      "ace": "command.anticheat",
+      "status": "active",
+      "default": null,
+      "live": true,
+      "console": null,
+      "example": null,
+      "see": [],
+      "defined_in": "crates/romevi-server/src/console/commands/anticheat.rs"
+    },
+    {
       "id": "ref:command/ban",
       "name": "ban",
       "aliases": [],
@@ -35057,6 +35694,282 @@
       "status": "active",
       "example": "set activities \"on\"",
       "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/anticheat_ban_days",
+      "name": "anticheat_ban_days",
+      "summary": "How many days the ban of `anticheat_on_confirmed` lasts; 0 for ever.",
+      "description": "",
+      "type": "whole",
+      "takes": "a whole number from 0 to 3650 days",
+      "range": {
+        "min": 0.0,
+        "max": 3650.0,
+        "unit": "days"
+      },
+      "default": "0",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set anticheat_ban_days \"0\"",
+      "see": [
+        "ref:setting/anticheat_on_confirmed"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/anticheat_combat",
+      "name": "anticheat_combat",
+      "summary": "While `anticheat_mode` is `live`: whether the category `combat` (how players fight) raises flags or is only recorded.",
+      "description": "",
+      "type": "text",
+      "takes": "`record` or `live`",
+      "range": null,
+      "default": "live",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set anticheat_combat \"live\"",
+      "see": [
+        "ref:setting/anticheat_mode"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/anticheat_economy",
+      "name": "anticheat_economy",
+      "summary": "While `anticheat_mode` is `live`: whether the category `economy` (money) raises flags or is only recorded.",
+      "description": "",
+      "type": "text",
+      "takes": "`record` or `live`",
+      "range": null,
+      "default": "live",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set anticheat_economy \"live\"",
+      "see": [
+        "ref:setting/anticheat_mode"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/anticheat_entity",
+      "name": "anticheat_entity",
+      "summary": "While `anticheat_mode` is `live`: whether the category `entity` (the shared vehicles, people and objects games simulate) raises flags or is only recorded.",
+      "description": "",
+      "type": "text",
+      "takes": "`record` or `live`",
+      "range": null,
+      "default": "live",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set anticheat_entity \"live\"",
+      "see": [
+        "ref:setting/anticheat_mode"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/anticheat_environment",
+      "name": "anticheat_environment",
+      "summary": "While `anticheat_mode` is `live`: whether the category `environment` (where and how the game runs) raises flags or is only recorded.",
+      "description": "",
+      "type": "text",
+      "takes": "`record` or `live`",
+      "range": null,
+      "default": "live",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set anticheat_environment \"live\"",
+      "see": [
+        "ref:setting/anticheat_mode"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/anticheat_integrity",
+      "name": "anticheat_integrity",
+      "summary": "While `anticheat_mode` is `live`: whether the category `integrity` (the player's game and PC) raises flags or is only recorded.",
+      "description": "",
+      "type": "text",
+      "takes": "`record` or `live`",
+      "range": null,
+      "default": "live",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set anticheat_integrity \"live\"",
+      "see": [
+        "ref:setting/anticheat_mode"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/anticheat_mode",
+      "name": "anticheat_mode",
+      "summary": "Whether what the anti-cheat says raises flags (`live`), or is only recorded (`record`).",
+      "description": "While it only records, no player gets a flag, no resource hears of one and nobody is removed.\nThere is no value that turns it off.",
+      "type": "text",
+      "takes": "`record` or `live`",
+      "range": null,
+      "default": "record",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set anticheat_mode \"record\"",
+      "see": [
+        "ref:command/anticheat",
+        "ref:class/AntiCheat",
+        "ref:setting/anticheat_on_confirmed"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/anticheat_movement",
+      "name": "anticheat_movement",
+      "summary": "While `anticheat_mode` is `live`: whether the category `movement` (how players move) raises flags or is only recorded.",
+      "description": "",
+      "type": "text",
+      "takes": "`record` or `live`",
+      "range": null,
+      "default": "live",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set anticheat_movement \"live\"",
+      "see": [
+        "ref:setting/anticheat_mode"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/anticheat_on_confirmed",
+      "name": "anticheat_on_confirmed",
+      "summary": "What the server does itself when a player's flag is `confirmed`.",
+      "description": "`ban` bans the account from this server, for ever or for `anticheat_ban_days`; `unban` lifts it.\nResources hear of the flag (`AntiCheat.OnFlag`) before it. The player is not told why. A ban by\nROME VI holds on every server, whatever this is.",
+      "type": "text",
+      "takes": "`ban`, `kick` or `none`",
+      "range": null,
+      "default": "ban",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set anticheat_on_confirmed \"ban\"",
+      "see": [
+        "ref:setting/anticheat_ban_days",
+        "ref:setting/anticheat_on_suspect"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/anticheat_on_suspect",
+      "name": "anticheat_on_suspect",
+      "summary": "What the server does itself when a player's flag becomes `suspect`.",
+      "description": "Resources hear of the flag (`AntiCheat.OnFlag`) before it, whatever this is. The player is not told why.",
+      "type": "text",
+      "takes": "`none` or `kick`",
+      "range": null,
+      "default": "none",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set anticheat_on_suspect \"none\"",
+      "see": [
+        "ref:setting/anticheat_on_confirmed",
+        "ref:hook/AntiCheat.OnFlag"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/anticheat_protocol",
+      "name": "anticheat_protocol",
+      "summary": "While `anticheat_mode` is `live`: whether the category `protocol` (what games send the server) raises flags or is only recorded.",
+      "description": "",
+      "type": "text",
+      "takes": "`record` or `live`",
+      "range": null,
+      "default": "live",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set anticheat_protocol \"live\"",
+      "see": [
+        "ref:setting/anticheat_mode"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/anticheat_resource",
+      "name": "anticheat_resource",
+      "summary": "While `anticheat_mode` is `live`: whether the category `resource` (what the server's own resources report) raises flags or is only recorded.",
+      "description": "",
+      "type": "text",
+      "takes": "`record` or `live`",
+      "range": null,
+      "default": "live",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set anticheat_resource \"live\"",
+      "see": [
+        "ref:setting/anticheat_mode"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/anticheat_trust_proof",
+      "name": "anticheat_trust_proof",
+      "summary": "The resources whose reports (`AntiCheat.Report`) may make a player `confirmed`.",
+      "description": "None by default. Their names, with spaces between. By default the server bans a confirmed player: name only resources whose code you know.",
+      "type": "text",
+      "takes": "text",
+      "range": null,
+      "default": null,
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set anticheat_trust_proof \"bank\"",
+      "see": [
+        "ref:function/AntiCheat.Report",
+        "ref:setting/anticheat_on_confirmed"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/anticheat_trust_strong",
+      "name": "anticheat_trust_strong",
+      "summary": "The resources whose reports (`AntiCheat.Report`) may make a player `suspect`.",
+      "description": "None by default. Their names, with spaces between. A resource named nowhere makes a player `watch` at most.",
+      "type": "text",
+      "takes": "text",
+      "range": null,
+      "default": null,
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set anticheat_trust_strong \"shop bank\"",
+      "see": [
+        "ref:function/AntiCheat.Report",
+        "ref:setting/anticheat_trust_proof"
+      ],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
@@ -38794,6 +39707,118 @@
       "setting": "ref:setting/activities"
     },
     {
+      "id": "ref:convar/anticheat_ban_days",
+      "name": "anticheat_ban_days",
+      "summary": "How many days the ban of `anticheat_on_confirmed` lasts; 0 for ever.",
+      "type": "whole",
+      "default": "0",
+      "setting": "ref:setting/anticheat_ban_days"
+    },
+    {
+      "id": "ref:convar/anticheat_combat",
+      "name": "anticheat_combat",
+      "summary": "While `anticheat_mode` is `live`: whether the category `combat` (how players fight) raises flags or is only recorded.",
+      "type": "text",
+      "default": "live",
+      "setting": "ref:setting/anticheat_combat"
+    },
+    {
+      "id": "ref:convar/anticheat_economy",
+      "name": "anticheat_economy",
+      "summary": "While `anticheat_mode` is `live`: whether the category `economy` (money) raises flags or is only recorded.",
+      "type": "text",
+      "default": "live",
+      "setting": "ref:setting/anticheat_economy"
+    },
+    {
+      "id": "ref:convar/anticheat_entity",
+      "name": "anticheat_entity",
+      "summary": "While `anticheat_mode` is `live`: whether the category `entity` (the shared vehicles, people and objects games simulate) raises flags or is only recorded.",
+      "type": "text",
+      "default": "live",
+      "setting": "ref:setting/anticheat_entity"
+    },
+    {
+      "id": "ref:convar/anticheat_environment",
+      "name": "anticheat_environment",
+      "summary": "While `anticheat_mode` is `live`: whether the category `environment` (where and how the game runs) raises flags or is only recorded.",
+      "type": "text",
+      "default": "live",
+      "setting": "ref:setting/anticheat_environment"
+    },
+    {
+      "id": "ref:convar/anticheat_integrity",
+      "name": "anticheat_integrity",
+      "summary": "While `anticheat_mode` is `live`: whether the category `integrity` (the player's game and PC) raises flags or is only recorded.",
+      "type": "text",
+      "default": "live",
+      "setting": "ref:setting/anticheat_integrity"
+    },
+    {
+      "id": "ref:convar/anticheat_mode",
+      "name": "anticheat_mode",
+      "summary": "Whether what the anti-cheat says raises flags (`live`), or is only recorded (`record`).",
+      "type": "text",
+      "default": "record",
+      "setting": "ref:setting/anticheat_mode"
+    },
+    {
+      "id": "ref:convar/anticheat_movement",
+      "name": "anticheat_movement",
+      "summary": "While `anticheat_mode` is `live`: whether the category `movement` (how players move) raises flags or is only recorded.",
+      "type": "text",
+      "default": "live",
+      "setting": "ref:setting/anticheat_movement"
+    },
+    {
+      "id": "ref:convar/anticheat_on_confirmed",
+      "name": "anticheat_on_confirmed",
+      "summary": "What the server does itself when a player's flag is `confirmed`.",
+      "type": "text",
+      "default": "ban",
+      "setting": "ref:setting/anticheat_on_confirmed"
+    },
+    {
+      "id": "ref:convar/anticheat_on_suspect",
+      "name": "anticheat_on_suspect",
+      "summary": "What the server does itself when a player's flag becomes `suspect`.",
+      "type": "text",
+      "default": "none",
+      "setting": "ref:setting/anticheat_on_suspect"
+    },
+    {
+      "id": "ref:convar/anticheat_protocol",
+      "name": "anticheat_protocol",
+      "summary": "While `anticheat_mode` is `live`: whether the category `protocol` (what games send the server) raises flags or is only recorded.",
+      "type": "text",
+      "default": "live",
+      "setting": "ref:setting/anticheat_protocol"
+    },
+    {
+      "id": "ref:convar/anticheat_resource",
+      "name": "anticheat_resource",
+      "summary": "While `anticheat_mode` is `live`: whether the category `resource` (what the server's own resources report) raises flags or is only recorded.",
+      "type": "text",
+      "default": "live",
+      "setting": "ref:setting/anticheat_resource"
+    },
+    {
+      "id": "ref:convar/anticheat_trust_proof",
+      "name": "anticheat_trust_proof",
+      "summary": "The resources whose reports (`AntiCheat.Report`) may make a player `confirmed`.",
+      "type": "text",
+      "default": null,
+      "setting": "ref:setting/anticheat_trust_proof"
+    },
+    {
+      "id": "ref:convar/anticheat_trust_strong",
+      "name": "anticheat_trust_strong",
+      "summary": "The resources whose reports (`AntiCheat.Report`) may make a player `suspect`.",
+      "type": "text",
+      "default": null,
+      "setting": "ref:setting/anticheat_trust_strong"
+    },
+    {
       "id": "ref:convar/assets",
       "name": "assets",
       "summary": "Whether resources may stream assets (their `stream/` folder and `data_files`) to players' games.",
@@ -40273,6 +41298,13 @@
       "summary": "Run the console command `admins` from a resource's `Command.Run`.",
       "allowed_by_default": [],
       "command": "ref:command/admins"
+    },
+    {
+      "id": "ref:ace/command.anticheat",
+      "object": "command.anticheat",
+      "summary": "Run the console command `anticheat` from a resource's `Command.Run`.",
+      "allowed_by_default": [],
+      "command": "ref:command/anticheat"
     },
     {
       "id": "ref:ace/command.ban",

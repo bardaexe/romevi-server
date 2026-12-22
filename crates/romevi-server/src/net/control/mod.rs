@@ -14,6 +14,7 @@ use crate::{
     net::connection::{Link, refusal},
     world::roster::GRACE,
 };
+use romevi_guard_api::facts::Stage;
 use romevi_session::{Duplex, Error, PlayerId, Wire};
 use std::{sync::atomic::Ordering, time::Instant};
 
@@ -65,6 +66,8 @@ impl Drop for Member<'_> {
             self.id.get(),
             GRACE.as_secs()
         );
+        drop(lobby);
+        shared.observe_seat(self.id, Stage::Lost);
     }
 }
 
@@ -87,10 +90,10 @@ impl Hub {
         if link.control.swap(true, Ordering::AcqRel) {
             return wire.write("ERROR bad-frame");
         }
-        let taken = if hello.split_whitespace().next() == Some("RESUME") {
-            self.resume(hello)
+        let (taken, stage) = if hello.split_whitespace().next() == Some("RESUME") {
+            (self.resume(hello), Stage::Resumed)
         } else {
-            self.join_over(&mut wire, hello)
+            (self.join_over(&mut wire, hello), Stage::Joined)
         };
         let (member, token) = match taken {
             Ok(taken) => taken,
@@ -102,6 +105,7 @@ impl Hub {
         };
         // Bound before the answer: the game may open its other streams as soon as it reads it.
         self.bind(link, member.id, member.connection);
+        self.observe_seat(member.id, stage);
         if let Some(quic) = &link.quic
             && let Some(relay) = quic.via()
         {

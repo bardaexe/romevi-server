@@ -102,5 +102,8 @@ command was refused) comes back to the resources through
   other servers. A ban that ends is kept there with its end; going back to a server version
   from before bans could end makes it a ban for ever.
 - Bans are by account only. Bans by device or by IP address are not implemented.
-- Moderation does not make a game trustworthy. There is no anti-cheat in ROME VI yet; the
+- A player whose [anti-cheat](anti-cheat.md) flag is confirmed is banned the same way, once you
+  let flags count (`set anticheat_mode live`); `unban` lifts that ban like any other, and
+  `anticheat clear account:<number>` the flag.
+- Moderation does not make a game trustworthy. The anti-cheat's detection is not shipped yet; the
   telemetry players' games send to the portal is being collected for future anti-cheat work.

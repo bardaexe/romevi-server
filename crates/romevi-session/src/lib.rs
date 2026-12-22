@@ -280,6 +280,9 @@ pub mod state;
 /// Protocol 39: a look may have a height ([`Look`]'s `height`): the orders `look` and
 /// `lookPreview` have `height`, `looks` and `pedLooks` have `heights`, and `look.made` says when the
 /// game could not give it (`heightless`).
+/// Protocol 39: the anti-cheat's opaque words between a player's PC and the server (`guard.note`,
+/// `guard.ask`, [`guard`]), and what a resource's in-game functions did to the player
+/// (`script.effect`).
 /// Only a game and a server that are both 39 talk.
 pub const VERSION: &str = "39";
 pub mod condition;
@@ -289,6 +292,7 @@ pub mod discovery;
 pub mod features;
 pub mod files;
 pub use files::Files;
+pub mod guard;
 pub mod look;
 pub mod map_object;
 pub mod native_args;

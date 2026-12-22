@@ -44,6 +44,20 @@
 ---@field blendInDuration? integer How long the clip takes to blend in, 0 to 10000 milliseconds. 125 if left out, what the game's own scripts use most.
 ---@field blendOutDuration? integer How long the clip takes to blend out when it ends, 0 to 10000 milliseconds. 125 if left out.
 
+---What `AntiCheat.Exempt` takes about an exemption.
+---@class AntiCheatExemptOptions
+---@field duration? integer Milliseconds until it ends by itself, at most a week; until you end it when left out.
+
+---A flag as `AntiCheat.OnFlag` hands it over.
+---@class AntiCheatFlag
+---@field category string `'movement'`, `'combat'`, `'entity'`, `'economy'`, `'protocol'`, `'integrity'`, `'environment'` or `'resource'`.
+---@field state string `'watch'`, `'suspect'` or `'confirmed'`.
+
+---What `AntiCheat.Report` takes about a report.
+---@class AntiCheatReportOptions
+---@field level? string `'note'` (recorded only), `'suspicion'` (the default), `'strong'` or `'proof'`.
+---@field details? any Data for the record, up to 1 KiB as JSON.
+
 ---What `Area.CreateBox` takes about a box.
 ---@class AreaBoxOptions
 ---@field heading? number Degrees, -360 to 360, as an entity's heading. 0 when left out.
@@ -622,6 +636,231 @@
 ---@field weapon integer The weapon's 32-bit hash.
 ---@field position Vector3 Where it left.
 ---@field velocity Vector3 In metres per second.
+
+---The players' anti-cheat flags, a resource's own reports, and what a resource lets a player do.
+---
+---The server holds a flag against a player in each category it was given reason to: `'movement'`,
+---`'combat'`, `'entity'`, `'economy'`, `'protocol'`, `'integrity'`, `'environment'` or `'resource'`
+---(what the server's own resources reported). A flag's state is `'watch'`, `'suspect'` or
+---`'confirmed'`; without one a player is `'clean'`. A resource reads the category and the state,
+---never what led to them, and should not tell a player that they are flagged.
+---
+---A flag belongs to the player's account on this server and lasts across visits. By default the
+---server only records: no flag is raised until its owner sets `anticheat_mode live`.
+---
+---What the script API does to a player is never held against them: `player:Teleport`,
+---`player:SetInvincible`, a native a resource runs in their game or an in-game function with such
+---natives need no exemption. `AntiCheat.Exempt` is for what the server cannot see: a player whom
+---your resource lets do something its rules would find strange.
+---
+---**Tell the admins when a player's flag rises**
+---```lua
+---AntiCheat.OnFlag(function(player, flag)
+---    for _, admin in ipairs(Player.All()) do
+---        if admin:IsAdmin() then
+---            admin:Notify(player.Name .. ': ' .. flag.category .. ' is ' .. flag.state)
+---        end
+---    end
+---end)
+---```
+---
+---See: ref:setting/anticheat_mode, ref:command/anticheat, ref:class/Exemption
+---@class AntiCheat
+AntiCheat = {}
+
+---Whether the anti-cheat runs beside this server now.
+---
+---Without it the server goes by its own rules alone. Reports, flags from them and exemptions work
+---either way.
+---
+---**Say at start whether the anti-cheat runs**
+---```lua
+---Command.Register('guarded', function()
+---    print(AntiCheat.IsDetecting() and 'the anti-cheat runs' or 'only the server\'s own rules apply')
+---end)
+---```
+---@return boolean
+function AntiCheat.IsDetecting() end
+
+---A player's flags: each flagged category's state.
+---
+---**List a player's flags**
+---```lua
+---Command.Register('flags', function(player)
+---    for category, state in pairs(AntiCheat.GetFlags(player)) do
+---        print(player.Name, category, state)
+---    end
+---end)
+---```
+---@param player Player|integer The player, or their id.
+---@return table # `{ movement = 'suspect' }`; empty when they have no flag.
+function AntiCheat.GetFlags(player) end
+
+---How a player stands in one category.
+---
+---**Keep a suspected player out of a race with prizes**
+---```lua
+---Command.Register('joinrace', function(player)
+---    local state = AntiCheat.GetFlag(player, 'movement')
+---    if state == 'suspect' or state == 'confirmed' then
+---        player:Notify('You cannot join this race.')
+---        return
+---    end
+---    player:Notify('You are in.')
+---end)
+---```
+---@param player Player|integer The player, or their id.
+---@param category 'movement'|'combat'|'entity'|'economy'|'protocol'|'integrity'|'environment'|'resource'
+---@return 'clean'|'watch'|'suspect'|'confirmed'
+function AntiCheat.GetFlag(player, category) end
+
+---Clears a player's flags, or the one of a category.
+---
+---For an admin's decision made in your resource. The resource needs the ACE `anticheat.clear`:
+---`add_ace resource.<name> anticheat.clear allow` in server.cfg; without it this raises. It does
+---not lift a ban.
+---
+---**Clear a player's movement flag after a look at them**
+---```lua
+----- server.cfg: add_ace resource.<this resource> anticheat.clear allow
+---Command.Register('clearmovement', function(admin, args)
+---    local player = Player.Get(tonumber(args[1]) or 0)
+---    if player and AntiCheat.Clear(player, 'movement') then
+---        admin:Notify(player.Name .. ' has no movement flag any more.')
+---    end
+---end)
+---```
+---@param player Player|integer The player, or their id.
+---@param category? string One category; every one when left out.
+---@return boolean # False when they had no such flag.
+function AntiCheat.Clear(player, category) end
+
+---Your resource's own word about a player: recorded, and counted towards their `'resource'` flag.
+---
+---For what only your resource can know, such as a purchase its shop never offered. The server logs
+---the name and the details, keeps them for 90 days, and never shows them to the player.
+---
+---However sure you say you are, a resource counts for no more than `'suspicion'`, which puts the
+---player on `'watch'`, until the owner trusts it further (`anticheat_trust_strong`,
+---`anticheat_trust_proof`). At most 20 reports a minute about one player.
+---
+---**Report a purchase the shop never offered**
+---```lua
+---local PRICES = { water = 5, bread = 8 }
+---
+---Nui.OnCallback('buy', function(player, data)
+---    local item = type(data) == 'table' and data.item
+---    if not PRICES[item] then
+---        AntiCheat.Report(player, 'unknown item', { details = { item = tostring(item):sub(1, 64) } })
+---        return false
+---    end
+---    return true
+---end)
+---```
+---@param player Player|integer The player, or their id.
+---@param name string What happened, 1 to 48 bytes.
+---@param options? AntiCheatReportOptions
+---@return boolean # Whether it was taken.
+---@return string? # Why not: `'gone'` (no such player), `'rate'` (too many) or `'busy'`.
+function AntiCheat.Report(player, name, options) end
+
+---Names a page callback that your page never calls: a call of it is a report about the player.
+---
+---Give it a name that looks worth calling and that no file of your page contains. Your page never
+---calls it, so whoever does was not using your page. The call is a report as `AntiCheat.Report`
+---makes, of level `'suspicion'`. It needs no `Nui.OnCallback`; with one, the handler runs too.
+---
+---**A callback the page never calls**
+---```lua
+----- No file of this resource's page contains these names.
+---for _, name in ipairs({ 'addMoney', 'setAdmin' }) do
+---    AntiCheat.SetTripwire(name)
+---end
+---```
+---
+---See: ref:hook/Nui.OnCallback, ref:function/AntiCheat.Report
+---@param name string The callback's name, as `Nui.OnCallback` takes it.
+function AntiCheat.SetTripwire(name) end
+
+---Tells the anti-cheat that a player may do something, for a time or until you end it.
+---
+---For flying as an admin, a jetpack, a game mode with rules of its own. It says so to the anti-cheat
+---and to nothing else: the server's own rules still refuse what they refused before.
+---
+---What it covers: `'movement'` (going anywhere, through anything), `'flight'`, `'speed'`,
+---`'teleport'`, `'health'` (healing, armour and taking no harm), `'weapons'` (having any weapon and
+---ammunition), `'combat'` (fighting by other rules) or `'all'`. Exempt as little as you need, for as
+---short as you need it. The exemption ends with `exemption:End()`, after `duration`, when the player
+---leaves and when the resource stops; a resource holds at most 4,096.
+---
+---**Let a player fly for ten seconds after a jump pad**
+---```lua
+---local pad = Area.CreateSphere(Vector3(-990.0, -2700.0, 20.0), 3.0)
+---
+---Area.OnEntered(function(area, player)
+---    if area == pad then
+---        AntiCheat.Exempt(player, 'flight', { duration = 10000 })
+---    end
+---end)
+---```
+---
+---See: ref:function/AntiCheat.ExemptArea
+---@param player Player|integer The player, or their id.
+---@param what 'movement'|'flight'|'speed'|'teleport'|'health'|'weapons'|'combat'|'all'
+---@param options? AntiCheatExemptOptions
+---@return Exemption? # Nil when the player is not here.
+function AntiCheat.Exempt(player, what, options) end
+
+---Exempts every player while they are inside one of your areas.
+---
+---Those inside now, and everyone who comes in, until they go out. It ends with `exemption:End()`,
+---when the area is deleted and when the resource stops.
+---
+---**A zone where everyone may fly**
+---```lua
+---local zone = Area.CreateSphere(Vector3(-990.0, -2700.0, 20.0), 200.0)
+---local exemption = AntiCheat.ExemptArea(zone, 'flight')
+---
+---Command.Register('endflights', function()
+---    return exemption:End() and 'Nobody may fly here now.' or 'It had ended already.'
+---end)
+---```
+---
+---See: ref:function/AntiCheat.Exempt, ref:class/Area
+---@param area Area An area of this resource.
+---@param what string As `AntiCheat.Exempt` takes it.
+---@return Exemption
+function AntiCheat.ExemptArea(area, what) end
+
+---A player's exemptions now, any resource's and the console's.
+---
+---**See how many exemptions a player has**
+---```lua
+---Command.Register('exemptions', function(player)
+---    print(player.Name, #AntiCheat.GetExemptions(player))
+---end)
+---```
+---@param player Player|integer The player, or their id.
+---@return Exemption[]
+function AntiCheat.GetExemptions(player) end
+
+---A player's flag rose to a higher state.
+---
+---Heard only while the server raises flags (`anticheat_mode live`), before the server does what its
+---owner set for that state (`anticheat_on_suspect`, `anticheat_on_confirmed`). Not heard for a
+---player who has left.
+---
+---**Log every flag that rises**
+---```lua
+---AntiCheat.OnFlag(function(player, flag)
+---    print(player.Name, flag.category, flag.state)
+---end)
+---```
+---
+---See: ref:setting/anticheat_on_confirmed
+---@param fn fun(player: Player, flag: AntiCheatFlag) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function AntiCheat.OnFlag(fn) end
 
 ---A resource's own place in the world (a sphere, a box, or a polygon between a floor and a ceiling) that tells it who comes in and goes out.
 ---
@@ -3081,6 +3320,60 @@ function Event.Emit(name, ...) end
 ---end)
 ---```
 function Event.Cancel() end
+
+---What a resource lets a player, or everyone in an area, do (`AntiCheat.Exempt`, `AntiCheat.ExemptArea`).
+---
+---**Exempt a player during a flight and end it after**
+---```lua
+---local flying = {}
+---
+---Command.Register('fly', function(player)
+---    local exemption = flying[player.Id]
+---    if exemption and exemption:IsActive() then
+---        exemption:End()
+---        flying[player.Id] = nil
+---    else
+---        flying[player.Id] = AntiCheat.Exempt(player, 'movement')
+---    end
+---end)
+---```
+---
+---See: ref:function/AntiCheat.Exempt
+---@class Exemption
+local Exemption_methods = {}
+
+---Ends it.
+---
+---**End an exemption with the race**
+---```lua
+---local racers = {}
+---
+---Command.Register('startrace', function(player)
+---    racers[player.Id] = AntiCheat.Exempt(player, 'speed')
+---end)
+---
+---Command.Register('endrace', function()
+---    for id, exemption in pairs(racers) do
+---        exemption:End()
+---        racers[id] = nil
+---    end
+---end)
+---```
+---@return boolean # False when it had ended already, or is another resource's.
+function Exemption_methods:End() end
+
+---Whether it still holds.
+---
+---**Say when a player's exemption is over**
+---```lua
+---Command.Register('boost', function(player)
+---    local exemption = AntiCheat.Exempt(player, 'speed', { duration = 5000 })
+---    while exemption and exemption:IsActive() do Thread.Wait(500) end
+---    print(player.Name, 'may not speed any more')
+---end)
+---```
+---@return boolean
+function Exemption_methods:IsActive() end
 
 ---The rules of fights: the server decides what every hit does.
 ---

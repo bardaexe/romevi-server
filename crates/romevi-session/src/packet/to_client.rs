@@ -149,6 +149,10 @@ pub enum ToClient {
     /// Leave this page if it is open (`page:Close`).
     #[serde(rename = "ui.pause.close")]
     UiPauseClose { page: u32 },
+    /// The anti-cheat's words for the player's PC, which the server and the framework pass on
+    /// unread ([`crate::guard`], protocol 39).
+    #[serde(rename = "guard.ask")]
+    GuardAsk { data: String },
 }
 
 impl ToClient {
