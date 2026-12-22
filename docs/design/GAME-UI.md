@@ -194,9 +194,26 @@ at attach.
 - **Order.** Sections and rows are sorted when a tab was filled, each by its own order number, the
   highest first; rows with the same number keep their order only in short sections.
 - **All tabs are built, not only the open one:** looking for a section by its heading fills each tab
-  in turn in the same model. A tab being filled is no sign that the player sees it.
+  in turn in the same model. A tab being filled is no sign that the player sees it: the page
+  (global `+0x78AEF40`, 0 while there is none) says which tab is open.
 - **Texts** are looked up by hash; a plain text is `{the game's own class, words}`. A text object of
   a widget keeps the address of the words for as long as it lives.
+
+**Resources' pages** (`PausePage`) are tabs after the game's own in Settings. The server's pages
+are kept in `romevi-client/src/gameui/pause/` (`tabs.rs` which page is where, `view.rs` how it
+looks) and written as numbers and words to a fixed model (`ui/pause/model.rs`), which the hooks
+read (`ui/pause/pages.rs`): the tabs are added after the game made its own, a tab's rows are made
+inside the game's own fill, on its UI thread. A press is the accept event with a button of ours
+focused; a switch or a gauge is known by the address of its value, which is ours. The game's own
+switch and gauge are made from a copy of a reference in a row the game made (a gauge with ten
+steps, by the lowest and highest value and the step the game keeps in it); until one was made, a
+button that says its value stands for them. The same press is also looked for with the game's
+accept control each frame, and counts once.
+
+**The Store entry's words** (`PauseMenu.SetGameEntry`): its label is learned as the first page is
+attached (the third entry of the list whose sixth is Settings), and the text lookup answers a
+server's words for it. The game's text table is never written, so there is nothing to put back. A
+list of another shape leaves the entry alone, and the server is told.
 
 `ROMEVI_PAUSE_PROBE` turns on a developer's probe that writes what the menu does to
 `framework.log` (lines starting `pause probe:`): `1` only looks, `tab` adds a tab of its own to

@@ -1,0 +1,605 @@
+// Copyright (c) 2026 traidy2222 and the FasterMP (formerly SixM) contributors.
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// Ported from FasterMP, https://github.com/traidy2222/FasterMP, pull request 1535, commit
+// cccd15af: `mods/sixm/src/online/native_settings.rs` and `mods/sixm/src/online/pause_tab.rs`
+// (tabs added after the game's, rows made as a tab is filled, the open tab built again, the
+// focused row and the accept event, a changed value known by its address). Changed by the ROME VI
+// contributors, 2026: what a tab shows is read from a model of numbers the framework's tick
+// writes, the hooks only leave events in a fixed ring, the page is the one the game itself names,
+// and the rows' pool is watched for rows that do not come back.
+
+//! Our tabs in the game's Settings screen.
+//!
+//! The framework's tick writes what each tab shows ([`write`]) and which tabs there are
+//! ([`show`]); the hooks, on the game's UI thread, add the tabs, fill them, and note which row the
+//! player pressed or set ([`events`]).
+
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
+
+use super::code::{
+    self, ACCEPT_EVENT, ADD_TAB, ATTACH, COUNT_ROWS, Detour, FIND_TEXT, FOCUS_GAINED, FOCUS_LOST,
+    MODEL_TAB, PAGE_OPEN_TAB, PAGE_TAB_ARRAY, POPULATE_TABS, REFRESH_TAB, ROUTE, SEND,
+    SETTINGS_PAGE, TAB_ID, TAB_TEMPLATE, VALUE_CHANGED,
+};
+use super::detour::{self, Next};
+use super::memory::Memory;
+use super::model::{self, Form, Named, ROWS, SECTIONS, TABS};
+use super::references;
+use super::ring::{Ring, WORDS};
+use super::rows::{self, Fill, Pool, Words};
+use super::texts::{FindText, answer_tables};
+use super::tree;
+use super::{apps, entries};
+use crate::image::Image;
+
+pub use super::model::show;
+
+/// What the player did in one of our tabs. `version` is the one they saw ([`write`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Event {
+    /// The accept button reached the menu with this button focused.
+    Pressed {
+        tab: usize,
+        row: usize,
+        version: u32,
+    },
+    /// The game's own switch or gauge now has this value: 0 or 1, or 0 to 10.
+    Set {
+        tab: usize,
+        row: usize,
+        version: u32,
+        value: u8,
+    },
+}
+
+/// The events kept until the tick reads them.
+const KEPT: usize = 64;
+/// The kinds of an event in the ring.
+const PRESSED: u64 = 1;
+const SET: u64 = 2;
+
+static EVENTS: Ring<KEPT> = Ring::new();
+/// The hooks are in: until then they pass everything on.
+static IN: AtomicBool = AtomicBool::new(false);
+/// The focused row of ours: its tab and row plus one, 0 when none is.
+static FOCUSED: AtomicU32 = AtomicU32::new(0);
+/// The widget that has that focus.
+static FOCUSED_WIDGET: AtomicU64 = AtomicU64::new(0);
+/// The game is filling a tab: the texts it looks up now are not the focused row's.
+static FILLING: AtomicBool = AtomicBool::new(false);
+/// The open tab is to be built again, when it is ours and changed.
+static REBUILD: AtomicBool = AtomicBool::new(false);
+/// Rows of ours did not come back to the pool: none is made any more.
+static LEAKING: AtomicBool = AtomicBool::new(false);
+/// The rows in use beside a tab's own, as first seen, plus one (0: not seen yet).
+static OTHERS: AtomicU32 = AtomicU32::new(0);
+/// How many more of them mean that rows are lost.
+const MOST_LOST: u32 = 16;
+
+/// How a tab and a row are one number in [`FOCUSED`].
+const TAB_SHIFT: u32 = 16;
+const ROW_BITS: u32 = 0xFFFF;
+
+static NEXT_ATTACH: Next = Next::new();
+static NEXT_TABS: Next = Next::new();
+static NEXT_COUNT: Next = Next::new();
+static NEXT_SEND: Next = Next::new();
+static NEXT_ROUTE: Next = Next::new();
+static NEXT_VALUE: Next = Next::new();
+static NEXT_TEXT: Next = Next::new();
+
+/// Put the hooks in. `Err` says why there are none: the menu is then the game's alone.
+///
+/// # Safety
+/// While the runtime attaches the framework, before any game thread runs.
+pub unsafe fn install(image: &Image) -> Result<(), String> {
+    // The list menu checks the text lookup's bytes too: before they are replaced.
+    crate::ui::list_menu::supported(image);
+    if !code::supported(image) {
+        return Err("this game's pause menu is not where it is expected".into());
+    }
+    if !rows::prepare(image) {
+        return Err("the button row's class cannot be read".into());
+    }
+    let hooks: [(&Detour, usize, &Next); 7] = [
+        (&ATTACH, attach as *const () as usize, &NEXT_ATTACH),
+        (&POPULATE_TABS, tabs as *const () as usize, &NEXT_TABS),
+        (&COUNT_ROWS, count_rows as *const () as usize, &NEXT_COUNT),
+        (&SEND, send as *const () as usize, &NEXT_SEND),
+        (&ROUTE, route as *const () as usize, &NEXT_ROUTE),
+        (&VALUE_CHANGED, changed as *const () as usize, &NEXT_VALUE),
+        (&FIND_TEXT, find as *const () as usize, &NEXT_TEXT),
+    ];
+    for (detour, replacement, next) in hooks {
+        // SAFETY: the caller's promise; the bytes were checked, and each replacement has its
+        // function's arguments and result.
+        unsafe { detour::install(image, detour, replacement, next) }?;
+    }
+    IN.store(true, Ordering::Release);
+    Ok(())
+}
+
+/// Whether tabs of ours can be shown.
+pub fn supported() -> bool {
+    IN.load(Ordering::Acquire)
+}
+
+// --- The tick's side -----------------------------------------------------------------------------
+
+/// Whether our texts have hashes, looking for free ones when they have none yet.
+///
+/// # Safety
+/// On the framework's script thread, inside its scope; [`supported`] said yes.
+pub unsafe fn ready(image: &Image) -> bool {
+    if model::TEXTS.ready() {
+        return true;
+    }
+    let address = NEXT_TEXT.address();
+    if address == 0 {
+        return false;
+    }
+    // SAFETY: what goes on into the game's lookup, which has this signature.
+    let find: FindText = unsafe { std::mem::transmute(address) };
+    // SAFETY: the caller's promise.
+    unsafe { model::TEXTS.find_range(image, find) }
+}
+
+/// Which of the game's own rows ours can be made as now: a switch, a gauge. The game has to have
+/// made one of its own first.
+pub fn forms() -> (bool, bool) {
+    (
+        references::switch().is_some(),
+        references::gauge().is_some(),
+    )
+}
+
+/// Write what `tab` shows: the version it has from now on.
+pub fn write(tab: usize, view: &model::View) -> u32 {
+    let scale = references::scale();
+    model::write(tab, view, |form, value| match (form, scale) {
+        (Form::Gauge, Some(scale)) => scale.bytes(value),
+        _ => value.into(),
+    })
+}
+
+/// Have the open tab built again, if it is ours and changed: done on the game's UI thread at the
+/// next message or input of the menu.
+pub fn rebuild() {
+    REBUILD.store(true, Ordering::Release);
+}
+
+/// What the player did since the last call, oldest first.
+pub fn events() -> Vec<Event> {
+    let mut events = Vec::new();
+    EVENTS.drain(|record| {
+        let [kind, tab, row, version, value, ..] = record;
+        let (tab, row, version) = (tab as usize, row as usize, version as u32);
+        match kind {
+            PRESSED => events.push(Event::Pressed { tab, row, version }),
+            SET => events.push(Event::Set {
+                tab,
+                row,
+                version,
+                value: value as u8,
+            }),
+            _ => {}
+        }
+    });
+    events
+}
+
+/// Where the player is in the Settings screen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Screen {
+    /// It is not there.
+    Closed,
+    /// It is there, under another screen of the game.
+    Covered,
+    /// It is on screen, on a tab of the game's own.
+    Game,
+    /// On one of ours.
+    Ours(usize),
+}
+
+/// What of the Settings screen is up now.
+pub fn screen(image: &Image) -> Screen {
+    match (page(image), apps::phase(image, apps::SETTINGS)) {
+        (None, _) => Screen::Closed,
+        (Some(_), Some(apps::PHASE_IDLE)) => Screen::Covered,
+        (Some(page), _) => match open_tab(image, page) {
+            Some(tab) => Screen::Ours(tab),
+            None => Screen::Game,
+        },
+    }
+}
+
+/// The focused button of ours in the open tab, for a press that reached the framework another way
+/// than the menu's own.
+pub fn focused(image: &Image) -> Option<Event> {
+    let (tab, row) = focused_row()?;
+    (screen(image) == Screen::Ours(tab)).then_some(())?;
+    pressed(tab, row)
+}
+
+/// The press of a row, when it is a button that can be pressed.
+fn pressed(tab: usize, row: usize) -> Option<Event> {
+    let rows = model::rows(tab)?;
+    let shape = rows.shapes[..rows.count].get(row)?;
+    (shape.form == Form::Button && !shape.greyed).then(|| Event::Pressed {
+        tab,
+        row,
+        version: model::seen(tab),
+    })
+}
+
+// --- Reading the game's page ---------------------------------------------------------------------
+
+/// The Settings page, while there is one.
+fn page(image: &Image) -> Option<u64> {
+    image.pointer(image.at(SETTINGS_PAGE))
+}
+
+/// The tab of ours that `page` has open.
+fn open_tab(memory: &impl Memory, page: u64) -> Option<usize> {
+    /// The most tabs a page is believed to have: the game's nine and ours.
+    const MOST_TABS: u32 = 64;
+    let number = memory
+        .u32(page + PAGE_OPEN_TAB)
+        .filter(|&number| number < MOST_TABS)?;
+    let tabs = memory.pointer(page + PAGE_TAB_ARRAY)?;
+    let tab = memory.pointer(tabs + u64::from(number) * size_of::<u64>() as u64)?;
+    model::tab(memory.u32(tab + TAB_ID)?)
+}
+
+fn focused_row() -> Option<(usize, usize)> {
+    let focused = FOCUSED.load(Ordering::Acquire).checked_sub(1)?;
+    Some((
+        (focused >> TAB_SHIFT) as usize,
+        (focused & ROW_BITS) as usize,
+    ))
+}
+
+fn focus(row: Option<(usize, usize)>, widget: u64) {
+    let focused = row.map_or(0, |(tab, row)| ((tab as u32) << TAB_SHIFT | row as u32) + 1);
+    FOCUSED.store(focused, Ordering::Release);
+    FOCUSED_WIDGET.store(widget, Ordering::Release);
+}
+
+fn note(event: Event) {
+    let mut record = [0; WORDS];
+    match event {
+        Event::Pressed { tab, row, version } => {
+            record[..4].copy_from_slice(&[PRESSED, tab as u64, row as u64, version.into()]);
+        }
+        Event::Set {
+            tab,
+            row,
+            version,
+            value,
+        } => record[..5].copy_from_slice(&[
+            SET,
+            tab as u64,
+            row as u64,
+            version.into(),
+            value.into(),
+        ]),
+    }
+    EVENTS.push(record);
+}
+
+/// The game, once the hooks are in and our texts have hashes: before that none of our tabs is
+/// there.
+fn game() -> Option<&'static Image> {
+    (IN.load(Ordering::Acquire) && model::TEXTS.ready())
+        .then(Image::get)
+        .flatten()
+}
+
+// --- The hooks -----------------------------------------------------------------------------------
+
+/// The game made its tabs: ours come after them.
+unsafe extern "C" fn tabs(page: u64) -> u64 {
+    // SAFETY: set before the hook was in; the game's own argument.
+    let answer = unsafe {
+        let next: unsafe extern "C" fn(u64) -> u64 = std::mem::transmute(NEXT_TABS.address());
+        next(page)
+    };
+    focus(None, 0);
+    let Some(image) = game().filter(|_| !LEAKING.load(Ordering::Relaxed)) else {
+        return answer;
+    };
+    // SAFETY: the game's own function, checked by its bytes: it copies the id and makes a tab the
+    // page owns.
+    let add: unsafe extern "C" fn(u64, *const u32, u32, u32, u32) =
+        unsafe { std::mem::transmute(image.at(ADD_TAB.code.rva) as usize) };
+    for tab in model::order() {
+        let id = model::id(tab);
+        // SAFETY: as above, on the game's thread, with the page whose tabs it just made.
+        unsafe { add(page, &id, id, model::help(tab), TAB_TEMPLATE) };
+    }
+    answer
+}
+
+/// The game filled a tab and counts its rows: ours are made first, and the game's give the
+/// references ours are made from.
+unsafe extern "C" fn count_rows(model: u64, count: u64) -> i32 {
+    let image = game();
+    let ours = image
+        .and_then(|image| image.read_u32(model + MODEL_TAB))
+        .and_then(model::tab);
+    if let (Some(image), Some(tab)) = (image, ours) {
+        FILLING.store(true, Ordering::Release);
+        // SAFETY: inside the game's own count of this tab's rows, on its thread; the build was
+        // checked and the button's table made at the install.
+        unsafe { fill(image, model, tab) };
+        FILLING.store(false, Ordering::Release);
+    }
+    // SAFETY: as in `tabs`.
+    let answer = unsafe {
+        let next: unsafe extern "C" fn(u64, u64) -> i32 = std::mem::transmute(NEXT_COUNT.address());
+        next(model, count)
+    };
+    if let (Some(image), None) = (image, ours)
+        && !references::complete()
+    {
+        rows::each(image, model, &mut |_, row| {
+            references::look(image, image.at(0), row);
+        });
+    }
+    answer
+}
+
+/// Make the rows of `tab`.
+///
+/// # Safety
+/// As [`Fill::new`].
+unsafe fn fill(image: &Image, model: u64, tab: usize) {
+    let Some(shown) = model::rows(tab) else {
+        return;
+    };
+    // SAFETY: the caller's promise.
+    let fill = unsafe { Fill::new(image, model) };
+    let mut sections = [None; SECTIONS];
+    for (row, shape) in shown.shapes[..shown.count].iter().enumerate() {
+        let Some(place) = sections.get_mut(shape.section) else {
+            continue;
+        };
+        if place.is_none() {
+            let order = (SECTIONS - shape.section) as u32;
+            *place = fill.section(model::heading(tab, shape.section), order);
+        }
+        let Some(section) = *place else { continue };
+        let (label, help) = model::words(tab, row);
+        let words = Words {
+            label,
+            help: if shape.help { help } else { 0 },
+            order: (ROWS - row) as u32,
+        };
+        let reference = match shape.form {
+            Form::Switch => references::switch(),
+            Form::Gauge => references::gauge(),
+            Form::Line | Form::Button => None,
+        };
+        let made = match (shape.form, reference) {
+            (Form::Button, _) => fill.button(section, words, shape.greyed),
+            (_, Some(reference)) => {
+                fill.setting(section, words, &reference, model::value_place(tab, row))
+            }
+            _ => fill.line(section, words),
+        };
+        if !made {
+            break;
+        }
+    }
+    model::filled(tab, shown.version);
+    watch_pool(image, model);
+}
+
+/// After a tab of ours was made: the rows in use beside its own should stay as many as they were.
+fn watch_pool(image: &Image, model: u64) {
+    let (_, mine) = rows::each(image, model, &mut |_, _| ());
+    let Some(pool) = Pool::now(image) else { return };
+    let others = pool.used.saturating_sub(mine);
+    let first = OTHERS
+        .compare_exchange(0, others + 1, Ordering::Relaxed, Ordering::Relaxed)
+        .map_or_else(|seen| seen - 1, |_| others);
+    if others > first + MOST_LOST {
+        LEAKING.store(true, Ordering::Relaxed);
+    }
+}
+
+/// Whether tabs of ours were given up, for the log: rows did not come back to the game's pool.
+pub fn given_up() -> bool {
+    LEAKING.load(Ordering::Relaxed)
+}
+
+/// A message for a widget: the ones about the focus say which row of ours has it.
+unsafe extern "C" fn send(widget: u64, message: u64) -> u64 {
+    if let Some(image) = game().filter(|image| page(image).is_some()) {
+        let class = image
+            .read_u64(message)
+            .and_then(|table| table.checked_sub(image.at(0)));
+        match class {
+            Some(FOCUS_GAINED) => focus(row_in(image, widget), widget),
+            Some(FOCUS_LOST) if FOCUSED_WIDGET.load(Ordering::Acquire) == widget => focus(None, 0),
+            _ => {}
+        }
+    }
+    // SAFETY: as in `tabs`.
+    let answer = unsafe {
+        let next: unsafe extern "C" fn(u64, u64) -> u64 = std::mem::transmute(NEXT_SEND.address());
+        next(widget, message)
+    };
+    build_again();
+    answer
+}
+
+/// The row of ours whose label is in `widget`.
+fn row_in(image: &Image, widget: u64) -> Option<(usize, usize)> {
+    let row = |label: u32| match model::named(label) {
+        Some(Named::RowLabel(tab, row)) => Some((tab, row)),
+        _ => None,
+    };
+    tree::label(image, image.at(0), widget, |label| row(label).is_some()).and_then(row)
+}
+
+/// Build the open tab again when that was asked for: here, on the game's UI thread, after what it
+/// was doing.
+fn build_again() {
+    if !REBUILD.load(Ordering::Acquire) || !REBUILD.swap(false, Ordering::AcqRel) {
+        return;
+    }
+    let Some(image) = game().filter(|_| !LEAKING.load(Ordering::Relaxed)) else {
+        return;
+    };
+    let Some(page) = page(image) else { return };
+    if apps::phase(image, apps::SETTINGS) != Some(apps::PHASE_SHOWN)
+        || !open_tab(image, page).is_some_and(model::changed)
+    {
+        return;
+    }
+    // SAFETY: the game's own function, checked by its bytes, on its UI thread, with the page the
+    // game itself names now.
+    unsafe {
+        let refresh: unsafe extern "C" fn(u64) =
+            std::mem::transmute(image.at(REFRESH_TAB.rva) as usize);
+        refresh(page);
+    }
+}
+
+/// An input event for the menu: accept on a button of ours is ours.
+unsafe extern "C" fn route(router: u64, event: u64) -> u32 {
+    if let Some(image) = game()
+        && image.read_u64(event) == Some(image.at(ACCEPT_EVENT))
+        && let Some(press) = focused(image)
+    {
+        note(press);
+        return 1;
+    }
+    // SAFETY: as in `tabs`.
+    let answer = unsafe {
+        let next: unsafe extern "C" fn(u64, u64) -> u32 = std::mem::transmute(NEXT_ROUTE.address());
+        next(router, event)
+    };
+    build_again();
+    answer
+}
+
+/// The player changed a setting: one of ours is known by where its value is, and the game is not
+/// told of it.
+unsafe extern "C" fn changed(page: u64, address: u64) -> u64 {
+    if let Some((tab, row)) = model::row_of_place(address) {
+        let kept = model::value(tab, row);
+        let form = model::rows(tab).map(|rows| rows.shapes[row].form);
+        let value = match (form, references::scale()) {
+            (Some(Form::Gauge), Some(scale)) => scale.step(kept),
+            _ => u8::from(kept as u8 != 0),
+        };
+        note(Event::Set {
+            tab,
+            row,
+            version: model::seen(tab),
+            value,
+        });
+        return 0;
+    }
+    // SAFETY: as in `tabs`.
+    unsafe {
+        let next: unsafe extern "C" fn(u64, u64) -> u64 = std::mem::transmute(NEXT_VALUE.address());
+        next(page, address)
+    }
+}
+
+/// The widgets of a page attached to the screen: the pause menu's may say which label is the
+/// Store's.
+unsafe extern "C" fn attach(node: u64, root: u64, first: u64) -> u64 {
+    if let Some(image) = game() {
+        entries::attached(image, root);
+    }
+    // SAFETY: as in `tabs`.
+    unsafe {
+        let next: unsafe extern "C" fn(u64, u64, u64) -> u64 =
+            std::mem::transmute(NEXT_ATTACH.address());
+        next(node, root, first)
+    }
+}
+
+/// A text looked up by its hash: ours are answered, every other is the game's.
+unsafe extern "C" fn find(table: *mut u64, hash: u32, exact: u8, found: *mut u64) -> usize {
+    if let Some(entry) = model::TEXTS.entry(hash) {
+        // The help line of a row is looked up as the row gets the focus.
+        if !FILLING.load(Ordering::Acquire)
+            && let Some(Named::RowHelp(tab, row)) = model::named(hash)
+        {
+            focus(Some((tab, row)), FOCUSED_WIDGET.load(Ordering::Acquire));
+        }
+        // SAFETY: what the game handed its lookup.
+        unsafe { answer_tables(table, found) };
+        return entry;
+    }
+    if let Some(entry) = entries::answer(hash) {
+        // SAFETY: as above.
+        unsafe { answer_tables(table, found) };
+        return entry;
+    }
+    // SAFETY: as in `tabs`.
+    unsafe {
+        let next: FindText = std::mem::transmute(NEXT_TEXT.address());
+        next(table, hash, exact, found)
+    }
+}
+
+// A tab and a row fit their halves of that number.
+const _: () = assert!(TABS <= ROW_BITS as usize);
+const _: () = assert!(ROWS <= ROW_BITS as usize);
+
+#[cfg(test)]
+mod tests {
+    use super::super::memory::Made;
+    use super::*;
+
+    #[test]
+    fn events_come_out_as_they_were_noted() {
+        let pressed = Event::Pressed {
+            tab: 3,
+            row: 64,
+            version: 8,
+        };
+        let set = Event::Set {
+            tab: 1,
+            row: 2,
+            version: 4,
+            value: 10,
+        };
+        note(pressed);
+        note(set);
+        assert_eq!(events(), [pressed, set]);
+        assert!(events().is_empty());
+    }
+
+    #[test]
+    fn a_page_with_no_tab_open_or_one_that_cannot_be_read_has_none_of_ours() {
+        const PAGE: u64 = 0x10_0000;
+        let mut memory = Made::default();
+        assert_eq!(open_tab(&memory, PAGE), None);
+        memory.put_u32(PAGE + PAGE_OPEN_TAB, u32::MAX);
+        memory.put_u64(PAGE + PAGE_TAB_ARRAY, 0x20_0000);
+        assert_eq!(open_tab(&memory, PAGE), None);
+        memory.put_u32(PAGE + PAGE_OPEN_TAB, 1);
+        memory.put_u64(0x20_0008, 0x30_0000);
+        memory.put_u32(0x30_0000 + TAB_ID, 0x1B24_3ADF);
+        assert_eq!(open_tab(&memory, PAGE), None, "a tab of the game's");
+    }
+
+    #[test]
+    fn the_focus_is_a_row_of_a_tab_or_none() {
+        for row in [(0, 0), (TABS - 1, ROWS - 1)] {
+            focus(Some(row), 5);
+            assert_eq!(focused_row(), Some(row));
+        }
+        focus(None, 0);
+        assert_eq!(focused_row(), None);
+    }
+}

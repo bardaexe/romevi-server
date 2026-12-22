@@ -56,6 +56,8 @@ src/gameui/mod.rs::show: _INSERT_LIST_MENU_ITEM_WITH_SUBTEXT _INSERT_LIST_MENU_I
 src/gameui/mod.rs::highlight: _SET_ENTITY_LIST_MENU_HIGHLIGHT/1
 src/gameui/mod.rs::pressed: IS_CONTROL_JUST_PRESSED/2
 src/gameui/mod.rs::hold_controls: DISABLE_CONTROL_ACTION/3
+src/gameui/pause/mod.rs::close: _CLOSE_ALL_UIAPPS/0
+src/gameui/pause/mod.rs::events: IS_CONTROL_JUST_PRESSED/2
 src/ingame/scripts.rs::take_back_fades: _REVOKE_SCREEN_FADE_OUT
 src/net/telemetry/write.rs::batch: RVTM
 src/pages/dui/camera.rs::read: GET_FINAL_RENDERED_CAM_COORD/0 GET_FINAL_RENDERED_CAM_ROT/1 GET_FINAL_RENDERED_CAM_FOV/0

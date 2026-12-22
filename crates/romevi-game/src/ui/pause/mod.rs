@@ -16,10 +16,14 @@
 pub mod apps;
 pub mod code;
 mod detour;
+pub mod entries;
 pub mod machine;
 pub mod memory;
+pub mod model;
 pub mod open;
+pub mod pages;
 pub mod probe;
+mod references;
 pub mod ring;
 pub mod rows;
 pub mod texts;

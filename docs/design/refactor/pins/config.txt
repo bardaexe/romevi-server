@@ -516,6 +516,14 @@ Settings {
             "256",
         ),
         (
+            "pause_page_limit",
+            "64",
+        ),
+        (
+            "pause_page_resource_limit",
+            "16",
+        ),
+        (
             "assets",
             "on",
         ),

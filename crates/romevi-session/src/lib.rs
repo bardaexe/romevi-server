@@ -263,8 +263,10 @@ pub mod state;
 /// effects resources defined.
 /// Protocol 34: a vehicle's broken doors, tyres and windows in its detail
 /// ([`condition::VehicleCondition`], after the plate); `vehicle.condition`.
-/// Only a game and a server that are both 34 talk.
-pub const VERSION: &str = "34";
+/// Protocol 35: entries and pages of resources in the game's own pause menu
+/// ([`gameui::pause`]): the packets `ui.pause.*`, and what a game can do of it in `ui.support`.
+/// Only a game and a server that are both 35 talk.
+pub const VERSION: &str = "35";
 pub mod condition;
 pub mod datagram;
 pub mod dirt;

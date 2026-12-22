@@ -1216,6 +1216,18 @@ example = "256"
 see = ["ref:class/Interaction"]
 
 [[setting]]
+name = "pause_page_limit"
+summary = "How many pages of the pause menu (`PausePage`) the server has at once, every resource's together."
+example = "64"
+see = ["ref:class/PausePage"]
+
+[[setting]]
+name = "pause_page_resource_limit"
+summary = "How many pages of the pause menu (`PausePage`) one resource may have at once."
+example = "16"
+see = ["ref:class/PausePage"]
+
+[[setting]]
 name = "sv_autoupdate"
 summary = "Whether the server installs newer builds of its channel by itself."
 description = """

@@ -17,8 +17,9 @@ use romevi_script::{Runtime, ScriptPlayer};
 use romevi_session::PlayerId;
 use romevi_session::entity::EntityId;
 
-use super::api::{dialog, interaction, menu, notice};
+use super::api::{dialog, interaction, menu, notice, pauseentry, pausemenu, pausepage};
 use crate::app::Hub;
+use crate::world::gameui::pause;
 use crate::world::gameui::{EntityView, PlayerView, Refused, Registry, View};
 
 /// The registry and the players as it last saw them.
@@ -83,18 +84,26 @@ pub(super) fn refresh(
         .collect();
 }
 
+/// A setting that is a whole number, when the server has one set.
+fn whole(world: Option<&Hub>, name: &str) -> Option<usize> {
+    let convars = world?.convars.read().ok()?;
+    convars.get(name)?.trim().parse().ok()
+}
+
 /// `interaction_limit` and `interaction_resource_limit`.
 pub(super) fn limits(world: Option<&Hub>) -> (usize, usize) {
-    let read = |name: &str| {
-        world?
-            .convars
-            .read()
-            .ok()
-            .and_then(|convars| convars.get(name)?.trim().parse::<usize>().ok())
-    };
     (
-        read("interaction_limit").unwrap_or(crate::world::gameui::DEFAULT_LIMIT),
-        read("interaction_resource_limit").unwrap_or(crate::world::gameui::DEFAULT_RESOURCE_LIMIT),
+        whole(world, "interaction_limit").unwrap_or(crate::world::gameui::DEFAULT_LIMIT),
+        whole(world, "interaction_resource_limit")
+            .unwrap_or(crate::world::gameui::DEFAULT_RESOURCE_LIMIT),
+    )
+}
+
+/// `pause_page_limit` and `pause_page_resource_limit`.
+pub(super) fn pause_limits(world: Option<&Hub>) -> (usize, usize) {
+    (
+        whole(world, pause::LIMIT).unwrap_or(pause::DEFAULT_LIMIT),
+        whole(world, pause::RESOURCE_LIMIT).unwrap_or(pause::DEFAULT_RESOURCE_LIMIT),
     )
 }
 
@@ -131,6 +140,9 @@ pub(super) fn install(runtime: &mut Runtime, ui: Ui, world: Option<Weak<Hub>>) {
         menu::primitives(&primitives)?;
         dialog::primitives(&primitives)?;
         notice::primitives(&primitives)?;
+        pausepage::primitives(&primitives)?;
+        pauseentry::primitives(&primitives)?;
+        pausemenu::primitives(&primitives)?;
         p.set("ui", table)
     });
 }

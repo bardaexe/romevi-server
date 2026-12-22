@@ -68,6 +68,7 @@ fn every_example_resource_starts_without_an_error() {
             "garage-props",
             "hud-demo",
             "nui-demo",
+            "pause-garage",
             "phone-demo",
             "textures",
             "valet",

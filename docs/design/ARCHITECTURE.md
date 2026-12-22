@@ -198,7 +198,8 @@ src/
                 effects (the server's table of voice effects, for the engine),
                 speech/ (GPL: noise suppression, levelling, the open microphone's gate)
   ingame/       mailbox, scripts
-  gameui/       mod.rs (GPL), menu, runner, interactions
+  gameui/       mod.rs (GPL), menu, runner, interactions, pause/ (resources' pages in the game's
+                pause menu, and its probe)
   prompts/      (GPL)
 ```
 

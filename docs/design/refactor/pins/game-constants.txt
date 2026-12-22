@@ -5361,10 +5361,17 @@ src/ui/pause/code.rs: 0x23A5790
 src/ui/pause/code.rs: 0xE4DF46D5
 src/ui/pause/code.rs: 0x239D470
 src/ui/pause/code.rs: 0x239E0A0
+src/ui/pause/code.rs: 0x239D1B0
+src/ui/pause/code.rs: 0x23A7A20
+src/ui/pause/code.rs: 0x78AEF40
+src/ui/pause/code.rs: 0x1B6C
+src/ui/pause/code.rs: 0xEF8
+src/ui/pause/code.rs: 0x30
 src/ui/pause/code.rs: 0x21C
 src/ui/pause/code.rs: 0x220
 src/ui/pause/code.rs: 0x22C
 src/ui/pause/code.rs: 0x20
+src/ui/pause/code.rs: 0x00
 src/ui/pause/code.rs: 0x04
 src/ui/pause/code.rs: 0x08
 src/ui/pause/code.rs: 0x10
@@ -5374,6 +5381,8 @@ src/ui/pause/code.rs: 0x239F9C0
 src/ui/pause/code.rs: 0x239F8F0
 src/ui/pause/code.rs: 0x239EF20
 src/ui/pause/code.rs: 0x263C830
+src/ui/pause/code.rs: 0x23A1050
+src/ui/pause/code.rs: 0x22BE480
 src/ui/pause/code.rs: 0x75277B8
 src/ui/pause/code.rs: 0x61C64B0
 src/ui/pause/code.rs: 0x61CAE80
@@ -5389,6 +5398,9 @@ src/ui/pause/code.rs: 0x38
 src/ui/pause/code.rs: 0x54
 src/ui/pause/code.rs: 0x40
 src/ui/pause/code.rs: 0x18
+src/ui/pause/code.rs: 0x6C
+src/ui/pause/code.rs: 0x70
+src/ui/pause/code.rs: 0x74
 src/ui/pause/code.rs: 0x10
 src/ui/pause/code.rs: 0xAB444B8
 src/ui/pause/code.rs: 0x6501A20
@@ -5425,10 +5437,17 @@ src/ui/pause/code.rs: const ADD_TAB: Detour = Detour { code: Code { name: "a Set
 src/ui/pause/code.rs: const TAB_TEMPLATE: u32 = 0xE4DF_46D5
 src/ui/pause/code.rs: const BUILD_TAB: Detour = Detour { code: Code { name: "a Settings tab's rows made", rva: 0x239_D470, bytes: "41 57 41 56 41 55 41 54 56 57 55 53 48 81 EC B8 01 00 00", }, moved: 19, }
 src/ui/pause/code.rs: const COUNT_ROWS: Detour = Detour { code: Code { name: "a Settings tab's rows counted", rva: 0x239_E0A0, bytes: "41 56 56 57 53 48 83 EC 28 48 89 CF 48 8B 89 20 02 00 00", }, moved: 9, }
+src/ui/pause/code.rs: const REFRESH_TAB: Code = Code { name: "the open Settings tab built again", rva: 0x239_D1B0, bytes: "41 57 41 56 41 55 41 54 56 57 55 53 48 81 EC 08 01 00 00 48 8B 81 D8 0E 00 00", }
+src/ui/pause/code.rs: const VALUE_CHANGED: Detour = Detour { code: Code { name: "a setting changed by the player", rva: 0x23A_7A20, bytes: "41 57 41 56 41 55 41 54 56 57 55 53 48 81 EC 38 07 00 00 48 8D 59 10 48 89 D7", }, moved: 19, }
+src/ui/pause/code.rs: const SETTINGS_PAGE: u64 = 0x78A_EF40
+src/ui/pause/code.rs: const PAGE_OPEN_TAB: u64 = 0x1B6C
+src/ui/pause/code.rs: const PAGE_TAB_ARRAY: u64 = 0xEF8
+src/ui/pause/code.rs: const TAB_ID: u64 = 0x30
 src/ui/pause/code.rs: const MODEL_SECTIONS: u64 = 0x21C
 src/ui/pause/code.rs: const MODEL_SECTION_ARRAY: u64 = 0x220
 src/ui/pause/code.rs: const MODEL_TAB: u64 = 0x22C
 src/ui/pause/code.rs: const SECTION_BYTES: u64 = 0x20
+src/ui/pause/code.rs: const SECTION_ROOM: u64 = 0x00
 src/ui/pause/code.rs: const SECTION_ROWS: u64 = 0x04
 src/ui/pause/code.rs: const SECTION_ROW_ARRAY: u64 = 0x08
 src/ui/pause/code.rs: const SECTION_HEADING: u64 = 0x10
@@ -5438,6 +5457,8 @@ src/ui/pause/code.rs: const BUTTON_ROW: Code = Code { name: "the Settings button
 src/ui/pause/code.rs: const SHOW_STATE: Code = Code { name: "a Settings row's state shown", rva: 0x239_F8F0, bytes: "56 57 48 83 EC 28 48 89 D6 48 89 CF", }
 src/ui/pause/code.rs: const NO_COMMAND: Code = Code { name: "a Settings row's interfaces", rva: 0x239_EF20, bytes: "48 89 C8 8B 0A 81 F9 69 B9 24 05 74 0D 81 F9 7F E3 E5 58", }
 src/ui/pause/code.rs: const RUN_BUTTON: Detour = Detour { code: Code { name: "a built-in Settings button", rva: 0x263_C830, bytes: "81 F9 93 B2 21 0D 7E 21 81 F9 94 B2 21 0D", }, moved: 6, }
+src/ui/pause/code.rs: const MAKE_ROW: Code = Code { name: "a Settings row made from its setting", rva: 0x23A_1050, bytes: "56 57 53 48 83 EC 20 48 8B 01 48 89 CE 48 85 C0 74 09 48 8B 40 08 48 8B", }
+src/ui/pause/code.rs: const GROW_SECTION: Code = Code { name: "a Settings section's room", rva: 0x22B_E480, bytes: "41 56 56 57 53 48 83 EC 28 4C 8D 74 24 20 89 D3 89 D6 48 89", }
 src/ui/pause/code.rs: const ROW_POOL: u64 = 0x752_77B8
 src/ui/pause/code.rs: const BUTTON_CLASS: u64 = 0x61C_64B0
 src/ui/pause/code.rs: const SWITCH_CLASS: u64 = 0x61C_AE80
@@ -5449,6 +5470,11 @@ src/ui/pause/code.rs: const ROW_STATE: u64 = 0x38
 src/ui/pause/code.rs: const ROW_GREYED: u64 = 0x54
 src/ui/pause/code.rs: const ROW_REFERENCE: u64 = 0x40
 src/ui/pause/code.rs: const REFERENCE_BYTES: usize = 0x18
+src/ui/pause/code.rs: const READ_VALUES: u64 = 7
+src/ui/pause/code.rs: const READ_STATE: u64 = 8
+src/ui/pause/code.rs: const GAUGE_LOWEST: u64 = 0x6C
+src/ui/pause/code.rs: const GAUGE_HIGHEST: u64 = 0x70
+src/ui/pause/code.rs: const GAUGE_STEP: u64 = 0x74
 src/ui/pause/code.rs: const REFERENCE_VALUE: usize = 0x10
 src/ui/pause/code.rs: const FIND_TEXT: Detour = Detour { code: crate::ui::FIND_ENTRY, moved: 16, }
 src/ui/pause/code.rs: const TEXT_LOCK: u64 = 0xAB4_44B8
@@ -5456,6 +5482,10 @@ src/ui/pause/code.rs: const PLAIN_TEXT_CLASS: u64 = 0x650_1A20
 src/ui/pause/code.rs: const FREE_TEXT: u64 = 0x375_6740
 src/ui/pause/code.rs: const EVERY_TABLE: u64 = 0xFFFF_FFFE_A5B6_7FD4
 src/ui/pause/code.rs: const SLOT: u64 = 8
+src/ui/pause/entries.rs: 0x2226FB22
+src/ui/pause/entries.rs: const SETTINGS_LABEL: u32 = 0x2226_FB22
+src/ui/pause/entries.rs: const SETTINGS_PLACE: u32 = 5
+src/ui/pause/entries.rs: const STORE_PLACE: u32 = 2
 src/ui/pause/machine.rs: 0x68
 src/ui/pause/machine.rs: 0x58
 src/ui/pause/machine.rs: 0x658DE48
@@ -5492,6 +5522,31 @@ src/ui/pause/machine.rs: const DEEPEST: usize = 10
 src/ui/pause/machine.rs: const MOST_STATES: usize = 128
 src/ui/pause/machine.rs: const MOST_INNER: u16 = 32
 src/ui/pause/machine.rs: const MOST_GROUPS: u32 = 8
+src/ui/pause/model.rs: 0xFF
+src/ui/pause/model.rs: const TABS: usize = 24
+src/ui/pause/model.rs: const SECTIONS: usize = 8
+src/ui/pause/model.rs: const ROWS: usize = 65
+src/ui/pause/model.rs: const LABEL: usize = 0
+src/ui/pause/model.rs: const HELP: usize = 1
+src/ui/pause/model.rs: const HEADINGS: usize = 2
+src/ui/pause/model.rs: const ROW_TEXTS: usize = HEADINGS + SECTIONS
+src/ui/pause/model.rs: const TAB_TEXTS: usize = ROW_TEXTS + ROWS * 2
+src/ui/pause/model.rs: const STORE: usize = TABS * TAB_TEXTS
+src/ui/pause/model.rs: const SECTION_SHIFT: u32 = 8
+src/ui/pause/model.rs: const GREYED: u32 = 1 << 16
+src/ui/pause/model.rs: const HAS_HELP: u32 = 1 << 17
+src/ui/pause/model.rs: const PART: u32 = 0xFF
+src/ui/pause/model.rs: const TRIES: usize = 1000
+src/ui/pause/pages.rs: 0xFFFF
+src/ui/pause/pages.rs: const KEPT: usize = 64
+src/ui/pause/pages.rs: const PRESSED: u64 = 1
+src/ui/pause/pages.rs: const SET: u64 = 2
+src/ui/pause/pages.rs: const MOST_LOST: u32 = 16
+src/ui/pause/pages.rs: const TAB_SHIFT: u32 = 16
+src/ui/pause/pages.rs: const ROW_BITS: u32 = 0xFFFF
+src/ui/pause/pages.rs: const MOST_TABS: u32 = 64
+src/ui/pause/pages.rs: const _: () = assert!(TABS <= ROW_BITS as usize)
+src/ui/pause/pages.rs: const _: () = assert!(ROWS <= ROW_BITS as usize)
 src/ui/pause/probe/hooks.rs: 0x2226FB22
 src/ui/pause/probe/hooks.rs: 0x1B0
 src/ui/pause/probe/hooks.rs: const KEPT: usize = 4096
@@ -5525,6 +5580,15 @@ src/ui/pause/probe/steps.rs: const TEXTS_HEADING: usize = 3
 src/ui/pause/probe/steps.rs: const FIRST_ROW: usize = 4
 src/ui/pause/probe/steps.rs: const BUTTONS: usize = 3
 src/ui/pause/probe/steps.rs: const TEXT_COUNT: usize = FIRST_ROW + ROWS.len() * 2
+src/ui/pause/references.rs: const WORDS: usize = REFERENCE_BYTES / size_of::<u64>()
+src/ui/pause/references.rs: const VALUE_WORD: usize = REFERENCE_VALUE / size_of::<u64>()
+src/ui/pause/references.rs: const STEPS: u8 = 10
+src/ui/pause/references.rs: const WHOLE: u32 = 1
+src/ui/pause/references.rs: const DECIMAL: u32 = 2
+src/ui/pause/references.rs: const NOT_TAKEN: u32 = 0
+src/ui/pause/references.rs: const TAKING: u32 = 1
+src/ui/pause/references.rs: const TAKEN: u32 = 2
+src/ui/pause/references.rs: const CLOSE: f32 = 0.01
 src/ui/pause/ring.rs: const WORDS: usize = 12
 src/ui/pause/rows.rs: 0x08
 src/ui/pause/rows.rs: 0x0C

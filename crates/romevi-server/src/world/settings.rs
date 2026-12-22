@@ -22,6 +22,7 @@ const PARTS: &[&[Setting]] = &[
     super::radio::SETTINGS,
     super::money::SETTINGS,
     super::gameui::SETTINGS,
+    super::gameui::pause::SETTINGS,
     super::phone::SETTINGS,
 ];
 

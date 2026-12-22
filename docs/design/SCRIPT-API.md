@@ -54,8 +54,8 @@ A resource's script sees three kinds of names, and nothing else that ROME VI add
 
 | Kind | What it is | Called as | Names |
 | --- | --- | --- | --- |
-| Class | Something with objects: a player, a vehicle, a promise. | `Class.Function(...)` to find or make one, `object:Method(...)` on one. | `Player`, `Entity`, `Vehicle`, `Ped`, `Object`, `Pickup`, `Bucket`, `Door`, `RelationshipGroup`, `Interaction`, `Menu`, `Area`, `InGameFunction`, `Promise`, `Timer`, `Vector2`, `Vector3`, `Vector4` |
-| Group | Functions with no object. | `Group.Function(...)` | `Server`, `Resource`, `Event`, `Command`, `Permission`, `Storage`, `Files`, `Database`, `Json`, `Hash`, `Thread`, `Http`, `Nui`, `Discord`, `Fight`, `World`, `Streets`, `Key`, `Dialog`, `Voice`, `Wardrobe`, `Textures` |
+| Class | Something with objects: a player, a vehicle, a promise. | `Class.Function(...)` to find or make one, `object:Method(...)` on one. | `Player`, `Entity`, `Vehicle`, `Ped`, `Object`, `Pickup`, `Bucket`, `Door`, `RelationshipGroup`, `Interaction`, `Menu`, `PausePage`, `PauseEntry`, `Area`, `InGameFunction`, `Promise`, `Timer`, `Vector2`, `Vector3`, `Vector4` |
+| Group | Functions with no object. | `Group.Function(...)` | `Server`, `Resource`, `Event`, `Command`, `Permission`, `Storage`, `Files`, `Database`, `Json`, `Hash`, `Thread`, `Http`, `Nui`, `Discord`, `Fight`, `World`, `Streets`, `Key`, `Dialog`, `PauseMenu`, `Voice`, `Wardrobe`, `Textures` |
 | Natives | The game's own functions, by domain. | `Native.Ped.NAME(...)`, `player.Native.Ped.NAME(...)` | `Native` |
 
 Three more classes have objects but no global name, because a script never makes one itself:
@@ -65,7 +65,7 @@ a hook returns).
 Lua's own names stay as Lua has them: `print`, `require`, `pairs`, `string`, `table`, `math` and
 the rest of what the sandbox allows today. Those are the only lower-case globals.
 
-That is 38 global names for the whole API. A name that is not on this list and not Lua's own does
+That is 44 global names for the whole API. A name that is not on this list and not Lua's own does
 not exist: using it is an ordinary Lua error (`attempt to call a nil value (global 'GetPlayers')`).
 
 ### 1.2 Casing
@@ -1941,6 +1941,66 @@ server's `world/sight`). Boxes are the owner's (`occluder` in server.cfg) and th
 - `player:CanSee(target)`: whether the server shows that player or entity to this player's game
   now, for a resource that sends places itself.
 - With `hit_cover` (`log` by default, `refuse`, `off`) a hit is checked against the boxes (3.10).
+
+### 3.43 `PausePage`
+
+A page of sections and rows in the game's own pause (Esc) menu. **New (protocol 48).**
+
+```lua
+local page = PausePage.Create({ title = 'Garage', sections = {
+    { title = 'My car', rows = {
+        { id = 'bring', kind = 'action', label = 'Bring my car' },
+        { id = 'lock', kind = 'toggle', label = 'Lock when I leave', value = true },
+    } },
+} })
+PauseEntry.Create({ label = 'Garage', pages = { page } })
+PausePage.OnSelected(function(shown, player, selection)
+    if selection.row.id == 'bring' then player:Notify('On its way.') end
+end)
+```
+
+- `PausePage.Create(options)`: `title`, `description`, `sections` (1 to 8, 64 rows together),
+  `backLabel`. The page, or `false, 'limit'`. A row (`PauseRow`): `id`, `kind` (`'action'`,
+  `'text'`, `'toggle'`, `'slider'` from 0 to 10, `'choice'` of 2 to 16 texts, `'page'`), `label`,
+  `description`, `disabled`, `hidden`, `value`, `choices`, `page`, `data` (never sent). There is no
+  row to type into, on purpose: no page can ask for a password.
+- For everyone: `SetTitle`, `SetDescription`, `SetSections`, `SetRow(id, changes)`, `AddRow`,
+  `RemoveRow`, `MoveRow`. For one player: `SetRowFor(player, id, changes|nil)`. Values are kept per
+  player: `GetValue(id, player)`, `SetValue(id, value, player?)`.
+- `page:Open(player)`: `true`, or `false` and `'gone'`, `'not-spawned'`, `'not-shown'`, `'limit'`
+  or `'unsupported'`. `Close(player?)`, `IsOpenFor`, `GetPlayers`, `Delete`; `PausePage.Get`,
+  `All`, `GetOpen(player)`.
+- Hooks: `OnSelected(fn(page, player, { row, index }))` for `action` rows; `OnChanged(fn(page,
+  player, { row, value, previous }))`; `OnOpened(fn(page, player))`; `OnClosed(fn(page, player,
+  reason))` with `'back'`, `'script'`, `'deleted'`, `'left'` or `'busy'`.
+- **The server decides.** Pages are sent ahead, each version with a serial of its own, at most four
+  a second. A game reports "row N of serial S was pressed" or "is now V"; the server checks the
+  serial, the row, its kind and the value, at most ten a second.
+- A script opens a page at most once in three seconds, and not for ten seconds after the player
+  backed out of one a script opened. Escape and back are always the game's.
+- Limits are server.cfg commands: `pause_page_limit` (64) and `pause_page_resource_limit` (16).
+
+### 3.44 `PauseEntry`
+
+An entry in the pause menu with one to six pages, a tab each. **New (protocol 48).**
+
+- `PauseEntry.Create({ label, pages, enabled, visibleTo, inSettings })`: the entry, or `false` and
+  `'limit'` (four are shown to everyone already) or `'invalid'` (a label that starts with
+  `ROME VI`). A player sees at most four, the oldest first.
+- `GetLabel`/`SetLabel`, `GetPages`/`SetPages`, `IsEnabled`/`SetEnabled`, `SetEnabledFor(player,
+  enabled|nil)`, `GetVisibleTo`/`SetVisibleTo`, `Delete`; `PauseEntry.Get`, `All`.
+- `entry:GetPlacement(player)`: `'list'` (a row of the menu's first list), `'settings'` (tabs after
+  the game's own in Settings), or nil and `'hidden'`, `'unsupported'` or `'gone'`. The game
+  chooses; a script works the same either way.
+
+### 3.45 `PauseMenu`
+
+The game's own entries, the few a player can do without (now `'store'`). **New (protocol 48).**
+
+- `PauseMenu.SetGameEntry(name, { hidden, label })`: `true`, or `false` and `'protected'` or
+  `'unknown'`. `GetGameEntries()`, `GetGameEntry(name)`, `ResetGameEntries()`. The later resource
+  wins; a stopped resource's change is taken back.
+- `PauseMenu.GetSupport(player)`: `{ pages, entries, gameEntries }`.
 
 ## 4. Natives
 
