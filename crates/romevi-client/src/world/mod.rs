@@ -8,10 +8,9 @@
 //! [`requests`], [`reports`], [`clear`], [`moved`], [`features`], [`answers`]): each lists the
 //! features it reaches, in the order they always ran.
 
-use romevi_session::Order;
-use romevi_session::entity::Report;
 use romevi_session::order::Spawned;
 use romevi_session::packet::ToServer;
+use romevi_session::{Order, entity::Report};
 
 pub(crate) mod animations;
 pub(crate) mod attachments;
