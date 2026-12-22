@@ -30,8 +30,8 @@ With it on, the launcher shows:
 
 While Developer mode is on, your game records and sends no
 [gameplay telemetry](privacy.md#gameplay-telemetry). When you turn it off, recording on servers
-starts again at once, even while you play. You still read and accept the notice about it before
-your first join.
+starts again at once, even while you play. The launcher does not ask you to accept the notice
+about it while Developer mode is on; it asks before your first join without it.
 
 ## Single player for testing
 

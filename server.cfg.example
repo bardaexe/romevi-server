@@ -307,13 +307,6 @@ set files_max_count 1000
 # [category] folder.
 # ensure my-resource
 
-# --- Privacy ----------------------------------------------------------------------------
-
-# Players' games record what they do and send it to ROME VI for anti-cheat work, kept for
-# 90 days; your server never sees it. It needs both your yes here and the player's in their
-# launcher. "off" turns it off for your server.
-set telemetry on
-
 # --- Updates ----------------------------------------------------------------------------
 
 # The server looks for a newer build at start and every six hours. off: it only says so in the

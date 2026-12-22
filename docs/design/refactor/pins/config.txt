@@ -576,10 +576,6 @@ Settings {
             "1000",
         ),
         (
-            "telemetry",
-            "on",
-        ),
-        (
             "sv_autoupdate",
             "off",
         ),

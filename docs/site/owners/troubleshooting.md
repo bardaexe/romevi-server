@@ -82,7 +82,7 @@ The line was a setting in older builds. Remove it. See
 ```text
 hit_rewind_ms must be a whole number, 0 to 1000 milliseconds
 population_crowd must be 0 to 1.5
-telemetry must be on or off
+money_hud must be on or off
 voice radius must be 1 to 100 metres
 ```
 

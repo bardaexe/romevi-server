@@ -1,6 +1,6 @@
 ---
 title: Telemetry
-description: What players' games record and send to ROME VI, how your resources show up in it, and what a server can and cannot do about it.
+description: What players' games record and send to ROME VI, how your resources show up in it, and why a server cannot read it, change it or turn it off.
 audience: developers
 order: 31
 section: Going further
@@ -47,18 +47,14 @@ This means:
 - a server **cannot add to it** or redirect it;
 - a resource has **no function** for it.
 
-The only thing a server can do is turn it off for itself, in `server.cfg`:
-
-```cfg
-set telemetry off
-```
-
-The setting is read by each game as it joins (see [`telemetry`](ref:setting/telemetry)). Off, the
-game records nothing and sends nothing for that session.
+A server cannot turn it off either. Older versions had a `server.cfg` setting for that; a
+line that still has it is skipped with a note in the log.
 
 Players read what is recorded and accept it in the launcher before their first join, and have no
-setting to turn it off. The games of ROME VI's own developers in Developer mode record nothing;
-nothing tells your server or your resources, and nothing should depend on it.
+setting to turn it off. Nothing is recorded in two cases that are for testing: the games of players
+in the launcher's Developer mode, and a server in
+[development mode](../owners/testing-with-bots.md). Nothing tells your server or your resources,
+and nothing should depend on it. When the portal cannot take a record, play goes on as always.
 
 ## For your own debugging
 

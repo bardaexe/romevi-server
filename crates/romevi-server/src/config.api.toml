@@ -337,6 +337,12 @@ summary = "Skipped with a note: the story's character switch wheel is always dis
 example = "off"
 
 [[setting]]
+name = "telemetry"
+status = "ignored"
+summary = "Skipped with a note: players' games always record what they do on a server and send it to ROME VI, and a server cannot turn it off."
+example = "on"
+
+[[setting]]
 name = "sv_description"
 status = "ignored"
 summary = "Skipped with a note: the server's page is set in the portal."
@@ -463,11 +469,6 @@ summary = "How much fuel vehicles use: 1 is the game's own amount, 0.5 half of i
 description = "For every vehicle, electric ones too, whichever game simulates it; it replaces nothing the player can set. Nothing at the game's gas stations fills a tank on a server yet, so with fuel in use a resource has to. A change reaches every game within a few seconds. Not checked in the game yet."
 example = "0"
 see = ["ref:setting/gas_stations"]
-
-[[setting]]
-name = "telemetry"
-summary = "Whether players' games record what they do and send it to the ROME VI portal (kept 90 days for anti-cheat work; your server never sees it). Each player can also turn it off in their launcher: it needs both."
-example = "off"
 
 [[setting]]
 name = "hit_rewind_ms"

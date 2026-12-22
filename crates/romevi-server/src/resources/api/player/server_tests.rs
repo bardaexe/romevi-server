@@ -118,7 +118,7 @@ fn the_shared_world_s_settings_read_as_the_server_uses_them() {
         r#"
         Command.Register('settings', function()
             seen(Server.GetSetting('sv_maxclients', 0), Server.GetSetting('population_crowd', 1.0),
-                Server.GetSetting('hit_rewind_ms', 0), Server.GetSetting('telemetry', false),
+                Server.GetSetting('hit_rewind_ms', 0), Server.GetSetting('money_hud', false),
                 Server.GetSetting('street_cell_peds'), Server.GetSetting('unset_thing', 'none'))
         end)
         "#,
@@ -134,7 +134,7 @@ fn the_shared_world_s_settings_read_as_the_server_uses_them() {
             json!(6),
             json!(0.5),
             json!(rewind),
-            json!(crate::world::Settings::from_convars(&Default::default()).telemetry),
+            json!(true),
             json!(crate::world::streets::DEFAULT_CELL_PEDS.to_string()),
             json!("none"),
         ]]

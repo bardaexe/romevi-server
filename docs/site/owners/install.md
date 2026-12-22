@@ -70,7 +70,7 @@ endpoint_add_udp "127.0.0.1:46060"
 sv_maxclients 8
 ```
 
-The rest (voice, population, shared streets, resource limits, telemetry, logging) works as it
+The rest (voice, population, shared streets, resource limits, logging) works as it
 is. [server.cfg explained](server-cfg.md) goes through every line.
 
 ## 3. Get a license key

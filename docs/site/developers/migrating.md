@@ -20,6 +20,12 @@ only if it uses safe zones, a player's look, a vehicle's look or the `name_plate
 Every game speaks protocol 35 now: players need a game build of protocol 35. Nothing renamed;
 nothing you have stops working.
 
+### Telemetry has no setting
+
+| Where | What is new | What you do |
+| --- | --- | --- |
+| `set telemetry` | Gone: a server can no longer turn telemetry off. A line that still has it is skipped with a note, and the server starts as before ([Telemetry](../owners/server-cfg.md#telemetry)) | Remove the line |
+
 ### Entries and pages in the pause menu
 
 Resources can add entries to the game's own pause (Esc) menu, each with pages of buttons,

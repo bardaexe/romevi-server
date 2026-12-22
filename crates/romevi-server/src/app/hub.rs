@@ -398,7 +398,7 @@ impl Hub {
         }
     }
 
-    /// What the owner set for every game (population, telemetry), from the convars.
+    /// What the owner set for every game (population, fuel), from the convars.
     pub(crate) fn world_settings(&self) -> world::Settings {
         self.convars
             .read()

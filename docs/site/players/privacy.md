@@ -13,12 +13,13 @@ This page explains, in short, what ROME VI records about you. The full policy is
 
 ## Gameplay telemetry
 
-**You read it and accept it first.** Before you join your first server, the launcher shows what
-is recorded, what for, how long it is kept and who sees it, and you press **Accept and
-continue** or **Not now**. Recording is part of playing on servers, and the launcher has no
-setting that turns it off. Until you accept, you cannot join a server and nothing is recorded; the
-rest of the launcher works as before. When the text changes, the launcher asks again before your
-next join. To read it again: **Settings › General › Privacy › What ROME VI records on servers**.
+**You read it and accept it first.** Gameplay telemetry is part of the terms of playing on ROME VI
+servers. Before you join your first server, the launcher shows what is recorded, what for, how long
+it is kept and who sees it, and you press **Accept and continue** or **Not now**. With **Not now**
+you cannot play on servers and nothing is recorded; the rest of the launcher works as before, and
+you can accept later, the next time you join. The launcher has no setting that turns recording off.
+When the text changes, the launcher asks again before your next join. To read it again:
+**Settings › General › Privacy › What ROME VI records on servers**.
 
 **What is recorded.** While you play on a ROME VI server, the game records what your player
 does:

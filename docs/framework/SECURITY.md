@@ -188,11 +188,10 @@ Only these to the server, and nothing a server did not set up:
   reports a second and 16 KiB each, dropped past that. A server takes a report as the player's
   word, never as a request to run something.
 
-To the portal, not through the server, unless the server's owner turned it off: telemetry, the
-player's position ten times a second, their actions, shots, and the server's orders the game
-carried out, as the portal's `docs/telemetry.md` sets out. A server can turn it off for itself,
-and the player for themselves in the launcher (it needs both); a server cannot read it, redirect
-it or add to it.
+To the portal, not through the server: telemetry, the player's position ten times a second,
+their actions, shots, and the server's orders the game carried out, as the portal's
+`docs/telemetry.md` sets out. Neither a server nor a player turns it off; the player accepts it in
+the launcher before their first join. A server cannot read it, redirect it or add to it.
 
 What the server sends of other players and shared vehicles, peds and objects (their state in
 views) only moves the framework's own stand-ins and copies; a server's numbers never reach a
