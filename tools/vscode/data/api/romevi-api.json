@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "38",
+  "protocol": "39",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -13145,7 +13145,7 @@
           "sides": [
             "server"
           ],
-          "summary": "Takes its weapon.",
+          "summary": "Takes its weapon, out of its hands and its inventory.",
           "description": "",
           "params": [],
           "returns": [
@@ -18085,9 +18085,17 @@
           "sides": [
             "server"
           ],
-          "summary": "Takes the weapon the server gave.",
-          "description": "The server no longer gives it at a spawn, and its attachments go with it: every game takes them off. In this version of the game, a weapon already given stays in their inventory.",
-          "params": [],
+          "summary": "Takes the weapon the server gave, or another one, out of their hands and their inventory.",
+          "description": "Without a weapon, the one the server gave: it is no longer given at a spawn, its attachments go with\nit, and their game takes it out of their inventory, the weapon wheel included.\n\nWith a weapon, that one, whoever gave it: one they picked up, or one the server gave before. The\nweapon the server gave last stays theirs unless it is the one named. Nothing happens when they do\nnot have it.\n\nTheir game takes it within a moment, every copy of it. The ammunition is not touched.",
+          "params": [
+            {
+              "name": "weapon",
+              "type": "Weapon|string|integer",
+              "optional": true,
+              "variadic": false,
+              "doc": "Which weapon; the one the server gave if left out."
+            }
+          ],
           "returns": [
             {
               "type": "boolean",
