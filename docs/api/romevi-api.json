@@ -43579,7 +43579,7 @@
     "count": 6829,
     "callable": 6587,
     "fully_documented_rule": "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs (named, not refused), and every parameter and the result have a known type (no `Any`) and a real name (not a placeholder such as `p3`, `any0`, `b1` or `entity2`).",
-    "fully_documented": 4646,
+    "fully_documented": 4647,
     "refused_names": [
       {
         "name": "GET_VEHICLE_COLOURS",
@@ -43814,13 +43814,91 @@
         "params": [
           {
             "name": "args",
-            "type": "Any*"
+            "type": "Any*",
+            "buffer": "A struct the native reads: fill up to 0x98 bytes with `Native.Struct`. The field at 0x0 holds an address and stays empty. The field at 0x8 holds an address and stays empty. The field at 0x10 holds an address and stays empty."
           }
         ],
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "args",
+            "fields": [
+              {
+                "offset": 0,
+                "kind": "pointer",
+                "note": "a script text the game null-tests"
+              },
+              {
+                "offset": 8,
+                "kind": "pointer",
+                "note": "a script text the game null-tests"
+              },
+              {
+                "offset": 16,
+                "kind": "pointer",
+                "note": "a script text the game null-tests"
+              },
+              {
+                "offset": 24,
+                "kind": "entity",
+                "name": "ped",
+                "note": "gets the task"
+              },
+              {
+                "offset": 40,
+                "kind": "entity",
+                "name": "transport",
+                "note": "needed: without it no task is given"
+              },
+              {
+                "offset": 64,
+                "kind": "entity",
+                "note": "an entity a place is counted from"
+              },
+              {
+                "offset": 80,
+                "kind": "int",
+                "note": "not 0: a part of that entity"
+              },
+              {
+                "offset": 84,
+                "kind": "float",
+                "note": "0: left as it is"
+              },
+              {
+                "offset": 96,
+                "kind": "vector3",
+                "note": "an offset from that entity"
+              },
+              {
+                "offset": 112,
+                "kind": "vector3",
+                "note": "the place, used without that entity"
+              },
+              {
+                "offset": 128,
+                "kind": "int"
+              },
+              {
+                "offset": 132,
+                "kind": "int",
+                "name": "flags"
+              },
+              {
+                "offset": 144,
+                "kind": "int"
+              },
+              {
+                "offset": 148,
+                "kind": "int",
+                "note": "milliseconds; -1 or above 0, else no task is given"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/AITRANSPORT.md",
         "examples": []
@@ -43834,13 +43912,93 @@
         "params": [
           {
             "name": "args",
-            "type": "Any*"
+            "type": "Any*",
+            "buffer": "A struct the native reads: fill up to 0xB0 bytes with `Native.Struct`. The field at 0x0 holds an address and stays empty. The field at 0x8 holds an address and stays empty. The field at 0x10 holds an address and stays empty."
           }
         ],
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "args",
+            "fields": [
+              {
+                "offset": 0,
+                "kind": "pointer",
+                "note": "a script text the game null-tests"
+              },
+              {
+                "offset": 8,
+                "kind": "pointer",
+                "note": "a script text the game null-tests"
+              },
+              {
+                "offset": 16,
+                "kind": "pointer",
+                "note": "a script text the game null-tests"
+              },
+              {
+                "offset": 24,
+                "kind": "entity",
+                "name": "ped",
+                "note": "gets the task"
+              },
+              {
+                "offset": 40,
+                "kind": "entity",
+                "name": "transport"
+              },
+              {
+                "offset": 64,
+                "kind": "entity",
+                "note": "an entity a place is counted from"
+              },
+              {
+                "offset": 80,
+                "kind": "int",
+                "note": "not 0: a part of that entity"
+              },
+              {
+                "offset": 84,
+                "kind": "float",
+                "note": "0: left as it is"
+              },
+              {
+                "offset": 96,
+                "kind": "vector3",
+                "note": "an offset from that entity"
+              },
+              {
+                "offset": 112,
+                "kind": "vector3",
+                "note": "the place, used without that entity"
+              },
+              {
+                "offset": 128,
+                "kind": "int"
+              },
+              {
+                "offset": 132,
+                "kind": "int",
+                "name": "flags"
+              },
+              {
+                "offset": 144,
+                "kind": "float"
+              },
+              {
+                "offset": 148,
+                "kind": "int"
+              },
+              {
+                "offset": 160,
+                "kind": "vector3"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/AITRANSPORT.md",
         "examples": []
@@ -78899,7 +79057,7 @@
         "params": [
           {
             "name": "frustum",
-            "type": "Any"
+            "type": "Hash64"
           },
           {
             "name": "coords",
@@ -83208,13 +83366,59 @@
           },
           {
             "name": "args",
-            "type": "Any*"
+            "type": "Any*",
+            "buffer": "A struct the native reads: fill up to 0x4C bytes with `Native.Struct`."
           }
         ],
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "args",
+            "fields": [
+              {
+                "offset": 0,
+                "kind": "byte"
+              },
+              {
+                "offset": 16,
+                "kind": "vector3",
+                "name": "coords",
+                "note": "a place, or an offset from the entity"
+              },
+              {
+                "offset": 32,
+                "kind": "entity",
+                "name": "entity"
+              },
+              {
+                "offset": 48,
+                "kind": "int",
+                "note": "-1 is taken as 0"
+              },
+              {
+                "offset": 52,
+                "kind": "int64",
+                "note": "two 32-bit numbers read together"
+              },
+              {
+                "offset": 60,
+                "kind": "byte"
+              },
+              {
+                "offset": 64,
+                "kind": "byte"
+              },
+              {
+                "offset": 68,
+                "kind": "int64",
+                "note": "two 32-bit numbers read together"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/IK.md",
         "examples": []
@@ -120044,7 +120248,7 @@
           },
           {
             "name": "propKey",
-            "type": "Any"
+            "type": "Hash64"
           }
         ],
         "returns": "Entity",
@@ -120944,6 +121148,35 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "outInfo",
+            "fields": [
+              {
+                "offset": 0,
+                "kind": "pointer",
+                "note": "a script object the game makes"
+              },
+              {
+                "offset": 8,
+                "kind": "pointer",
+                "note": "a script object the game makes"
+              },
+              {
+                "offset": 16,
+                "kind": "int"
+              },
+              {
+                "offset": 20,
+                "kind": "int"
+              },
+              {
+                "offset": 24,
+                "kind": "int"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/PATHFIND.md",
         "examples": []
@@ -134304,6 +134537,53 @@
         "confidence": "vise:proposed",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "outData",
+            "fields": [
+              {
+                "offset": 8,
+                "kind": "byte"
+              },
+              {
+                "offset": 12,
+                "kind": "int"
+              },
+              {
+                "offset": 16,
+                "kind": "entity"
+              },
+              {
+                "offset": 40,
+                "kind": "vector3"
+              },
+              {
+                "offset": 56,
+                "kind": "int"
+              },
+              {
+                "offset": 60,
+                "kind": "entity"
+              },
+              {
+                "offset": 76,
+                "kind": "int"
+              },
+              {
+                "offset": 80,
+                "kind": "int"
+              },
+              {
+                "offset": 84,
+                "kind": "int"
+              },
+              {
+                "offset": 88,
+                "kind": "vector3"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/PED.md",
         "examples": []
@@ -135496,7 +135776,7 @@
             "type": "Ped"
           },
           {
-            "name": "checkRideState",
+            "name": "insideVehicleOnly",
             "type": "BOOL"
           }
         ],
@@ -136814,6 +137094,46 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "outData",
+            "fields": [
+              {
+                "offset": 0,
+                "kind": "entity"
+              },
+              {
+                "offset": 16,
+                "kind": "int64"
+              },
+              {
+                "offset": 24,
+                "kind": "int64"
+              },
+              {
+                "offset": 32,
+                "kind": "entity",
+                "note": "with kind 2 to 4"
+              },
+              {
+                "offset": 48,
+                "kind": "vector3",
+                "note": "with kind 1, 3 and 4"
+              },
+              {
+                "offset": 64,
+                "kind": "int",
+                "note": "with kind 4"
+              },
+              {
+                "offset": 68,
+                "kind": "int",
+                "name": "kind",
+                "note": "1 a place, 2 to 4 an entity"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/PED.md",
         "examples": []
@@ -145781,6 +146101,26 @@
               {
                 "offset": 210,
                 "kind": "byte"
+              }
+            ]
+          },
+          {
+            "parameter": "outKey",
+            "fields": [
+              {
+                "offset": 0,
+                "kind": "byte",
+                "note": "1 when the attachment was made"
+              },
+              {
+                "offset": 4,
+                "kind": "int",
+                "note": "the key"
+              },
+              {
+                "offset": 8,
+                "kind": "byte",
+                "note": "which kind of key"
               }
             ]
           }
@@ -173338,14 +173678,14 @@
           },
           {
             "name": "outResult",
-            "type": "Any*"
+            "type": "BOOL*"
           }
         ],
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/STREAMING.md",
         "examples": []
       },
@@ -173403,7 +173743,7 @@
         "params": [
           {
             "name": "frustum",
-            "type": "Any"
+            "type": "Hash64"
           },
           {
             "name": "frustumValue",
@@ -173427,7 +173767,8 @@
         "params": [
           {
             "name": "frustum",
-            "type": "Any*"
+            "type": "Any*",
+            "buffer": "A struct the native reads: fill up to 0x8 bytes with `Native.Struct`."
           }
         ],
         "returns": "void",
@@ -173447,7 +173788,8 @@
         "params": [
           {
             "name": "frustum",
-            "type": "Any*"
+            "type": "Any*",
+            "buffer": "A struct the native reads: fill up to 0x8 bytes with `Native.Struct`."
           },
           {
             "name": "time",
@@ -173704,7 +174046,7 @@
         "params": [
           {
             "name": "frustum",
-            "type": "Any"
+            "type": "Hash64"
           }
         ],
         "returns": "BOOL",
@@ -173881,7 +174223,7 @@
         "params": [
           {
             "name": "frustum",
-            "type": "Any"
+            "type": "Hash64"
           }
         ],
         "returns": "void",
@@ -174625,7 +174967,7 @@
         "params": [
           {
             "name": "iplKey",
-            "type": "Any"
+            "type": "Hash64"
           }
         ],
         "returns": "void",
@@ -177738,13 +178080,61 @@
           },
           {
             "name": "animScene",
-            "type": "Any*"
+            "type": "Any*",
+            "buffer": "A struct the native reads: fill up to 0x40 bytes with `Native.Struct`."
           }
         ],
         "returns": "Any",
         "confidence": "corroborated",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "animScene",
+            "fields": [
+              {
+                "offset": 8,
+                "kind": "entity",
+                "name": "animScene",
+                "note": "the scene, 16 bytes"
+              },
+              {
+                "offset": 24,
+                "kind": "int"
+              },
+              {
+                "offset": 28,
+                "kind": "int"
+              },
+              {
+                "offset": 32,
+                "kind": "int64",
+                "name": "flags"
+              },
+              {
+                "offset": 40,
+                "kind": "int"
+              },
+              {
+                "offset": 44,
+                "kind": "int"
+              },
+              {
+                "offset": 48,
+                "kind": "int"
+              },
+              {
+                "offset": 52,
+                "kind": "int"
+              },
+              {
+                "offset": 56,
+                "kind": "int",
+                "note": "used when it is not 0"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/TASK.md",
         "examples": []
@@ -185141,6 +185531,34 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "structs": [
+          {
+            "parameter": "outData",
+            "fields": [
+              {
+                "offset": 0,
+                "kind": "entity",
+                "name": "target"
+              },
+              {
+                "offset": 16,
+                "kind": "int"
+              },
+              {
+                "offset": 20,
+                "kind": "int"
+              },
+              {
+                "offset": 32,
+                "kind": "vector3"
+              },
+              {
+                "offset": 48,
+                "kind": "vector3"
+              }
+            ]
+          }
+        ],
         "fully_documented": false,
         "docs_page": "docs/natives/TASK.md",
         "examples": []

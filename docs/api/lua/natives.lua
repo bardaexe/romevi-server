@@ -110,11 +110,15 @@ function Native_Aitransport.SET_TRANSPORT_ACCESSIBLE_SEAT_FLAGS(entity, seatFlag
 function Native_Aitransport.SET_TRANSPORT_CONFIG_FLAG(transportEntity, flagId, value) end
 
 ---TASK_ENTER_TRANSPORT `0x77D63490511C522F`. Name known: traced. [Reference](docs/natives/AITRANSPORT.md)
----@param args romevi.native.Out|romevi.native.Struct? Any*
+---
+---`args`: A struct the native reads: fill up to 0x98 bytes with `Native.Struct`. The field at 0x0 holds an address and stays empty. The field at 0x8 holds an address and stays empty. The field at 0x10 holds an address and stays empty.
+---@param args romevi.native.Struct|romevi.native.Out? Any*
 function Native_Aitransport.TASK_ENTER_TRANSPORT(args) end
 
 ---TASK_EXIT_TRANSPORT `0xB77087C73D8C5A47`. Name known: traced. [Reference](docs/natives/AITRANSPORT.md)
----@param args romevi.native.Out|romevi.native.Struct? Any*
+---
+---`args`: A struct the native reads: fill up to 0xB0 bytes with `Native.Struct`. The field at 0x0 holds an address and stays empty. The field at 0x8 holds an address and stays empty. The field at 0x10 holds an address and stays empty.
+---@param args romevi.native.Struct|romevi.native.Out? Any*
 function Native_Aitransport.TASK_EXIT_TRANSPORT(args) end
 
 ---_CLEAR_ALL_SEAT_PREFERENCE_SLOTS `0x6DD87725A9C60415`. Name known: traced. [Reference](docs/natives/AITRANSPORT.md)
@@ -167,8 +171,8 @@ function Native_Aitransport._SET_PED_USE_TRANSPORT_SEAT_PREFERENCE(ped, transpor
 ---@field SET_PED_OFF_TRANSPORT_SEAT fun(ped: romevi.native.Entity, flags: integer)
 ---@field SET_TRANSPORT_ACCESSIBLE_SEAT_FLAGS fun(entity: romevi.native.Entity, seatFlags: integer)
 ---@field SET_TRANSPORT_CONFIG_FLAG fun(transportEntity: romevi.native.Entity, flagId: integer, value: boolean)
----@field TASK_ENTER_TRANSPORT fun(args: romevi.native.Out|romevi.native.Struct?)
----@field TASK_EXIT_TRANSPORT fun(args: romevi.native.Out|romevi.native.Struct?)
+---@field TASK_ENTER_TRANSPORT fun(args: romevi.native.Struct|romevi.native.Out?)
+---@field TASK_EXIT_TRANSPORT fun(args: romevi.native.Struct|romevi.native.Out?)
 ---@field _CLEAR_ALL_SEAT_PREFERENCE_SLOTS fun(ped: romevi.native.Entity)
 ---@field _GET_PED_IN_TRANSPORT_SEAT fun(transportEntity: romevi.native.Entity, seatIndex: integer)
 ---@field _GET_TRANSPORT_ACCESS_FOR_SEAT fun(vehicle: romevi.native.Entity, seatIndex: integer, outSeatFlag15: romevi.native.Out|romevi.native.Struct?, outSeatFlag16: romevi.native.Out|romevi.native.Struct?)
@@ -10512,7 +10516,7 @@ function Native_Graphics._UPDATE_BINK_MOVIE_ON_MODEL(model, renderTargetIndex, b
 function Native_Graphics._UPDATE_RENDER_TARGET_ON_ENTITY(entity, renderTargetIndex, renderTargetId) end
 
 ---_UPDATE_SCRIPTED_PREFETCH_FRUSTUM `0xA199544B1C8095C8`. Name known: vise:proposed. [Reference](docs/natives/GRAPHICS.md)
----@param frustum number|boolean|romevi.native.Handle Any
+---@param frustum integer Hash64
 ---@param coords Vector3 Vector3
 ---@param direction Vector3 Vector3
 ---@param fieldOfView number float
@@ -10777,7 +10781,7 @@ function Native_Graphics._UPDATE_VISUAL_STATE_ON_ENTITY(entity, visualState, vis
 ---@field _UPDATE_BINK_MOVIE_ON_MAP_ENTITY fun(pinId: integer, renderTargetIndex: integer, binkMovie: integer)
 ---@field _UPDATE_BINK_MOVIE_ON_MODEL fun(model: integer, renderTargetIndex: integer, binkMovie: integer)
 ---@field _UPDATE_RENDER_TARGET_ON_ENTITY fun(entity: romevi.native.Entity, renderTargetIndex: integer, renderTargetId: integer)
----@field _UPDATE_SCRIPTED_PREFETCH_FRUSTUM fun(frustum: number|boolean|romevi.native.Handle, coords: Vector3, direction: Vector3, fieldOfView: number, nearClip: number, radius: number)
+---@field _UPDATE_SCRIPTED_PREFETCH_FRUSTUM fun(frustum: integer, coords: Vector3, direction: Vector3, fieldOfView: number, nearClip: number, radius: number)
 ---@field _UPDATE_VISUAL_STATE_ON_ENTITY fun(entity: romevi.native.Entity, visualState: integer, visualOption: boolean)
 
 ---The game's natives of its HUD namespace.
@@ -11960,8 +11964,10 @@ local Native_Ik = {}
 function Native_Ik._INVERSE_KINEMATICS_IS_ACTIVE(ped, ikIndex) end
 
 ---_INVERSE_KINEMATICS_POINT_AT `0x13AFBB72F46085FE`. Name known: traced. [Reference](docs/natives/IK.md)
+---
+---`args`: A struct the native reads: fill up to 0x4C bytes with `Native.Struct`.
 ---@param ped romevi.native.Entity Ped
----@param args romevi.native.Out|romevi.native.Struct? Any*
+---@param args romevi.native.Struct|romevi.native.Out? Any*
 function Native_Ik._INVERSE_KINEMATICS_POINT_AT(ped, args) end
 
 ---_INVERSE_KINEMATICS_REQUEST_LOOK_AT `0xCBD44B3A990614BB`. Name known: traced. [Reference](docs/natives/IK.md)
@@ -11980,7 +11986,7 @@ function Native_Ik._INVERSE_KINEMATICS_SET_DISABLED_FOR_PED(ped, ikIndex, disabl
 ---IK natives sent to a player's game: nothing comes back.
 ---@class romevi.native.send.Ik
 ---@field _INVERSE_KINEMATICS_IS_ACTIVE fun(ped: romevi.native.Entity, ikIndex: integer)
----@field _INVERSE_KINEMATICS_POINT_AT fun(ped: romevi.native.Entity, args: romevi.native.Out|romevi.native.Struct?)
+---@field _INVERSE_KINEMATICS_POINT_AT fun(ped: romevi.native.Entity, args: romevi.native.Struct|romevi.native.Out?)
 ---@field _INVERSE_KINEMATICS_REQUEST_LOOK_AT fun(ped: romevi.native.Entity, args: romevi.native.Struct|romevi.native.Out?)
 ---@field _INVERSE_KINEMATICS_SET_DISABLED_FOR_PED fun(ped: romevi.native.Entity, ikIndex: integer, disabled: boolean)
 
@@ -22508,7 +22514,7 @@ function Native_Pathfind.GET_POSITION_BY_SIDE_OF_ROAD(coords, side, outPosition)
 
 ---GET_PROP_FOR_SCENARIO_POINT `0x7B50C4B17652077A`. Name known: vise:named. [Reference](docs/natives/PATHFIND.md)
 ---@param scenarioPoint romevi.native.Entity Entity
----@param propKey number|boolean|romevi.native.Handle Any
+---@param propKey integer Hash64
 ---@return romevi.native.Handle? # Entity
 function Native_Pathfind.GET_PROP_FOR_SCENARIO_POINT(scenarioPoint, propKey) end
 
@@ -22841,7 +22847,7 @@ function Native_Pathfind._SIMULATED_ROUTE_EXISTS(route) end
 ---@field GET_PLAYER_SWITCH_STATE fun()
 ---@field GET_PLAYER_SWITCH_TYPE fun()
 ---@field GET_POSITION_BY_SIDE_OF_ROAD fun(coords: Vector3, side: integer, outPosition: romevi.native.Out|romevi.native.Struct?)
----@field GET_PROP_FOR_SCENARIO_POINT fun(scenarioPoint: romevi.native.Entity, propKey: number|boolean|romevi.native.Handle)
+---@field GET_PROP_FOR_SCENARIO_POINT fun(scenarioPoint: romevi.native.Entity, propKey: integer)
 ---@field GET_RANDOM_VEHICLE_NODE fun(coords: Vector3, radius: number, unused3: boolean, nodeOption: boolean, unused5: boolean, outPosition: romevi.native.Out|romevi.native.Struct?, nodeId: romevi.native.Out|romevi.native.Struct?)
 ---@field GET_SAFE_COORD_FOR_PED fun(coords: Vector3, onGround: boolean, outPosition: romevi.native.Out|romevi.native.Struct?, flags: integer)
 ---@field GET_STREET_NAME_AT_COORD fun(coords: Vector3, streetName: romevi.native.Out|romevi.native.Struct?, crossingRoad: romevi.native.Out|romevi.native.Struct?)
@@ -27195,9 +27201,9 @@ function Native_Ped._IS_PED_RESPONDING_TO_ANY_EVENT(ped) end
 
 ---_IS_PED_RIDING_ON_ENTITY `0x10D1FB2EFD7EC52E`. Name known: traced. [Reference](docs/natives/PED.md)
 ---@param ped romevi.native.Entity Ped
----@param checkRideState boolean BOOL
+---@param insideVehicleOnly boolean BOOL
 ---@return boolean # BOOL
-function Native_Ped._IS_PED_RIDING_ON_ENTITY(ped, checkRideState) end
+function Native_Ped._IS_PED_RIDING_ON_ENTITY(ped, insideVehicleOnly) end
 
 ---_IS_PED_RUNNING_BEHAVIOUR_OF_TYPE `0x5342057DE5A227FD`. Name known: traced. [Reference](docs/natives/PED.md)
 ---@param ped romevi.native.Entity Ped
@@ -29544,7 +29550,7 @@ function Native_Ped._WAS_PED_ALLOCATED_AS_AMBIENT(ped) end
 ---@field _IS_PED_PRESSING_HORN fun(ped: romevi.native.Entity)
 ---@field _IS_PED_READY_FOR_AMBIENT_TASK fun(ped: romevi.native.Entity)
 ---@field _IS_PED_RESPONDING_TO_ANY_EVENT fun(ped: romevi.native.Entity)
----@field _IS_PED_RIDING_ON_ENTITY fun(ped: romevi.native.Entity, checkRideState: boolean)
+---@field _IS_PED_RIDING_ON_ENTITY fun(ped: romevi.native.Entity, insideVehicleOnly: boolean)
 ---@field _IS_PED_RUNNING_BEHAVIOUR_OF_TYPE fun(ped: romevi.native.Entity, behaviour: integer|string)
 ---@field _IS_PED_STEALING_ANY_VEHICLE fun(ped: romevi.native.Entity)
 ---@field _IS_PED_STEALING_VEHICLE fun(ped: romevi.native.Entity, vehicle: romevi.native.Entity)
@@ -37797,7 +37803,7 @@ function Native_Streaming._CLEAR_HANDOFF_OBJECT_FOR_POINT(scenarioPoint, object,
 ---@param estate integer int
 ---@param entity romevi.native.Entity Entity
 ---@param handoffOption boolean BOOL
----@param outResult romevi.native.Out|romevi.native.Struct? Any*
+---@param outResult romevi.native.Out|romevi.native.Struct? BOOL*
 ---@return boolean # BOOL
 function Native_Streaming._CLEAR_HANDOFF_PARKED_VEHICLE(estate, entity, handoffOption, outResult) end
 
@@ -37811,16 +37817,20 @@ function Native_Streaming._CLEAR_HASH_TABLES() end
 function Native_Streaming._CLEAR_OVERRIDE_HIGH_SPEED_STREAMING() end
 
 ---_CONFIGURE_PREFETCH_FRUSTUM `0xCA35EE86ED344EC8`. Name known: vise:proposed. [Reference](docs/natives/STREAMING.md)
----@param frustum number|boolean|romevi.native.Handle Any
+---@param frustum integer Hash64
 ---@param frustumValue integer int
 function Native_Streaming._CONFIGURE_PREFETCH_FRUSTUM(frustum, frustumValue) end
 
 ---_DELETE_FOCUS_FRUSTUM `0xB1F9F3E4F917063E`. Name known: traced. [Reference](docs/natives/STREAMING.md)
----@param frustum romevi.native.Out|romevi.native.Struct? Any*
+---
+---`frustum`: A struct the native reads: fill up to 0x8 bytes with `Native.Struct`.
+---@param frustum romevi.native.Struct|romevi.native.Out? Any*
 function Native_Streaming._DELETE_FOCUS_FRUSTUM(frustum) end
 
 ---_DELETE_FOCUS_FRUSTUM_AFTER_TIME `0x08E7C6BC9F842D48`. Name known: traced. [Reference](docs/natives/STREAMING.md)
----@param frustum romevi.native.Out|romevi.native.Struct? Any*
+---
+---`frustum`: A struct the native reads: fill up to 0x8 bytes with `Native.Struct`.
+---@param frustum romevi.native.Struct|romevi.native.Out? Any*
 ---@param time number float
 function Native_Streaming._DELETE_FOCUS_FRUSTUM_AFTER_TIME(frustum, time) end
 
@@ -37885,7 +37895,7 @@ function Native_Streaming._IS_MEMBER_OF_ROBBERY_SITE(ped, site, checkGroup184) e
 function Native_Streaming._IS_MODEL_AN_OBJECT(modelKey) end
 
 ---_IS_PREFETCH_FRUSTUM_VALID `0x17DD3CABB194332B`. Name known: vise:proposed. [Reference](docs/natives/STREAMING.md)
----@param frustum number|boolean|romevi.native.Handle Any
+---@param frustum integer Hash64
 ---@return boolean # BOOL
 function Native_Streaming._IS_PREFETCH_FRUSTUM_VALID(frustum) end
 
@@ -37927,7 +37937,7 @@ function Native_Streaming._LOAD_STREAMING_GROUP_ASYNC(streamingGroup, cancelToke
 function Native_Streaming._PREFETCH_PLAYER_SWITCH_AREA(coords) end
 
 ---_REFRESH_PREFETCH_FRUSTUM `0x2FAD4E388F044CC2`. Name known: vise:proposed. [Reference](docs/natives/STREAMING.md)
----@param frustum number|boolean|romevi.native.Handle Any
+---@param frustum integer Hash64
 function Native_Streaming._REFRESH_PREFETCH_FRUSTUM(frustum) end
 
 ---_RELEASE_IPL_HASH `0x7B6347106A32EFAD`. Name known: traced. [Reference](docs/natives/STREAMING.md)
@@ -38087,7 +38097,7 @@ function Native_Streaming._SUBMIT_GUID_REQUEST(entity) end
 function Native_Streaming._UNLOAD_GAMEMODE_CONTENT(gamemode, content, loadKey) end
 
 ---_UNLOAD_IPL_HASH `0x7719EC1FF42C12B8`. Name known: vise:proposed. [Reference](docs/natives/STREAMING.md)
----@param iplKey number|boolean|romevi.native.Handle Any
+---@param iplKey integer Hash64
 function Native_Streaming._UNLOAD_IPL_HASH(iplKey) end
 
 ---_UPDATE_SCRIPTED_STREAMING_FRUSTUM `0x719237E0C685CB26`. Name known: traced. [Reference](docs/natives/STREAMING.md)
@@ -38177,9 +38187,9 @@ function Native_Streaming._UPDATE_SCRIPTED_STREAMING_FRUSTUM(updateFirst, update
 ---@field _CLEAR_HANDOFF_SWITCH_STATE fun()
 ---@field _CLEAR_HASH_TABLES fun()
 ---@field _CLEAR_OVERRIDE_HIGH_SPEED_STREAMING fun()
----@field _CONFIGURE_PREFETCH_FRUSTUM fun(frustum: number|boolean|romevi.native.Handle, frustumValue: integer)
----@field _DELETE_FOCUS_FRUSTUM fun(frustum: romevi.native.Out|romevi.native.Struct?)
----@field _DELETE_FOCUS_FRUSTUM_AFTER_TIME fun(frustum: romevi.native.Out|romevi.native.Struct?, time: number)
+---@field _CONFIGURE_PREFETCH_FRUSTUM fun(frustum: integer, frustumValue: integer)
+---@field _DELETE_FOCUS_FRUSTUM fun(frustum: romevi.native.Struct|romevi.native.Out?)
+---@field _DELETE_FOCUS_FRUSTUM_AFTER_TIME fun(frustum: romevi.native.Struct|romevi.native.Out?, time: number)
 ---@field _GET_INTER_CHARACTER_SWITCH_STATE fun()
 ---@field _HAS_ANY_ACTIVE_PROP_CLAIM fun(entity: romevi.native.Entity)
 ---@field _HAS_PED_ROBBERY_SITE_FLAG fun(ped: romevi.native.Entity, nameHash: integer|string, flag: integer)
@@ -38190,14 +38200,14 @@ function Native_Streaming._UPDATE_SCRIPTED_STREAMING_FRUSTUM(updateFirst, update
 ---@field _IS_GAMEMODE_CONTENT_ACTIVE fun(gamemode: integer, content: integer, activeOption: boolean)
 ---@field _IS_MEMBER_OF_ROBBERY_SITE fun(ped: romevi.native.Entity, site: integer|string, checkGroup184: boolean)
 ---@field _IS_MODEL_AN_OBJECT fun(modelKey: integer|string)
----@field _IS_PREFETCH_FRUSTUM_VALID fun(frustum: number|boolean|romevi.native.Handle)
+---@field _IS_PREFETCH_FRUSTUM_VALID fun(frustum: integer)
 ---@field _IS_SWITCH_LOADING_COMPLETE fun()
 ---@field _LOAD_GAMEMODE_CONTENT fun(gamemode: integer, content: integer, loadKey: integer)
 ---@field _LOAD_GUID_ASSET fun(guid: romevi.native.Struct|romevi.native.Out?)
 ---@field _LOAD_GUID_ASSET_WITH_KEY fun(guid: romevi.native.Struct|romevi.native.Out?, key: integer)
 ---@field _LOAD_STREAMING_GROUP_ASYNC fun(streamingGroup: integer, cancelToken: number|boolean|romevi.native.Handle, taskTypeToken: integer)
 ---@field _PREFETCH_PLAYER_SWITCH_AREA fun(coords: Vector3)
----@field _REFRESH_PREFETCH_FRUSTUM fun(frustum: number|boolean|romevi.native.Handle)
+---@field _REFRESH_PREFETCH_FRUSTUM fun(frustum: integer)
 ---@field _RELEASE_IPL_HASH fun(iplKey: integer)
 ---@field _RELEASE_STREAMING_GROUP fun(streamingGroup: integer)
 ---@field _RELEASE_THIS_SCRIPT_STREAMING_STATE fun()
@@ -38226,7 +38236,7 @@ function Native_Streaming._UPDATE_SCRIPTED_STREAMING_FRUSTUM(updateFirst, update
 ---@field _STREAMING_PRESET_REQUEST fun(preset: integer)
 ---@field _SUBMIT_GUID_REQUEST fun(entity: romevi.native.Entity)
 ---@field _UNLOAD_GAMEMODE_CONTENT fun(gamemode: integer, content: integer, loadKey: integer)
----@field _UNLOAD_IPL_HASH fun(iplKey: number|boolean|romevi.native.Handle)
+---@field _UNLOAD_IPL_HASH fun(iplKey: integer)
 ---@field _UPDATE_SCRIPTED_STREAMING_FRUSTUM fun(updateFirst: boolean, updateSecond: boolean, coords: Vector3, vectorB: Vector3, vectorC: Vector3, frustumValue: number)
 
 ---The game's natives of its SYSTEM namespace.
@@ -39188,8 +39198,10 @@ function Native_Task.TASK_DRIVE_BY(driverPed, targetPed, targetVehicle, target, 
 function Native_Task.TASK_DUCK(ped, duration) end
 
 ---TASK_ENTER_ANIM_SCENE `0xF9BD99BB3DCD64FD`. Name known: corroborated. [Reference](docs/natives/TASK.md)
+---
+---`animScene`: A struct the native reads: fill up to 0x40 bytes with `Native.Struct`.
 ---@param ped romevi.native.Entity Ped
----@param animScene romevi.native.Out|romevi.native.Struct? Any*
+---@param animScene romevi.native.Struct|romevi.native.Out? Any*
 ---@return number # Any
 function Native_Task.TASK_ENTER_ANIM_SCENE(ped, animScene) end
 
@@ -42650,7 +42662,7 @@ function Native_Task._WAYPOINT_RECORDING_SET_TASK_FLAG(ped, toggle) end
 ---@field TASK_COWER fun(ped: romevi.native.Entity, duration: integer, pedToCowerFrom: romevi.native.Entity, emotionalPreset: integer|string)
 ---@field TASK_DRIVE_BY fun(driverPed: romevi.native.Entity, targetPed: romevi.native.Entity, targetVehicle: romevi.native.Entity, target: Vector3, distanceToShoot: number, pedAccuracy: integer, pushUnderneathDrivingTaskIfDriving: boolean, firingPattern: integer|string)
 ---@field TASK_DUCK fun(ped: romevi.native.Entity, duration: integer)
----@field TASK_ENTER_ANIM_SCENE fun(ped: romevi.native.Entity, animScene: romevi.native.Out|romevi.native.Struct?)
+---@field TASK_ENTER_ANIM_SCENE fun(ped: romevi.native.Entity, animScene: romevi.native.Struct|romevi.native.Out?)
 ---@field TASK_ENTER_VEHICLE fun(ped: romevi.native.Entity, vehicle: romevi.native.Entity, timeout: integer, seat: integer, speed: number, flag: integer)
 ---@field TASK_EVASIVE_ANIM fun(ped: romevi.native.Entity, targetPed: romevi.native.Entity, flags: integer)
 ---@field TASK_EVERYONE_LEAVE_VEHICLE fun(vehicle: romevi.native.Entity, onlyPlayers: boolean)

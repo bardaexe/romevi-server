@@ -296,7 +296,7 @@ A82B4234B92EEF97				entity:Entity,damager:Entity,durationMs:int,minDamage:float
 9C41AE345C272F36				request:Hash64,requestPart:int	
 2C947385734B6018				ped:Ped,entryState:int	
 AF04EE80F87F8954				ped:Ped,coords:Vector3,radius:float,perceptionOption:BOOL	
-10D1FB2EFD7EC52E				ped:Ped,checkRideState:BOOL	
+10D1FB2EFD7EC52E				ped:Ped,insideVehicleOnly:BOOL	
 85BB783A449A3082				ped:Ped,entity:Entity,excludeUnavailable:BOOL	
 98D2B14C164B654D				ped:Ped,fromScenario:BOOL	
 71047516D733B7C2				ped:Ped,category:Hash,tag:int	
@@ -543,12 +543,12 @@ FD5D0406E0A81C8A				area:int,entryFlagA9:BOOL
 24F432657ED52B5A				groupKey:Hash64,info:Any*	
 C2195EB4C8D8B319				group:int,state:int*	
 36EB3900A8A0EB2F				scenarioPoint:Entity,object:Object,handoffIndex:int,handoffOption:BOOL	
-96C24F740576EE02				estate:int,entity:Entity,handoffOption:BOOL,outResult:Any*	
-CA35EE86ED344EC8				frustum:Any,frustumValue:int	
+96C24F740576EE02				estate:int,entity:Entity,handoffOption:BOOL,outResult:BOOL*	
+CA35EE86ED344EC8				frustum:Hash64,frustumValue:int	
 B1F9F3E4F917063E				frustum:Any*	
 08E7C6BC9F842D48				frustum:Any*,time:float	
-17DD3CABB194332B				frustum:Any	
-2FAD4E388F044CC2				frustum:Any	
+17DD3CABB194332B				frustum:Hash64	
+2FAD4E388F044CC2				frustum:Hash64	
 AE5032B6D67DF055				ped:Ped,site:Hash,roleFlags:int	
 6935E212F470F8EE				ped:Ped,roleFlags:int	
 7DE5578A4424564E				ped:Ped,site:Hash,checkGroup184:BOOL	
@@ -590,7 +590,7 @@ B8D738A41F77B3E7				coords:Vector3,radius:float,mapFlag485:BOOL
 C0D6F978EF6166C8				blockingObject:int,coords:Vector3,size:Vector3,heading:float,flags:int	
 5A8F016DECD0AD44				coords:Vector3,unused2:float,unused3:BOOL,outEnd:Vector3*,outStart:Vector3*,outLink1A:int*,outLink1B:int*,outLinkC:float*,unused11:BOOL	
 737FF61BE90B904E				coords:Vector3,side:int,outPosition:Vector3*	
-7B50C4B17652077A				scenarioPoint:Entity,propKey:Any	
+7B50C4B17652077A				scenarioPoint:Entity,propKey:Hash64	
 BF48C5826C1F247B				coords:Vector3,radius:float,unused3:BOOL,nodeOption:BOOL,unused5:BOOL,outPosition:Vector3*,nodeId:int*	
 A0F855F83DB2884B				coords:Vector3,radius:float,unused3:BOOL,nodeOption:BOOL,unused5:BOOL,outPosition:Vector3*,outNode:int*	
 EA14A239DDF47B1B				faction:Hash,compound:int	
@@ -707,7 +707,7 @@ F9190E61D22BD052				entity:Entity,monitorFlag8:BOOL,monitorFlag9:BOOL
 EB4BDA9D2F48B992				x:float,y:float,radius:float	
 1901FB8088931194				coords:Vector3,direction:Vector3,fieldOfView:float,nearClip:float,radius:float	
 56DA22EEE710CD38				coords:Vector3,direction:Vector3,fieldOfView:float,nearClip:float,radius:float,time:float	
-A199544B1C8095C8				frustum:Any,coords:Vector3,direction:Vector3,fieldOfView:float,nearClip:float,radius:float	
+A199544B1C8095C8				frustum:Hash64,coords:Vector3,direction:Vector3,fieldOfView:float,nearClip:float,radius:float	
 2193BF6A96393F03				compound:Hash,task:int,amount:int	
 22FB932ECB86D078				hash:Hash,override:Hash	
 1C97BB4B57671734				width:int,height:int,format:int,targetOption:BOOL	
@@ -776,3 +776,4 @@ E05824820DC40D83				category:int,subcategory:int,field:int,outData:float*
 9D3825FF88C2ACF0				vehicle:Vehicle,outCapacity:float*,outLevel:float*	
 2FB102F52A8CC950				vehicle:Vehicle,input:Hash64,outValue:float*	
 E1CEBD1DD4CBAE05				coords:Vector3,flags:int,waterHeight:float*	
+7719EC1FF42C12B8				iplKey:Hash64	

@@ -1041,3 +1041,133 @@ fields = [
     { offset = 0x1C, kind = "int", note = "used with ways 2 to 4" },
     { offset = 0x20, kind = "byte", name = "way", note = "1 to 4: how the length is given; another number gives none" },
 ]
+
+[[struct]]
+native = "TASK_ENTER_TRANSPORT"
+parameter = "args"
+fields = [
+    { offset = 0x00, kind = "pointer", note = "a script text the game null-tests" },
+    { offset = 0x08, kind = "pointer", note = "a script text the game null-tests" },
+    { offset = 0x10, kind = "pointer", note = "a script text the game null-tests" },
+    { offset = 0x18, kind = "entity", name = "ped", note = "gets the task" },
+    { offset = 0x28, kind = "entity", name = "transport", note = "needed: without it no task is given" },
+    { offset = 0x40, kind = "entity", note = "an entity a place is counted from" },
+    { offset = 0x50, kind = "int", note = "not 0: a part of that entity" },
+    { offset = 0x54, kind = "float", note = "0: left as it is" },
+    { offset = 0x60, kind = "vector3", note = "an offset from that entity" },
+    { offset = 0x70, kind = "vector3", note = "the place, used without that entity" },
+    { offset = 0x80, kind = "int" },
+    { offset = 0x84, kind = "int", name = "flags" },
+    { offset = 0x90, kind = "int" },
+    { offset = 0x94, kind = "int", note = "milliseconds; -1 or above 0, else no task is given" },
+]
+
+[[struct]]
+native = "TASK_EXIT_TRANSPORT"
+parameter = "args"
+fields = [
+    { offset = 0x00, kind = "pointer", note = "a script text the game null-tests" },
+    { offset = 0x08, kind = "pointer", note = "a script text the game null-tests" },
+    { offset = 0x10, kind = "pointer", note = "a script text the game null-tests" },
+    { offset = 0x18, kind = "entity", name = "ped", note = "gets the task" },
+    { offset = 0x28, kind = "entity", name = "transport" },
+    { offset = 0x40, kind = "entity", note = "an entity a place is counted from" },
+    { offset = 0x50, kind = "int", note = "not 0: a part of that entity" },
+    { offset = 0x54, kind = "float", note = "0: left as it is" },
+    { offset = 0x60, kind = "vector3", note = "an offset from that entity" },
+    { offset = 0x70, kind = "vector3", note = "the place, used without that entity" },
+    { offset = 0x80, kind = "int" },
+    { offset = 0x84, kind = "int", name = "flags" },
+    { offset = 0x90, kind = "float" },
+    { offset = 0x94, kind = "int" },
+    { offset = 0xA0, kind = "vector3" },
+]
+
+[[struct]]
+native = "TASK_ENTER_ANIM_SCENE"
+parameter = "animScene"
+fields = [
+    { offset = 0x08, kind = "entity", name = "animScene", note = "the scene, 16 bytes" },
+    { offset = 0x18, kind = "int" },
+    { offset = 0x1C, kind = "int" },
+    { offset = 0x20, kind = "int64", name = "flags" },
+    { offset = 0x28, kind = "int" },
+    { offset = 0x2C, kind = "int" },
+    { offset = 0x30, kind = "int" },
+    { offset = 0x34, kind = "int" },
+    { offset = 0x38, kind = "int", note = "used when it is not 0" },
+]
+
+[[struct]]
+native = "_INVERSE_KINEMATICS_POINT_AT"
+parameter = "args"
+fields = [
+    { offset = 0x00, kind = "byte" },
+    { offset = 0x10, kind = "vector3", name = "coords", note = "a place, or an offset from the entity" },
+    { offset = 0x20, kind = "entity", name = "entity" },
+    { offset = 0x30, kind = "int", note = "-1 is taken as 0" },
+    { offset = 0x34, kind = "int64", note = "two 32-bit numbers read together" },
+    { offset = 0x3C, kind = "byte" },
+    { offset = 0x40, kind = "byte" },
+    { offset = 0x44, kind = "int64", note = "two 32-bit numbers read together" },
+]
+
+[[struct]]
+native = "_QUERY_PED_ITEM_INTERACTION"
+parameter = "outData"
+fields = [
+    { offset = 0x00, kind = "entity" },
+    { offset = 0x10, kind = "int64" },
+    { offset = 0x18, kind = "int64" },
+    { offset = 0x20, kind = "entity", note = "with kind 2 to 4" },
+    { offset = 0x30, kind = "vector3", note = "with kind 1, 3 and 4" },
+    { offset = 0x40, kind = "int", note = "with kind 4" },
+    { offset = 0x44, kind = "int", name = "kind", note = "1 a place, 2 to 4 an entity" },
+]
+
+[[struct]]
+native = "_GET_ITEM_INTERACTION_TARGET_DATA"
+parameter = "outData"
+fields = [
+    { offset = 0x00, kind = "entity", name = "target" },
+    { offset = 0x10, kind = "int" },
+    { offset = 0x14, kind = "int" },
+    { offset = 0x20, kind = "vector3" },
+    { offset = 0x30, kind = "vector3" },
+]
+
+[[struct]]
+native = "_GET_SPORTS_PED_DATA"
+parameter = "outData"
+fields = [
+    { offset = 0x08, kind = "byte" },
+    { offset = 0x0C, kind = "int" },
+    { offset = 0x10, kind = "entity" },
+    { offset = 0x28, kind = "vector3" },
+    { offset = 0x38, kind = "int" },
+    { offset = 0x3C, kind = "entity" },
+    { offset = 0x4C, kind = "int" },
+    { offset = 0x50, kind = "int" },
+    { offset = 0x54, kind = "int" },
+    { offset = 0x58, kind = "vector3" },
+]
+
+[[struct]]
+native = "_ROPE_ADD_ATTACHMENT"
+parameter = "outKey"
+fields = [
+    { offset = 0x00, kind = "byte", note = "1 when the attachment was made" },
+    { offset = 0x04, kind = "int", note = "the key" },
+    { offset = 0x08, kind = "byte", note = "which kind of key" },
+]
+
+[[struct]]
+native = "_GET_PROPERTY_INFO"
+parameter = "outInfo"
+fields = [
+    { offset = 0x00, kind = "pointer", note = "a script object the game makes" },
+    { offset = 0x08, kind = "pointer", note = "a script object the game makes" },
+    { offset = 0x10, kind = "int" },
+    { offset = 0x14, kind = "int" },
+    { offset = 0x18, kind = "int" },
+]

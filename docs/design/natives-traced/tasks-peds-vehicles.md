@@ -708,7 +708,7 @@ What each handler does with the cell, read in the code; nothing here was tried i
 | `_IS_PED_LEADING_ANY_GROUP` | `includeFollowerLinks` | `b1` | TRUE also answers by the ped's follower links when it leads no group (`+0x4BE75B0`) |
 | `IS_PED_ON_VEHICLE` | `checkState928` | `p1` | TRUE also compares the ped's position with the entry at `+0x928` of its state (`+0x4C069B0`) |
 | `IS_PED_PERFORMING_MELEE_ACTION` | `action` | `p2` | not 0: must be the running action's `+0x10` (`+0x4BE73C0`) |
-| `_IS_PED_RIDING_ON_ENTITY` | `checkRideState` | `b1` | TRUE also looks at what the found place is (`+0x21449E0`) |
+| `_IS_PED_RIDING_ON_ENTITY` | `insideVehicleOnly` | `b1` | FALSE: any entity the ped rides on counts; TRUE: only a vehicle, and only while the ped is inside its bounding box (`+0x21449E0`) |
 | `IS_PED_RUNNING_MOBILE_PHONE_TASK` | `includeState5` | `b1` | FALSE leaves out the task's state 5 (`+0x2144990`) |
 | `_IS_PED_TARGETTING_ENTITY` | `excludeUnavailable` | `b2` | TRUE leaves out a target its component rules out (`+0x4BE6E70`) |
 | `IS_PED_USING_ANY_SCENARIO` | `includeEntering` | `b1` | TRUE counts bit 1 of the scenario state as well as bit 0 (`+0x20F3240`) |
@@ -1422,9 +1422,9 @@ Six namespaces taken over from the world lane. What each handler does with the c
 | `_CLEAR_HANDOFF_OBJECT_FOR_POINT` | `handoffIndex` | `i3` | compared with the handoff's own number at `+0xC`, beside its point (`+0x33EE5B0`) |
 |  | `handoffOption` | `b4` | handed to the search for the handoff (`+0x18EC060`) |
 | `_CLEAR_HANDOFF_PARKED_VEHICLE` | `handoffOption` | `b2` | handed to `+0x2B21D30` and the search for the vehicle (`+0x2B22760`) |
-|  | `outResult` | `any3` | one byte: 0 at the start, 1 from one of the ways out (`+0x4487A90`) |
+|  | `outResult:BOOL*` | `any3` | one byte is written, 0 or 1 (`+0x4487A90`) |
 | `_COMPLETE_POI_VISIT` | `poi:Hash64` | `any0` | 64 bits hashed and compared as the key of the table of points; 0 does nothing (`+0x44879F0`) |
-| `_CONFIGURE_PREFETCH_FRUSTUM` | `frustum` | `any0` | what _ADD_PREFETCH_FRUSTUM returns, found among the frustums by it (`+0x1AB1580`) |
+| `_CONFIGURE_PREFETCH_FRUSTUM` | `frustum:Hash64` | `any0` | the frustum's 64-bit id, compared whole with each one's (`+0x1AB1580`) |
 |  | `frustumValue` | `i1` | written into the frustum (`+0x3C35F10`); the scripts pass 1, 3 and 4 |
 | `_CONSTRAIN_ENTITY_TO_ENTITY` | `constraint` | `any1` | the block that describes it (`+0x3C35CF0`) |
 | `_CREATE_ROAD_SPAWN_SEARCH` | `args` | `any0` | a script block (`+0x15A8D30`) |
@@ -1457,7 +1457,7 @@ Six namespaces taken over from the world lane. What each handler does with the c
 | `_GET_POINT_OF_ROUTE_IN_GPS_SLOT` | `pointIndex:int*` | `ref1` | read as a whole number, held between 0 and the route's points (`+0x2A778F0`) |
 |  | `outCoords` | `any2` | 16 bytes of the point (`+0x2A77910`) |
 | `GET_POSITION_BY_SIDE_OF_ROAD` | `side` | `p3` | 0 one side, 1 the other, anything else picks by itself (`+0x1A95C70`); the scripts pass 0, 1 and -1 |
-| `GET_PROP_FOR_SCENARIO_POINT` | `propKey` | `any1` | compared with each prop of the point (`+0x1DC3540`); what it is was not found |
+| `GET_PROP_FOR_SCENARIO_POINT` | `propKey:Hash64` | `any1` | 64 bits, compared whole with the keys of the point's props (`+0x1DC3540`) |
 | `GET_RANDOM_VEHICLE_NODE` | `nodeOption` | `p5` | a node found before is used again when this is the same (`+0x1B6F800`) |
 | `_GET_RANDOM_WATER_NODE` | `nodeOption` | `b3` | as in GET_RANDOM_VEHICLE_NODE |
 |  | `outNode:int*` | `outCoords` | gets the node's 32-bit id (`+0x20F3660`) |
@@ -1472,7 +1472,7 @@ Six namespaces taken over from the world lane. What each handler does with the c
 | `_IS_MEMBER_OF_ROBBERY_SITE` | `site:Hash` | `i1` | binary search by it in the sorted table of robbery sites (`+0x446C880`) |
 |  | `checkGroup184` | `b2` | TRUE also asks the object behind the site's `+0x184` about the ped (`+0x2DFE0C0`) |
 | `_IS_POINT_NEAR_ROAD` | `roadOption` | `b1` | handed to `+0x3FC0D0`; FALSE also sets bit 3 of the search's flags (`+0x4482C00`) |
-| `_IS_PREFETCH_FRUSTUM_VALID` | `frustum` | `any0` | as in _CONFIGURE_PREFETCH_FRUSTUM (`+0x1AB1580`) |
+| `_IS_PREFETCH_FRUSTUM_VALID` | `frustum:Hash64` | `any0` | the frustum's 64-bit id, compared whole with each one's (`+0x1AB1580`) |
 | `_IS_ROAD_NODE_REGION_LOADED` | `coords:Vector3` | `f0, unused1` | x and y are read from the two halves of the first cell (`+0x445FF80`), each turned into the number of a road region (`+0x5E523F0`) |
 | `_LOAD_GAMEMODE_CONTENT` | `gamemode` | `i0` | as in _IS_GAMEMODE_CONTENT_ACTIVE (`+0x1580B20`) |
 |  | `content` | `i1` | as in _IS_GAMEMODE_CONTENT_ACTIVE |
@@ -1480,7 +1480,7 @@ Six namespaces taken over from the world lane. What each handler does with the c
 | `MAP_ENABLE_REGION_BLIP` | `region:Hash` | `hash0` | hashed and compared as the key of the table of regions (`+0x44F8520`) |
 | `_NAVMESH_SWAP_IS_LOADED_AT_COORDS` | `name:Hash64` | `any0` | compared with each swap's name (`+0x19F1620`), as _NAVMESH_ACTIVATE_SWAP's name |
 | `_PREFETCH_STREAMING_ASSETS` | `assets` | `any0` | a script array: count at 8, item size at `+0x10`, items from `+0x28` (`+0x4481F90`) |
-| `_REFRESH_PREFETCH_FRUSTUM` | `frustum` | `any0` | as in _CONFIGURE_PREFETCH_FRUSTUM (`+0x1AB1580`) |
+| `_REFRESH_PREFETCH_FRUSTUM` | `frustum:Hash64` | `any0` | the frustum's 64-bit id, compared whole with each one's (`+0x1AB1580`) |
 | `_REGISTER_MODELS_LOADED_CALLBACK` | `callback` | `any0` | kept as what is called when they are loaded (`+0x16F5CF0`) |
 |  | `models` | `any1` | a script array of 64-bit model keys, copied (`+0x16F5CF0`) |
 |  | `callbackValue18` | `i2` | kept at `+0x18` of the callback's entry |
@@ -1846,3 +1846,13 @@ What a resource may fill in the blocks that had only an extent (`layouts.tsv`, t
 | `_TRY_GET_VEHICLE_CONTROL_INPUT_VALUE` | `outValue:float*` | `outValue` | one float is written, not a vector (`+0x3826DF8`) |
 | `_UPDATE_VISUAL_STATE_ON_ENTITY` | `visualState:Hash64` | `visualState` | 64 bits, compared whole; 0 takes the state away (`+0x3C217B0`) |
 | `_WEAPON_GET_OBJECT_FROM_INVENTORY_ITEM` | `guid:InventoryGuid*` | `itemData` | the item's 16-byte id (`+0x3E940C0`) |
+
+## 64-bit ids kept whole, and the last blocks
+
+An `Any` is cut to 32 bits, so an id the game compares with 64 bits never matched: a prefetch frustum's, an IPL's and a prop's. The transport tasks, TASK_ENTER_ANIM_SCENE and _INVERSE_KINEMATICS_POINT_AT got a layout; the fields of nine blocks stand in `structs.toml`.
+
+| Native | Parameter | Was | Evidence |
+|---|---|---|---|
+| `_IS_PED_RIDING_ON_ENTITY` | `insideVehicleOnly` | `checkRideState` | FALSE: any entity the ped rides on counts; TRUE: only a vehicle, and only while the ped is inside its bounding box (`+0x21449E0`) |
+| `_UNLOAD_IPL_HASH` | `iplKey:Hash64` | `iplKey` | the 64-bit key, kept whole in the map REQUEST_IPL_HASH's keys go to (`+0x446BF60`) |
+| `_UPDATE_SCRIPTED_PREFETCH_FRUSTUM` | `frustum:Hash64` | `frustum` | the frustum's 64-bit id, compared whole with each one's (`+0x1AB1580`) |

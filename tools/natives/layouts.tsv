@@ -132,3 +132,9 @@ CEEFB77101293046	args	in60	hand	+0x44D5D90 and +0x5BEE410: handles resolved, the
 F0472BBAAAD07D6D	args	in60	hand	+0x44D5D90 and +0x5BEE410: handles resolved, the rest read by value
 485347F7F7732E64	args	in60	hand	+0x44D5D90 and +0x5BEE410: handles resolved, the rest read by value
 26DCE7A7FFB4EFE4	args	in60	hand	+0x44D5D90 and +0x5BEE410: handles resolved, the rest read by value
+77D63490511C522F	args	in98,ptr0,ptr8,ptr10	hand	+0x5803780: the first three are script texts it null-tests; handles resolved, the rest read by value
+B77087C73D8C5A47	args	inb0,ptr0,ptr8,ptr10	hand	+0x4BFBEF0: as TASK_ENTER_TRANSPORT's
+F9BD99BB3DCD64FD	animScene	in40	hand	+0x44E98B0: read by value
+13AFBB72F46085FE	args	in4c	hand	+0x3401C10: the entity resolved, the rest read by value
+B1F9F3E4F917063E	frustum	in8	hand	a 64-bit id compared whole (+0x1AB1580), then cleared
+08E7C6BC9F842D48	frustum	in8	hand	a 64-bit id compared whole (+0x1AB1580), then cleared
