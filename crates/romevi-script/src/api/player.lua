@@ -972,8 +972,7 @@ Player:Method('IsUnlocked', function(self, item)
     unlocks(where)
     item = itemOf(where, item)
     local id, found = now(self)
-    if not found then return nil end
-    return P.unlocked(id, item)
+    return found ~= nil and P.unlocked(id, item) == true
 end)
 
 Player:Method('GetUnlocks', function(self)

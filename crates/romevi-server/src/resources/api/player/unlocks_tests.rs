@@ -91,12 +91,12 @@ fn a_rule_is_one_player_s_and_beats_the_kind_s_switch() {
     // Taken back: the kind's switch.
     assert_eq!(ask(&format!("unlock 1 {LIVERY}")), [json!(true)]);
     assert_eq!(ask("is 1"), [json!(false)]);
-    // What is no item of a known kind takes no rule and has no answer.
+    // What is no item of a known kind takes no rule and is never unlocked here.
     assert_eq!(
         ask("unlock 1 unlock_gtaplus on"),
         [json!(false), json!("unknown-item")]
     );
-    assert_eq!(ask("is 1 unlock_gtaplus"), [json!(null)]);
+    assert_eq!(ask("is 1 unlock_gtaplus"), [json!(false)]);
 }
 
 #[test]

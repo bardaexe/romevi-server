@@ -796,7 +796,7 @@ A player connected to the server. Server scripts only.
 | `player:IsGameSystemEnabled(name)` | `boolean` | What this player's game is told now: their rules, else their bucket's, else the owner's setting. **New.** |
 | `player:GetGameSystems()` | `table?` | Every game system and place type with its value for this player; nil once they left. **New.** |
 | `player:SetUnlock(item, unlocked?)` | `boolean, reason?` | This resource's rule for one item (its name or hash; a vehicle part's shop item, `vehiclemod_...`) in this player's game: true unlocked, false the game's own lock even while its kind (`unlock_...`) is on, nil takes the rule back. Between resources the later call wins. Kept with the seat, gone when they leave or the resource stops. `gone`, `unknown-item`, `limit` (4,096 items). **New (protocol 50).** |
-| `player:IsUnlocked(item)` | `boolean?` | What the server tells their game about the item: a rule, else its kind's switch; nil for an item of no known kind. **New (protocol 50).** |
+| `player:IsUnlocked(item)` | `boolean` | What the server tells their game about the item: a rule, else its kind's switch; false for an item of no known kind and once they left. **New (protocol 50).** |
 | `player:GetUnlocks()` | `table?` | The rules in force, item hash to boolean; nil once they left. **New (protocol 50).** |
 | `player:GetBucket()` | `Bucket` | The routing bucket they are in. |
 | `player:SetBucket(bucket)` | `boolean` | Moves them to another bucket. |

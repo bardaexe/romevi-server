@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "31",
+  "protocol": "50",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -28,11 +28,11 @@
     "convars": 130,
     "globals": 2,
     "manifest": 12,
-    "members": 714,
+    "members": 717,
     "natives": 6829,
     "page": 4,
     "principals": 7,
-    "reasons": 23,
+    "reasons": 24,
     "settings": 171,
     "shapes": 64
   },
@@ -16858,6 +16858,120 @@
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
         },
         {
+          "id": "ref:method/Player:SetUnlock",
+          "name": "SetUnlock",
+          "sides": [
+            "server"
+          ],
+          "summary": "Unlocks one item for this player, or leaves it to the game's own lock.",
+          "description": "For a server that sells or gives out single items: a livery, a weapon part, a tattoo. `true`\nshows the item as unlocked in the game's own lists, whatever the setting of its kind says\n(`unlock_vehicle_liveries` and the others); `false` leaves it to the game's own lock even while\nits kind is on; `nil` takes this resource's rule back. Their game is told at once.\n\n`item` is the item's name, or its hash. A vehicle part is named by its shop item, which starts\nwith `vehiclemod_`: `vehiclemod_akane_bonnet_01`, not `akane_bonnet_01`.\n\n`unknown-item` when the name is no weapon, weapon part, vehicle part, garment, style, make-up or\ntattoo the game locks. The game's features and story steps are not items, and neither is what\ncomes with a paid edition of the game. `limit` when the player already has 4,096 items with a\nrule.\n\nThe rule is this resource's: when another resource sets the same item for this player, the later\ncall wins, and when one takes its rule back or stops, the other's counts again. It keeps while\ntheir game reconnects and goes when they leave or the resource stops, so set what a player owns\nagain when they join. It gives the player nothing, and a player with a changed game can show\nthemselves anything: check on the server what they own before you put it on.",
+          "params": [
+            {
+              "name": "item",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The item's name, or its 32-bit hash."
+            },
+            {
+              "name": "unlocked",
+              "type": "boolean",
+              "optional": true,
+              "variadic": false,
+              "doc": "Unlocked, or the game's own lock; nil takes this resource's rule back."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "unknown-item",
+            "limit"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:method/Player:SetGameSystem"
+          ],
+          "examples": [
+            {
+              "title": "Sell one livery",
+              "lua": "-- server.cfg: set unlock_vehicle_liveries off\nlocal LIVERY = 'vehiclemod_akane_livery_lyr2_dualstripes1'\nlocal PRICE = 5000\n\nCommand.Register('buylivery', function(player)\n    if not player then return end\n    if not player:RemoveCash(PRICE) then\n        print(player.Name .. ' cannot pay for it')\n        return\n    end\n    player:SetUnlock(LIVERY, true)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:IsUnlocked",
+          "name": "IsUnlocked",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether the server unlocks an item for this player.",
+          "description": "What their game is told: the latest resource's rule for the item (`player:SetUnlock`), else whether its kind is on for them. False means that the game's own lock counts, not that the item is locked: a new game leaves many open. False too for an item of no known kind, and once they left. To ask the game itself, call its native `UNLOCK_IS_UNLOCKED`.",
+          "params": [
+            {
+              "name": "item",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The item's name, or its 32-bit hash."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say whether a rim is unlocked for a player",
+              "lua": "Command.Register('rim', function(player)\n    if not player then return end\n    print(player.Name, player:IsUnlocked('vehiclemod_rim_donk_001'))\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:GetUnlocks",
+          "name": "GetUnlocks",
+          "sides": [
+            "server"
+          ],
+          "summary": "The items resources unlocked or left locked for this player.",
+          "description": "Only single items with a rule (`player:SetUnlock`), every resource's; the kinds that are on are in `player:GetGameSystems()`.",
+          "params": [],
+          "returns": [
+            {
+              "type": "table<integer, boolean>?",
+              "doc": "By the item's hash; nil once they left."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Count the items opened for a player",
+              "lua": "Command.Register('unlocks', function(player)\n    if not player then return end\n    local count = 0\n    for _, unlocked in pairs(player:GetUnlocks()) do\n        if unlocked then count = count + 1 end\n    end\n    print(player.Name .. ' has ' .. count .. ' items of their own')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
           "id": "ref:method/Player:GetCash",
           "name": "GetCash",
           "sides": [
@@ -29077,6 +29191,12 @@
       "id": "ref:reason/unarmed",
       "name": "unarmed",
       "summary": "The server gave the player no weapon (player:GiveWeapon), so there is nothing to put it on.",
+      "defined_in": "crates/romevi-script/src/api/class.api.toml"
+    },
+    {
+      "id": "ref:reason/unknown-item",
+      "name": "unknown-item",
+      "summary": "The name or hash is no item the game locks.",
       "defined_in": "crates/romevi-script/src/api/class.api.toml"
     },
     {

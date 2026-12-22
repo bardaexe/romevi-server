@@ -574,9 +574,9 @@ see = ["ref:method/Player:SetGameSystem"]
 [[class.method]]
 name = "IsUnlocked"
 summary = "Whether the server unlocks an item for this player."
-description = "What their game is told: the latest resource's rule for the item (`player:SetUnlock`), else whether its kind is on for them. False means that the game's own lock counts, not that the item is locked: a new game leaves many open. Nil for an item of no known kind, and once they left. To ask the game itself, call its native `UNLOCK_IS_UNLOCKED`."
+description = "What their game is told: the latest resource's rule for the item (`player:SetUnlock`), else whether its kind is on for them. False means that the game's own lock counts, not that the item is locked: a new game leaves many open. False too for an item of no known kind, and once they left. To ask the game itself, call its native `UNLOCK_IS_UNLOCKED`."
 params = [{ name = "item", type = "string|integer", doc = "The item's name, or its 32-bit hash." }]
-returns = [{ type = "boolean?" }]
+returns = [{ type = "boolean" }]
 
 [[class.method]]
 name = "GetUnlocks"
