@@ -303,7 +303,11 @@ fn packets_round_trip_in_both_directions() {
         ToServer::NuiReleased {
             resource: "hud".into(),
         },
-        ToServer::UiUsed { id: 4 },
+        ToServer::UiUsed { id: 4, at: None },
+        ToServer::UiUsed {
+            id: 4,
+            at: Some([1.0, 2.0, 3.5]),
+        },
         ToServer::UiMenuSelected { serial: 7, row: 0 },
         ToServer::UiMenuHighlighted { serial: 7, row: 1 },
         ToServer::UiMenuClosed {

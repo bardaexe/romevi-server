@@ -10,11 +10,36 @@ use romevi_script::mlua::{self, Lua, LuaSerdeExt, Value};
 use romevi_session::gameui::Target;
 use serde::Deserialize;
 
+/// What an interaction is on, as `interaction.lua` hands it over: a model's key is a signed Lua
+/// integer.
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum TargetIn {
+    Position([f32; 3]),
+    Entity { id: u32, offset: [f32; 3] },
+    Player { id: u64, offset: [f32; 3] },
+    Model { model: i64, offset: [f32; 3] },
+}
+
+impl From<TargetIn> for Target {
+    fn from(target: TargetIn) -> Self {
+        match target {
+            TargetIn::Position(position) => Target::Position(position),
+            TargetIn::Entity { id, offset } => Target::Entity { id, offset },
+            TargetIn::Player { id, offset } => Target::Player { id, offset },
+            TargetIn::Model { model, offset } => Target::Model {
+                model: model as u64,
+                offset,
+            },
+        }
+    }
+}
+
 /// An interaction as `interaction.lua` hands it over.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct SpecIn {
-    target: Target,
+    target: TargetIn,
     label: String,
     #[serde(default)]
     hold: u32,
@@ -31,7 +56,7 @@ struct SpecIn {
 impl From<SpecIn> for Spec {
     fn from(spec: SpecIn) -> Self {
         Spec {
-            target: spec.target,
+            target: spec.target.into(),
             label: spec.label,
             hold: spec.hold,
             radius: spec.radius,
@@ -113,6 +138,14 @@ pub(in crate::resources) fn primitives(primitives: &Primitives) -> mlua::Result<
         |_lua, (id, player, enabled): (u32, u64, Option<bool>), ui, world, resource| {
             Ok(with(ui, world, |registry, _, _| {
                 registry.enable_for(resource, id, player, enabled)
+            }))
+        },
+    )?;
+    primitives.add(
+        "interactionLabelFor",
+        |_lua, (id, player, label): (u32, u64, Option<String>), ui, world, resource| {
+            Ok(with(ui, world, |registry, _, _| {
+                registry.label_for(resource, id, player, label.as_deref())
             }))
         },
     )?;

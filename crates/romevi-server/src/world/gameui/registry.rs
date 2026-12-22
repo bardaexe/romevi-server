@@ -40,8 +40,8 @@ impl PlayerUi {
 /// What resources are to hear, as the hooks' ids and arguments.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Fired {
-    /// `Interaction.OnUsed(interaction, player)`.
-    Used { id: u32, player: u64 },
+    /// `Interaction.OnUsed(interaction, player, position)`.
+    Used { id: u32, player: u64, at: [f32; 3] },
     /// `Menu.OnSelected(menu, player, selection)`: `row` from 0.
     Selected { menu: u32, player: u64, row: u32 },
     /// `Menu.OnHighlighted`.
@@ -69,7 +69,10 @@ impl Fired {
     pub(crate) fn hook(&self) -> (&'static str, Vec<serde_json::Value>) {
         use serde_json::json;
         match *self {
-            Fired::Used { id, player } => ("Interaction.OnUsed", vec![json!(id), json!(player)]),
+            Fired::Used { id, player, at } => (
+                "Interaction.OnUsed",
+                vec![json!(id), json!(player), json!(at)],
+            ),
             Fired::Selected { menu, player, row } => (
                 "Menu.OnSelected",
                 vec![json!(menu), json!(player), json!(row + 1)],
@@ -198,6 +201,7 @@ impl Registry {
         self.players.remove(&player);
         for entry in self.interactions.values_mut() {
             entry.overrides.remove(&player);
+            entry.labels.remove(&player);
         }
     }
 
@@ -279,7 +283,7 @@ impl Registry {
             .interactions
             .iter()
             .filter(|(_, entry)| match entry.spec.target {
-                Target::Position(_) => false,
+                Target::Position(_) | Target::Model { .. } => false,
                 Target::Entity { id, .. } => view.entity(id).is_none(),
                 Target::Player { id, .. } => view.player(id).is_none(),
             })

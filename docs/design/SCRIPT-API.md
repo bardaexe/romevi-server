@@ -1684,18 +1684,21 @@ end)
 ```
 
 - `Interaction.Create(target, options)`: `target` is a `Vector3`, a shared `Vehicle`, `Ped` or
-  `Object`, or a `Player`. Options (`InteractionOptions`): `label` (1 to 60 bytes), `hold` (0 for
+  `Object`, or a `Player`. `Interaction.CreateOnModel(model, options)`: on every object of a model,
+  found by each game. Options (`InteractionOptions`): `label` (1 to 60 bytes), `hold` (0 for
   a press, else 200 to 10000 ms), `radius` (0.5 to 10 m, 1.5), `offset`, `enabled`, `visibleTo`,
   `bucket`, `facing` (false: a button prompt shown without the player turned to it), `onFoot`.
 - Methods: `Id`, `GetTarget`, `GetPosition`, `SetPosition`, `GetLabel`/`SetLabel`,
   `GetHold`/`SetHold`, `GetRadius`/`SetRadius`, `IsEnabled`/`SetEnabled`,
-  `SetEnabledFor(player, enabled|nil)`, `GetVisibleTo`/`SetVisibleTo`, `GetBucket`/`SetBucket`,
+  `SetEnabledFor(player, enabled|nil)`, `SetLabelFor(player, label|nil)`, `GetVisibleTo`/`SetVisibleTo`, `GetBucket`/`SetBucket`,
   `Delete`; `Interaction.Get(id)`, `Interaction.All()`.
 - **The server decides.** A game is sent only the 64 nearest it may see within 60 m, and reports
-  only "interaction N was used". `Interaction.OnUsed(fn(interaction, player))` runs only when the
+  only "interaction N was used". `Interaction.OnUsed(fn(interaction, player, position))` runs only when the
   interaction is there, enabled and shown to that player, the player is spawned, alive and within
   `radius` + 2 m by the server's own place for them, on foot when it asks, and the hold (at least
   250 ms) has passed since their last use.
+- `offset` is in the frame of what it is on (right, front, up). For one on a model the use names the
+  object by its prompt's place, as the game says; the server checks that the player is there.
 - It goes with its entity or player, and with its resource. Limits are server.cfg commands:
   `interaction_limit` (2048 in all) and `interaction_resource_limit` (256 each).
 - A game that cannot show them (another build of the title) says so once a session and is sent

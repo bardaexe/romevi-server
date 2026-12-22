@@ -90,6 +90,8 @@ pub struct Seen {
     /// Its own pool handle, which names its slot's generation.
     pub handle: u32,
     pub position: [f32; 3],
+    /// Where its front points, in radians from the world's x axis.
+    pub heading: f32,
     /// [`state`]'s bits.
     pub state: u8,
     pub archetype: u64,
@@ -149,7 +151,7 @@ pub fn near(
             [pools::field::POSE as usize..pools::field::POSE as usize + crate::player::POSE_LEN]
             .try_into()
             .expect("a pose block");
-        let Some(position) = crate::player::decode(pose).map(|pose| pose.position) else {
+        let Some(crate::player::Pose { position, heading }) = crate::player::decode(pose) else {
             return false;
         };
         if distance(position, centre) <= radius {
@@ -158,6 +160,7 @@ pub fn near(
                 address,
                 handle,
                 position,
+                heading,
                 state: state_of(entity),
                 archetype: u64::from_le_bytes(entity[at..at + 8].try_into().expect("8 bytes")),
             });

@@ -1,23 +1,35 @@
 ---
-title: Moving to protocol 36
-description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35 and 36, and what stays the same.
+title: Moving to protocol 41
+description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36 and 41, and what stays the same.
 audience: developers
 order: 26
 section: Moving over
 ---
 
-# Moving to protocol 36
+# Moving to protocol 41
 
-This build of ROME VI speaks protocol 36. **Your manifests do not change, and your Lua changes
+This build of ROME VI speaks protocol 41. **Your manifests do not change, and your Lua changes
 only if it uses safe zones, a player's look, a vehicle's look or the `name_plates` or
 `character_wheel` game systems** (see [Safe zones are gone](#safe-zones-are-gone),
 [Looks are now skins](#looks-are-now-skins),
 [A vehicle's look is now its parts](#a-vehicles-look-is-now-its-parts) and
 [Names over heads are gone](#names-over-heads-are-gone)).
 
+## What protocol 41 changes
+
+Prompts on every object of a model, words for one player, and an offset that turns with what it is on.
+Players need a game build of protocol 41.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| `offset` of [`Interaction.Create`](ref:function/Interaction.Create) | It is in metres to the right, the front and up of the vehicle, ped, object or player, and turns with it. It was along the world's axes, and the game put such a prompt in the wrong place | Check the offsets you set; one that is only up stays as it is |
+| [`Interaction.CreateOnModel`](ref:function/Interaction.CreateOnModel) | New: a prompt on every object of a model ([On every object of a model](interactions-and-menus.md#on-every-object-of-a-model)) | Use it instead of one interaction for each place |
+| [`interaction:SetLabelFor`](ref:method/Interaction:SetLabelFor) | New: other words for one player | Nothing |
+| [`Interaction.OnUsed`](ref:hook/Interaction.OnUsed) | A third argument: where it was used | Nothing |
+
 ## What protocol 36 changes
 
-Every game speaks protocol 36 now: players need a game build of protocol 36.
+Attaching a player. Players needed a game build of protocol 36.
 
 ### Attaching a player
 

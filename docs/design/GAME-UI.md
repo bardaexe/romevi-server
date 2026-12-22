@@ -100,7 +100,11 @@ down `4403F97F`, accept `43DBF61F`, cancel `308588E6`.
    `_LOOT`, `_ROB`, `_INSPECT`, `_SEARCH`, `_SELL`, `_GIVE`, `_HELP`, `_BUY`, `_DRINK`) are
    pointed at our words while a menu or the objective is shown, and back when it closes.
 2. **`_REGISTER_STANDALONE_INTERACTION`.** The argument order of the table matches the lead's
-   call (kind, position, entity, offset, false, false, 0, false). What the plain kind names and
+   call (kind, position, entity, offset, false, false, 0, false), except that with an entity the
+   framework passes true for the first flag. The worker (`+0x45137E0`) makes a target with
+   `+0x5430D40`: with that flag a target of kind 1, whose place (`+0x4FA06B0`, jump table
+   `+0x6753258`) is the entity's place plus the offset turned by the entity's matrix; without it kind
+   2, whose place is the vector itself, so an offset would be a place in the world. What the plain kind names and
    which option flags mean "no need to face it" or "on foot only" is not known: the framework
    decides "on foot" itself, and a resource that wants `facing = false` gets the button prompt
    (5.1). `_SET_PLAYER_ACTION_PROMPT_HOLD_TIMING(id, a, b)`'s worker (`+0x45115F0`) looks the

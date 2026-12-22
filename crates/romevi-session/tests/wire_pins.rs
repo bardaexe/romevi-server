@@ -224,6 +224,18 @@ fn to_client() -> Vec<ToClient> {
                     on_foot: false,
                 },
                 gameui::Interaction {
+                    id: 4,
+                    target: gameui::Target::Model {
+                        model: 0x0123_4567_89AB_CDEF,
+                        offset: [0.0, 0.5, 1.0],
+                    },
+                    label: "Use".into(),
+                    hold: 0,
+                    radius: 1.5,
+                    facing: true,
+                    on_foot: true,
+                },
+                gameui::Interaction {
                     id: 2,
                     target: gameui::Target::Entity {
                         id: 1_048_577,

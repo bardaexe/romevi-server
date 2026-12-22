@@ -6,8 +6,8 @@
 -- the interactions near its player and decides whether a use counts before Interaction.OnUsed.
 --
 -- An interaction is its resource's: another resource's are not in Get or All, and its hook
--- hears only its own. Its private state is { id, target, options }, `options` as the server
--- has them.
+-- hears only its own. Its private state is { id, target, wire, options }, `options` as the
+-- server has them; one on a model has the model's key as its target.
 local api, P = ...
 local type, ipairs, pairs, sort, tostring = type, ipairs, pairs, table.sort, tostring
 
@@ -94,14 +94,15 @@ local function send(state)
     local t = state.wire
     if t.entity then t.entity.offset = o.offset end
     if t.player then t.player.offset = o.offset end
+    if t.model then t.model.offset = o.offset end
     return {
         target = t, label = o.label, hold = o.hold, radius = o.radius, enabled = o.enabled,
         visibleTo = o.visibleTo, bucket = o.bucket, facing = o.facing, onFoot = o.onFoot,
     }
 end
 
-Interaction:Function('Create', function(value, options)
-    local where = 'Interaction.Create'
+-- A new interaction from its target (`target(where, value, offset)`'s results) and options.
+local function create(where, value, options, targetOf)
     api.Arg(where, 2, options, 'table', 'options')
     for key in pairs(options) do
         if not OPTIONS[key] then api.Unknown('An interaction option', key, {
@@ -113,7 +114,7 @@ Interaction:Function('Create', function(value, options)
         local v = api.AsVector(3, where, 2, options.offset, 'offset')
         offset = { v.x, v.y, v.z }
     end
-    local wire, shown = target(where, value, offset)
+    local wire, shown = targetOf(where, value, offset)
     local o = {
         label = label(where, 2, options.label),
         hold = hold(where, 2, options.hold),
@@ -137,6 +138,17 @@ Interaction:Function('Create', function(value, options)
     local interaction = Interaction:New(state)
     mine[id] = interaction
     return interaction
+end
+
+Interaction:Function('Create', function(value, options)
+    return create('Interaction.Create', value, options, target)
+end)
+
+Interaction:Function('CreateOnModel', function(model, options)
+    return create('Interaction.CreateOnModel', model, options, function(where, value, offset)
+        local key = api.Model(where, 1, value)
+        return { model = { model = key, offset = offset } }, key
+    end)
 end)
 
 -- Whether the server still has it (it goes with its entity, its player or its resource).
@@ -202,6 +214,14 @@ Interaction:Method('SetLabel', function(self, text)
     return change(self, 'label', label('interaction:SetLabel', 1, text))
 end)
 
+Interaction:Method('SetLabelFor', function(self, player, text)
+    local where = 'interaction:SetLabelFor'
+    api.Arg(where, 1, player, 'Player', 'player')
+    if text ~= nil then text = label(where, 2, text) end
+    if not present(self) then return false end
+    return ui(where).interactionLabelFor(api.Data(self).id, player.Id, text)
+end)
+
 Interaction:Method('GetHold', function(self) return api.Data(self).options.hold end)
 Interaction:Method('SetHold', function(self, ms)
     return change(self, 'hold', hold('interaction:SetHold', 1, ms))
@@ -251,10 +271,10 @@ Interaction:Method('Delete', function(self)
     return ui('interaction:Delete').interactionDelete(id)
 end)
 
-Interaction:Hook('OnUsed', { from = function(id, player)
+Interaction:Hook('OnUsed', { from = function(id, player, at)
     local interaction, who = mine[id], api.Player(player)
     if interaction == nil or who == nil then return end
-    return interaction, who
+    return interaction, who, api.Vector(3, at[1], at[2], at[3])
 end })
 
 Interaction:ToString(function(self) return 'Interaction ' .. api.Data(self).id end)

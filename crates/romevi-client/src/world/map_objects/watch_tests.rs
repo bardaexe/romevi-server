@@ -64,6 +64,7 @@ fn case(handle: u32, position: [f32; 3], state: u8) -> Seen {
         address: 0x70_0000 + u64::from(handle) * 0x110,
         handle,
         position,
+        heading: 0.0,
         state,
         archetype: ARCHETYPE,
     }
