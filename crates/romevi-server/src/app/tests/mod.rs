@@ -10,6 +10,7 @@ mod fights;
 mod map_objects;
 mod objects;
 mod peds;
+mod sits;
 mod streets;
 mod streets_load;
 mod vehicles;

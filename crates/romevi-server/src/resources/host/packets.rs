@@ -82,8 +82,7 @@ impl Host {
             | ToServer::UiMenuClosed { .. }
             | ToServer::UiDialogAnswer { .. }
             | ToServer::UiSupport(_)) => self.take_ui(source, packet),
-            // The phone: what the registry checks before resources hear it
-            // (`crate::world::phone`).
+            // The phone: the registry checks it before resources hear it (`crate::world::phone`).
             packet @ (ToServer::PhoneSupport(_)
             | ToServer::PhoneState { .. }
             | ToServer::PhoneEvent(_)) => {
@@ -96,9 +95,10 @@ impl Host {
                 missing,
             } => self.look_made(source, token, made, missing),
             ToServer::AssetsState(report) => self.assets_state(source, report),
-            // The server takes shots, vehicles', peds', pickups' and the streets' packets, the
-            // entities games lost, explosions, projectiles, fire and the games' word on burning
-            // and hooks, and the map's broken and looted objects before the resources see them.
+            ToServer::PhotoPart(part) => self.photo_part(source, &part),
+            ToServer::PhotoFailed(failed) => self.photo_failed(source, &failed),
+            // The server takes these before the resources see them: shots, sits, vehicles, peds,
+            // pickups, streets, lost entities, fire, burning, hooks, money, map objects.
             ToServer::Shot { .. }
             | ToServer::Propose { .. }
             | ToServer::Street { .. }
@@ -106,6 +106,7 @@ impl Host {
             | ToServer::Seat { .. }
             | ToServer::Leave { .. }
             | ToServer::Radio { .. }
+            | ToServer::Sit { .. }
             | ToServer::TaskEnded { .. }
             | ToServer::Take { .. }
             | ToServer::Lost { .. }
@@ -114,6 +115,7 @@ impl Host {
             | ToServer::Fire(_)
             | ToServer::Burning { .. }
             | ToServer::Hooks { .. }
+            | ToServer::MoneyMoved { .. }
             | ToServer::MapObject(_) => {}
         }
         Ok(())

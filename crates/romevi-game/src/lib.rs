@@ -10,6 +10,7 @@
 
 pub mod blip;
 pub mod callhook;
+pub mod camera;
 pub mod clock;
 pub mod entities;
 pub mod every_style;
@@ -18,16 +19,20 @@ pub mod hooks;
 pub mod hud;
 pub mod image;
 pub mod map;
+pub mod money;
 pub mod natives;
 pub mod outfit;
 pub mod phone;
+pub mod phone_model;
 pub mod pose;
 pub mod probe;
 pub mod prompts;
+pub mod roll;
 pub mod script;
 pub mod stream;
 pub mod ui;
 pub mod vehicle_input;
+pub mod wasted_screen;
 
 pub use entities::{map_objects, player, pools, script_pools, spawn};
 pub use image::{guard, lock, memory, repair};

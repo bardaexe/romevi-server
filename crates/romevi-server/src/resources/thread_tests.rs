@@ -90,3 +90,69 @@ fn a_game_confirms_its_spawn_through_the_service_and_only_with_its_own_token() {
     other.report_loaded(0).unwrap();
     assert!(other.push(&answer).is_err());
 }
+
+/// A held join end to end: a resource that listens to `Player.OnConnecting` holds a game, which
+/// hears `HELD` before its seat; another is refused with the resource's text.
+#[test]
+fn a_held_join_hears_its_hold_then_its_seat_and_a_refusal_carries_its_text() {
+    use romevi_link::Connection;
+    use romevi_session::{Error, Held};
+    let fixture = Fixture::new();
+    fixture.resource(
+        "gate",
+        "script 'server.lua'",
+        "
+        Player.OnConnecting(function(arrival)
+            if arrival.Name == 'banned' then return arrival:Refuse('Banned: cheating') end
+            arrival:Hold('Position 1 of 1', 0.5)
+            Thread.Wait(0)
+            arrival:Allow()
+        end)",
+    );
+    let server = crate::Server::bind(crate::ServerOptions {
+        listen: "127.0.0.1:0".parse().unwrap(),
+        capacity: 4,
+        key: String::new(),
+    })
+    .unwrap();
+    server
+        .set_resource_list(
+            fixture.0.clone(),
+            fixture.0.join("framework.sqlite"),
+            vec!["gate".into()],
+        )
+        .unwrap();
+    server.serve_in_background();
+    let address = server.local_addr().unwrap();
+
+    let mut shown: Vec<Held> = Vec::new();
+    let game = Connection::join_held(address, "ana", "", &mut |held| shown.push(held.clone()))
+        .expect("let in after the hold");
+    assert_eq!(
+        shown.first(),
+        Some(&Held {
+            message: "Position 1 of 1".into(),
+            progress: Some(0.5),
+        })
+    );
+    assert!(
+        server
+            .shared
+            .lobby
+            .lock()
+            .unwrap()
+            .seats
+            .contains_key(&game.player_id)
+    );
+
+    let refused = Connection::join_held(address, "banned", "", &mut |_| {});
+    let Err(error) = refused else {
+        panic!("the resource refused");
+    };
+    assert!(
+        matches!(&error, Error::Refused(text) if text == "Banned: cheating"),
+        "{error}"
+    );
+    assert_eq!(error.to_string(), "Banned: cheating");
+    assert_eq!(server.shared.connecting(), 0);
+}

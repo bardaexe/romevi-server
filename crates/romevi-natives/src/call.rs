@@ -7,7 +7,7 @@ use super::buffers::{Buffer, Wanted};
 use super::fill;
 use super::kinds::{Kind, Native, Parameter, Pointee};
 use super::layout::{CLASS_BYTES, OUT_BYTES};
-use super::prepare::{MAX_TEXT, guid, mistake, model, out, vector, whole};
+use super::prepare::{MAX_TEXT, POINTER_TAKES, guid, mistake, model, out, vector, whole};
 use super::scratch::{ALIGN, Exhausted, Scratch};
 use super::script_string;
 use serde_json::{Value, json};
@@ -43,8 +43,8 @@ impl From<String> for Failure {
 
 impl Native {
     /// The most scratch memory a call of this native can take: the cells, every parameter
-    /// that can be a string a string at its longest, every other pointer a buffer at its
-    /// placement (with room to place it) and its class block.
+    /// that can be a string a string at its longest, every pointer a buffer at its placement
+    /// (with room to place it) and its class block.
     pub fn scratch_bytes(&self) -> usize {
         let block = |bytes: usize| bytes.max(1).next_multiple_of(ALIGN);
         let text = block(MAX_TEXT + 1);
@@ -56,7 +56,7 @@ impl Native {
                     Kind::Text => text,
                     Kind::ScriptString => block(script_string::bytes(MAX_TEXT)),
                     Kind::Pointer(_) => match &parameter.layout {
-                        None => text.max(block(OUT_BYTES)),
+                        None => block(OUT_BYTES),
                         Some(layout) => {
                             let placing = if layout.at == 0 { 0 } else { ALIGN };
                             let class = if layout.class.is_some() {
@@ -288,35 +288,26 @@ fn push_argument(
             call.push(address);
         }
         Kind::Pointer(declared) => {
-            let address = pointer_address(call, native, index, parameter, declared, value)?;
+            let address = pointer_address(call, native, index, declared, value)?;
             call.push(address);
         }
     }
     Ok(())
 }
 
-/// The address for pointer argument `index`: its text, or a buffer of the call's for a struct,
-/// a GUID or `Native.Out`.
+/// The address for pointer argument `index`: a buffer of the call's for a struct, a GUID or
+/// `Native.Out`. Never a string ([`POINTER_TAKES`]): no pointer parameter is read as
+/// characters.
 fn pointer_address(
     call: &mut Call<'_>,
     native: &Native,
     index: usize,
-    parameter: &Parameter,
     declared: Pointee,
     value: &Value,
 ) -> Result<u64, Failure> {
     let wrong = || Failure::Refused(mistake(native, index, "another kind of value"));
     match value {
-        // A parameter with a layout is a buffer the game places: never a string.
-        Value::String(text) if parameter.layout.is_none() => {
-            text_address(call, wrong, text, Kind::Text)
-        }
-        Value::String(_) => Err(mistake(
-            native,
-            index,
-            "a Native.Struct, Native.Out(kind) or nil, never a string or an address",
-        )
-        .into()),
+        Value::String(_) => Err(mistake(native, index, POINTER_TAKES).into()),
         _ => match fill::filled(native, index, value)? {
             Some(filled) => {
                 let wanted = match filled.size {

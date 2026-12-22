@@ -45,16 +45,18 @@ show a copy.
 
 ### Health, armour and weapon
 
-The server keeps a ped's health. A player's hit on a ped, and a ped's hit on a player or another
-ped, are judged as hits between players are (see [Fights and damage](fights.md)): the weapon
-table's points, scaled to the ped's maximum. Friendly fire applies. The ped's own
+The server keeps a ped's health and armour. A player's hit on a ped, and a ped's hit on a player or
+another ped, are judged as hits between players are (see [Fights and damage](fights.md)): the
+weapon table's points, scaled to the ped's maximum. Friendly fire applies. The ped's armour takes
+a hit first, until it is empty, and the rest comes off its health, as a player's does; a death
+takes the armour. Every game that shows the ped is set to the server's armour. The ped's own
 game decides how it fights (aim, cover, when to shoot); the server decides what its hits do.
 
 | Method | Returns | Meaning |
 | --- | --- | --- |
 | [`ped:GetHealth()`](ref:method/Ped:GetHealth), [`ped:SetHealth(health)`](ref:method/Ped:SetHealth) | `number?`; `boolean, reason?` | Its health, 0 to 1000 and at most its maximum. 0 kills it, and that kill is nobody's. A dead ped stays dead: setting its health answers `false, 'dead'`. |
 | [`ped:GetMaxHealth()`](ref:method/Ped:GetMaxHealth), [`ped:SetMaxHealth(max)`](ref:method/Ped:SetMaxHealth) | `number?`; `boolean, reason?` | Its maximum health, 1 to 1000. |
-| [`ped:GetArmour()`](ref:method/Ped:GetArmour), [`ped:SetArmour(armour)`](ref:method/Ped:SetArmour) | `number?`; `boolean, reason?` | Its armour, 0 to 100. |
+| [`ped:GetArmour()`](ref:method/Ped:GetArmour), [`ped:SetArmour(armour)`](ref:method/Ped:SetArmour) | `number?`; `boolean, reason?` | Its armour, 0 to 100: the server's, which hits take first. |
 | [`ped:IsDead()`](ref:method/Ped:IsDead) | `boolean` | Whether it is dead or dying. |
 | [`ped:IsInvincible()`](ref:method/Ped:IsInvincible), [`ped:SetInvincible(on)`](ref:method/Ped:SetInvincible) | `boolean`; `boolean, reason?` | Whether hits leave its health alone. |
 | [`ped:IsFrozen()`](ref:method/Ped:IsFrozen), [`ped:SetFrozen(on)`](ref:method/Ped:SetFrozen) | `boolean`; `boolean, reason?` | Whether it is held in place. |
@@ -176,7 +178,7 @@ end)
 
 | Hook | Handler | When |
 | --- | --- | --- |
-| [`Ped.OnDamaged(fn)`](ref:hook/Ped.OnDamaged) | `fn(ped, hit)` | The server lowered its health. `hit` is a [`PedHit`](ref:shape/PedHit). |
+| [`Ped.OnDamaged(fn)`](ref:hook/Ped.OnDamaged) | `fn(ped, hit)` | The server lowered its armour or health. `hit` is a [`PedHit`](ref:shape/PedHit). |
 | [`Ped.OnDied(fn)`](ref:hook/Ped.OnDied) | `fn(ped, death)` | It died. `death` is a [`PedDeath`](ref:shape/PedDeath). |
 | [`Ped.OnTaskEnded(fn)`](ref:hook/Ped.OnTaskEnded) | `fn(ped, task, number)` | Its task ended: the task's name and number, as `ped:GetTask()` gives them. |
 
@@ -184,10 +186,16 @@ end)
 | --- | --- | --- |
 | `attacker` / `killer` | The `Player` or `Ped` who hit it, or nil. | The `Player` or `Ped` who killed it, or nil. |
 | `weapon` | The weapon's hash. | The weapon's hash; 0 unknown. |
-| `damage` | The health it took. | |
+| `damage` | The health it took: what the armour did not take. | |
 | `health` | The health left. | |
+| `armourDamage` | The armour it took; 0 when it had none. | |
+| `armour` | The armour left; 0 when the hit kills. | |
 | `bone` | The game's tag of the bone hit; 0 unknown. | The killing blow's bone tag; 0 unknown. |
 | `part` | The body part of that bone, or nil. | The killing blow's body part, or nil. |
+
+A player who hit or killed the ped and has left the server since is still named: `attacker` or
+`killer` is then a player who left, as [`Player.OnLeft`](ref:hook/Player.OnLeft) hands over. Its
+properties (`Id`, `Name`, `Account`) still read; its methods find nothing.
 
 `bone` is the game's tag for the bone the hit landed on: a hash of the bone's name in the ped's
 skeleton. `part` is the body part of that bone: `'head'`, `'neck'`, `'torso'`, `'pelvis'`,

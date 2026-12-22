@@ -69,10 +69,14 @@ impl<L> World<L> {
                 lifetimes
             }),
         );
+        self.keep_feed(id);
         let mut decisions = Decisions::default();
         told(happenings, &mut decisions);
         if let Some(lifetimes) = read {
             decisions.extend(self.maintain_map_objects(lifetimes.map_objects, moment));
+        }
+        if !self.carries.is_empty() {
+            decisions.extend(self.check_carries(moment.requires_spawn));
         }
         let entities = &self.entities;
         if let Some(gone) = self
@@ -81,6 +85,7 @@ impl<L> World<L> {
         {
             decisions.everyone.push(gone);
         }
+        self.follow_sits(id, &mut decisions);
         Ok(Synced {
             decisions,
             death,
@@ -173,15 +178,17 @@ impl<L> World<L> {
 
     /// What player `id`'s view is made of; a player not `seeing` the world sees nothing of it.
     /// A player standing still is shown as they were shown before, for a while
-    /// ([`crate::world::motion::IdlePose`]).
+    /// ([`crate::world::motion::IdlePose`]). A spectator's view is made from their feed, and
+    /// nobody is shown a spectator's parked body.
     fn view_parts(&self, id: PlayerId, seeing: bool, moment: Moment) -> ViewParts {
-        let at = if seeing { self.pose(id) } else { None };
+        let at = if seeing { self.viewpoint(id) } else { None };
         let bucket = self.entities.routing.bucket_of(id);
         let mut held = Vec::new();
         let others: Vec<(PlayerId, Option<Transform>)> = self
             .players
             .values()
             .filter(|other| other.id != id && self.entities.routing.bucket_of(other.id) == bucket)
+            .filter(|other| !self.spectating(other.id))
             .map(|other| {
                 let pose = other.motion.and_then(|motion| motion.transform);
                 let shown = pose.map(|pose| match self.seats.get(&other.id) {

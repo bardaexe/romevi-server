@@ -260,6 +260,14 @@ fn packets_round_trip_in_both_directions() {
             total: 840,
             failure: None,
         }),
+        ToServer::Sit {
+            sit: Some(crate::sit::Sit {
+                scenario: 0x0BAD_CAFE,
+                at: [1.0, 2.0, 3.0],
+                heading: 45.0,
+            }),
+        },
+        ToServer::Sit { sit: None },
         ToServer::MapObject(crate::map_object::MapObject {
             model: 0xF00D_0000_0000_BEEF,
             position: [12.5, -40.25, 30.0],

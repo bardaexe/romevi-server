@@ -144,7 +144,17 @@ player who comes later finds it so. The server holds them for
 [`map_object_reset_seconds`](server-cfg.md#vehicles-and-entities) (30 minutes unless you set
 it), then they are whole again.
 
-Protocol 26 came before it: resources can run the main world's weather and time when you
+Protocol 27 came before it: the server keeps more of what every game shows: a player's
+armour, their character's attribute ranks, who carries whom, spectators, who sits where, the phone
+each player holds, emergency vehicles, and the game's own map parts and scenery objects that
+resources show or hide. A player's game shows the server's cash and bank as its own money, and
+resources can ask for a photo of a player's game while that player shares screenshots with your
+server. Resources can hold players while they join (a check, a queue) and refuse them with their
+own words; a kick shows the player its reason. There are new switches in `server.cfg`: the game's
+rentals, trunk loot, personal vehicles, its prompts for player actions, the Wasted screen and a
+combat roll (see [Game systems](server-cfg.md#game-systems)).
+
+Protocol 26, an earlier build, lets resources run the main world's weather and time when you
 allow it: [`set resources_set_weather_time on`](server-cfg.md#world). It is off by default, so
 the main world keeps the server's clock and `world_weather` until you turn it on.
 
