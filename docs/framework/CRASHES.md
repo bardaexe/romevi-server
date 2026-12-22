@@ -79,6 +79,10 @@ Written by `romevi-game`'s crash catalogue (`src/crashes/`): do not edit by hand
 | `blip lookup` | `+0x548F2D0` | A blip's lookup reads an entity that is gone. | `blip lookup` | stub test | guarded |
 | `frame flip` | `+0x9B2AF4` | The frame's flip reads what is gone. | `frame flip` | stub test | guarded |
 | `missing model info` | `+0x62568F` | An entity's model information is missing. | `missing model info` | stub test | guarded |
+| `vehicle-destroy-gone` | `+0x2363D4C` | A vehicle destroyed after the game already took it away. | none | none | skipped: the framework deletes only through `DELETE_ENTITY`, and only an entity the game's own lookup still finds |
+| `script-fire-owner` | `+0x19F4535` | A fire started with `START_SCRIPT_FIRE` while no game script runs. | none | none | skipped: the framework's natives run in its own script thread's scope |
+| `freed-ped-slot` | `+0x76442A` | A timed job reads a ped slot freed since the game's own prune of its lists. | none | none | open |
+| `stream-name-taken` | `+0x258E3B2` | A streamed file registered under a name the game already has. | none | framework test | refused |
 
 ## Causes
 
@@ -231,3 +235,11 @@ Written by `romevi-game`'s crash catalogue (`src/crashes/`): do not edit by hand
 **`frame flip`.** The game reads through a pointer it does not check; the guard checks it and takes the function's own way out. Reached: playing with other players near (crash reports).
 
 **`missing model info`.** The game reads through a pointer it does not check; the guard checks it and takes the function's own way out. Reached: playing with other players near (crash reports).
+
+**`vehicle-destroy-gone`.** The destroy (`+0x2363D20`) looks the vehicle up by its own handle (`+0x4DB6340`) and reads the answer unchecked: 0 when the handle's slot is free. Reached: a traffic car the game removed, destroyed again by the code that took it over.
+
+**`script-fire-owner`.** The native makes the fire, then files it in the running script's handle list without checking there is one. Reached: `START_SCRIPT_FIRE` called between the game's script runs.
+
+**`freed-ped-slot`.** The game prunes freed slots from its ped lists, but a timed job walks the same lists without checking a slot is still in use, and reads through a null object. Reached: seen after a lost connection, and while falling under the map.
+
+**`stream-name-taken`.** The registration (`+0x258E220`) stops the game (`int3`) when the name belongs to one of its own assets. Reached: a server's stream file named like a stock model or texture.
