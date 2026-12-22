@@ -230,8 +230,8 @@ not held up behind a lost packet; and resources can give players voice ranges an
 ([Voice](../developers/voice.md)). `set voice_radius` works as before and is the range of every
 player a resource gave none.
 
-Players need a game build made for protocol 29: a game of an
-older protocol cannot join this server, and a protocol 29 game cannot join an older server. See
+Players need a game build of the same protocol: an older game cannot join this server, and a
+newer one cannot join an older server. See
 [Which games can join which servers](#which-games-can-join-which-servers).
 
 New for testing: a **development server** (`set development_mode on`) that runs on your own PC
@@ -249,7 +249,7 @@ Your files keep working:
   `set master_directory`, `sv_description` and the others): see
   [Lines that are gone](server-cfg.md#lines-that-are-gone).
 - Resources need no change: their Lua and their `manifest.lua` work as they are. Their
-  authors find the details in [Moving to protocol 29](../developers/migrating.md).
+  authors find the details in [Moving between protocols](../developers/migrating.md).
 - No database needs a reset.
 
 What changed for you is on the console. `server.cfg` and the console now share one list of

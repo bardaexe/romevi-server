@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "30",
+  "protocol": "31",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -22,18 +22,18 @@
     "shape": "A plain table with named fields: ref:shape/CommandOptions"
   },
   "counts": {
-    "aces": 37,
+    "aces": 38,
     "classes": 63,
-    "commands": 40,
+    "commands": 41,
     "convars": 130,
     "globals": 2,
     "manifest": 12,
-    "members": 709,
+    "members": 714,
     "natives": 6829,
     "page": 4,
     "principals": 7,
-    "reasons": 22,
-    "settings": 168,
+    "reasons": 23,
+    "settings": 171,
     "shapes": 64
   },
   "classes": [
@@ -4423,7 +4423,7 @@
             "server"
           ],
           "summary": "Turns it.",
-          "description": "",
+          "description": "Only the heading changes: its pitch and roll stay, and a moving vehicle keeps moving.",
           "params": [
             {
               "name": "heading",
@@ -4453,6 +4453,74 @@
             {
               "title": "Turn a new vehicle to face 180 degrees",
               "lua": "Command.Register('turncar', function(player)\n    if not player then return end\n    local vehicle = Vehicle.Create('airbus', player:GetPosition())\n    vehicle:SetHeading(180.0)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/entity.api.toml"
+        },
+        {
+          "id": "ref:method/Entity:GetRotation",
+          "name": "GetRotation",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its rotation, in degrees: pitch, roll and heading.",
+          "description": "`x` is the pitch, `y` the roll and `z` the heading (the same as `GetHeading()`), each from -180 to\n180, as the game's own rotation has them (its order 2). A ped stands upright in every game: its\npitch and roll are what a resource last set, and only its heading shows.",
+          "params": [],
+          "returns": [
+            {
+              "type": "Vector3?",
+              "doc": "Nil when it is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print the pitch, roll and heading of the vehicle the player is in",
+              "lua": "Command.Register('tilt', function(player)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if not vehicle then return 'You are not in a vehicle' end\n    local rotation = vehicle:GetRotation()\n    return ('pitch %.1f, roll %.1f, heading %.1f'):format(rotation.x, rotation.y, rotation.z)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/entity.api.toml"
+        },
+        {
+          "id": "ref:method/Entity:SetRotation",
+          "name": "SetRotation",
+          "sides": [
+            "server"
+          ],
+          "summary": "Turns it in every game: pitch, roll and heading.",
+          "description": "Each part is brought into -180 to 180 (270 becomes -90). The game that moves it takes only its\nrotation and goes on: a moving vehicle is not set back. A ped takes only the heading and stays\nupright. Right after `Object.Create`, the object appears turned this way.",
+          "params": [
+            {
+              "name": "rotation",
+              "type": "Vector3|table",
+              "optional": false,
+              "variadic": false,
+              "doc": "Degrees: `x` the pitch, `y` the roll, `z` the heading; a `Vector3` or a table with `x`, `y` and `z`."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Lay a new barrier on its side in front of the player",
+              "lua": "Command.Register('barrier', function(player)\n    if not player then return end\n    local at = player:GetPosition() + Vector3(0.0, 2.0, 0.0)\n    local barrier = Object.Create('prop_am_barrier_rope_01c', at)\n    barrier:SetRotation(Vector3(90.0, 0.0, 0.0))\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/entity.api.toml"
@@ -23752,6 +23820,117 @@
           "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
         },
         {
+          "id": "ref:method/Vehicle:IsDoorOpen",
+          "name": "IsDoorOpen",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether the server has one of its doors open.",
+          "description": "A player who opens or shuts a door by hand changes it too: the game that drives the car tells the\nserver. A door the model lacks, or one torn off, reads as the server last had it.",
+          "params": [
+            {
+              "name": "door",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The game's door number, 0 to 5: front left 0, rear left 1, front right 2, rear right 3, the hood 4, the boot 5 (as read on one car)."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when the vehicle is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Tell the player whether the boot of their car is open",
+              "lua": "local BOOT = 5\n\nCommand.Register('boot', function(player)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if not vehicle then return 'You are not in a vehicle' end\n    return vehicle:IsDoorOpen(BOOT) and 'The boot is open' or 'The boot is shut'\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:GetOpenDoors",
+          "name": "GetOpenDoors",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its open doors, by number.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "integer[]",
+              "doc": "The open doors' numbers (0 to 5), rising; empty when none is open or the vehicle is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "List the open doors of the player's car",
+              "lua": "Command.Register('doors', function(player)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if not vehicle then return 'You are not in a vehicle' end\n    local open = vehicle:GetOpenDoors()\n    if #open == 0 then return 'Every door is shut' end\n    return 'Open doors: ' .. table.concat(open, ', ')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:SetDoorOpen",
+          "name": "SetDoorOpen",
+          "sides": [
+            "server"
+          ],
+          "summary": "Opens or shuts one of its doors in every game.",
+          "description": "The game that drives the car opens or shuts only that door and drives on: a car at speed is not\nset back. A door the model lacks, or one torn off, takes the value and shows nothing.",
+          "params": [
+            {
+              "name": "door",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The game's door number, 0 to 5 (see `IsDoorOpen`)."
+            },
+            {
+              "name": "open",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": "True opens it, false shuts it."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "destroyed"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Open the boot of the car the player is in",
+              "lua": "local BOOT = 5\n\nCommand.Register('openboot', function(player)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if not vehicle then return 'You are not in a vehicle' end\n    local ok, why = vehicle:SetDoorOpen(BOOT, true)\n    if not ok then return 'Could not open it: ' .. why end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
           "id": "ref:method/Vehicle:SetParts",
           "name": "SetParts",
           "sides": [
@@ -28781,6 +28960,12 @@
       "defined_in": "crates/romevi-script/src/api/class.api.toml"
     },
     {
+      "id": "ref:reason/destroyed",
+      "name": "destroyed",
+      "summary": "The vehicle is a wreck, and stays one.",
+      "defined_in": "crates/romevi-script/src/api/class.api.toml"
+    },
+    {
       "id": "ref:reason/engine-locked",
       "name": "engine-locked",
       "summary": "The vehicle's engine is locked (`vehicle:SetEngineLocked`): it cannot be started.",
@@ -29838,7 +30023,7 @@
         "resource"
       ],
       "group": "Server",
-      "summary": "How players reach the server: the home network, UPnP, and the address outside (punchable or not)",
+      "summary": "How players reach the server: the home network, UPnP, and the address outside (punchable or not) or the relay in front",
       "description": "",
       "usage": "reach",
       "params": [],
@@ -29874,6 +30059,29 @@
       "example": null,
       "see": [],
       "defined_in": "crates/romevi-server/src/console/commands/resources.rs"
+    },
+    {
+      "id": "ref:command/relays",
+      "name": "relays",
+      "aliases": [],
+      "contexts": [
+        "console",
+        "resource"
+      ],
+      "group": "Server",
+      "summary": "The relays in front of the server (sv_relay): each one's link, where players connect, the round trip, its players and what it refused",
+      "description": "",
+      "usage": "relays",
+      "params": [],
+      "options": [],
+      "ace": "command.relays",
+      "status": "active",
+      "default": null,
+      "live": true,
+      "console": null,
+      "example": null,
+      "see": [],
+      "defined_in": "crates/romevi-server/src/console/commands/reach.rs"
     },
     {
       "id": "ref:command/remove_ace",
@@ -32890,6 +33098,64 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/sv_relay",
+      "name": "sv_relay",
+      "summary": "The relays you host in front of the server: up to four link addresses (`host:port`, each relay's `relay_link`), separated by spaces. The server connects out to each from its own UDP port, so your router needs no open port and the server list shows a relay's address instead of yours.",
+      "description": "Unset by default: no relay. Needs `sv_relay_secret`. The server keeps a link to every relay\nnamed and lets players in through any of them; the server list shows the first one that is up,\nin this order, and moves to the next when it goes down. With a relay on another machine,\n`endpoint_add_udp` must not be `127.0.0.1` (use `\"0.0.0.0:46060\"`). A development server takes a\nrelay on this PC only. Read at start; `relays` on the console shows each one.",
+      "type": "text",
+      "takes": "up to four `host:port` addresses, separated by spaces",
+      "range": null,
+      "default": null,
+      "live": false,
+      "console": null,
+      "convar": false,
+      "status": "active",
+      "example": "set sv_relay \"203.0.113.5:46070\"",
+      "see": [
+        "ref:setting/sv_relay_secret",
+        "ref:setting/sv_relay_direct"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/sv_relay_direct",
+      "name": "sv_relay_direct",
+      "summary": "Behind relays, whether players from the internet may still connect to the server's own port too.",
+      "description": "Off by default: behind relays, only this PC and your home network connect directly; anything\nelse that reaches the server's port is dropped without an answer, so the address stays hidden.\nWith it on, the server also does what it does without a relay (the address outside, hole\npunching, UPnP when `sv_upnp` is on). Read at start.",
+      "type": "text",
+      "takes": "`on` or `off`",
+      "range": null,
+      "default": "off",
+      "live": false,
+      "console": null,
+      "convar": false,
+      "status": "active",
+      "example": "set sv_relay_direct \"on\"",
+      "see": [
+        "ref:setting/sv_relay"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/sv_relay_secret",
+      "name": "sv_relay_secret",
+      "summary": "The secret the server and its relays share: what `romevi-relay init` printed, the same as relay.cfg's `relay_secret`.",
+      "description": "Only the form `romevi-relay` makes is taken (`romevi_rs_` and 43 characters), so a weak secret\ncannot be set. It is never shown in the log, on the console or to resources. Read at start.",
+      "type": "text",
+      "takes": "`romevi_rs_...`; empty for none",
+      "range": null,
+      "default": null,
+      "live": false,
+      "console": null,
+      "convar": false,
+      "status": "active",
+      "example": "set sv_relay_secret \"romevi_rs_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"",
+      "see": [
+        "ref:setting/sv_relay"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/sv_stun",
       "name": "sv_stun",
       "summary": "The STUN servers that tell the server its address outside its router, so players can get in through a router that forwards no port.",
@@ -35011,6 +35277,13 @@
       "summary": "Run the console command `refresh` from a resource's `Command.Run`.",
       "allowed_by_default": [],
       "command": "ref:command/refresh"
+    },
+    {
+      "id": "ref:ace/command.relays",
+      "object": "command.relays",
+      "summary": "Run the console command `relays` from a resource's `Command.Run`.",
+      "allowed_by_default": [],
+      "command": "ref:command/relays"
     },
     {
       "id": "ref:ace/command.remove_ace",
