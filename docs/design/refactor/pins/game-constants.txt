@@ -768,6 +768,60 @@ src/guards/code.rs: 0xEB
 src/guards/code.rs: 0x0F
 src/guards/code.rs: const JUMP_LEN: usize = 14
 src/guards/code.rs: const SHORT_REACH: usize = 0x7F
+src/guards/forced_save.rs: 0x1B6B6FB
+src/guards/forced_save.rs: 0x83
+src/guards/forced_save.rs: 0xF8
+src/guards/forced_save.rs: 0x01
+src/guards/forced_save.rs: 0x75
+src/guards/forced_save.rs: 0x17
+src/guards/forced_save.rs: 0x83
+src/guards/forced_save.rs: 0x3D
+src/guards/forced_save.rs: 0xC9
+src/guards/forced_save.rs: 0xC0
+src/guards/forced_save.rs: 0x28
+src/guards/forced_save.rs: 0x08
+src/guards/forced_save.rs: 0x00
+src/guards/forced_save.rs: 0x7E
+src/guards/forced_save.rs: 0x0E
+src/guards/forced_save.rs: 0x9DF77D0
+src/guards/forced_save.rs: 0x1B6B709
+src/guards/forced_save.rs: 0xB1
+src/guards/forced_save.rs: 0x01
+src/guards/forced_save.rs: 0xC6
+src/guards/forced_save.rs: 0x86
+src/guards/forced_save.rs: 0xB1
+src/guards/forced_save.rs: 0x01
+src/guards/forced_save.rs: 0x00
+src/guards/forced_save.rs: 0x00
+src/guards/forced_save.rs: 0x01
+src/guards/forced_save.rs: 0xE8
+src/guards/forced_save.rs: 0x69
+src/guards/forced_save.rs: 0x1D
+src/guards/forced_save.rs: 0xF9
+src/guards/forced_save.rs: 0x00
+src/guards/forced_save.rs: 0x1B6B717
+src/guards/forced_save.rs: 0x44
+src/guards/forced_save.rs: 0x8A
+src/guards/forced_save.rs: 0x86
+src/guards/forced_save.rs: 0xB1
+src/guards/forced_save.rs: 0x01
+src/guards/forced_save.rs: 0x00
+src/guards/forced_save.rs: 0x00
+src/guards/forced_save.rs: 0x1B1
+src/guards/forced_save.rs: 0x83
+src/guards/forced_save.rs: 0xF8
+src/guards/forced_save.rs: 0x75
+src/guards/forced_save.rs: 0xC6
+src/guards/forced_save.rs: 0x86
+src/guards/forced_save.rs: const AT: usize = 0x1B6_B6FB
+src/guards/forced_save.rs: const SAVE_COUNT: usize = 0x9DF_77D0
+src/guards/forced_save.rs: const SET_AT: usize = 0x1B6_B709
+src/guards/forced_save.rs: const RESUME: usize = 0x1B6_B717
+src/guards/forced_save.rs: const CONTINUED: u8 = 1
+src/guards/forced_save.rs: const CONTINUE: u32 = 0x1B1
+src/guards/forced_save.rs: const SKIP_SET: u8 = 0x75
+src/guards/forced_save.rs: const ON: u8 = 1
+src/guards/forced_save.rs: const NAME: &str = "forced-save-continue"
 src/guards/kernel.rs: 0x3000
 src/guards/kernel.rs: 0x8000
 src/guards/kernel.rs: 0x04
@@ -777,6 +831,7 @@ src/guards/kernel.rs: const RELEASE: u32 = 0x8000
 src/guards/kernel.rs: const READWRITE: u32 = 0x04
 src/guards/kernel.rs: const EXECUTE_READ: u32 = 0x20
 src/guards/mod.rs: const NO_LOCKS: &str = "no memory for its locks"
+src/guards/mod.rs: const PROBE_ONLY: &str = "only with the development probe's word forced-save"
 src/guards/patch.rs: 0x4
 src/guards/patch.rs: 0x0008
 src/guards/patch.rs: 0x0002
@@ -3445,6 +3500,25 @@ src/prompts.rs: const VALUE_KIND_MASK: u32 = 0x1F
 src/prompts.rs: const VALUE_OBJECT: u32 = 0xC
 src/prompts.rs: const VALUE_OBJECT_OFFSET_WORDS: usize = 4
 src/prompts.rs: const SUMMARY_EVERY: Duration = Duration::from_secs(30)
+src/saves.rs: 0x4460FCE
+src/saves.rs: 0x4481C60
+src/saves.rs: 0xE8
+src/saves.rs: 0x8D
+src/saves.rs: 0x0C
+src/saves.rs: 0x02
+src/saves.rs: 0x00
+src/saves.rs: 0x446119E
+src/saves.rs: 0x44817F0
+src/saves.rs: 0xE8
+src/saves.rs: 0x4D
+src/saves.rs: 0x06
+src/saves.rs: 0x02
+src/saves.rs: 0x00
+src/saves.rs: const AUTO_SAVE_CALL: u64 = 0x446_0FCE
+src/saves.rs: const AUTO_SAVE_WORKER: u64 = 0x448_1C60
+src/saves.rs: const SCRIPT_SAVE_CALL: u64 = 0x446_119E
+src/saves.rs: const SCRIPT_SAVE_WORKER: u64 = 0x448_17F0
+src/saves.rs: const NOT_NOW: u64 = 0
 src/script/frame.rs: 0x29ED097
 src/script/frame.rs: 0x3DEC110
 src/script/frame.rs: const SITE: u64 = 0x29E_D097
