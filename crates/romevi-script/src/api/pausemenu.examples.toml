@@ -51,11 +51,11 @@ Command.Register('storeback', function()
 end)
 '''
 
-[["ref:function/PauseMenu.IsSupportedFor"]]
+[["ref:function/PauseMenu.GetSupport"]]
 title = "Print whether a player's game can show pages"
 lua = '''
 Command.Register('canpages', function(player)
     if not player then return end
-    print(PauseMenu.IsSupportedFor(player).pages)
+    print(PauseMenu.GetSupport(player).pages)
 end)
 '''

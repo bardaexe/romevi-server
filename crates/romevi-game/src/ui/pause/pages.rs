@@ -551,7 +551,9 @@ unsafe extern "C" fn find(table: *mut u64, hash: u32, exact: u8, found: *mut u64
     }
 }
 
-const _: () = assert!(TABS <= ROW_BITS as usize && ROWS <= ROW_BITS as usize);
+// A tab and a row fit their halves of that number.
+const _: () = assert!(TABS <= ROW_BITS as usize);
+const _: () = assert!(ROWS <= ROW_BITS as usize);
 
 #[cfg(test)]
 mod tests {

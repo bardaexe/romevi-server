@@ -4162,7 +4162,8 @@ src/ui/pause/pages.rs: const MOST_LOST: u32 = 16
 src/ui/pause/pages.rs: const TAB_SHIFT: u32 = 16
 src/ui/pause/pages.rs: const ROW_BITS: u32 = 0xFFFF
 src/ui/pause/pages.rs: const MOST_TABS: u32 = 64
-src/ui/pause/pages.rs: const _: () = assert!(TABS <= ROW_BITS as usize && ROWS <= ROW_BITS as usize)
+src/ui/pause/pages.rs: const _: () = assert!(TABS <= ROW_BITS as usize)
+src/ui/pause/pages.rs: const _: () = assert!(ROWS <= ROW_BITS as usize)
 src/ui/pause/probe/hooks.rs: 0x2226FB22
 src/ui/pause/probe/hooks.rs: 0x1B0
 src/ui/pause/probe/hooks.rs: const KEPT: usize = 4096

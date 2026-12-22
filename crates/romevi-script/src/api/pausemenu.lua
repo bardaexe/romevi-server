@@ -46,8 +46,8 @@ PauseMenu:Function('ResetGameEntries', function()
     return ui('PauseMenu.ResetGameEntries').pauseGameReset()
 end)
 
-PauseMenu:Function('IsSupportedFor', function(player)
-    local where = 'PauseMenu.IsSupportedFor'
+PauseMenu:Function('GetSupport', function(player)
+    local where = 'PauseMenu.GetSupport'
     api.Arg(where, 1, player, 'Player', 'player')
     return ui(where).pauseSupport(player.Id)
 end)

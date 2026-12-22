@@ -109,6 +109,12 @@ connected. The row's `value` is what a player starts with.
 | [`page:SetValue(id, value)`](ref:method/PausePage:SetValue) | Sets it for everyone, and what players start with. |
 
 ```lua
+local page = PausePage.Create({
+    title = 'Garage',
+    sections = { { rows = { { id = 'lock', kind = 'toggle', label = 'Lock when I leave', value = true } } } },
+})
+PauseEntry.Create({ label = 'Garage', pages = { page } })
+
 Player.OnJoining(function(player)
     local lock = player:GetData('garage.lock')
     if lock ~= nil then page:SetValue('lock', lock, player) end
@@ -130,6 +136,12 @@ their own greyed row, a row only they see (make it `hidden` and show it to them)
 changes away.
 
 ```lua
+local page = PausePage.Create({
+    title = 'Garage',
+    sections = { { rows = { { id = 'bring', kind = 'action', label = 'Bring my car' } } } },
+})
+PauseEntry.Create({ label = 'Garage', pages = { page } })
+
 Player.OnMoneyChanged(function(player)
     page:SetRowFor(player, 'bring', { disabled = player:GetCash() < 50 })
 end)
@@ -169,7 +181,7 @@ Only entries a player can do without can be changed: now that is `'store'`
 ([`PauseMenu.GetGameEntries()`](ref:function/PauseMenu.GetGameEntries) lists them). When your
 resource stops, or a player leaves, the entry is the game's own again. No game can hide an entry
 yet: with `hidden = true` it stays, with your `label` if you gave one.
-[`PauseMenu.IsSupportedFor(player)`](ref:function/PauseMenu.IsSupportedFor) says whether their game
+[`PauseMenu.GetSupport(player)`](ref:function/PauseMenu.GetSupport) says whether their game
 can do it.
 
 ## What a server can never do
