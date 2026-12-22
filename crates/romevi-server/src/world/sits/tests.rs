@@ -7,7 +7,7 @@ use romevi_session::order::Sits as SitsOrder;
 use romevi_session::sit::{HELD_WITHIN, Sit, SitProblem};
 use romevi_session::{Action, Order, PlayerId, Transform, action};
 
-use super::{Refusal, SITS_PER_ORDER, STARTS_MAX, STARTS_WINDOW, Sits};
+use super::{Refusal, STARTS_MAX, STARTS_WINDOW, Sits};
 
 const BENCH: [f32; 3] = [100.0, 200.0, 30.0];
 
@@ -137,17 +137,12 @@ fn pose_at_bench() -> Transform {
 }
 
 #[test]
-fn players_who_are_gone_are_forgotten_and_a_new_game_hears_everyone() {
+fn players_who_are_gone_are_forgotten() {
     let (mut sits, now) = (Sits::default(), Instant::now());
-    let seated = SITS_PER_ORDER as u64 + 3;
-    for number in 1..=seated {
+    for number in 1..=3 {
         sits.report(id(number), Some(seat(7)), Some(pose_at_bench()), now)
             .unwrap();
     }
-    let all = sits.everyone();
-    assert_eq!(all.len(), 2);
-    let heard: usize = all.into_iter().map(|order| told(Some(order)).len()).sum();
-    assert_eq!(heard as u64, seated);
     let gone = sits.forget_gone(|player| player.get() != 2);
     assert_eq!(told(gone), vec![(2, None)]);
     assert_eq!(sits.forget_gone(|player| player.get() != 2), None);

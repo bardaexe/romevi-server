@@ -1,7 +1,7 @@
 src/frame/schedule.rs::tick
 frame_view
-Status::Offline
-clock::tick
+close_when_lost
+before_the_features
 local::read
 prompts::ride
 publish
@@ -18,10 +18,9 @@ shared_entities
 others::tick
 voice
 body_poses::tick
-plates::tick
 indoors::tick
 resources_ui
-dui::tick
+drawn_over
 hits::tick
 hooks::ordered
 fight::tick

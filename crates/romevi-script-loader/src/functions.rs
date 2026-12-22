@@ -105,6 +105,11 @@ impl Functions {
         }
     }
 
+    /// Whether the runtime is loaded (resources' functions may be running).
+    pub fn is_open(&self) -> bool {
+        self.plugin.is_some()
+    }
+
     /// The session ended: every resource's functions go with the runtime's states.
     pub fn close(&mut self) {
         self.plugin = None;

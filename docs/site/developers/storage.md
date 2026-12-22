@@ -181,7 +181,57 @@ a player's text in the SQL itself.
   1 or 0, and comes back as that number. Blobs are not supported.
 - A hole in `params` is `NULL`: `{ 'a', nil, 3 }` gives three values, the highest index counts.
   A key that is not a positive whole number raises.
+- A nil at the end is `NULL` too. Lua keeps no nil at the end of a list, so `{ 'a', nil }` holds
+  one value; every `?` after the last value gets `NULL`. Values that may be nil can stay in
+  their columns' order:
+
+  ```lua
+  Database.Execute('CREATE TABLE IF NOT EXISTS shop_notes (account TEXT NOT NULL, note TEXT)')
+
+  local function saveNote(account, note)
+      -- When note is nil, the row's note is NULL.
+      Database.Insert('INSERT INTO shop_notes (account, note) VALUES (?, ?)', { account, note })
+  end
+
+  saveNote('account:3f2a-77', 'paid in cash')
+  saveNote('account:3f2a-77')
+  ```
+
+  This also means a value you forgot at the end is `NULL`, not an error: declare a column that
+  must have a value `NOT NULL`.
+- A list from `table.pack(...)` counts its values in `n`, nils at the end included, and the
+  statement must have exactly that many `?`s. An `n` below the highest index raises.
+- More values than `?`s raise, and so does a statement with `?`s and no `params` at all.
 - A column that is `NULL` is nil in its row.
+
+### Tables and columns
+
+A resource that adds a column in a later version checks what its table has before it changes it.
+[`Database.HasTable(name)`](ref:function/Database.HasTable) tells whether a table is there, and
+[`Database.Columns(table)`](ref:function/Database.Columns) lists its columns in their order, or
+gives nil when there is no such table. Each column is a
+[`DatabaseColumn`](ref:shape/DatabaseColumn): its `name`, its declared `type` (nil when it
+declares none), and whether it is `notNull` and part of the `primaryKey`.
+
+```lua
+Database.Execute('CREATE TABLE IF NOT EXISTS bank_accounts (account TEXT PRIMARY KEY, balance INTEGER NOT NULL)')
+
+local function hasColumn(table, name)
+    for _, column in ipairs(Database.Columns(table) or {}) do
+        if column.name == name then return true end
+    end
+    return false
+end
+
+-- Version 2 keeps when each account was opened.
+if not hasColumn('bank_accounts', 'opened') then
+    Database.Execute('ALTER TABLE bank_accounts ADD COLUMN opened TEXT')
+end
+```
+
+Names are matched as SQLite matches them, without regard to case. A view is not a table:
+`Database.HasTable` of a view is false. These two read the database's schema for you; a pragma
+(`PRAGMA table_info`) stays refused.
 
 ### Transactions
 

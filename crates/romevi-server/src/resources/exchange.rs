@@ -7,6 +7,7 @@
 use super::{entry, host};
 use crate::app::Hub;
 use crate::world::decisions::Decisions;
+use crate::world::fastenings::Ended;
 use romevi_script::ScriptPlayer;
 use romevi_session::PlayerId;
 use std::{
@@ -92,6 +93,7 @@ pub(super) fn apply(server: &Hub, host: &mut host::Host) {
                     prepared,
                 } => {
                     if enter(&mut lobby, player, connection, &prepared) {
+                        decisions.extend(let_go(&mut lobby, player, Ended::Spawned));
                         confirmed.push((player, prepared));
                     }
                 }
@@ -128,8 +130,15 @@ pub(super) fn apply(server: &Hub, host: &mut host::Host) {
     host.log_errors();
 }
 
+/// A resource spawned or moved `player`: what they were fastened to lets them go.
+fn let_go(lobby: &mut crate::app::Lobby, player: u64, ended: Ended) -> Decisions {
+    lobby
+        .detach_player(PlayerId::new(player), ended, Instant::now())
+        .unwrap_or_default()
+}
+
 /// A resource's `player:Teleport`, when the movement check allows the place: a carry they are
-/// in ends.
+/// in ends, and what they were fastened to lets them go.
 fn teleport(
     lobby: &mut crate::app::Lobby,
     player: u64,
@@ -157,6 +166,7 @@ fn teleport(
     lobby.pose_changed();
     // Moved away: whoever carried them, or whom they carried, is let go.
     lobby.end_carry(id, crate::world::carries::Ended::Teleported, decisions);
+    decisions.extend(let_go(lobby, player, Ended::Moved));
 }
 
 /// A game confirmed player `player`'s spawn on `connection`: whether the world takes it. A

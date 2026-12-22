@@ -12,6 +12,7 @@ use romevi_session::packet::ToClient;
 use super::dialogs::OpenDialog;
 use super::interactions::Entry;
 use super::menus::OpenMenu;
+use super::pause::Pause;
 use super::view::View;
 
 /// The most packets waiting to go out to games; beyond it the oldest is dropped.
@@ -59,6 +60,8 @@ pub(crate) enum Fired {
         choice: Option<u32>,
         left: bool,
     },
+    /// The pause menu's pages.
+    Pause(super::pause::Fired),
 }
 
 impl Fired {
@@ -92,6 +95,7 @@ impl Fired {
                 DIALOG_ANSWERED,
                 vec![json!(id), json!(player), json!(choice), json!(left)],
             ),
+            Fired::Pause(ref fired) => fired.hook(),
         }
     }
 }
@@ -114,6 +118,8 @@ pub(crate) struct Registry {
     pub(super) fired: Vec<Fired>,
     /// Uses that did not count since the last [`Registry::take_refused`], for the log.
     pub(super) refused: u64,
+    /// The pause menu's entries and pages.
+    pub(crate) pause: Pause,
 }
 
 impl Registry {
@@ -147,12 +153,16 @@ impl Registry {
 
     /// What is to be sent, to whom, oldest first.
     pub(crate) fn take_out(&mut self) -> Vec<(u64, ToClient)> {
-        std::mem::take(&mut self.out)
+        let mut out = std::mem::take(&mut self.out);
+        out.extend(self.pause.take_out());
+        out
     }
 
     /// What resources are to hear, oldest first.
     pub(crate) fn take_fired(&mut self) -> Vec<Fired> {
-        std::mem::take(&mut self.fired)
+        let mut fired = std::mem::take(&mut self.fired);
+        fired.extend(self.pause.take_fired().into_iter().map(Fired::Pause));
+        fired
     }
 
     /// How many uses did not count since the last call.
@@ -164,6 +174,7 @@ impl Registry {
 
     /// What `player`'s game said it can show.
     pub(crate) fn support(&mut self, player: u64, support: Support) {
+        self.pause.supports(player, support.pause);
         let state = self.player(player);
         state.support = Some(support);
         if !support.interactions {
@@ -176,12 +187,14 @@ impl Registry {
     /// as if they left, and their interactions are sent again.
     pub(crate) fn reconnected(&mut self, player: u64) {
         self.end_player(player);
+        self.pause.reconnected(player);
         self.players.remove(&player);
     }
 
     /// `player` left.
     pub(crate) fn left(&mut self, player: u64) {
         self.end_player(player);
+        self.pause.left(player);
         self.players.remove(&player);
         for entry in self.interactions.values_mut() {
             entry.overrides.remove(&player);
@@ -211,6 +224,7 @@ impl Registry {
 
     /// Resource `name` stopped: its interactions, menus and dialogs go (it hears nothing).
     pub(crate) fn stopped(&mut self, name: &str) {
+        self.pause.stopped(name);
         let gone: Vec<u32> = self
             .interactions
             .iter()
@@ -274,6 +288,7 @@ impl Registry {
         for id in lost {
             self.interactions.remove(&id);
         }
+        self.pause.maintain(&connected, now);
         for player in connected {
             let Some(seen) = view.player(player) else {
                 continue;

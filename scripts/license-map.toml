@@ -69,6 +69,9 @@ match = [
     # The combat roll: its pose and its glide, ported from FasterMP.
     "crates/romevi-game/src/roll/**",
     "crates/romevi-client/src/world/roll/**",
+    # The console's texture layouts and their tiling, for the texture stores: ported from VODKA
+    # (as the game runtime carries it).
+    "crates/romevi-game/src/texture_store/tile/**",
 ]
 
 # Every style on every body: ported from ExtendedShops, which is GPL version 3 only, so these
@@ -80,12 +83,14 @@ match = [
     "crates/romevi-client/src/game/every_style/**",
 ]
 
-# Before the MIT rule, which covers the folders of the last two. Built from the ScriptHook VI NativeDB (CC BY 4.0), which allows no added restrictions. The vehicle upgrades table, game data like the natives table's, takes the same license.
+# Before the MIT rule, which covers the folders of the last two. Built from the ScriptHook VI NativeDB (CC BY 4.0), which allows no added restrictions. The vehicle upgrades table and the unlock kinds, game data like the natives table's, take the same license.
 [[paths]]
 license = "CC-BY-4.0"
 match = [
     "crates/romevi-natives/data/natives.tsv",
     "crates/romevi-script/data/vehicle-upgrades.tsv",
+    "crates/romevi-natives/data/unlock-kinds.bin",
+    "tools/unlocks/more-items.txt",
     "docs/natives/**",
     "docs/api/lua/natives.lua",
     "tools/vscode/data/api/lua/natives.lua",
@@ -98,13 +103,15 @@ match = [
 license = "MIT"
 match = ["crates/romevi-pluto/pluto/**"]
 
-# What resource authors copy from, and the interface between the runtime and the framework.
+# What resource authors copy from, and the interfaces between the runtime and the framework and
+# between the public programs and the anti-cheat.
 [[paths]]
 license = "MIT"
 match = [
     "examples/**",
     "tools/vscode/**",
     "crates/romevi-abi/**",
+    "crates/romevi-guard-api/**",
     "crates/**/*.api.toml",
     "crates/**/*.examples.toml",
     "crates/romevi-script/src/api/*.lua",

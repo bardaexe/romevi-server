@@ -10,16 +10,17 @@ use std::sync::atomic::Ordering;
 use romevi_link::{Connection, Introducer, Joining, Punch};
 use romevi_session::{Held, PLAYER_ROLE};
 
-use crate::net::reconnect::PORTAL_DOWN;
+use crate::net::reconnect::Unreachable;
 use crate::platform::launcher::{self, Joined, Link, Request};
 
 use super::thread::trust;
 
 /// Why joining failed: a reason trying again would not change, or the server's answer.
 pub(super) enum Entry {
-    /// The words for the player: no key to trust the server by, or the portal cannot be
-    /// reached so no server can be joined.
+    /// The words for the player: no key to trust the server by.
     Final(String),
+    /// Not tried: the portal cannot be reached now, so nobody comes on a server.
+    Kept(Unreachable),
     Session(romevi_session::Error),
 }
 
@@ -119,12 +120,13 @@ impl Seat {
     }
 }
 
-/// The launcher could not join again: the portal cannot be reached, which ends the tries, or
-/// anything else, which is tried again.
+/// The launcher could not join again: the portal cannot be reached, or anything else. Both are
+/// tried again.
 pub(super) fn not_joined_again(error: launcher::Error) -> Entry {
     tracing::warn!("the launcher could not join again: {error}");
     match error {
-        launcher::Error::Portal(_) => Entry::Final(PORTAL_DOWN.to_string()),
+        launcher::Error::Portal { offline: true, .. } => Entry::Kept(Unreachable::Offline),
+        launcher::Error::Portal { .. } => Entry::Kept(Unreachable::Portal),
         _ => Entry::Session(romevi_session::Error::Io(std::io::Error::other(
             "the launcher could not join",
         ))),

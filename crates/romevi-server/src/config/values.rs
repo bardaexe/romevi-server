@@ -4,7 +4,7 @@
 //! The values a `set <name> <value>` line may give, and how each is checked.
 //!
 //! A few names are the reader's own, kept in [`Settings`] (voice, weather, the license key,
-//! development mode, the log's level); some are old names that are skipped with a note or refused with a pointer to
+//! development mode, the relays' secret, the log's level); some are old names that are skipped with a note or refused with a pointer to
 //! the starter file (`retired`); the settings the registry lists as variables are checked
 //! against what they take; every other name is a variable that resources read. Values are never
 //! written to the log: one may be a key or a password.
@@ -61,6 +61,15 @@ impl Settings {
                     bail!("license_key must be the key from the portal (romevi_sk_...)");
                 }
                 self.license_key = Some(value.to_owned());
+            }
+            "sv_relay_secret" if value.is_empty() => self.relay_secret = None,
+            "sv_relay_secret" => {
+                let secret = romevi_relay::Secret::parse(value.trim()).map_err(|_| {
+                    anyhow::anyhow!(
+                        "sv_relay_secret must be the secret `romevi-relay init` printed (romevi_rs_...)"
+                    )
+                })?;
+                self.relay_secret = Some(secret);
             }
             "development_mode" => {
                 self.development = switch(value).context("development_mode must be on or off")?;

@@ -17,6 +17,7 @@
 
 mod interactions;
 mod menu;
+pub(crate) mod pause;
 mod runner;
 
 use std::sync::{Mutex, OnceLock};
@@ -63,12 +64,14 @@ struct State {
     outbox: Vec<ToServer>,
     /// The session started again: what the game shows of the last one goes.
     reset: bool,
-    support_sent: bool,
+    /// What the server was told this game can show.
+    support_told: Option<Support>,
     interactions: Interactions,
     menus: Menus,
     /// The notices posted: their kind's type and id, to take them down.
     notices: Vec<(&'static str, u32, u32)>,
     objective: bool,
+    pause: pause::Pause,
 }
 
 static STATE: Mutex<Option<State>> = Mutex::new(None);
@@ -91,7 +94,7 @@ fn ours(packet: &ToClient) -> bool {
             | ToClient::UiNotice { .. }
             | ToClient::UiNoticeClear { .. }
             | ToClient::UiObjective { .. }
-    )
+    ) || pause::ours(packet)
 }
 
 /// Take a packet from the server; given back when it is not this module's.
@@ -114,17 +117,18 @@ pub(crate) fn clear() {
         state.inbox.clear();
         state.outbox.clear();
         state.reset = true;
-        state.support_sent = false;
+        state.support_told = None;
     });
 }
 
 /// What this game can show.
-fn support(image: &Image) -> Support {
+fn support(image: &Image, pause: &pause::Pause) -> Support {
     Support {
         interactions: interaction::supported(image) && prompt::supported(image),
         menu: list_menu::supported(image),
         notices: notice::supported(image),
         objective: list_menu::supported(image),
+        pause: pause.support(),
     }
 }
 
@@ -154,14 +158,16 @@ pub(crate) fn tick(
         }
         // SAFETY: on the game's thread, in the features' tick.
         unsafe { list_menu::give_all_back(image) };
+        state.pause.clear(game);
     }
     if !online {
         return;
     }
-    if !state.support_sent {
-        state.support_sent = true;
-        let support = support(image);
-        if support != Support::ALL {
+    // Again when it changes: pages may turn out to have no room.
+    let support = support(image, &state.pause);
+    if state.support_told != Some(support) {
+        state.support_told = Some(support);
+        if !support.complete() {
             tracing::warn!("this game cannot show all of the game's UI for resources: {support:?}");
         }
         state.outbox.push(ToServer::UiSupport(support));
@@ -201,11 +207,12 @@ pub(crate) fn tick(
             ToClient::UiObjective { text } => {
                 state.objective = objective(game, text.as_deref()) && text.is_some();
             }
-            _ => {}
+            packet => state.pause.receive(packet),
         }
     }
     let now = Instant::now();
     state.menus.step(&mut screen, now, &mut out);
+    state.pause.tick(game, MENU_ACCEPT, now, &mut out);
     let near = Near {
         position: reading.filter(|_| in_world).map(|r| r.position),
         in_vehicle: reading.is_some_and(|r| r.vehicle.is_some()),

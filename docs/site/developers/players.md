@@ -255,9 +255,10 @@ attachments it takes, by slot.
 
 - Give them by name or by 32-bit hash, at most 40, each once. A list that breaks these rules
   raises an error and changes nothing.
-- The server keeps them with the weapon and tells every game: each puts them on that player's
-  weapon in hand, their own game and everyone else's (their stand-in), and puts one back when
-  the game dropped it (a weapon drawn again, a respawn) within half a second.
+- The server keeps them with the weapon and tells the player's own game and every game that
+  shows the player (a game is told them when the player comes into its view): each puts them on
+  that player's weapon in hand, and puts one back when the game dropped it (a weapon drawn
+  again, a respawn) within half a second.
 - An attachment the weapon does not take (a part of another weapon) is skipped: each game tries
   it five times and gives it up. What the game does with two parts of one slot is not checked in
   the game yet: give one a slot.
@@ -493,10 +494,15 @@ player. Nothing of the spectator's moves with it.
   `StopSpectating` puts them back there.
 - **What their game is sent** follows the camera: the players, vehicles, peds and objects near
   the feed, not near their body, and their game loads the world around the camera.
+  [Visibility](visibility.md) judges it from the feed too: a spectator who follows a player is
+  sent what that player is sent, seen with that player's eyes and the marks that apply to them
+  (`SetShownTo`, `SetSeesAll`), and the player or entity followed is always shown. Following a
+  player gives no more than the player has.
 - **Nothing is put on their game.** While they spectate, their game simulates no shared vehicle,
   ped or object (what it simulated goes to the next nearest player's game, and so does a ped
   their game let go), fills no street with pedestrians and traffic, and has no car it brings in,
-  seat or pickup taken. They neither shoot nor are shot.
+  seat or pickup taken. They neither shoot nor are shot, and explosions and fires neither come
+  from their game nor hurt them.
 - **One resource holds a spectator**: another one is answered [`'not-yours'`](ref:reason/not-yours)
   until the first lets go or stops. A resource that stops lets its spectators go.
 - `Spectate` returns `true`, or `false` and a reason: [`'not-spawned'`](ref:reason/not-spawned),
@@ -526,6 +532,153 @@ The spectator's game keeps its own controls and HUD: hide or disable what you do
 [natives](natives.md) in their game. This is built on the server and in the game client, and
 **not tried in the game yet**.
 
+## Invincible and frozen
+
+| Method | Returns |
+| --- | --- |
+| [`player:SetInvincible(on)`](ref:method/Player:SetInvincible) | `true`, or `false` and [`'gone'`](ref:reason/gone). Nothing in the world hurts them while on. |
+| [`player:IsInvincible()`](ref:method/Player:IsInvincible) | Whether they are invincible; false once they left. |
+| [`player:SetFrozen(on)`](ref:method/Player:SetFrozen) | `true`, or `false` and `'gone'`. Their game holds them where they are while on. |
+| [`player:IsFrozen()`](ref:method/Player:IsFrozen) | Whether they are frozen; false once they left. |
+
+- **Invincible:** the server refuses every hit, explosion and fire on them (the shooter's game is
+  told the hit was refused, and [`Player.OnDamaged`](ref:hook/Player.OnDamaged) is not asked),
+  and their own game takes no damage from falls, drowning or collisions. A game that reports a
+  lower health while they are invincible is not believed. Your own
+  [`player:SetHealth`](ref:method/Player:SetHealth) still works on them: `0` kills them.
+- **Frozen:** their game holds them in place: on foot their person, and while they drive, the
+  vehicle too (it is let go when they leave the driver's seat or are let go). The server does not
+  check a frozen player's movement: it is their game that holds them.
+- **One value per player, shared by every resource.** The last call wins, whichever resource
+  made it, and every resource reads the same answer. A resource that stops does not undo it.
+- **Kept with the seat:** through respawns, skin changes, bucket changes and a reconnect within
+  the 60 seconds; gone when they leave, and not saved for their next visit (keep it with
+  [`player:SetData`](ref:method/Player:SetData) if you want that). It may be set before they
+  spawn: their game applies it once they are in the world, and again whenever their person is
+  made anew.
+
+A safe zone where nobody is hurt, built from an [area](areas.md):
+
+```lua
+local zone = Area.CreateSphere(Vector3(120.0, -1300.0, 29.0), 80.0)
+
+Area.OnEntered(function(area, player)
+    if area == zone then player:SetInvincible(true) end
+end)
+
+Area.OnLeft(function(area, player)
+    if area == zone then player:SetInvincible(false) end
+end)
+```
+
+An admin freeze:
+
+```lua
+Command.Register('freeze', function(admin, args)
+    local target = Player.Get(args[1])
+    if not target then return end
+    target:SetFrozen(not target:IsFrozen())
+    print(target.Name, target:IsFrozen() and 'is frozen' or 'can move again')
+end, { params = { { name = 'id', type = 'integer' } }, restricted = true })
+```
+
+For a cutscene, freeze them and make them invincible before it, and undo both after.
+
+This is built on the server and in the game client, and **not tried in the game yet**.
+
+## Attaching a player
+
+| Method | Returns |
+| --- | --- |
+| [`player:AttachTo(target, options?)`](ref:method/Player:AttachTo) | `true`, or `false` and a reason. Fastens them to a player, a ped, a vehicle or an object (or its id); every game shows it. |
+| [`player:Detach()`](ref:method/Player:Detach) | Lets them go where they are; false when they were fastened to nothing. |
+| [`player:GetAttachedTo()`](ref:method/Player:GetAttachedTo) | What they are fastened to and how (`AttachOptions`), or nil. |
+| [`player:GetAttached()`](ref:method/Player:GetAttached) | The players fastened to this player. |
+| [`Player.OnDetached(fn)`](ref:hook/Player.OnDetached) | `fn(player, target, reason)` when one is let go. |
+
+The options, each of which may be left out:
+
+| Option | What it does |
+| --- | --- |
+| `bone` | A bone of the target: its name as the game has it, or its 32-bit tag. Nil is the target's origin. |
+| `offset` | A `Vector3`: metres from the bone, in its space. Zero if left out. |
+| `rotation` | A `Vector3`: degrees, in the bone's space. Zero if left out. |
+| `collision` | Whether the fastened player collides with the world. False if left out: they pass through everything while fastened. |
+
+`AttachTo` refuses with [`'gone'`](ref:reason/gone) (either is not here),
+[`'not-spawned'`](ref:reason/not-spawned) (either player is not in the world),
+[`'dead'`](ref:reason/dead) (the target is a dead player or ped), [`'bucket'`](ref:reason/bucket)
+(not in one routing bucket), [`'too-far'`](ref:reason/too-far) (more than 50 m apart) or
+[`'invalid'`](ref:reason/invalid) (themselves, or the target is fastened to them, directly or
+through others).
+
+What ends it, and what `Player.OnDetached` hears:
+
+| What happened | `reason` |
+| --- | --- |
+| A resource called `player:Detach()` | `'detached'` |
+| The target was deleted, or that player left (`target` is nil) | `'target-gone'` |
+| The target, a player or a ped, died | `'target-died'` |
+| They are no longer in one routing bucket | `'bucket'` |
+| A resource spawned them (`player:Spawn`) | `'spawned'` |
+| A resource moved them (`player:SetPosition`) or put them in a vehicle (`player:PutInVehicle`) | `'moved'` |
+
+- **Their own death does not let them go:** carrying someone who is down is the point. When the
+  fastened player leaves, only [`Player.OnLeft`](ref:hook/Player.OnLeft) is heard.
+- **No seat while fastened:** their game's request for a seat is refused as `attached`, and
+  [`Vehicle.OnEntering`](ref:hook/Vehicle.OnEntering) is not asked. `player:PutInVehicle` lets them
+  go first. A target who gets into a vehicle keeps who is fastened to them: what an escort does at
+  a car is yours to decide (let go, then seat them).
+- **One thing at a time:** a player is fastened to one thing (a new `AttachTo` replaces it), any
+  number may be fastened to one target, and chains go up to 8 deep.
+- **Shown where both are:** a game attaches the two once it shows both. Someone who sees only one
+  of them sees that one move as usual, and a player attached to something their own game does not
+  show stays where they are until it does: attach them near.
+- **Carried or attached, not both:** attaching a player who is [carried](#carrying-another-player)
+  ends the carry (`'dropped'`), and `player:Carry` of a player who is attached lets them go first
+  (`'detached'`).
+- **Kept with the seat** through a reconnect within the 60 seconds. A respawn lets them go
+  (`'spawned'`): attach them again after it if you want.
+- **The pose is yours:** play an animation on each with
+  [`player:PlayAnimation`](ref:method/Player:PlayAnimation) (hands behind the back, carried over a
+  shoulder). This page names no clip, as none has been checked in this game yet.
+
+An escort: the arrested player walks half a metre in front of the officer, and is let go when
+the officer goes down:
+
+```lua
+Command.Register('cuff', function(officer, args)
+    local suspect = Player.Get(args[1])
+    if not officer or not suspect then return end
+    local ok, why = suspect:AttachTo(officer, { offset = Vector3(0.0, 0.5, 0.0) })
+    if not ok then print('Could not cuff: ' .. why) end
+end, { params = { { name = 'id', type = 'integer' } }, restricted = true })
+
+Command.Register('uncuff', function(officer)
+    if not officer then return end
+    for _, suspect in ipairs(officer:GetAttached()) do suspect:Detach() end
+end)
+
+Player.OnDetached(function(player, target, reason)
+    if reason == 'target-died' then print(player.Name .. ' got away') end
+end)
+```
+
+A seat on an object, such as a bench (fastened to the object's origin, raised and turned):
+
+```lua
+local bench = Object.Create(Hash.Model('your_bench_model'), Vector3(120.0, -1300.0, 29.0))
+
+Command.Register('sitbench', function(player)
+    if not player then return end
+    player:AttachTo(bench, { offset = Vector3(0.0, 0.0, 0.5), rotation = Vector3(0.0, 0.0, 180.0) })
+end)
+```
+
+This is built on the server and in the game client, and **not tried in the game yet**: which bone
+names a vehicle or an object has, and whether a fastened person can walk off on their own, are
+still to be checked in the game.
+
 ## Vehicles
 
 | Method | Returns |
@@ -533,7 +686,7 @@ The spectator's game keeps its own controls and HUD: hide or disable what you do
 | [`player:GetVehicle()`](ref:method/Player:GetVehicle) | The shared vehicle they sit in, or nil. |
 | [`player:GetSeat()`](ref:method/Player:GetSeat) | Their seat: -1 the driver's, 0 and up the passengers'; nil when they sit in no shared vehicle. |
 | [`player:PutInVehicle(vehicle, seat?)`](ref:method/Player:PutInVehicle) | Seats them at once, in the driver's seat if `seat` is left out (-1 to 15). |
-| [`player:LeaveVehicle()`](ref:method/Player:LeaveVehicle) | Orders them out; `false` when they sit in none. [`Vehicle.OnLeft`](ref:hook/Vehicle.OnLeft) follows. |
+| [`player:LeaveVehicle(options?)`](ref:method/Player:LeaveVehicle) | Orders them out: a moving vehicle stops first, or with `{ jump = true }` they jump out at once. `false` when they sit in none. [`Vehicle.OnLeft`](ref:hook/Vehicle.OnLeft) follows. |
 
 `player:PutInVehicle` is the server's forced seat: a locked door does not stop it, and neither
 does the distance. Whoever had the seat is put out, and [`Vehicle.OnEntered`](ref:hook/Vehicle.OnEntered)
@@ -670,6 +823,53 @@ A `Player` is also accepted wherever an entity of their game is wanted: as a nat
 entity argument, as a ped's target, as an argument of an in-game function. There is no separate
 "player ped" to ask for.
 
+## Ragdoll, walk and other body states
+
+How a player's body falls, walks or crouches is their own game's: a resource calls the game's
+natives in that player's game through [`player.Native`](ref:property/Player.Native). The server
+stores none of it, so there are no methods for it.
+
+| To | Native |
+| --- | --- |
+| Know whether they are ragdolling | `PED.IS_PED_RAGDOLL(ped)`, `PED._IS_RAGDOLL_TIMER_ACTIVE_FOR_PED(ped)` |
+| Allow or forbid falling over | `PED.SET_PED_CAN_RAGDOLL(ped, toggle)`, `PED.SET_PED_CAN_RAGDOLL_FROM_PLAYER_IMPACT(ped, toggle)`, `PED._SET_PED_RAGDOLL_ON_COLLISION(ped, toggle)` |
+| Knock them down for a while | `TASK.TASK_KNOCKED_OUT(ped, duration, permanently)` |
+| Crouch | `TASK.TASK_DUCK(ped, duration)` |
+| Set or clear a walk style | `PED._SET_PED_WALK_STYLE(ped, walkStyle)`, `PED._CLEAR_PED_WALK_STYLE(ped)` |
+
+```lua
+Command.Register('steady', function(player)
+    if not player then return end
+    player.Native.Ped.SET_PED_CAN_RAGDOLL(player, false)
+end)
+
+Command.Register('isdown', function(player)
+    if not player then return end
+    return tostring(player.Native.Await.Ped.IS_PED_RAGDOLL(player))
+end)
+```
+
+- **Not known yet**: which numbers `_SET_PED_WALK_STYLE` takes and what each looks like, and how
+  to make a player ragdoll on demand (the game's `_REQUEST_RAGDOLL_FOR_PED` takes a struct whose
+  fields nobody has found). None of these natives is tried in the game yet.
+- **What the others see.** With the server's [`body_poses`](ref:setting/body_poses) on (the
+  default), the other games draw each player's body as their own game posed it, so a fall or a
+  walk shows without anything more. With it off, they show their own animation for the player's
+  movement instead.
+- **After a respawn.** Whether the game keeps a walk style through a respawn or a change of
+  model is not known yet; setting it again in [`Player.OnSpawned`](ref:hook/Player.OnSpawned)
+  is right either way.
+
+```lua
+local walkStyle = {}  -- player -> the number they chose
+
+Player.OnSpawned(function(player)
+    if walkStyle[player] then
+        player.Native.Ped._SET_PED_WALK_STYLE(player, walkStyle[player])
+    end
+end)
+```
+
 ## What every game sees of the others
 
 Each game sends its player's state 20 times a second: place, movement, model, vehicle and seat,
@@ -714,6 +914,13 @@ See [Characters and clothing](characters.md).
 | `'kicked'` | A resource (`player:Kick`) or the server (the console's [`kick`](ref:command/kick), a ban) removed them. |
 | `'reconnected'` | Their game came back. `Player.OnJoining` follows for the **same** object, and they need a new spawn. |
 | `'crashed'` | Their game told the server it was closing itself after a fault, then its connection ended. A game that comes back in time is heard as `'reconnected'` instead. |
+
+A player who switches to another server from the launcher is heard as `'disconnected'`, once,
+when their game leaves. Nothing of your resource survives in their game, whether the launcher
+restarts it or it switches in place: your pages, in-game functions, entities, blips, streamed
+files and the settings your server gave the game are all gone before the next server's start.
+When they come back, they join afresh: never count on state left in their game from another
+server, or from an earlier visit to yours.
 
 Once a player has left, the object's `Id`, `Name` and `Account` still read.
 [`player:IsConnected()`](ref:method/Player:IsConnected) is false, `Get...` methods return nil,

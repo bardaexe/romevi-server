@@ -6,7 +6,7 @@
 use super::*;
 use crate::{
     manifest::{Manifest, SCRIPT_EXTENSIONS},
-    sandbox::Sandbox,
+    sandbox::{Sandbox, script_text},
 };
 use mlua::{Table, Value};
 use romevi_session::resource::cache::CachedResource;
@@ -74,7 +74,7 @@ impl Runtime {
             .scripts
             .iter()
             .filter_map(|path| {
-                let text = std::str::from_utf8(bundle.files.get(path)?).ok()?;
+                let text = std::str::from_utf8(script_text(bundle.files.get(path)?)).ok()?;
                 Some((path.clone(), text.to_owned()))
             })
             .collect();
@@ -85,6 +85,7 @@ impl Runtime {
             let Some(bytes) = bundle.files.get(path) else {
                 return Err(mlua::Error::runtime(format!("missing script {path}")));
             };
+            let bytes = script_text(bytes);
             // An earlier script required it: it ran then.
             if ran.contains_key(path.as_str())? {
                 continue;
@@ -257,7 +258,7 @@ pub(super) fn install_require(
         }
         table.raw_set(path, true)?;
         let returned = lua
-            .load(bytes.as_slice())
+            .load(script_text(bytes))
             .set_mode(mlua::ChunkMode::Text)
             .set_name(format!("@{owner}/{path}"))
             .into_function()

@@ -13,12 +13,15 @@
         - owners/install.md
         - owners/docker.md
         - owners/pterodactyl.md
+        - owners/relay.md
     - title: Configuration
       pages:
         - owners/server-cfg.md
+        - owners/unlocks.md
         - owners/resources.md
         - owners/permissions.md
         - owners/characters.md
+        - owners/visibility.md
     - title: Running a server
       pages:
         - owners/console.md
@@ -67,15 +70,18 @@
         - developers/fights.md
         - developers/vehicles.md
         - developers/peds-and-objects.md
+        - developers/map-objects.md
         - developers/interactions-and-menus.md
         - developers/areas.md
         - developers/game-systems.md
+        - developers/pause-menu.md
         - developers/phone.md
         - developers/explosions-and-fire.md
         - developers/streets.md
         - developers/routing-buckets.md
         - developers/blips-and-markers.md
         - developers/voice.md
+        - developers/visibility.md
     - title: Moving over
       pages:
         - developers/porting.md

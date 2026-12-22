@@ -44,6 +44,9 @@ pub struct Received {
     /// How loud this listener hears this speaker, in percent, as a resource on the server set
     /// it.
     pub volume: u8,
+    /// The id of the effect this listener hears it through (`romevi_session::voice_effect`), or
+    /// `NO_EFFECT`.
+    pub effect: u8,
     pub packet: Packet,
 }
 

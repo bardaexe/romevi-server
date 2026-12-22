@@ -127,6 +127,20 @@ Command.Register('sunny', function(player)
 end)
 ```
 
+**The names of this game's weathers are not known yet.** `SetWeather` hashes any name it is
+given, so a name the game does not have is taken without an error and changes nothing; the names
+on this page (`'CLEAR'`, `'CLOUDS'`, `'RAIN'`) are not proven either. Until the list is known,
+pass the hashes a running game goes through. Read them in a player's game with
+`MISC.GET_PREV_WEATHER_TYPE_HASH_NAME()`, `MISC.GET_NEXT_WEATHER_TYPE_HASH_NAME()` or
+`MISC.GET_CURR_WEATHER_STATE(...)`, and give one to `SetWeather` as a number:
+
+```lua
+Command.Register('weatherhash', function(player)
+    if not player then return end
+    return tostring(player.Native.Await.Misc.GET_NEXT_WEATHER_TYPE_HASH_NAME())
+end, { restricted = true })
+```
+
 ### Changing the weather over a while
 
 `bucket:SetWeather(weather, seconds)` lets the weather come in over `seconds` instead of at once:
@@ -140,6 +154,9 @@ it), so an owner can make every resource's changes gradual without changing the 
 - A player who joins the bucket, or reconnects, during the change sees it from where it has got to.
 - Another change while one is under way starts from the weather that shows most at that moment
   (the old one in the first half, the new one after).
+- Asking again for the weather a change is already leading to (with `seconds` not 0) lets that
+  change go on where it is, so a script that sets the same weather every minute does not start it
+  over. With `seconds` 0 it ends at once.
 - A change to or from the game's own weather (`GetWeather` nil) is always at once.
 
 ```lua

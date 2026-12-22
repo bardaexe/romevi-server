@@ -17,7 +17,7 @@ use crate::game::{dress, every_style};
 /// Each player's look: model, pieces and their colours.
 static LOOKS: Mutex<BTreeMap<u64, Look>> = Mutex::new(BTreeMap::new());
 
-fn looks() -> std::sync::MutexGuard<'static, BTreeMap<u64, Look>> {
+pub(super) fn looks() -> std::sync::MutexGuard<'static, BTreeMap<u64, Look>> {
     LOOKS
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -53,7 +53,7 @@ pub(crate) fn orders(received: &[Order]) {
     read(&mut looks(), received);
 }
 
-/// A seat taken back: the looks are sent again.
+/// A seat taken back: the looks are sent again as the views show their players.
 pub(crate) fn clear() {
     looks().clear();
 }

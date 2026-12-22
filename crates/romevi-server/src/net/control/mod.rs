@@ -56,6 +56,7 @@ impl Drop for Member<'_> {
         if let Some(player) = lobby.players.get_mut(&self.id) {
             player.motion = None;
         }
+        lobby.file_player(self.id);
         lobby.roster_changed();
         debug!(
             "player",
@@ -101,6 +102,18 @@ impl Hub {
         };
         // Bound before the answer: the game may open its other streams as soon as it reads it.
         self.bind(link, member.id, member.connection);
+        if let Some(quic) = &link.quic
+            && let Some(relay) = quic.via()
+        {
+            let from = quic
+                .remote_address()
+                .map_or_else(String::new, |address| format!(" from {address}"));
+            info!(
+                "player",
+                "player {} is in{from} via the relay at {relay}",
+                member.id.get()
+            );
+        }
         wire.write(&format!("JOINED {} {token}", member.id.get()))?;
         // Whatever ends the requests, the member is dropped on the way out.
         self.serve_requests(&mut wire, &member)

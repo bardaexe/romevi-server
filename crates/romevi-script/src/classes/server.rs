@@ -23,6 +23,7 @@ pub(super) fn server(
 ) -> mlua::Result<()> {
     let lua = &resource.vm.lua;
     settings_and_files(resource, primitives, context)?;
+    identifier_checks(resource, primitives, context)?;
     register_command(resource, primitives, context)?;
     replies(resource, primitives, context)?;
     pure(lua, primitives)
@@ -74,6 +75,43 @@ fn settings_and_files(
         })?,
     )?;
     Ok(())
+}
+
+/// `identifiersAllowed(identifiers, object)` (true, or false and why when the object is not one)
+/// and `identifiersAdmin(identifiers)`: what the ACE lists say of someone known by their
+/// identifiers alone, such as a player who is still connecting. Their principals together, as
+/// a player's are: a deny on any of them wins.
+fn identifier_checks(
+    resource: &Resource,
+    primitives: &Table,
+    context: &Context,
+) -> mlua::Result<()> {
+    let lua = &resource.vm.lua;
+    let aces = Arc::clone(&context.aces);
+    primitives.set(
+        "identifiersAllowed",
+        lua.create_function(move |_, (identifiers, object): (Vec<String>, String)| {
+            if let Err(why) = crate::ace::check_object(&object) {
+                return Ok((None, Some(why)));
+            }
+            let principals = crate::ace::identifier_principals(&identifiers);
+            let aces = aces
+                .read()
+                .map_err(|error| mlua::Error::runtime(error.to_string()))?;
+            Ok((Some(aces.allowed(&principals, &object)), None))
+        })?,
+    )?;
+    let aces = Arc::clone(&context.aces);
+    primitives.set(
+        "identifiersAdmin",
+        lua.create_function(move |_, identifiers: Vec<String>| {
+            let principals = crate::ace::identifier_principals(&identifiers);
+            let aces = aces
+                .read()
+                .map_err(|error| mlua::Error::runtime(error.to_string()))?;
+            Ok(aces.member(&principals, crate::ace::ADMINS))
+        })?,
+    )
 }
 
 /// `registerCommand`.

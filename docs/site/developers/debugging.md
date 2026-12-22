@@ -122,7 +122,7 @@ thread simply ends: nothing the script could do next would matter. That is one l
 | `a script ran too long without returning (100,000 instructions); move long work into Thread.Create and Thread.Wait between steps` | A loop that does not wait. A thread may run 100,000 instructions between two waits. |
 | `it used more than 16 MiB of memory; keep less in tables` | A table that only grows. Clear per-player data in `Player.OnLeft`. |
 | `Player.OnDied: a resource has at most 256 handlers; remove some with handler:Remove()` | Handlers registered again and again, such as inside another handler. |
-| `manifest.pluto:1: unknown key 'scirpt' (did you mean 'script'?)` | The manifest has only thirteen keys (see [The manifest](manifest.md)); any other stops the resource from starting. |
+| `manifest.pluto:1: unknown key 'scirpt' (did you mean 'script'?)` | The manifest has only fourteen keys (see [The manifest](manifest.md)); any other stops the resource from starting. |
 | `<folder> has no manifest.pluto (or manifest.lua); every resource needs one, listing its scripts (scripts { 'server.pluto' })` | A resource folder without a manifest. |
 | `<folder> has both manifest.pluto and manifest.lua: delete one` | Only one can be the manifest. Keep the one you edit. |
 | `` `scripts` lists both `lib/util.pluto` and `lib/util.lua` `` | Two files that differ only in the extension: `require('lib.util')` could mean either. Remove one. |

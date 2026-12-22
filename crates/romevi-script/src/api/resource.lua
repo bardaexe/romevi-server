@@ -6,7 +6,7 @@
 -- Exports are called with a dot and run in the caller's thread: an export that waits makes its
 -- caller wait with it. Arguments and results cross as values (1.6).
 local api, P = ...
-local select, rawequal, setmetatable, error = select, rawequal, setmetatable, error
+local select, rawequal, setmetatable, error, pcall = select, rawequal, setmetatable, error, pcall
 local yield = coroutine.yield
 
 local Resource = api.Group('Resource')
@@ -42,6 +42,14 @@ end
 
 local imports = {}
 
+-- After the resource's own export ran (through Import): the thread's caller as it was before
+-- the call, then its results, or its error raised again as it came.
+local function restored(before, ok, ...)
+    P.setCaller(before)
+    if not ok then error((...), 0) end
+    return ...
+end
+
 Resource:Function('Import', function(resource)
     api.Arg('Resource.Import', 1, resource, 'string', 'resource')
     if not P.exportNames(resource) then
@@ -65,7 +73,10 @@ Resource:Function('Import', function(resource)
                         resource, name, resource, name)
                 end
                 if resource == P.name then
-                    return P.ownExport(name)(...)
+                    -- Its own export runs in this thread: for the call, this resource calls.
+                    local before = P.caller()
+                    P.setCaller(P.name)
+                    return restored(before, pcall(P.ownExport(name), ...))
                 end
                 return settle(resource, name, P.callExport(resource, name, ...))
             end
@@ -76,6 +87,10 @@ Resource:Function('Import', function(resource)
     })
     imports[resource] = proxy
     return proxy
+end)
+
+Resource:Function('GetCaller', function()
+    return P.caller()
 end)
 
 Resource:Function('IsAllowed', function(object)

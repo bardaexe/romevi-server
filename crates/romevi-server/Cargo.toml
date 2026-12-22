@@ -26,8 +26,12 @@ romevi-link.workspace = true
 # The game's name hash (relationship groups) and, in tests, the natives table.
 romevi-natives.workspace = true
 romevi-quic = { workspace = true, features = ["server"] }
+# The link to the relays the owner hosts (`sv_relay`) and the secret's derivations.
+romevi-relay.workspace = true
 romevi-script = { path = "../romevi-script" }
 romevi-voice = { path = "../romevi-voice" }
+# The interface to the anti-cheat, a separate library this server runs without.
+romevi-guard-api.workspace = true
 rusqlite = { version = "0.38", features = ["bundled", "hooks", "limits"] }
 getrandom = "0.3"
 hmac = "0.12"

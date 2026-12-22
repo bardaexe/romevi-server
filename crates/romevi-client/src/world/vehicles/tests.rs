@@ -59,9 +59,23 @@ fn the_server_s_answers_and_orders_are_read_and_nothing_else() {
         read(&event(SEAT_ORDER, json!({"entity": 1048577, "seat": null}))),
         Some(Order::Put {
             entity: EntityId::new(1_048_577).unwrap(),
-            seat: None
+            seat: None,
+            jump: false
         })
     );
+    assert_eq!(
+        read(&event(
+            SEAT_ORDER,
+            json!({"entity": 1048577, "seat": null, "jump": true})
+        )),
+        Some(Order::Put {
+            entity: EntityId::new(1_048_577).unwrap(),
+            seat: None,
+            jump: true
+        })
+    );
+    assert_eq!(super::orders::leave_flags(true), 16);
+    assert_eq!(super::orders::leave_flags(false), 0);
     // A player's id is not a vehicle's, and other events are not orders.
     assert_eq!(
         read(&event(SEAT_ORDER, json!({"entity": 3, "seat": 0}))),
@@ -86,6 +100,7 @@ fn a_bucket_change_leaves_the_player_s_cars_in_the_old_bucket() {
         simulating: Some(true),
         generation: 1,
         wrecked: false,
+        held: Default::default(),
         following: Following::default(),
     };
     let then = Instant::now();
@@ -117,6 +132,7 @@ fn shared(n: u32, kind: Kind) -> Shared {
         body: Body::at([n as f32, 0.0, 0.0], 0.0),
         simulator: None,
         generation: 1,
+        take: romevi_session::entity::Take::ALL,
         seats: Vec::new(),
         street: false,
         detail: Detail::None,

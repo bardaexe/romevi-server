@@ -83,6 +83,10 @@ any signed-in player can join while there is room.
 Players need the launcher open while they play. When the launcher closes, the player leaves
 your server.
 
+Players can switch to your server from another one with the launcher's **Switch** button; they
+arrive as on any join, with nothing of the other server left in their game. There is nothing
+to set for it.
+
 ## Telemetry
 
 Each player's game records what the player does (positions, actions, shots, your server's

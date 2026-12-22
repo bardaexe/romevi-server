@@ -8,6 +8,11 @@
 //! nothing else). It plays at full loudness in the car, a little softer just outside it, fading
 //! to nothing [`HEARD_WITHIN`] away; with no such car near, it is stopped.
 //!
+//! The stream's site is a site on the web like those a server's pages list: it is reached only
+//! once the player allowed it for this server (`crate::pages::site_consent`, the same prompt and
+//! the same answers the launcher keeps). Until then, and after a no, the station is silent, as
+//! one that does not answer; a station on a site not asked about yet is asked about.
+//!
 //! The player may turn it off (`ROMEVI_SERVER_RADIO=0`): the game's radio of such cars stays off
 //! and nothing is fetched.
 
@@ -59,13 +64,22 @@ fn held() -> MutexGuard<'static, Option<State>> {
     STATE.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// The sites the page reaches: the stream's, when one is on the air.
+/// The sites the page reaches: the stream's, when one is on the air and the player allowed it.
 fn sites() -> Vec<String> {
-    held()
-        .as_ref()
-        .and_then(|state| state.station.site())
+    let site = held().as_ref().and_then(|state| state.station.site());
+    permitted(site).into_iter().collect()
+}
+
+/// The stream's `site`, if the player allowed it for this server; it is listed for the player
+/// to be asked about, and with none on the air nothing is.
+fn permitted(site: Option<String>) -> Option<String> {
+    let Some(site) = site else {
+        crate::pages::site_consent::forget(RESOURCE);
+        return None;
+    };
+    crate::pages::site_consent::allowed(RESOURCE, std::slice::from_ref(&site))
         .into_iter()
-        .collect()
+        .find(|allowed| *allowed == site)
 }
 
 /// The server's station orders of one synchronisation (the session thread): the last one is
@@ -97,6 +111,7 @@ pub(crate) fn receive(orders: &[Order]) {
 /// The session ended: the station stops, and the next server says again.
 pub(crate) fn clear() {
     let shown = held().take().and_then(|state| state.shown);
+    crate::pages::site_consent::forget(RESOURCE);
     if shown.is_some() {
         remove_builtin(RESOURCE);
     }
@@ -142,13 +157,17 @@ pub(crate) fn tick() {
     let nearest = crate::platform::radio::nearest();
     let allowed = crate::platform::settings::server_radio();
     let now = Instant::now();
+    let Some(on_air) = held().as_ref().map(|state| state.station.site()) else {
+        return;
+    };
+    // Asked before the lock is taken: the consent has a lock of its own.
+    let site = permitted(on_air.filter(|_| allowed));
     // Decided under the lock, carried out after it: the host reads `sites` under its own.
     let (show, said, remove) = {
         let mut held = held();
         let Some(state) = held.as_mut() else { return };
-        let site = state.station.site();
         let want = nearest
-            .filter(|_| allowed && site.is_some())
+            .filter(|_| allowed && site.is_some() && state.station.site() == site)
             .map(|(distance, sitting)| (state.station.url.as_str(), loudness(distance, sitting)));
         let show = want.is_some() && state.shown != site;
         if show {
@@ -229,12 +248,19 @@ mod tests {
                 url: url.into(),
             })
         };
+        let _alone = crate::pages::site_consent::tests::ALONE
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        let on_air = || held().as_ref().and_then(|state| state.station.site());
         receive(&[
             order("https://a.example.com/x"),
             order("https://b.example.com/y"),
         ]);
-        assert_eq!(sites(), ["https://b.example.com"]);
+        assert_eq!(on_air().as_deref(), Some("https://b.example.com"));
+        // Not allowed by the player (no launcher answers here): the page reaches nothing.
+        assert!(sites().is_empty());
         receive(&[order("http://plain.example.com/x")]);
+        assert_eq!(on_air(), None);
         assert!(sites().is_empty());
         *held() = None;
     }

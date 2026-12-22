@@ -1,6 +1,6 @@
 ---
 title: The manifest
-description: The thirteen keys of manifest.pluto, what each takes, their limits, and what happens when one is wrong.
+description: The fourteen keys of manifest.pluto, what each takes, their limits, and what happens when one is wrong.
 audience: developers
 order: 4
 section: Scripting
@@ -13,7 +13,7 @@ scripts, its files, the resources it needs, its page and the game assets it stre
 `manifest.pluto`; `manifest.lua` is read too. A folder with neither is not a resource, and a folder
 with both does not start.
 
-The manifest is Pluto, and it only lists. It has thirteen keys, and nothing else:
+The manifest is Pluto, and it only lists. It has fourteen keys, and nothing else:
 
 ```lua
 description 'Shops for every district'
@@ -43,8 +43,9 @@ script 'server.pluto'
 | [`dependencies`](ref:manifest/dependencies) / `dependency` | A list of resource names | Resources that must start first, each exactly once. One that fails keeps this one from starting. |
 | [`ui_page`](ref:manifest/ui_page) | A path | The page drawn over each player's game: a HUD, a menu, a shop. See [Pages](pages.md). |
 | [`dui_pages`](ref:manifest/dui_pages) / `dui_page` | A list of paths | HTML pages an in-game function may draw into the world, on a sign or a screen. See [Pages in the world](world-pages.md). |
+| [`gfx_movies`](ref:manifest/gfx_movies) / `gfx_movie` | A list of `.gfx` or `.swf` paths | Game movies: Scaleform files without script, drawn by the game's own UI player. Checked when the resource starts. |
 | [`ui_sites`](ref:manifest/ui_sites) / `ui_site` | A list of `https://` sites | The sites on the web the pages may reach. None by default. |
-| [`replace`](ref:manifest/replace) | A list of file names | Files of `stream/` that stand in for the game's own assets of the same name. See [Custom assets](custom-assets.md). |
+| [`replace`](ref:manifest/replace) | A list of file names | Files of `stream/` that stand in for the game's own assets of the same name, `.dds` textures among them. See [Custom assets](custom-assets.md). |
 | [`data_files`](ref:manifest/data_files) / `data_file` | A list of `{ file = ..., as = ... }` | Data files (`.meta`, `.xml`, `.zmt`) and the game file each stands in for. |
 | [`maps`](ref:manifest/maps) / `map` | A list of `.pluto` or `.lua` paths | Map placements: objects the server places in the shared world when the resource starts. |
 | [`compatible_mode`](ref:manifest/compatible_mode) | `'on'` or `'off'` | Whether Pluto's own keywords are plain names in the resource's scripts. `'off'` by default. |
@@ -97,7 +98,9 @@ script 'server.pluto'
 
 Each dependency starts before this resource, exactly once, however many resources name it. If
 one fails to start, this one does not start either. Dependencies that go round in a cycle are
-refused. Name every resource whose exports you import
+refused, and the error names the cycle (`a → b → a`). A chain of dependencies may be as long as
+you like, and a server runs any number of resources. Name every resource whose exports you
+import
 ([`Resource.Import`](ref:function/Resource.Import)) here.
 
 ## Page and sites
@@ -115,6 +118,24 @@ anywhere else fails as if the site were down. A page reaches at most 32 sites. W
 `dui_pages` names the HTML files of the resource an in-game function may draw into the world
 with `Dui.Create`, up to 32; like `ui_page`, they cannot be web addresses and need not be listed
 in `files` again. See [Pages in the world](world-pages.md).
+
+`gfx_movies` names the resource's game movies: Scaleform files (`.gfx` or `.swf`) for the game's
+own UI player, which draws them crisply in the game's style and costs far less than a page. A
+movie holds shapes, text fields, fonts and frames, and **no script**. When the resource starts,
+the server reads every movie and refuses the resource, naming the tag and where it is, if a movie:
+
+- holds ActionScript (`DoAction`, `DoInitAction`, `DoABC`), a button with actions, or a
+  placement with clip actions;
+- holds binary data, or images, gradients or sounds kept as outside files;
+- imports from any name but the game's font library (`gfxfontlib.swf`) and icon movie
+  (`gamepad_icons.gfx`);
+- is compressed (its first three bytes must be `GFX` or `FWS`; a compressed file starts with `C`
+  or `Z`), or does not declare
+  ActionScript 3 (its first tag is `FileAttributes` with the ActionScript 3 flag);
+- is over 1 MiB, or the resource's movies are over 2 MiB together.
+
+A resource lists up to 8 movies; they need not be listed in `files` again. Showing them in the
+game, from an in-game function, comes with a later version: for now they are checked only.
 
 ## Compatible mode
 
@@ -143,11 +164,12 @@ itself is always read in compatible mode.
   one call lists at most 64.
 - A page: 16 MiB a file, 64 MiB and 2048 files in all. Every running resource's pages together:
   256 MiB.
+- Game movies: 8 a resource, 1 MiB each and 2 MiB together.
 
 ## When the manifest is wrong
 
 The resource does not start, and the console names the line and what is wrong. Every key that
-is not one of the thirteen stops the resource:
+is not one of those above stops the resource:
 
 ```text
 manifest.pluto:2: unknown key 'game'

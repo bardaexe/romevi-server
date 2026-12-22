@@ -52,7 +52,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/src/target \
     set -eux; \
     ROMEVI_SERVER_BUILD="${ROMEVI_SERVER_BUILD}" \
-        cargo zigbuild --release --locked --target x86_64-unknown-linux-musl -p romevi-server --bin romevi-server; \
+        cargo zigbuild --release --locked --target x86_64-unknown-linux-musl -p romevi-server --bin romevi-server -p romevi-relay --bin romevi-relay; \
     pwsh -NoProfile -File scripts/Package-Server.ps1 -Platform Linux -OutputDirectory /out/package; \
     rm /out/package.zip
 

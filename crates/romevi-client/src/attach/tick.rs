@@ -114,5 +114,28 @@ pub(super) fn tick() {
     } {
         tracing::error!("framework tick stopped: {error}");
         state.failed = true;
+        return;
     }
+    // SAFETY: as above, outside the owner's scope.
+    unsafe { recycle(image, state, owner) };
+}
+
+/// A switch to another server asked for a fresh script thread: this one ends now, and the next
+/// frame starts another.
+///
+/// # Safety
+/// From the frame driver, after the game's script scheduler, outside the owner's scope.
+unsafe fn recycle(image: &Image, state: &mut Tick, owner: Owner) {
+    if !crate::platform::recycle::take() {
+        return;
+    }
+    // SAFETY: the caller's promise.
+    match unsafe { owner.end(image) } {
+        Ok(()) => tracing::info!("framework script thread {} ended for a switch", owner.id),
+        Err(error) => tracing::warn!(
+            "framework script thread {} could not be ended for a switch: {error}",
+            owner.id
+        ),
+    }
+    state.owner = None;
 }

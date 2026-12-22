@@ -15,6 +15,7 @@ pub(crate) mod carries;
 pub(crate) mod collisions;
 pub(crate) mod decisions;
 pub(crate) mod entities;
+pub(crate) mod fastenings;
 pub(crate) mod features;
 pub(crate) mod fights;
 pub(crate) mod gameui;
@@ -31,10 +32,12 @@ pub(crate) mod routing;
 pub(crate) mod rules;
 pub(crate) mod service;
 mod settings;
+pub(crate) mod sight;
 pub(crate) mod sits;
 pub(crate) mod spectators;
 pub(crate) mod streets;
 pub(crate) mod sync;
+pub(crate) mod textures;
 pub(crate) mod vehicles;
 pub(crate) mod views;
 pub(crate) mod voice;
@@ -84,8 +87,15 @@ pub(crate) struct World<L> {
     pub(crate) blasts: blasts::Book,
     /// The relationship groups resources set.
     pub(crate) relations: peds::Relations,
+    /// What blocks sight (the occluder boxes), the resources' marks, and the cover checks'
+    /// counts.
+    pub(crate) sight: sight::Book,
+    /// Where the players are, by cell: what a view is made of.
+    pub(crate) player_grid: views::PlayerGrid,
     /// The looks resources gave shared vehicles.
     pub(crate) vehicle_looks: vehicles::looks::Looks,
+    /// The looks resources gave shared peds.
+    pub(crate) ped_looks: peds::looks::Looks,
     /// The place types and game systems resources set for routing buckets and players.
     pub(crate) system_rules: features::rules::Rules,
     /// Who carries whom, as resources started it (`carries`).
@@ -94,8 +104,14 @@ pub(crate) struct World<L> {
     pub(crate) spectators: spectators::Spectators,
     /// Where players sit, as their games said and the server took.
     pub(crate) sits: sits::Sits,
+    /// Which of the game's textures show a streamed one instead.
+    pub(crate) textures: textures::Textures,
+    /// The players resources fastened to a player or an entity.
+    pub(crate) fastenings: fastenings::Fastenings,
     /// The models resources keep out of the streets, and which resources keep each out.
     pub(crate) street_models: BTreeMap<u64, BTreeSet<String>>,
+    /// The map's broken and looted objects, and who was told of which.
+    pub(crate) map_objects: objects::map::MapObjects,
     /// The earliest time a seat can be due to be freed (its grace over, or its wait for free
     /// roam): the seats are walked for expiry only from then (`rules::seats`). None until the
     /// first walk.
@@ -120,12 +136,18 @@ impl<L> World<L> {
             fight_rules: fights::Rules::default(),
             blasts: blasts::Book::default(),
             relations: peds::Relations::default(),
+            sight: sight::Book::default(),
+            player_grid: views::PlayerGrid::default(),
             vehicle_looks: vehicles::looks::Looks::default(),
+            ped_looks: peds::looks::Looks::default(),
             system_rules: features::rules::Rules::default(),
             carries: carries::Carries::default(),
             spectators: spectators::Spectators::default(),
             sits: sits::Sits::default(),
+            textures: textures::Textures::default(),
+            fastenings: fastenings::Fastenings::default(),
             street_models: BTreeMap::new(),
+            map_objects: objects::map::MapObjects::default(),
             next_expiry: None,
             #[cfg(test)]
             expiry_walks: 0,

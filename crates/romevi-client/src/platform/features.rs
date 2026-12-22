@@ -51,10 +51,9 @@ mod tests {
 
     fn good() -> serde_json::Value {
         json!({
-            "schema": 2, "revision": 7, "mapRevealed": true, "mapIdleEntry": false,
+            "schema": 2, "revision": 7, "mapRevealed": true,
             "places": {"gun_shops": true, "banks": false},
-            "activities": false, "worldEvents": true, "systems": {"phone": false},
-            "bodyPoses": true, "bodyPoseClips": false
+            "activities": false, "worldEvents": true, "systems": {"phone": false}
         })
     }
 

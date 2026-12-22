@@ -12,7 +12,7 @@ use super::problems::mebibytes;
 use super::scan::Scan;
 use super::settings::Rules;
 use romevi_script::manifest::{self, Manifest};
-use romevi_session::assets::header::{HEADER_LEN, Rsc8};
+use romevi_session::assets::header::{HEADER_LEN, Rsc8, check_texture};
 use romevi_session::assets::kind::extension_of;
 use std::collections::BTreeMap;
 use std::io::Read;
@@ -57,9 +57,32 @@ pub fn check_resource(folder: &Path) -> Result<String, String> {
             mebibytes(file.size),
             file.path
         ));
+        if file.extension() == "dds" {
+            out.push_str(&texture_line(&scanned.disk));
+        }
     }
     out.push_str(&format!("{} files, {}\n", files.len(), mebibytes(weight)));
     Ok(out)
+}
+
+/// A streamed texture's sizes, format, levels and family, as the line under its file.
+fn texture_line(disk: &Path) -> String {
+    let checked = std::fs::read(disk)
+        .map_err(|error| error.to_string())
+        .and_then(|bytes| check_texture(&bytes).map_err(|why| why.to_string()));
+    match checked {
+        Ok(dds) => format!(
+            "{:<11} {} x {} {}, {} level{}, {} texture\n",
+            "",
+            dds.width,
+            dds.height,
+            dds.format.name,
+            dds.levels,
+            if dds.levels == 1 { "" } else { "s" },
+            dds.family.word()
+        ),
+        Err(why) => format!("{:<11} {why}\n", ""),
+    }
 }
 
 /// What a survey found for one extension: header version words and how many files had each,

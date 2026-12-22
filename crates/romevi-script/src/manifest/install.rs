@@ -6,7 +6,7 @@
 
 use super::*;
 use mlua::{Lua, Value};
-use romevi_session::nui;
+use romevi_session::{gfx, nui};
 use std::sync::Arc;
 
 /// The key functions, and an error for every other name the manifest reads.
@@ -16,6 +16,7 @@ pub(super) fn install(lua: &Lua, reading: &Shared) -> mlua::Result<()> {
     install_compatible_mode(lua, reading)?;
     install_page(lua, reading)?;
     install_dui_pages(lua, reading)?;
+    install_gfx_movies(lua, reading)?;
     install_sites(lua, reading)?;
     super::streamed::install_data_files(lua, reading)?;
     refuse_unknown(lua, reading)
@@ -126,6 +127,34 @@ fn install_page(lua: &Lua, reading: &Shared) -> mlua::Result<()> {
         reading.page = Some((path, at));
         Ok(Ok(()))
     })?;
+    Ok(())
+}
+
+/// `gfx_movies` and `gfx_movie`: the game movies the resource may show over the game.
+fn install_gfx_movies(lua: &Lua, reading: &Shared) -> mlua::Result<()> {
+    for name in ["gfx_movies", "gfx_movie"] {
+        key(lua, reading, name, move |reading, _, value| {
+            let movies = match names("gfx_movies", "gfx_movie", value)? {
+                Ok(movies) => movies,
+                Err(why) => return Ok(Err(why)),
+            };
+            for movie in movies {
+                if let Err(why) = gfx::check_name(&movie) {
+                    return Ok(Err(format!("in `{name}`, {why}")));
+                }
+                if !reading.gfx_movies.contains(&movie) {
+                    reading.gfx_movies.push(movie);
+                }
+            }
+            if reading.gfx_movies.len() > gfx::limits::MAX_LISTED {
+                return Ok(Err(format!(
+                    "a resource lists at most {} game movies",
+                    gfx::limits::MAX_LISTED
+                )));
+            }
+            Ok(Ok(()))
+        })?;
+    }
     Ok(())
 }
 

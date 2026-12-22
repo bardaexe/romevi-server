@@ -213,6 +213,30 @@ fn pages_drawn_into_the_world_are_listed_with_or_without_a_page_over_the_screen(
 }
 
 #[test]
+fn game_movies_are_listed_once_each_and_checked() {
+    let manifest = Manifest::parse(
+        b"gfx_movie 'hud/speed.gfx'\ngfx_movies { 'hud/map.swf', 'hud/speed.gfx' }",
+    )
+    .unwrap();
+    assert_eq!(manifest.gfx_movies, ["hud/speed.gfx", "hud/map.swf"]);
+    assert!(manifest.ui_page.is_none());
+    assert!(
+        Manifest::parse(b"script 'a.lua'")
+            .unwrap()
+            .gfx_movies
+            .is_empty()
+    );
+    let error = |text: &str| Manifest::parse(text.as_bytes()).unwrap_err().to_string();
+    assert!(error("gfx_movie 'hud/speed.png'").contains("ends in .gfx or .swf"));
+    assert!(error("gfx_movie '../speed.gfx'").contains("in `gfx_movie`"));
+    assert!(error("gfx_movie(5)").contains("hud/speed.gfx"));
+    let many: Vec<String> = (0..=romevi_session::gfx::limits::MAX_LISTED)
+        .map(|n| format!("'m{n}.gfx'"))
+        .collect();
+    assert!(error(&format!("gfx_movies {{ {} }}", many.join(", "))).contains("at most"));
+}
+
+#[test]
 fn streamed_assets_and_maps_are_read_and_checked() {
     let manifest = Manifest::parse(
         b"script 'server.lua'\nreplace { 'garage_sign.ztd' }\nreplace 'stock_prop.zdr'\n\

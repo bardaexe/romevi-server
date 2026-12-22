@@ -73,6 +73,11 @@ impl crate::Server {
         }
     }
 
+    /// The occluder boxes of server.cfg (`occluder`): one that is refused is logged.
+    pub fn set_occluders(&self, lines: &[crate::config::occluder::OccluderLine]) {
+        self.shared.set_occluders(lines);
+    }
+
     /// Something that can stop the resources later, from any thread.
     pub fn handle(&self) -> Handle {
         Handle(Arc::downgrade(&self.shared))

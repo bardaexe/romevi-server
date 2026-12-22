@@ -84,7 +84,7 @@ player's game still needs testing in the game.
 - **Units.** Metres; headings in degrees; durations in milliseconds; speeds in metres per second
   (a ped walks at 1, runs at 2); health and armour in the game's units; seats -1 for the driver,
   0 and up for passengers; ids are integers.
-- **The manifest** is `manifest.pluto` with thirteen keys: `scripts` (`script`), `files` (`file`),
+- **The manifest** is `manifest.pluto` with fourteen keys: `scripts` (`script`), `files` (`file`),
   `dependencies` (`dependency`), `ui_page`, `dui_pages` (`dui_page`), `ui_sites` (`ui_site`),
   `replace`, `data_files` (`data_file`), `maps` (`map`), `compatible_mode`, `description`, `author`,
   `version`. Scripts are listed in full, in the order they run; no wildcards. Any other key stops

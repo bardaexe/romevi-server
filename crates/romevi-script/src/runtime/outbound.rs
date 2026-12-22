@@ -20,6 +20,9 @@ pub(crate) const STATUS_FAILED: u16 = 500;
 pub enum FightRule {
     /// A weapon's damage in points of a 100-point bar; none: the server's table again.
     WeaponDamage { weapon: u32, damage: Option<f32> },
+    /// How far a weapon's shots are heard, in metres (and so shown through cover); none: the
+    /// server's own range.
+    WeaponLoudness { weapon: u32, metres: Option<f32> },
     /// Whether players on the same team hurt each other (on by default).
     FriendlyFire { enabled: bool },
     /// The player's team; none: no team.

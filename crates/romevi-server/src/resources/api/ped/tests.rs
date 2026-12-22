@@ -63,10 +63,17 @@ fn resources_create_and_command_peds_and_objects() {
         guard:GoTo(Vector3(15.0, 20.0, 1.0), 2.0)
         local task, number, ended = guard:GetTask()
         assert(task == 'goTo' and number == 1 and not ended)
+        guard:TurnTo(-90.0)
+        assert(guard:GetTask() == 'turn')
+        guard:RideWith(3)
+        assert(guard:GetTask() == 'ride')
+        assert(not pcall(guard.RideWith, guard, 'someone'), 'a player or their id')
+        guard:SetPosition(Vector3(11.0, 20.0, 1.0))
+        assert(guard:GetTask() == 'stand', 'a place ends the ride')
         guard:Wander()
         guard:Attack(3)
         guard:PlayAnimation('amb@world', 'idle', { flags = 1 })
-        assert(select(2, guard:GetTask()) == 4)
+        assert(select(2, guard:GetTask()) == 7)
         assert(not pcall(guard.Attack, guard, guard), 'not itself')
         local car = Vehicle.Create(0x99, Vector3(10.0, 25.0, 1.0))
         guard:EnterVehicle(car, -1)
@@ -289,4 +296,45 @@ fn the_compound_example_guards_its_door_and_pickups() {
         .flatten();
     assert_eq!(locked, Some(0));
     assert!(hooks.asked(&mut host.runtime, Some(shared), &picking.event(), 1));
+}
+
+/// A ped's skin from a script: set, read back, refused for another model and taken away.
+#[test]
+fn a_ped_wears_a_skin_of_its_own_model_until_it_is_taken_away() {
+    let fixture = Fixture::new();
+    let server = crate::Server::bind(crate::ServerOptions {
+        listen: "127.0.0.1:0".parse().unwrap(),
+        capacity: 4,
+        key: String::new(),
+    })
+    .unwrap();
+    fixture.resource(
+        "tailor",
+        "script 'server.lua'",
+        r#"
+        local guard = Ped.Create(0x1234, Vector3(10.0, 20.0, 1.0))
+        assert(guard:GetSkin() == nil)
+        assert(guard:SetSkin({ model = 0x1234, pieces = { 'jacket', 7 }, variants = { jacket = 3 } }))
+        local skin = guard:GetSkin()
+        assert(skin.model == 0x1234 and #skin.pieces == 2 and skin.pieces[1] == Hash.Of('jacket'))
+        assert(skin.variants[Hash.Of('jacket')] == 3)
+        -- Another model's skin, and no skin, raise.
+        assert(not pcall(guard.SetSkin, guard, { model = 0x5678, pieces = { 7 } }))
+        assert(not pcall(guard.SetSkin, guard, { model = 0x1234, pieces = { 7, 7 } }))
+        assert(guard:ClearSkin())
+        assert(guard:GetSkin() == nil)
+        guard:Delete()
+        local ok, why = guard:SetSkin({ model = 0x1234, pieces = { 7 } })
+        assert(not ok and why == 'gone')
+        "#,
+    );
+    let host = Host::with_world(
+        fixture.0.clone(),
+        fixture.0.join("framework.sqlite"),
+        vec!["tailor".into()],
+        Some(std::sync::Arc::downgrade(&server.shared)),
+    )
+    .unwrap();
+    assert!(host.failed.is_empty(), "{:?}", host.failed);
+    assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
 }

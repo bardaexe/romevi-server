@@ -163,6 +163,23 @@ pub(super) fn tick(game: &Game) {
     }
 }
 
+/// Whether the arrival's fade is up.
+pub(super) fn faded() -> bool {
+    FADED.load(Ordering::Acquire)
+}
+
+/// Leaving the server for another (a switch), after the fade was lifted: every one of the
+/// arrival's six facts starts over, so the next server's first spawn is a join's (the join's
+/// spawn placed and landed again, for the switch's hold).
+pub(super) fn reset() {
+    for fact in [&FIRST_DONE, &PLACED, &LANDED, &FADED, &REVOKE] {
+        fact.store(false, Ordering::Release);
+    }
+    if let Ok(mut kept) = KEPT.lock() {
+        kept.clear();
+    }
+}
+
 /// The session ended (any thread): the next spawn is a session's first again, kept answers are
 /// void, and a fade still up is taken back on the next frame.
 pub(super) fn clear() {

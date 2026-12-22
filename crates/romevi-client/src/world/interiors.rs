@@ -24,11 +24,16 @@ const MAX_SETS: usize = 1024;
 /// Centimetres in a metre: places are kept to whole centimetres.
 const CENTIMETRES: f32 = 100.0;
 
-/// The kept sets by place (whole centimetres) and set, and the frames since the last look.
+/// A set's key: its place in whole centimetres, and the set.
+type Key = ([i32; 3], u32);
+
+/// The kept sets by place (whole centimetres) and set, the frames since the last look, and each
+/// set this game changed as the game had it before (to give back on a switch).
 #[derive(Default)]
 struct Interiors {
-    sets: BTreeMap<([i32; 3], u32), InteriorSet>,
+    sets: BTreeMap<Key, InteriorSet>,
     frames: u32,
+    before: BTreeMap<Key, InteriorSet>,
 }
 
 static INTERIORS: Mutex<Option<Interiors>> = Mutex::new(None);
@@ -80,9 +85,61 @@ pub(crate) fn tick(game: &Game) {
         return;
     }
     interiors.frames = 0;
-    for set in interiors.sets.values() {
-        apply(game, set);
+    let Interiors { sets, before, .. } = interiors;
+    for (key, set) in sets.iter() {
+        if apply(game, set) == Applied::Changed {
+            before.entry(*key).or_insert_with(|| InteriorSet {
+                on: !set.on,
+                ..set.clone()
+            });
+        }
     }
+}
+
+/// Leaving the server for another (a switch): each set this game changed is put back as the
+/// game had it, where its interior is loaded; the others stay listed, and hold.
+pub(crate) fn leave(game: &Game) {
+    let Ok(mut guard) = INTERIORS.lock() else {
+        return;
+    };
+    let before = guard
+        .take()
+        .map(|interiors| interiors.before)
+        .unwrap_or_default();
+    let left: BTreeMap<Key, InteriorSet> = before
+        .into_iter()
+        .filter(|(_, set)| apply(game, set) == Applied::NotLoaded)
+        .collect();
+    if !left.is_empty() {
+        tracing::warn!(
+            "interiors: {} set(s) changed for the server could not be given back (not loaded)",
+            left.len()
+        );
+        *guard = Some(Interiors {
+            before: left,
+            ..Interiors::default()
+        });
+    }
+}
+
+/// Whether a set changed for a server is kept, or not given back yet.
+pub(crate) fn holds() -> bool {
+    INTERIORS.lock().is_ok_and(|guard| {
+        guard
+            .as_ref()
+            .is_some_and(|interiors| !interiors.sets.is_empty() || !interiors.before.is_empty())
+    })
+}
+
+/// What [`apply`] did.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Applied {
+    /// The interior is not loaded in this game.
+    NotLoaded,
+    /// The set already was as wanted.
+    Already,
+    /// The set was changed.
+    Changed,
 }
 
 /// A place as the natives take a vector.
@@ -91,12 +148,12 @@ fn vector(at: [f32; 3]) -> Value {
 }
 
 /// Put `set` right in its interior, when this game has it loaded.
-fn apply(game: &Game, set: &InteriorSet) {
+fn apply(game: &Game, set: &InteriorSet) -> Applied {
     let Some(interior) = game
         .int(native!("GET_INTERIOR_AT_COORDS"), &[vector(set.at)])
         .filter(|interior| *interior != 0)
     else {
-        return;
+        return Applied::NotLoaded;
     };
     let interior = json!(interior);
     if !game.bool(
@@ -106,7 +163,7 @@ fn apply(game: &Game, set: &InteriorSet) {
         native!("IS_INTERIOR_READY"),
         std::slice::from_ref(&interior),
     ) {
-        return;
+        return Applied::NotLoaded;
     }
     let hash = json!(set.set);
     let on = game.bool(
@@ -114,7 +171,7 @@ fn apply(game: &Game, set: &InteriorSet) {
         &[interior.clone(), hash.clone()],
     );
     if on == set.on {
-        return;
+        return Applied::Already;
     }
     if set.on {
         game.run(
@@ -127,6 +184,7 @@ fn apply(game: &Game, set: &InteriorSet) {
             &[interior, hash, json!(true)],
         );
     }
+    Applied::Changed
 }
 
 #[cfg(test)]

@@ -60,6 +60,7 @@ mod contention_tests {
             revision,
             crowd: 1.0,
             traffic: 1.0,
+            fuel_use: 1.0,
             telemetry: false,
             bucket: 0,
             frozen: false,

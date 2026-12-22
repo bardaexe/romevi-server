@@ -66,9 +66,29 @@ pub(crate) fn to_server() -> Vec<ToServer> {
             entity: 1_048_577,
             station: romevi_session::radio::OFF,
         },
+        ToServer::Dirt {
+            entity: 1_048_577,
+            dirt: 0.25,
+        },
+        ToServer::Plate {
+            entity: 1_048_577,
+            plate: "ROME VI".into(),
+        },
+        ToServer::Condition {
+            entity: 1_048_577,
+            doors: 0b10,
+            tyres: 0b1001,
+            windows: 0x801,
+            repairs: 3,
+        },
         ToServer::TaskEnded {
             entity: 1_048_578,
             number: 3,
+        },
+        ToServer::RideSeat {
+            entity: 1_048_578,
+            vehicle: 1_048_577,
+            seat: 1,
         },
         ToServer::Take { entity: 1_048_579 },
         ToServer::Lost { entity: 1_048_582 },
@@ -87,7 +107,8 @@ pub(crate) fn to_server() -> Vec<ToServer> {
                     seat: None,
                     appearance: Appearance {
                         outfit: 0,
-                        dirt: Some(4.5),
+                        dirt: Some(0.5),
+                        plate: Some("12ABC345".into()),
                     },
                 },
                 Ambient {
@@ -104,6 +125,7 @@ pub(crate) fn to_server() -> Vec<ToServer> {
                     appearance: Appearance {
                         outfit: 3,
                         dirt: None,
+                        plate: None,
                     },
                 },
             ],
@@ -158,7 +180,29 @@ pub(crate) fn to_server() -> Vec<ToServer> {
             menu: true,
             notices: false,
             objective: true,
+            pause: gameui::pause::Support {
+                pages: true,
+                entries: false,
+                game_entries: true,
+                open: false,
+            },
         }),
+        ToServer::UiPauseSelected {
+            page: 4,
+            serial: 9,
+            row: 0,
+        },
+        ToServer::UiPauseChanged {
+            page: 4,
+            serial: 9,
+            row: 1,
+            value: 10,
+        },
+        ToServer::UiPauseOpened { page: 4, serial: 9 },
+        ToServer::UiPauseClosed {
+            page: 4,
+            reason: gameui::Closed::Back,
+        },
         ToServer::Spawned(order::Spawned {
             token: "ab".repeat(16),
         }),
@@ -207,6 +251,11 @@ pub(crate) fn to_server() -> Vec<ToServer> {
         ToServer::PhotoFailed(romevi_session::photo::Failed {
             id: 8,
             why: "the game draws in HDR".into(),
+        }),
+        ToServer::MapObject(romevi_session::map_object::MapObject {
+            model: 0xF00D_0000_0000_BEEF,
+            position: [12.5, -40.25, 30.0],
+            state: romevi_session::map_object::map_object_state::LOOTED,
         }),
     ]
 }

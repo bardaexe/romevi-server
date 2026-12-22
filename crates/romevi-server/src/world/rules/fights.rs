@@ -13,6 +13,8 @@ use romevi_session::{Error, PlayerId};
 use crate::world::decisions::Decisions;
 use crate::world::fights::{self, Claim, Death, Fighter, Refusal, Shot, died};
 use crate::world::roster::{Requester, Sight};
+use crate::world::rules::sight::{judged_at, place_then};
+use crate::world::sight::{Settings, Subject, loud};
 use crate::world::{Moment, World};
 
 impl<L: Sight> World<L> {
@@ -32,14 +34,15 @@ impl<L: Sight> World<L> {
     }
 
     /// A shot from `member`'s game (`fight.shot`): its player's, or (`claim.shooter`) a shared
-    /// ped's that game simulates, judged with the hit-rewind `window` (ms). The target is a
-    /// player, or a shared ped by its entity id (`crate::world::peds`).
+    /// ped's that game simulates, judged with the hit-rewind `window` (ms) and then the cover
+    /// checks of `sight` (`World::cover`). The target is a player, or a shared ped by its entity
+    /// id (`crate::world::peds`).
     pub(crate) fn shot(
         &mut self,
         member: &Requester,
         claim: Claim,
         moment: Moment,
-        window: u32,
+        (window, sight): (u32, &Settings),
     ) -> Result<Decisions, Error> {
         let mut decisions = Decisions::default();
         let shooter = match claim.shooter {
@@ -47,6 +50,13 @@ impl<L: Sight> World<L> {
             Some(id) => Some(EntityId::new(u64::from(id)).ok_or(Error::BadFrame)?),
         };
         self.rate_shot(member, shooter, moment.now)?;
+        // Heard whether it hits or not, before it is judged.
+        let fired = shooter.map_or(Subject::Player(member.id), Subject::Entity);
+        let range = self
+            .fight_rules
+            .loudness(claim.weapon)
+            .unwrap_or(loud::SHOT_RANGE);
+        self.sight.shots.fired(fired, range, moment.now);
         let Some(hit) = claim.hit else {
             return Ok(decisions);
         };
@@ -58,11 +68,17 @@ impl<L: Sight> World<L> {
             hit,
         };
         let attacker = shooter.map_or(member.id.get(), |ped| u64::from(ped.get()));
-        let verdict = self
+        let judged = self
             .verdict(member, shooter, &shot, moment.requires_spawn)
             .and_then(|(by, on)| {
-                fights::judge(&shot, moment.clock, window, &by, &on, &self.fight_rules)
+                let points =
+                    fights::judge(&shot, moment.clock, window, &by, &on, &self.fight_rules)?;
+                Ok((points, place_then(&on, judged_at(&shot, moment, window))))
             });
+        let verdict = judged.and_then(|(points, then)| {
+            self.cover(member.id, &shot, then, (moment, window, sight))
+                .map(|()| points)
+        });
         self.take_verdict(
             member.id,
             (attacker, claim.weapon),
@@ -226,6 +242,14 @@ impl<L: Sight> World<L> {
         }
     }
 
+    /// Whether the target of a hit, a shared ped (by its entity id) or a player, takes no harm.
+    fn invincible(&self, target: u64) -> bool {
+        match EntityId::new(target) {
+            Some(_) => crate::world::peds::invincible(&self.entities, target),
+            None => self.player_invincible(PlayerId::new(target)),
+        }
+    }
+
     /// Who fights whom in a shot, or why there is no such fight: the shooter (`member`'s
     /// player, or a ped their game simulates) and the target, both in the claiming game's
     /// routing bucket.
@@ -252,11 +276,7 @@ impl<L: Sight> World<L> {
         match (by, self.fighter(bucket, shot.hit.target, requires_spawn)) {
             (None, _) => Err(Refusal::Shooter),
             (_, None) => Err(Refusal::Target),
-            (Some(_), Some(_))
-                if crate::world::peds::invincible(&self.entities, shot.hit.target) =>
-            {
-                Err(Refusal::Invincible)
-            }
+            (Some(_), Some(_)) if self.invincible(shot.hit.target) => Err(Refusal::Invincible),
             (Some(by), Some(on)) => Ok((by, on)),
         }
     }

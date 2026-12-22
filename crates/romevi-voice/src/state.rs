@@ -15,7 +15,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use crate::stages::Capturing;
+use crate::{effects::Table, stages::Capturing};
 use romevi_session::datagram::voice::{DEFAULT_VOLUME, MAX_VOLUME};
 
 /// How long a scene counts once set: after this the workers act as if there were none.
@@ -258,6 +258,8 @@ struct Inner {
     heard: HashMap<u64, Instant>,
     /// How this game hears other players, where a script changed it.
     hearing: HashMap<u64, Hearing>,
+    /// The effects the server defined.
+    effects: Arc<Table>,
     /// Counts starts and stops, so a worker still winding down after a stop cannot change
     /// what the next run shows.
     run: u64,
@@ -391,6 +393,21 @@ impl Voice {
     /// The game left its server: how it heard that server's players goes.
     pub fn forget_hearing(&self) {
         self.lock().hearing.clear();
+    }
+
+    /// The effects the server defined, in place of those it had.
+    pub fn set_effects(&self, table: Table) {
+        self.lock().effects = Arc::new(table);
+    }
+
+    /// The effects the server defined.
+    pub fn effects(&self) -> Arc<Table> {
+        Arc::clone(&self.lock().effects)
+    }
+
+    /// The game left its server: that server's effects go.
+    pub fn forget_effects(&self) {
+        self.set_effects(Table::default());
     }
 
     /// The speakers with a frame within [`STILL_TALKING`] of `now`.

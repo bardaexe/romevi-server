@@ -57,6 +57,32 @@ Player.OnConnecting(function(arrival)
 end)
 '''
 
+[["ref:method/Arrival:IsAdmin"]]
+title = "Keep the server closed to everyone but its admins"
+lua = '''
+local closed = true
+
+Player.OnConnecting(function(arrival)
+    if closed and not arrival:IsAdmin() then
+        return arrival:Refuse('The server is closed for maintenance. Try again later.')
+    end
+end)
+'''
+
+[["ref:method/Arrival:IsAllowed"]]
+title = "Let staff past a full queue"
+lua = '''
+Player.OnConnecting(function(arrival)
+    if arrival:IsAllowed('queue.skip') then
+        print(arrival.Name, 'skips the queue')
+        return
+    end
+    if #Player.All() >= 30 then
+        return arrival:Refuse('The server is full. Try again in a few minutes.')
+    end
+end)
+'''
+
 [["ref:method/Arrival:IsWaiting"]]
 title = "Count how many players still wait"
 lua = '''

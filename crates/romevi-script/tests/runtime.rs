@@ -68,6 +68,26 @@ fn a_resource_is_pluto() {
     assert_eq!(logs(&mut runtime), ["4 4"]);
 }
 
+/// A script, a required one and the manifest saved by a Windows editor with a byte order mark.
+#[test]
+fn files_saved_with_a_byte_order_mark_run() {
+    let marked = |text: &str| [&[0xEF, 0xBB, 0xBF][..], text.as_bytes()].concat();
+    let manifest = marked("scripts { 'main.lua', 'lib.lua' }");
+    let main = marked("print('main has ' .. require('lib').name)");
+    let lib = marked("return { name = 'lib' }");
+    let resource = files(
+        "marked",
+        &[
+            ("manifest.lua", &manifest),
+            ("main.lua", &main),
+            ("lib.lua", &lib),
+        ],
+    );
+    let mut runtime = Runtime::new();
+    runtime.start(&resource).unwrap();
+    assert_eq!(logs(&mut runtime), ["main has lib"]);
+}
+
 #[test]
 fn print_writes_one_line_of_what_tostring_gives() {
     let mut runtime = Runtime::new();

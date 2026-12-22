@@ -178,7 +178,10 @@ end)
 
 Command.Register('out', function(_, args)
     local player = Player.Get(tonumber(args[1]))
-    assert(player:LeaveVehicle() == true)
+    fails('A leave option has no', player.LeaveVehicle, player, { fly = true })
+    fails('jump', player.LeaveVehicle, player, { jump = 1 })
+    assert(player:GetSeat() == 2, 'a mistake leaves them seated')
+    assert(player:LeaveVehicle({ jump = args[2] == 'jump' }) == true)
     assert(player:GetVehicle() == nil and player:GetSeat() == nil)
     assert(car:GetOccupant(2) == nil)
     assert(player:LeaveVehicle() == false)
@@ -212,8 +215,19 @@ fn a_resource_seats_a_player_and_takes_them_out() {
     assert_eq!(seat_order(&stream)["seat"].as_i64(), Some(2));
 
     assert_eq!(world.run(&format!("out {id}")), ["out"]);
-    assert!(seat_order(&stream)["seat"].is_null());
+    let order = seat_order(&stream);
+    assert!(order["seat"].is_null());
+    assert!(
+        order.get("jump").is_none(),
+        "the game's own way out: {order}"
+    );
     assert_eq!(world.server.shared.vehicle_of(game.player_id), None);
+
+    // Seated again and out with a jump: their game is told to jump.
+    assert_eq!(world.run(&format!("move {id}")), ["moved"]);
+    seat_order(&stream);
+    assert_eq!(world.run(&format!("out {id} jump")), ["out"]);
+    assert_eq!(seat_order(&stream)["jump"], serde_json::json!(true));
 }
 
 #[test]

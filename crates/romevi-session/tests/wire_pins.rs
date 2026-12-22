@@ -21,17 +21,21 @@ use std::collections::BTreeMap;
 
 use romevi_session::{
     Action, Combat, DRIVER, Error, FRAME_LIMIT, Gait, MAX_DATA, PlayerId, Ride, Transform, VERSION,
-    action, blast, datagram,
+    action, blast,
+    condition::VehicleCondition,
+    datagram,
     discovery::{self, Info},
     entity::{
         self, Body, Detail, EntityId, Kind, ObjectDetail, PackedBody, PackedEntity, PedDetail,
-        Report, Role, Task,
+        Report, Role, Task, VehicleDetail,
     },
     gameui,
     nui::UiIndex,
     order,
     packet::{self, Ambient, Appearance, Function, Hit, Page, ToClient, ToServer},
-    parse_snapshot, resource,
+    parse_snapshot,
+    plate::Plate,
+    resource,
     state::{self, Packed, Seen, Sync, View},
 };
 use serde_json::json;
@@ -82,6 +86,11 @@ fn to_client_name(packet: &ToClient) -> &'static str {
         ToClient::UiNotice { .. } => "ui_notice",
         ToClient::UiNoticeClear { .. } => "ui_notice_clear",
         ToClient::UiObjective { .. } => "ui_objective",
+        ToClient::UiPauseEntries { .. } => "ui_pause_entries",
+        ToClient::UiPausePage(_) => "ui_pause_page",
+        ToClient::UiPauseForget { .. } => "ui_pause_forget",
+        ToClient::UiPauseOpen { .. } => "ui_pause_open",
+        ToClient::UiPauseClose { .. } => "ui_pause_close",
         ToClient::Order(_) => "order",
     }
 }
@@ -99,7 +108,11 @@ fn to_server_name(packet: &ToServer) -> &'static str {
         ToServer::Seat { .. } => "seat",
         ToServer::Leave { .. } => "leave",
         ToServer::Radio { .. } => "radio",
+        ToServer::Dirt { .. } => "dirt",
+        ToServer::Plate { .. } => "plate",
+        ToServer::Condition { .. } => "condition",
         ToServer::TaskEnded { .. } => "task_ended",
+        ToServer::RideSeat { .. } => "ride_seat",
         ToServer::Take { .. } => "take",
         ToServer::Street { .. } => "street",
         ToServer::Appearance { .. } => "appearance",
@@ -116,6 +129,10 @@ fn to_server_name(packet: &ToServer) -> &'static str {
         ToServer::UiMenuClosed { .. } => "ui_menu_closed",
         ToServer::UiDialogAnswer { .. } => "ui_dialog_answer",
         ToServer::UiSupport(_) => "ui_support",
+        ToServer::UiPauseSelected { .. } => "ui_pause_selected",
+        ToServer::UiPauseChanged { .. } => "ui_pause_changed",
+        ToServer::UiPauseOpened { .. } => "ui_pause_opened",
+        ToServer::UiPauseClosed { .. } => "ui_pause_closed",
         ToServer::Spawned(_) => "spawned",
         ToServer::PhoneSupport(_) => "phone_support",
         ToServer::PhoneState { .. } => "phone_state",
@@ -126,6 +143,7 @@ fn to_server_name(packet: &ToServer) -> &'static str {
         ToServer::MoneyMoved { .. } => "money_moved",
         ToServer::PhotoPart(_) => "photo_part",
         ToServer::PhotoFailed(_) => "photo_failed",
+        ToServer::MapObject(_) => "map_object",
     }
 }
 
@@ -272,6 +290,49 @@ fn to_client() -> Vec<ToClient> {
         ToClient::UiObjective {
             text: Some("Find the car".into()),
         },
+        ToClient::UiPauseEntries {
+            entries: vec![gameui::pause::Entry {
+                id: 3,
+                label: "Garage".into(),
+                pages: vec![4, 5],
+                in_settings: true,
+            }],
+            game: vec![gameui::pause::GameEntry {
+                name: "store".into(),
+                hidden: false,
+                label: Some("Shop".into()),
+            }],
+        },
+        ToClient::UiPausePage(gameui::pause::Page {
+            page: 4,
+            serial: 9,
+            title: "Garage".into(),
+            description: "Your cars".into(),
+            back: "Back".into(),
+            sections: vec![gameui::pause::Section {
+                title: "My car".into(),
+                rows: vec![
+                    gameui::pause::Row {
+                        kind: gameui::pause::RowKind::Action,
+                        label: "Bring my car".into(),
+                        description: "Costs $50.".into(),
+                        disabled: true,
+                        ..Default::default()
+                    },
+                    gameui::pause::Row {
+                        kind: gameui::pause::RowKind::Choice,
+                        label: "Colour".into(),
+                        value: 2,
+                        choices: vec!["Red".into(), "Blue".into()],
+                        ..Default::default()
+                    },
+                ],
+            }],
+            tab: Some(5),
+        }),
+        ToClient::UiPauseForget { page: 4 },
+        ToClient::UiPauseOpen { page: 4, serial: 9 },
+        ToClient::UiPauseClose { page: 4 },
     ]
 }
 
@@ -378,6 +439,11 @@ fn car(x: f32) -> PackedEntity {
         body: body([x, 2.0, 3.0], 90.0),
         simulator: 4,
         generation: 2,
+        // A resource turned it and opened its boot: what its simulator takes up (protocol 31).
+        take: romevi_session::entity::Take {
+            parts: romevi_session::entity::take::HEADING,
+            doors: 1 << 5,
+        },
         seats: vec![(DRIVER, 4), (0, 7)],
         detail: Detail::None,
     }
@@ -390,6 +456,7 @@ fn ped() -> PackedEntity {
         body: body([5.0, 6.0, 7.0], -45.0),
         simulator: 7,
         generation: 1,
+        take: romevi_session::entity::Take::NONE,
         seats: vec![],
         detail: Detail::Ped(PedDetail {
             weapon: 0x1B06_D571,
@@ -418,6 +485,7 @@ fn door() -> PackedEntity {
         body: body([8.0, 9.0, 10.0], 0.0),
         simulator: 0,
         generation: 1,
+        take: romevi_session::entity::Take::NONE,
         seats: vec![],
         detail: Detail::Object(ObjectDetail {
             role: Role::Door,
@@ -435,9 +503,25 @@ fn street_car() -> PackedEntity {
         body: body([-50.0, 60.0, 1.0], 180.0),
         simulator: 7,
         generation: 4,
+        take: romevi_session::entity::Take::NONE,
         seats: vec![],
-        // Its radio: a station's hash (protocol 20); an emergency vehicle (protocol 27).
-        detail: Detail::vehicle(0x1234_5678, entity::vehicle_flag::EMERGENCY),
+        // Its radio: a station's hash (protocol 20); an emergency vehicle (protocol 27); its engine
+        // locked, its dirt and its plate (protocol 29); fireproof (protocol 36).
+        detail: Detail::vehicle(VehicleDetail {
+            radio: 0x1234_5678,
+            emergency: true,
+            engine_locked: true,
+            fireproof: true,
+            dirt: Some(120),
+            plate: Some(Plate::new("12ABC345").unwrap()),
+            // Its broken parts (protocol 34).
+            condition: VehicleCondition {
+                doors_off: 0b10,
+                tyres_burst: 0b1001,
+                windows_gone: 0x801,
+                repairs: 3,
+            },
+        }),
     }
 }
 
@@ -585,6 +669,20 @@ fn pin_control(pins: &mut Pins) {
     pins.text("protocol.version", VERSION);
     pins.text("limit.frame", FRAME_LIMIT.to_string());
     pins.text("limit.roster", romevi_session::ROSTER_LIMIT.to_string());
+    pins.text(
+        "limit.resources",
+        format!("per answer {}", resource::PER_ANSWER),
+    );
+    // The running resources, a page of them, as `RESOURCES <start>` asks for them.
+    let list: Vec<resource::ResourceInfo> = ["hud", "chat"]
+        .iter()
+        .map(|name| resource::ResourceInfo {
+            name: (*name).to_owned(),
+            version_hash: resource::hash(name.as_bytes()),
+        })
+        .collect();
+    pins.text("control.resources.request", resource::request(1));
+    pins.text("control.resources", resource::answer(&list, 1));
     pins.text(
         "limit.players",
         format!(

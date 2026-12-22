@@ -68,7 +68,7 @@ the server, where the resource's one program runs.
 
 ## The manifest
 
-`fxmanifest.lua` becomes `manifest.pluto`. It takes thirteen keys and nothing else:
+`fxmanifest.lua` becomes `manifest.pluto`. It takes fourteen keys and nothing else:
 
 | FiveM | ROME VI | Note |
 | --- | --- | --- |
@@ -238,6 +238,8 @@ has every argument and result.
 | `DoesEntityExist(entity)` | [`entity:Exists()`](ref:method/Entity:Exists) | By id: `Entity.Get(id) ~= nil`. |
 | `GetEntityCoords`, `SetEntityCoords` | [`entity:GetPosition()`](ref:method/Entity:GetPosition), [`entity:SetPosition(position)`](ref:method/Entity:SetPosition) | |
 | `GetEntityHeading`, `SetEntityHeading` | [`entity:GetHeading()`](ref:method/Entity:GetHeading), [`entity:SetHeading(heading)`](ref:method/Entity:SetHeading) | Degrees. |
+| `GetEntityRotation`, `SetEntityRotation` | [`entity:GetRotation()`](ref:method/Entity:GetRotation), [`entity:SetRotation(rotation)`](ref:method/Entity:SetRotation) | Degrees: `x` pitch, `y` roll, `z` heading, each -180 to 180. The server keeps it and every game shows it; a ped shows its heading only. |
+| `SetVehicleDoorOpen`, `SetVehicleDoorShut`, `GetVehicleDoorAngleRatio` (open or not) | [`vehicle:SetDoorOpen(door, open)`](ref:method/Vehicle:SetDoorOpen), [`vehicle:IsDoorOpen(door)`](ref:method/Vehicle:IsDoorOpen), [`vehicle:GetOpenDoors()`](ref:method/Vehicle:GetOpenDoors) | Doors 0 to 5 (front left 0, rear left 1, front right 2, rear right 3, hood 4, boot 5, as read on one car). No angle, no loose or instant flag; `false, 'destroyed'` on a wreck. |
 | `GetEntityVelocity`, `SetEntityVelocity`, `GetEntitySpeed` | [`entity:GetVelocity()`](ref:method/Entity:GetVelocity), [`entity:SetVelocity(velocity)`](ref:method/Entity:SetVelocity), [`entity:GetSpeed()`](ref:method/Entity:GetSpeed) | Metres per second. |
 | `GetEntityModel(entity)` | [`entity.Model`](ref:property/Entity.Model) | The 64-bit model key. Compare with `Hash.Model(name)`. |
 | `GetEntityType(entity)` | [`entity.Kind`](ref:property/Entity.Kind) | `'vehicle'`, `'ped'`, `'object'` or `'pickup'`. |
@@ -568,6 +570,30 @@ The callback moves from the client script to the server, gets the player, and re
 answer. What a page sends is the player's word: check the item, the price and the distance on the
 server. A page hears messages only once it has loaded: have it call a `ready` callback and send
 from there.
+
+## What a port uses instead
+
+Things a FiveM framework does with a call of its own, and what a port does in ROME VI. Where it
+says "natives", the script calls the game's natives itself through `player.Native` or in an
+in-game function: the server keeps nothing of it, so there is no method.
+
+| FiveM | ROME VI | Note |
+| --- | --- | --- |
+| `ExecuteCommand('add_principal ...')`, a framework's add-permission or add-ACE call | [`Command.Run`](ref:function/Command.Run) with `add_ace`, `remove_ace`, `add_principal`, `remove_principal` | The owner allows the resource each command once in `permissions.cfg` (`add_ace resource.<name> command.add_principal allow`). It runs after the tick, lasts until a restart, and writes nothing to `permissions.cfg`: what must last is kept by the resource and added again when it starts. See [Permissions](permissions.md#changing-permissions-while-the-server-runs). |
+| `SaveResourceFile` | [`Storage`](ref:class/Storage), [`Database`](ref:class/Database) | No API writes a resource's own folder, so an update of the resource loses nothing. Created zones, a config edited in game: kept as data and merged over the Lua config when the resource starts. |
+| The `chat` resource, `chat:addMessage`, chat themes | The example resource `chat`, its exports `Send(target, author, text)` and `Clear(target)` | ROME VI has no chat of its own. A command's answer reaches [`Command.OnReply`](ref:hook/Command.OnReply). See [Commands](commands.md#replies). |
+| `loadscreen`, a queue's loading page | none | The game's own loading screen shows while assets download. A page that must be on top (a character screen) is opened by its resource after the others have closed. |
+| `SetPedToRagdoll`, `SetPedCanRagdoll`, `IsPedRagdoll` | Natives: `PED.SET_PED_CAN_RAGDOLL`, `PED.IS_PED_RAGDOLL`, `TASK.TASK_KNOCKED_OUT` | A ragdoll on demand is not known yet. See [Players](players.md#ragdoll-walk-and-other-body-states). |
+| `SetPedMovementClipset`, walk styles | Natives: `PED._SET_PED_WALK_STYLE`, `PED._CLEAR_PED_WALK_STYLE` | Which numbers the game takes is not known yet. GTA V's clip set names do not exist. Set it again in `Player.OnSpawned`. |
+| `GetVehicleFuelLevel`, `SetVehicleFuelLevel`, a fuel resource's state bag | [`vehicle:SetData('fuel', level)`](ref:method/Entity:SetData), [`vehicle:GetData('fuel')`](ref:method/Entity:GetData) | Fuel is the resource's own number, read by every resource. The game's tank natives are in [Vehicles](vehicles.md#fuel). |
+| `SetVehicleHandlingFloat`, `ModifyVehicleTopSpeed`, `SetVehicleCheatPowerIncrease` | Natives in the simulating game, again on [`Entity.OnSimulatorChanged`](ref:hook/Entity.OnSimulatorChanged) | Only power, top speed and grip have natives. See [Vehicles](vehicles.md#handling). |
+| `GetModelDimensions` | Native `MISC.GET_MODEL_DIMENSIONS` through `player.Native.Await` | One answer per model, kept by the script. See [Natives](natives.md#asking-a-game-what-the-server-cannot-know). |
+| `GetEntityBoneIndexByName`, `GetWorldPositionOfEntityBone` | Natives `ENTITY.GET_ENTITY_BONE_INDEX_BY_NAME`, `ENTITY.GET_WORLD_POSITION_OF_ENTITY_BONE` | Asked of a game that has the entity. GTA V's bone names do not carry over; this game's are not known yet. |
+| `PlaySoundFrontend`, `PlaySoundFromCoord` | A page plays the sound | The game's own named sounds are not usable yet. A sound at a place is a volume by distance. See [Pages](pages.md#playing-a-sound-from-the-server). |
+| `DrawText3D` (`SetDrawOrigin` and `DrawText`) | An in-game function projects the place, a page draws the text | There is no text-drawing native. See [Pages in the world](world-pages.md#text-over-a-place-or-a-player). |
+| `SetBlipRoute` | A waypoint at the blip's place | See [Blips and markers](blips-and-markers.md#the-players-waypoint). A route tied to one blip in its own colour is not known yet. |
+| GTA V's weather names (`EXTRASUNNY`, `RAIN`) | [`bucket:SetWeather`](ref:method/Bucket:SetWeather) with GTA VI's | This game's weather names are not known yet. See [Routing buckets](routing-buckets.md). |
+| A phone resource's "open the phone" | none yet | Which natives bring the player's own phone up is not known yet. The server hears the phone open and close. See [The phone](phone.md). |
 
 ## What has no equivalent
 

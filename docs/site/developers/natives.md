@@ -300,6 +300,51 @@ travels back: up to about half a second, and 10 seconds at most before the await
 - For every-frame work, write an [in-game function](in-game-functions.md). It calls natives
   directly in the game, with no round trip.
 
+## Asking a game what the server cannot know
+
+The server has no game of its own: it knows what the games tell it, and no more. A model's size
+or where a bone of a car is, the server asks of a player's game with the awaiting form, and
+keeps the answer if it does not change.
+
+A model's size is the same in every game, so one answer per model is kept for good:
+
+```lua
+local sizes = Storage.Get('sizes') or {}
+
+-- The model's two corners as the game gives them, a minimum and a maximum; nil if not known.
+local function sizeOf(player, model)
+    local known = sizes[tostring(model)]
+    if known then return known end
+    local answer = table.pack(player.Native.Await.Misc.GET_MODEL_DIMENSIONS(
+        model, Native.Out('vector3'), Native.Out('vector3')))
+    -- What the two Native.Out got comes last.
+    local minimum, maximum = answer[answer.n - 1], answer[answer.n]
+    if not minimum then return nil end
+    sizes[tostring(model)] = { minimum = minimum, maximum = maximum }
+    Storage.Set('sizes', sizes)
+    return sizes[tostring(model)]
+end
+
+Command.Register('size', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return 'Not in a vehicle' end
+    local size = sizeOf(player, vehicle.Model)
+    return size and ('%.2f m long'):format(size.maximum.y - size.minimum.y) or 'not known'
+end)
+```
+
+A bone moves with its entity, so its place is asked when it is needed, of a game that has the
+entity: the one that simulates it ([`entity:GetSimulator()`](ref:method/Entity:GetSimulator)) or
+any player near it. `ENTITY.GET_ENTITY_BONE_INDEX_BY_NAME(entity, boneName)` gives the bone's
+index and `ENTITY.GET_WORLD_POSITION_OF_ENTITY_BONE(entity, boneIndex)` its place now; for a ped,
+`PED.GET_PED_BONE_INDEX(ped, boneTag)` and `PED.GET_PED_BONE_COORDS(ped, boneTag, offset)`. The
+names of this game's bones are not known yet. Where a bone matters every frame (a prompt drawn
+on a car's door), ask it in the [in-game function](in-game-functions.md) that draws it, with no
+round trip.
+
+None of these natives is tried in the game yet.
+
 ## Numbers, memory and why some calls are refused
 
 A script never hands the game an address. These rules make sure of it, and they explain the

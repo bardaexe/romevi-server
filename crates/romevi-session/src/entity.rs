@@ -21,6 +21,9 @@
 use crate::Error;
 use crate::inputs::{Inputs, PackedInputs};
 
+mod task;
+pub use task::*;
+
 /// Entity ids start here, so a script can tell them from player ids: a player id is always
 /// below it.
 pub const ENTITY_BASE: u32 = 1 << 20;
@@ -112,137 +115,15 @@ pub mod ped_flag {
     pub const KNOWN: u8 = (1 << 3) - 1;
 }
 
-/// The longest animation dictionary or clip name a task carries: the game's longest dictionary
-/// name is 120 characters and its longest clip name 108.
-pub const MAX_ANIMATION_TEXT: usize = 128;
-
-/// Whether `text` may name an animation: 1 to [`MAX_ANIMATION_TEXT`] printable ASCII characters.
-pub fn animation_text(text: &str) -> bool {
-    !text.is_empty()
-        && text.len() <= MAX_ANIMATION_TEXT
-        && text.bytes().all(|b| b.is_ascii_graphic())
-}
-
-/// What a resource tells a ped to do, run by its simulating game. Coordinates travel as f32
-/// bits, speeds in centimetres a second, so a task compares exactly on both ends.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Task {
-    /// Stand where it is (no task).
-    Stand,
-    /// Walk about.
-    Wander,
-    /// Go to a point.
-    GoTo { to: [u32; 3], speed: u16 },
-    /// Follow a player (their id) or an entity (its id), keeping an offset in centimetres.
-    Follow {
-        target: u64,
-        offset: [i16; 3],
-        speed: u16,
-    },
-    /// Get into a seat of a shared vehicle.
-    EnterVehicle { vehicle: EntityId, seat: i8 },
-    /// Get out of a shared vehicle.
-    LeaveVehicle { vehicle: EntityId },
-    /// Play an animation: `duration` in milliseconds (-1: as long as it lasts), the game's three
-    /// flag sets as they are: `flags` its animation flags (`eAnimFlags`), `ai_flags` its
-    /// animation task's (`eTaskAnimationAiFlags`, the game's `AiFlags`; 0 none) and `ik_flags`
-    /// its IK flags (`eIkControlFlags`; 0 none), and how long it blends in and out, in
-    /// milliseconds (at most [`crate::clip::MAX_BLEND_MS`]).
-    Animation {
-        dictionary: String,
-        name: String,
-        flags: i32,
-        duration: i32,
-        ai_flags: i32,
-        ik_flags: i32,
-        blend_in_ms: u16,
-        blend_out_ms: u16,
-    },
-    /// Fight a player (their id) or a ped (its id).
-    Combat { target: u64 },
-}
-
-impl Task {
-    pub const fn code(&self) -> u8 {
-        match self {
-            Self::Stand => 0,
-            Self::Wander => 1,
-            Self::GoTo { .. } => 2,
-            Self::Follow { .. } => 3,
-            Self::EnterVehicle { .. } => 4,
-            Self::LeaveVehicle { .. } => 5,
-            Self::Animation { .. } => 6,
-            Self::Combat { .. } => 7,
-        }
-    }
-
-    /// The word scripts and the log use.
-    pub const fn name(&self) -> &'static str {
-        match self {
-            Self::Stand => "stand",
-            Self::Wander => "wander",
-            Self::GoTo { .. } => "goTo",
-            Self::Follow { .. } => "follow",
-            Self::EnterVehicle { .. } => "enterVehicle",
-            Self::LeaveVehicle { .. } => "leaveVehicle",
-            Self::Animation { .. } => "animation",
-            Self::Combat { .. } => "combat",
-        }
-    }
-
-    /// Go to `to` at `speed` metres a second; `None` for a point off the map.
-    pub fn go_to(to: [f32; 3], speed: f32) -> Option<Self> {
-        on_map(to).then(|| Self::GoTo {
-            to: to.map(f32::to_bits),
-            speed: speed_code(speed),
-        })
-    }
-
-    /// Follow `target` at `offset` metres from it.
-    pub fn follow(target: u64, offset: [f32; 3], speed: f32) -> Option<Self> {
-        (target != 0 && offset.iter().all(|v| v.is_finite())).then(|| Self::Follow {
-            target,
-            offset: offset.map(centi),
-            speed: speed_code(speed),
-        })
-    }
-
-    /// Whether every part stands for a real task.
-    pub fn valid(&self) -> bool {
-        match self {
-            Self::GoTo { to, .. } => on_map(to.map(f32::from_bits)),
-            Self::Follow { target, .. } | Self::Combat { target } => *target != 0,
-            Self::EnterVehicle { seat, .. } => (crate::DRIVER..=crate::MAX_SEAT).contains(seat),
-            Self::Animation {
-                dictionary,
-                name,
-                blend_in_ms,
-                blend_out_ms,
-                ..
-            } => {
-                animation_text(dictionary)
-                    && animation_text(name)
-                    && (*blend_in_ms).max(*blend_out_ms) <= crate::clip::MAX_BLEND_MS
-            }
-            Self::Stand | Self::Wander | Self::LeaveVehicle { .. } => true,
-        }
-    }
-}
-
-fn on_map(at: [f32; 3]) -> bool {
-    at.iter().all(|v| v.is_finite() && v.abs() <= MAP_LIMIT)
-}
-
-/// The speed code of a speed that is not a number: 1 m/s.
-const DEFAULT_SPEED_CODE: u16 = 100;
-
-/// Metres a second as centimetres a second, at most 65 m/s; a speed that is not a number is 1.
-fn speed_code(speed: f32) -> u16 {
-    if speed.is_finite() {
-        (speed * HUNDREDTHS).round().clamp(0.0, f32::from(u16::MAX)) as u16
-    } else {
-        DEFAULT_SPEED_CODE
-    }
+/// What the server holds of a player's own body, as bits of the order `condition`
+/// ([`crate::order::Condition`]): the ped's bit values, for the same meaning.
+pub mod player_flag {
+    /// Nothing in the world hurts them: the referee refuses every hit, explosion and fire on
+    /// them, and their own game takes no damage.
+    pub const INVINCIBLE: u8 = super::ped_flag::INVINCIBLE;
+    /// Their game holds them where they are, and the vehicle they drive.
+    pub const FROZEN: u8 = super::ped_flag::FROZEN;
+    pub const KNOWN: u8 = INVINCIBLE | FROZEN;
 }
 
 /// A ped as the server decided it: what views carry beside its body.
@@ -345,29 +226,52 @@ impl ObjectDetail {
 }
 
 /// What the server decided of a vehicle besides its seats: the station its radio plays
-/// ([`crate::radio`], protocol 20) and its [`vehicle_flag`]s (protocol 27). A vehicle with nothing
-/// decided has [`Detail::None`], which views carry as a radio of [`crate::radio::UNKNOWN`] and no
-/// flags.
+/// ([`crate::radio`], protocol 20), whether it is an emergency vehicle (protocol 27), and its
+/// engine lock, dirt and plate (protocol 29), its broken parts (protocol 34), and whether it is
+/// fireproof (protocol 36). A vehicle with nothing decided (every field at its default) has
+/// [`Detail::None`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct VehicleDetail {
-    /// [`crate::radio`]: the station's hash, `OFF`, `SERVER`, or `UNKNOWN` when only flags were
-    /// decided.
+    /// [`crate::radio`]: the station's hash, `OFF`, `SERVER`, or `UNKNOWN` (nothing to follow).
     pub radio: u32,
-    /// [`vehicle_flag`] bits.
-    pub flags: u8,
-}
-
-/// What the server decided of a vehicle, as bits of [`VehicleDetail::flags`].
-pub mod vehicle_flag {
     /// An emergency vehicle: every game's traffic gives way to it as to a car with its siren
     /// on, whether or not its siren sounds.
-    pub const EMERGENCY: u8 = 1 << 0;
-    /// Every flag this protocol knows; others are dropped when a detail is read.
-    pub const KNOWN: u8 = (1 << 1) - 1;
+    pub emergency: bool,
+    /// The engine stays off until a resource unlocks it.
+    pub engine_locked: bool,
+    /// It neither catches fire nor blows up of itself: every game keeps its copy's engine from
+    /// burning and its petrol tank from bursting (protocol 36). It still takes damage.
+    pub fireproof: bool,
+    /// Dirt in steps of 1/[`DIRT_STEPS`] (0 clean, [`DIRT_STEPS`] the most); none: not known yet.
+    pub dirt: Option<u8>,
+    /// The plate's text; none: not known yet.
+    pub plate: Option<crate::plate::Plate>,
+    /// Its broken doors, tyres and windows, and how often it was repaired.
+    pub condition: crate::condition::VehicleCondition,
 }
 
+impl Default for VehicleDetail {
+    /// Nothing decided: the radio unknown, an ordinary car, its engine free, not fireproof, no
+    /// dirt or plate known, every part whole and never repaired.
+    fn default() -> Self {
+        Self {
+            radio: crate::radio::UNKNOWN,
+            emergency: false,
+            engine_locked: false,
+            fireproof: false,
+            dirt: None,
+            plate: None,
+            condition: crate::condition::VehicleCondition::default(),
+        }
+    }
+}
+
+pub use crate::dirt::{DIRT_STEPS, dirt_level, dirt_steps};
+
 /// What views carry of an entity beside its body: a vehicle's seats are
-/// ([`PackedEntity::seats`]); its radio, when one was decided, is [`Detail::Vehicle`].
+/// ([`PackedEntity::seats`]); its radio, emergency mark, engine lock, dirt, plate and broken
+/// parts, when any was decided, are
+/// [`Detail::Vehicle`].
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum Detail {
     #[default]
@@ -390,34 +294,24 @@ impl Detail {
 
     /// A vehicle's radio as views carry it: [`crate::radio::UNKNOWN`] when nothing was decided.
     pub fn radio(&self) -> u32 {
+        self.vehicle_detail().radio
+    }
+
+    /// What the server decided of a vehicle: the defaults for [`Detail::None`] (and for a ped's
+    /// or an object's detail).
+    pub fn vehicle_detail(&self) -> VehicleDetail {
         match self {
-            Self::Vehicle(vehicle) => vehicle.radio,
-            _ => crate::radio::UNKNOWN,
+            Self::Vehicle(vehicle) => *vehicle,
+            _ => VehicleDetail::default(),
         }
     }
 
-    /// A vehicle's [`vehicle_flag`]s: none when nothing was decided.
-    pub fn vehicle_flags(&self) -> u8 {
-        match self {
-            Self::Vehicle(vehicle) => vehicle.flags,
-            _ => 0,
-        }
-    }
-
-    /// The detail of a vehicle whose radio is `radio`, with no flags.
-    pub fn with_radio(radio: u32) -> Self {
-        Self::vehicle(radio, 0)
-    }
-
-    /// The detail of a vehicle whose radio is `radio` and whose [`vehicle_flag`]s are `flags`
-    /// (those this protocol does not know dropped): none for [`crate::radio::UNKNOWN`] and no
-    /// flags.
-    pub fn vehicle(radio: u32, flags: u8) -> Self {
-        let flags = flags & vehicle_flag::KNOWN;
-        if radio == crate::radio::UNKNOWN && flags == 0 {
+    /// The detail of a vehicle with `vehicle` decided: none when every field is at its default.
+    pub fn vehicle(vehicle: VehicleDetail) -> Self {
+        if vehicle == VehicleDetail::default() {
             Self::None
         } else {
-            Self::Vehicle(VehicleDetail { radio, flags })
+            Self::Vehicle(vehicle)
         }
     }
 
@@ -477,6 +371,9 @@ pub mod door {
     /// Every door bit this protocol knows; others are dropped when a body is read.
     pub const KNOWN: u8 = (1 << COUNT) - 1;
 }
+
+pub mod take;
+pub use take::Take;
 
 /// The farthest from the map's centre a coordinate may be.
 pub const MAP_LIMIT: f32 = 30_000.0;
@@ -614,6 +511,11 @@ impl PackedBody {
     pub fn position(&self) -> [f32; 3] {
         self.position.map(f32::from_bits)
     }
+
+    /// Its velocity, in metres a second.
+    pub fn velocity(&self) -> [f32; 3] {
+        self.velocity.map(|v| f32::from(v) / HUNDREDTHS)
+    }
 }
 
 /// Who sits where: the seat ([`crate::DRIVER`] or a passenger seat from 0) and who: a player's
@@ -630,6 +532,8 @@ pub struct PackedEntity {
     /// The player whose game simulates it; 0 for none (it rests where it is).
     pub simulator: u64,
     pub generation: u32,
+    /// What its simulating game takes up of `body` at this generation.
+    pub take: Take,
     /// Seat by seat, in order (vehicles).
     pub seats: Seats,
     /// What the server decided of a ped or an object.
@@ -655,6 +559,8 @@ pub struct Shared {
     /// The player whose game simulates it, if any.
     pub simulator: Option<crate::PlayerId>,
     pub generation: u32,
+    /// What its simulating game takes up of `body` at this generation.
+    pub take: Take,
     /// Who sits where: a player, or a ped by its entity id as a `PlayerId` (from
     /// [`ENTITY_BASE`]).
     pub seats: Vec<(i8, crate::PlayerId)>,
@@ -676,7 +582,8 @@ impl Shared {
             && packed
                 .detail
                 .object()
-                .is_none_or(|object| object.flags & !object_flag::KNOWN == 0);
+                .is_none_or(|object| object.flags & !object_flag::KNOWN == 0)
+            && packed.take.valid();
         if !valid {
             return Err(Error::BadFrame);
         }
@@ -687,6 +594,7 @@ impl Shared {
             body: packed.body.unpack()?,
             simulator: (packed.simulator != 0).then(|| crate::PlayerId::new(packed.simulator)),
             generation: packed.generation,
+            take: packed.take,
             seats: packed
                 .seats
                 .iter()

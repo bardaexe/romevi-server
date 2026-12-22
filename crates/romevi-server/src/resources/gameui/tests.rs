@@ -12,6 +12,8 @@ use romevi_session::packet::{ToClient, ToServer};
 use serde_json::json;
 use std::time::{Duration, Instant};
 
+mod pause;
+
 /// A host running `server` as resource `shop`, with player 1 joined and spawned.
 fn shop(fixture: &Fixture, server: &str) -> Host {
     fixture.resource("shop", "script 'server.lua'", server);

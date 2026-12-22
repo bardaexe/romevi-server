@@ -19,14 +19,13 @@ use super::fog::{
 use super::grid;
 use super::holds::{Found, Holding, held_line};
 use super::own::{Change, Own, changes, line, set_aside};
-use super::tick::{Done, describe, entry_line, wanted_entry};
+use super::tick::{Done, WANTED_ENTRY, describe, entry_line};
 
-fn features(revealed: bool, idle: bool) -> Features {
+fn features(revealed: bool) -> Features {
     Features::parse(&json!({
-        "schema": 2, "revision": 1, "mapRevealed": revealed, "mapIdleEntry": idle,
+        "schema": 2, "revision": 1, "mapRevealed": revealed,
         "places": {"gun_shops": true, "real_estate": false, "banks": true},
-        "activities": false, "worldEvents": false, "systems": {},
-        "bodyPoses": true, "bodyPoseClips": false
+        "activities": false, "worldEvents": false, "systems": {}
     }))
     .unwrap()
 }
@@ -184,9 +183,8 @@ fn places(on: &[&str]) -> Features {
         .map(|name| ((*name).to_owned(), json!(true)))
         .collect();
     Features::parse(&json!({
-        "schema": 2, "revision": 1, "mapRevealed": true, "mapIdleEntry": false,
-        "places": places, "activities": false, "worldEvents": false, "systems": {},
-        "bodyPoses": true, "bodyPoseClips": false
+        "schema": 2, "revision": 1, "mapRevealed": true,
+        "places": places, "activities": false, "worldEvents": false, "systems": {}
     }))
     .unwrap()
 }
@@ -220,7 +218,7 @@ fn each_category_is_released_unless_its_switch_is_off() {
         Decision::Keep("every shop switch off")
     );
     // Server defaults: real estate kept, the rest released.
-    let defaults = features(true, false);
+    let defaults = features(true);
     assert_eq!(
         decide(REAL_ESTATE, &defaults),
         Decision::Keep("real_estate off")
@@ -275,22 +273,24 @@ fn the_held_line_names_each_hold_and_its_thread() {
 }
 
 #[test]
-fn the_idle_entry_follows_the_setting() {
-    assert_eq!(wanted_entry(&features(true, false)), Patch::Removed);
-    assert_eq!(wanted_entry(&features(true, true)), Patch::Game);
+fn the_idle_entry_is_always_removed() {
+    assert_eq!(WANTED_ENTRY, Patch::Removed);
 }
 
 #[test]
 fn the_log_line_names_every_switch() {
-    let line = describe(&features(true, false));
+    let line = describe(&features(true));
     assert!(line.contains("map_revealed on"), "{line}");
-    assert!(line.contains("map_idle_entry off"), "{line}");
+    assert!(!line.contains("map_idle_entry"), "{line}");
     assert!(line.contains("places on: banks, gun_shops"), "{line}");
     assert!(line.contains("places off: real_estate"), "{line}");
     assert!(line.contains("activities off") && line.contains("world_events off"));
     // The defaults turn only these off.
     assert!(
-        line.ends_with("systems off: character_wheel, police, robberies, combat_roll"),
+        line.ends_with(
+            "systems off: police, robberies, combat_roll, reduced_vehicle_damage, death_filter, \
+             minimap_auto_hide, story_door_locks"
+        ),
         "{line}"
     );
     let lines = [
@@ -314,9 +314,8 @@ fn systems(activities: bool, systems: &[(&str, bool)]) -> Features {
         .map(|(name, on)| ((*name).to_owned(), json!(on)))
         .collect();
     Features::parse(&json!({
-        "schema": 2, "revision": 1, "mapRevealed": true, "mapIdleEntry": false,
-        "places": {}, "activities": activities, "worldEvents": false, "systems": systems,
-        "bodyPoses": true, "bodyPoseClips": false
+        "schema": 2, "revision": 1, "mapRevealed": true,
+        "places": {}, "activities": activities, "worldEvents": false, "systems": systems
     }))
     .unwrap()
 }
@@ -395,7 +394,7 @@ fn every_governed_category_follows_its_switches() {
     );
     assert_eq!(kept(&nothing).len(), GOVERNED.len());
     // Cash machines not named (off), real estate off, the activities off.
-    let defaults = features(true, false);
+    let defaults = features(true);
     assert_eq!(
         kept(&defaults),
         [

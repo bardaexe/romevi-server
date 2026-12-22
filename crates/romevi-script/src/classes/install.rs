@@ -184,6 +184,9 @@ pub(crate) fn install(resource: &Resource, context: Context) -> mlua::Result<()>
             context.exports.clone(),
             Arc::clone(&context.budget),
         )
+    })?;
+    part(lua, "resource.rs", || {
+        crate::classes::resource::primitives(&primitives, lua)
     })
 }
 
@@ -250,6 +253,12 @@ pub(super) fn pure(lua: &Lua, primitives: &Table) -> mlua::Result<()> {
         "modelKey",
         lua.create_function(|_, name: mlua::String| {
             Ok(romevi_natives::model_key(&name.to_str()?) as i64)
+        })?,
+    )?;
+    primitives.set(
+        "textureKey",
+        lua.create_function(|_, name: mlua::String| {
+            Ok(romevi_natives::texture_key(&name.to_str()?) as i64)
         })?,
     )
 }

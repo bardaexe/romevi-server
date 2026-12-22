@@ -13,6 +13,8 @@ const VOICE_BITRATE: i32 = 32_000;
 /// Metres within which a voice counts as at the listener's own spot: it is heard centred, not
 /// panned, because the side it is on cannot be told apart from rounding.
 const CENTRED_WITHIN: f32 = 0.01;
+/// The curve of a voice that fades evenly to its radius.
+pub const EVEN_CURVE: f32 = 1.0;
 
 fn codec_error(error: opus_pure::Error) -> VoiceError {
     VoiceError::Codec(error.to_string())
@@ -105,14 +107,25 @@ impl Decoder {
 /// silence at `radius` metres and panned by which side of the listener it is on, at constant
 /// power (left² + right² = volume²).
 pub fn gains(listener: ([f32; 3], [f32; 2]), speaker: [f32; 3], radius: f32) -> [f32; 2] {
+    gains_curved(listener, speaker, radius, EVEN_CURVE)
+}
+
+/// [`gains`] with the fade over distance raised to `curve`: below 1 the voice stays loud longer
+/// and drops near the radius, above 1 it drops early. It is silent at the radius either way.
+pub fn gains_curved(
+    listener: ([f32; 3], [f32; 2]),
+    speaker: [f32; 3],
+    radius: f32,
+    curve: f32,
+) -> [f32; 2] {
     let (position, facing) = listener;
     let finite = position
         .iter()
         .chain(&speaker)
         .chain(&facing)
-        .chain([&radius])
+        .chain([&radius, &curve])
         .all(|v| v.is_finite());
-    if !finite || radius <= 0.0 {
+    if !finite || radius <= 0.0 || curve <= 0.0 {
         return [0.0; 2];
     }
     let offset = [
@@ -121,7 +134,12 @@ pub fn gains(listener: ([f32; 3], [f32; 2]), speaker: [f32; 3], radius: f32) -> 
         speaker[2] - position[2],
     ];
     let distance = offset.iter().map(|v| v * v).sum::<f32>().sqrt();
-    let volume = (1.0 - distance / radius).clamp(0.0, 1.0);
+    let even = (1.0 - distance / radius).clamp(0.0, 1.0);
+    let volume = if curve == EVEN_CURVE {
+        even
+    } else {
+        even.powf(curve)
+    };
     // The listener's right hand, in the horizontal plane: facing north (+y), east (+x).
     let right = [facing[1], -facing[0]];
     let side = if distance <= CENTRED_WITHIN {
@@ -247,5 +265,29 @@ mod tests {
         let [left, right] = gains(at, [0.0; 3], 30.0);
         assert_eq!(left, right);
         assert!((left * left + right * right - 1.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn a_curve_bends_the_fade_and_keeps_its_ends() {
+        let at = ([0.0; 3], NORTH);
+        let loudness = |distance: f32, curve: f32| {
+            let [left, right] = gains_curved(at, [distance, 0.0, 0.0], 30.0, curve);
+            (left * left + right * right).sqrt()
+        };
+        for distance in [0.0, 7.0, 15.0, 29.0] {
+            assert_eq!(
+                gains_curved(at, [0.0, distance, 0.0], 30.0, EVEN_CURVE),
+                gains(at, [0.0, distance, 0.0], 30.0)
+            );
+        }
+        assert!((loudness(15.0, 0.5) - 0.5f32.sqrt()).abs() < 1e-5);
+        assert!((loudness(15.0, 2.0) - 0.25).abs() < 1e-5);
+        for curve in [0.25, 0.5, 1.0, 2.0, 4.0] {
+            assert!((loudness(0.0, curve) - 1.0).abs() < 1e-5);
+            assert_eq!(loudness(30.0, curve), 0.0);
+        }
+        for bad in [0.0, -1.0, f32::NAN] {
+            assert_eq!(gains_curved(at, [1.0, 0.0, 0.0], 30.0, bad), [0.0; 2]);
+        }
     }
 }

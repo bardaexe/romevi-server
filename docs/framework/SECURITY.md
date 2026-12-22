@@ -374,6 +374,18 @@ window, popup, download, device API or system clipboard, the per-page memory cap
 hang check. What is lost: if the engine itself is broken into (a bug in Servo, SpiderMonkey
 or a GStreamer decoder), the attacker has the Linux user's files and network.
 
+## What a game is sent of other players
+
+- Views list the players and shared entities near its player in its routing bucket that its
+  player can see, nothing farther and nothing an occluder box hides from them (`world/sight/`,
+  on doubt shown). Hidden is absent: the game is told nothing it would have to filter.
+- Body poses go with a view only for the players that view lists: a player it leaves out is not
+  passed on.
+- The roster (the answer to `POLL` and `INSPECT`) carries ids and names, never a place.
+- The server's leak test (`app/tests/leaks.rs`) decodes everything a game receives (views, body
+  poses, every push packet) for a player out of its view, and classifies every order by what it
+  reveals in one exhaustive `match`; a new order does not compile until it is classified.
+
 ## Voice
 
 - The microphone is read only while the player talks: while the talk key is held with the game
@@ -385,13 +397,18 @@ or a GStreamer decoder), the attacker has the Linux user's files and network.
 - A server's resources may mute a speaker for a listener or change how loud they are heard;
   they cannot reach the player's devices, settings or talk key. An in-game function may do the
   same for its own game only.
-- A relayed frame is checked before it is played (its size, its kind, its range and volume);
+- A near frame carries where its speaker is, so a speaker the game is not shown (behind a
+  wall) is placed right without a stand-in; it tells only where a voice is, which the ear knows
+  too.
+- A relayed frame is checked before it is played (its size, its kind, its range, place and
+  volume);
   a frame that fails is counted and dropped. The game keeps at most 64
   speakers and 1,024 mute or volume entries.
 
 ## Not covered
 
-- The player's own machine against the player: there is no anti-cheat here.
+- The player's own machine against the player: there is no anti-cheat here, but a game is not
+  told what its player cannot see behind the server's occluder boxes.
 - The page engine's own bugs: a browser engine is a large attack surface, which is why it
   runs outside the game's process and locked down (on Windows; see Wine above).
 - What other players say: their speech is played as their game sent it.

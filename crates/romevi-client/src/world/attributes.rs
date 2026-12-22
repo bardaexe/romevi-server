@@ -53,6 +53,11 @@ pub(crate) fn clear() {
     with(keep::Ranks::ended);
 }
 
+/// Whether a rank of a server is still on the character, or waits to be given back.
+pub(crate) fn holds() -> bool {
+    with(|kept| kept.holds())
+}
+
 /// Once a frame, in the world or not (a give-back runs after the session): the kept ranks put
 /// on the player's character.
 pub(crate) fn tick(game: &Game) {

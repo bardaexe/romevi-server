@@ -17,10 +17,11 @@
 //! - When the server no longer has the seat, it answers the token as unknown (`key`): it was
 //!   restarted, or the launcher's lease ended with the network (a seat whose lease ended is
 //!   freed at once). The game then asks the launcher to join again, which signs in again and
-//!   opens a new lease, and joins as a new player with the same profile ([`Way::Join`]). A join
-//!   needs the ROME VI portal: when the launcher says it cannot be reached, the tries end at
-//!   once with [`PORTAL_DOWN`]. Taking the seat back asks the portal nothing, so it goes on
-//!   while the portal is down.
+//!   opens a new lease, and joins as a new player with the same profile ([`Way::Join`]).
+//! - Nobody comes on a server while the ROME VI portal cannot be reached, back on a seat neither.
+//!   Before each try the game asks the launcher (`super::session::portal`). While it cannot be reached the game does not come
+//!   back: it waits and asks again a second later. When the window ends so, the game closes and
+//!   says whether the portal or the player's own connection was down ([`over`]).
 //!
 //! Back on, the notice goes. When the window is over, or the server removed the player (a kick, a
 //! ban), the game closes as it does whenever it is not on the server
@@ -40,9 +41,30 @@ pub(crate) const RETRY_EVERY: Duration = Duration::from_secs(1);
 pub(crate) const LATE: Duration = Duration::from_secs(10);
 /// Why the game closes when the window is over.
 pub(crate) const LOST: &str = "The connection to the server was lost.";
-/// Why the game closes when it has to join again and the launcher cannot reach the portal.
+/// Why the game closes when the window is over and the portal could not be reached.
 pub(crate) const PORTAL_DOWN: &str =
     "The ROME VI portal cannot be reached, so the game could not join again.";
+/// Why the game closes when the window is over and the player's own connection was down.
+pub(crate) const OFFLINE: &str =
+    "Your internet connection is down, so the game could not get back on the server.";
+
+/// What kept the game from trying to come back, as the launcher said.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Unreachable {
+    /// The ROME VI portal cannot be reached.
+    Portal,
+    /// The player's own internet connection is down.
+    Offline,
+}
+
+/// Why the game closes when the window is over: `kept` what kept the last try from being made.
+pub(crate) fn over(kept: Option<Unreachable>) -> &'static str {
+    match kept {
+        Some(Unreachable::Portal) => PORTAL_DOWN,
+        Some(Unreachable::Offline) => OFFLINE,
+        None => LOST,
+    }
+}
 
 /// The way back on the server.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -137,6 +159,13 @@ mod tests {
     fn the_window_is_sixty_seconds_and_the_server_keeps_the_seat_as_long() {
         assert_eq!(WINDOW, Duration::from_secs(60));
         assert_eq!(WINDOW, romevi_session::RECONNECT_WINDOW);
+    }
+
+    #[test]
+    fn the_window_s_end_says_what_kept_the_game_away() {
+        assert_eq!(over(None), LOST);
+        assert_eq!(over(Some(Unreachable::Portal)), PORTAL_DOWN);
+        assert_eq!(over(Some(Unreachable::Offline)), OFFLINE);
     }
 
     #[test]

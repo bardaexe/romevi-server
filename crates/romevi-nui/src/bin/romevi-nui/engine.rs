@@ -12,7 +12,7 @@ use romevi_nui::{
 use servo::{
     ClipboardDelegate, ConsoleLogLevel, DevicePoint, EventLoopWaker, JSValue, LoadStatus,
     Modifiers, NavigationRequest, PermissionRequest, Preferences, StringRequest, WebResourceLoad,
-    WebResourceResponse, WebView, WebViewDelegate,
+    WebResourceRequest, WebResourceResponse, WebView, WebViewDelegate,
 };
 use std::{
     cell::{Cell, RefCell},
@@ -337,20 +337,7 @@ impl Host {
         for load in loads {
             let request = load.request();
             let url = request.url.as_str().to_owned();
-            let headers = request.headers.clone();
-            let header = |name: &str| {
-                headers
-                    .get(name)
-                    .and_then(|value| value.to_str().ok())
-                    .map(str::to_owned)
-            };
-            let route = pages.route(
-                request.method.as_str(),
-                &url,
-                request.is_for_main_frame,
-                header,
-            );
-            match route {
+            match route_of(request, pages) {
                 // Not intercepted: the engine goes on.
                 Route::Engine | Route::Web => drop(load),
                 Route::Blocked => {
@@ -487,6 +474,25 @@ pub(super) fn prepare_media() {
     romevi_nui::h264::register();
     // Ogg sound at the right speed (see romevi_nui::ogg).
     romevi_nui::ogg::register();
+}
+
+/// What to do with `request` of the pages `pages` hold.
+fn route_of(request: &WebResourceRequest, pages: &Pages) -> Route {
+    let header = |name: &str| {
+        let value = request.headers.get(name)?;
+        value.to_str().ok().map(str::to_owned)
+    };
+    let route = pages.route(
+        request.method.as_str(),
+        request.url.as_str(),
+        request.is_for_main_frame,
+        header,
+    );
+    let referrer = request.referrer_url.as_ref().map(|from| from.as_str());
+    match route {
+        Route::Web if request.is_redirect && !pages.may_be_sent_on(referrer) => Route::Blocked,
+        route => route,
+    }
 }
 
 /// The engine's preferences: what a page has no use for over a game is off.
