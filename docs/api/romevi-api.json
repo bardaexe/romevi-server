@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "34",
+  "protocol": "35",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -23,18 +23,18 @@
   },
   "counts": {
     "aces": 38,
-    "classes": 63,
+    "classes": 66,
     "commands": 41,
-    "convars": 133,
+    "convars": 137,
     "globals": 2,
-    "manifest": 12,
-    "members": 735,
+    "manifest": 13,
+    "members": 785,
     "natives": 6829,
     "page": 4,
     "principals": 7,
-    "reasons": 23,
-    "settings": 174,
-    "shapes": 69
+    "reasons": 27,
+    "settings": 178,
+    "shapes": 79
   },
   "classes": [
     {
@@ -10448,6 +10448,1942 @@
       "defined_in": "crates/romevi-script/src/api/occluder.api.toml"
     },
     {
+      "id": "ref:class/PauseEntry",
+      "name": "PauseEntry",
+      "kind": "class",
+      "sides": [
+        "server"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "An entry of a resource in the game's own pause (Esc) menu, which opens its pages.",
+      "description": "An entry has one to six pages (`PausePage`), a tab each. Where a player sees it depends on their\ngame, and `entry:GetPlacement` says it: `'settings'`, its pages after the game's own tabs in\nSettings, or `'list'`, a row of its own in the menu's first list. Until a game can add a row to\nthat list, every entry is shown in Settings.\n\nA player sees at most four entries, the oldest first. The game's own entries and tabs come before\nthem and stay. An entry belongs to the resource that made it and goes when the resource stops.",
+      "call": null,
+      "operators": [],
+      "properties": [
+        {
+          "id": "ref:property/PauseEntry.Id",
+          "name": "Id",
+          "type": "integer",
+          "sides": [
+            "server"
+          ],
+          "summary": "The server's id for it.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print an entry's id",
+              "lua": "local page = PausePage.Create({\n    title = 'Rules',\n    sections = { { rows = { { id = 'one', kind = 'text', label = 'Be kind' } } } },\n})\nlocal entry = PauseEntry.Create({ label = 'Rules', pages = { page } })\nprint('Made entry', entry.Id)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/pauseentry.api.toml"
+        }
+      ],
+      "functions": [
+        {
+          "id": "ref:function/PauseEntry.Is",
+          "name": "Is",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a value is a `PauseEntry`.",
+          "description": "",
+          "params": [
+            {
+              "name": "value",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "Anything."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Check whether a value is an entry",
+              "lua": "local page = PausePage.Create({\n    title = 'Rules',\n    sections = { { rows = { { id = 'one', kind = 'text', label = 'Be kind' } } } },\n})\nlocal entry = PauseEntry.Create({ label = 'Rules', pages = { page } })\nprint(PauseEntry.Is(entry), PauseEntry.Is(page))\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/pauseentry.api.toml"
+        },
+        {
+          "id": "ref:function/PauseEntry.Create",
+          "name": "Create",
+          "sides": [
+            "server"
+          ],
+          "summary": "A new entry, shown from now on.",
+          "description": "`'limit'` when four entries are shown to everyone already and this one would be too. `'invalid'`\nfor a label that starts with `ROME VI`, or has nothing to show. Raises when an option is not what\nit should be.",
+          "params": [
+            {
+              "name": "options",
+              "type": "PauseEntryOptions",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "PauseEntry|boolean",
+              "doc": "The entry, or false when it cannot be made."
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "limit",
+            "invalid"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Make an entry only admins see",
+              "lua": "local page = PausePage.Create({\n    title = 'Rules',\n    sections = { { rows = { { id = 'one', kind = 'text', label = 'Be kind' } } } },\n})\nlocal entry = PauseEntry.Create({ label = 'Staff', pages = { page }, enabled = false })\n\nPlayer.OnSpawned(function(player)\n    if player:IsAdmin() then entry:SetEnabledFor(player, true) end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/pauseentry.api.toml"
+        },
+        {
+          "id": "ref:function/PauseEntry.Get",
+          "name": "Get",
+          "sides": [
+            "server"
+          ],
+          "summary": "This resource's entry with this id.",
+          "description": "",
+          "params": [
+            {
+              "name": "id",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "PauseEntry?",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Find an entry by its id",
+              "lua": "local page = PausePage.Create({\n    title = 'Rules',\n    sections = { { rows = { { id = 'one', kind = 'text', label = 'Be kind' } } } },\n})\nlocal entry = PauseEntry.Create({ label = 'Rules', pages = { page } })\nprint(PauseEntry.Get(entry.Id) == entry)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/pauseentry.api.toml"
+        },
+        {
+          "id": "ref:function/PauseEntry.All",
+          "name": "All",
+          "sides": [
+            "server"
+          ],
+          "summary": "Every entry of this resource, by id.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "PauseEntry[]",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print every entry of this resource",
+              "lua": "local page = PausePage.Create({\n    title = 'Rules',\n    sections = { { rows = { { id = 'one', kind = 'text', label = 'Be kind' } } } },\n})\nlocal entry = PauseEntry.Create({ label = 'Rules', pages = { page } })\n\nfor _, found in ipairs(PauseEntry.All()) do\n    print(found.Id, found:GetLabel())\nend\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/pauseentry.api.toml"
+        }
+      ],
+      "methods": [
+        {
+          "id": "ref:method/PauseEntry:GetLabel",
+          "name": "GetLabel",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its words.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "string",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print an entry's words",
+              "lua": "local page = PausePage.Create({\n    title = 'Rules',\n    sections = { { rows = { { id = 'one', kind = 'text', label = 'Be kind' } } } },\n})\nlocal entry = PauseEntry.Create({ label = 'Rules', pages = { page } })\nprint(entry:GetLabel())\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/pauseentry.api.toml"
+        },
+        {
+          "id": "ref:method/PauseEntry:SetLabel",
+          "name": "SetLabel",
+          "sides": [
+            "server"
+          ],
+          "summary": "Changes its words.",
+          "description": "",
+          "params": [
+            {
+              "name": "label",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "1 to 40 bytes. Not one that starts with `ROME VI`."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "invalid"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Rename an entry with a command",
+              "lua": "local page = PausePage.Create({\n    title = 'Rules',\n    sections = { { rows = { { id = 'one', kind = 'text', label = 'Be kind' } } } },\n})\nlocal entry = PauseEntry.Create({ label = 'Rules', pages = { page } })\n\nCommand.Register('renameentry', function()\n    entry:SetLabel('Server rules')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/pauseentry.api.toml"
+        },
+        {
+          "id": "ref:method/PauseEntry:GetPages",
+          "name": "GetPages",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its pages, in the order of their tabs.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "PausePage[]",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print the titles of an entry's pages",
+              "lua": "local page = PausePage.Create({\n    title = 'Rules',\n    sections = { { rows = { { id = 'one', kind = 'text', label = 'Be kind' } } } },\n})\nlocal entry = PauseEntry.Create({ label = 'Rules', pages = { page } })\n\nfor _, shown in ipairs(entry:GetPages()) do\n    print(shown:GetTitle())\nend\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/pauseentry.api.toml"
+        },
+        {
+          "id": "ref:method/PauseEntry:SetPages",
+          "name": "SetPages",
+          "sides": [
+            "server"
+          ],
+          "summary": "Gives it other pages.",
+          "description": "",
+          "params": [
+            {
+              "name": "pages",
+              "type": "PausePage[]",
+              "optional": false,
+              "variadic": false,
+              "doc": "1 to 6 of this resource's pages."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Give an entry a second page",
+              "lua": "local page = PausePage.Create({\n    title = 'Rules',\n    sections = { { rows = { { id = 'one', kind = 'text', label = 'Be kind' } } } },\n})\nlocal entry = PauseEntry.Create({ label = 'Rules', pages = { page } })\nlocal news = PausePage.Create({\n    title = 'News',\n    sections = { { rows = { { id = 'news', kind = 'text', label = 'Nothing new' } } } },\n})\nentry:SetPages({ page, news })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/pauseentry.api.toml"
+        },
+        {
+          "id": "ref:method/PauseEntry:IsEnabled",
+          "name": "IsEnabled",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether it is shown (to players without an override of their own).",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print whether an entry is shown",
+              "lua": "local page = PausePage.Create({\n    title = 'Rules',\n    sections = { { rows = { { id = 'one', kind = 'text', label = 'Be kind' } } } },\n})\nlocal entry = PauseEntry.Create({ label = 'Rules', pages = { page } })\nprint(entry:IsEnabled())\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/pauseentry.api.toml"
+        },
+        {
+          "id": "ref:method/PauseEntry:SetEnabled",
+          "name": "SetEnabled",
+          "sides": [
+            "server"
+          ],
+          "summary": "Shows it, or hides it from everyone without an override of their own.",
+          "description": "",
+          "params": [
+            {
+              "name": "enabled",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Hide an entry, or show it again, with a command",
+              "lua": "local page = PausePage.Create({\n    title = 'Rules',\n    sections = { { rows = { { id = 'one', kind = 'text', label = 'Be kind' } } } },\n})\nlocal entry = PauseEntry.Create({ label = 'Rules', pages = { page } })\n\nCommand.Register('rulesentry', function()\n    entry:SetEnabled(not entry:IsEnabled())\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/pauseentry.api.toml"
+        },
+        {
+          "id": "ref:method/PauseEntry:SetEnabledFor",
+          "name": "SetEnabledFor",
+          "sides": [
+            "server"
+          ],
+          "summary": "Shows it to one player, or hides it from them, whatever `SetEnabled` says.",
+          "description": "",
+          "params": [
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "enabled",
+              "type": "boolean",
+              "optional": true,
+              "variadic": false,
+              "doc": "Nil takes the player's override off."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Hide an entry from a player with a command",
+              "lua": "local page = PausePage.Create({\n    title = 'Rules',\n    sections = { { rows = { { id = 'one', kind = 'text', label = 'Be kind' } } } },\n})\nlocal entry = PauseEntry.Create({ label = 'Rules', pages = { page } })\n\nCommand.Register('hiderules', function(player)\n    if not player then return end\n    entry:SetEnabledFor(player, false)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/pauseentry.api.toml"
+        },
+        {
+          "id": "ref:method/PauseEntry:GetVisibleTo",
+          "name": "GetVisibleTo",
+          "sides": [
+            "server"
+          ],
+          "summary": "The players it is shown to, when it is shown only to some.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Player[]?",
+              "doc": "Nil when everyone may see it."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print whether an entry is for everyone",
+              "lua": "local page = PausePage.Create({\n    title = 'Rules',\n    sections = { { rows = { { id = 'one', kind = 'text', label = 'Be kind' } } } },\n})\nlocal entry = PauseEntry.Create({ label = 'Rules', pages = { page } })\nprint(entry:GetVisibleTo() == nil)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/pauseentry.api.toml"
+        },
+        {
+          "id": "ref:method/PauseEntry:SetVisibleTo",
+          "name": "SetVisibleTo",
+          "sides": [
+            "server"
+          ],
+          "summary": "Shows it only to these players, or to everyone again.",
+          "description": "",
+          "params": [
+            {
+              "name": "players",
+              "type": "Player|Player[]",
+              "optional": true,
+              "variadic": false,
+              "doc": "Nil: everyone."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Show an entry only to the players here now",
+              "lua": "local page = PausePage.Create({\n    title = 'Rules',\n    sections = { { rows = { { id = 'one', kind = 'text', label = 'Be kind' } } } },\n})\nlocal entry = PauseEntry.Create({ label = 'Rules', pages = { page } })\n\nCommand.Register('onlyus', function()\n    entry:SetVisibleTo(Player.All())\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/pauseentry.api.toml"
+        },
+        {
+          "id": "ref:method/PauseEntry:GetPlacement",
+          "name": "GetPlacement",
+          "sides": [
+            "server"
+          ],
+          "summary": "Where a player sees it.",
+          "description": "`'hidden'` when they do not see it: it is not enabled or not visible for them, its pages were\ndeleted, or four older entries are shown. `'unsupported'` when their game cannot show pages, or has\nnot said yet that it can (it does as it joins).",
+          "params": [
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "'list'|'settings'|nil",
+              "doc": "`'list'` a row of the menu's first list, `'settings'` tabs in Settings."
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "hidden",
+            "unsupported"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print where a player sees an entry",
+              "lua": "local page = PausePage.Create({\n    title = 'Rules',\n    sections = { { rows = { { id = 'one', kind = 'text', label = 'Be kind' } } } },\n})\nlocal entry = PauseEntry.Create({ label = 'Rules', pages = { page } })\n\nCommand.Register('whererules', function(player)\n    if not player then return end\n    print(entry:GetPlacement(player))\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/pauseentry.api.toml"
+        },
+        {
+          "id": "ref:method/PauseEntry:Delete",
+          "name": "Delete",
+          "sides": [
+            "server"
+          ],
+          "summary": "Takes it away; its pages stay, shown to nobody until an entry has them.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it was deleted already."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Delete an entry with a command",
+              "lua": "local page = PausePage.Create({\n    title = 'Rules',\n    sections = { { rows = { { id = 'one', kind = 'text', label = 'Be kind' } } } },\n})\nlocal entry = PauseEntry.Create({ label = 'Rules', pages = { page } })\n\nCommand.Register('norules', function()\n    print(entry:Delete())\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/pauseentry.api.toml"
+        }
+      ],
+      "hooks": [],
+      "since": null,
+      "see": [
+        "ref:class/PausePage",
+        "ref:method/PauseEntry:GetPlacement"
+      ],
+      "examples": [
+        {
+          "title": "Show the server's rules in the pause menu",
+          "lua": "local page = PausePage.Create({\n    title = 'Rules',\n    sections = { { rows = { { id = 'one', kind = 'text', label = 'Be kind' } } } },\n})\nPauseEntry.Create({ label = 'Rules', pages = { page } })\n"
+        }
+      ],
+      "defined_in": "crates/romevi-script/src/api/pauseentry.api.toml"
+    },
+    {
+      "id": "ref:class/PauseMenu",
+      "name": "PauseMenu",
+      "kind": "group",
+      "sides": [
+        "server"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "The game's own entries in its pause (Esc) menu that a resource may change, and what a player's game can do.",
+      "description": "A resource may hide or rename only entries a player can do without: now `'store'`. Settings, the\nmap and everything that resumes, saves, loads or quits cannot be changed, whatever a server asks.\nThe server keeps the changes, every game applies them, and they are given back when the resource\nstops or the player leaves. When two resources change the same entry, the later change holds.",
+      "call": null,
+      "operators": [],
+      "properties": [],
+      "functions": [
+        {
+          "id": "ref:function/PauseMenu.GetGameEntries",
+          "name": "GetGameEntries",
+          "sides": [
+            "server"
+          ],
+          "summary": "The names of the game's entries a resource may change.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "string[]",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print which entries of the game can be changed",
+              "lua": "for _, name in ipairs(PauseMenu.GetGameEntries()) do\n    print(name)\nend\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/pausemenu.api.toml"
+        },
+        {
+          "id": "ref:function/PauseMenu.SetGameEntry",
+          "name": "SetGameEntry",
+          "sides": [
+            "server"
+          ],
+          "summary": "Hides one of the game's own entries, or gives it other words, for everyone.",
+          "description": "It replaces what this resource set for the entry before: with neither option the entry is the\ngame's own again, unless another resource changed it. A game that cannot do it leaves its menu as\nit is; `PauseMenu.GetSupport` says which can. `'protected'` for an entry nobody may change,\n`'unknown'` for a name that is no entry.",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "options",
+              "type": "PauseGameEntryOptions",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "unknown",
+            "protected"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Give the game's store entry other words",
+              "lua": "local changed, why = PauseMenu.SetGameEntry('store', { label = 'Shop' })\nif not changed then\n    print('The store entry stays as it is:', why)\nend\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/pausemenu.api.toml"
+        },
+        {
+          "id": "ref:function/PauseMenu.GetGameEntry",
+          "name": "GetGameEntry",
+          "sides": [
+            "server"
+          ],
+          "summary": "What resources changed of one of the game's own entries.",
+          "description": "",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "PauseGameEntryOptions?",
+              "doc": "Nil when it is the game's own."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print the words the game's store entry was given",
+              "lua": "PauseMenu.SetGameEntry('store', { label = 'Shop' })\nlocal entry = PauseMenu.GetGameEntry('store')\nprint(entry.label)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/pausemenu.api.toml"
+        },
+        {
+          "id": "ref:function/PauseMenu.ResetGameEntries",
+          "name": "ResetGameEntries",
+          "sides": [
+            "server"
+          ],
+          "summary": "Gives back every entry this resource changed.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it had changed none."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Give the store entry back with a command",
+              "lua": "PauseMenu.SetGameEntry('store', { label = 'Shop' })\n\nCommand.Register('storeback', function()\n    print(PauseMenu.ResetGameEntries())\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/pausemenu.api.toml"
+        },
+        {
+          "id": "ref:function/PauseMenu.GetSupport",
+          "name": "GetSupport",
+          "sides": [
+            "server"
+          ],
+          "summary": "What of the pause menu a player's game can do.",
+          "description": "Everything is false until their game has said, as it joins.",
+          "params": [
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "PauseSupport",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print whether a player's game can show pages",
+              "lua": "Command.Register('canpages', function(player)\n    if not player then return end\n    print(PauseMenu.GetSupport(player).pages)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/pausemenu.api.toml"
+        }
+      ],
+      "methods": [],
+      "hooks": [],
+      "since": null,
+      "see": [
+        "ref:class/PauseEntry"
+      ],
+      "examples": [
+        {
+          "title": "Give the game's store entry other words with a command",
+          "lua": "Command.Register('renamestore', function()\n    PauseMenu.SetGameEntry('store', { label = 'Shop' })\nend)\n"
+        }
+      ],
+      "defined_in": "crates/romevi-script/src/api/pausemenu.api.toml"
+    },
+    {
+      "id": "ref:class/PausePage",
+      "name": "PausePage",
+      "kind": "class",
+      "sides": [
+        "server"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "A page of sections and rows in the game's own pause (Esc) menu.",
+      "description": "A page is made of the game's own rows: buttons, lines of text, switches, gauges, choices and\nbuttons that open another page. It is shown when a `PauseEntry` has it, as a tab of the game's\nSettings screen, to the players who see that entry.\n\nThe server keeps the page. A player's game is sent only what that player may see, never a row's\nid or `data`, and reports only \"row N was pressed\" or \"row N is now V\". The server checks each\nreport against the page it sent that player before a hook runs. A switch's, a gauge's and a\nchoice's value is kept for each player while they are connected.\n\nA page belongs to the resource that made it and goes when the resource stops. A server has at\nmost 64 pages and a resource 16, unless the owner set `pause_page_limit` and\n`pause_page_resource_limit`. There is no row to type text into: a page cannot ask for a password.",
+      "call": null,
+      "operators": [],
+      "properties": [
+        {
+          "id": "ref:property/PausePage.Id",
+          "name": "Id",
+          "type": "integer",
+          "sides": [
+            "server"
+          ],
+          "summary": "The server's id for it.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print a page's id",
+              "lua": "local page = PausePage.Create({\n    title = 'Garage',\n    sections = { { title = 'My car', rows = {\n        { id = 'bring', kind = 'action', label = 'Bring my car' },\n    } } },\n})\nprint('Made page', page.Id)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/pausepage.api.toml"
+        }
+      ],
+      "functions": [
+        {
+          "id": "ref:function/PausePage.Is",
+          "name": "Is",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a value is a `PausePage`.",
+          "description": "",
+          "params": [
+            {
+              "name": "value",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "Anything."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Check whether a value is a page",
+              "lua": "local page = PausePage.Create({\n    title = 'Garage',\n    sections = { { title = 'My car', rows = {\n        { id = 'bring', kind = 'action', label = 'Bring my car' },\n    } } },\n})\nprint(PausePage.Is(page), PausePage.Is({}))\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/pausepage.api.toml"
+        },
+        {
+          "id": "ref:function/PausePage.Create",
+          "name": "Create",
+          "sides": [
+            "server"
+          ],
+          "summary": "A new page; it is shown to nobody until an entry has it.",
+          "description": "Raises when an option, a section or a row is not what it should be.",
+          "params": [
+            {
+              "name": "options",
+              "type": "PausePageOptions",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "PausePage|boolean",
+              "doc": "The page, or false when there are too many."
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "limit"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Make a page with a switch, a gauge and a choice",
+              "lua": "local page = PausePage.Create({\n    title = 'Garage',\n    sections = { { title = 'My car', rows = {\n        { id = 'lock', kind = 'toggle', label = 'Lock when I leave', value = true },\n        { id = 'horn', kind = 'slider', label = 'Horn volume', value = 5 },\n        { id = 'colour', kind = 'choice', label = 'Colour', choices = { 'Red', 'Blue' } },\n    } } },\n})\nPauseEntry.Create({ label = 'Garage', pages = { page } })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/pausepage.api.toml"
+        },
+        {
+          "id": "ref:function/PausePage.Get",
+          "name": "Get",
+          "sides": [
+            "server"
+          ],
+          "summary": "This resource's page with this id.",
+          "description": "",
+          "params": [
+            {
+              "name": "id",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "PausePage?",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Find a page by its id",
+              "lua": "local page = PausePage.Create({\n    title = 'Garage',\n    sections = { { title = 'My car', rows = {\n        { id = 'bring', kind = 'action', label = 'Bring my car' },\n    } } },\n})\nprint(PausePage.Get(page.Id) == page)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/pausepage.api.toml"
+        },
+        {
+          "id": "ref:function/PausePage.All",
+          "name": "All",
+          "sides": [
+            "server"
+          ],
+          "summary": "Every page of this resource, by id.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "PausePage[]",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print every page of this resource",
+              "lua": "local page = PausePage.Create({\n    title = 'Garage',\n    sections = { { title = 'My car', rows = {\n        { id = 'bring', kind = 'action', label = 'Bring my car' },\n    } } },\n})\n\nCommand.Register('pages', function()\n    for _, found in ipairs(PausePage.All()) do\n        print(found.Id, found:GetTitle())\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/pausepage.api.toml"
+        },
+        {
+          "id": "ref:function/PausePage.GetOpen",
+          "name": "GetOpen",
+          "sides": [
+            "server"
+          ],
+          "summary": "The page of this resource a player has on screen.",
+          "description": "",
+          "params": [
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "PausePage?",
+              "doc": "Nil when they have none on screen, or another resource's."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print whether a player has this page on screen",
+              "lua": "local page = PausePage.Create({\n    title = 'Garage',\n    sections = { { title = 'My car', rows = {\n        { id = 'bring', kind = 'action', label = 'Bring my car' },\n    } } },\n})\nPauseEntry.Create({ label = 'Garage', pages = { page } })\n\nCommand.Register('whatpage', function(player)\n    if not player then return end\n    print(PausePage.GetOpen(player) == page)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/pausepage.api.toml"
+        }
+      ],
+      "methods": [
+        {
+          "id": "ref:method/PausePage:GetTitle",
+          "name": "GetTitle",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its title: the tab's name.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "string",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print a page's title",
+              "lua": "local page = PausePage.Create({\n    title = 'Garage',\n    sections = { { title = 'My car', rows = {\n        { id = 'bring', kind = 'action', label = 'Bring my car' },\n    } } },\n})\nprint(page:GetTitle())\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/pausepage.api.toml"
+        },
+        {
+          "id": "ref:method/PausePage:SetTitle",
+          "name": "SetTitle",
+          "sides": [
+            "server"
+          ],
+          "summary": "Changes its title.",
+          "description": "",
+          "params": [
+            {
+              "name": "title",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "1 to 40 bytes."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Rename a page with a command",
+              "lua": "local page = PausePage.Create({\n    title = 'Garage',\n    sections = { { title = 'My car', rows = {\n        { id = 'bring', kind = 'action', label = 'Bring my car' },\n    } } },\n})\nPauseEntry.Create({ label = 'Garage', pages = { page } })\n\nCommand.Register('renamepage', function()\n    page:SetTitle('My garage')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/pausepage.api.toml"
+        },
+        {
+          "id": "ref:method/PausePage:GetDescription",
+          "name": "GetDescription",
+          "sides": [
+            "server"
+          ],
+          "summary": "The help line of its tab.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "string",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print a page's help line",
+              "lua": "local page = PausePage.Create({\n    title = 'Garage',\n    description = 'Your cars',\n    sections = { { rows = { { id = 'none', kind = 'text', label = 'No cars yet' } } } },\n})\nprint(page:GetDescription())\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/pausepage.api.toml"
+        },
+        {
+          "id": "ref:method/PausePage:SetDescription",
+          "name": "SetDescription",
+          "sides": [
+            "server"
+          ],
+          "summary": "Changes the help line of its tab.",
+          "description": "",
+          "params": [
+            {
+              "name": "description",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "At most 200 bytes."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Change a page's help line",
+              "lua": "local page = PausePage.Create({\n    title = 'Garage',\n    sections = { { title = 'My car', rows = {\n        { id = 'bring', kind = 'action', label = 'Bring my car' },\n    } } },\n})\nPauseEntry.Create({ label = 'Garage', pages = { page } })\npage:SetDescription('Everything about your car')\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/pausepage.api.toml"
+        },
+        {
+          "id": "ref:method/PausePage:GetSections",
+          "name": "GetSections",
+          "sides": [
+            "server"
+          ],
+          "summary": "Copies of its sections and their rows, in order.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "PauseSection[]",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print every row of a page",
+              "lua": "local page = PausePage.Create({\n    title = 'Garage',\n    sections = { { title = 'My car', rows = {\n        { id = 'bring', kind = 'action', label = 'Bring my car' },\n        { id = 'lock', kind = 'toggle', label = 'Lock when I leave', value = true },\n    } } },\n})\n\nfor _, section in ipairs(page:GetSections()) do\n    for _, row in ipairs(section.rows) do print(section.title, row.id, row.label) end\nend\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/pausepage.api.toml"
+        },
+        {
+          "id": "ref:method/PausePage:SetSections",
+          "name": "SetSections",
+          "sides": [
+            "server"
+          ],
+          "summary": "Replaces every section and row; the players who see the page follow.",
+          "description": "Values and changes of rows it still has (by id) stay. Raises when a section or a row is not what it should be.",
+          "params": [
+            {
+              "name": "sections",
+              "type": "PauseSection[]",
+              "optional": false,
+              "variadic": false,
+              "doc": "1 to 8, with at most 64 rows together."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Replace everything on a page with a command",
+              "lua": "local page = PausePage.Create({\n    title = 'Garage',\n    sections = { { title = 'My car', rows = {\n        { id = 'bring', kind = 'action', label = 'Bring my car' },\n    } } },\n})\nPauseEntry.Create({ label = 'Garage', pages = { page } })\n\nCommand.Register('closegarage', function()\n    page:SetSections({ { rows = { { id = 'closed', kind = 'text', label = 'Closed today' } } } })\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/pausepage.api.toml"
+        },
+        {
+          "id": "ref:method/PausePage:GetRow",
+          "name": "GetRow",
+          "sides": [
+            "server"
+          ],
+          "summary": "A copy of one row, as it was made or last set for everyone.",
+          "description": "",
+          "params": [
+            {
+              "name": "id",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "PauseRow?",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print the label of one row",
+              "lua": "local page = PausePage.Create({\n    title = 'Garage',\n    sections = { { title = 'My car', rows = {\n        { id = 'bring', kind = 'action', label = 'Bring my car' },\n    } } },\n})\nprint(page:GetRow('bring').label)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/pausepage.api.toml"
+        },
+        {
+          "id": "ref:method/PausePage:SetRow",
+          "name": "SetRow",
+          "sides": [
+            "server"
+          ],
+          "summary": "Changes one row for everyone.",
+          "description": "A new `value` also replaces what each player had set. Raises when the page has no row with this\nid, or a change does not fit the row's kind.",
+          "params": [
+            {
+              "name": "id",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "changes",
+              "type": "PauseRowChanges",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Grey a button for everyone with a command",
+              "lua": "local page = PausePage.Create({\n    title = 'Garage',\n    sections = { { title = 'My car', rows = {\n        { id = 'bring', kind = 'action', label = 'Bring my car' },\n    } } },\n})\nPauseEntry.Create({ label = 'Garage', pages = { page } })\n\nCommand.Register('nodeliveries', function()\n    page:SetRow('bring', { disabled = true, description = 'No deliveries now.' })\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/pausepage.api.toml"
+        },
+        {
+          "id": "ref:method/PausePage:SetRowFor",
+          "name": "SetRowFor",
+          "sides": [
+            "server"
+          ],
+          "summary": "Changes one row for one player only.",
+          "description": "The changes replace the ones made for that player before, and win over the row's own. They go when\nthe player leaves. For a value, call `page:SetValue`. Raises when the page has no row with this id.",
+          "params": [
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "id",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "changes",
+              "type": "PauseRowOwnChanges",
+              "optional": true,
+              "variadic": false,
+              "doc": "Nil: the player sees the row as everyone does again."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Show every player their own name in a row",
+              "lua": "local page = PausePage.Create({\n    title = 'Garage',\n    sections = { { title = 'My car', rows = {\n        { id = 'owner', kind = 'text', label = 'Owner' },\n    } } },\n})\nPauseEntry.Create({ label = 'Garage', pages = { page } })\n\nPlayer.OnSpawned(function(player)\n    page:SetRowFor(player, 'owner', { label = 'Owner: ' .. player.Name })\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/pausepage.api.toml"
+        },
+        {
+          "id": "ref:method/PausePage:AddRow",
+          "name": "AddRow",
+          "sides": [
+            "server"
+          ],
+          "summary": "Adds a row to a section.",
+          "description": "Raises when the page has 64 rows, or one with the same id, or no such section.",
+          "params": [
+            {
+              "name": "section",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The section's id, or its number from 1."
+            },
+            {
+              "name": "row",
+              "type": "PauseRow",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "position",
+              "type": "integer",
+              "optional": true,
+              "variadic": false,
+              "doc": "Its place in the section, 1 the first. The last if left out."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Add a row at the top of the first section",
+              "lua": "local page = PausePage.Create({\n    title = 'Garage',\n    sections = { { title = 'My car', rows = {\n        { id = 'bring', kind = 'action', label = 'Bring my car' },\n    } } },\n})\nPauseEntry.Create({ label = 'Garage', pages = { page } })\npage:AddRow(1, { id = 'owned', kind = 'text', label = 'Cars owned: 1' }, 1)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/pausepage.api.toml"
+        },
+        {
+          "id": "ref:method/PausePage:RemoveRow",
+          "name": "RemoveRow",
+          "sides": [
+            "server"
+          ],
+          "summary": "Takes a row away.",
+          "description": "Raises when the page has no row with this id.",
+          "params": [
+            {
+              "name": "id",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Take a row away",
+              "lua": "local page = PausePage.Create({\n    title = 'Garage',\n    sections = { { title = 'My car', rows = {\n        { id = 'bring', kind = 'action', label = 'Bring my car' },\n        { id = 'lock', kind = 'toggle', label = 'Lock when I leave', value = true },\n    } } },\n})\nPauseEntry.Create({ label = 'Garage', pages = { page } })\npage:RemoveRow('lock')\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/pausepage.api.toml"
+        },
+        {
+          "id": "ref:method/PausePage:MoveRow",
+          "name": "MoveRow",
+          "sides": [
+            "server"
+          ],
+          "summary": "Moves a row to another place, in its section or another.",
+          "description": "Raises when the page has no such row, section or place.",
+          "params": [
+            {
+              "name": "id",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "position",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "1 the first."
+            },
+            {
+              "name": "section",
+              "type": "string|integer",
+              "optional": true,
+              "variadic": false,
+              "doc": "The section's id, or its number from 1. Its own if left out."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Move a row to the top of its section",
+              "lua": "local page = PausePage.Create({\n    title = 'Garage',\n    sections = { { title = 'My car', rows = {\n        { id = 'bring', kind = 'action', label = 'Bring my car' },\n        { id = 'lock', kind = 'toggle', label = 'Lock when I leave', value = true },\n    } } },\n})\nPauseEntry.Create({ label = 'Garage', pages = { page } })\npage:MoveRow('lock', 1)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/pausepage.api.toml"
+        },
+        {
+          "id": "ref:method/PausePage:GetValue",
+          "name": "GetValue",
+          "sides": [
+            "server"
+          ],
+          "summary": "What a player has a switch, a gauge or a choice set to.",
+          "description": "",
+          "params": [
+            {
+              "name": "id",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean|integer|nil",
+              "doc": "A `toggle`'s boolean, a `slider`'s 0 to 10, a `choice`'s number from 1. Nil for a row without a value, or a page that was deleted."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Tell a player what they set a switch to",
+              "lua": "local page = PausePage.Create({\n    title = 'Garage',\n    sections = { { title = 'My car', rows = {\n        { id = 'lock', kind = 'toggle', label = 'Lock when I leave', value = true },\n    } } },\n})\nPauseEntry.Create({ label = 'Garage', pages = { page } })\n\nCommand.Register('islocked', function(player)\n    if not player then return end\n    player:Notify(page:GetValue('lock', player) and 'It locks.' or 'It stays open.')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/pausepage.api.toml"
+        },
+        {
+          "id": "ref:method/PausePage:SetValue",
+          "name": "SetValue",
+          "sides": [
+            "server"
+          ],
+          "summary": "Sets a switch, a gauge or a choice, for one player or for everyone.",
+          "description": "For everyone, it is also what players start with, and what each had set is forgotten. No hook runs.\nRaises when the page has no such row, or the row cannot have the value.",
+          "params": [
+            {
+              "name": "id",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "value",
+              "type": "boolean|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": true,
+              "variadic": false,
+              "doc": "Everyone if left out."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Set a gauge for one player with a command",
+              "lua": "local page = PausePage.Create({\n    title = 'Garage',\n    sections = { { title = 'My car', rows = {\n        { id = 'horn', kind = 'slider', label = 'Horn volume', value = 5 },\n    } } },\n})\nPauseEntry.Create({ label = 'Garage', pages = { page } })\n\nCommand.Register('quiet', function(player)\n    if not player then return end\n    page:SetValue('horn', 0, player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/pausepage.api.toml"
+        },
+        {
+          "id": "ref:method/PausePage:Open",
+          "name": "Open",
+          "sides": [
+            "server"
+          ],
+          "summary": "Opens the pause menu on this page for one player.",
+          "description": "`'not-shown'` when no entry that player sees has the page. `'limit'` within three seconds of the\nlast time a script opened one for them, and for ten seconds after they backed out of one a script\nopened, so a script cannot hold a player in the menu. `'unsupported'` when their game cannot open\nits menu from a script. `PausePage.OnOpened` runs once it is on screen; when another screen of\nthe game was in the way, `PausePage.OnClosed` runs with `'busy'`.",
+          "params": [
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "not-spawned",
+            "not-shown",
+            "limit",
+            "unsupported"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Open the pause menu on a page with a command",
+              "lua": "local page = PausePage.Create({\n    title = 'Garage',\n    sections = { { title = 'My car', rows = {\n        { id = 'bring', kind = 'action', label = 'Bring my car' },\n    } } },\n})\nPauseEntry.Create({ label = 'Garage', pages = { page } })\n\nCommand.Register('garage', function(player)\n    if not player then return end\n    local opened, why = page:Open(player)\n    if not opened then print('Not opened:', why) end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/pausepage.api.toml"
+        },
+        {
+          "id": "ref:method/PausePage:Close",
+          "name": "Close",
+          "sides": [
+            "server"
+          ],
+          "summary": "Closes the page for one player, or for everyone who has it open.",
+          "description": "",
+          "params": [
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": true,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it was not open for them."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Close a page once its button was pressed",
+              "lua": "local page = PausePage.Create({\n    title = 'Garage',\n    sections = { { title = 'My car', rows = {\n        { id = 'bring', kind = 'action', label = 'Bring my car' },\n    } } },\n})\nPauseEntry.Create({ label = 'Garage', pages = { page } })\n\nPausePage.OnSelected(function(shown, player)\n    shown:Close(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/pausepage.api.toml"
+        },
+        {
+          "id": "ref:method/PausePage:IsOpenFor",
+          "name": "IsOpenFor",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a player has it open.",
+          "description": "A page stays open under one that was opened from one of its rows.",
+          "params": [
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print whether each player has a page open",
+              "lua": "local page = PausePage.Create({\n    title = 'Garage',\n    sections = { { title = 'My car', rows = {\n        { id = 'bring', kind = 'action', label = 'Bring my car' },\n    } } },\n})\nPauseEntry.Create({ label = 'Garage', pages = { page } })\n\nCommand.Register('whohas', function()\n    for _, player in ipairs(Player.All()) do\n        print(player.Name, page:IsOpenFor(player))\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/pausepage.api.toml"
+        },
+        {
+          "id": "ref:method/PausePage:GetPlayers",
+          "name": "GetPlayers",
+          "sides": [
+            "server"
+          ],
+          "summary": "The players who have it open.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Player[]",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print how many players have a page open",
+              "lua": "local page = PausePage.Create({\n    title = 'Garage',\n    sections = { { title = 'My car', rows = {\n        { id = 'bring', kind = 'action', label = 'Bring my car' },\n    } } },\n})\nPauseEntry.Create({ label = 'Garage', pages = { page } })\n\nCommand.Register('howmany', function()\n    print(#page:GetPlayers())\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/pausepage.api.toml"
+        },
+        {
+          "id": "ref:method/PausePage:Delete",
+          "name": "Delete",
+          "sides": [
+            "server"
+          ],
+          "summary": "Takes the page away from every game and every entry, and forgets it.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it was deleted already."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Delete a page with a command",
+              "lua": "local page = PausePage.Create({\n    title = 'Garage',\n    sections = { { title = 'My car', rows = {\n        { id = 'bring', kind = 'action', label = 'Bring my car' },\n    } } },\n})\nPauseEntry.Create({ label = 'Garage', pages = { page } })\n\nCommand.Register('nogarage', function()\n    print(page:Delete())\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/pausepage.api.toml"
+        }
+      ],
+      "hooks": [
+        {
+          "id": "ref:hook/PausePage.OnSelected",
+          "name": "OnSelected",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "page",
+              "type": "PausePage",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "selection",
+              "type": "PauseSelection",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": false,
+          "summary": "A player pressed an `action` row of one of this resource's pages.",
+          "description": "`selection.row` is the server's own row as that player was shown it, `data` included. The page\nstays open. Rows of the other kinds do not run this hook: a switch, a gauge and a choice run\n`PausePage.OnChanged`, and a `page` row opens its page.",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Answer a button by its data",
+              "lua": "local page = PausePage.Create({\n    title = 'Garage',\n    sections = { { title = 'My car', rows = {\n        { id = 'bring', kind = 'action', label = 'Bring my car', data = { price = 50 } },\n    } } },\n})\nPauseEntry.Create({ label = 'Garage', pages = { page } })\n\nPausePage.OnSelected(function(shown, player, selection)\n    player:Notify(selection.row.label .. ': $' .. selection.row.data.price)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/pausepage.api.toml"
+        },
+        {
+          "id": "ref:hook/PausePage.OnChanged",
+          "name": "OnChanged",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "page",
+              "type": "PausePage",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "change",
+              "type": "PauseChange",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": false,
+          "summary": "A player set a switch, a gauge or a choice of one of this resource's pages.",
+          "description": "The new value is kept for that player already. Runs only when it is another value.",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Remember a switch between visits",
+              "lua": "local page = PausePage.Create({\n    title = 'Garage',\n    sections = { { title = 'My car', rows = {\n        { id = 'lock', kind = 'toggle', label = 'Lock when I leave', value = true },\n    } } },\n})\nPauseEntry.Create({ label = 'Garage', pages = { page } })\n\nPausePage.OnChanged(function(shown, player, change)\n    if change.row.id == 'lock' then\n        player:SetData('garage.lock', change.value, { persist = true })\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/pausepage.api.toml"
+        },
+        {
+          "id": "ref:hook/PausePage.OnOpened",
+          "name": "OnOpened",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "page",
+              "type": "PausePage",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": false,
+          "summary": "One of this resource's pages came on a player's screen.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print who opens a page",
+              "lua": "local page = PausePage.Create({\n    title = 'Garage',\n    sections = { { title = 'My car', rows = {\n        { id = 'bring', kind = 'action', label = 'Bring my car' },\n    } } },\n})\nPauseEntry.Create({ label = 'Garage', pages = { page } })\n\nPausePage.OnOpened(function(shown, player)\n    print(player.Name, 'opened', shown:GetTitle())\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/pausepage.api.toml"
+        },
+        {
+          "id": "ref:hook/PausePage.OnClosed",
+          "name": "OnClosed",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "page",
+              "type": "PausePage",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "reason",
+              "type": "'back'|'script'|'deleted'|'left'|'busy'",
+              "optional": false,
+              "variadic": false,
+              "doc": "`'back'` they went back, to another tab or out of the menu; `'script'` `page:Close`, or no entry of theirs has it any more; `'deleted'` `page:Delete`; `'left'` they left the server; `'busy'` another screen of the game took over."
+            }
+          ],
+          "asks": false,
+          "summary": "One of this resource's pages left a player's screen, and why.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print why a page was closed",
+              "lua": "local page = PausePage.Create({\n    title = 'Garage',\n    sections = { { title = 'My car', rows = {\n        { id = 'bring', kind = 'action', label = 'Bring my car' },\n    } } },\n})\nPauseEntry.Create({ label = 'Garage', pages = { page } })\n\nPausePage.OnClosed(function(shown, player, reason)\n    print(player.Name, 'closed', shown:GetTitle(), reason)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/pausepage.api.toml"
+        }
+      ],
+      "since": null,
+      "see": [
+        "ref:class/PauseEntry",
+        "ref:shape/PauseRow",
+        "ref:hook/PausePage.OnSelected"
+      ],
+      "examples": [
+        {
+          "title": "Add a page with a button to the pause menu and answer its press",
+          "lua": "local page = PausePage.Create({\n    title = 'Garage',\n    sections = { { title = 'My car', rows = {\n        { id = 'bring', kind = 'action', label = 'Bring my car' },\n    } } },\n})\nPauseEntry.Create({ label = 'Garage', pages = { page } })\n\nPausePage.OnSelected(function(shown, player, selection)\n    if shown == page and selection.row.id == 'bring' then player:Notify('On its way.') end\nend)\n"
+        }
+      ],
+      "defined_in": "crates/romevi-script/src/api/pausepage.api.toml"
+    },
+    {
       "id": "ref:class/Ped",
       "name": "Ped",
       "kind": "class",
@@ -16754,7 +18690,7 @@
             "server"
           ],
           "summary": "Turns one game system or place type on or off in this player's game only.",
-          "description": "`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,\n`emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,\n`police`, `robberies`, `money_hud`, `health_hud`, `stamina`, `rentals`, `trunk_loot`,\n`body_loot`, `weapon_drops`, `personal_vehicles`, `combat_roll`, the unlocks such as\n`unlock_vehicle_liveries`, the prompts such as `trunk_prompt`) or a place type\n(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.cfg and over their\nbucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this resource's rule back.\nTheir game is told at once.\n\nA name that is neither is a mistake in the script: the call raises an error that names the\nclosest one. A system the game cannot turn on yet (`robberies`, the place types whose places\nare not open yet) takes the value and changes nothing in the game until it can.\n\nThe rule is this resource's: when another resource sets the same name for this player, the later\ncall wins, and when one takes its rule back or stops, the other's counts again. It keeps while\ntheir game reconnects and goes when they leave or the resource stops.",
+          "description": "`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,\n`emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,\n`police`, `robberies`, `money_hud`, `health_hud`, `stamina`, `rentals`, `trunk_loot`,\n`body_loot`, `weapon_drops`, `personal_vehicles`, `combat_roll`, `reduced_vehicle_damage`,\nthe unlocks such as `unlock_vehicle_liveries`, the prompts such as `trunk_prompt`) or a place type\n(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.cfg and over their\nbucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this resource's rule back.\nTheir game is told at once.\n\nA name that is neither is a mistake in the script: the call raises an error that names the\nclosest one. A system the game cannot turn on yet (`robberies`, the place types whose places\nare not open yet) takes the value and changes nothing in the game until it can.\n\nThe rule is this resource's: when another resource sets the same name for this player, the later\ncall wins, and when one takes its rule back or stops, the other's counts again. It keeps while\ntheir game reconnects and goes when they leave or the resource stops.",
           "params": [
             {
               "name": "name",
@@ -28820,6 +30756,386 @@
       "defined_in": "crates/romevi-script/src/api/occluder.api.toml"
     },
     {
+      "id": "ref:shape/PauseChange",
+      "name": "PauseChange",
+      "summary": "What `PausePage.OnChanged` gets.",
+      "description": "",
+      "fields": [
+        {
+          "name": "row",
+          "type": "PauseRow",
+          "optional": false,
+          "doc": "The server's row, as this player was shown it, with the new value and its `data`."
+        },
+        {
+          "name": "value",
+          "type": "boolean|integer",
+          "optional": false,
+          "doc": "The new value."
+        },
+        {
+          "name": "previous",
+          "type": "boolean|integer",
+          "optional": false,
+          "doc": "The one before."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/pausepage.api.toml"
+    },
+    {
+      "id": "ref:shape/PauseEntryOptions",
+      "name": "PauseEntryOptions",
+      "summary": "What `PauseEntry.Create` takes.",
+      "description": "",
+      "fields": [
+        {
+          "name": "label",
+          "type": "string",
+          "optional": false,
+          "doc": "1 to 40 bytes. Not one that starts with `ROME VI`."
+        },
+        {
+          "name": "pages",
+          "type": "PausePage[]",
+          "optional": false,
+          "doc": "1 to 6 of this resource's pages: a tab each, in this order."
+        },
+        {
+          "name": "enabled",
+          "type": "boolean",
+          "optional": true,
+          "doc": "Shown at all. True if left out."
+        },
+        {
+          "name": "visibleTo",
+          "type": "Player|Player[]",
+          "optional": true,
+          "doc": "Only these players see it. Everyone if left out."
+        },
+        {
+          "name": "inSettings",
+          "type": "boolean",
+          "optional": true,
+          "doc": "True: always shown as tabs in Settings, never as a row of the menu's first list."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/pauseentry.api.toml"
+    },
+    {
+      "id": "ref:shape/PauseGameEntryOptions",
+      "name": "PauseGameEntryOptions",
+      "summary": "How one of the game's own entries is changed.",
+      "description": "",
+      "fields": [
+        {
+          "name": "hidden",
+          "type": "boolean",
+          "optional": true,
+          "doc": "Not shown. No game can do this yet: the entry stays."
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "optional": true,
+          "doc": "Other words, 1 to 40 bytes. The game's own if left out."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/pausemenu.api.toml"
+    },
+    {
+      "id": "ref:shape/PausePageOptions",
+      "name": "PausePageOptions",
+      "summary": "What `PausePage.Create` takes.",
+      "description": "",
+      "fields": [
+        {
+          "name": "title",
+          "type": "string",
+          "optional": false,
+          "doc": "1 to 40 bytes: the tab's name."
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "optional": true,
+          "doc": "At most 200 bytes: the tab's help line."
+        },
+        {
+          "name": "sections",
+          "type": "PauseSection[]",
+          "optional": false,
+          "doc": "1 to 8, with at most 64 rows together."
+        },
+        {
+          "name": "backLabel",
+          "type": "string",
+          "optional": true,
+          "doc": "1 to 40 bytes: the last row, when the page was opened from a row of another. `'Back'` if left out."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/pausepage.api.toml"
+    },
+    {
+      "id": "ref:shape/PauseRow",
+      "name": "PauseRow",
+      "summary": "One row of a `PausePage`.",
+      "description": "",
+      "fields": [
+        {
+          "name": "id",
+          "type": "string",
+          "optional": false,
+          "doc": "1 to 32 bytes, unique in the page."
+        },
+        {
+          "name": "kind",
+          "type": "'action'|'text'|'toggle'|'slider'|'choice'|'page'",
+          "optional": false,
+          "doc": "`'action'` a button; `'text'` a line that cannot be pressed; `'toggle'` a switch; `'slider'` a gauge from 0 to 10; `'choice'` one of several texts, the next one with each press; `'page'` a button that opens another page in the same tab."
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "optional": false,
+          "doc": "1 to 60 bytes of plain text. `~`, `<`, `>`, `{` and `}` are shown as spaces."
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "optional": true,
+          "doc": "At most 200 bytes: the help line while the row is highlighted."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "optional": true,
+          "doc": "Shown greyed; it cannot be pressed or changed."
+        },
+        {
+          "name": "hidden",
+          "type": "boolean",
+          "optional": true,
+          "doc": "Not shown."
+        },
+        {
+          "name": "value",
+          "type": "boolean|integer",
+          "optional": true,
+          "doc": "What players start with: a boolean for a `toggle` (false if left out), 0 to 10 for a `slider` (0), a choice's number from 1 for a `choice` (1)."
+        },
+        {
+          "name": "choices",
+          "type": "string[]",
+          "optional": true,
+          "doc": "For a `choice`, and needed there: 2 to 16 texts of 1 to 40 bytes."
+        },
+        {
+          "name": "page",
+          "type": "PausePage",
+          "optional": true,
+          "doc": "For a `page` row, and needed there: the page it opens."
+        },
+        {
+          "name": "data",
+          "type": "any",
+          "optional": true,
+          "doc": "Anything the resource wants back in the hooks. Never sent to a game."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/pausepage.api.toml"
+    },
+    {
+      "id": "ref:shape/PauseRowChanges",
+      "name": "PauseRowChanges",
+      "summary": "What `page:SetRow` changes of a row.",
+      "description": "",
+      "fields": [
+        {
+          "name": "label",
+          "type": "string",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "hidden",
+          "type": "boolean",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "value",
+          "type": "boolean|integer",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "choices",
+          "type": "string[]",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "page",
+          "type": "PausePage",
+          "optional": true,
+          "doc": ""
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/pausepage.api.toml"
+    },
+    {
+      "id": "ref:shape/PauseRowOwnChanges",
+      "name": "PauseRowOwnChanges",
+      "summary": "What `page:SetRowFor` changes of a row for one player.",
+      "description": "",
+      "fields": [
+        {
+          "name": "label",
+          "type": "string",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "hidden",
+          "type": "boolean",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "choices",
+          "type": "string[]",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "page",
+          "type": "PausePage",
+          "optional": true,
+          "doc": ""
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/pausepage.api.toml"
+    },
+    {
+      "id": "ref:shape/PauseSection",
+      "name": "PauseSection",
+      "summary": "A heading of a `PausePage` and the rows under it.",
+      "description": "",
+      "fields": [
+        {
+          "name": "id",
+          "type": "string",
+          "optional": true,
+          "doc": "1 to 32 bytes, for `page:AddRow` and `page:MoveRow`."
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "optional": true,
+          "doc": "At most 40 bytes. None if left out."
+        },
+        {
+          "name": "rows",
+          "type": "PauseRow[]",
+          "optional": false,
+          "doc": ""
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/pausepage.api.toml"
+    },
+    {
+      "id": "ref:shape/PauseSelection",
+      "name": "PauseSelection",
+      "summary": "What `PausePage.OnSelected` gets.",
+      "description": "",
+      "fields": [
+        {
+          "name": "row",
+          "type": "PauseRow",
+          "optional": false,
+          "doc": "The server's row, as this player was shown it, with its `data`."
+        },
+        {
+          "name": "index",
+          "type": "integer",
+          "optional": false,
+          "doc": "Its place among the rows this player sees, every section's in one count, 1 the first."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/pausepage.api.toml"
+    },
+    {
+      "id": "ref:shape/PauseSupport",
+      "name": "PauseSupport",
+      "summary": "What `PauseMenu.GetSupport` gives.",
+      "description": "",
+      "fields": [
+        {
+          "name": "pages",
+          "type": "boolean",
+          "optional": false,
+          "doc": "Pages, as tabs in Settings."
+        },
+        {
+          "name": "entries",
+          "type": "boolean",
+          "optional": false,
+          "doc": "Entries as rows of the menu's first list."
+        },
+        {
+          "name": "gameEntries",
+          "type": "boolean",
+          "optional": false,
+          "doc": "Other words for the game's own entries."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/pausemenu.api.toml"
+    },
+    {
       "id": "ref:shape/PedDeath",
       "name": "PedDeath",
       "summary": "How a ped died.",
@@ -30024,6 +32340,12 @@
       "defined_in": "crates/romevi-script/src/api/class.api.toml"
     },
     {
+      "id": "ref:reason/hidden",
+      "name": "hidden",
+      "summary": "The player does not see it now.",
+      "defined_in": "crates/romevi-script/src/api/pauseentry.api.toml"
+    },
+    {
       "id": "ref:reason/in-vehicle",
       "name": "in-vehicle",
       "summary": "The player sits in a vehicle.",
@@ -30032,7 +32354,7 @@
     {
       "id": "ref:reason/invalid",
       "name": "invalid",
-      "summary": "The amount is not one (negative, or not a whole number), or a voice range of that name does not exist.",
+      "summary": "The amount is not one (negative, or not a whole number), or a voice range of that name does not exist, or an entry's label is not one it may have.",
       "defined_in": "crates/romevi-script/src/api/class.api.toml"
     },
     {
@@ -30066,6 +32388,12 @@
       "defined_in": "crates/romevi-script/src/api/phone.api.toml"
     },
     {
+      "id": "ref:reason/not-shown",
+      "name": "not-shown",
+      "summary": "No entry that player sees has the page.",
+      "defined_in": "crates/romevi-script/src/api/pausepage.api.toml"
+    },
+    {
       "id": "ref:reason/not-spawned",
       "name": "not-spawned",
       "summary": "The player is not in the world yet, or no longer.",
@@ -30082,6 +32410,12 @@
       "name": "off",
       "summary": "The `phone` game system is off for this player (`set phone off`, or `player:SetGameSystem('phone', false)`).",
       "defined_in": "crates/romevi-script/src/api/phone.api.toml"
+    },
+    {
+      "id": "ref:reason/protected",
+      "name": "protected",
+      "summary": "Nobody may change it.",
+      "defined_in": "crates/romevi-script/src/api/pausemenu.api.toml"
     },
     {
       "id": "ref:reason/refused",
@@ -30118,6 +32452,12 @@
       "name": "unarmed",
       "summary": "The server gave the player no weapon (player:GiveWeapon), so there is nothing to put it on.",
       "defined_in": "crates/romevi-script/src/api/class.api.toml"
+    },
+    {
+      "id": "ref:reason/unknown",
+      "name": "unknown",
+      "summary": "There is no such entry.",
+      "defined_in": "crates/romevi-script/src/api/pausemenu.api.toml"
     },
     {
       "id": "ref:reason/unsupported",
@@ -32401,7 +34741,7 @@
     {
       "id": "ref:setting/gas_stations",
       "name": "gas_stations",
-      "summary": "Gas stations in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "summary": "Gas stations in every player's game: off, no blip, no refuelling, no prompt and no payment there; the pumps stay as props. Not yet active: nothing fills a tank at a gas station on a server either way, until this kind of place opens in a later update.",
       "description": "",
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
@@ -32412,7 +34752,9 @@
       "convar": true,
       "status": "active",
       "example": "set gas_stations \"off\"",
-      "see": [],
+      "see": [
+        "ref:setting/vehicle_fuel_use"
+      ],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
@@ -32958,6 +35300,52 @@
       "status": "active",
       "example": "set order_food_prompt \"off\"",
       "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/pause_page_limit",
+      "name": "pause_page_limit",
+      "summary": "How many pages of the pause menu (`PausePage`) the server has at once, every resource's together.",
+      "description": "",
+      "type": "whole",
+      "takes": "a whole number from 0 to 4096",
+      "range": {
+        "min": 0.0,
+        "max": 4096.0,
+        "unit": null
+      },
+      "default": "64",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set pause_page_limit \"64\"",
+      "see": [
+        "ref:class/PausePage"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/pause_page_resource_limit",
+      "name": "pause_page_resource_limit",
+      "summary": "How many pages of the pause menu (`PausePage`) one resource may have at once.",
+      "description": "",
+      "type": "whole",
+      "takes": "a whole number from 0 to 4096",
+      "range": {
+        "min": 0.0,
+        "max": 4096.0,
+        "unit": null
+      },
+      "default": "16",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set pause_page_resource_limit \"16\"",
+      "see": [
+        "ref:class/PausePage"
+      ],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
@@ -33568,6 +35956,25 @@
       "status": "active",
       "example": "set real_estate \"on\"",
       "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/reduced_vehicle_damage",
+      "name": "reduced_vehicle_damage",
+      "summary": "The game's own reduced vehicle damage: the vehicle a player drives takes less damage and deforms less. Off by default: the game's normal damage. On or off, it is the same for everyone, and the player's own choice in the game's settings has no effect.",
+      "description": "The row for it is not in the game's Settings screen while a player is on your server; their own choice counts again off it. A resource can set it for one player or one routing bucket. Not checked in the game yet.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "off",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set reduced_vehicle_damage \"on\"",
+      "see": [
+        "ref:method/Player:SetGameSystem"
+      ],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
@@ -34678,6 +37085,29 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/vehicle_fuel_use",
+      "name": "vehicle_fuel_use",
+      "summary": "How much fuel vehicles use: 1 is the game's own amount, 0.5 half of it, 2 twice, 0 none. At 0 a tank never drops, and a shot tank does not run empty either.",
+      "description": "For every vehicle, electric ones too, whichever game simulates it; it replaces nothing the player can set. Nothing at the game's gas stations fills a tank on a server yet, so with fuel in use a resource has to. A change reaches every game within a few seconds. Not checked in the game yet.",
+      "type": "number",
+      "takes": "a number from 0 to 10",
+      "range": {
+        "min": 0.0,
+        "max": 10.0,
+        "unit": null
+      },
+      "default": "1",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set vehicle_fuel_use \"0\"",
+      "see": [
+        "ref:setting/gas_stations"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/verbosity",
       "name": "verbosity",
       "summary": "How much the log shows, from the start.",
@@ -35224,7 +37654,7 @@
     {
       "id": "ref:convar/gas_stations",
       "name": "gas_stations",
-      "summary": "Gas stations in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "summary": "Gas stations in every player's game: off, no blip, no refuelling, no prompt and no payment there; the pumps stay as props. Not yet active: nothing fills a tank at a gas station on a server either way, until this kind of place opens in a later update.",
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/gas_stations"
@@ -35404,6 +37834,22 @@
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/order_food_prompt"
+    },
+    {
+      "id": "ref:convar/pause_page_limit",
+      "name": "pause_page_limit",
+      "summary": "How many pages of the pause menu (`PausePage`) the server has at once, every resource's together.",
+      "type": "whole",
+      "default": "64",
+      "setting": "ref:setting/pause_page_limit"
+    },
+    {
+      "id": "ref:convar/pause_page_resource_limit",
+      "name": "pause_page_resource_limit",
+      "summary": "How many pages of the pause menu (`PausePage`) one resource may have at once.",
+      "type": "whole",
+      "default": "16",
+      "setting": "ref:setting/pause_page_resource_limit"
     },
     {
       "id": "ref:convar/pawn_shops",
@@ -35652,6 +38098,14 @@
       "type": "switch",
       "default": "off",
       "setting": "ref:setting/real_estate"
+    },
+    {
+      "id": "ref:convar/reduced_vehicle_damage",
+      "name": "reduced_vehicle_damage",
+      "summary": "The game's own reduced vehicle damage: the vehicle a player drives takes less damage and deforms less. Off by default: the game's normal damage. On or off, it is the same for everyone, and the player's own choice in the game's settings has no effect.",
+      "type": "switch",
+      "default": "off",
+      "setting": "ref:setting/reduced_vehicle_damage"
     },
     {
       "id": "ref:convar/rentals",
@@ -35990,6 +38444,14 @@
       "setting": "ref:setting/vehicle_call_prompt"
     },
     {
+      "id": "ref:convar/vehicle_fuel_use",
+      "name": "vehicle_fuel_use",
+      "summary": "How much fuel vehicles use: 1 is the game's own amount, 0.5 half of it, 2 twice, 0 none. At 0 a tank never drops, and a shot tank does not run empty either.",
+      "type": "number",
+      "default": "1",
+      "setting": "ref:setting/vehicle_fuel_use"
+    },
+    {
       "id": "ref:convar/visibility",
       "name": "visibility",
       "summary": "Whether occluder boxes hide players and entities from the games that cannot see them: what a player cannot see is not sent to their game.",
@@ -36165,6 +38627,22 @@
       "example": "files { 'data/items.json' }",
       "see": [
         "ref:function/Resource.LoadFile"
+      ],
+      "defined_in": "crates/romevi-script/src/manifest.api.toml"
+    },
+    {
+      "id": "ref:manifest/gfx_movies",
+      "name": "gfx_movies",
+      "aliases": [
+        "gfx_movie"
+      ],
+      "status": "read",
+      "summary": "Game movies: Scaleform files (`.gfx`, `.swf`) drawn over the game by the game's own UI player, checked when the resource starts.",
+      "description": "A movie holds shapes, text fields, fonts and frames, and no script: a movie with ActionScript,\nbuttons or placements with actions, binary data, outside images or sounds, imports from anything\nbut the game's font library (`gfxfontlib.swf`) and icon movie (`gamepad_icons.gfx`), or a\ncompressed header keeps the resource from starting, and the console names the tag. It must be an\nuncompressed ActionScript 3 movie (`FileAttributes` first, with the ActionScript 3 flag). A\nresource lists up to 8, each at most 1 MiB and 2 MiB together. They need not be listed in\n`files`. Showing them from an in-game function comes with a later version; for now they are\nchecked only.",
+      "takes": "list",
+      "example": "gfx_movies { 'hud/speed.gfx' }",
+      "see": [
+        "ref:manifest/files"
       ],
       "defined_in": "crates/romevi-script/src/manifest.api.toml"
     },

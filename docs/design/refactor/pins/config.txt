@@ -88,6 +88,10 @@ Settings {
             "1",
         ),
         (
+            "vehicle_fuel_use",
+            "1",
+        ),
+        (
             "street_cell_peds",
             "12",
         ),
@@ -426,6 +430,10 @@ Settings {
         (
             "unlock_tattoos",
             "on",
+        ),
+        (
+            "reduced_vehicle_damage",
+            "off",
         ),
         (
             "phone_contacts",

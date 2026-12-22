@@ -28,7 +28,7 @@ switches, sliders and choices ([The pause menu](pause-menu.md)).
 | Where | What is new | What you do |
 | --- | --- | --- |
 | [`PauseEntry`](ref:class/PauseEntry), [`PausePage`](ref:class/PausePage) | New: entries, and the pages they open | Use them for settings a player changes now and then, instead of a page of your own |
-| [`PauseMenu`](ref:group/PauseMenu) | New: hides or renames the few entries of the game's own a player can do without | Nothing |
+| [`PauseMenu.SetGameEntry`](ref:function/PauseMenu.SetGameEntry) | New: hides or renames the few entries of the game's own a player can do without | Nothing |
 
 ### Fuel, vehicle damage and game movies
 
