@@ -1,0 +1,653 @@
+# Copyright (c) 2026 ROME VI and the ROME VI contributors.
+# SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+# The library functions scripts have beyond Lua 5.4's: Pluto 0.14.0's additions that
+# `romevi-script/src/sandbox/allowed.rs` keeps, and the few of Lua 5.5. One source for the
+# editor's definitions (docs/api/lua/pluto.lua) and the guide's table. The descriptions are
+# written from Pluto's documentation (https://pluto-lang.org/, MIT, Copyright (C) 2022-2026
+# PlutoLang.org, Ryan Starrett, Sainan) and checked against its sources.
+
+[[function]]
+library = "base"
+name = "range"
+params = "start: integer, end?: integer, step?: integer"
+returns = "integer[]"
+brief = "Returns a table of integers from start to end in steps of step; with one argument, from 1 to that argument."
+
+[[function]]
+library = "base"
+name = "compareversions"
+params = "a: string, b: string"
+returns = "integer"
+brief = "Compares two version strings and returns a negative, zero or positive integer; pre-releases sort below finals."
+
+[[function]]
+library = "base"
+name = "utonumber"
+params = "e: any, base?: integer"
+returns = "number?"
+brief = "The same as tonumber: a server and a game always read numbers with a point."
+
+[[function]]
+library = "base"
+name = "utostring"
+params = "v: any"
+returns = "string"
+brief = "The same as tostring: a server and a game always write numbers with a point."
+
+[[function]]
+library = "string"
+name = "casefold"
+params = "s1: string, s2: string"
+returns = "boolean"
+brief = "Returns true if s1 and s2 are equal when capitalization is ignored."
+
+[[function]]
+library = "string"
+name = "contains"
+params = "s: string, substring: string"
+returns = "boolean"
+brief = "Returns true if s contains substring, taken as plain text."
+
+[[function]]
+library = "string"
+name = "endswith"
+params = "s: string, suffix: string"
+returns = "boolean"
+brief = "Returns true if s ends with suffix."
+
+[[function]]
+library = "string"
+name = "formatint"
+params = "integer: integer|string, sep?: string, group?: integer"
+returns = "string"
+brief = "Inserts the one-character sep into the integer every group digits (defaults: a comma and 3) and returns the text."
+
+[[function]]
+library = "string"
+name = "fromhex"
+params = "s: string"
+returns = "string"
+brief = "Converts a hex string, spaces allowed, to the binary string it describes."
+
+[[function]]
+library = "string"
+name = "isalnum"
+params = "s: string"
+returns = "boolean"
+brief = "Returns true if every character of s is alphanumeric."
+
+[[function]]
+library = "string"
+name = "isalpha"
+params = "s: string"
+returns = "boolean"
+brief = "Returns true if every character of s is alphabetic."
+
+[[function]]
+library = "string"
+name = "isascii"
+params = "s: string"
+returns = "boolean"
+brief = "Returns true if every character of s is an ASCII character."
+
+[[function]]
+library = "string"
+name = "islower"
+params = "s: string"
+returns = "boolean"
+brief = "Returns true if every character of s is a lowercase letter."
+
+[[function]]
+library = "string"
+name = "isupper"
+params = "s: string"
+returns = "boolean"
+brief = "Returns true if every character of s is an uppercase letter."
+
+[[function]]
+library = "string"
+name = "iswhitespace"
+params = "s: string"
+returns = "boolean"
+brief = "Returns true if every character of s is whitespace."
+
+[[function]]
+library = "string"
+name = "levenshtein"
+params = "s1: string, s2: string"
+returns = "integer"
+brief = "Returns the Levenshtein edit distance between s1 and s2."
+
+[[function]]
+library = "string"
+name = "lstrip"
+params = "s: string, chars?: string"
+returns = "string"
+brief = "Returns s without the characters in chars at its start; chars defaults to whitespace and NUL."
+
+[[function]]
+library = "string"
+name = "partition"
+params = "s: string, sep: string, fromright?: boolean"
+returns = "string?, string?"
+brief = "Splits s once at the first (or last, if fromright) sep and returns both parts, or nil twice if sep is absent."
+
+[[function]]
+library = "string"
+name = "replace"
+params = "s: string, original: string, substitute: string, max_replace?: integer"
+returns = "string"
+brief = "Returns s with plain-text original replaced by substitute, at most max_replace times (0 means no limit)."
+
+[[function]]
+library = "string"
+name = "rfind"
+params = "s: string, pattern: string, init?: integer, plain?: boolean"
+returns = "integer?, integer?"
+brief = "Like string.find, but searches from right to left; returns the start and end indices, or nil."
+
+[[function]]
+library = "string"
+name = "rstrip"
+params = "s: string, chars?: string"
+returns = "string"
+brief = "Returns s without the characters in chars at its end; chars defaults to whitespace and NUL."
+
+[[function]]
+library = "string"
+name = "span"
+params = "s: string, start: integer, length?: integer"
+returns = "string"
+brief = "Returns the substring of s that begins at start and is at most length characters long."
+
+[[function]]
+library = "string"
+name = "split"
+params = "s: string, separator: string, limit?: integer"
+returns = "string[]"
+brief = "Splits s at every occurrence of the plain separator, into at most limit parts."
+
+[[function]]
+library = "string"
+name = "startswith"
+params = "s: string, prefix: string"
+returns = "boolean"
+brief = "Returns true if s starts with prefix."
+
+[[function]]
+library = "string"
+name = "strip"
+params = "s: string, chars?: string"
+returns = "string"
+brief = "Returns s without the characters in chars at both ends; chars defaults to whitespace and NUL."
+
+[[function]]
+library = "string"
+name = "tohex"
+params = "s: string, spaces?: boolean, upper?: boolean"
+returns = "string"
+brief = "Returns the bytes of s as hex text, separated by spaces if spaces and in capitals if upper."
+
+[[function]]
+library = "string"
+name = "truncate"
+params = "s: string, length: integer, ellipsis?: boolean"
+returns = "string"
+brief = "Cuts s to at most length characters; if ellipsis and s was cut, its last three characters become dots."
+
+[[function]]
+library = "string"
+name = "uformat"
+params = "fmt: string, ...: any"
+returns = "string"
+brief = "The same as string.format: a server and a game always write numbers with a point."
+
+[[function]]
+library = "string"
+name = "lower"
+params = "s: string, index?: integer"
+returns = "string"
+brief = "Returns s in lowercase; with index, only the character at that position (negative counts from the end) is lowered."
+
+[[function]]
+library = "string"
+name = "upper"
+params = "s: string, index?: integer"
+returns = "string"
+brief = "Returns s in uppercase; with index, only the character at that position (negative counts from the end) is raised."
+
+[[function]]
+library = "table"
+name = "back"
+params = "t: table"
+returns = "any"
+brief = "Returns the last element of the array part of t, t[#t]."
+
+[[function]]
+library = "table"
+name = "checkall"
+params = "t: table, callback: fun(value: any): boolean"
+returns = "boolean"
+brief = "Returns true if callback returns a true value for every value of t."
+
+[[function]]
+library = "table"
+name = "chunk"
+params = "t: table, size: integer"
+returns = "table[]"
+brief = "Returns a new table with the values of t in tables of size values each, the last one perhaps smaller; size must be above zero."
+
+[[function]]
+library = "table"
+name = "clear"
+params = "t: table"
+returns = ""
+brief = "Removes every element from t."
+
+[[function]]
+library = "table"
+name = "clone"
+params = "t: table, depth?: integer"
+returns = "table"
+brief = "Returns a copy of t, also copying nested tables down to depth levels (default 100, at least 1)."
+
+[[function]]
+library = "table"
+name = "contains"
+params = "t: table, value: any"
+returns = "any"
+brief = "Returns the key of an element of t equal to value, or nil if there is none."
+
+[[function]]
+library = "table"
+name = "countvalues"
+params = "t: table"
+returns = "table<any, integer>"
+brief = "Returns a new table that maps each value found in t to the number of times it occurs."
+
+[[function]]
+library = "table"
+name = "create"
+params = "array_size: integer, hash_size?: integer"
+returns = "table"
+brief = "Returns a new empty table with space preallocated for array_size array and hash_size other elements."
+
+[[function]]
+library = "table"
+name = "dedup"
+params = "t: table"
+returns = "table"
+brief = "Sets to nil every key of t whose value already occurred earlier, in place, and returns t."
+
+[[function]]
+library = "table"
+name = "deduped"
+params = "t: table"
+returns = "table"
+brief = "Returns a new array with the duplicate values of t removed; t is not changed."
+
+[[function]]
+library = "table"
+name = "deduplicate"
+params = "t: table"
+returns = "table"
+brief = "Same as table.dedup."
+
+[[function]]
+library = "table"
+name = "deduplicated"
+params = "t: table"
+returns = "table"
+brief = "Same as table.deduped."
+
+[[function]]
+library = "table"
+name = "filter"
+params = "t: table, callback: fun(value: any): boolean, withkey?: boolean"
+returns = "table"
+brief = "Sets to nil every key of t for which callback is false or nil, in place, and returns t."
+
+[[function]]
+library = "table"
+name = "filtered"
+params = "t: table, callback: fun(value: any): boolean, withkey?: boolean"
+returns = "table"
+brief = "Returns a new table of the entries of t for which callback is true; t is not changed."
+
+[[function]]
+library = "table"
+name = "find"
+params = "t: table, callback: fun(value: any): boolean"
+returns = "any"
+brief = "Returns a value of t for which callback returns true, or nil if there is none."
+
+[[function]]
+library = "table"
+name = "findindex"
+params = "t: table, callback: fun(value: any): boolean"
+returns = "any"
+brief = "Returns the key of the first value of t for which callback returns true, or nil. Same as table.findkey."
+
+[[function]]
+library = "table"
+name = "findkey"
+params = "t: table, callback: fun(value: any): boolean"
+returns = "any"
+brief = "Returns the key of the first value of t for which callback returns true, or nil."
+
+[[function]]
+library = "table"
+name = "foreach"
+params = "t: table, callback: fun(value: any): any, withkey?: boolean"
+returns = "any"
+brief = "Calls callback for each element of t and stops, returning that result, at the first non-nil result."
+
+[[function]]
+library = "table"
+name = "getn"
+params = "t: table"
+returns = "integer"
+brief = "Returns the length of the array part of t."
+
+[[function]]
+library = "table"
+name = "invert"
+params = "t: table"
+returns = "table"
+brief = "Returns a new table in which every value of t is a key and its key is the value."
+
+[[function]]
+library = "table"
+name = "isarray"
+params = "t: table"
+returns = "boolean"
+brief = "Returns true if t has only the integer keys 1 to n with no holes."
+
+[[function]]
+library = "table"
+name = "keys"
+params = "t: table"
+returns = "any[]"
+brief = "Returns a new array of all keys of t."
+
+[[function]]
+library = "table"
+name = "map"
+params = "t: table, callback: fun(value: any): any, withkey?: boolean"
+returns = "table"
+brief = "Replaces every value of t with the result of callback, in place, and returns t."
+
+[[function]]
+library = "table"
+name = "mapped"
+params = "t: table, callback: fun(value: any): any, withkey?: boolean"
+returns = "table"
+brief = "Returns a new table with every value of t replaced by the result of callback; t is not changed."
+
+[[function]]
+library = "table"
+name = "max"
+params = "t: table"
+returns = "number"
+brief = "Returns the largest value in t."
+
+[[function]]
+library = "table"
+name = "min"
+params = "t: table"
+returns = "number"
+brief = "Returns the smallest value in t."
+
+[[function]]
+library = "table"
+name = "modget"
+params = "t: table, index: integer"
+returns = "any"
+brief = "Returns the element of t at index, wrapping around past the end of the array part; t must not be empty."
+
+[[function]]
+library = "table"
+name = "modset"
+params = "t: table, index: integer, value: any"
+returns = ""
+brief = "Sets the element of t at index to value, wrapping around past the end of the array part; t must not be empty."
+
+[[function]]
+library = "table"
+name = "reduce"
+params = "t: table, callback: fun(accumulator: any, value: any): any, initial?: any"
+returns = "any"
+brief = "Folds the values of t with callback, starting from initial (default 0), and returns the result."
+
+[[function]]
+library = "table"
+name = "reorder"
+params = "t: table"
+returns = "table"
+brief = "Moves the array part of t into a continuous array without holes, in place, and returns t."
+
+[[function]]
+library = "table"
+name = "reordered"
+params = "t: table"
+returns = "table"
+brief = "Returns a new table with the array part of t as a continuous array without holes; t is not changed."
+
+[[function]]
+library = "table"
+name = "reverse"
+params = "t: table"
+returns = "table"
+brief = "Reverses the array part of t in place and returns t."
+
+[[function]]
+library = "table"
+name = "reversed"
+params = "t: table"
+returns = "table"
+brief = "Returns a new table with the array part of t reversed; t is not changed."
+
+[[function]]
+library = "table"
+name = "size"
+params = "t: table, hashonly?: boolean"
+returns = "integer"
+brief = "Returns how many places the table t has room for, not how many elements it holds; with hashonly, only the hash part's."
+
+[[function]]
+library = "table"
+name = "slice"
+params = "t: table, start: integer, end?: integer"
+returns = "table"
+brief = "Returns a new table with the elements of t from start to end (default the length); negatives count from the end, and gaps are closed."
+
+[[function]]
+library = "table"
+name = "sorted"
+params = "t: table, comp?: fun(a: any, b: any): boolean"
+returns = "table"
+brief = "Returns a new table with the array part of t sorted; t is not changed."
+
+[[function]]
+library = "table"
+name = "values"
+params = "t: table"
+returns = "any[]"
+brief = "Returns a new array of all values of t."
+
+[[function]]
+library = "math"
+name = "atan2"
+params = "y: number, x?: number"
+returns = "number"
+brief = "Same as math.atan; returns the arc tangent of y / x in radians."
+
+[[function]]
+library = "math"
+name = "cbrt"
+params = "x: number"
+returns = "number"
+brief = "Returns the cube root of x."
+
+[[function]]
+library = "math"
+name = "clz"
+params = "n: integer"
+returns = "integer"
+brief = "Returns the number of leading zero bits of n."
+
+[[function]]
+library = "math"
+name = "ctz"
+params = "n: integer"
+returns = "integer"
+brief = "Returns the number of trailing zero bits of n."
+
+[[function]]
+library = "math"
+name = "frexp"
+params = "x: number"
+returns = "number, integer"
+brief = "Returns m and e such that x = m * 2^e, with the absolute value of m in [0.5, 1) unless x is 0, inf or NaN."
+
+[[function]]
+library = "math"
+name = "hypot"
+params = "x: number, y: number"
+returns = "number"
+brief = "Returns the square root of x squared plus y squared."
+
+[[function]]
+library = "math"
+name = "inf"
+value = true
+params = ""
+returns = "number"
+brief = "Positive infinity; the same value as math.huge."
+
+[[function]]
+library = "math"
+name = "isnan"
+params = "x: any"
+returns = "boolean"
+brief = "Returns true if x is a number and is NaN."
+
+[[function]]
+library = "math"
+name = "ldexp"
+params = "m: number, e: integer"
+returns = "number"
+brief = "Returns m * 2^e."
+
+[[function]]
+library = "math"
+name = "popcnt"
+params = "n: integer"
+returns = "integer"
+brief = "Returns the number of set bits of n."
+
+[[function]]
+library = "math"
+name = "rand"
+params = "m?: integer, n?: integer"
+returns = "number"
+brief = "Same as math.random."
+
+[[function]]
+library = "math"
+name = "round"
+params = "x: number"
+returns = "number"
+brief = "Returns x rounded to the nearest integral value, halves away from zero; integer if it fits."
+
+[[function]]
+library = "math"
+name = "sdiv"
+params = "a: integer, b: integer"
+returns = "integer"
+brief = "Returns the signed integer division of a by b, truncated toward zero; b must not be 0."
+
+[[function]]
+library = "math"
+name = "smod"
+params = "a: integer, b: integer"
+returns = "integer"
+brief = "Returns the signed integer remainder of a divided by b, with the sign of a; b must not be 0."
+
+[[function]]
+library = "math"
+name = "trunc"
+params = "x: number"
+returns = "number"
+brief = "Returns x with its fractional part removed, toward zero; integer if it fits."
+
+[[function]]
+library = "math"
+name = "udiv"
+params = "a: integer, b: integer"
+returns = "integer"
+brief = "Returns the unsigned integer division of a by b; b must not be 0."
+
+[[function]]
+library = "math"
+name = "umod"
+params = "a: integer, b: integer"
+returns = "integer"
+brief = "Returns the unsigned integer remainder of a divided by b; b must not be 0."
+
+[[function]]
+library = "utf8"
+name = "from16"
+params = "s: string"
+returns = "string"
+brief = "Converts the UTF-16 binary string s to a UTF-8 string."
+
+[[function]]
+library = "utf8"
+name = "to16"
+params = "s: string"
+returns = "string"
+brief = "Converts the UTF-8 string s to a UTF-16 binary string."
+
+[[function]]
+library = "coroutine"
+name = "xresume"
+params = "co: thread, ...: any"
+returns = "any"
+brief = "Resumes co like coroutine.resume, but rethrows its errors and returns only its values, with no leading boolean."
+
+[[function]]
+library = "os"
+name = "millis"
+params = ""
+returns = "integer"
+brief = "Returns milliseconds on a monotonic clock whose epoch depends on the system."
+
+[[function]]
+library = "os"
+name = "seconds"
+params = ""
+returns = "integer"
+brief = "Returns whole seconds on a monotonic clock whose epoch depends on the system."
+
+[[function]]
+library = "os"
+name = "unixseconds"
+params = ""
+returns = "integer"
+brief = "Returns the seconds since the UNIX epoch."
+
+[[function]]
+library = "os"
+name = "micros"
+params = ""
+returns = "integer"
+brief = "Returns microseconds on a monotonic clock whose epoch depends on the system."
+
+[[function]]
+library = "os"
+name = "nanos"
+params = ""
+returns = "integer"
+brief = "Returns nanoseconds on a monotonic clock whose epoch depends on the system."

@@ -1,6 +1,6 @@
 ---
 name: port-fivem-resource
-description: Port a FiveM resource (fxmanifest.lua, client and server Lua, NUI page) to ROME VI's scripting API of classes, groups and hooks, where a resource is one program on the server. Use when asked to port, convert or migrate a FiveM, ESX, QBCore or ox resource to ROME VI, or to fix a resource that still uses FiveM's functions, events or manifest keys.
+description: Port a FiveM resource (fxmanifest.lua, client and server Lua, NUI page) to a ROME VI resource (manifest.pluto or manifest.lua, Pluto scripts), written in its scripting API of classes, groups and hooks, where a resource is one program on the server. Use when asked to port, convert or migrate a FiveM, ESX, QBCore or ox resource to ROME VI, or to fix a resource that still uses FiveM's functions, events or manifest keys.
 ---
 
 # Port a FiveM resource to ROME VI
@@ -35,8 +35,10 @@ port from memory: a name you cannot find in the reference does not exist.
    the game, asks the game, shows something, listens for input, loops every frame.
 2. **Work on a copy**, never in place, and never inside a running server's `resources` folder
    unless the user says so.
-3. **Write `manifest.lua`** (below): `scripts` with the shared and server scripts in order,
-   `files`, `ui_page`, `dependencies`. Delete every other key.
+3. **Write `manifest.pluto`** (below): `scripts` with the shared and server scripts in order,
+   `files`, `ui_page`, `dependencies`. Delete every other key. New scripts end in `.pluto`. When
+   the resource already has ROME VI's `manifest.lua` and `.lua` scripts, leave the names unless the
+   user asks for a rename: both are read the same way.
 4. **Move the client scripts to the server**, thing by thing:
    - a decision: to the server as it is;
    - something the server keeps (health, armour, weapon, position, seat, bucket, door): the
@@ -61,14 +63,19 @@ port from memory: a name you cannot find in the reference does not exist.
    feature out. Never invent a native or guess a hash. Where a class method does the same, use
    the method.
 7. **Replace every game name** with GTA VI's (below). Never translate a GTA V name or hash.
-8. **Check every name** you wrote against the reference, then list for the user what has no
+8. **Check for keywords.** Scripts are Pluto, where `switch`, `continue`, `enum`, `new`, `class`,
+   `parent` and `export` are keywords. Ported code often has `class`, `new` or `parent` as a
+   variable: rename it, or put `compatible_mode 'on'` in the manifest and say so in the report. As
+   a field (`t.new`) or a `goto` label (`::continue::`) they are fine, and so is `default`.
+9. **Check every name** you wrote against the reference, then list for the user what has no
    equivalent and what needs testing in the game.
 
 ## The manifest
 
-`fxmanifest.lua` becomes `manifest.lua`, with only these keys: `scripts` (`script`), `files`
-(`file`), `dependencies` (`dependency`), `ui_page`, `ui_sites` (`ui_site`), `description`,
-`author`, `version`.
+`fxmanifest.lua` becomes `manifest.pluto`, with only these keys: `scripts` (`script`), `files`
+(`file`), `dependencies` (`dependency`), `ui_page`, `dui_pages` (`dui_page`), `ui_sites`
+(`ui_site`), `replace`, `data_files` (`data_file`), `maps` (`map`), `compatible_mode`,
+`description`, `author`, `version`.
 
 | FiveM | ROME VI |
 | --- | --- |
@@ -78,7 +85,9 @@ port from memory: a name you cannot find in the reference does not exist.
 | `files`, `dependencies`, `ui_page`, `description`, `author`, `version` | the same |
 | `exports { ... }`, `server_exports { ... }` | `Resource.Export(name, fn)` in the script |
 | `@oxmysql/lib/MySQL.lua` and other `@resource/file` entries | none: `Database` is built in; another resource's functions come from `Resource.Import` |
-| `fx_version`, `game`, `lua54`, `data_file`, `this_is_a_map`, `loadscreen`, `provide` and every other key | none: delete the line (an unknown key stops the resource) |
+| `data_file 'TYPE' 'path'` | `data_file { file = 'path', as = 'game name' }`: named by the game file it stands in for |
+| `this_is_a_map` and map files | `maps`: script files that return a list of placements |
+| `fx_version`, `game`, `lua54`, `loadscreen`, `provide` and every other key | none: delete the line (an unknown key stops the resource) |
 
 A page that loads anything from the web needs each host in `ui_sites { 'https://host' }`, or
 those files shipped in `files`.
@@ -93,7 +102,7 @@ server_script 'server.lua'
 
 ```lua
 description 'A small shop'
-scripts { 'config.lua', 'server.lua' }
+scripts { 'config.pluto', 'server.pluto' }
 ```
 
 ## The mapping
@@ -269,7 +278,7 @@ end)
 Every frame in the game becomes an in-game function. Inside, only `Native`, `Thread.Wait`,
 `Timer.Now`, `Key.IsDown`, `Key.WasPressed`, `Key.WasReleased`, `Nui.Send`, `Nui.SetFocus`,
 `Nui.OnCallback`, `Server.Report`, `Server.OnMessage`, `Json`, `Hash`, the vectors,
-`Resource.Name` and Lua's library; no local of the server script.
+`Resource.Name` and the standard library; no local of the server script.
 
 ```lua
 local showHealth = InGameFunction(function()
@@ -302,10 +311,11 @@ Tell the user, rather than working around it badly:
   a resource);
 - `-1` for everyone: loop `Player.All()`, `Nui.SendAll`, `fn:RunForAll`;
 - state bags: a table keyed by the object;
-- other manifest keys, streamed assets (`stream/`, `data_file`, maps, loading screens);
-- CfxLua's extras: backtick hashes become `Hash.Of('name')`, `a += 1` becomes `a = a + 1`,
-  `a?.b` becomes `a and a.b`;
-- JavaScript and C# resources: scripts are Lua (JavaScript only in a page);
+- other manifest keys and loading screens; streamed assets in GTA V's formats (`stream/` takes this
+  game's own formats only, and nothing converts);
+- CfxLua's backtick hashes: they become `Hash.Of('name')` (`a += 1` and `a?.b` are Pluto's too and
+  stay);
+- JavaScript and C# resources: scripts are Pluto (JavaScript only in a page);
 - frameworks (ESX, QBCore, ox_lib): port them first, or port the resource not to need them.
 
 ## Game names are GTA VI's
@@ -323,7 +333,9 @@ so, never GTA V's.
 - Never pass a handle from one game to another or keep one on the server as if it were an object.
 - `player.Native.Await` only in a thread, never in a tight loop. Every-frame work goes in an
   in-game function.
-- Standard Lua 5.4: four spaces, `local` for every variable.
+- Pluto 0.14, a superset of Lua 5.5, written as plain Lua: four spaces, `local` for every variable.
+  Tables have no methods (`table.insert(t, x)`), and Pluto's extra libraries (`json`, `http`...)
+  are not there.
 - Leave the page's HTML and CSS as they are; change only its calls to the resource.
 - You cannot run the game. Say plainly what was not tested in it.
 

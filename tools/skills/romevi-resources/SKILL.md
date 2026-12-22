@@ -1,12 +1,12 @@
 ---
 name: romevi-resources
-description: Write, fix or explain a ROME VI resource (manifest.lua, a server script of classes and hooks, in-game functions, pages, natives) or a ROME VI server.cfg, checking every name against the ROME VI reference. Use when working on ROME VI scripts or server configuration, or when asked how something works in ROME VI. For porting a resource written for another platform, use port-fivem-resource.
+description: Write, fix or explain a ROME VI resource (manifest.pluto or manifest.lua, Pluto scripts: a server script of classes and hooks, in-game functions, pages, natives) or a ROME VI server.cfg, checking every name against the ROME VI reference. Use when working on ROME VI scripts or server configuration, or when asked how something works in ROME VI. For porting a resource written for another platform, use port-fivem-resource.
 ---
 
 # ROME VI resources and servers
 
-ROME VI is a multiplayer platform for GTA VI. A resource is a folder with a `manifest.lua` and Lua
-scripts that run on the server. The script works with classes, groups and hooks:
+ROME VI is a multiplayer platform for GTA VI. A resource is a folder with a `manifest.pluto` and
+Pluto scripts that run on the server. The script works with classes, groups and hooks:
 `Player.OnSpawned(function(player) ... end)`, `player:SetArmour(100)`. Look names up instead of
 recalling them: a name that is not in the reference does not exist.
 
@@ -32,10 +32,11 @@ If the MCP is not connected, ask the user to add it
 - **One program, on the server.** A resource's scripts run on the server. There are no client
   scripts. What must happen in a player's game is ordered from the server: a class's method, a
   native through `player.Native`, an in-game function, or the resource's page.
-- **Classes, groups and natives.** A class has objects (`Player`, `Vehicle`, `Promise`); a group
-  is functions with no object (`World`, `Http`, `Nui`); natives are the game's own functions,
-  `Native.<Domain>.<NAME>`. The 33 global names listed below, `print`, `require` and Lua's own
-  library are every global there is. Anything else is an ordinary Lua error (`attempt to call a nil value`).
+- **Classes, groups and natives.** A class has objects (`Player`, `Vehicle`, `Promise`); a group is
+  functions with no object (`World`, `Http`, `Nui`); natives are the game's own functions,
+  `Native.<Domain>.<NAME>`. The 33 global names listed below, `print`, `require` and the standard
+  library (Lua 5.5's, and Pluto's additions listed in the guide "The language: Pluto") are every
+  global there is. Anything else is an ordinary Lua error (`attempt to call a nil value`).
 - **Dot and colon.** A dot on a class or a group (`Player.Get(3)`, `Http.Get(url)`,
   `Vector3(1, 2, 3)`); a colon on an object (`player:Spawn(position)`, `promise:Await()`); dots
   all the way for natives (`player.Native.Ped.SET_PED_ARMOUR(player, 100)`). The wrong one is an
@@ -74,10 +75,14 @@ If the MCP is not connected, ask the user to add it
 - **Units.** Metres; headings in degrees; durations in milliseconds; speeds in metres per second
   (a ped walks at 1, runs at 2); health and armour in the game's units; seats -1 for the driver,
   0 and up for passengers; ids are integers.
-- **The manifest** is `manifest.lua` with eight keys: `scripts` (`script`), `files` (`file`),
-  `dependencies` (`dependency`), `ui_page`, `ui_sites` (`ui_site`), `description`, `author`,
+- **The manifest** is `manifest.pluto` with thirteen keys: `scripts` (`script`), `files` (`file`),
+  `dependencies` (`dependency`), `ui_page`, `dui_pages` (`dui_page`), `ui_sites` (`ui_site`),
+  `replace`, `data_files` (`data_file`), `maps` (`map`), `compatible_mode`, `description`, `author`,
   `version`. Scripts are listed in full, in the order they run; no wildcards. Any other key stops
   the resource from starting.
+- **File names.** Write `manifest.pluto` and `.pluto` scripts. In a resource that has `manifest.lua`
+  and `.lua` scripts, leave the names as they are unless the user asks for a rename: both are read
+  the same way. Never leave both manifests, or `x.pluto` and `x.lua`, in one resource.
 - **Game names are GTA VI's own.** Never translate a name or hash from another game. A model is
   its name or its 64-bit key (`Hash.Model`); `Hash.Of` is a 32-bit hash, for weapons
   (`WEAPONSPEC_` names), relationship groups, controls and weather.
@@ -89,6 +94,36 @@ If the MCP is not connected, ask the user to add it
 - **Resources hear the server through hooks only.** There are no named server events for a
   resource to handle; `Event` is for a resource's own events between resources.
 <!-- rules:end -->
+
+## The language is Pluto 0.14
+
+A superset of Lua 5.5. Plain Lua is always right; keep to it unless the resource already uses
+Pluto's syntax or the user wants it. What Pluto adds:
+
+- `$"{player.Name} joined"`: values in text.
+- `switch x do case 1: ... break case 2, 3: ... break default: ... end` (a case without `break` or
+  `return` runs into the next); as a value, `switch x do case 1 -> 'a' default -> 'b' end`.
+- `local class Shop extends Place ... end` with `function __construct(public name) end`, methods
+  with `self`, `parent:method()`, `new Shop('x')`, `shop instanceof Shop`. ROME VI's own classes are
+  not Pluto classes: never `new Player()` or `extends Vehicle`.
+- `enum class State begin WAITING, RUNNING end`, then `State.WAITING`.
+- `continue` in a loop (not inside a `switch`); `for list as value do`; `value in list`.
+- `|a, b| -> a + b`, or `|a| -> do ... end`: a function.
+- `a ?? b`, `a?.b`, `c ? a : b`, `if v := find() then`.
+- `function f(a, b = 10)`, and `f(1, b = 5)` for a function of the same file.
+- `+=` and the like, `!=`, `**`, `local [a, b] = list`, `local { a, b } = t`.
+
+What not to assume from Pluto's own documentation:
+
+- Tables have no methods: `table.insert(t, x)`, never `t:insert(x)`.
+- There is no `json`, `http`, `crypto`, `base64`, `regex`, `socket` or other extra library, no `io`,
+  `debug`, `package`, `load` or `dumpvar`, and only the clocks of `os` (none in a game). Use `Json`,
+  `Http`, `Hash` and `Storage`.
+- `switch`, `continue`, `enum`, `new`, `class`, `parent` and `export` are keywords: never use one as
+  a variable's name. As a field (`t.new`) they are fine. An existing resource that uses them as
+  names gets `compatible_mode 'on'` in its manifest.
+- A list with a nil inside ends at the gap: use `table.pack(...)` and its `n`. Numbers with a
+  fraction print every digit: use `string.format('%.2f', x)`.
 
 ## Every class and group
 
@@ -128,7 +163,8 @@ If the MCP is not connected, ask the user to add it
 - `Vehicle` (class, an `Entity`): a shared vehicle. `Vehicle.Create(model, position, heading?)`, `Vehicle.Get`, `Vehicle.All`; engine and body health, engine on, locked, `Destroy`, `IsDestroyed`, `GetOccupant(seat)`; hooks `Vehicle.OnProposed` (asks), `Vehicle.OnEntering` (asks), `Vehicle.OnEntered`, `Vehicle.OnLeft`, `Vehicle.OnPedLeft`, `Vehicle.OnDestroyed`.
 - `Wardrobe` (group): what a ped model can wear, from the server's own table; build clothing menus from it, never from a hardcoded list. `Wardrobe.GetCategories(model)` (`category`, `name`, `group`, `zone`, `count`, `own`, `everyBody`, `several`), `Wardrobe.GetPieces(model, category, { own = true }?)`, `Wardrobe.GetOutfits(model)` (`name`, `picked`, `pieces`, `variants`?), `Wardrobe.GetCategory(piece)`, `Wardrobe.GetVariants(model, piece)` (a piece's colour keys; a skin wears one through `variants = { [piece] = key }`).
 - `World` (group): explosions, projectiles and fire. `CreateExplosion`, `StartFire`, `SetExplosionAllowed`, `SetExplosionDamage`, `SetProjectileAllowed`, `SetFireAllowed`, `AddNoBlastZone`, `RemoveNoBlastZone`; hooks `World.OnExplosion`, `World.OnProjectile`, `World.OnFire`.
-- `print(...)` and `require(name)`: Lua's own, the only lower-case globals besides Lua's library.
+- `print(...)` and `require(name)`: Lua's own, the only lower-case globals besides the standard
+  library.
 <!-- classes:end -->
 
 ## In-game functions
@@ -144,11 +180,11 @@ a marker.
   it). Pass values as arguments. Arguments and results cross as JSON: tables, strings, numbers,
   booleans and vectors. An API object passed as an argument arrives as that game's handle for it
   (a `Player` as that player's ped there), or nil when that game does not have it.
-- Inside, only these names: `Native` (every native, called directly), `Thread.Wait`,
-  `Timer.Now`, `Key.IsDown`, `Key.WasPressed`, `Key.WasReleased`, `Nui.Send(data)`,
-  `Nui.SetFocus(focus, cursor?)`, `Nui.OnCallback(name, fn(data))`, `Server.Report(data)`,
-  `Server.OnMessage(fn)`, `Json`, `Hash`, `Vector2`, `Vector3`, `Vector4`, `Resource.Name`,
-  `print` and Lua's own library. No `Player`, no entities, no hooks, no events, no storage.
+- Inside, only these names: `Native` (every native, called directly), `Thread.Wait`, `Timer.Now`,
+  `Key.IsDown`, `Key.WasPressed`, `Key.WasReleased`, `Nui.Send(data)`, `Nui.SetFocus(focus,
+  cursor?)`, `Nui.OnCallback(name, fn(data))`, `Server.Report(data)`, `Server.OnMessage(fn)`,
+  `Json`, `Hash`, `Vector2`, `Vector3`, `Vector4`, `Resource.Name`, `print` and the standard library
+  without `os`. No `Player`, no entities, no hooks, no events, no storage.
 - It runs as a thread in the game; a loop must call `Thread.Wait` (0 waits one frame).
 - `Server.Report(data)` reaches `task:OnReport(fn)` on the server; `task:Send(data)` reaches
   `Server.OnMessage(fn)`; what the function returns ends the task (`task:Await()`). A report is
@@ -185,15 +221,15 @@ player.Native.Await.<Domain>.<NAME>(...)    -- on the server: sent, then waits f
 
 ## Examples
 
-A resource folder holds `manifest.lua`:
+A resource folder holds `manifest.pluto`:
 
 ```lua
 description 'Spawns every player who joins'
 version '1.0.0'
-scripts { 'server.lua' }
+scripts { 'server.pluto' }
 ```
 
-and `server.lua`:
+and `server.pluto`:
 
 ```lua
 Player.OnJoining(function(player)
