@@ -162,7 +162,13 @@ fn voice_reaches_another_relayed_player() {
     });
     let frame = voice::relayed(&frame).unwrap();
     assert_eq!(frame.speaker, speaker.player_id.get());
-    assert_eq!(frame.heard, Heard::Near { range: 30.0 });
+    assert_eq!(
+        frame.heard,
+        Heard::Near {
+            range: 30.0,
+            at: [0.0; 3]
+        }
+    );
     assert_eq!(frame.speech, &b"opus"[..]);
 }
 
