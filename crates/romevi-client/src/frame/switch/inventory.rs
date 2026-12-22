@@ -196,6 +196,11 @@ pub(crate) const PARTS: &[Part] = &[
         leave: |_| {},
         holds: || crate::platform::session::current().is_some(),
     },
+    Part {
+        name: "guard words",
+        leave: |_| crate::platform::guard::clear(),
+        holds: crate::platform::guard::holds,
+    },
     // The old session unloads its pages and ends the consent's thread before it says it ended;
     // this part makes sure of both, before the next server's pages can ask.
     Part {

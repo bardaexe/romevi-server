@@ -2,11 +2,12 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! What the framework stands on: the environment it reads, the save scope, `framework.log` and
-//! the flight recorder beside it, ending the game on purpose, and the link to the launcher. Uses
+//! the flight recorder beside it, ending the game on purpose, the link to the launcher, and the pipe to the anti-cheat. Uses
 //! nothing else of the crate.
 
 pub(crate) mod fatal;
 pub(crate) mod features;
+pub(crate) mod guard;
 pub(crate) mod join;
 pub mod launcher;
 pub(crate) mod log;
