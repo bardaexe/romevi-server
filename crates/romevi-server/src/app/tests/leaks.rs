@@ -361,8 +361,9 @@ fn a_hidden_player_and_vehicle_leave_no_trace_until_they_are_shown_again() {
         .shared
         .create_vehicle("test", 0x0123_4567, &Body::at([BEHIND, 0.0, 0.0], 0.0))
         .unwrap();
+    let unseen = other.player_id;
     let hide = |hidden: bool| {
-        for id in [other.player_id.get(), u64::from(car.get())] {
+        for id in [unseen.get(), u64::from(car.get())] {
             server.shared.set_hidden("test", id, hidden).unwrap();
         }
     };
@@ -370,7 +371,7 @@ fn a_hidden_player_and_vehicle_leave_no_trace_until_they_are_shown_again() {
     let received = watch((&mut watcher, &listener, &mut other), BEHIND);
     assert_eq!(received.views.len(), ROUNDS);
     let walked = BEHIND + STEP * ROUNDS as f32;
-    let found = traces(&received, other.player_id, (BEHIND, walked));
+    let found = traces(&received, unseen, (BEHIND, walked));
     assert!(found.is_empty(), "{found:#?}");
     // Who sees all is sent both, and so is everyone once they are shown again.
     let mut sequence = ROUNDS as u32 + 2;
@@ -380,7 +381,7 @@ fn a_hidden_player_and_vehicle_leave_no_trace_until_they_are_shown_again() {
             .synchronize_waiting(0, sequence, Some(place(0.0)), &[], WAIT)
             .unwrap();
         (
-            view.players.iter().any(|(id, _)| *id == other.player_id),
+            view.players.iter().any(|(id, _)| *id == unseen),
             view.entities.iter().any(|entity| entity.id == car),
         )
     };

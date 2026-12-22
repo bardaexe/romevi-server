@@ -2706,6 +2706,41 @@ function Entity_methods:SetAlwaysShown(shown) end
 ---@return boolean
 function Entity_methods:IsAlwaysShown() end
 
+---Hides it from everyone: the server sends it to no game, or this resource lets go.
+---
+---Whatever the distance and whatever stands between, no game receives it, so no cheat can show it.
+---Still shown to a player who sees all (`player:SetSeesAll(true)`); being kept always shown does not
+---show it. No game that is not shown it simulates it: with nobody else near, it stays where it is. A
+---player who drives or sits in it still has it. Each resource's call holds on its own, until it lets
+---go (`false`) or stops. Raises once the server holds 4,096 marks.
+---
+---**Hide the vehicle a player is in from everyone else**
+---```lua
+---Command.Register('hidecar', function(player)
+---    if not player then return end
+---    local vehicle = player:GetVehicle()
+---    if not vehicle then return 'You are not in a vehicle' end
+---    vehicle:SetHidden(not vehicle:IsHidden())
+---end)
+---```
+---@param hidden boolean True: sent to no game. False: this resource lets go.
+---@return boolean
+---@return string? reason
+function Entity_methods:SetHidden(hidden) end
+
+---Whether some resource hides it from everyone.
+---
+---False when it is gone.
+---
+---**Check whether a vehicle is hidden**
+---```lua
+---local van = Vehicle.Create('airbus', Vector3(-990.0, -2700.0, 20.0))
+---van:SetHidden(true)
+---print(van:IsHidden())
+---```
+---@return boolean
+function Entity_methods:IsHidden() end
+
 ---What vehicles, peds, objects and pickups have in common.
 ---@class romevi.class.Entity
 Entity = {}
@@ -8582,11 +8617,50 @@ function Player_methods:SetAlwaysShown(shown) end
 ---@return boolean
 function Player_methods:IsAlwaysShown() end
 
+---Hides the player from everyone: the server sends them to no other game, or this resource lets go.
+---
+---Whatever the distance and whatever stands between, no other game receives them, so no cheat can
+---show them. Their own game does not change: they still see their body. Still shown to a player they
+---are shown to by name (`player:SetShownTo(viewer, true)`) and to one who sees all
+---(`viewer:SetSeesAll(true)`); being kept always shown does not show them. The vehicle they drive is
+---not hidden with them. Each resource's call holds on its own, until it lets go (`false`), stops, or
+---the player leaves. Raises once the server holds 4,096 marks.
+---
+---**Hide yourself from everyone, or come back**
+---```lua
+---Command.Register('hide', function(player)
+---    if not player then return end
+---    player:SetHidden(not player:IsHidden())
+---    return player:IsHidden() and 'Nobody sees you' or 'Everyone sees you again'
+---end, { restricted = true })
+---```
+---@param hidden boolean True: sent to no other game. False: this resource lets go.
+---@return boolean
+---@return string? reason
+function Player_methods:SetHidden(hidden) end
+
+---Whether some resource hides the player from everyone.
+---
+---False once they left.
+---
+---**Count the players who are hidden**
+---```lua
+---Command.Register('hiddencount', function()
+---    local count = 0
+---    for _, player in ipairs(Player.All()) do
+---        if player:IsHidden() then count = count + 1 end
+---    end
+---    print(count, 'hidden')
+---end)
+---```
+---@return boolean
+function Player_methods:IsHidden() end
+
 ---Whether the server shows a player or an entity to this player's game now.
 ---
 ---For a resource that sends places itself (blips, its own events): send them only for what the
 ---player can see, and nothing of what they cannot reaches their game. False out of range, in
----another bucket, or behind cover.
+---another bucket, behind cover, or hidden.
 ---
 ---**Send a place only to a player who can see it**
 ---```lua

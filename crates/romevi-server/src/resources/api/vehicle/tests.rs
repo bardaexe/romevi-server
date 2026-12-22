@@ -398,6 +398,41 @@ fn every_change_to_a_moving_car_is_taken_up_alone() {
     }
 }
 
+/// An entity is hidden until the resource lets go; a gone one answers `gone`.
+#[test]
+fn an_entity_is_hidden_until_the_resource_lets_go() {
+    let fixture = Fixture::new();
+    let server = crate::Server::bind(crate::ServerOptions {
+        listen: "127.0.0.1:0".parse().unwrap(),
+        capacity: 4,
+        key: String::new(),
+    })
+    .unwrap();
+    fixture.resource(
+        "hider",
+        "script 'server.lua'",
+        r#"
+        local car = Vehicle.Create('airbus', Vector3(10.0, 20.0, 1.0))
+        assert(not car:IsHidden())
+        assert(car:SetHidden(true) == true and car:IsHidden())
+        assert(car:SetHidden(false) == true and not car:IsHidden())
+        assert(not pcall(car.SetHidden, car, 'yes') and not pcall(car.SetHidden, car))
+        assert(car:SetHidden(true) and car:Delete())
+        local ok, why = car:SetHidden(true)
+        assert(ok == false and why == 'gone' and not car:IsHidden())
+        "#,
+    );
+    let host = Host::with_world(
+        fixture.0.clone(),
+        fixture.0.join("framework.sqlite"),
+        vec!["hider".into()],
+        Some(std::sync::Arc::downgrade(&server.shared)),
+    )
+    .unwrap();
+    assert!(host.failed.is_empty(), "{:?}", host.failed);
+    assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
+}
+
 /// Parts by name with or without the shop prefix are the same part, and a model's upgrades come
 /// from the shipped table.
 #[test]
