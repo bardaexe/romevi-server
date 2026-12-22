@@ -7,7 +7,8 @@ use std::time::Duration;
 
 use romevi_session::entity::{Detail, EntityId, Kind, Task};
 use romevi_session::order::EventEntities;
-use romevi_session::packet::{Ambient, MAX_EVENT_PROPOSALS};
+use romevi_session::packet::{Ambient, Appearance, MAX_EVENT_PROPOSALS};
+use romevi_session::plate::Plate;
 use romevi_session::{DRIVER, Order};
 
 use super::events_tests::{
@@ -143,6 +144,24 @@ fn what_the_script_makes_is_the_event_s_and_its_host_s() {
         stage.round();
     }
     assert!(ids.iter().all(|entity| stage.simulator(*entity) == Some(1)));
+}
+
+#[test]
+fn an_event_s_car_keeps_its_plate_and_dirt() {
+    let (mut stage, event) = Stage::hosting();
+    let car = Ambient {
+        appearance: Appearance {
+            plate: Some("AB 123".into()),
+            dirt: Some(7.0),
+            ..Appearance::default()
+        },
+        ..car(7, 20.0)
+    };
+    let ids = stage.share(event, &[car]);
+    let kept = stage.world.entities.get(ids[0]).unwrap();
+    let detail = kept.detail.vehicle_detail();
+    assert_eq!(detail.plate, Plate::new("AB 123").ok());
+    assert!(detail.dirt.is_some());
 }
 
 #[test]

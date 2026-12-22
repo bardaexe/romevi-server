@@ -6,8 +6,11 @@
 use std::collections::BTreeMap;
 use std::time::Instant;
 
-use romevi_session::entity::{Body, Detail, EntityId, Kind, ObjectDetail, PedDetail, Role, Task};
-use romevi_session::packet::Ambient;
+use romevi_session::entity::{
+    Body, Detail, EntityId, Kind, ObjectDetail, PedDetail, Role, Task, VehicleDetail, dirt_steps,
+};
+use romevi_session::packet::{Ambient, Appearance};
+use romevi_session::plate::Plate;
 use romevi_session::{DRIVER, MAX_SEAT, PlayerId};
 
 use super::Running;
@@ -104,8 +107,9 @@ impl Proposed {
         if of(registry, self.id).count() >= self.most || all >= MAX_EVENT_ENTITIES {
             return Err(Refusal::Limit);
         }
+        let appearance = proposal.appearance.clone().checked();
         let detail = match kind {
-            Kind::Vehicle => Detail::None,
+            Kind::Vehicle => as_proposed(&appearance),
             // Its script says what it does; the server gives it no task while the event runs.
             Kind::Ped => Detail::Ped(PedDetail::default()),
             Kind::Object => Detail::Object(ObjectDetail::new(Role::Prop, 0)),
@@ -116,7 +120,7 @@ impl Proposed {
         };
         let id = registry.create_with(kind, proposal.model, &body, origin, detail)?;
         if let Some(entity) = registry.get_mut(id) {
-            entity.appearance = proposal.appearance.checked();
+            entity.appearance = appearance;
         }
         registry.hand(id, Some(self.host));
         if let Some((vehicle, seat)) = seat
@@ -138,6 +142,16 @@ impl Proposed {
                 && distance(other.position(), at) <= DUPLICATE
         })
     }
+}
+
+/// A vehicle's dirt and number plate, as its game has them.
+fn as_proposed(appearance: &Appearance) -> Detail {
+    let plate = appearance.plate.as_deref();
+    Detail::vehicle(VehicleDetail {
+        dirt: appearance.dirt.map(dirt_steps),
+        plate: plate.and_then(|plate| Plate::new(plate).ok()),
+        ..VehicleDetail::default()
+    })
 }
 
 /// A proposal's kind and body, when they are one.
