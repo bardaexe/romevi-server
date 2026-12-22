@@ -4894,6 +4894,22 @@ function Native_Entity.APPLY_FORCE_TO_ENTITY(entity, forceFlags, coords, off, bo
 function Native_Entity.APPLY_FORCE_TO_ENTITY_CENTER_OF_MASS(entity, forceType, coords, unused5, isDirectionRel, isForceRel, p8) end
 
 ---ATTACH_ENTITY_TO_ENTITY `0x54F86920946442C7`. Name known: traced. [Reference](docs/natives/ENTITY.md)
+---
+---A resource may not give `rotationOrder` less than 0 or more than 5: there are six rotation orders, and the game reads the one given from its table without checking it.
+---
+---**Attach the player's ped on top of their vehicle**
+---```lua
+----- boneIndex -1 is the vehicle itself. The last argument is the rotation order, 0 to 5: the
+----- game's own scripts pass 2. The four BOOLs set attachment flags (p9 0x10, or 0x20 when only
+----- the target is a ped; useSoftPinning 0x40, collision 0x200, isPed 0x400).
+---Command.Register('attachtop', function(player)
+---    if not player then return end
+---    local vehicle = player:GetVehicle()
+---    if not vehicle then return end
+---    player.Native.Entity.ATTACH_ENTITY_TO_ENTITY(player, vehicle, -1, Vector3(0.0, 0.0, 1.5),
+---        Vector3(0.0, 0.0, 0.0), false, false, false, true, 2)
+---end)
+---```
 ---@param entity romevi.native.Entity Entity
 ---@param targetEntity romevi.native.Entity Entity
 ---@param boneIndex integer int
@@ -4903,8 +4919,8 @@ function Native_Entity.APPLY_FORCE_TO_ENTITY_CENTER_OF_MASS(entity, forceType, c
 ---@param useSoftPinning boolean BOOL
 ---@param collision boolean BOOL
 ---@param isPed boolean BOOL
----@param vertexIndex integer int
-function Native_Entity.ATTACH_ENTITY_TO_ENTITY(entity, targetEntity, boneIndex, offset, rotation, p9, useSoftPinning, collision, isPed, vertexIndex) end
+---@param rotationOrder integer int
+function Native_Entity.ATTACH_ENTITY_TO_ENTITY(entity, targetEntity, boneIndex, offset, rotation, p9, useSoftPinning, collision, isPed, rotationOrder) end
 
 ---ATTACH_ENTITY_TO_ENTITY_PHYSICALLY `0x5E9BCB7E49D65BC3`. Name known: traced. [Reference](docs/natives/ENTITY.md)
 ---
@@ -7878,7 +7894,7 @@ function Native_Entity._WAS_ENTITY_OWNED_BY_ENTITY(entity, owner) end
 ---@class romevi.native.send.Entity
 ---@field APPLY_FORCE_TO_ENTITY fun(entity: romevi.native.Entity, forceFlags: integer, coords: Vector3, off: Vector3, boneIndex: integer, isDirectionRel: boolean, ignoreUpVec: boolean, isForceRel: boolean, p12: boolean, p13: boolean)
 ---@field APPLY_FORCE_TO_ENTITY_CENTER_OF_MASS fun(entity: romevi.native.Entity, forceType: integer, coords: Vector3, unused5: boolean, isDirectionRel: boolean, isForceRel: boolean, p8: boolean)
----@field ATTACH_ENTITY_TO_ENTITY fun(entity: romevi.native.Entity, targetEntity: romevi.native.Entity, boneIndex: integer, offset: Vector3, rotation: Vector3, p9: boolean, useSoftPinning: boolean, collision: boolean, isPed: boolean, vertexIndex: integer)
+---@field ATTACH_ENTITY_TO_ENTITY fun(entity: romevi.native.Entity, targetEntity: romevi.native.Entity, boneIndex: integer, offset: Vector3, rotation: Vector3, p9: boolean, useSoftPinning: boolean, collision: boolean, isPed: boolean, rotationOrder: integer)
 ---@field ATTACH_ENTITY_TO_ENTITY_PHYSICALLY fun(entity: romevi.native.Entity, p18: romevi.native.Struct|romevi.native.Out?)
 ---@field CLEAR_ENTITY_LAST_DAMAGE_ENTITY fun(entity: romevi.native.Entity)
 ---@field CLEAR_ENTITY_LAST_WEAPON_DAMAGE fun(entity: romevi.native.Entity)
@@ -20532,12 +20548,14 @@ function Native_Object.CREATE_OBJECT(modelKey, coords, b3, b4, unused5, b6, i7, 
 function Native_Object.CREATE_PICKUP(pickupHash, coords, flags, p5, p6, modelHash, p8, p9, entity, p10) end
 
 ---CREATE_PICKUP_ROTATE `0x81F5674876E7FB8D`. Name known: cross-title-identity. [Reference](docs/natives/OBJECT.md)
+---
+---A resource may not give `rotationOrder` less than 0 or more than 5: there are six rotation orders, and the game reads the one given from its table without checking it.
 ---@param pickupHash integer|string Hash
 ---@param coords Vector3 Vector3
 ---@param rotation Vector3 Vector3
 ---@param hash3 integer|string Hash
 ---@param i4 integer int
----@param i5 integer int
+---@param rotationOrder integer int
 ---@param b6 boolean BOOL
 ---@param modelHash integer Hash64
 ---@param i8 integer int
@@ -20545,7 +20563,7 @@ function Native_Object.CREATE_PICKUP(pickupHash, coords, flags, p5, p6, modelHas
 ---@param entity romevi.native.Entity Entity
 ---@param i11 integer int
 ---@return romevi.native.Handle? # Entity
-function Native_Object.CREATE_PICKUP_ROTATE(pickupHash, coords, rotation, hash3, i4, i5, b6, modelHash, i8, f9, entity, i11) end
+function Native_Object.CREATE_PICKUP_ROTATE(pickupHash, coords, rotation, hash3, i4, rotationOrder, b6, modelHash, i8, f9, entity, i11) end
 
 ---DELETE_OBJECT `0x78DD3D9C6CE6EBD9`. Name known: xbox-abi-reviewed. [Reference](docs/natives/OBJECT.md)
 ---@param inOutObject romevi.native.Out|romevi.native.Struct? Entity*
@@ -21727,7 +21745,7 @@ function Native_Object._UPDATE_FISHING_ROD_FISH_STRENGTH(entity, strength) end
 ---@field BLOCK_PICKUP_FROM_PLAYER_COLLECTION fun(pickup: romevi.native.Entity, toggle: boolean)
 ---@field CREATE_OBJECT fun(modelKey: integer|string, coords: Vector3, b3: boolean, b4: boolean, unused5: integer, b6: boolean, i7: integer, cancelToken: number|boolean|romevi.native.Handle, taskTypeToken: integer)
 ---@field CREATE_PICKUP fun(pickupHash: integer|string, coords: Vector3, flags: integer|string, p5: integer, p6: boolean, modelHash: integer, p8: integer, p9: number, entity: romevi.native.Entity, p10: integer)
----@field CREATE_PICKUP_ROTATE fun(pickupHash: integer|string, coords: Vector3, rotation: Vector3, hash3: integer|string, i4: integer, i5: integer, b6: boolean, modelHash: integer, i8: integer, f9: number, entity: romevi.native.Entity, i11: integer)
+---@field CREATE_PICKUP_ROTATE fun(pickupHash: integer|string, coords: Vector3, rotation: Vector3, hash3: integer|string, i4: integer, rotationOrder: integer, b6: boolean, modelHash: integer, i8: integer, f9: number, entity: romevi.native.Entity, i11: integer)
 ---@field DELETE_OBJECT fun(inOutObject: romevi.native.Out|romevi.native.Struct?)
 ---@field DOES_OBJECT_OF_TYPE_EXIST_AT_COORDS fun(coords: Vector3, radius: number, modelKey: integer|string, p5: boolean)
 ---@field DOES_PICKUP_EXIST fun(pickup: romevi.native.Entity)
@@ -25681,14 +25699,14 @@ function Native_Ped._ARE_PED_AWARE_OF_ENTITY(entity, targetEntity) end
 
 ---_ATTACH_VOLUME_TO_ENTITY `0x7587D23F83FF303B`. Name known: traced. [Reference](docs/natives/PED.md)
 ---
----`volume` takes a handle the game gave: any other number is refused.
+---A resource may not give `rotationOrder` less than 0 or more than 5: there are six rotation orders, and the game reads the one given from its table without checking it. `volume` takes a handle the game gave: any other number is refused.
 ---@param volume integer Volume
 ---@param entity romevi.native.Entity Entity
 ---@param offset Vector3 Vector3
 ---@param rot Vector3 Vector3
----@param p8 integer int
+---@param rotationOrder integer int
 ---@param p9 boolean BOOL
-function Native_Ped._ATTACH_VOLUME_TO_ENTITY(volume, entity, offset, rot, p8, p9) end
+function Native_Ped._ATTACH_VOLUME_TO_ENTITY(volume, entity, offset, rot, rotationOrder, p9) end
 
 ---_BLOCK_PED_CLEANUP_FOR_TIME `0xF9F92877E2DC2C08`. Name known: traced. [Reference](docs/natives/PED.md)
 ---@param ped romevi.native.Entity Ped
@@ -29216,7 +29234,7 @@ function Native_Ped._WAS_PED_ALLOCATED_AS_AMBIENT(ped) end
 ---@field _ARE_ALL_AMBIENT_PED_RESERVATIONS_READY fun()
 ---@field _ARE_BOTH_PEDS_IN_SAME_BUDDY_GROUP fun(ped: romevi.native.Entity, otherPed: romevi.native.Entity)
 ---@field _ARE_PED_AWARE_OF_ENTITY fun(entity: romevi.native.Entity, targetEntity: romevi.native.Entity)
----@field _ATTACH_VOLUME_TO_ENTITY fun(volume: integer, entity: romevi.native.Entity, offset: Vector3, rot: Vector3, p8: integer, p9: boolean)
+---@field _ATTACH_VOLUME_TO_ENTITY fun(volume: integer, entity: romevi.native.Entity, offset: Vector3, rot: Vector3, rotationOrder: integer, p9: boolean)
 ---@field _BLOCK_PED_CLEANUP_FOR_TIME fun(ped: romevi.native.Entity, duration: number)
 ---@field _BLOCK_PED_GETUP_FOR_TIME fun(ped: romevi.native.Entity, durationMs: integer)
 ---@field _BUDDY_ADD_PED fun(ped: romevi.native.Entity, buddy: romevi.native.Entity)

@@ -149,6 +149,24 @@ const HELD: &[(&str, &str, Option<f64>, Option<f64>)] = &[
         Some(0.0),
         Some(3.0),
     ),
+    (
+        "ATTACH_ENTITY_TO_ENTITY",
+        "rotationOrder",
+        Some(0.0),
+        Some(5.0),
+    ),
+    (
+        "_ATTACH_VOLUME_TO_ENTITY",
+        "rotationOrder",
+        Some(0.0),
+        Some(5.0),
+    ),
+    (
+        "CREATE_PICKUP_ROTATE",
+        "rotationOrder",
+        Some(0.0),
+        Some(5.0),
+    ),
 ];
 
 /// Natives that write an entry of an array only known at run time at an index the resource

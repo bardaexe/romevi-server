@@ -694,7 +694,7 @@ B6D82EB7FC834996	3CDA6E0	DECORATOR	_DECOR_RELEASE_REGISTER_LOCK	traced	void
 6F9A64F38E2B40A7	3CCE040	DLC	GET_IS_LOADING_SCREEN_ACTIVE	traced	BOOL				
 CCC0F63B0EA170A2	3C05850	ENTITY	APPLY_FORCE_TO_ENTITY	traced	void	entity:Entity,forceFlags:int,coords:Vector3,off:Vector3,boneIndex:int,isDirectionRel:BOOL,ignoreUpVec:BOOL,isForceRel:BOOL,p12:BOOL,p13:BOOL			
 ACCB24C8CE258313	3C057C0	ENTITY	APPLY_FORCE_TO_ENTITY_CENTER_OF_MASS	traced	void	entity:Entity,forceType:int,coords:Vector3,unused5:BOOL,isDirectionRel:BOOL,isForceRel:BOOL,p8:BOOL			
-54F86920946442C7	3C05B90	ENTITY	ATTACH_ENTITY_TO_ENTITY	traced	void	entity:Entity,targetEntity:Entity,boneIndex:int,offset:Vector3,rotation:Vector3,p9:BOOL,useSoftPinning:BOOL,collision:BOOL,isPed:BOOL,vertexIndex:int			
+54F86920946442C7	3C05B90	ENTITY	ATTACH_ENTITY_TO_ENTITY	traced	void	entity:Entity,targetEntity:Entity,boneIndex:int,offset:Vector3,rotation:Vector3,p9:BOOL,useSoftPinning:BOOL,collision:BOOL,isPed:BOOL,rotationOrder:int			
 5E9BCB7E49D65BC3	3C05B30	ENTITY	ATTACH_ENTITY_TO_ENTITY_PHYSICALLY	traced	void	entity:Entity,p18:Any*			p18=at8,in60,size60
 B23102F044E65382	3C063A0	ENTITY	CLEAR_ENTITY_LAST_DAMAGE_ENTITY	traced	void	entity:Entity			
 1220024A2C5E21A7	3C06400	ENTITY	CLEAR_ENTITY_LAST_WEAPON_DAMAGE	vise:named	void	entity:Entity			
@@ -2823,7 +2823,7 @@ E62A9E552D9C4407	4C180E0	NETWORK	_UNREGISTER_REPLICATED_OBJECT	traced	void	unuse
 8F449242470AF9DF	4C17810	OBJECT	BLOCK_PICKUP_FROM_PLAYER_COLLECTION	guide-order-conflict	void	pickup:Entity,toggle:BOOL			
 62D7F2A8EC299D67	4C12A70	OBJECT	CREATE_OBJECT	traced	Any	modelKey:Hash64,coords:Vector3,b3:BOOL,b4:BOOL,unused5:int,b6:BOOL,i7:int,cancelToken:Any,taskTypeToken:int			
 C22A05A7045F73AF	4C12CA0	OBJECT	CREATE_PICKUP	traced	Pickup	pickupHash:Hash,coords:Vector3,flags:Hash,p5:int,p6:BOOL,modelHash:Hash64,p8:int,p9:float,entity:Entity,p10:int			
-81F5674876E7FB8D	4C12BA0	OBJECT	CREATE_PICKUP_ROTATE	cross-title-identity	Entity	pickupHash:Hash,coords:Vector3,rotation:Vector3,hash3:Hash,i4:int,i5:int,b6:BOOL,modelHash:Hash64,i8:int,f9:float,entity:Entity,i11:int			
+81F5674876E7FB8D	4C12BA0	OBJECT	CREATE_PICKUP_ROTATE	cross-title-identity	Entity	pickupHash:Hash,coords:Vector3,rotation:Vector3,hash3:Hash,i4:int,rotationOrder:int,b6:BOOL,modelHash:Hash64,i8:int,f9:float,entity:Entity,i11:int			
 78DD3D9C6CE6EBD9	4C12DE0	OBJECT	DELETE_OBJECT	xbox-abi-reviewed	void	inOutObject:Entity*			
 0BE8DEC0405B71D0	4C12EB0	OBJECT	DOES_OBJECT_OF_TYPE_EXIST_AT_COORDS	corroborated	BOOL	coords:Vector3,radius:float,modelKey:Hash64,p5:BOOL			
 52BF8B2E503E358A	4C12F20	OBJECT	DOES_PICKUP_EXIST	traced	BOOL	pickup:Pickup			
@@ -3440,7 +3440,7 @@ AB7822DC01A10F2D	4BC6B20	PED	_ARE_BOTH_PEDS_IN_SAME_BUDDY_GROUP	traced	BOOL	ped:
 EB9DFBFC193F747E	4BC6BD0	PED	_ARE_PED_AWARE_OF_ENTITY	traced	BOOL	entity:Entity,targetEntity:Entity			
 184592ADA7D46AFB	4BC6C40	PED	_ARE_PED_MELEE_ACTION_DISABLE_FLAGS_SET	traced	BOOL	ped:Ped,ref1:Any*		deny	
 6598E15722018E76	4BC6CB0	PED	_ARE_PED_TARGET_ACTION_DISABLE_FLAGS_SET	traced	BOOL	ped:Ped,any1:Any*		deny	
-7587D23F83FF303B	4BC6D30	PED	_ATTACH_VOLUME_TO_ENTITY	traced	void	volume:Volume,entity:Entity,offset:Vector3,rot:Vector3,p8:int,p9:BOOL				volume=handles
+7587D23F83FF303B	4BC6D30	PED	_ATTACH_VOLUME_TO_ENTITY	traced	void	volume:Volume,entity:Entity,offset:Vector3,rot:Vector3,rotationOrder:int,p9:BOOL				volume=handles
 F9F92877E2DC2C08	4BC6E90	PED	_BLOCK_PED_CLEANUP_FOR_TIME	traced	void	ped:Ped,duration:float			
 C3085EDD7CED87A3	4BC6F20	PED	_BLOCK_PED_GETUP_FOR_TIME	traced	void	ped:Ped,durationMs:int			
 CB3636BCC4F7AAC1	4BC6FA0	PED	_BUDDY_ADD_PED	traced	void	ped:Ped,buddy:Ped			
