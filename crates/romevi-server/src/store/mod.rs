@@ -11,7 +11,7 @@ pub(crate) mod attribute_ranks;
 pub(crate) mod bans;
 pub(crate) mod files;
 pub(crate) mod known_models;
-mod names;
+pub mod names;
 pub(crate) mod player_data;
 pub(crate) mod scripts;
 pub(crate) mod world;

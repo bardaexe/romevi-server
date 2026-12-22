@@ -411,10 +411,6 @@ Settings {
             "0",
         ),
         (
-            "money_from_game",
-            "log",
-        ),
-        (
             "resource_entity_limit",
             "1024",
         ),
