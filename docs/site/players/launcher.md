@@ -55,6 +55,12 @@ The top bar has three pages:
 
 With Developer mode on, there is a fourth: MODS.
 
+## Playing and Switch
+
+While the game is on a server, the server list marks it: that server's row reads **Playing**
+(and cannot be pressed), and every other server's **Join** reads **Switch**. Switch takes you to
+that server; see [Switching servers](joining.md#switching-servers).
+
 ## The game's runtimes
 
 A build uses runtimes beside the game for upscaling, frame generation and the like (the Direct3D 12

@@ -82,6 +82,32 @@ Your in-game name is made from your nickname on the portal: letters, digits, `-`
 word in it, you are called `Player`. When someone on the server already has your name, a number
 is added to yours. Change your nickname on the portal's **Profile** page.
 
+## Switching servers
+
+While you play on a server, that server's row reads **Playing**, and every other server's
+**Join** reads **Switch**. Press **Switch** to go to another server: the launcher asks once
+"Leave *this server* and join *that one*?" (tick **Don't ask again** to skip it from then on).
+Before anything changes, the launcher checks that the new server can take you (it is online,
+on your version, has room, and the ROME VI portal answers). If it cannot, you stay where you
+are and the launcher says why.
+
+The launcher then closes the game and starts it again into the new server. Nothing of the old
+server comes with you: its pages, its screens, its vehicles and people, its blips, its streamed
+files, its settings for the map, the weather and the clock, and the look it gave you all stay
+behind.
+
+With the developer setting **Switch servers in place** (see
+[Developer mode](developer-mode.md#switch-servers-in-place)), the game switches without
+closing: the screen goes black with "Joining *name*", the game leaves the old server and puts
+itself back as it was before any server, then joins the new one and shows it once you stand at
+its spawn. Some switches still restart the game:
+
+- the old server gave the game streamed files (textures, props, vehicles): the game keeps those
+  until it closes;
+- something of the old server could not be taken back (the game then says "Restarting the
+  game to join *name*", and the launcher restarts it);
+- the switch did not finish in time.
+
 ## Leaving
 
 Quit the game. You can join another server from the list.

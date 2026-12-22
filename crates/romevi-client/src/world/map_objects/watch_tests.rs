@@ -308,3 +308,32 @@ fn the_server_s_word_replaces_what_it_said_of_the_same_object_and_clear_forgets(
     watch.clear();
     assert!(watch.wanted.is_empty());
 }
+
+#[test]
+fn leaving_a_server_puts_back_only_what_it_changed() {
+    let start = Instant::now();
+    let elsewhere = [PLACE[0] + 5.0, PLACE[1], PLACE[2]];
+    // One object the server broke, and one that was looted before this game saw it.
+    let mut game = Fake {
+        objects: vec![
+            case(1, PLACE, 0),
+            case(2, elsewhere, map_object_state::LOOTED),
+        ],
+        takes: true,
+        ..Fake::default()
+    };
+    let mut watch = Watch::default();
+    let broken = MapObject {
+        model: CASE,
+        position: PLACE,
+        state: map_object_state::BROKEN,
+    };
+    watch.want(&[broken], start);
+    assert!(watch.look(&mut game, PLACE, start));
+    assert_eq!(game.given, [(1, map_object_state::BROKEN)]);
+    assert!(watch.holds());
+    watch.give_back(&mut game);
+    assert_eq!(game.restored, [1]);
+    watch.clear();
+    assert!(!watch.holds());
+}

@@ -109,7 +109,7 @@ pub(super) fn vehicles_of(entities: &[entity::Shared]) -> impl Iterator<Item = &
 
 /// Every copy goes (the session ended, or the player is not in the server's world); the cars
 /// the player brought in are kept.
-fn drop_copies(game: &Game, vehicles: &mut Vehicles) {
+pub(super) fn drop_copies(game: &Game, vehicles: &mut Vehicles) {
     for (_, copy) in std::mem::take(&mut vehicles.copies) {
         if let Some(guid) = copy.body.live() {
             if copy.adopted {

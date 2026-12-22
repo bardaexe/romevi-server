@@ -186,6 +186,17 @@ pub(crate) fn write_streets_empty(empty: bool) {
 }
 
 /// This game's entity for a shared vehicle, if it has its copy.
+/// Whether the registry lists any entity of a server: a copy, a stand-in or a kept car.
+pub(crate) fn any() -> bool {
+    REGISTRY.lock().is_ok_and(|registry| {
+        !registry.vehicles.is_empty()
+            || !registry.peds.is_empty()
+            || !registry.objects.is_empty()
+            || !registry.stand_ins.is_empty()
+            || !registry.kept.is_empty()
+    })
+}
+
 pub(crate) fn vehicle(id: EntityId) -> Option<u128> {
     read(None, |registry| live(&registry.vehicles, &id))
 }
@@ -288,7 +299,7 @@ pub(crate) fn shared_local(id: romevi_session::entity::EntityId) -> Option<u128>
 
 /// This player's id on the server, while online.
 fn me() -> Option<romevi_session::PlayerId> {
-    match crate::platform::session::session()?.status() {
+    match crate::platform::session::current()?.status() {
         crate::platform::session::Status::Online { player } => {
             Some(romevi_session::PlayerId::new(player))
         }

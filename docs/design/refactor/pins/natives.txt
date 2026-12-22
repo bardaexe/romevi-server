@@ -1,3 +1,4 @@
+src/combat/blasts/leave.rs::put_out: STOP_FIRE_IN_RANGE
 src/combat/blasts/tick.rs::burning: IS_ENTITY_ON_FIRE/1
 src/combat/blasts/tick.rs::explosion_args: ADD_OWNED_EXPLOSION ADD_EXPLOSION
 src/combat/blasts/tick.rs::explode: _REMOVE_ALL_PROJECTILES_OWNED_BY_PED/1
@@ -12,6 +13,12 @@ src/combat/shown.rs::show_on_stand_in: SET_ENTITY_INVINCIBLE/2 SET_ENTITY_INVINC
 src/frame/join_hold/mod.rs::facts: GET_IS_LOADING_SCREEN_ACTIVE/0
 src/frame/join_hold/mod.rs::release: SHUTDOWN_LOADING_SCREEN/0 _IS_CUTSCENE_PLAYING/0
 src/frame/player_group.rs::keep_player_group: GET_PED_RELATIONSHIP_GROUP_HASH SET_PED_RELATIONSHIP_GROUP_HASH/2
+src/frame/switch/cover.rs::fade_out: _INITIATE_SCREEN_FADE_OUT
+src/frame/switch/cover.rs::fade_in: _REVOKE_SCREEN_FADE_OUT
+src/frame/switch/cover.rs::faded: IS_SCREEN_FADED_OUT/0
+src/frame/switch/player.rs::ped_back: _REMOVE_ALL_PED_AMMO SET_PED_ARMOUR CLEAR_PLAYER_WANTED_LEVEL SET_ENTITY_INVINCIBLE SET_ENTITY_VISIBLE SET_ENTITY_COLLISION RESET_ENTITY_ALPHA CLEAR_PED_TASKS_IMMEDIATELY CLEAR_PED_BLOOD_DAMAGE DETACH_ENTITY SET_ENTITY_HEALTH
+src/frame/switch/player.rs::screen_back: RENDER_SCRIPT_CAMS ANIMPOSTFX_STOP_ALL CLEAR_TIMECYCLE_MODIFIER SET_TIME_SCALE CLEAR_FOCUS CLEAR_GPS_PLAYER_WAYPOINT
+src/frame/switch/player.rs::leave: GET_ENTITY_MAX_HEALTH/2
 src/game/arming.rs::select: SET_CURRENT_PED_WEAPON/8
 src/game/calls.rs::ped: PLAYER_PED_ID/0
 src/game/calls.rs::delete: DELETE_ENTITY
@@ -165,6 +172,7 @@ src/world/phone/model.rs::probe: _GET_MOBILE_PHONE_MODEL_FOR_PED/1
 src/world/places/fog.rs::fog_of_war: IS_REVEALED/2 REVEAL/2
 src/world/places/fog.rs::reset_fog: RESET/1
 src/world/places/fog.rs::start_fog: SHOULD_UPDATE/2
+src/world/places/leave.rs::leave: SET_MINIMAP_HIDE_FOW/1 _SET_HELD_LOCATION_CATEGORY/2
 src/world/places/own.rs::tick: _SET_HELD_LOCATION_CATEGORY/2
 src/world/places/tick.rs::radar_flag: SET_MINIMAP_HIDE_FOW/1
 src/world/registry.rs::player_ped: PLAYER_PED_ID
@@ -191,6 +199,7 @@ src/world/spawn/arrival.rs::fade_out: _INITIATE_SCREEN_FADE_OUT
 src/world/spawn/arrival.rs::fade_in: _REVOKE_SCREEN_FADE_OUT
 src/world/spawn/environment.rs::environment: SET_PED_DENSITY_MULTIPLIER_THIS_FRAME SET_SCENARIO_PED_DENSITY_MULTIPLIER_THIS_FRAME SET_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME SET_RANDOM_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME SET_PARKED_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME PAUSE_CLOCK/2 SET_CLOCK_TIME/5
 src/world/spawn/environment.rs::weather_and_wanted: SET_CURR_WEATHER_STATE/4
+src/world/spawn/leave.rs::settings_back: PAUSE_CLOCK CLEAR_OVERRIDE_WEATHER CLEAR_WEATHER_TYPE_PERSIST
 src/world/spawn/police.rs::wanted: GET_MAX_WANTED_LEVEL/0 SET_MAX_WANTED_LEVEL/1
 src/world/spawn/police.rs::force: SET_MAX_WANTED_LEVEL/1 CLEAR_PLAYER_WANTED_LEVEL/1
 src/world/spawn/tick.rs::place: SET_ENTITY_COORDS
@@ -230,9 +239,12 @@ src/world/systems/bodies.rs::is_down: IS_PED_DEAD_OR_DYING/2 IS_PED_INCAPACITATE
 src/world/systems/bodies.rs::census: _IS_ENTITY_FULLY_LOOTED _SET_ENTITY_FULLY_LOOTED/2
 src/world/systems/body.rs::stamina: _SET_STAMINA_DEPLETION_MULTIPLIER/2 _GET_STAMINA_DEPLETION_MULTIPLIER _SET_STAMINA_DEPLETION_MULTIPLIER/2 _GET_PED_MAX_STAMINA _GET_PED_STAMINA _RESTORE_PED_STAMINA/2
 src/world/systems/body.rs::focus_off: IS_SPECIAL_ABILITY_ENABLED/2 _SPECIAL_ABILITY_SET_DISABLED/3
+src/world/systems/body.rs::leave: _SPECIAL_ABILITY_SET_DISABLED/3
 src/world/systems/controls.rs::calls: DISABLE_CONTROL_ACTION
 src/world/systems/law.rs::calls: _SET_FORCE_SUPPRESS_INCIDENTS _SET_INVESTIGATIONS_SUPPRESSED SET_CREATE_RANDOM_COPS SET_STUNT_JUMPS_CAN_TRIGGER
-src/world/systems/prompts.rs::tick: PLAYER_ID/0 _MODIFY_PLAYER_UI_PROMPT/5
+src/world/systems/prompts.rs::tick: PLAYER_ID/0
+src/world/systems/prompts.rs::switch: _MODIFY_PLAYER_UI_PROMPT/5
+src/world/systems/prompts.rs::leave: PLAYER_ID/0
 src/world/systems/trunks.rs::tick: SCRIPT_OVERRIDE_ENTITY_LOOT_TABLE_PERMANENT/2
 src/world/systems/wasted.rs::tick: PLAYER_PED_ID/0 IS_PED_DEAD_OR_DYING/2 ANIMPOSTFX_STOP_ALL/0
 src/world/vehicles/board.rs::instead: CLEAR_PED_TASKS/3 GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS/1

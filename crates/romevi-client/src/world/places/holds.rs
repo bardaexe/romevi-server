@@ -16,7 +16,6 @@ use super::categories::{Decision, category, decide};
 use super::own::{Own, set_aside};
 use crate::game::native;
 use crate::game::natives::run;
-use crate::platform::session::Session;
 use serde_json::json;
 
 /// How often the story's holds are read (and released again).
@@ -141,7 +140,7 @@ pub(crate) unsafe fn holds(image: &Image, framework: u32) {
     let Some(features) = crate::platform::features::current() else {
         return;
     };
-    if !crate::platform::session::session().is_some_and(Session::in_world) {
+    if !crate::platform::session::current().is_some_and(|session| session.in_world()) {
         return;
     }
     let Ok(mut state) = HOLDS.lock() else {

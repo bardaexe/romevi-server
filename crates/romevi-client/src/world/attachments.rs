@@ -41,3 +41,9 @@ pub(crate) fn tick(game: &Game, me: Option<PlayerId>, in_world: bool) {
     let mut armoury = game::GameArmoury::new(game, me);
     with(|kept| kept.frame(&mut armoury, Instant::now()));
 }
+
+/// Whether the server's weapon attachments are still kept (a switch clears them with the
+/// session's other orders).
+pub(crate) fn holds() -> bool {
+    with(|kept| kept.holds())
+}

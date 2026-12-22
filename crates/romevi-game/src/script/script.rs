@@ -411,6 +411,24 @@ impl Owner {
         Ok(Owner { id })
     }
 
+    /// End the framework's script thread from the host script's scope, the way a copy that
+    /// could not be set up is ended ([`Owner::start`]): what the game ties to the thread goes
+    /// with it. A new one is started with [`Owner::start`].
+    ///
+    /// # Safety
+    /// On the thread that runs the game's scripts this frame (from the frame driver), outside
+    /// the owner's scope.
+    pub unsafe fn end(&self, image: &Image) -> Result<(), Error> {
+        let host = host(image).ok_or(Error::NoHost)?;
+        // SAFETY: the caller's promise; the native takes one cell, the thread's id.
+        unsafe {
+            within(image, &host, || {
+                natives::call(image, natives::TERMINATE_THREAD, &[u64::from(self.id)])
+            })?
+        };
+        Ok(())
+    }
+
     /// Run `body` inside the framework's script scope, after checking the thread is still ours.
     ///
     /// # Safety

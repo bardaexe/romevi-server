@@ -171,6 +171,11 @@ pub(super) fn line(progress: Progress) -> Option<&'static str> {
     }
 }
 
+/// Whether a trip is under way.
+pub(super) fn going() -> bool {
+    GOING.lock().is_ok_and(|going| going.is_some())
+}
+
 /// Once a frame: the trip under way, one step on.
 pub(super) fn tick(game: &Game, in_world: bool) {
     let Ok(mut held) = GOING.lock() else {

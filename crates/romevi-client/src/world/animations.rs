@@ -117,6 +117,16 @@ pub(crate) fn clear() {
     }
 }
 
+/// Whether an animation of a server waits to play or stop (a switch clears them; the player's
+/// own tasks are ended with the player's ped).
+pub(crate) fn holds() -> bool {
+    ANIMATIONS.lock().is_ok_and(|guard| {
+        guard
+            .as_ref()
+            .is_some_and(|animations| !animations.wanted.is_empty() || !animations.stops.is_empty())
+    })
+}
+
 /// Once a frame: the stops carried out, and the animations whose peds and dictionaries are
 /// ready played.
 pub(crate) fn tick(game: &Game) {

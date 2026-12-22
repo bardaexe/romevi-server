@@ -19,5 +19,5 @@ mod watch;
 #[cfg(test)]
 mod watch_tests;
 
-pub(crate) use game::tick;
-pub(crate) use orders::{clear, moved, orders, requests};
+pub(crate) use game::{leave, tick};
+pub(crate) use orders::{clear, holds, moved, orders, requests};

@@ -152,6 +152,11 @@ pub(crate) fn clear() {
     kept().give_back_all();
 }
 
+/// Whether a part a server changed is still kept (given back ones until the game shows them so).
+pub(crate) fn holds() -> bool {
+    !kept().parts.is_empty()
+}
+
 /// Once a frame: a few kept parts put right.
 pub(crate) fn tick(game: &Game) {
     kept().step(&InGame(game));

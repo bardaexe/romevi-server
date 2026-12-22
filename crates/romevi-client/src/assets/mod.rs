@@ -16,6 +16,7 @@ mod textures;
 
 pub use give::{tick, waiting};
 pub use orders::orders;
+pub(crate) use shared::gave_anything;
 
 use fetch::{Consent, Fetched, Fetcher, Work};
 use romevi_link::Connection;

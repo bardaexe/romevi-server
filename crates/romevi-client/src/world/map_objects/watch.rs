@@ -116,6 +116,24 @@ impl Watch {
         *self = Self::default();
     }
 
+    /// The objects near the player that got a state on this server (its word, or the player's own
+    /// doing) are put back whole.
+    pub(crate) fn give_back(&mut self, scene: &mut impl Scene) {
+        if self.theirs.is_empty() && self.ours.is_empty() {
+            return;
+        }
+        for seen in scene.near().unwrap_or_default() {
+            if self.theirs.contains_key(&seen.handle) || self.ours.contains_key(&seen.handle) {
+                scene.restore(&seen);
+            }
+        }
+    }
+
+    /// Whether anything of a server's is wanted or shown.
+    pub(crate) fn holds(&self) -> bool {
+        !self.wanted.is_empty() || !self.theirs.is_empty() || !self.ours.is_empty()
+    }
+
     /// One look, when one is due: the player is at `at`. Whether it looked.
     pub(crate) fn look(&mut self, scene: &mut impl Scene, at: [f32; 3], now: Instant) -> bool {
         if self
