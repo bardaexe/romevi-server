@@ -6,4 +6,4 @@
 -- Messages with replies, and News.
 description 'The phone: apps, pictures, contacts, a call, messages and news from the server'
 
-scripts { 'server.lua' }
+scripts { 'server.pluto' }

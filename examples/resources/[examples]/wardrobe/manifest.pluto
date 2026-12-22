@@ -7,4 +7,4 @@
 -- comes from the server's wardrobe lists: the resource names none.
 description 'A clothing menu by commands: categories, pieces by index, colours, outfits, a preview and save'
 
-scripts { 'server.lua' }
+scripts { 'server.pluto' }

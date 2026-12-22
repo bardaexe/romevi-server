@@ -36,6 +36,10 @@ The package also holds a few notes for offline reading. These pages say everythi
 [server.cfg](server-cfg.md), [Resources](resources.md), [Permissions](permissions.md) and
 [The console](console.md).
 
+On Windows, the server needs Microsoft's **Visual C++ Redistributable** (x64): it uses `MSVCP140.dll`,
+`VCRUNTIME140.dll` and `VCRUNTIME140_1.dll`. A PC that runs the game has it; on a fresh Windows
+Server, install it from Microsoft first. Linux needs nothing more.
+
 On Linux, make the program executable:
 
 ```sh

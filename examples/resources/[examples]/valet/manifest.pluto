@@ -8,4 +8,4 @@
 -- Vehicle class, and keeps parked cars across restarts in its own storage.
 description 'Park, lock and ghost shared vehicles; parked cars come back after a restart'
 
-scripts { 'server.lua' }
+scripts { 'server.pluto' }

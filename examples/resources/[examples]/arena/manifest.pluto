@@ -9,6 +9,6 @@
 -- friendly fire, a safe spawn where nothing explodes or burns, one weapon made stronger,
 -- grenades made weaker, no tear gas), listens to what happens, calls in an air strike now and
 -- then, and brings the dead back.
-description 'Two teams, a safe spawn, explosions and air strikes, respawns and a score'
+description 'Two teams, a safe spawn, explosions and air strikes, respawns, a score and its command'
 
-scripts { 'server.lua' }
+scripts { 'server.pluto' }

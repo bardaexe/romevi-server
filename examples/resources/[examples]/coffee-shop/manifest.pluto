@@ -8,4 +8,4 @@
 -- server keeps it.
 description 'A coffee counter: the game prompt opens a menu; buying takes cash'
 
-scripts { 'server.lua' }
+scripts { 'server.pluto' }

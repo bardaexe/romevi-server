@@ -8,4 +8,4 @@
 -- for everyone when the last guard falls, and each pickup goes to the first player who reaches it.
 description 'A guarded compound: shared guards on patrol, a gate locked until they fall, pickups'
 
-scripts { 'server.lua' }
+scripts { 'server.pluto' }

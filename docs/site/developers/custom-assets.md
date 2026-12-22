@@ -16,8 +16,8 @@ once, checks them again and gives them to the game.
 ```text
 resources/
   garage-props/
-    manifest.lua
-    server.lua
+    manifest.pluto
+    server.pluto
     stream/
       garage_shelf.zdr      a model
       garage_shelf.ztyp     its archetypes: what the game knows the model by
@@ -25,12 +25,12 @@ resources/
 ```
 
 ```lua
--- manifest.lua
-scripts { 'server.lua' }
+-- manifest.pluto
+scripts { 'server.pluto' }
 ```
 
 ```lua
--- server.lua
+-- server.pluto
 Assets.OnReady(function(player)
     print(player.Name, 'has the streamed assets')
 end)
@@ -70,7 +70,7 @@ Rules for the files:
   `stream/` the same, at most 8 deep. A name is the game's name for the asset: `garage_shelf.zdr`
   is the model `garage_shelf`. Case does not matter.
 - No code of any kind: a file whose extension is not one of the table's stops the resource
-  (`.lua`, `.dll`, `.exe`, scripts, archives of any sort).
+  (`.pluto`, `.lua`, `.dll`, `.exe`, scripts, archives of any sort).
 - Each file must start with the game's resource header and be exactly as long as the header
   says. A file a tool cut short, or another kind of file renamed, stops the resource.
 - Two files of one name and kind (in two folders) stop the resource; across resources, two
@@ -193,13 +193,13 @@ A map file places props the server keeps in the world: list it under
 [`maps`](ref:manifest/maps), and it returns its placements. Nothing else runs in it.
 
 ```lua
--- manifest.lua
-scripts { 'server.lua' }
-maps { 'maps/garage.lua' }
+-- manifest.pluto
+scripts { 'server.pluto' }
+maps { 'maps/garage.pluto' }
 ```
 
 ```lua
--- maps/garage.lua
+-- maps/garage.pluto
 return {
     { model = 'garage_shelf', position = { x = -1000.0, y = -2705.0, z = 20.0 }, heading = 90.0 },
     { model = 'garage_shelf', position = { -1000.0, -2708.0, 20.0 }, frozen = false },
@@ -227,9 +227,9 @@ which one.
 | [`Map.List()`](ref:function/Map.List) | The manifest's map files. |
 | [`Map.GetObjects(name)`](ref:function/Map.GetObjects) | The map's objects still there. |
 
-`name` is the path in the manifest (`maps/garage.lua`) or the file's name without `.lua`
-(`garage`). The game's own map files (`.zmap`) are not placed this way: a resource can stream
-them, and the game does not take them yet.
+`name` is the path in the manifest (`maps/garage.pluto`) or the file's name without its extension
+(`garage`). A map file may end in `.lua` too. The game's own map files (`.zmap`) are not placed this
+way: a resource can stream them, and the game does not take them yet.
 
 ## Interiors
 

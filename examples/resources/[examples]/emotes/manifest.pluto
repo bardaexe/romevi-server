@@ -5,4 +5,4 @@
 -- armour when they end.
 description 'Emotes and item animations from the game\'s own clips'
 
-scripts { 'server.lua' }
+scripts { 'server.pluto' }

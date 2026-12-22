@@ -24,7 +24,7 @@ Inside the game it is in charge: that is the point of rule 1. A server can
 - place and move the player, and decide when others see them;
 - run any named script native of the game with any arguments, as often as it likes;
 - show its resources' pages over the game and take the keyboard and mouse for them;
-- run its resources' in-game functions (Lua the server script wrote) in the game.
+- run its resources' in-game functions (code the server script wrote) in the game.
 
 So a server can make its own session unpleasant or pointless (kill the player, cover the
 screen). The player's answer to that is to leave; the framework's job is that leaving is
@@ -34,16 +34,16 @@ always possible and that nothing outlasts the session or leaves the game's proce
 
 | It cannot | Because |
 | --- | --- |
-| Run code of its own in the game's process | Natives are called by table lookup; Lua runs in the sandbox below; pages run in another process |
+| Run code of its own in the game's process | Natives are called by table lookup; scripts run in the sandbox below; pages run in another process |
 | Call a native that is not registered under a name | `romevi_natives`: the server's request is looked up in the build's table, refused if the native has no name there or is refused there (`deny`: the two known to crash, and one that takes a script array), and its handler must identify itself in the running game (`romevi-client/src/game/natives/execute.rs`, `romevi-game/src/natives.rs`) |
 | Hand the game an address | Arguments are laid out by the game from typed values. A pointer parameter gets a string or a buffer the game makes, in the call's own memory; a number for a one-cell `int`, `Any` or handle is cut to 32 bits, and the game refuses one that points into memory in use below 4 GiB (see [below](#what-a-number-given-to-a-native-can-be)) |
 | Crash the game without a word, or freeze it, with a bad argument, in the common case | Every native call is guarded (`romevi-game/src/image/guard.rs`): a hardware fault inside the native is caught, and the game ends with the resource, the native and its arguments named rather than freeze on the native lock. See the limits below |
 | Wear the game down with natives until calls are dropped | Every call is laid out in one fixed arena that is emptied after it (`romevi_natives::Scratch`); nothing natives are given grows over a session. Were it ever to run out, the game ends rather than drop a call |
-| Read or write the player's files, start programs, open sockets from Lua | The Lua sandbox has no `io`, `os`, `debug`, `package`, `require`, `load`, `loadfile`, `dofile`, `collectgarbage` or `string.dump`, and loads source text only, never bytecode |
-| Freeze the game or exhaust its memory from Lua | 16 MiB a resource, and running out stops the thread even if the script catches the error; 100,000 instructions a run of a thread or handler, then it is stopped; 2 ms a frame for all in-game functions together; string patterns are matched step by step on the same instruction budget, so no pattern can hold the game inside one call |
-| Let one resource read another's state | One Lua state a resource; a page is a site of its own (per server and resource) and a callback needs its page's own secret |
+| Read or write the player's files, start programs, open sockets from a script | The sandbox has no `io`, `os`, `debug`, `package`, `require`, `load`, `loadfile`, `dofile`, `collectgarbage` or `string.dump`, and loads source text only, never bytecode. The libraries that reach the machine are not compiled into the program |
+| Freeze the game or exhaust its memory from a script | 16 MiB a resource, and running out stops the thread even if the script catches the error; 100,000 instructions a run of a thread or handler, then it is stopped; 2 ms a frame for all in-game functions together; string patterns and searches count their steps on the same instruction budget, so none can hold the game inside one call |
+| Let one resource read another's state | One state a resource; a page is a site of its own (per server and resource) and a callback needs its page's own secret |
 | Reach the player's files, devices, clipboard or network through a page | The page program runs locked down ([Pages](#pages)): an AppContainer without the player's files or devices, a job without the clipboard, the engine refusing every site the page's manifest does not list |
-| Keep anything after the player leaves | Pages, queued natives, orders and Lua states are dropped when the session ends; the page cache holds files by their hash only |
+| Keep anything after the player leaves | Pages, queued natives, orders and script states are dropped when the session ends; the page cache holds files by their hash only |
 
 ### Limits of the native guard
 
@@ -206,12 +206,14 @@ The game does not ask for a native, a function or a file to be run. It downloads
 server lists (a page's files), each checked against its hash and the size limits before use,
 and compiles the in-game functions the server defines, as text.
 
-## The Lua sandbox (in-game functions)
+## The script sandbox (in-game functions)
 
 `romevi-lua.dll` is loaded when the server first sends an in-game function. For each resource
 with in-game functions:
 
-- a Lua 5.4 state of its own, with `table`, `string`, `math`, `utf8` and `coroutine`;
+- a state of its own of Pluto 0.14.0 (a superset of Lua 5.5), with `table`, `string`, `math`,
+  `utf8` and `coroutine`. Each library, and the globals, keep only what a list names
+  (`romevi-script/src/sandbox/allowed.rs`), so a later Pluto cannot add a function unseen;
 - no `io`, `os`, `debug`, `package`, `require`, `load`, `loadfile`, `dofile`,
   `collectgarbage`, `string.dump`; code is compiled from text, bytecode is refused. An
   in-game function arrives as its source text (`fn.define`), never compiled;
@@ -222,11 +224,62 @@ with in-game functions:
   `Server.OnMessage`), after which that thread is discarded (the hook yields, which `pcall`
   cannot hold back); 2 ms a frame for all resources' threads together, the rest waiting for
   the next frame;
-- `string.find`, `match`, `gmatch` and `gsub` run on a matcher of ROME VI's own
-  (`romevi-script/src/sandbox/pattern.rs`, Lua 5.4's, step for step) that counts each step
+- `string.find`, `rfind`, `match`, `gmatch` and `gsub` run on a matcher of ROME VI's own
+  (`romevi-script/src/sandbox/pattern.rs`, Lua's, step for step) that counts each step
   against the same instruction budget: any pattern runs, none can hold the game, and one
   that would is stopped with the thread;
 - natives through the same checks as the server's, by name only.
+
+**What the build leaves out, and why.** Pluto brings libraries for files, HTTP, sockets, native
+code, WebAssembly and more. None of them is compiled into the server or the game, nor are `io`,
+`debug` and `package`. Hiding them from scripts would not be enough:
+
+- Pluto runs some library functions **while it compiles a script** (`$name.func(...)`), from a
+  table in the parser and whichever libraries the state opened. With the libraries left out, those
+  names have no functions and such a line does not compile. What works while compiling is `$math`,
+  `$tonumber`, `$tostring` and `$define`; `$include` is refused.
+- Pluto's C++ code can hold memory outside the state's limit. No function a script can reach holds
+  C++ memory when it raises an error: the ones that would are ROME VI's own
+  (`sandbox/strings.rs`, `sandbox/library.rs`).
+- A few functions reach the state's own workings: `wcall` replaces its warning function, `callonce`
+  writes to its registry, `coroutine.sleep` holds the thread on the clock, `dumpvar` and
+  `exportvar` build text without a limit. None is given to scripts.
+
+Pluto's sources are kept as upstream has them, pinned by a hash. One named patch is applied when
+building (`crates/romevi-pluto/patches/in-operator.patch`): it gives `in` on two strings a search
+whose time is linear in the two lengths.
+
+**The string functions.** What each may cost:
+
+| Function | Time and memory |
+| --- | --- |
+| `find`, `match`, `gmatch`, `gsub`, `rfind` | ROME VI's matcher; every step counts against the instruction budget |
+| `contains`, `split`, `partition`, `replace` | ROME VI's; the search is linear in the two lengths in the worst case and counts against the budget |
+| `in` on two strings | The same linear search |
+| `lower`, `upper`, `strip`, `lstrip`, `rstrip`, `truncate`, `formatint` | ROME VI's; linear, the result inside the memory limit |
+| `fromhex` | ROME VI's, written in the scripts' own language: its steps count |
+| `format`, `uformat`, `pack`, `unpack`, `packsize` | Lua's; `uformat` is `format` |
+| `startswith`, `endswith`, `casefold`, `isalnum`, `isalpha`, `isascii`, `islower`, `isupper`, `iswhitespace` | Pluto's; one pass over the text |
+| `tohex`, `span`, `sub`, `reverse`, `byte`, `char` | One pass; the result is inside the memory limit |
+| `rep` | The bytes it writes count against the budget; the result is inside the memory limit |
+| `levenshtein` | Pluto's; the two lengths multiplied, which counts against the budget, in a table of that size inside the memory limit |
+
+**Handlers and finalizers.** A thread stopped by the limit does not run its `xpcall` handler, and
+`__gc` is not available to scripts: a metatable may have the field, but it is never called.
+
+**Loops as long as an argument says.** `table.insert`, `remove`, `move`, `concat`, `unpack`, `sort`,
+`sorted`, `create` and `range` go through as many places as a range or a length names. The places
+are counted before the call and charged to the instruction budget, on the server too. A table with
+a `__len` of its own is worked on step by step in the scripts' own language, so a length it makes up
+runs into the limit.
+
+A server script has the same functions, but Lua's own `find`, `match`, `gmatch` and `gsub`: a server
+trusts its own resources.
+
+**Memory.** The 16 MiB limit counts everything a script makes. Outside it is only what the compiler
+uses while it reads a script. That is bounded by the text (64 KiB for an in-game function, 1 MiB
+for a file on the server) and freed on every path, also when the text does not compile. Tests count
+the blocks held outside the limit before and after calls that fail, and want no difference.
 
 What a resource's code can reach there, and nothing else: an in-game function has natives
 (`Native.<Domain>.<NAME>(...)`), the keys held (`Key.IsDown` and the like, nothing while a page

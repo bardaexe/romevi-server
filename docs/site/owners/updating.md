@@ -138,12 +138,26 @@ nothing.
 
 ## What changed in this build
 
-This build speaks **protocol 26**. Resources can run the main world's weather and time when you
-allow it: [`set resources_set_weather_time on`](server-cfg.md#world). It is off by default, so
-the main world keeps the server's clock and `world_weather` until you turn it on. Players need a
-game build of protocol 26 to join; the launcher brings it.
+This build speaks **protocol 47**. Resources are now written in Pluto, a superset of Lua 5.5
+(before: Lua 5.4). `server.cfg`, `permissions.cfg` and the database do not change, and nearly every
+resource runs as it is. After the update:
 
-Protocol 21, an earlier build, adds blips' own names and colours on the map, and players
+- Read the start log. A line that starts with `warning:` names a script, a line and what is
+  doubtful there; the resource runs all the same.
+- A resource that stops starting after this update, with `this is not valid Pluto`, most likely uses
+  one of Pluto's new keywords as a name. Add `compatible_mode 'on'` to its manifest and start it
+  again. Its author finds every change in [Moving to protocol 47](../developers/migrating.md).
+- Numbers with a fraction may show more digits in a resource's texts (`0.30000000000000004` for
+  `0.1 + 0.2`). Its author gives them a format.
+- On Windows the server needs the Visual C++ runtime ([Install](install.md)).
+
+Players need a game build of protocol 47 to join; the launcher brings it.
+
+Protocol 26, an earlier build: resources can run the main world's weather and time when you
+allow it: [`set resources_set_weather_time on`](server-cfg.md#world). It is off by default, so
+the main world keeps the server's clock and `world_weather` until you turn it on.
+
+Protocol 21 adds blips' own names and colours on the map, and players
 passing through each other where a resource says so. Protocol 20, the build before, adds the game
 systems to what the server tells every game:
 the phone, the weapon, emote and character wheels, the stunt jumps, the collectibles' and photo
@@ -199,7 +213,7 @@ Your files keep working:
   `set master_directory`, `sv_description` and the others): see
   [Lines that are gone](server-cfg.md#lines-that-are-gone).
 - Resources need no change: their Lua and their `manifest.lua` work as they are. Their
-  authors find the details in [Moving to protocol 21](../developers/migrating.md).
+  authors find the details in [Moving to a new protocol](../developers/migrating.md).
 - No database needs a reset.
 
 What changed for you is on the console. `server.cfg` and the console now share one list of
@@ -286,9 +300,9 @@ when it goes from Dev to Release.
 ## Which games can join which servers
 
 A game and a server talk only when both speak the same **protocol**: the version of the
-conversation between them. This server build speaks protocol 26, so it needs a game build of
-protocol 26 as well: protocol 25 games cannot join it, nor can this build's games join a protocol
-25 server. A game of another protocol, older or newer, is refused when it joins, and the player
+conversation between them. This server build speaks protocol 47, so it needs a game build of
+protocol 47 as well: protocol 46 games cannot join it, nor can this build's games join a protocol
+46 server. A game of another protocol, older or newer, is refused when it joins, and the player
 is told the protocol does not match.
 
 In practice:

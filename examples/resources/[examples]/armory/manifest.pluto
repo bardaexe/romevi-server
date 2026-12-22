@@ -7,4 +7,4 @@
 -- more damage, a shorter range, a headshot multiplier. A player picks one with a command.
 description "Weapons of the server's own: a heavy pistol and a marksman pistol"
 
-scripts { 'server.lua' }
+scripts { 'server.pluto' }

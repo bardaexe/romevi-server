@@ -5,7 +5,7 @@
 -- on a sign near the spawn, in every player's game, and sends it the game's time every second.
 description 'A clock on a sign near the spawn, drawn by a page'
 
-scripts { 'server.lua' }
+scripts { 'server.pluto' }
 
 -- The pages an in-game function may draw into the world. Their files go in `files`.
 dui_page 'ui/clock.html'
