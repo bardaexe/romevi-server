@@ -41,14 +41,25 @@ pub fn drawn_lately() -> bool {
     drawn != 0 && FRAMES.load(Ordering::Acquire).saturating_sub(drawn) <= LATELY
 }
 
+/// The count of the frame presented now; none in a safe start (the drawing layer is off):
+/// nothing of the framework's is presented then, and no frame is counted.
+fn next_frame() -> Option<u64> {
+    if !crate::platform::settings::drawing_layer() {
+        return None;
+    }
+    crate::pages::stats::presented();
+    Some(FRAMES.fetch_add(1, Ordering::AcqRel) + 1)
+}
+
 /// One frame: draw the pages over `present`'s back buffer, if there is anything to show.
 /// True when something was drawn.
 ///
 /// # Safety
 /// `present` is valid for the call, as `romevi_present_v1` says.
 pub unsafe fn present(present: *const Present) -> bool {
-    let frame = FRAMES.fetch_add(1, Ordering::AcqRel) + 1;
-    crate::pages::stats::presented();
+    let Some(frame) = next_frame() else {
+        return false;
+    };
     if present.is_null() || BROKEN.load(Ordering::Acquire) {
         return false;
     }

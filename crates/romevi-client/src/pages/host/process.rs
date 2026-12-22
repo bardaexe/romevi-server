@@ -120,8 +120,12 @@ pub(super) fn nui() -> Option<&'static Nui> {
     NUI.get()?.as_ref()
 }
 
-/// Start the host, once. `false` when pages cannot be shown in this game (said in the log).
+/// Start the host, once. `false` when pages cannot be shown in this game (said in the log), and
+/// always with the drawing layer off (a safe start: the host is never started, said at attach).
 pub fn start() -> bool {
+    if !crate::platform::settings::drawing_layer() {
+        return false;
+    }
     NUI.get_or_init(|| match launch() {
         Ok(nui) => {
             follow_sound();
