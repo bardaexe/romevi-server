@@ -335,6 +335,10 @@ Settings {
             "on",
         ),
         (
+            "health_hud",
+            "on",
+        ),
+        (
             "stamina",
             "on",
         ),

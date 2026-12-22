@@ -7,6 +7,7 @@
 mod busy;
 pub(crate) mod failure;
 pub(crate) mod lex;
+mod loops;
 pub(crate) mod output;
 pub(crate) mod pattern;
 // The folder is named after its main file.

@@ -24,6 +24,7 @@ on:
       - crates/romevi-link/**
       - crates/romevi-quic/**
       - crates/romevi-script/**
+      - crates/romevi-script-loops/**
       - crates/romevi-script-loader/**
       - crates/romevi-voice/**
       - Cargo.toml
