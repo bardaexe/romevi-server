@@ -52,7 +52,7 @@ AC4EF8F92E5C040C		traced		bodyType:int,kit:Hash,b2:BOOL,wait:Any,waitSlot:int	de
 535078529427C5E3		traced		modelKey:Hash64	
 53852E42645E00E9		traced		modelKey:Hash64	
 53E25C7ADC65CCAE		traced		entity:Entity,coords:Vector3,xAxis:BOOL,yAxis:BOOL,zAxis:BOOL,f5:float	
-54F86920946442C7		traced		entity:Entity,targetEntity:Entity,boneIndex:int,offset:Vector3,rotation:Vector3,p9:BOOL,useSoftPinning:BOOL,collision:BOOL,isPed:BOOL,vertexIndex:int	
+54F86920946442C7		traced		entity:Entity,targetEntity:Entity,boneIndex:int,offset:Vector3,rotation:Vector3,p9:BOOL,useSoftPinning:BOOL,collision:BOOL,isPed:BOOL,rotationOrder:int	
 557C530415DC3B61		traced		coords:Vector3,heading:float,p4:int,unused4:BOOL,p6:Entity,p7:BOOL	
 58807E9B3CC54789		traced		coords:Vector3,radius:float,p4:BOOL,p5:BOOL,outPed:Ped*,p7:BOOL,p8:BOOL,p9:BOOL,pedType:BOOL	
 5B6F41FD2C24319E				ped:Ped,vehicle:Vehicle,flags:int,unkPed:Ped,floatAndValue:Hash64,delayTime:int	
@@ -1051,7 +1051,7 @@ C638CB8380F71D9F		traced
 84CC840F164E97AD		traced			
 1A24ECD6B3C636A5		traced		volume:Volume,unused1:BOOL,flag:int	
 6C11AB8DA1BDF00D		traced			
-7587D23F83FF303B		traced			
+7587D23F83FF303B		traced		volume:Volume,entity:Entity,offset:Vector3,rot:Vector3,rotationOrder:int,p9:BOOL	
 5C4FE9FEF1561534		traced			
 3F1794613C2B48AB		traced			
 D7CD496F877EA03A		traced			
@@ -6290,7 +6290,7 @@ E217F6D11336F48E				any0:Any*,any1:Any,entity:Entity,any3:Any
 9904591EFCC89B2E				entity:Entity,any1:Any	
 B58652BD3DB0AEAE		traced		rotation:Vector3,translation:Vector3,scale:Vector3,rotation2:Vector3,translation2:Vector3,scale2:Vector3	
 28BFE725421EEFC9		traced		rotation:Vector3,translation:Vector3,scale:Vector3,point:Vector3	
-81F5674876E7FB8D				pickupHash:Hash,coords:Vector3,rotation:Vector3,hash3:Hash,i4:int,i5:int,b6:BOOL,modelHash:Hash64,i8:int,f9:float,entity:Entity,i11:int	
+81F5674876E7FB8D				pickupHash:Hash,coords:Vector3,rotation:Vector3,hash3:Hash,i4:int,rotationOrder:int,b6:BOOL,modelHash:Hash64,i8:int,f9:float,entity:Entity,i11:int	
 6A3EE91456A88ADE		traced		object:Object,pickupDefinitionKey:Hash,unused08:Any,coords:Vector3,i20:int,unused28:Any,rotation:Vector3,rotationOrderAndFlags44:Hash64,key48:Hash64,value50AndFloat54:Hash64,value58AndFlags5C:Hash64,flags60:Hash64,unused68:Any	
 1DAF9AF03C1C9880				object:Object,any1:Any*	
 FCE6DF4CC56FA9C8				object:Object,f1:float	
