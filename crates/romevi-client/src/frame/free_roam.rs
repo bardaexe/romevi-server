@@ -84,6 +84,9 @@ fn end_story(image: &Image, verified: Verified, owner: u32, session: &Session) -
                     romevi_game::hooks::starts::refused_count()
                 );
             }
+            for told in romevi_game::hooks::starts::told() {
+                tracing::warn!("{told}");
+            }
             if pass.isolated != state.isolated {
                 state.isolated = pass.isolated;
                 if pass.isolated {

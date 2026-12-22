@@ -16,6 +16,9 @@
 //!   could not make it) says so (`entity.lost`): the entity, with what is simulated with it,
 //!   goes to another game near it, never back to one that lost it within [`LOST_BLOCK`](lost::LOST_BLOCK); one of
 //!   the streets' own that no other game can take leaves the world.
+//! - **Withheld.** A game that is never shown an entity (a resource hid it) does not simulate it,
+//!   nor what is simulated with it: another game near does, or nobody and it stays where it is. A
+//!   vehicle a player drives stays with that player's game.
 //! - **Peds** are simulated by a nearby game: their simulator keeps them while within
 //!   [`PED_KEEP`], then the nearest player within [`SIMULATE_RADIUS`] takes them. A ped in a
 //!   vehicle is simulated with it: by the vehicle's player driver, or, when a ped drives, the

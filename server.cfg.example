@@ -210,6 +210,16 @@ set money_hud on
 set health_hud on
 # Off: stamina never runs out and its bar leaves the HUD.
 set stamina on
+# Off: the game's own HUD or its minimap leaves the screen whole.
+set game_hud on
+set minimap on
+# On: the game's grey death look stays on screen while the player is dead.
+set death_filter off
+# On: the minimap hides when the player stands still, as the player's own setting says.
+set minimap_auto_hide off
+# On: the doors the game's story keeps locked stay locked. Off opens them, but never a door a
+# resource locks.
+set story_door_locks off
 # On: Jump while aiming rolls (a dodge roll the game does not have).
 set combat_roll off
 # What the game locks behind story progress is open to every player. Off: the game's own locks

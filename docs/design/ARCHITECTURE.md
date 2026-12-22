@@ -68,7 +68,8 @@ src/
     happening.rs      what happened to an entity, and how it is told
     roster.rs         players and the world side of a seat
     rules/            the World methods, one file a feature: seats, fights, blasts/,
-                      vehicles/, peds, objects, streets, buckets, happenings, sight
+                      vehicles/, peds, objects, streets, buckets, happenings, sight,
+                      fastenings
     sync.rs           a game's sync taken: motion, reports, what the view is made of
     motion.rs  routing.rs  features.rs  service.rs
     entities/  views/  fights/  blasts/  vehicles/  peds/  objects/  streets/  buckets/
@@ -83,6 +84,8 @@ src/
                       (`views/seeing.rs`), `views/grid.rs` finds the players near a viewer,
                       `views/scope.rs` cuts the looks to what each game shows, and
                       `rules/sight.rs` is its rules (boxes, marks, hit and blast cover)
+    fastenings/       players resources fastened to a player or an entity: the table, the
+                      cycle and depth checks, the orders (`rules/fastenings.rs` checks and ends)
   identity/           who may join and act: auth, tickets, tokens, launcher, moderation,
                       permissions, arrivals.rs (players connecting while resources hold
                       them: pure, the cap and the clock given)
@@ -269,6 +272,27 @@ To add a module that holds something of a server: give it a `leave` beside its `
 `leave.rs` of the module where its file is near the size limit) and a `holds`, add a row to
 `PARTS`, and a row in `statics.tsv` for each new static.
 
+What is decided or still open:
+
+- **The default.** Switching in place becomes the default once the owner has tested it in the
+  game. To be found out first: whether the game's own loading screen can be raised again as the
+  cover, what the game frees when the framework's script thread ends, whether anything grows over
+  ten switches back and forth (pools, memory, the census), whether the game keeps drawing while
+  pages go, whether each undo is seen (map, stamina, weather and clock, police, looks), and
+  whether anything shows between the fade and the drawn cover.
+- **The portal.** Nobody comes on a server while the ROME VI portal cannot be reached: not by a
+  join, not by a switch, and not by taking a seat back after a lost connection
+  (`net/session/portal.rs`).
+- **The story's holds on places** that the framework released for a server stay released until
+  the game restarts: the story no longer runs to hold them again. The next server's own settings
+  still apply.
+- **Streamed files.** A game that was given a server's streamed file or texture switches by
+  restart (`assets::gave_anything`). To switch in place after one, a file has to be withdrawn: a
+  replaced slot that is not loaded gets its earlier handle and resource bits back, an added name
+  is taken out, a slot that cannot be withdrawn fails the census, and a file the next server
+  streams too, with the same hash, stays. Not started: how the game takes a slot back is not
+  known yet.
+
 ## Looks (protocol 20)
 
 Who each player is drawn as. One path, server to games; extend it (an appearance of more than
@@ -442,6 +466,7 @@ The ported GPL files are exempt (`crates/romevi-prompts/**`, `romevi-game/src/ca
 | `scripts/check-licenses.py` | `scripts/license-map.toml` | every file names the license of its path |
 | `scripts/check-layers.py` | `scripts/layers/<crate>.toml` | the crates a crate names, the modules a module references, forbidden words, class stems |
 | `scripts/check-sizes.py` | `scripts/sizes/<crate>.toml` | file and function sizes |
+| `scripts/check-packaging.py` | `$allowed` in `scripts/Package-Server.ps1` | the server package takes every example file |
 | `scripts/pins.py --check` | `docs/design/refactor/pins/` | what in-game code does, read from the source |
 
 Each layers file has a `[known]` list and each sizes file `[[exception]]` entries: what is wrong

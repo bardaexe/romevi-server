@@ -1396,9 +1396,13 @@ resumes, saves, loads or quits stay as the game has them.
 ## Discord Rich Presence
 
 Players who run Discord see ROME VI on their profile (the launcher's "Show what I'm
-playing on Discord", on by default). On your server it shows, with no work from you,
-the server's name, "Playing online" with the player count (3 of 32), how long they
-have played, and a **View server** button to the server's page on the portal.
+playing on Discord", on by default). On a server from the server list it shows, with no
+work from you, the server's name, "Playing online" with the player count (3 of 32), how long
+they have played there, the server's logo as the small image, and a **Join** button that brings
+a friend to the server. A server that is not listed shows only "Playing online" and what its
+scripts set. Discord takes no buttons beside **Join**: a server's own show only with its own
+`appId` (which has no **Join**) or while the server is full; without any, **View server** opens
+its page on the portal then.
 Server scripts can replace any part of it, for everyone or for one player. A presence is one
 table; every field is optional:
 

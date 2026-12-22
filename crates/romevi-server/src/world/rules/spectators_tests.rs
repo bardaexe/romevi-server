@@ -277,3 +277,59 @@ fn a_spectator_following_a_player_sees_what_that_player_sees() {
     world.set_sees_all(id(2), "arena", true);
     assert!(listed(&world, &mut Viewer::default()).contains(&id(3)));
 }
+
+/// A rocket's explosion claimed by `claimer`'s game at `at`, judged by the world now.
+fn claim_explosion(world: &mut World<()>, claimer: u64, at: [f32; 3], now: Instant) -> Decisions {
+    use romevi_session::blast::Explosion;
+    use romevi_session::packet::ToServer;
+    /// The game's number for a rocket's explosion.
+    const ROCKET: u32 = 4;
+    let member = crate::world::roster::Requester {
+        id: id(claimer),
+        connection: claimer + 100,
+    };
+    let claim = ToServer::Explosion(Explosion {
+        seen: 0,
+        kind: ROCKET,
+        at,
+        scale: 1.0,
+        own: true,
+        weapon: 0,
+        projectile: None,
+        vehicle: None,
+    });
+    let timing = super::blasts::Timing {
+        moment: crate::world::Moment {
+            now,
+            clock: 0,
+            requires_spawn: false,
+        },
+        window: 0,
+        sight: crate::world::sight::Settings::default(),
+    };
+    world.blast_claim(&member, &claim, timing).unwrap().unwrap()
+}
+
+#[test]
+fn a_spectator_neither_sets_off_explosions_nor_is_hurt_by_them() {
+    let now = Instant::now();
+    let mut world = world(&[(1, [0.0; 3]), (2, [4.0, 0.0, 0.0])], now);
+    world.spectate(id(2), "arena", point(), false).unwrap();
+    // The spectator's game claims one where its parked body is: refused, nobody hurt.
+    let refused = claim_explosion(&mut world, 2, [4.0, 0.0, 0.0], now);
+    assert!(refused.harms.is_empty());
+    assert!(
+        refused
+            .orders
+            .iter()
+            .all(|(_, order)| matches!(order, Order::BlastRefused(_)))
+    );
+    // Another's explosion beside the parked body hurts the one who is in the world only.
+    let boom = claim_explosion(&mut world, 1, [3.0, 0.0, 0.0], now);
+    let victims: Vec<PlayerId> = boom.harms.iter().map(|harm| harm.victim).collect();
+    assert!(!victims.contains(&id(2)), "{victims:?}");
+    // Let go, they are in the explosions again.
+    world.stop_spectating(id(2), "arena").unwrap();
+    let boom = claim_explosion(&mut world, 1, [3.0, 0.0, 0.0], now);
+    assert!(boom.harms.iter().any(|harm| harm.victim == id(2)));
+}

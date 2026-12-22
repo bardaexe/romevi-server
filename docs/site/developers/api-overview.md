@@ -286,7 +286,7 @@ give.
 | [`'bucket'`](ref:reason/bucket) | The two are in different routing buckets. |
 | [`'not-yours'`](ref:reason/not-yours) | Another resource made it, and only that one may change it. |
 | [`'refused'`](ref:reason/refused) | A handler of a hook that asks refused it. |
-| [`'invalid'`](ref:reason/invalid) | An amount of money is negative or not a whole number. |
+| [`'invalid'`](ref:reason/invalid) | An amount of money is negative or not a whole number, or a player would be fastened to themselves or in a ring. |
 | [`'limit'`](ref:reason/limit) | A balance would pass its most, 2,147,483,647; nothing changed. |
 | [`'not-enough'`](ref:reason/not-enough) | They have less money than it takes; nothing was taken. |
 | [`'no-account'`](ref:reason/no-account) | The player joined without a portal account, so the server keeps no money for them. |

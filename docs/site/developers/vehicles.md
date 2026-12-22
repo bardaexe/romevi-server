@@ -276,7 +276,7 @@ nothing is asked.
 | [`vehicle:GetOccupant(seat)`](ref:method/Vehicle:GetOccupant) | `Player\|Ped\|nil` | Who sits in a seat. |
 | [`player:GetVehicle()`](ref:method/Player:GetVehicle), [`player:GetSeat()`](ref:method/Player:GetSeat) | `Vehicle?`, `integer?` | The vehicle the player sits in, and the seat. |
 | [`player:PutInVehicle(vehicle, seat?)`](ref:method/Player:PutInVehicle) | `boolean, reason?` | Seats them at once, in the driver's seat if `seat` is left out; whoever had the seat is put out. Their game does it. |
-| [`player:LeaveVehicle()`](ref:method/Player:LeaveVehicle) | `boolean` | Takes them out; their game is ordered to. `false` when they sit in none. |
+| [`player:LeaveVehicle(options?)`](ref:method/Player:LeaveVehicle) | `boolean` | Takes them out; their game is ordered to. A moving vehicle stops first; with `{ jump = true }` they jump out at once and it goes on (a fall from a fast car can hurt or kill). `false` when they sit in none. |
 | [`vehicle:IsLocked()`](ref:method/Vehicle:IsLocked), [`vehicle:SetLocked(locked)`](ref:method/Vehicle:SetLocked) | `boolean`; `boolean, reason?` | Whether it is locked; locks or unlocks it. A locked vehicle's seats are refused to anyone outside it, and its wheel to anyone but whoever was at it before the lock. A passenger cannot move over to it. |
 
 `player:PutInVehicle` is the server's own seat: no lock and no distance stop it. It answers
@@ -411,6 +411,32 @@ Command.Register('carwash', function(player)
 end)
 ```
 
+### Fireproof vehicles
+
+A resource can keep a vehicle from catching fire or blowing up of itself, in every game: an
+armoured van in a heist, a car in a race that should break but not burn.
+
+| Call | Returns | Meaning |
+| --- | --- | --- |
+| [`vehicle:IsFireproof()`](ref:method/Vehicle:IsFireproof) | `boolean` | Whether a resource made it fireproof. |
+| [`vehicle:SetFireproof(on)`](ref:method/Vehicle:SetFireproof) | `boolean, reason?` | Makes it fireproof, or lets it burn again. |
+
+Every player's game keeps its copy's engine from catching fire and its petrol tank from
+bursting, and the server takes no fire or explosion of the vehicle that a game reports. The
+vehicle still takes damage and still breaks: once its engine's health is gone it is a wreck that
+will not start, without an explosion. [`vehicle:Destroy()`](ref:method/Vehicle:Destroy) still
+wrecks it.
+
+```lua
+Vehicle.OnEntered(function(vehicle, player, seat)
+    if seat == -1 and player:GetData('job') == 'guard' then
+        vehicle:SetFireproof(true)
+    end
+end)
+```
+
+Being fireproof is built and unit-tested, and not yet tried in the game.
+
 ## Locking the engine
 
 A resource can lock a car's engine: it is turned off, and it stays off for everyone, in every
@@ -518,6 +544,10 @@ Vehicle.OnEntering(function(vehicle, player, seat)
     end
 end)
 ```
+
+A player a resource fastened to something ([Attaching a player](players.md#attaching-a-player))
+gets no seat from their game: it is refused as `attached` before `Vehicle.OnEntering` is asked.
+`player:PutInVehicle` lets them go first, then seats them.
 
 [`Vehicle.OnProposed(fn)`](ref:hook/Vehicle.OnProposed) asks before a car a player drove off in
 from the streets becomes shared. The handler gets the player and a

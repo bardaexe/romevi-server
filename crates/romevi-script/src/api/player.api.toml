@@ -233,7 +233,11 @@ reasons = ["gone", "not-spawned", "bucket"]
 [[class.method]]
 name = "LeaveVehicle"
 summary = "Takes them out of their vehicle; their game is ordered to."
-description = "`Vehicle.OnLeft` follows."
+description = """
+They get out the game's own way: a moving vehicle they drive is brought to a stop first. With
+`{ jump = true }` they jump out at once and the vehicle goes on: from a fast car or from the air
+they can be hurt or killed by the fall. `Vehicle.OnLeft` follows."""
+params = [{ name = "options", type = "PlayerLeaveOptions", optional = true }]
 returns = [{ type = "boolean", doc = "False when they sit in none, and once they left." }]
 
 [[class.method]]
@@ -423,9 +427,9 @@ once its game has made it. What their game is sent of the world follows the came
 and entities near it, not near their body. Call it again to move the feed; nothing of theirs
 moves with it.
 
-While they spectate, nobody is shown their body, they neither shoot nor are shot, and the
-server picks no other game near them for anything: their game simulates no shared vehicle,
-ped or object (what it did goes to the next nearest game), populates no street and has no
+While they spectate, nobody is shown their body, they neither shoot nor are shot, no explosion
+or fire their game reports is taken and none hurts them, and the server picks no other game near
+them for anything: their game simulates no shared vehicle, ped or object (what it did goes to the next nearest game), populates no street and has no
 proposal, seat or pickup taken. They leave their vehicle when they start.
 
 The resource that made them a spectator holds them: another one is refused (`not-yours`) until
@@ -501,6 +505,46 @@ summary = "Whether a resource froze them."
 returns = [{ type = "boolean", doc = "False once they left." }]
 
 [[class.method]]
+name = "AttachTo"
+summary = "Fastens them to a player, a ped, a vehicle or an object, as every game shows it."
+description = """
+Replaces what they were fastened to. They move with the target until a resource calls
+`player:Detach`, the target is deleted, leaves or dies, either goes to another routing bucket, or
+a resource spawns them, moves them or puts them in a vehicle (`Player.OnDetached` says which).
+Their own death does not let them go: carrying someone who is down is the point.
+
+While fastened their game takes no seat in a vehicle (the seat is refused as `attached`, and
+`Vehicle.OnEntering` is not asked). Any number of players may be fastened to one target, and
+chains go up to 8 deep. The pose (carried over a shoulder, hands behind the back) is yours: play
+an animation on each with `player:PlayAnimation`.
+"""
+params = [
+  { name = "target", type = "Player|Ped|Vehicle|Object|integer", doc = "What they are fastened to, or its id." },
+  { name = "options", type = "AttachOptions?", doc = "Where and how; the target's origin, colliding with nothing, if left out." },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "not-spawned", "dead", "bucket", "too-far", "invalid"]
+
+[[class.method]]
+name = "Detach"
+summary = "Lets them go where they are."
+returns = [{ type = "boolean", doc = "False when they were fastened to nothing." }]
+
+[[class.method]]
+name = "GetAttachedTo"
+summary = "What they are fastened to, and how."
+returns = [
+  { type = "Player|Ped|Vehicle|Object?", doc = "Nil when they are fastened to nothing." },
+  { type = "AttachOptions?", doc = "How: the bone as its tag (a name you gave comes back as its hash)." },
+]
+
+[[class.method]]
+name = "GetAttached"
+summary = "The players fastened to this player."
+description = "To find who is fastened to a ped, a vehicle or an object, filter `Player.All()` by `player:GetAttachedTo()`."
+returns = [{ type = "Player[]" }]
+
+[[class.method]]
 name = "SetGameSystem"
 summary = "Turns one game system or place type on or off in this player's game only."
 description = """
@@ -508,10 +552,11 @@ description = """
 `emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,
 `police`, `robberies`, `money_hud`, `health_hud`, `stamina`, `rentals`, `trunk_loot`,
 `body_loot`, `weapon_drops`, `personal_vehicles`, `combat_roll`, `reduced_vehicle_damage`,
-the unlocks such as `unlock_vehicle_liveries`, the prompts such as `trunk_prompt`) or a place type
-(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.cfg and over their
-bucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this resource's rule back.
-Their game is told at once.
+`game_hud`, `minimap`, `death_filter`, `minimap_auto_hide`, `story_door_locks`, the unlocks such as
+`unlock_vehicle_liveries`, the prompts such as `trunk_prompt`) or a place type
+(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.cfg
+and over their bucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this
+resource's rule back. Their game is told at once.
 
 A name that is neither is a mistake in the script: the call raises an error that names the
 closest one. A system the game cannot turn on yet (`robberies`, the place types whose places
@@ -793,6 +838,27 @@ args = [
   { name = "reason", type = "'dropped'|'stopped'|'died'|'left'|'in-vehicle'|'bucket'|'teleported'|'too-far'" },
 ]
 
+[[class.hook]]
+name = "OnDetached"
+summary = "A player fastened with `player:AttachTo` was let go."
+description = "Not heard when the fastened player leaves: `Player.OnLeft` is."
+asks = false
+args = [
+  { name = "player", type = "Player" },
+  { name = "target", type = "Player|Ped|Vehicle|Object?", doc = "What they were fastened to; nil when it is gone." },
+  { name = "reason", type = "'detached'|'target-gone'|'target-died'|'bucket'|'spawned'|'moved'", doc = "`'detached'`: a resource let them go. `'target-gone'`: it was deleted, or that player left. `'target-died'`: that player or ped died. `'bucket'`: they are no longer in one routing bucket. `'spawned'`: a resource spawned them. `'moved'`: a resource moved them or put them in a vehicle." },
+]
+
+[[shape]]
+name = "AttachOptions"
+summary = "Where and how `player:AttachTo` fastens a player."
+fields = [
+  { name = "bone", type = "string|integer", optional = true, doc = "A bone of the target: its name as the game has it (`SKEL_Spine3`) or its 32-bit tag. Nil for the target's origin." },
+  { name = "offset", type = "Vector3", optional = true, doc = "Metres from the bone (or the origin), in its space; zero if left out." },
+  { name = "rotation", type = "Vector3", optional = true, doc = "Degrees, in the bone's space; zero if left out." },
+  { name = "collision", type = "boolean", optional = true, doc = "Whether the fastened player collides with the world; false if left out." },
+]
+
 [[shape]]
 name = "PlayerHit"
 summary = "What `Player.OnDamaged` hands over about one hit, before it is taken."
@@ -980,6 +1046,13 @@ fields = [
   { name = "old", type = "integer", doc = "Before the change." },
   { name = "new", type = "integer", doc = "After the change." },
   { name = "cause", type = "'script'|'purchase'|'transfer'|'gain'|'spend'|'console'", doc = "Why it changed." },
+]
+
+[[shape]]
+name = "PlayerLeaveOptions"
+summary = "What `player:LeaveVehicle` takes."
+fields = [
+  { name = "jump", type = "boolean", optional = true, doc = "Jump out at once, the vehicle moving or not. False when left out: the vehicle stops first." },
 ]
 
 [[shape]]

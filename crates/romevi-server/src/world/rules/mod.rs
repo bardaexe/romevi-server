@@ -9,6 +9,7 @@ mod buckets;
 mod carries;
 #[cfg(test)]
 mod condition_tests;
+mod fastenings;
 mod fights;
 mod happenings;
 pub(crate) mod harm;
@@ -32,5 +33,7 @@ mod vehicles;
 
 pub(crate) use happenings::told;
 
+#[cfg(test)]
+mod fastenings_tests;
 #[cfg(test)]
 mod tests;

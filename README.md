@@ -81,7 +81,8 @@ target/release/romevi-server
 request, run the checks of [the architecture](docs/design/ARCHITECTURE.md#the-checks):
 `cargo fmt --all`, `cargo clippy --workspace --all-targets --locked -- -D warnings`,
 `cargo test --workspace --locked`, `cargo run -p romevi-api --locked -- --check`, and
-`python scripts/check-licenses.py`, `check-layers.py`, `check-sizes.py`, `pins.py --check`.
+`python scripts/check-licenses.py`, `check-layers.py`, `check-sizes.py`, `check-packaging.py`,
+`pins.py --check`.
 
 Before the first start, put the server's license key from the portal into the `server.cfg` that
 `init` wrote. A server needs one UDP port that players can reach (`endpoint_add_udp`); nothing

@@ -32,7 +32,7 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     // What this frame reads of the session, under one lock: every step sees the same session.
     let view = session.frame_view();
     close_when_lost(&view);
-    held_by_the_server(image, &view);
+    before_the_features(image, &view);
     let reading = crate::game::local::read(&game).map(held_aim);
     let ride = reading.as_ref().and_then(|reading| reading.ride.as_ref());
     crate::prompts::ride(&game, ride);
@@ -112,11 +112,13 @@ fn drawn_over(game: &Game, in_world: bool) {
     unsafe { crate::gfx::tick(in_world) };
 }
 
-/// What the game does not decide alone in a server's world: its clock, and what the player's own
-/// game settings would.
-fn held_by_the_server(image: &Image, view: &crate::platform::session::FrameView) {
+/// What the game does not decide alone in a server's world (its clock, and what the player's own
+/// game settings would), and what its engine has queued: its creation sets, its crash guards'
+/// drops.
+fn before_the_features(image: &Image, view: &crate::platform::session::FrameView) {
     crate::frame::clock::tick(image, view);
     crate::frame::game_settings::tick(view);
+    super::engine_watch::tick(image);
 }
 
 /// The local player's reading with their aim held up while an aimed combat roll holds it: the

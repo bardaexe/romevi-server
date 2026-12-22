@@ -9,9 +9,13 @@ section: Going further
 # Discord presence
 
 Players who run Discord see ROME VI on their profile, unless they turned off "Show what I'm
-playing on Discord" in the launcher. On your server it shows, with no work from you: the server's
-name, its player count, how long they have played, and a **View server** button to the server's
-page on the portal.
+playing on Discord" in the launcher. On a server from the server list it shows, with no work from
+you: the server's name, its player count, how long they have played there, the server's logo as
+the small image, and a **Join** button that brings a friend to the server.
+
+A server that is not in the server list, such as one you test on your own PC, shows only "Playing
+online" and what your resources set. Nothing of a server shows, its resources' part included, for
+a player who turned off "Show the server on Discord and let friends join".
 
 A resource can replace any part of it, for everyone or for one player, with the
 [`Discord`](ref:class/Discord) group.
@@ -43,6 +47,10 @@ optional:
 
 A button is `{ label = ..., url = ... }`: a label of 1 to 32 characters and an `https://` address
 of up to 512 characters. Discord shows buttons to others, never to the player themselves.
+
+Discord takes no buttons beside **Join**, so yours show only where there is no **Join**: with your
+own `appId`, or while the server is full. Without buttons of yours, **View server** takes their
+place, to the server's page on the portal.
 
 ## Examples
 
@@ -81,7 +89,8 @@ Checked when you call. A mistake is an error in the script:
   another resource's, or ROME VI's own).
 - An application id is the 17 to 20 digits shown on Discord's page for developers. With your own
   application, upload its art there and set your own large image: ROME VI's logo is not one of
-  its assets.
+  its assets. There is no **Join** button then: a join reaches the launcher only through ROME VI's
+  application.
 
 ## Who wins
 

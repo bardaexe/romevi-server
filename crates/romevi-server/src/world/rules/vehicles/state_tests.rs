@@ -359,3 +359,68 @@ fn a_moving_simulated_car_keeps_its_motion_through_every_change() {
         (Plate::new("ROME VI").ok(), Some(100), false)
     );
 }
+
+/// `DRIVER_ID`'s game says `car` caught fire: what the world decided.
+fn car_fire(
+    world: &mut World<()>,
+    car: EntityId,
+    now: Instant,
+) -> crate::world::decisions::Decisions {
+    use romevi_session::blast::{Burning, Ignition};
+    let claim = romevi_session::packet::ToServer::Fire(Ignition {
+        at: [0.0; 3],
+        on: Burning::Vehicle,
+        player: None,
+        vehicle: Some(u64::from(car.get())),
+        own: false,
+        weapon: 0,
+    });
+    let timing = crate::world::rules::blasts::Timing {
+        moment: crate::world::Moment {
+            now,
+            clock: 0,
+            requires_spawn: false,
+        },
+        window: 0,
+        sight: crate::world::sight::Settings::default(),
+    };
+    world
+        .blast_claim(&member(DRIVER_ID), &claim, timing)
+        .unwrap()
+        .unwrap()
+}
+
+/// Whether `decisions` refused a claim of `DRIVER_ID`'s game.
+fn refused(decisions: &crate::world::decisions::Decisions) -> bool {
+    decisions.orders.iter().any(|(to, order)| {
+        to.get() == DRIVER_ID && matches!(order, romevi_session::order::Order::BlastRefused(_))
+    })
+}
+
+#[test]
+fn a_fireproof_vehicle_takes_no_fire_its_game_claims_until_let_go() {
+    let now = Instant::now();
+    let mut world = world(now);
+    let car = car(&mut world);
+    world.set_fireproof(car, true).unwrap();
+    assert_eq!(world.vehicle_state(car).map(|v| v.fireproof), Some(true));
+    assert!(refused(&car_fire(&mut world, car, now)));
+    world.set_fireproof(car, false).unwrap();
+    assert_eq!(world.entities.get(car).unwrap().detail, Detail::None);
+    assert!(!refused(&car_fire(
+        &mut world,
+        car,
+        now + Duration::from_secs(1)
+    )));
+    // Only a vehicle is made fireproof.
+    let prop = world
+        .entities
+        .create(
+            Kind::Object,
+            MODEL,
+            &Body::at([0.0; 3], 0.0),
+            Origin::Resource("test".into()),
+        )
+        .unwrap();
+    assert_eq!(world.set_fireproof(prop, true), Err(Refusal::Unknown));
+}

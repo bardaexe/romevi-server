@@ -40,11 +40,16 @@ fn the_game_trusts_the_key_the_launcher_gave_and_without_one_only_this_pc() {
 }
 
 #[test]
-fn a_join_again_the_portal_cannot_serve_ends_the_tries_and_others_are_tried_again() {
-    let portal = not_joined_again(launcher::Error::Portal(
-        "The ROME VI portal cannot be reached, so no server can be joined right now.".into(),
-    ));
-    assert!(matches!(portal, Entry::Final(words) if words == crate::net::reconnect::PORTAL_DOWN));
+fn a_join_again_the_portal_cannot_serve_waits_and_says_which_connection_is_down() {
+    use crate::net::reconnect::Unreachable;
+    let portal = |offline| {
+        not_joined_again(launcher::Error::Portal {
+            words: "The ROME VI portal cannot be reached.".into(),
+            offline,
+        })
+    };
+    assert!(matches!(portal(false), Entry::Kept(Unreachable::Portal)));
+    assert!(matches!(portal(true), Entry::Kept(Unreachable::Offline)));
     for error in [
         launcher::Error::Refused("the server is full".into()),
         launcher::Error::Protocol,

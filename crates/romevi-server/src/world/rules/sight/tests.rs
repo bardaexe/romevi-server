@@ -7,10 +7,13 @@
 use std::time::Instant;
 
 use romevi_script::Blast;
-use romevi_session::{Motion, Player, PlayerId, Transform};
+use romevi_session::entity::{Body, Kind};
+use romevi_session::{DRIVER, Motion, Player, PlayerId, Transform};
 
+use crate::world::entities::{Lifetimes, MAINTAIN_EVERY, Origin};
 use crate::world::roster::Seat;
 use crate::world::rules::blasts::Timing;
+use crate::world::rules::sight::NotHidden;
 use crate::world::sight::{HitCover, Occluder, Settings, Subject};
 use crate::world::views::Viewer;
 use crate::world::{Moment, World};
@@ -109,6 +112,75 @@ fn marks_overrule_sight_and_go_with_their_resource() {
     // A player who leaves takes their marks along.
     world.remove(PlayerId::new(2));
     assert_eq!(world.sight.marks().shown_to(one, two), None);
+}
+
+#[test]
+fn a_hidden_player_is_in_nobody_s_view_but_who_sees_all() {
+    let now = Instant::now();
+    let (one, two) = (PlayerId::new(1), Subject::Player(PlayerId::new(2)));
+    // Side by side: nearness does not show them either.
+    let mut world = world(&[(1, [0.0; 3]), (2, [1.0, 0.0, 0.0])], now);
+    let settings = Settings::default();
+    assert_eq!(world.set_hidden(two, "admin", true), Ok(()));
+    assert!(world.is_hidden(two));
+    assert!(!sees_two(&world, &mut Viewer::default(), &settings, now));
+    assert!(world.set_sees_all(one, "admin", true));
+    assert!(sees_two(&world, &mut Viewer::default(), &settings, now));
+    world.sight_stopped("admin");
+    assert!(sees_two(&world, &mut Viewer::default(), &settings, now));
+    assert_eq!(world.set_hidden(two, "admin", true), Ok(()));
+    world.remove(PlayerId::new(2));
+    assert!(!world.is_hidden(two));
+    assert_eq!(world.set_hidden(two, "admin", true), Err(NotHidden::Gone));
+}
+
+#[test]
+fn a_game_that_is_never_shown_a_vehicle_does_not_simulate_it() {
+    let now = Instant::now();
+    let players = [(1, [0.0; 3]), (2, [APART, 0.0, 0.0])];
+    let mut world = world(&players, now);
+    for seat in world.seats.values_mut() {
+        seat.connection = 1;
+        seat.heard = Some(now);
+    }
+    let car = world
+        .entities
+        .create(
+            Kind::Vehicle,
+            0xC0FFEE,
+            &Body::at([1.0, 0.0, 0.0], 0.0),
+            Origin::Resource("garage".into()),
+        )
+        .unwrap();
+    let subject = Subject::Entity(car);
+    let mut round = 0;
+    let mut simulator = |world: &mut World<()>| {
+        round += 1;
+        world.maintain_entities(now + MAINTAIN_EVERY * round, false, Lifetimes::default);
+        world
+            .entities
+            .get(car)
+            .unwrap()
+            .simulator
+            .map(PlayerId::get)
+    };
+    assert_eq!(simulator(&mut world), Some(1));
+    // Never shown to player 1: the next game near has it.
+    assert!(world.set_shown_to((PlayerId::new(1), subject), "roles", Some(false)));
+    assert_eq!(simulator(&mut world), Some(2));
+    // Hidden from everyone: nobody has it, until someone who sees all does.
+    assert_eq!(world.set_hidden(subject, "admin", true), Ok(()));
+    assert_eq!(simulator(&mut world), None);
+    assert!(world.set_sees_all(PlayerId::new(2), "admin", true));
+    assert_eq!(simulator(&mut world), Some(2));
+    // Its driver has it all the same.
+    world.sight_stopped("admin");
+    assert_eq!(world.set_hidden(subject, "admin", true), Ok(()));
+    world
+        .entities
+        .sit(PlayerId::new(1), car, DRIVER, None, true, now)
+        .unwrap();
+    assert_eq!(simulator(&mut world), Some(1));
 }
 
 #[test]

@@ -931,6 +931,39 @@ description = "On gives each player's character the game's own stamina again, as
 example = "off"
 
 [[setting]]
+name = "game_hud"
+summary = "The game's own HUD in every player's game. Off: it leaves the screen whole, for a server whose resources draw their own."
+description = "Each game takes the HUD off itself and puts it back as it was when the switch is on again. The minimap is its own switch (`minimap`)."
+example = "off"
+see = ["ref:setting/minimap"]
+
+[[setting]]
+name = "minimap"
+summary = "The game's minimap in every player's game. Off: it leaves the screen whole."
+description = "Each game takes the minimap off itself and puts it back as it was when the switch is on again."
+example = "off"
+see = ["ref:setting/game_hud", "ref:setting/minimap_auto_hide"]
+
+[[setting]]
+name = "death_filter"
+summary = "The game's grey death look in every player's game. Off (the default): it is stopped while the player is dead and for 5 seconds after, so a respawn shows the world as it is."
+description = "Which of the game's screen effects make the death look is still being confirmed in the game: a player may see part of it for a moment."
+example = "on"
+
+[[setting]]
+name = "minimap_auto_hide"
+summary = "The game hides the minimap when the player stands still, if the player's own setting says so. Off (the default): the minimap stays on."
+description = "A player who turned the minimap off in the game's settings keeps it off either way."
+example = "on"
+see = ["ref:setting/minimap"]
+
+[[setting]]
+name = "story_door_locks"
+summary = "The doors the game's story keeps locked. Off (the default): every game opens them, except the doors a resource locks with the `Door` class, which stay as the server says."
+description = "Turning it on again gives the opened doors their locks back. About one locked door in ten is held shut by the game in another way and may stay shut. Not checked in the game yet."
+example = "on"
+
+[[setting]]
 name = "rentals"
 summary = "The game's own scooter rentals in every player's game. Off: each game keeps the game's rentals held, so their icons leave the map and the game's cash is not spent on them."
 description = "The game's story holds the rentals and free roam never releases them, so on (the default) each game releases them as it releases the other places. Off, each game holds them itself as well. Whether a held rental only loses its icon or also cannot be used needs checking in the game."

@@ -154,6 +154,9 @@ it), so an owner can make every resource's changes gradual without changing the 
 - A player who joins the bucket, or reconnects, during the change sees it from where it has got to.
 - Another change while one is under way starts from the weather that shows most at that moment
   (the old one in the first half, the new one after).
+- Asking again for the weather a change is already leading to (with `seconds` not 0) lets that
+  change go on where it is, so a script that sets the same weather every minute does not start it
+  over. With `seconds` 0 it ends at once.
 - A change to or from the game's own weather (`GetWeather` nil) is always at once.
 
 ```lua

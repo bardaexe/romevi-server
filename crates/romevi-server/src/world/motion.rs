@@ -11,6 +11,9 @@
 //! comes back within reach. Only a spawn or a teleport the server authorised
 //! ([`MotionCheck::authorize_teleport`]) moves a player far.
 //!
+//! A pose at exactly the map's origin with no health is not stored either ([`lost_body`]): it is
+//! what a game reads of a character it no longer has, not a place or a death.
+//!
 //! [`sanitize`] also takes out of a pose the vehicle or the aim point the server does not
 //! believe, keeping the rest. [`IdlePose`] is what the others are shown of a player standing
 //! still: their newest pose at most every [`idle::IDLE_REFRESH`].
@@ -57,7 +60,7 @@ impl MotionCheck {
         let Some(pose) = pose else {
             return true;
         };
-        if !on_map(pose) {
+        if !on_map(pose) || lost_body(pose) {
             return false;
         }
         if let Some((last, then)) = self.baseline {
@@ -93,6 +96,14 @@ impl MotionCheck {
 fn on_map(pose: Transform) -> bool {
     let [east, north, height] = pose.position();
     HEIGHT.contains(&height) && east.abs() <= MAP_LIMIT && north.abs() <= MAP_LIMIT
+}
+
+/// Whether `pose` is what a game reads of a character it has lost: exactly at the map's origin
+/// with no health. A game reads a character that is no longer in its world there, and with no
+/// health; taken, it would be the player's place and a death at the origin. No real place is
+/// exactly the origin, and a living player held there (a script may put one there) has health.
+fn lost_body(pose: Transform) -> bool {
+    pose.position() == [0.0; 3] && pose.combat().is_some_and(|combat| combat.health == 0)
 }
 
 /// `pose` without the vehicle or aim point the server does not believe.
@@ -190,6 +201,35 @@ mod tests {
         assert!(check.baseline.is_none());
         // The edge itself is on the map.
         assert!(check.accept(east(MAP_LIMIT), secs(start, 1.0)));
+    }
+
+    #[test]
+    fn a_lost_body_at_the_origin_is_never_stored_but_a_living_player_there_is() {
+        let start = Instant::now();
+        let with_health = |pose: Transform, health| {
+            pose.with_combat(Some(Combat {
+                weapon: 0,
+                health,
+                max_health: 200,
+                aim: None,
+            }))
+            .unwrap()
+        };
+        let origin = at(0.0, 0.0);
+        let mut check = MotionCheck::default();
+        assert!(
+            !check.accept(Some(with_health(origin, 0)), start),
+            "even first"
+        );
+        assert!(check.baseline.is_none());
+        assert!(
+            check.accept(Some(with_health(at(5.0, 0.0), 0)), start),
+            "a death elsewhere"
+        );
+        assert!(!check.accept(Some(with_health(origin, 0)), secs(start, 1.0)));
+        // Alive at the origin, or no health known there: a place like any other.
+        assert!(check.accept(Some(with_health(origin, 150)), secs(start, 2.0)));
+        assert!(check.accept(Some(origin), secs(start, 3.0)));
     }
 
     #[test]

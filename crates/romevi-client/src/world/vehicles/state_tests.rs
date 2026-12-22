@@ -10,7 +10,8 @@ use romevi_session::packet::ToServer;
 use romevi_session::plate::{MAX_PLATE, Plate};
 
 use super::state::{
-    CHECK_EVERY, Car, DIRT_EVERY, DIRT_REPORT_STEP, REPORT_AGAIN, SETTLE, States, Workshop,
+    CHECK_EVERY, Car, DIRT_EVERY, DIRT_REPORT_STEP, FIREPROOF_AGAIN, REPORT_AGAIN, SETTLE, States,
+    Workshop,
 };
 use super::state_plate::{PLATE_EVERY, PLATE_REBUILD_WAIT, Reading};
 
@@ -42,6 +43,10 @@ impl Workshop for Fake {
 
     fn unlock_engine(&mut self, car: u128) {
         self.calls.push(format!("unlock {car}"));
+    }
+
+    fn fireproof(&mut self, car: u128, on: bool) {
+        self.calls.push(format!("fireproof {car} {on}"));
     }
 
     fn dirt(&mut self, _car: u128) -> Option<f32> {
@@ -404,4 +409,51 @@ fn the_simulator_says_the_plate_the_game_made() {
     let told = states.step(&mut game, &[car(7, none)], later + REPORT_AGAIN);
     assert!(plates_said(&told).is_empty());
     assert!(game.calls.is_empty());
+}
+
+fn fireproof(on: bool) -> VehicleDetail {
+    VehicleDetail {
+        fireproof: on,
+        ..VehicleDetail::default()
+    }
+}
+
+#[test]
+fn a_fireproof_copy_has_its_switches_put_on_again_and_taken_off_once() {
+    let start = Instant::now();
+    let mut states = States::default();
+    let mut game = Fake::default();
+    // Never fireproof: nothing done.
+    states.step(&mut game, &[car(7, fireproof(false))], start);
+    assert!(game.calls.is_empty());
+    // It becomes fireproof: put on at the next look.
+    let next = start + CHECK_EVERY;
+    states.step(&mut game, &[car(7, fireproof(true))], next);
+    assert_eq!(game.calls, ["fireproof 7 true"]);
+    // Not again before FIREPROOF_AGAIN, then once more.
+    states.step(&mut game, &[car(7, fireproof(true))], next + CHECK_EVERY);
+    assert_eq!(game.calls.len(), 1);
+    let later = start + FIREPROOF_AGAIN;
+    states.step(&mut game, &[car(7, fireproof(true))], later);
+    assert_eq!(game.calls, ["fireproof 7 true", "fireproof 7 true"]);
+    // No longer fireproof: taken off once.
+    states.step(&mut game, &[car(7, fireproof(false))], later + CHECK_EVERY);
+    states.step(
+        &mut game,
+        &[car(7, fireproof(false))],
+        later + CHECK_EVERY * 2,
+    );
+    assert_eq!(game.calls[2..], ["fireproof 7 false"]);
+}
+
+#[test]
+fn a_new_copy_of_a_fireproof_vehicle_gets_the_switches_and_an_old_one_is_left() {
+    let start = Instant::now();
+    let mut states = States::default();
+    let mut game = Fake::default();
+    states.step(&mut game, &[car(7, fireproof(true))], start);
+    // Made again as another game entity: the new copy is given them; nothing taken from the
+    // old one, which is gone.
+    states.step(&mut game, &[car(8, fireproof(true))], start + CHECK_EVERY);
+    assert_eq!(game.calls, ["fireproof 7 true", "fireproof 8 true"]);
 }

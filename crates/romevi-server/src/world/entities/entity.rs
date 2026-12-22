@@ -82,6 +82,8 @@ pub(crate) enum Refusal {
     EngineLocked = 15,
     /// It is a wreck, and stays one.
     Destroyed = 16,
+    /// The player is fastened to something (`player:AttachTo`): their game takes no seat.
+    Attached = 17,
 }
 
 /// Why an entity left the world.

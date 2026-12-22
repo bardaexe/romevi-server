@@ -13,6 +13,7 @@ pub(crate) fn leave(game: &Game) {
     super::clear();
     super::sit::clear();
     super::carry::tick(game, false, None);
+    super::fastened::leave(game);
     let Ok(mut stand_ins) = STAND_INS.lock() else {
         return;
     };
@@ -23,11 +24,12 @@ pub(crate) fn leave(game: &Game) {
     publish(&stand_ins);
 }
 
-/// Whether a stand-in or a look of another player is still here.
+/// Whether a stand-in, a look, a carry or an attachment of a player is still here.
 pub(crate) fn holds() -> bool {
     STAND_INS
         .lock()
         .is_ok_and(|stand_ins| !stand_ins.list.is_empty())
         || !super::look::looks().is_empty()
         || super::carry::shows()
+        || super::fastened::holds()
 }

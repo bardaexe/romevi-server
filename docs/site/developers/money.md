@@ -54,6 +54,11 @@ game gets the server's balances back.
   booked a moment apart at a cash machine arrive together, as one `'transfer'`.
 - What happens to the game's money while the player is dead or loading is not reported. The
   server's balances are written back when they are in the world again.
+- A new body the server gives the player (a skin from
+  [`player:SetSkin`](ref:method/Player:SetSkin), its removal with
+  [`player:ClearSkin`](ref:method/Player:ClearSkin), a spawn) may come with a wallet of its
+  own. For a second after it nothing is reported, so the new body's empty wallet is no spend;
+  then the server's balances are written into it.
 - A player without a portal account has no money on the server: their game keeps its own, and
   nothing is reported.
 

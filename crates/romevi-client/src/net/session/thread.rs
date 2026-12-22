@@ -17,6 +17,7 @@ use crate::platform::launcher::{self, Link};
 use crate::platform::session::{Session, Status};
 use crate::platform::settings;
 
+use super::portal::{ANSWER_WAIT, Portal};
 use super::seat::{Entry, Seat};
 
 /// A whole, in percent.
@@ -47,6 +48,21 @@ fn unreachable(address: SocketAddr, error: &std::io::Error) -> String {
     format!(
         "Could not reach the server at {address} ({error}). It may be off, or its UDP port is not open to the internet. Some networks block UDP."
     )
+}
+
+/// Why the first join failed, for the player.
+fn not_entered(address: SocketAddr, entry: Entry) -> String {
+    match entry {
+        Entry::Final(message) => message,
+        Entry::Kept(why) => reconnect::over(Some(why)).to_string(),
+        Entry::Session(romevi_session::Error::Io(error)) => unreachable(address, &error),
+        Entry::Session(
+            error @ (romevi_session::Error::Identity
+            | romevi_session::Error::Refused(_)
+            | romevi_session::Error::Kicked(_)),
+        ) => error.to_string(),
+        Entry::Session(error) => format!("The server refused to let you in: {error}."),
+    }
 }
 
 impl Session {
@@ -92,7 +108,7 @@ impl Session {
             lease: None,
         };
         let joined = seat.ask().map_err(|error| match error {
-            launcher::Error::Refused(reason) | launcher::Error::Portal(reason)
+            launcher::Error::Refused(reason) | launcher::Error::Portal { words: reason, .. }
                 if !reason.is_empty() =>
             {
                 reason
@@ -104,16 +120,7 @@ impl Session {
         }
         let entered = seat.enter(joined, &mut |held| self.held(held));
         crate::pages::notice::hide_hold();
-        let mut connection = entered.map_err(|error| match error {
-            Entry::Final(message) => message,
-            Entry::Session(romevi_session::Error::Io(error)) => unreachable(address, &error),
-            Entry::Session(
-                error @ (romevi_session::Error::Identity
-                | romevi_session::Error::Refused(_)
-                | romevi_session::Error::Kicked(_)),
-            ) => error.to_string(),
-            Entry::Session(error) => format!("The server refused to let you in: {error}."),
-        })?;
+        let mut connection = entered.map_err(|entry| not_entered(address, entry))?;
         tracing::info!("joined {server} as player {}", connection.player_id);
         crate::voice::seated(connection.voice_lane());
         self.set_status(Status::Online {
@@ -227,6 +234,8 @@ impl Session {
         mut window: Window,
     ) -> Result<(), String> {
         let mut way = Way::Resume;
+        let mut portal = Portal::default();
+        let mut kept = None;
         loop {
             if self.stop.load(Ordering::Relaxed) {
                 return Ok(());
@@ -239,35 +248,26 @@ impl Session {
                     "not back on the server within {} s",
                     reconnect::WINDOW.as_secs()
                 );
-                return Err(reconnect::LOST.to_string());
+                return Err(reconnect::over(kept).to_string());
             };
             std::thread::sleep(reconnect::RETRY_EVERY.min(left));
-            let tried = match way {
-                Way::Resume => connection.resume(),
-                Way::Join => match self.join_again(seat, &mut window) {
-                    Ok(joined) => {
-                        *connection = joined;
-                        Ok(())
-                    }
-                    // No key to trust the server by, or the portal cannot be reached: trying
-                    // again would not help.
-                    Err(Entry::Final(message)) => return Err(message),
-                    Err(Entry::Session(error)) => Err(error),
-                },
-            };
+            let tried = self.come_back(way, connection, seat, &mut window, &mut portal);
             let error = match tried {
-                Ok(()) => {
-                    match way {
-                        Way::Resume => tracing::info!("took the seat back"),
-                        Way::Join => tracing::info!(
-                            "joined again as player {} (the seat was gone)",
-                            connection.player_id
-                        ),
+                Ok(()) => return Ok(()),
+                // No key to trust the server by: trying again would not help.
+                Err(Entry::Final(message)) => return Err(message),
+                Err(Entry::Kept(why)) => {
+                    if kept.replace(why) != Some(why) {
+                        tracing::warn!(
+                            "not coming back on the server for now: {}",
+                            reconnect::over(kept)
+                        );
                     }
-                    return Ok(());
+                    continue;
                 }
-                Err(error) => error,
+                Err(Entry::Session(error)) => error,
             };
+            kept = None;
             match reconnect::after(way, &error) {
                 Next::End(reason) => return Err(reason),
                 Next::Again(next) => {
@@ -286,6 +286,37 @@ impl Session {
 }
 
 impl Session {
+    /// One try to come back, `way`. The launcher is asked about the portal first: while it cannot
+    /// be reached nothing is tried.
+    fn come_back(
+        &self,
+        way: Way,
+        connection: &mut Connection,
+        seat: &mut Seat,
+        window: &mut Window,
+        portal: &mut Portal,
+    ) -> Result<(), Entry> {
+        let left = window.left(Instant::now()).unwrap_or_default();
+        let ask = || super::portal::ask(&seat.link, &seat.counter);
+        if let Some(why) = portal.keeps_away(ask, ANSWER_WAIT.min(left)) {
+            return Err(Entry::Kept(why));
+        }
+        match way {
+            Way::Resume => {
+                connection.resume().map_err(Entry::Session)?;
+                tracing::info!("took the seat back");
+            }
+            Way::Join => {
+                *connection = self.join_again(seat, window)?;
+                tracing::info!(
+                    "joined again as player {} (the seat was gone)",
+                    connection.player_id
+                );
+            }
+        }
+        Ok(())
+    }
+
     /// Join again on the way back (the seat was gone). While the server holds the join, its
     /// words show and `window` does not count down: it is moved on by the time held.
     fn join_again(&self, seat: &mut Seat, window: &mut Window) -> Result<Connection, Entry> {
