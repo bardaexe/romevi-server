@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "39",
+  "protocol": "40",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -28,13 +28,13 @@
     "convars": 173,
     "globals": 2,
     "manifest": 14,
-    "members": 848,
+    "members": 850,
     "natives": 6829,
     "page": 4,
     "principals": 7,
     "reasons": 27,
     "settings": 215,
-    "shapes": 86
+    "shapes": 87
   },
   "classes": [
     {
@@ -3946,7 +3946,7 @@
       ],
       "extends": null,
       "global": true,
-      "summary": "A door of the map that the server keeps locked or unlocked for everyone.",
+      "summary": "A door of the map that the server keeps locked, or holds open, for everyone.",
       "description": "A resource names its doors; the names are its own, so two resources can each have a door called\n`'gate'`. Opening an unlocked door is each game's own. A resource's doors go back to the game\nwhen it stops.",
       "call": null,
       "operators": [],
@@ -4184,6 +4184,81 @@
             {
               "title": "Unlock the gate for everyone",
               "lua": "Command.Register('opengate', function(player)\n    local door = Door.Add('gate', 'prop_am_gate_compound_02b_l', Vector3(-990.0, -2700.0, 20.0))\n    door:SetLocked(false)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/door.api.toml"
+        },
+        {
+          "id": "ref:method/Door:GetOpen",
+          "name": "GetOpen",
+          "sides": [
+            "server"
+          ],
+          "summary": "How far open the server holds it, or is moving it to.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "number?",
+              "doc": "0 shut to 1 wide open (below 0 the other way); nil when `SetOpen` does not hold it."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Open a shut gate, shut an open one",
+              "lua": "Command.Register('gateswitch', function(player)\n    local door = Door.Get('gate')\n        or Door.Add('gate', 'prop_am_gate_compound_02b_l', Vector3(-990.0, -2700.0, 20.0))\n    door:SetOpen((door:GetOpen() or 0) == 0, { seconds = 4 })\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/door.api.toml"
+        },
+        {
+          "id": "ref:method/Door:SetOpen",
+          "name": "SetOpen",
+          "sides": [
+            "server"
+          ],
+          "summary": "Opens or shuts it and holds it there, for everyone.",
+          "description": "For doors that swing and doors that slide: garage doors, gates, vault doors. With `seconds` every\ngame moves it evenly over that time; without, the game moves it with its own speed and sound. It\nstays where it is held: the game does not shut it behind people, and who comes later finds it so.\n\nA locked door can be opened this way, and only this way: its lock counts again once it is shut.\n`SetOpen()` lets go of it: it shuts, and opening it is each game's own again.",
+          "params": [
+            {
+              "name": "open",
+              "type": "boolean|number",
+              "optional": true,
+              "variadic": false,
+              "doc": "`true` or 1 wide open, `false` or 0 shut, or a share between; below 0 a hinged door opens the other way. Nothing: it is not held any more."
+            },
+            {
+              "name": "options",
+              "type": "DoorOptions",
+              "optional": true,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Open the gate slowly and shut it after ten seconds",
+              "lua": "Command.Register('gateopen', function(player)\n    local door = Door.Add('gate', 'prop_am_gate_compound_02b_l', Vector3(-990.0, -2700.0, 20.0))\n    door:SetLocked(true)\n    door:SetOpen(true, { seconds = 4 })\n    Thread.Wait(10000)\n    door:SetOpen(false, { seconds = 4 })\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/door.api.toml"
@@ -32585,6 +32660,23 @@
       "since": null,
       "see": [],
       "defined_in": "crates/romevi-script/src/api/discord.api.toml"
+    },
+    {
+      "id": "ref:shape/DoorOptions",
+      "name": "DoorOptions",
+      "summary": "How `door:SetOpen` moves a door.",
+      "description": "",
+      "fields": [
+        {
+          "name": "seconds",
+          "type": "number",
+          "optional": true,
+          "doc": "How long it takes, 0 (at once) to 60. Left out: as the game moves such a door."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/door.api.toml"
     },
     {
       "id": "ref:shape/EntityDataChange",
