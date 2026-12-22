@@ -454,6 +454,8 @@ fn body(world: &World<()>, car: EntityId) -> Body {
 fn a_vehicle_held_in_place_stays_where_the_server_has_it_until_let_go() {
     let mut world = world(Instant::now());
     let car = car(&mut world);
+    // Its game has the car (all of it was handed over), a metre on.
+    assert!(report(&mut world, car, 0, 1));
     world
         .entities
         .decide_body(car, |body| body.velocity = [20.0, 0.0, 0.0])
@@ -470,7 +472,7 @@ fn a_vehicle_held_in_place_stays_where_the_server_has_it_until_let_go() {
     assert_eq!(world.entities.get(car).unwrap().generation, generation);
     worse(&mut world, car, 1);
     let now = body(&world, car);
-    assert_eq!((now.position, now.velocity), ([0.0; 3], [0.0; 3]));
+    assert_eq!((now.position, now.velocity), ([1.0, 0.0, 0.0], [0.0; 3]));
     assert_eq!((now.heading(), now.engine), (0.0, 200.0));
     world.set_vehicle_frozen(car, false).unwrap();
     worse(&mut world, car, 2);
