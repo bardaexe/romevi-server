@@ -6,7 +6,7 @@
 
 use crate::resources::gameui::{Primitives, answer, limits, with};
 use crate::world::gameui::{Anchor, Spec};
-use romevi_script::mlua::{self, Lua, LuaSerdeExt, Value};
+use romevi_script::mlua::{self, Lua, Value};
 use romevi_session::gameui::Target;
 use serde::Deserialize;
 
@@ -93,8 +93,8 @@ impl From<AtIn> for Anchor {
 /// A sequence from Lua, empty for an empty table (which reads as a map).
 pub(super) fn list<T: for<'de> Deserialize<'de>>(lua: &Lua, value: Value) -> mlua::Result<Vec<T>> {
     match &value {
-        Value::Table(table) if table.raw_len() == 0 => Ok(Vec::new()),
-        _ => lua.from_value(value),
+        Value::Table(table) if table.is_empty() => Ok(Vec::new()),
+        _ => romevi_script::from_lua(lua, value),
     }
 }
 
@@ -108,7 +108,7 @@ fn spec(lua: &Lua, value: Value) -> mlua::Result<Spec> {
         visible => Some(list(lua, visible)?),
     };
     table.set("visibleTo", Value::Nil)?;
-    let mut spec: Spec = lua.from_value::<SpecIn>(value)?.into();
+    let mut spec: Spec = romevi_script::from_lua::<SpecIn>(lua, value)?.into();
     spec.visible_to = visible.map(|ids| ids.into_iter().collect());
     Ok(spec)
 }

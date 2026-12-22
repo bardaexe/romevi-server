@@ -14,6 +14,8 @@ use std::collections::BTreeSet;
 struct Frame<'a> {
     name: String,
     source: Source<'a>,
+    /// Which of the two names the manifest has.
+    file: &'static str,
     /// The manifest's own text, kept for the players' copy.
     text: Vec<u8>,
     manifest: Manifest,
@@ -118,11 +120,12 @@ impl<'a> Loader<'a, '_> {
                 Source::Folder(folder, shown)
             }
         };
-        let text = source.manifest()?;
-        let manifest = Manifest::parse(&text)?;
+        let (file, text) = source.manifest()?;
+        let manifest = Manifest::parse_file(file, &text)?;
         Ok(Frame {
             name: name.to_owned(),
             source,
+            file,
             text,
             manifest,
             asked: 0,
@@ -159,11 +162,12 @@ impl<'a> Loader<'a, '_> {
         let Frame {
             name,
             source,
+            file,
             text,
             manifest,
             ..
         } = frame;
-        let (files, ui) = read_listed(&source, &manifest, text)?;
+        let (files, ui) = read_listed(&source, &manifest, (file, text))?;
         let streamed = self.streamed(&source, &manifest)?;
         let movies = movies::read(&source, &manifest)?;
         let info = ResourceInfo {

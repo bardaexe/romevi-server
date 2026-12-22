@@ -130,13 +130,23 @@ impl Source<'_> {
         }
     }
 
-    pub(super) fn manifest(&self) -> Result<Vec<u8>, LoadError> {
-        match self {
-            Source::Folder(folder, shown) if !folder.join(manifest::FILE).is_file() => {
-                Err(LoadError::NoManifest(shown.clone()))
+    /// The resource's manifest: which of its two names the file has, and its text.
+    pub(super) fn manifest(&self) -> Result<(&'static str, Vec<u8>), LoadError> {
+        let found = manifest::find(|name| match self {
+            Source::Folder(folder, _) => folder.join(name).is_file(),
+            Source::Memory(files) => files.contains_key(name),
+        });
+        let file = match found {
+            Ok(Some(file)) => file,
+            Ok(None) => return Err(LoadError::NoManifest(self.shown().into())),
+            Err(both) => {
+                return Err(LoadError::BothManifests {
+                    folder: self.shown().into(),
+                    both,
+                });
             }
-            _ => self.read("manifest", manifest::FILE),
-        }
+        };
+        Ok((file, self.read("manifest", file)?))
     }
 }
 
@@ -203,7 +213,7 @@ pub(super) fn load_page(
     }
     pages.add_to(source, &listed, &mut paths)?;
     // A pattern never hands players the server's scripts or the manifest.
-    paths.retain(|path| !server_files.contains(path) && path != manifest::FILE);
+    paths.retain(|path| !server_files.contains(path) && !manifest::is_manifest(path));
     if paths.len() > nui::MAX_FILES {
         return Err(LoadError::PageFiles(paths.len()));
     }

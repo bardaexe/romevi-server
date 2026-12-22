@@ -21,7 +21,7 @@ a shipped package:
 |---|---|
 | Everything not listed below | `LicenseRef-ROMEVI-1.0` (`LICENSES/ROMEVI-1.0.md`) |
 | `crates/romevi-prompts/`, `crates/romevi-game/src/callhook.rs`, `crates/romevi-game/src/prompts.rs`, `crates/romevi-client/src/prompts/`, `crates/romevi-game/src/ui/`, `crates/romevi-game/src/phone/`, `crates/romevi-game/src/phone_model.rs`, `crates/romevi-client/src/gameui/mod.rs`, `crates/romevi-game/src/guards/`, `crates/romevi-game/src/clock/`, `crates/romevi-game/src/outfit/`, `crates/romevi-client/src/game/dress.rs`, `crates/romevi-game/src/pose/`, `crates/romevi-game/src/wasted_screen.rs`, `crates/romevi-game/src/wasted_screen/`, `crates/romevi-game/src/vehicle_input/`, `crates/romevi-game/src/camera/`, `crates/romevi-game/src/money/`, `crates/romevi-client/src/voice/speech/` | `GPL-3.0-or-later` (`LICENSES/GPL-3.0-or-later.txt`, `crates/romevi-client/src/voice/speech/`, `crates/romevi-game/src/roll/`, `crates/romevi-client/src/world/roll/`, `crates/romevi-game/src/texture_store/tile/` | `GPL-3.0-or-later` (`LICENSES/GPL-3.0-or-later.txt`, with `ADDITIONAL-TERMS.md`) |
-| `examples/`, `tools/vscode/`, `crates/romevi-abi/`, `crates/romevi-guard-api/`, `docs/api/`, the script API definitions (`*.api.toml`, `*.examples.toml`, `crates/romevi-script/src/api/*.lua`), `crates/romevi-natives/data/natives/examples/` | `MIT` (`LICENSES/MIT.txt`) |
+| `examples/`, `tools/vscode/`, `crates/romevi-abi/`, `crates/romevi-guard-api/`, `docs/api/`, the script API definitions (`*.api.toml`, `*.examples.toml`, `crates/romevi-script/src/api/*.lua`), `crates/romevi-natives/data/natives/examples/`, `crates/romevi-pluto/pluto/` (Pluto and Soup, vendored unmodified, with their own license files; ROME VI's one patch to them is in `crates/romevi-pluto/patches/` and is applied when building) | `MIT` (`LICENSES/MIT.txt`) |
 | `crates/romevi-natives/data/natives.tsv`, `docs/natives/` | `CC-BY-4.0` (`LICENSES/CC-BY-4.0.txt`) |
 
 In the programs built from this repository: `romevi-server` and `romevi-lua.dll` hold no GPL
@@ -119,7 +119,8 @@ Built into the programs of this component. The full list with every license text
 |---|---|---|
 | **Servo** 0.9.0 and **mozjs** 0.28.0 (SpiderMonkey, `mozjs_sys` 153.8.0) | MPL-2.0 (and the licenses of their own dependencies) | Built into `romevi-nui.exe`, the page host, unchanged. Their source is at https://github.com/servo/servo (tag `v0.9.0`) and https://github.com/servo/mozjs, and in the crates of those versions on crates.io. No Servo or mozjs file is changed; if one ever is, that file is published with the build |
 | **GStreamer** 1.x and its plugins, **GLib** and the libraries they build on | LGPL-2.1-or-later (GStreamer, GLib); each other library under its own license | Shipped as separate, unmodified DLLs beside `romevi-nui.exe` that can be replaced. Their license texts are shipped in `licenses/gstreamer/` beside them; their source is at https://gstreamer.freedesktop.org/src/ and https://gitlab.freedesktop.org/gstreamer/cerbero |
-| **Lua** 5.4.8 (through `mlua` and `lua-src`, built from source) | MIT, Copyright (c) 1994-2025 Lua.org, PUC-Rio | In the server and `romevi-lua.dll` |
+| **Pluto** 0.14.0 (built from source in `crates/romevi-pluto`) | MIT, Copyright (C) 2022-2026 PlutoLang.org, Ryan Starrett, Sainan; built on Lua 5.5.1, Copyright (C) 1994-2026 Lua.org, PUC-Rio | In the server and `romevi-lua.dll` |
+| **Soup** (inside Pluto) | MIT, Copyright (c) 2021-2026 Calamity, Inc. | In the server and `romevi-lua.dll` |
 | quinn, rustls, aws-lc-rs, ring and about 880 other Rust packages | MIT, Apache-2.0, ISC, BSD-2-Clause, BSD-3-Clause, Zlib, Unicode-3.0, CDLA-Permissive-2.0 and others | `THIRD-PARTY-LICENSES` |
 | The editor extension (`tools/vscode`): its npm build tools | MIT mostly; `jszip` is taken under MIT (it offers "MIT OR GPL-3.0-or-later") | Not shipped in a program of this repository |
 
@@ -230,9 +231,10 @@ openrage (Copyright (c) 2026 OpenRage contributors) and GTAVI-Native-Database (C
 > OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 > SOFTWARE.
 
-### MIT: Lua
+### MIT: Pluto
 
-> Copyright (c) 1994-2025 Lua.org, PUC-Rio.
+> Copyright (C) 2022-2026 PlutoLang.org, Ryan Starrett, Sainan.
+> Copyright (C) 1994-2026 Lua.org, PUC-Rio.
 >
 > Permission is hereby granted, free of charge, to any person obtaining a copy
 > of this software and associated documentation files (the "Software"), to deal
@@ -241,16 +243,38 @@ openrage (Copyright (c) 2026 OpenRage contributors) and GTAVI-Native-Database (C
 > copies of the Software, and to permit persons to whom the Software is
 > furnished to do so, subject to the following conditions:
 >
-> The above copyright notice and this permission notice shall be included in
-> all copies or substantial portions of the Software.
+> The above copyright notice and this permission notice shall be included in all
+> copies or substantial portions of the Software.
 >
 > THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 > IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 > FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
 > AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 > LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-> THE SOFTWARE.
+> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+> SOFTWARE.
+
+### MIT: Soup
+
+> Copyright (c) 2021-2026 Calamity, Inc.
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy
+> of this software and associated documentation files (the "Software"), to deal
+> in the Software without restriction, including without limitation the rights
+> to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+> copies of the Software, and to permit persons to whom the Software is
+> furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all
+> copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+> IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+> FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+> LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+> SOFTWARE.
 
 ### MPL-2.0: Servo and mozjs
 

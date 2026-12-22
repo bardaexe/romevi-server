@@ -143,7 +143,11 @@ pub(super) fn game_frame(
     );
     for line in romevi_session::packet::lines(&host.pull(1)) {
         match ToClient::decode(line).unwrap() {
-            ToClient::Define { resource, function } => game.define(&resource, &function),
+            ToClient::Define {
+                resource,
+                function,
+                compatible,
+            } => game.define(&resource, &function, compatible),
             ToClient::Forget { resource } => game.forget(&resource),
             ToClient::Run {
                 resource,

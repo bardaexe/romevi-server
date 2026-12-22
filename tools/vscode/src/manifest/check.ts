@@ -6,14 +6,18 @@
 // crates/romevi-server/src/resources/catalog.rs are the rules.
 import { Reference } from '../api';
 import { Finding, FolderListing, lookup } from '../findings';
-import { MAX_SITES, checkPageFile, checkPagePath, checkResourceName, checkScriptPath, checkSite, globMatch, isGlob, near } from '../rules';
+import { MAX_DUI_PAGES, MAX_LISTED_FILES, MAX_MOVIES, MAX_SITES, checkMovieName, checkPageFile, checkPagePath, checkResourceName, checkScriptPath, checkSite, globMatch, isGlob, near } from '../rules';
 import { ManifestCall, ManifestValue, ParsedManifest } from './parse';
 
 const LISTS: Record<string, string> = {
   scripts: 'script',
   files: 'file',
   dependencies: 'dependency',
+  gfx_movies: 'gfx_movie',
 };
+
+/** A list's entry as the server shows one when it is given something else. */
+const SAMPLES: Record<string, string> = { dependencies: 'other', gfx_movies: 'hud/speed.gfx' };
 
 const SCRIPT_LISTS = new Set(['scripts']);
 
@@ -49,6 +53,7 @@ export function checkManifest(parsed: ParsedManifest, ref: Reference, folder: Fo
 
   const entries: Record<string, { value: string; at: { start: number; end: number } }[]> = {};
   let page: { value: string; at: { start: number; end: number } } | undefined;
+  const drawn: { value: string; at: { start: number; end: number } }[] = [];
   let sites = 0;
   let sitesAt: { start: number; end: number } | undefined;
   const keyNames = [...ref.manifestKeys.keys()];
@@ -83,6 +88,8 @@ export function checkManifest(parsed: ParsedManifest, ref: Reference, folder: Fo
         if (why) add(value, 'error', 'path', `in \`ui_page\`, ${why}`);
         page = { value: path, at: { start: value.start, end: value.end } };
       }
+    } else if (call.key === 'dui_page' || call.key === 'dui_pages') {
+      checkDrawnPages(call, drawn, add);
     } else if (name === 'ui_sites') {
       sitesAt ??= keyAt;
       for (const value of call.values) {
@@ -100,16 +107,26 @@ export function checkManifest(parsed: ParsedManifest, ref: Reference, folder: Fo
   }
 
   // The order the server checks things in does not matter here: every problem is shown.
-  if (sites > 0 && !page && sitesAt) add(sitesAt, 'warning', 'ui-sites', '`ui_sites` does nothing without `ui_page`; ignored', true);
+  const hasPage = page !== undefined || drawn.length > 0;
+  if (sites > 0 && !hasPage && sitesAt) {
+    add(sitesAt, 'warning', 'ui-sites', '`ui_sites` does nothing without `ui_page` or `dui_pages`; ignored', true);
+  }
 
-  // `files` entries: patterns and page files only with a page.
+  const movies = new Set<string>();
+  for (const movie of entries.gfx_movies ?? []) {
+    const known = movies.size;
+    movies.add(movie.value);
+    if (known === MAX_MOVIES && movies.size > known) add(movie.at, 'error', 'gfx-movies', `a resource lists at most ${MAX_MOVIES} game movies`);
+  }
+
+  // `files` entries: patterns and page files only with a page, over the game or drawn into the world.
   for (const file of entries.files ?? []) {
     const pageWhy = checkPageFile(file.value);
     if (pageWhy) {
       add(file.at, 'error', 'path', pageWhy);
       continue;
     }
-    if (!page) {
+    if (!hasPage) {
       const why = checkScriptPath(file.value);
       if (why) add(file.at, 'error', 'path', `in \`files\`, ${why}`);
     }
@@ -120,25 +137,28 @@ export function checkManifest(parsed: ParsedManifest, ref: Reference, folder: Fo
     for (const item of items) {
       if (item.value === 'manifest.lua' && list !== 'dependencies') {
         add(item.at, 'error', 'manifest-listed', `\`${list}\` lists manifest.lua; leave it out: the server makes the players' copy itself`);
-      } else if (list !== 'scripts' && list !== 'dependencies' && server.has(item.value)) {
-        add(item.at, 'error', 'server-file-shared', `${item.value} is a script and also listed in \`files\`; scripts are never sent to players, so list it in one place only`);
+      } else if (list === 'files' && server.has(item.value)) {
+        // The server takes it, and leaves its scripts out of what players get.
+        add(item.at, 'hint', 'server-file-shared', `${item.value} is a script; scripts are never sent to players, listed in \`files\` or not`);
       }
     }
   }
 
-  const count = ['scripts', 'files'].reduce((n, l) => n + (entries[l]?.length ?? 0), 0);
-  if (count > 63) {
+  // Of `files`, those a script may read: patterns and a page's other files have their own limit.
+  const data = (entries.files ?? []).filter((file) => checkScriptPath(file.value) === undefined);
+  const count = (entries.scripts ?? []).length + data.length;
+  if (count > MAX_LISTED_FILES) {
     const first = parsed.calls[0];
     add(first ? { start: first.keyStart, end: first.keyEnd } : { start: 0, end: 0 }, 'error', 'too-many-files',
-      `it lists ${count} files; a resource has at most 63 (the manifest is the 64th)`);
+      `it lists ${count} files; a resource has at most ${MAX_LISTED_FILES} (the manifest is the 64th)`);
   }
 
   if (folder) {
-    for (const list of ['scripts', 'files']) {
+    for (const list of ['scripts', 'files', 'gfx_movies']) {
       for (const item of entries[list] ?? []) {
         if (item.value === 'manifest.lua') continue;
         if (list === 'files' && isGlob(item.value)) {
-          if (page && !folder.files.some((f) => globMatch(item.value, f))) {
+          if (hasPage && !folder.files.some((f) => globMatch(item.value, f))) {
             add(item.at, 'error', 'missing-file', `in \`files\`, \`${item.value}\` matches no file of the resource; the page would miss it`);
           }
           continue;
@@ -146,6 +166,7 @@ export function checkManifest(parsed: ParsedManifest, ref: Reference, folder: Fo
         missing(folder, list, item, add);
       }
     }
+    for (const item of drawn) if (!checkPagePath(item.value)) missing(folder, 'dui_pages', item, add);
     if (page && !checkPagePath(page.value)) {
       const found = lookup(folder, page.value);
       if (!found) {
@@ -169,6 +190,26 @@ function missing(folder: FolderListing, list: string, item: { value: string; at:
   }
 }
 
+/** `dui_page` and `dui_pages`: the pages the resource may draw into the world (manifest/install.rs). */
+function checkDrawnPages(call: ManifestCall, drawn: { value: string; at: { start: number; end: number } }[], add: Add): void {
+  for (const value of call.values) {
+    if (value.kind === 'other' || value.others.length) {
+      add(value, 'error', 'dui-page', `\`${call.key}\` takes quoted file names ('ui/sign.html'), not ${describe(value)}`);
+    }
+    for (const s of value.strings) {
+      if (s.value.includes('://')) {
+        add(s, 'error', 'dui-page', `\`${call.key}\` names \`${s.value}\`: a page on the web cannot be drawn into the world; ship the page's files with the resource`);
+        continue;
+      }
+      const why = checkPagePath(s.value);
+      if (why) add(s, 'error', 'path', `in \`${call.key}\`, ${why}`);
+      if (drawn.some((page) => page.value === s.value)) continue;
+      drawn.push({ value: s.value, at: { start: s.start, end: s.end } });
+      if (drawn.length === MAX_DUI_PAGES + 1) add(s, 'error', 'dui-page', `a resource draws at most ${MAX_DUI_PAGES} pages into the world`);
+    }
+  }
+}
+
 function checkList(
   call: ManifestCall,
   list: string,
@@ -180,7 +221,7 @@ function checkList(
   for (const value of call.values) {
     if (value.kind === 'other' || (value.kind === 'list' && value.others.length)) {
       const what = value.kind === 'other' ? describe(value) : 'a value that is not a quoted name';
-      add(value, 'error', 'list-value', `\`${singular}\` takes a quoted name ('${list === 'dependencies' ? 'other' : 'file.lua'}') or a list ({ 'a', 'b' }), not ${what}`);
+      add(value, 'error', 'list-value', `\`${singular}\` takes a quoted name ('${SAMPLES[list] ?? 'file.lua'}') or a list ({ 'a', 'b' }), not ${what}`);
     }
     if (value.strings.length > 64) {
       add(value, 'error', 'list-size', `\`${list}\` lists ${value.strings.length} entries at once; at most 64`);
@@ -193,6 +234,9 @@ function checkList(
       } else if (SCRIPT_LISTS.has(list)) {
         const why = checkScriptPath(s.value);
         if (why) add(at, 'error', 'path', `in \`${list}\`, ${why}`);
+      } else if (list === 'gfx_movies') {
+        const why = checkMovieName(s.value);
+        if (why) add(at, 'error', 'path', `in \`${call.key}\`, ${why}`);
       }
       into.push({ value: s.value, at });
     }

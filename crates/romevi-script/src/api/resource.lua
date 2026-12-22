@@ -65,7 +65,7 @@ Resource:Function('Import', function(resource)
                 api.Fail("Resource.Import('%s').%s: '%s' has stopped", resource, tostring(name), resource)
             end
             local known = false
-            for _, export in ipairs(names) do known = known or export == name end
+            for _, exported in ipairs(names) do known = known or exported == name end
             if not known then api.Unknown("Resource.Import('" .. resource .. "')", name, names) end
             return function(...)
                 if rawequal((...), proxy) then

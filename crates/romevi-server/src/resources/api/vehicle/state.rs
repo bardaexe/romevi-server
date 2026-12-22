@@ -3,7 +3,7 @@
 
 //! What the server keeps of a vehicle for every game to show (protocol 29): its plate, its engine
 //! lock and its dirt; whether it is fireproof (protocol 36), held in place and
-//! invincible (protocol 42).
+//! invincible (protocol 40).
 
 use crate::app::Hub;
 use crate::world::entities::Refusal;

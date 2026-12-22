@@ -34,6 +34,7 @@ local function pages(where, value)
     if type(value) ~= 'table' or api.ClassOf(value) then
         api.Fail('%s: argument 1 (pages) must be a list of pages, not %s', where, api.ClassOf(value) or type(value))
     end
+    api.WholeList(where, 'pages', value)
     if #value < 1 or #value > MAX_PAGES then
         api.Fail('%s: an entry has 1 to %d pages, not %d', where, MAX_PAGES, #value)
     end
@@ -55,6 +56,7 @@ local function players(where, value)
             api.ClassOf(value) or type(value))
     end
     local ids = {}
+    api.WholeList(where, 'players', value)
     for i, player in ipairs(value) do ids[i] = api.Arg(where, 1, player, 'Player', 'players').Id end
     return ids
 end

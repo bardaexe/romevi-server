@@ -18,7 +18,7 @@ Such a page is called a DUI. Each player's game draws its own copy.
 ## The manifest
 
 ```lua
-scripts { 'server.lua' }
+scripts { 'server.pluto' }
 
 dui_page 'ui/clock.html'
 files {

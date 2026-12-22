@@ -21,7 +21,7 @@ impl Host {
         if !has {
             warn!(
                 "nui",
-                "{resource} called {what}, but has no page: add `ui_page 'index.html'` to its manifest.lua"
+                "{resource} called {what}, but has no page: add `ui_page 'index.html'` to its manifest"
             );
         }
         has

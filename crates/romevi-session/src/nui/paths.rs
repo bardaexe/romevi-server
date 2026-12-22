@@ -58,7 +58,7 @@ pub fn mime(path: &str) -> &'static str {
         "css" => "text/css",
         "js" | "mjs" => "text/javascript",
         "json" | "map" => "application/json",
-        "txt" | "lua" => "text/plain",
+        "txt" | "lua" | "pluto" => "text/plain",
         "svg" => "image/svg+xml",
         "png" => "image/png",
         "jpg" | "jpeg" => "image/jpeg",

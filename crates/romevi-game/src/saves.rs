@@ -1,15 +1,17 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! No save is ever written: the game's two save requests answer "not now".
+//! The game's two save requests answer "not now". A third way a script asks for a save,
+//! `_QUEUE_SAVEGAME_OPERATION` (and its `_PLM_` variant), is not held here: what it writes has not
+//! been read yet.
 //!
 //! `_REQUEST_AUTO_SAVE` (handler `+0x4460FB0`) calls its worker at [`AUTO_SAVE_CALL`]
 //! (`+0x4481C60`), which answers 0 without doing anything while a load is pending (the byte
 //! `+0x9DF77C0`) and otherwise asks the save manager (`+0x28BB740`). `_REQUEST_SCRIPT_SAVE`
 //! (handler `+0x4461180`) calls its worker at [`SCRIPT_SAVE_CALL`] (`+0x44817F0`), which answers
 //! 0 on the same byte and two other tests, otherwise `+0x28BB500`. Each call is replaced by one
-//! that always answers 0, the game's own answer while a load is pending, so the game asks for
-//! no save and writes none. Each call's five bytes are checked before it is replaced. The
+//! that always answers 0, the game's own answer while a load is pending, so neither
+//! request writes a save. Each call's five bytes are checked before it is replaced. The
 //! development probe's counting hooks on the handlers' first bytes stay as they are.
 
 use crate::image::Image;

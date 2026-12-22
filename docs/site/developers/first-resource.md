@@ -30,21 +30,22 @@ and `-`, up to 64 characters.
 
 ## Step 2: write the manifest
 
-Every resource has a `manifest.lua` that lists its scripts. Create
-`resources/[local]/welcome/manifest.lua`:
+Every resource has a `manifest.pluto` that lists its scripts. Create
+`resources/[local]/welcome/manifest.pluto`:
 
 ```lua
 description 'My first ROME VI resource'
-script 'server.lua'
+script 'server.pluto'
 ```
 
 [`script`](ref:manifest/scripts) names the script the server runs. A folder without
-`manifest.lua` is not a resource. [The manifest](manifest.md) has every key.
+`manifest.pluto` is not a resource. [The manifest](manifest.md) has every key.
+Scripts end in `.pluto` or `.lua`; both are read the same way.
 
 ## Step 3: spawn the player
 
 Players are hidden when they arrive, until a resource spawns them. Create
-`resources/[local]/welcome/server.lua`:
+`resources/[local]/welcome/server.pluto`:
 
 ```lua
 print('welcome is running')
@@ -63,16 +64,17 @@ end)
 ## Step 4: see the spawn
 
 The spawn is an order to the player's game. When the game has done it and others can see the
-player, [`Player.OnSpawned`](ref:hook/Player.OnSpawned) follows. Add to the end of `server.lua`:
+player, [`Player.OnSpawned`](ref:hook/Player.OnSpawned) follows. Add to the end of `server.pluto`:
 
 ```lua
 Player.OnSpawned(function(player)
-    print(player.Name, 'spawned')
+    print($"{player.Name} spawned")
 end)
 ```
 
 [`player.Name`](ref:property/Player.Name) is a property: a fact about the player that does not
-change, read without parentheses.
+change, read without parentheses. `$"..."` puts the value of each `{...}` in the text: it is
+[Pluto](pluto.md), the language of resources, a superset of Lua.
 
 ## Step 5: start it
 
@@ -103,7 +105,7 @@ Start the game from the launcher and join your server. On the console:
 ## Step 7: heal on a key
 
 A player has no script of their own, but the server can hear a key in their game. Add to the
-end of `server.lua`:
+end of `server.pluto`:
 
 ```lua
 Key.OnPressed('F5', function(player)
@@ -154,8 +156,8 @@ already spawned. Press F5 in the game:
 
 ```text
 resources/[local]/welcome/
-  manifest.lua
-  server.lua
+  manifest.pluto
+  server.pluto
 ```
 
 Nothing was written for the player's game: the server told it what to do.

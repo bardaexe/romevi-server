@@ -1,0 +1,25 @@
+# Pluto, built from the vendored sources for mlua, and the calls mlua has no name for.
+lints.workspace = true
+
+[package]
+name = "romevi-pluto"
+description = "Pluto 0.14.0 built from source for ROME VI's script runtime"
+# Our build script, shim and bindings; the vendored sources in pluto/ are MIT (pluto/LICENSE).
+license = "LicenseRef-ROMEVI-1.0 AND MIT"
+edition = { workspace = true }
+rust-version = { workspace = true }
+version = { workspace = true }
+publish = { workspace = true }
+# One crate links the interpreter.
+links = "pluto"
+
+[dependencies]
+# The search of the operator `in` on strings, linear in the worst case.
+memchr = "2.8"
+mlua = { workspace = true }
+# mlua's bindings, told that this crate compiles and links the interpreter.
+mlua-sys = { version = "=0.10.0", features = ["lua55", "external"] }
+
+[build-dependencies]
+# Compiles Soup, then Pluto and the shim, as C++.
+cc = { version = "1.2", features = ["parallel"] }

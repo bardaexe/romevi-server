@@ -28,11 +28,11 @@ local MAX_PART_NAME = 128
 -- The loaded maps: their path, and the objects made for them.
 local loaded = {}
 
--- The manifest's map file for `name`: its path, or its file name without `.lua`.
+-- The manifest's map file for `name`: its path, or its file name without its extension.
 local function pathOf(where, name)
     api.Arg(where, 1, name, 'string', 'name')
     for _, path in ipairs(P.mapFiles or {}) do
-        local stem = path:match('([^/]+)%.lua$')
+        local stem = path:match('([^/]+)%.pluto$') or path:match('([^/]+)%.lua$')
         if path == name or stem == name then return path end
     end
     api.Fail("%s: '%s' is not one of the maps the manifest lists (`maps`)", where, name)
@@ -85,6 +85,7 @@ local function load(where, path)
     if loaded[path] then return #loaded[path] end
     local list, why = P.mapPlacements(path)
     if not list then api.Fail('%s: %s: %s', where, path, why) end
+    api.WholeList(where, path, list)
     if #list > MAX_PLACEMENTS then
         api.Fail('%s: %s has %d placements; a map file has at most %d', where, path, #list, MAX_PLACEMENTS)
     end
