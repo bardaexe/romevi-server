@@ -116265,6 +116265,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `seatIndex` less than -2 or more than 14: the game has seats -2 to 14.",
         "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
         "examples": []

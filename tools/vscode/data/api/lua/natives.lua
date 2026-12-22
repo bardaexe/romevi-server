@@ -25011,6 +25011,8 @@ function Native_Ped.SET_PED_GRAVITY(ped, toggle) end
 function Native_Ped.SET_PED_GROUP_MEMBER_PASSENGER_INDEX(ped, index) end
 
 ---SET_PED_INTO_VEHICLE `0x61E3F9C208A4F29D`. Name known: traced. [Reference](docs/natives/PED.md)
+---
+---A resource may not give `seatIndex` less than -2 or more than 14: the game has seats -2 to 14.
 ---@param ped romevi.native.Entity Ped
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param seatIndex integer int
