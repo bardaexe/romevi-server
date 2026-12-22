@@ -75,12 +75,7 @@ impl Settings {
                 self.permission(&args.join(" "))?
             }
             "add_world_event_free_zone" => self.add_event_zone(rest)?,
-            "remove_world_event_free_zone" => {
-                let [zone] = rest else {
-                    bail!("remove_world_event_free_zone takes one name");
-                };
-                self.event_zones.retain(|known| known.name != *zone);
-            }
+            "remove_world_event_free_zone" => self.remove_event_zone(rest)?,
             "endpoint_add_udp" => self.udp = Some(endpoint(name, rest, self.udp)?),
             "endpoint_add_tcp" => self.tcp = Some(endpoint(name, rest, self.tcp)?),
             "sv_hostname" => {
@@ -109,6 +104,7 @@ impl Settings {
                 };
                 self.setting(registry, key, value)?;
             }
+            "occluder" | "occluder_remove" => self.occluder(name, rest)?,
             "add_blocked_name" => {
                 let [word] = rest else {
                     bail!("add_blocked_name takes one word");
@@ -182,9 +178,6 @@ impl Settings {
         if self.starts.iter().any(|started| started == name) {
             return Ok(());
         }
-        if self.starts.len() >= resource::MAX_RESOURCES {
-            bail!("resource limit exceeded");
-        }
         self.starts.push(name.to_owned());
         Ok(())
     }
@@ -214,7 +207,32 @@ impl Settings {
         Ok(())
     }
 
+    /// `remove_world_event_free_zone`: the zone of that name, when an earlier line added it.
+    fn remove_event_zone(&mut self, words: &[String]) -> anyhow::Result<()> {
+        let [zone] = words else {
+            bail!("remove_world_event_free_zone takes one name");
+        };
+        self.event_zones.retain(|known| known.name != *zone);
+        Ok(())
+    }
+
     /// `add_blocked_name`: one word, trimmed.
+    /// An `occluder` line (a box by name; the same name replaces it) or an `occluder_remove`.
+    fn occluder(&mut self, name: &str, rest: &[String]) -> anyhow::Result<()> {
+        if name == "occluder_remove" {
+            let [name] = rest else {
+                bail!("occluder_remove takes the box's name");
+            };
+            self.occluders.retain(|known| &known.name != name);
+            return Ok(());
+        }
+        let words: Vec<&str> = rest.iter().map(String::as_str).collect();
+        let line = super::occluder::parse(&words).map_err(anyhow::Error::msg)?;
+        self.occluders.retain(|known| known.name != line.name);
+        self.occluders.push(line);
+        Ok(())
+    }
+
     fn block_name(&mut self, word: &str) -> anyhow::Result<()> {
         let word = word.trim();
         let max = values::MAX_PLAYER_NAME;

@@ -50,11 +50,20 @@ pub(super) struct Shares {
     /// Where the server has the event's people: in a vehicle's seat, or on foot.
     seats: BTreeMap<EntityId, Option<(EntityId, i8)>>,
     references: u32,
+    /// Whether this game build has the number plate's layout, once it was checked.
+    plates: Option<bool>,
     /// How many the server refused, for the log.
     refused: u32,
 }
 
 impl Shares {
+    /// Whether a vehicle's number plate can be read in this game build: checked once.
+    pub(super) fn plates(&mut self, image: &romevi_game::image::Image) -> bool {
+        *self
+            .plates
+            .get_or_insert_with(|| romevi_game::entities::number_plate::supported(image))
+    }
+
     /// A census found `handles`: what is gone is forgotten, and who is still to be asked about.
     pub(super) fn census(&mut self, handles: &BTreeSet<u32>, now: Instant) -> Vec<u32> {
         self.own.retain(|handle, _| handles.contains(handle));

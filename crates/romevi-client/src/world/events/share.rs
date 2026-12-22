@@ -283,7 +283,9 @@ fn proposals(
             .flatten();
         let seat = seat.and_then(|(car, seat)| Some((*vehicles.get(&car)?, seat)));
         let reference = shares.proposed(handle, now);
-        let described = streets::described(game, (own.kind, own.model), own.guid, reference, seat);
+        let plate = (own.kind == Kind::Vehicle && shares.plates(game.image())).then_some(handle);
+        let who = (own.guid, plate);
+        let described = streets::described(game, (own.kind, own.model), who, reference, seat);
         if let Some(proposal) = described {
             if own.kind == Kind::Vehicle {
                 vehicles.insert(own.guid, reference);

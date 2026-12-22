@@ -34,6 +34,8 @@ pub struct Shared {
     pub known: bool,
     /// The total size of the last index.
     pub total: u64,
+    /// The streamed textures: their stores, their names and what the game holds.
+    pub textures: super::textures::Textures,
 }
 
 static SHARED: Mutex<Option<Shared>> = Mutex::new(None);
@@ -88,7 +90,11 @@ impl Shared {
 
     /// The state the server is told.
     pub fn report(&self) -> Report {
-        let (state, bytes, total) = if let Some(failure) = self.failure {
+        let failure = self.failure.or_else(|| {
+            let refused = self.textures.refused();
+            refused.is_some().then_some(Failure::Build)
+        });
+        let (state, bytes, total) = if let Some(failure) = failure {
             return Report {
                 state: State::Refused,
                 bytes: 0,
@@ -99,13 +105,15 @@ impl Shared {
             (State::Unknown, 0, 0)
         } else if let Some((bytes, total)) = self.downloading {
             (State::Downloading, bytes, total)
-        } else if !self.pending.is_empty() {
+        } else if !self.pending.is_empty() || self.textures.pending() {
             (State::Downloading, self.total, self.total)
-        } else if self.listed.iter().any(|key| {
-            self.outcomes
-                .get(key)
-                .is_some_and(|outcome| outcome.after_restart())
-        }) {
+        } else if self.textures.restart()
+            || self.listed.iter().any(|key| {
+                self.outcomes
+                    .get(key)
+                    .is_some_and(|outcome| outcome.after_restart())
+            })
+        {
             (State::Restart, self.total, self.total)
         } else {
             (State::Ready, self.total, self.total)

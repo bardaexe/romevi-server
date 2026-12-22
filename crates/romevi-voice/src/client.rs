@@ -108,7 +108,10 @@ mod tests {
         let network = Arc::new(Loop::default());
         let heard = voice::Relayed {
             speaker: 9,
-            heard: Heard::Near { range: 12.0 },
+            heard: Heard::Near {
+                range: 12.0,
+                at: [0.0; 3],
+            },
             sequence: 4,
             volume: 50,
             speech: &[5, 6],
@@ -132,7 +135,10 @@ mod tests {
             got,
             [Received {
                 speaker: 9,
-                heard: Heard::Near { range: 12.0 },
+                heard: Heard::Near {
+                    range: 12.0,
+                    at: [0.0; 3],
+                },
                 volume: 50,
                 packet: Packet::new(4, vec![5, 6]).unwrap(),
             }]

@@ -163,10 +163,18 @@ fn commands_change_a_running_server() {
         .filter(|setting| setting.variable && setting.takes != crate::config::Takes::Text)
     {
         let name = setting.name;
-        execute(&shared, &format!("set {name} 1"));
-        assert_eq!(shared.convars.read().unwrap()[name], "1", "{name}");
+        let taken = match setting.takes {
+            crate::config::Takes::Whole(lowest, ..) => lowest.max(1).to_string(),
+            _ => "1".to_owned(),
+        };
+        execute(&shared, &format!("set {name} {taken}"));
+        assert_eq!(shared.convars.read().unwrap()[name], taken, "{name}");
         execute(&shared, &format!("set {name} 99999999999"));
-        assert_eq!(shared.convars.read().unwrap()[name], "1", "{name} refused");
+        assert_eq!(
+            shared.convars.read().unwrap()[name],
+            taken,
+            "{name} refused"
+        );
         execute(&shared, &format!("unset {name}"));
     }
     execute(&shared, "set license_key nope");

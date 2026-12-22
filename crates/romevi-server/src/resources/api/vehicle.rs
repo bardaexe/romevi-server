@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The server's half of `Vehicle` (`romevi-script/src/api/vehicle.lua`): engines, locks, wrecks,
-//! occupants, radios, emergency vehicles.
+//! occupants, radios, emergency vehicles; the engine lock, dirt and plate in `state`.
 
 use crate::app::Hub;
 use crate::world::entities::Entity;
 use romevi_script::mlua::{self, Lua, Table, Value};
 use romevi_session::VehicleLook;
-use romevi_session::entity::{Body, Kind, vehicle_flag};
+use romevi_session::entity::{Body, Kind};
 use std::sync::Weak;
 
 use super::entity::{GONE, answer, id_of, read, server, set};
@@ -21,6 +21,7 @@ pub(super) fn vehicles(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Res
     look(lua, table, world)?;
     radio(lua, table, world)?;
     emergency(lua, table, world)?;
+    state::state(lua, table, world)?;
     Ok(())
 }
 
@@ -59,7 +60,7 @@ fn emergency(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
         "emergency",
         lua.create_function(move |_, id: i64| {
             Ok(read(&hub, id, &[Kind::Vehicle], |entity| {
-                entity.detail.vehicle_flags() & vehicle_flag::EMERGENCY != 0
+                entity.detail.vehicle_detail().emergency
             })
             .unwrap_or(false))
         })?,
@@ -147,13 +148,7 @@ fn engine_and_locks(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result
             if read(&hub, u64::from(id.get()) as i64, &[Kind::Vehicle], |_| ()).is_none() {
                 return Ok(GONE);
             }
-            Ok(answer(server(&hub)?.change_entity(id, |body| {
-                if on {
-                    body.flags |= romevi_session::entity::status::ENGINE;
-                } else {
-                    body.flags &= !romevi_session::entity::status::ENGINE;
-                }
-            })))
+            Ok(answer(server(&hub)?.set_engine_on(id, on)))
         })?,
     )?;
     let hub = world.clone();
@@ -250,5 +245,6 @@ fn look(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
     )
 }
 
+mod state;
 #[cfg(test)]
 mod tests;

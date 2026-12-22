@@ -1,17 +1,136 @@
 ---
-title: Moving to protocol 27
-description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25, 26 and 27, and what stays the same.
+title: Moving to protocol 30
+description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29 and 30, and what stays the same.
 audience: developers
 order: 26
 section: Moving over
 ---
 
-# Moving to protocol 27
+# Moving to protocol 30
 
-This build of ROME VI speaks protocol 27. **Your manifests do not change, and your Lua changes
-only if it uses safe zones, a player's look or a vehicle's look** (see
-[Safe zones are gone](#safe-zones-are-gone), [Looks are now skins](#looks-are-now-skins) and
-[A vehicle's look is now its parts](#a-vehicles-look-is-now-its-parts)).
+This build of ROME VI speaks protocol 30. **Your manifests do not change, and your Lua changes
+only if it uses safe zones, a player's look, a vehicle's look or the `name_plates` or
+`character_wheel` game systems** (see [Safe zones are gone](#safe-zones-are-gone),
+[Looks are now skins](#looks-are-now-skins),
+[A vehicle's look is now its parts](#a-vehicles-look-is-now-its-parts) and
+[Names over heads are gone](#names-over-heads-are-gone)).
+
+## What protocol 30 changes
+
+Every game speaks protocol 30 now: players need a game build of protocol 30.
+
+Five of the owner's switches are gone, and what they did is now fixed on every server. Nothing
+was added, and nothing else renamed.
+
+| What is gone | What every server does now |
+| --- | --- |
+| `name_plates` | The game draws no names over other players' heads; a resource draws its own ([below](#names-over-heads-are-gone)) |
+| `map_idle_entry` | The game's own "Explore Leonida" entry is never on the map |
+| `body_poses` | Other players' bodies show as their own games drew them |
+| `body_pose_clips` | The clips each player's body plays go with its pose and play on their stand-ins |
+| `character_wheel` | The story's character switch wheel is disabled, always: no resource can turn it on |
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| `set name_plates`, `set map_idle_entry`, `set body_poses`, `set body_pose_clips`, `set character_wheel` | Removed: a line that still sets one is skipped with a one-line note in the log, and the server starts as before | Remove the lines |
+| [`player:SetGameSystem`](ref:method/Player:SetGameSystem), [`player:IsGameSystemEnabled`](ref:method/Player:IsGameSystemEnabled) | `'name_plates'` and `'character_wheel'` are no game systems any more: the call raises an error that names the closest one | Take the call out; draw names yourself ([below](#names-over-heads-are-gone)) |
+| [`player:GetGameSystems`](ref:method/Player:GetGameSystems) | The table has no `name_plates` and no `character_wheel` | Nothing, unless you read them: names over heads are never drawn and the character wheel is always disabled |
+| [`Server.GetSetting`](ref:function/Server.GetSetting) | The five names are no settings any more: it gives the default you pass | Don't ask for them |
+
+### Any number of resources, and the database
+
+Any number of resources on one server, and two fixes to `Database`. There is no longer a
+limit on how many resources a server runs (it was 64), so a full game mode with its libraries
+fits on one server. Nothing renamed; nothing you have stops working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| Resources on one server | No limit (before: 64, and `ensure` past it said `resource limit exceeded`) | Nothing |
+| A chain of dependencies | Any length (before: at most 64 deep, part of the old limit); a cycle is still refused, its error naming it | Nothing |
+| A nil at the end of `params` | Its `?` gets `NULL` (before: the value was lost, and the statement raised for too few values). So does a value forgotten at the end; with no `params` at all it still raises | Declare columns that must have a value `NOT NULL` |
+| `params` from `table.pack(...)` | Taken: its `n` counts the values, nils at the end included (before: the key `n` raised) | Nothing |
+| [`Database.HasTable`](ref:function/Database.HasTable), [`Database.Columns`](ref:function/Database.Columns) | New: whether a table is there, and its columns ([Tables and columns](storage.md#tables-and-columns)) | Use them where you wanted `PRAGMA table_info` or `sqlite_master`; pragmas stay refused |
+
+### Money methods may answer `unsupported`
+
+A server's owner can now turn the server's money off (`set money_enabled off`), for resources
+that keep their own. Nothing changes on a server that leaves it on, the default. On one that
+turns it off, the money methods (`SetCash`, `AddCash`, `RemoveCash`, `SetBank`, `AddBank`,
+`RemoveBank`, `Deposit`, `Withdraw`, `Player.SetMoney`) answer `false, 'unsupported'`,
+`player:GetCash()` and `player:GetBank()` give 0 and `Player.GetMoney` nil, and the money hooks
+are never heard. A resource that pays or charges should check the answer, or read
+`Server.GetSetting('money_enabled', true)` when it starts. See
+[Running your own money](money.md#running-your-own-money).
+
+### What a player cannot see stays out of their game
+
+Players are told less about whom they cannot see. Nothing you have stops working, and no name
+changed.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| Proximity voice | A speaker a wall hides is still heard from where they stand: the voice carries the place | Nothing |
+| Skins, weapon attachments, sits, carries and vehicles' looks | Sent to a player's game when it comes to show the player or vehicle, not to everyone at once | Nothing |
+| [`Fight.SetWeaponLoudness`](ref:function/Fight.SetWeaponLoudness), [`Fight.GetWeaponLoudness`](ref:function/Fight.GetWeaponLoudness) | New: how far a weapon's shot is heard, which is how far its shooter stays shown through walls | Use it for a silenced weapon or a loud one ([Visibility](visibility.md)) |
+
+## What protocol 29 adds
+
+Every game speaks protocol 29 now: players need a game build of protocol 29.
+
+### Plates, dirt and engine locks
+
+A vehicle's number plate, its dirt and an engine lock, the same in every player's game and set
+by resources (see [Vehicles](vehicles.md#plates)). Nothing renamed; nothing you have stops
+working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`vehicle:GetPlate()`](ref:method/Vehicle:GetPlate), [`vehicle:SetPlate(text)`](ref:method/Vehicle:SetPlate) | New: the plate the server holds, and a resource's own for every game | Use them instead of setting the plate in one player's game with a native |
+| [`Vehicle.OnPlateChanged`](ref:hook/Vehicle.OnPlateChanged) | New: a car's plate became known or changed | Wait for it when you need a new car's plate |
+| [`vehicle:GetDirt()`](ref:method/Vehicle:GetDirt), [`vehicle:SetDirt(level)`](ref:method/Vehicle:SetDirt) | New: the dirt every game shows, 0 to 1; 0 also washes the car | Use them instead of the dirt natives in one player's game |
+| [`vehicle:IsEngineLocked()`](ref:method/Vehicle:IsEngineLocked), [`vehicle:SetEngineLocked(locked)`](ref:method/Vehicle:SetEngineLocked) | New: an engine that stays off for everyone until unlocked | Use it for keys and fuel instead of stopping the engine every frame |
+| [`vehicle:SetEngineOn(true)`](ref:method/Vehicle:SetEngineOn) | Answers `false, 'engine-locked'` on a locked engine | Handle the new reason where you start engines |
+| Players' games | A car's dirt and plate are the server's in every game, also a street car's | Nothing |
+
+### Your own textures
+
+A resource can stream single textures as `.dds` files and show one wherever the game names another
+of its textures, in every player's game ([Textures](custom-assets.md#textures)). The files are
+checked and downloaded; players' games do not put them in yet, until that is proven in the game.
+Nothing renamed; nothing you have changes.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`Textures.Replace`](ref:function/Textures.Replace), [`Textures.Restore`](ref:function/Textures.Restore), [`Textures.GetReplacements`](ref:function/Textures.GetReplacements) | New: which of the game's textures show a streamed one | Nothing, unless you want your own |
+
+## What protocol 28 adds
+
+### A ped's turn and ride
+
+[`ped:TurnTo(heading)`](ref:method/Ped:TurnTo) turns a ped on the spot, and
+[`ped:RideWith(player)`](ref:method/Ped:RideWith) has it go with a player, on foot and in the
+vehicle they are in. One change to what you have:
+[`entity:SetPosition`](ref:method/Entity:SetPosition) on a ped that wanders, goes somewhere or
+follows now ends that order, and the ped stands where it was put. Give the order again after
+`SetPosition` if it should go on.
+
+### Peds' skins
+
+Skins on shared peds: a ped a resource made can wear a skin, as a player does, and every player
+sees it dressed the same. Nothing renamed, nothing you have changes.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`ped:SetSkin`](ref:method/Ped:SetSkin), [`ped:GetSkin`](ref:method/Ped:GetSkin), [`ped:ClearSkin`](ref:method/Ped:ClearSkin) | New: a skin of the ped's own model, its pieces and colours, kept by the server and worn in every game | Use it where you dressed a ped with natives in one player's game ([Skins](peds-and-objects.md#skins)) |
+
+### Invincible and frozen players
+
+A player's invincible and frozen state, held by the server. Nothing you have stops working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`player:SetInvincible`](ref:method/Player:SetInvincible), [`player:IsInvincible`](ref:method/Player:IsInvincible) | New: the server refuses all harm to them and their game takes none; kept through respawns, skin changes and reconnects | A resource that ran `player.Native.Entity.SET_ENTITY_INVINCIBLE` (or `SET_PLAYER_INVINCIBLE`) on each spawn calls `player:SetInvincible(true)` once instead: the native alone did not stop the server's referee |
+| [`player:SetFrozen`](ref:method/Player:SetFrozen), [`player:IsFrozen`](ref:method/Player:IsFrozen) | New: their game holds them in place, and the vehicle they drive | A resource that ran `player.Native.Entity.FREEZE_ENTITY_POSITION` on each spawn calls `player:SetFrozen(true)` once instead |
 
 ## What protocol 27 adds
 
@@ -151,6 +270,15 @@ also tells how fast its clock runs and whether it stands still. Nothing renamed.
 | `SetWeather`, `SetTime`, `SetTimeFrozen` on bucket 0 | They still raise without the setting, with another message, which names `resources_set_weather_time`; with it on they work | Ask `Server.GetSetting('resources_set_weather_time', false)` first if your resource runs on any server |
 | A bucket that opens | Starts with bucket 0's time, weather, clock speed and stopped or running clock (before: its time and weather, running) | Nothing, unless you counted on a new bucket's clock running |
 | Protocol | 25 | 26. Players need a game build of protocol 26 |
+
+## Explosions respect walls
+
+Not a protocol change, but one your game modes may notice. An explosion no longer hurts a player
+an occluder box shields from its centre: a box of the owner's (`occluder` in server.cfg) or of a
+resource ([`Occluder`](ref:class/Occluder)). Before, every player within the blast's radius was
+hurt, whatever stood between. Without boxes nothing changes, and the owner's
+[`hit_cover off`](ref:setting/hit_cover) brings back the old behaviour. On doubt the explosion
+hits. See [Visibility](visibility.md).
 
 ## What protocol 25 adds
 
@@ -313,6 +441,59 @@ first of all). Nothing a resource calls changed.
   from a resource that calls `SetSkin` (see [Characters and clothing](characters.md)). A copy of
   the screen written out with `export-resource` is an ordinary resource now: `ensure character`
   starts it. A resource of yours named `character` no longer stands in for anything.
+
+## Names over heads are gone
+
+The game no longer draws the names of the nearest other players over their heads, and the
+`name_plates` switch went with them. The natives that built them stay, so a resource draws its
+own: an in-game function finds where a player's head is on the screen and sends it to the
+resource's [page](pages.md), which shows the name there.
+
+```lua
+local tags = InGameFunction(function()
+    local others = {}
+    Server.OnMessage(function(list) others = list end)
+    while true do
+        local shown = {}
+        for _, other in ipairs(others) do
+            local ped = other.ped -- nil while this game does not show that player
+            if ped and Native.Entity.IS_ENTITY_ON_SCREEN(ped)
+                and not Native.Entity.IS_ENTITY_OCCLUDED(ped) then
+                local head = Native.Entity.GET_ENTITY_COORDS(ped, false) + Vector3(0, 0, 1.1)
+                local on, x, y = Native.Graphics.GET_SCREEN_COORD_FROM_WORLD_COORD(
+                    head, Native.Out('float'), Native.Out('float'))
+                if on then shown[#shown + 1] = { name = other.name, x = x, y = y } end
+            end
+        end
+        Nui.Send({ tags = shown }) -- x and y are shares of the screen, 0 to 1
+        Thread.Wait(100)
+    end
+end)
+
+local running = {}
+
+Player.OnSpawned(function(player)
+    if not running[player] then running[player] = tags:Run(player) end
+end)
+
+Player.OnLeft(function(player)
+    running[player] = nil
+end)
+
+Timer.Every(1000, function()
+    for player, task in pairs(running) do
+        local list = {}
+        for _, other in pairs(Player.All()) do
+            if other ~= player then list[#list + 1] = { ped = other, name = other.Name } end
+        end
+        task:Send(list)
+    end
+end)
+```
+
+A `Player` sent to the game arrives as the ped that game shows for them, so the list is sent
+again every second for players who come into range. Keep the distance, the number of names and
+how often the page is told to what your server needs.
 
 ## Safe zones are gone
 

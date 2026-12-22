@@ -223,15 +223,10 @@ impl Carries {
             .collect()
     }
 
-    /// What every game is told: the whole list.
+    /// The whole list, which each game is told its part of (`crate::world::views::Scope`).
     pub(crate) fn order(&self) -> Order {
         Order::Carries(Told {
             pairs: self.pairs(),
         })
-    }
-
-    /// What a game whose push stream opens is told: the list, none while it is empty.
-    pub(crate) fn opening(&self) -> Option<Order> {
-        (!self.is_empty()).then(|| self.order())
     }
 }

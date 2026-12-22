@@ -185,6 +185,9 @@ fn show(
         settled: copy.settling.due(guid, Instant::now(), true),
     };
     hand_over(game, copy, &this);
+    if super::skins::dress_copy(shared.id.get(), guid, copy.model, &mut copy.worn) {
+        return remake(game, peds, shared.id, guid);
+    }
     if copy.applied.as_ref() != Some(detail) {
         apply(
             game,
@@ -198,18 +201,35 @@ fn show(
     arm(game, guid, detail.weapon, &mut copy.armed, &mut round.gives);
     seat(game, copy, entities, &this);
     if this.simulating {
-        simulate(
-            game,
-            &mut peds.outgoing,
-            copy,
-            me,
-            &this,
-            &mut round.reports,
-        );
+        let outgoing = &mut peds.outgoing;
+        ride_along(game, outgoing, copy, entities, &this);
+        simulate(game, outgoing, copy, me, &this, &mut round.reports);
     } else {
         walk_copy(game, copy, &this);
     }
     revive(game, copy, &this);
+}
+
+/// A copy this game simulates that rides with a player: seated where the server says, and out
+/// of a vehicle it left it follows its player on foot again (its task starts again).
+fn ride_along(
+    game: &Game,
+    outgoing: &mut Vec<ToServer>,
+    copy: &mut Copy,
+    entities: &[entity::Shared],
+    this: &Shown,
+) {
+    let ped = (this.shared.id, &this.ped);
+    let task = &this.detail.task;
+    if super::riding::step(game, outgoing, &mut copy.riding, entities, ped, task) {
+        copy.task = None;
+    }
+}
+
+/// A copy whose skin was taken away goes: it is made again, in its model's own look, next frame.
+fn remake(game: &Game, peds: &mut Peds, id: EntityId, guid: u128) {
+    game.delete(guid);
+    peds.copies.remove(&id);
 }
 
 /// The copy of `shared`, made a new one (its model loading) when there is none or it rests.
@@ -235,6 +255,8 @@ pub(super) fn copy_of<'a>(
         tasked: None,
         armed: Armed::Unarmed,
         scripted: false,
+        riding: Default::default(),
+        worn: None,
     });
     copy.place = shared.body.position;
     if matches!(copy.body, making::Body::Resting(0)) {
@@ -335,7 +357,8 @@ fn seat(game: &Game, copy: &mut Copy, entities: &[entity::Shared], this: &Shown)
     let (ped, detail, simulating, dead) = (&this.ped, this.detail, this.simulating, this.dead);
     let seat = entity::Shared::seat_of_ped(entities, this.shared.id)
         .and_then(|(vehicle, seat)| Some((registry::vehicle(vehicle)?, seat)));
-    let entering = matches!(detail.task, Task::EnterVehicle { .. })
+    // A simulated ped getting in, or riding along, walks into its seat (`tasks`, `riding`).
+    let entering = matches!(detail.task, Task::EnterVehicle { .. } | Task::Ride { .. })
         && detail.flags & ped_flag::TASK_ENDED == 0;
     if seat != copy.seated && !dead && (!simulating || !entering) {
         if let Some((car, seat)) = seat {

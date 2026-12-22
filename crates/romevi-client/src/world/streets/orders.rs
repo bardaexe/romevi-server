@@ -60,7 +60,15 @@ pub(super) fn read(order: &romevi_session::Order) -> Option<Order> {
                 .iter()
                 .filter_map(|&(entity, outfit, dirt)| {
                     let id = EntityId::new(u64::from(entity))?;
-                    Some((id, Appearance { outfit, dirt }.checked()))
+                    Some((
+                        id,
+                        Appearance {
+                            outfit,
+                            dirt,
+                            plate: None,
+                        }
+                        .checked(),
+                    ))
                 })
                 .collect(),
         )),

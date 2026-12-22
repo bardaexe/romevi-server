@@ -8,7 +8,10 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use serde::{Deserialize, Serialize};
 pub mod cache;
 mod requests;
-pub use requests::running;
+pub use requests::{
+    GATHER_TRIES, Gathered, Gathering, PER_ANSWER, Page, answer, list_hash, parse_request, request,
+    running,
+};
 
 /// The most bytes an event's arguments may take, as JSON.
 pub const MAX_PAYLOAD: usize = 4096;
@@ -18,10 +21,6 @@ pub const MAX_PENDING: usize = 32;
 pub const MAX_ANSWERS_PER_SECOND: usize = 20;
 /// The most a resource's script or data file may weigh.
 pub const MAX_FILE: usize = 1024 * 1024;
-/// The most resources a server starts.
-pub const MAX_RESOURCES: usize = 64;
-/// The most names one `RESOURCES` answer lists.
-pub const MAX_FILES: usize = 64;
 /// The longest resource name.
 const MAX_NAME: usize = 64;
 /// The longest path of a script's file.

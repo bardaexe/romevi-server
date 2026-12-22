@@ -223,3 +223,10 @@ end)
 Here the page calls `Nui.call('say', { text = line })` with what the player typed, and shows
 each reply. See [Pages](pages.md). A real chat also limits a message's length and rate, and
 escapes the text before the page shows it: see [Security](security.md).
+
+The server package's example resource `chat` is such a chat, ready to copy: `T` opens the line,
+Enter sends it and Escape leaves; a line that starts with `/` runs as a command and its answer
+shows to that player only, anything else goes to everyone. It allows lines of 1 to 256 bytes
+and at most 5 lines in 10 seconds per player, shows what players write as text only, and offers
+other resources two exports, `Send(target, author, text)` (`target` a player, a list of
+players, or nil for everyone) and `Clear(target)`.
