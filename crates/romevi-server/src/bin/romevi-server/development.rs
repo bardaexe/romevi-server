@@ -39,6 +39,7 @@ pub(crate) fn serve_development(mut settings: Settings) -> Result<()> {
     )
     .with_context(|| format!("starting the development server on UDP {listen}"))?;
     server.develop()?;
+    server.set_accounts(profiles);
     configure(
         &server,
         &mut settings,
@@ -55,7 +56,6 @@ pub(crate) fn serve_development(mut settings: Settings) -> Result<()> {
         "{hostname} on UDP {} · {capacity} slots",
         server.local_addr()?
     );
-    server.set_accounts(profiles);
     server.start_relays(&relays)?;
     run_until_stopped(server, None, &db, None, None)
 }
