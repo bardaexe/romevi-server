@@ -220,9 +220,10 @@ fn an_entity_at_rest_costs_nothing_and_a_change_only_its_part() {
     write_entity(&mut out, id, Some(&emergency), Some(&car(1.0)));
     let (_, back) = read_entity(&mut Reader::new(&out.0), Some(&car(1.0))).unwrap();
     assert_eq!(back, Some(emergency.clone()));
-    // A flag this protocol does not know is not a detail.
+    // A plate it says follows, and none does: not a detail.
+    const PLATE_FOLLOWS: u8 = 1 << 3;
     let last = out.0.len() - 1;
-    out.0[last] = 0x80;
+    out.0[last] = PLATE_FOLLOWS;
     assert!(read_entity(&mut Reader::new(&out.0), Some(&car(1.0))).is_err());
     // Back to nothing known: no detail at all, as before.
     let mut out = Writer::default();
