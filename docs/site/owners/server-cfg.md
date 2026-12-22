@@ -428,6 +428,7 @@ back or stops.
 | [`set personal_vehicles on\|off`](ref:setting/personal_vehicles) | The game's own personal-vehicle system is held, as the cash machines are with `atms` off. Not checked in the game yet | on | live |
 | [`set wasted_screen on\|off`](ref:setting/wasted_screen) | No Wasted text and no red screen while a player is dead, for a server with its own downed and respawn screens. The rest of the HUD is not drawn either until they live again. Not checked in the game yet | on | live |
 | [`set combat_roll on\|off`](ref:setting/combat_roll) | A dodge roll the game itself does not have. On: Jump while aiming rolls the player the way they move (see below). Off by default | off | live |
+| [`set reduced_vehicle_damage on\|off`](ref:setting/reduced_vehicle_damage) | The game's normal vehicle damage. On: the vehicle a player drives takes less damage and deforms less (see below). Off by default | off | live |
 
 ```cfg
 # No phone and no weapon wheel; the stunt jumps' icons gone.
@@ -509,6 +510,24 @@ could not start.
 # A server for shooting: everyone may roll.
 set combat_roll on
 ```
+
+**Vehicle damage.** The game has a gameplay setting of its own that reduces the damage to the
+player's vehicle. On your server you decide it, for everyone: with `reduced_vehicle_damage off`
+(the default) every vehicle takes the game's normal damage, and with it on, every vehicle a player
+drives takes less. A player's own choice has no effect while they are on your server, and its row
+is not in the game's Settings screen there. Nothing of the player's settings is changed: off your
+server their own choice counts again. Not checked in the game yet.
+
+```cfg
+# Cars that last longer, for everyone.
+set reduced_vehicle_damage on
+```
+
+**Never on a server: the kill shot and crash cameras.** The game's camera settings let a player
+choose how often a kill shot or a vehicle crash takes over the camera, in slow motion. On a server
+neither ever plays, whatever the player chose, and the two rows are not in the game's Settings
+screen: they would take a player out of a world that goes on without them. There is no switch for
+this. In the story both are the player's own choice again. Not checked in the game yet.
 
 **Not yet active.** `robberies` is read and sent to every game, and a resource can set it for
 one player, but it changes nothing in the game yet: the game's robberies cannot run on a server

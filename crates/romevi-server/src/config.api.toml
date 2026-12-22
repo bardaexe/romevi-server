@@ -912,6 +912,13 @@ example = "on"
 see = ["ref:setting/body_poses", "ref:method/Player:SetGameSystem"]
 
 [[setting]]
+name = "reduced_vehicle_damage"
+summary = "The game's own reduced vehicle damage: the vehicle a player drives takes less damage and deforms less. Off by default: the game's normal damage. On or off, it is the same for everyone, and the player's own choice in the game's settings has no effect."
+description = "The row for it is not in the game's Settings screen while a player is on your server; their own choice counts again off it. A resource can set it for one player or one routing bucket. Not checked in the game yet."
+example = "on"
+see = ["ref:method/Player:SetGameSystem"]
+
+[[setting]]
 name = "radio_station_url"
 summary = "The server's own radio station: the `https://` address of a stream on the web. Cars a resource tunes to it play it instead of the game's radio, for everyone in them and around them. Unset, or not an `https://` address on a host name: no station on the air."
 description = "Each player's game fetches the stream itself, so it must be reachable from the internet, at most 512 characters. A change reaches every game within a few seconds."

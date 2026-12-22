@@ -30,7 +30,7 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     if crate::net::reconnect::overdue(Instant::now()) {
         crate::platform::fatal::offline(crate::net::reconnect::LOST);
     }
-    crate::frame::clock::tick(image, &view);
+    held_by_the_server(image, &view);
     // SAFETY: called from `Owner::tick`, inside the owner's scope on the game's main thread;
     // `game` is dropped before this returns.
     let game = unsafe { Game::new(image) };
@@ -87,6 +87,13 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
         crate::combat::blasts::tick(&game, me);
     });
     crate::frame::telemetry::frame(session, reading.as_ref());
+}
+
+/// What the game does not decide alone in a server's world: its clock, and what the player's own
+/// game settings would.
+fn held_by_the_server(image: &Image, view: &crate::platform::session::FrameView) {
+    crate::frame::clock::tick(image, view);
+    crate::frame::game_settings::tick(view);
 }
 
 /// The local player's reading with their aim held up while an aimed combat roll holds it: the

@@ -225,7 +225,7 @@ romevi-client: SAFETY: valid pointers for the call.
 romevi-client: SAFETY: with no buffer the call gives the size.
 romevi-client: SAFETY: with no list the call only counts.
 romevi-client: SAFETY: with no list the call only counts.
-romevi-game: blocks 507, unsafe fn 250, unsafe impl 0
+romevi-game: blocks 516, unsafe fn 254, unsafe impl 0
 romevi-game: SAFETY: 32 bytes of committed memory the game may write (checked above), a part's words in the kit store; written on the script thread, under the native lock.
 romevi-game: SAFETY: TARGET is the scheduler's post-step in the supported build; it takes one u32.
 romevi-game: SAFETY: `F` is a function pointer (the caller's promise), the size of a usize.
@@ -398,7 +398,11 @@ romevi-game: SAFETY: set before the entry was changed; the title's own function,
 romevi-game: SAFETY: set before the entry was patched; the trampoline does what the title's entry did.
 romevi-game: SAFETY: set before the jump to this function was written; the function's ABI.
 romevi-game: SAFETY: set to a function of this ABI before the jump was written.
+romevi-game: SAFETY: set to the game's function before a call was replaced; the caller's argument.
+romevi-game: SAFETY: set to the game's function before the call was replaced; it gets the caller's own argument.
+romevi-game: SAFETY: set to the game's function before the call was replaced; the caller's argument.
 romevi-game: SAFETY: set to the game's lookup (`fn(u32) -> u64`) before the call was replaced.
+romevi-game: SAFETY: set to the game's step before the call was replaced; it gets the caller's own arguments.
 romevi-game: SAFETY: set to the game's target before the call was replaced (or a test's function); it gets the caller's own registers.
 romevi-game: SAFETY: set to the game's worker before the call was replaced; it gets the caller's own registers.
 romevi-game: SAFETY: set to the title's peek before the call was pointed here.
@@ -549,12 +553,14 @@ romevi-game: SAFETY: the first bytes of the caller's range.
 romevi-game: SAFETY: the four functions were checked against their bytes and are called with what `_BLIP_SET_TEXT`'s worker gives them: the lookup's null is a blip that is not there; the text is the framework's, zeroed and filled by the title, and freed by it after the blip copied it; the words outlive the calls.
 romevi-game: SAFETY: the function the game was calling, with the caller's own arguments.
 romevi-game: SAFETY: the function was checked against its bytes; it ignores an id that is not a live interaction, and copies the words (which outlive the call).
+romevi-game: SAFETY: the game hands its own controller, whose flags for the kind lie inside it.
 romevi-game: SAFETY: the game's aligned pointer slot, read above; no title thread runs yet.
 romevi-game: SAFETY: the game's id -> thread lookup; it takes any id and returns null when unknown.
 romevi-game: SAFETY: the game's own instance, about to be evaluated.
 romevi-game: SAFETY: the game's own method of this context, with it as `this`; guarded.
 romevi-game: SAFETY: the game's removal by category, first bytes checked above, under the lock `with_ped` holds; `slice` and `off` outlive the call.
 romevi-game: SAFETY: the game's response, just read, which `Compute` is about to use.
+romevi-game: SAFETY: the game's two functions, set and checked before a call was replaced, asked as the game's own function asks them, on its thread; a driver it gives is a live ped.
 romevi-game: SAFETY: the handler is a static function that lives as long as the program, and acts only on the one fault it matches exactly.
 romevi-game: SAFETY: the handler is a static function that lives as long as the program.
 romevi-game: SAFETY: the handler is this native's (its id is in its code); the caller guarantees the script context and the cells. It reads `argc` cells and writes its result cells, both the caller's for the call; the context lives on this stack frame. A handler takes one pointer.
@@ -593,8 +599,11 @@ romevi-game: SAFETY: the ring the hook wrote above.
 romevi-game: SAFETY: the runtime checks each call at its site goes to its target; the replacements take the targets' registers and give their result, or 0 when swallowed (the callers ignore it).
 romevi-game: SAFETY: the runtime checks the call at SITE goes to TARGET before patching it.
 romevi-game: SAFETY: the runtime checks the call at `site` goes to the target; each replacement has the target's arguments and result and calls it unless the policy blocks.
+romevi-game: SAFETY: the runtime checks the call at the site goes to the function; the replacement takes its argument and gives its result, or 0, which the builder takes as no row.
+romevi-game: SAFETY: the runtime checks the call at the site goes to the function; the replacement takes its argument and gives its result.
 romevi-game: SAFETY: the runtime checks the call at the site goes to the lookup; the replacement takes the lookup's argument and gives its result, or the blank component where it gives none.
 romevi-game: SAFETY: the runtime checks the call at the site goes to the peek; the replacement takes the peek's arguments and gives its result.
+romevi-game: SAFETY: the runtime checks the call at the site goes to the target; the replacement takes the target's arguments and gives its result.
 romevi-game: SAFETY: the runtime checks the call at the site goes to the worker; the replacement takes the worker's arguments and gives its result, or 0 (no thread) for a refused start.
 romevi-game: SAFETY: the runtime checks the entry's bytes before patching; the hooks read only the game's own pose data and write only the slots of skeletons the framework named.
 romevi-game: SAFETY: the runtime checks the prologue bytes before patching; `damage` only reads the registers it is given and writes the two fields documented in `sites::field`.

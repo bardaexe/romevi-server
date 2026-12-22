@@ -170,6 +170,15 @@ places' step):
   (an answer counts for 500 ms); the point 1.1 m over the stand-in is projected with
   `GET_SCREEN_COORD_FROM_WORLD_COORD`. Each name is painted once with GDI into a small picture
   and blended over the frame under the pages. The names come from the server's list of players.
+- **The player's game settings** (`frame/game_settings.rs`): while the game is in a server's world,
+  the three calls of the game's "reduced damage for this vehicle" (`+0xDBC220`, the only reader of
+  the setting `reducedPlayerVehicleDamage`) are answered by `reduced_vehicle_damage`
+  (`romevi_game::reduced_damage`). The kill shot and crash cameras do not start
+  (`romevi_game::shot_cameras`): the cinematic controller's calls at `+0xC7590A`, `+0xC75920` and
+  `+0xC75936` to its kill shot and crash steps are skipped unless such a shot already plays, and
+  the kill context (`+0x4196FA0`) is told it is not valid. The Settings screen's builder gets no
+  row for the three settings (`romevi_game::ui::settings_rows`, the call at `+0x239DFFF`; settings
+  are known by their field's name hash). No setting is read or written. Unchecked in the game.
 - **Combat roll** (`world/roll/`, GPL, with the pose in `romevi_game::roll`): `combat_roll` on
   (off by default) makes Jump while aiming (`IS_PLAYER_FREE_AIMING`, `IS_CONTROL_JUST_PRESSED`
   of `INPUT_JUMP`) a one-second roll. The body glides along the way it moves (or faces), moved

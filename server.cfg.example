@@ -175,6 +175,8 @@ set stamina on
 set name_plates on
 # On: Jump while aiming rolls (a dodge roll the game does not have). Needs body_poses on.
 set combat_roll off
+# On: the vehicle a player drives takes less damage. The player's own game setting has no effect.
+set reduced_vehicle_damage off
 # The phone's stock apps; off hides one. Contacts' tile opens nothing (or a resource's contacts).
 set phone_contacts on
 set phone_app_messages on
