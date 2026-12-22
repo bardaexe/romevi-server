@@ -57,6 +57,7 @@
     - title: The shared world
       pages:
         - developers/players.md
+        - developers/joining.md
         - developers/emotes-and-item-animations.md
         - developers/characters.md
         - developers/money.md
@@ -84,6 +85,7 @@
       pages:
         - developers/example-game-mode.md
         - developers/debugging.md
+        - developers/ai-dev-server.md
         - developers/security.md
         - developers/discord-presence.md
         - developers/telemetry.md

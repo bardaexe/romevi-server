@@ -372,8 +372,9 @@ pub struct Native {
     /// Why a resource's call never runs (`crash`: it crashes the game; `framework`: only ROME
     /// VI's framework calls it; `unnamed`), or none.
     pub refused: Option<String>,
-    /// The least or most value a resource may give its limited parameters, a sentence each, for
-    /// the natives that have one (`romevi_natives::all_limits`).
+    /// What a resource may give it, in a sentence, for the natives that have a rule: the least
+    /// or most value of its limited parameters (`romevi_natives::all_limits`), or only the
+    /// player's own person (`romevi_natives::OWN_PED_ONLY`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub limit: Option<String>,
     /// The structs its parameters take, field by field.

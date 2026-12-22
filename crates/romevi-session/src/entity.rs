@@ -344,14 +344,26 @@ impl ObjectDetail {
     }
 }
 
-/// What the server decided of a vehicle besides its seats (protocol 20): the station its radio
-/// plays ([`crate::radio`]). A vehicle with nothing decided has [`Detail::None`], which views
-/// carry as a radio of [`crate::radio::UNKNOWN`].
+/// What the server decided of a vehicle besides its seats: the station its radio plays
+/// ([`crate::radio`], protocol 20) and its [`vehicle_flag`]s (protocol 27). A vehicle with nothing
+/// decided has [`Detail::None`], which views carry as a radio of [`crate::radio::UNKNOWN`] and no
+/// flags.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct VehicleDetail {
-    /// [`crate::radio`]: the station's hash, `OFF`, `SERVER`; never `UNKNOWN` (that is
-    /// [`Detail::None`]).
+    /// [`crate::radio`]: the station's hash, `OFF`, `SERVER`, or `UNKNOWN` when only flags were
+    /// decided.
     pub radio: u32,
+    /// [`vehicle_flag`] bits.
+    pub flags: u8,
+}
+
+/// What the server decided of a vehicle, as bits of [`VehicleDetail::flags`].
+pub mod vehicle_flag {
+    /// An emergency vehicle: every game's traffic gives way to it as to a car with its siren
+    /// on, whether or not its siren sounds.
+    pub const EMERGENCY: u8 = 1 << 0;
+    /// Every flag this protocol knows; others are dropped when a detail is read.
+    pub const KNOWN: u8 = (1 << 1) - 1;
 }
 
 /// What views carry of an entity beside its body: a vehicle's seats are
@@ -384,12 +396,28 @@ impl Detail {
         }
     }
 
-    /// The detail of a vehicle whose radio is `radio`: none for [`crate::radio::UNKNOWN`].
+    /// A vehicle's [`vehicle_flag`]s: none when nothing was decided.
+    pub fn vehicle_flags(&self) -> u8 {
+        match self {
+            Self::Vehicle(vehicle) => vehicle.flags,
+            _ => 0,
+        }
+    }
+
+    /// The detail of a vehicle whose radio is `radio`, with no flags.
     pub fn with_radio(radio: u32) -> Self {
-        if radio == crate::radio::UNKNOWN {
+        Self::vehicle(radio, 0)
+    }
+
+    /// The detail of a vehicle whose radio is `radio` and whose [`vehicle_flag`]s are `flags`
+    /// (those this protocol does not know dropped): none for [`crate::radio::UNKNOWN`] and no
+    /// flags.
+    pub fn vehicle(radio: u32, flags: u8) -> Self {
+        let flags = flags & vehicle_flag::KNOWN;
+        if radio == crate::radio::UNKNOWN && flags == 0 {
             Self::None
         } else {
-            Self::Vehicle(VehicleDetail { radio })
+            Self::Vehicle(VehicleDetail { radio, flags })
         }
     }
 

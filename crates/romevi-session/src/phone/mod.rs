@@ -101,6 +101,25 @@ pub fn state_word(state: i32) -> &'static str {
     }
 }
 
+/// The phone models this build's game gives the player, by their 64-bit model keys: the game
+/// picks one of them, another nearly every time it is asked, unless the server keeps one for
+/// the player ([`crate::order::PhoneModels`]). In this order they look blue-grey, black with a
+/// home button, all screen with a camera hole, black and silver, and long and thin. Only these
+/// reach a game's phone: a key from a script that is not one of them is refused. The list and
+/// the looks need checking in the game.
+pub const MODELS: [u64; 5] = [
+    0x27FF_07A6_69B1_98F4,
+    0x63DC_BE3A_4DD2_BE9C,
+    0xE9FF_829E_A802_6027,
+    0xA269_0C9F_7F09_2251,
+    0x3270_45F4_EAA2_AF0A,
+];
+
+/// Whether `model` is one of the phones of [`MODELS`].
+pub fn is_model(model: u64) -> bool {
+    MODELS.contains(&model)
+}
+
 /// Whether a stock app is named by `word`.
 pub fn is_stock(word: &str) -> bool {
     STOCK_APPS.contains(&word)

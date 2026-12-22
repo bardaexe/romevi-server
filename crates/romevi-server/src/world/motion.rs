@@ -5,10 +5,11 @@
 //!
 //! Each member's game runs its own character and reports it. The server compares every pose
 //! with the last one it accepted from that member, timed by when the server received each: a
-//! pose that moved faster than [`MAX_SPEED`] since then, or that sits at a height outside
-//! [`HEIGHT`], is not stored, so no one else is shown it. The member's own game is never
-//! corrected; it is simply not believed until it comes back within reach. Only a spawn or a
-//! teleport the server authorised ([`MotionCheck::authorize_teleport`]) moves a player far.
+//! pose that moved faster than [`MAX_SPEED`] since then, that sits at a height outside
+//! [`HEIGHT`] or that lies past [`MAP_LIMIT`] across the map, is not stored, so no one else is
+//! shown it. The member's own game is never corrected; it is simply not believed until it
+//! comes back within reach. Only a spawn or a teleport the server authorised
+//! ([`MotionCheck::authorize_teleport`]) moves a player far.
 //!
 //! [`sanitize`] also takes out of a pose the vehicle or the aim point the server does not
 //! believe, keeping the rest. [`IdlePose`] is what the others are shown of a player standing
@@ -23,6 +24,7 @@ use std::time::{Duration, Instant};
 mod idle;
 pub(crate) use idle::IdlePose;
 
+use romevi_session::entity::MAP_LIMIT;
 use romevi_session::{Combat, Error, Transform};
 
 /// The most a pose may move per second of receive time, in metres: more than any vehicle
@@ -85,8 +87,12 @@ impl MotionCheck {
     }
 }
 
+/// Whether `pose` lies on the map: at a height in [`HEIGHT`], and no farther than
+/// [`MAP_LIMIT`] from the centre along either axis across it. This holds for a member's
+/// first pose too, which has no baseline to be measured against.
 fn on_map(pose: Transform) -> bool {
-    HEIGHT.contains(&pose.position()[2])
+    let [east, north, height] = pose.position();
+    HEIGHT.contains(&height) && east.abs() <= MAP_LIMIT && north.abs() <= MAP_LIMIT
 }
 
 /// `pose` without the vehicle or aim point the server does not believe.
@@ -171,6 +177,19 @@ mod tests {
                 .baseline
                 .is_some_and(|(pose, _)| pose.position()[2] == 50.0)
         );
+    }
+
+    #[test]
+    fn places_past_the_map_s_edge_are_never_stored_even_first() {
+        let start = Instant::now();
+        let mut check = MotionCheck::default();
+        assert!(!check.accept(east(1e30), start));
+        assert!(!check.accept(Some(Transform::new([0.0, -1e30, 0.0], 0.0).unwrap()), start));
+        assert!(!check.accept(east(MAP_LIMIT + 1.0), start));
+        assert!(!check.authorize_teleport(at(-MAP_LIMIT - 1.0, 0.0), start));
+        assert!(check.baseline.is_none());
+        // The edge itself is on the map.
+        assert!(check.accept(east(MAP_LIMIT), secs(start, 1.0)));
     }
 
     #[test]

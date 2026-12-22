@@ -1,25 +1,43 @@
 ---
-title: Game systems per player
-description: Turn the phone, the wheels, the law, the place icons and the other parts of the game on or off for one player from a resource.
+title: Game systems per player and bucket
+description: Turn the phone, the wheels, the law, the game's prompts, the place icons and the other parts of the game on or off for one player or one routing bucket from a resource.
 audience: developers
 order: 31
 section: The shared world
 ---
 
-# Game systems per player
+# Game systems per player and bucket
 
 The server's owner turns parts of the game on or off for everyone in `server.cfg`: the phone, the
-weapon wheel, the police, the cash machines' icons and the rest (see
+weapon wheel, the police, the game's own prompts, the cash machines' icons and the rest (see
 [server.cfg](../owners/server-cfg.md#game-systems)). A resource can change any of them for one
-player alone:
+player, or for everyone in one [routing bucket](routing-buckets.md):
 
 | Method | Returns | What it does |
 | --- | --- | --- |
-| [`player:SetGameSystem(name, enabled?)`](ref:method/Player:SetGameSystem) | `boolean, reason?` | Turns one game system or kind of place on (`true`) or off (`false`) in this player's game only. `nil` gives it back to the owner's setting. `false, 'gone'` once they left. |
-| [`player:IsGameSystemEnabled(name)`](ref:method/Player:IsGameSystemEnabled) | `boolean` | What their game is told now: what a resource set for them, else the owner's setting. |
+| [`player:SetGameSystem(name, enabled?)`](ref:method/Player:SetGameSystem) | `boolean, reason?` | Turns one game system or kind of place on (`true`) or off (`false`) in this player's game only. `nil` takes your resource's rule back. `false, 'gone'` once they left. |
+| [`player:IsGameSystemEnabled(name)`](ref:method/Player:IsGameSystemEnabled) | `boolean` | What their game is told now. |
 | [`player:GetGameSystems()`](ref:method/Player:GetGameSystems) | `table` | Every name with what their game is told, such as `{ phone = true, atms = false, ... }`. |
+| [`bucket:SetGameSystem(name, enabled?)`](ref:method/Bucket:SetGameSystem) | `boolean` | The same for every game in the bucket, now and whoever comes in later. |
+| [`bucket:IsGameSystemEnabled(name)`](ref:method/Bucket:IsGameSystemEnabled) | `boolean` | What a game in the bucket is told when its player has no rule of their own. |
+| [`bucket:GetGameSystems()`](ref:method/Bucket:GetGameSystems) | `table` | Every name, as above. |
 
 `name` is the setting's name, the same word the owner writes in `server.cfg`.
+
+## Who wins
+
+Each call sets a rule of your resource's. What a player's game is told is decided in this order,
+the first that has a rule for the name:
+
+1. a rule for the player (`player:SetGameSystem`);
+2. a rule for the bucket they are in (`bucket:SetGameSystem`);
+3. the owner's setting in `server.cfg`.
+
+When two resources set the same name for the same player (or the same bucket), the later call
+wins. When the winner takes its rule back with `nil`, or stops, the other's rule counts again;
+when none is left, the bucket's or the owner's does. So a resource never has to remember what was
+there before it: it sets what it needs and takes it back when it is done, and so does every other
+resource.
 
 ## A lobby without the phone and the wheels
 
@@ -38,12 +56,33 @@ end)
 Command.Register('play', function(player)
     if not player then return end
     for _, name in ipairs(LOBBY_OFF) do
-        -- Back to what the server's owner set.
+        -- This resource's rule taken back: the owner's setting, unless another rule holds.
         player:SetGameSystem(name, nil)
     end
     player:Spawn(Vector3(-990.0, -2700.0, 20.0), 90.0)
 end)
 ```
+
+## A match without the phone
+
+A match runs in its own bucket. Nobody in it should take out a phone or call a car of the game's
+own, whoever joins the match later.
+
+```lua
+local MATCH = Bucket.Get(100)
+MATCH:SetGameSystem('phone', false)
+MATCH:SetGameSystem('personal_vehicles', false)
+MATCH:SetGameSystem('vehicle_call_prompt', false)
+
+Command.Register('join', function(player)
+    if not player then return end
+    player:SetBucket(MATCH)
+end)
+```
+
+When this resource stops, the match's rules go with it. A bucket's rules also go when it closes
+(by `bucket:Close()`, or on its own once nobody has been in it for a while: see
+[Closing](routing-buckets.md#closing)).
 
 ## A job that hides the cash machines from one player
 
@@ -84,6 +123,42 @@ end)
 | `money_hud` | The cash and the bank leave the HUD. |
 | `stamina` | Stamina never runs out; its bar leaves the HUD. On again: the game's own stamina. |
 | `name_plates` | No other player's name is drawn over their head. On: the four nearest within 50 m that the player can see. |
+| `rentals` | The game's scooter rentals stay held: their icons leave the map. |
+| `trunk_loot` | The items the game stocks in cars' trunks are taken away, car by car. A car emptied stays empty when it is turned on again. |
+| `personal_vehicles` | The game's own personal-vehicle system is held, as the cash machines are when `atms` is off. What that takes away in free roam is not checked in the game yet. |
+| `wasted_screen` | No Wasted text and no red screen while the player is dead, for your own downed and respawn screens. While they are dead the game's whole HUD is not drawn (the minimap, the wheels, the pause menu); everything is back the moment they live again. The death sound and the camera stay. Not checked in the game yet. |
+| `combat_roll` | No combat roll (off by default). On: Jump while aiming rolls the player along the way they move, their aim kept. |
+
+**The game's prompts:** each turns off the game's own prompt for one of its player actions, and
+the action behind it. All are on by default, and a prompt nobody turns off is never touched.
+
+| Name | The game's prompt for |
+| --- | --- |
+| `vehicle_call_prompt` | Calling, finding and towing a personal vehicle |
+| `trunk_prompt` | A trunk's loadout, its long guns and its storage; stowing, removing and clearing |
+| `rob_prompt` | Robbing someone |
+| `loot_prompt` | Looting |
+| `pickup_prompt` | Picking things up |
+| `seat_rest_prompt` | Resting on a bench or a seat |
+| `order_food_prompt` | Ordering food |
+| `tip_prompt` | Tipping |
+| `lift_prompt` | Lifting someone |
+| `hold_hands_prompt` | Holding hands |
+| `restrain_prompt` | Restraining someone |
+| `talk_prompt` | Talking to someone |
+| `hail_prompt` | Hailing someone |
+| `pick_lock_prompt` | Picking a lock |
+| `clone_key_prompt` | Cloning a key |
+| `revive_prompt` | Reviving someone |
+| `surrender_prompt` | Surrendering |
+| `hand_over_weapon_prompt` | Handing a weapon over |
+| `photo_studio_prompt` | The photo studio |
+| `security_system_prompt` | A security system |
+
+The prompts are **not checked in the game yet**: which value of the game's switch turns a prompt
+off is not known for certain. If a prompt still shows while it is off, or stays away once it is
+on again, the game's switch is the other way round, and a later build fixes it. A player's game
+writes `systems: trunk_prompt off` and the like to its log (`framework.log`).
 
 **Kinds of place:** `gun_shops`, `clothing_shops`, `barbers`, `tattoo_shops`, `pawn_shops`,
 `jewelry_stores`, `convenience_stores`, `liquor_stores`, `restaurants`, `bars`, `mod_shops`,
@@ -99,6 +174,28 @@ A name that is neither a game system nor a kind of place is a mistake in the scr
 raises an error that names the closest one (`'phnoe' is no game system or place type (did you
 mean 'phone'?)`).
 
+## A roll for one team
+
+`combat_roll` is off unless the owner turns it on. A resource can give the roll to some players
+alone, such as the players of a shooting match:
+
+```lua
+Command.Register('match', function(player)
+    if not player then return end
+    player:SetGameSystem('combat_roll', true)
+end)
+
+Command.Register('leave', function(player)
+    if not player then return end
+    -- Back to what the server's owner set.
+    player:SetGameSystem('combat_roll', nil)
+end)
+```
+
+With it on, Jump while aiming rolls the player along the way they move (or face, when they stand)
+for about a second, their aim kept. The game does it all: the server stores nothing of a roll and
+sends no hook for it. It needs the body poses on (the owner's `body_poses`, on by default).
+
 ## What "not yet active" means
 
 `robberies` and most kinds of place are read and sent to the player's game, but the
@@ -108,11 +205,13 @@ server. A script written now keeps working when it does.
 
 ## How long a setting lasts
 
-- What you set lasts while the player is on the server, also when their game reconnects, and goes
-  when they leave.
-- It belongs to no resource: the last call wins, whichever resource made it, and a resource that
-  stops does not undo what it set. Give a setting back with `nil` when your resource is done with
-  it.
+- A rule for a player lasts while they are on the server, also when their game reconnects, and
+  goes when they leave. A player who moves to another bucket keeps their own rules and is told
+  the new bucket's.
+- A rule for a bucket lasts until the bucket closes. Setting one opens the bucket, as its other
+  settings do.
+- Every rule is your resource's: `nil` takes it back, and all of them go when your resource stops
+  (or restarts). Another resource's rules stay.
 - The player's game is told at once; it carries the change out within a second or so.
 - For everyone at once, loop over [`Player.All()`](ref:function/Player.All) and set it in
   [`Player.OnJoining`](ref:hook/Player.OnJoining) for those who come later, or ask the owner to

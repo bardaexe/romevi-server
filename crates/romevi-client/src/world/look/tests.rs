@@ -277,3 +277,49 @@ fn a_look_whose_every_piece_the_game_refused_is_a_bare_body() {
     assert!(!bare(&[], &[]));
     assert!(!bare(&[1], &[]));
 }
+
+#[test]
+fn a_new_body_is_given_back_the_health_the_game_took() {
+    use super::vitals::{Correction, Vitals, correction, worth_keeping};
+    let wanted = Vitals {
+        health: 150,
+        max: 200,
+    };
+    // The game kept it: nothing to set.
+    assert_eq!(correction(wanted, wanted, 200), Correction::default());
+    // The game took health off: it is given back; a maximum read as a part of what was set is
+    // given again in proportion.
+    let read = Vitals {
+        health: 76,
+        max: 130,
+    };
+    assert_eq!(
+        correction(wanted, read, 200),
+        Correction {
+            max: Some(307),
+            health: Some(150)
+        }
+    );
+    // Health the game added is kept.
+    let more = Vitals {
+        health: 180,
+        max: 200,
+    };
+    assert_eq!(correction(wanted, more, 200), Correction::default());
+    // A dead body, or one without a maximum, is not carried.
+    assert!(!worth_keeping(Vitals {
+        health: 0,
+        max: 200
+    }));
+    assert!(!worth_keeping(Vitals { health: 50, max: 0 }));
+    assert!(worth_keeping(wanted));
+}
+
+#[test]
+fn a_deleted_person_is_asked_again_until_it_is_gone_then_let_go() {
+    use super::leftovers::{DELETE_TRIES, Going, going};
+    assert_eq!(going(false, 1, false), Going::Gone);
+    assert_eq!(going(true, 1, false), Going::Wait);
+    assert_eq!(going(true, 1, true), Going::Again);
+    assert_eq!(going(true, DELETE_TRIES, true), Going::GiveUp);
+}
