@@ -409,3 +409,35 @@ fn a_thread_that_ended_quietly_is_a_debug_line_and_errors_keep_the_last_64() {
     assert_eq!(runtime.errors.front().map(String::as_str), Some("error 1"));
     assert_eq!(runtime.errors.back().map(String::as_str), Some("error 64"));
 }
+
+/// What an in-game function reads is warned of only when a game really lacks it: every name a
+/// game's own Lua state has is fine, a server's class is not.
+#[test]
+fn an_in_game_function_is_warned_only_of_what_a_game_lacks() {
+    let mut runtime = Runtime::new();
+    let names: Vec<String> = crate::surface::in_game()
+        .unwrap()
+        .into_iter()
+        .map(|global| global.name)
+        .filter(|name| !name.contains('.'))
+        .collect();
+    assert!(names.iter().any(|name| name == "Dui"), "{names:?}");
+    let read: String = names
+        .iter()
+        .map(|name| format!("local _ = {name}\n"))
+        .collect();
+    let script = |body: &str| format!("local Look = InGameFunction(function()\n{body}end)\n");
+    runtime
+        .start(&bundle("fine", &script(&format!("{read}local _ = _G\n"))))
+        .unwrap();
+    assert_eq!(runtime.warnings("fine"), 0, "{:?}", runtime.drain());
+    runtime
+        .start(&bundle("lacks", &script("local _ = Player\n")))
+        .unwrap();
+    assert_eq!(runtime.warnings("lacks"), 1);
+    let said = runtime.drain().iter().any(|item| {
+        matches!(item, Outbound::Log { message, .. }
+            if message.contains("reads `Player`, which a game does not have"))
+    });
+    assert!(said);
+}

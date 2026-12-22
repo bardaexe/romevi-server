@@ -4,7 +4,8 @@
 //! What scripts find where they run: the globals of a server script and of an in-game function,
 //! and the classes the class helper recorded, as the runtime itself installs them. The API
 //! reference (`crates/romevi-api`) is checked against these lists, so a class added without a
-//! description, or a description of one that is gone, fails its test. Nothing else uses them.
+//! description, or a description of one that is gone, fails its test. The warning of what an
+//! in-game function reads that a game does not have goes by [`in_game`] too.
 use crate::{
     runtime::{Game, Runtime},
     sandbox::Sandbox,
@@ -201,6 +202,11 @@ mod tests {
         }
         for name in ["Report", "IsKeyDown", "Wait", "Citizen", "Player", "json"] {
             assert!(!has(&game, name), "{name}");
+        }
+        // What the reference describes of the in-game API is there, the classes in files of their
+        // own too.
+        for name in ["Dui", "Timer", "Json", "Hash", "Vector3", "Resource"] {
+            assert!(has(&game, name), "{name}");
         }
         assert!(has(&baseline_server().unwrap(), "string.format"));
         assert!(!has(&baseline_game().unwrap(), "os"));
