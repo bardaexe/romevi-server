@@ -69,6 +69,8 @@ fn a_fault_at_a_cataloged_offset_is_known() {
     assert_eq!(queue.id, "deferred-command-queue-full");
     let restart = known(0x3DE_5D73).expect("the script call stack's end");
     assert_eq!(restart.id, "script-call-stack-full");
+    let taken = known(0x258_E3B2).expect("the stream registration's trap");
+    assert_eq!(taken.id, "stream-name-taken");
     assert!(known(1).is_none());
     let base = 0x1_4000_0000;
     let found = super::at(base, base + 0x24_26C2).map(|crash| crash.id);
