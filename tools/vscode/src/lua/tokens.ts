@@ -1,8 +1,10 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: MIT
 
-// A Lua 5.4 tokenizer good enough for the editor: it never throws, and an unfinished string
-// or comment (as while typing) runs to the end of its line or of the text.
+// A Pluto tokenizer good enough for the editor: it never throws, and an unfinished string or
+// comment (as while typing) runs to the end of its line or of the text. Pluto's own words and
+// operators come from data/pluto-tokens.json, the list the server's lexer uses too.
+import plutoTokens from '../../data/pluto-tokens.json';
 
 export type TokenKind = 'name' | 'keyword' | 'string' | 'number' | 'symbol' | 'comment';
 
@@ -18,14 +20,57 @@ export interface Token {
   contentEnd?: number;
   /** For a string: whether it was closed. */
   closed?: boolean;
+  /** For a string: Pluto's `$"text {expression}"`; its value is its source text. */
+  interpolated?: boolean;
 }
 
-const KEYWORDS = new Set([
+const LUA_KEYWORDS = [
   'and', 'break', 'do', 'else', 'elseif', 'end', 'false', 'for', 'function', 'goto', 'if', 'in',
   'local', 'nil', 'not', 'or', 'repeat', 'return', 'then', 'true', 'until', 'while',
-]);
+];
 
-const SYMBOLS = ['...', '..', '==', '~=', '<=', '>=', '<<', '>>', '//', '::'];
+/** Pluto's keywords that compatible mode turns into plain names. */
+export const PLUTO_KEYWORDS: readonly string[] = plutoTokens.keywords;
+
+/** The words that open a block closed by `end` (or `until`), compatible mode aside. */
+export const BLOCK_OPENERS: readonly string[] = plutoTokens.blockOpeners;
+
+/**
+ * Keywords in every mode: Lua's, `pluto_use`, and the `pluto_` form of each of Pluto's own
+ * (`pluto_class`), which compatible mode leaves in place.
+ */
+const ALWAYS = new Set([...LUA_KEYWORDS, 'pluto_use', ...PLUTO_KEYWORDS.map((k) => `pluto_${k}`)]);
+const PLUTO_ONLY = new Set(PLUTO_KEYWORDS);
+
+/** Every symbol of more than one character, longest first: Lua's and Pluto's. */
+const SYMBOLS = [...new Set([...plutoTokens.operators, '...', '..', '==', '~=', '<=', '>=', '<<', '>>', '//', '::'])].sort(
+  (a, b) => b.length - a.length,
+);
+
+export interface TokenizeOptions {
+  /** Comments as tokens too. */
+  keepComments?: boolean;
+  /** Pluto's compatible mode: `class`, `switch`, ... are plain names. */
+  compatible?: boolean;
+}
+
+/** A keyword's `pluto_` form names the keyword itself (`pluto_class` is `class`). */
+export function keywordOf(value: string): string {
+  return value.startsWith('pluto_') && PLUTO_ONLY.has(value.slice('pluto_'.length)) ? value.slice('pluto_'.length) : value;
+}
+
+function isNameStart(c: string): boolean {
+  return /[A-Za-z_]/.test(c) || c.charCodeAt(0) >= 0x80;
+}
+
+function isNameChar(c: string): boolean {
+  return /[A-Za-z0-9_]/.test(c) || c.charCodeAt(0) >= 0x80;
+}
+
+/** A numeral: Lua's, with Pluto's `_` separators and `0b` / `0o` prefixes. */
+const NUMERAL = /^(0[xX][0-9a-fA-F_]*(\.[0-9a-fA-F_]*)?([pP][+-]?[0-9_]+)?|0[bB][01_]*|0[oO][0-7_]*|[0-9][0-9_]*\.?[0-9_]*([eE][+-]?[0-9_]+)?|\.[0-9][0-9_]*([eE][+-]?[0-9_]+)?)/;
+/** How far a numeral is looked for. */
+const NUMERAL_WINDOW = 64;
 
 function longBracket(text: string, at: number): number | undefined {
   // `[`, then `=`*, then `[`: the level (number of `=`), or undefined.
@@ -37,7 +82,9 @@ function longBracket(text: string, at: number): number | undefined {
 
 const ESCAPES: Record<string, string> = { n: '\n', t: '\t', r: '\r', a: '\x07', b: '\b', f: '\f', v: '\v', '\\': '\\', '"': '"', "'": "'", '\n': '\n' };
 
-export function tokenize(text: string, keepComments = false): Token[] {
+export function tokenize(text: string, options: TokenizeOptions = {}): Token[] {
+  const keepComments = options.keepComments ?? false;
+  const keywords = options.compatible ? ALWAYS : new Set([...ALWAYS, ...PLUTO_ONLY]);
   const tokens: Token[] = [];
   const n = text.length;
   let i = 0;
@@ -127,17 +174,24 @@ export function tokenize(text: string, keepComments = false): Token[] {
         continue;
       }
     }
-    if (/[A-Za-z_]/.test(c)) {
+    if (c === '$' && (text[i + 1] === '"' || text[i + 1] === "'")) {
+      const end = interpolatedEnd(text, i + 2, text[i + 1]!);
+      const closed = text[end - 1] === text[i + 1] && end - 1 > i + 1;
+      tokens.push({ kind: 'string', value: text.slice(i, end), start: i, end, contentStart: i + 2, contentEnd: closed ? end - 1 : end, closed, interpolated: true });
+      i = end;
+      continue;
+    }
+    if (isNameStart(c)) {
       let j = i + 1;
-      while (j < n && /[A-Za-z0-9_]/.test(text[j]!)) j++;
+      while (j < n && isNameChar(text[j]!)) j++;
       const word = text.slice(i, j);
-      tokens.push({ kind: KEYWORDS.has(word) ? 'keyword' : 'name', value: word, start: i, end: j });
+      tokens.push({ kind: keywords.has(word) ? 'keyword' : 'name', value: word, start: i, end: j });
       i = j;
       continue;
     }
     if (/[0-9]/.test(c) || (c === '.' && /[0-9]/.test(text[i + 1] ?? ''))) {
-      const m = /^(0[xX][0-9a-fA-F]*(\.[0-9a-fA-F]*)?([pP][+-]?[0-9]+)?|[0-9]*\.?[0-9]*([eE][+-]?[0-9]+)?)/.exec(text.slice(i, i + 64))!;
-      const len = Math.max(1, m[0].length);
+      const m = NUMERAL.exec(text.slice(i, i + NUMERAL_WINDOW));
+      const len = Math.max(1, m?.[0].length ?? 0);
       tokens.push({ kind: 'number', value: text.slice(i, i + len), start: i, end: i + len });
       i += len;
       continue;
@@ -147,6 +201,39 @@ export function tokenize(text: string, keepComments = false): Token[] {
     i += symbol.length;
   }
   return tokens;
+}
+
+/**
+ * Where an interpolated string that opened just before `from` ends (after its closing quote):
+ * a `{` starts code, which runs to the first `}` outside a string, as Pluto's lexer reads it.
+ * An unfinished one ends at its line's end.
+ */
+function interpolatedEnd(text: string, from: number, quote: string): number {
+  let j = from;
+  while (j < text.length) {
+    const d = text[j]!;
+    if (d === quote) return j + 1;
+    if (d === '\n') return j;
+    if (d === '\\') {
+      j += 2;
+      continue;
+    }
+    if (d === '{') {
+      j++;
+      while (j < text.length && text[j] !== '}' && text[j] !== '\n') {
+        const e = text[j]!;
+        if (e === '"' || e === "'") {
+          j++;
+          while (j < text.length && text[j] !== e && text[j] !== '\n') j += text[j] === '\\' ? 2 : 1;
+        }
+        j++;
+      }
+      if (text[j] === '}') j++;
+      continue;
+    }
+    j++;
+  }
+  return j;
 }
 
 /**

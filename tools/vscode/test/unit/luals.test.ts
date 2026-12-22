@@ -10,6 +10,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { test } from 'node:test';
 import { buildLibrary } from '../../src/luals/env';
+import { BUILTIN, RUNTIME_PATH, RUNTIME_VERSION, nonstandardSymbols } from '../../src/luals/settings';
 import { EXAMPLES, EXT } from './helpers';
 
 const exe = process.env.LUALS;
@@ -28,9 +29,19 @@ test('LuaLS finds no undefined globals in the examples, natives in in-game bodie
     fs.mkdirSync(path.join(ws, 'probe'));
     fs.writeFileSync(path.join(ws, 'probe', 'manifest.lua'), "scripts { 'probe.lua' }\n");
     fs.writeFileSync(path.join(ws, 'probe', 'probe.lua'), 'local x = PLAYER_PED_ID()\nprint(x)\n');
+    // Pluto's statements and expressions: nothing LuaLS says about their syntax is shown.
+    const pluto = path.join(ws, 'pluto-probe');
+    fs.mkdirSync(pluto);
+    fs.writeFileSync(path.join(pluto, 'manifest.pluto'), "scripts { 'statements.lua', 'expressions.lua' }\n");
+    // LuaLS's own `--check` reads .lua files only; the plugin treats both names alike.
+    fs.copyFileSync(path.join(EXT, 'test', 'fixtures', 'pluto', 'samples.pluto'), path.join(pluto, 'statements.lua'));
+    fs.writeFileSync(path.join(pluto, 'expressions.lua'), 'local function f(a: ?number = 1): string return $"{a ?? 2} is {a != 3}" end\nlocal x = f(a = 2) ? 1 : 2 ** 3\nprint(x)\n');
     const config = path.join(work, 'luarc.json');
     fs.writeFileSync(config, JSON.stringify({
-      'runtime.version': 'Lua 5.4',
+      'runtime.version': RUNTIME_VERSION,
+      'runtime.path': RUNTIME_PATH,
+      'runtime.nonstandardSymbol': nonstandardSymbols(undefined),
+      'runtime.builtin': BUILTIN,
       'workspace.library': [lib],
       'runtime.plugin': path.join(EXT, 'luals', 'plugin.lua'),
       'diagnostics.disable': ['redundant-parameter', 'need-check-nil', 'unused-local'],
@@ -41,7 +52,10 @@ test('LuaLS finds no undefined globals in the examples, natives in in-game bodie
     const report = path.join(log, 'check.json');
     assert.ok(fs.existsSync(report), `LuaLS wrote no report:\n${out}`);
     const problems = JSON.parse(fs.readFileSync(report, 'utf8')) as Record<string, { code: string; message: string }[]>;
-    const undefinedGlobals = Object.entries(problems).flatMap(([file, list]) => list.filter((p) => p.code === 'undefined-global').map((p) => `${path.basename(file)}: ${p.message}`));
+    const inProbe = (file: string) => /pluto-probe/.test(decodeURIComponent(file));
+    const codes = Object.entries(problems).filter(([file]) => inProbe(file)).flatMap(([file, list]) => list.map((p) => `${path.basename(file)}: ${p.code}: ${p.message}`));
+    assert.deepEqual(codes.filter((c) => /: (miss|unexpect|unknown|err|exp-in-action|keyword|break-outside|unsupport|malformed)/.test(c)), [], out);
+    const undefinedGlobals = Object.entries(problems).filter(([file]) => !inProbe(file)).flatMap(([file, list]) => list.filter((p) => p.code === 'undefined-global').map((p) => `${path.basename(file)}: ${p.message}`));
     assert.deepEqual(undefinedGlobals, ['probe.lua: Undefined global `PLAYER_PED_ID`.'], out);
   } finally {
     fs.rmSync(work, { recursive: true, force: true });

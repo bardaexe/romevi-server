@@ -5,6 +5,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { Reference, parseApi } from '../../src/api';
+import { manifestOf } from '../../src/folders';
 
 /** tools/vscode (npm runs the tests there). */
 export const EXT = process.cwd();
@@ -25,7 +26,7 @@ export function exampleResources(): string[] {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       if (!entry.isDirectory()) continue;
       const full = path.join(dir, entry.name);
-      if (fs.existsSync(manifestPath(full))) out.push(full);
+      if (manifestOf(full)) out.push(full);
       else walk(full);
     }
   };
@@ -35,7 +36,7 @@ export function exampleResources(): string[] {
 
 /** The path of an example's manifest, whichever name it has. */
 export function manifestPath(dir: string): string {
-  return scriptPath(dir, 'manifest');
+  return manifestOf(dir)!.file;
 }
 
 /** An example's file by its name without the extension: `.pluto`, else `.lua`. */

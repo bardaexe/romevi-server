@@ -4,12 +4,12 @@
       "romevi-manifest",
       "manifest"
     ],
-    "description": "A new resource's manifest.lua: what it is and its script.",
+    "description": "A new resource's manifest.pluto: what it is and its script.",
     "body": [
       "-- ${1:${TM_DIRECTORY/^.*[\\/\\\\]//}}: ${2:what it does, in a line}.",
       "description '${3:$2}'",
       "",
-      "scripts { '${4:server.lua}' }",
+      "scripts { '${4:server.pluto}' }",
       "$0"
     ]
   },
@@ -18,7 +18,7 @@
       "romevi-server",
       "server-script"
     ],
-    "description": "A new resource's server.lua: greets players as they join.",
+    "description": "A new resource's server.pluto: greets players as they join.",
     "body": [
       "-- ${1:${TM_DIRECTORY/^.*[\\/\\\\]//}}: it runs on the server; players' games do what it tells them.",
       "",
@@ -106,6 +106,65 @@
     "body": [
       "local ${1:health} = ${2:player}.Native.Await.${3:Entity}.${4:GET_ENTITY_HEALTH}($2)",
       "$0"
+    ]
+  },
+  "Pluto class": {
+    "prefix": [
+      "romevi-class",
+      "class"
+    ],
+    "description": "A Pluto class with its constructor; make one with `new Name(...)`.",
+    "body": [
+      "class ${1:Name}",
+      "\tfunction __construct(${2:name})",
+      "\t\tself.${2:name} = ${2:name}",
+      "\tend",
+      "",
+      "\tfunction ${3:describe}()",
+      "\t\treturn self.${2:name}",
+      "\tend",
+      "end",
+      "$0"
+    ]
+  },
+  "Pluto switch": {
+    "prefix": [
+      "romevi-switch",
+      "switch"
+    ],
+    "description": "A Pluto switch: each case runs on into the next one unless it ends with `break`.",
+    "body": [
+      "switch ${1:value} do",
+      "\tcase ${2:1}:",
+      "\t\t$0",
+      "\t\tbreak",
+      "\tdefault:",
+      "\t\t",
+      "end"
+    ]
+  },
+  "Pluto enum": {
+    "prefix": [
+      "romevi-enum",
+      "enum"
+    ],
+    "description": "A Pluto enum: names for the numbers 1, 2, 3...",
+    "body": [
+      "enum ${1:Name} begin",
+      "\t${2:FIRST},",
+      "\t${3:SECOND},",
+      "end",
+      "$0"
+    ]
+  },
+  "Pluto lambda": {
+    "prefix": [
+      "romevi-lambda",
+      "lambda"
+    ],
+    "description": "A Pluto lambda: a short function that returns its expression.",
+    "body": [
+      "|${1:value}| -> ${0:$1}"
     ]
   }
 }

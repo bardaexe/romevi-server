@@ -8,6 +8,14 @@
 /** Script and data paths: what `scripts` and (without a page) `files` take. */
 const SCRIPT_EXTENSIONS = ['.pluto', '.lua', '.json', '.txt'];
 
+/** The extensions of a script (and of a map): both are Pluto, the name changes nothing. */
+export const LUA_EXTENSIONS = ['.pluto', '.lua'];
+
+/** Whether a path names a script by its extension. */
+export function isScriptFile(path: string): boolean {
+  return LUA_EXTENSIONS.some((ext) => path.endsWith(ext));
+}
+
 function deviceName(part: string): boolean {
   const stem = (part.split('.')[0] ?? '').toUpperCase();
   return (
