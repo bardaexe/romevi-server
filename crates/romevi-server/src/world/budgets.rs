@@ -197,6 +197,6 @@ mod tests {
         assert_eq!(seat, of(&ToServer::Leave { entity: 1 }));
         assert_eq!(of(&ToServer::Burning { burning: true }), None);
         assert!(!for_resources(&ToServer::Leave { entity: 1 }));
-        assert!(for_resources(&ToServer::UiUsed { id: 1 }));
+        assert!(for_resources(&ToServer::UiUsed { id: 1, at: None }));
     }
 }

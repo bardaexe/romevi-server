@@ -6,7 +6,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use romevi_session::PlayerId;
-use romevi_session::entity::{EntityId, Kind, Report, Take, ped, ped_flag, status};
+use romevi_session::entity::{EntityId, Kind, PackedBody, Report, Take, ped, ped_flag, status};
 
 use super::bounds::{Receipt, Reported};
 use super::limits::{Lane, Limits};
@@ -141,19 +141,7 @@ impl Registry {
                 let invincible = entity
                     .ped()
                     .is_some_and(|p| p.flags & ped_flag::INVINCIBLE != 0);
-                if invincible || kept.flags & ped::DEAD != 0 {
-                    (body.engine, body.body) = (kept.engine, kept.body);
-                    body.flags = kept.flags;
-                } else {
-                    body.engine = body.engine.clamp(0, kept.engine.max(0));
-                    body.body = body.body.min(kept.body);
-                    let died = body.flags & ped::DEAD != 0 || body.engine <= 0;
-                    body.flags = kept.flags | if died { ped::DEAD } else { 0 };
-                    if died {
-                        // A death takes the armour, as a player's.
-                        (body.engine, body.body) = (0, 0);
-                    }
-                }
+                keep_ped(&mut body, &kept, invincible);
             }
             Kind::Object => {
                 (body.engine, body.body, body.flags) = (kept.engine, kept.body, kept.flags);
@@ -440,5 +428,23 @@ impl<'a> Choice<'a> {
             || unit
                 .iter()
                 .all(|lane| load.of(*lane) < self.limits.of(*lane).1)
+    }
+}
+
+/// What a game's report `body` of a ped keeps of what the server had (`kept`): health and armour
+/// only fall, not at all for a dead or an `invincible` one, and the server's flags stay.
+fn keep_ped(body: &mut PackedBody, kept: &PackedBody, invincible: bool) {
+    if invincible || kept.flags & ped::DEAD != 0 {
+        (body.engine, body.body) = (kept.engine, kept.body);
+        body.flags = kept.flags;
+        return;
+    }
+    body.engine = body.engine.clamp(0, kept.engine.max(0));
+    body.body = body.body.min(kept.body);
+    let died = body.flags & ped::DEAD != 0 || body.engine <= 0;
+    body.flags = kept.flags | if died { ped::DEAD } else { 0 };
+    if died {
+        // A death takes the armour, as a player's.
+        (body.engine, body.body) = (0, 0);
     }
 }

@@ -10,7 +10,7 @@ use std::collections::BTreeSet;
 use romevi_guard_api::Fact;
 use romevi_guard_api::facts::{Asked, effect};
 use romevi_session::Order;
-use romevi_session::entity::player_flag;
+use romevi_session::entity::{EntityId, player_flag};
 use romevi_session::order::Claim;
 
 use super::holds::Key;
@@ -235,8 +235,10 @@ pub(crate) fn moved(order: &Order) -> Option<(Key, BTreeSet<u64>)> {
             Some((Key::Carried, carried.collect()))
         }
         Order::Fastened(fastened) => {
+            // Entities are fastened too: only the players among them are moved players.
             let attached = fastened.all.iter().map(|fastening| fastening.subject);
-            Some((Key::Attached, attached.collect()))
+            let players = attached.filter(|subject| EntityId::new(*subject).is_none());
+            Some((Key::Attached, players.collect()))
         }
         _ => None,
     }

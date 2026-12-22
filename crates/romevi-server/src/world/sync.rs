@@ -249,19 +249,7 @@ impl<L> World<L> {
         if accepted {
             player.motion = Some(motion);
             seat.idle.update(transform, moment.now);
-            if let Some(pose) = transform {
-                seat.model = pose.model();
-                seat.trail.walked(pose);
-                seat.died_at = Some(Place {
-                    position: pose.position(),
-                    heading: pose.heading(),
-                });
-                let invincible = seat.condition & player_flag::INVINCIBLE != 0;
-                let when = (moment.now, moment.clock);
-                death = seat
-                    .standing
-                    .observe_healing(pose, when, (invincible, health.regen));
-            }
+            death = transform.and_then(|pose| stood(seat, pose, moment, health));
             let in_vehicle = transform
                 .is_some_and(|pose| pose.ride().is_some() || pose.action().has(action::IN_VEHICLE));
             if let Some((entity, seat)) = entities.observe(id, in_vehicle, moment.now) {
@@ -507,4 +495,24 @@ fn eye(pose: Transform, bucket: u32) -> Eye {
         in_vehicle: pose.ride().is_some() || pose.action().has(action::IN_VEHICLE),
         bucket,
     }
+}
+
+/// `seat`'s player was accepted in `pose`: its model, where they stood and may come back to, and
+/// a death it shows.
+fn stood<L>(
+    seat: &mut crate::world::roster::Seat<L>,
+    pose: Transform,
+    moment: Moment,
+    health: HealthRules,
+) -> Option<Death> {
+    seat.model = pose.model();
+    seat.trail.walked(pose);
+    seat.died_at = Some(Place {
+        position: pose.position(),
+        heading: pose.heading(),
+    });
+    let invincible = seat.condition & player_flag::INVINCIBLE != 0;
+    let when = (moment.now, moment.clock);
+    seat.standing
+        .observe_healing(pose, when, (invincible, health.regen))
 }
