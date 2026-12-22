@@ -95,6 +95,7 @@ fn advance(
     }
     super::radio::radios(game, vehicles, me, entities, reading, Instant::now());
     super::state_game::states(game, vehicles, me, entities, Instant::now());
+    super::condition_game::conditions(game, vehicles, me, entities, reading, Instant::now());
 }
 
 /// The vehicles among the shared `entities`, read in place: the others are the peds' and the
@@ -281,17 +282,35 @@ fn simulate_or_follow(
         copy.generation = shared.generation;
         let now = Instant::now();
         follow(game, vehicle, copy, shared, now);
-        if shared.body.flags & status::DESTROYED != 0 {
-            if !copy.wrecked {
-                copy.wrecked = true;
-                lights::silence(game, vehicle, &mut copy.following.shown);
-                wreck(game, vehicle);
-            }
-        } else {
-            let shown = (&mut copy.following.shown, &mut copy.following.track);
-            let locked = shared.detail.vehicle_detail().engine_locked;
-            lights::show(game, vehicle, shown, (shared.id, locked), &shared.body, now);
+        show_or_wreck(game, copy, vehicle, shared, now);
+    }
+}
+
+/// A copy another game simulates shows what its driver's car does, or is wrecked with it.
+fn show_or_wreck(
+    game: &Game,
+    copy: &mut Copy,
+    vehicle: &Value,
+    shared: &entity::Shared,
+    now: Instant,
+) {
+    if shared.body.flags & status::DESTROYED != 0 {
+        if !copy.wrecked {
+            copy.wrecked = true;
+            lights::silence(game, vehicle, &mut copy.following.shown);
+            wreck(game, vehicle);
         }
+    } else {
+        let shown = (&mut copy.following.shown, &mut copy.following.track);
+        let detail = shared.detail.vehicle_detail();
+        lights::show(
+            game,
+            vehicle,
+            shown,
+            (shared.id, &detail),
+            &shared.body,
+            now,
+        );
     }
 }
 
