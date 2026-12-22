@@ -64,3 +64,12 @@ mod tests;
 
 pub(crate) use stand_in::kill;
 pub(crate) use tick::{Seen, tick};
+
+/// The server's orders about the other players: their looks, passing through them, carries and
+/// phones (their sits are read later in the frame's list, [`sit::orders`]).
+pub(super) fn orders(received: &[romevi_session::Order]) {
+    look::orders(received);
+    pass_through::orders(received);
+    carry::orders(received);
+    phone::orders(received);
+}

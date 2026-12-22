@@ -17,6 +17,7 @@ pub(crate) mod animations;
 pub(crate) mod attachments;
 pub(crate) mod attributes;
 pub(crate) mod body_poses;
+pub(crate) mod condition;
 pub(crate) mod indoors;
 pub(crate) mod interiors;
 pub(crate) mod look;
@@ -47,7 +48,7 @@ pub(crate) use spawn::environment;
 /// the other players the player passes through (`others::pass_through::tick`), the carries the
 /// server keeps (`others::carry::tick`), the looks resources gave shared vehicles
 /// (`vehicles::look::tick`), the attachments on players' weapons ([`attachments::tick`]), the
-/// player's attribute ranks ([`attributes::tick`]), the spectator's camera ([`spectate::tick`]),
+/// player's attribute ranks ([`attributes::tick`]) and condition ([`condition::tick`]), the spectator's camera ([`spectate::tick`]),
 /// the player's sit ([`sitting::tick`]), the server's money in the game's own
 /// ([`money::tick`]), watched while the player is landed in the world and alive, the player's
 /// phone model ([`phone::model::tick`]), then the game's own map parts ([`map_parts::tick`])
@@ -79,6 +80,7 @@ pub(crate) unsafe fn tick(
     phone::model::tick(&game, view.me, in_world);
     map_parts::tick(&game);
     scenery::tick(&game, reading.map(|r| r.position));
+    condition::tick(&game, reading, in_world);
 }
 
 /// The server's orders in `events`, read by each feature that takes some, in this order (the
@@ -86,10 +88,7 @@ pub(crate) unsafe fn tick(
 pub(crate) fn orders(received: &[Order]) {
     spawn::orders(received);
     look::orders(received);
-    others::look::orders(received);
-    others::pass_through::orders(received);
-    others::carry::orders(received);
-    others::phone::orders(received);
+    others::orders(received);
     crate::combat::fight::orders(received);
     vehicles::orders(received);
     vehicles::look::orders(received);
@@ -109,6 +108,7 @@ pub(crate) fn orders(received: &[Order]) {
     money::orders(received);
     map_parts::orders(received);
     scenery::orders(received);
+    condition::orders(received);
 }
 
 /// What this game asks the server for: seats and vehicles, the peds' tasks that ended here,
@@ -174,6 +174,7 @@ pub(crate) fn clear() {
     money::clear();
     map_parts::clear();
     scenery::clear();
+    condition::clear();
 }
 
 /// The player is in another routing bucket: what the game brought into the old one stays there.

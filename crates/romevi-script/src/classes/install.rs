@@ -184,6 +184,9 @@ pub(crate) fn install(resource: &Resource, context: Context) -> mlua::Result<()>
             context.exports.clone(),
             Arc::clone(&context.budget),
         )
+    })?;
+    part(lua, "resource.rs", || {
+        crate::classes::resource::primitives(&primitives, lua)
     })
 }
 

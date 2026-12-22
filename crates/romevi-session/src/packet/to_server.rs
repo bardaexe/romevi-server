@@ -100,6 +100,11 @@ pub enum ToServer {
     /// (reached its point, finished its animation, lost its target).
     #[serde(rename = "ped.task")]
     TaskEnded { entity: u32, number: u16 },
+    /// Shared ped `entity`, which this game simulates and which rides with a player
+    /// ([`crate::entity::Task::Ride`]), would take free seat `seat` (0 and up) of shared vehicle
+    /// `vehicle`, the one that player is in: the server seats it or not.
+    #[serde(rename = "ped.ride")]
+    RideSeat { entity: u32, vehicle: u32, seat: i8 },
     /// The game's player takes shared pickup `entity`: the server answers with the order
     /// `pickup`.
     #[serde(rename = "pickup.take")]

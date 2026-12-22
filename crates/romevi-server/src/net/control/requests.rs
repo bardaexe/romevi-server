@@ -262,8 +262,8 @@ impl Hub {
                 let now = self.moment().now;
                 self.decide(|world| world.sat(member, sit, now))
             }
-            ToServer::TaskEnded { entity, number } => {
-                self.decide(|world| world.task_ended(member, entity, number))
+            packet @ (ToServer::TaskEnded { .. } | ToServer::RideSeat { .. }) => {
+                self.ped_packet(member, packet)
             }
             ToServer::Take { entity } => self.take_pickup(member, entity),
             ToServer::Lost { entity } => {
@@ -280,6 +280,29 @@ impl Hub {
             }
             _ => return None,
         })
+    }
+
+    /// A game's word on a shared ped it simulates: a task ended, a seat for a ped that rides.
+    fn ped_packet(
+        &self,
+        member: &Requester,
+        packet: romevi_session::packet::ToServer,
+    ) -> Result<(), Error> {
+        use romevi_session::packet::ToServer;
+        match packet {
+            ToServer::TaskEnded { entity, number } => {
+                self.decide(|world| world.task_ended(member, entity, number))
+            }
+            ToServer::RideSeat {
+                entity,
+                vehicle,
+                seat,
+            } => {
+                let now = self.moment().now;
+                self.decide(|world| world.ride_seat(member, (entity, vehicle, seat), now))
+            }
+            _ => Ok(()),
+        }
     }
 
     /// A game's vehicle proposal or seat request: put to the resources, then settled.

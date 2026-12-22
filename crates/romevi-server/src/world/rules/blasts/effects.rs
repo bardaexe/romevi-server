@@ -155,7 +155,7 @@ impl<L: Sight> World<L> {
         if self.blast_place(victim, requires_spawn).is_none() {
             return;
         }
-        if self.blast_spared(victim, attacker) {
+        if self.blast_spared(victim, attacker) || self.player_invincible(victim) {
             return;
         }
         if self

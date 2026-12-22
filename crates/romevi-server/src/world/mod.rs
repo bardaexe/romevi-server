@@ -86,6 +86,8 @@ pub(crate) struct World<L> {
     pub(crate) relations: peds::Relations,
     /// The looks resources gave shared vehicles.
     pub(crate) vehicle_looks: vehicles::looks::Looks,
+    /// The looks resources gave shared peds.
+    pub(crate) ped_looks: peds::looks::Looks,
     /// The place types and game systems resources set for routing buckets and players.
     pub(crate) system_rules: features::rules::Rules,
     /// Who carries whom, as resources started it (`carries`).
@@ -121,6 +123,7 @@ impl<L> World<L> {
             blasts: blasts::Book::default(),
             relations: peds::Relations::default(),
             vehicle_looks: vehicles::looks::Looks::default(),
+            ped_looks: peds::looks::Looks::default(),
             system_rules: features::rules::Rules::default(),
             carries: carries::Carries::default(),
             spectators: spectators::Spectators::default(),

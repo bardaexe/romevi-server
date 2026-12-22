@@ -22,6 +22,7 @@ use super::craft::{Craft, Kept};
 use super::orders::Order;
 use super::shown::Shown;
 use super::track::Track;
+use super::wake::Waking;
 
 /// This game's copy of a shared vehicle.
 pub(super) struct Copy {
@@ -54,6 +55,8 @@ pub(super) struct Following {
     pub(super) kept: Kept,
     /// How its driver's controls were last written to it.
     pub(super) controls: Written,
+    /// When it was woken while asleep, and its driver's speed then.
+    pub(super) waking: Waking,
 }
 
 #[derive(Default)]

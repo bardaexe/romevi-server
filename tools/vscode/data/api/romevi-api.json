@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "27",
+  "protocol": "28",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -25,15 +25,15 @@
     "aces": 34,
     "classes": 61,
     "commands": 37,
-    "convars": 115,
+    "convars": 116,
     "globals": 2,
     "manifest": 12,
-    "members": 659,
+    "members": 676,
     "natives": 6829,
     "page": 4,
     "principals": 7,
     "reasons": 21,
-    "settings": 145,
+    "settings": 146,
     "shapes": 61
   },
   "classes": [
@@ -4285,7 +4285,7 @@
             "server"
           ],
           "summary": "Puts it there in every game.",
-          "description": "",
+          "description": "A ped that wanders, goes somewhere, follows or rides stands there instead: its order ends.",
           "params": [
             {
               "name": "position",
@@ -10542,6 +10542,107 @@
           "defined_in": "crates/romevi-script/src/api/ped.api.toml"
         },
         {
+          "id": "ref:method/Ped:SetSkin",
+          "name": "SetSkin",
+          "sides": [
+            "server"
+          ],
+          "summary": "Dresses it in a skin's pieces and colours, in every game.",
+          "description": "The skin's model must be the ped's own (create the ped with that model). Every game that has the\nped dresses its copy in the skin's pieces, in their colours, and every game that sees the ped\nlater is given it too, so all players see the same person. A new call replaces the skin. It goes\nwith the ped. The same skin a player wears (`player:SetSkin`, `Wardrobe`) fits a ped of its model.\nRaises when the skin is no skin (no model, more than 64 pieces, a piece 0 or twice, a colour for a\npiece it does not list or a colour 0) or its model is not the ped's.",
+          "params": [
+            {
+              "name": "skin",
+              "type": "Skin",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Make a guard who wears the skin of the player who calls /guard",
+              "lua": "Command.Register('guard', function(player)\n    if not player then return end\n    local skin = player:GetSkin()\n    if not skin then return print('Wear a skin first') end\n    local guard = Ped.Create(skin.model, player:GetPosition())\n    print(guard:SetSkin(skin))\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
+          "id": "ref:method/Ped:GetSkin",
+          "name": "GetSkin",
+          "sides": [
+            "server"
+          ],
+          "summary": "The skin a resource gave it.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Skin?",
+              "doc": "Nil when it has none. Names come back as their hashes."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print how many pieces a ped wears",
+              "lua": "Command.Register('pedskin', function(player, args)\n    local ped = Ped.Get(tonumber(args[1]))\n    local skin = ped and ped:GetSkin()\n    if not skin then return print('No skin given') end\n    print('Model', skin.model, 'with', #skin.pieces, 'pieces')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
+          "id": "ref:method/Ped:ClearSkin",
+          "name": "ClearSkin",
+          "sides": [
+            "server"
+          ],
+          "summary": "Takes its skin away: every game makes its copy again in its model's own look.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Take a ped's skin away with /plain",
+              "lua": "Command.Register('plain', function(player, args)\n    local ped = Ped.Get(tonumber(args[1]))\n    if not ped then return print('No such ped') end\n    print(ped:ClearSkin())\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
           "id": "ref:method/Ped:GetGroup",
           "name": "GetGroup",
           "sides": [
@@ -11030,6 +11131,91 @@
           "defined_in": "crates/romevi-script/src/api/ped.api.toml"
         },
         {
+          "id": "ref:method/Ped:TurnTo",
+          "name": "TurnTo",
+          "sides": [
+            "server"
+          ],
+          "summary": "Orders it to turn on the spot to face a heading, then stand.",
+          "description": "Kept by the server: a game that simulates it later turns it again until it faces that way.",
+          "params": [
+            {
+              "name": "heading",
+              "type": "number",
+              "optional": false,
+              "variadic": false,
+              "doc": "Degrees, the game's heading."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "dead"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Turn a new ped to face north",
+              "lua": "Command.Register('faceped', function(player)\n    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)\n    ped:TurnTo(0.0)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
+          "id": "ref:method/Ped:RideWith",
+          "name": "RideWith",
+          "sides": [
+            "server"
+          ],
+          "summary": "Orders it to go with a player: on foot after them, and along in the vehicle they are in.",
+          "description": "Until another order. On foot it follows the player. When the player is in a vehicle, the game that\nsimulates the ped finds it a free passenger seat there and the server gives it that seat (every\ngame shows it in it); when the player gets out or into another vehicle, the ped gets out too. It\nnever takes the driver's seat. The player must be in the ped's routing bucket.",
+          "params": [
+            {
+              "name": "player",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The player, or their id."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "dead",
+            "bucket"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "A new ped goes everywhere with the player, by car too",
+              "lua": "Command.Register('escort', function(player)\n    if not player then return end\n    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)\n    local ok, why = ped:RideWith(player)\n    if not ok then print('no escort:', why) end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
           "id": "ref:method/Ped:PlayAnimation",
           "name": "PlayAnimation",
           "sides": [
@@ -11169,7 +11355,7 @@
             "server"
           ],
           "summary": "Its task: its name, its number and whether it ended.",
-          "description": "The name is `'stand'`, `'wander'`, `'goTo'`, `'follow'`, `'enterVehicle'`, `'leaveVehicle'`,\n`'animation'` or `'combat'`; the number counts the orders it was given. Nil before its first\norder.",
+          "description": "The name is `'stand'`, `'wander'`, `'goTo'`, `'follow'`, `'enterVehicle'`, `'leaveVehicle'`,\n`'animation'`, `'combat'`, `'turn'` or `'ride'`; the number counts the orders it was given. Nil\nbefore its first order.",
           "params": [],
           "returns": [
             {
@@ -15838,13 +16024,149 @@
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
         },
         {
+          "id": "ref:method/Player:SetInvincible",
+          "name": "SetInvincible",
+          "sides": [
+            "server"
+          ],
+          "summary": "Makes nothing in the world hurt them, or lets the world hurt them again.",
+          "description": "The server's referee refuses every hit, explosion and fire on them, and their own game takes no\ndamage (falls, drowning, collisions). `player:SetHealth` still works: a resource's 0 kills them.\n`Player.OnDamaged` is not asked about harm the referee refused.\n\nOne value per player, shared by every resource: the last call wins, whichever resource made it.\nIt stays through respawns, skin changes, bucket changes and a reconnect within the grace time,\nand goes when they leave; it is not saved for their next visit. It may be set before they spawn:\ntheir game applies it once they are in the world.",
+          "params": [
+            {
+              "name": "on",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "A safe zone where nobody can be hurt",
+              "lua": "local zone = Area.CreateSphere(Vector3(-1000.0, -2700.0, 20.0), 80.0)\n\nArea.OnEntered(function(area, player)\n    if area == zone then player:SetInvincible(true) end\nend)\n\nArea.OnLeft(function(area, player)\n    if area == zone then player:SetInvincible(false) end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:IsInvincible",
+          "name": "IsInvincible",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a resource made them invincible.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False once they left."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Tell an admin whether a player is invincible",
+              "lua": "Command.Register('godcheck', function(admin, args)\n    local target = Player.Get(args[1])\n    if not target then return end\n    local state = target:IsInvincible() and 'invincible' or 'not invincible'\n    print(target.Name .. ' is ' .. state)\nend, { params = { { name = 'id', type = 'integer' } }, restricted = true })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:SetFrozen",
+          "name": "SetFrozen",
+          "sides": [
+            "server"
+          ],
+          "summary": "Holds them where they are, or lets them go.",
+          "description": "Their game holds them in place: on foot their person, and while they drive, the vehicle too (it\nis let go when they leave the driver's seat or are let go). Their game applies it: the server does\nnot check a frozen player's motion.\n\nOne value per player, shared by every resource, kept like `SetInvincible`.",
+          "params": [
+            {
+              "name": "on",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "An admin freezes a player, and lets them go",
+              "lua": "Command.Register('freeze', function(admin, args)\n    local target = Player.Get(args[1])\n    if not target then return end\n    local ok, why = target:SetFrozen(not target:IsFrozen())\n    if not ok then print('Could not freeze: ' .. why) end\nend, { params = { { name = 'id', type = 'integer' } }, restricted = true })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:IsFrozen",
+          "name": "IsFrozen",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a resource froze them.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False once they left."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Hold a player for a five-second countdown before a race",
+              "lua": "Command.Register('countdown', function(player)\n    if not player or player:IsFrozen() then return end\n    player:SetFrozen(true)\n    Thread.Create(function()\n        Thread.Wait(5000)\n        player:SetFrozen(false)\n    end)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
           "id": "ref:method/Player:SetGameSystem",
           "name": "SetGameSystem",
           "sides": [
             "server"
           ],
           "summary": "Turns one game system or place type on or off in this player's game only.",
-          "description": "`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,\n`character_wheel`, `emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,\n`police`, `robberies`, `money_hud`, `stamina`, `name_plates`, `rentals`, `trunk_loot`,\n`personal_vehicles`, `combat_roll`, the prompts such as `trunk_prompt`) or a place type\n(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.cfg and over their\nbucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this resource's rule back.\nTheir game is told at once.\n\nA name that is neither is a mistake in the script: the call raises an error that names the\nclosest one. A system the game cannot turn on yet (`robberies`, the place types whose places\nare not open yet) takes the value and changes nothing in the game until it can.\n\nThe rule is this resource's: when another resource sets the same name for this player, the later\ncall wins, and when one takes its rule back or stops, the other's counts again. It keeps while\ntheir game reconnects and goes when they leave or the resource stops.",
+          "description": "`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,\n`character_wheel`, `emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,\n`police`, `robberies`, `money_hud`, `health_hud`, `stamina`, `name_plates`, `rentals`, `trunk_loot`,\n`personal_vehicles`, `combat_roll`, the prompts such as `trunk_prompt`) or a place type\n(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.cfg and over their\nbucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this resource's rule back.\nTheir game is told at once.\n\nA name that is neither is a mistake in the script: the call raises an error that names the\nclosest one. A system the game cannot turn on yet (`robberies`, the place types whose places\nare not open yet) takes the value and changes nothing in the game until it can.\n\nThe rule is this resource's: when another resource sets the same name for this player, the later\ncall wins, and when one takes its rule back or stops, the other's counts again. It keeps while\ntheir game reconnects and goes when they leave or the resource stops.",
           "params": [
             {
               "name": "name",
@@ -19151,6 +19473,36 @@
           "defined_in": "crates/romevi-script/src/api/resource.api.toml"
         },
         {
+          "id": "ref:function/Resource.GetCaller",
+          "name": "GetCaller",
+          "sides": [
+            "server"
+          ],
+          "summary": "The resource whose call or event the running thread runs for.",
+          "description": "In an export: the resource that called it (this resource's own name when it called its own\nexport through `Resource.Import`). In a handler of a resource's own event (`Event.On`): the\nresource that emitted it. In a function another resource passed and now calls back: the\nresource that calls it. Nil everywhere else: a hook of the server, a command, a timer, the top\nlevel.\n\nIt holds for the whole thread, after waits too. A thread made from there (`Thread.Create`, a\ntimer) has none: read it first and keep it.",
+          "params": [],
+          "returns": [
+            {
+              "type": "string?",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:function/Resource.Export",
+            "ref:function/Event.Emit"
+          ],
+          "examples": [
+            {
+              "title": "Let only one resource call an export",
+              "lua": "Resource.Export('payOut', function(account, amount)\n    if Resource.GetCaller() ~= 'jobs' then\n        error('payOut is for the jobs resource only', 2)\n    end\n    print('Paying', amount, 'to', account)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/resource.api.toml"
+        },
+        {
           "id": "ref:function/Resource.IsAllowed",
           "name": "IsAllowed",
           "sides": [
@@ -22048,7 +22400,7 @@
             "server"
           ],
           "summary": "Locks or unlocks it.",
-          "description": "A locked vehicle's seats are refused to anyone outside it.",
+          "description": "A locked vehicle's seats are refused to anyone outside it, and its wheel to anyone but whoever was at it before the lock: a passenger cannot move over to it.",
           "params": [
             {
               "name": "locked",
@@ -23422,6 +23774,237 @@
           "defined_in": "crates/romevi-script/src/api/voice.api.toml"
         },
         {
+          "id": "ref:function/Voice.IsTalking",
+          "name": "IsTalking",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a player is talking.",
+          "description": "Their voice reached the server in the last 300 ms. Talking is what the server hands on: a player\nthe server does not take a voice from (one without a position yet) is not talking, and a player\nmuted for everyone still is.",
+          "params": [
+            {
+              "name": "player",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False while the server has no voice."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say who in a channel is talking",
+              "lua": "Command.Register('who', function(player)\n    for _, member in ipairs(Voice.GetChannelPlayers('police')) do\n        if Voice.IsTalking(member) then print(member.Name, 'is talking') end\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/voice.api.toml"
+        },
+        {
+          "id": "ref:function/Voice.GetTalking",
+          "name": "GetTalking",
+          "sides": [
+            "server"
+          ],
+          "summary": "Everyone talking now, by id.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Player[]",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Send the talking list to every player's page",
+              "lua": "Voice.OnTalkingChanged(function()\n    local names = {}\n    for _, player in ipairs(Voice.GetTalking()) do names[#names + 1] = player.Name end\n    Nui.SendAll({ talking = names })\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/voice.api.toml"
+        },
+        {
+          "id": "ref:function/Voice.GetHeardChannels",
+          "name": "GetHeardChannels",
+          "sides": [
+            "server"
+          ],
+          "summary": "The channels a player's voice goes to when they talk.",
+          "description": "The channels they are in to `talk`, and those they are on the `radio` of while transmitting\n(`Voice.SetTransmitting`). Near them they are always heard as well.",
+          "params": [
+            {
+              "name": "player",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "string[]",
+              "doc": "Channel names, in order."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Light a radio icon while a player is heard on a radio",
+              "lua": "Voice.OnTalkingChanged(function(player, talking)\n    local onRadio = false\n    if talking then\n        for _, channel in ipairs(Voice.GetHeardChannels(player)) do\n            if Voice.GetPlayerChannels(player)[channel] == 'radio' then onRadio = true end\n        end\n    end\n    Nui.Send(player, { radio = onRadio })\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/voice.api.toml"
+        },
+        {
+          "id": "ref:function/Voice.SetChannelVolume",
+          "name": "SetChannelVolume",
+          "sides": [
+            "server"
+          ],
+          "summary": "How loud a listener hears a channel, in percent.",
+          "description": "100 is as the channel's speakers come, 0 silent, 200 twice as loud. A voice heard on a channel\nplays at the listener's volume for that speaker (`Voice.SetVolume`) times the channel's volume,\nover 100, at most 200; when a speaker reaches them on several channels, the loudest counts. A\nlistener near the speaker hears them as near, at the speaker's volume alone. Kept until changed or\nthe listener leaves the server, also while they are out of the channel.",
+          "params": [
+            {
+              "name": "listener",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "Who hears."
+            },
+            {
+              "name": "channel",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "The channel's name."
+            },
+            {
+              "name": "percent",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "0 to 200."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": "Why not."
+            }
+          ],
+          "reasons": [
+            "gone",
+            "invalid",
+            "unsupported"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "A /radiovolume command, kept with the player",
+              "lua": "Command.Register('radiovolume', function(player, args)\n    if not player then return end\n    local percent = args[1]\n    if not percent or percent < 0 or percent > 200 then return end\n    local ok, why = Voice.SetChannelVolume(player, 'police', percent)\n    if ok then player:SetData('radioVolume', percent, { persist = true }) end\n    print(player.Name, ok and ('hears the radio at ' .. percent .. '%') or why)\nend, { params = { { name = 'percent', type = 'integer' } } })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/voice.api.toml"
+        },
+        {
+          "id": "ref:function/Voice.GetChannelVolume",
+          "name": "GetChannelVolume",
+          "sides": [
+            "server"
+          ],
+          "summary": "How loud a listener hears a channel, in percent.",
+          "description": "",
+          "params": [
+            {
+              "name": "listener",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "channel",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "integer",
+              "doc": "100 unless a resource changed it."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say how loud a player hears the radio",
+              "lua": "Command.Register('radio', function(player)\n    if player then print(player.Name, Voice.GetChannelVolume(player, 'police') .. '%') end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/voice.api.toml"
+        },
+        {
+          "id": "ref:function/Voice.GetChannelVolumes",
+          "name": "GetChannelVolumes",
+          "sides": [
+            "server"
+          ],
+          "summary": "Every channel volume a resource set for a listener.",
+          "description": "",
+          "params": [
+            {
+              "name": "listener",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "table<string, integer>",
+              "doc": "Each channel's name and its percent; channels at 100 are left out."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "List a player's channel volumes",
+              "lua": "Command.Register('volumes', function(player)\n    if not player then return end\n    for channel, percent in pairs(Voice.GetChannelVolumes(player)) do\n        print(player.Name, channel, percent .. '%')\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/voice.api.toml"
+        },
+        {
           "id": "ref:function/Voice.SetLocalMuted@ingame",
           "name": "SetLocalMuted",
           "sides": [
@@ -23589,7 +24172,44 @@
         }
       ],
       "methods": [],
-      "hooks": [],
+      "hooks": [
+        {
+          "id": "ref:hook/Voice.OnTalkingChanged",
+          "name": "OnTalkingChanged",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "talking",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": false,
+          "summary": "A player started or stopped talking.",
+          "description": "Started: the first frame of their voice the server takes. Stopped: 300 ms after their last, so\nthe pauses between words are not a stop. A player who leaves while talking gets no stop.",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print who starts and stops talking",
+              "lua": "Voice.OnTalkingChanged(function(player, talking)\n    print(player.Name, talking and 'started talking' or 'stopped talking')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/voice.api.toml"
+        }
+      ],
       "since": null,
       "see": [
         "ref:setting/voice_radius"
@@ -26251,7 +26871,7 @@
           "name": "killer",
           "type": "Player|Ped",
           "optional": true,
-          "doc": "The player or the ped who last hit them in the 10 seconds before; nil for nobody (their own fall, a resource's `player:SetHealth(0)`). A killer who has left the server since is still named, as a player who left: their properties still read, their methods find nothing."
+          "doc": "The player or the ped whose hit last took health or armour from them in the 10 seconds before; nil for nobody (their own fall, a resource's `player:SetHealth(0)`). A killer who has left the server since is still named, as a player who left: their properties still read, their methods find nothing."
         },
         {
           "name": "weapon",
@@ -29154,6 +29774,23 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/health_hud",
+      "name": "health_hud",
+      "summary": "The game's own health bar on every player's HUD. Off: it leaves the HUD, for a server whose health is shown by its resources.",
+      "description": "Health itself is not changed: players are still hurt, healed and killed as before. Each game hides the bar itself, so a player who joins sees the switch at once.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set health_hud \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/hit_rewind_ms",
       "name": "hit_rewind_ms",
       "summary": "How far back a shot is judged against where its target was, in milliseconds, so a shooter on a slow connection is not punished within that.",
@@ -31381,6 +32018,14 @@
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/hand_over_weapon_prompt"
+    },
+    {
+      "id": "ref:convar/health_hud",
+      "name": "health_hud",
+      "summary": "The game's own health bar on every player's HUD. Off: it leaves the HUD, for a server whose health is shown by its resources.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/health_hud"
     },
     {
       "id": "ref:convar/hit_rewind_ms",

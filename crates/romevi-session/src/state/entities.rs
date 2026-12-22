@@ -221,6 +221,8 @@ fn write_task(out: &mut Writer, task: &crate::entity::Task) {
             out.u16(*blend_out_ms);
         }
         Task::Combat { target } => out.varint(*target),
+        Task::Turn { heading } => out.u32(*heading),
+        Task::Ride { player } => out.varint(*player),
     }
 }
 
@@ -324,6 +326,12 @@ fn read_task(input: &mut Reader<'_>) -> Result<crate::entity::Task, Error> {
         }
         7 => Task::Combat {
             target: input.varint()?,
+        },
+        8 => Task::Turn {
+            heading: input.u32()?,
+        },
+        9 => Task::Ride {
+            player: input.varint()?,
         },
         _ => return Err(Error::BadFrame),
     })

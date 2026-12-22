@@ -70,6 +70,11 @@ pub(crate) fn to_server() -> Vec<ToServer> {
             entity: 1_048_578,
             number: 3,
         },
+        ToServer::RideSeat {
+            entity: 1_048_578,
+            vehicle: 1_048_577,
+            seat: 1,
+        },
         ToServer::Take { entity: 1_048_579 },
         ToServer::Lost { entity: 1_048_582 },
         ToServer::Street {
