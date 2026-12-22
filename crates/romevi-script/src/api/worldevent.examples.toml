@@ -57,13 +57,17 @@ end)
 [["ref:function/WorldEvent.SetAllowed"]]
 title = "Keep one event off this server"
 lua = '''
-WorldEvent.SetAllowed('vehiclehitsquad', false)
+if WorldEvent.SetAllowed('vehiclehitsquad', false) then
+    print('No hit squads here')
+end
 '''
 
 [["ref:function/WorldEvent.AddFreeZone"]]
 title = "No street events around the spawn"
 lua = '''
-WorldEvent.AddFreeZone('spawn', Vector3(250.0, -1200.0, 8.0), 150.0)
+local spawn = Vector3(-990.0, -2700.0, 20.0)
+WorldEvent.AddFreeZone('spawn', spawn, 150.0)
+print('No street events within 150 metres of the spawn')
 '''
 
 [["ref:function/WorldEvent.RemoveFreeZone"]]

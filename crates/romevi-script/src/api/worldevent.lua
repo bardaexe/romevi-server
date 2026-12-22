@@ -37,12 +37,14 @@ local function names(where)
     return known
 end
 
+-- `value` when the server knows an event of that name. The hint is looked for among the names with
+-- the same first letter: comparing with all of them takes more than a script may do at once.
 local function eventName(where, value)
     api.Arg(where, 1, value, 'string', 'name')
     local all = {}
     for _, event in ipairs(names(where)) do
         if event.name == value then return value end
-        all[#all + 1] = event.name
+        if event.name:sub(1, 1) == value:sub(1, 1) then all[#all + 1] = event.name end
     end
     local closest = api.Closest(value, all)
     api.Fail("%s: '%s' is no street event%s", where, value,

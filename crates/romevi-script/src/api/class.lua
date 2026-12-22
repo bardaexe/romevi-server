@@ -123,8 +123,11 @@ function api.Closest(name, names)
     end
     local best, score = nil, (#name // 3 > 1 and #name // 3 or 1) + 1
     for _, candidate in ipairs(names) do
-        local d = distance(name, candidate)
-        if d < score then best, score = candidate, d end
+        -- Names of lengths that far apart need at least as many edits.
+        if math.abs(#name - #candidate) < score then
+            local d = distance(name, candidate)
+            if d < score then best, score = candidate, d end
+        end
     end
     return best
 end

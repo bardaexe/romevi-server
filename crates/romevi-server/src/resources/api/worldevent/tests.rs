@@ -150,6 +150,7 @@ impl Stage {
     }
 
     fn said(&mut self) -> Vec<Vec<Value>> {
+        self.host.outgoing();
         let errors = &self.host.runtime.errors;
         assert!(errors.is_empty(), "{errors:?}");
         seen(&mut self.host)
