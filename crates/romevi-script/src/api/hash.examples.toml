@@ -35,3 +35,11 @@ Command.Register('modelkey', function()
     print(Hash.Model('airbus'))
 end)
 '''
+
+[["ref:function/Hash.Texture"]]
+title = "Print the key of a texture name"
+lua = '''
+Command.Register('texturekey', function()
+    print(('0x%016X'):format(Hash.Texture('ad_summer')))
+end)
+'''

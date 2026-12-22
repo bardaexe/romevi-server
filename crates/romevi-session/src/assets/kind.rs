@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
-    /// A texture dictionary (`.ztd`).
+    /// A texture dictionary (`.ztd`) or one texture (`.dds`).
     Texture,
     /// A drawable, a drawable dictionary or a fragment (`.zdr`, `.zdd`, `.zft`): props,
     /// vehicles, peds' parts.
@@ -91,6 +91,8 @@ pub enum Layout {
     Resource,
     /// UTF-8 XML text.
     Text,
+    /// A DDS image: one texture ([`super::dds`]), read whole.
+    Dds,
 }
 
 /// One allowed extension.
@@ -112,8 +114,9 @@ pub struct Extension {
 ///
 /// `ztd`, `zdr` and `ztyp` are on: a replaced texture dictionary and a new prop (drawable plus
 /// archetypes) are shown working on the supported build by two independent projects. Every other
-/// kind needs its own proof in the game first (the custom assets plan's phases 3 to 10).
-pub const EXTENSIONS: [Extension; 12] = [
+/// kind needs its own proof in the game first (the custom assets plan's phases 3 to 10); `dds`
+/// waits for the texture stores' in-game checks.
+pub const EXTENSIONS: [Extension; 13] = [
     resource("ztd", Kind::Texture, true),
     resource("zdr", Kind::Model, true),
     resource("zdd", Kind::Model, false),
@@ -130,6 +133,13 @@ pub const EXTENSIONS: [Extension; 12] = [
         registers: false,
     },
     resource("zkit", Kind::Kit, false),
+    Extension {
+        extension: "dds",
+        kind: Kind::Texture,
+        place: Place::Stream,
+        layout: Layout::Dds,
+        registers: false,
+    },
     text("meta"),
     text("xml"),
 ];

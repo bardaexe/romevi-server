@@ -4,8 +4,9 @@
 //
 // Ported from FasterMP, https://github.com/traidy2222/FasterMP, commit 8bb87d7:
 // `mods/sixm/src/code_patch.rs`. Changed by the ROME VI contributors, 2026: the code is read
-// with the reader the caller gives (the game image's guarded read in the game), and the
-// Windows functions are declared here rather than taken from a crate.
+// with the reader the caller gives (the game image's guarded read in the game), the
+// Windows functions are declared here rather than taken from a crate, and one patch is written
+// at a time (`PATCHING`).
 
 //! Install title guards while peer threads are stopped. Never overwrite an instruction a
 //! suspended thread is about to resume within.
@@ -15,12 +16,22 @@
 //! what was expected; only then is the jump written, and every thread is let go. All allocation
 //! happens before the threads are stopped: a stopped thread may hold the heap's lock.
 
+use std::sync::{Mutex, PoisonError};
+
 /// Why a patch was not written, in words for the log.
 pub type Refused = &'static str;
 
 /// Reads `out.len()` bytes at an address into `out`; false when any of them cannot be read. It
 /// runs while every other thread is stopped, so it must not allocate or take a lock.
 pub type Read<'a> = &'a dyn Fn(usize, &mut [u8]) -> bool;
+
+/// Held for the whole of one patch: two threads patching at once would each stop the other, and
+/// none would be left to let them go. Taken before any thread is stopped and let go after all of
+/// them run again, so a stopped thread waits for it at most and never holds it. It guards no
+/// data, so a patch that panicked leaves nothing broken behind it and its poison is ignored.
+/// It covers one loaded copy of the framework: a second copy in the same game has a lock of its
+/// own, and the two could still stop each other.
+static PATCHING: Mutex<()> = Mutex::new(());
 
 /// The size of the buffer the code is read back into, piece by piece: a buffer of its own, as
 /// nothing may allocate while the other threads are stopped.
@@ -38,6 +49,7 @@ pub unsafe fn replace(
     bytes: &[u8],
     read: Read<'_>,
 ) -> Result<(), Refused> {
+    let _one_at_a_time = PATCHING.lock().unwrap_or_else(PoisonError::into_inner);
     // SAFETY: the caller's promise.
     unsafe { os::replace(at, expected, bytes, read) }
 }
@@ -364,5 +376,32 @@ pub(crate) mod tests {
         }
         stop.store(true, std::sync::atomic::Ordering::Relaxed);
         peer.join().unwrap();
+    }
+
+    #[test]
+    fn two_threads_that_patch_at_once_both_end() {
+        /// Patches each thread writes: enough for them to meet many times.
+        const ROUNDS: usize = 50;
+        const FIRST: [u8; 6] = [0xB8, 1, 0, 0, 0, 0xC3];
+        const SECOND: [u8; 6] = [0xB8, 2, 0, 0, 0, 0xC3];
+        let start = std::sync::Barrier::new(2);
+        std::thread::scope(|scope| {
+            for _ in 0..2 {
+                scope.spawn(|| {
+                    // SAFETY: memory of this thread's own, executable, that nothing runs.
+                    unsafe {
+                        let page = kernel::allocate(PAGE, EXECUTE_READWRITE);
+                        assert!(!page.is_null());
+                        std::ptr::copy_nonoverlapping(FIRST.as_ptr(), page, FIRST.len());
+                        start.wait();
+                        for _ in 0..ROUNDS {
+                            replace(page, &FIRST, &SECOND, &read_own).unwrap();
+                            replace(page, &SECOND, &FIRST, &read_own).unwrap();
+                        }
+                        kernel::free(page);
+                    }
+                });
+            }
+        });
     }
 }

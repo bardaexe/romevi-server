@@ -22,6 +22,10 @@ name = "locked"
 summary = "It is locked."
 
 [[reason]]
+name = "engine-locked"
+summary = "The vehicle's engine is locked (`vehicle:SetEngineLocked`): it cannot be started."
+
+[[reason]]
 name = "too-far"
 summary = "It is too far away."
 
@@ -43,7 +47,7 @@ summary = "A handler of a hook that asks refused it."
 
 [[reason]]
 name = "unsupported"
-summary = "The player's game cannot show this part of the game's own interface, or the server has no voice (`set voice_radius` was never set)."
+summary = "The player's game cannot show this part of the game's own interface, the server has no voice (`set voice_radius` was never set), or it keeps no money (`set money_enabled off`)."
 
 [[reason]]
 name = "invalid"

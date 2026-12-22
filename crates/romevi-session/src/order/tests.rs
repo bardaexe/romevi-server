@@ -43,7 +43,6 @@ fn samples() -> Vec<(Order, Event)> {
         schema: crate::features::SCHEMA,
         revision: 3,
         map_revealed: true,
-        map_idle_entry: false,
         places: BTreeMap::from([("banks".to_owned(), true), ("gun_shops".to_owned(), false)]),
         activities: true,
         world_events: false,
@@ -51,8 +50,6 @@ fn samples() -> Vec<(Order, Event)> {
             ("phone".to_owned(), false),
             ("weapon_wheel".to_owned(), true),
         ]),
-        body_poses: true,
-        body_pose_clips: false,
         voice: true,
     };
     let (x, y, z, heading) = (1.25f32, -2.1f32, 30.0f32, 0.5f32);
@@ -74,11 +71,11 @@ fn samples() -> Vec<(Order, Event)> {
             old(
                 FEATURES,
                 vec![json!({
-                    "schema": 2, "revision": 3, "mapRevealed": true, "mapIdleEntry": false,
+                    "schema": 2, "revision": 3, "mapRevealed": true,
                     "places": {"banks": true, "gun_shops": false},
                     "activities": true, "worldEvents": false,
                     "systems": {"phone": false, "weapon_wheel": true},
-                    "bodyPoses": true, "bodyPoseClips": false, "voice": true,
+                    "voice": true,
                 })],
             ),
         ),
@@ -660,16 +657,51 @@ fn samples() -> Vec<(Order, Event)> {
                 ],
             ),
         ),
+        // New in protocol 28: no event carried it before; the sample's event is its fields.
+        (
+            Order::PedLooks(PedLooks {
+                looks: vec![(1_048_576, 0x705E_61F2, vec![HEAD]), (1_048_577, 0, vec![])],
+                variants: vec![(1_048_576, vec![(HEAD, 2)])],
+            }),
+            old(
+                PED_LOOKS,
+                vec![json!({
+                    "looks": [[1_048_576u32, 0x705E_61F2u64, [HEAD]], [1_048_577u32, 0u64, []]],
+                    "variants": [[1_048_576u32, [[HEAD, 2u32]]]],
+                })],
+            ),
+        ),
         // New in protocol 27: no event carried it before; the sample's event is its fields.
         (
             Order::Photo(crate::photo::Ask { id: 7, width: 640 }),
             old(PHOTO, vec![json!({"id": 7u64, "width": 640u32})]),
         ),
+        // New in protocol 28: no event carried it before; the sample's event is its fields.
+        (
+            Order::Condition(Condition { flags: 3 }),
+            old(CONDITION, vec![json!({"flags": 3u8})]),
+        ),
+        // New in protocol 29: no event carried it before; the sample's event is its fields. The
+        // key above 2^53 keeps all 64 bits.
+        (
+            Order::TextureReplacements(TextureReplacements {
+                entries: vec![TextureReplacement {
+                    original: 0xC78E_6FB4_22B9_9E99,
+                    texture: "ad_summer".into(),
+                }],
+            }),
+            old(
+                TEXTURE_REPLACEMENTS,
+                vec![
+                    json!({"entries": [{"original": 0xC78E_6FB4_22B9_9E99u64, "texture": "ad_summer"}]}),
+                ],
+            ),
+        ),
     ]
 }
 
 /// How many variants [`Order`] has.
-const VARIANTS: usize = 49;
+const VARIANTS: usize = 52;
 
 /// Every variant once: a new one does not compile until it has a sample above.
 fn covered(order: &Order) -> usize {
@@ -723,6 +755,9 @@ fn covered(order: &Order) -> usize {
         Order::MapPart(_) => 46,
         Order::SceneryHide(_) => 47,
         Order::Photo(_) => 48,
+        Order::PedLooks(_) => 49,
+        Order::Condition(_) => 50,
+        Order::TextureReplacements(_) => 51,
     }
 }
 

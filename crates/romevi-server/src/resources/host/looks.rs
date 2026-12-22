@@ -55,13 +55,6 @@ impl Host {
         }
     }
 
-    /// A push stream opened for player `id`: their game hears every look.
-    pub(super) fn looks_for_new_stream(&mut self, id: u64) {
-        if let Some(order) = with_looks(&self.book, |looks| looks.everyone()) {
-            self.enqueue(id, order);
-        }
-    }
-
     /// Player `id`'s game is in free roam: it makes their look first, when they have one.
     pub(super) fn look_entered(&mut self, id: u64, now: Instant) {
         if let Some(order) = with_looks(&self.book, |looks| looks.entered(id, now)) {

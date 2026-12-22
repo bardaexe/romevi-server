@@ -16,9 +16,8 @@ fn features(systems: &[(&str, bool)]) -> Features {
         .map(|(name, on)| ((*name).to_owned(), json!(on)))
         .collect();
     Features::parse(&json!({
-        "schema": 2, "revision": 1, "mapRevealed": true, "mapIdleEntry": false,
-        "places": {}, "activities": false, "worldEvents": false, "systems": systems,
-        "bodyPoses": true, "bodyPoseClips": false
+        "schema": 2, "revision": 1, "mapRevealed": true,
+        "places": {}, "activities": false, "worldEvents": false, "systems": systems
     }))
     .unwrap()
 }
@@ -31,27 +30,35 @@ fn all_on() -> Features {
 
 #[test]
 fn each_key_switch_disables_its_own_action() {
-    assert_eq!(controls::disabled(&all_on()).count(), 0);
-    assert!(controls::calls(&all_on()).is_empty());
-    for (name, action) in CONTROLS {
+    // Every switch on: only the keys always off are disabled.
+    let always: Vec<u32> = CONTROLS
+        .iter()
+        .filter(|(name, _)| controls::ALWAYS_OFF.contains(name))
+        .map(|(_, action)| *action)
+        .collect();
+    assert_eq!(controls::disabled(&all_on()).collect::<Vec<_>>(), always);
+    assert_eq!(controls::calls(&all_on()).len(), always.len());
+    let switched = CONTROLS
+        .iter()
+        .filter(|(name, _)| !controls::ALWAYS_OFF.contains(name));
+    for (name, action) in switched {
         let mut switches: Vec<(&str, bool)> =
             CONTROLS.iter().map(|(name, _)| (*name, true)).collect();
-        switches.retain(|(other, _)| *other != name);
-        switches.push((name, false));
+        switches.retain(|(other, _)| other != name);
+        switches.push((*name, false));
         let off = features(&switches);
-        assert_eq!(
-            controls::disabled(&off).collect::<Vec<_>>(),
-            [action],
-            "{name}"
-        );
-        assert_eq!(controls::off(&off), [name]);
+        let mut disabled: Vec<u32> = controls::disabled(&off).collect();
+        disabled.retain(|disabled| !always.contains(disabled));
+        assert_eq!(disabled, [*action], "{name}");
+        assert!(controls::off(&off).contains(name), "{name}");
     }
     // The actions are the game's: the joaat hash of each action's name.
     assert_eq!(PHONE, 0x4CF8_71D0);
     assert_eq!(WEAPON_WHEEL, 0xAC4B_D4F1);
-    // Every key system is one of the session's game systems.
+    // Every key but the ones always off is one of the session's game systems; those are not.
     for (name, _) in CONTROLS {
-        assert!(SYSTEMS.iter().any(|(known, _)| *known == name), "{name}");
+        let system = SYSTEMS.iter().any(|(known, _)| *known == name);
+        assert_eq!(system, !controls::ALWAYS_OFF.contains(&name), "{name}");
     }
 }
 
@@ -65,6 +72,16 @@ fn the_defaults_disable_only_the_character_wheel() {
 }
 
 #[test]
+fn the_character_wheel_stays_disabled_whatever_the_server_names() {
+    let named = features(&[("character_wheel", true)]);
+    assert_eq!(
+        controls::disabled(&named).collect::<Vec<_>>(),
+        [controls::CHARACTER_WHEEL]
+    );
+    assert_eq!(controls::off(&named), ["character_wheel"]);
+}
+
+#[test]
 fn the_frame_runs_one_disable_per_key_that_is_off() {
     let off = features(&[("phone", false), ("weapon_wheel", false)]);
     let calls = controls::calls(&off);
@@ -72,7 +89,7 @@ fn the_frame_runs_one_disable_per_key_that_is_off() {
         .iter()
         .map(|(native, args)| (native.name(), args.clone()))
         .collect();
-    // In the table's order; the character wheel is off by default.
+    // In the table's order; the character wheel is always off.
     let disable = |action: u32| {
         (
             "DISABLE_CONTROL_ACTION",
@@ -88,9 +105,9 @@ fn the_frame_runs_one_disable_per_key_that_is_off() {
         ]
     );
     assert_eq!(
-        controls::line(&["phone"]),
-        "systems: keys disabled: phone; keys left to the game: phone_camera, weapon_wheel, \
-         character_wheel, emote_wheel"
+        controls::line(&controls::off(&off)),
+        "systems: keys disabled: phone, weapon_wheel, character_wheel; keys left to the game: \
+         phone_camera, emote_wheel"
     );
 }
 
@@ -323,4 +340,61 @@ fn the_wasted_screen_is_hidden_only_while_dead_and_switched_off() {
         "dead, switch on: Wasted as the game draws it"
     );
     assert!(!hides(&on, false));
+}
+
+#[test]
+fn the_unlock_kinds_follow_the_server_and_end_with_its_world() {
+    use super::unlocks::{clear, describe, follow, kinds, received};
+    use romevi_game::unlocks::open;
+    use romevi_natives::unlocks::Kind;
+    let every = Kind::ALL.iter().fold(0, |set, kind| set | kind.bit());
+    // On unless the server says otherwise, each by its own name.
+    assert_eq!(kinds(&features(&[])), every);
+    for kind in Kind::ALL {
+        let off = features(&[(kind.setting(), false)]);
+        assert_eq!(kinds(&off), every & !kind.bit(), "{}", kind.setting());
+    }
+    // Nothing before the server's word, nothing outside its world.
+    clear();
+    assert!(!follow(true));
+    received(Some(&features(&[("unlock_hair", false)])));
+    assert_eq!((follow(false), open()), (false, 0));
+    assert_eq!((follow(true), open()), (true, every & !Kind::Hair.bit()));
+    assert!(!follow(true), "nothing changed");
+    assert!(!describe(open()).contains("unlock_hair"));
+    assert!(describe(open()).starts_with("unlocks: open: unlock_weapons, "));
+    // Out of the world, then the session's end.
+    assert_eq!((follow(false), open()), (true, 0));
+    follow(true);
+    clear();
+    assert_eq!((open(), follow(true)), (0, false));
+    assert!(describe(open()).starts_with("unlocks: none open"));
+}
+
+#[test]
+fn the_probe_counts_what_the_game_and_the_server_unlocked() {
+    use super::unlocks::{Counted, count};
+    use romevi_game::unlocks::table::Entry;
+    use romevi_natives::joaat;
+    use romevi_natives::unlocks::Kind;
+    let entry = |name: &str, flags: u8| Entry {
+        id: joaat(name),
+        flags,
+    };
+    let entries = [
+        entry("weaponspec_shotgun_pumpaction_default", 0x84),
+        entry("weaponspec_pistol_service_default", 0x02),
+        entry("vehiclemod_rim_donk_001", 0x00),
+        entry("unlock_bank_frozen", 0x00),
+    ];
+    let row = |in_table, by_the_game, answered| Counted {
+        in_table,
+        by_the_game,
+        answered,
+    };
+    let rows = count(&entries, Kind::Weapons.bit());
+    assert_eq!(rows[Kind::Weapons as usize], row(2, 1, 2));
+    assert_eq!(rows[Kind::VehicleWheels as usize], row(1, 0, 0));
+    assert_eq!(rows[Kind::ALL.len()], row(1, 0, 0), "of no kind");
+    assert_eq!(rows[Kind::Tattoos as usize], Counted::default());
 }

@@ -68,6 +68,31 @@ A value out of range is a mistake and raises. A dead ped lies there for
 [`ped_dead_remove_seconds`](ref:setting/ped_dead_remove_seconds) (60 unless the owner changes it;
 `0` for ever), then leaves the world. `ped:SetLifetime('forever')` keeps it.
 
+### Skins
+
+A ped can wear a skin, as a player does: a skin of the ped's own model, its pieces and their
+colours ([`Wardrobe`](ref:class/Wardrobe) lists what a model can wear). The server keeps it, and
+every game that has the ped dresses its copy in it, so every player sees the same person; a game
+that sees the ped later is given it too. A new skin replaces the one before; the skin goes with
+the ped. A skin of another model raises: create the ped with the skin's model.
+
+| Method | Returns | What it does |
+| --- | --- | --- |
+| [`ped:SetSkin(skin)`](ref:method/Ped:SetSkin) | `boolean, reason?` | Dresses it in `skin` in every game. `gone`. |
+| [`ped:GetSkin()`](ref:method/Ped:GetSkin) | `Skin?` | The skin a resource gave it, nil for none. |
+| [`ped:ClearSkin()`](ref:method/Ped:ClearSkin) | `boolean, reason?` | Takes the skin away: every game makes its copy again in its model's own look. |
+
+```lua
+-- A guard dressed as the player who asks for one.
+Command.Register('guard', function(player)
+    if not player then return end
+    local skin = player:GetSkin()
+    if not skin then return print('Wear a skin first') end
+    local guard = Ped.Create(skin.model, player:GetPosition())
+    guard:SetSkin(skin)
+end)
+```
+
 ### Seats
 
 | Method | Returns | Meaning |
@@ -95,18 +120,26 @@ routing bucket.
 | [`ped:FollowAtOffset(target, offset, speed?)`](ref:method/Ped:FollowAtOffset) | Follows keeping to an offset from the target: a `Vector3` of metres to its right, ahead of it and above it. |
 | [`ped:EnterVehicle(vehicle, seat?)`](ref:method/Ped:EnterVehicle) | The seat is the ped's at once (refused when someone has it), and it gets in. |
 | [`ped:LeaveVehicle()`](ref:method/Ped:LeaveVehicle) | Gets out. `false` with no reason when it sits in none. |
+| [`ped:TurnTo(heading)`](ref:method/Ped:TurnTo) | Turns on the spot to face `heading` (degrees, the game's heading), then stands. |
+| [`ped:RideWith(player)`](ref:method/Ped:RideWith) | Goes with a player until another order: after them on foot, and along in a free passenger seat of the vehicle they are in; it gets out when they do. |
 | [`ped:PlayAnimation(dictionary, name, options?)`](ref:method/Ped:PlayAnimation) | Plays an animation clip, by the game's dictionary and clip names. |
 | [`ped:Attack(target)`](ref:method/Ped:Attack) | Fights a player or another ped. |
 | [`ped:ClearTask()`](ref:method/Ped:ClearTask) | Stops what it does: it stands still. |
 | [`ped:GetTask()`](ref:method/Ped:GetTask) | Returns its task's name, its number, and whether it ended; nil before its first order. |
 
 The task names are `'stand'`, `'wander'`, `'goTo'`, `'follow'`, `'enterVehicle'`,
-`'leaveVehicle'`, `'animation'` and `'combat'`. The number counts the orders the ped was given,
+`'leaveVehicle'`, `'animation'`, `'combat'`, `'turn'` and `'ride'`. The number counts the orders the ped was given,
 so a handler can tell this order from the one before.
 
-Tasks that end (going to a point, getting in or out, an animation) raise
-[`Ped.OnTaskEnded`](ref:hook/Ped.OnTaskEnded). Standing, wandering, following and fighting go on
-until another order. When another game takes over a ped, it starts the task again unless it
+Tasks that end (going to a point, getting in or out, an animation, a turn) raise
+[`Ped.OnTaskEnded`](ref:hook/Ped.OnTaskEnded). Standing, wandering, following, riding and
+fighting go on until another order. [`entity:SetPosition`](ref:method/Entity:SetPosition) on a ped
+that wanders, goes somewhere, follows or rides ends that order: the ped stands where it was put,
+so a resource can place it exactly (on a seat for a sitting clip, at a counter).
+
+A riding ped's seat is the server's: the game that simulates the ped finds a free passenger seat
+in the player's vehicle, the server gives it, and every game shows the ped there. A vehicle with
+no free seat leaves the ped outside, following. When another game takes over a ped, it starts the task again unless it
 ended. A speed is 0 to 65; a value out of range is a mistake and raises.
 
 ```lua

@@ -444,6 +444,23 @@ src/clock/slow_time.rs: const KEEP: usize = 0x800
 src/clock/slow_time.rs: const APART: Duration = Duration::from_secs(1)
 src/clock/slow_time.rs: const HEAD_LEN: usize = HEAD_OPCODES.len() + 8
 src/clock/slow_time.rs: const PAGE_SIZE: usize = 4096
+src/entities/number_plate.rs: 0x508
+src/entities/number_plate.rs: 0x510
+src/entities/number_plate.rs: 0x4E681D0
+src/entities/number_plate.rs: 0x4E681F4
+src/entities/number_plate.rs: 0x52E5370
+src/entities/number_plate.rs: 0x52E528E
+src/entities/number_plate.rs: 0x3D458DD
+src/entities/number_plate.rs: const TEXT: u64 = 0x508
+src/entities/number_plate.rs: const TEXT_BYTES: usize = 8
+src/entities/number_plate.rs: const REBUILD: u64 = 0x510
+src/entities/number_plate.rs: const REBUILD_BIT: u8 = 1
+src/entities/number_plate.rs: const CHECKED_BYTES: usize = 16
+src/entities/number_plate.rs: const LOOKUP: Code = Code { name: "plates: the look component lookup", rva: 0x4E6_81D0, bytes: "B8 11 05 00 00 48 8D 15 D4 71 D5 05", }
+src/entities/number_plate.rs: const LOOKUP_COLUMN: Code = Code { name: "plates: the look component's column", rva: 0x4E6_81F4, bytes: "44 0F B6 42 78", }
+src/entities/number_plate.rs: const DRAW_TEXT: Code = Code { name: "plates: the drawn text", rva: 0x52E_5370, bytes: "41 B8 08 00 00 00 48 81 C2 08 05 00 00", }
+src/entities/number_plate.rs: const REBUILD_TEST: Code = Code { name: "plates: the rebuild test", rva: 0x52E_528E, bytes: "F6 80 10 05 00 00 01", }
+src/entities/number_plate.rs: const RESET_STORE: Code = Code { name: "plates: the reset's store", rva: 0x3D4_58DD, bytes: "48 8B 00 48 89 86 08 05 00 00", }
 src/entities/player.rs: 0xAB56E38
 src/entities/player.rs: const LOCAL_PLAYER: u64 = 0xAB5_6E38
 src/entities/player.rs: const POSE: u64 = 48
@@ -488,6 +505,7 @@ src/entities/pools.rs: 0x14
 src/entities/pools.rs: 0x20
 src/entities/pools.rs: 0x30
 src/entities/pools.rs: 0x77
+src/entities/pools.rs: 0x78
 src/entities/pools.rs: 0xFF
 src/entities/pools.rs: 0xFFFF
 src/entities/pools.rs: 0x08
@@ -530,6 +548,7 @@ src/entities/pools.rs: const COLUMNS: u64 = 0x14
 src/entities/pools.rs: const INDICES: u64 = 0x20
 src/entities/pools.rs: const STORES: u64 = 0x30
 src/entities/pools.rs: const SEAT_COLUMN: u64 = 0x77
+src/entities/pools.rs: const LOOK_COLUMN: u64 = 0x78
 src/entities/pools.rs: const STORE_BYTES: u64 = 16
 src/entities/pools.rs: const STORE_STRIDE: u64 = 8
 src/entities/pools.rs: const NO_COLUMN: u8 = 0xFF
@@ -3074,6 +3093,49 @@ src/hooks/loading.rs: const WORKER: u64 = 0x1CD_70A0
 src/hooks/mod.rs: const EVENTS: usize = 1024
 src/hooks/policy.rs: const ALL: Observe = Observe { damage: true, explosion: true, fire: true, projectile: true, shot: true, }
 src/hooks/policy.rs: const PASSES: usize = 256
+src/hooks/population.rs: 0xDC3F60
+src/hooks/population.rs: 0xC63992
+src/hooks/population.rs: 0x23639AC
+src/hooks/population.rs: 0xE8
+src/hooks/population.rs: 0xC9
+src/hooks/population.rs: 0x05
+src/hooks/population.rs: 0x16
+src/hooks/population.rs: 0x00
+src/hooks/population.rs: 0xE8
+src/hooks/population.rs: 0xAF
+src/hooks/population.rs: 0x05
+src/hooks/population.rs: 0xA6
+src/hooks/population.rs: 0xFE
+src/hooks/population.rs: 0x2363C90
+src/hooks/population.rs: 0x2363CB8
+src/hooks/population.rs: 0xE8
+src/hooks/population.rs: 0xD3
+src/hooks/population.rs: 0xFF
+src/hooks/population.rs: 0xFF
+src/hooks/population.rs: 0xFF
+src/hooks/population.rs: 0x04
+src/hooks/population.rs: 0x40
+src/hooks/population.rs: 0x638
+src/hooks/population.rs: 0x680
+src/hooks/population.rs: 0xF
+src/hooks/population.rs: 0x80
+src/hooks/population.rs: const PED_CREATOR: u64 = 0xDC_3F60
+src/hooks/population.rs: const VEHICLE_MAY_BE_MADE: u64 = 0x236_3C90
+src/hooks/population.rs: const VEHICLE_MAY_BE_MADE_CALL: u64 = 0x236_3CB8
+src/hooks/population.rs: const PED_POPULATION: u64 = 0x04
+src/hooks/population.rs: const PED_POSITION: u64 = 0x40
+src/hooks/population.rs: const VEHICLE_POPULATION: u64 = 0x638
+src/hooks/population.rs: const VEHICLE_POSITION: u64 = 0x680
+src/hooks/population.rs: const POPULATION_BITS: u32 = 0xF
+src/hooks/population.rs: const TYPES: usize = 16
+src/hooks/population.rs: const REFUSED_PED_TYPES: std::ops::RangeInclusive<u8> = 2..=5
+src/hooks/population.rs: const PEDS_TO_PROVE: u32 = 50
+src/hooks/population.rs: const PLACE_TOLERANCE: f32 = 2.0
+src/hooks/population.rs: const PEDS: usize = 0
+src/hooks/population.rs: const VEHICLES: usize = 1
+src/hooks/population.rs: const PEDS: usize = PEDS
+src/hooks/population.rs: const VEHICLES: usize = VEHICLES
+src/hooks/population.rs: const REFUSED_FLAG: u8 = 0x80
 src/hooks/sites.rs: 0x172B5C0
 src/hooks/sites.rs: 0x41
 src/hooks/sites.rs: 0x57
@@ -4852,6 +4914,113 @@ src/stream/live.rs: const SLOT_PERMANENT_BIT: u8 = 1
 src/stream/live.rs: const REQUEST_FLAGS: u16 = 2
 src/stream/live.rs: const REQUEST_TAKEN: u8 = 1
 src/stream/live.rs: const TEXT: std::ops::Range<u64> = 0x1000..0x5F4_0966
+src/texture_store/class.rs: const PAGE: u64 = 4096
+src/texture_store/class.rs: const BLOCK: u64 = 64 * 1024
+src/texture_store/class.rs: const SMALL_MAX: u64 = 64 * 1024
+src/texture_store/class.rs: const SMALL_MAX_LEVELS: u32 = 8
+src/texture_store/class.rs: const PAIR_MAX: u64 = 96 * 1024
+src/texture_store/class.rs: const PAIR_MAX_LEVELS: u32 = 10
+src/texture_store/class.rs: const SINGLE_MAX: u64 = 4 * 1024 * 1024
+src/texture_store/class.rs: const CHAIN_STREAMED: u32 = 3
+src/texture_store/class.rs: const WIDTH_SHIFT: u32 = 0
+src/texture_store/class.rs: const HEIGHT_SHIFT: u32 = 14
+src/texture_store/class.rs: const TAIL_LEVELS_SHIFT: u32 = 28
+src/texture_store/class.rs: const STREAMED_LEVELS_SHIFT: u32 = 32
+src/texture_store/class.rs: const FORMAT_SHIFT: u32 = 35
+src/texture_store/class.rs: const DIMENSION_SHIFT: u32 = 53
+src/texture_store/class.rs: const DIMENSION_2D: u64 = 1
+src/texture_store/class.rs: const WHOLE_SETS_SHIFT: u32 = 56
+src/texture_store/class.rs: const MAX_SIDE: u32 = 1 << 14
+src/texture_store/class.rs: const MAX_TAIL_LEVELS: u32 = 15
+src/texture_store/class.rs: const MAX_FORMAT: u32 = 127
+src/texture_store/class.rs: const SETS: usize = 4
+src/texture_store/code.rs: 0x0929CF18
+src/texture_store/code.rs: 0x0929CF20
+src/texture_store/code.rs: 0x0929FF20
+src/texture_store/code.rs: 0x0929D720
+src/texture_store/code.rs: 0x0929DF18
+src/texture_store/code.rs: 0x098CC2A0
+src/texture_store/code.rs: 0x098CC2A4
+src/texture_store/code.rs: 0x098CC238
+src/texture_store/code.rs: 0x09C3E060
+src/texture_store/code.rs: 0x09C3E068
+src/texture_store/code.rs: 0x078F5E80
+src/texture_store/code.rs: 0x062FC550
+src/texture_store/code.rs: 0x092A7F30
+src/texture_store/code.rs: 0x20
+src/texture_store/code.rs: 0x24
+src/texture_store/code.rs: 0x3BDD340
+src/texture_store/code.rs: 0x1ACD830
+src/texture_store/code.rs: 0x3BDD9F0
+src/texture_store/code.rs: 0x3BDCF50
+src/texture_store/code.rs: 0x4F66960
+src/texture_store/code.rs: 0x586E5A0
+src/texture_store/code.rs: 0x4B40
+src/texture_store/code.rs: 0x4D9DAB0
+src/texture_store/code.rs: const STORE_COUNT: u64 = 0x0929_CF18
+src/texture_store/code.rs: const STORES: u64 = 0x0929_CF20
+src/texture_store/code.rs: const ALIAS_COUNT: u64 = 0x0929_FF20
+src/texture_store/code.rs: const ALIAS_TABLES: u64 = 0x0929_D720
+src/texture_store/code.rs: const INDEX_BUILT: u64 = 0x0929_DF18
+src/texture_store/code.rs: const GAME_MARK: u64 = 0x098C_C2A0
+src/texture_store/code.rs: const GAME_MARK_TAKEN: u64 = 0x098C_C2A4
+src/texture_store/code.rs: const MOUNT_MUTEX: u64 = 0x098C_C238
+src/texture_store/code.rs: const GRAPHICS_READY: u64 = 0x09C3_E060
+src/texture_store/code.rs: const STORE_DEVICE: u64 = 0x09C3_E068
+src/texture_store/code.rs: const G_DEVICE: u64 = 0x078F_5E80
+src/texture_store/code.rs: const G_DEVICE_VTABLE: u64 = 0x062F_C550
+src/texture_store/code.rs: const CLASS_COUNT: u64 = 0x092A_7F30
+src/texture_store/code.rs: const STORE_RECORD_COUNT: u64 = 0x20
+src/texture_store/code.rs: const STORE_RECORD_PATH_HASH: u64 = 0x24
+src/texture_store/code.rs: const LOAD_STORE: Code = Code { name: "the texture store loader", rva: 0x3BD_D340, bytes: "41 57 41 56 41 55 41 54 56 57 55 53 48 81 EC 88 02 00 00 48 89 CE 49 BF", }
+src/texture_store/code.rs: const LOAD_ALIAS: Code = Code { name: "the texture alias loader", rva: 0x1AC_D830, bytes: "41 57 41 56 41 54 56 57 53 48 83 EC 28 48 89 CE 49 BF 00 00 00 00 FF FF", }
+src/texture_store/code.rs: const TRUNCATE: Code = Code { name: "the texture store truncation", rva: 0x3BD_D9F0, bytes: "41 57 41 56 41 54 56 57 55 53 48 83 EC 30 8B 1D ?? ?? ?? ?? 8B 3D", }
+src/texture_store/code.rs: const RESOLVE_ALIAS: Code = Code { name: "the texture alias lookup", rva: 0x3BD_CF50, bytes: "41 57 41 56 41 55 41 54 56 57 55 53 48 83 EC 28 65 48 8B 04 25 58 00 00", }
+src/texture_store/code.rs: const FIND: Code = Code { name: "the texture lookup", rva: 0x4F6_6960, bytes: "56 48 83 EC 20 65 48 8B 04 25 58 00 00 00 48 89 CE 48 8B 00 83 B8 20 0B", }
+src/texture_store/code.rs: const CURRENT_MARK: Code = Code { name: "the texture stores' mark", rva: 0x586_E5A0, bytes: "8B 05 ?? ?? ?? ?? C1 E0 10 0B 05 ?? ?? ?? ?? C3", }
+src/texture_store/code.rs: const LOCK: Code = Code { name: "the game's mutex lock", rva: 0x4B40, bytes: "41 57 41 56 56 57 55 53 48 83 EC 28 8B 69 1C 48 8B 19 65 48 8B 04 25 58", }
+src/texture_store/code.rs: const UNLOCK: Code = Code { name: "the game's mutex unlock", rva: 0x4D9_DAB0, bytes: "48 8B 01 FF 49 10 75 2A 49 B8 00 00 00 00 FF FF FF FF 44 8D 48 FF 48 89", }
+src/texture_store/edup.rs: 0xFFFF
+src/texture_store/edup.rs: b"EDUP"
+src/texture_store/edup.rs: const MAX_PAIRS: usize = 0xFFFF
+src/texture_store/etpf.rs: 0x7A
+src/texture_store/etpf.rs: 0x02
+src/texture_store/etpf.rs: b"ETPF"
+src/texture_store/etpf.rs: const VERSION: u8 = 0x7A
+src/texture_store/etpf.rs: const FLAGS: u8 = 0x02
+src/texture_store/etpf.rs: const HEADER: usize = 16
+src/texture_store/etpf.rs: const ENTRY: usize = 16
+src/texture_store/etpf.rs: const KEY: usize = 8
+src/texture_store/etpf.rs: const MAX_TEXTURES: usize = 32_767
+src/texture_store/etpf.rs: const MAX_PAGE: u64 = (1 << 21) - 1
+src/texture_store/live.rs: const MAX_TABLES: u32 = 254
+src/texture_store/live.rs: const POINTER: u64 = 8
+src/texture_store/routes.rs: const MAX_STORE_LOADS: usize = 16
+src/texture_store/routes.rs: const SURVEY_PER_STEP: usize = 256
+src/texture_store/routes.rs: const MAX_PATH: usize = 250
+src/texture_store/tile/mod.rs: b"x0x1x2x3y0y1y2y3"
+src/texture_store/tile/mod.rs: b"--x0x1x2y0y1y2x3"
+src/texture_store/tile/mod.rs: b"----x0x1y0y1y2x2"
+src/texture_store/tile/mod.rs: b"------x0y0y1x1x2"
+src/texture_store/tile/mod.rs: b"--------y0y1x0x1"
+src/texture_store/tile/mod.rs: b"x0x1x2y1y0y2x3y3"
+src/texture_store/tile/mod.rs: b"--x0x1x2y0y1y2x3"
+src/texture_store/tile/mod.rs: b"----x0x1y0y1x2y2"
+src/texture_store/tile/mod.rs: b"------x0y0x1x2y1"
+src/texture_store/tile/mod.rs: b"--------x0y0x1y1"
+src/texture_store/tile/mod.rs: const SW_256B_S: Swizzle = Swizzle(1)
+src/texture_store/tile/mod.rs: const SW_256B_D: Swizzle = Swizzle(2)
+src/texture_store/tile/mod.rs: const SW_4KB_S: Swizzle = Swizzle(5)
+src/texture_store/tile/mod.rs: const SW_4KB_D: Swizzle = Swizzle(6)
+src/texture_store/tile/mod.rs: const SW_64KB_S: Swizzle = Swizzle(9)
+src/texture_store/tile/mod.rs: const SW_64KB_D: Swizzle = Swizzle(10)
+src/texture_store/tile/mod.rs: const MAX_MIPS: u32 = 16
+src/texture_store/tile/mod.rs: const MAX_EXTENT: u32 = 1 << 14
+src/texture_store/tile/mod.rs: const DETILE: bool>( &self, src: &[u8], dst: &mut [u8], mip: u32, row_pitch: usize, ) -> Result<(), Error> { let m = self.mips.get(mip as usize).ok_or(Error::Invalid)?
+src/texture_store/tile/mod.rs: const DETILE: bool>( src: &[u8], dst: &mut [u8], tiled: usize, linear: usize, len: usize, ) { let (from, to) = if DETILE { (tiled, linear) } else { (linear, tiled) }
+src/texture_store/tile/mod.rs: const DETILE: bool>( src: &[u8], dst: &mut [u8], block: &BlockCopy<'_>, tile_w: usize, tile_h: usize, block_log2: u32, ) { let table = block.table
+src/texture_store/tile/mod.rs: const LINES64: usize, const CHUNKS32: usize, const DETILE: bool>( src: &[u8], dst: &mut [u8], block: &BlockCopy<'_>, tile_h: usize, col_strips: &[u16], ) -> usize { let table = block.table
+src/texture_store/tile/mod.rs: const N: usize, const DETILE: bool>( src: &[u8], dst: &mut [u8], block: &BlockCopy<'_>, col_runs: &[u16], yz_run: usize, lin_row: usize, row_bytes: usize, ) { let block_end = block.block_start + block.block_bytes
 src/ui/code.rs: 0x3C
 src/ui/code.rs: b"PE\0\0"
 src/ui/interaction.rs: 0x86466347
@@ -4924,6 +5093,86 @@ src/ui/notice.rs: const SECONDS: usize = 0x4C
 src/ui/notice.rs: const MOST_SECONDS: f32 = 30.0
 src/ui/notice.rs: const MOST_TEXT: usize = 200
 src/ui/prompt.rs: const MOST_WORDS: usize = 60
+src/unlocks/asked.rs: const MOST: usize = 64
+src/unlocks/mod.rs: 0x02
+src/unlocks/mod.rs: 0x04
+src/unlocks/mod.rs: const UNLOCKED: u8 = 0x02
+src/unlocks/mod.rs: const VISIBLE: u8 = 0x04
+src/unlocks/site.rs: 0x93E920
+src/unlocks/site.rs: 0x6132B0
+src/unlocks/site.rs: 0x93E950
+src/unlocks/site.rs: 0x53
+src/unlocks/site.rs: 0x48
+src/unlocks/site.rs: 0x83
+src/unlocks/site.rs: 0xEC
+src/unlocks/site.rs: 0x20
+src/unlocks/site.rs: 0x83
+src/unlocks/site.rs: 0x79
+src/unlocks/site.rs: 0x04
+src/unlocks/site.rs: 0x00
+src/unlocks/site.rs: 0x44
+src/unlocks/site.rs: 0x89
+src/unlocks/site.rs: 0xC3
+src/unlocks/site.rs: 0x74
+src/unlocks/site.rs: 0x0E
+src/unlocks/site.rs: 0xE8
+src/unlocks/site.rs: 0x1D
+src/unlocks/site.rs: 0x00
+src/unlocks/site.rs: 0x00
+src/unlocks/site.rs: 0x00
+src/unlocks/site.rs: 0x53
+src/unlocks/site.rs: 0x48
+src/unlocks/site.rs: 0x83
+src/unlocks/site.rs: 0xEC
+src/unlocks/site.rs: 0x20
+src/unlocks/site.rs: 0x83
+src/unlocks/site.rs: 0x79
+src/unlocks/site.rs: 0x04
+src/unlocks/site.rs: 0x00
+src/unlocks/site.rs: 0x44
+src/unlocks/site.rs: 0x89
+src/unlocks/site.rs: 0xC3
+src/unlocks/site.rs: 0x7E
+src/unlocks/site.rs: 0x0E
+src/unlocks/site.rs: 0xE8
+src/unlocks/site.rs: 0x8D
+src/unlocks/site.rs: 0xB6
+src/unlocks/site.rs: 0x32
+src/unlocks/site.rs: 0x00
+src/unlocks/site.rs: 0x56
+src/unlocks/site.rs: 0x57
+src/unlocks/site.rs: 0x53
+src/unlocks/site.rs: 0x48
+src/unlocks/site.rs: 0x83
+src/unlocks/site.rs: 0xEC
+src/unlocks/site.rs: 0x20
+src/unlocks/site.rs: 0x48
+src/unlocks/site.rs: 0x8D
+src/unlocks/site.rs: 0x71
+src/unlocks/site.rs: 0x28
+src/unlocks/site.rs: 0x48
+src/unlocks/site.rs: 0x89
+src/unlocks/site.rs: 0xCB
+src/unlocks/site.rs: 0x89
+src/unlocks/site.rs: 0xD7
+src/unlocks/site.rs: const FIRST_TEST: u64 = 0x93_E920
+src/unlocks/site.rs: const SECOND_TEST: u64 = 0x61_32B0
+src/unlocks/site.rs: const FINDER: u64 = 0x93_E950
+src/unlocks/site.rs: const CALL_IN_TEST: u64 = 14
+src/unlocks/site.rs: const CALL: usize = 5
+src/unlocks/site.rs: const TEST_BYTES: usize = CALL_IN_TEST as usize + CALL
+src/unlocks/table.rs: 0xA922F90
+src/unlocks/table.rs: 0x00
+src/unlocks/table.rs: 0x04
+src/unlocks/table.rs: 0x08
+src/unlocks/table.rs: const TABLE: u64 = 0xA92_2F90
+src/unlocks/table.rs: const CAPACITY: u64 = 0x00
+src/unlocks/table.rs: const COUNT: u64 = 0x04
+src/unlocks/table.rs: const SLOTS: u64 = 0x08
+src/unlocks/table.rs: const SLOT: usize = 16
+src/unlocks/table.rs: const FLAGS_AT: usize = 8
+src/unlocks/table.rs: const MOST_SLOTS: u32 = 1 << 20
+src/unlocks/table.rs: const SLOTS_AT_ONCE: usize = 4096
 src/vehicle_input/sites.rs: 0x04EC2D10
 src/vehicle_input/sites.rs: 0x89
 src/vehicle_input/sites.rs: 0xC8

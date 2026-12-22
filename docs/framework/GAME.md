@@ -153,8 +153,9 @@ name (`romevi_session::features::SYSTEMS` lists them with their defaults). Once 
 begun, `romevi-client/src/world/systems/` carries them out from the frame (right after the
 places' step):
 
-- **Keys** (`controls.rs`): `phone`, `phone_camera`, `weapon_wheel`, `character_wheel` and
-  `emote_wheel` off run `DISABLE_CONTROL_ACTION(0, action, true)` every frame for
+- **Keys** (`controls.rs`): `phone`, `phone_camera`, `weapon_wheel` and `emote_wheel` off,
+  and the story's character wheel always (it is no game system since protocol 30), run
+  `DISABLE_CONTROL_ACTION(0, action, true)` every frame for
   `INPUT_PHONE` (`0x4CF871D0`), `INPUT_PHONE_CAMERA_TAP` (`0x360F061B`), `INPUT_OPEN_WHEEL_MENU`
   (`0xAC4BD4F1`), `INPUT_CHARACTER_WHEEL` (`0x972F8D1E`) and `INPUT_OPEN_EMOTE_WHEEL`
   (`0xE2B557A3`): each the joaat hash of the action's name. The game UI for resources disables
@@ -164,12 +165,6 @@ places' step):
   `SET_STUNT_JUMPS_CAN_TRIGGER(false)`. Told on the change and again every second while off,
   the opposite once when turned on; never touched while it was never off. The first two natives
   carry proposed names (the game's scripts call them together); their effect is unchecked.
-- **Name plates** (`world/plates.rs`, drawn by `pages/compose/plates.rs`): `name_plates` on (the
-  default) draws the names of the four nearest other players within 50 m over their heads. Of the
-  eight nearest, two a frame are checked with `IS_ENTITY_ON_SCREEN` and `IS_ENTITY_OCCLUDED`
-  (an answer counts for 500 ms); the point 1.1 m over the stand-in is projected with
-  `GET_SCREEN_COORD_FROM_WORLD_COORD`. Each name is painted once with GDI into a small picture
-  and blended over the frame under the pages. The names come from the server's list of players.
 - **Combat roll** (`world/roll/`, GPL, with the pose in `romevi_game::roll`): `combat_roll` on
   (off by default) makes Jump while aiming (`IS_PLAYER_FREE_AIMING`, `IS_CONTROL_JUST_PRESSED`
   of `INPUT_JUMP`) a one-second roll. The body glides along the way it moves (or faces), moved
@@ -181,7 +176,7 @@ places' step):
   up for the others. The tumble is worked out from the local skeleton's own bones (legs, arms,
   spine and the bone shared by the torso and hips found by their lengths) and handed to the pose
   hooks as the local player's own target with the stand-ins' (`world/body_poses/show.rs`), so it
-  needs `body_poses` on and the rig learned (the roll has the hooks watch the local skeleton
+  needs the rig learned (the roll has the hooks watch the local skeleton
   every second). A Jump kept for a queued roll that is then refused is given back with
   `TASK_JUMP`. None of it has been checked in the game yet: the actions' hashes for sprint and
   crouch, the headings' unit, the line test's out-arguments, and whether the pose data's

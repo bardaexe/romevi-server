@@ -58,6 +58,7 @@ formats, made with the game's own tools or a tool that writes them:
 | `.zcd` | `animation` | An animation dictionary | Checked and downloaded; given to the game once it is proven in game. |
 | `.zmt` | `metadata` | Compiled metadata | Checked and downloaded; given to the game once it is proven in game. |
 | `.zkit` | `kit` | Vehicle kit data | Checked and downloaded; given to the game once it is proven in game. |
+| `.dds` | `texture` | One texture, in the format every image tool writes (see [Textures](#textures)) | Checked and downloaded; given to the game once it is proven in game. |
 
 "Checked and downloaded" means your server and its players' games handle the file fully today,
 and each player's game keeps it; the step that hands it to the game waits for a check in the
@@ -72,10 +73,55 @@ Rules for the files:
 - No code of any kind: a file whose extension is not one of the table's stops the resource
   (`.lua`, `.dll`, `.exe`, scripts, archives of any sort).
 - Each file must start with the game's resource header and be exactly as long as the header
-  says. A file a tool cut short, or another kind of file renamed, stops the resource.
+  says. A file a tool cut short, or another kind of file renamed, stops the resource. A `.dds`
+  file is checked by its own rules instead ([Textures](#textures)).
 - Two files of one name and kind (in two folders) stop the resource; across resources, two
   running resources may stream the same file only when its content is the same.
 - Files starting with `.` are skipped. Links are refused.
+
+## Textures
+
+A `.dds` file in `stream/` is one texture, named by its file: `stream/ad_summer.dds` is the
+texture `ad_summer`. A model's material names its textures, so a model you stream can use
+`ad_summer` as if it were one of the game's own, and so can the game's own models when you
+replace one of their textures (below).
+
+How a `.dds` differs from a `.ztd`: a `.ztd` is a texture dictionary, one file of textures that
+a model names by the dictionary's name. A `.dds` is a single texture that every model finds by
+the texture's own name, whatever dictionary or store it came from.
+
+The server checks every `.dds` when the resource starts, and each player's game checks it again
+before using it. A file is taken when:
+
+- it is a flat 2D texture: no cube map, no texture array, no volume;
+- its width and height are each a power of two from 4 to 4096 (4, 8, 16 ... 4096; the two may
+  differ);
+- its format is one of RGBA8, BGRA8 (both also as sRGB), BC1, BC3, BC7 (all three also as sRGB),
+  BC4, BC5 or BC6H. Files with the older `DXT1`, `DXT5`, `ATI1` and `ATI2` headers count as BC1,
+  BC3, BC4 and BC5;
+- it has one level, or a whole chain of mip levels (down to 1 x 1, or until the smaller side is
+  4: the game is given the levels down to 4, the smaller ones are left out);
+- it fits one of the shapes the game itself uses for textures:
+
+| Shape | Levels | Size |
+| --- | --- | --- |
+| Small | 1 to 8 | The whole file's texture data at most 64 KiB (256 x 256 BC3, 128 x 128 RGBA8) |
+| Medium | 2 to 10 | The data of every level together at most 96 KiB |
+| Single | 1 | At most 4 MiB (2048 x 2048 BC7 or BC3, 4096 x 2048 BC1, 1024 x 1024 RGBA8) |
+| Large | A whole chain | Its third level holds at least 64 KiB (512 x 512 RGBA8 and up, 1024 x 1024 BC7 and up, 2048 x 2048 BC1 and up) |
+
+The sizes count the room a texture takes in the game, which is its data for every square
+texture and for most others. A very narrow one takes more: the game lays a texture out in
+blocks of 32 to 128 texels a side (by format), so 4 x 1024 RGBA8 takes as much room as
+32 x 1024.
+
+A file that fits none stops the resource with a line that says what would: save it without
+mip levels, with them, or in a smaller format (BC7, then BC1). `romevi-server asset check
+<resource>` prints each texture's size, format, levels and shape, so you can see it before you
+start the server.
+
+What to choose: BC7 (or BC1 when it need not be sharp) with mip levels for anything seen at a
+distance; one level for signs, screens and decals seen up close.
 
 ## Replacing the game's own assets
 
@@ -90,6 +136,34 @@ Then it stands in for the game's own in every player's game. An asset the game a
 loaded when the file arrives is replaced after the player's next restart of the game; their
 state is then `restart` (see below). A server can forbid replacing with
 `set assets_replace off`.
+
+Textures replace in two ways. A streamed `.dds` listed in `replace` stands in for the game's
+texture of its own name (`replace { 'road_sign_a.dds' }`). And a script can make any texture
+show a streamed one, by the texture's name or by its 64-bit key:
+
+```lua
+-- stream/ad_summer.dds is in this resource.
+Textures.Replace('billboard_generic_04', 'ad_summer')
+Textures.Replace(0x8475FFE1A34541A3, 'ad_summer')
+Textures.Restore('billboard_generic_04')
+```
+
+| Function | What it does |
+| --- | --- |
+| [`Textures.Replace(original, texture)`](ref:function/Textures.Replace) | Shows a streamed texture wherever `original` is named, in every player's game; `false` (with a line in the console) when no running resource streams `texture`, `assets_replace off` forbids it, or 4096 replacements are kept already. |
+| [`Textures.Restore(original)`](ref:function/Textures.Restore) | Takes this resource's replacement back. |
+| [`Textures.GetReplacement(original)`](ref:function/Textures.GetReplacement) | The streamed texture standing in for it now, or `nil`. |
+| [`Textures.GetReplacements()`](ref:function/Textures.GetReplacements) | Every replacement in force, with the resource that set it. |
+| [`Hash.Texture(name)`](ref:function/Hash.Texture) | A texture's 64-bit key, the number `Textures.Replace` also takes. |
+
+The server keeps the replacements and sends them to every game, a game that joins later too. A
+replacement belongs to the resource that set it and goes when that resource stops; when two
+resources replace the same texture, the last one wins while it runs. A texture the game shares
+between several of its images changes on all of them.
+
+A replacement shows on what the game loads after it arrives: something already on screen may
+keep its old texture until the game loads it again (for example after the player went away and
+came back).
 
 ## Data files
 
@@ -179,6 +253,12 @@ game, the header versions and sizes of each kind: what the server's header check
    reports `hash`.
 4. The game gets each file as soon as it is in. A model, its archetypes and its textures are
    usable together once all three arrived.
+5. Streamed textures are laid out the way the console's graphics hardware keeps them and
+   written into a texture store on the player's disk, beside the downloaded files: one store
+   for each new set of textures, which the next run of the game reuses. The game loads the store
+   with its own loader, and a small table of names tells it which texture each name shows.
+   One run of the game loads up to 16 new stores; after that its state is `restart` until the
+   player restarts it.
 
 Players can say no to streamed assets, or ask before downloads over a size, in the launcher's
 settings. A player whose game took none reports `declined`; your resource decides what that
@@ -330,4 +410,9 @@ again for each.
 | `is refused: ...` | The file is not one the game's tools wrote, or it was cut short. |
 | `the same game asset` | Two files stream one name with other content: rename one. |
 | A player's state stays `downloading` | Their download is slow, or the server's download rates are low. |
-| `Assets.OnFailed` with `build` | Their game is not the build ROME VI knows: nothing is given to it, to keep it safe. |
+| `Assets.OnFailed` with `build` | Their game is not the build ROME VI knows: nothing is given to it, to keep it safe. It is also what a game says when it would not load a texture store. |
+| `is refused: it is not a DDS file` | The `.dds` is another kind of file renamed, or was cut short. |
+| `is refused: ... save it without mip levels` (or another advice) | The texture fits none of the shapes of [Textures](#textures): do what the line says. |
+| `Textures.Replace: no running resource streams ...` | The texture's `.dds` is not in a running resource's `stream/` folder, or its name differs. |
+| A player's state is `restart` after many texture changes | Their game loaded 16 new texture stores in this run; the rest come after a restart. |
+| A replaced texture shows the old picture | It was on screen before the replacement arrived; it changes when the game loads it again. |

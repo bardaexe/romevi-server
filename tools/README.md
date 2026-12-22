@@ -52,3 +52,10 @@ again.
 (https://github.com/iMex6K/ExtendedShops, GPL-3.0) at commit `1e21ca9e`:
 `python tools/every-style/generate.py <ExtendedShops checkout>`. What it writes is GPL, in the
 GPL paths of the root `LICENSE`.
+
+## unlocks
+
+`generate.py` builds the table of which kind of item each of the game's unlock ids stands for
+(`crates/romevi-natives/data/unlock-kinds.bin`) from the docs site's catalog and
+`unlocks/more-items.txt`: `python tools/unlocks/generate.py <romevi-docs>/content/catalog/catalog.json`
+(`--check` compares instead of writing). Tests: `python -m unittest discover tools/unlocks`.

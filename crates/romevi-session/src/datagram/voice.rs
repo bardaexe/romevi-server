@@ -12,15 +12,20 @@
 //! [8..16]  speaker   u64 little-endian, the player who spoke
 //! [16]     how       0 = near (positioned, fading out at the range), 1 = on a channel
 //! [17..21] range     f32 little-endian, metres: how far the voice carries (0 on a channel)
-//! [21]     volume    0 to 200: how loud this listener hears this speaker, in percent, as a
+//! [21..33] at        3 × f32 little-endian, metres: where the speaker is (0 on a channel)
+//! [33]     volume    0 to 200: how loud this listener hears this speaker, in percent, as a
 //!                    resource set it (100 by default)
-//! [22..]   the Opus bytes
+//! [34..]   the Opus bytes
 //! ```
+//!
+//! A near voice carries where its speaker is, so the game places it there whether or not it
+//! shows the speaker: a speaker behind a wall is heard from the right place, and no entity is
+//! sent for them. It tells only where a voice is, which the ear knows too.
 use super::{CHUNK, HEADER, Packet, VOICE, decode, encode};
 use crate::Error;
 
 /// What the server puts before the Opus bytes of a frame it hands on.
-pub const RELAYED_HEADER: usize = 14;
+pub const RELAYED_HEADER: usize = 26;
 /// The game's voice calls an in-game function makes about another player, through the script
 /// runtime's bridge to the game (its voice operation), by number. Each takes the player's id
 /// first.
@@ -46,12 +51,18 @@ pub const MAX_SPEECH: usize = CHUNK - RELAYED_HEADER;
 const NEAR: u8 = 0;
 /// `how`: heard on a channel.
 const CHANNEL: u8 = 1;
+/// Where the payload's parts start: the way it is heard, the range, the place, the volume.
+const HOW_AT: usize = 8;
+const RANGE_AT: usize = 9;
+const PLACE_AT: usize = 13;
+const VOLUME_AT: usize = 25;
 
 /// How a listener hears a frame.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Heard {
-    /// Near the speaker, who carries `range` metres: placed and faded by distance.
-    Near { range: f32 },
+    /// Near the speaker, who is at `at` and carries `range` metres: placed and faded by
+    /// distance.
+    Near { range: f32, at: [f32; 3] },
     /// On a channel both are in: at full volume, wherever the speaker is.
     Channel,
 }
@@ -99,15 +110,18 @@ pub fn relay(frame: &Relayed<'_>) -> Result<Vec<u8>, Error> {
     if frame.speech.is_empty() || frame.speech.len() > MAX_SPEECH || frame.volume > MAX_VOLUME {
         return Err(Error::BadFrame);
     }
-    let (how, range) = match frame.heard {
-        Heard::Near { range } if range.is_finite() && range > 0.0 => (NEAR, range),
+    let (how, range, at) = match frame.heard {
+        Heard::Near { range, at } if usable(range, at) => (NEAR, range, at),
         Heard::Near { .. } => return Err(Error::BadFrame),
-        Heard::Channel => (CHANNEL, 0.0),
+        Heard::Channel => (CHANNEL, 0.0, [0.0; 3]),
     };
     let mut payload = Vec::with_capacity(RELAYED_HEADER + frame.speech.len());
     payload.extend_from_slice(&frame.speaker.to_le_bytes());
     payload.push(how);
     payload.extend_from_slice(&range.to_le_bytes());
+    for axis in at {
+        payload.extend_from_slice(&axis.to_le_bytes());
+    }
     payload.push(frame.volume);
     payload.extend_from_slice(frame.speech);
     encode(&Packet {
@@ -127,14 +141,19 @@ pub fn relayed(bytes: &[u8]) -> Result<Relayed<'_>, Error> {
     if packet.lane != VOICE || !packet.response || payload.len() <= RELAYED_HEADER {
         return Err(Error::BadFrame);
     }
-    let speaker = u64::from_le_bytes(payload[..8].try_into().map_err(|_| Error::BadFrame)?);
-    let range = f32::from_le_bytes(payload[9..13].try_into().map_err(|_| Error::BadFrame)?);
-    let heard = match payload[8] {
-        NEAR if range.is_finite() && range > 0.0 => Heard::Near { range },
+    let speaker = u64::from_le_bytes(payload[..HOW_AT].try_into().map_err(|_| Error::BadFrame)?);
+    let float = |from: usize| -> Result<f32, Error> {
+        let bytes = payload[from..from + 4].try_into();
+        Ok(f32::from_le_bytes(bytes.map_err(|_| Error::BadFrame)?))
+    };
+    let range = float(RANGE_AT)?;
+    let at = [float(PLACE_AT)?, float(PLACE_AT + 4)?, float(PLACE_AT + 8)?];
+    let heard = match payload[HOW_AT] {
+        NEAR if usable(range, at) => Heard::Near { range, at },
         CHANNEL => Heard::Channel,
         _ => return Err(Error::BadFrame),
     };
-    let volume = payload[13];
+    let volume = payload[VOLUME_AT];
     if speaker == 0 || volume > MAX_VOLUME {
         return Err(Error::BadFrame);
     }
@@ -145,6 +164,11 @@ pub fn relayed(bytes: &[u8]) -> Result<Relayed<'_>, Error> {
         volume,
         speech: &payload[RELAYED_HEADER..],
     })
+}
+
+/// Whether a near voice's range and place can be heard: a range above 0, every number finite.
+fn usable(range: f32, at: [f32; 3]) -> bool {
+    range.is_finite() && range > 0.0 && at.iter().all(|axis| axis.is_finite())
 }
 
 /// Whether a datagram is of the `VOICE` lane, by its first byte.
@@ -166,7 +190,10 @@ mod tests {
 
         let near = Relayed {
             speaker: 3,
-            heard: Heard::Near { range: 8.5 },
+            heard: Heard::Near {
+                range: 8.5,
+                at: [1.0, -2.0, 30.5],
+            },
             sequence: 7,
             volume: 150,
             speech: b"opus",
@@ -204,10 +231,12 @@ mod tests {
         };
         let down = relay(&frame(Heard::Channel)).unwrap();
         assert_eq!(down.len(), super::super::MAX_DATAGRAM);
+        let near = |range, at| Heard::Near { range, at };
         for heard in [
-            Heard::Near { range: 0.0 },
-            Heard::Near { range: f32::NAN },
-            Heard::Near { range: -1.0 },
+            near(0.0, [0.0; 3]),
+            near(f32::NAN, [0.0; 3]),
+            near(-1.0, [0.0; 3]),
+            near(10.0, [0.0, f32::INFINITY, 0.0]),
         ] {
             assert!(relay(&frame(heard)).is_err(), "{heard:?}");
         }
@@ -216,14 +245,14 @@ mod tests {
         parts[7] = 2;
         assert!(decode(&parts).is_err());
         let mut how = down.clone();
-        how[HEADER + 8] = 2;
+        how[HEADER + HOW_AT] = 2;
         assert!(relayed(&how).is_err());
         let mut nobody = down.clone();
-        nobody[HEADER..HEADER + 8].fill(0);
+        nobody[HEADER..HEADER + HOW_AT].fill(0);
         assert!(relayed(&nobody).is_err());
         // Louder than a resource may make a voice.
         let mut loud = down;
-        loud[HEADER + 13] = MAX_VOLUME + 1;
+        loud[HEADER + VOLUME_AT] = MAX_VOLUME + 1;
         assert!(relayed(&loud).is_err());
         assert!(
             relay(&Relayed {

@@ -22,3 +22,27 @@ summary = "Whether players of the same team (`player:SetTeam`) can hurt each oth
 description = "On until a resource turns it off."
 params = [{ name = "enabled", type = "boolean" }]
 returns = [{ type = "boolean" }]
+
+[[class.function]]
+name = "SetWeaponLoudness"
+summary = "How far a weapon's shots are heard, and so seen through walls."
+description = """
+A player who fires is shown to every player within this range, even behind cover, for a moment
+after each shot: their game makes the sound from the shooter, so it must have them. 250 m unless
+a resource sets it. Lower it for a weapon with a suppressor, raise it for a loud one. It goes back
+to 250 m when the resource stops.
+"""
+params = [
+  { name = "weapon", type = "string|integer", doc = "A weapon's `WEAPONSPEC_` name or its 32-bit hash." },
+  { name = "metres", type = "number", optional = true, doc = "0 to 1000 metres; nil goes back to the server's own 250 m." },
+]
+returns = [{ type = "boolean" }]
+
+[[class.function]]
+name = "GetWeaponLoudness"
+summary = "How far a weapon's shots are heard, in metres."
+description = "What a resource set with `Fight.SetWeaponLoudness`, or the server's own 250 m."
+params = [
+  { name = "weapon", type = "string|integer", doc = "A weapon's `WEAPONSPEC_` name or its 32-bit hash." },
+]
+returns = [{ type = "number" }]

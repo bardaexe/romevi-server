@@ -6,8 +6,9 @@
 //!
 //! Damage is in points of a 100-point health bar (scaled to the victim's own maximum when
 //! applied, as the weapon table's): the full amount within `inner` metres of the centre, falling
-//! in a straight line to nothing at `radius`. Walls are not counted (decision 12 of
-//! `docs/design/SERVER-AUTHORITY.md`).
+//! in a straight line to nothing at `radius`. Cover counts: a player behind an occluder box (or,
+//! with a baked map, a wall of it) is not hurt, on doubt they are (`crate::world::sight`,
+//! decision 12 of `docs/design/SERVER-AUTHORITY.md`).
 //!
 //! The types are numbered as the script natives' `explosionType` was in the previous game of the
 //! series (0 a grenade, 4 a rocket, 7 a car...). This build's `ExplosionType` list has not been

@@ -25,13 +25,15 @@ use romevi_session::{
     discovery::{self, Info},
     entity::{
         self, Body, Detail, EntityId, Kind, ObjectDetail, PackedBody, PackedEntity, PedDetail,
-        Report, Role, Task,
+        Report, Role, Task, VehicleDetail,
     },
     gameui,
     nui::UiIndex,
     order,
     packet::{self, Ambient, Appearance, Function, Hit, Page, ToClient, ToServer},
-    parse_snapshot, resource,
+    parse_snapshot,
+    plate::Plate,
+    resource,
     state::{self, Packed, Seen, Sync, View},
 };
 use serde_json::json;
@@ -99,7 +101,10 @@ fn to_server_name(packet: &ToServer) -> &'static str {
         ToServer::Seat { .. } => "seat",
         ToServer::Leave { .. } => "leave",
         ToServer::Radio { .. } => "radio",
+        ToServer::Dirt { .. } => "dirt",
+        ToServer::Plate { .. } => "plate",
         ToServer::TaskEnded { .. } => "task_ended",
+        ToServer::RideSeat { .. } => "ride_seat",
         ToServer::Take { .. } => "take",
         ToServer::Street { .. } => "street",
         ToServer::Appearance { .. } => "appearance",
@@ -435,8 +440,15 @@ fn street_car() -> PackedEntity {
         simulator: 7,
         generation: 4,
         seats: vec![],
-        // Its radio: a station's hash (protocol 20); an emergency vehicle (protocol 27).
-        detail: Detail::vehicle(0x1234_5678, entity::vehicle_flag::EMERGENCY),
+        // Its radio: a station's hash (protocol 20); an emergency vehicle (protocol 27); its engine
+        // locked, its dirt and its plate (protocol 29).
+        detail: Detail::vehicle(VehicleDetail {
+            radio: 0x1234_5678,
+            emergency: true,
+            engine_locked: true,
+            dirt: Some(120),
+            plate: Some(Plate::new("12ABC345").unwrap()),
+        }),
     }
 }
 
@@ -584,6 +596,20 @@ fn pin_control(pins: &mut Pins) {
     pins.text("protocol.version", VERSION);
     pins.text("limit.frame", FRAME_LIMIT.to_string());
     pins.text("limit.roster", romevi_session::ROSTER_LIMIT.to_string());
+    pins.text(
+        "limit.resources",
+        format!("per answer {}", resource::PER_ANSWER),
+    );
+    // The running resources, a page of them, as `RESOURCES <start>` asks for them.
+    let list: Vec<resource::ResourceInfo> = ["hud", "chat"]
+        .iter()
+        .map(|name| resource::ResourceInfo {
+            name: (*name).to_owned(),
+            version_hash: resource::hash(name.as_bytes()),
+        })
+        .collect();
+    pins.text("control.resources.request", resource::request(1));
+    pins.text("control.resources", resource::answer(&list, 1));
     pins.text(
         "limit.players",
         format!(
