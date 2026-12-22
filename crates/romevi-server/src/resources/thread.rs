@@ -6,6 +6,7 @@
 
 use super::api::{arrival, bucket, entity, voice};
 use super::exchange::{PlayerList, Seen, apply, publish, respawn};
+use super::queue::Requests;
 use super::service::{Heard, Request};
 use super::{hooks, host};
 use crate::app::Hub;
@@ -28,11 +29,7 @@ const WAIT: Duration = Duration::from_millis(10);
 const MAX_REQUESTS: usize = 32;
 
 /// The resource service's loop: until the server is dropped or nobody can send it a request.
-pub(super) fn run(
-    world: &Weak<Hub>,
-    mut host: host::Host,
-    (requests, heard): (&mpsc::Receiver<Request>, &Heard),
-) {
+pub(super) fn run(world: &Weak<Hub>, mut host: host::Host, (requests, heard): (&Requests, &Heard)) {
     let started = Instant::now();
     let mut entity_hooks = hooks::EntityHooks::default();
     let mut list = PlayerList::default();
@@ -75,13 +72,13 @@ pub(super) fn run(
             }
         }
         let mut batch = Vec::new();
-        match requests.recv_timeout(WAIT) {
+        match requests.next(WAIT) {
             Ok(request) => batch.push(request),
             Err(mpsc::RecvTimeoutError::Timeout) => {}
             Err(mpsc::RecvTimeoutError::Disconnected) => return,
         }
         while batch.len() < MAX_REQUESTS {
-            match requests.try_recv() {
+            match requests.next(Duration::ZERO) {
                 Ok(request) => batch.push(request),
                 Err(_) => break,
             }

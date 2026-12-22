@@ -4,7 +4,8 @@
 //! Starting the resource service: the server's calls that build the host on its own thread and
 //! feed it console lines.
 
-use super::service::{Heard, QUEUE, Request, Service};
+use super::queue::{NotTaken, queue};
+use super::service::{Heard, Request, Service};
 use super::thread::run;
 use super::{Assets, host};
 use crate::Server;
@@ -13,6 +14,9 @@ use std::{
     sync::{Arc, mpsc},
     thread,
 };
+
+/// What the console says when no more lines can wait for the resources.
+const BUSY: &str = "the resources are busy; try again in a moment";
 
 impl Server {
     /// Starts the resources of `starts` from `root`, with their database at `database`.
@@ -38,7 +42,7 @@ impl Server {
         if self.shared.resources.get().is_some() {
             anyhow::bail!(TAKEN);
         }
-        let (send, requests) = mpsc::sync_channel(QUEUE);
+        let (send, requests) = queue();
         let (report, outcome) = mpsc::sync_channel::<anyhow::Result<()>>(1);
         let world = Arc::downgrade(&self.shared);
         let heard = Arc::new(Heard::default());
@@ -91,12 +95,13 @@ impl Server {
             .spawn(move || {
                 for line in input.lines() {
                     match line {
-                        // A console line waits for room rather than being dropped.
-                        Ok(line) => {
-                            if send.send(Request::Console(line)).is_err() {
-                                return;
+                        Ok(line) => match send.put(Request::Console(line)) {
+                            Ok(()) => {}
+                            Err(NotTaken::Full(_)) => {
+                                error!("command", "{BUSY}");
                             }
-                        }
+                            Err(NotTaken::Gone(_)) => return,
+                        },
                         Err(error) => {
                             error!("server", "reading console input failed: {error}");
                             return;

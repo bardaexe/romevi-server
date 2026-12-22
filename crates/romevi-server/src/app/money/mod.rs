@@ -91,7 +91,7 @@ impl Hub {
                 if let Err(proposal) = service.money(proposal) {
                     warn!(
                         "money",
-                        "the resources' queue is full; a change of money was refused"
+                        "too much waits for the resources; a change of money was refused"
                     );
                     let _ = self.settle_money(proposal, Answer::REFUSED);
                 }

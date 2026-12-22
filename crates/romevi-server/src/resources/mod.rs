@@ -27,6 +27,9 @@ mod marks;
 mod player_list_tests;
 pub(crate) use host::Outgoing;
 mod probe;
+mod queue;
+#[cfg(test)]
+mod queue_tests;
 mod script_time;
 pub(crate) use probe::{surface, try_resources};
 pub(crate) mod service;

@@ -35,7 +35,7 @@ impl Hub {
                 if let Err(pending) = service.decide(pending) {
                     warn!(
                         "vehicle",
-                        "the resources' queue is full; a vehicle decision was refused"
+                        "too much waits for the resources; a vehicle decision was refused"
                     );
                     let mut decisions = Decisions::default();
                     pending.refused(Refusal::Busy, &mut decisions);
@@ -56,7 +56,7 @@ impl Hub {
     }
 
     /// Damage to players the referee took: put to the resources (`Player.OnDamaged`, which may
-    /// refuse each), then dealt. Without resources, or with their queue full, it is dealt at once:
+    /// refuse each), then dealt. Without resources, or with too much waiting for them, it is dealt at once:
     /// a busy server never makes players unhurt.
     pub(crate) fn put_harms(&self, harms: Vec<Harm>) {
         if harms.is_empty() {
@@ -67,7 +67,7 @@ impl Hub {
                 if let Err(harms) = service.harms(harms) {
                     warn!(
                         "server",
-                        "the resources' queue is full; damage was dealt without asking them"
+                        "too much waits for the resources; damage was dealt without asking them"
                     );
                     self.settle_harms(harms);
                 }

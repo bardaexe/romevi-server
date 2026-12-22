@@ -230,7 +230,7 @@ impl Hub {
     }
 
     /// Puts a flag to the resources, which deal with it after their hooks; without them, or with
-    /// their queue full, it is dealt with now.
+    /// too much waiting for them, it is dealt with now.
     fn tell_flagged(&self, flagged: Flagged) {
         let told = self
             .resources
