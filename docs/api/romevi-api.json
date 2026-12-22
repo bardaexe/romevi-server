@@ -25,7 +25,7 @@
     "aces": 34,
     "classes": 61,
     "commands": 37,
-    "convars": 115,
+    "convars": 118,
     "globals": 2,
     "manifest": 12,
     "members": 659,
@@ -33,7 +33,7 @@
     "page": 4,
     "principals": 7,
     "reasons": 21,
-    "settings": 145,
+    "settings": 148,
     "shapes": 61
   },
   "classes": [
@@ -28717,6 +28717,73 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/blast_claim_check",
+      "name": "blast_claim_check",
+      "summary": "What an explosion or a fire a game reports gets when the server knows no cause of it: `off` (not checked), `log` (taken, and logged) or `refuse`.",
+      "description": "Near the player (`blast_claim_reach`) a blast needs no cause. Farther away the server looks for\none: the end of the player's own projectile, one of their shots, a shared vehicle their game\nsimulates, or another blast near there just before. A fire on another player has to be near the\none who reports it. More than `blast_claims_per_minute` gets the same. The log has at most one\nline every 10 seconds for each player.",
+      "type": "text",
+      "takes": "`off`, `log` or `refuse`",
+      "range": null,
+      "default": "log",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set blast_claim_check \"refuse\"",
+      "see": [
+        "ref:setting/blast_claim_reach",
+        "ref:setting/blast_claims_per_minute",
+        "ref:hook/World.OnExplosion"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/blast_claim_reach",
+      "name": "blast_claim_reach",
+      "summary": "How near its player an explosion or a fire a game reports needs no cause the server knows of, in metres.",
+      "description": "",
+      "type": "whole",
+      "takes": "a whole number from 0 to 1500 metres",
+      "range": {
+        "min": 0.0,
+        "max": 1500.0,
+        "unit": "metres"
+      },
+      "default": "150",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set blast_claim_reach \"150\"",
+      "see": [
+        "ref:setting/blast_claim_check"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/blast_claims_per_minute",
+      "name": "blast_claims_per_minute",
+      "summary": "How many explosions and fires one game may report in a minute; 0 for no limit.",
+      "description": "`blast_claim_check` says what one more gets. Whatever this is, a game reports at most 20 a second.",
+      "type": "whole",
+      "takes": "a whole number from 0 to 1200 explosions and fires",
+      "range": {
+        "min": 0.0,
+        "max": 1200.0,
+        "unit": "explosions and fires"
+      },
+      "default": "120",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set blast_claims_per_minute \"120\"",
+      "see": [
+        "ref:setting/blast_claim_check"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/body_pose_clips",
       "name": "body_pose_clips",
       "summary": "With the body poses, the clips each player's body plays, played on their stand-ins at the same point. Off by default.",
@@ -31229,6 +31296,30 @@
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/bars"
+    },
+    {
+      "id": "ref:convar/blast_claim_check",
+      "name": "blast_claim_check",
+      "summary": "What an explosion or a fire a game reports gets when the server knows no cause of it: `off` (not checked), `log` (taken, and logged) or `refuse`.",
+      "type": "text",
+      "default": "log",
+      "setting": "ref:setting/blast_claim_check"
+    },
+    {
+      "id": "ref:convar/blast_claim_reach",
+      "name": "blast_claim_reach",
+      "summary": "How near its player an explosion or a fire a game reports needs no cause the server knows of, in metres.",
+      "type": "whole",
+      "default": "150",
+      "setting": "ref:setting/blast_claim_reach"
+    },
+    {
+      "id": "ref:convar/blast_claims_per_minute",
+      "name": "blast_claims_per_minute",
+      "summary": "How many explosions and fires one game may report in a minute; 0 for no limit.",
+      "type": "whole",
+      "default": "120",
+      "setting": "ref:setting/blast_claims_per_minute"
     },
     {
       "id": "ref:convar/body_pose_clips",

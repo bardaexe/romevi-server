@@ -52,6 +52,13 @@ set voice_radius 30
 # so a player on a slow connection is not punished.
 set hit_rewind_ms 200
 
+# What an explosion or a fire gets that a game reports far from its player and of no known cause,
+# or past the number a minute: off (not checked), log (taken, and logged) or refuse. Near is
+# within blast_claim_reach metres (0 to 1500).
+# set blast_claim_check log
+# set blast_claim_reach 150
+# set blast_claims_per_minute 120
+
 # --- World ------------------------------------------------------------------------------
 
 # The weather when the server starts: a weather type's hash. Leave it out for the game's own.
