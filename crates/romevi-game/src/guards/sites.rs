@@ -13,7 +13,7 @@
 //! must be this build's too or the guard is not put in.
 
 use super::code::JUMP_LEN;
-use super::{title, update, vehicle, world};
+use super::{reread, teardown, title, update, vehicle, world};
 
 /// One guard, ready to put in.
 pub(crate) struct Site {
@@ -297,7 +297,84 @@ pub(crate) fn later(base: usize, helpers: &Helpers) -> Vec<Site> {
     }
     sites.extend(later_objects(base));
     sites.extend(later_natives(base));
+    sites.extend(read_again(base));
+    sites.extend(task_teardown(base));
     sites
+}
+
+/// Links read again after they were checked: a body's physics link, an entity's target, a bone
+/// target, a scene list's processor. Each needs the function's own way for a missing link to be
+/// this build's too.
+fn read_again(base: usize) -> Vec<Site> {
+    use reread::*;
+    let after = |at: usize, bytes: &[u8]| base + at + bytes.len();
+    vec![
+        Site::new(
+            "body link",
+            base + BODY_LINK_AT,
+            &BODY_LINK_BYTES,
+            body_link(after(BODY_LINK_AT, &BODY_LINK_BYTES), base + BODY_LINK_NONE),
+        )
+        .needs(base, BODY_LINK_NONE, &BODY_LINK_NONE_BYTES),
+        Site::new(
+            "gone target",
+            base + TARGET_AT,
+            &TARGET_BYTES,
+            target(
+                after(TARGET_AT, &TARGET_BYTES),
+                base + TARGET_OUT,
+                base + TARGET_RESOLVE,
+            ),
+        )
+        .needs(base, TARGET_OUT, &TARGET_OUT_BYTES),
+        Site::new(
+            "bone target",
+            base + BONE_TARGET_AT,
+            &BONE_TARGET_BYTES,
+            bone_target(
+                after(BONE_TARGET_AT, &BONE_TARGET_BYTES),
+                base + BONE_TARGET_NONE,
+                base + BONE_TARGET_LOOKUP,
+            ),
+        )
+        .needs(base, BONE_TARGET_NONE, &BONE_TARGET_NONE_BYTES),
+        Site::new(
+            "scene list processor",
+            base + SUBMIT_AT,
+            &SUBMIT_BYTES,
+            submit(after(SUBMIT_AT, &SUBMIT_BYTES), base + SUBMIT_NONE),
+        )
+        .needs(base, SUBMIT_NONE, &SUBMIT_NONE_BYTES),
+    ]
+}
+
+/// A person's task teardown: the link set and cleared on its owner, and the listeners' match.
+/// Each site goes in on its own: one refused never keeps another out.
+fn task_teardown(base: usize) -> Vec<Site> {
+    use teardown::*;
+    vec![
+        Site::new(
+            "ped teardown link set",
+            base + SET_AT,
+            &SET_BYTES,
+            set(base + SET_AT + SET_BYTES.len(), base + SET_HELPER),
+        )
+        .needs(base, ENTRY_AT, &ENTRY_BYTES)
+        .needs(base, SET_HELPER, &SET_HELPER_BYTES),
+        Site::new(
+            "ped teardown link clear",
+            base + CLEAR_AT,
+            &CLEAR_BYTES,
+            clear(base + CLEAR_HELPER),
+        )
+        .needs(base, CLEAR_HELPER, &CLEAR_HELPER_BYTES),
+        Site::new(
+            "ped teardown owner match",
+            base + OWNER_MATCH_AT,
+            &OWNER_MATCH_BYTES,
+            owner_match(base + OWNER_MATCH_CALLEE),
+        ),
+    ]
 }
 
 /// What an object holds, a vehicle's piece, a list, a model's part.
@@ -421,8 +498,8 @@ mod tests {
     #[test]
     fn every_guard_has_room_for_its_jump_and_a_name_of_its_own() {
         let sites = all();
-        // 33 of FasterMP's 34: the seat walk is ROME VI's repair's.
-        assert_eq!(sites.len(), 33);
+        // 40 of FasterMP's 41: the seat walk is ROME VI's repair's.
+        assert_eq!(sites.len(), 40);
         let mut names: Vec<&str> = sites.iter().map(|site| site.name).collect();
         names.sort_unstable();
         names.dedup();
@@ -457,6 +534,6 @@ mod tests {
         let helpers = Helpers { sleep: 1, locks: 0 };
         let names: Vec<&str> = later(BASE, &helpers).iter().map(|site| site.name).collect();
         assert!(!names.contains(&"contacts given back"));
-        assert_eq!(names.len(), 12);
+        assert_eq!(names.len(), 19);
     }
 }

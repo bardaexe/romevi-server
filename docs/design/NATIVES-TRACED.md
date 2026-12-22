@@ -2964,6 +2964,70 @@ not checked here. Left: the 12 other `keep` stores of batch 53's lead (`DECOR_SE
 `_INVENTORY_CREATE_ITEM_COLLECTION_WITH_FILTER.filter`, `_SET_PLAYER_ACTION_PROMPT_PROFILE.profile`):
 stores into an object the game may keep or a block it reads, each to read by hand.
 
+### Batch 56: the attach native's parameters, rotation orders, seat lookups
+
+From here on (the owner's scope of 2026-12-21) only natives that current work needs: the attach
+primitive of the player primitives plan (its [G] item on `p9`, `useSoftPinning`, `isPed`,
+`vertexIndex`), the seat checks of the runtime hardening plan, and the Qbox port's lists. Read
+statically on build 1.0.2.1; nothing was run in the game (probe `natives-probes/59-attach-and-rotation-orders`).
+
+**`ATTACH_ENTITY_TO_ENTITY`** (handler `+0x3C05B90`, worker `+0x3C36900`). Cells: entity 0-1,
+target 2-3, `boneIndex` 4, `offset` 5-6, `rotation` 7-8, then one cell each for `p9` (9),
+`useSoftPinning` (10), `collision` (11), `isPed` (12) and the last parameter (13); the handler
+turns the four BOOLs into bytes (`setne`) and hands everything to the worker.
+
+- The last parameter is the **rotation order** (was `vertexIndex`): `movsxd rax, r14d`, `shl rax, 5`
+  (`+0x3C36ACB`) indexes the table at `+0x66FDDB0` of 32-byte entries, two 16-byte sign masks each,
+  which the worker XORs into the sines and cosines of half the rotation (a polynomial at
+  `+0x3C36AE1`..`+0x3C36BFF`): the Euler-to-quaternion step. The table holds six entries
+  (`+0x66FDDB0`..`+0x66FDE6F`) and then code addresses; nothing compares the order first. The
+  game's scripts pass 2 (312 calls) or 0 (10). Now `rotationOrder`, held to 0..5 (`limits/arrays.rs`).
+- `boneIndex` -1 skips the bone lookup (`cmp ebp, -1`, `+0x3C36A0A`); any other value goes to the
+  target's virtual `+0x288` and then `+0xAE0B10`. It is kept as 16 bits (`movsx eax, bp`).
+- The BOOLs are attachment flags in the dword at `+0x60` of the attach request (`+0x3C36C11`..
+  `+0x3C36C60`): `p9` sets `0x10`, or `0x20` when the attached entity is not a ped (type byte
+  `+0x30` is 3 for a ped, as `IS_ENTITY_A_PED`'s `+0x20843D9` reads) and the target is;
+  `useSoftPinning` sets `0x40`, `collision` `0x200`, `isPed` `0x400`. What each flag does in the
+  attachment code (`+0x12854E0` -> `+0xADF190`) was not followed: names kept. With the attached
+  entity a ped whose `+0x9C` record says so (`+0x4DD7540`, `+0x6170`), the worker skips the attach (`+0x3C36A04`).
+- `DETACH_ENTITY`'s `dynamic` and `collision`: the scripts pass 1 or 0 for both (no edit).
+
+**Other users of the rotation order table** (every `lea` of `+0x66FDDB0` in the game: six, three
+reached from natives): `_ATTACH_VOLUME_TO_ENTITY.p8` (cell 7, handed on the stack to `+0x58C4630`,
+`movsxd rcx, r15d; shl rcx, 5` at `+0x58C46EE`) and `CREATE_PICKUP_ROTATE.i5` (cell 7, `[rsp+0x190]`
+of `+0x4C207E0` at `+0x4C20979`) are the same unchecked index: both `rotationOrder`, held to 0..5.
+`ATTACH_ENTITY_TO_ENTITY_PHYSICALLY` reads it from `+0x4C` of its struct (`+0x5DAB445`), with the
+rotation at `+0x28`: a struct field no limit reaches, so the struct's field note says 0 to 5 and
+the native stays callable (a zeroed struct gives 0). `SET_ENTITY_ROTATION` and the other
+`rotationOrder` parameters go through `+0x1B3AEA0`, which switches on the order with a default
+(`dec r8d; cmp r8d, 4; ja`): safe.
+
+**Seat component lookups** (for the runtime hardening plan's `SEAT_NATIVES`). `+0x4EB3780`
+returns a vehicle's seat component or 0. Every call of it in a function a native reaches
+(`reach.pkl`; `b56/seatscan.py` reads the instructions after each call, linear, then by hand):
+180 calls null-test the result. With no test before the first use:
+
+| Native | Call | First use |
+|---|---|---|
+| `TASK_WARP_PED_INTO_VEHICLE` | `+0x2145F82` | `mov rcx, [r14+8]` at `+0x2145F93`, and at `+0x21460A4` for seat -2 |
+| `SET_PED_INTO_VEHICLE` | `+0x4C030B4` | `[rax+8]` at `+0x4C030B9` (the plan's own finding) |
+| `TASK_OPEN_VEHICLE_DOOR` | `+0x4BFBA36` | `[rax+8]` |
+| `TASK_EVERYONE_LEAVE_VEHICLE` | `+0x44E972A` | `[rdi+8]` at `+0x44E974D` |
+| `_TASK_BOARD_VEHICLE`, `_TASK_DISEMBARK_VEHICLE` | `+0x59BAD18`, `+0x4BFD224` | `[rax+8]` |
+| `_CREATE_ASYNC_PED_INSIDE_VEHICLE` | `+0x4C0CC8D` | `[rax+8]` |
+| `IS_ENTRY_POINT_FOR_SEAT_CLEAR`, `IS_ANY_PED_RAPPELLING_FROM_HELI`, `GET_VEHICLE_LAYOUT_HASH` | `+0x4AA8786`, `+0x4AA8D70`, `+0x4AABC7F` | `[rax+8]` |
+| `_GET_PED_IN_TRANSPORT_SEAT`, `_GET_TRANSPORT_ACCESS_FOR_SEAT`, `GET_TRANSPORT_CONFIG_FLAG` | `+0x4C061B2`, `+0x4C07B1F`, `+0x5E8FEB7` | `[rax+8]`, `[rax+8]`, `[rax+rcx*4+0x10]` |
+| `ARE_ANY_VEHICLE_SEATS_FREE`, `GET_SEAT_PED_IS_USING`, `_IS_TRANSPORT_SEAT_OCCUPIED` | `+0x4ABD6B2`, `+0x2146849`, `+0x4C060DA` | `lea rcx, [rax+0x40]` handed to a callee that reads it |
+| `ROLL_DOWN_WINDOWS`, `GET_CLOSEST_VEHICLE` | `+0x576A718`, `+0x4AAD519` | `[r14+8]` at `+0x576A732`; `GET_CLOSEST_VEHICLE` keeps it in `r15`/`r14` (not followed) |
+
+Whether the code before each call already rules out a vehicle without seats was not read (the
+lookup's argument is the entity's `+0x9C` record). `GET_PED_IN_VEHICLE_SEAT`, `IS_VEHICLE_SEAT_FREE`
+and `GET_LAST_PED_IN_VEHICLE_SEAT` test it. `TASK_ENTER_VEHICLE` does not look the seat up when
+called: `+0x5803780` checks the timeout (`-1`, or above 0), keeps `seat + 1` in the task
+(`+0x148` of the task block) and queues it (`+0x1A5F680`); what the task does later with a
+vehicle without seats was not read. Nothing in the table changed for these: the plan's
+framework check is the fix.
+
 ## Pool handles
 
 Static reading of build 1.0.2.1 (the pool scan of 2026-12-20). Not yet confirmed in the game:

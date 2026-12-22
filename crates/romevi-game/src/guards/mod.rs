@@ -9,7 +9,7 @@
 // and the gearbox natives' guards (`gearbox.rs`), written by the ROME VI contributors, are put
 // in after them.
 
-//! Guards for faults in the game itself: about thirty places where the game reads through a
+//! Guards for faults in the game itself: about forty places where the game reads through a
 //! pointer without looking, each found in crash reports with other players' people and cars
 //! about (FasterMP's notes, December 2026). Each place's code is replaced by a jump to a stub
 //! that makes the check the game leaves out and, where the pointer is missing, takes the
@@ -44,9 +44,11 @@ pub mod patch;
 mod ped_arrays;
 pub mod place;
 mod plausible;
+mod reread;
 mod scan_list;
 mod sites;
 mod streams;
+mod teardown;
 mod title;
 mod update;
 mod vehicle;

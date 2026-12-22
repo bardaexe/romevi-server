@@ -227,7 +227,7 @@ romevi-client: SAFETY: valid pointers for the call.
 romevi-client: SAFETY: with no buffer the call gives the size.
 romevi-client: SAFETY: with no list the call only counts.
 romevi-client: SAFETY: with no list the call only counts.
-romevi-game: blocks 499, unsafe fn 250, unsafe impl 0
+romevi-game: blocks 505, unsafe fn 250, unsafe impl 0
 romevi-game: SAFETY: 32 bytes of committed memory the game may write (checked above), a part's words in the kit store; written on the script thread, under the native lock.
 romevi-game: SAFETY: TARGET is the scheduler's post-step in the supported build; it takes one u32.
 romevi-game: SAFETY: `F` is a function pointer (the caller's promise), the size of a usize.
@@ -282,6 +282,9 @@ romevi-game: SAFETY: an all-integer struct, zeroed; its size set as the call ask
 romevi-game: SAFETY: an entry found with the lock held, 16 bytes readable.
 romevi-game: SAFETY: as above, inside the ring.
 romevi-game: SAFETY: as above, with the functions of [`sites::HUD`] checked.
+romevi-game: SAFETY: as above.
+romevi-game: SAFETY: as above.
+romevi-game: SAFETY: as above.
 romevi-game: SAFETY: as above.
 romevi-game: SAFETY: as above.
 romevi-game: SAFETY: as above.
@@ -556,6 +559,7 @@ romevi-game: SAFETY: the handler is a static function that lives as long as the 
 romevi-game: SAFETY: the handler is this native's (its id is in its code); the caller guarantees the script context and the cells. It reads `argc` cells and writes its result cells, both the caller's for the call; the context lives on this stack frame. A handler takes one pointer.
 romevi-game: SAFETY: the harness's own memory; nothing runs in it once the test is done.
 romevi-game: SAFETY: the harness's own memory; nothing runs in it once the test is done.
+romevi-game: SAFETY: the harness's page holds only the stub, run as the whole function.
 romevi-game: SAFETY: the hook passes NUL-terminated text.
 romevi-game: SAFETY: the hook's page, which stays.
 romevi-game: SAFETY: the hook's page, which stays; its ring starts at `RING`.
@@ -571,6 +575,7 @@ romevi-game: SAFETY: the lookup was checked against its bytes; an entry it gives
 romevi-game: SAFETY: the name in the caller's record.
 romevi-game: SAFETY: the name the hook passes, `len` bytes long.
 romevi-game: SAFETY: the page is ours, new and writable.
+romevi-game: SAFETY: the page is ours; only the stand-ins and the stubs run in it.
 romevi-game: SAFETY: the pose data the game composes `skeleton` from on this thread now.
 romevi-game: SAFETY: the record the peek reported filled.
 romevi-game: SAFETY: the record's fields, ours to read.
@@ -597,6 +602,7 @@ romevi-game: SAFETY: the snapshot and an entry of ours.
 romevi-game: SAFETY: the snapshot opened above.
 romevi-game: SAFETY: the snapshot opened above.
 romevi-game: SAFETY: the snapshot opened above.
+romevi-game: SAFETY: the stand-ins are ours and live for the calls; the stub reads through them.
 romevi-game: SAFETY: the store has just read the movie into the bytes it names.
 romevi-game: SAFETY: the store's lookup (checked), with VISE's signature.
 romevi-game: SAFETY: the stub is a whole worker: `fn(&[u64; 2]) -> u32`.
@@ -833,6 +839,8 @@ romevi-script-loader: SAFETY: the module is ABI-checked and loaded while `self` 
 romevi-script-loader: SAFETY: the module is still loaded (it is unloaded after this, with the fields), and the handle is not used again.
 romevi-script-loader: SAFETY: the module speaks this ABI; the bridge is the host's own callback, or none.
 romevi-script-loader: SAFETY: the trusted-module boundary. The owner selects a trusted local module (never one a server sent), and its ABI version is checked next, before anything else of it is used.
+romevi-script-loops: blocks 17, unsafe fn 17, unsafe impl 0
+romevi-script-loops: SAFETY: the closure runs protected, on a stack that holds exactly the two arguments; it sets fields of the global library tables and leaves nothing it must free.
 romevi-script-plugin: blocks 13, unsafe fn 8, unsafe impl 0
 romevi-script-plugin: SAFETY: `buffer` has `length - 1` writable bytes of its own.
 romevi-script-plugin: SAFETY: `reply` has `length` writable bytes of its own.

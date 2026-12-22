@@ -156,14 +156,13 @@ impl Auth {
             .portal
             .verify(join_ticket, &self.public_key(), server_key, now)
             .inspect_err(|word| info!("player", "a sign-in was refused: {word}"))?;
-        let profile = self
-            .store
-            .sign_in(&account.id, &account.name, now)
-            .map_err(|error| {
-                error!("player", "could not keep a profile: {error:#}");
-                "server"
-            })?;
-        if self.store.is_banned(profile.id).map_err(|_| "server")? {
+        let kept = self.store.sign_in(&account.id, &account.name, now);
+        let profile = kept.map_err(|error| {
+            error!("player", "could not keep a profile: {error:#}");
+            "server"
+        })?;
+        let banned = self.store.is_banned(profile.id, now);
+        if banned.map_err(|_| "server")? {
             return Err("banned");
         }
         if let Some(proved) = account.proved.clone() {
@@ -345,7 +344,7 @@ mod tests {
         assert!(auth.answer(&request(server, &first)).starts_with("TICKET "));
         let profile = crate::store::accounts::profile_id(testing::ACCOUNT);
         auth.store()
-            .ban_account(profile, 0, &Reason::parse("cheating").unwrap(), now())
+            .ban_account(profile, 0, &Reason::parse("cheating").unwrap(), now(), None)
             .unwrap();
         let again = testing::ticket(&testing::claims(&auth.public_key(), now(), "again"));
         assert_eq!(auth.answer(&request(server, &again)), "ERROR banned");
