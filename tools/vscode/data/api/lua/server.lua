@@ -9197,7 +9197,7 @@ function Player_methods:GetAimPosition() end
 
 ---The shared player, ped, vehicle or object they aim at.
 ---
----Their game says what it is; the server takes it when it is in their routing bucket and within 300 m. A street ped or a car only their game has is not shared, so it reads as nil.
+---Their game says what it is: something near them, in their routing bucket. A street ped or a car only their game has is not shared, so it reads as nil.
 ---
 ---**Say who a player is pointing a gun at**
 ---```lua
