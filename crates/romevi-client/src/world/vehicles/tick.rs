@@ -248,7 +248,7 @@ fn simulate_or_follow(
             &[vehicle.clone(), json!(!simulating)],
         );
         lights::silence(game, vehicle, &mut copy.following.shown);
-        if !copy.adopted {
+        if !copy.adopted && !shared.street {
             super::body::owned(game, vehicle);
         }
         // Its controls are this game's own now, or written again from the next body.

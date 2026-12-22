@@ -145,8 +145,8 @@ pub(super) fn take_up(game: &Game, vehicle: &Value, state: &State) {
 
 /// A vehicle the server made (a resource's, for a player) is a player's own car to the game, never
 /// a stolen one: with the game's own police on (`police on`), driving it brings no wanted level.
-/// Run when a copy is made and when its simulator changes. A car a player brought in from the
-/// street is left to the game.
+/// Run when a copy is made and when its simulator changes. A car of the streets
+/// is left to the game, in the game that brought it in and in every other.
 pub(super) fn owned(game: &Game, vehicle: &Value) {
     game.run(
         native!("SET_VEHICLE_HAS_BEEN_OWNED_BY_PLAYER"),
