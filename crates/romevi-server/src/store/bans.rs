@@ -15,9 +15,6 @@ use super::accounts::{PROFILES, Store};
 /// whether an id is there and, if it is, the ban's end are ever read.
 const BANS: TableDefinition<u64, &str> = TableDefinition::new("moderation_bans");
 
-/// Where the ban's end is in a record: after the administrator, the time and the reason.
-const UNTIL_FIELD: usize = 3;
-
 /// The longest reason, in bytes.
 const MAX_REASON: usize = 256;
 
@@ -118,10 +115,15 @@ impl Store {
     }
 }
 
-/// The end of the ban `record` (unix seconds), or `None` for a ban for ever. An end that does
-/// not read as a number is taken as for ever: a damaged record keeps its ban.
+/// The end of the ban `record` (unix seconds), or `None` for a ban for ever. A damaged record
+/// keeps its ban for ever: one with more or fewer fields, a time that does not read as a number,
+/// or an end that is not after the ban was given (an end cut short still reads as a number).
 fn ban_end(record: &str) -> Option<u64> {
-    record.split('\t').nth(UNTIL_FIELD)?.parse().ok()
+    let mut fields = record.split('\t');
+    let (_administrator, given, _reason) = (fields.next()?, fields.next()?, fields.next()?);
+    let until: u64 = fields.next()?.parse().ok()?;
+    let given: u64 = given.parse().ok()?;
+    (fields.next().is_none() && until > given).then_some(until)
 }
 
 #[cfg(test)]
@@ -214,6 +216,40 @@ mod tests {
         assert!(store.is_banned(player.id, u64::MAX).unwrap());
         assert_eq!(ban_end("0\t5\tspam"), None);
         assert_eq!(ban_end("0\t5\tspam\t90"), Some(90));
-        assert_eq!(ban_end("0\t5\tspam\tsoon"), None);
+    }
+
+    #[test]
+    fn a_damaged_record_keeps_its_ban_for_ever() {
+        for record in [
+            "",
+            "0\t100\tspam\t",
+            "0\t100\tspam\tsoon",
+            "0\t100\tspam\t-1",
+            // Over what 64 bits hold.
+            "0\t100\tspam\t99999999999999999999999",
+            // Cut short, or not after the ban was given.
+            "0\t100\tspam\t20",
+            "0\t100\tspam\t0",
+            "0\t100\tspam\t100",
+            // The time it was given is lost, or there is a field too many.
+            "0\tthen\tspam\t200",
+            "0\t100\tspam\t200\t300",
+        ] {
+            assert_eq!(ban_end(record), None, "{record:?}");
+        }
+    }
+
+    #[test]
+    fn a_damaged_or_old_record_in_the_table_still_bans() {
+        let store = Store::in_memory();
+        for (account, record) in [(1, "0\t5\tspam"), (2, "0\t100\tspam\t20"), (3, "")] {
+            store
+                .change_bans("a test's record", |bans| {
+                    bans.insert(account, record)?;
+                    Ok(())
+                })
+                .unwrap();
+            assert!(store.is_banned(account, u64::MAX).unwrap(), "{record:?}");
+        }
     }
 }
