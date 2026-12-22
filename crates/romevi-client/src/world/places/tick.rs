@@ -8,6 +8,7 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use romevi_game::map::{Applied, Patch};
+use romevi_session::Order;
 use romevi_session::features::Features;
 use serde_json::json;
 
@@ -46,7 +47,7 @@ pub(super) static DONE: Mutex<Done> = Mutex::new(Done {
 });
 
 /// From the session thread, after a synchronisation: say what changed.
-pub(crate) fn received(before: Option<&Features>, now: Option<&Features>) {
+fn received(before: Option<&Features>, now: Option<&Features>) {
     let Some(now) = now else {
         return;
     };
@@ -124,6 +125,17 @@ pub(super) fn entry_line(applied: Applied) -> String {
                 .to_owned()
         }
     }
+}
+
+/// What exists in this game (the map, the places), from `events`: kept for the main thread
+/// ([`tick`]).
+pub(crate) fn features(orders: &[Order]) {
+    let before = crate::platform::features::current();
+    if let Err(error) = crate::platform::features::receive(orders) {
+        tracing::warn!("the server's features were not understood: {error}");
+    }
+    let after = crate::platform::features::current();
+    received(before.as_ref(), after.as_ref());
 }
 
 /// Once a frame, from the features' tick. `free_roam`: the story is ended and the player is in

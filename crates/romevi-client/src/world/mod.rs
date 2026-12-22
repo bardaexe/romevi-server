@@ -39,6 +39,7 @@ pub(crate) mod streets;
 pub(crate) mod systems;
 pub(crate) mod vehicles;
 
+pub(crate) use places::features;
 // The frame's steps keep their names (`frame/schedule.rs`, pinned).
 pub(crate) use spawn::environment;
 
@@ -180,17 +181,6 @@ pub(crate) fn clear() {
 pub(crate) fn moved() {
     vehicles::moved();
     streets::moved();
-}
-
-/// What exists in this game (the map, the places), from `events`: kept for the main thread
-/// ([`places`]).
-pub(crate) fn features(received: &[Order]) {
-    let before = crate::platform::features::current();
-    if let Err(error) = crate::platform::features::receive(received) {
-        tracing::warn!("the server's features were not understood: {error}");
-    }
-    let after = crate::platform::features::current();
-    places::received(before.as_ref(), after.as_ref());
 }
 
 /// The answers to the server's spawn orders this game carried out.
