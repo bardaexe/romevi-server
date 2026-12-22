@@ -339,6 +339,12 @@ impl Connection {
             .peek(self.slot(), |entry| entry.conn.remote_address())
     }
 
+    /// The relay this connection's packets last came through (none: they come directly).
+    #[cfg(feature = "server")]
+    pub fn via(&self) -> Option<SocketAddr> {
+        self.endpoint().via(self.slot())
+    }
+
     /// The current round-trip estimate.
     pub fn rtt(&self) -> Option<Duration> {
         self.endpoint().peek(self.slot(), |entry| entry.conn.rtt())
