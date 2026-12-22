@@ -26,6 +26,7 @@
 //!
 //! - `Order::GiveWeapon`: the game gives its player the weapon (a `WEAPONSPEC_` key) and puts it
 //!   in hand.
+//! - `Order::TakeWeapon`: the game takes the weapon out of its player's inventory.
 //! - `Order::Armour`: the game sets its player's armour to the server's: when a resource sets
 //!   it (`World::set_player_armour`), and again after each spawn the game confirms.
 

@@ -17,6 +17,8 @@ pub const SPAWN_TAKEN: &str = "spawnTaken";
 pub const TELEPORT: &str = "teleport";
 /// [`Order::GiveWeapon`]'s name.
 pub const GIVE_WEAPON: &str = "giveWeapon";
+/// [`Order::TakeWeapon`]'s name.
+pub const TAKE_WEAPON: &str = "takeWeapon";
 /// [`Order::Armour`]'s name.
 pub const ARMOUR: &str = "armour";
 /// [`Order::Damage`]'s name.
@@ -128,13 +130,14 @@ pub const MAP_OBJECTS: &str = "mapObjects";
 pub const VOICE_EFFECTS: &str = "voiceEffects";
 
 /// Every order's name, in the order of [`Order`]'s variants.
-pub const NAMES: [&str; 55] = [
+pub const NAMES: [&str; 56] = [
     WORLD,
     FEATURES,
     SPAWN,
     SPAWN_TAKEN,
     TELEPORT,
     GIVE_WEAPON,
+    TAKE_WEAPON,
     ARMOUR,
     DAMAGE,
     REFUSED,
@@ -196,6 +199,7 @@ impl Order {
             Self::SpawnTaken(_) => SPAWN_TAKEN,
             Self::Teleport(_) => TELEPORT,
             Self::GiveWeapon(_) => GIVE_WEAPON,
+            Self::TakeWeapon(_) => TAKE_WEAPON,
             Self::Armour(_) => ARMOUR,
             Self::Damage(_) => DAMAGE,
             Self::Refused(_) => REFUSED,

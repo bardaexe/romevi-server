@@ -890,6 +890,24 @@ src/entities/weapons/attachments.rs: const ARRAY_ITEMS: usize = 0x28
 src/entities/weapons/attachments.rs: const ITEM_SIZE: usize = 4
 src/entities/weapons/attachments.rs: const MAX_ITEMS: usize = 0x28
 src/entities/weapons/attachments.rs: const LIST_BYTES: usize = ARRAY_ITEMS + MAX_ITEMS * ITEM_SIZE
+src/entities/weapons/take.rs: 0x1AEEA70
+src/entities/weapons/take.rs: 0x4DD470
+src/entities/weapons/take.rs: 0x114A4C0
+src/entities/weapons/take.rs: 0x4AA4F90
+src/entities/weapons/take.rs: 0x0AB3CD80
+src/entities/weapons/take.rs: 0x20
+src/entities/weapons/take.rs: 0x9C
+src/entities/weapons/take.rs: 0xE4DF46D5
+src/entities/weapons/take.rs: const FIND: Code = Code { name: "weapons: a ped's weapon by its key", rva: 0x1AE_EA70, bytes: "56 57 48 83 EC 38 8B 89 9C 00 00 00 89 D6 E8", }
+src/entities/weapons/take.rs: const INVENTORY: Code = Code { name: "weapons: a ped's inventory by its handle", rva: 0x4D_D470, bytes: "48 83 EC 28 E8 17 00 00 00 48 85 C0 74 09 48 8B 40 18", }
+src/entities/weapons/take.rs: const REMOVE: Code = Code { name: "weapons: an item taken out", rva: 0x114_A4C0, bytes: "41 56 56 57 53 48 83 EC 58 48 89 CF 48 8B 49 10", }
+src/entities/weapons/take.rs: const WORKER: Code = Code { name: "weapons: the by-id removal's worker", rva: 0x4AA_4F90, bytes: "41 56 56 57 53 48 83 EC 58 48 8B 01 48 8B 49 08 8B 35", }
+src/entities/weapons/take.rs: const NO_TRANSACTION: u64 = 0x0AB3_CD80
+src/entities/weapons/take.rs: const ITEM_ID: u64 = 0x20
+src/entities/weapons/take.rs: const ITEM_ID_BYTES: usize = 16
+src/entities/weapons/take.rs: const HANDLE: u64 = 0x9C
+src/entities/weapons/take.rs: const REASON: u32 = 0xE4DF_46D5
+src/entities/weapons/take.rs: const ONE: u32 = 1
 src/event_probe.rs: 0x12EB4CC4
 src/event_probe.rs: 0x1A152111
 src/event_probe.rs: 0x1BD90394

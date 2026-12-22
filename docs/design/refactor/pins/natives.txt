@@ -27,6 +27,7 @@ src/game/calls.rs::ped: PLAYER_PED_ID/0
 src/game/calls.rs::delete: DELETE_ENTITY
 src/game/census.rs::check: GET_ENTITY_COORDS/2
 src/game/census.rs::seat_check: GET_PED_IN_VEHICLE_SEAT/2
+src/game/disarm.rs::put_away: GET_CURRENT_PED_WEAPON/4 _GET_DEFAULT_UNARMED_WEAPON_HASH
 src/game/dress.rs::dead: IS_ENTITY_DEAD/1
 src/game/dress.rs::model: GET_ENTITY_MODEL/1
 src/game/dress.rs::wearing: IS_META_PED_USING_COMPONENT/2

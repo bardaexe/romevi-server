@@ -768,7 +768,7 @@ A player connected to the server. Server scripts only.
 | `player:GetArmour()` | `number` | Their armour. **New.** |
 | `player:SetArmour(armour)` | `boolean, reason?` | Sets it, 0 to 100. The server keeps it and their game applies it. **New.** |
 | `player:GiveWeapon(weapon, options?)` | `boolean, reason?` | Puts this weapon in their hands: one weapon, as a ped has. `options.attachments`: the attachments on it, by name or hash. **New.** |
-| `player:RemoveWeapon()` | `boolean` | Takes the weapon the server gave, and its attachments. **New.** |
+| `player:RemoveWeapon(weapon?)` | `boolean` | Takes the weapon the server gave and its attachments, or the one named, out of the inventory. **New.** |
 | `player:SetWeaponAttachments(attachments)` | `boolean, reason?` | Replaces the attachments on the server's weapon; every game puts them on. `unarmed`. **New (protocol 21).** |
 | `player:GetWeaponAttachments()` | `integer[]` | Their hashes, in the order given. **New (protocol 21).** |
 | `player:GetWeapon()` | `integer?` | The hash of the weapon the server gave, or nil. **New.** |
@@ -2648,8 +2648,8 @@ state, team and kit:
   death takes the armour (0 until set again); the weapon stays until `RemoveWeapon` or the
   player leaves. The weapon's attachments (at most 40, each once) are kept with it and sent to
   every game (`weaponAttachments`), which puts them on that player's weapon in hand and back
-  whenever one is missing. `RemoveWeapon` only makes the server forget it: this build of the game has no
-  way to take one weapon, as for peds.
+  whenever one is missing. `RemoveWeapon` orders the game to take it out of the inventory
+  (`takeWeapon`), or the weapon it names, which need not be the server's; peds the same.
 - `player:SetHealth` answers `'not-spawned'` before the game confirmed a spawn, `'dead'` for a
   dead player and `'gone'` when the server's world does not know the player.
 - `World.RemoveNoBlastZone` returns whether this resource added that

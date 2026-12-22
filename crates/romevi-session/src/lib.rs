@@ -290,6 +290,8 @@ pub mod state;
 /// frame.
 /// Protocol 39: an object's flag that nothing collides with it
 /// ([`entity::object_flag::NO_COLLISION`]), and a [`order::Fastening`]'s subject may be an entity.
+/// Protocol 39: the order `takeWeapon` ([`order::TakeWeapon`]) takes a weapon out of the player's
+/// inventory.
 /// Only a game and a server that are both 39 talk.
 pub const VERSION: &str = "39";
 pub mod condition;

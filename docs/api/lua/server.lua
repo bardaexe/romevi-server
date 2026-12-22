@@ -7029,7 +7029,7 @@ function Ped_methods:SetFrozen(on) end
 ---@return reason?
 function Ped_methods:GiveWeapon(weapon) end
 
----Takes its weapon.
+---Takes its weapon, out of its hands and its inventory.
 ---
 ---**Give a ped a pistol, then take it away**
 ---```lua
@@ -9069,9 +9069,16 @@ function Player_methods:SetArmour(armour) end
 ---@return reason?
 function Player_methods:GiveWeapon(weapon, options) end
 
----Takes the weapon the server gave.
+---Takes the weapon the server gave, or another one, out of their hands and their inventory.
 ---
----The server no longer gives it at a spawn, and its attachments go with it: every game takes them off. In this version of the game, a weapon already given stays in their inventory.
+---Without a weapon, the one the server gave: it is no longer given at a spawn, its attachments go with
+---it, and their game takes it out of their inventory, the weapon wheel included.
+---
+---With a weapon, that one, whoever gave it: one they picked up, or one the server gave before. The
+---weapon the server gave last stays theirs unless it is the one named. Nothing happens when they do
+---not have it.
+---
+---Their game takes it within a moment, every copy of it. The ammunition is not touched.
 ---
 ---**Take the weapon the server gave the player**
 ---```lua
@@ -9080,8 +9087,9 @@ function Player_methods:GiveWeapon(weapon, options) end
 ---    player:RemoveWeapon()
 ---end)
 ---```
+---@param weapon? Weapon|string|integer Which weapon; the one the server gave if left out.
 ---@return boolean # False once they left.
-function Player_methods:RemoveWeapon() end
+function Player_methods:RemoveWeapon(weapon) end
 
 ---Replaces the attachments on the weapon the server gave.
 ---

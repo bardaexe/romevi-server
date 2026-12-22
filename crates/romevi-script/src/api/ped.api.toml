@@ -131,7 +131,7 @@ reasons = ["gone"]
 
 [[class.method]]
 name = "RemoveWeapon"
-summary = "Takes its weapon."
+summary = "Takes its weapon, out of its hands and its inventory."
 returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["gone"]
 

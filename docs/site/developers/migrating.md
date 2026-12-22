@@ -56,6 +56,16 @@ working.
 | [`player:GetAttachedEntities`](ref:method/Player:GetAttachedEntities), [`entity:GetAttachedEntities`](ref:method/Entity:GetAttachedEntities) | New: what is fastened to them. `player:GetAttached` still lists players only | Nothing |
 | [`object:SetCollision`](ref:method/Object:SetCollision), [`object:HasCollision`](ref:method/Object:HasCollision) | New | Use it for previews |
 
+### Weapons taken
+
+`RemoveWeapon` takes the weapon out of the player's game.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`player:RemoveWeapon`](ref:method/Player:RemoveWeapon) | The weapon leaves the player's hands and their weapon wheel (before, the server only forgot it) | Nothing; drop a workaround that disabled or replaced the weapon |
+| [`player:RemoveWeapon(weapon)`](ref:method/Player:RemoveWeapon) | New: name a weapon to take that one, whoever gave it | Use it for a weapon a player picked up, or the old one after a second `GiveWeapon` |
+| [`ped:RemoveWeapon`](ref:method/Ped:RemoveWeapon) | The same for a shared person | Nothing |
+
 ## Moving to protocol 38: Pluto
 
 **Most resources need no change.** Start yours and read the console: a line that starts with

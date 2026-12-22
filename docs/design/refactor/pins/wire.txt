@@ -38,6 +38,7 @@ packet.to_client.order.textureReplacements	{"t":"order","order":"textureReplacem
 packet.to_client.order.mapObjects	{"t":"order","order":"mapObjects","objects":[{"model":17297481743799992047,"position":[12.5,-40.25,30.0],"state":1}]}
 packet.to_client.order.teleport	{"t":"order","order":"teleport","position":[4.0,5.5,6.0]}
 packet.to_client.order.giveWeapon	{"t":"order","order":"giveWeapon","weapon":453432689}
+packet.to_client.order.takeWeapon	{"t":"order","order":"takeWeapon","weapon":453432689}
 packet.to_client.order.armour	{"t":"order","order":"armour","amount":100}
 packet.to_client.order.attributeRanks	{"t":"order","order":"attributeRanks","ranks":[[30,80],[31,0]]}
 packet.to_client.order.damage	{"t":"order","order":"damage","target":2,"attacker":1,"weapon":453432689,"damage":25.5,"health":150.0,"dead":false,"bone":31086,"cause":"fire","armour":30.0}

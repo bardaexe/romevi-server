@@ -120,6 +120,9 @@ pub(crate) fn orders() -> Vec<Order> {
         Order::GiveWeapon(order::GiveWeapon {
             weapon: 0x1B06_D571,
         }),
+        Order::TakeWeapon(order::TakeWeapon {
+            weapon: 0x1B06_D571,
+        }),
         Order::Armour(order::Armour { amount: 100 }),
         Order::AttributeRanks(order::AttributeRanks {
             ranks: vec![(30, 80), (31, 0)],

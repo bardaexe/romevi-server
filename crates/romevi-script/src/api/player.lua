@@ -454,12 +454,22 @@ Player:Method('GiveWeapon', function(self, weapon, options)
     return true
 end)
 
-Player:Method('RemoveWeapon', function(self)
+Player:Method('RemoveWeapon', function(self, weapon)
+    if weapon ~= nil then
+        local defined = api.DefinedWeapon and api.DefinedWeapon(weapon)
+        weapon = defined and defined.Base or api.WeaponHash('player:RemoveWeapon', 1, weapon)
+    end
     local id, found = now(self)
     if not found then return false end
-    local weapon = kit(id)
+    -- Not the kit's weapon: a second one given before, or one only their game has.
+    if weapon and P.takeOtherWeapon(id, weapon) then
+        given(id, weapon, false)
+        return true
+    end
+    -- Read before the kit forgets it.
+    local had = kit(id)
     P.setPlayerWeapon(id, nil, {})
-    if weapon then given(id, weapon, false) end
+    if had then given(id, had, false) end
     if api.HoldWeapon then api.HoldWeapon(id, nil) end
     return true
 end)

@@ -149,7 +149,7 @@ Without boxes nothing changes. `set hit_cover off` turns the hit and explosion c
 This build speaks **protocol 39**. Resources can hold a vehicle in place and make it invincible.
 They can put a prompt on every object of a model, and prompts on vehicles and people sit where the
 resource put them. They can put a prop in a player's hand and a car on a truck, the same for
-everyone. Players need a game build of protocol 39 to join; the launcher brings it.
+everyone. A weapon a resource takes from a player leaves their weapon wheel too. Players need a game build of protocol 39 to join; the launcher brings it.
 
 Since protocol 38, the build before, resources are written in Pluto, a superset of Lua 5.5
 (before: Lua 5.4). `server.cfg`, `permissions.cfg` and the database do not change, and nearly every

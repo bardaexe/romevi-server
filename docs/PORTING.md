@@ -206,7 +206,7 @@ has every argument and result.
 | `GetEntityHealth`, `SetEntityHealth` on a player's ped | `player:GetHealth()`, `player:SetHealth(health)` | |
 | `GetPedArmour`, `SetPedArmour` on a player's ped | `player:GetArmour()`, `player:SetArmour(armour)` | The server keeps it; 0 to 100. |
 | `GiveWeaponToPed` on a player's ped | `player:GiveWeapon(weapon)` | One weapon, put in their hands. A `WEAPONSPEC_` name or its hash. |
-| `RemoveAllPedWeapons`, `GetSelectedPedWeapon` on a player's ped | `player:RemoveWeapon()`, `player:GetWeapon()` | |
+| `RemoveWeaponFromPed`, `GetSelectedPedWeapon` on a player's ped | `player:RemoveWeapon(weapon?)`, `player:GetWeapon()` | |
 | `IsPlayerDead`, `IsEntityDead` on a player's ped | `player:IsDead()` | |
 | `GetVehiclePedIsIn` on a player's ped | `player:GetVehicle()` | nil for none. `player:GetSeat()` for the seat. |
 | `SetPedIntoVehicle` on a player's ped | `player:PutInVehicle(vehicle, seat?)` | |

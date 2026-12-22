@@ -91,6 +91,12 @@ pub struct GiveWeapon {
     pub weapon: u32,
 }
 
+/// Take this weapon (a `WEAPONSPEC_` key) out of the player's inventory (protocol 39).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TakeWeapon {
+    pub weapon: u32,
+}
+
 /// Set the player's armour to `amount`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Armour {

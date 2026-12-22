@@ -115,6 +115,10 @@ fn samples() -> Vec<(Order, Event)> {
             old(GIVE_WEAPON, vec![json!(PISTOL)]),
         ),
         (
+            Order::TakeWeapon(TakeWeapon { weapon: PISTOL }),
+            old(TAKE_WEAPON, vec![json!(PISTOL)]),
+        ),
+        (
             Order::Armour(Armour { amount: 75 }),
             old(ARMOUR, vec![json!(75i64)]),
         ),
@@ -758,7 +762,7 @@ fn fields_of(order: &Order, old: &Event) -> Value {
         }
         Order::SpawnTaken(_) => json!({"token": old.args[0]}),
         Order::Teleport(_) => json!({"position": old.args[0]}),
-        Order::GiveWeapon(_) => json!({"weapon": old.args[0]}),
+        Order::GiveWeapon(_) | Order::TakeWeapon(_) => json!({"weapon": old.args[0]}),
         Order::Armour(_) => json!({"amount": old.args[0]}),
         _ => old.args[0].clone(),
     }

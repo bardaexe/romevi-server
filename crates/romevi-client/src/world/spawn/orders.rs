@@ -8,6 +8,7 @@ use std::collections::VecDeque;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use crate::game::disarm::Taking;
 use romevi_game::spawn::Creation;
 use romevi_session::order::Spawned;
 use serde_json::Value;
@@ -33,6 +34,10 @@ pub(super) enum Order {
     Weapon {
         weapon: u32,
     },
+    /// A `WEAPONSPEC_` key: taken out of the player's inventory.
+    TakeWeapon {
+        weapon: u32,
+    },
     Armour {
         amount: i64,
     },
@@ -52,6 +57,9 @@ pub(crate) fn held() -> bool {
 
 /// The weapon being given to this game's player: the game's give task, the weapon, the ped.
 pub(super) static GIVING: Mutex<Option<(Creation, u32, Value)>> = Mutex::new(None);
+
+/// The weapons being taken from this game's player.
+pub(super) static TAKING: Mutex<Vec<Taking>> = Mutex::new(Vec::new());
 
 /// When an order that waits was last logged, so a wait shows in the log every few seconds,
 /// not every frame.
@@ -76,6 +84,9 @@ pub(super) fn read(order: &romevi_session::Order) -> Option<Order> {
         }
         romevi_session::Order::GiveWeapon(give) => Some(Order::Weapon {
             weapon: Some(give.weapon).filter(|key| *key != 0)?,
+        }),
+        romevi_session::Order::TakeWeapon(take) => Some(Order::TakeWeapon {
+            weapon: Some(take.weapon).filter(|key| *key != 0)?,
         }),
         romevi_session::Order::Armour(armour) => Some(Order::Armour {
             amount: armour.amount.clamp(0, MAX_ARMOUR),
@@ -109,6 +120,9 @@ pub fn orders(received: &[romevi_session::Order]) {
             Order::Weapon { weapon } => {
                 tracing::info!("the server gives this player weapon {weapon:08X}");
             }
+            Order::TakeWeapon { weapon } => {
+                tracing::info!("the server takes weapon {weapon:08X} from this player");
+            }
             Order::Armour { amount } => {
                 tracing::info!("the server sets this player's armour: {amount}")
             }
@@ -140,6 +154,9 @@ pub fn clear() {
     }
     if let Ok(mut giving) = GIVING.lock() {
         *giving = None;
+    }
+    if let Ok(mut taking) = TAKING.lock() {
+        taking.clear();
     }
     HELD.store(false, Ordering::Release);
     super::arrival::clear();
