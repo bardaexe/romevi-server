@@ -199,8 +199,11 @@ pub mod state;
 /// `{"struct": "<hex>"}` (`romevi_natives`); `Native.Out` takes `guid`.
 /// Protocol 26: the order `world` carries the clock's speed ([`shared_world::Environment`]'s
 /// `speed`, absent when it is 30), and bucket 0's sky may be a resource's.
-/// Only a game and a server that are both 26 talk.
-pub const VERSION: &str = "26";
+/// Protocol 47: in-game functions are Pluto 0.14.0 (they were Lua 5.4), `fn.define` says whether
+/// the resource is in Pluto's compatible mode (`compatible`), and a script's path may end in
+/// `.pluto`.
+/// Only a game and a server that are both 47 talk.
+pub const VERSION: &str = "47";
 pub mod datagram;
 pub mod discovery;
 pub mod features;

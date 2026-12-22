@@ -103,7 +103,7 @@ fn refusals_name_the_line_and_what_is_wrong() {
     let error = |source: &str| Manifest::parse(source.as_bytes()).unwrap_err().to_string();
     assert_eq!(
         error("description 'x'\nscript 'server.lua'\nfiles {\n 'html/index.html',\n}"),
-        "manifest.lua:3: in `files`, `html/index.html` is not a .lua, .json or .txt file; \
+        "manifest.lua:3: in `files`, `html/index.html` is not a .pluto, .lua, .json or .txt file; \
              scripts and their data are only those. A page's files (HTML, CSS, JavaScript, \
              images, fonts) go in `files` of a resource with `ui_page`"
     );
@@ -116,7 +116,7 @@ fn refusals_name_the_line_and_what_is_wrong() {
     );
     assert_eq!(
         error("script 'server.lua'\nthis is not lua"),
-        "manifest.lua:2: this is not valid Lua: syntax error near 'is'"
+        "manifest.lua:2: this is not valid Pluto: syntax error near 'is'"
     );
     assert_eq!(
         error("scripts { 'a.lua', 42 }"),
@@ -238,7 +238,7 @@ fn streamed_assets_and_maps_are_read_and_checked() {
     let error = |source: &str| Manifest::parse(source.as_bytes()).unwrap_err().to_string();
     assert!(error("replace 'run.lua'").contains("in `replace`"));
     assert!(error("replace 'a.meta'").contains("not a file `stream/` holds"));
-    assert!(error("maps 'maps/a.json'").contains("not a .lua file"));
+    assert!(error("maps 'maps/a.json'").contains("not a .pluto or .lua file"));
     assert!(error("data_file { file = 'data/a.zmt' }").contains("needs `file` and `as`"));
     assert!(error("data_file { file = 'data/a.dll', as = 'x' }").contains("in `data_file`"));
     assert!(error("data_file { file = 'data/a.zmt', as = '../x' }").contains("game name"));

@@ -42,6 +42,7 @@ fn packets_round_trip_in_both_directions() {
                 line: 3,
                 names: vec!["Draw".into()],
             },
+            compatible: true,
         },
         ToClient::Forget {
             resource: "hud".into(),

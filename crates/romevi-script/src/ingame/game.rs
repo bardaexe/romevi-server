@@ -18,7 +18,7 @@ use crate::{
     runtime::{Game, Outbound, Resource},
     sandbox::Sandbox,
 };
-use mlua::{Function, LuaSerdeExt, MultiValue, ThreadStatus, Value};
+use mlua::{Function, MultiValue, ThreadStatus, Value};
 use romevi_session::packet::{self, Page, ToServer};
 use std::{
     collections::{BTreeMap, VecDeque},
@@ -163,15 +163,33 @@ impl Runner {
         crate::classes::record(&space.resource.vm.lua)
     }
 
-    /// The space of `resource`, made the first time it is needed.
+    /// The space of `resource`, made the first time it is needed, in Pluto's default mode
+    /// unless a definition made it in the other.
     fn space(&mut self, resource: &str) -> Result<&mut Space, String> {
+        let compatible = self
+            .spaces
+            .get(resource)
+            .is_some_and(|space| space.resource.vm.compatible());
+        self.space_in(resource, compatible)
+    }
+
+    /// The space of `resource` in the language mode `compatible`. One in the other mode (the
+    /// resource restarted with a changed manifest) goes, with everything in it.
+    fn space_in(&mut self, resource: &str, compatible: bool) -> Result<&mut Space, String> {
+        if self
+            .spaces
+            .get(resource)
+            .is_some_and(|space| space.resource.vm.compatible() != compatible)
+        {
+            self.forget(resource);
+        }
         if !self.spaces.contains_key(resource) {
             romevi_session::resource::check_name(resource).map_err(|e| e.to_string())?;
             if self.spaces.len() >= MAX_RESOURCES {
                 return Err("too many resources run in-game functions in this game".into());
             }
             let space = self
-                .make(resource)
+                .make(resource, compatible)
                 .map_err(|error| format!("{resource}: {}", describe(&error)))?;
             self.spaces.insert(resource.to_owned(), space);
         }
@@ -180,8 +198,8 @@ impl Runner {
             .ok_or_else(|| "no such resource".to_owned())
     }
 
-    fn make(&self, name: &str) -> mlua::Result<Space> {
-        let sandbox = Sandbox::for_game(Arc::clone(&self.budget))?;
+    fn make(&self, name: &str, compatible: bool) -> mlua::Result<Space> {
+        let sandbox = Sandbox::for_game(Arc::clone(&self.budget), compatible)?;
         let resource = Resource::bare(sandbox);
         let lua = &resource.vm.lua;
         crate::output::install(&resource, name)?;
@@ -211,8 +229,9 @@ impl Runner {
         })
     }
 
-    /// `fn.define`: compile the function, under the globals that hold it on the server.
-    pub fn define(&mut self, resource: &str, function: &packet::Function) {
+    /// `fn.define`: compile the function, under the globals that hold it on the server, in the
+    /// language mode of its resource.
+    pub fn define(&mut self, resource: &str, function: &packet::Function, compatible: bool) {
         let place = format!("{}:{}", function.file, function.line);
         let checked = (|| {
             if function.source.len() > packet::MAX_FUNCTION
@@ -231,7 +250,7 @@ impl Runner {
             }
             Ok(())
         })();
-        let space = match self.space(resource) {
+        let space = match self.space_in(resource, compatible) {
             Ok(space) => space,
             Err(error) => {
                 self.turn.errors.push(error);
@@ -390,7 +409,7 @@ impl Runner {
                 if once.swap(true, std::sync::atomic::Ordering::AcqRel) {
                     return Ok(());
                 }
-                let body: serde_json::Value = lua.from_value(value)?;
+                let body: serde_json::Value = crate::from_lua(lua, value)?;
                 locked(&shared)?.pages.push(Page::Reply {
                     id,
                     status: crate::runtime::STATUS_OK,

@@ -13,6 +13,7 @@ pub(crate) enum Request<'a> {
     Define {
         resource: &'a str,
         function: &'a Function,
+        compatible: bool,
     },
     Forget {
         resource: &'a str,

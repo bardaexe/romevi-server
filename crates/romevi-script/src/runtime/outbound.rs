@@ -117,6 +117,8 @@ pub enum Outbound {
         target: u64,
         resource: String,
         function: romevi_session::packet::Function,
+        /// The resource is in Pluto's compatible mode (its manifest's `compatible_mode 'on'`).
+        compatible: bool,
     },
     /// The resource stopped: every game forgets its in-game functions and runs.
     Forget { resource: String },

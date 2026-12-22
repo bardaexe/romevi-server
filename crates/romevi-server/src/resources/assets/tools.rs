@@ -11,7 +11,7 @@ pub use super::patch::{Edit, parse_edit, patch_file};
 use super::problems::mebibytes;
 use super::scan::Scan;
 use super::settings::Rules;
-use romevi_script::manifest::Manifest;
+use romevi_script::manifest::{self, Manifest};
 use romevi_session::assets::header::{HEADER_LEN, Rsc8};
 use romevi_session::assets::kind::extension_of;
 use std::collections::BTreeMap;
@@ -24,9 +24,11 @@ pub fn check_resource(folder: &Path) -> Result<String, String> {
     let folder = folder
         .canonicalize()
         .map_err(|error| format!("{}: {error}", folder.display()))?;
-    let manifest = std::fs::read(folder.join("manifest.lua"))
-        .map_err(|error| format!("manifest.lua: {error}"))?;
-    let manifest = Manifest::parse(&manifest).map_err(|error| error.to_string())?;
+    let file = manifest::find(|name| folder.join(name).is_file())
+        .map_err(|both| format!("{} {both}", folder.display()))?
+        .ok_or_else(|| format!("{} has no {}", folder.display(), manifest::FILE))?;
+    let text = std::fs::read(folder.join(file)).map_err(|error| format!("{file}: {error}"))?;
+    let manifest = Manifest::parse_file(file, &text).map_err(|error| error.to_string())?;
     let mut cache = HashCache::default();
     let mut scan = Scan {
         rules: Rules::default(),

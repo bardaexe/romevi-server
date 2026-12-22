@@ -168,6 +168,7 @@ fn to_client() -> Vec<ToClient> {
         ToClient::Define {
             resource: "hud".into(),
             function: function(),
+            compatible: true,
         },
         ToClient::Forget {
             resource: "hud".into(),

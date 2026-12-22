@@ -1,17 +1,20 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! What a resource's `manifest.lua` lists, and reading it in a sandbox of its own.
+//! What a resource's manifest (`manifest.pluto` or `manifest.lua`) lists, and reading it in a
+//! sandbox of its own, always in Pluto's compatible mode: it is a list of keys, and a key's name
+//! must never collide with a keyword of a later Pluto.
 
 use super::*;
-use crate::sandbox::Sandbox;
+use crate::sandbox::{INSTRUCTIONS, Sandbox};
 use serde::{Deserialize, Serialize};
-use std::sync::Arc;
+use std::collections::BTreeMap;
+use std::sync::{Arc, atomic::AtomicUsize};
 
-/// What a resource's `manifest.lua` lists.
+/// What a resource's manifest lists.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Manifest {
-    /// Lua scripts, run on the server in this order when the resource starts.
+    /// Scripts (`.pluto` or `.lua`), run on the server in this order when the resource starts.
     pub scripts: Vec<String>,
     /// Data files the scripts may read.
     pub files: Vec<String>,
@@ -45,33 +48,52 @@ pub struct Manifest {
     /// Map files: placements the server creates as static objects when the resource starts.
     #[serde(default)]
     pub maps: Vec<String>,
+    /// Pluto's compatible mode for every script of the resource (`compatible_mode 'on'`).
+    #[serde(default)]
+    pub compatible_mode: bool,
     /// Lines that were read but do nothing, each saying where and why.
     #[serde(default, skip)]
     pub notes: Vec<String>,
 }
 
 impl Manifest {
+    /// The manifest `manifest.lua` holding `bytes`.
     pub fn parse(bytes: &[u8]) -> Result<Self, ManifestError> {
-        Self::read(bytes).map_err(|error| match error {
+        Self::parse_file(FILE_BEFORE, bytes)
+    }
+
+    /// The manifest `file` (`manifest.pluto` or `manifest.lua`) holding `bytes`: errors and
+    /// notes name that file.
+    pub fn parse_file(file: &'static str, bytes: &[u8]) -> Result<Self, ManifestError> {
+        let read = Self::read(bytes, file).map_err(|error| match error {
             Read::Manifest(error) => error,
             Read::Lua(error) => {
                 ManifestError::new(None, format!("the manifest could not run: {error}"))
             }
-        })
+        });
+        match read {
+            Ok(mut manifest) => {
+                for note in &mut manifest.notes {
+                    *note = note.replacen(FILE_BEFORE, file, 1);
+                }
+                Ok(manifest)
+            }
+            Err(error) => Err(ManifestError { file, ..error }),
+        }
     }
 
-    pub(super) fn read(bytes: &[u8]) -> Result<Self, Read> {
-        let sandbox = Sandbox::new()?;
+    pub(super) fn read(bytes: &[u8], file: &'static str) -> Result<Self, Read> {
+        let sandbox = Sandbox::with_budget(Arc::new(AtomicUsize::new(INSTRUCTIONS)), true)?;
         let shared: Shared = Arc::default();
         install(&sandbox.lua, &shared)?;
-        let run = sandbox.exec(bytes, "@manifest.lua");
+        let run = sandbox.exec(bytes, &format!("@{file}"));
         let mut reading = std::mem::take(&mut *locked(&shared)?);
         drop(sandbox);
         if let Some(failure) = reading.failure.take() {
             return Err(Read::Manifest(failure));
         }
         if let Err(error) = run {
-            return Err(Read::Manifest(located(&error)));
+            return Err(Read::Manifest(located(&error, file)));
         }
         let dui_pages = std::mem::take(&mut reading.dui_pages);
         let (ui_page, ui_files, ui_sites) = match reading.page.take() {
@@ -94,6 +116,10 @@ impl Manifest {
         let mut list = |name: &str| reading.lists.remove(name).unwrap_or_default();
         let (scripts, files, dependencies) = (list("scripts"), list("files"), list("dependencies"));
         let (replace, maps) = (list("replace"), list("maps"));
+        let twins = both_extensions("scripts", &scripts).or_else(|| both_extensions("maps", &maps));
+        if let Some(why) = twins {
+            return Err(Read::Manifest(ManifestError::new(None, why)));
+        }
         if let Some(why) = super::streamed::too_many_replaced(replace.len()) {
             return Err(Read::Manifest(ManifestError::new(None, why)));
         }
@@ -122,9 +148,42 @@ impl Manifest {
             replace,
             data_files: reading.data_files,
             maps,
+            compatible_mode: reading.compatible.unwrap_or(false),
             notes: reading.notes,
         })
     }
+}
+
+/// The extensions a script or a map file may end in; a name without one is looked up with
+/// each, in this order (`require('lib.util')`).
+pub const SCRIPT_EXTENSIONS: [&str; 2] = [".pluto", ".lua"];
+
+/// Why `paths` (the entries of `key`) cannot be used when two of them differ only in their
+/// extension: `require('lib.util')`, or a map's name, could mean either.
+fn both_extensions(key: &str, paths: &[String]) -> Option<String> {
+    let mut by_stem: BTreeMap<&str, &str> = BTreeMap::new();
+    for path in paths {
+        let Some(stem) = SCRIPT_EXTENSIONS
+            .iter()
+            .find_map(|extension| path.strip_suffix(extension))
+        else {
+            continue;
+        };
+        if let Some(other) = by_stem.insert(stem, path)
+            && other != path.as_str()
+        {
+            let (pluto, lua) = if other.ends_with(".pluto") {
+                (other, path.as_str())
+            } else {
+                (path.as_str(), other)
+            };
+            let name = stem.replace('/', ".");
+            return Some(format!(
+                "`{key}` lists both `{pluto}` and `{lua}`: `require('{name}')` could mean either; remove one"
+            ));
+        }
+    }
+    None
 }
 
 /// One entry of `data_files`: a file of the resource and the game's own name it stands in for.

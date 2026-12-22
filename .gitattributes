@@ -1,3 +1,8 @@
 # The vendored Pluto sources are stored and checked out byte for byte as upstream has them
 # (pins/pluto.txt hashes them), never with converted line endings.
 crates/romevi-pluto/pluto/** -text
+# The patches of those sources match them line for line.
+crates/romevi-pluto/patches/** -text
+
+# GitHub has no Pluto: show it with Lua's colours.
+*.pluto linguist-language=Lua

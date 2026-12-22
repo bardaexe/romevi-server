@@ -94,7 +94,7 @@ fn parameter(lua: &mlua::Lua, value: Value) -> mlua::Result<SqlValue> {
         Value::Number(number) => SqlValue::Real(number),
         Value::String(text) => SqlValue::Text(text.to_str()?.to_owned()),
         other => {
-            let json: serde_json::Value = lua.from_value(other)?;
+            let json: serde_json::Value = romevi_script::from_lua(lua, other)?;
             return Err(mlua::Error::runtime(format!(
                 "unsupported SQL parameter: {json}"
             )));

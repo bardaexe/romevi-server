@@ -14,6 +14,8 @@ publish = { workspace = true }
 links = "pluto"
 
 [dependencies]
+# The search of the operator `in` on strings, linear in the worst case.
+memchr = "2.8"
 mlua = { workspace = true }
 # mlua's bindings, told that this crate compiles and links the interpreter.
 mlua-sys = { version = "=0.10.0", features = ["lua55", "external"] }

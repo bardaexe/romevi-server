@@ -11,6 +11,8 @@ version = { workspace = true }
 publish = { workspace = true }
 
 [dependencies]
+# Plain text searches, linear in the worst case.
+memchr = "2.8"
 # Bundles, manifests, packets and the words of the wire.
 romevi-session.path = "../romevi-session"
 # The natives table: `Native.*`, `joaat` and model keys.

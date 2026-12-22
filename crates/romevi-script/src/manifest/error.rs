@@ -9,6 +9,8 @@ use std::fmt;
 /// Why a manifest cannot be used: the line, when known, and what is wrong.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ManifestError {
+    /// The manifest's file name: `manifest.pluto` or `manifest.lua`.
+    pub file: &'static str,
     pub line: Option<usize>,
     pub message: String,
 }
@@ -16,6 +18,7 @@ pub struct ManifestError {
 impl ManifestError {
     pub(super) fn new(line: Option<usize>, message: impl Into<String>) -> Self {
         Self {
+            file: FILE_BEFORE,
             line,
             message: message.into(),
         }
@@ -24,9 +27,10 @@ impl ManifestError {
 
 impl fmt::Display for ManifestError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let file = self.file;
         match self.line {
-            Some(line) => write!(f, "{FILE}:{line}: {}", self.message),
-            None => write!(f, "{FILE}: {}", self.message),
+            Some(line) => write!(f, "{file}:{line}: {}", self.message),
+            None => write!(f, "{file}: {}", self.message),
         }
     }
 }
@@ -35,17 +39,17 @@ impl std::error::Error for ManifestError {}
 
 pub(super) fn note(line: Option<usize>, message: String) -> String {
     match line {
-        Some(line) => format!("{FILE} line {line}: {message}"),
-        None => format!("{FILE}: {message}"),
+        Some(line) => format!("{FILE_BEFORE} line {line}: {message}"),
+        None => format!("{FILE_BEFORE}: {message}"),
     }
 }
 
-/// A Lua error from running the manifest, as a line and a message.
-pub(super) fn located(error: &mlua::Error) -> ManifestError {
+/// An error from running the manifest `file`, as a line and a message.
+pub(super) fn located(error: &mlua::Error, file: &'static str) -> ManifestError {
     let text = match error {
         mlua::Error::SyntaxError { message, .. } => message.clone(),
         mlua::Error::RuntimeError(message) => message.clone(),
-        mlua::Error::CallbackError { cause, .. } => return located(cause),
+        mlua::Error::CallbackError { cause, .. } => return located(cause, file),
         mlua::Error::MemoryError(_) => {
             return ManifestError::new(None, "the manifest uses too much memory");
         }
@@ -57,15 +61,15 @@ pub(super) fn located(error: &mlua::Error) -> ManifestError {
             "the manifest ran too long; it should only list files (a loop that never ends?)",
         );
     }
-    // "manifest.lua:4: syntax error near 'is'"
-    let prefix = format!("{FILE}:");
+    // "manifest.pluto:4: syntax error near 'is'"
+    let prefix = format!("{file}:");
     if let Some(rest) = text.split_once(&prefix).map(|(_, rest)| rest)
         && let Some((number, message)) = rest.split_once(':')
         && let Ok(line) = number.trim().parse::<usize>()
     {
         let message = message.trim();
         let message = if matches!(error, mlua::Error::SyntaxError { .. }) {
-            format!("this is not valid Lua: {message}")
+            format!("this is not valid Pluto: {message}")
         } else {
             message.to_owned()
         };

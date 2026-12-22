@@ -14,7 +14,7 @@ headers = ["rs", "lua", "pluto", "ts", "js", "mjs", "py", "ps1", "sh", "h", "css
 
 # Vendored sources that keep their own headers, byte for byte as upstream has them: the checker
 # neither asks for a ROME VI header in them nor writes one.
-skip = ["crates/romevi-pluto/pluto/**"]
+skip = ["crates/romevi-pluto/pluto/**", "tools/vscode/test/fixtures/pluto/visual-check.pluto"]
 
 # Code ported, taken or copied from these projects (GPL-3.0-or-later; ExtendedShops GPL-3.0-only)
 # may live only in the GPL paths below.
@@ -77,7 +77,8 @@ match = [
     "tools/vscode/data/api/lua/natives.lua",
 ]
 
-# Pluto 0.14.0 and Soup inside it, vendored unmodified (crates/romevi-pluto/pluto/LICENSE and
+# Pluto 0.14.0 and Soup inside it, vendored unmodified; ROME VI's one patch is applied to a copy
+# when building (crates/romevi-pluto/patches/) (crates/romevi-pluto/pluto/LICENSE and
 # its vendor/Soup/LICENCE).
 [[paths]]
 license = "MIT"

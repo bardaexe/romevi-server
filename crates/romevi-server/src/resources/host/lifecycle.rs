@@ -10,7 +10,7 @@ use crate::resources::{
     catalog::{self, Bundle},
     entry,
 };
-use romevi_script::{Runtime, ScriptPlayer};
+use romevi_script::{Runtime, ScriptPlayer, manifest};
 use std::{collections::BTreeMap, path::PathBuf, sync::Arc};
 
 impl Host {
@@ -131,7 +131,7 @@ impl Host {
             };
             match started {
                 Ok(()) => {
-                    info!("resource", "{name} started{}", describe(&bundle));
+                    info!("resource", "{name} started{}", self.summary(&bundle));
                     self.bundles.push(bundle);
                 }
                 Err(reason) => self.failed.push((name, reason)),
@@ -167,11 +167,12 @@ impl Host {
         let index = catalog::Index::scan(&self.root);
         let mut names: std::collections::BTreeSet<String> = self.assets.keys().cloned().collect();
         for (name, folders) in &index.resources {
+            // A folder with both manifests is listed too: starting it says what is wrong.
             if folders.iter().any(|folder| {
-                self.root
-                    .join(folder)
-                    .join(romevi_script::manifest::FILE)
-                    .is_file()
+                let folder = self.root.join(folder);
+                [manifest::FILE, manifest::FILE_BEFORE]
+                    .iter()
+                    .any(|file| folder.join(file).is_file())
             }) {
                 names.insert(name.clone());
             }
@@ -278,7 +279,7 @@ impl Host {
             self.failed.retain(|(n, _)| *n != name);
             match started {
                 Ok(()) => {
-                    info!("resource", "{name} started{}", describe(&bundle));
+                    info!("resource", "{name} started{}", self.summary(&bundle));
                     self.bundles.retain(|b| b.info.name != name);
                     self.bundles.push(bundle);
                 }
@@ -359,7 +360,7 @@ impl Host {
         }
         let players: Vec<ScriptPlayer> = self.players.values().cloned().collect();
         self.runtime.set_players(&players);
-        info!("resource", "{name} started{}", describe(&bundle));
+        info!("resource", "{name} started{}", self.summary(&bundle));
         self.failed.retain(|(failed, _)| failed != name);
         self.bundles.retain(|kept| kept.info.name != name);
         self.bundles.push(bundle);
@@ -367,6 +368,17 @@ impl Host {
             self.starts.push(name.to_owned());
         }
         Ok(())
+    }
+
+    /// " · 2 scripts · 1 warning": what a started resource runs, and how many `warning:` lines it
+    /// wrote while it started.
+    fn summary(&self, bundle: &Bundle) -> String {
+        let what = describe(bundle);
+        match self.runtime.warnings(&bundle.info.name) {
+            0 => what,
+            1 => format!("{what} · 1 warning"),
+            n => format!("{what} · {n} warnings"),
+        }
     }
 
     /// Resource `name` did not load or start, for `why`.

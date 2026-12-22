@@ -64,7 +64,8 @@ stated below.
        crates/**/*.examples.toml, crates/romevi-script/src/api/*.lua
      the native examples: crates/romevi-natives/data/natives/examples/
      crates/romevi-pluto/pluto/ (Pluto and Soup, vendored unmodified, under their own MIT
-       licenses: its LICENSE and vendor/Soup/LICENCE)
+       licenses: its LICENSE and vendor/Soup/LICENCE). What is built from them has ROME VI's one
+       patch applied, which is not part of them: crates/romevi-pluto/patches/ (section 1)
 
 4. Data under the Creative Commons Attribution 4.0 International License
    (LICENSES/CC-BY-4.0.txt)

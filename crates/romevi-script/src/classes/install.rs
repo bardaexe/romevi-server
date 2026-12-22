@@ -21,7 +21,7 @@ use crate::{
     runtime::{Resource, Runtime, State},
     surface::ClassRecord,
 };
-use mlua::{Function, Lua, LuaSerdeExt, MultiValue, Table, ThreadStatus, Value};
+use mlua::{Function, Lua, MultiValue, Table, ThreadStatus, Value};
 use romevi_session::resource::cache::CachedResource;
 use std::{
     sync::{Arc, Mutex, MutexGuard, atomic::AtomicUsize},
@@ -220,8 +220,7 @@ pub(super) fn pure(lua: &Lua, primitives: &Table) -> mlua::Result<()> {
     primitives.set(
         "jsonEncode",
         lua.create_function(|lua, value: Value| {
-            let encoded = lua
-                .from_value::<serde_json::Value>(value)
+            let encoded = crate::from_lua::<serde_json::Value>(lua, value)
                 .map_err(|error| crate::failure::message(&error))
                 .and_then(|value| serde_json::to_string(&value).map_err(|e| e.to_string()));
             Ok(match encoded {

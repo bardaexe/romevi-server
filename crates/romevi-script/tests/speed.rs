@@ -74,9 +74,10 @@ fn through_the_api(script: &str) -> Duration {
         while !done {
             runtime.tick(now, FRAME_BUDGET);
             now += Duration::from_millis(1);
-            done = runtime.drain().into_iter().any(
-                |out| matches!(out, Outbound::Log { message, .. } if message == "done"),
-            );
+            done = runtime
+                .drain()
+                .into_iter()
+                .any(|out| matches!(out, Outbound::Log { message, .. } if message == "done"));
             assert!(runtime.errors.is_empty(), "{:#?}", runtime.errors);
         }
         best = best.min(started.elapsed());
@@ -88,9 +89,15 @@ fn through_the_api(script: &str) -> Duration {
 #[ignore = "a report to run by hand on a release build"]
 fn speed_report() {
     let budget = Arc::new(AtomicUsize::new(UNLIMITED));
-    report("a server resource", &Sandbox::with_budget(budget).unwrap());
+    report(
+        "a server resource",
+        &Sandbox::with_budget(budget, false).unwrap(),
+    );
     let budget = Arc::new(AtomicUsize::new(UNLIMITED));
-    report("in a player's game", &Sandbox::for_game(budget).unwrap());
+    report(
+        "in a player's game",
+        &Sandbox::for_game(budget, false).unwrap(),
+    );
 
     println!("--- through the API");
     let calls = through_the_api(&format!(
@@ -102,12 +109,20 @@ fn speed_report() {
             print('done')
         end)"
     ));
-    println!("{:<28} {:>9.1} ms", "Hash.Of, 100 k", calls.as_secs_f64() * 1000.0);
+    println!(
+        "{:<28} {:>9.1} ms",
+        "Hash.Of, 100 k",
+        calls.as_secs_f64() * 1000.0
+    );
     let waits = through_the_api(&format!(
         "Thread.Create(function()
             for _ = 1, {RESUMES} do Thread.Wait(0) end
             print('done')
         end)"
     ));
-    println!("{:<28} {:>9.1} ms", "Thread.Wait(0), 10 k", waits.as_secs_f64() * 1000.0);
+    println!(
+        "{:<28} {:>9.1} ms",
+        "Thread.Wait(0), 10 k",
+        waits.as_secs_f64() * 1000.0
+    );
 }

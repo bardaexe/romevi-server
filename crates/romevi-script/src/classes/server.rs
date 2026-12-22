@@ -5,7 +5,7 @@
 
 use super::*;
 use crate::runtime::{Outbound, Resource};
-use mlua::{Function, LuaSerdeExt, Table, Value};
+use mlua::{Function, Table, Value};
 use std::sync::Arc;
 
 /// The longest name of a command.
@@ -98,7 +98,7 @@ fn register_command(
                 let spec = match spec {
                     None => None,
                     Some(table) => {
-                        let spec: crate::CommandSpec = match lua.from_value(Value::Table(table)) {
+                        let spec: crate::CommandSpec = match crate::from_lua(lua, Value::Table(table)) {
                             Ok(spec) => spec,
                             Err(error) => {
                                 return Ok((false, Some(format!("options: {}", crate::failure::message(&error)))));

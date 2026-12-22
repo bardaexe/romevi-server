@@ -2,7 +2,7 @@ packet.to_client.nui_message	{"t":"nui.message","resource":"hud","data":{"action
 packet.to_client.nui_focus	{"t":"nui.focus","resource":"hud","focus":true,"cursor":false}
 packet.to_client.nui_reply	{"t":"nui.reply","id":7,"status":200,"body":{"ok":true}}
 packet.to_client.native	{"t":"native","id":3,"name":"SET_ENTITY_COORDS","args":[1,2.5,"x",false],"resource":"hud"}
-packet.to_client.define	{"t":"fn.define","resource":"hud","function":{"hash":"523f5d0e567aefce4a91acd1cc34dead52dbbcd96df283ae4c2356e08abf5585","source":"function(x) return x + 1 end","file":"hud/server.lua","line":12,"names":["AddOne"]}}
+packet.to_client.define	{"t":"fn.define","resource":"hud","function":{"hash":"523f5d0e567aefce4a91acd1cc34dead52dbbcd96df283ae4c2356e08abf5585","source":"function(x) return x + 1 end","file":"hud/server.lua","line":12,"names":["AddOne"]},"compatible":true}
 packet.to_client.forget	{"t":"fn.forget","resource":"hud"}
 packet.to_client.run	{"t":"fn.run","resource":"hud","task":11,"function":"523f5d0e567aefce4a91acd1cc34dead52dbbcd96df283ae4c2356e08abf5585","args":[41]}
 packet.to_client.send	{"t":"fn.send","resource":"hud","task":11,"data":[1,2]}
@@ -113,7 +113,7 @@ body_pose.down	010109000000000103000000f2615e70050078563412e11000001f00400020007
 datagram.voice	0200090000000001010203
 datagram.voice_near	02010900000000010300000000000000000000f04164010203
 datagram.voice_channel	02010900000000010300000000000000010000000064010203
-protocol.version	26
+protocol.version	47
 limit.frame	8192
 limit.roster	98382
 limit.players	floor 1 ceiling 2048 default 8

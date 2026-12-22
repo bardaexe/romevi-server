@@ -38,10 +38,13 @@ pub enum ToClient {
         resource: Option<String>,
     },
     /// An in-game function of the resource (sent at join, and when the resource starts).
+    /// `compatible`: the resource is in Pluto's compatible mode, and so is its text.
     #[serde(rename = "fn.define")]
     Define {
         resource: String,
         function: Function,
+        #[serde(default)]
+        compatible: bool,
     },
     /// The resource stopped: its in-game functions, and their runs, are gone.
     #[serde(rename = "fn.forget")]

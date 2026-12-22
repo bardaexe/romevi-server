@@ -1,7 +1,8 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Builds Pluto from the vendored sources (`pluto/`, unmodified) with the shim (`shim/`), and
+//! Builds Pluto from the vendored sources (`pluto/`, which stay as upstream has them; the patches
+//! of `patches/` are applied to copies here) with the shim (`shim/`), and
 //! links it for mlua, whose `external` feature leaves compiling and linking the interpreter to
 //! this crate. Two static libraries: `soup` (the few files of Pluto's support library the kept
 //! files need) and `pluto` (the language, the kept libraries, the shim).
@@ -100,6 +101,8 @@ const DEFINES: &[&str] = &[
 const SOURCES: &str = "pluto";
 const SOUP: &str = "pluto/vendor/Soup/soup";
 const SHIM: &str = "shim/romevi_pluto.cpp";
+/// ROME VI's changes to files of `SOURCES`, each the patch of one file: the file, the patch.
+const PATCHES: &[(&str, &str)] = &[("lvm.cpp", "patches/in-operator.patch")];
 
 fn main() {
     let manifest = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").expect("cargo sets it"));
@@ -120,9 +123,18 @@ fn main() {
     } else if target.contains("linux") {
         pluto.define("LUA_USE_LINUX", None);
     }
+    let patched: Vec<&str> = PATCHES.iter().map(|(file, _)| *file).collect();
     pluto
         .include(manifest.join(SOURCES))
-        .files(sources(&manifest.join(SOURCES), LEFT_OUT))
+        .files(sources(
+            &manifest.join(SOURCES),
+            &[LEFT_OUT, &patched].concat(),
+        ))
+        .files(
+            PATCHES
+                .iter()
+                .map(|patch| patched_copy(&manifest, &out, patch)),
+        )
         .file(manifest.join(SHIM));
     pluto.out_dir(&out).compile("pluto");
 
@@ -133,7 +145,7 @@ fn main() {
     if let Some(library) = cpp_library(&target, &base) {
         println!("cargo:rustc-link-lib={library}");
     }
-    for path in [SOURCES, "shim", "build.rs"] {
+    for path in [SOURCES, "patches", "shim", "build.rs"] {
         println!("cargo:rerun-if-changed={path}");
     }
     println!("cargo:rerun-if-env-changed=CXXSTDLIB");
@@ -165,12 +177,75 @@ fn sources(folder: &Path, left_out: &[&str]) -> Vec<PathBuf> {
         .map(|entry| entry.expect("a readable folder").path())
         .filter(|path| path.extension().is_some_and(|extension| extension == "cpp"))
         .filter(|path| {
-            let name = path.file_name().and_then(|name| name.to_str()).unwrap_or("");
+            let name = path
+                .file_name()
+                .and_then(|name| name.to_str())
+                .unwrap_or("");
             !left_out.contains(&name)
         })
         .collect();
     files.sort();
     files
+}
+
+/// A copy of `file` with `patch` applied, in `out`. The patch must fit exactly, line for line at
+/// the lines it names: after an update of the sources that moved them, the build stops here.
+fn patched_copy(manifest: &Path, out: &Path, (file, patch): &(&str, &str)) -> PathBuf {
+    let read = |path: PathBuf| {
+        fs::read_to_string(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()))
+    };
+    let source = read(manifest.join(SOURCES).join(file));
+    let text = read(manifest.join(patch));
+    let applied = apply(&source, &text)
+        .unwrap_or_else(|why| panic!("{patch} does not apply to {file}: {why}"));
+    let folder = out.join("patched");
+    fs::create_dir_all(&folder).expect("a folder in OUT_DIR");
+    let copy = folder.join(file);
+    fs::write(&copy, applied).unwrap_or_else(|error| panic!("{}: {error}", copy.display()));
+    copy
+}
+
+/// `source` with the hunks of a unified diff applied, or why one does not fit.
+fn apply(source: &str, patch: &str) -> Result<String, String> {
+    let lines: Vec<&str> = source.lines().collect();
+    let mut out: Vec<&str> = Vec::with_capacity(lines.len());
+    let (mut next, mut hunks) = (0, 0);
+    for line in patch.lines().skip_while(|line| !line.starts_with("@@")) {
+        if let Some(header) = line.strip_prefix("@@ -") {
+            let start: usize = header
+                .split([',', ' '])
+                .next()
+                .and_then(|number| number.parse().ok())
+                .ok_or("a hunk without its line")?;
+            let start = start - 1;
+            if start < next || start > lines.len() {
+                return Err(format!("no line {} for a hunk", start + 1));
+            }
+            out.extend(&lines[next..start]);
+            (next, hunks) = (start, hunks + 1);
+            continue;
+        }
+        let (kind, text) = line.split_at_checked(1).unwrap_or((" ", ""));
+        match kind {
+            "+" => out.push(text),
+            " " | "-" => {
+                let there = lines.get(next).copied();
+                if there != Some(text) {
+                    return Err(format!("line {} is {there:?}, not {text:?}", next + 1));
+                }
+                if kind == " " {
+                    out.push(text);
+                }
+                next += 1;
+            }
+            other => return Err(format!("a line that starts with {other:?}")),
+        }
+    }
+    if hunks == 0 {
+        return Err("it has no hunk".to_owned());
+    }
+    out.extend(&lines[next..]);
+    Ok(out.join("\n") + "\n")
 }
 
 /// The C++ standard library to link: none on MSVC (the compiler names it), `c++` with zig and

@@ -139,14 +139,16 @@ if ([System.IO.Directory]::Exists($resources)) {
     }
     $folders = [System.IO.Directory]::GetDirectories($resources) | Sort-Object -CaseSensitive
     foreach ($folder in $folders) {
-        if (-not [System.IO.File]::Exists((Join-Path $folder 'manifest.lua'))) {
+        $manifests = 'manifest.pluto', 'manifest.lua' |
+            Where-Object { [System.IO.File]::Exists((Join-Path $folder $_)) }
+        if (-not $manifests) {
             continue
         }
         foreach ($file in Get-FilesBelow $folder) {
             $relative = Get-RelativePath $resources $file
             $name = [System.IO.Path]::GetFileName($file)
             $extension = [System.IO.Path]::GetExtension($file).ToLowerInvariant()
-            if ($extension -notin '.lua', '.md' -and $name -notin 'LICENSE', 'COPYING', 'NOTICE') {
+            if ($extension -notin '.pluto', '.lua', '.md' -and $name -notin 'LICENSE', 'COPYING', 'NOTICE') {
                 throw "Unexpected resource file type: $relative"
             }
             Copy-PackageFile $file (Join-Path $packageResources $relative)

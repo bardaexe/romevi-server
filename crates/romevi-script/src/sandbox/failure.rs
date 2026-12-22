@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! A script's failure in words for its author: which file, which line, what went wrong.
+use super::{allowed, lex};
 use mlua::Error;
 
 /// What starts an error that ends a waiting thread quietly (1.8): the player it waited on left,
@@ -16,13 +17,13 @@ pub fn describe(resource: &str, error: &Error) -> String {
         Error::SyntaxError { message, .. } => (message.clone(), true),
         Error::RuntimeError(message) => (message.clone(), false),
         Error::MemoryError(_) => {
-            return "it used more than 16 MiB of memory; keep less in Lua tables".to_owned();
+            return "it used more than 16 MiB of memory; keep less in tables".to_owned();
         }
         Error::ExternalError(error) => return error.to_string(),
         other => (other.to_string(), false),
     };
     if text.contains("resource instruction limit") {
-        return "a script ran too long without returning (100,000 Lua instructions); \
+        return "a script ran too long without returning (100,000 instructions); \
                 move long work into Thread.Create and Thread.Wait between steps"
             .to_owned();
     }
@@ -35,12 +36,72 @@ pub fn describe(resource: &str, error: &Error) -> String {
     {
         let message = message.trim();
         return if syntax {
-            format!("{file} line {line}: this is not valid Lua: {message}")
+            format!("{file} line {line}: this is not valid Pluto: {message}")
         } else {
-            format!("{file} line {line}: {message}")
+            format!("{file} line {line}: {message}{}", method_hint(message))
         };
     }
     first.to_owned()
+}
+
+/// What to add when a script called a function of `table` as a table's method, as Pluto's own
+/// documentation writes it: ROME VI's tables have no metatable of their own.
+fn method_hint(message: &str) -> String {
+    let method = message
+        .strip_prefix("attempt to call a nil value (method '")
+        .and_then(|rest| rest.split('\'').next());
+    match method {
+        Some(name) if allowed::TABLE.contains(&name) => {
+            format!("; ROME VI's tables have no methods: write table.{name}(t, ...)")
+        }
+        _ => String::new(),
+    }
+}
+
+/// `error` from compiling `source`; a syntax error on a line that has one of Pluto's keywords as
+/// a word of its own says so, and what to do in the resource's language mode: Pluto's message
+/// does not name the keyword.
+pub(crate) fn explain_syntax(error: Error, source: &[u8], compatible: bool) -> Error {
+    let Error::SyntaxError {
+        message,
+        incomplete_input,
+    } = &error
+    else {
+        return error;
+    };
+    let hint = line_of(message)
+        .and_then(|line| {
+            source
+                .split(|byte| *byte == b'\n')
+                .nth(line.checked_sub(1)?)
+        })
+        .and_then(|line| lex::keyword_in(&String::from_utf8_lossy(line)));
+    let Some(word) = hint else {
+        return error;
+    };
+    let hint = if compatible {
+        format!(
+            "this resource is in compatible mode (its manifest), where '{word}' is a plain name: \
+             write pluto_{word}, or remove compatible_mode"
+        )
+    } else {
+        format!(
+            "'{word}' is a keyword of Pluto: rename it, or put compatible_mode 'on' in the \
+             manifest to write this resource as plain Lua"
+        )
+    };
+    Error::SyntaxError {
+        message: format!("{message}. {hint}"),
+        incomplete_input: *incomplete_input,
+    }
+}
+
+/// The line a syntax error names: `resource/file.pluto:12: ...`.
+fn line_of(message: &str) -> Option<usize> {
+    message
+        .split(':')
+        .skip(1)
+        .find_map(|part| part.parse().ok())
 }
 
 /// What `error` says, without its traceback: for a script that raises it again.
@@ -89,7 +150,7 @@ pub(crate) fn in_handler(resource: &str, place: &str, error: &Error) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{describe, in_handler};
+    use super::{describe, explain_syntax, in_handler};
 
     #[test]
     fn failures_name_the_file_and_line() {
@@ -104,7 +165,7 @@ mod tests {
         };
         assert_eq!(
             describe("chat", &syntax),
-            "client/main.lua line 1: this is not valid Lua: <name> expected near '('"
+            "client/main.lua line 1: this is not valid Pluto: <name> expected near '('"
         );
         assert!(
             describe("chat", &mlua::Error::runtime("resource instruction limit"))
@@ -125,5 +186,41 @@ mod tests {
             in_handler("chat", "chatMessage", &runtime),
             "chat/chatMessage: server.lua line 3: attempt to index a nil value"
         );
+    }
+
+    #[test]
+    fn a_syntax_error_beside_a_keyword_names_the_way_out_of_each_mode() {
+        let source = b"local a = 1\nreturn new(1)";
+        let error = |line: usize| mlua::Error::SyntaxError {
+            message: format!("chat/server.pluto:{line}: function arguments expected near '<eof>'"),
+            incomplete_input: true,
+        };
+        let shown = describe("chat", &explain_syntax(error(2), source, false));
+        assert_eq!(
+            shown,
+            "server.pluto line 2: this is not valid Pluto: function arguments expected near \
+             '<eof>'. 'new' is a keyword of Pluto: rename it, or put compatible_mode 'on' in the \
+             manifest to write this resource as plain Lua"
+        );
+        let shown = describe("chat", &explain_syntax(error(2), source, true));
+        assert!(shown.contains("write pluto_new"), "{shown}");
+        // A line without one, and an error that is not about syntax, stay as they are.
+        let shown = describe("chat", &explain_syntax(error(1), source, false));
+        assert!(!shown.contains("keyword"), "{shown}");
+        let runtime = mlua::Error::runtime("chat/server.pluto:2: x");
+        assert_eq!(
+            describe("chat", &explain_syntax(runtime, source, false)),
+            "server.pluto line 2: x"
+        );
+    }
+
+    #[test]
+    fn a_table_called_as_an_object_is_told_the_function() {
+        let called = |name: &str| {
+            let text = format!("chat/a.lua:1: attempt to call a nil value (method '{name}')");
+            describe("chat", &mlua::Error::runtime(text))
+        };
+        assert!(called("insert").ends_with("write table.insert(t, ...)"));
+        assert!(called("fly").ends_with("(method 'fly')"));
     }
 }

@@ -38,3 +38,13 @@ the folder; `docs/design/refactor/pins/pluto.txt` holds a hash of every other fi
 6. A new keyword or a changed in-game language is a protocol bump; a library addition alone is
    not.
 7. Run the speed report, update the notices (copyright years) and the docs' version number.
+
+## ROME VI's patches
+
+The files here are never edited. `../patches/` holds ROME VI's changes, one patch per file, and
+the build applies each to a copy (`build.rs`, `PATCHES`); it stops when a patch does not fit the
+file line for line. After an update, make each patch again against the new file, or drop it when
+upstream has the change:
+
+- `in-operator.patch` (`lvm.cpp`, `inopr`): the operator `in` on two strings searches in linear
+  time.

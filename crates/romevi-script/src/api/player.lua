@@ -384,6 +384,7 @@ end)
 -- zeros and repeats, and its answer is raised.
 local function attachmentHashes(where, index, list)
     api.Arg(where, index, list, 'table', 'attachments')
+    api.WholeList(where, 'attachments', list)
     local hashes = {}
     for i, value in ipairs(list) do
         if type(value) == 'string' and value ~= '' then

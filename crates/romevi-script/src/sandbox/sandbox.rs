@@ -1,17 +1,18 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The Lua state every resource runs in: Lua 5.4 with its safe libraries only, a memory limit,
-//! and an instruction budget no script can get around.
+//! The state every resource runs in: Pluto with its safe libraries only (each an allowlist,
+//! `allowed.rs`), a memory limit, and an instruction budget no script can get around.
+use super::{allowed, warnings::Warnings};
 use mlua::{HookTriggers, Lua, LuaOptions, StdLib, Thread, VmState};
 use std::sync::{
     Arc,
     atomic::{AtomicBool, AtomicUsize, Ordering},
 };
 
-/// The memory one resource's Lua state may use.
+/// The memory one resource's state may use.
 pub const MEMORY_LIMIT: usize = 16 * 1024 * 1024;
-/// The Lua instructions one run of a thread (one resume) may execute.
+/// The instructions one run of a thread (one resume) may execute.
 pub const INSTRUCTIONS: usize = 100_000;
 
 /// The budget is charged this many instructions at a time; a counter below it is spent.
@@ -21,19 +22,6 @@ const STEP: usize = 1000;
 /// `manifest/` and `classes/exports.rs` look for these words.
 const LIMIT: &str = "resource instruction limit";
 
-/// The globals of Lua's base library a resource must not have: they load code, or reach the
-/// collector.
-const REMOVED: [&str; 8] = [
-    "io",
-    "debug",
-    "package",
-    "require",
-    "dofile",
-    "loadfile",
-    "load",
-    "collectgarbage",
-];
-
 /// Once a run is out of instructions, a script must not catch that and go on. The hook raises
 /// an error wherever the script is (a forced yield is lost where Lua cannot yield, inside a
 /// callback of a C function such as `table.sort`'s comparator, and the loop would go on), and
@@ -42,6 +30,7 @@ const REMOVED: [&str; 8] = [
 /// the host whatever the script wrapped around it.
 const GUARDS: &str = r#"
 local spent, error, isyieldable, yield, pcall, xpcall, resume, close, wrap = ...
+local type = type
 local function guard(...)
     if spent() then
         if isyieldable() then yield() end
@@ -50,7 +39,17 @@ local function guard(...)
     return ...
 end
 _G.pcall = function(...) return guard(pcall(...)) end
-_G.xpcall = function(...) return guard(xpcall(...)) end
+-- A message handler runs where the error was raised, before anything unwinds. For the limit that is
+-- inside the hook, where hooks are off: a handler that loops would never meet a limit again, so none
+-- is called for it.
+_G.xpcall = function(f, handler, ...)
+    if type(handler) ~= 'function' then return guard(xpcall(f, handler, ...)) end
+    local function handle(...)
+        if spent() then return (...) end
+        return handler(...)
+    end
+    return guard(xpcall(f, handle, ...))
+end
 coroutine.resume = function(...) return guard(resume(...)) end
 coroutine.close = function(...) return guard(close(...)) end
 coroutine.wrap = function(...)
@@ -58,6 +57,18 @@ coroutine.wrap = function(...)
     return function(...) return guard(wrapped(...)) end
 end
 "#;
+
+/// How a state is made: its language mode, which side it is for, and whether its instructions
+/// are counted.
+#[derive(Clone, Copy)]
+struct Kind {
+    /// Pluto's compatible mode (the resource's `compatible_mode 'on'`).
+    compatible: bool,
+    /// For a player's game: no `os`, and every string pattern metered.
+    game: bool,
+    /// The instruction hook; a scratch state has none.
+    metered: bool,
+}
 
 #[derive(Clone)]
 pub struct Sandbox {
@@ -68,89 +79,96 @@ pub struct Sandbox {
     exhausted: Option<Arc<AtomicBool>>,
     /// How long its threads have run in all.
     busy: Arc<super::busy::Busy>,
+    /// Where its warnings go.
+    warnings: Arc<Warnings>,
+    /// Whether it is in Pluto's compatible mode.
+    compatible: bool,
 }
 
 impl Sandbox {
-    /// A sandbox on an instruction budget of its own.
+    /// A sandbox on an instruction budget of its own, in Pluto's default mode.
     pub fn new() -> mlua::Result<Self> {
-        Self::with_budget(Arc::new(AtomicUsize::new(INSTRUCTIONS)))
+        Self::with_budget(Arc::new(AtomicUsize::new(INSTRUCTIONS)), false)
     }
 
-    /// The sandbox of a server resource, charging `budget`.
-    pub fn with_budget(budget: Arc<AtomicUsize>) -> mlua::Result<Self> {
+    /// The sandbox of a server resource, charging `budget`; `compatible` is the manifest's
+    /// `compatible_mode`.
+    pub fn with_budget(budget: Arc<AtomicUsize>, compatible: bool) -> mlua::Result<Self> {
+        let kind = Kind {
+            compatible,
+            game: false,
+            metered: true,
+        };
+        Self::build(budget, kind)
+    }
+
+    /// A state with a resource's libraries and no instruction budget, to compile or inspect
+    /// code outside a running resource (the reference's checks, an in-game function's text).
+    pub fn scratch(compatible: bool) -> mlua::Result<Self> {
+        let kind = Kind {
+            compatible,
+            game: false,
+            metered: false,
+        };
+        Self::build(Arc::new(AtomicUsize::new(usize::MAX)), kind)
+    }
+
+    /// The state as Pluto opens it, its libraries kept to the allowlists, the guards and the
+    /// hook in place.
+    fn build(budget: Arc<AtomicUsize>, kind: Kind) -> mlua::Result<Self> {
         let libs = StdLib::TABLE
             | StdLib::STRING
             | StdLib::MATH
             | StdLib::UTF8
             | StdLib::COROUTINE
             | StdLib::OS;
+        romevi_pluto::search_in_linear_time();
         let lua = Lua::new_with(libs, LuaOptions::new())?;
+        if kind.compatible {
+            romevi_pluto::set_compatible(&lua, true)?;
+        }
+        let warnings = Arc::new(Warnings::new(kind.compatible));
+        lua.set_app_data(Arc::clone(&warnings));
+        let sink = Arc::clone(&warnings);
+        lua.set_warning_function(move |_, text, more| {
+            sink.piece(text, more);
+            Ok(())
+        });
         lua.set_memory_limit(MEMORY_LIMIT)?;
-        let globals = lua.globals();
-
-        // `os` keeps the clock and nothing that reaches the machine.
-        let os: mlua::Table = globals.get("os")?;
-        let clock = lua.create_table()?;
-        for name in ["time", "clock", "date", "difftime"] {
-            clock.set(name, os.get::<mlua::Function>(name)?)?;
+        keep_allowed(&lua, kind.game)?;
+        super::strings::install(&lua, &budget)?;
+        if kind.game {
+            crate::pattern::install(&lua, &budget)?;
         }
-        globals.set("os", clock)?;
-        for name in REMOVED {
-            globals.set(name, mlua::Nil)?;
+        crate::pattern::install_rfind(&lua, &budget)?;
+        super::library::install(&lua, &budget)?;
+        install_guards(&lua, &budget)?;
+        if kind.metered {
+            install_hook(&lua, &budget)?;
         }
-        globals
-            .get::<mlua::Table>("string")?
-            .set("dump", mlua::Nil)?;
-
-        let counter = Arc::clone(&budget);
-        let spent = lua.create_function(move |_, ()| Ok(counter.load(Ordering::Relaxed) < STEP))?;
-        let coroutine: mlua::Table = globals.get("coroutine")?;
-        lua.load(GUARDS).set_name("=api/sandbox").call::<()>((
-            spent,
-            globals.get::<mlua::Function>("error")?,
-            coroutine.get::<mlua::Function>("isyieldable")?,
-            coroutine.get::<mlua::Function>("yield")?,
-            globals.get::<mlua::Function>("pcall")?,
-            globals.get::<mlua::Function>("xpcall")?,
-            coroutine.get::<mlua::Function>("resume")?,
-            coroutine.get::<mlua::Function>("close")?,
-            coroutine.get::<mlua::Function>("wrap")?,
-        ))?;
-
-        // Every thread made afterwards, and every coroutine those make, inherits the hook.
-        let counter = Arc::clone(&budget);
-        lua.set_global_hook(
-            HookTriggers::new().every_nth_instruction(STEP as u32),
-            move |_, _| {
-                let charged = counter
-                    .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |left| {
-                        left.checked_sub(STEP)
-                    })
-                    .is_ok();
-                if charged {
-                    Ok(VmState::Continue)
-                } else {
-                    Err(mlua::Error::runtime(LIMIT))
-                }
-            },
-        )?;
         Ok(Self {
             lua,
             budget,
             exhausted: None,
             busy: Arc::default(),
+            warnings,
+            compatible: kind.compatible,
         })
     }
+
     /// The sandbox for a server's code in a player's game. Servers are not trusted there:
     /// on top of [`Sandbox::with_budget`] it has no `os` at all; string patterns are matched by
     /// a matcher whose every step counts against the instruction budget (`crate::pattern`),
     /// so no pattern can hold the game inside one call; and running out of memory stops the
-    /// thread even when the script catches the error.
-    pub fn for_game(budget: Arc<AtomicUsize>) -> mlua::Result<Self> {
-        let mut sandbox = Self::with_budget(budget)?;
+    /// thread even when the script catches the error. Its warnings go nowhere.
+    pub fn for_game(budget: Arc<AtomicUsize>, compatible: bool) -> mlua::Result<Self> {
+        let kind = Kind {
+            compatible,
+            game: true,
+            metered: true,
+        };
+        let mut sandbox = Self::build(budget, kind)?;
         let lua = &sandbox.lua;
-        lua.globals().set("os", mlua::Nil)?;
-        crate::pattern::install(lua, &sandbox.budget)?;
         let exhausted = Arc::new(AtomicBool::new(false));
         let seen = Arc::clone(&exhausted);
         // `pcall`, `xpcall`, `coroutine.resume` and `coroutine.close` hand a script the errors
@@ -196,6 +214,21 @@ impl Sandbox {
         Ok(sandbox)
     }
 
+    /// Whether this state is in Pluto's compatible mode.
+    pub fn compatible(&self) -> bool {
+        self.compatible
+    }
+
+    /// The warnings of this state: Pluto's, the scripts' own, and those of its in-game functions.
+    pub(crate) fn warnings(&self) -> &Warnings {
+        &self.warnings
+    }
+
+    /// Hand every warning of this state to `sink` from now on.
+    pub fn on_warning(&self, sink: super::warnings::Sink) {
+        self.warnings.set_sink(sink);
+    }
+
     /// One run of `thread`, on a full instruction budget.
     pub fn resume(
         &self,
@@ -225,7 +258,7 @@ impl Sandbox {
         self.busy.total()
     }
 
-    /// Run `bytes` (Lua source; bytecode is refused) to the end as a new thread.
+    /// Run `bytes` (Pluto source; bytecode is refused) to the end as a new thread.
     pub fn exec(&self, bytes: &[u8], name: &str) -> mlua::Result<()> {
         let main = self.lua.create_thread(self.text_chunk(bytes, name)?)?;
         self.resume(&main, mlua::MultiValue::default())?;
@@ -238,11 +271,67 @@ impl Sandbox {
         }
     }
 
-    /// `source` compiled as Lua text under the chunk name `chunk`; precompiled chunks fail.
+    /// `source` compiled as text under the chunk name `chunk`; precompiled chunks fail.
     fn text_chunk(&self, source: &[u8], chunk: &str) -> mlua::Result<mlua::Function> {
         let named = self.lua.load(source).set_name(chunk);
         named.set_mode(mlua::ChunkMode::Text).into_function()
     }
+}
+
+/// Keep of every library what its allowlist names, and of the globals what [`allowed::BASE`]
+/// names; a player's `game` has no `os`.
+fn keep_allowed(lua: &Lua, game: bool) -> mlua::Result<()> {
+    let globals = lua.globals();
+    for (name, kept) in allowed::LIBRARIES {
+        if let mlua::Value::Table(library) = globals.get::<mlua::Value>(*name)? {
+            allowed::keep_only(&library, kept)?;
+        }
+    }
+    allowed::keep_only(&globals, allowed::BASE)?;
+    if game {
+        globals.set("os", mlua::Nil)?;
+    }
+    Ok(())
+}
+
+/// The wrappers of [`GUARDS`] around everything that catches errors.
+fn install_guards(lua: &Lua, budget: &Arc<AtomicUsize>) -> mlua::Result<()> {
+    let globals = lua.globals();
+    let counter = Arc::clone(budget);
+    let spent = lua.create_function(move |_, ()| Ok(counter.load(Ordering::Relaxed) < STEP))?;
+    let coroutine: mlua::Table = globals.get("coroutine")?;
+    lua.load(GUARDS).set_name("=api/sandbox").call::<()>((
+        spent,
+        globals.get::<mlua::Function>("error")?,
+        coroutine.get::<mlua::Function>("isyieldable")?,
+        coroutine.get::<mlua::Function>("yield")?,
+        globals.get::<mlua::Function>("pcall")?,
+        globals.get::<mlua::Function>("xpcall")?,
+        coroutine.get::<mlua::Function>("resume")?,
+        coroutine.get::<mlua::Function>("close")?,
+        coroutine.get::<mlua::Function>("wrap")?,
+    ))
+}
+
+/// The instruction hook: every thread made afterwards, and every coroutine those make,
+/// inherits it.
+fn install_hook(lua: &Lua, budget: &Arc<AtomicUsize>) -> mlua::Result<()> {
+    let counter = Arc::clone(budget);
+    lua.set_global_hook(
+        HookTriggers::new().every_nth_instruction(STEP as u32),
+        move |_, _| {
+            let charged = counter
+                .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |left| {
+                    left.checked_sub(STEP)
+                })
+                .is_ok();
+            if charged {
+                Ok(VmState::Continue)
+            } else {
+                Err(mlua::Error::runtime(LIMIT))
+            }
+        },
+    )
 }
 
 #[cfg(test)]
@@ -251,7 +340,7 @@ mod tests {
 
     #[test]
     fn a_game_has_no_os_nor_ways_to_load_code_and_running_out_of_memory_stops_the_thread() {
-        let sandbox = Sandbox::for_game(Arc::new(AtomicUsize::new(INSTRUCTIONS))).unwrap();
+        let sandbox = Sandbox::for_game(Arc::new(AtomicUsize::new(INSTRUCTIONS)), false).unwrap();
         sandbox
             .exec(
                 br#"
@@ -305,7 +394,9 @@ mod tests {
             "{yielded}"
         );
         // A precompiled chunk (it starts with the escape byte) does not load.
-        assert!(sandbox.exec(b"\x1bLua\x54\x00", "=main.lua").is_err());
+        for header in [&b"\x1bLua\x54\x00"[..], b"\x1bLua\x55\x00", b"\x1bLuaUP"] {
+            assert!(sandbox.exec(header, "=main.lua").is_err());
+        }
         // Errors come back as they are, under the chunk's name.
         let failed = sandbox.exec(b"error('no')", "=main.lua").unwrap_err();
         assert!(failed.to_string().contains("main.lua:1: no"), "{failed}");
