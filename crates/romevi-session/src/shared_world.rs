@@ -11,7 +11,7 @@
 //! clock stands still (`frozen`, absent when it runs). Protocol 20: while the weather changes from
 //! one to another over a while, the order says from which and how far along ([`Blend`], `blend`,
 //! absent when the weather holds). Protocol 26: the clock's speed (`speed`, how many times faster
-//! than real time; absent when it is [`DEFAULT_CLOCK_SPEED`]). Protocol 51: how much fuel vehicles
+//! than real time; absent when it is [`DEFAULT_CLOCK_SPEED`]). Protocol 35: how much fuel vehicles
 //! use (`fuel_use`; absent when it is the game's own, [`GAME_FUEL_USE`]).
 use crate::Error;
 use serde::{Deserialize, Serialize};
