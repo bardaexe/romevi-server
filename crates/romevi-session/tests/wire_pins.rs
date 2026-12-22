@@ -30,7 +30,7 @@ use romevi_session::{
     gameui,
     nui::UiIndex,
     order,
-    packet::{self, Ambient, Appearance, Function, Hit, Page, ToClient, ToServer},
+    packet::{self, Ambient, Appearance, EventReport, Function, Hit, Page, ToClient, ToServer},
     parse_snapshot,
     plate::Plate,
     resource,
@@ -131,7 +131,11 @@ fn to_server_name(packet: &ToServer) -> &'static str {
         ToServer::MoneyMoved { .. } => "money_moved",
         ToServer::PhotoPart(_) => "photo_part",
         ToServer::PhotoFailed(_) => "photo_failed",
-        ToServer::EventReport(_) => "event_report",
+        ToServer::EventReport(EventReport::Support { .. }) => "event_report_support",
+        ToServer::EventReport(EventReport::Started { .. }) => "event_report_started",
+        ToServer::EventReport(EventReport::Ended { .. }) => "event_report_ended",
+        ToServer::EventReport(EventReport::Share { .. }) => "event_report_share",
+        ToServer::EventReport(EventReport::Seats { .. }) => "event_report_seats",
     }
 }
 

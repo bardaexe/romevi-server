@@ -76,7 +76,18 @@ pub(crate) fn reveals(order: &Order) -> Reveal {
         // The viewer's own person, as a resource holds it.
         | Order::Condition(_)
         // The game's own textures, the same for everyone.
-        | Order::TextureReplacements(_) => Nothing,
+        | Order::TextureReplacements(_)
+        // The street events' places that are taken, without who hosts them, and the viewer's own
+        // event.
+        | Order::WorldEvents(_)
+        | Order::EventAnswer(_)
+        | Order::EventEnd(_) => Nothing,
+        // What the server took of the viewer's own event.
+        Order::EventEntities(taken) => Ids(taken
+            .accepted
+            .iter()
+            .map(|(_, entity)| u64::from(*entity))
+            .collect()),
         // The viewer's own cells of the streets: where the viewer is, not anyone else.
         Order::Streets(_) => Nothing,
         Order::Spawn(spawn) => place(
