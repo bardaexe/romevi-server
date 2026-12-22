@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! What resources set: subjects always shown, subjects hidden from everyone, a subject shown or
-//! never shown to one viewer, and viewers who see all. Each mark is held by the resources that set it, and goes when the last
-//! of them lets go or stops.
+//! never shown to one viewer, and viewers who see all. Each mark is held by the resources that
+//! set it, and goes when the last of them lets go or stops.
 use std::collections::{BTreeMap, BTreeSet};
 
 use romevi_session::PlayerId;

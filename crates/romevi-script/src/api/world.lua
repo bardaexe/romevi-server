@@ -1,8 +1,10 @@
 -- Copyright (c) 2026 ROME VI and the ROME VI contributors.
 -- SPDX-License-Identifier: MIT
 
--- World (3.11): explosions, projectiles and fire. The server decides every one a player's game
--- claims, by the rules resources set here; a resource's rules go when it stops.
+-- World (3.11): explosions, projectiles and fire, and the map's broken and looted objects. The
+-- server decides every blast a player's game claims, by the rules resources set here; a
+-- resource's rules go when it stops. The map's objects a player broke or looted are the server's
+-- to hold, by model and place, per routing bucket; resources read, set and put them back.
 local api, P = ...
 local type, pairs, ipairs = type, pairs, ipairs
 
@@ -141,6 +143,85 @@ World:Function('RemoveNoBlastZone', function(name)
     return had
 end)
 
+-- The map's objects -------------------------------------------------------------------------------
+
+local MAX_OBJECT_RADIUS = 500
+
+local function mapServer(where)
+    if not P.mapObjects then api.Fail('%s: the map objects need the server', where) end
+end
+
+-- The options' bucket (0 when left out), as the last argument at `index`.
+local function bucketOption(where, index, options)
+    options = api.Arg(where, index, options, 'table?', 'options') or {}
+    for key in pairs(options) do
+        if key ~= 'bucket' then api.Unknown(where .. ' options', key, { 'bucket' }) end
+    end
+    if options.bucket == nil then return 0 end
+    return api.AsBucket(where, index, options.bucket)
+end
+
+local function objectRadius(where, index, radius)
+    api.Arg(where, index, radius, 'number', 'radius')
+    if radius ~= radius or radius <= 0 or radius > MAX_OBJECT_RADIUS then
+        api.Fail('%s: argument %d (radius) must be more than 0 and at most %d m', where, index, MAX_OBJECT_RADIUS)
+    end
+    return radius + 0.0
+end
+
+local BROKEN, LOOTED = 1, 2
+
+local function mapObject(model, x, y, z, state)
+    return {
+        model = model,
+        position = api.Vector(3, x, y, z),
+        broken = state & BROKEN ~= 0,
+        looted = state & LOOTED ~= 0,
+    }
+end
+
+World:Function('GetMapObjects', function(position, radius, options)
+    local where = 'World.GetMapObjects'
+    mapServer(where)
+    local at = place(where, 1, position)
+    local r = objectRadius(where, 2, radius)
+    local bucket = bucketOption(where, 3, options)
+    local list = {}
+    for i, o in ipairs(P.mapObjects(bucket, at[1], at[2], at[3], r)) do
+        list[i] = mapObject(o.model, o.x, o.y, o.z, o.state)
+    end
+    return list
+end)
+
+World:Function('SetMapObject', function(model, position, state, options)
+    local where = 'World.SetMapObject'
+    mapServer(where)
+    model = api.Model(where, 1, model)
+    local at = place(where, 2, position)
+    state = api.Arg(where, 3, state, 'table', 'state')
+    for key in pairs(state) do
+        if key ~= 'broken' and key ~= 'looted' then api.Unknown(where .. ' state', key, { 'broken', 'looted' }) end
+    end
+    local broken = api.Arg(where, 3, state.broken, 'boolean?', 'state.broken') == true
+    local looted = api.Arg(where, 3, state.looted, 'boolean?', 'state.looted') == true
+    local bucket = bucketOption(where, 4, options)
+    local bits = (broken and BROKEN or 0) | (looted and LOOTED or 0)
+    return P.setMapObject(bucket, model, at[1], at[2], at[3], bits)
+end)
+
+World:Function('ResetMapObjects', function(position, radius, options)
+    local where = 'World.ResetMapObjects'
+    mapServer(where)
+    local bucket = bucketOption(where, 3, options)
+    if position == nil and radius == nil then return P.resetMapObjects(bucket) end
+    if position == nil or radius == nil then
+        api.Fail('%s: give both a position and a radius, or neither', where)
+    end
+    local at = place(where, 1, position)
+    local r = objectRadius(where, 2, radius)
+    return P.resetMapObjects(bucket, at[1], at[2], at[3], r)
+end)
+
 -- Hooks ------------------------------------------------------------------------------------------
 
 local function vector(x, y, z)
@@ -183,4 +264,15 @@ World:Hook('OnFire', { from = function(f, reporter)
         weapon = f.weapon or 0,
         reporter = api.Player(reporter),
     }
+end })
+
+World:Hook('OnMapObjectChanged', { from = function(o, reporter)
+    if type(o) ~= 'table' or type(o.position) ~= 'table' then return end
+    return {
+        model = o.model,
+        position = vector(o.position[1], o.position[2], o.position[3]),
+        broken = o.broken == true,
+        looted = o.looted == true,
+        bucket = o.bucket or 0,
+    }, api.Player(reporter)
 end })

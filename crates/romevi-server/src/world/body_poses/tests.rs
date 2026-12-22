@@ -85,35 +85,27 @@ fn a_full_tier_sends_the_next_players_down_a_tier() {
 fn a_pose_is_kept_when_newer_and_not_too_soon() {
     let start = Instant::now();
     let mut board = Board::default();
-    assert_eq!(board.arrived(id(1), 1, (&pose(1), true), start), Ok(()));
+    assert_eq!(board.arrived(id(1), 1, &pose(1), start), Ok(()));
     assert_eq!(
-        board.arrived(id(1), 2, (&pose(2), true), start + MIN_GAP / 2),
+        board.arrived(id(1), 2, &pose(2), start + MIN_GAP / 2),
         Err(Refused::TooSoon)
     );
     assert_eq!(
-        board.arrived(id(1), 1, (&pose(2), true), start + MIN_GAP),
+        board.arrived(id(1), 1, &pose(2), start + MIN_GAP),
         Err(Refused::Old)
     );
     assert_eq!(
-        board.arrived(id(1), 3, (b"not a pose", true), start + MIN_GAP),
+        board.arrived(id(1), 3, b"not a pose", start + MIN_GAP),
         Err(Refused::Malformed)
     );
     assert_eq!(
-        board.arrived(
-            id(1),
-            3,
-            (&vec![0; MAX_BODY_POSE + 1], true),
-            start + MIN_GAP
-        ),
+        board.arrived(id(1), 3, &vec![0; MAX_BODY_POSE + 1], start + MIN_GAP),
         Err(Refused::Malformed)
     );
-    assert_eq!(
-        board.arrived(id(1), 3, (&pose(3), true), start + MIN_GAP),
-        Ok(())
-    );
+    assert_eq!(board.arrived(id(1), 3, &pose(3), start + MIN_GAP), Ok(()));
     // A game that started its count again, after a pause.
     let later = start + Duration::from_secs(2);
-    assert_eq!(board.arrived(id(1), 1, (&pose(4), true), later), Ok(()));
+    assert_eq!(board.arrived(id(1), 1, &pose(4), later), Ok(()));
     assert_eq!(board.players(), 1);
 }
 
@@ -122,7 +114,7 @@ fn each_game_is_passed_each_pose_once_while_it_is_fresh() {
     let start = Instant::now();
     let mut board = Board::default();
     let bytes = pose(1);
-    board.arrived(id(2), 5, (&bytes, true), start).unwrap();
+    board.arrived(id(2), 5, &bytes, start).unwrap();
     let near = [(id(2), 5.0)];
     let passed = board.round(id(1), &near, start);
     assert_eq!(passed.len(), 1);
@@ -133,12 +125,10 @@ fn each_game_is_passed_each_pose_once_while_it_is_fresh() {
     assert_eq!(board.round(id(3), &near, start).len(), 1);
     assert!(board.round(id(2), &[(id(1), 5.0)], start).is_empty());
     // A newer one is passed; one gone stale is not.
-    board
-        .arrived(id(2), 6, (&pose(2), true), start + MIN_GAP)
-        .unwrap();
+    board.arrived(id(2), 6, &pose(2), start + MIN_GAP).unwrap();
     assert_eq!(board.round(id(1), &near, start + MIN_GAP).len(), 1);
     board
-        .arrived(id(2), 7, (&pose(3), true), start + MIN_GAP * 2)
+        .arrived(id(2), 7, &pose(3), start + MIN_GAP * 2)
         .unwrap();
     let late = start + MIN_GAP * 2 + STALE + Duration::from_millis(1);
     assert!(board.round(id(1), &near, late).is_empty());
@@ -183,7 +173,7 @@ fn a_round_passes_no_more_than_its_budget_nearest_first() {
     // Fourteen players, all due in an even round (even numbers): more than the budget holds.
     let near: Vec<(PlayerId, f32)> = (1..=14).map(|n| (id(n * 2), n as f32)).collect();
     for (sender, _) in &near {
-        board.arrived(*sender, 1, (&large, true), start).unwrap();
+        board.arrived(*sender, 1, &large, start).unwrap();
     }
     board.round(id(1), &[], start);
     let passed = board.round(id(1), &near, start);
@@ -204,12 +194,9 @@ fn a_round_passes_no_more_than_its_budget_nearest_first() {
 fn players_heard_from_no_more_are_forgotten() {
     let start = Instant::now();
     let mut board = Board::default();
-    board.arrived(id(2), 1, (&pose(1), true), start).unwrap();
+    board.arrived(id(2), 1, &pose(1), start).unwrap();
     board.round(id(1), &[(id(2), 1.0)], start);
     board.prune(start + super::board::FORGET_AFTER + Duration::from_secs(1));
-    assert_eq!(board.players(), 0);
-    board.arrived(id(3), 1, (&pose(1), true), start).unwrap();
-    board.clear();
     assert_eq!(board.players(), 0);
 }
 
@@ -226,7 +213,7 @@ fn distances_are_from_the_viewer_to_each_player_shown() {
 }
 
 #[test]
-fn without_clips_a_pose_is_passed_on_without_them() {
+fn a_pose_is_passed_on_with_its_clips() {
     let start = Instant::now();
     let mut with_clip = BodyPose::decode(&pose(1)).unwrap();
     let mut clip = romevi_session::clip::Clip::script(1, 2, 0);
@@ -234,12 +221,9 @@ fn without_clips_a_pose_is_passed_on_without_them() {
     with_clip.clips.push(clip);
     let bytes = with_clip.encode().unwrap();
     let mut board = Board::default();
-    board.arrived(id(2), 1, (&bytes, false), start).unwrap();
-    board.arrived(id(3), 1, (&bytes, true), start).unwrap();
-    let passed = board.round(id(1), &[(id(2), 1.0), (id(3), 2.0)], start);
-    let clips: Vec<usize> = passed
-        .iter()
-        .map(|one| BodyPose::decode(&one.bytes).unwrap().clips.len())
-        .collect();
-    assert_eq!(clips, vec![0, 1]);
+    board.arrived(id(2), 1, &bytes, start).unwrap();
+    let passed = board.round(id(1), &[(id(2), 1.0)], start);
+    assert_eq!(passed.len(), 1);
+    assert_eq!(&*passed[0].bytes, bytes.as_slice());
+    assert_eq!(BodyPose::decode(&passed[0].bytes).unwrap().clips.len(), 1);
 }

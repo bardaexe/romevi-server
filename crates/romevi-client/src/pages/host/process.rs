@@ -66,12 +66,28 @@ pub(super) struct Shown {
 }
 
 impl Shown {
+    /// The sites its page may reach: those of its list the player allowed for this server
+    /// (`crate::pages::site_consent`).
+    pub(super) fn sites(&self) -> Vec<String> {
+        crate::pages::site_consent::allowed(&self.page.resource, &self.page.index.sites)
+    }
+
+    /// What the host is told of it: its index with only the sites it may reach. Its version
+    /// names those sites too, so the host loads it again when they change.
     pub(super) fn message(&self) -> ToHost {
+        let mut index = self.page.index.clone();
+        index.sites = self.sites();
+        let version = if index.sites.is_empty() {
+            self.page.version.clone()
+        } else {
+            let sites = romevi_session::resource::hash(index.sites.join("\n").as_bytes());
+            format!("{}-{sites}", self.page.version)
+        };
         ToHost::Page {
             resource: self.page.resource.clone(),
-            version: self.page.version.clone(),
+            version,
             server: self.server.clone(),
-            index: serde_json::to_value(&self.page.index).unwrap_or_default(),
+            index: serde_json::to_value(&index).unwrap_or_default(),
         }
     }
 }
@@ -212,7 +228,7 @@ impl Nui {
         self.pages.lock().is_ok_and(|pages| {
             pages
                 .values()
-                .any(|shown| !shown.held && !shown.page.index.sites.is_empty())
+                .any(|shown| !shown.held && !shown.sites().is_empty())
         }) || self.builtins_want_network()
     }
 

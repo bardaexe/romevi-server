@@ -72,7 +72,11 @@ pub(crate) fn reveals(order: &Order) -> Reveal {
         | Order::BlipDrop(_)
         | Order::MarkerDrop(_)
         | Order::MarksClear(_)
-        | Order::Station(_) => Nothing,
+        | Order::Station(_)
+        // The viewer's own person, as a resource holds it.
+        | Order::Condition(_)
+        // The game's own textures, the same for everyone.
+        | Order::TextureReplacements(_) => Nothing,
         // The viewer's own cells of the streets: where the viewer is, not anyone else.
         Order::Streets(_) => Nothing,
         Order::Spawn(spawn) => place(
@@ -106,6 +110,11 @@ pub(crate) fn reveals(order: &Order) -> Reveal {
             .iter()
             .map(|(player, ..)| *player)
             .chain(looks.variants.iter().map(|(player, _)| *player))
+            .collect()),
+        Order::PedLooks(looks) => Ids(looks
+            .looks
+            .iter()
+            .map(|(entity, ..)| u64::from(*entity))
             .collect()),
         Order::VehicleLooks(looks) => Ids(looks
             .looks
@@ -154,6 +163,11 @@ pub(crate) fn reveals(order: &Order) -> Reveal {
         Order::BlipMove(moved) => {
             place(Vec::new(), moved.blips.iter().map(|(_, at)| *at).collect())
         }
+        // Broken and looted objects of the map near the viewer: where the object stands.
+        Order::MapObjects(put) => place(
+            Vec::new(),
+            put.objects.iter().map(|object| object.position).collect(),
+        ),
         Order::MarkerPut(put) => place(
             Vec::new(),
             put.markers.iter().map(|marker| marker.position).collect(),
@@ -163,20 +177,10 @@ pub(crate) fn reveals(order: &Order) -> Reveal {
 
 /// Orders that may name a hidden player and why (`docs/site/owners/visibility.md`, "What stays
 /// visible"): the ids of the players the viewer passes through (its own collisions; ids only),
-/// and the players' looks and weapon attachments, the vehicles' looks, the phones players take
-/// out, who carries whom and where players sit, which every game is sent until they follow the
-/// view.
+/// and the phone models resources gave players (an id and a model). The players' looks, weapon
+/// attachments, sits and carries and the vehicles' looks follow the view.
 fn kept(order: &Order) -> bool {
-    matches!(
-        order,
-        Order::PassThrough(_)
-            | Order::Looks(_)
-            | Order::WeaponAttachments(_)
-            | Order::VehicleLooks(_)
-            | Order::PhoneModels(_)
-            | Order::Carries(_)
-            | Order::Sits(_)
-    )
+    matches!(order, Order::PassThrough(_) | Order::PhoneModels(_))
 }
 
 fn place(x: f32) -> Transform {
@@ -449,4 +453,44 @@ fn an_order_naming_a_player_reveals_them() {
         reveals(&Order::FlightRecord(romevi_session::order::FlightRecord {})),
         Reveal::Nothing
     );
+}
+
+/// A model for the vehicles of the look test: any number, the server does not know models.
+const MODEL: u64 = 0x0123_4567;
+
+/// The vehicles whose looks `received` carries.
+fn looked(received: &Received) -> Vec<u32> {
+    received
+        .packets
+        .iter()
+        .filter_map(|packet| match packet {
+            ToClient::Order(Order::VehicleLooks(told)) => {
+                Some(told.looks.iter().map(|(id, ..)| *id))
+            }
+            _ => None,
+        })
+        .flatten()
+        .collect()
+}
+
+#[test]
+fn a_vehicle_s_look_goes_only_to_the_games_that_show_it() {
+    use romevi_session::VehicleLook;
+    use romevi_session::entity::Body;
+    let (server, mut watcher, listener, mut other) = two_games(IN_VIEW);
+    let hub = &server.shared;
+    let near = hub
+        .create_vehicle("test", MODEL, &Body::at([IN_VIEW * 2.0, 0.0, 0.0], 0.0))
+        .unwrap();
+    let far = hub
+        .create_vehicle("test", MODEL, &Body::at([OUT_OF_VIEW, 0.0, 0.0], 0.0))
+        .unwrap();
+    for id in [near, far] {
+        hub.set_vehicle_look(id, Some(VehicleLook::new(7, vec![1])))
+            .unwrap();
+    }
+    let received = watch((&mut watcher, &listener, &mut other), IN_VIEW);
+    let looked = looked(&received);
+    assert!(looked.contains(&near.get()), "{looked:?}");
+    assert!(!looked.contains(&far.get()), "{looked:?}");
 }

@@ -127,6 +127,20 @@ Command.Register('sunny', function(player)
 end)
 ```
 
+**The names of this game's weathers are not known yet.** `SetWeather` hashes any name it is
+given, so a name the game does not have is taken without an error and changes nothing; the names
+on this page (`'CLEAR'`, `'CLOUDS'`, `'RAIN'`) are not proven either. Until the list is known,
+pass the hashes a running game goes through. Read them in a player's game with
+`MISC.GET_PREV_WEATHER_TYPE_HASH_NAME()`, `MISC.GET_NEXT_WEATHER_TYPE_HASH_NAME()` or
+`MISC.GET_CURR_WEATHER_STATE(...)`, and give one to `SetWeather` as a number:
+
+```lua
+Command.Register('weatherhash', function(player)
+    if not player then return end
+    return tostring(player.Native.Await.Misc.GET_NEXT_WEATHER_TYPE_HASH_NAME())
+end, { restricted = true })
+```
+
 ### Changing the weather over a while
 
 `bucket:SetWeather(weather, seconds)` lets the weather come in over `seconds` instead of at once:

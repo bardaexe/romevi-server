@@ -255,9 +255,10 @@ attachments it takes, by slot.
 
 - Give them by name or by 32-bit hash, at most 40, each once. A list that breaks these rules
   raises an error and changes nothing.
-- The server keeps them with the weapon and tells every game: each puts them on that player's
-  weapon in hand, their own game and everyone else's (their stand-in), and puts one back when
-  the game dropped it (a weapon drawn again, a respawn) within half a second.
+- The server keeps them with the weapon and tells the player's own game and every game that
+  shows the player (a game is told them when the player comes into its view): each puts them on
+  that player's weapon in hand, and puts one back when the game dropped it (a weapon drawn
+  again, a respawn) within half a second.
 - An attachment the weapon does not take (a part of another weapon) is skipped: each game tries
   it five times and gives it up. What the game does with two parts of one slot is not checked in
   the game yet: give one a slot.
@@ -493,6 +494,10 @@ player. Nothing of the spectator's moves with it.
   `StopSpectating` puts them back there.
 - **What their game is sent** follows the camera: the players, vehicles, peds and objects near
   the feed, not near their body, and their game loads the world around the camera.
+  [Visibility](visibility.md) judges it from the feed too: a spectator who follows a player is
+  sent what that player is sent, seen with that player's eyes and the marks that apply to them
+  (`SetShownTo`, `SetSeesAll`), and the player or entity followed is always shown. Following a
+  player gives no more than the player has.
 - **Nothing is put on their game.** While they spectate, their game simulates no shared vehicle,
   ped or object (what it simulated goes to the next nearest player's game, and so does a ped
   their game let go), fills no street with pedestrians and traffic, and has no car it brings in,
@@ -525,6 +530,60 @@ end)
 The spectator's game keeps its own controls and HUD: hide or disable what you do not want with
 [natives](natives.md) in their game. This is built on the server and in the game client, and
 **not tried in the game yet**.
+
+## Invincible and frozen
+
+| Method | Returns |
+| --- | --- |
+| [`player:SetInvincible(on)`](ref:method/Player:SetInvincible) | `true`, or `false` and [`'gone'`](ref:reason/gone). Nothing in the world hurts them while on. |
+| [`player:IsInvincible()`](ref:method/Player:IsInvincible) | Whether they are invincible; false once they left. |
+| [`player:SetFrozen(on)`](ref:method/Player:SetFrozen) | `true`, or `false` and `'gone'`. Their game holds them where they are while on. |
+| [`player:IsFrozen()`](ref:method/Player:IsFrozen) | Whether they are frozen; false once they left. |
+
+- **Invincible:** the server refuses every hit, explosion and fire on them (the shooter's game is
+  told the hit was refused, and [`Player.OnDamaged`](ref:hook/Player.OnDamaged) is not asked),
+  and their own game takes no damage from falls, drowning or collisions. A game that reports a
+  lower health while they are invincible is not believed. Your own
+  [`player:SetHealth`](ref:method/Player:SetHealth) still works on them: `0` kills them.
+- **Frozen:** their game holds them in place: on foot their person, and while they drive, the
+  vehicle too (it is let go when they leave the driver's seat or are let go). The server does not
+  check a frozen player's movement: it is their game that holds them.
+- **One value per player, shared by every resource.** The last call wins, whichever resource
+  made it, and every resource reads the same answer. A resource that stops does not undo it.
+- **Kept with the seat:** through respawns, skin changes, bucket changes and a reconnect within
+  the 60 seconds; gone when they leave, and not saved for their next visit (keep it with
+  [`player:SetData`](ref:method/Player:SetData) if you want that). It may be set before they
+  spawn: their game applies it once they are in the world, and again whenever their person is
+  made anew.
+
+A safe zone where nobody is hurt, built from an [area](areas.md):
+
+```lua
+local zone = Area.CreateSphere(Vector3(120.0, -1300.0, 29.0), 80.0)
+
+Area.OnEntered(function(area, player)
+    if area == zone then player:SetInvincible(true) end
+end)
+
+Area.OnLeft(function(area, player)
+    if area == zone then player:SetInvincible(false) end
+end)
+```
+
+An admin freeze:
+
+```lua
+Command.Register('freeze', function(admin, args)
+    local target = Player.Get(args[1])
+    if not target then return end
+    target:SetFrozen(not target:IsFrozen())
+    print(target.Name, target:IsFrozen() and 'is frozen' or 'can move again')
+end, { params = { { name = 'id', type = 'integer' } }, restricted = true })
+```
+
+For a cutscene, freeze them and make them invincible before it, and undo both after.
+
+This is built on the server and in the game client, and **not tried in the game yet**.
 
 ## Vehicles
 
@@ -669,6 +728,53 @@ player blamed for the damage. It returns `false` and [`'not-spawned'`](ref:reaso
 A `Player` is also accepted wherever an entity of their game is wanted: as a native's ped or
 entity argument, as a ped's target, as an argument of an in-game function. There is no separate
 "player ped" to ask for.
+
+## Ragdoll, walk and other body states
+
+How a player's body falls, walks or crouches is their own game's: a resource calls the game's
+natives in that player's game through [`player.Native`](ref:property/Player.Native). The server
+stores none of it, so there are no methods for it.
+
+| To | Native |
+| --- | --- |
+| Know whether they are ragdolling | `PED.IS_PED_RAGDOLL(ped)`, `PED._IS_RAGDOLL_TIMER_ACTIVE_FOR_PED(ped)` |
+| Allow or forbid falling over | `PED.SET_PED_CAN_RAGDOLL(ped, toggle)`, `PED.SET_PED_CAN_RAGDOLL_FROM_PLAYER_IMPACT(ped, toggle)`, `PED._SET_PED_RAGDOLL_ON_COLLISION(ped, toggle)` |
+| Knock them down for a while | `TASK.TASK_KNOCKED_OUT(ped, duration, permanently)` |
+| Crouch | `TASK.TASK_DUCK(ped, duration)` |
+| Set or clear a walk style | `PED._SET_PED_WALK_STYLE(ped, walkStyle)`, `PED._CLEAR_PED_WALK_STYLE(ped)` |
+
+```lua
+Command.Register('steady', function(player)
+    if not player then return end
+    player.Native.Ped.SET_PED_CAN_RAGDOLL(player, false)
+end)
+
+Command.Register('isdown', function(player)
+    if not player then return end
+    return tostring(player.Native.Await.Ped.IS_PED_RAGDOLL(player))
+end)
+```
+
+- **Not known yet**: which numbers `_SET_PED_WALK_STYLE` takes and what each looks like, and how
+  to make a player ragdoll on demand (the game's `_REQUEST_RAGDOLL_FOR_PED` takes a struct whose
+  fields nobody has found). None of these natives is tried in the game yet.
+- **What the others see.** With the server's [`body_poses`](ref:setting/body_poses) on (the
+  default), the other games draw each player's body as their own game posed it, so a fall or a
+  walk shows without anything more. With it off, they show their own animation for the player's
+  movement instead.
+- **After a respawn.** Whether the game keeps a walk style through a respawn or a change of
+  model is not known yet; setting it again in [`Player.OnSpawned`](ref:hook/Player.OnSpawned)
+  is right either way.
+
+```lua
+local walkStyle = {}  -- player -> the number they chose
+
+Player.OnSpawned(function(player)
+    if walkStyle[player] then
+        player.Native.Ped._SET_PED_WALK_STYLE(player, walkStyle[player])
+    end
+end)
+```
 
 ## What every game sees of the others
 

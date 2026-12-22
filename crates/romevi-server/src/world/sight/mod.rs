@@ -8,12 +8,13 @@
 //! bucket, and not behind cover from anywhere the player's camera could be now or within the
 //! look-ahead. A turn is faster than a round trip, so culling by facing would pop in on every
 //! turn. What blocks sight is the [`Scene`]: the owner's and the resources' occluder boxes
-//! ([`boxes`]). Nothing that moves or breaks blocks sight.
+//! ([`boxes`]) and the baked occlusion map ([`map`], walked by [`march`], its rays round a pair
+//! shared through [`cells`]). Nothing that moves or breaks blocks sight.
 //!
 //! **On doubt, show.** A false "hidden" is an invisible enemy who can shoot; a false "shown" is
 //! only a leak. So a pair is judged cheapest test first and the first that says "shown" ends it
 //! ([`verdict`]): what the viewer simulates or sits in, a resource's marks ([`marks`]), the near
-//! bubble, the hold after it was last in sight, then rays: eye to target now, then between
+//! bubble, what is heard ([`loud`]), the hold after it was last in sight, then rays: eye to target now, then between
 //! points round the eye and round the target (the third-person camera, the target's size, a few
 //! metres before a corner), then both moved along their velocity by the look-ahead. A pair the
 //! ray budget could not check in time is shown ([`pairs`]).
@@ -22,6 +23,10 @@
 //! nothing. Pure: no locks, clocks or files; the time is an argument.
 pub(crate) mod book;
 pub(crate) mod boxes;
+pub(crate) mod cells;
+pub(crate) mod loud;
+pub(crate) mod map;
+pub(crate) mod march;
 pub(crate) mod marks;
 pub(crate) mod pairs;
 pub(crate) mod points;

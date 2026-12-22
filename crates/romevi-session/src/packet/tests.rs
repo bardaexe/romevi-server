@@ -176,9 +176,22 @@ fn packets_round_trip_in_both_directions() {
             entity: 1 << 20,
             station: crate::radio::OFF,
         },
+        ToServer::Dirt {
+            entity: 1 << 20,
+            dirt: 0.25,
+        },
+        ToServer::Plate {
+            entity: 1 << 20,
+            plate: "ROME VI".into(),
+        },
         ToServer::TaskEnded {
             entity: 1 << 20,
             number: 3,
+        },
+        ToServer::RideSeat {
+            entity: 1 << 20,
+            vehicle: (1 << 20) + 1,
+            seat: 0,
         },
         ToServer::Take { entity: 1 << 20 },
         ToServer::Lost { entity: 1 << 20 },
@@ -197,7 +210,8 @@ fn packets_round_trip_in_both_directions() {
                     seat: None,
                     appearance: Appearance {
                         outfit: 0,
-                        dirt: Some(4.5),
+                        dirt: Some(0.5),
+                        plate: Some("12ABC345".into()),
                     },
                 },
                 Ambient {
@@ -214,6 +228,7 @@ fn packets_round_trip_in_both_directions() {
                     appearance: Appearance {
                         outfit: 0x1234,
                         dirt: None,
+                        plate: None,
                     },
                 },
             ],
@@ -268,6 +283,11 @@ fn packets_round_trip_in_both_directions() {
             }),
         },
         ToServer::Sit { sit: None },
+        ToServer::MapObject(crate::map_object::MapObject {
+            model: 0xF00D_0000_0000_BEEF,
+            position: [12.5, -40.25, 30.0],
+            state: crate::map_object::map_object_state::LOOTED,
+        }),
     ] {
         assert_eq!(ToServer::decode(&packet.encode().unwrap()).unwrap(), packet);
     }

@@ -10,6 +10,7 @@ use crate::config::occluder::OccluderLine;
 use crate::world::rules::sight::{NotHidden, subject_of};
 use crate::world::sight::boxes::Refused;
 use crate::world::sight::pairs::Spent;
+use crate::world::sight::scene::Ground;
 use crate::world::sight::{Occluder, Subject};
 
 /// What a refused box is told as.
@@ -177,13 +178,19 @@ impl Hub {
     /// What `visibility` prints: the boxes, what the views found and cost, and the cover checks.
     pub(crate) fn visibility_lines(&self) -> Vec<String> {
         let settings = self.sight_settings();
-        let (boxes, spent, counts) = self.world(|world| {
+        let (boxes, spent, counts, ground) = self.world(|world| {
             let spent: Vec<Spent> = world
                 .seats
                 .values()
                 .filter_map(|seat| Some(seat.link.viewer.lock().ok()?.sight_spent()))
                 .collect();
-            (world.sight.occluders.counts(), spent, world.sight.counts)
+            let ground = world.sight.ground().clone();
+            (
+                world.sight.occluders.counts(),
+                spent,
+                world.sight.counts,
+                ground,
+            )
         });
         let sum = |pick: fn(&Spent) -> u32| spent.iter().map(pick).sum::<u32>();
         vec![
@@ -200,6 +207,7 @@ impl Hub {
                 "boxes       {} from server.cfg and the console, {} from resources",
                 boxes.0, boxes.1
             ),
+            map_line(&ground),
             format!(
                 "last views  {} pairs shown, {} hidden, {} rays, {} at the ray limit",
                 sum(|spent| spent.shown),
@@ -213,4 +221,22 @@ impl Hub {
             ),
         ]
     }
+}
+
+/// What `visibility` says of the baked map.
+fn map_line(ground: &Ground) -> String {
+    const MEGABYTE: usize = 1 << 20;
+    let Some(map) = &ground.map else {
+        return "map         none: only the boxes hide (see occlusion_map)".to_owned();
+    };
+    let (asked, marched) = ground.cells.as_ref().map_or((0, 0), |cells| cells.counts());
+    format!(
+        "map         {} · {} tiles · {} MB · ray cache {} MB, {} rays asked, {} marched",
+        ground.source,
+        map.known_tiles(),
+        map.bytes().div_ceil(MEGABYTE),
+        ground.cells.as_ref().map_or(0, |cells| cells.bytes()) / MEGABYTE,
+        asked,
+        marched
+    )
 }

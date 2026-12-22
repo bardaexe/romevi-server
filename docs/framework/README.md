@@ -426,6 +426,16 @@ players together see one crowd.
   A street car's driver this game simulates is told `TASK_VEHICLE_DRIVE_WANDER` once a
   generation; a pedestrian it simulates gets the server's task, wander.
 
+- **Refused at the source** (an experiment, off by default). With the developer switch
+  `ROMEVI_POPULATION_AT_SOURCE` set before the game starts, the game's own population creators
+  are patched (`romevi_game::hooks::population`) and the streets hand them a rule each tick
+  (`streets/source.rs`): `observe` only counts what the game makes and checks the peds' fields;
+  `empty` also has the game not make its own pedestrians or cars (types 2 to 5 and 2 to 3) in an
+  empty routing bucket or at a density of 0; `cells` also not in cells another game populates.
+  Not in the world, nothing is refused. Everything above runs as without it; a
+  `population at source (MODE): ...` line every minute compares its counts with the streets'
+  deletions.
+
 Verified without the game: the pool, entity, seat-component and native-lock layouts by
 disassembly of the supported build (`GAME.md`, "The entity pools and seats" and "The native
 lock"); the census's self-checks, the seat lookup and the lock rule by unit tests over fake

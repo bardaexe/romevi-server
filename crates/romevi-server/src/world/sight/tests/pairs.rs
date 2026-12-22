@@ -62,6 +62,7 @@ fn judge(
             subject: *subject,
             body: *body,
             own: false,
+            loud: None,
         })
         .collect();
     let lens = Lens {
@@ -314,16 +315,19 @@ fn what_the_viewer_owns_is_shown_and_riders_follow_their_vehicle() {
             subject: entity(7),
             body: car,
             own: true,
+            loud: None,
         },
         Target {
             subject: entity(8),
             body: car,
             own: false,
+            loud: None,
         },
         Target {
             subject: player(2),
             body: person([20.0, 0.0, 0.0]),
             own: false,
+            loud: None,
         },
     ];
     let lens = Lens {
@@ -414,4 +418,47 @@ fn a_still_pair_costs_no_ray_until_the_scene_changes() {
         again,
     );
     assert!(pairs.spent().rays > 0);
+}
+
+#[test]
+fn a_loud_target_behind_the_wall_is_shown_within_its_range_and_not_beyond() {
+    use crate::world::sight::loud::{ENGINE_RANGE, SHOT_RANGE};
+    let scene = scene(&[wall(10.0, (-200.0, 200.0))]);
+    let settings = bare();
+    let marks = Marks::default();
+    let lens = Lens {
+        viewer: VIEWER,
+        scene: &scene,
+        marks: &marks,
+        settings: &settings,
+    };
+    let loud = |subject, x: f32, range| Target {
+        subject,
+        body: person([x, 0.0, 0.0]),
+        own: false,
+        loud: range,
+    };
+    let targets = [
+        loud(player(2), 200.0, Some(SHOT_RANGE)),
+        loud(player(3), 300.0, Some(SHOT_RANGE)),
+        loud(entity(7), 60.0, Some(ENGINE_RANGE)),
+        loud(entity(8), 80.0, Some(ENGINE_RANGE)),
+        loud(player(4), 20.0, None),
+    ];
+    let reasons = Pairs::default()
+        .judge(&eye([0.0; 3]), &targets, &[], (lens, Instant::now()))
+        .clone();
+    assert_eq!(reasons[&player(2)], Reason::Loud);
+    assert_eq!(
+        reasons[&player(3)],
+        Reason::Hidden,
+        "beyond the shot's range"
+    );
+    assert_eq!(reasons[&entity(7)], Reason::Loud);
+    assert_eq!(
+        reasons[&entity(8)],
+        Reason::Hidden,
+        "beyond the engine's range"
+    );
+    assert_eq!(reasons[&player(4)], Reason::Hidden, "quiet");
 }

@@ -140,6 +140,28 @@ fn a_refused_change_is_put_back_in_the_game() {
 }
 
 #[test]
+fn without_the_server_s_money_a_game_is_told_nothing_until_it_is_on_again() {
+    let (server, asking, pushed) = with_player(Some("acc1"));
+    let shared = &server.shared;
+    let set = |value: &str| {
+        let mut convars = shared.convars.write().unwrap();
+        convars.insert("money_enabled".into(), value.into());
+    };
+    shared.game_money(&asking, 50, 0);
+    assert_eq!(told(&pushed), [(50, 0)]);
+    set("off");
+    shared.follow_money();
+    shared.game_money(&asking, 30, 0);
+    assert_eq!(shared.money_order(asking.id), None);
+    assert!(told(&pushed).is_empty(), "nothing told, nothing given back");
+    set("on");
+    shared.follow_money();
+    shared.follow_money();
+    assert_eq!(told(&pushed), [(50, 0)], "told once");
+    assert_eq!(balances(shared, "acc1"), Balances { cash: 50, bank: 0 });
+}
+
+#[test]
 fn reports_from_a_player_without_an_account_or_an_old_connection_change_nothing() {
     let (server, asking, pushed) = with_player(None);
     server.shared.game_money(&asking, 500, 0);

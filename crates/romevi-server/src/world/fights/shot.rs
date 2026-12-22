@@ -33,7 +33,7 @@ pub(crate) enum Refusal {
     // 8 was a safe zone, since removed; the number stays unused so the others keep theirs.
     /// Teammates, with friendly fire off.
     FriendlyFire = 9,
-    /// A resource made the target invincible (a shared ped, `SetEntityInvincible`).
+    /// A resource made the target invincible (a shared ped's `SetInvincible`, or a player's).
     Invincible = 10,
     /// Farther than the shooter's defined weapon reaches (`Weapon.Define`'s `range`).
     Range = 11,

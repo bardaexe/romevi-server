@@ -26,6 +26,9 @@ amount.**
   game shoots more than 30 times a second.
 - Walls count only where there are boxes ([Cover](#cover)). These are sanity checks, not
   anti-cheat.
+- A hit on a player a resource made invincible
+  ([`player:SetInvincible`](ref:method/Player:SetInvincible)) or on an invincible shared ped is
+  refused; explosions and fires leave an invincible player alone too.
 
 ## Armour
 
@@ -54,6 +57,12 @@ against them, as the owner's [`hit_cover`](ref:setting/hit_cover) says (`log` by
 With `refuse` such a hit is refused as any other the server does not believe; with `log` it
 counts and the server logs it. An explosion does not hurt a player a box shields from it, with
 `log` or `refuse` alike; on doubt it hits.
+
+A shot is heard: whoever fires is shown, through the boxes, to everyone within 250 m for a moment
+after each shot, so their game can make the sound. Change how far a weapon is heard with
+[`Fight.SetWeaponLoudness`](ref:function/Fight.SetWeaponLoudness) (0 to 1000 m; nil for the
+server's own) and read it with [`Fight.GetWeaponLoudness`](ref:function/Fight.GetWeaponLoudness).
+Like your other fight rules, it goes back to 250 m when your resource stops.
 
 ## What players see of a hit
 
@@ -299,6 +308,7 @@ problem: `player:Spawn` then does nothing and returns `false`.
 The server keeps each player's health. It takes a game's own report only downward, and lets it
 rise by at most 5 points a second, so a game cannot heal itself at once. A spawn puts the player
 back to full health, and [`player:SetHealth`](ref:method/Player:SetHealth) sets it at once.
+While a player is invincible, a lower health their game reports is not taken at all.
 
 The armour is the server's alone: the game never reports it, so only
 [`player:SetArmour`](ref:method/Player:SetArmour), the server's damage and a death change it. A

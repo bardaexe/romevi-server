@@ -26,16 +26,16 @@ use crate::world::vehicles::Pending;
 use crate::world::{Moment, World};
 
 /// A model no game would make, for the tests' entities.
-const MODEL: u64 = 0x0123_4567_89AB_CDEF;
+pub(super) const MODEL: u64 = 0x0123_4567_89AB_CDEF;
 /// What resources may make, as the owner sets it by default.
-const LIMITS: ResourceLimits = ResourceLimits {
+pub(super) const LIMITS: ResourceLimits = ResourceLimits {
     entities: 100,
     peds: 10,
 };
 
 /// A world of the given players, each at their place, connected on connection `id + 100`,
 /// with the current world loaded.
-fn world(players: &[(u64, [f32; 3])], now: Instant) -> World<()> {
+pub(super) fn world(players: &[(u64, [f32; 3])], now: Instant) -> World<()> {
     let mut world = World::new();
     for (id, at) in players {
         let id = PlayerId::new(*id);
@@ -62,7 +62,7 @@ fn connection(id: PlayerId) -> u64 {
     id.get() + 100
 }
 
-fn member(id: u64) -> Requester {
+pub(super) fn member(id: u64) -> Requester {
     let id = PlayerId::new(id);
     Requester {
         id,
@@ -70,7 +70,7 @@ fn member(id: u64) -> Requester {
     }
 }
 
-fn moment(now: Instant) -> Moment {
+pub(super) fn moment(now: Instant) -> Moment {
     Moment {
         now,
         clock: 10_000,
@@ -78,7 +78,7 @@ fn moment(now: Instant) -> Moment {
     }
 }
 
-fn names(events: &[(u64, Event)]) -> Vec<&str> {
+pub(super) fn names(events: &[(u64, Event)]) -> Vec<&str> {
     events
         .iter()
         .map(|(_, event)| event.name.as_str())
@@ -86,7 +86,7 @@ fn names(events: &[(u64, Event)]) -> Vec<&str> {
 }
 
 /// The orders `to` got, by name.
-fn orders_to(decisions: &Decisions, to: u64) -> Vec<&str> {
+pub(super) fn orders_to(decisions: &Decisions, to: u64) -> Vec<&str> {
     decisions
         .orders
         .iter()
@@ -318,7 +318,6 @@ fn vehicles_only_the_driver_s_game_tunes_the_radio_and_only_to_a_station_of_the_
 
 #[test]
 fn vehicles_an_emergency_vehicle_is_in_its_detail_and_keeps_its_radio() {
-    use romevi_session::entity::vehicle_flag;
     use romevi_session::radio;
     let now = Instant::now();
     let mut world = world(&[(1, [0.0; 3])], now);
@@ -334,11 +333,14 @@ fn vehicles_an_emergency_vehicle_is_in_its_detail_and_keeps_its_radio() {
             .unwrap()
     };
     let car = make(&mut world, Kind::Vehicle);
-    let flags = |world: &World<()>| world.entities.get(car).unwrap().detail.vehicle_flags();
+    let marked = |world: &World<()>| {
+        let detail = &world.entities.get(car).unwrap().detail;
+        detail.vehicle_detail().emergency
+    };
     assert_eq!(world.emergency_of(car), Some(false));
     world.set_emergency(car, true).unwrap();
     assert_eq!(world.emergency_of(car), Some(true));
-    assert_eq!(flags(&world), vehicle_flag::EMERGENCY);
+    assert!(marked(&world));
     // Its radio tuned and left to the games again: still an emergency vehicle.
     world.set_radio(car, radio::OFF).unwrap();
     world.set_radio(car, radio::UNKNOWN).unwrap();
@@ -740,12 +742,11 @@ fn carries_a_carry_is_checked_kept_told_and_dropped() {
     assert_eq!(names(&carried.resources), [CARRY_STARTED]);
     assert_eq!(world.carry_of(two), Some((1, 2)));
     assert_eq!(world.carry_of(one), Some((1, 2)));
-    // Busy on both sides; a game that opens its stream is told.
+    // Busy on both sides.
     assert_eq!(
         world.carry(two, one, "rescue", false).err(),
         Some(Refused::Busy)
     );
-    assert_eq!(world.carries.opening(), Some(world.carries.order()));
     // Nothing broke: a sync's check ends nothing.
     assert!(carries_told(&world.check_carries(false)).is_none());
     let dropped = world.drop_carry(two).unwrap();

@@ -4,7 +4,7 @@
 //! Connections and streams: the accept loop, each connection, its control, push and files
 //! streams, the players' datagrams, voice, the answers about the server, what the syncs cost, the
 //! bytes each lane carried, and reaching the server: the home network's answers, the router's
-//! forward and reach's settings.
+//! forward, the owner's relays and reach's settings.
 pub(crate) mod accept;
 pub(crate) mod connection;
 pub(crate) mod control;
@@ -14,6 +14,7 @@ pub(crate) mod files;
 pub(crate) mod lan;
 mod launcher;
 pub(crate) mod load;
+pub(crate) mod owner_relay;
 pub(crate) mod push;
 pub(crate) mod reach;
 pub(crate) mod traffic;

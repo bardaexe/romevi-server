@@ -19,7 +19,7 @@ use std::sync::{Arc, Weak};
 use std::time::Duration;
 
 use romevi_script::mlua::{self, Lua, Table, Value};
-use romevi_session::entity::{Body, EntityId, Kind, ObjectDetail, Role, object_flag};
+use romevi_session::entity::{Body, EntityId, Kind, ObjectDetail, Role, Take, object_flag, take};
 
 use super::door::doors;
 use super::object::objects;
@@ -71,6 +71,7 @@ pub(super) fn word(refusal: Refusal) -> &'static str {
         Refusal::State | Refusal::Driverless => "state",
         Refusal::NotYours => "not-yours",
         Refusal::Bucket => "bucket",
+        Refusal::EngineLocked => "engine-locked",
     }
 }
 
@@ -162,6 +163,7 @@ pub(super) fn common(name: &str, lua: &Lua, table: &Table, world: &Weak<Hub>) ->
     listing(lua, table, world)?;
     creation(name, lua, table, world)?;
     placement(lua, table, world)?;
+    turning(lua, table, world)?;
     motion_and_bucket(lua, table, world)?;
     belonging(lua, table, world)?;
     Ok(())
@@ -276,7 +278,7 @@ fn creation(name: &str, lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Re
     Ok(())
 }
 
-/// Where an entity is and which way it faces.
+/// Where an entity is.
 fn placement(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
     let hub = world.clone();
     set(
@@ -295,11 +297,15 @@ fn placement(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
         "setPosition",
         lua.create_function(move |_, (id, x, y, z): (i64, f32, f32, f32)| {
             let Some(id) = id_of(id) else { return Ok(GONE) };
-            Ok(answer(
-                server(&hub)?.change_entity(id, |body| body.position = [x, y, z]),
-            ))
+            Ok(answer(server(&hub)?.place_entity(id, [x, y, z])))
         })?,
     )?;
+    Ok(())
+}
+
+/// Which way an entity faces: its heading alone, or its whole rotation (pitch, roll and the
+/// heading, in degrees, as the game's rotation order 2 has them).
+fn turning(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
     let hub = world.clone();
     set(
         lua,
@@ -319,9 +325,43 @@ fn placement(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
         "setHeading",
         lua.create_function(move |_, (id, heading): (i64, f32)| {
             let Some(id) = id_of(id) else { return Ok(GONE) };
-            Ok(answer(
-                server(&hub)?.change_entity(id, |body| body.rotation[2] = heading),
+            Ok(answer(server(&hub)?.change_entity(
+                id,
+                Take::parts(take::HEADING),
+                |body| {
+                    body.rotation[2] = heading;
+                },
+            )))
+        })?,
+    )?;
+    let hub = world.clone();
+    set(
+        lua,
+        table,
+        "rotation",
+        lua.create_function(move |_, id: i64| {
+            let rotation = read(&hub, id, &[], |entity| {
+                entity.body.unpack().ok().map(|body| body.rotation)
+            })
+            .flatten();
+            Ok((
+                rotation.map(|rotation| rotation[0]),
+                rotation.map(|rotation| rotation[1]),
+                rotation.map(|rotation| rotation[2]),
             ))
+        })?,
+    )?;
+    let hub = world.clone();
+    set(
+        lua,
+        table,
+        "setRotation",
+        lua.create_function(move |_, (id, pitch, roll, yaw): (i64, f32, f32, f32)| {
+            let Some(id) = id_of(id) else { return Ok(GONE) };
+            let turn = Take::parts(take::HEADING | take::TILT);
+            Ok(answer(server(&hub)?.change_entity(id, turn, |body| {
+                body.rotation = [pitch, roll, yaw];
+            })))
         })?,
     )?;
     Ok(())
@@ -353,9 +393,13 @@ fn motion_and_bucket(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Resul
         "setVelocity",
         lua.create_function(move |_, (id, x, y, z): (i64, f32, f32, f32)| {
             let Some(id) = id_of(id) else { return Ok(GONE) };
-            Ok(answer(
-                server(&hub)?.change_entity(id, |body| body.velocity = [x, y, z]),
-            ))
+            Ok(answer(server(&hub)?.change_entity(
+                id,
+                Take::parts(take::VELOCITY),
+                |body| {
+                    body.velocity = [x, y, z];
+                },
+            )))
         })?,
     )?;
     let hub = world.clone();

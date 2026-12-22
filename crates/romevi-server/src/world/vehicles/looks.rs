@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The looks resources gave shared vehicles (`vehicle:SetParts`): kept while the vehicle lives,
-//! told to every game when one changes or goes ([`Order::VehicleLooks`]), and all of them to a
-//! game whose push stream opens. Each game fits a look on its own copy of the vehicle.
+//! told to the games that show the vehicle when one changes or goes ([`Order::VehicleLooks`]),
+//! and to a game when the vehicle comes into its view (`crate::world::views::Scope`). Each game
+//! fits a look on its own copy of the vehicle.
 
 use std::collections::BTreeMap;
 
@@ -67,18 +68,6 @@ impl Looks {
             gone.iter().map(|id| (id.get(), 0, Vec::new())).collect(),
         ))
     }
-
-    /// Every look, for a game whose push stream opened: as few orders as fit.
-    pub(crate) fn everyone(&self) -> Vec<Order> {
-        let all: Vec<(u32, u32, Vec<u32>)> = self
-            .looks
-            .iter()
-            .map(|(id, look)| (id.get(), look.preset, look.parts.clone()))
-            .collect();
-        all.chunks(LOOKS_PER_ORDER)
-            .map(|chunk| order(chunk.to_vec()))
-            .collect()
-    }
 }
 
 #[cfg(test)]
@@ -112,7 +101,6 @@ mod tests {
         );
         assert_eq!(looks.get(car), Some(&police));
         looks.set(van, VehicleLook::new(0, vec![5]));
-        assert_eq!(looks.everyone().len(), 1);
         assert_eq!(sent(looks.clear(van)), [(van.get(), 0, vec![])]);
         assert!(looks.clear(van).is_none());
         assert!(looks.forget_gone(|_| true).is_none());
@@ -120,25 +108,6 @@ mod tests {
             sent(looks.forget_gone(|id| id != car)),
             [(car.get(), 0, vec![])]
         );
-        assert!(looks.everyone().is_empty());
-    }
-
-    #[test]
-    fn many_looks_go_in_orders_that_fit_a_packet() {
-        let mut looks = Looks::default();
-        let full: Vec<u32> = (1..=romevi_session::vehicle_look::MAX_VEHICLE_LOOK_PARTS as u32)
-            .map(|part| part | 0x8000_0000)
-            .collect();
-        for n in 0..(LOOKS_PER_ORDER as u64 * 2 + 1) {
-            looks.set(vehicle(n), VehicleLook::new(u32::MAX, full.clone()));
-        }
-        let orders = looks.everyone();
-        assert_eq!(orders.len(), 3);
-        for order in orders {
-            let bytes = romevi_session::packet::ToClient::Order(order)
-                .encode()
-                .unwrap();
-            assert!(bytes.len() <= romevi_session::packet::MAX_PACKET);
-        }
+        assert_eq!(looks.get(car), None);
     }
 }

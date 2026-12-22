@@ -307,6 +307,42 @@ Done since: objects (`Creation::object`), giving a weapon (`Creation::give`) and
    eating) are played by the game's item interaction system, not by its scripts; clips whose
    names start with `i_` are a second set of the same lengths whose meaning is not known.
 
+## Map objects: broken and looted
+
+Traced for the broken and looted objects of the map (`romevi_game::map_objects`,
+`romevi-client/src/world/map_objects/`). Read from the pools without calling the game; given
+with the natives below.
+
+- **The object pool is entry 4 of the pool table** (`hooks::sites::POOLS`, `+0xABBE7C0`), the
+  same kind of pool as the vehicles' (2) and the peds' (3): slot size `0x110`, capacity 27,500;
+  every live slot's kind byte (`+0x30`) is 4 and its handle's type bits are 4. Its entities'
+  vtable (`+0x633E180`) answers the class id `0x9CEC50B6` in slot 1 (`+0x2BF7410`), the id the
+  object natives' resolver asks for (`+0x133BBD0`).
+- **Model:** `[object+0x20]` is the archetype; the 64-bit model key is at `archetype+0x60`
+  (read at `+0xC5166F`).
+- **Broken:** `HAS_OBJECT_BEEN_BROKEN(object, p1)` (worker `+0x4C1EB80`) is bit 1 (value 2) of
+  the dword at `object+0xB0` (read at `+0x4C1EBAC`). With `p1` true it also answers true while
+  bit 0 of the byte `+0x34` is clear (`+0x4C1EBB2`): pass false.
+- **Looted:** `_IS_ENTITY_FULLY_LOOTED` (worker `+0x3C2C6D0`) is bit 0 of the byte at
+  `object+0xEE` (read at `+0x3C2C6F9`). `_SET_ENTITY_FULLY_LOOTED(entity, looted)` (worker
+  `+0x5DAA9C0`) does nothing when the bit already is `looted`; true sets bit 16 of the dword
+  `+0xEC` and calls `+0x286EA90`; false undoes it (`+0x5DAAA26`: `+0x15A1C30`, `+0x15A1AB0`,
+  the bit cleared, `+0x302C290`).
+- **Breaking:** `_DAMAGE_OBJECT_FRAGMENT_BY_INDEX(object, index)` (worker `+0x4C20410`) refuses
+  `0xFFFF` and an index at or past the fragment type's child count (the word at
+  `[[frag+0x1A8]+0x36]`, checked at `+0x4C20460`), skips a child already broken (`+0x4E3F970`),
+  else calls `+0x2697080`. `BREAK_ENTITY_GLASS` is in the table as traced.
+- **Repair:** `FIX_OBJECT_FRAGMENT(object)` (worker `+0x4C1D070`) tail-calls `+0x2BF83F0`.
+- `0xBE5AA4907B9D41DC` (table name `NETWORK_USE_LOGARITHMIC_BLENDING_THIS_FRAME`, alias
+  `BREAK_ALL_OBJECT_FRAGMENT_BONES`): its worker `+0x4C1D0B0` resolves an object, takes its
+  fragment instance (`+0x4E258F0`) and tail-calls `+0x2696E20`, beside the per-child breaker
+  `+0x2697080`. The alias is the true meaning. Not called by the framework.
+- **A script value for an object** comes from `+0x2A6520(entity, out, 2)` (`sites::OBJECT_VALUE`;
+  `GET_CLOSEST_OBJECT_OF_TYPE`'s worker calls it at `+0x4C200F2`). Each value takes a slot of
+  the game's handle pool, so one is made only for an object a state is given to.
+- To confirm in the game: whether a broken or looted object that streams out and in comes back
+  whole; whether fragment damage alone sets the broken bit on glass cases.
+
 ## Blips, fades and passing through
 
 Traced for the blip names and colours, the screen fades and passing through other players
@@ -760,7 +796,7 @@ What the ports of other platforms' resources looked for, and what this build has
 | Playing an animation | `PLAY_ENTITY_SCRIPTED_ANIM` with its block ([The animation block](#the-animation-block)) |
 | Vehicle parts | `VI_APPLY_VEHICLE_LOOK_RECIPE` / `VI_REMOVE_VEHICLE_LOOK_RECIPE` (a part key) |
 | Network id of an entity | none: `NETWORK_HAS_CONTROL_OF_NETWORK_ID`, `NETWORK_REQUEST_CONTROL_OF_NETWORK_ID`, `SET_NETWORK_ID_EXISTS_ON_ALL_MACHINES` and `_NETWORK_GET_PLAYER_OWNER_OF_NETWORK_ID` read none of their cells in this build |
-| Plate text | none found: no native reaches a plate text. `_RESET_VEHICLE_NUMBER_PLATE_TEXT` reaches the vehicle's look component (`+0x3D45840`, the same code as `SET_VEHICLE_MOD_KIT` and `VI_SET_VEHICLE_LOOK_PRESET`), which formats a number and applies a look again |
+| Plate text | no native: the text is read and written in memory (`romevi_game::entities::number_plate`; see [Plate text, dirt and the engine](#plate-text-dirt-and-the-engine)) |
 | Hiding the radar or HUD parts | none found by name or reach; the framework takes HUD parts off through the HUD manager's rules (`romevi_game::hud`) |
 | A frontend sound | the sound-set natives: `_AUDIO_SOUND_SET_CREATE(soundSetName)` gives a set slot, `_AUDIO_SOUND_SET_SOUND_CREATE(soundSet, soundName)` a sound slot, `_AUDIO_SOUND_SET_SOUND_PLAY_FRONTEND(sound)` plays it (batch 51). Each first records the running game script as the owner; whether a resource's call plays is not known yet (no sound set or sound names are known either) |
 
@@ -3238,3 +3274,49 @@ text.
 by kind from a table (kind 0). `GET_LENGTH_OF_LITERAL_STRING`'s worker is the same dispatcher as
 `_GET_ARBITRARY_STRING_HASH`'s (`+0x4F66800`, kind 0xF against kind 5), so it returns a hash, not
 a length. Both need checking in the game.
+
+## Plate text, dirt and the engine
+
+Read on game build 1.0.2.1 (offsets from the image base) with a disassembler; nothing was run.
+`romevi_game::entities::number_plate` and the framework's vehicle state step
+(`romevi-client/src/world/vehicles/state*.rs`) rest on it.
+
+### Plate text
+
+- No native takes or returns a plate's text. `_RESET_VEHICLE_NUMBER_PLATE_TEXT` (`+0x4A8D8A0`,
+  worker `+0x4AA4AB0`) reaches `+0x3D45840`, which makes a new random text and stores it.
+- **The text is 8 bytes at `+0x508` of the vehicle's look component**, padded with NULs. The
+  component is found from the vehicle's pool handle (entity `+0x9C`) by `+0x4E681D0`, through
+  the same table as the seat component (`sites::COMPONENTS`, `+0xABBF3B0`) but with the column
+  byte at `+0x78` (the seats use `+0x77`). The reset stores its text there (`+0x3D458DD`
+  `48 8B 00 48 89 86 08 05 00 00`); the plate's draw object builds its text from those 8 bytes
+  (`+0x52E5370` `41 B8 08 00 00 00 48 81 C2 08 05 00 00`).
+- **Bit 0 of the byte at `+0x510` means "build the plate again".** Slot 6 of the plate draw
+  object's vtable (`+0x52E5220`; slot 1, `+0x1293F30`, builds the plate the first time) tests
+  it (`+0x52E528E` `F6 80 10 05 00 00 01`), builds the plate from `+0x508` and clears it
+  (`+0x52E5402`); the reset sets it (`+0x3D45937`). The framework sets it after a write.
+- **The text is made lazily**: while its first byte is 0, both draw functions make one, so a
+  copy never drawn reads as empty.
+- **A fitted plate part wins**: when the vehicle's look holds an item of category `0x48`, key
+  `0xEE1C7E33` (`+0x5509850` builds the key, `+0x4E68240` looks for it), the plate is drawn
+  with that item's text (`+0x1294420`), not the one at `+0x508`. Not handled.
+- Still to see in the game: how often slot 6 runs (it has no direct caller), which characters
+  the plate font draws, and whether bytes after a NUL are ignored.
+
+### Dirt
+
+- `SET_VEHICLE_DIRT_LEVEL` (worker `+0x5E8B700`) **ignores a level below 0 or above 1.0** (the
+  constant at `+0x5FC6ED8` is `1.0`, compared at `+0x5E8B733`), then stores it at `+0xA4` of
+  the component `+0x4EC8C40` finds (`+0x967B90`, kind 0). The level is 0.0 to 1.0.
+- `WASH_DECALS_FROM_VEHICLE(vehicle, amount)`: `amount` is subtracted from each decal's
+  strength, which stops at 0 (`+0x39DF3A7`): `1.0` takes every decal off.
+  `_RESET_ALL_VEHICLE_DIRT` sets kinds 0 and 2 to 0 and resets more of the look (not used).
+
+### The engine
+
+- `_SET_VEHICLE_CAN_START_ENGINE(vehicle, toggle)` (worker `+0x4A9E7C0`) sets bit 0 of the
+  dword at `+0x10` of the component `+0x8A1820` finds to **not** `toggle`. What reads that bit
+  was not followed: what it holds off is to be seen in the game.
+- `SET_VEHICLE_ENGINE_ON(vehicle, value, instantly, disableAutoStart)` (worker `+0x1B8A940`):
+  turning off, bit 7 of the engine component's `+0x10` becomes `disableAutoStart`
+  (`+0x1B8A9EB`); turning on does nothing when `+0xE8C730` says the engine cannot start.

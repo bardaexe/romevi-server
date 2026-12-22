@@ -5,8 +5,8 @@
 //! (`romevi_session::body_pose`). The server keeps each player's newest ([`board::Board`]) and
 //! passes it on with a game's view, the nearest players most often ([`tiers`]). It never changes
 //! a pose and never makes one: it checks it is one, and only passes on the poses of players the
-//! game's view shows. The owner turns it off with `body_poses` and the clips with
-//! `body_pose_clips` (`crate::world::features`).
+//! game's view shows. Every server shares the poses and the clips each body plays: there is no
+//! switch for either.
 
 pub(crate) mod board;
 #[cfg(test)]

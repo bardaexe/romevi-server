@@ -5,10 +5,11 @@
 //! the entities it simulates, the entities' upkeep, and what its view is made of. The server
 //! reads the sync with the player's viewer and makes the view under the viewer's own lock
 //! (`crate::app::sync`).
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Instant;
 
-use romevi_session::entity::{EntityId, Kind};
+use romevi_session::entity::{EntityId, Kind, player_flag};
 use romevi_session::state::Sync;
 use romevi_session::{Error, Motion, PlayerId, Transform, action};
 
@@ -18,7 +19,8 @@ use crate::world::fights::Death;
 use crate::world::rules::told;
 use crate::world::sight::pairs::Lens;
 use crate::world::sight::points::Eye;
-use crate::world::sight::{self, Marks, Scene};
+use crate::world::sight::{self, Marks, Scene, Subject};
+use crate::world::spectators::Feed;
 use crate::world::views::{self, Candidate, LEAVE_RADIUS, Seen, Viewer};
 use crate::world::{Moment, World, motion};
 
@@ -43,14 +45,20 @@ pub(crate) struct ViewParts {
     pub(crate) header: views::Header,
     /// The entities that may be in the view.
     pub(crate) candidates: Vec<Candidate>,
-    /// The viewer, and their eye as sight takes it (none sees nothing).
+    /// Whose sight the view is judged with: the viewer's, or for a spectator who follows a
+    /// player that player's (their eye and the marks that apply to them), so the spectator is
+    /// sent what the player is sent. Their eye as sight takes it (none sees nothing).
     pub(crate) me: PlayerId,
     pub(crate) eye: Option<Eye>,
+    /// What a spectator follows: always shown to them.
+    pub(crate) followed: Option<Subject>,
     /// Which shared entity each of the other players sits in.
     pub(crate) rides: Vec<(PlayerId, EntityId)>,
     /// What blocks sight, and the resources' marks, as they were under the lock.
     pub(crate) scene: Arc<Scene>,
     pub(crate) marks: Arc<Marks>,
+    /// Who of them fired lately, heard how far.
+    pub(crate) shots: BTreeMap<Subject, f32>,
     pub(crate) now: Instant,
 }
 
@@ -75,6 +83,8 @@ impl ViewParts {
             others: &mut self.others,
             candidates: &mut self.candidates,
             rides: &self.rides,
+            followed: self.followed,
+            shots: &self.shots,
         };
         viewer.see(self.eye, seen, (lens, self.now));
         let view = viewer.view_of(self.at, (&self.others, &self.candidates), self.header, ack);
@@ -105,10 +115,20 @@ impl<L> World<L> {
         if seeing {
             happenings.extend(self.take_reports(id, sync, moment));
         }
-        happenings.extend(self.maintain_entities(moment.now, moment.requires_spawn, lifetimes));
+        let mut read = None;
+        happenings.extend(
+            self.maintain_entities(moment.now, moment.requires_spawn, || {
+                let lifetimes = lifetimes();
+                read = Some(lifetimes);
+                lifetimes
+            }),
+        );
         self.keep_feed(id);
         let mut decisions = Decisions::default();
         told(happenings, &mut decisions);
+        if let Some(lifetimes) = read {
+            decisions.extend(self.maintain_map_objects(lifetimes.map_objects, moment));
+        }
         if !self.carries.is_empty() {
             decisions.extend(self.check_carries(moment.requires_spawn));
         }
@@ -116,6 +136,12 @@ impl<L> World<L> {
         if let Some(gone) = self
             .vehicle_looks
             .forget_gone(|vehicle| entities.get(vehicle).is_some())
+        {
+            decisions.everyone.push(gone);
+        }
+        if let Some(gone) = self
+            .ped_looks
+            .forget_gone(|ped| entities.get(ped).is_some())
         {
             decisions.everyone.push(gone);
         }
@@ -163,7 +189,10 @@ impl<L> World<L> {
             seat.idle.update(transform, moment.now);
             if let Some(pose) = transform {
                 seat.model = pose.model();
-                death = seat.standing.observe(pose, moment.now, moment.clock);
+                let invincible = seat.condition & player_flag::INVINCIBLE != 0;
+                death = seat
+                    .standing
+                    .observe(pose, (moment.now, moment.clock), invincible);
             }
             let in_vehicle = transform
                 .is_some_and(|pose| pose.ride().is_some() || pose.action().has(action::IN_VEHICLE));
@@ -231,6 +260,7 @@ impl<L> World<L> {
     ) -> ViewParts {
         let at = if seeing { self.viewpoint(id) } else { None };
         let bucket = self.entities.routing.bucket_of(id);
+        let (me, eye_of, followed) = self.sight_of(id, at);
         let near = at.map_or_else(Vec::new, |at| {
             self.player_grid.near(at.position(), LEAVE_RADIUS)
         });
@@ -259,6 +289,8 @@ impl<L> World<L> {
             .iter()
             .filter_map(|(other, _)| Some((*other, self.entities.seat_of(*other)?.0)))
             .collect();
+        let candidates = views::candidates(id, at, &self.entities);
+        let shots = self.heard(&others, &candidates, moment.now);
         ViewParts {
             at,
             others,
@@ -268,14 +300,57 @@ impl<L> World<L> {
                 revision: self.revision,
                 epoch: self.world_epoch,
             },
-            candidates: views::candidates(id, at, &self.entities),
-            me: id,
-            eye: at.map(|pose| eye(pose, bucket)),
+            candidates,
+            me,
+            eye: eye_of.map(|pose| eye(pose, bucket)),
+            followed,
             rides,
             scene: self.sight.scene(),
             marks: self.sight.marks(),
+            shots,
             now: moment.now,
         }
+    }
+}
+
+impl<L> World<L> {
+    /// Whose sight player `id`'s view (made from `at`) is judged with, the pose their eye is
+    /// at, and what they follow: a spectator who follows a player sees with that player's eye
+    /// and marks; one who follows an entity or watches a place sees from there.
+    fn sight_of(
+        &self,
+        id: PlayerId,
+        at: Option<Transform>,
+    ) -> (PlayerId, Option<Transform>, Option<Subject>) {
+        match self.spectators.get(id).map(|spectator| spectator.feed) {
+            Some(Feed::Player(target)) => (
+                target,
+                at.and(self.pose(target)).or(at),
+                Some(Subject::Player(target)),
+            ),
+            Some(Feed::Entity(entity)) => (id, at, Some(Subject::Entity(entity))),
+            Some(Feed::Point { .. }) | None => (id, at, None),
+        }
+    }
+
+    /// Which of a view's players and entities fired lately, heard how far.
+    fn heard(
+        &self,
+        others: &[(PlayerId, Option<Transform>)],
+        candidates: &[Candidate],
+        now: Instant,
+    ) -> BTreeMap<Subject, f32> {
+        let shots = &self.sight.shots;
+        others
+            .iter()
+            .map(|(other, _)| Subject::Player(*other))
+            .chain(
+                candidates
+                    .iter()
+                    .map(|candidate| Subject::Entity(candidate.id())),
+            )
+            .filter_map(|subject| Some((subject, shots.range(subject, now)?)))
+            .collect()
     }
 }
 

@@ -14,7 +14,7 @@ use crate::world::decisions::Decisions;
 use crate::world::fights::{self, Claim, Death, Fighter, Refusal, Shot, died};
 use crate::world::roster::{Requester, Sight};
 use crate::world::rules::sight::{judged_at, place_then};
-use crate::world::sight::Settings;
+use crate::world::sight::{Settings, Subject, loud};
 use crate::world::{Moment, World};
 
 impl<L: Sight> World<L> {
@@ -50,6 +50,13 @@ impl<L: Sight> World<L> {
             Some(id) => Some(EntityId::new(u64::from(id)).ok_or(Error::BadFrame)?),
         };
         self.rate_shot(member, shooter, moment.now)?;
+        // Heard whether it hits or not, before it is judged.
+        let fired = shooter.map_or(Subject::Player(member.id), Subject::Entity);
+        let range = self
+            .fight_rules
+            .loudness(claim.weapon)
+            .unwrap_or(loud::SHOT_RANGE);
+        self.sight.shots.fired(fired, range, moment.now);
         let Some(hit) = claim.hit else {
             return Ok(decisions);
         };
@@ -235,6 +242,14 @@ impl<L: Sight> World<L> {
         }
     }
 
+    /// Whether the target of a hit, a shared ped (by its entity id) or a player, takes no harm.
+    fn invincible(&self, target: u64) -> bool {
+        match EntityId::new(target) {
+            Some(_) => crate::world::peds::invincible(&self.entities, target),
+            None => self.player_invincible(PlayerId::new(target)),
+        }
+    }
+
     /// Who fights whom in a shot, or why there is no such fight: the shooter (`member`'s
     /// player, or a ped their game simulates) and the target, both in the claiming game's
     /// routing bucket.
@@ -261,11 +276,7 @@ impl<L: Sight> World<L> {
         match (by, self.fighter(bucket, shot.hit.target, requires_spawn)) {
             (None, _) => Err(Refusal::Shooter),
             (_, None) => Err(Refusal::Target),
-            (Some(_), Some(_))
-                if crate::world::peds::invincible(&self.entities, shot.hit.target) =>
-            {
-                Err(Refusal::Invincible)
-            }
+            (Some(_), Some(_)) if self.invincible(shot.hit.target) => Err(Refusal::Invincible),
             (Some(by), Some(on)) => Ok((by, on)),
         }
     }

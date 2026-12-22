@@ -82,6 +82,10 @@ pub(crate) struct Seat<L> {
     pub(crate) model: u64,
     /// Health as the server keeps it.
     pub(crate) standing: Standing,
+    /// Whether resources made the player invincible or frozen
+    /// (`romevi_session::entity::player_flag` bits): kept with the seat, through spawns and a
+    /// `RESUME`.
+    pub(crate) condition: u8,
     /// When a sync of this seat was last read.
     pub(crate) heard: Option<Instant>,
     /// The profile a sign-in ticket proved.
@@ -106,6 +110,7 @@ impl<L> Seat<L> {
             idle: IdlePose::default(),
             model: 0,
             standing: Standing::default(),
+            condition: 0,
             heard: None,
             profile: None,
             account: None,
@@ -114,8 +119,8 @@ impl<L> Seat<L> {
     }
 
     /// The seat starts over on `connection` with a new `link`, as at `JOIN` save for what stays
-    /// with the player (profile, account, health, model, when they joined). The connection that held it until now
-    /// (0 for none) comes back.
+    /// with the player (profile, account, health, condition, model, when they joined). The
+    /// connection that held it until now (0 for none) comes back.
     pub(crate) fn restart(&mut self, link: L, connection: u64, now: Instant) -> u64 {
         let mut fresh = Seat::new(link, connection, now);
         fresh.profile = self.profile;
@@ -123,6 +128,7 @@ impl<L> Seat<L> {
         fresh.model = self.model;
         fresh.account = self.account.take();
         fresh.standing = std::mem::take(&mut self.standing);
+        fresh.condition = self.condition;
         // The checker keeps what it learned of the player, only starting its watch again.
         fresh.motion = std::mem::take(&mut self.motion);
         fresh.motion.restart();

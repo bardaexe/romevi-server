@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The playback worker: decodes what arrives, keeps a short queue per speaker, and mixes every
-//! audible speaker into one stereo frame: a voice near the player placed by the scene and faded
-//! out at its range, a voice on a channel at full volume in the middle; each as loud as the
+//! audible speaker into one stereo frame: a voice near the player placed where the game shows
+//! its speaker (or where the server says they are) and faded out at its range, a voice on a channel at full volume in the middle; each as loud as the
 //! server and this game's scripts say, and none a script muted here.
 use std::{
     collections::{HashMap, VecDeque},
@@ -39,6 +39,8 @@ const CLOSE_AFTER: Duration = Duration::from_secs(1);
 const RESET_AFTER_MISSING: u32 = 10;
 /// The whole of a percentage.
 const PERCENT: f32 = 100.0;
+/// A speaker silent this long is forgotten, decoder and all: the next frame starts afresh.
+const FORGET_SILENT: Duration = Duration::from_secs(5);
 
 /// A packet as the network worker received it.
 pub(crate) struct Arrival {
@@ -53,6 +55,8 @@ struct Speaker {
     heard: Heard,
     /// How loud the server says this game hears them, in percent.
     volume: u8,
+    /// When their last packet arrived.
+    heard_at: Instant,
     /// Decoded frames and when their packets arrived, oldest first.
     frames: VecDeque<(Instant, Vec<f32>)>,
 }
@@ -111,6 +115,7 @@ impl Mixer {
                 last: None,
                 heard,
                 volume,
+                heard_at: arrival.at,
                 frames: VecDeque::new(),
             };
             self.speakers.insert(speaker, fresh);
@@ -138,6 +143,7 @@ impl Mixer {
         state.last = Some(sequence);
         state.heard = heard;
         state.volume = volume;
+        state.heard_at = arrival.at;
         let frame = state.decoder.decode(&packet)?;
         state.queue(arrival.at, frame);
         Ok(())
@@ -164,14 +170,14 @@ impl Mixer {
             .collect()
     }
 
-    /// Forgets the speakers the scene no longer places: one heard near who is not in it. One
-    /// heard on a channel needs no place.
-    fn forget_unplaced(&mut self, scene: &Scene, stage: &mut dyn PlaybackStage) {
+    /// Forgets the speakers silent for [`FORGET_SILENT`] with nothing left to play.
+    fn forget_silent(&mut self, now: Instant, stage: &mut dyn PlaybackStage) {
         let gone: Vec<u64> = self
             .speakers
             .iter()
-            .filter(|(id, speaker)| {
-                speaker.heard != Heard::Channel && !scene.speakers.contains_key(id)
+            .filter(|(_, speaker)| {
+                speaker.frames.is_empty()
+                    && now.saturating_duration_since(speaker.heard_at) >= FORGET_SILENT
             })
             .map(|(id, _)| *id)
             .collect();
@@ -196,7 +202,7 @@ impl Mixer {
             }
             return None;
         };
-        self.forget_unplaced(scene, stage);
+        self.forget_silent(now, stage);
         let mut stereo = vec![0.0f32; FRAME_SAMPLES * 2];
         let mut speakers = Vec::new();
         for (id, speaker) in &mut self.speakers {
@@ -212,10 +218,12 @@ impl Mixer {
             }
             let [left, right] = match speaker.heard {
                 Heard::Channel => [CHANNEL_GAIN; 2],
-                Heard::Near { range } => match scene.speakers.get(id) {
-                    Some(&position) => gains((scene.position, scene.facing), position, range),
-                    None => continue,
-                },
+                // Where the game shows the speaker, else where the server says they are: one
+                // behind a wall is heard from there with no stand-in.
+                Heard::Near { range, at } => {
+                    let position = scene.speakers.get(id).copied().unwrap_or(at);
+                    gains((scene.position, scene.facing), position, range)
+                }
             };
             let loudness =
                 f32::from(speaker.volume) / PERCENT * f32::from(hearing.volume) / PERCENT;
@@ -309,8 +317,15 @@ mod tests {
     /// A volume the server leaves as it is.
     const FULL: u8 = 100;
 
+    /// Where the server says the speakers of these tests are, unless a test says otherwise.
+    const THERE: [f32; 3] = [5.0, 0.0, 0.0];
+
     fn arrival(speaker: u64, packet: Packet) -> Arrival {
-        heard(speaker, packet, Heard::Near { range: RANGE })
+        heard(speaker, packet, near(RANGE, THERE))
+    }
+
+    fn near(range: f32, at: [f32; 3]) -> Heard {
+        Heard::Near { range, at }
     }
 
     fn heard(speaker: u64, packet: Packet, heard: Heard) -> Arrival {
@@ -428,28 +443,39 @@ mod tests {
         for speaker in [1, 2] {
             give(&mut mixer, arrival(speaker, packet(&mut encoder, 2)));
         }
-        let near = scene(&[(1, [5.0, 0.0, 0.0])]);
-        // Silence placed 5 m away is audible (the gains count, not the samples); speaker 2 is
-        // not in the scene and is forgotten, by the stage too.
-        let mixed = mixer.mix(Some(&near), &none, &mut stage, now).unwrap();
+        let far = [RANGE, 0.0, 0.0];
+        let shown = scene(&[(1, [2.0, 0.0, 0.0])]);
+        // Silence 5 m away is audible (the gains count, not the samples): speaker 1 where the
+        // game shows them, speaker 2 (not shown) where the server says.
+        let mixed = mixer.mix(Some(&shown), &none, &mut stage, now).unwrap();
         assert_eq!(mixed.stereo.len(), FRAME_SAMPLES * 2);
-        assert_eq!(mixed.speakers, [1]);
-        assert!(!mixer.speakers.contains_key(&2));
-        assert_eq!(stage.0, [2]);
+        let mut speakers = mixed.speakers;
+        speakers.sort_unstable();
+        assert_eq!(speakers, [1, 2]);
         // Nothing left to play.
-        assert!(mixer.mix(Some(&near), &none, &mut stage, now).is_none());
+        assert!(mixer.mix(Some(&shown), &none, &mut stage, now).is_none());
 
-        // Out of range: not audible.
-        give(&mut mixer, arrival(1, packet(&mut encoder, 3)));
-        let far = scene(&[(1, [RANGE, 0.0, 0.0])]);
-        assert!(mixer.mix(Some(&far), &none, &mut stage, now).is_none());
+        // Out of range where the server says the speaker is: not audible.
+        give(
+            &mut mixer,
+            heard(2, packet(&mut encoder, 3), near(RANGE, far)),
+        );
+        assert!(mixer.mix(Some(&shown), &none, &mut stage, now).is_none());
 
         // Out of range for one range, within a longer one the server says it carries.
         give(
             &mut mixer,
-            heard(1, packet(&mut encoder, 4), Heard::Near { range: 60.0 }),
+            heard(2, packet(&mut encoder, 4), near(60.0, far)),
         );
-        assert!(mixer.mix(Some(&far), &none, &mut stage, now).is_some());
+        assert!(mixer.mix(Some(&shown), &none, &mut stage, now).is_some());
+
+        // Silent long enough: forgotten, by the stage too.
+        let later = Instant::now() + FORGET_SILENT;
+        assert!(mixer.mix(Some(&shown), &none, &mut stage, later).is_none());
+        assert!(mixer.speakers.is_empty());
+        stage.0.sort_unstable();
+        assert_eq!(stage.0, [1, 2]);
+        let far = scene(&[]);
         // On a channel: heard from anywhere, even out of the scene.
         give(
             &mut mixer,

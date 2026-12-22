@@ -56,6 +56,7 @@ pub(super) fn run(
         seen.tell(&mut host);
         server.close_idle_buckets(Instant::now());
         server.follow_main_sky();
+        server.follow_money();
         let quiet = server.voice_quiet(Instant::now());
         tell_events(&server, &mut host, &mut entity_hooks, quiet);
         host.runtime.tick(started.elapsed(), TICK_BUDGET);

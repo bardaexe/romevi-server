@@ -54,7 +54,8 @@ A line is the time, the topic, then the message. Errors start with `error:`, war
 | `exec <file.cfg>` | Run a .cfg file in server.cfg's folder, line by line |
 | [`visibility`](ref:command/visibility), `visibility why <viewer> <target>` | What hides what: the boxes, the pairs shown and hidden, the sight checks, the cover counts; or why one player is shown another ([Visibility and cover](visibility.md)) |
 | [`occluder ...`](ref:command/occluder), [`occluder_remove <name>`](ref:command/occluder_remove) | Put up or take away a box that blocks sight |
-| `reach` | How players reach the server now: the home network's port, UPnP, the address outside and whether players can punch through the router ([Reach](server-cfg.md#reach)) |
+| `reach` | How players reach the server now: the home network's port, UPnP, the address outside and whether players can punch through the router, or the relay in front ([Reach](server-cfg.md#reach)) |
+| `relays` | The relays in front of the server (`sv_relay`): each one linked or not and why, where players connect, the round trip, the players through it and what it refused, and what the server dropped ([Hosting behind a relay](relay.md)) |
 | `clear`, `quit` | Clear the screen; stop the server |
 
 The console and `server.cfg` share one list of commands, so a command has the same name in
@@ -114,7 +115,7 @@ romevi › status
 | --- | --- |
 | `players` | Sent: each view's header and the other players in it (where they are, how they move, their vehicle and weapon). Received: each game's own state, 20 times a second |
 | `entities` | The shared vehicles, peds and objects in the views |
-| `body_poses` | Players' body poses: received, each game's own; sent, the others' passed on ([`body_poses`](ref:setting/body_poses)) |
+| `body_poses` | Players' body poses: received, each game's own; sent, the others' passed on ([Other players' bodies](server-cfg.md#other-players-bodies)) |
 | `pushes` | The server's orders to games, resources' events and the pages' messages |
 | `session` | Joining, taking a seat back after a lost connection, and the games' requests with their answers |
 | `files` | Resources' pages and files as games download them |
@@ -165,6 +166,8 @@ romevi › money 3 bank remove 50000
   it.
 - A player may run `/money` too when an ACE allows them `command.money`; admins may, as
   `group.admin` is allowed every command. See [Permissions](permissions.md).
+- With `set money_enabled off` the server keeps no money, and `money` only answers
+  `Money is off on this server (set money_enabled on).`
 
 What new players start with, and whether money the game hands out counts, are `server.cfg`
 settings: see [server.cfg](server-cfg.md#money).
@@ -193,4 +196,5 @@ The program has a few commands of its own, run from a terminal in the server's f
 | `romevi-server auth-key` | Prints the server's sign-in public key |
 | `romevi-server profiles` | Lists the player profiles in the account database, while the server is stopped (on a running server, `players` shows each player's account id) |
 | `romevi-server inspect --server <ip:port>` | Lists who is on a running server, without taking a slot. For a server on another PC, add `--server-key <key>` (its `server-key`); it is checked like a game checks it |
+| `romevi-server occlusion-map <file> [--version <n>]` | Checks an occlusion map the way the server checks one at start and says what it covers; with `--version`, prints the description the portal publishes with it. See [Visibility](visibility.md#baking-your-own-map) |
 | `romevi-server bot [options]` | Headless players that join a development server on this PC and stand, walk, replay a path or sit in a vehicle; runs beside the server. See [Testing with bots](testing-with-bots.md) |

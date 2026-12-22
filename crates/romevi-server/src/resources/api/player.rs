@@ -26,6 +26,7 @@
 use crate::world::blasts::orders::{EXPLOSION, FIRE, PROJECTILE};
 use crate::world::carries::{CARRY_ENDED, CARRY_STARTED};
 use crate::world::fights::orders::PLAYER_DIED;
+use crate::world::objects::map::MAP_OBJECT_CHANGED;
 use romevi_script::{Runtime, ScriptPlayer, mlua};
 use romevi_session::order::{GiveWeapon, Order};
 use romevi_session::resource::Event;
@@ -73,6 +74,9 @@ mod carry_tests;
 mod collision;
 #[cfg(test)]
 mod collision_tests;
+mod condition;
+#[cfg(test)]
+mod condition_tests;
 pub(in crate::resources) mod data;
 #[cfg(test)]
 mod data_lua_tests;
@@ -81,7 +85,8 @@ mod departed;
 mod departed_tests;
 #[cfg(test)]
 mod health_tests;
-mod look;
+pub(in crate::resources) mod look;
+pub(in crate::resources) use attachments::attachments_of;
 pub(in crate::resources) use look::{LOOK_MADE, with_looks};
 mod holds;
 #[cfg(test)]
@@ -310,8 +315,8 @@ pub(in crate::resources) fn orders(players: &Players) -> Vec<(u64, Order)> {
     std::mem::take(&mut book(players).orders)
 }
 
-/// Add the primitives of `Player`, `Arrival`, `Server`, `Assets`, `Streets` and `Voice` to every
-/// server resource of `runtime`.
+/// Add the primitives of `Player`, `Arrival`, `Server`, `Assets`, `Textures`, `World`,
+/// `Streets` and `Voice` to every server resource of `runtime`.
 pub(in crate::resources) fn install(
     runtime: &mut Runtime,
     players: Players,
@@ -322,7 +327,10 @@ pub(in crate::resources) fn install(
         super::server::primitives(lua, world.as_ref())?;
         super::voice::primitives(lua, world.as_ref())?;
         super::assets::primitives(lua, world.as_ref())?;
+        super::textures::primitives(name, lua, world.as_ref())?;
         super::occluder::primitives(name, lua, world.as_ref())?;
+        super::fight::primitives(name, lua, world.as_ref())?;
+        super::world::primitives(lua, world.as_ref())?;
         super::streets::primitives(name, lua, world.as_ref())?;
         super::arrival::primitives(name, lua, world.as_ref())
     });
@@ -355,6 +363,7 @@ fn primitives(
     round_trip(lua, &primitives, world.as_ref())?;
     motion::primitives(lua, &primitives, world.as_ref())?;
     carry::primitives(name, lua, &primitives, world.as_ref())?;
+    condition::primitives(lua, &primitives, world.as_ref())?;
     money::money(lua, &primitives, world.as_ref())?;
     data::primitives(name, lua, &primitives, players, world.as_ref())?;
     attributes::primitives(lua, &primitives, players, world.as_ref())?;
@@ -593,6 +602,9 @@ pub(in crate::resources) fn fire(
         }
         FIRE => {
             hook(runtime, "World.OnFire", &[first, json!(source)]);
+        }
+        MAP_OBJECT_CHANGED => {
+            hook(runtime, "World.OnMapObjectChanged", &[first, json!(source)]);
         }
         _ => {}
     }

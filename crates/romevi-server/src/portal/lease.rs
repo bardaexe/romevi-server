@@ -46,6 +46,9 @@ pub struct Lease {
     /// The server's id on the portal (a lowercase UUID): `PUBLIC 1` names it, so the launcher on
     /// the same PC can show the server's page. Older portals do not say.
     pub server_id: Option<String>,
+    /// The portal took the server as one behind relays: it stored no address of the request.
+    /// Older portals do not say.
+    pub relayed: bool,
 }
 
 /// The shortest and longest lease or heartbeat taken from the portal, in seconds.
@@ -96,7 +99,20 @@ pub(super) fn lease(reply: &Value) -> Result<Lease, PortalError> {
             .and_then(Value::as_str)
             .map(str::to_ascii_lowercase)
             .filter(|id| romevi_session::discovery::portal_id(id)),
+        relayed: reply
+            .get("relayed")
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
     })
+}
+
+/// A server behind relays runs only on a lease the portal took as relayed: an older portal
+/// would list its own address.
+pub fn honours_relays(report: &Report, lease: &Lease) -> Result<(), PortalError> {
+    match report.relayed && !lease.relayed {
+        true => Err(PortalError::RelaysUnsupported),
+        false => Ok(()),
+    }
 }
 
 /// Opens the lease at startup. A previous run of this server that stopped without releasing it
@@ -106,7 +122,13 @@ pub fn open_lease(portal: &Portal, report: &Report) -> anyhow::Result<Lease> {
     let mut attempts = 0u32;
     loop {
         match portal.start(report, 0) {
-            Ok(lease) => return Ok(lease),
+            Ok(lease) => {
+                if let Err(error) = honours_relays(report, &lease) {
+                    portal.release();
+                    return Err(error.into());
+                }
+                return Ok(lease);
+            }
             Err(PortalError::InUse) if started.elapsed() < IN_USE_WAIT => {
                 if attempts == 0 {
                     warn!(

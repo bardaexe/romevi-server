@@ -3,8 +3,9 @@
 
 //! Where players sit (`romevi_session::sit`): the seat each player's game says they settled on,
 //! checked against the state the server keeps of them, kept while they stay there, and told to
-//! every game ([`Order::Sits`]) when it starts or ends, all of them to a game whose push stream
-//! opens. Each game sits that player's stand-in on it.
+//! the games that show the player ([`Order::Sits`]) when it starts or ends, and to a game when
+//! the player comes into its view (`crate::world::views::Scope`). Each game sits that player's
+//! stand-in on it.
 //!
 //! A sit is taken only from a player on foot and alive, within
 //! [`romevi_session::sit::HELD_WITHIN`] of their own place, and at most [`STARTS_MAX`] new seats
@@ -60,8 +61,7 @@ fn on_foot(pose: &Transform) -> bool {
 }
 
 impl Sits {
-    /// Player `id`'s sit, if they sit: what the tests read.
-    #[cfg(test)]
+    /// Player `id`'s sit, if they sit.
     pub(crate) fn get(&self, id: PlayerId) -> Option<Sit> {
         self.seated.get(&id).copied()
     }
@@ -137,18 +137,6 @@ impl Sits {
             self.seated.remove(id);
         }
         Some(order(gone.iter().map(|id| (id.get(), None)).collect()))
-    }
-
-    /// Every sit, for a game whose push stream opened: as few orders as fit.
-    pub(crate) fn everyone(&self) -> Vec<Order> {
-        let all: Vec<(u64, Option<Sit>)> = self
-            .seated
-            .iter()
-            .map(|(id, sit)| (id.get(), Some(*sit)))
-            .collect();
-        all.chunks(SITS_PER_ORDER)
-            .map(|chunk| order(chunk.to_vec()))
-            .collect()
     }
 }
 

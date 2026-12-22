@@ -8,6 +8,9 @@ mod emergency;
 mod proposals;
 mod radio;
 mod resources;
+mod state;
+#[cfg(test)]
+mod state_tests;
 
 use std::time::Instant;
 
@@ -67,7 +70,9 @@ impl<L> World<L> {
             .marks()
             .withheld(presences.iter().map(|presence| presence.id));
         self.entities.withhold(withheld);
-        self.entities.maintain(now, &presences, lifetimes())
+        let mut happenings = self.entities.maintain(now, &presences, lifetimes());
+        happenings.extend(self.keep_riders());
+        happenings
     }
 
     /// Where `player` is, if they hold their seat on `connection` and are in the world. A

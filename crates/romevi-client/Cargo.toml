@@ -35,6 +35,8 @@ base64.workspace = true
 # Photos of the frame for the server, as PNG files (pages/photo.rs).
 png.workspace = true
 hex.workspace = true
+# Names of the texture store files built from streamed textures (assets/textures).
+blake3 = { version = "1", features = ["pure"] }
 thiserror.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
